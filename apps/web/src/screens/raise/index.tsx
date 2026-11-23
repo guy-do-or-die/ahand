@@ -10,7 +10,7 @@ import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
 import { CostLine, DealCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, Sheet, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached } from "../../ui";
 import { DayPick } from "../../ui/DayPick";
-import { SectionStrip } from "../../ui/SectionStrip";
+import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, connectedWallet, useSend, useTypedSigner, useWallet } from "../../wallet";
 import { exactMoney } from "./exact";
 import { dropKeptRaise, keepRaise, takeKeptRaise, type RaiseForm } from "./kept";
@@ -32,7 +32,7 @@ import {
   type Up,
 } from "./flow";
 import { daysForDate, expiryFor, fieldDate, MAX_BEFORE_HASH, MAX_DETAILS, MAX_TITLE, passesAt, previewDayApart, weigh } from "./link";
-import { Chips, MODE_WORD, Opens, Part, Unfurl, Visibility } from "./parts";
+import { Chips, MODE_WORD, Opens, Unfurl, Visibility } from "./parts";
 import { Share } from "./share";
 import { Faucets, OnExplorer } from "../../shell/OnExplorer";
 
@@ -354,35 +354,6 @@ export default function RaiseScreen() {
     t(p.id, { network: chainName(config.chain), ...(p.values ?? {}), ...(p.amount !== undefined ? { amount: money(p.amount, decimals, lang) } : {}) });
 
   /* ── the share step ── */
-  // Beside the sections the examples live in a box no taller than the window; when the box does
-  // not show its end, its foot fades (design/talk.css, `data-clipped`).
-  useEffect(() => {
-    const box = document.getElementById("raise-preview");
-    if (!box || typeof ResizeObserver === "undefined") return;
-    const mark = () => {
-      box.toggleAttribute("data-clipped", box.scrollHeight - box.scrollTop - box.clientHeight > 6);
-      // A box that scrolls must be reachable by the keyboard to be scrolled by it.
-      box.tabIndex = box.scrollHeight - box.clientHeight > 6 ? 0 : -1;
-    };
-    // Marked on the next frame: the mark changes nothing the observer measures in the same pass.
-    let frame = 0;
-    const later = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(mark);
-    };
-    const watch = new ResizeObserver(later);
-    watch.observe(box);
-    for (const child of box.children) watch.observe(child);
-    box.addEventListener("scroll", mark, { passive: true });
-    mark();
-    return () => {
-      cancelAnimationFrame(frame);
-      watch.disconnect();
-      box.removeEventListener("scroll", mark);
-    };
-    // the compose view is drawn again after a raise ends or fails
-  }, [phase.kind]);
-
   if (phase.kind === "up") {
     return (
       <Frame>
@@ -490,13 +461,77 @@ export default function RaiseScreen() {
   // date's own section says which day the preview will show. A hidden Hand's preview has no date.
   const previewDay = PREVIEWS && mode !== "dark" && expiry !== undefined ? previewDayApart(expiry, lang) : undefined;
 
+  // What stands beside the sections from 1100 px and follows them on a narrower screen: the
+  // example, then the swipe with what it is doing above it and what it will cost under it.
+  const side = (
+    <>
+      {/* 5. Preview */}
+      {/* The two things a person meets, in the order they meet them: the link's preview in a chat,
+          then the page it opens. Both follow every choice above as it is made. */}
+      <Section id="raise-preview" label={t("raise.preview.label")} beside>
+        <Unfurl mode={mode} host={config.site.replace(/^https?:\/\//, "")} title={title} content={content} reward={reward} decimals={decimals} token={TOKEN} expiry={expiry} />
+        <span className="ah-meta">{t("raise.preview.page")}</span>
+        <div className="ah-example" data-testid={TID.raise.preview} data-raiser={wallet.address ? "connected" : "none"}>
+          {/* Before an account is connected the card's "Asked by" row says the address comes then. */}
+          {expiry !== undefined && reward !== undefined ? (
+            <DealCard
+              state={now ? "open" : undefined}
+              description={{ status: "attached", title: title || t("raise.who.untitled"), ...(content ? { content } : {}) }}
+              reward={reward}
+              decimals={decimals}
+              expiry={expiry}
+              claimBps={10_000}
+              heading="h2"
+              {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
+              {...(wallet.address ? { raiser: wallet.address } : { raiserByLogIn: LOG_IN })}
+            />
+          ) : (
+            <p className="ah-note m-0">{t("common.time.offline")}</p>
+          )}
+        </div>
+      </Section>
+
+      {/* 6. The swipe: what it is doing, then the one action, then what it will cost. */}
+      <section className="ah-sided__state flex flex-col gap-4">
+        {working ? <Steps phase={phase} needsConnect={wallet.status !== "connected"} amount={reward !== undefined && reward > 0n ? exactMoney(reward, decimals, lang) : undefined} /> : null}
+        {working && raiseSent ? (
+          <div data-testid={TID.raise.txRail} data-value={reached} data-offline={unreachable ? "true" : "false"}>
+            <TxRail reached={reached} local={!config.chain.hasL1} offline={unreachable} />
+          </div>
+        ) : working && unreachable ? (
+          <p className="ah-note m-0" data-testid={TID.raise.offline}>
+            {t("common.time.offline")}
+          </p>
+        ) : null}
+        {problem ? <Band problem={problem} sentence={sentence(problem)} /> : null}
+        {problem?.id === "raise.error.short" ? <Faucets /> : null}
+        {failed ? <ErrorBand what={t("raise.error.facts")} /> : null}
+        {priced.status === "refused" && !working ? <ErrorBand what={t(`core.${priced.refusal.name}`)} code={priced.refusal.name} /> : null}
+      </section>
+      <Go>
+        <SwipeButton gesture="raise" variant="amber" data-testid={TID.raise.swipe} disabled={!canSwipe} aria-describedby="raise-swipe-note" onClick={() => void swipe()} className="w-full">
+          {reward !== undefined && reward > 0n ? t("raise.swipe.amount", { amount: exactMoney(reward, decimals, lang) }) : t("raise.swipe")}
+        </SwipeButton>
+      </Go>
+      <section className="flex flex-col gap-4">
+        <p id="raise-swipe-note" className="ah-label m-0">
+          {noTitle ? t("raise.swipe.needTitle") : tooLong ? sentence(tooLong) : !now ? t("raise.swipe.noClock") : t("raise.steps.tried")}
+        </p>
+        {priced.status === "ok" ? (
+          <div data-testid={TID.raise.cost}>
+            <CostLine cost={priced.cost} prices={config.prices} gas={priced.gas} />
+          </div>
+        ) : null}
+      </section>
+    </>
+  );
+
   return (
-    <Frame wide>
-      {/* The screen in sections. The strip names them with what each is set to now and moves
-          between them; on a phone the one action stays within reach under them, and from 1100 px
-          the example and the action stand beside them (design/talk.css). */}
-      <div className="ah-sided ah-sided--paged">
-      <SectionStrip
+    <SectionedScreen name="raise">
+      {/* The screen in sections (ui/Sectioned.tsx). The strip names them with what each is set to
+          now and moves between them; on a phone the one action stays within reach under them, and
+          from 1100 px the example and the action stand beside them. */}
+      <Sectioned
         label={t("raise.nav.label")}
         testId={TID.raise.nav}
         sections={[
@@ -506,15 +541,12 @@ export default function RaiseScreen() {
           { id: "raise-who", label: t("raise.who.label"), value: t(MODE_WORD[mode]) },
           { id: "raise-preview", label: t("raise.nav.preview"), beside: true },
         ]}
-      />
-      <div className="ah-sections">
+        side={side}
+      >
         {/* 1. What are you looking for? */}
-        <section id="raise-ask" tabIndex={-1} className="ah-section flex flex-col gap-3">
-          {/* The question is this section's heading, set as every section's is: the loud thing here is
-              what the asker types. The raised hand stands on the action, not here a second time. */}
-          <h1 className="ah-field__label m-0">
-            <label htmlFor="raise-what">{t("raise.what")}</label>
-          </h1>
+        {/* The question is this section's heading, set as every section's is: the loud thing here is
+            what the asker types. The raised hand stands on the action, not here a second time. */}
+        <Section id="raise-ask" heading="h1" label={<label htmlFor="raise-what">{t("raise.what")}</label>}>
           <textarea
             id="raise-what"
             data-testid={TID.raise.what}
@@ -568,10 +600,10 @@ export default function RaiseScreen() {
             </p>
           ) : null}
           {detailsOver && tooLong ? <TooLong sentence={sentence(tooLong)} what="details" /> : null}
-        </section>
+        </Section>
 
         {/* 2. Reward */}
-        <Part id="raise-reward" label={t("raise.reward.label")}>
+        <Section id="raise-reward" label={t("raise.reward.label")}>
           <Chips
             label={t("raise.reward.label")}
             testId={TID.raise.rewardChip}
@@ -639,11 +671,11 @@ export default function RaiseScreen() {
             <span className="ah-meta ah-meta--exact">{t("raise.fine.lens.terms", { bps: String(minClaimBps), k: String(payoutGasK) })}</span>
             </Proof>
           </Opens>
-        </Part>
+        </Section>
 
         {/* 3. How many days it stays open: a ready number, or any date in the system's own date field.
             The field always shows the date the days come to, so the date is said once, in it. */}
-        <Part id="raise-expiry" label={t("raise.expiry.for")}>
+        <Section id="raise-expiry" label={t("raise.expiry.for")}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <Chips
               label={t("raise.expiry.for")}
@@ -715,10 +747,10 @@ export default function RaiseScreen() {
               <span className="ah-meta ah-meta--exact">{t("raise.expiry.lens.formula", { days: String(days), expiry: String(expiry) })}</span>
             </Disclose>
           ) : null}
-        </Part>
+        </Section>
 
         {/* 4. Who can see it */}
-        <Part id="raise-who" label={t("raise.who.label")}>
+        <Section id="raise-who" label={t("raise.who.label")}>
           <Visibility mode={mode} onMode={setMode} />
           <p className="ah-label m-0">{t("raise.who.shared")}</p>
           <Disclose label={t("raise.who.halves")}>
@@ -730,74 +762,11 @@ export default function RaiseScreen() {
             </p>
           ) : null}
           {addressOver && tooLong ? <TooLong sentence={sentence(tooLong)} what="address" /> : null}
-        </Part>
-
-      </div>
-
-      <div className="ah-sided__side">
-        {/* 5. Preview */}
-        {/* The two things a person meets, in the order they meet them: the link's preview in a chat,
-            then the page it opens. Both follow every choice above as it is made. */}
-        <Part id="raise-preview" label={t("raise.preview.label")}>
-          <Unfurl mode={mode} host={config.site.replace(/^https?:\/\//, "")} title={title} content={content} reward={reward} decimals={decimals} token={TOKEN} expiry={expiry} />
-          <span className="ah-meta">{t("raise.preview.page")}</span>
-          <div className="ah-example" data-testid={TID.raise.preview} data-raiser={wallet.address ? "connected" : "none"}>
-            {/* Before an account is connected the card's "Asked by" row says the address comes then. */}
-            {expiry !== undefined && reward !== undefined ? (
-              <DealCard
-                state={now ? "open" : undefined}
-                description={{ status: "attached", title: title || t("raise.who.untitled"), ...(content ? { content } : {}) }}
-                reward={reward}
-                decimals={decimals}
-                expiry={expiry}
-                claimBps={10_000}
-                heading="h2"
-                {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
-                {...(wallet.address ? { raiser: wallet.address } : { raiserByLogIn: LOG_IN })}
-              />
-            ) : (
-              <p className="ah-note m-0">{t("common.time.offline")}</p>
-            )}
-          </div>
-        </Part>
-
-        {/* 6. The swipe: what it is doing, then the one action, then what it will cost. */}
-        <section className="ah-sided__state flex flex-col gap-4">
-          {working ? <Steps phase={phase} needsConnect={wallet.status !== "connected"} amount={reward !== undefined && reward > 0n ? exactMoney(reward, decimals, lang) : undefined} /> : null}
-          {working && raiseSent ? (
-            <div data-testid={TID.raise.txRail} data-value={reached} data-offline={unreachable ? "true" : "false"}>
-              <TxRail reached={reached} local={!config.chain.hasL1} offline={unreachable} />
-            </div>
-          ) : working && unreachable ? (
-            <p className="ah-note m-0" data-testid={TID.raise.offline}>
-              {t("common.time.offline")}
-            </p>
-          ) : null}
-          {problem ? <Band problem={problem} sentence={sentence(problem)} /> : null}
-          {problem?.id === "raise.error.short" ? <Faucets /> : null}
-          {failed ? <ErrorBand what={t("raise.error.facts")} /> : null}
-          {priced.status === "refused" && !working ? <ErrorBand what={t(`core.${priced.refusal.name}`)} code={priced.refusal.name} /> : null}
-        </section>
-        <div className="ah-go">
-          <SwipeButton gesture="raise" variant="amber" data-testid={TID.raise.swipe} disabled={!canSwipe} aria-describedby="raise-swipe-note" onClick={() => void swipe()} className="w-full">
-            {reward !== undefined && reward > 0n ? t("raise.swipe.amount", { amount: exactMoney(reward, decimals, lang) }) : t("raise.swipe")}
-          </SwipeButton>
-        </div>
-        <section className="flex flex-col gap-4">
-          <p id="raise-swipe-note" className="ah-label m-0">
-            {noTitle ? t("raise.swipe.needTitle") : tooLong ? sentence(tooLong) : !now ? t("raise.swipe.noClock") : t("raise.steps.tried")}
-          </p>
-          {priced.status === "ok" ? (
-            <div data-testid={TID.raise.cost}>
-              <CostLine cost={priced.cost} prices={config.prices} gas={priced.gas} />
-            </div>
-          ) : null}
-        </section>
-      </div>
-      </div>
+        </Section>
+      </Sectioned>
       {keysAsk ? <KeysCard ask={keysAsk} onDone={() => setKeysAsk(undefined)} raiser={wallet.address} /> : null}
       {connectAsk ? <Connect ask={connectAsk} onDone={() => setConnectAsk(undefined)} /> : null}
-    </Frame>
+    </SectionedScreen>
   );
 }
 
@@ -822,10 +791,10 @@ function raiseCallOf(terms: { reward: bigint; expiry: number; minClaimBps: numbe
   return raiseCall(CORE, { token: TOKEN.address, rootKey: PREVIEW_ROOT, dataHash: PREVIEW_HASH, ...terms });
 }
 
-/** `wide`: the compose surface, which from 1100 px stands in two columns (design/talk.css). */
-function Frame({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
+/** The screen's box while it is not composing (the wait, the share step): one column. */
+function Frame({ children }: { children: ReactNode }) {
   return (
-    <section className={`mx-auto w-full px-6 py-10 md:px-10 ${wide ? "ah-raise max-w-[720px]" : "max-w-[720px]"}`} data-screen="raise">
+    <section className="mx-auto w-full max-w-[720px] px-6 py-10 md:px-10" data-screen="raise">
       {children}
     </section>
   );

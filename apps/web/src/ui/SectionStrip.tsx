@@ -8,7 +8,7 @@ export interface StripSection {
   value?: string | undefined;
   /**
    * The section stands beside the others on a wide screen, in view throughout: the strip then has
-   * nowhere to move to and leaves its item out there (design/talk.css, `.ah-strip__beside`).
+   * nowhere to move to and leaves its item out there (design/sections.css, `.ah-strip__beside`).
    */
   beside?: boolean;
 }

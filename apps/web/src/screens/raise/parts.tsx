@@ -62,20 +62,6 @@ export function Chips({ label, chips, selected, onSelect, testId }: { label: str
   );
 }
 
-/**
- * A section of the compose surface: a mono-free human label, then its controls. With an `id` it is
- * one of the screen's named sections: the strip at the top moves to it (ui/SectionStrip.tsx), so
- * it can take the focus and stops below the strip.
- */
-export function Part({ id, label, children, className }: { id?: string; label: ReactNode; children: ReactNode; className?: string }) {
-  return (
-    <section id={id} tabIndex={id ? -1 : undefined} className={clsx("flex flex-col gap-3", id && "ah-section", className)}>
-      <h2 className="ah-field__label m-0">{label}</h2>
-      {children}
-    </section>
-  );
-}
-
 const MODES: Mode[] = ["unlisted", "public", "dark"];
 export const MODE_WORD: Record<Mode, string> = { public: "common.word.public", unlisted: "common.word.unlisted", dark: "common.word.dark" };
 
