@@ -21,8 +21,8 @@ import { LINK_OPTIONS, cardDescription, pollNow, useDecimals, useOpening, useRer
  * sections frame (ui/Sectioned.tsx): the share, a slider from 0% (chosen) to what the asker's
  * minimum for the helper leaves; above 0%, "Where should your share land?" (the kit's LandPicker;
  * the address is all a pass needs), a section that is not there at 0%, where nothing else is
- * asked; and who can see the words: the address keeps the shape it came in, or goes darker on
- * request, never lighter. The Hand and the one action stand beside them. What the screen then
+ * asked. Who can see the words is the asker's choice, not a holder's: the new address keeps the
+ * shape it came in. The Hand and the one action stand beside the sections. What the screen then
  * says about the new link is read back from the written link itself.
  *
  * A network that can't be reached is not a verdict on the link: the screen keeps it, says so and
@@ -122,7 +122,6 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   const [keep, setKeep] = useState(0);
   const [landing, setLanding] = useState<Landing>();
   const [connecting, setConnecting] = useState(false);
-  const [darker, setDarker] = useState(false);
   const [making, setMaking] = useState(false);
   const [made, setMade] = useState<Made>();
   const [failure, setFailure] = useState<Failure>();
@@ -139,7 +138,6 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   const claim = opened.end.claimBps;
   const max = keepMax(claim, opened.hand.minClaimBps);
   const ctx = { core: opened.head.core, raiser: view.raiser, token: view.token };
-  const shape = darker ? "bare" : opened.seen.shape;
   const closed = state === "thanked" || state === "refunded";
 
   let stop: string | undefined;
@@ -153,7 +151,7 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
     setFailure(undefined);
     setMaking(true);
     try {
-      const pass = await makePass(opened, { keepBps: keep, ...(keep > 0 && landing ? { payee: landing.payee } : {}) }, shape, config.site, LINK_OPTIONS);
+      const pass = await makePass(opened, { keepBps: keep, ...(keep > 0 && landing ? { payee: landing.payee } : {}) }, config.site, LINK_OPTIONS);
       // The new link is what this tab now holds: Copy and Share read it from memory's copy here.
       const mark = pass.address.indexOf("#");
       remember({ before: pass.address.slice(0, mark), fragment: pass.address.slice(mark + 1), via: "handover" });
@@ -206,7 +204,6 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   }
 
   const asksLand = keep > 0;
-  const reshapes = opened.seen.shape !== "bare";
   // Why the swipe is off, said at the swipe: the share has no place to land yet.
   const waitingFor = asksLand && !landing ? t("pass.pick") : undefined;
   const fill = max > 0 ? `${(keep / max) * 100}%` : "0%";
@@ -244,7 +241,6 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
         sections={[
           { id: "pass-share", label: t("pass.slider"), value: funded ? percent(keep, lang) : t("pass.nav.none") },
           ...(asksLand ? [{ id: "pass-land", label: t("pass.nav.land"), value: landing ? shortAddress(landing.payee) : t("pass.nav.land.none") }] : []),
-          ...(reshapes ? [{ id: "pass-see", label: t("pass.see.label"), value: t(darker ? "common.word.dark" : "pass.see.same") }] : []),
           { id: "pass-hand", label: t("pass.nav.hand"), beside: true },
         ]}
         side={side}
@@ -300,19 +296,6 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
             />
           </div>
         </Section>
-
-        {/* 3. Who can see the words: the link keeps the shape it came in, or goes darker. */}
-        {reshapes ? (
-          <Section id="pass-see" label={t("pass.see.label")}>
-            <label className="ah-check">
-              <input type="checkbox" data-testid={TID.pass.darker} checked={darker} disabled={making} onChange={(event) => setDarker(event.target.checked)} />
-              <span>
-                {t("pass.darker")}
-                <span className="ah-label block">{t("pass.darker.hint")}</span>
-              </span>
-            </label>
-          </Section>
-        ) : null}
       </Sectioned>
 
       {connecting ? <ConnectSheet onClose={() => setConnecting(false)} onConnected={() => setConnecting(false)} /> : null}

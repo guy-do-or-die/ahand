@@ -358,7 +358,7 @@ describe("the share and the pass", () => {
   test("a pass at 0% names nobody and keeps the shape; the new link opens with one more hand", async () => {
     const hand = await made("unlisted");
     const opened = await openHeld(split(hand.address), hand.getHand, OPTIONS);
-    const pass = await makePass(opened, { keepBps: 0 }, "described", SITE, OPTIONS);
+    const pass = await makePass(opened, { keepBps: 0 }, SITE, OPTIONS);
     expect(pass.readBack).toEqual({ keptBps: 0, nextClaimBps: 10_000, shakes: 1 });
     const next = await openAddress(pass.address, hand.getHand, OPTIONS);
     expect(routeHands(next)).toHaveLength(2);
@@ -372,23 +372,23 @@ describe("the share and the pass", () => {
     expect(readDescription(qr).status).toBe("attached");
   });
 
-  test("a pass at 10% to an address reads back that address and that share; darker is allowed", async () => {
+  test("a pass at 10% to an address reads back that address and that share, in the shape the link came in", async () => {
     const hand = await made("public");
     const opened = await openHeld(split(hand.address), hand.getHand, OPTIONS);
-    const pass = await makePass(opened, { keepBps: 1_000, payee: PAYEE }, "bare", SITE, OPTIONS);
+    const pass = await makePass(opened, { keepBps: 1_000, payee: PAYEE }, SITE, OPTIONS);
     expect(pass.readBack).toEqual({ payee: PAYEE, keptBps: 1_000, nextClaimBps: 9_000, shakes: 1 });
-    expect(pass.address.startsWith(`${SITE}/#`)).toBe(true);
+    expect(pass.shape).toBe(opened.seen.shape);
     const next = await openHeld(split(pass.address), hand.getHand, OPTIONS);
     expect(readDescription(next).status).toBe("attached");
     expect(readBackOf(next).payee).toBe(PAYEE);
   });
 
-  test("never lighter, never below the minimum, never a share with nowhere to land", async () => {
+  test("a dark link stays dark, never below the minimum, never a share with nowhere to land", async () => {
     const hand = await made("dark");
     const opened = await openHeld(split(hand.address), hand.getHand, OPTIONS);
-    await expect(makePass(opened, { keepBps: 0 }, "described" as AddressShape, SITE, OPTIONS)).rejects.toThrow();
-    await expect(makePass(opened, { keepBps: 3_500, payee: PAYEE }, "bare", SITE, OPTIONS)).rejects.toThrow(LinkError);
-    await expect(makePass(opened, { keepBps: 500 }, "bare", SITE, OPTIONS)).rejects.toThrow();
+    expect((await makePass(opened, { keepBps: 0 }, SITE, OPTIONS)).shape).toBe("bare");
+    await expect(makePass(opened, { keepBps: 3_500, payee: PAYEE }, SITE, OPTIONS)).rejects.toThrow(LinkError);
+    await expect(makePass(opened, { keepBps: 500 }, SITE, OPTIONS)).rejects.toThrow();
   });
 
   test("holders' own lists stay apart from the asker's words", async () => {

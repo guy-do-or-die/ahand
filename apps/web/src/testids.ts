@@ -264,7 +264,6 @@ export const TID = {
     slider: "pass-slider",
     shareMoney: "pass-share-money",
     noReward: "pass-no-reward",
-    darker: "pass-darker",
     swipe: "pass-swipe",
     copy: "pass-copy",
     qr: "pass-qr",

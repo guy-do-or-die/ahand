@@ -45,7 +45,7 @@ export const USE_CASES: UseCase[] = [
   { id: "flow:care", name: "Care: add to the reward, extend", reach: "browser" },
   { id: "flow:thank", name: "Thank: verdict, re-signed route, predicted receipt", reach: "browser" },
   { id: "flow:hand-view", name: "Hand view: time's up, send back", reach: "browser" },
-  { id: "flow:pass-on", name: "Pass on: share, payee, darker", reach: "browser" },
+  { id: "flow:pass-on", name: "Pass on: share, payee", reach: "browser" },
   { id: "flow:give", name: "Give: payee choices, delivery, thread", reach: "browser" },
   { id: "flow:waiting", name: "Waiting: take out, deliver for someone else", reach: "browser" },
   { id: "flow:proof", name: "Proof passport and check any link", reach: "browser" },

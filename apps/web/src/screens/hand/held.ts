@@ -341,15 +341,14 @@ export interface Made {
 
 /**
  * Passes the opened link on: a new Shake signed by the link key, in
- * this page, with no account. The public part travels on as it came, or everything goes inside
- * for a darker, bare address; never lighter (`carryFor` refuses). The written address is then
+ * this page, with no account. The address keeps the shape it came in, with its public part as it
+ * came: who can see the words is the asker's choice, not a holder's. The written address is then
  * opened again from its own bytes, against the same Hand, and what it says is returned: the
  * screen shows that, not what was asked for.
  */
 export async function makePass(
   opened: OpenedAddress,
   terms: { keepBps: number; payee?: Address },
-  shape: AddressShape,
   site: string,
   options: LinkOptions,
 ): Promise<Made> {
@@ -359,6 +358,7 @@ export async function makePass(
   const claim = opened.end.claimBps;
   if (claim - keepBps < opened.hand.minClaimBps) throw new LinkError("invalid", "the route leaves the giver less than the Hand's minimum");
 
+  const shape = opened.seen.shape;
   const carry = carryFor(opened, shape);
   const publicPart = carry.publicPart && packAttachments(carry.publicPart);
   const passTerms = keepBps === 0 ? { payee: zeroAddress, nextClaimBps: claim } : { payee: payee!, nextClaimBps: claim - keepBps };
