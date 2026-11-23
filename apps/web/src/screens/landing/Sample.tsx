@@ -1,6 +1,7 @@
-import { useEffect, useState, type FocusEvent, type PointerEvent } from "react";
+import { useState, type FocusEvent, type PointerEvent } from "react";
 
 import { t } from "../../i18n";
+import { useTurns } from "../../lib/turns";
 import { TID } from "../../testids";
 import { DealPicture } from "../../ui";
 import { DECIMALS, EXAMPLES, detailsKey, titleKey } from "./examples";
@@ -25,7 +26,6 @@ export const STANDS_MS = 9_000;
  * pass or to answer.
  */
 export function Sample() {
-  const [at, setAt] = useState(0);
   // Whether any example has come after the first: only then does one arrive beat by beat.
   const [moved, setMoved] = useState(false);
   // Whether the reader asked for this one: a screen reader is told of that, never of a change that came by itself.
@@ -33,20 +33,12 @@ export function Sample() {
   const [paused, setPaused] = useState(false);
   const [near, setNear] = useState(false);
   const running = !paused && !near;
+  // The turn itself (one after another, held on a page nobody sees) is the app's one counter (lib/turns.ts).
+  const [at, setAt] = useTurns(EXAMPLES.length, STANDS_MS, running, () => {
+    setMoved(true);
+    setAsked(false);
+  });
   const shown = EXAMPLES[at]!;
-
-  useEffect(() => {
-    if (!running) return;
-    const timer = setInterval(() => {
-      // A page nobody sees keeps its example.
-      if (document.hidden) return;
-      setAt((now) => (now + 1) % EXAMPLES.length);
-      setMoved(true);
-      setAsked(false);
-    }, STANDS_MS);
-    return () => clearInterval(timer);
-    // `at`: after any change the new example stands its whole time.
-  }, [running, at]);
 
   const next = () => {
     setAt((at + 1) % EXAMPLES.length);

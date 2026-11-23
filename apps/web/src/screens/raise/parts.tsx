@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { amountText, cardModelOf, DOLLAR_KINDS, metaOf, type CardModel, type HandFacts, type Lang } from "@ahand/card";
 import { Card, CARD_WIDTH } from "@ahand/card/Card";
 
@@ -6,9 +6,11 @@ import { config, PREVIEWS } from "../../config";
 import type { TokenConfig } from "../../config/schema";
 import { currentTheme, subscribeTheme } from "../../design/theme";
 import { clsx } from "../../lib/clsx";
+import { useLate, useTurns } from "../../lib/turns";
 import type { Mode } from "../../store/db";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
+import { EXAMPLES, titleKey } from "../landing/examples";
 
 /**
  * Small pieces of the raise screen. `Chips` is the kit's chip row with a test id and a value on
@@ -59,6 +61,42 @@ export function Chips({ label, chips, selected, onSelect, testId }: { label: str
         );
       })}
     </div>
+  );
+}
+
+/** How long an example stands in the empty field before the next: time to read one line twice. */
+export const EXAMPLE_MS = 5_000;
+/** The beat between two examples: the old one fades out, then the new one in (components.css, `data-leaving`). */
+const EXAMPLE_FADE_MS = 180;
+
+/**
+ * The field the asker's question is typed in. While it is empty it shows an example of a question,
+ * and the examples take turns: they are the landing's own set (screens/landing/examples.ts), so
+ * the range a visitor saw there goes on here, and one more place cannot drift from it. The turn
+ * waits while the field has the focus (a hint that changes under the caret is in the way) and
+ * stops for good once something is typed.
+ */
+export function PosterField({ value, onFocus, onBlur, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { value: string }) {
+  const [focused, setFocused] = useState(false);
+  const [turn] = useTurns(EXAMPLES.length, EXAMPLE_MS, value === "" && !focused);
+  const [at, leaving] = useLate(turn, EXAMPLE_FADE_MS);
+  return (
+    <textarea
+      {...rest}
+      className="ah-compose"
+      value={value}
+      placeholder={t(titleKey(EXAMPLES[at]!))}
+      data-example={EXAMPLES[at]!.id}
+      data-leaving={leaving ? "" : undefined}
+      onFocus={(event) => {
+        setFocused(true);
+        onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        setFocused(false);
+        onBlur?.(event);
+      }}
+    />
   );
 }
 

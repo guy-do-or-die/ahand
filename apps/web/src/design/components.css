@@ -716,6 +716,16 @@
 }
 .ah-compose::placeholder {
   color: var(--ink-a55);
+  transition: color 180ms ease;
+}
+/* The example in the empty field gives way to the next one: out, then in (raise/parts.tsx, PosterField). */
+.ah-compose[data-leaving]::placeholder {
+  color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ah-compose::placeholder {
+    transition: none;
+  }
 }
 /* The poster compose surface is borderless by design (mock 03/13); the
    focus ring would box it. Its visible focus is a 2.5px ink underline and the amber caret. */

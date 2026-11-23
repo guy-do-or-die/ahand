@@ -8,7 +8,6 @@ const ru: Record<keyof typeof en, string> = {
   "raise.nav.none": "нет",
 
   "raise.what": "Кого или что ищешь?",
-  "raise.what.placeholder": "Кто посоветует тихую комнату в Тбилиси на неделю?",
   "raise.what.hint": "Первая строка — заголовок: его увидят первым.",
   "raise.what.count": "Заголовок: {n} из {max} знаков",
   "raise.what.tooLong": "Заголовок слишком длинный: {n} из {max} знаков. Перенеси остальное в подробности.",

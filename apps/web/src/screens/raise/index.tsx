@@ -32,7 +32,7 @@ import {
   type Up,
 } from "./flow";
 import { daysForDate, expiryFor, fieldDate, MAX_BEFORE_HASH, MAX_DETAILS, MAX_TITLE, passesAt, previewDayApart, weigh } from "./link";
-import { Chips, MODE_WORD, Opens, Unfurl, Visibility } from "./parts";
+import { Chips, MODE_WORD, Opens, PosterField, Unfurl, Visibility } from "./parts";
 import { Share } from "./share";
 import { Faucets, OnExplorer } from "../../shell/OnExplorer";
 
@@ -547,15 +547,13 @@ export default function RaiseScreen() {
         {/* The question is this section's heading, set as every section's is: the loud thing here is
             what the asker types. The raised hand stands on the action, not here a second time. */}
         <Section id="raise-ask" heading="h1" label={<label htmlFor="raise-what">{t("raise.what")}</label>}>
-          <textarea
+          <PosterField
             id="raise-what"
             data-testid={TID.raise.what}
-            className="ah-compose"
             rows={3}
             value={poster}
             disabled={working}
             maxLength={POSTER_STOP}
-            placeholder={t("raise.what.placeholder")}
             aria-describedby="raise-what-hint raise-what-count"
             aria-invalid={titleOver || undefined}
             onChange={(event) => setPoster(event.target.value)}

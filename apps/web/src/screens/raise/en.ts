@@ -8,7 +8,6 @@ const en = {
 
   // 1. What are you looking for?
   "raise.what": "What are you looking for?",
-  "raise.what.placeholder": "Who can recommend a quiet room in Tbilisi for a week?",
   "raise.what.hint": "The first line is the title: people see it first.",
   "raise.what.count": "Title: {n} of {max} characters",
   "raise.what.tooLong": "The title is too long: {n} of {max} characters. Move the rest to the details.",

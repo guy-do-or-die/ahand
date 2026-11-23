@@ -73,7 +73,9 @@ describe("landing: a newcomer meets the gestures before the paste box", () => {
     const drawn = source("./Sample.tsx");
     expect(drawn).toContain("export const STANDS_MS = 9_000;");
     expect(drawn).toContain("const running = !paused && !near;");
-    expect(drawn).toContain("if (document.hidden) return;");
+    // The turn is the app's one counter, which holds its place on a page nobody sees.
+    expect(drawn).toContain("useTurns(EXAMPLES.length, STANDS_MS, running,");
+    expect(source("../../lib/turns.ts")).toContain("if (document.hidden) return;");
     // Asking for less motion does not stop the change itself, so the component does not read that wish: the stylesheet does.
     expect(drawn).not.toContain("prefers-reduced-motion");
     // It draws no lot: the order is the set's own (that it reads no clock is the clock guard's to hold).

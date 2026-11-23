@@ -404,3 +404,18 @@ test("a wallet that takes approve and raise as one batch: a reload before the ba
   expect(kept).toMatchObject({ status: "up", batchId, handId: handId.toString(), txHash: wallet.batches()[0]!.hashes[1] });
   await context.close();
 });
+
+test("the empty question field shows examples in turn: the landing's own set, held while the field has the focus, going on when it is left", async ({ browser }) => {
+  const { context, page } = await fresh(browser);
+  const field = page.getByTestId("raise-what");
+  // The landing's first three examples, in the landing's order.
+  await expect(field).toHaveAttribute("placeholder", "Who knows of a sublet in Barcelona for June?");
+  await expect(field).toHaveAttribute("placeholder", "Our cat got out near Ueno Park in Tokyo", { timeout: 9_000 });
+  // A hint that changes under the caret is in the way: with the focus in the field it stays.
+  await field.focus();
+  await page.waitForTimeout(6_500);
+  await expect(field).toHaveAttribute("placeholder", "Our cat got out near Ueno Park in Tokyo");
+  await field.blur();
+  await expect(field).toHaveAttribute("placeholder", "Which bank in Berlin opens an account without a registered address?", { timeout: 9_000 });
+  await context.close();
+});
