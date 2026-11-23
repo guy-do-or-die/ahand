@@ -20,7 +20,6 @@ const en = {
   "pass.darker": "Keep the words out of the address",
   "pass.darker.hint": "The title and details go into the part of the link after #, which neither the site nor a preview sees.",
   "pass.pick": "Choose where your share lands first.",
-  "pass.pick.tick": "Tick that the 12 words are written down.",
   "pass.make": "Make my link",
   "pass.making": "Making your link here, in this tab…",
   "pass.made": "Your link is ready",

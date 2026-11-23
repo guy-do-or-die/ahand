@@ -121,7 +121,6 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
 
   const [keep, setKeep] = useState(0);
   const [landing, setLanding] = useState<Landing>();
-  const [landWaiting, setLandWaiting] = useState<"tick">();
   const [connecting, setConnecting] = useState(false);
   const [darker, setDarker] = useState(false);
   const [making, setMaking] = useState(false);
@@ -209,7 +208,7 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   const asksLand = keep > 0;
   const reshapes = opened.seen.shape !== "bare";
   // Why the swipe is off, said at the swipe: the share has no place to land yet.
-  const waitingFor = asksLand && !landing ? t(landWaiting === "tick" ? "pass.pick.tick" : "pass.pick") : undefined;
+  const waitingFor = asksLand && !landing ? t("pass.pick") : undefined;
   const fill = max > 0 ? `${(keep / max) * 100}%` : "0%";
 
   // What stands beside the sections from 1100 px and follows them on a narrower screen: the Hand
@@ -286,8 +285,8 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
         </Section>
 
         {/* 2. Where the share lands: asked only above 0%. The picker's own question is the section's
-            heading. It stays in the page while the share is back at 0%, so what was typed (or the
-            twelve words already written down) is still there when the share comes back. */}
+            heading. It stays in the page while the share is back at 0%, so what was typed is still
+            there when the share comes back. */}
         <Section id="pass-land" label={<span id="pass-land-title">{landWords.askShare}</span>} hidden={!asksLand}>
           <div data-testid={TID.pass.land} data-value={landing?.payee ?? ""}>
             <LandPicker
@@ -298,7 +297,6 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
               logIn={config.privy !== undefined}
               ctx={ctx}
               onChange={setLanding}
-              onWaiting={setLandWaiting}
             />
           </div>
         </Section>

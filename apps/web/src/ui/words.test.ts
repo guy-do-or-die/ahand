@@ -1,9 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { english, mnemonicToAccount } from "viem/accounts";
-
 import { count, day, inBothZones, money, percent, second, shortAddress, unitsText } from "./format";
-import { makeWords } from "./land";
 import { WORDS } from "./words";
 
 /** Every sentence of a language, with functions called on sample values. */
@@ -20,9 +17,9 @@ test("no banned word stands on the human layer", () => {
   const all = sentences(WORDS.en);
   expect(all.length).toBeGreaterThan(80);
   expect(all.filter((sentence) => banned.test(sentence))).toEqual([]);
-  // "wallet" has exactly one use.
-  expect(all.filter((sentence) => /wallet/i.test(sentence))).toEqual(["Connect a wallet"]);
-  expect(sentences(WORDS.ru).filter((sentence) => /кошел/i.test(sentence))).toEqual(["Подключить кошелёк"]);
+  // The kit never says "wallet": the one place that does is the way in itself (wallet/words.ts).
+  expect(all.filter((sentence) => /wallet/i.test(sentence))).toEqual([]);
+  expect(sentences(WORDS.ru).filter((sentence) => /кошел/i.test(sentence))).toEqual([]);
 });
 
 test("Russian has a sentence for every English one, and none is left in English", () => {
@@ -115,12 +112,4 @@ test("a second of the chain's clock reads in the reader's zone and in UTC", () =
   expect(inBothZones(expiry + 9 * 3600, "en", "Asia/Tbilisi")).toEqual(["21 Dec 2026, 01:00:00 GMT+4", "20 Dec 2026, 21:00:00 UTC"]);
   // A reader in UTC gets the one line.
   expect(inBothZones(expiry, "ru", "UTC")).toEqual(["20 дек. 2026 г., 12:00:00 UTC"]);
-});
-
-test("twelve words come from viem's English list and open the address shown", () => {
-  const made = makeWords();
-  expect(made.words).toHaveLength(12);
-  expect(made.words.every((word) => english.includes(word))).toBe(true);
-  expect(mnemonicToAccount(made.words.join(" ")).address).toBe(made.account.address);
-  expect(makeWords().account.address).not.toBe(made.account.address);
 });

@@ -36,6 +36,6 @@ export { ThemeToggle } from "./ThemeToggle";
 export { TxRail, type TxRailProps, type TxReached } from "./TxRail";
 
 export { amountsIn, payeeOf, readAddress, readAskerWords, readMoney, type AddressReading, type MentionedAmount, type MoneyReading, type PayeeContext, type WordsPiece, type WordsReading } from "./judge";
-export { makeWords, type FreshWords, type GiveSigning, type Landing } from "./land";
+export type { GiveSigning, Landing } from "./land";
 export { QR_MAX_VERSION, QR_MIN_PIXELS_PER_MODULE, QR_QUIET_MODULES, qrOf, qrSegments, type QrCode } from "./qr-code";
 export { lineLanded, receiptAmounts, receiptLines, type ReceiptAmounts, type ReceiptLine, type ReceiptLines } from "./receipt";

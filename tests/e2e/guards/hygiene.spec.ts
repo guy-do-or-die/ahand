@@ -1,7 +1,6 @@
 /**
- * Secret hygiene: a live link's seed, a live link's text and
- * the twelve words never reach a request, a WebSocket frame, the console or the browser's storage
- * in the clear; signatures travel only in JSON-RPC bodies to the chain.
+ * Secret hygiene: a live link's seed and a live link's text never reach a request, a WebSocket
+ * frame, the console or the browser's storage in the clear; signatures travel only in JSON-RPC bodies to the chain.
  *
  *   STAND_SLOT=2 bunx playwright test tests/e2e/guards/hygiene.spec.ts
  *
@@ -9,15 +8,15 @@
  *    console) is caught in each of its three forms.
  * 2. One whole life through the screens, three people in three browser contexts, every one of
  *    them recorded: the asker raises on /raise (dev account 1), a holder with no wallet passes it
- *    on keeping 10% for a pasted address, a helper answers with "I have none — make one" (twelve
- *    words), and the asker thanks on /thank. Then every recording and every storage is searched.
+ *    on keeping 10% for a pasted address, a helper with no wallet answers to a pasted address, and
+ *    the asker thanks on /thank. Then every recording and every storage is searched.
  * 3. Dev account 5, whose confirmations differ each time: between sending the raise and "I saved
  *    the link" the device's escrow store holds one locked record, and it holds none of the seed's
  *    three forms; after the tick the store is empty.
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { bytesToHex, createWalletClient, erc20Abi, http, type Address } from "viem";
-import { mnemonicToAccount, privateKeyToAccount } from "viem/accounts";
+import { createWalletClient, erc20Abi, http, type Address } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
 
 import { account, pickDevAccount } from "../lib/accounts";
@@ -25,7 +24,7 @@ import { answerPrompts, compose, copied, dumpDb, swipe } from "../lib/feat-raise
 import { hands, pauseBlocks, resumeBlocks, rpc } from "../lib/rpc";
 import { readStand, tokenOf } from "../lib/stand";
 import { craft, forge, quiet, secretsOf, visit } from "./lib/guard";
-import { Recorder, describeHits, linkNeedles, search, wordNeedles, type Hay, type Needle } from "./lib/record";
+import { Recorder, describeHits, linkNeedles, search, type Hay, type Needle } from "./lib/record";
 
 const stand = readStand();
 const chain = rpc(stand.rpc);
@@ -87,7 +86,7 @@ test("the search works: a seed planted in localStorage and printed to the consol
   await context.close();
 });
 
-test("raise, pass, give and thank: no seed, no live link, no twelve words anywhere; signatures only in JSON-RPC bodies", async ({ browser }) => {
+test("raise, pass, give and thank: no seed and no live link anywhere; signatures only in JSON-RPC bodies", async ({ browser }) => {
   test.setTimeout(240_000);
   const recorder = new Recorder(rpcOrigin);
 
@@ -109,27 +108,21 @@ test("raise, pass, give and thank: no seed, no live link, no twelve words anywhe
   await visit(holder.page, raised);
   await holder.page.getByTestId("hand-pass").click();
   await holder.page.getByTestId("pass-slider").fill("1000");
-  await holder.page.getByText("An address I have").click();
-  await holder.page.getByRole("textbox", { name: "The address" }).fill(account(7).address);
+  await holder.page.getByRole("button", { name: "Somewhere else" }).click();
+  await holder.page.getByRole("textbox", { name: "An address", exact: true }).fill(account(7).address);
   await holder.page.getByTestId("pass-swipe").click();
   await expect(holder.page.getByTestId("pass-read-back")).toHaveAttribute("data-bps", "1000");
   const passed = ((await holder.page.getByTestId("pass-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
   expect(passed).toContain("#");
 
-  // 3. A helper with no wallet makes an address from twelve words and answers.
+  // 3. A helper with no wallet answers to a pasted address.
   const helper = await person(browser, recorder, "helper");
   await visit(helper.page, passed);
   await helper.page.getByTestId("hand-help").click();
   await expect(helper.page.getByTestId("give-words")).toBeVisible({ timeout: 20_000 });
   await helper.page.getByTestId("give-words").fill("I run a film club myself; you can borrow ours on Friday.");
-  await helper.page.getByRole("radio", { name: "I have none — make one" }).check();
-  const list = helper.page.getByTestId("land-words").locator("li");
-  await expect(list).toHaveCount(12);
-  const words = await list.evaluateAll((items) => items.map((li) => (li.lastChild?.textContent ?? "").trim()));
-  expect(words.every((word) => /^[a-z]+$/.test(word))).toBe(true);
-  const made = mnemonicToAccount(words.join(" "));
-  const madeKey = bytesToHex(made.getHdKey().privateKey!).slice(2);
-  await helper.page.getByRole("checkbox", { name: "I wrote them down" }).check();
+  await helper.page.getByRole("button", { name: "Somewhere else" }).click();
+  await helper.page.getByRole("textbox", { name: "An address", exact: true }).fill(account(8).address);
   await helper.page.getByTestId("give-swipe").click();
   const copy = helper.page.getByTestId("give-copy");
   await expect(copy).toBeVisible({ timeout: 30_000 });
@@ -153,8 +146,6 @@ test("raise, pass, give and thank: no seed, no live link, no twelve words anywhe
   const needles: Needle[] = [
     ...linkNeedles("the raised link", raised, secretsOf(raised)),
     ...linkNeedles("the passed link", passed, secretsOf(passed)),
-    ...wordNeedles(words),
-    { label: "the made address's key", text: madeKey, caseless: true },
   ];
   // The search looked at something real: requests to the chain and the relay, and storage.
   expect(recorder.hays.filter((hay) => hay.rpc).length).toBeGreaterThan(10);

@@ -57,13 +57,13 @@ await shot("pass-0", f("unlisted").address, async (page) => {
 await shot("pass-10-land", f("dark").address, async (page) => {
   await page.getByTestId("hand-pass").click();
   await page.getByTestId("pass-slider").fill("1000");
-  await page.locator('input[value="address"]').check();
+  await page.locator("#pass-land .ah-quiet--text").click();
   await page.locator("#pass-land textarea").fill(run.core);
 }, [390]);
 await shot("pass-made", f("dark").address, async (page) => {
   await page.getByTestId("hand-pass").click();
   await page.getByTestId("pass-slider").fill("1000");
-  await page.locator('input[value="address"]').check();
+  await page.locator("#pass-land .ah-quiet--text").click();
   await page.locator("#pass-land textarea").fill("0x14dC79964da2C08b23698B3D3cc7Ca32193d9955");
   await page.getByTestId("pass-swipe").click();
   await page.getByTestId("pass-read-back").waitFor();

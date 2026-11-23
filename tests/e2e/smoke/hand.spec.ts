@@ -123,13 +123,12 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await expect(page.getByTestId("pass-swipe")).toBeDisabled();
   await expect(page.locator("#pass-swipe-note")).toHaveText("Choose where your share lands first.");
 
-  // The three ways stand in the screen's own section, in one look; the first offers to connect.
+  // Where the share lands stands in the screen's own section: the account's way, and a line under it for any other.
   const land = page.locator("#pass-land");
-  await expect(land.getByRole("radio")).toHaveCount(3);
-  await expect(land.getByRole("radio", { name: "My account" })).toBeChecked();
-  await expect(land.getByRole("button", { name: "Connect a wallet" })).toBeVisible();
-  await land.getByText("An address I have").click();
-  const field = page.getByLabel("The address");
+  await expect(land.getByRole("radio")).toHaveCount(0);
+  await expect(land.getByRole("button", { name: "Log in to get paid" })).toBeVisible();
+  await land.getByRole("button", { name: "Somewhere else" }).click();
+  const field = page.getByLabel("An address", { exact: true });
   await field.fill(run.core);
   await expect(page.locator('[data-reading="refused"][data-problem="core"]')).toBeVisible();
   await expect(page.getByText("That is the contract's own address.")).toBeVisible();

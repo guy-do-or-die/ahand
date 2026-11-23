@@ -216,13 +216,13 @@ function LandingReadout({ landing }: { landing: Landing | undefined }) {
   );
 }
 
-function LandCase({ connected, purpose = "give" }: { connected: boolean; purpose?: "give" | "share" }) {
+function LandCase({ connected, purpose = "give", logIn = false }: { connected: boolean; purpose?: "give" | "share"; logIn?: boolean }) {
   const say = SAY[useLang()];
   const [landing, setLanding] = useState<Landing>();
   const [asked, setAsked] = useState(0);
   return (
     <div className="ah-stack">
-      <LandPicker purpose={purpose} account={connected ? HOLDER_A : undefined} onConnect={() => setAsked(asked + 1)} ctx={PAYEE_CTX} onChange={setLanding} />
+      <LandPicker purpose={purpose} logIn={logIn} account={connected ? HOLDER_A : undefined} onConnect={() => setAsked(asked + 1)} ctx={PAYEE_CTX} onChange={setLanding} />
       <LandingReadout landing={landing} />
       {asked > 0 ? (
         <span className="ah-label" data-testid="land-connect-asked">
@@ -444,11 +444,11 @@ export function Kit() {
       </Section>
 
       <Section name="LandPicker">
-        <Case name="an account is connected: it is first, and chosen" id="land-connected">
+        <Case name="an account is connected: the money lands in it, and the choice is complete" id="land-connected">
           <LandCase connected />
         </Case>
-        <Case name="no account: the first choice offers to connect one, and nothing is chosen" id="land-bare">
-          <LandCase connected={false} />
+        <Case name="no account, logging in takes an email: the button logs in, and nothing is chosen" id="land-bare">
+          <LandCase connected={false} logIn />
         </Case>
         <Case name="for a share of a pass" id="land-share">
           <LandCase connected={false} purpose="share" />

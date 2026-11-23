@@ -1,6 +1,6 @@
 /**
  * Screenshots of /give for the build's own review (not a test): both languages, phone width 390 px
- * and desk width 1280 px, light and dark, the form, the twelve words, the done screen with a
+ * and desk width 1280 px, light and dark, the form, a Hand with no reward, the done screen with a
  * delivered answer and a reply, the set-up sentence and the fallback.
  *
  *   bun tests/e2e/lib/feat-give/shots.ts --slot 3 --out DIR [--no-relay-shot]
@@ -75,7 +75,7 @@ try {
     await openGive(p, fx.unlisted!.address);
     await lang(p, which);
     await p.getByTestId("give-words").fill(which === "en" ? "I know a quiet room in Vake; I can send you the owner's number tonight." : "Знаю тихую комнату в Ваке, могу сегодня прислать номер хозяйки.");
-    await p.getByRole("radio").nth(0).check();
+    await p.locator("#give-land .ah-quiet--text").click();
     await p.locator("textarea.ah-input--exact").fill("0x14dC79964da2C08b23698B3D3cc7Ca32193d9955");
     await shot(p, `give-form-${which}-390`);
     // 2. The done screen, delivered, with a reply from the asker.
@@ -89,14 +89,12 @@ try {
     await p.context().close();
   }
 
-  // 3. I have none, Russian, phone, dark.
+  // 3. A Hand with no reward, Russian, phone, dark.
   {
     const p = await page(browser, 390, "dark");
     await openGive(p, fx.noReward!.address);
     await lang(p, "ru");
-    await p.getByRole("radio").nth(1).check();
-    await p.getByTestId("land-words").waitFor();
-    await shot(p, "give-words-ru-390-dark");
+    await shot(p, "give-no-reward-ru-390-dark");
     await p.context().close();
   }
 
@@ -104,7 +102,7 @@ try {
   {
     const p = await page(browser, 390);
     await openGive(p, fx.public!.address);
-    await p.getByRole("button", { name: "Connect a wallet" }).click();
+    await p.getByRole("button", { name: "Log in to get paid" }).click();
     await p.getByTestId("dev-account-not-set-up").click();
     await p.getByTestId("give-agree").locator("[data-payee]").waitFor();
     await shot(p, "give-account-en-390");
@@ -118,8 +116,6 @@ try {
   {
     const p = await page(browser, 1280);
     await openGive(p, fx.dark!.address);
-    await p.getByRole("radio").nth(1).check();
-    await p.getByTestId("land-words").waitFor();
     await shot(p, "give-form-en-1280");
     await p.context().close();
   }
@@ -132,7 +128,7 @@ try {
         const p = await page(browser, 390);
         await openGive(p, fx.twoPasses!.address);
         await lang(p, which);
-        await p.getByRole("radio").nth(0).check();
+        await p.locator("#give-land .ah-quiet--text").click();
         await p.locator("textarea.ah-input--exact").fill("0x14dC79964da2C08b23698B3D3cc7Ca32193d9955");
         await p.getByTestId("give-swipe").click();
         await p.getByTestId("give-fallback").waitFor({ timeout: 20_000 });

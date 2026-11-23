@@ -114,11 +114,11 @@ function payeeAddress(ctx: Ctx, actor: Actor, payee: Payee): Address | null {
   return ctx.world.freshAddress(payee === "fresh-address" ? actor.key : payee.fresh);
 }
 
-/** "Where should … land?", in the screen's own section: an address pasted into "An address I have". */
+/** "Where should … land?", in the screen's own section: an address pasted under "Somewhere else". */
 async function landAt(ctx: Ctx, actor: Actor, address: Address): Promise<void> {
   const { page } = actor;
-  await press(ctx, page.getByRole("radio", { name: phrase("kit.land.address") }));
-  await type(ctx, page.getByRole("textbox", { name: phrase("kit.land.addressLabel") }), address);
+  await press(ctx, page.getByRole("button", { name: phrase("kit.land.elsewhere") }));
+  await type(ctx, page.getByRole("textbox", { name: phrase("kit.land.addressLabel"), exact: true }), address);
   await expect(page.locator('[data-reading="ok"], [data-reading="flagged"]')).toBeVisible();
 }
 
@@ -270,9 +270,8 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const choice = action.payee ?? "wallet";
       const payee = payeeAddress(ctx, actor, choice);
       if (choice === "wallet") {
-        // "Connect a wallet", or "Log in to get paid" in a build with Privy (whose window opens at once).
-        const opener = page.getByRole("button", { name: phrase("kit.land.connect") }).or(page.getByRole("button", { name: phrase("kit.land.logIn") }));
-        await press(ctx, opener.first());
+        // "Log in to get paid": the stand's own sheet of accounts, or Privy's window in a build with Privy.
+        await press(ctx, page.getByRole("button", { name: phrase("kit.land.logIn") }));
         await choose(actor);
       } else {
         await landAt(ctx, actor, payee!);

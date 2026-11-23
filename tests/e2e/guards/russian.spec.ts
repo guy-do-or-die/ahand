@@ -136,7 +136,7 @@ test("raise, open, pass on, help and thank in Russian: the design's sentences, a
   await expect(helper.getByTestId("shell-main")).toContainText("Куда придут деньги");
   await noEnglish(helper, "/give");
   await helper.getByTestId("give-words").fill("У меня есть палатка на двоих, могу привезти в пятницу.");
-  await helper.getByRole("button", { name: "Подключить кошелёк" }).click();
+  await helper.getByRole("button", { name: "Войти, чтобы получить деньги" }).click();
   await pickDevAccount(helper, 4);
   await expect(helper.getByTestId("give-swipe")).toContainText("Отправить ответ");
   await helper.getByTestId("give-swipe").click();

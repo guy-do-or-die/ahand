@@ -224,7 +224,7 @@ test.describe("keyboard only", () => {
     await expect(page.getByTestId("pass-read-back")).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
   });
 
-  test("I can help: Tab to it, write, choose 'An address I have' with the arrows, type it, swipe with Enter", async ({ page }) => {
+  test("I can help: Tab to it, write, open 'Somewhere else' with Enter, type the address, swipe with Enter", async ({ page }) => {
     await visit(page, fixtureOf(run, "unlisted").address);
     await page.locator("body").focus();
     await tabTo(page, byTestId("hand-help"), "I can help");
@@ -233,18 +233,10 @@ test.describe("keyboard only", () => {
     await expect(page.getByTestId("give-words")).toBeVisible({ timeout: 20_000 });
     await tabTo(page, byTestId("give-words"), "the words");
     await page.keyboard.type("I can lend you a room for that week.");
-    await tabTo(page, (el) => el instanceof HTMLInputElement && el.type === "radio", "the choice of where the money lands");
-    for (let i = 0; i < 4; i++) {
-      const name = await page.evaluate(() => {
-        const el = document.activeElement as HTMLInputElement;
-        return el.labels?.[0]?.textContent ?? el.getAttribute("aria-label") ?? "";
-      });
-      if (name.includes("An address I have")) break;
-      await page.keyboard.press("ArrowDown");
-    }
-    await page.keyboard.press("Space");
-    await expect(page.getByRole("radio", { name: "An address I have" })).toBeChecked();
-    await tabTo(page, (el) => el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement ? (el.getAttribute("placeholder") ?? "").startsWith("0x") : false, "the address field");
+    await tabTo(page, (el) => el instanceof HTMLButtonElement && el.textContent === "Somewhere else", "the line that opens another place for the money");
+    await page.keyboard.press("Enter");
+    // The line is gone once it is pressed: the focus is in the field that took its place.
+    await expect(page.getByLabel("An address", { exact: true })).toBeFocused();
     await page.keyboard.type(account(7).address);
     await tabTo(page, byTestId("give-swipe"), "the swipe 'Send my answer'");
     await expectRing(page, "Send my answer");

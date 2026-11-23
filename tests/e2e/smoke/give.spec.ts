@@ -12,8 +12,8 @@
  * - dev account 4 as the wallet: signer and payee are that account;
  * - the dev wallet's "not set up yet" account: the set-up sentence, an ERC-6492-wrapped answer
  *   that Core accepts with the setup and refuses bare;
- * - "I have none": twelve words, the swipe off until they are ticked as written down, and nothing
- *   of them (nor the key) in IndexedDB, localStorage or sessionStorage afterwards;
+ * - a Hand with no reward: said twice, the two ways of where the money lands with no marks to
+ *   tick, and an answer to a pasted address;
  * - back from a social login (simulated: the stand has no Privy): the answer typed before it is in
  *   the field again, for that Hand only, and the tab's session storage is empty again;
  * - the stand's relay stopped: the fallback sentence and a copyable give address; started again,
@@ -24,7 +24,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { bytesToHex, getAddress, zeroHash, type Address, type Hex } from "viem";
-import { mnemonicToAccount } from "viem/accounts";
 
 import { account, NOT_SET_UP, pickDevAccount } from "../lib/accounts";
 import { lensOn } from "../lib/lens";
@@ -130,8 +129,8 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
   await page.getByTestId("give-words").fill(words);
   await expect(page.getByTestId("give-swipe")).toBeDisabled();
 
-  await page.getByRole("radio", { name: "An address I have" }).check();
-  await page.getByLabel("The address").fill(PASTED);
+  await page.getByRole("button", { name: "Somewhere else" }).click();
+  await page.getByLabel("An address", { exact: true }).fill(PASTED);
   const card = page.getByTestId("give-agree").locator("[data-payee]");
   await expect(card).toHaveAttribute("data-payee", PASTED);
   await expect(page.getByTestId("give-agree")).toContainText("Local test network");
@@ -139,7 +138,7 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
   // lens's, not the calm view's, which has one line under the field: what the address reads as.
   await expect(page.getByTestId("give-agree")).not.toContainText(`number ${hand.handId}`);
   await expect(page.getByTestId("give-agree")).not.toContainText("Who confirms it");
-  await expect(page.locator("#give-land .ah-choice--on p")).toHaveText(["We can't check who owns an address. Read it twice."]);
+  await expect(page.locator("#give-land .ah-land p")).toHaveText(["We can't check who owns an address. Read it twice."]);
   await expect(page.getByRole("checkbox", { name: /Keep this answer's key/ })).toHaveCount(0);
   await expect(page.getByTestId("give-agree")).toContainText(/100% of the reward — \$[0-9.,]+ today/);
   // Keeping the one-time key is for those who check: the lens shows the choice.
@@ -212,7 +211,7 @@ test("dev account 4 as the wallet: it confirms and receives", async ({ page }) =
   const hand = fixtures.dark;
   await openGive(page, hand.address);
   await page.getByTestId("give-words").fill("I helped a friend with exactly this permit last spring.");
-  await page.getByRole("button", { name: "Connect a wallet" }).click();
+  await page.getByRole("button", { name: "Log in to get paid" }).click();
   await pickDevAccount(page, 4);
   const me = account(4).address;
   await expect(page.getByTestId("give-agree").locator("[data-payee]")).toHaveAttribute("data-payee", me);
@@ -230,7 +229,7 @@ test("dev account 4 as the wallet: it confirms and receives", async ({ page }) =
 test("an account not set up yet: the set-up sentence, a wrapped answer Core accepts with the setup and refuses bare", async ({ page }) => {
   const hand = fixtures.public;
   await openGive(page, hand.address);
-  await page.getByRole("button", { name: "Connect a wallet" }).click();
+  await page.getByRole("button", { name: "Log in to get paid" }).click();
   await pickDevAccount(page, NOT_SET_UP);
   const payee = (await page.getByTestId("give-agree").locator("[data-payee]").getAttribute("data-payee")) as Address;
   await page.getByTestId("give-swipe").click();
@@ -251,41 +250,35 @@ test("an account not set up yet: the set-up sentence, a wrapped answer Core acce
   expect(opened.give.core).toBe("InvalidGiverSig");
 });
 
-test("I have none: twelve words shown once, the swipe off until they are written down, nothing of them stored", async ({ page }) => {
+test("a Hand with no reward: said by the answer and by where the money would land, and answered to a pasted address", async ({ page }) => {
   const hand = fixtures.noReward;
   await openGive(page, hand.address);
   await expect(page.getByText("This hand carries no reward: a thank-you only.")).toBeVisible();
   await expect(page.getByText("There is no reward now. If the asker adds one before thanking, it lands here.")).toBeVisible();
   await page.getByTestId("give-words").fill("Count me in for Thursday, I play at that level.");
 
-  await page.getByRole("radio", { name: "I have none — make one" }).check();
-  const list = page.getByTestId("land-words").locator("li");
-  await expect(list).toHaveCount(12);
-  const words = await list.evaluateAll((items) => items.map((li) => (li.lastChild?.textContent ?? "").trim()));
-  expect(words.every((word) => /^[a-z]+$/.test(word))).toBe(true);
-  const made = mnemonicToAccount(words.join(" "));
-  const privateKey = bytesToHex(made.getHdKey().privateKey!).slice(2);
-
+  // One way stands on the page and the other is a line under it: no marks to tick, and no key is made for the money.
+  const land = page.locator("#give-land");
+  await expect(land.getByRole("radio")).toHaveCount(0);
+  await expect(land.getByRole("button", { name: "Log in to get paid" })).toBeVisible();
   await expect(page.getByTestId("give-swipe")).toBeDisabled();
-  await page.getByRole("checkbox", { name: "I wrote them down" }).check();
-  await expect(page.getByTestId("give-agree").locator("[data-payee]")).toHaveAttribute("data-payee", made.address);
+  await land.getByRole("button", { name: "Somewhere else" }).click();
+  await page.getByLabel("An address", { exact: true }).fill(PASTED);
+  await expect(page.getByTestId("give-agree").locator("[data-payee]")).toHaveAttribute("data-payee", PASTED);
+  // Back to the account and over again: nothing is chosen while the account's way is shown with no account.
+  await land.getByRole("button", { name: "To my account" }).click();
+  await expect(page.getByTestId("give-swipe")).toBeDisabled();
+  await land.getByRole("button", { name: "Somewhere else" }).click();
+  await page.getByLabel("An address", { exact: true }).fill(PASTED);
   await expect(page.getByTestId("give-swipe")).toBeEnabled();
   await page.getByTestId("give-swipe").click();
   await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
   const address = await produced(page);
-  await expect(page.getByTestId("land-words")).toHaveCount(0);
 
   const give = asker<GiveOf>(["give-of", address]);
   expectZeroDataHash(give);
-  expect(give.signer).toBe(made.address);
-  expect(give.payee).toBe(made.address);
+  expect(give.payee).toBe(PASTED);
   expect(craft<{ give: { core: string } }>(["open", address]).give.core).toBe("accepted");
-
-  const stored = (await storageText(page)).toLowerCase();
-  expect(stored.length).toBeGreaterThan(0); // the outbox wrote its entry: the search below looked at something
-  expect(stored).not.toContain(words.join(" "));
-  for (let i = 0; i + 3 <= words.length; i++) expect(stored).not.toContain(words.slice(i, i + 3).join(" "));
-  expect(stored).not.toContain(privateKey.toLowerCase());
 });
 
 test("back from a social login: the answer typed before it is in the field again, for that Hand only, and the keys are gone", async ({ page }) => {
@@ -342,8 +335,8 @@ test("with the relay stopped: the fallback sentence and a copyable give address;
   stopService(slot, "relay");
   try {
     await openGive(page, hand.address);
-    await page.getByRole("radio", { name: "An address I have" }).check();
-    await page.getByLabel("The address").fill(PASTED);
+    await page.getByRole("button", { name: "Somewhere else" }).click();
+    await page.getByLabel("An address", { exact: true }).fill(PASTED);
     await page.getByTestId("give-swipe").click();
     await expect(page.getByTestId("give-fallback")).toContainText(
       "We couldn't reach them directly. Send this back to whoever sent you the link — each person knows the one before.",
@@ -389,8 +382,8 @@ test("the answer in sections: one level-one heading bound to its field, the mone
   const land = strip.locator('[data-section="give-land"]');
   await expect(land).toHaveText(/Money lands at\s*not chosen/);
   await expect(page.locator("#give-swipe-note")).toHaveText("Choose where the money lands first.");
-  await page.getByRole("radio", { name: "An address I have" }).check();
-  await page.getByLabel("The address").fill(PASTED);
+  await page.getByRole("button", { name: "Somewhere else" }).click();
+  await page.getByLabel("An address", { exact: true }).fill(PASTED);
   await expect(land).toContainText(`${PASTED.slice(0, 6)}…${PASTED.slice(-4)}`);
   await expect(page.locator("#give-swipe-note")).toHaveText("Answering costs nothing.");
 

@@ -71,11 +71,6 @@ export function confirmWithKey(privateKey: Hex): Confirm {
   return async (typed) => ({ ok: true, signature: toCoreSignature(await privateKeyToAccount(privateKey).signTypedData(typed)) });
 }
 
-/** A local account confirms: the address made from twelve words. */
-export function confirmWithAccount(account: { signTypedData: (typed: GiveTyped) => Promise<Hex> }): Confirm {
-  return async (typed) => ({ ok: true, signature: toCoreSignature(await account.signTypedData(typed)) });
-}
-
 /** What the connected wallet answered: its signature, or why there is none. */
 export type WalletAnswer = { ok: true; signature: Hex } | { ok: false; reason: "rejected" | "no-wallet" | "wrong-network" | "failed"; message?: string };
 

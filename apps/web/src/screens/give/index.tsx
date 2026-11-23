@@ -36,7 +36,7 @@ import {
 import { Compose, ComposeText } from "../../ui/Compose";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, switchToAppChain, useTypedSigner, useWallet } from "../../wallet";
-import { answerLink, confirmWithAccount, confirmWithKey, confirmWithWallet, type AnswerOutcome, type AnswerStep, type Confirm } from "./answer";
+import { answerLink, confirmWithKey, confirmWithWallet, type AnswerOutcome, type AnswerStep, type Confirm } from "./answer";
 import { relayCount, retryNow, sendToInbox, useEntry, useMyAnswers } from "./deliver";
 import { claimAmount, claimText, deliveryState, keyFileOf, MAX_WORDS, onAppChain, shareText, signatureKind, wordsOf } from "./flow";
 import { LINK_OPTIONS, isOffline, useOpening } from "./open";
@@ -51,7 +51,7 @@ import { chainName } from "../../i18n/common/chain";
  * Hand's inbox through the outbox, or handed back to the giver to pass along the route.
  *
  * No key that can confirm a Give is ever kept: the one-time key lives in the swipe's handler and
- * the twelve words' account in the picker's memory, both gone once the answer is written.
+ * is gone once the answer is written.
  */
 
 type Phase =
@@ -179,7 +179,6 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const typed = useTypedSigner();
   const [text, setText] = useState("");
   const [landing, setLanding] = useState<Landing>();
-  const [landWaiting, setLandWaiting] = useState<"tick" | undefined>();
   const [picker, setPicker] = useState({ key: 0, initial: "", hideAccount: false });
   const [connecting, setConnecting] = useState(false);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
@@ -224,7 +223,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
         (typedData) => typed.sign(typedData as unknown as TypedDataDefinition),
         () => walletKind(clientOf(config.chain.id), account),
       );
-    } else if (landing.signing.kind === "one-time") {
+    } else {
       // Made here, used once below, dropped with this function. Its file is offered now, inside the press.
       const key = newKey();
       signer = key.address;
@@ -233,9 +232,6 @@ function Answer({ opened }: { opened: OpenedAddress }) {
         download(`ahand-answer-key-${handId}.json`, keyFileOf({ address: key.address, privateKey: key.privateKey, chainId: opened.domain.chainId, core, handId }));
         keyFile = true;
       }
-    } else {
-      signer = landing.signing.account.address;
-      confirm = confirmWithAccount(landing.signing.account);
     }
 
     setPhase({ kind: "busy", step: "confirm" });
@@ -255,7 +251,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       return;
     }
     const payee = landing.payee;
-    // The answer is written: the choice (and with it the twelve words' account) is let go.
+    // The answer is written: the choice is let go.
     setLanding(undefined);
     setPhase({ kind: "done", result: outcome, words, payee, keyFile });
     if (!inbox || relayCount() === 0) return;
@@ -345,7 +341,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
 
   const typedCount = Array.from(text).length;
   // Why the swipe is off, said at the swipe: the money has no place to land yet.
-  const waitingFor = landing ? undefined : t(landWaiting === "tick" ? "give.agree.tick" : "give.agree.pick");
+  const waitingFor = landing ? undefined : t("give.agree.pick");
 
   // What stands beside the sections from 1100 px and follows them on a narrower screen: the Hand
   // being answered, then the swipe with what it is doing above it and why it is off under it.
@@ -446,7 +442,6 @@ function Answer({ opened }: { opened: OpenedAddress }) {
             ctx={ctx}
             initialAddress={picker.initial}
             onChange={setLanding}
-            onWaiting={setLandWaiting}
           />
           {phase.kind === "no-forwarder" ? (
             <div className="ah-note flex flex-col gap-3" data-testid={TID.give.noForwarder} role="status">
@@ -528,7 +523,7 @@ function AgreeCard({
   const claimLine = noReward
     ? t("give.agree.claimNoReward", { percent: percent(opened.end.claimBps, lang) })
     : t("give.agree.claimMoney", { percent: percent(opened.end.claimBps, lang), amount: claimText(claim, decimals, lang, money) });
-  const by = landing?.signing.kind === "account" ? "give.agree.byAccount" : landing?.signing.kind === "one-time" ? "give.agree.byOneTime" : "give.agree.byWords";
+  const by = landing?.signing.kind === "account" ? "give.agree.byAccount" : "give.agree.byOneTime";
   return (
     <div className="ah-card flex flex-col gap-1 px-4 py-3" data-payee={landing?.payee} data-claim={String(opened.end.claimBps)}>
       <p className="ah-label m-0 py-2">{t("give.agree.intro")}</p>

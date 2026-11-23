@@ -77,12 +77,6 @@ describe("words: review round 1", () => {
     expect(found(ru, /./, /Рука \{n\}/)).toEqual([]);
   });
 
-  test("the give screen's third step can say that only the tick is missing", () => {
-    expect(en["give.agree.tick"]).toBeString();
-    expect(ru["give.agree.tick"]).toBeString();
-    expect(ru["give.agree.tick"]).not.toBe(ru["give.agree.pick"]);
-  });
-
   test("the unlock line reads right on a page with one hand and on the list", () => {
     expect(en["my.unlock.connect"]).not.toMatch(/these hands/);
     expect(ru["my.unlock.connect"]).not.toMatch(/эти руки/);

@@ -15,9 +15,9 @@ import {
   type OpenedAddress,
 } from "@ahand/sdk";
 import { getAddress, parseSignature, serializeCompactSignature, serializeErc6492Signature, signatureToCompactSignature, zeroAddress, zeroHash, type Address, type Hex, type PublicClient } from "viem";
-import { english, generateMnemonic, generatePrivateKey, mnemonicToAccount, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
+import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
-import { answerLink, confirmWithAccount, confirmWithKey, confirmWithWallet, type AnswerStep, type GiveTyped } from "./answer";
+import { answerLink, confirmWithKey, confirmWithWallet, type AnswerStep, type GiveTyped } from "./answer";
 import { awaitsDelivery, claimAmount, claimText, deliveryState, onAppChain, fromInbox, keyFileOf, MAX_WORDS, shareText, signatureKind, wordsOf } from "./flow";
 import { stillDelivering } from "./waiting";
 
@@ -214,24 +214,6 @@ describe("answering a live link (offline half; Core's eth_call is the smoke's)",
     expect(again.signedGive?.give.dataHash).toBe(zeroHash);
     expect(outcome.address).not.toContain(opened.seed!.slice(2));
     expect(signatureKind(outcome.signedGive.giverSig).kind).toBe("key");
-  });
-
-  test("an address from twelve words confirms for itself and receives", async () => {
-    const opened = await liveLink();
-    const account = mnemonicToAccount(generateMnemonic(english));
-    const outcome = await answerLink({
-      opened,
-      signer: account.address,
-      payee: account.address,
-      confirm: confirmWithAccount(account),
-      client: noClient,
-      forwarder: null,
-      site: SITE,
-      options: {},
-      checkOnChain: coreSaysYes,
-      blockNumber: async () => 1n,
-    });
-    expect(outcome.ok && outcome.signedGive.give.signer === account.address && outcome.signedGive.give.payee === account.address).toBe(true);
   });
 
   test("a refusal found here is Core's sentence and nothing is written", async () => {

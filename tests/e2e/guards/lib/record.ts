@@ -95,15 +95,6 @@ export function linkNeedles(name: string, address: string, forms: { hex: string;
   ];
 }
 
-/** Twelve words as needles: the phrase, and every run of three (a run is rare in any other text). */
-export function wordNeedles(words: readonly string[]): Needle[] {
-  const out: Needle[] = [{ label: "the twelve words", text: words.join(" "), caseless: true }];
-  for (let i = 0; i + 3 <= words.length; i++) out.push({ label: `words ${i + 1}–${i + 3}`, text: words.slice(i, i + 3).join(" "), caseless: true });
-  // Joined without spaces, as a careless serialiser might write an array.
-  out.push({ label: "the twelve words, quoted list", text: words.map((word) => `"${word}"`).join(","), caseless: true });
-  return out;
-}
-
 export function describeHits(hits: readonly Hit[]): string[] {
   return hits.map((hit) => `${hit.label} — in ${hit.kind}: ${hit.where}`);
 }

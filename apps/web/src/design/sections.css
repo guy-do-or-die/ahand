@@ -192,8 +192,16 @@ html:has(.ah-sided--paged) body {
   min-height: calc(100svh - var(--strip-h) - 14px - var(--go-room) - var(--peek));
   padding-bottom: 28px;
   scroll-snap-align: start;
-  /* a short section stands in the middle of its screen, not at the top of an empty one */
-  justify-content: center;
+  /* a section keeps to the top of its screen at any width: its head is then what shows at the
+     foot of the screen before it, however short the section is */
+  justify-content: flex-start;
+}
+/* The first section starts lower than the rest at the page's own top, where the header stands
+   over the strip: it is that much shorter, so the next section's head shows at the foot of the
+   first screen as it does on every other (`--first-top`: where it starts, set by ui/Sectioned.tsx). */
+.ah-sided--paged .ah-sections > .ah-section:first-child {
+  min-height: calc(100vh - var(--first-top, calc(var(--strip-h) + 14px)) - var(--go-room) - var(--peek));
+  min-height: calc(100svh - var(--first-top, calc(var(--strip-h) + 14px)) - var(--go-room) - var(--peek));
 }
 .ah-sided--paged {
   --go-room: 104px;
@@ -334,10 +342,6 @@ html:has(.ah-sided--paged) body {
     display: none;
   }
   /* the example beside the sections is always in view: it is not a page of its own there */
-  /* two columns start on one line: a section keeps to the top, level with the example beside it */
-  .ah-sided--paged .ah-section {
-    justify-content: flex-start;
-  }
   .ah-sided--paged .ah-sided__side .ah-section {
     min-height: 0;
     padding-bottom: 0;

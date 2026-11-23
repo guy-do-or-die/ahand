@@ -18,8 +18,10 @@ import { SectionStrip, type StripSection } from "./SectionStrip";
  * `sections` lists every `Section` that has an `id`, in the order they stand on the screen.
  */
 export function Sectioned({ label, testId, sections, side, children }: { label: string; testId?: string; sections: StripSection[]; side?: ReactNode; children: ReactNode }) {
+  const frame = useRef<HTMLDivElement>(null);
+  useFirstTop(frame);
   return (
-    <div className="ah-sided ah-sided--paged">
+    <div ref={frame} className="ah-sided ah-sided--paged">
       <SectionStrip label={label} sections={sections} {...(testId ? { testId } : {})} />
       <div className="ah-sections">{children}</div>
       {side ? <div className="ah-sided__side">{side}</div> : null}
@@ -79,6 +81,42 @@ export function Section({
 /** The screen's one action: within reach under the sections on a phone, at the side's foot beside them. */
 export function Go({ children }: { children: ReactNode }) {
   return <div className="ah-go">{children}</div>;
+}
+
+/**
+ * Tells the frame how far down the page its first section starts (`--first-top`, design/sections.css).
+ * At the page's own top the header stands over the strip, so the first section starts lower than
+ * the others do when they are in front: it is made that much shorter, and the next section's head
+ * shows at the screen's foot there too. The header's height is not the frame's to know (a test
+ * network adds a line above it), so it is measured.
+ */
+function useFirstTop(frame: { current: HTMLElement | null }): void {
+  useEffect(() => {
+    const element = frame.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    let last = -1;
+    const measure = () => {
+      const first = element.querySelector<HTMLElement>(".ah-sections > .ah-section:not([hidden])");
+      if (!first) return;
+      const top = Math.round(first.getBoundingClientRect().top + window.scrollY);
+      if (top === last) return;
+      last = top;
+      element.style.setProperty("--first-top", `${top}px`);
+    };
+    let pending = 0;
+    const later = () => {
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(measure);
+    };
+    // The page's own height changes with anything above the frame, and with the window.
+    const watch = new ResizeObserver(later);
+    watch.observe(document.body);
+    measure();
+    return () => {
+      cancelAnimationFrame(pending);
+      watch.disconnect();
+    };
+  }, [frame]);
 }
 
 /** Marks a box that does not show its end (`data-clipped`, design/sections.css) and lets the keyboard scroll it. */

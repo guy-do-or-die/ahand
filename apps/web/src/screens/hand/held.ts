@@ -288,8 +288,8 @@ export function holderStatements(opened: Pick<OpenedAddress, "signedShakes" | "s
   return found;
 }
 
-/** The step of the share slider, in basis points: half a percent. */
-export const KEEP_STEP = 50;
+/** The step of the share slider, in basis points: a whole percent, so the share is read as "6%", never "6.5%". */
+export const KEEP_STEP = 100;
 
 /**
  * The most a holder can keep: the claim that reached it, less the asker's minimum for the

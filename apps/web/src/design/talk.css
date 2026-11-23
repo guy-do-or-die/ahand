@@ -183,14 +183,6 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-money:focus-within {
   border-color: var(--ink);
 }
-/* Of several choices the chosen one is lifted to the card's tone and its mark is filled; a
-   hairline keeps it whole on a paper that is nearly the card's colour. */
-.ah-choice {
-  border-width: var(--bw-hair);
-}
-.ah-choice--on {
-  border-color: var(--ink-a20);
-}
 .ah-input,
 .ah-chip,
 .ah-quiet {

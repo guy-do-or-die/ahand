@@ -1681,29 +1681,36 @@ dialog.ah-sheet::backdrop {
   margin-top: 1px;
 }
 
-/* ── Where the money lands: three choices, one open at a time ── */
+/* ── Where the money lands (ui/LandPicker.tsx): one way on the page, the other a line under it ── */
+.ah-land {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* ── One of several (who can see a Hand): a plain list, the chosen one on a tone ──
+   No frame and no rule: the mark says which is chosen, and the tone under it says it once more. */
 .ah-choices {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 4px;
   margin: 0;
   border: 0;
   padding: 0;
   min-width: 0;
 }
-/* A choice is a tone; the chosen one is the only one that gets the frame */
 .ah-choice {
-  border: var(--bw-emph) solid transparent;
   border-radius: var(--r-card-sm);
-  background: var(--ink-a035);
-  background-clip: padding-box;
-  transition:
-    border-color var(--dur-hover) ease,
-    background-color var(--dur-hover) ease;
+  transition: background-color var(--dur-hover) ease;
 }
 .ah-choice--on {
-  border-color: var(--ink);
-  background: var(--card);
+  background: var(--sunken);
+}
+@media (hover: hover) {
+  .ah-choice:not(.ah-choice--on):hover {
+    background: var(--ink-a035);
+  }
 }
 .ah-choice__head {
   display: flex;
@@ -1735,38 +1742,6 @@ dialog.ah-sheet::backdrop {
   font-size: var(--fs-card-title-sm);
   font-weight: var(--fw-bold);
   line-height: 1.3;
-}
-.ah-choice__body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  border-top: var(--bw-hair) solid var(--ink-a10);
-  padding: 14px 16px 16px;
-}
-.ah-words {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.ah-words li {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  border: var(--bw-hair) solid var(--ink-a20);
-  border-radius: var(--r-chip);
-  padding: 7px 8px;
-  font-family: var(--font-meta);
-  font-size: var(--fs-mono-lg);
-  font-weight: var(--fw-medium);
-  min-width: 0;
-}
-.ah-words li span {
-  font-size: var(--fs-mono-2xs);
-  font-weight: var(--fw-regular);
-  color: var(--ink-quiet);
 }
 .ah-check {
   display: flex;
