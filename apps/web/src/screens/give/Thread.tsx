@@ -4,6 +4,7 @@ import { useState } from "react";
 import { t } from "../../i18n";
 import { TID } from "../../testids";
 import { QuietButton } from "../../ui";
+import { Compose, ComposeText } from "../../ui/Compose";
 import { relayCount, sendToInbox, useReplies, useThreadSent } from "./deliver";
 import { awaitsDelivery, MAX_WORDS, wordsOf } from "./flow";
 
@@ -73,21 +74,31 @@ export function AnswerThread(props: {
       {replies.length === 0 ? <p className="ah-label ah-label--dim m-0">{t("give.thread.empty")}</p> : null}
       {chatKey ? (
         <form
-          className="flex flex-col gap-2 sm:flex-row"
+          className="flex flex-col gap-3 sm:flex-row sm:items-end"
           onSubmit={(event) => {
             event.preventDefault();
             void answer();
           }}
         >
-          <input
-            className="ah-chatline min-h-[44px] flex-1"
-            data-testid={TID.give.replyInput}
-            aria-label={t("give.thread.reply")}
-            placeholder={t("give.thread.reply")}
-            value={draft}
-            maxLength={MAX_WORDS}
-            onChange={(event) => setDraft(event.target.value)}
-          />
+          {/* A reply is the giver's own words: typed on the page, as the answer was (ui/Compose.tsx). Enter sends it. */}
+          <div className="min-w-0 flex-1">
+            <Compose>
+              <ComposeText
+                data-testid={TID.give.replyInput}
+                aria-label={t("give.thread.reply")}
+                placeholder={t("give.thread.reply")}
+                value={draft}
+                maxLength={MAX_WORDS}
+                enterKeyHint="send"
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  void answer();
+                }}
+              />
+            </Compose>
+          </div>
           <QuietButton type="submit" compact data-testid={TID.give.replySend} disabled={sending || wordsOf(draft) === ""}>
             {t("give.thread.send")}
           </QuietButton>

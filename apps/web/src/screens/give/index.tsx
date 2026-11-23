@@ -33,6 +33,7 @@ import {
   useLens,
   useWords,
 } from "../../ui";
+import { Compose, ComposeText } from "../../ui/Compose";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, switchToAppChain, useTypedSigner, useWallet } from "../../wallet";
 import { answerLink, confirmWithAccount, confirmWithKey, confirmWithWallet, type AnswerOutcome, type AnswerStep, type Confirm } from "./answer";
@@ -393,7 +394,6 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       >
         {/* 1. The answer. Its heading is the screen's: a screen in sections has no title above them. */}
         <Section id="give-answer" heading="h1" label={<label htmlFor="give-words">{t("give.words.title")}</label>}>
-          <p className="ah-label m-0">{noReward ? t("give.words.noReward") : t("give.words.reward", { amount: claimText(claim, decimals, lang, money) })}</p>
           {askerHops.length ? (
             <p className="ah-note m-0" data-testid={TID.give.askerHop} data-value={askerHops.map((hop) => hop.position + 1).join(",")}>
               {t("give.askerHop", { passes: askerHops.map((hop) => hop.position + 1).join(", "), n: askerHops.length })}
@@ -407,20 +407,25 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               </a>
             </div>
           ) : null}
-          <textarea
-            id="give-words"
-            className="ah-input min-h-[120px] resize-y"
-            data-testid={TID.give.words}
-            value={text}
-            maxLength={MAX_WORDS}
-            rows={4}
-            placeholder={t("give.words.placeholder")}
-            aria-describedby="give-words-hint give-words-count"
-            onChange={(event) => setText(event.target.value)}
-            disabled={busy}
-          />
+          {/* The helper's own words: typed on the page with no frame, as the asker's are on /raise (ui/Compose.tsx). */}
+          <Compose>
+            <ComposeText
+              id="give-words"
+              data-testid={TID.give.words}
+              value={text}
+              maxLength={MAX_WORDS}
+              minRows={3}
+              placeholder={t("give.words.placeholder")}
+              aria-describedby="give-words-hint give-words-count"
+              onChange={(event) => setText(event.target.value)}
+              disabled={busy}
+            />
+          </Compose>
           <p className="ah-label m-0 flex flex-wrap justify-between gap-x-4 gap-y-1">
-            <span id="give-words-hint">{t("give.words.meta")}</span>
+            {/* One line under the words: what the helper stands to get, and who reads them. */}
+            <span id="give-words-hint">
+              {noReward ? t("give.words.noReward") : t("give.words.reward", { amount: claimText(claim, decimals, lang, money) })} {t("give.words.meta")}
+            </span>
             {/* The calm view counts only near the limit; the lens always counts (as on /raise). */}
             <span id="give-words-count" className="ah-meta" hidden={!lens && typedCount < MAX_WORDS * 0.8}>
               {t("give.words.count", { n: typedCount, max: MAX_WORDS })}

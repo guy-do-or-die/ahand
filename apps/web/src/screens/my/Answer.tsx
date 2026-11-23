@@ -9,6 +9,7 @@ import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { t } from "../../i18n";
 import { ChainRail, Mark, Proof, QuietButton, SwipeButton, count, minute, money, percent, railHandsOf, shortAddress, useLang, useLens, type RailHand } from "../../ui";
+import { Compose, ComposeText } from "../../ui/Compose";
 import { handPath } from "../give/Mine";
 import { useThanksOnWay, type AnswerRead, type ThankOnWay } from "./hooks";
 import { reply, threadOf, useInboxVersion } from "./inbox";
@@ -159,19 +160,23 @@ function Thread({ handKey, ref_, secret, peer }: { handKey: string; ref_: HandRe
           ))}
         </ol>
       ) : null}
-      <label className="ah-field">
-        <span className="ah-field__label">{t("my.reply.label")}</span>
-        <input
-          className="ah-chatline"
+      {/* A reply is the asker's own words: typed on the page (ui/Compose.tsx). Enter sends it. */}
+      <Compose>
+        <ComposeText
           data-testid={TID.my.replyInput}
+          aria-label={t("my.reply.label")}
+          placeholder={t("my.reply.label")}
           value={text}
           maxLength={2000}
+          enterKeyHint="send"
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter") void send();
+            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            void send();
           }}
         />
-      </label>
+      </Compose>
       <div className="flex flex-wrap items-center gap-3">
         <QuietButton compact data-testid={TID.my.replySend} disabled={state.status === "sending" || text.trim() === ""} onClick={() => void send()}>
           {t("my.reply.send")}

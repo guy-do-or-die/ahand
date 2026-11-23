@@ -10,6 +10,7 @@ import { useLate, useTurns } from "../../lib/turns";
 import type { Mode } from "../../store/db";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
+import { Compose, ComposeText } from "../../ui/Compose";
 import { EXAMPLES, titleKey } from "../landing/examples";
 
 /**
@@ -80,7 +81,7 @@ const EXAMPLE_FADE_MS = 180;
  * - text of several lines pasted or typed into the title is parted the same way: its first line
  *   stays, the rest goes to the head of the details.
  *
- * Both parts grow with what is in them (design/components.css, `.ah-grow`), so nothing typed is
+ * Both parts grow with what is in them (ui/Compose.tsx), so nothing typed is
  * ever out of sight. While the title is empty it shows an example of a question, and the examples
  * take turns: they are the landing's own set (screens/landing/examples.ts), so the range a visitor
  * saw there goes on here and one more place cannot drift from it. The turn waits while the title
@@ -145,25 +146,14 @@ export function Poster({
   };
 
   return (
-    <div className="ah-post" data-over={titleOver || detailsOver || undefined}>
-      <div className="ah-grow">
-        {title === "" ? (
-          EXAMPLES.map((example) => (
-            <span key={example.id} className="ah-compose ah-grow__ghost" aria-hidden="true">
-              {t(titleKey(example))}
-            </span>
-          ))
-        ) : (
-          <span className="ah-compose ah-grow__ghost" aria-hidden="true">
-            {`${title} `}
-          </span>
-        )}
-        <textarea
+    <Compose over={titleOver || detailsOver}>
+      <ComposeText
+        face="title"
+        // The empty title has room for every example, so a change of example moves nothing.
+        room={EXAMPLES.map((example) => t(titleKey(example)))}
           ref={head}
           id="raise-what"
           data-testid={TID.raise.what}
-          className="ah-compose"
-          rows={1}
           value={title}
           disabled={disabled}
           maxLength={titleMax}
@@ -196,17 +186,10 @@ export function Poster({
             part(field.value.slice(0, field.selectionStart) + pasted + field.value.slice(field.selectionEnd));
           }}
         />
-      </div>
-      <div className="ah-grow">
-        <span className="ah-compose ah-compose--body ah-grow__ghost" aria-hidden="true">
-          {`${details || t("raise.details.placeholder")} `}
-        </span>
-        <textarea
+      <ComposeText
           ref={body}
           id="raise-details"
           data-testid={TID.raise.details}
-          className="ah-compose ah-compose--body"
-          rows={1}
           value={details}
           disabled={disabled}
           maxLength={detailsMax}
@@ -224,8 +207,7 @@ export function Poster({
             }
           }}
         />
-      </div>
-    </div>
+    </Compose>
   );
 }
 

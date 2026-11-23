@@ -24,8 +24,8 @@ const en = {
   "give.words.title": "How can you help?",
   "give.words.reward": "If they thank you, you get at least {amount}.",
   "give.words.noReward": "This hand carries no reward: a thank-you only.",
-  "give.words.placeholder": "For example: I know a flat like that and the owner. I can introduce you this week.",
-  "give.words.meta": "Only the asker sees your words. They are never made public.",
+  "give.words.placeholder": "For example: who you know, what you can do, and when.",
+  "give.words.meta": "Only the asker sees your words.",
   "give.words.count": "{n} of {max} characters",
   "give.land.noReward": "There is no reward now. If the asker adds one before thanking, it lands here.",
 
