@@ -154,7 +154,7 @@ test("relay off: the helper sees the fallback sentence, and the asker thanks fro
   await helper.page.getByTestId("give-words").fill("I renewed exactly this permit in March; one call and I'll walk you through it.");
   await helper.page.getByRole("button", { name: "Log in to get paid" }).click();
   await pickDevAccount(helper.page, 4);
-  await expect(helper.page.getByTestId("give-agree").locator("[data-payee]")).toHaveAttribute("data-payee", HELPER.address);
+  await expect(helper.page.getByTestId("give-land-choice")).toHaveAttribute("data-value", HELPER.address);
   await helper.page.getByTestId("give-swipe").click();
   await expect(helper.page.getByTestId("give-fallback")).toContainText(
     "We couldn't reach them directly. Send this back to whoever sent you the link — each person knows the one before.",

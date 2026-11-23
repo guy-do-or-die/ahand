@@ -131,20 +131,24 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
 
   await page.getByRole("button", { name: "Somewhere else" }).click();
   await page.getByLabel("An address", { exact: true }).fill(PASTED);
-  const card = page.getByTestId("give-agree").locator("[data-payee]");
-  await expect(card).toHaveAttribute("data-payee", PASTED);
-  await expect(page.getByTestId("give-agree")).toContainText("Local test network");
-  // The contract and the hand's number are exact data, and who confirms is a matter of keys: the
-  // lens's, not the calm view's, which has one line under the field: what the address reads as.
-  await expect(page.getByTestId("give-agree")).not.toContainText(`number ${hand.handId}`);
-  await expect(page.getByTestId("give-agree")).not.toContainText("Who confirms it");
+  await expect(page.getByTestId("give-land-choice")).toHaveAttribute("data-value", PASTED);
+  // What the answer says field by field (the network, the claim, the contract, the hand's number,
+  // who confirms) is exact data: the lens's. The calm view has no such section, and one line
+  // under the field: what the address reads as.
+  await expect(page.getByTestId("give-agree")).toHaveCount(0);
+  await expect(page.getByTestId("give-nav").locator('[data-section="give-agree"]')).toHaveCount(0);
   await expect(page.locator("#give-land .ah-land p")).toHaveText(["We can't check who owns an address. Read it twice."]);
   await expect(page.getByRole("checkbox", { name: /Keep this answer's key/ })).toHaveCount(0);
-  await expect(page.getByTestId("give-agree")).toContainText(/100% of the reward — \$[0-9.,]+ today/);
-  // Keeping the one-time key is for those who check: the lens shows the choice.
+  // Keeping the one-time key is for those who check: the lens shows the choice, and the card.
   await lensOn(page);
   await page.getByRole("checkbox", { name: /Keep this answer's key/ }).check();
-  await expect(page.getByTestId("give-agree")).toContainText("Who confirms it");
+  const card = page.getByTestId("give-agree");
+  await expect(card.locator("[data-payee]")).toHaveAttribute("data-payee", PASTED);
+  await expect(card).toContainText("Local test network");
+  await expect(card).toContainText(/100% of the reward — \$[0-9.,]+ today/);
+  await expect(card).toContainText(`number ${hand.handId}`);
+  await expect(card).toContainText("Who confirms it");
+  await expect(page.getByTestId("give-nav").locator('[data-section="give-agree"]')).toHaveCount(1);
 
   const download = page.waitForEvent("download");
   await page.getByTestId("give-swipe").click();
@@ -214,7 +218,7 @@ test("dev account 4 as the wallet: it confirms and receives", async ({ page }) =
   await page.getByRole("button", { name: "Log in to get paid" }).click();
   await pickDevAccount(page, 4);
   const me = account(4).address;
-  await expect(page.getByTestId("give-agree").locator("[data-payee]")).toHaveAttribute("data-payee", me);
+  await expect(page.getByTestId("give-land-choice")).toHaveAttribute("data-value", me);
   await page.getByTestId("give-swipe").click();
   await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
   const address = await produced(page);
@@ -231,7 +235,9 @@ test("an account not set up yet: the set-up sentence, a wrapped answer Core acce
   await openGive(page, hand.address);
   await page.getByRole("button", { name: "Log in to get paid" }).click();
   await pickDevAccount(page, NOT_SET_UP);
-  const payee = (await page.getByTestId("give-agree").locator("[data-payee]").getAttribute("data-payee")) as Address;
+  // The attribute is empty until the account is chosen: wait for it before reading.
+  await expect(page.getByTestId("give-land-choice")).not.toHaveAttribute("data-value", "");
+  const payee = (await page.getByTestId("give-land-choice").getAttribute("data-value")) as Address;
   await page.getByTestId("give-swipe").click();
   await expect(page.getByTestId("give-setup-band")).toHaveText(
     "Your account isn't set up on this network yet. That's fine: it gets set up when the asker thanks you.",
@@ -264,7 +270,7 @@ test("a Hand with no reward: said by the answer and by where the money would lan
   await expect(page.getByTestId("give-swipe")).toBeDisabled();
   await land.getByRole("button", { name: "Somewhere else" }).click();
   await page.getByLabel("An address", { exact: true }).fill(PASTED);
-  await expect(page.getByTestId("give-agree").locator("[data-payee]")).toHaveAttribute("data-payee", PASTED);
+  await expect(page.getByTestId("give-land-choice")).toHaveAttribute("data-value", PASTED);
   // Back to the account and over again: nothing is chosen while the account's way is shown with no account.
   await land.getByRole("button", { name: "To my account" }).click();
   await expect(page.getByTestId("give-swipe")).toBeDisabled();
@@ -388,30 +394,29 @@ test("the answer in sections: one level-one heading bound to its field, the mone
   await expect(page.locator("#give-swipe-note")).toHaveText("Answering costs nothing.");
 
   // Pressing an item moves there and gives it the focus, and writes nothing to the address.
-  const agree = strip.locator('[data-section="give-agree"]');
-  await agree.click();
-  await expect(page.locator("#give-agree")).toBeFocused();
-  await expect(agree).toHaveAttribute("aria-current", "true");
+  await land.click();
+  await expect(page.locator("#give-land")).toBeFocused();
+  await expect(land).toHaveAttribute("aria-current", "true");
   expect(new URL(page.url()).hash).toBe("");
 
   // On a phone the Hand follows the sections and the strip leads to it.
   const hand = strip.locator('[data-section="give-hand"]');
   await expect(hand).toBeVisible();
-  const narrow = await page.evaluate(() => [document.getElementById("give-agree")!.getBoundingClientRect().left, document.getElementById("give-hand")!.getBoundingClientRect().left]);
+  const narrow = await page.evaluate(() => [document.getElementById("give-land")!.getBoundingClientRect().left, document.getElementById("give-hand")!.getBoundingClientRect().left]);
   expect(narrow[1]).toBe(narrow[0]);
 
   // From 1100 px it stands beside them and the strip has no item for it. With the last section
   // at the window's top, a short one in a short window, the side still stands whole under the strip.
   await page.setViewportSize({ width: 1280, height: 620 });
   await expect(hand).toBeHidden();
-  await agree.click();
-  await expect(page.locator("#give-agree")).toBeFocused();
-  await expect.poll(() => page.evaluate(() => Math.round(document.getElementById("give-agree")!.getBoundingClientRect().top))).toBeLessThan(90);
+  await land.click();
+  await expect(page.locator("#give-land")).toBeFocused();
+  await expect.poll(() => page.evaluate(() => Math.round(document.getElementById("give-land")!.getBoundingClientRect().top))).toBeLessThan(90);
   const wide = await page.evaluate(() => {
     const box = (id: string) => document.getElementById(id)!.getBoundingClientRect();
     const strip = document.querySelector('[data-testid="give-nav"]')!.getBoundingClientRect();
-    return { agreeRight: box("give-agree").right, handLeft: box("give-hand").left, handTop: box("give-hand").top, stripBottom: strip.bottom };
+    return { landRight: box("give-land").right, handLeft: box("give-hand").left, handTop: box("give-hand").top, stripBottom: strip.bottom };
   });
-  expect(wide.handLeft).toBeGreaterThan(wide.agreeRight);
+  expect(wide.handLeft).toBeGreaterThan(wide.landRight);
   expect(wide.handTop).toBeGreaterThanOrEqual(wide.stripBottom);
 });

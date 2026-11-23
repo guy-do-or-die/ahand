@@ -276,7 +276,8 @@ export const TID = {
   give: {
     nav: "give-nav", // the strip of sections; each item carries data-section
     words: "give-words",
-    agree: "give-agree",
+    land: "give-land-choice", // data-value: the address the money lands at, empty until one is chosen
+    agree: "give-agree", // the card of what the answer says, shown with the lens on
     swipe: "give-swipe",
     setupBand: "give-setup-band",
     noForwarder: "give-no-forwarder",

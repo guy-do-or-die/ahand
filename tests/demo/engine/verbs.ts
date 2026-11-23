@@ -278,7 +278,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       }
       if (payee) {
         await world.remember("usd", payee);
-        await expect(page.getByTestId(TID.give.agree).locator("[data-payee]")).toHaveAttribute("data-payee", payee);
+        await expect(page.getByTestId(TID.give.land)).toHaveAttribute("data-value", payee);
       }
       await ctx.form();
       await press(ctx, page.getByTestId(TID.give.swipe));

@@ -375,15 +375,16 @@ function Answer({ opened }: { opened: OpenedAddress }) {
 
   return (
     <SectionedScreen name="give">
-      {/* The screen in sections (ui/Sectioned.tsx): the answer, where the money lands, what the
-          answer says; the Hand being answered and the one action stand beside them from 1100 px. */}
+      {/* The screen in sections (ui/Sectioned.tsx): the answer and where the money lands, and with
+          the lens on what the answer says field by field; the Hand being answered and the one
+          action stand beside them from 1100 px. */}
       <Sectioned
         label={t("give.nav.label")}
         testId={TID.give.nav}
         sections={[
           { id: "give-answer", label: t("give.nav.words") },
           { id: "give-land", label: t("give.nav.land"), value: landing ? shortAddress(landing.payee) : t("give.nav.land.none") },
-          { id: "give-agree", label: t("give.nav.agree") },
+          ...(lens ? [{ id: "give-agree", label: t("give.nav.agree") }] : []),
           { id: "give-hand", label: t("give.nav.hand"), beside: true },
         ]}
         side={side}
@@ -432,17 +433,19 @@ function Answer({ opened }: { opened: OpenedAddress }) {
         {/* 2. Where the money lands. The picker's own question is the section's heading. */}
         <Section id="give-land" label={<span id="give-land-title">{landWords.askGive}</span>}>
           {noReward ? <p className="ah-note m-0">{t("give.land.noReward")}</p> : null}
-          <LandPicker
-            key={picker.key}
-            purpose="give"
-            labelledBy="give-land-title"
-            {...(account ? { account } : {})}
-            onConnect={() => setConnecting(true)}
-            logIn={config.privy !== undefined}
-            ctx={ctx}
-            initialAddress={picker.initial}
-            onChange={setLanding}
-          />
+          <div data-testid={TID.give.land} data-value={landing?.payee ?? ""}>
+            <LandPicker
+              key={picker.key}
+              purpose="give"
+              labelledBy="give-land-title"
+              {...(account ? { account } : {})}
+              onConnect={() => setConnecting(true)}
+              logIn={config.privy !== undefined}
+              ctx={ctx}
+              initialAddress={picker.initial}
+              onChange={setLanding}
+            />
+          </div>
           {phase.kind === "no-forwarder" ? (
             <div className="ah-note flex flex-col gap-3" data-testid={TID.give.noForwarder} role="status">
               <p className="m-0">{t("give.noForwarder")}</p>
@@ -460,12 +463,16 @@ function Answer({ opened }: { opened: OpenedAddress }) {
           ) : null}
         </Section>
 
-        {/* 3. What the answer says, as far as it is chosen. */}
-        <Section id="give-agree" label={t("give.agree.title")}>
-          <div data-testid={TID.give.agree}>
-            <AgreeCard opened={opened} landing={landing} waitingFor={waitingFor} claim={claim} decimals={decimals} noReward={noReward} lang={lang} email={wallet.email === true} />
-          </div>
-        </Section>
+        {/* 3. What the answer says, field by field: exact data, so the lens's. The calm view has
+            said the two things a person agrees to already: what they stand to get, under their
+            words, and where it lands, in the section above. */}
+        {lens ? (
+          <Section id="give-agree" label={t("give.agree.title")}>
+            <div data-testid={TID.give.agree}>
+              <AgreeCard opened={opened} landing={landing} waitingFor={waitingFor} claim={claim} decimals={decimals} noReward={noReward} lang={lang} />
+            </div>
+          </Section>
+        ) : null}
       </Sectioned>
 
       {connecting ? <ConnectSheet onClose={() => setConnecting(false)} /> : null}
@@ -490,7 +497,6 @@ function AgreeCard({
   decimals,
   noReward,
   lang,
-  email,
 }: {
   opened: OpenedAddress;
   /** Where the money lands and who confirms, once chosen. */
@@ -501,25 +507,8 @@ function AgreeCard({
   decimals: number;
   noReward: boolean;
   lang: "en" | "ru";
-  /** The connected account is a wallet Privy keeps (email, social, passkey), which shows no window of its own with the lens off. */
-  email: boolean;
 }) {
   const core = opened.domain.verifyingContract;
-  // An email account confirms right here with no window of its own in the calm view (Privy's
-  // window shows only with the lens on), so the fields it confirms (the contract and the hand's
-  // number) stand on this card in both views; any other account shows them on its own screen, and
-  // here they are the lens's.
-  const signedHere = email && landing?.signing.kind === "account";
-  const signed = (
-    <>
-      <Row label={t("give.agree.contract")}>
-        <span className="ah-meta ah-meta--exact" title={core}>
-          {shortAddress(core)}
-        </span>
-      </Row>
-      <Row label={t("give.agree.hand")}>{t("give.agree.handNumber", { n: opened.hand.handId.toString() })}</Row>
-    </>
-  );
   const claimLine = noReward
     ? t("give.agree.claimNoReward", { percent: percent(opened.end.claimBps, lang) })
     : t("give.agree.claimMoney", { percent: percent(opened.end.claimBps, lang), amount: claimText(claim, decimals, lang, money) });
@@ -529,20 +518,17 @@ function AgreeCard({
       <p className="ah-label m-0 py-2">{t("give.agree.intro")}</p>
       <dl className="m-0">
         <Row label={t("give.agree.network")}>
-          {chainName(config.chain)}{" "}
-          <Proof>
-            <span className="ah-meta ah-meta--exact">· {opened.domain.chainId}</span>
-          </Proof>
+          {chainName(config.chain)} <span className="ah-meta ah-meta--exact">· {opened.domain.chainId}</span>
         </Row>
-        {signedHere ? signed : <Proof>{signed}</Proof>}
+        <Row label={t("give.agree.contract")}>
+          <span className="ah-meta ah-meta--exact" title={core}>
+            {shortAddress(core)}
+          </span>
+        </Row>
+        <Row label={t("give.agree.hand")}>{t("give.agree.handNumber", { n: opened.hand.handId.toString() })}</Row>
         <Row label={t("give.agree.claim")}>{claimLine}</Row>
         <Row label={t("give.agree.lands")}>{landing ? <Identity address={landing.payee} full /> : <span className="ah-label ah-label--dim font-normal">{waitingFor}</span>}</Row>
-        {/* How the answer is confirmed is a matter of keys: the lens's. */}
-        {landing ? (
-          <Proof>
-            <Row label={t("give.agree.confirms")}>{t(by)}</Row>
-          </Proof>
-        ) : null}
+        {landing ? <Row label={t("give.agree.confirms")}>{t(by)}</Row> : null}
       </dl>
       {landing?.flagged ? <p className="ah-note m-0 mb-2">{t(`give.agree.flagged.${landing.flagged}`)}</p> : null}
     </div>

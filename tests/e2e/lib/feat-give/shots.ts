@@ -104,7 +104,7 @@ try {
     await openGive(p, fx.public!.address);
     await p.getByRole("button", { name: "Log in to get paid" }).click();
     await p.getByTestId("dev-account-not-set-up").click();
-    await p.getByTestId("give-agree").locator("[data-payee]").waitFor();
+    await p.locator('[data-testid="give-land-choice"]:not([data-value=""])').waitFor();
     await shot(p, "give-account-en-390");
     await p.getByTestId("give-swipe").click();
     await p.getByTestId("give-setup-band").waitFor({ timeout: 20_000 });
