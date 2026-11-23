@@ -12,12 +12,18 @@ const ru: Record<keyof typeof en, string> = {
   "give.again.go": "Посмотреть мой ответ",
   "give.closed": "На эту руку уже нельзя ответить.",
 
-  "give.step.words": "1 · Чем поможешь",
-  "give.step.land": "2 · Куда придут деньги",
-  "give.step.agree": "3 · Прежде чем согласиться",
+  "give.nav.label": "Разделы этого экрана",
+  "give.nav.words": "Ответ",
+  "give.nav.land": "Деньги придут",
+  "give.nav.land.none": "не выбрано",
+  "give.nav.agree": "Проверка",
+  "give.nav.hand": "Рука",
+  "give.hand.label": "Рука, на которую отвечаешь",
+  "give.agree.title": "Прежде чем согласиться",
 
-  "give.words.ask": "Напиши, чем поможешь. Если поблагодарят — тебе минимум {amount}.",
-  "give.words.askNoReward": "Напиши, чем поможешь. У этой руки нет награды: только спасибо.",
+  "give.words.title": "Чем поможешь?",
+  "give.words.reward": "Если поблагодарят, тебе минимум {amount}.",
+  "give.words.noReward": "У этой руки нет награды: только спасибо.",
   "give.words.placeholder": "Например: знаю такую квартиру и хозяйку, могу познакомить на этой неделе.",
   "give.words.meta": "Их увидит только автор: в открытую запись они не попадут.",
   "give.words.count": "{n} из {max} знаков",
@@ -44,6 +50,7 @@ const ru: Record<keyof typeof en, string> = {
 
   "give.swipe": "Отправить ответ",
   "give.swipe.busy": "Проверяем…",
+  "give.swipe.note": "Ответ ничего не стоит.",
 
   "give.check.confirm": "Подтверждаем твой ответ",
   "give.check.here": "Проверяем здесь, в порядке Core",

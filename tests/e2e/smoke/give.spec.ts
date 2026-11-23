@@ -254,7 +254,7 @@ test("an account not set up yet: the set-up sentence, a wrapped answer Core acce
 test("I have none: twelve words shown once, the swipe off until they are written down, nothing of them stored", async ({ page }) => {
   const hand = fixtures.noReward;
   await openGive(page, hand.address);
-  await expect(page.getByText("Say what you can do. This hand carries no reward: a thank-you only.")).toBeVisible();
+  await expect(page.getByText("This hand carries no reward: a thank-you only.")).toBeVisible();
   await expect(page.getByText("There is no reward now. If the asker adds one before thanking, it lands here.")).toBeVisible();
   await page.getByTestId("give-words").fill("Count me in for Thursday, I play at that level.");
 
@@ -315,7 +315,9 @@ test("back from a social login: the answer typed before it is in the field again
   await leave(hand.handId);
   await page.goto(returning);
   await expect(page.getByTestId("give-words")).toHaveValue(words, { timeout: 20_000 });
-  await expect(page.getByText(`${Array.from(words).length} of 1000`)).toBeVisible();
+  // The count follows the text; in the calm view it shows only near the limit, as on /raise.
+  await expect(page.locator("#give-words-count")).toHaveText(`${Array.from(words).length} of 1000 characters`);
+  await expect(page.locator("#give-words-count")).toBeHidden();
   expect(await left()).toEqual([null, null]);
 
   // A draft written for another Hand: the link comes back, the field stays empty.
@@ -368,4 +370,55 @@ test("with the relay stopped: the fallback sentence and a copyable give address;
       // already running
     }
   }
+});
+
+test("the answer in sections: one level-one heading bound to its field, the money's question asked once, the strip says where the money lands and moves, and the Hand stands beside on a wide screen", async ({ page }) => {
+  await openGive(page, fixtures.twoPasses.address);
+
+  // The page's question is its heading, and still the field's label.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("How can you help?");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expect(page.getByLabel("How can you help?")).toHaveAttribute("data-testid", "give-words");
+
+  // Where the money lands is asked once: the section's heading names the choices.
+  await expect(page.getByText("Where should the money land?")).toHaveCount(1);
+  await expect(page.getByRole("group", { name: "Where should the money land?" })).toBeVisible();
+
+  // The strip says what is chosen, from any place on the screen.
+  const strip = page.getByTestId("give-nav");
+  const land = strip.locator('[data-section="give-land"]');
+  await expect(land).toHaveText(/Money lands at\s*not chosen/);
+  await expect(page.locator("#give-swipe-note")).toHaveText("Choose where the money lands first.");
+  await page.getByRole("radio", { name: "An address I have" }).check();
+  await page.getByLabel("The address").fill(PASTED);
+  await expect(land).toContainText(`${PASTED.slice(0, 6)}…${PASTED.slice(-4)}`);
+  await expect(page.locator("#give-swipe-note")).toHaveText("Answering costs nothing.");
+
+  // Pressing an item moves there and gives it the focus, and writes nothing to the address.
+  const agree = strip.locator('[data-section="give-agree"]');
+  await agree.click();
+  await expect(page.locator("#give-agree")).toBeFocused();
+  await expect(agree).toHaveAttribute("aria-current", "true");
+  expect(new URL(page.url()).hash).toBe("");
+
+  // On a phone the Hand follows the sections and the strip leads to it.
+  const hand = strip.locator('[data-section="give-hand"]');
+  await expect(hand).toBeVisible();
+  const narrow = await page.evaluate(() => [document.getElementById("give-agree")!.getBoundingClientRect().left, document.getElementById("give-hand")!.getBoundingClientRect().left]);
+  expect(narrow[1]).toBe(narrow[0]);
+
+  // From 1100 px it stands beside them and the strip has no item for it. With the last section
+  // at the window's top, a short one in a short window, the side still stands whole under the strip.
+  await page.setViewportSize({ width: 1280, height: 620 });
+  await expect(hand).toBeHidden();
+  await agree.click();
+  await expect(page.locator("#give-agree")).toBeFocused();
+  await expect.poll(() => page.evaluate(() => Math.round(document.getElementById("give-agree")!.getBoundingClientRect().top))).toBeLessThan(90);
+  const wide = await page.evaluate(() => {
+    const box = (id: string) => document.getElementById(id)!.getBoundingClientRect();
+    const strip = document.querySelector('[data-testid="give-nav"]')!.getBoundingClientRect();
+    return { agreeRight: box("give-agree").right, handLeft: box("give-hand").left, handTop: box("give-hand").top, stripBottom: strip.bottom };
+  });
+  expect(wide.handLeft).toBeGreaterThan(wide.agreeRight);
+  expect(wide.handTop).toBeGreaterThanOrEqual(wide.stripBottom);
 });

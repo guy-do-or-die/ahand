@@ -274,6 +274,7 @@ export const TID = {
 
   /** Give `/give`. */
   give: {
+    nav: "give-nav", // the strip of sections; each item carries data-section
     words: "give-words",
     agree: "give-agree",
     swipe: "give-swipe",

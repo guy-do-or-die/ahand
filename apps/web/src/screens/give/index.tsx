@@ -30,7 +30,10 @@ import {
   type DealDescription,
   type Landing,
   railHandsOf,
+  useLens,
+  useWords,
 } from "../../ui";
+import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, switchToAppChain, useTypedSigner, useWallet } from "../../wallet";
 import { answerLink, confirmWithAccount, confirmWithKey, confirmWithWallet, type AnswerOutcome, type AnswerStep, type Confirm } from "./answer";
 import { relayCount, retryNow, sendToInbox, useEntry, useMyAnswers } from "./deliver";
@@ -68,15 +71,6 @@ function Frame({ children }: { children: ReactNode }) {
 
 function Title() {
   return <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("give.title")}</h1>;
-}
-
-function Step({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
-  return (
-    <section className="flex flex-col gap-4 border-t-[length:var(--bw-hair)] border-[var(--ink-a12)] pt-4" data-testid={testId}>
-      <h2 className="ah-meta ah-meta--ink m-0">{title}</h2>
-      {children}
-    </section>
-  );
 }
 
 export default function GiveScreen() {
@@ -161,6 +155,8 @@ function download(name: string, text: string): void {
 
 function Answer({ opened }: { opened: OpenedAddress }) {
   const lang = useLang();
+  const lens = useLens();
+  const landWords = useWords().land;
   const now = useNow();
   const { offline } = useChainStatus();
   const core = opened.domain.verifyingContract;
@@ -346,87 +342,18 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   // before the helper answers, as on the Hand view's rail.
   const askerHops = raiserHops(opened.hand.raiser, opened.signedShakes);
 
-  return (
-    <Frame>
-      <Title />
-      {dealCard}
-      {askerHops.length ? (
-        <p className="ah-note m-0" data-testid={TID.give.askerHop} data-value={askerHops.map((hop) => hop.position + 1).join(",")}>
-          {t("give.askerHop", { passes: askerHops.map((hop) => hop.position + 1).join(", "), n: askerHops.length })}
-        </p>
-      ) : null}
+  const typedCount = Array.from(text).length;
+  // Why the swipe is off, said at the swipe: the money has no place to land yet.
+  const waitingFor = landing ? undefined : t(landWaiting === "tick" ? "give.agree.tick" : "give.agree.pick");
 
-      {answeredBefore ? (
-        <div className="ah-note flex flex-col gap-2" role="status" data-value="answered-before">
-          <p className="m-0">{t("give.again")}</p>
-          <a href="/my" className="ah-quiet ah-quiet--compact self-start">
-            {t("give.again.go")}
-          </a>
-        </div>
-      ) : null}
-
-      <Step title={t("give.step.words")}>
-        <label className="ah-field">
-          <span className="ah-field__label">{noReward ? t("give.words.askNoReward") : t("give.words.ask", { amount: claimText(claim, decimals, lang, money) })}</span>
-          <textarea
-            className="ah-input min-h-[120px] resize-y"
-            data-testid={TID.give.words}
-            value={text}
-            maxLength={MAX_WORDS}
-            rows={4}
-            placeholder={t("give.words.placeholder")}
-            onChange={(event) => setText(event.target.value)}
-            disabled={busy}
-          />
-        </label>
-        <p className="ah-label m-0 flex flex-wrap justify-between gap-2">
-          <span>{t("give.words.meta")}</span>
-          <span className="ah-meta">{t("give.words.count", { n: Array.from(text).length, max: MAX_WORDS })}</span>
-        </p>
-      </Step>
-
-      <Step title={t("give.step.land")}>
-        {noReward ? <p className="ah-note m-0">{t("give.land.noReward")}</p> : null}
-        <LandPicker
-          key={picker.key}
-          purpose="give"
-          {...(account ? { account } : {})}
-          onConnect={() => setConnecting(true)}
-          logIn={config.privy !== undefined}
-          ctx={ctx}
-          initialAddress={picker.initial}
-          onChange={setLanding}
-          onWaiting={setLandWaiting}
-        />
-        {phase.kind === "no-forwarder" ? (
-          <div className="ah-note flex flex-col gap-3" data-testid={TID.give.noForwarder} role="status">
-            <p className="m-0">{t("give.noForwarder")}</p>
-            <QuietButton
-              compact
-              className="self-start"
-              onClick={() => {
-                setPicker((before) => ({ key: before.key + 1, initial: wallet.address ?? "", hideAccount: true }));
-                setPhase({ kind: "idle" });
-              }}
-            >
-              {t("give.noForwarder.go")}
-            </QuietButton>
-          </div>
-        ) : null}
-      </Step>
-
-      <Step title={t("give.step.agree")} testId={TID.give.agree}>
-        {landing ? (
-          <AgreeCard opened={opened} landing={landing} claim={claim} decimals={decimals} noReward={noReward} lang={lang} email={wallet.email === true} />
-        ) : (
-          <p className="ah-label ah-label--dim m-0">{t(landWaiting === "tick" ? "give.agree.tick" : "give.agree.pick")}</p>
-        )}
-      </Step>
-
-      <div className="flex flex-col gap-4 pt-6">
-        <SwipeButton gesture="cheer" variant="amber" className="w-full" data-testid={TID.give.swipe} disabled={!canSwipe} aria-busy={busy} onClick={() => void send()}>
-          {busy ? t("give.swipe.busy") : t("give.swipe")}
-        </SwipeButton>
+  // What stands beside the sections from 1100 px and follows them on a narrower screen: the Hand
+  // being answered, then the swipe with what it is doing above it and why it is off under it.
+  const side = (
+    <>
+      <Section id="give-hand" label={t("give.hand.label")} beside>
+        {dealCard}
+      </Section>
+      <section className="flex flex-col gap-4">
         {busy ? <Progress step={phase.step} /> : null}
         {phase.kind === "failed" ? <Failure outcome={phase.outcome} /> : null}
         {phase.kind === "wrong-network" ? (
@@ -434,11 +361,115 @@ function Answer({ opened }: { opened: OpenedAddress }) {
             <ErrorBand what={t("common.error.wrongNetwork", { network: chainName(config.chain) })} kept={t("give.error.kept")} />
           </div>
         ) : null}
+      </section>
+      <Go>
+        <SwipeButton gesture="cheer" variant="amber" className="w-full" data-testid={TID.give.swipe} disabled={!canSwipe} aria-busy={busy} aria-describedby="give-swipe-note" onClick={() => void send()}>
+          {busy ? t("give.swipe.busy") : t("give.swipe")}
+        </SwipeButton>
+      </Go>
+      <section className="flex flex-col gap-4">
+        <p id="give-swipe-note" className="ah-label m-0">
+          {waitingFor ?? t("give.swipe.note")}
+        </p>
         {offline ? <p className="ah-label m-0">{t("common.time.offline")}</p> : null}
-      </div>
+      </section>
+    </>
+  );
+
+  return (
+    <SectionedScreen name="give">
+      {/* The screen in sections (ui/Sectioned.tsx): the answer, where the money lands, what the
+          answer says; the Hand being answered and the one action stand beside them from 1100 px. */}
+      <Sectioned
+        label={t("give.nav.label")}
+        testId={TID.give.nav}
+        sections={[
+          { id: "give-answer", label: t("give.nav.words") },
+          { id: "give-land", label: t("give.nav.land"), value: landing ? shortAddress(landing.payee) : t("give.nav.land.none") },
+          { id: "give-agree", label: t("give.nav.agree") },
+          { id: "give-hand", label: t("give.nav.hand"), beside: true },
+        ]}
+        side={side}
+      >
+        {/* 1. The answer. Its heading is the screen's: a screen in sections has no title above them. */}
+        <Section id="give-answer" heading="h1" label={<label htmlFor="give-words">{t("give.words.title")}</label>}>
+          <p className="ah-label m-0">{noReward ? t("give.words.noReward") : t("give.words.reward", { amount: claimText(claim, decimals, lang, money) })}</p>
+          {askerHops.length ? (
+            <p className="ah-note m-0" data-testid={TID.give.askerHop} data-value={askerHops.map((hop) => hop.position + 1).join(",")}>
+              {t("give.askerHop", { passes: askerHops.map((hop) => hop.position + 1).join(", "), n: askerHops.length })}
+            </p>
+          ) : null}
+          {answeredBefore ? (
+            <div className="ah-note flex flex-col gap-2" role="status" data-value="answered-before">
+              <p className="m-0">{t("give.again")}</p>
+              <a href="/my" className="ah-quiet ah-quiet--compact self-start">
+                {t("give.again.go")}
+              </a>
+            </div>
+          ) : null}
+          <textarea
+            id="give-words"
+            className="ah-input min-h-[120px] resize-y"
+            data-testid={TID.give.words}
+            value={text}
+            maxLength={MAX_WORDS}
+            rows={4}
+            placeholder={t("give.words.placeholder")}
+            aria-describedby="give-words-hint give-words-count"
+            onChange={(event) => setText(event.target.value)}
+            disabled={busy}
+          />
+          <p className="ah-label m-0 flex flex-wrap justify-between gap-x-4 gap-y-1">
+            <span id="give-words-hint">{t("give.words.meta")}</span>
+            {/* The calm view counts only near the limit; the lens always counts (as on /raise). */}
+            <span id="give-words-count" className="ah-meta" hidden={!lens && typedCount < MAX_WORDS * 0.8}>
+              {t("give.words.count", { n: typedCount, max: MAX_WORDS })}
+            </span>
+          </p>
+        </Section>
+
+        {/* 2. Where the money lands. The picker's own question is the section's heading. */}
+        <Section id="give-land" label={<span id="give-land-title">{landWords.askGive}</span>}>
+          {noReward ? <p className="ah-note m-0">{t("give.land.noReward")}</p> : null}
+          <LandPicker
+            key={picker.key}
+            purpose="give"
+            labelledBy="give-land-title"
+            {...(account ? { account } : {})}
+            onConnect={() => setConnecting(true)}
+            logIn={config.privy !== undefined}
+            ctx={ctx}
+            initialAddress={picker.initial}
+            onChange={setLanding}
+            onWaiting={setLandWaiting}
+          />
+          {phase.kind === "no-forwarder" ? (
+            <div className="ah-note flex flex-col gap-3" data-testid={TID.give.noForwarder} role="status">
+              <p className="m-0">{t("give.noForwarder")}</p>
+              <QuietButton
+                compact
+                className="self-start"
+                onClick={() => {
+                  setPicker((before) => ({ key: before.key + 1, initial: wallet.address ?? "", hideAccount: true }));
+                  setPhase({ kind: "idle" });
+                }}
+              >
+                {t("give.noForwarder.go")}
+              </QuietButton>
+            </div>
+          ) : null}
+        </Section>
+
+        {/* 3. What the answer says, as far as it is chosen. */}
+        <Section id="give-agree" label={t("give.agree.title")}>
+          <div data-testid={TID.give.agree}>
+            <AgreeCard opened={opened} landing={landing} waitingFor={waitingFor} claim={claim} decimals={decimals} noReward={noReward} lang={lang} email={wallet.email === true} />
+          </div>
+        </Section>
+      </Sectioned>
 
       {connecting ? <ConnectSheet onClose={() => setConnecting(false)} /> : null}
-    </Frame>
+    </SectionedScreen>
   );
 }
 
@@ -454,6 +485,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 function AgreeCard({
   opened,
   landing,
+  waitingFor,
   claim,
   decimals,
   noReward,
@@ -461,7 +493,10 @@ function AgreeCard({
   email,
 }: {
   opened: OpenedAddress;
-  landing: Landing;
+  /** Where the money lands and who confirms, once chosen. */
+  landing: Landing | undefined;
+  /** What is still to be chosen, in words: stands in the place of the address until it is. */
+  waitingFor: string | undefined;
   claim: bigint;
   decimals: number;
   noReward: boolean;
@@ -474,7 +509,7 @@ function AgreeCard({
   // window shows only with the lens on), so the fields it confirms (the contract and the hand's
   // number) stand on this card in both views; any other account shows them on its own screen, and
   // here they are the lens's.
-  const signedHere = email && landing.signing.kind === "account";
+  const signedHere = email && landing?.signing.kind === "account";
   const signed = (
     <>
       <Row label={t("give.agree.contract")}>
@@ -488,9 +523,9 @@ function AgreeCard({
   const claimLine = noReward
     ? t("give.agree.claimNoReward", { percent: percent(opened.end.claimBps, lang) })
     : t("give.agree.claimMoney", { percent: percent(opened.end.claimBps, lang), amount: claimText(claim, decimals, lang, money) });
-  const by = landing.signing.kind === "account" ? "give.agree.byAccount" : landing.signing.kind === "one-time" ? "give.agree.byOneTime" : "give.agree.byWords";
+  const by = landing?.signing.kind === "account" ? "give.agree.byAccount" : landing?.signing.kind === "one-time" ? "give.agree.byOneTime" : "give.agree.byWords";
   return (
-    <div className="ah-card flex flex-col gap-1 px-4 py-3" data-payee={landing.payee} data-claim={String(opened.end.claimBps)}>
+    <div className="ah-card flex flex-col gap-1 px-4 py-3" data-payee={landing?.payee} data-claim={String(opened.end.claimBps)}>
       <p className="ah-label m-0 py-2">{t("give.agree.intro")}</p>
       <dl className="m-0">
         <Row label={t("give.agree.network")}>
@@ -501,15 +536,15 @@ function AgreeCard({
         </Row>
         {signedHere ? signed : <Proof>{signed}</Proof>}
         <Row label={t("give.agree.claim")}>{claimLine}</Row>
-        <Row label={t("give.agree.lands")}>
-          <Identity address={landing.payee} full />
-        </Row>
+        <Row label={t("give.agree.lands")}>{landing ? <Identity address={landing.payee} full /> : <span className="ah-label ah-label--dim font-normal">{waitingFor}</span>}</Row>
         {/* How the answer is confirmed is a matter of keys: the lens's. */}
-        <Proof>
-          <Row label={t("give.agree.confirms")}>{t(by)}</Row>
-        </Proof>
+        {landing ? (
+          <Proof>
+            <Row label={t("give.agree.confirms")}>{t(by)}</Row>
+          </Proof>
+        ) : null}
       </dl>
-      {landing.flagged ? <p className="ah-note m-0 mb-2">{t(`give.agree.flagged.${landing.flagged}`)}</p> : null}
+      {landing?.flagged ? <p className="ah-note m-0 mb-2">{t(`give.agree.flagged.${landing.flagged}`)}</p> : null}
     </div>
   );
 }

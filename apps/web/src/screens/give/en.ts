@@ -12,12 +12,18 @@ const en = {
   "give.again.go": "See my answer",
   "give.closed": "This hand can't be answered any more.",
 
-  "give.step.words": "1 · What you can do",
-  "give.step.land": "2 · Where the money lands",
-  "give.step.agree": "3 · Before you agree",
+  "give.nav.label": "Sections of this screen",
+  "give.nav.words": "Answer",
+  "give.nav.land": "Money lands at",
+  "give.nav.land.none": "not chosen",
+  "give.nav.agree": "Check",
+  "give.nav.hand": "The hand",
+  "give.hand.label": "The hand you are answering",
+  "give.agree.title": "Before you agree",
 
-  "give.words.ask": "Say what you can do. If they thank you, you get at least {amount}.",
-  "give.words.askNoReward": "Say what you can do. This hand carries no reward: a thank-you only.",
+  "give.words.title": "How can you help?",
+  "give.words.reward": "If they thank you, you get at least {amount}.",
+  "give.words.noReward": "This hand carries no reward: a thank-you only.",
   "give.words.placeholder": "For example: I know a flat like that and the owner. I can introduce you this week.",
   "give.words.meta": "Only the asker sees your words. They are never made public.",
   "give.words.count": "{n} of {max} characters",
@@ -45,6 +51,7 @@ const en = {
 
   "give.swipe": "Send my answer",
   "give.swipe.busy": "Checking…",
+  "give.swipe.note": "Answering costs nothing.",
 
   "give.check.confirm": "Confirming your answer",
   "give.check.here": "Checking it here, in Core's order",

@@ -32,6 +32,11 @@ export interface LandPickerProps {
   logIn?: boolean;
   /** This Hand's Core, asker and token, for the SDK's `payeeProblem`. */
   ctx: PayeeContext;
+  /**
+   * The id of a heading that already asks the picker's question (a section's own heading): the
+   * choices are then named by it and the picker draws no question of its own, so it is not asked twice.
+   */
+  labelledBy?: string;
   /** An address to start the "An address I have" field with. */
   initialAddress?: string;
   /** The choice as it stands: a landing once it is complete, undefined until then. */
@@ -56,7 +61,7 @@ export interface LandPickerProps {
  *
  * A key made in the browser is never the default: with no connected account, nothing is chosen.
  */
-export function LandPicker({ purpose, account, onConnect, logIn = false, ctx, initialAddress = "", onChange, onWaiting }: LandPickerProps) {
+export function LandPicker({ purpose, account, onConnect, logIn = false, ctx, labelledBy, initialAddress = "", onChange, onWaiting }: LandPickerProps) {
   const words = useWords().land;
   const name = useId();
   const [choice, setChoice] = useState<Choice | undefined>(account ? "account" : undefined);
@@ -121,10 +126,12 @@ export function LandPicker({ purpose, account, onConnect, logIn = false, ctx, in
   );
 
   return (
-    <fieldset className="ah-choices" data-choice={choice ?? "none"} data-complete={landing ? "true" : "false"}>
-      <legend className="ah-field__label" style={{ padding: 0, marginBottom: 10 }}>
-        {purpose === "give" ? words.askGive : words.askShare}
-      </legend>
+    <fieldset className="ah-choices" aria-labelledby={labelledBy} data-choice={choice ?? "none"} data-complete={landing ? "true" : "false"}>
+      {labelledBy ? null : (
+        <legend className="ah-field__label" style={{ padding: 0, marginBottom: 10 }}>
+          {purpose === "give" ? words.askGive : words.askShare}
+        </legend>
+      )}
 
       {account ? (
         <div className={clsx("ah-choice", choice === "account" && "ah-choice--on")}>
