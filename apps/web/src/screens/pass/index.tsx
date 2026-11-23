@@ -8,7 +8,7 @@ import { useHoldsLink } from "../../link-carry";
 import { navigate } from "../../router";
 import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { CopyRow, DealCard, ErrorBand, LandPicker, Mark, Proof, Qr, QuietButton, SwipeButton, money, percent, railHandsOf, shortAddress, useWords, type Landing } from "../../ui";
+import { CopyRow, DealCard, ErrorBand, Mark, PayeePicker, Proof, Qr, QuietButton, SwipeButton, money, payeeSummary, percent, railHandsOf, shortAddress, useWords, type Picked } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
 import { failureOf, keepMax, makePass, pathOf, shareOf, KEEP_STEP, type Failure, type Held, type Made } from "../hand/held";
@@ -19,11 +19,12 @@ import { LINK_OPTIONS, cardDescription, pollNow, useDecimals, useOpening, useRer
  * Pass it on. The link this tab holds is opened again and passed on in this page:
  * the link key signs the next step, so no account is asked for. The screen stands in the
  * sections frame (ui/Sectioned.tsx): the share, a slider from 0% (chosen) to what the asker's
- * minimum for the helper leaves; above 0%, "Where should your share land?" (the kit's LandPicker;
- * the address is all a pass needs), a section that is not there at 0%, where nothing else is
- * asked. Who can see the words is the asker's choice, not a holder's: the new address keeps the
- * shape it came in. The Hand and the one action stand beside the sections. What the screen then
- * says about the new link is read back from the written link itself.
+ * minimum for the helper leaves; and "Who gets the thanks?" (the kit's PayeePicker): who this pass
+ * names on the route, which is where a share kept lands. A pass that keeps nothing may name
+ * nobody, and that is how it starts; a share needs someone. Who can see the words is the asker's
+ * choice, not a holder's: the new address keeps the shape it came in. The Hand and the one
+ * action stand beside the sections. What the screen then says about the new link is read back
+ * from the written link itself.
  *
  * A network that can't be reached is not a verdict on the link: the screen keeps it, says so and
  * reads again on its own (the Hand view's Unreachable).
@@ -115,12 +116,12 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   const chain = useChainStatus();
   const lang = useLang();
   const wallet = useWallet();
-  const landWords = useWords().land;
+  const payeeWords = useWords().payee;
   const decimals = useDecimals(read.data?.coreHand.token);
   const left = useMemo(() => passesLeft(opened.hand, opened.signedShakes), [opened]);
 
   const [keep, setKeep] = useState(0);
-  const [landing, setLanding] = useState<Landing>();
+  const [picked, setPicked] = useState<Picked>();
   const [connecting, setConnecting] = useState(false);
   const [making, setMaking] = useState(false);
   const [made, setMade] = useState<Made>();
@@ -135,6 +136,8 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   }
   const { coreHand: view, state } = read.data;
   const funded = view.reward > 0n;
+  /** The address this pass names, once one is chosen. */
+  const named = typeof picked === "object" ? picked.payee : undefined;
   const claim = opened.end.claimBps;
   const max = keepMax(claim, opened.hand.minClaimBps);
   const ctx = { core: opened.head.core, raiser: view.raiser, token: view.token };
@@ -151,7 +154,7 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
     setFailure(undefined);
     setMaking(true);
     try {
-      const pass = await makePass(opened, { keepBps: keep, ...(keep > 0 && landing ? { payee: landing.payee } : {}) }, config.site, LINK_OPTIONS);
+      const pass = await makePass(opened, { keepBps: keep, ...(named ? { payee: named } : {}) }, config.site, LINK_OPTIONS);
       // The new link is what this tab now holds: Copy and Share read it from memory's copy here.
       const mark = pass.address.indexOf("#");
       remember({ before: pass.address.slice(0, mark), fragment: pass.address.slice(mark + 1), via: "handover" });
@@ -203,9 +206,10 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
     );
   }
 
-  const asksLand = keep > 0;
-  // Why the swipe is off, said at the swipe: the share has no place to land yet.
-  const waitingFor = asksLand && !landing ? t("pass.pick") : undefined;
+  // A pass that keeps nothing may name nobody; a share needs someone to land at (Core refuses one without).
+  const ready = picked !== undefined && (keep === 0 || picked !== "none");
+  // Why the swipe is off, said at the swipe.
+  const waitingFor = ready ? undefined : payeeWords.pick;
   const fill = max > 0 ? `${(keep / max) * 100}%` : "0%";
 
   // What stands beside the sections from 1100 px and follows them on a narrower screen: the Hand
@@ -221,7 +225,7 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
         </section>
       ) : null}
       <Go>
-        <SwipeButton gesture="shake" className="w-full" data-testid={TID.pass.swipe} disabled={making || (asksLand && !landing)} aria-busy={making} aria-describedby="pass-swipe-note" onClick={() => void make()}>
+        <SwipeButton gesture="shake" className="w-full" data-testid={TID.pass.swipe} disabled={making || !ready} aria-busy={making} aria-describedby="pass-swipe-note" onClick={() => void make()}>
           {t("pass.make")}
         </SwipeButton>
       </Go>
@@ -240,7 +244,7 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
         testId={TID.pass.nav}
         sections={[
           { id: "pass-share", label: t("pass.slider"), value: funded ? percent(keep, lang) : t("pass.nav.none") },
-          ...(asksLand ? [{ id: "pass-land", label: t("pass.nav.land"), value: landing ? shortAddress(landing.payee) : t("pass.nav.land.none") }] : []),
+          { id: "pass-land", label: payeeWords.nav, value: payeeSummary(picked, payeeWords) },
           { id: "pass-hand", label: t("pass.nav.hand"), beside: true },
         ]}
         side={side}
@@ -280,19 +284,20 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
           )}
         </Section>
 
-        {/* 2. Where the share lands: asked only above 0%. The picker's own question is the section's
-            heading. It stays in the page while the share is back at 0%, so what was typed is still
-            there when the share comes back. */}
-        <Section id="pass-land" label={<span id="pass-land-title">{landWords.askShare}</span>} hidden={!asksLand}>
-          <div data-testid={TID.pass.land} data-value={landing?.payee ?? ""}>
-            <LandPicker
-              purpose="share"
+        {/* 2. Who gets the thanks: who this pass names on the route, and where a share kept lands.
+            Asked at 0% too, where nobody may be named. The picker's question is the section's heading. */}
+        <Section id="pass-land" label={<span id="pass-land-title">{payeeWords.ask}</span>}>
+          <div data-testid={TID.pass.land} data-value={named ?? ""} data-none={picked === "none" ? "true" : undefined}>
+            <PayeePicker
+              purpose="pass"
+              allowNone={keep === 0}
+              share={keep > 0}
               labelledBy="pass-land-title"
               {...(wallet.address ? { account: wallet.address } : {})}
               onConnect={() => setConnecting(true)}
               logIn={config.privy !== undefined}
               ctx={ctx}
-              onChange={setLanding}
+              onChange={setPicked}
             />
           </div>
         </Section>
@@ -331,7 +336,10 @@ function MadeView({ made, decimals, reward }: { made: Made; decimals: number; re
       {qr ? <Qr value={made.qr} /> : null}
       <div className="flex flex-col gap-2" data-testid={TID.pass.readBack} data-payee={readBack.payee ?? ""} data-bps={readBack.keptBps} data-shakes={readBack.shakes}>
         <p className="m-0 text-[length:var(--fs-body-lg)] font-bold leading-snug">
-          {readBack.payee ? (
+          {readBack.payee && readBack.keptBps === 0 ? (
+            // Named with no share: the calm view says so in words; the address is the lens's.
+            <Proof calm={t("pass.readBack.named.calm")}>{t("pass.readBack.named", { payee: shortAddress(readBack.payee) })}</Proof>
+          ) : readBack.payee ? (
             // The calm view says whose share it is in words; the address it pays is the lens's.
             <Proof calm={t("pass.readBack.calm", { pct: sharePct })}>{t("pass.readBack.share", { payee: shortAddress(readBack.payee), pct: sharePct })}</Proof>
           ) : (

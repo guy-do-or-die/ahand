@@ -183,8 +183,8 @@ test("10a. Core's own address as the payee on /pass is refused, and the link is 
   await visit(page, fixtureOf(run, "dark").address);
   await page.getByTestId("hand-pass").click();
   await page.getByTestId("pass-slider").fill("1000");
-  await page.getByRole("button", { name: "Somewhere else" }).click();
-  await page.getByRole("textbox", { name: "An address", exact: true }).fill(run.core);
+  await page.getByRole("radio", { name: "An address" }).click();
+  await page.getByRole("textbox", { name: "The address", exact: true }).fill(run.core);
   await expect(page.locator('[data-reading="refused"][data-problem="core"]')).toBeVisible();
   await expect(page.getByText(SENTENCE.payeeCore)).toBeVisible();
   await expect(page.getByTestId("pass-swipe")).toBeDisabled();
@@ -196,8 +196,8 @@ test("10b. Core's own address as the payee on /give is refused, and no answer is
   await page.getByTestId("hand-help").click();
   await expect(page.getByTestId("give-words")).toBeVisible({ timeout: 20_000 });
   await page.getByTestId("give-words").fill("I know someone with exactly such a room.");
-  await page.getByRole("button", { name: "Somewhere else" }).click();
-  await page.getByRole("textbox", { name: "An address", exact: true }).fill(run.core);
+  await page.getByRole("radio", { name: "An address" }).click();
+  await page.getByRole("textbox", { name: "The address", exact: true }).fill(run.core);
   await expect(page.locator('[data-reading="refused"][data-problem="core"]')).toBeVisible();
   await expect(page.getByText(SENTENCE.payeeCore)).toBeVisible();
   await expect(page.getByTestId("give-swipe")).toBeDisabled();

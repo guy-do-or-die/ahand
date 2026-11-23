@@ -25,7 +25,7 @@ const KIT = [
   "TxRail",
   "MoneyInput",
   "AddressInput",
-  "LandPicker",
+  "PayeePicker",
   "Identity",
   "Qr",
   "CostLine",
@@ -361,37 +361,49 @@ test("a 428-byte link gets a code and its version; a link past version 25 is cal
   }
 });
 
-test("where the money lands: the account's way on the page, any other place a line under it", async ({ page }) => {
+test("who gets the thanks: a row of chips, Me with the account or the way to log in, an address typed on the page", async ({ page }) => {
   await open(page);
   const bare = panel(page, "light").locator('[data-case="land-bare"]');
   const readout = bare.getByTestId("land-read");
   await expect(readout).toHaveText("not chosen yet");
 
-  // No account: the button logs in, with what that takes under it, and nothing is chosen until one is.
-  await expect(bare.getByRole("radio")).toHaveCount(0);
+  // No account: "Me" is chosen and holds the button that logs in, with what that takes under it.
+  // Nothing is chosen until there is an account. Pressing the chip asks to log in too.
+  await expect(bare.getByRole("radio")).toHaveText(["Me", "An address"]);
+  await expect(bare.getByRole("radio", { name: "Me", exact: true })).toBeChecked();
   await expect(bare).toContainText("With your email or a crypto app.");
-  await bare.getByRole("button", { name: "Log in to get paid" }).click();
-  await expect(bare.getByTestId("land-connect-asked")).toBeVisible();
+  await bare.getByRole("button", { name: "Log in" }).click();
+  await expect(bare.getByTestId("land-connect-asked")).toContainText("(1)");
+  await bare.getByRole("radio", { name: "Me", exact: true }).click();
+  await expect(bare.getByTestId("land-connect-asked")).toContainText("(2)");
   await expect(readout).toHaveText("not chosen yet");
 
-  // With a connected account the money lands in it, and the choice is complete.
+  // With a connected account "Me" names it, and the choice is complete.
   const connected = panel(page, "light").locator('[data-case="land-connected"]');
-  await expect(connected.locator(".ah-land")).toHaveAttribute("data-choice", "account");
+  await expect(connected.locator(".ah-payee")).toHaveAttribute("data-choice", "account");
   await expect(connected.getByTestId("land-read")).toContainText("confirmed by account");
 
-  // "Somewhere else": the contract's address is refused, another one is taken, and the account is one press back.
-  await connected.getByRole("button", { name: "Somewhere else" }).click();
+  // "An address": typed on the page with no frame. The contract's address is refused, another
+  // one is taken, and "Me" is one press back.
+  await connected.getByRole("radio", { name: "An address" }).click();
   await expect(connected.getByTestId("land-read")).toHaveText("not chosen yet");
-  await connected.locator("textarea").fill(EXAMPLE_CORE);
+  const field = connected.locator("textarea");
+  await expect(field).toHaveAttribute("placeholder", "Paste an address");
+  expect(await field.evaluate((el) => [getComputedStyle(el).borderTopWidth, getComputedStyle(el).backgroundColor])).toEqual(["0px", "rgba(0, 0, 0, 0)"]);
+  await field.fill(EXAMPLE_CORE);
   await expect(connected.getByTestId("land-read")).toHaveText("not chosen yet");
-  await connected.locator("textarea").fill(SOMEONE_ELSE);
+  await field.fill(SOMEONE_ELSE);
   await expect(connected.getByTestId("land-read")).toContainText(`address · payee ${SOMEONE_ELSE} · confirmed by one-time`);
-  await connected.getByRole("button", { name: "To my account" }).click();
+  await connected.getByRole("radio", { name: "Me", exact: true }).click();
   await expect(connected.getByTestId("land-read")).toContainText("confirmed by account");
 
-  // For a share of a pass: the asker's own address is let through, with a question.
+  // A pass that keeps nothing: nobody is named at first, and that is a complete choice. The
+  // asker's own address is let through, with a question.
   const share = panel(page, "light").locator('[data-case="land-share"]');
-  await share.getByRole("button", { name: "Somewhere else" }).click();
+  await expect(share.getByRole("radio")).toHaveText(["No one", "Me", "An address"]);
+  await expect(share.getByRole("radio", { name: "No one" })).toBeChecked();
+  await expect(share.getByTestId("land-read")).toHaveText("no one is named");
+  await share.getByRole("radio", { name: "An address" }).click();
   await share.locator("textarea").fill(ASKER);
   await expect(share).toContainText("That is the asker's own address.");
   await expect(share.getByTestId("land-read")).toContainText(`payee ${ASKER} · confirmed by one-time · flagged raiser`);
@@ -426,7 +438,7 @@ for (const query of ["", "?lang=ru", "?lens=on"]) {
     await open(page, query);
     // Open what is closed by default, so its content is checked too.
     const side = panel(page, "light");
-    await side.locator('[data-case="land-bare"] .ah-land .ah-quiet--text').click();
+    await side.locator('[data-case="land-bare"]').getByRole("radio", { name: /An address|Адрес/ }).click();
     await side.locator('[data-kit="AddressInput"] textarea').fill(ZERO);
 
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();

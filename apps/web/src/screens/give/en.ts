@@ -14,8 +14,6 @@ const en = {
 
   "give.nav.label": "Sections of this screen",
   "give.nav.words": "Answer",
-  "give.nav.land": "Money lands at",
-  "give.nav.land.none": "not chosen",
   "give.nav.agree": "Check",
   "give.nav.hand": "The hand",
   "give.hand.label": "The hand you are answering",
@@ -44,7 +42,6 @@ const en = {
   "give.agree.flagged.raiser": "This is the asker's own address. The money would go back to them.",
   "give.agree.flagged.token": "This is the token's own address. Money sent there is usually lost.",
   "give.askerHop": "{n, plural, one {Pass {passes} on this route named} other {Passes {passes} on this route named}} the asker's own address: that share goes back to the asker, or the link went through the asker's key. The contract allows it. Your part is unchanged.",
-  "give.agree.pick": "Choose where the money lands first.",
 
   "give.swipe": "Send my answer",
   "give.swipe.busy": "Checking…",

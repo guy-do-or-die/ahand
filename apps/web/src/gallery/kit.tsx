@@ -13,7 +13,7 @@ import {
   Emoji,
   ErrorBand,
   Identity,
-  LandPicker,
+  PayeePicker,
   Logo,
   Mark,
   MetaLine,
@@ -29,7 +29,7 @@ import {
   money,
   useLang,
   type AddressReading,
-  type Landing,
+  type Picked,
   type MoneyReading,
 } from "../ui";
 import {
@@ -208,22 +208,26 @@ function AddressCase() {
   );
 }
 
-function LandingReadout({ landing }: { landing: Landing | undefined }) {
+function PickedReadout({ picked }: { picked: Picked }) {
   return (
     <span className="ah-meta ah-meta--exact" data-testid="land-read">
-      {landing ? `${landing.choice} · payee ${landing.payee} · confirmed by ${landing.signing.kind}${landing.flagged ? ` · flagged ${landing.flagged}` : ""}` : "not chosen yet"}
+      {picked === undefined
+        ? "not chosen yet"
+        : picked === "none"
+          ? "no one is named"
+          : `${picked.choice} · payee ${picked.payee} · confirmed by ${picked.signing.kind}${picked.flagged ? ` · flagged ${picked.flagged}` : ""}`}
     </span>
   );
 }
 
-function LandCase({ connected, purpose = "give", logIn = false }: { connected: boolean; purpose?: "give" | "share"; logIn?: boolean }) {
+function PayeeCase({ connected, purpose = "give", logIn = false, allowNone = false }: { connected: boolean; purpose?: "give" | "pass"; logIn?: boolean; allowNone?: boolean }) {
   const say = SAY[useLang()];
-  const [landing, setLanding] = useState<Landing>();
+  const [picked, setPicked] = useState<Picked>();
   const [asked, setAsked] = useState(0);
   return (
     <div className="ah-stack">
-      <LandPicker purpose={purpose} logIn={logIn} account={connected ? HOLDER_A : undefined} onConnect={() => setAsked(asked + 1)} ctx={PAYEE_CTX} onChange={setLanding} />
-      <LandingReadout landing={landing} />
+      <PayeePicker purpose={purpose} allowNone={allowNone} logIn={logIn} account={connected ? HOLDER_A : undefined} onConnect={() => setAsked(asked + 1)} ctx={PAYEE_CTX} onChange={setPicked} />
+      <PickedReadout picked={picked} />
       {asked > 0 ? (
         <span className="ah-label" data-testid="land-connect-asked">
           {say.connectAsked} ({asked})
@@ -443,15 +447,15 @@ export function Kit() {
         <AddressCase />
       </Section>
 
-      <Section name="LandPicker">
-        <Case name="an account is connected: the money lands in it, and the choice is complete" id="land-connected">
-          <LandCase connected />
+      <Section name="PayeePicker">
+        <Case name="an account is connected: Me names it, and the choice is complete" id="land-connected">
+          <PayeeCase connected />
         </Case>
-        <Case name="no account, logging in takes an email: the button logs in, and nothing is chosen" id="land-bare">
-          <LandCase connected={false} logIn />
+        <Case name="no account, logging in takes an email: Me holds the button that logs in, and nothing is chosen" id="land-bare">
+          <PayeeCase connected={false} logIn />
         </Case>
-        <Case name="for a share of a pass" id="land-share">
-          <LandCase connected={false} purpose="share" />
+        <Case name="a pass that keeps nothing: nobody is named at first" id="land-share">
+          <PayeeCase connected={false} purpose="pass" allowNone />
         </Case>
       </Section>
 

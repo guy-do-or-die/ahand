@@ -91,7 +91,7 @@ const injected: WalletKind<{ kind: "injected"; account: number }> = {
   address: (spec) => account(spec.account).address as Address,
 };
 
-/** The app's own control that opens Privy's window: "Log in" anywhere, "Log in to get paid" on Give. */
+/** The app's own control that opens Privy's window: "Log in" in the header. */
 function logInControl(page: Page): Locator {
   return page.getByTestId(TID.wallet.connect).first();
 }

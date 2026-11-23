@@ -1,8 +1,8 @@
 import type { Address } from "viem";
 
 /**
- * "Where the money lands": what a person chose, and how a Give would then be
- * confirmed. The kit only describes the choice; the screen does the signing.
+ * Who a pass or an answer names (ui/PayeePicker.tsx): what a person chose, and how a Give would
+ * then be confirmed. The kit only describes the choice; the screen does the signing.
  *
  * - `account`: the connected account receives; for a Give it also confirms, on its own screen.
  * - `one-time`: a pasted address receives; for a Give the screen makes a one-time key, uses it
@@ -19,3 +19,6 @@ export interface Landing {
   /** The payee is the asker's or the token's own address: allowed, and the person was asked. */
   flagged?: "raiser" | "token";
 }
+
+/** What the picker reports: a landing, "none" where nobody may be named, or undefined while the choice is not complete. */
+export type Picked = Landing | "none" | undefined;

@@ -212,8 +212,8 @@ test.describe("the life on the fork", () => {
       await page.getByTestId("hand-help").click();
       await expect(page).toHaveURL(/\/give$/);
       await page.getByTestId("give-words").fill("I have a three-metre ladder near the boulevard.");
-      await page.getByRole("button", { name: "Somewhere else" }).click();
-      await page.getByRole("textbox", { name: "An address", exact: true }).fill(helperPayee);
+      await page.getByRole("radio", { name: "An address" }).click();
+      await page.getByRole("textbox", { name: "The address", exact: true }).fill(helperPayee);
       await expect(page.getByTestId("give-land-choice")).toHaveAttribute("data-value", helperPayee);
       await page.getByTestId("give-swipe").click();
       const copy = page.getByTestId("give-copy");

@@ -383,6 +383,15 @@ describe("the share and the pass", () => {
     expect(readBackOf(next).payee).toBe(PAYEE);
   });
 
+  test("a pass that keeps nothing can name its holder: the address stands on the route with no share", async () => {
+    const hand = await made("unlisted");
+    const opened = await openHeld(split(hand.address), hand.getHand, OPTIONS);
+    const pass = await makePass(opened, { keepBps: 0, payee: PAYEE }, SITE, OPTIONS);
+    expect(pass.readBack).toEqual({ payee: PAYEE, keptBps: 0, nextClaimBps: 10_000, shakes: 1 });
+    const next = await openHeld(split(pass.address), hand.getHand, OPTIONS);
+    expect(readBackOf(next)).toEqual({ payee: PAYEE, keptBps: 0, nextClaimBps: 10_000, shakes: 1 });
+  });
+
   test("a dark link stays dark, never below the minimum, never a share with nowhere to land", async () => {
     const hand = await made("dark");
     const opened = await openHeld(split(hand.address), hand.getHand, OPTIONS);

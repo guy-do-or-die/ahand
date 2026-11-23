@@ -14,6 +14,11 @@ export interface ChipRowProps {
   options: ChipOption[];
   selectedKey?: string;
   onSelect: (key: string) => void;
+  /**
+   * A chip was pressed (clicked, tapped, Enter or Space), after `onSelect`. The arrow keys choose
+   * without pressing, so what a chip opens (a window to log in) opens only when it is pressed.
+   */
+  onPress?: (key: string) => void;
   desktop?: boolean;
   className?: string;
 }
@@ -23,7 +28,7 @@ export interface ChipRowProps {
  * the chosen one is an amber fill with an ink border at weight 800. The arrow keys move the
  * choice, as in any radio group.
  */
-export function ChipRow({ label, options, selectedKey, onSelect, desktop = false, className }: ChipRowProps) {
+export function ChipRow({ label, options, selectedKey, onSelect, onPress, desktop = false, className }: ChipRowProps) {
   const move = (from: number, by: number) => {
     const next = options[(from + by + options.length) % options.length];
     if (next) onSelect(next.key);
@@ -39,7 +44,11 @@ export function ChipRow({ label, options, selectedKey, onSelect, desktop = false
             role="radio"
             aria-checked={selected}
             tabIndex={selected || (selectedKey === undefined && index === 0) ? 0 : -1}
-            onClick={() => onSelect(option.key)}
+            data-value={option.key}
+            onClick={() => {
+              onSelect(option.key);
+              onPress?.(option.key);
+            }}
             onKeyDown={(event) => {
               if (event.key === "ArrowRight" || event.key === "ArrowDown") move(index, 1);
               else if (event.key === "ArrowLeft" || event.key === "ArrowUp") move(index, -1);

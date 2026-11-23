@@ -14,8 +14,6 @@ const ru: Record<keyof typeof en, string> = {
 
   "give.nav.label": "Разделы этого экрана",
   "give.nav.words": "Ответ",
-  "give.nav.land": "Деньги придут",
-  "give.nav.land.none": "не выбрано",
   "give.nav.agree": "Проверка",
   "give.nav.hand": "Рука",
   "give.hand.label": "Рука, на которую отвечаешь",
@@ -44,7 +42,6 @@ const ru: Record<keyof typeof en, string> = {
   "give.agree.flagged.raiser": "Это адрес самого автора. Деньги вернулись бы ему.",
   "give.agree.flagged.token": "Это адрес самого токена. Деньги, отправленные туда, обычно пропадают.",
   "give.askerHop": "{n, plural, one {Передача {passes} на этом пути назвала} other {Передачи {passes} на этом пути назвали}} адрес самого автора: эта доля вернётся автору, или ссылка прошла через ключ автора. Контракт это разрешает. Твоя часть не меняется.",
-  "give.agree.pick": "Сначала выбери, куда придут деньги.",
 
   "give.swipe": "Отправить ответ",
   "give.swipe.busy": "Проверяем…",

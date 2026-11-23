@@ -224,7 +224,7 @@ test.describe("keyboard only", () => {
     await expect(page.getByTestId("pass-read-back")).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
   });
 
-  test("I can help: Tab to it, write, open 'Somewhere else' with Enter, type the address, swipe with Enter", async ({ page }) => {
+  test("I can help: Tab to it, write, choose 'An address' with the arrows, type it, swipe with Enter", async ({ page }) => {
     await visit(page, fixtureOf(run, "unlisted").address);
     await page.locator("body").focus();
     await tabTo(page, byTestId("hand-help"), "I can help");
@@ -233,10 +233,12 @@ test.describe("keyboard only", () => {
     await expect(page.getByTestId("give-words")).toBeVisible({ timeout: 20_000 });
     await tabTo(page, byTestId("give-words"), "the words");
     await page.keyboard.type("I can lend you a room for that week.");
-    await tabTo(page, (el) => el instanceof HTMLButtonElement && el.textContent === "Somewhere else", "the line that opens another place for the money");
-    await page.keyboard.press("Enter");
-    // The line is gone once it is pressed: the focus is in the field that took its place.
-    await expect(page.getByLabel("An address", { exact: true })).toBeFocused();
+    await tabTo(page, (el) => el.getAttribute("role") === "radio", "the choice of who gets the thanks");
+    // The arrows choose without pressing: "Me" opens no window to log in on the way.
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("radio", { name: "An address" })).toBeChecked();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await tabTo(page, (el) => el instanceof HTMLTextAreaElement && el.classList.contains("ah-address"), "the address field");
     await page.keyboard.type(account(7).address);
     await tabTo(page, byTestId("give-swipe"), "the swipe 'Send my answer'");
     await expectRing(page, "Send my answer");

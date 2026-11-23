@@ -20,7 +20,7 @@ export { Emoji } from "./Emoji";
 export { GESTURE_EMOJI, GESTURE_KEYFRAMES, GestureEmoji, type GestureKind } from "./Gesture";
 export { ErrorBand, type ErrorBandProps } from "./ErrorBand";
 export { Identity, type IdentityProps } from "./Identity";
-export { LandPicker, type LandPickerProps } from "./LandPicker";
+export { PayeePicker, payeeSummary, type PayeePickerProps } from "./PayeePicker";
 export { Logo } from "./Logo";
 export { Mark, type MarkKind, type MarkProps } from "./Mark";
 export { Proof, ProofPage, useShown, type ProofProps } from "./Proof";
@@ -36,6 +36,6 @@ export { ThemeToggle } from "./ThemeToggle";
 export { TxRail, type TxRailProps, type TxReached } from "./TxRail";
 
 export { amountsIn, payeeOf, readAddress, readAskerWords, readMoney, type AddressReading, type MentionedAmount, type MoneyReading, type PayeeContext, type WordsPiece, type WordsReading } from "./judge";
-export type { GiveSigning, Landing } from "./land";
+export type { GiveSigning, Landing, Picked } from "./land";
 export { QR_MAX_VERSION, QR_MIN_PIXELS_PER_MODULE, QR_QUIET_MODULES, qrOf, qrSegments, type QrCode } from "./qr-code";
 export { lineLanded, receiptAmounts, receiptLines, type ReceiptAmounts, type ReceiptLine, type ReceiptLines } from "./receipt";

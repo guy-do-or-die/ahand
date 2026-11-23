@@ -152,7 +152,7 @@ test("relay off: the helper sees the fallback sentence, and the asker thanks fro
   await helper.page.getByTestId("hand-help").click();
   await expect(helper.page).toHaveURL(/\/give$/);
   await helper.page.getByTestId("give-words").fill("I renewed exactly this permit in March; one call and I'll walk you through it.");
-  await helper.page.getByRole("button", { name: "Log in to get paid" }).click();
+  await helper.page.getByRole("radio", { name: "Me", exact: true }).click();
   await pickDevAccount(helper.page, 4);
   await expect(helper.page.getByTestId("give-land-choice")).toHaveAttribute("data-value", HELPER.address);
   await helper.page.getByTestId("give-swipe").click();

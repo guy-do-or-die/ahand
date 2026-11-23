@@ -129,15 +129,15 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
   await page.getByTestId("give-words").fill(words);
   await expect(page.getByTestId("give-swipe")).toBeDisabled();
 
-  await page.getByRole("button", { name: "Somewhere else" }).click();
-  await page.getByLabel("An address", { exact: true }).fill(PASTED);
+  await page.getByRole("radio", { name: "An address" }).click();
+  await page.getByLabel("The address", { exact: true }).fill(PASTED);
   await expect(page.getByTestId("give-land-choice")).toHaveAttribute("data-value", PASTED);
   // What the answer says field by field (the network, the claim, the contract, the hand's number,
   // who confirms) is exact data: the lens's. The calm view has no such section, and one line
   // under the field: what the address reads as.
   await expect(page.getByTestId("give-agree")).toHaveCount(0);
   await expect(page.getByTestId("give-nav").locator('[data-section="give-agree"]')).toHaveCount(0);
-  await expect(page.locator("#give-land .ah-land p")).toHaveText(["We can't check who owns an address. Read it twice."]);
+  await expect(page.locator("#give-land .ah-payee p")).toHaveText(["We can't check who owns an address. Read it twice."]);
   await expect(page.getByRole("checkbox", { name: /Keep this answer's key/ })).toHaveCount(0);
   // Keeping the one-time key is for those who check: the lens shows the choice, and the card.
   await lensOn(page);
@@ -215,7 +215,7 @@ test("dev account 4 as the wallet: it confirms and receives", async ({ page }) =
   const hand = fixtures.dark;
   await openGive(page, hand.address);
   await page.getByTestId("give-words").fill("I helped a friend with exactly this permit last spring.");
-  await page.getByRole("button", { name: "Log in to get paid" }).click();
+  await page.getByRole("radio", { name: "Me", exact: true }).click();
   await pickDevAccount(page, 4);
   const me = account(4).address;
   await expect(page.getByTestId("give-land-choice")).toHaveAttribute("data-value", me);
@@ -233,7 +233,7 @@ test("dev account 4 as the wallet: it confirms and receives", async ({ page }) =
 test("an account not set up yet: the set-up sentence, a wrapped answer Core accepts with the setup and refuses bare", async ({ page }) => {
   const hand = fixtures.public;
   await openGive(page, hand.address);
-  await page.getByRole("button", { name: "Log in to get paid" }).click();
+  await page.getByRole("radio", { name: "Me", exact: true }).click();
   await pickDevAccount(page, NOT_SET_UP);
   // The attribute is empty until the account is chosen: wait for it before reading.
   await expect(page.getByTestId("give-land-choice")).not.toHaveAttribute("data-value", "");
@@ -263,19 +263,23 @@ test("a Hand with no reward: said by the answer and by where the money would lan
   await expect(page.getByText("There is no reward now. If the asker adds one before thanking, it lands here.")).toBeVisible();
   await page.getByTestId("give-words").fill("Count me in for Thursday, I play at that level.");
 
-  // One way stands on the page and the other is a line under it: no marks to tick, and no key is made for the money.
+  // An answer always names someone: "Me" or an address, and no key is made for the money.
   const land = page.locator("#give-land");
-  await expect(land.getByRole("radio")).toHaveCount(0);
-  await expect(land.getByRole("button", { name: "Log in to get paid" })).toBeVisible();
+  await expect(land.getByRole("radio")).toHaveText(["Me", "An address"]);
+  await expect(land.getByRole("radio", { name: "Me", exact: true })).toBeChecked();
+  await expect(land.getByRole("button", { name: "Log in" })).toBeVisible();
   await expect(page.getByTestId("give-swipe")).toBeDisabled();
-  await land.getByRole("button", { name: "Somewhere else" }).click();
-  await page.getByLabel("An address", { exact: true }).fill(PASTED);
+  await land.getByRole("radio", { name: "An address" }).click();
+  await page.getByLabel("The address", { exact: true }).fill(PASTED);
   await expect(page.getByTestId("give-land-choice")).toHaveAttribute("data-value", PASTED);
-  // Back to the account and over again: nothing is chosen while the account's way is shown with no account.
-  await land.getByRole("button", { name: "To my account" }).click();
+  // Back to "Me" and over again: nothing is chosen while there is no account to name. The arrow
+  // keys choose a chip without pressing it, so no window to log in opens.
+  await land.getByRole("radio", { name: "An address" }).press("ArrowLeft");
+  await expect(land.getByRole("radio", { name: "Me", exact: true })).toBeChecked();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByTestId("give-swipe")).toBeDisabled();
-  await land.getByRole("button", { name: "Somewhere else" }).click();
-  await page.getByLabel("An address", { exact: true }).fill(PASTED);
+  await land.getByRole("radio", { name: "An address" }).click();
+  await page.getByLabel("The address", { exact: true }).fill(PASTED);
   await expect(page.getByTestId("give-swipe")).toBeEnabled();
   await page.getByTestId("give-swipe").click();
   await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
@@ -341,8 +345,8 @@ test("with the relay stopped: the fallback sentence and a copyable give address;
   stopService(slot, "relay");
   try {
     await openGive(page, hand.address);
-    await page.getByRole("button", { name: "Somewhere else" }).click();
-    await page.getByLabel("An address", { exact: true }).fill(PASTED);
+    await page.getByRole("radio", { name: "An address" }).click();
+    await page.getByLabel("The address", { exact: true }).fill(PASTED);
     await page.getByTestId("give-swipe").click();
     await expect(page.getByTestId("give-fallback")).toContainText(
       "We couldn't reach them directly. Send this back to whoever sent you the link — each person knows the one before.",
@@ -379,17 +383,17 @@ test("the answer in sections: one level-one heading bound to its field, the mone
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(page.getByLabel("How can you help?")).toHaveAttribute("data-testid", "give-words");
 
-  // Where the money lands is asked once: the section's heading names the choices.
-  await expect(page.getByText("Where should the money land?")).toHaveCount(1);
-  await expect(page.getByRole("group", { name: "Where should the money land?" })).toBeVisible();
+  // Who gets the thanks is asked once: the section's heading names the choices.
+  await expect(page.getByText("Who gets the thanks?")).toHaveCount(1);
+  await expect(page.getByRole("group", { name: "Who gets the thanks?" })).toBeVisible();
 
   // The strip says what is chosen, from any place on the screen.
   const strip = page.getByTestId("give-nav");
   const land = strip.locator('[data-section="give-land"]');
-  await expect(land).toHaveText(/Money lands at\s*not chosen/);
-  await expect(page.locator("#give-swipe-note")).toHaveText("Choose where the money lands first.");
-  await page.getByRole("button", { name: "Somewhere else" }).click();
-  await page.getByLabel("An address", { exact: true }).fill(PASTED);
+  await expect(land).toHaveText(/Thanks go to\s*not chosen/);
+  await expect(page.locator("#give-swipe-note")).toHaveText("Choose who gets the thanks first.");
+  await page.getByRole("radio", { name: "An address" }).click();
+  await page.getByLabel("The address", { exact: true }).fill(PASTED);
   await expect(land).toContainText(`${PASTED.slice(0, 6)}…${PASTED.slice(-4)}`);
   await expect(page.locator("#give-swipe-note")).toHaveText("Answering costs nothing.");
 

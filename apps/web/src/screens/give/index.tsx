@@ -18,9 +18,10 @@ import {
   ErrorBand,
   GestureEmoji,
   Identity,
-  LandPicker,
   Mark,
   money,
+  PayeePicker,
+  payeeSummary,
   percent,
   Proof,
   Qr,
@@ -157,7 +158,7 @@ function download(name: string, text: string): void {
 function Answer({ opened }: { opened: OpenedAddress }) {
   const lang = useLang();
   const lens = useLens();
-  const landWords = useWords().land;
+  const payeeWords = useWords().payee;
   const now = useNow();
   const { offline } = useChainStatus();
   const core = opened.domain.verifyingContract;
@@ -341,7 +342,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
 
   const typedCount = Array.from(text).length;
   // Why the swipe is off, said at the swipe: the money has no place to land yet.
-  const waitingFor = landing ? undefined : t("give.agree.pick");
+  const waitingFor = landing ? undefined : payeeWords.pick;
 
   // What stands beside the sections from 1100 px and follows them on a narrower screen: the Hand
   // being answered, then the swipe with what it is doing above it and why it is off under it.
@@ -383,7 +384,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
         testId={TID.give.nav}
         sections={[
           { id: "give-answer", label: t("give.nav.words") },
-          { id: "give-land", label: t("give.nav.land"), value: landing ? shortAddress(landing.payee) : t("give.nav.land.none") },
+          { id: "give-land", label: payeeWords.nav, value: payeeSummary(landing, payeeWords) },
           ...(lens ? [{ id: "give-agree", label: t("give.nav.agree") }] : []),
           { id: "give-hand", label: t("give.nav.hand"), beside: true },
         ]}
@@ -430,11 +431,12 @@ function Answer({ opened }: { opened: OpenedAddress }) {
           </p>
         </Section>
 
-        {/* 2. Where the money lands. The picker's own question is the section's heading. */}
-        <Section id="give-land" label={<span id="give-land-title">{landWords.askGive}</span>}>
+        {/* 2. Who gets the thanks: who the answer names, which is where the money lands. An answer
+            always names someone (Core refuses one that does not). The picker's question is the section's heading. */}
+        <Section id="give-land" label={<span id="give-land-title">{payeeWords.ask}</span>}>
           {noReward ? <p className="ah-note m-0">{t("give.land.noReward")}</p> : null}
           <div data-testid={TID.give.land} data-value={landing?.payee ?? ""}>
-            <LandPicker
+            <PayeePicker
               key={picker.key}
               purpose="give"
               labelledBy="give-land-title"
@@ -443,7 +445,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               logIn={config.privy !== undefined}
               ctx={ctx}
               initialAddress={picker.initial}
-              onChange={setLanding}
+              onChange={(picked) => setLanding(typeof picked === "object" ? picked : undefined)}
             />
           </div>
           {phase.kind === "no-forwarder" ? (

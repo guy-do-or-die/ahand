@@ -17,15 +17,24 @@ export interface AddressInputProps {
   onReading: (reading: AddressReading) => void;
   /** A line under the field while it is empty. */
   hint?: ReactNode;
+  /** What the empty field says. */
+  placeholder?: string;
 }
 
 /**
- * Where money should land, pasted by a person. The field judges it at once with the SDK's
+ * An address, pasted by a person. It is typed on the page with no frame, in the face of exact
+ * data, over a hairline that turns to ink while the field has the focus, and it is as tall as
+ * what is in it. Under it stands one line: what the address reads as. That place under the field
+ * is also where other ways of naming an address will stand when there are any (a name that
+ * resolves to one, addresses used before): each is a reader of the same text that ends in an
+ * `AddressReading`, so the field and its callers stay as they are.
+ *
+ * The field judges the address at once with the SDK's
  * `payeeProblem`: the zero address and the contract's own address are refused; the asker's
  * and the token's are let through with a question. For any other address it says the one
  * honest thing: nobody can check whose it is.
  */
-export function AddressInput({ label, labelHidden = false, ctx, initial = "", onReading, hint }: AddressInputProps) {
+export function AddressInput({ label, labelHidden = false, ctx, initial = "", onReading, hint, placeholder }: AddressInputProps) {
   const words = useWords().address;
   const id = useId();
   const noteId = useId();
@@ -46,30 +55,35 @@ export function AddressInput({ label, labelHidden = false, ctx, initial = "", on
   else sentence = hint;
 
   const refusal = reading.status === "refused" || reading.status === "typo";
+  const shown = placeholder ?? words.placeholder;
 
   return (
     <div className="ah-field" data-reading={reading.status} data-problem={"problem" in reading ? reading.problem : undefined}>
       <label htmlFor={id} className={labelHidden ? "sr-only" : "ah-field__label"}>
         {label}
       </label>
-      <textarea
-        id={id}
-        rows={2}
-        className="ah-input ah-input--exact"
-        placeholder="0x…"
-        spellCheck={false}
-        autoCapitalize="off"
-        autoCorrect="off"
-        autoComplete="off"
-        value={text}
-        aria-invalid={refusal ? true : undefined}
-        aria-describedby={sentence ? noteId : undefined}
-        onChange={(event) => {
-          const next = event.target.value.replace(/\s+/g, "");
-          setText(next);
-          onReading(readAddress(next, ctx));
-        }}
-      />
+      {/* As tall as what is in it (design/components.css, `.ah-grow`): the same text lies unseen in the same cell. */}
+      <div className="ah-grow">
+        <span className="ah-address ah-grow__ghost" aria-hidden="true">{`${text || shown} `}</span>
+        <textarea
+          id={id}
+          rows={1}
+          className="ah-address"
+          placeholder={shown}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          autoComplete="off"
+          value={text}
+          aria-invalid={refusal ? true : undefined}
+          aria-describedby={sentence ? noteId : undefined}
+          onChange={(event) => {
+            const next = event.target.value.replace(/\s+/g, "");
+            setText(next);
+            onReading(readAddress(next, ctx));
+          }}
+        />
+      </div>
       {sentence ? (
         <p id={noteId} className={clsx(tag || reading.status === "ok" ? "ah-verdict" : "ah-label")} role={refusal ? "alert" : "status"}>
           {tag ? <span className={clsx("ah-tag", tag.ink ? "ah-tag--ink" : "ah-tag--outline")}>{tag.text}</span> : null}

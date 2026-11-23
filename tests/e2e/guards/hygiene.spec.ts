@@ -108,8 +108,8 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   await visit(holder.page, raised);
   await holder.page.getByTestId("hand-pass").click();
   await holder.page.getByTestId("pass-slider").fill("1000");
-  await holder.page.getByRole("button", { name: "Somewhere else" }).click();
-  await holder.page.getByRole("textbox", { name: "An address", exact: true }).fill(account(7).address);
+  await holder.page.getByRole("radio", { name: "An address" }).click();
+  await holder.page.getByRole("textbox", { name: "The address", exact: true }).fill(account(7).address);
   await holder.page.getByTestId("pass-swipe").click();
   await expect(holder.page.getByTestId("pass-read-back")).toHaveAttribute("data-bps", "1000");
   const passed = ((await holder.page.getByTestId("pass-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
@@ -121,8 +121,8 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   await helper.page.getByTestId("hand-help").click();
   await expect(helper.page.getByTestId("give-words")).toBeVisible({ timeout: 20_000 });
   await helper.page.getByTestId("give-words").fill("I run a film club myself; you can borrow ours on Friday.");
-  await helper.page.getByRole("button", { name: "Somewhere else" }).click();
-  await helper.page.getByRole("textbox", { name: "An address", exact: true }).fill(account(8).address);
+  await helper.page.getByRole("radio", { name: "An address" }).click();
+  await helper.page.getByRole("textbox", { name: "The address", exact: true }).fill(account(8).address);
   await helper.page.getByTestId("give-swipe").click();
   const copy = helper.page.getByTestId("give-copy");
   await expect(copy).toBeVisible({ timeout: 30_000 });

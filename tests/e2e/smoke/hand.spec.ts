@@ -111,24 +111,26 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await slider.fill("500");
   await expect(page.getByTestId("pass-share-money")).toContainText("5% — about $2.50 if this route is thanked");
   expect(await page.getByTestId("pass-share-money").evaluate((el) => getComputedStyle(el).fontVariantNumeric)).not.toContain("tabular-nums");
-  // At 0% nothing else is asked: the strip has no item for where the share lands, and the swipe is on.
+  // Who gets the thanks is asked at 0% too, where nobody is named at first, and the swipe is on.
   const strip = page.getByTestId("pass-nav");
+  const land = page.locator("#pass-land");
   await slider.fill("0");
-  await expect(strip.locator('[data-section="pass-land"]')).toHaveCount(0);
-  await expect(page.locator("#pass-land")).toBeHidden();
+  await expect(strip.locator('[data-section="pass-land"]')).toHaveText(/Thanks go to\s*no one/);
+  await expect(land.getByRole("radio")).toHaveText(["No one", "Me", "An address"]);
+  await expect(land.getByRole("radio", { name: "No one" })).toBeChecked();
   await expect(page.getByTestId("pass-swipe")).toBeEnabled();
+  // A share needs someone: nobody is no longer a choice, "Me" takes its place, and with no account nothing is chosen.
   await slider.fill("1000");
   await expect(strip.locator('[data-section="pass-share"]')).toContainText("10%");
   await expect(strip.locator('[data-section="pass-land"]')).toContainText("not chosen");
+  await expect(land.getByRole("radio")).toHaveText(["Me", "An address"]);
+  await expect(land.getByRole("radio", { name: "Me", exact: true })).toBeChecked();
+  await expect(land.getByRole("button", { name: "Log in" })).toBeVisible();
   await expect(page.getByTestId("pass-swipe")).toBeDisabled();
-  await expect(page.locator("#pass-swipe-note")).toHaveText("Choose where your share lands first.");
+  await expect(page.locator("#pass-swipe-note")).toHaveText("Choose who gets the thanks first.");
 
-  // Where the share lands stands in the screen's own section: the account's way, and a line under it for any other.
-  const land = page.locator("#pass-land");
-  await expect(land.getByRole("radio")).toHaveCount(0);
-  await expect(land.getByRole("button", { name: "Log in to get paid" })).toBeVisible();
-  await land.getByRole("button", { name: "Somewhere else" }).click();
-  const field = page.getByLabel("An address", { exact: true });
+  await land.getByRole("radio", { name: "An address" }).click();
+  const field = page.getByLabel("The address", { exact: true });
   await field.fill(run.core);
   await expect(page.locator('[data-reading="refused"][data-problem="core"]')).toBeVisible();
   await expect(page.getByText("That is the contract's own address.")).toBeVisible();
@@ -139,9 +141,10 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await expect(page.locator('[data-reading="ok"]')).toBeVisible();
   await expect(page.getByTestId("pass-land-choice")).toHaveAttribute("data-value", payee);
   await expect(strip.locator('[data-section="pass-land"]')).toContainText(`${payee.slice(0, 6)}`);
-  // The share back at 0% and up again: what was typed is still there.
+  // The share back at 0% and up again: the address is still named, with or without a share.
   await slider.fill("0");
-  await expect(land).toBeHidden();
+  await expect(land.getByRole("radio", { name: "An address" })).toBeChecked();
+  await expect(page.getByTestId("pass-swipe")).toBeEnabled();
   await slider.fill("1000");
   await expect(field).toHaveValue(payee);
   await expect(page.getByTestId("pass-land-choice")).toHaveAttribute("data-value", payee);
@@ -167,6 +170,31 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await lensOn(other);
   await expect(other.getByTestId("hand-rail")).toContainText(`${payee.slice(0, 6)}…${payee.slice(-4)}`);
   await other.context().close();
+});
+
+test("a pass that keeps nothing can name its holder: the new link carries the address with no share", async ({ page }) => {
+  const dark = fixture("dark");
+  await page.goto(dark.address);
+  await page.getByTestId("hand-pass").click();
+  const land = page.locator("#pass-land");
+  await expect(land.getByRole("radio", { name: "No one" })).toBeChecked();
+  await expect(page.getByTestId("pass-land-choice")).toHaveAttribute("data-none", "true");
+
+  const payee = account(8).address;
+  await land.getByRole("radio", { name: "An address" }).click();
+  await page.getByLabel("The address", { exact: true }).fill(payee);
+  await expect(page.getByTestId("pass-nav").locator('[data-section="pass-land"]')).toContainText(`${payee.slice(0, 6)}`);
+  await expect(page.getByTestId("pass-swipe")).toBeEnabled();
+  await page.getByTestId("pass-swipe").click();
+
+  const readBack = page.getByTestId("pass-read-back");
+  await expect(readBack).toHaveAttribute("data-payee", payee);
+  await expect(readBack).toHaveAttribute("data-bps", "0");
+  await expect(readBack).toContainText("You are named on this link's route. It keeps no share: everything travels on.");
+  const next = await newAddress(page);
+  const opened = craft<{ ok: boolean; route: { payee: Address | null; keptBps: number }[] }>(["open", next]);
+  expect(opened.ok).toBe(true);
+  expect(opened.route).toEqual([expect.objectContaining({ payee, keptBps: 0 })]);
 });
 
 test("a lost description still passes; a damaged link, another Core and a newer version each have their own sentence", async ({ page }) => {

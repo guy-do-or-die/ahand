@@ -355,13 +355,14 @@ export async function makePass(
   const { keepBps, payee } = terms;
   if (!Number.isInteger(keepBps) || keepBps < 0) throw new RangeError("a share is a whole number of basis points");
   if (keepBps > 0 && !payee) throw new Error("a share needs an address to land at");
+  // A pass that keeps nothing may still name its holder: Core records the address with a margin of zero.
   const claim = opened.end.claimBps;
   if (claim - keepBps < opened.hand.minClaimBps) throw new LinkError("invalid", "the route leaves the giver less than the Hand's minimum");
 
   const shape = opened.seen.shape;
   const carry = carryFor(opened, shape);
   const publicPart = carry.publicPart && packAttachments(carry.publicPart);
-  const passTerms = keepBps === 0 ? { payee: zeroAddress, nextClaimBps: claim } : { payee: payee!, nextClaimBps: claim - keepBps };
+  const passTerms = { payee: payee ?? zeroAddress, nextClaimBps: claim - keepBps };
   const { link } = await passOn(opened, passTerms, { ...options, ...(publicPart ? { publicPart } : {}) }, carry.linkPart);
   const address = toAddress({ site, link, shape, ...(carry.publicPart ? { publicPart: carry.publicPart } : {}) }, options);
 
