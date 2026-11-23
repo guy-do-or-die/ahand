@@ -14,7 +14,6 @@ import {
   ErrorBand,
   Identity,
   LandPicker,
-  LandSheet,
   Logo,
   Mark,
   MetaLine,
@@ -96,7 +95,6 @@ const SAY = {
     sheetLabel: "Pass it on",
     sheetOpen: "Open the sheet",
     sheetBody: "Keep a little for yourself, or pass it all on.",
-    landOpen: "Open it as a sheet",
     identityName: "ani.eth",
     connectAsked: "The screen was asked to connect",
   },
@@ -130,7 +128,6 @@ const SAY = {
     sheetLabel: "Передать дальше",
     sheetOpen: "Открыть лист",
     sheetBody: "Оставь себе чуть-чуть — или передай всё дальше.",
-    landOpen: "Открыть как лист",
     identityName: "ani.eth",
     connectAsked: "Экран попросили подключить",
   },
@@ -219,44 +216,18 @@ function LandingReadout({ landing }: { landing: Landing | undefined }) {
   );
 }
 
-function LandCase({ connected }: { connected: boolean }) {
+function LandCase({ connected, purpose = "give" }: { connected: boolean; purpose?: "give" | "share" }) {
   const say = SAY[useLang()];
   const [landing, setLanding] = useState<Landing>();
   const [asked, setAsked] = useState(0);
   return (
     <div className="ah-stack">
-      <LandPicker purpose="give" account={connected ? HOLDER_A : undefined} onConnect={() => setAsked(asked + 1)} ctx={PAYEE_CTX} onChange={setLanding} />
+      <LandPicker purpose={purpose} account={connected ? HOLDER_A : undefined} onConnect={() => setAsked(asked + 1)} ctx={PAYEE_CTX} onChange={setLanding} />
       <LandingReadout landing={landing} />
       {asked > 0 ? (
         <span className="ah-label" data-testid="land-connect-asked">
           {say.connectAsked} ({asked})
         </span>
-      ) : null}
-    </div>
-  );
-}
-
-function LandSheetCase() {
-  const say = SAY[useLang()];
-  const [open, setOpen] = useState(false);
-  const [landing, setLanding] = useState<Landing>();
-  return (
-    <div className="ah-stack">
-      <QuietButton compact onClick={() => setOpen(true)} data-testid="land-sheet-open">
-        {say.landOpen}
-      </QuietButton>
-      <LandingReadout landing={landing} />
-      {open ? (
-        <LandSheet
-          purpose="share"
-          onConnect={() => undefined}
-          ctx={PAYEE_CTX}
-          onClose={() => setOpen(false)}
-          onDone={(next) => {
-            setLanding(next);
-            setOpen(false);
-          }}
-        />
       ) : null}
     </div>
   );
@@ -472,15 +443,15 @@ export function Kit() {
         <AddressCase />
       </Section>
 
-      <Section name="LandSheet">
+      <Section name="LandPicker">
         <Case name="an account is connected: it is first, and chosen" id="land-connected">
           <LandCase connected />
         </Case>
-        <Case name="no account: nothing is chosen for you" id="land-bare">
+        <Case name="no account: the first choice offers to connect one, and nothing is chosen" id="land-bare">
           <LandCase connected={false} />
         </Case>
-        <Case name="as a sheet, for a share of a pass" id="land-sheet">
-          <LandSheetCase />
+        <Case name="for a share of a pass" id="land-share">
+          <LandCase connected={false} purpose="share" />
         </Case>
       </Section>
 

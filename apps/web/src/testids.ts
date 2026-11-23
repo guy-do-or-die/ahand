@@ -259,6 +259,8 @@ export const TID = {
 
   /** Pass on `/pass`. */
   pass: {
+    nav: "pass-nav", // the sections strip
+    land: "pass-land-choice", // data-value: the address the share lands at, empty until one is chosen
     slider: "pass-slider",
     shareMoney: "pass-share-money",
     noReward: "pass-no-reward",
@@ -292,20 +294,6 @@ export const TID = {
     error: "give-error",
     askerHop: "give-asker-hop", // data-value: the passes (1-based) at the asker's own address
     wrongNetwork: "give-wrong-network",
-  },
-
-  /** Where the money lands, the shared sheet. */
-  land: {
-    sheet: "land-sheet",
-    wallet: "land-wallet",
-    address: "land-address",
-    addressInput: "land-address-input",
-    addressProblem: "land-address-problem",
-    keepKey: "land-keep-key",
-    fresh: "land-new",
-    words: "land-words",
-    wordsTick: "land-words-tick",
-    done: "land-done",
   },
 
   /** Waiting for you `/waiting`. */

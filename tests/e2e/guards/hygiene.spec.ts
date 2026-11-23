@@ -109,10 +109,8 @@ test("raise, pass, give and thank: no seed, no live link, no twelve words anywhe
   await visit(holder.page, raised);
   await holder.page.getByTestId("hand-pass").click();
   await holder.page.getByTestId("pass-slider").fill("1000");
-  await holder.page.getByRole("button", { name: "Choose where it lands" }).click();
   await holder.page.getByText("An address I have").click();
   await holder.page.getByRole("textbox", { name: "The address" }).fill(account(7).address);
-  await holder.page.getByRole("button", { name: "Use this address" }).click();
   await holder.page.getByTestId("pass-swipe").click();
   await expect(holder.page.getByTestId("pass-read-back")).toHaveAttribute("data-bps", "1000");
   const passed = ((await holder.page.getByTestId("pass-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();

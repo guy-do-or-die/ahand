@@ -120,7 +120,7 @@ test("raise, open, pass on, help and thank in Russian: the design's sentences, a
 
   // 3. Pass on, at 0%.
   await holder.getByTestId("hand-pass").click();
-  await expect(holder.getByTestId("shell-main")).toContainText("Оставь себе чуть-чуть — или передай всё дальше.");
+  await expect(holder.getByTestId("shell-main")).toContainText("Сколько оставишь себе?");
   await noEnglish(holder, "/pass");
   await holder.getByTestId("pass-swipe").click();
   await expect(holder.getByTestId("pass-read-back")).toHaveAttribute("data-bps", "0");

@@ -136,10 +136,10 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
   await expect(card).toHaveAttribute("data-payee", PASTED);
   await expect(page.getByTestId("give-agree")).toContainText("Local test network");
   // The contract and the hand's number are exact data, and who confirms is a matter of keys: the
-  // lens's, not the calm view's, which says only where the money goes.
+  // lens's, not the calm view's, which has one line under the field: what the address reads as.
   await expect(page.getByTestId("give-agree")).not.toContainText(`number ${hand.handId}`);
   await expect(page.getByTestId("give-agree")).not.toContainText("Who confirms it");
-  await expect(page.getByText("The money goes to the address you pasted.")).toBeVisible();
+  await expect(page.locator("#give-land .ah-choice--on p")).toHaveText(["We can't check who owns an address. Read it twice."]);
   await expect(page.getByRole("checkbox", { name: /Keep this answer's key/ })).toHaveCount(0);
   await expect(page.getByTestId("give-agree")).toContainText(/100% of the reward — \$[0-9.,]+ today/);
   // Keeping the one-time key is for those who check: the lens shows the choice.

@@ -183,12 +183,10 @@ test("10a. Core's own address as the payee on /pass is refused, and the link is 
   await visit(page, fixtureOf(run, "dark").address);
   await page.getByTestId("hand-pass").click();
   await page.getByTestId("pass-slider").fill("1000");
-  await page.getByRole("button", { name: "Choose where it lands" }).click();
   await page.getByText("An address I have").click();
   await page.getByRole("textbox", { name: "The address" }).fill(run.core);
   await expect(page.locator('[data-reading="refused"][data-problem="core"]')).toBeVisible();
   await expect(page.getByText(SENTENCE.payeeCore)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Use this address" })).toBeDisabled();
   await expect(page.getByTestId("pass-swipe")).toBeDisabled();
   await expect(page.getByTestId("pass-copy")).toHaveCount(0);
 });

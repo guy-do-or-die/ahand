@@ -1,5 +1,5 @@
 import { marginOf, passesLeft, type OpenedAddress } from "@ahand/sdk";
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
 import { useChainStatus, useHand, useNow } from "../../chain";
 import { config } from "../../config";
@@ -8,7 +8,8 @@ import { useHoldsLink } from "../../link-carry";
 import { navigate } from "../../router";
 import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { CopyRow, DealCard, ErrorBand, Identity, LandSheet, Mark, Proof, Qr, QuietButton, SwipeButton, money, percent, railHandsOf, shortAddress, type Landing } from "../../ui";
+import { CopyRow, DealCard, ErrorBand, LandPicker, Mark, Proof, Qr, QuietButton, SwipeButton, money, percent, railHandsOf, shortAddress, useWords, type Landing } from "../../ui";
+import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
 import { failureOf, keepMax, makePass, pathOf, shareOf, KEEP_STEP, type Failure, type Held, type Made } from "../hand/held";
 import { Unreachable } from "../hand/Unreachable";
@@ -16,11 +17,13 @@ import { LINK_OPTIONS, cardDescription, pollNow, useDecimals, useOpening, useRer
 
 /**
  * Pass it on. The link this tab holds is opened again and passed on in this page:
- * the link key signs the next step, so no account is asked for. The share is a slider from 0%
- * (chosen) to what the asker's minimum for the helper leaves; at 0% nothing else is asked.
- * Above 0%, "Where should your share land?" (the kit's LandSheet; the address is all a pass
- * needs). The address keeps the shape it came in, or goes darker on request, never lighter. What
- * the screen then says about the new link is read back from the written link itself.
+ * the link key signs the next step, so no account is asked for. The screen stands in the
+ * sections frame (ui/Sectioned.tsx): the share, a slider from 0% (chosen) to what the asker's
+ * minimum for the helper leaves; above 0%, "Where should your share land?" (the kit's LandPicker;
+ * the address is all a pass needs), a section that is not there at 0%, where nothing else is
+ * asked; and who can see the words: the address keeps the shape it came in, or goes darker on
+ * request, never lighter. The Hand and the one action stand beside them. What the screen then
+ * says about the new link is read back from the written link itself.
  *
  * A network that can't be reached is not a verdict on the link: the screen keeps it, says so and
  * reads again on its own (the Hand view's Unreachable).
@@ -36,22 +39,51 @@ export default function PassScreen() {
   useHoldsLink(!!source);
   const [again, reread] = useReread();
 
-  let body;
-  if (!source) body = <NoLink />;
-  else if (!opening || opening.status === "checking") {
-    body = (
-      <p className="ah-meta m-0" role="status">
-        {t("common.state.checking")}
-      </p>
+  if (!source) {
+    return (
+      <Frame>
+        <NoLink />
+      </Frame>
     );
-  } else if (opening.status === "unreachable") body = <Unreachable retry={opening.retry} held heading={t("pass.title")} />;
-  else if (opening.status === "failed") body = <Failed failure={opening.failure} />;
-  else body = <Pass key={again} opened={opening.opened} onRetry={reread} />;
+  }
+  if (!opening || opening.status === "checking") {
+    return (
+      <Frame>
+        <Checking />
+      </Frame>
+    );
+  }
+  if (opening.status === "unreachable") {
+    return (
+      <Frame>
+        <Unreachable retry={opening.retry} held heading={t("pass.title")} />
+      </Frame>
+    );
+  }
+  if (opening.status === "failed") {
+    return (
+      <Frame>
+        <Failed failure={opening.failure} />
+      </Frame>
+    );
+  }
+  return <Pass key={again} opened={opening.opened} onRetry={reread} />;
+}
 
+/** The box of every state of this screen that asks for nothing: no link, reading, a refusal, the new link. */
+function Frame({ children }: { children: ReactNode }) {
   return (
     <section className="mx-auto w-full max-w-[1040px] px-6 pb-14 pt-8 md:px-10 md:pt-12" data-screen="pass">
-      {body}
+      {children}
     </section>
+  );
+}
+
+function Checking() {
+  return (
+    <p className="ah-meta m-0" role="status">
+      {t("common.state.checking")}
+    </p>
   );
 }
 
@@ -83,12 +115,14 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   const chain = useChainStatus();
   const lang = useLang();
   const wallet = useWallet();
+  const landWords = useWords().land;
   const decimals = useDecimals(read.data?.coreHand.token);
   const left = useMemo(() => passesLeft(opened.hand, opened.signedShakes), [opened]);
 
   const [keep, setKeep] = useState(0);
   const [landing, setLanding] = useState<Landing>();
-  const [sheet, setSheet] = useState<"land" | "connect">();
+  const [landWaiting, setLandWaiting] = useState<"tick">();
+  const [connecting, setConnecting] = useState(false);
   const [darker, setDarker] = useState(false);
   const [making, setMaking] = useState(false);
   const [made, setMade] = useState<Made>();
@@ -96,13 +130,10 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
 
   if (!read.data || decimals === undefined) {
     const failure = read.error && !read.data ? failureOf(read.error) : undefined;
-    if (failure && !failure.network) return <Failed failure={failure} />;
-    if (failure || (!read.data && chain.offline)) return <Unreachable retry={onRetry} auto={pollNow} held heading={t("pass.title")} />;
-    return (
-      <p className="ah-meta m-0" role="status">
-        {t("common.state.checking")}
-      </p>
-    );
+    let body = <Checking />;
+    if (failure && !failure.network) body = <Failed failure={failure} />;
+    else if (failure || (!read.data && chain.offline)) body = <Unreachable retry={onRetry} auto={pollNow} held heading={t("pass.title")} />;
+    return <Frame>{body}</Frame>;
   }
   const { coreHand: view, state } = read.data;
   const funded = view.reward > 0n;
@@ -151,118 +182,143 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
     />
   );
 
-  if (made) return <MadeView made={made} decimals={decimals} reward={view.reward} />;
+  if (made) {
+    return (
+      <Frame>
+        <MadeView made={made} decimals={decimals} reward={view.reward} />
+      </Frame>
+    );
+  }
 
-  const fill = max > 0 ? `${(keep / max) * 100}%` : "0%";
-  return (
-    <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_420px] md:items-start md:gap-10">
-      <div className="order-2 min-w-0 md:order-1">{card}</div>
-      <div className="order-1 flex min-w-0 flex-col gap-6 md:order-2">
-        <div className="flex flex-col gap-3">
-          <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("pass.title")}</h1>
-          {funded && !stop ? <p className="m-0 text-[length:var(--fs-body-lg)] font-semibold leading-snug">{t("pass.lead")}</p> : null}
+  // Nothing can be passed on: say why and stop. No share, no address, no swipe.
+  if (stop) {
+    return (
+      <Frame>
+        <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_420px] md:items-start md:gap-10">
+          <div className="order-2 min-w-0 md:order-1">{card}</div>
+          <div className="order-1 flex min-w-0 flex-col gap-6 md:order-2">
+            <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("pass.title")}</h1>
+            <p className="ah-note m-0">{stop}</p>
+            <p className="ah-label ah-label--dim m-0">{t("common.tabOnly")}</p>
+          </div>
         </div>
+      </Frame>
+    );
+  }
 
-        {stop ? <p className="ah-note m-0">{stop}</p> : null}
+  const asksLand = keep > 0;
+  const reshapes = opened.seen.shape !== "bare";
+  // Why the swipe is off, said at the swipe: the share has no place to land yet.
+  const waitingFor = asksLand && !landing ? t(landWaiting === "tick" ? "pass.pick.tick" : "pass.pick") : undefined;
+  const fill = max > 0 ? `${(keep / max) * 100}%` : "0%";
 
-        {!stop && funded ? (
-          <div className="flex flex-col gap-2">
-            <label htmlFor="pass-share" className="ah-field__label">
-              {t("pass.slider")}
-            </label>
-            <input
-              id="pass-share"
-              type="range"
-              className="ah-slider"
-              min={0}
-              max={max}
-              step={KEEP_STEP}
-              value={keep}
-              disabled={max === 0}
-              style={{ "--slider-fill": fill } as CSSProperties}
-              aria-valuetext={percent(keep, lang)}
-              data-testid={TID.pass.slider}
-              data-max={max}
-              onChange={(event) => setKeep(Number(event.target.value))}
-            />
-            {/* A running sentence, not a table: tabular figures would make "." and "," digit-wide in this face ("$2 . 50"). */}
-            <p className="m-0 text-[length:var(--fs-body-lg)] font-bold" data-testid={TID.pass.shareMoney} data-value={keep} aria-live="polite">
-              {keep === 0 ? t("pass.shareNone") : t("pass.share", { pct: percent(keep, lang), amount: money(shareOf(view.reward, keep), decimals, lang) })}
-            </p>
-            <p className="ah-label m-0">{t("pass.shareMax", { pct: percent(max, lang) })}</p>
-          </div>
-        ) : null}
-        {!stop && !funded ? (
-          <p className="ah-note m-0" data-testid={TID.pass.noReward}>
-            {t("pass.noReward")}
-          </p>
-        ) : null}
-
-        {!stop && keep > 0 ? (
-          <div className="flex flex-col gap-2" data-testid={TID.land.sheet} data-value={landing?.payee ?? ""}>
-            {landing ? (
-              <>
-                <span className="ah-label">{t("pass.land.at")}</span>
-                <Identity address={landing.payee} full />
-                <QuietButton compact variant="text" onClick={() => setSheet("land")} className="self-start">
-                  {t("pass.land.change")}
-                </QuietButton>
-              </>
-            ) : (
-              <QuietButton onClick={() => setSheet("land")} className="self-start">
-                {t("pass.land.choose")}
-              </QuietButton>
-            )}
-          </div>
-        ) : null}
-
-        {!stop && opened.seen.shape !== "bare" ? (
-          <label className="ah-check">
-            <input type="checkbox" data-testid={TID.pass.darker} checked={darker} onChange={(event) => setDarker(event.target.checked)} />
-            <span>
-              {t("pass.darker")}
-              <span className="ah-label block">{t("pass.darker.hint")}</span>
-            </span>
-          </label>
-        ) : null}
-
-        {!stop ? (
-          <div className="flex flex-col gap-3 pt-6">
-            <SwipeButton gesture="shake" data-testid={TID.pass.swipe} disabled={making || (keep > 0 && !landing)} onClick={() => void make()} className="w-full">
-              {t("pass.make")}
-            </SwipeButton>
-            {making ? (
-              <p className="ah-meta m-0" role="status">
-                {t("pass.making")}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-        {failure ? (
-          <div data-testid={TID.pass.error} data-value={failure.id}>
-            <ErrorBand what={t(failure.id)} code={failure.label ? t(failure.label.id, failure.label.values) : failure.code} />
-          </div>
-        ) : null}
-        <p className="ah-label ah-label--dim m-0">{t("common.tabOnly")}</p>
-      </div>
-
-      {sheet === "land" ? (
-        <LandSheet
-          purpose="share"
-          {...(wallet.address ? { account: wallet.address } : {})}
-          onConnect={() => setSheet("connect")}
-          logIn={config.privy !== undefined}
-          ctx={ctx}
-          {...(landing?.choice === "address" ? { initialAddress: landing.payee } : {})}
-          onDone={(next) => {
-            setLanding(next);
-            setSheet(undefined);
-          }}
-          onClose={() => setSheet(undefined)}
-        />
+  // What stands beside the sections from 1100 px and follows them on a narrower screen: the Hand
+  // being passed on, then the swipe with what went wrong above it and one line under it.
+  const side = (
+    <>
+      <Section id="pass-hand" label={t("pass.hand.label")} beside>
+        {card}
+      </Section>
+      {failure ? (
+        <section data-testid={TID.pass.error} data-value={failure.id}>
+          <ErrorBand what={t(failure.id)} code={failure.label ? t(failure.label.id, failure.label.values) : failure.code} />
+        </section>
       ) : null}
-      {sheet === "connect" ? <ConnectSheet onClose={() => setSheet("land")} onConnected={() => setSheet("land")} /> : null}
-    </div>
+      <Go>
+        <SwipeButton gesture="shake" className="w-full" data-testid={TID.pass.swipe} disabled={making || (asksLand && !landing)} aria-busy={making} aria-describedby="pass-swipe-note" onClick={() => void make()}>
+          {t("pass.make")}
+        </SwipeButton>
+      </Go>
+      <section>
+        <p id="pass-swipe-note" className="ah-label m-0" role={making ? "status" : undefined}>
+          {making ? t("pass.making") : (waitingFor ?? t("common.tabOnly"))}
+        </p>
+      </section>
+    </>
+  );
+
+  return (
+    <SectionedScreen name="pass">
+      <Sectioned
+        label={t("pass.nav.label")}
+        testId={TID.pass.nav}
+        sections={[
+          { id: "pass-share", label: t("pass.slider"), value: funded ? percent(keep, lang) : t("pass.nav.none") },
+          ...(asksLand ? [{ id: "pass-land", label: t("pass.nav.land"), value: landing ? shortAddress(landing.payee) : t("pass.nav.land.none") }] : []),
+          ...(reshapes ? [{ id: "pass-see", label: t("pass.see.label"), value: t(darker ? "common.word.dark" : "pass.see.same") }] : []),
+          { id: "pass-hand", label: t("pass.nav.hand"), beside: true },
+        ]}
+        side={side}
+      >
+        {/* 1. The share. Its heading is the screen's: a screen in sections has no title above them. */}
+        <Section id="pass-share" heading="h1" label={funded ? <label htmlFor="pass-keep">{t("pass.share.title")}</label> : t("pass.share.title")}>
+          {funded ? (
+            <>
+              <input
+                id="pass-keep"
+                type="range"
+                className="ah-slider"
+                min={0}
+                max={max}
+                step={KEEP_STEP}
+                value={keep}
+                disabled={max === 0 || making}
+                style={{ "--slider-fill": fill } as CSSProperties}
+                aria-valuetext={percent(keep, lang)}
+                aria-describedby="pass-share-max"
+                data-testid={TID.pass.slider}
+                data-max={max}
+                onChange={(event) => setKeep(Number(event.target.value))}
+              />
+              {/* A running sentence, not a table: tabular figures would make "." and "," digit-wide in this face ("$2 . 50"). */}
+              <p className="m-0 text-[length:var(--fs-body-lg)] font-bold" data-testid={TID.pass.shareMoney} data-value={keep} aria-live="polite">
+                {keep === 0 ? t("pass.shareNone") : t("pass.share", { pct: percent(keep, lang), amount: money(shareOf(view.reward, keep), decimals, lang) })}
+              </p>
+              <p id="pass-share-max" className="ah-label m-0">
+                {t("pass.shareMax", { pct: percent(max, lang) })}
+              </p>
+            </>
+          ) : (
+            <p className="ah-note m-0" data-testid={TID.pass.noReward}>
+              {t("pass.noReward")}
+            </p>
+          )}
+        </Section>
+
+        {/* 2. Where the share lands: asked only above 0%. The picker's own question is the section's
+            heading. It stays in the page while the share is back at 0%, so what was typed (or the
+            twelve words already written down) is still there when the share comes back. */}
+        <Section id="pass-land" label={<span id="pass-land-title">{landWords.askShare}</span>} hidden={!asksLand}>
+          <div data-testid={TID.pass.land} data-value={landing?.payee ?? ""}>
+            <LandPicker
+              purpose="share"
+              labelledBy="pass-land-title"
+              {...(wallet.address ? { account: wallet.address } : {})}
+              onConnect={() => setConnecting(true)}
+              logIn={config.privy !== undefined}
+              ctx={ctx}
+              onChange={setLanding}
+              onWaiting={setLandWaiting}
+            />
+          </div>
+        </Section>
+
+        {/* 3. Who can see the words: the link keeps the shape it came in, or goes darker. */}
+        {reshapes ? (
+          <Section id="pass-see" label={t("pass.see.label")}>
+            <label className="ah-check">
+              <input type="checkbox" data-testid={TID.pass.darker} checked={darker} disabled={making} onChange={(event) => setDarker(event.target.checked)} />
+              <span>
+                {t("pass.darker")}
+                <span className="ah-label block">{t("pass.darker.hint")}</span>
+              </span>
+            </label>
+          </Section>
+        ) : null}
+      </Sectioned>
+
+      {connecting ? <ConnectSheet onClose={() => setConnecting(false)} onConnected={() => setConnecting(false)} /> : null}
+    </SectionedScreen>
   );
 }
 

@@ -57,17 +57,14 @@ await shot("pass-0", f("unlisted").address, async (page) => {
 await shot("pass-10-land", f("dark").address, async (page) => {
   await page.getByTestId("hand-pass").click();
   await page.getByTestId("pass-slider").fill("1000");
-  await page.getByTestId("land-sheet").getByRole("button").click();
   await page.locator('input[value="address"]').check();
-  await page.locator(".ah-sheet__panel textarea").fill(run.core);
+  await page.locator("#pass-land textarea").fill(run.core);
 }, [390]);
 await shot("pass-made", f("dark").address, async (page) => {
   await page.getByTestId("hand-pass").click();
   await page.getByTestId("pass-slider").fill("1000");
-  await page.getByTestId("land-sheet").getByRole("button").click();
   await page.locator('input[value="address"]').check();
-  await page.locator(".ah-sheet__panel textarea").fill("0x14dC79964da2C08b23698B3D3cc7Ca32193d9955");
-  await page.locator(".ah-sheet__panel .ah-swipe").click();
+  await page.locator("#pass-land textarea").fill("0x14dC79964da2C08b23698B3D3cc7Ca32193d9955");
   await page.getByTestId("pass-swipe").click();
   await page.getByTestId("pass-read-back").waitFor();
   await page.getByTestId("pass-qr").click();

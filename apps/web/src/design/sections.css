@@ -321,8 +321,10 @@ html:has(.ah-sided--paged) body {
   }
   /* the last section ends clear of the haze, which rests over the column's own foot. It has no
      next section to show the head of, so it is as tall as the side can be: at the page's end
-     the side still stands whole under the strip, however short the section's own content is */
-  .ah-sided--paged .ah-sections > .ah-section:last-child {
+     the side still stands whole under the strip, however short the section's own content is.
+     A section that is not asked now (`hidden`) does not count as the last */
+  .ah-sided--paged .ah-sections > .ah-section:last-child,
+  .ah-sided--paged .ah-sections > .ah-section:has(+ .ah-section[hidden]:last-child) {
     min-height: calc(100vh - var(--strip-h) - 14px - var(--go-room));
     min-height: calc(100svh - var(--strip-h) - 14px - var(--go-room));
     padding-bottom: min(168px, 24vh);

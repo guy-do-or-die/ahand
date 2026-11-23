@@ -8,8 +8,6 @@ import { payeeOf, readAddress, type AddressReading, type PayeeContext } from "./
 import { makeWords, type FreshWords, type Landing } from "./land";
 import { Proof } from "./Proof";
 import { QuietButton } from "./QuietButton";
-import { Sheet } from "./Sheet";
-import { SwipeButton } from "./SwipeButton";
 import { useWords } from "./words";
 
 type Choice = Landing["choice"];
@@ -20,7 +18,7 @@ export interface LandPickerProps {
    * share: a holder's share of a pass lands here; nothing is confirmed by an account.
    */
   purpose: "give" | "share";
-  /** The connected account, if there is one. It is then the first choice, and chosen. */
+  /** The connected account, if there is one. The first choice then names it, and is complete. */
   account?: Address;
   /** Opens the screen's own way of connecting. The kit knows nothing about wallets. */
   onConnect: () => void;
@@ -49,9 +47,12 @@ export interface LandPickerProps {
 }
 
 /**
- * "Where the money lands": three choices, one open at a time.
+ * "Where the money lands": three choices of one look, one open at a time. It stands in the
+ * screen's own section (/give, /pass) and has no action of its own: the screen's one action
+ * waits for the choice.
  *
- * - My connected account: shown first when one is connected; otherwise a button to connect.
+ * - My account: open at first. With an account connected it names it and the choice is complete;
+ *   with none it holds the button that connects one, and nothing is chosen until one is.
  * - An address I have: any pasted address. Refused: the zero address and the contract's own.
  *   Flagged, and let through: the asker's and the token's.
  * - I have none: twelve words from viem's English list, shown once. They and the account made
@@ -59,24 +60,17 @@ export interface LandPickerProps {
  *   clipboard or the console, and they are gone when the component is. The choice is complete
  *   only after "I wrote them down" is ticked.
  *
- * A key made in the browser is never the default: with no connected account, nothing is chosen.
+ * A key made in the browser is never the default: it is made only when its choice is opened.
  */
 export function LandPicker({ purpose, account, onConnect, logIn = false, ctx, labelledBy, initialAddress = "", onChange, onWaiting }: LandPickerProps) {
   const words = useWords().land;
   const name = useId();
-  const [choice, setChoice] = useState<Choice | undefined>(account ? "account" : undefined);
+  // A picker restarted with an address to offer opens on it; any other starts on the account.
+  const [choice, setChoice] = useState<Choice>(!account && initialAddress ? "address" : "account");
   const [reading, setReading] = useState<AddressReading>(() => readAddress(initialAddress, ctx));
   const [keep, setKeep] = useState(false);
   const [fresh, setFresh] = useState<FreshWords>();
   const [wrote, setWrote] = useState(false);
-
-  // An account connected after the sheet opened becomes the choice, unless another was made.
-  const seen = useRef(account);
-  useEffect(() => {
-    if (account && !seen.current && choice === undefined) setChoice("account");
-    if (!account && choice === "account") setChoice(undefined);
-    seen.current = account;
-  }, [account, choice]);
 
   let landing: Landing | undefined;
   if (choice === "account" && account) {
@@ -126,55 +120,60 @@ export function LandPicker({ purpose, account, onConnect, logIn = false, ctx, la
   );
 
   return (
-    <fieldset className="ah-choices" aria-labelledby={labelledBy} data-choice={choice ?? "none"} data-complete={landing ? "true" : "false"}>
+    <fieldset className="ah-choices" aria-labelledby={labelledBy} data-choice={choice} data-complete={landing ? "true" : "false"}>
       {labelledBy ? null : (
         <legend className="ah-field__label" style={{ padding: 0, marginBottom: 10 }}>
           {purpose === "give" ? words.askGive : words.askShare}
         </legend>
       )}
 
-      {account ? (
-        <div className={clsx("ah-choice", choice === "account" && "ah-choice--on")}>
-          {radio("account", words.account)}
-          {choice === "account" ? (
-            <div className="ah-choice__body">
-              <Identity address={account} full />
-              <p className="ah-label" style={{ margin: 0 }}>
-                {purpose === "give" ? words.accountGive : words.accountShare}
-              </p>
-            </div>
-          ) : null}
-        </div>
-      ) : (
-        <div className="ah-stack">
-          <QuietButton onClick={onConnect}>{logIn ? words.logIn : words.connect}</QuietButton>
-          <p className="ah-label" style={{ margin: 0 }}>
-            {logIn ? words.logInHint : words.connectHint}
-          </p>
-        </div>
-      )}
+      <div className={clsx("ah-choice", choice === "account" && "ah-choice--on")}>
+        {radio("account", words.account)}
+        {choice === "account" ? (
+          <div className="ah-choice__body">
+            {account ? (
+              <>
+                <Identity address={account} full />
+                <p className="ah-label" style={{ margin: 0 }}>
+                  {purpose === "give" ? words.accountGive : words.accountShare}
+                </p>
+              </>
+            ) : (
+              <>
+                <QuietButton onClick={onConnect} className="self-start">
+                  {logIn ? words.logIn : words.connect}
+                </QuietButton>
+                {logIn ? (
+                  <p className="ah-label" style={{ margin: 0 }}>
+                    {words.logInHint}
+                  </p>
+                ) : null}
+              </>
+            )}
+          </div>
+        ) : null}
+      </div>
 
       <div className={clsx("ah-choice", choice === "address" && "ah-choice--on")}>
         {radio("address", words.address)}
         {choice === "address" ? (
           <div className="ah-choice__body">
-            <AddressInput label={words.addressLabel} ctx={ctx} initial={initialAddress} hint={words.addressHint} onReading={setReading} />
+            {/* The choice's own title names the field: its label is for a screen reader only. */}
+            <AddressInput label={words.addressLabel} labelHidden ctx={ctx} initial={initialAddress} hint={words.addressHint} onReading={setReading} />
             {purpose === "give" ? (
-              <>
-                {/* How the answer is confirmed is the lens's; the calm view says where the money goes. */}
-                <Proof calm={<p className="ah-label" style={{ margin: 0 }}>{words.addressCalm}</p>}>
-                  <p className="ah-label" style={{ margin: 0 }}>
-                    {words.oneTime}
-                  </p>
-                  <label className="ah-check">
-                    <input type="checkbox" checked={keep} onChange={(event) => setKeep(event.target.checked)} />
-                    <span>
-                      {words.keepKey}
-                      <span className="ah-label block">{words.keepKeyHint}</span>
-                    </span>
-                  </label>
-                </Proof>
-              </>
+              // How the answer is confirmed is the lens's: the calm view has one line under the field.
+              <Proof>
+                <p className="ah-label" style={{ margin: 0 }}>
+                  {words.oneTime}
+                </p>
+                <label className="ah-check">
+                  <input type="checkbox" checked={keep} onChange={(event) => setKeep(event.target.checked)} />
+                  <span>
+                    {words.keepKey}
+                    <span className="ah-label block">{words.keepKeyHint}</span>
+                  </span>
+                </label>
+              </Proof>
             ) : null}
           </div>
         ) : null}
@@ -212,40 +211,5 @@ export function LandPicker({ purpose, account, onConnect, logIn = false, ctx, la
         ) : null}
       </div>
     </fieldset>
-  );
-}
-
-export interface LandSheetProps extends Omit<LandPickerProps, "onChange"> {
-  /** The person settled where the money lands. The screen keeps the answer in memory only. */
-  onDone: (landing: Landing) => void;
-  onClose: () => void;
-}
-
-/**
- * The same three choices as a sheet with its own action. The swipe stays off until the choice
- * is complete: an address that may be paid, or the twelve words ticked as written down.
- */
-export function LandSheet({ onDone, onClose, ...picker }: LandSheetProps) {
-  const words = useWords().land;
-  const [landing, setLanding] = useState<Landing>();
-  return (
-    <Sheet label={picker.purpose === "give" ? words.askGive : words.askShare} onClose={onClose}>
-      <div className="mt-4 flex flex-1 flex-col gap-6">
-        <LandPicker {...picker} onChange={setLanding} />
-        <div className="mt-auto pt-6">
-          <SwipeButton
-            gesture={picker.purpose === "give" ? "cheer" : "shake"}
-            variant="amber"
-            disabled={!landing}
-            className="w-full"
-            onClick={() => {
-              if (landing) onDone(landing);
-            }}
-          >
-            {words.done}
-          </SwipeButton>
-        </div>
-      </div>
-    </Sheet>
   );
 }

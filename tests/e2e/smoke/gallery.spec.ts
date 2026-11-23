@@ -25,7 +25,7 @@ const KIT = [
   "TxRail",
   "MoneyInput",
   "AddressInput",
-  "LandSheet",
+  "LandPicker",
   "Identity",
   "Qr",
   "CostLine",
@@ -367,6 +367,9 @@ test("where the money lands: twelve words are shown once, kept nowhere, and must
   const readout = bare.getByTestId("land-read");
   await expect(readout).toHaveText("not chosen yet");
 
+  // Three ways of one look. The first is open and offers to connect: nothing is chosen until one is.
+  await expect(bare.getByRole("radio")).toHaveCount(3);
+  await expect(bare.getByRole("radio", { name: "My account" })).toBeChecked();
   await bare.getByRole("button", { name: "Connect a wallet" }).click();
   await expect(bare.getByTestId("land-connect-asked")).toBeVisible();
 
@@ -393,7 +396,7 @@ test("where the money lands: twelve words are shown once, kept nowhere, and must
 
   // With a connected account, the account is first and chosen.
   const connected = panel(page, "light").locator('[data-case="land-connected"]');
-  await expect(connected.getByRole("radio", { name: "My connected account" })).toBeChecked();
+  await expect(connected.getByRole("radio", { name: "My account" })).toBeChecked();
   await expect(connected.getByTestId("land-read")).toContainText("confirmed by account");
 
   // "An address I have": the contract's address is refused, another one is taken.
@@ -403,9 +406,16 @@ test("where the money lands: twelve words are shown once, kept nowhere, and must
   await expect(connected.getByTestId("land-read")).toHaveText("not chosen yet");
   await connected.locator("textarea").fill(SOMEONE_ELSE);
   await expect(connected.getByTestId("land-read")).toContainText(`address · payee ${SOMEONE_ELSE} · confirmed by one-time`);
+
+  // For a share of a pass: the asker's own address is let through, with a question.
+  const share = panel(page, "light").locator('[data-case="land-share"]');
+  await share.getByRole("radio", { name: "An address I have" }).check();
+  await share.locator("textarea").fill(ASKER);
+  await expect(share).toContainText("That is the asker's own address.");
+  await expect(share.getByTestId("land-read")).toContainText(`payee ${ASKER} · confirmed by one-time · flagged raiser`);
 });
 
-test("a sheet opens as a dialog in both themes, holds its action off until the choice is made, and closes", async ({ page }) => {
+test("a sheet opens as a dialog in both themes, and closes", async ({ page }) => {
   await open(page);
   for (const theme of THEMES) {
     const side = panel(page, theme);
@@ -426,19 +436,6 @@ test("a sheet opens as a dialog in both themes, holds its action off until the c
     }
     await sheet.getByRole("button", { name: "Close" }).click();
     await expect(sheet).toHaveCount(0);
-
-    await side.getByTestId("land-sheet-open").click();
-    const land = page.getByRole("dialog", { name: "Where should your share land?" });
-    await expect(land).toBeVisible();
-    const done = land.getByRole("button", { name: "Use this address" });
-    await expect(done).toBeDisabled();
-    await land.getByRole("radio", { name: "An address I have" }).check();
-    await land.locator("textarea").fill(ASKER);
-    await expect(land).toContainText("That is the asker's own address.");
-    await expect(done).toBeEnabled();
-    await done.click();
-    await expect(land).toHaveCount(0);
-    await expect(side.locator('[data-case="land-sheet"]').getByTestId("land-read")).toContainText(`payee ${ASKER} · confirmed by one-time · flagged raiser`);
   }
 });
 
@@ -455,7 +452,7 @@ for (const query of ["", "?lang=ru", "?lens=on"]) {
     const report = grave.map((violation) => `${violation.id} (${violation.impact}): ${violation.nodes.map((node) => node.target.join(" ")).join(" | ")}`);
     expect(report).toEqual([]);
 
-    await side.getByTestId("land-sheet-open").click();
+    await side.getByTestId("sheet-open").click();
     await expect(page.getByRole("dialog")).toBeVisible();
     const inSheet = await new AxeBuilder({ page }).include("dialog").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
     expect(inSheet.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical").map((violation) => violation.id)).toEqual([]);

@@ -45,12 +45,16 @@ export function SectionedScreen({ name, children }: { name: string; children: Re
  *
  * `beside`: the section stands in the side. There it is never taller than the window: when its
  * end does not show, its foot fades, and it can be scrolled by the keyboard.
+ *
+ * `hidden`: the section is not asked now (another choice made it moot) but keeps what was put
+ * into it. The screen leaves it out of the strip's list while it is hidden.
  */
 export function Section({
   id,
   label,
   heading: Heading = "h2",
   beside = false,
+  hidden = false,
   className,
   children,
 }: {
@@ -58,13 +62,14 @@ export function Section({
   label: ReactNode;
   heading?: "h1" | "h2";
   beside?: boolean;
+  hidden?: boolean;
   className?: string;
   children: ReactNode;
 }) {
   const box = useRef<HTMLElement>(null);
   useClipped(box, beside);
   return (
-    <section ref={box} id={id} tabIndex={id ? -1 : undefined} className={clsx("flex flex-col gap-3", id && "ah-section", className)}>
+    <section ref={box} id={id} tabIndex={id ? -1 : undefined} hidden={hidden} className={clsx("flex flex-col gap-3", id && "ah-section", className)}>
       <Heading className="ah-field__label m-0">{label}</Heading>
       {children}
     </section>

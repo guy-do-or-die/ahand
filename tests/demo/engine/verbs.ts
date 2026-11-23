@@ -114,20 +114,12 @@ function payeeAddress(ctx: Ctx, actor: Actor, payee: Payee): Address | null {
   return ctx.world.freshAddress(payee === "fresh-address" ? actor.key : payee.fresh);
 }
 
-/** The payee sheet ("Where should … land?"): an address pasted into "An address I have". */
-async function landAt(ctx: Ctx, actor: Actor, address: Address, opener: "radio" | "sheet"): Promise<void> {
+/** "Where should … land?", in the screen's own section: an address pasted into "An address I have". */
+async function landAt(ctx: Ctx, actor: Actor, address: Address): Promise<void> {
   const { page } = actor;
-  if (opener === "sheet") {
-    await press(ctx, page.getByRole("button", { name: phrase("pass.land.choose") }));
-    await press(ctx, page.getByText(phrase("kit.land.address")));
-  } else {
-    await press(ctx, page.getByRole("radio", { name: phrase("kit.land.address") }));
-  }
+  await press(ctx, page.getByRole("radio", { name: phrase("kit.land.address") }));
   await type(ctx, page.getByRole("textbox", { name: phrase("kit.land.addressLabel") }), address);
-  if (opener === "sheet") {
-    await expect(page.locator('[data-reading="ok"]')).toBeVisible();
-    await press(ctx, page.getByRole("button", { name: phrase("kit.land.done") }));
-  }
+  await expect(page.locator('[data-reading="ok"], [data-reading="flagged"]')).toBeVisible();
 }
 
 /** Records every value the raise's tx rail takes, in order (window.__demoRail). */
@@ -254,7 +246,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
         // "wallet": the holder pastes their own wallet's address (no connection is needed to pass).
         payee = payeeAddress(ctx, actor, choice);
         if (!payee) throw new Error(`pass: ${actor.persona.name} has no wallet address to paste`);
-        await landAt(ctx, actor, payee!, "sheet");
+        await landAt(ctx, actor, payee!);
       }
       await ctx.form();
       await press(ctx, page.getByTestId(TID.pass.swipe));
@@ -283,7 +275,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
         await press(ctx, opener.first());
         await choose(actor);
       } else {
-        await landAt(ctx, actor, payee!, "radio");
+        await landAt(ctx, actor, payee!);
       }
       if (payee) {
         await world.remember("usd", payee);

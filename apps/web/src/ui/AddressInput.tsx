@@ -7,6 +7,8 @@ import { useWords } from "./words";
 export interface AddressInputProps {
   /** The question above the field. */
   label: string;
+  /** What stands around the field already asks the question: the label is kept for a screen reader only. */
+  labelHidden?: boolean;
   /** This Hand's Core, asker and token: what the SDK's `payeeProblem` judges the address against. */
   ctx: PayeeContext;
   /** What the field starts with (an account's address filled in by the screen). */
@@ -23,7 +25,7 @@ export interface AddressInputProps {
  * and the token's are let through with a question. For any other address it says the one
  * honest thing: nobody can check whose it is.
  */
-export function AddressInput({ label, ctx, initial = "", onReading, hint }: AddressInputProps) {
+export function AddressInput({ label, labelHidden = false, ctx, initial = "", onReading, hint }: AddressInputProps) {
   const words = useWords().address;
   const id = useId();
   const noteId = useId();
@@ -47,7 +49,7 @@ export function AddressInput({ label, ctx, initial = "", onReading, hint }: Addr
 
   return (
     <div className="ah-field" data-reading={reading.status} data-problem={"problem" in reading ? reading.problem : undefined}>
-      <label htmlFor={id} className="ah-field__label">
+      <label htmlFor={id} className={labelHidden ? "sr-only" : "ah-field__label"}>
         {label}
       </label>
       <textarea

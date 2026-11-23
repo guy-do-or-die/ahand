@@ -111,22 +111,42 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await slider.fill("500");
   await expect(page.getByTestId("pass-share-money")).toContainText("5% — about $2.50 if this route is thanked");
   expect(await page.getByTestId("pass-share-money").evaluate((el) => getComputedStyle(el).fontVariantNumeric)).not.toContain("tabular-nums");
+  // At 0% nothing else is asked: the strip has no item for where the share lands, and the swipe is on.
+  const strip = page.getByTestId("pass-nav");
+  await slider.fill("0");
+  await expect(strip.locator('[data-section="pass-land"]')).toHaveCount(0);
+  await expect(page.locator("#pass-land")).toBeHidden();
+  await expect(page.getByTestId("pass-swipe")).toBeEnabled();
   await slider.fill("1000");
+  await expect(strip.locator('[data-section="pass-share"]')).toContainText("10%");
+  await expect(strip.locator('[data-section="pass-land"]')).toContainText("not chosen");
   await expect(page.getByTestId("pass-swipe")).toBeDisabled();
+  await expect(page.locator("#pass-swipe-note")).toHaveText("Choose where your share lands first.");
 
-  await page.getByRole("button", { name: "Choose where it lands" }).click();
-  await page.getByText("An address I have").click();
+  // The three ways stand in the screen's own section, in one look; the first offers to connect.
+  const land = page.locator("#pass-land");
+  await expect(land.getByRole("radio")).toHaveCount(3);
+  await expect(land.getByRole("radio", { name: "My account" })).toBeChecked();
+  await expect(land.getByRole("button", { name: "Connect a wallet" })).toBeVisible();
+  await land.getByText("An address I have").click();
   const field = page.getByLabel("The address");
   await field.fill(run.core);
   await expect(page.locator('[data-reading="refused"][data-problem="core"]')).toBeVisible();
   await expect(page.getByText("That is the contract's own address.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Use this address" })).toBeDisabled();
+  await expect(page.getByTestId("pass-swipe")).toBeDisabled();
 
   const payee = account(7).address;
   await field.fill(payee);
   await expect(page.locator('[data-reading="ok"]')).toBeVisible();
-  await page.getByRole("button", { name: "Use this address" }).click();
-  await expect(page.getByTestId("land-sheet")).toHaveAttribute("data-value", payee);
+  await expect(page.getByTestId("pass-land-choice")).toHaveAttribute("data-value", payee);
+  await expect(strip.locator('[data-section="pass-land"]')).toContainText(`${payee.slice(0, 6)}`);
+  // The share back at 0% and up again: what was typed is still there.
+  await slider.fill("0");
+  await expect(land).toBeHidden();
+  await slider.fill("1000");
+  await expect(field).toHaveValue(payee);
+  await expect(page.getByTestId("pass-land-choice")).toHaveAttribute("data-value", payee);
+  await expect(page.getByTestId("pass-swipe")).toBeEnabled();
   await page.getByTestId("pass-swipe").click();
 
   const readBack = page.getByTestId("pass-read-back");

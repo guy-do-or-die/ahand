@@ -20,7 +20,7 @@ export { Emoji } from "./Emoji";
 export { GESTURE_EMOJI, GESTURE_KEYFRAMES, GestureEmoji, type GestureKind } from "./Gesture";
 export { ErrorBand, type ErrorBandProps } from "./ErrorBand";
 export { Identity, type IdentityProps } from "./Identity";
-export { LandPicker, LandSheet, type LandPickerProps, type LandSheetProps } from "./LandSheet";
+export { LandPicker, type LandPickerProps } from "./LandPicker";
 export { Logo } from "./Logo";
 export { Mark, type MarkKind, type MarkProps } from "./Mark";
 export { Proof, ProofPage, useShown, type ProofProps } from "./Proof";
