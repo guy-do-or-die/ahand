@@ -179,7 +179,6 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await expect(page.getByTestId(TID.raise.what)).toBeVisible({ timeout: 30_000 });
       await type(ctx, page.getByTestId(TID.raise.what), LANG === "ru" ? (action.titleRu ?? action.title) : action.title);
       if (action.details) {
-        await press(ctx, page.getByTestId(TID.raise.detailsToggle));
         await type(ctx, page.getByTestId(TID.raise.details), LANG === "ru" ? (action.detailsRu ?? action.details) : action.details);
       }
       if (typeof action.reward === "string") {

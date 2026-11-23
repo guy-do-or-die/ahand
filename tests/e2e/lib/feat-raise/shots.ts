@@ -40,7 +40,6 @@ try {
         }
         if (what === "filled") {
           await page.getByTestId("raise-what").fill(lang === "ru" ? "Кто посоветует тихую комнату в Тбилиси на неделю?" : "Who can recommend a quiet room in Tbilisi for a week?");
-          await page.getByTestId("raise-details-toggle").click();
           await page.getByTestId("raise-details").fill(lang === "ru" ? "С 3 по 10 июня, до $40 за ночь." : "June 3 to 10, up to $40 a night.");
           await page.locator('[data-testid="raise-reward-chip"][data-value="50"]').click();
           await page.getByTestId("raise-fine-tune").click();

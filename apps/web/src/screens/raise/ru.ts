@@ -8,10 +8,9 @@ const ru: Record<keyof typeof en, string> = {
   "raise.nav.none": "нет",
 
   "raise.what": "Кого или что ищешь?",
-  "raise.what.hint": "Первая строка — заголовок: его увидят первым.",
+  "raise.what.hint": "Заголовок увидят первым. Подробности не обязательны.",
   "raise.what.count": "Заголовок: {n} из {max} знаков",
   "raise.what.tooLong": "Заголовок слишком длинный: {n} из {max} знаков. Перенеси остальное в подробности.",
-  "raise.details.add": "Добавить подробности",
   "raise.details.label": "Подробности",
   "raise.details.placeholder": "Даты, бюджет, что для тебя важно.",
   "raise.details.count": "Подробности: {n} из {max} знаков",

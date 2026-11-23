@@ -257,15 +257,26 @@ test("the compose state: one level-one heading bound to its field, the asker in 
   await expect(page.getByTestId("raise-too-long")).toHaveCount(0);
   await expect(page.getByTestId("raise-swipe")).toBeEnabled();
 
+  // The details stand under the title from the start, with a name of their own for a screen reader.
+  await expect(page.getByRole("textbox", { name: "Details" })).toHaveAttribute("data-testid", "raise-details");
+  // Enter in the title goes on in the details, and Backspace at their start goes back.
+  await page.getByTestId("raise-what").press("End");
+  await page.getByTestId("raise-what").press("Enter");
+  await expect(page.getByTestId("raise-details")).toBeFocused();
+  await expect(page.getByTestId("raise-what")).toHaveValue("t".repeat(160));
+  await page.getByTestId("raise-details").press("Backspace");
+  await expect(page.getByTestId("raise-what")).toBeFocused();
   // The details: the field stops at 1000 characters.
-  await page.getByTestId("raise-details-toggle").click();
   await page.getByTestId("raise-details").fill("d".repeat(1200));
   expect((await page.getByTestId("raise-details").inputValue()).length).toBe(1000);
   await expect(page.getByTestId("raise-details-count")).toHaveText("Details: 1000 of 1000 characters");
   await expect(page.getByTestId("raise-swipe")).toBeEnabled();
-  // Lines after the first are details too: with them the details are over, and the swipe waits.
+  // Text of several lines put into the title is parted: the first line stays, the rest goes to
+  // the head of the details. With it the details are over, and the swipe waits.
   await page.getByTestId("raise-what").fill(`A quiet room\n${"x".repeat(9)}`);
-  await expect(page.getByTestId("raise-details-count")).toHaveText("Details: 1011 of 1000 characters");
+  await expect(page.getByTestId("raise-what")).toHaveValue("A quiet room");
+  await expect(page.getByTestId("raise-details")).toHaveValue(`${"x".repeat(9)}\n${"d".repeat(1000)}`);
+  await expect(page.getByTestId("raise-details-count")).toHaveText("Details: 1010 of 1000 characters");
   await expect(page.getByTestId("raise-too-long")).toHaveAttribute("data-value", "details");
   await expect(page.getByTestId("raise-swipe")).toBeDisabled();
   await page.getByTestId("raise-what").fill("A quiet room in Tbilisi for a week");

@@ -32,7 +32,7 @@ import {
   type Up,
 } from "./flow";
 import { daysForDate, expiryFor, fieldDate, MAX_BEFORE_HASH, MAX_DETAILS, MAX_TITLE, passesAt, previewDayApart, weigh } from "./link";
-import { Chips, MODE_WORD, Opens, PosterField, Unfurl, Visibility } from "./parts";
+import { Chips, MODE_WORD, Opens, Poster, Unfurl, Visibility } from "./parts";
 import { Share } from "./share";
 import { Faucets, OnExplorer } from "../../shell/OnExplorer";
 
@@ -59,9 +59,10 @@ const MIN_CLAIMS = [5000, 7000, 9000, 10000] as const;
 const ROOMS = [200, 250, 300] as const;
 const NUDGE_DAYS = 60;
 /**
- * The poster field's hard stop: a whole title, a line break and a whole details text. The
- * caps themselves are counted per part (link.ts `weigh`); this only keeps a runaway paste out of the
- * page. A public Hand is held to the address limit besides, shown live.
+ * The title field's hard stop: a whole title, a line break and a whole details text, so text of
+ * several lines can be put into it whole and parted (parts.tsx, Poster). The caps themselves are
+ * counted per part (link.ts `weigh`); this only keeps a runaway paste out of the page. A public
+ * Hand is held to the address limit besides, shown live.
  */
 const POSTER_STOP = MAX_TITLE + 1 + MAX_DETAILS;
 /** A stand-in root key and description hash, only to price and try the call before the real ones exist. */
@@ -100,6 +101,11 @@ function useFacts(): { facts?: Facts; failed: boolean } {
   return state;
 }
 
+/**
+ * The Hand's title and details from what the two parts of the field hold. The title part holds
+ * one line (the field parts anything longer as it is typed); a form kept by an older build may
+ * still carry lines in it, and they are details too.
+ */
 function splitPoster(poster: string, details: string): { title: string; content: string } {
   const [first = "", ...rest] = poster.split(/\r?\n/);
   const content = [rest.join("\n").trim(), details.trim()].filter(Boolean).join("\n\n");
@@ -119,7 +125,6 @@ export default function RaiseScreen() {
 
   const [poster, setPoster] = useState("");
   const [details, setDetails] = useState("");
-  const [showDetails, setShowDetails] = useState(false);
   // On a public test network the faucets hand out a few dollars at a time: the smallest chip first.
   const [rewardKey, setRewardKey] = useState<string>(TESTNET && !config.chain.local ? "5" : "20");
   const [custom, setCustom] = useState<MoneyReading>({ status: "empty" });
@@ -159,9 +164,9 @@ export default function RaiseScreen() {
     void keptOnce().then((form) => {
       if (!open || !form || typed.current || form.used) return;
       form.used = true;
-      setPoster(form.poster);
-      setDetails(form.details);
-      setShowDetails(form.showDetails);
+      const kept = splitPoster(form.poster, form.details);
+      setPoster(kept.title);
+      setDetails(kept.content);
       setRewardKey(form.rewardKey);
       if (form.custom !== undefined && /^[0-9]+$/.test(form.custom)) setCustom({ status: "ok", amount: BigInt(form.custom) });
       setDays(form.days);
@@ -298,7 +303,6 @@ export default function RaiseScreen() {
         void keepRaise({
           poster,
           details,
-          showDetails,
           rewardKey,
           ...(rewardKey === "custom" && custom.status === "ok" ? { custom: custom.amount.toString() } : {}),
           days,
@@ -369,7 +373,6 @@ export default function RaiseScreen() {
             tx.reset();
             setPoster("");
             setDetails("");
-            setShowDetails(false);
             setPhase({ kind: "compose" });
           }}
         />
@@ -547,17 +550,8 @@ export default function RaiseScreen() {
         {/* The question is this section's heading, set as every section's is: the loud thing here is
             what the asker types. The raised hand stands on the action, not here a second time. */}
         <Section id="raise-ask" heading="h1" label={<label htmlFor="raise-what">{t("raise.what")}</label>}>
-          <PosterField
-            id="raise-what"
-            data-testid={TID.raise.what}
-            rows={3}
-            value={poster}
-            disabled={working}
-            maxLength={POSTER_STOP}
-            aria-describedby="raise-what-hint raise-what-count"
-            aria-invalid={titleOver || undefined}
-            onChange={(event) => setPoster(event.target.value)}
-          />
+          {/* The title and the details under it are typed as one thing (parts.tsx, Poster). */}
+          <Poster title={poster} details={details} onTitle={setPoster} onDetails={setDetails} disabled={working} titleMax={POSTER_STOP} detailsMax={MAX_DETAILS} titleOver={titleOver} detailsOver={detailsOver} />
           <p className="ah-label m-0 flex flex-wrap justify-between gap-x-4 gap-y-1">
             <span id="raise-what-hint">{t("raise.what.hint")}</span>
             {/* The calm view counts only near the limit; the lens always counts. */}
@@ -566,37 +560,11 @@ export default function RaiseScreen() {
             </span>
           </p>
           {titleOver && tooLong ? <TooLong sentence={sentence(tooLong)} what="title" /> : null}
-          {showDetails ? (
-            <div className="ah-field">
-              <label htmlFor="raise-details" className="ah-field__label">
-                {t("raise.details.label")}
-              </label>
-              <textarea
-                id="raise-details"
-                data-testid={TID.raise.details}
-                className="ah-input"
-                rows={4}
-                value={details}
-                disabled={working}
-                maxLength={MAX_DETAILS}
-                placeholder={t("raise.details.placeholder")}
-                aria-describedby="raise-details-count"
-                aria-invalid={detailsOver || undefined}
-                onChange={(event) => setDetails(event.target.value)}
-              />
-            </div>
-          ) : (
-            <QuietButton compact variant="text" className="self-start" data-testid={TID.raise.detailsToggle} onClick={() => setShowDetails(true)}>
-              + {t("raise.details.add")}
-            </QuietButton>
-          )}
-          {showDetails || weighed.details > 0 ? (
-            <p className="ah-label m-0 flex justify-end">
-              <span id="raise-details-count" className="ah-meta" data-testid={TID.raise.detailsCount} data-value={weighed.details} data-over={detailsOver} hidden={!lens && weighed.details < MAX_DETAILS * 0.8}>
-                {t("raise.details.count", { n: weighed.details, max: MAX_DETAILS })}
-              </span>
-            </p>
-          ) : null}
+          <p className="ah-label m-0 flex justify-end" hidden={weighed.details === 0}>
+            <span id="raise-details-count" className="ah-meta" data-testid={TID.raise.detailsCount} data-value={weighed.details} data-over={detailsOver} hidden={!lens && weighed.details < MAX_DETAILS * 0.8}>
+              {t("raise.details.count", { n: weighed.details, max: MAX_DETAILS })}
+            </span>
+          </p>
           {detailsOver && tooLong ? <TooLong sentence={sentence(tooLong)} what="details" /> : null}
         </Section>
 

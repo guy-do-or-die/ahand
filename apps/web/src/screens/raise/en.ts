@@ -8,10 +8,9 @@ const en = {
 
   // 1. What are you looking for?
   "raise.what": "What are you looking for?",
-  "raise.what.hint": "The first line is the title: people see it first.",
+  "raise.what.hint": "People see the title first. Details are optional.",
   "raise.what.count": "Title: {n} of {max} characters",
   "raise.what.tooLong": "The title is too long: {n} of {max} characters. Move the rest to the details.",
-  "raise.details.add": "Add details",
   "raise.details.label": "Details",
   "raise.details.placeholder": "Dates, budget, what matters to you.",
   "raise.details.count": "Details: {n} of {max} characters",

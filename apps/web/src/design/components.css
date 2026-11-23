@@ -689,12 +689,39 @@
   border-radius: var(--r-card-lg);
 }
 
-/* ── Compose surface (Raise) — borderless poster textarea ───────────── */
+/* ── Compose surface (Raise): the title in the poster face and the details under it ──────────
+   What a Hand says is typed as one thing, the way a note is written: no frame, no label between
+   the two parts, one line under both. The title is the one loud thing the screen asks for; the
+   details are plain text. (screens/raise/parts.tsx, Poster.) */
+.ah-post {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 10px;
+  /* The 1.5px line under the block is a background line: no border (it would move the text), no shadow. */
+  background-image: linear-gradient(var(--ink-a15), var(--ink-a15));
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 100% 1.5px;
+}
+@media (hover: hover) {
+  .ah-post:hover {
+    background-image: linear-gradient(var(--ink-a40), var(--ink-a40));
+  }
+}
+/* The block is borderless by design; a focus ring would box it. Its visible focus is a 2.5px ink
+   line under the block and the amber caret in the part being typed. */
+.ah-post:focus-within {
+  background-image: linear-gradient(var(--ink), var(--ink));
+  background-size: 100% 2.5px;
+}
 .ah-compose {
   display: block;
   width: 100%;
+  min-width: 0;
+  margin: 0;
   border: 0;
-  padding: 0 0 8px 0;
+  padding: 0;
   background: none;
   font-family: var(--font-display);
   font-size: var(--fs-title-m-sm);
@@ -705,20 +732,21 @@
   caret-color: var(--amber);
   resize: none;
   overflow: hidden;
-  /* The 1.5px underline is a background line: no border (it would move the text), no shadow. */
-  background-image: linear-gradient(var(--ink-a15), var(--ink-a15));
-  background-repeat: no-repeat;
-  background-position: left bottom;
-  background-size: 100% 1.5px;
 }
-.ah-compose:hover {
-  background-image: linear-gradient(var(--ink-a40), var(--ink-a40));
+.ah-compose--body {
+  font-size: var(--fs-body-lg);
+  line-height: 1.45;
+  font-weight: var(--fw-regular);
+  letter-spacing: 0;
+}
+.ah-compose:focus-visible {
+  outline: none;
 }
 .ah-compose::placeholder {
   color: var(--ink-a55);
   transition: color 180ms ease;
 }
-/* The example in the empty field gives way to the next one: out, then in (raise/parts.tsx, PosterField). */
+/* The example in the empty title gives way to the next one: out, then in. */
 .ah-compose[data-leaving]::placeholder {
   color: transparent;
 }
@@ -727,18 +755,27 @@
     transition: none;
   }
 }
-/* The poster compose surface is borderless by design (mock 03/13); the
-   focus ring would box it. Its visible focus is a 2.5px ink underline and the amber caret. */
-.ah-compose:focus-visible {
-  outline: none;
-  background-image: linear-gradient(var(--ink), var(--ink));
-  background-size: 100% 2.5px;
-}
 @media (min-width: 1024px) {
-  .ah-compose {
+  .ah-compose:not(.ah-compose--body) {
     font-size: var(--fs-title);
     letter-spacing: -0.028em;
   }
+}
+/* A text area as tall as what is in it: the same text lies unseen in the same cell and gives the
+   cell its height, in the area's own face, so nothing typed is ever out of sight and no script
+   measures anything. Several unseen texts in the cell make it as tall as the tallest of them. */
+.ah-grow {
+  display: grid;
+}
+.ah-grow > * {
+  grid-area: 1 / 1;
+}
+.ah-grow__ghost {
+  visibility: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+  user-select: none;
 }
 
 /* ── Slider (solver share) — 4px track, ink fill, ringed thumb ──────── */

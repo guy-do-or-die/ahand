@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { amountText, cardModelOf, DOLLAR_KINDS, metaOf, type CardModel, type HandFacts, type Lang } from "@ahand/card";
 import { Card, CARD_WIDTH } from "@ahand/card/Card";
 
@@ -70,33 +70,162 @@ export const EXAMPLE_MS = 5_000;
 const EXAMPLE_FADE_MS = 180;
 
 /**
- * The field the asker's question is typed in. While it is empty it shows an example of a question,
- * and the examples take turns: they are the landing's own set (screens/landing/examples.ts), so
- * the range a visitor saw there goes on here, and one more place cannot drift from it. The turn
- * waits while the field has the focus (a hint that changes under the caret is in the way) and
- * stops for good once something is typed.
+ * What a Hand says, typed as one thing: the title in the poster face and the details under it in
+ * plain text, with no frame and no label between them, the way a note is written. The two are
+ * two parts because the link treats them as two (docs/links.md: the title can stand in the
+ * address, the details travel inside the link), and each has one way in:
+ *
+ * - Enter in the title goes on in the details, taking what stood after the caret with it;
+ * - Backspace at the very start of the details goes back to the end of the title;
+ * - text of several lines pasted or typed into the title is parted the same way: its first line
+ *   stays, the rest goes to the head of the details.
+ *
+ * Both parts grow with what is in them (design/components.css, `.ah-grow`), so nothing typed is
+ * ever out of sight. While the title is empty it shows an example of a question, and the examples
+ * take turns: they are the landing's own set (screens/landing/examples.ts), so the range a visitor
+ * saw there goes on here and one more place cannot drift from it. The turn waits while the title
+ * has the focus (a hint that changes under the caret is in the way) and ends once something is
+ * typed. The empty title is as tall as the tallest example, so a change of example moves nothing.
  */
-export function PosterField({ value, onFocus, onBlur, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { value: string }) {
+export function Poster({
+  title,
+  details,
+  onTitle,
+  onDetails,
+  disabled,
+  titleMax,
+  detailsMax,
+  titleOver,
+  detailsOver,
+}: {
+  title: string;
+  details: string;
+  onTitle: (title: string) => void;
+  onDetails: (details: string) => void;
+  disabled: boolean;
+  /** The title field's hard stop, well past the cap: only a runaway paste is kept out. The cap itself is said in words. */
+  titleMax: number;
+  detailsMax: number;
+  titleOver: boolean;
+  detailsOver: boolean;
+}) {
+  const head = useRef<HTMLTextAreaElement>(null);
+  const body = useRef<HTMLTextAreaElement>(null);
   const [focused, setFocused] = useState(false);
-  const [turn] = useTurns(EXAMPLES.length, EXAMPLE_MS, value === "" && !focused);
+  const [turn] = useTurns(EXAMPLES.length, EXAMPLE_MS, title === "" && !focused);
   const [at, leaving] = useLate(turn, EXAMPLE_FADE_MS);
+  // Where the caret goes once the parts are drawn again after a move between them.
+  const going = useRef<"head-end" | "body-start">(undefined);
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
+  const go = (to: "head-end" | "body-start") => {
+    going.current = to;
+    redraw();
+  };
+  useEffect(() => {
+    const to = going.current;
+    going.current = undefined;
+    if (to === "body-start") {
+      body.current?.focus();
+      body.current?.setSelectionRange(0, 0);
+    } else if (to === "head-end") {
+      const end = head.current?.value.length ?? 0;
+      head.current?.focus();
+      head.current?.setSelectionRange(end, end);
+    }
+  });
+
+  /** The title keeps one line: what follows its first line break goes to the head of the details. */
+  const part = (text: string) => {
+    const cut = text.search(/\r?\n/);
+    if (cut < 0) return onTitle(text);
+    const rest = text.slice(cut).replace(/^\s+/, "");
+    onTitle(text.slice(0, cut));
+    if (rest) onDetails(details ? `${rest}\n${details}` : rest);
+    go("body-start");
+  };
+
   return (
-    <textarea
-      {...rest}
-      className="ah-compose"
-      value={value}
-      placeholder={t(titleKey(EXAMPLES[at]!))}
-      data-example={EXAMPLES[at]!.id}
-      data-leaving={leaving ? "" : undefined}
-      onFocus={(event) => {
-        setFocused(true);
-        onFocus?.(event);
-      }}
-      onBlur={(event) => {
-        setFocused(false);
-        onBlur?.(event);
-      }}
-    />
+    <div className="ah-post" data-over={titleOver || detailsOver || undefined}>
+      <div className="ah-grow">
+        {title === "" ? (
+          EXAMPLES.map((example) => (
+            <span key={example.id} className="ah-compose ah-grow__ghost" aria-hidden="true">
+              {t(titleKey(example))}
+            </span>
+          ))
+        ) : (
+          <span className="ah-compose ah-grow__ghost" aria-hidden="true">
+            {`${title} `}
+          </span>
+        )}
+        <textarea
+          ref={head}
+          id="raise-what"
+          data-testid={TID.raise.what}
+          className="ah-compose"
+          rows={1}
+          value={title}
+          disabled={disabled}
+          maxLength={titleMax}
+          placeholder={t(titleKey(EXAMPLES[at]!))}
+          data-example={EXAMPLES[at]!.id}
+          data-leaving={leaving ? "" : undefined}
+          aria-describedby="raise-what-hint raise-what-count"
+          aria-invalid={titleOver || undefined}
+          enterKeyHint="next"
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onChange={(event) => part(event.target.value)}
+          onKeyDown={(event) => {
+            const field = event.currentTarget;
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              // Enter goes on in the details, taking what stood after the caret with it.
+              event.preventDefault();
+              part(`${field.value.slice(0, field.selectionStart)}\n${field.value.slice(field.selectionEnd)}`);
+            } else if (event.key === "ArrowDown" && field.selectionStart === field.value.length && field.selectionEnd === field.value.length) {
+              event.preventDefault();
+              go("body-start");
+            }
+          }}
+          onPaste={(event) => {
+            // A paste of several lines is parted here, before the field's own stop can cut it short.
+            const pasted = event.clipboardData.getData("text");
+            if (!/[\r\n]/.test(pasted)) return;
+            event.preventDefault();
+            const field = event.currentTarget;
+            part(field.value.slice(0, field.selectionStart) + pasted + field.value.slice(field.selectionEnd));
+          }}
+        />
+      </div>
+      <div className="ah-grow">
+        <span className="ah-compose ah-compose--body ah-grow__ghost" aria-hidden="true">
+          {`${details || t("raise.details.placeholder")} `}
+        </span>
+        <textarea
+          ref={body}
+          id="raise-details"
+          data-testid={TID.raise.details}
+          className="ah-compose ah-compose--body"
+          rows={1}
+          value={details}
+          disabled={disabled}
+          maxLength={detailsMax}
+          placeholder={t("raise.details.placeholder")}
+          aria-label={t("raise.details.label")}
+          aria-describedby="raise-what-hint raise-details-count"
+          aria-invalid={detailsOver || undefined}
+          onChange={(event) => onDetails(event.target.value)}
+          onKeyDown={(event) => {
+            const field = event.currentTarget;
+            const atStart = field.selectionStart === 0 && field.selectionEnd === 0;
+            if (atStart && (event.key === "Backspace" || event.key === "ArrowUp")) {
+              event.preventDefault();
+              go("head-end");
+            }
+          }}
+        />
+      </div>
+    </div>
   );
 }
 

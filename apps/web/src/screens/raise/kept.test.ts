@@ -11,7 +11,6 @@ afterEach(() => closeDb());
 const FORM: RaiseForm = {
   poster: "Who can fix my bike's gears?",
   details: "Shimano, 8 speeds.",
-  showDetails: true,
   rewardKey: "custom",
   custom: "12500000",
   days: 14,

@@ -53,7 +53,6 @@ try {
     await shoot("preview-no-account", page.getByTestId("raise-preview"));
 
     // Details at their cap, and one character more typed by hand.
-    await page.getByTestId("raise-details-toggle").click();
     await page.getByTestId("raise-details").fill("щ".repeat(1200));
     await page.getByTestId("raise-details").scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);

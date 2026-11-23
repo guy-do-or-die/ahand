@@ -67,7 +67,6 @@ export const TID = {
   raise: {
     nav: "raise-nav", // the strip of sections; each item carries data-section
     what: "raise-what",
-    detailsToggle: "raise-details-toggle",
     details: "raise-details",
     rewardChip: "raise-reward-chip", // data-value: 5 | 20 | 50 | custom
     rewardCustom: "raise-reward-custom",

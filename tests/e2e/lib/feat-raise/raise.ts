@@ -21,7 +21,6 @@ export interface Compose {
 export async function compose(page: Page, c: Compose): Promise<void> {
   await page.getByTestId("raise-what").fill(c.title);
   if (c.details) {
-    await page.getByTestId("raise-details-toggle").click();
     await page.getByTestId("raise-details").fill(c.details);
   }
   if (typeof c.reward === "string") {

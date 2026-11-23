@@ -138,7 +138,6 @@ export interface Prefs {
 export interface KeptRaise {
   poster: string;
   details: string;
-  showDetails: boolean;
   rewardKey: string;
   /** A custom reward in the token's smallest units, as decimal digits. */
   custom?: string;
