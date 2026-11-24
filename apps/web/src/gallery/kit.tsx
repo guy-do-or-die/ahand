@@ -220,13 +220,13 @@ function PickedReadout({ picked }: { picked: Picked }) {
   );
 }
 
-function PayeeCase({ connected, purpose = "give", logIn = false, allowNone = false }: { connected: boolean; purpose?: "give" | "pass"; logIn?: boolean; allowNone?: boolean }) {
+function PayeeCase({ connected, purpose = "give", allowNone = false }: { connected: boolean; purpose?: "give" | "pass"; allowNone?: boolean }) {
   const say = SAY[useLang()];
   const [picked, setPicked] = useState<Picked>();
   const [asked, setAsked] = useState(0);
   return (
     <div className="ah-stack">
-      <PayeePicker purpose={purpose} allowNone={allowNone} logIn={logIn} account={connected ? HOLDER_A : undefined} onConnect={() => setAsked(asked + 1)} ctx={PAYEE_CTX} onChange={setPicked} />
+      <PayeePicker purpose={purpose} allowNone={allowNone} account={connected ? HOLDER_A : undefined} onConnect={() => setAsked(asked + 1)} ctx={PAYEE_CTX} onChange={setPicked} />
       <PickedReadout picked={picked} />
       {asked > 0 ? (
         <span className="ah-label" data-testid="land-connect-asked">
@@ -452,7 +452,7 @@ export function Kit() {
           <PayeeCase connected />
         </Case>
         <Case name="no account, logging in takes an email: Me holds the button that logs in, and nothing is chosen" id="land-bare">
-          <PayeeCase connected={false} logIn />
+          <PayeeCase connected={false} />
         </Case>
         <Case name="a pass that keeps nothing: nobody is named at first" id="land-share">
           <PayeeCase connected={false} purpose="pass" allowNone />

@@ -10,6 +10,7 @@ import { startIntake } from "./link-intake";
 import { stillDelivering } from "./screens/give/waiting";
 import { initLens, listenForLensKey } from "./shell/lens";
 import { applyTheme, watchTheme } from "./shell/theme";
+import { keepFocusFromZooming } from "./shell/viewport";
 import { escrowStamps, loadPrefs, outboxStore, type Prefs } from "./store/db";
 import { privyMarked, privyReturning } from "./wallet/privy-mark";
 
@@ -26,6 +27,7 @@ declare const __AHAND_PRIVY__: boolean | undefined;
  */
 async function boot(): Promise<void> {
   startIntake();
+  keepFocusFromZooming();
   restoreCarriedLink();
   preloadLang();
   // Storage that never answers (a blocked upgrade, a locked-down profile) must not hold the page.

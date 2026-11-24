@@ -298,44 +298,55 @@ const lookAtRaise = (page: Page) =>
     return { strip: Math.round(top.top), stripEnd: Math.round(top.bottom), action: [Math.round(action.top), Math.round(action.bottom)], starts, height: window.innerHeight, snap: getComputedStyle(document.documentElement).scrollSnapType };
   });
 
-test("/raise on a phone shows a section at a time: the strip stays at the top and the action at the bottom, a section fills the room between them less a peek of the next, and any section is reached from any", async ({ page }) => {
+test("/raise on a phone is one even flow: the strip stays at the top and the action at the bottom, the page holds and pulls nothing, the sections stand at one step, any section is reached from any, and the footer is reached and stays", async ({ page }) => {
   await page.goto("/raise");
   const strip = page.getByTestId("raise-nav");
   await expect(strip).toBeVisible({ timeout: 20_000 });
   const look = () => lookAtRaise(page);
-  // The page comes to rest at a section's start only when let go near one; it scrolls freely otherwise.
-  expect((await look()).snap).toMatch(/^y( proximity)?$/);
-  // It loads at its own top, with the header in view, and comes back to it.
+  // The page scrolls as any page does and comes to rest where it is let go: on a phone the
+  // window's height changes under the hand, and a page that also moves itself fights it.
+  expect((await look()).snap).toBe("none");
+  // It loads at its own top, with the header in view.
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await expect(page.getByTestId("shell-log-in")).toBeInViewport();
+  // The sections stand one under another at one step, and none is sized to the window.
+  const steps = await page.evaluate(() => {
+    const all = Array.from(document.querySelectorAll<HTMLElement>(".ah-sided--paged .ah-section"));
+    return {
+      gaps: all.slice(1).map((section, index) => Math.round(section.getBoundingClientRect().top - all[index]!.getBoundingClientRect().bottom)),
+      held: all.map((section) => getComputedStyle(section).minHeight),
+    };
+  });
+  expect(steps.gaps).toEqual([48, 48, 48, 48]);
+  expect(new Set(steps.held)).toEqual(new Set(["auto"]));
   const items = strip.locator(".ah-strip__item");
   const ids = ["raise-ask", "raise-reward", "raise-expiry", "raise-who", "raise-preview"];
   for (const [index, id] of ids.entries()) {
     await items.nth(index).click();
-    // Settled: the section named stands first under the strip (while the page is still moving it is further down).
+    await expect(page.locator(`#${id}`)).toBeFocused();
+    // Settled: the section named starts on the screen, under the strip, and has stopped moving.
     await expect
       .poll(async () => {
-        const seen = await look();
-        return seen.starts[0]?.id === id && (index === 0 || seen.starts[0].at - seen.stripEnd < 24);
+        const before = (await look()).starts.find((start) => start.id === id)?.at;
+        await page.waitForTimeout(150);
+        const after = (await look()).starts.find((start) => start.id === id)?.at;
+        return before !== undefined && before === after;
       })
       .toBe(true);
     const now = await look();
     // The first section stands under the header at the page's top; from the second on the strip is pinned.
     if (index > 0) expect(now.strip).toBe(0);
     else expect(now.strip).toBeGreaterThanOrEqual(0);
+    // The action is whole on the screen, in its lower half, wherever the page stands.
     expect(now.action[0]).toBeGreaterThan(now.height / 2);
     expect(now.action[1]).toBeLessThanOrEqual(now.height);
-    // The section in view starts right under the strip. The next one shows its head in the lower
-    // part of the screen, clear of the action: there is more below, and nothing lies over anything.
-    if (index > 0) expect(now.starts[0]!.at - now.stripEnd).toBeLessThan(24);
-    const peek = now.starts[1];
-    if (index > 0 && index < ids.length - 1) {
-      expect(peek?.id).toBe(ids[index + 1]);
-      expect(peek!.at).toBeGreaterThan(now.height * 0.6);
-      expect(now.action[0] - peek!.at).toBeGreaterThan(60);
-    }
   }
-  // No control steps to the next section: its head on the screen, in shade, says there is one.
+  // The page's end is reached and kept: nothing pulls the page back to a section.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForTimeout(700);
+  expect(await page.evaluate(() => Math.round(window.scrollY + window.innerHeight) - document.documentElement.scrollHeight)).toBeGreaterThanOrEqual(-1);
+  await expect(page.getByTestId("shell-footer")).toBeInViewport();
+  // No control steps to the next section: the strip names them all.
   await expect(page.getByTestId("raise-nav-next")).toHaveCount(0);
   // The link as a message in a chat and the page it opens stand in the last section, one at a
   // time, the chat first.
@@ -391,7 +402,7 @@ test("/raise's preview writes its date in UTC, as the card does: where the reade
   expect(said).toBeGreaterThan(0);
 });
 
-test("/raise on a wide screen: the examples and the action stand beside the sections in a box no taller than the window, the strip has no item for them, and the next section comes up in shade as on a phone", async ({ browser }) => {
+test("/raise on a wide screen: the examples and the action stand beside the sections in a box no taller than the window, the strip has no item for them, and the next section comes up in shade", async ({ browser }) => {
   // Where the reader's day of the expiry is not UTC's, the date's section gains a line saying the
   // preview's day. The box of examples must not take it: the chat's preview, drawn in UTC, is
   // measured first in UTC, where the line never shows, then in a zone where it does.
@@ -443,8 +454,9 @@ test("/raise on a wide screen: the examples and the action stand beside the sect
   expect(first.action[1]).toBeLessThanOrEqual(first.height);
   expect(await page.locator("#raise-preview").evaluate((box) => getComputedStyle(box).scrollbarWidth)).toBe("none");
 
-  // No control steps to the next section on any width: its head shows at the screen's foot, in
-  // shade, as on a phone, and the strip moves between the four.
+  // No control steps to the next section on any width. Here, beside the examples, a section is
+  // read a screenful at a step: the next one's head shows at the screen's foot, in shade, and the
+  // strip moves between the four.
   await expect(page.getByTestId("raise-nav-next")).toHaveCount(0);
   const items = strip.locator(".ah-strip__item:visible");
   await items.nth(1).click();

@@ -8,10 +8,10 @@ import { Identity } from "./Identity";
 import { payeeOf, readAddress, type AddressReading, type PayeeContext } from "./judge";
 import type { Landing, Picked } from "./land";
 import { Proof } from "./Proof";
-import { QuietButton } from "./QuietButton";
 import { useWords, type Words } from "./words";
 
-type Choice = "none" | Landing["choice"];
+/** What is chosen; nothing while the person has no account and has not said who else. */
+type Choice = "none" | Landing["choice"] | undefined;
 
 export interface PayeePickerProps {
   /**
@@ -23,12 +23,10 @@ export interface PayeePickerProps {
   allowNone?: boolean;
   /** pass: a share is kept, so the line under the account says where it lands. */
   share?: boolean;
-  /** The connected account, if there is one. "Me" then names it, and the choice is complete. */
+  /** The connected account, if there is one. "Me" then names it, and the choice is complete. With none, pressing "Me" logs in. */
   account?: Address;
   /** Opens the screen's own way of logging in. The kit knows nothing about wallets. */
   onConnect: () => void;
-  /** Logging in takes an email (Privy): the line under the button then says so. */
-  logIn?: boolean;
   /** This Hand's Core, asker and token, for the SDK's `payeeProblem`. */
   ctx: PayeeContext;
   /**
@@ -51,19 +49,22 @@ export interface PayeePickerProps {
  * The choices are a row of chips, the kit's own way of choosing one of a few (ui/ChipRow.tsx):
  *
  * - No one (`allowNone`): chosen at first where it is allowed.
- * - Me: the person's own account. With one connected it names it and the choice is complete; with
- *   none, pressing the chip opens the way to log in, and the button under it does the same.
+ * - Me: the person's own account. With one connected it names it and the choice is complete. With
+ *   none the chip is the way to log in: pressing it opens that, and it is chosen once there is an
+ *   account, so the screen never shows "Me" chosen with nobody behind it.
  * - Someone else: any pasted address (ui/AddressInput.tsx), the person's own included. Refused: the zero address and the
  *   contract's own. Flagged, and let through: the asker's and the token's.
  *
  * More kinds of payee (a cause, an address used before) are more chips: each ends in a `Landing`.
  * No key is ever made here for the money: someone with no account gets one by logging in.
  */
-export function PayeePicker({ purpose, allowNone = false, share = false, account, onConnect, logIn = false, ctx, labelledBy, initialAddress = "", onChange }: PayeePickerProps) {
+export function PayeePicker({ purpose, allowNone = false, share = false, account, onConnect, ctx, labelledBy, initialAddress = "", onChange }: PayeePickerProps) {
   const words = useWords().payee;
-  // A picker restarted with an address to offer opens on it; else nobody where that is allowed
-  // and there is no account to name, else the person's own account.
-  const [choice, setChoice] = useState<Choice>(!account && initialAddress ? "address" : allowNone && !account ? "none" : "account");
+  // A picker restarted with an address to offer opens on it; else the person's own account when
+  // there is one; else nobody where that is allowed; else nothing is chosen yet.
+  const [choice, setChoice] = useState<Choice>(!account && initialAddress ? "address" : account ? "account" : allowNone ? "none" : undefined);
+  // "Me" was pressed with no account: it is chosen as soon as the log-in brings one.
+  const wantsMe = useRef(false);
   const [reading, setReading] = useState<AddressReading>(() => readAddress(initialAddress, ctx));
   const [keep, setKeep] = useState(false);
 
@@ -72,7 +73,7 @@ export function PayeePicker({ purpose, allowNone = false, share = false, account
     if (allowNone) picked = "none";
   } else if (choice === "account") {
     if (account) picked = { choice, payee: account, signing: { kind: "account", address: account } };
-  } else {
+  } else if (choice === "address") {
     const payee = payeeOf(reading);
     if (payee) {
       picked = { choice, payee, signing: { kind: "one-time", keep } };
@@ -85,10 +86,20 @@ export function PayeePicker({ purpose, allowNone = false, share = false, account
   // never waits for a name.
   const complete = picked !== undefined;
   useEffect(() => {
-    if (!allowNone) setChoice((now) => (now === "none" ? "account" : now));
+    if (!allowNone) setChoice((now) => (now === "none" ? (account ? "account" : undefined) : now));
     else if (!complete) setChoice("none");
-    // `complete` is read as it stands when the permission changes, not followed.
+    // `complete` and `account` are read as they stand when the permission changes, not followed.
   }, [allowNone]);
+
+  // An account arrives: it is the choice if "Me" asked for it or nothing was chosen. It leaves:
+  // "Me" names nobody any more, so nothing is chosen (or nobody, where that is allowed).
+  useEffect(() => {
+    if (account) {
+      setChoice((now) => (wantsMe.current || now === undefined ? "account" : now));
+      wantsMe.current = false;
+    } else setChoice((now) => (now === "account" ? (allowNone ? "none" : undefined) : now));
+    // `allowNone` is read as it stands when the account changes.
+  }, [account]);
 
   // Report the choice when what it says changes, not on every render.
   const report = useRef(onChange);
@@ -101,7 +112,8 @@ export function PayeePicker({ purpose, allowNone = false, share = false, account
   }, [signature]);
 
   const choose = (next: Choice) => {
-    if (next === choice) return;
+    // "Me" with no account is not a choice yet: pressing it logs in (`onPress` below).
+    if (next === choice || (next === "account" && !account)) return;
     setChoice(next);
     // The address field starts over each time it opens, so the reading starts over with it.
     if (next === "address") setReading(readAddress(initialAddress, ctx));
@@ -118,28 +130,21 @@ export function PayeePicker({ purpose, allowNone = false, share = false, account
         options={options}
         selectedKey={choice}
         onSelect={(key) => choose(key as Choice)}
-        // Pressing "Me" with no account is asking to log in; the arrow keys only choose it.
+        // Pressing "Me" with no account is asking to log in; the arrow keys only reach it.
         onPress={(key) => {
-          if (key === "account" && !account) onConnect();
+          if (key !== "account" || account) return;
+          wantsMe.current = true;
+          onConnect();
         }}
       />
 
       {choice === "none" ? <p className="ah-label m-0">{words.noneLine}</p> : null}
 
-      {choice === "account" ? (
-        account ? (
-          <>
-            <Identity address={account} full />
-            <p className="ah-label m-0">{purpose === "give" ? words.accountGive : share ? words.accountShare : words.accountName}</p>
-          </>
-        ) : (
-          <>
-            <QuietButton compact onClick={onConnect} className="self-start">
-              {words.logIn}
-            </QuietButton>
-            {logIn ? <p className="ah-label m-0">{words.logInHint}</p> : null}
-          </>
-        )
+      {choice === "account" && account ? (
+        <div className="flex flex-col gap-1">
+          <Identity address={account} full />
+          <p className="ah-label m-0">{purpose === "give" ? words.accountGive : share ? words.accountShare : words.accountName}</p>
+        </div>
       ) : null}
 
       {choice === "address" ? (

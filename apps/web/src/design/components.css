@@ -1714,7 +1714,8 @@ dialog.ah-sheet::backdrop {
 .ah-payee {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  /* what a chip opens stands clear of the row of chips */
+  gap: 20px;
   min-width: 0;
 }
 

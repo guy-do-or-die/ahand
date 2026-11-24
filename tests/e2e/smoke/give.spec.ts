@@ -266,20 +266,19 @@ test("a Hand with no reward: said by the answer and by where the money would lan
   // An answer always names someone: "Me" or an address, and no key is made for the money.
   const land = page.locator("#give-land");
   await expect(land.getByRole("radio")).toHaveText(["Me", "Someone else"]);
-  await expect(land.getByRole("radio", { name: "Me", exact: true })).toBeChecked();
-  await expect(land.getByRole("button", { name: "Log in" })).toBeVisible();
+  // With no account nothing is chosen: "Me" is the way to log in, with no second button under it.
+  await expect(land.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(land.getByRole("button")).toHaveCount(0);
   await expect(page.getByTestId("give-swipe")).toBeDisabled();
   await land.getByRole("radio", { name: "Someone else" }).click();
   await page.getByLabel("The address", { exact: true }).fill(PASTED);
   await expect(page.getByTestId("give-land-choice")).toHaveAttribute("data-value", PASTED);
-  // Back to "Me" and over again: nothing is chosen while there is no account to name. The arrow
-  // keys choose a chip without pressing it, so no window to log in opens.
+  // The arrow keys reach "Me" without pressing it: no window to log in opens, and the address
+  // stays the choice.
   await land.getByRole("radio", { name: "Someone else" }).press("ArrowLeft");
-  await expect(land.getByRole("radio", { name: "Me", exact: true })).toBeChecked();
+  await expect(land.getByRole("radio", { name: "Me", exact: true })).toBeFocused();
+  await expect(land.getByRole("radio", { name: "Someone else" })).toBeChecked();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByTestId("give-swipe")).toBeDisabled();
-  await land.getByRole("radio", { name: "Someone else" }).click();
-  await page.getByLabel("The address", { exact: true }).fill(PASTED);
   await expect(page.getByTestId("give-swipe")).toBeEnabled();
   await page.getByTestId("give-swipe").click();
   await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });

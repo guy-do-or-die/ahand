@@ -119,13 +119,13 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await expect(land.getByRole("radio")).toHaveText(["No one", "Me", "Someone else"]);
   await expect(land.getByRole("radio", { name: "No one" })).toBeChecked();
   await expect(page.getByTestId("pass-swipe")).toBeEnabled();
-  // A share needs someone: nobody is no longer a choice, "Me" takes its place, and with no account nothing is chosen.
+  // A share needs someone: nobody is no longer a choice, and with no account nothing is chosen. "Me" is the way to log in, with no second button under it.
   await slider.fill("1000");
   await expect(strip.locator('[data-section="pass-share"]')).toContainText("10%");
   await expect(strip.locator('[data-section="pass-land"]')).toContainText("not chosen");
   await expect(land.getByRole("radio")).toHaveText(["Me", "Someone else"]);
-  await expect(land.getByRole("radio", { name: "Me", exact: true })).toBeChecked();
-  await expect(land.getByRole("button", { name: "Log in" })).toBeVisible();
+  await expect(land.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(land.getByRole("button")).toHaveCount(0);
   await expect(page.getByTestId("pass-swipe")).toBeDisabled();
   await expect(page.locator("#pass-swipe-note")).toHaveText("Choose who gets the thanks first.");
 

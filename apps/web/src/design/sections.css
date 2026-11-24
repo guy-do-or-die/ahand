@@ -1,7 +1,8 @@
 /* ── A long screen in sections (ui/Sectioned.tsx) ───────────────────────────────────────────
    One frame for every screen that asks for more than one thing: a strip that names the sections
-   and what each is set to now, the sections themselves a screenful at a step, one action that
-   stays within reach, and from 1100 px a side that stands beside the sections in view throughout.
+   and what each is set to now, the sections themselves one under another at one even step, one
+   action that stays within reach, and from 1100 px a side that stands beside the sections in view
+   throughout (there, with a mouse, the sections are also read a screenful at a step).
    A screen fills the frame's places and writes no layout of its own. */
 
 :root {
@@ -99,14 +100,14 @@
 .ah-section:focus {
   outline: none;
 }
+/* The sections stand one under another at one even step, and the page scrolls as any page does:
+   nothing holds it, pulls it or sizes a section to the window. A phone's window changes height
+   under the hand (the browser's bars, the keyboard), so anything tied to that height moves when
+   it should stand still. Space alone parts the sections: each begins with its own heading. */
 .ah-sections {
   display: flex;
   flex-direction: column;
-  gap: 44px;
-}
-.ah-sections > .ah-section + .ah-section {
-  border-top: var(--bw-hair) solid var(--ink-a12);
-  padding-top: 28px;
+  gap: 48px;
 }
 
 /* The screen's one action stays within reach on a phone while its sections scroll under it, and
@@ -124,95 +125,6 @@ html:has(.ah-go) {
 }
 html:has(.ah-strip) {
   scroll-padding-top: calc(var(--strip-h) + 14px);
-}
-
-/* One section at a time. A long form is read a screenful at a step: each named section is at
-   least as tall as the room between the strip, which stays at the top, and the action, which
-   stays at the bottom, so one section stands on the screen and the next begins on the next. The
-   page still scrolls as any page does and comes to rest at a section's start when it is let go
-   near one (`proximity`: a section taller than the screen scrolls freely inside itself, and a
-   field with the keyboard open is never pulled away). The strip moves to any section from any. */
-html:has(.ah-sided--paged) {
-  scroll-snap-type: y proximity;
-}
-
-/* The sections pass like a band on a drum: what comes up from below is in the drum's shade until
-   it is the section in front. A haze of the page's own colour lies over the foot of the screen,
-   thicker toward its edge, so the next section's head is seen but does not speak over the action
-   or over the section being read. It takes no taps. In one column it lies above the pinned
-   action; where the action stands beside the sections it lies at the foot of their column. */
-@media (max-width: 1099.98px) {
-  /* what is brought into view (a calendar just opened, a field focused) stops above the haze's thick part */
-  html:has(.ah-sided--paged) {
-    scroll-padding-bottom: calc(104px + min(84px, 12vh));
-  }
-  /* the haze ends in the page's colour, and the action's own ground goes on from there whole */
-  .ah-sided--paged .ah-go {
-    background: var(--paper);
-  }
-  .ah-sided--paged .ah-go::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 100%;
-    height: min(168px, 24vh);
-    pointer-events: none;
-    background: linear-gradient(
-      to bottom,
-      transparent,
-      rgb(var(--paper-rgb) / 0.62) 32%,
-      rgb(var(--paper-rgb) / 0.86) 68%,
-      var(--paper)
-    );
-  }
-  /* …and what rolls up under the strip leaves the same way */
-  .ah-sided--paged > .ah-strip::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 100%;
-    height: 14px;
-    margin-top: var(--bw-hair);
-    pointer-events: none;
-    background: linear-gradient(to bottom, var(--paper), transparent);
-  }
-}
-
-/* The page's own top is a place to rest too: without it the page would come to rest at the first
-   section as soon as it loads, and the header above the strip could not be reached. */
-html:has(.ah-sided--paged) body {
-  scroll-snap-align: start;
-}
-.ah-sided--paged .ah-section {
-  /* the room under the strip and above the pinned action, less a little: the next section shows
-     its head and its first line at the screen's foot, so the screen says there is more below */
-  min-height: calc(100vh - var(--strip-h) - 14px - var(--go-room) - var(--peek));
-  min-height: calc(100svh - var(--strip-h) - 14px - var(--go-room) - var(--peek));
-  padding-bottom: 28px;
-  scroll-snap-align: start;
-  /* a section keeps to the top of its screen at any width: its head is then what shows at the
-     foot of the screen before it, however short the section is */
-  justify-content: flex-start;
-}
-/* The first section starts lower than the rest at the page's own top, where the header stands
-   over the strip: it is that much shorter, so the next section's head shows at the foot of the
-   first screen as it does on every other (`--first-top`: where it starts, set by ui/Sectioned.tsx). */
-.ah-sided--paged .ah-sections > .ah-section:first-child {
-  min-height: calc(100vh - var(--first-top, calc(var(--strip-h) + 14px)) - var(--go-room) - var(--peek));
-  min-height: calc(100svh - var(--first-top, calc(var(--strip-h) + 14px)) - var(--go-room) - var(--peek));
-}
-.ah-sided--paged {
-  --go-room: 104px;
-  --peek: 104px;
-}
-.ah-sided--paged .ah-sections {
-  gap: 0;
-}
-.ah-sided--paged .ah-sections > .ah-section + .ah-section {
-  border-top: 0;
-  padding-top: 0;
 }
 
 /* The screen's own box. Its side padding is the page's padding, which the strip and the pinned
@@ -237,6 +149,10 @@ html:has(.ah-sided--paged) body {
 }
 .ah-sided__side {
   display: contents;
+}
+/* In one column the side's own section follows the others at their step. */
+.ah-sided__side > .ah-section {
+  margin-top: 16px;
 }
 @media (min-width: 768px) {
   .ah-sided-page {
@@ -277,6 +193,7 @@ html:has(.ah-sided--paged) body {
      fades (`data-clipped`, set by the screen when the box does not show its end). */
   .ah-sided__side > .ah-section {
     flex: 0 1 auto;
+    margin-top: 0;
     min-height: 0;
     overflow-y: auto;
     scrollbar-width: none;
@@ -293,6 +210,33 @@ html:has(.ah-sided--paged) body {
     -webkit-mask-image: linear-gradient(to bottom, var(--ink) calc(100% - 56px), transparent);
     mask-image: linear-gradient(to bottom, var(--ink) calc(100% - 56px), transparent);
   }
+  /* One section at a time, beside the side that stays in view. Each named section is at least as
+     tall as the room under the strip, less a little: the next section shows its head at the
+     window's foot, in shade, so the screen says there is more below. Only here, where the
+     window's height stands still. */
+  .ah-sided--paged {
+    --go-room: 24px;
+    --peek: 104px;
+  }
+  .ah-sided--paged .ah-sections {
+    gap: 0;
+  }
+  .ah-sided--paged .ah-section {
+    min-height: calc(100vh - var(--strip-h) - 14px - var(--go-room) - var(--peek));
+    min-height: calc(100svh - var(--strip-h) - 14px - var(--go-room) - var(--peek));
+    padding-bottom: 28px;
+    scroll-snap-align: start;
+    /* a section keeps to the top of its screen: its head is then what shows at the foot of the
+       screen before it, however short the section is */
+    justify-content: flex-start;
+  }
+  /* The first section starts lower than the rest at the page's own top, where the header stands
+     over the strip: it is that much shorter, so the next section's head shows at the foot of the
+     first screen as it does on every other (`--first-top`: where it starts, set by ui/Sectioned.tsx). */
+  .ah-sided--paged .ah-sections > .ah-section:first-child {
+    min-height: calc(100vh - var(--first-top, calc(var(--strip-h) + 14px)) - var(--go-room) - var(--peek));
+    min-height: calc(100svh - var(--first-top, calc(var(--strip-h) + 14px)) - var(--go-room) - var(--peek));
+  }
   /* The action keeps to the window's foot here too. At the page's own top the header stands over
      the strip, so the column's end is below the window on a short one: the action then rests at
      the window's edge, over the foot of the examples, and takes its own place once they fit. */
@@ -305,11 +249,6 @@ html:has(.ah-sided--paged) body {
   }
   html:has(.ah-go) {
     scroll-padding-bottom: 0;
-  }
-  /* wide: the action stands beside the sections, so a section has the height under the strip
-     down to the window's foot, less the same look at the next one */
-  .ah-sided--paged {
-    --go-room: 24px;
   }
   .ah-sided--paged .ah-sections::after {
     content: "";
@@ -346,6 +285,19 @@ html:has(.ah-sided--paged) body {
     scroll-snap-align: none;
   }
 
+}
+
+/* With a mouse on a wide screen the page comes to rest at a section's start when it is let go
+   near one, and at its own top, so the header above the strip can still be reached. Never on a
+   touch screen: there the page is moved by the hand, the keyboard and the browser's bars, and a
+   page that also moves itself fights all three. */
+@media (min-width: 1100px) and (hover: hover) {
+  html:has(.ah-sided--paged) {
+    scroll-snap-type: y proximity;
+  }
+  html:has(.ah-sided--paged) body {
+    scroll-snap-align: start;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

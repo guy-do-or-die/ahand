@@ -295,7 +295,6 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
               labelledBy="pass-land-title"
               {...(wallet.address ? { account: wallet.address } : {})}
               onConnect={() => setConnecting(true)}
-              logIn={config.privy !== undefined}
               ctx={ctx}
               onChange={setPicked}
             />

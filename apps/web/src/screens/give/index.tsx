@@ -442,7 +442,6 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               labelledBy="give-land-title"
               {...(account ? { account } : {})}
               onConnect={() => setConnecting(true)}
-              logIn={config.privy !== undefined}
               ctx={ctx}
               initialAddress={picker.initial}
               onChange={(picked) => setLanding(typeof picked === "object" ? picked : undefined)}

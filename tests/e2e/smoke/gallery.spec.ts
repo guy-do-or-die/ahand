@@ -361,21 +361,20 @@ test("a 428-byte link gets a code and its version; a link past version 25 is cal
   }
 });
 
-test("who gets the thanks: a row of chips, Me with the account or the way to log in, an address typed on the page", async ({ page }) => {
+test("who gets the thanks: a row of chips, Me names the account or is the way to log in, an address typed on the page", async ({ page }) => {
   await open(page);
   const bare = panel(page, "light").locator('[data-case="land-bare"]');
   const readout = bare.getByTestId("land-read");
   await expect(readout).toHaveText("not chosen yet");
 
-  // No account: "Me" is chosen and holds the button that logs in, with what that takes under it.
-  // Nothing is chosen until there is an account. Pressing the chip asks to log in too.
+  // No account: nothing is chosen, and "Me" is the way to log in. Pressing it asks, and nothing
+  // under the chips says it a second time.
   await expect(bare.getByRole("radio")).toHaveText(["Me", "Someone else"]);
-  await expect(bare.getByRole("radio", { name: "Me", exact: true })).toBeChecked();
-  await expect(bare).toContainText("With your email or a crypto app.");
-  await bare.getByRole("button", { name: "Log in" }).click();
-  await expect(bare.getByTestId("land-connect-asked")).toContainText("(1)");
+  await expect(bare.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(bare.getByRole("button")).toHaveCount(0);
   await bare.getByRole("radio", { name: "Me", exact: true }).click();
-  await expect(bare.getByTestId("land-connect-asked")).toContainText("(2)");
+  await expect(bare.getByTestId("land-connect-asked")).toContainText("(1)");
+  await expect(bare.getByRole("radio", { checked: true })).toHaveCount(0);
   await expect(readout).toHaveText("not chosen yet");
 
   // With a connected account "Me" names it, and the choice is complete.
