@@ -394,6 +394,13 @@ test("who gets the thanks: a row of chips, Me with the account or the way to log
   await expect(connected.getByTestId("land-read")).toHaveText("not chosen yet");
   await field.fill(SOMEONE_ELSE);
   await expect(connected.getByTestId("land-read")).toContainText(`address · payee ${SOMEONE_ELSE} · confirmed by one-time`);
+  // The whole address stands on one line of the field, however narrow the panel.
+  expect(
+    await field.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return (el.scrollHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / parseFloat(style.lineHeight);
+    }),
+  ).toBeLessThan(1.5);
   await connected.getByRole("radio", { name: "Me", exact: true }).click();
   await expect(connected.getByTestId("land-read")).toContainText("confirmed by account");
 

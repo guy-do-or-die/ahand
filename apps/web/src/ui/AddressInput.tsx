@@ -1,6 +1,7 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 
 import { clsx } from "../lib/clsx";
+import { useFitLine } from "./fit";
 import { readAddress, type AddressReading, type PayeeContext } from "./judge";
 import { useWords } from "./words";
 
@@ -21,10 +22,14 @@ export interface AddressInputProps {
   placeholder?: string;
 }
 
+/** An address is 42 letters; one more leaves room for the caret at its end. */
+const LINE = 43;
+
 /**
  * An address, pasted by a person. It is typed on the page with no frame, in the face of exact
  * data, over a hairline that turns to ink while the field has the focus, and it is as tall as
- * what is in it. Under it stands one line: what the address reads as. That place under the field
+ * what is in it. A whole address stands on one line at any width: on a narrow box the letters
+ * get smaller instead of breaking the address in two. Under it stands one line: what the address reads as. That place under the field
  * is also where other ways of naming an address will stand when there are any (a name that
  * resolves to one, addresses used before): each is a reader of the same text that ends in an
  * `AddressReading`, so the field and its callers stay as they are.
@@ -39,6 +44,9 @@ export function AddressInput({ label, labelHidden = false, ctx, initial = "", on
   const id = useId();
   const noteId = useId();
   const [text, setText] = useState(initial);
+  const box = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  useFitLine(box, field, LINE);
   const reading = readAddress(text, ctx);
 
   let tag: { text: string; ink: boolean } | undefined;
@@ -63,9 +71,10 @@ export function AddressInput({ label, labelHidden = false, ctx, initial = "", on
         {label}
       </label>
       {/* As tall as what is in it (design/components.css, `.ah-grow`): the same text lies unseen in the same cell. */}
-      <div className="ah-grow">
+      <div className="ah-grow" ref={box}>
         <span className="ah-address ah-grow__ghost" aria-hidden="true">{`${text || shown} `}</span>
         <textarea
+          ref={field}
           id={id}
           rows={1}
           className="ah-address"

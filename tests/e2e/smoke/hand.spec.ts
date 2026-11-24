@@ -140,6 +140,13 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await field.fill(payee);
   await expect(page.locator('[data-reading="ok"]')).toBeVisible();
   await expect(page.getByTestId("pass-land-choice")).toHaveAttribute("data-value", payee);
+  // The whole address stands on one line of the field: on a narrow screen the letters get smaller.
+  expect(
+    await field.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return (el.scrollHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / parseFloat(style.lineHeight);
+    }),
+  ).toBeLessThan(1.5);
   await expect(strip.locator('[data-section="pass-land"]')).toContainText(`${payee.slice(0, 6)}`);
   // The share back at 0% and up again: the address is still named, with or without a share.
   await slider.fill("0");
