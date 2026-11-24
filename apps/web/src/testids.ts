@@ -88,6 +88,7 @@ export const TID = {
     minClaim: "raise-min-claim",
     payoutRoom: "raise-payout-room",
     preview: "raise-preview",
+    looks: "raise-looks", // the box that holds the preview's look; a swipe to the side switches it
     swipe: "raise-swipe",
     steps: "raise-steps",
     keysCard: "raise-keys-card",

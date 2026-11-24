@@ -1,7 +1,17 @@
 import { clsx } from "../lib/clsx";
-import { useEffect, useRef, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { SectionStrip, type StripSection } from "./SectionStrip";
+
+/** From this width the side stands beside the sections (design/sections.css). */
+const WIDE = "(min-width: 1100px)";
+/** How far the page may move before a section brought in front by hand gives way to the scroll. */
+const HELD_FOR = 56;
+/** How long a move asked of the strip may take: the section asked for stays in front meanwhile. */
+const MOVE_MS = 900;
+
+/** What the frame tells its sections: which one is in front, and which one is the last. */
+const Front = createContext<{ front: string | undefined; last: string | undefined }>({ front: undefined, last: undefined });
 
 /**
  * The frame of a screen that asks for more than one thing (design/sections.css). It has four
@@ -9,24 +19,154 @@ import { SectionStrip, type StripSection } from "./SectionStrip";
  *
  * - the strip at the window's top, which names the sections with what each is set to now and
  *   moves to one when it is pressed (ui/SectionStrip.tsx);
- * - the sections (`children`, each a `Section` with an `id`), read a screenful at a step;
+ * - the sections (`children`, each a `Section` with an `id`), one under another in a page that
+ *   scrolls as any page does. One of them is in front and the rest stand in shade, so a long form
+ *   is read a piece at a time and never lies on the screen as one sheet;
  * - the side (`side`): what stands beside the sections from 1100 px, in view throughout, and
  *   follows them in one column on a narrower screen. It usually holds a `Section` set `beside`
  *   (what the choices add up to) and the screen's one action in `Go`;
  * - the page's own box (`SectionedScreen`), whose side padding the strip and the action reach across.
  *
+ * Which section is in front follows the hand: the one whose head the page is scrolled to, or the
+ * one just touched, or the one being typed in. Only its light changes. The page comes to rest
+ * with a section's head under the strip when it is let go near one (design/sections.css), so a
+ * short section is as easy to land on as a long one; while a field is being typed in the page is
+ * not brought to rest at all, because a keyboard moves the page and the two would fight. The
+ * last section is as tall as the window's room, so it can come up under the strip like the rest.
+ *
  * `sections` lists every `Section` that has an `id`, in the order they stand on the screen.
  */
 export function Sectioned({ label, testId, sections, side, children }: { label: string; testId?: string; sections: StripSection[]; side?: ReactNode; children: ReactNode }) {
   const frame = useRef<HTMLDivElement>(null);
-  useFirstTop(frame);
+  const [front, setFront] = useState(sections[0]?.id);
+  const [last, setLast] = useState<string>();
+  // The section in front as the scroll last left it: the next reading starts from it.
+  const reached = useRef(0);
+  // A section brought in front by hand (touched, or asked of the strip) and where the page stood then.
+  const held = useRef<{ id: string; y: number; moving: boolean } | undefined>(undefined);
+  const release = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(release.current), []);
+
+  useEffect(() => {
+    const box = frame.current;
+    if (!box) return;
+    const wide = typeof window.matchMedia === "function" ? window.matchMedia(WIDE) : undefined;
+    // What stands beside on a wide screen is in view throughout: it is never in front or in shade.
+    const named = () => Array.from(box.querySelectorAll<HTMLElement>(".ah-section[id]")).filter((section) => !(wide?.matches && section.closest(".ah-sided__side")));
+
+    const read = () => {
+      const all = named();
+      if (all.length === 0) return;
+      let next: string | undefined;
+      // A field being typed in keeps its section in front: with a keyboard up the page is moved
+      // by the browser, and the piece in hand must not go dark under it.
+      const active = document.activeElement;
+      const typing = active instanceof HTMLElement && takesText(active);
+      if (typing) next = all.find((section) => section.contains(active))?.id;
+      // While a field is typed in the page is not brought to rest (design/sections.css, `ah-typing`).
+      document.documentElement.classList.toggle("ah-typing", typing);
+      const strip = box.querySelector(".ah-strip")?.getBoundingClientRect();
+      const rest = (strip?.bottom ?? 0) + 14;
+      const hold = held.current;
+      const holding = hold ? all.find((section) => section.id === hold.id) : undefined;
+      if (hold?.moving && holding) {
+        // A move asked of the strip is on its way: where it arrives is where the hold starts.
+        hold.y = window.scrollY;
+        if (Math.abs(holding.getBoundingClientRect().top - rest) < 4) hold.moving = false;
+      }
+      if (!next && hold && holding && (hold.moving || Math.abs(window.scrollY - hold.y) < HELD_FOR)) next = hold.id;
+      const tail = all[all.length - 1]!.id;
+      setLast((before) => (before === tail ? before : tail));
+      if (!next) {
+        held.current = undefined;
+        // Where a section's head rests: just under the strip. A section comes in front when its
+        // head has come into the top quarter of the room under that, and gives way back only when
+        // its head has gone below the middle: between the two nothing changes, so the light never
+        // flickers between two sections at a boundary.
+        const room = window.innerHeight - rest;
+        // At the page's own top, where the strip has not yet come to the window's top, the first
+        // section is the one in front whatever was in front before.
+        let index = strip && strip.top > 1 ? 0 : Math.min(reached.current, all.length - 1);
+        while (index < all.length - 1 && all[index + 1]!.getBoundingClientRect().top <= rest + room * 0.25) index += 1;
+        while (index > 0 && all[index]!.getBoundingClientRect().top > rest + room * 0.55) index -= 1;
+        next = all[index]!.id;
+      }
+      reached.current = Math.max(0, all.findIndex((section) => section.id === next));
+      setFront((before) => (before === next ? before : next));
+    };
+
+    let pending = 0;
+    const later = () => {
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(read);
+    };
+    // Touching a section brings it in front at once; what was touched works as it always does.
+    const touched = (event: Event) => {
+      const section = event.target instanceof Element ? event.target.closest<HTMLElement>(".ah-section[id]") : null;
+      if (!section || !named().includes(section)) return;
+      held.current = { id: section.id, y: window.scrollY, moving: false };
+      read();
+    };
+    window.addEventListener("scroll", later, { passive: true });
+    window.addEventListener("resize", later);
+    box.addEventListener("pointerdown", touched, true);
+    box.addEventListener("focusin", later);
+    box.addEventListener("focusout", later);
+    wide?.addEventListener("change", later);
+    const watch = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(later);
+    watch?.observe(box);
+    read();
+    return () => {
+      document.documentElement.classList.remove("ah-typing");
+      cancelAnimationFrame(pending);
+      window.removeEventListener("scroll", later);
+      window.removeEventListener("resize", later);
+      box.removeEventListener("pointerdown", touched, true);
+      box.removeEventListener("focusin", later);
+      box.removeEventListener("focusout", later);
+      wide?.removeEventListener("change", later);
+      watch?.disconnect();
+    };
+  }, []);
+
+  // The strip asks for a section: it is in front from the press, and the page goes to it.
+  const move = useCallback((id: string) => {
+    const element = document.getElementById(id);
+    if (!element) return;
+    const hold = { id, y: window.scrollY, moving: true };
+    held.current = hold;
+    clearTimeout(release.current);
+    release.current = setTimeout(() => {
+      hold.moving = false;
+      hold.y = window.scrollY;
+    }, MOVE_MS);
+    setFront(id);
+    element.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
+    element.focus({ preventScroll: true });
+  }, []);
+
+  const ids = useMemo(() => sections.map((section) => section.id), [sections]);
+  const shown = front && ids.includes(front) ? front : ids[0];
+  const told = useMemo(() => ({ front: shown, last }), [shown, last]);
   return (
-    <div ref={frame} className="ah-sided ah-sided--paged">
-      <SectionStrip label={label} sections={sections} {...(testId ? { testId } : {})} />
-      <div className="ah-sections">{children}</div>
-      {side ? <div className="ah-sided__side">{side}</div> : null}
-    </div>
+    <Front.Provider value={told}>
+      <div ref={frame} className="ah-sided">
+        <SectionStrip label={label} sections={sections} current={front} onMove={move} {...(testId ? { testId } : {})} />
+        <div className="ah-sections">{children}</div>
+        {side ? <div className="ah-sided__side">{side}</div> : null}
+      </div>
+    </Front.Provider>
   );
+}
+
+/** A field that brings up a keyboard on a phone. */
+function takesText(element: HTMLElement): boolean {
+  if (element instanceof HTMLTextAreaElement || element.isContentEditable) return true;
+  return element instanceof HTMLInputElement && !["range", "checkbox", "radio", "button", "submit", "file", "color"].includes(element.type);
+}
+
+function calm(): boolean {
+  return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 /** The box of a screen that holds `Sectioned`: the page's width and the padding the strip and the action reach across. */
@@ -40,7 +180,8 @@ export function SectionedScreen({ name, children }: { name: string; children: Re
 
 /**
  * One section: its label as a heading, then its controls. With an `id` it is one of the screen's
- * named sections: the strip moves to it, so it can take the focus and stops below the strip.
+ * named sections: the strip moves to it, so it can take the focus and stops below the strip, and
+ * it stands in the light when it is the one in front (`data-front`) and in shade when it is not.
  *
  * `heading` is `h1` for the section that says what the whole screen is for (a screen in sections
  * has no title above them) and `h2` for the rest.
@@ -65,8 +206,16 @@ export function Section({
 }) {
   const box = useRef<HTMLElement>(null);
   useClipped(box, beside);
+  const { front, last } = useContext(Front);
   return (
-    <section ref={box} id={id} tabIndex={id ? -1 : undefined} className={clsx("flex flex-col gap-3", id && "ah-section", className)}>
+    <section
+      ref={box}
+      id={id}
+      tabIndex={id ? -1 : undefined}
+      data-front={id && front !== undefined ? (front === id ? "true" : "false") : undefined}
+      data-last={id && last === id ? "" : undefined}
+      className={clsx("flex flex-col gap-3", id && "ah-section", className)}
+    >
       <Heading className="ah-field__label m-0">{label}</Heading>
       {children}
     </section>
@@ -76,42 +225,6 @@ export function Section({
 /** The screen's one action: within reach under the sections on a phone, at the side's foot beside them. */
 export function Go({ children }: { children: ReactNode }) {
   return <div className="ah-go">{children}</div>;
-}
-
-/**
- * Tells the frame how far down the page its first section starts (`--first-top`, design/sections.css).
- * At the page's own top the header stands over the strip, so the first section starts lower than
- * the others do when they are in front: it is made that much shorter, and the next section's head
- * shows at the screen's foot there too. The header's height is not the frame's to know (a test
- * network adds a line above it), so it is measured.
- */
-function useFirstTop(frame: { current: HTMLElement | null }): void {
-  useEffect(() => {
-    const element = frame.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
-    let last = -1;
-    const measure = () => {
-      const first = element.querySelector<HTMLElement>(".ah-sections > .ah-section");
-      if (!first) return;
-      const top = Math.round(first.getBoundingClientRect().top + window.scrollY);
-      if (top === last) return;
-      last = top;
-      element.style.setProperty("--first-top", `${top}px`);
-    };
-    let pending = 0;
-    const later = () => {
-      cancelAnimationFrame(pending);
-      pending = requestAnimationFrame(measure);
-    };
-    // The page's own height changes with anything above the frame, and with the window.
-    const watch = new ResizeObserver(later);
-    watch.observe(document.body);
-    measure();
-    return () => {
-      cancelAnimationFrame(pending);
-      watch.disconnect();
-    };
-  }, [frame]);
 }
 
 /** Marks a box that does not show its end (`data-clipped`, design/sections.css) and lets the keyboard scroll it. */

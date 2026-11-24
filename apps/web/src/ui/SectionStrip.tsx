@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 export interface StripSection {
   /** The id of the element the strip moves to (it should carry `ah-section` and `tabIndex={-1}`). */
@@ -16,43 +16,14 @@ export interface StripSection {
 /**
  * A long screen's sections as one row that stays at the window's top: each names a section and
  * what it is set to now, so the whole of what the screen will do is read from any place on it, and
- * pressing one moves there. The section in view is marked.
+ * pressing one moves there. The section in front is marked.
  *
- * The move is a scroll and a focus, never an address: on this site the part of the address after
- * `#` can carry a link's secret (link-intake.ts), so the strip's items are buttons and write
- * nothing to the address or to history. Focus goes to the section, so a keyboard or a screen
- * reader goes on from where the eye was sent. The scroll is smooth unless the device asks for
- * less motion.
+ * Which section is in front is the frame's to say (ui/Sectioned.tsx): the strip shows it and asks
+ * for another. Nothing is written to the address or to history: on this site the part of the
+ * address after `#` can carry a link's secret (link-intake.ts), so the strip's items are buttons.
  */
-export function SectionStrip({ label, sections, testId }: { label: string; sections: StripSection[]; testId?: string }) {
-  const [current, setCurrent] = useState(sections[0]?.id);
+export function SectionStrip({ label, sections, current, onMove, testId }: { label: string; sections: StripSection[]; current: string | undefined; onMove: (id: string) => void; testId?: string }) {
   const row = useRef<HTMLUListElement>(null);
-  const ids = sections.map((section) => section.id).join(" ");
-  // Just after a press the page is still on its way: the mark stays on what was pressed.
-  const held = useRef(false);
-  const release = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(release.current), []);
-
-  useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") return;
-    const seen = new Map<string, boolean>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) seen.set(entry.target.id, entry.isIntersecting);
-        if (held.current) return;
-        // The first section with a part in the band under the strip is the one being read.
-        const first = ids.split(" ").find((id) => seen.get(id));
-        if (first) setCurrent(first);
-      },
-      // The band starts under the strip and ends above the window's middle.
-      { rootMargin: "-76px 0px -55% 0px" },
-    );
-    for (const id of ids.split(" ")) {
-      const element = document.getElementById(id);
-      if (element) observer.observe(element);
-    }
-    return () => observer.disconnect();
-  }, [ids]);
 
   // The marked item is kept in sight inside the row when the row itself scrolls sideways.
   useEffect(() => {
@@ -65,16 +36,7 @@ export function SectionStrip({ label, sections, testId }: { label: string; secti
     }
   }, [current]);
 
-  const move = (id: string) => {
-    const element = document.getElementById(id);
-    if (!element) return;
-    held.current = true;
-    clearTimeout(release.current);
-    release.current = setTimeout(() => (held.current = false), 900);
-    setCurrent(id);
-    element.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
-    element.focus({ preventScroll: true });
-  };
+  const move = onMove;
 
   return (
     <nav className="ah-strip" aria-label={label} data-testid={testId}>

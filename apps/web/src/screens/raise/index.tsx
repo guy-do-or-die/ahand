@@ -9,7 +9,7 @@ import { t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
-import { ChipRow, CostLine, DealCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, Sheet, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached } from "../../ui";
+import { ChipRow, CostLine, DealCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, Sheet, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe } from "../../ui";
 import { DayPick } from "../../ui/DayPick";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, connectedWallet, useSend, useTypedSigner, useWallet } from "../../wallet";
@@ -132,6 +132,8 @@ export default function RaiseScreen() {
   const customBox = useRef<HTMLDivElement>(null);
   // Which of the two looks the preview shows: the message in a chat, or the page it opens.
   const [look, setLook] = useState<"chat" | "page">("chat");
+  // A swipe to the side switches the look too: left for the page, right back to the chat.
+  const lookSwipe = useSideSwipe((to) => setLook(to === "next" ? "page" : "chat"));
   const [days, setDays] = useState<number>(config.defaults.expiryDays || 30);
   // The calendar under the term's row, opened from the date in that row.
   const [picking, setPicking] = useState(false);
@@ -487,6 +489,7 @@ export default function RaiseScreen() {
           selectedKey={look}
           onSelect={(key) => setLook(key as "chat" | "page")}
         />
+        <div className="flex flex-col gap-3" data-testid={TID.raise.looks} {...lookSwipe}>
         {look === "chat" ? (
           <Unfurl mode={mode} host={config.site.replace(/^https?:\/\//, "")} title={title} content={content} reward={reward} decimals={decimals} token={TOKEN} expiry={expiry} />
         ) : (
@@ -509,6 +512,7 @@ export default function RaiseScreen() {
             )}
           </div>
         )}
+        </div>
       </Section>
 
       {/* 6. The swipe: what it is doing, then the one action, then what it will cost. */}

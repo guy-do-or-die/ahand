@@ -298,27 +298,34 @@ const lookAtRaise = (page: Page) =>
     return { strip: Math.round(top.top), stripEnd: Math.round(top.bottom), action: [Math.round(action.top), Math.round(action.bottom)], starts, height: window.innerHeight, snap: getComputedStyle(document.documentElement).scrollSnapType };
   });
 
-test("/raise on a phone is one even flow: the strip stays at the top and the action at the bottom, the page holds and pulls nothing, the sections stand at one step, any section is reached from any, and the footer is reached and stays", async ({ page }) => {
+test("/raise on a phone is read a piece at a time by scrolling: the strip stays at the top and the action at the bottom, the section scrolled to is in front and the rest in shade, the page holds and pulls nothing, any section is reached from any, and the footer is reached and stays", async ({ page }) => {
   await page.goto("/raise");
   const strip = page.getByTestId("raise-nav");
   await expect(strip).toBeVisible({ timeout: 20_000 });
   const look = () => lookAtRaise(page);
-  // The page scrolls as any page does and comes to rest where it is let go: on a phone the
-  // window's height changes under the hand, and a page that also moves itself fights it.
-  expect((await look()).snap).toBe("none");
+  // The page scrolls as any page does and comes to rest at a section's head only when let go
+  // near one. While a field is typed in it is not brought to rest at all: a keyboard moves the
+  // page, and the two would fight.
+  expect((await look()).snap).toMatch(/^y( proximity)?$/);
+  await page.getByTestId("raise-what").focus();
+  await expect.poll(async () => (await look()).snap).toBe("none");
+  await page.getByTestId("raise-what").blur();
+  await expect.poll(async () => (await look()).snap).toMatch(/^y( proximity)?$/);
   // It loads at its own top, with the header in view.
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await expect(page.getByTestId("shell-log-in")).toBeInViewport();
   // The sections stand one under another at one step, and none is sized to the window.
   const steps = await page.evaluate(() => {
-    const all = Array.from(document.querySelectorAll<HTMLElement>(".ah-sided--paged .ah-section"));
+    const all = Array.from(document.querySelectorAll<HTMLElement>(".ah-sided .ah-section[id]"));
     return {
       gaps: all.slice(1).map((section, index) => Math.round(section.getBoundingClientRect().top - all[index]!.getBoundingClientRect().bottom)),
       held: all.map((section) => getComputedStyle(section).minHeight),
     };
   });
-  expect(steps.gaps).toEqual([48, 48, 48, 48]);
-  expect(new Set(steps.held)).toEqual(new Set(["auto"]));
+  expect(steps.gaps).toEqual([72, 72, 72, 72]);
+  // None is sized to the window but the last, which is tall enough for its head to come up under the strip.
+  expect(new Set(steps.held.slice(0, -1))).toEqual(new Set(["auto"]));
+  expect(parseFloat(steps.held[steps.held.length - 1]!)).toBeGreaterThan(400);
   const items = strip.locator(".ah-strip__item");
   const ids = ["raise-ask", "raise-reward", "raise-expiry", "raise-who", "raise-preview"];
   for (const [index, id] of ids.entries()) {
@@ -333,6 +340,8 @@ test("/raise on a phone is one even flow: the strip stays at the top and the act
         return before !== undefined && before === after;
       })
       .toBe(true);
+    // It is the one in front, alone: the rest stand in shade.
+    expect(await page.locator('.ah-section[data-front="true"]').evaluateAll((all) => all.map((section) => section.id))).toEqual([id]);
     const now = await look();
     // The first section stands under the header at the page's top; from the second on the strip is pinned.
     if (index > 0) expect(now.strip).toBe(0);
@@ -341,6 +350,48 @@ test("/raise on a phone is one even flow: the strip stays at the top and the act
     expect(now.action[0]).toBeGreaterThan(now.height / 2);
     expect(now.action[1]).toBeLessThanOrEqual(now.height);
   }
+  // The scroll alone brings each section in front in turn, and only the light changes.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const inTurn: string[] = [];
+  const end = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  for (let y = 0; y <= end + 60; y += 120) {
+    await page.evaluate((to) => window.scrollTo(0, to), y);
+    await page.waitForTimeout(120);
+    const front = await page.locator('.ah-section[data-front="true"]').getAttribute("id");
+    if (front && inTurn[inTurn.length - 1] !== front) inTurn.push(front);
+  }
+  expect(inTurn).toEqual(ids);
+  // Let go near a section, the page comes to rest with that section's head under the strip.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const head = await page.evaluate(() => Math.round(document.getElementById("raise-reward")!.getBoundingClientRect().top + window.scrollY));
+  await page.evaluate((to) => window.scrollTo(0, to), head - 110);
+  await expect.poll(async () => (await look()).starts[0]).toMatchObject({ id: "raise-reward" });
+  await expect.poll(async () => { const seen = await look(); return seen.starts[0]!.at - seen.stripEnd; }).toBeLessThan(24);
+  // The preview's two looks are also switched by a swipe to the side.
+  const swipe = (from: number, to: number) =>
+    page.getByTestId("raise-looks").evaluate(
+      (box, [x0, x1]) => {
+        const touch = (x: number) => new Touch({ identifier: 1, target: box, clientX: x, clientY: 300 });
+        box.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [touch(x0!)], changedTouches: [touch(x0!)] }));
+        box.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [], changedTouches: [touch(x1!)] }));
+      },
+      [from, to],
+    );
+  const looks = page.locator("#raise-preview").getByRole("radio");
+  await swipe(300, 80);
+  await expect(looks.nth(1)).toBeChecked();
+  await swipe(80, 300);
+  await expect(looks.nth(0)).toBeChecked();
+  // What stands in shade works at the first touch, and the touch brings its section in front.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator("#raise-ask")).toHaveAttribute("data-front", "true");
+  const fifty = page.locator('[data-testid="raise-reward-chip"][data-value="50"]');
+  await fifty.scrollIntoViewIfNeeded();
+  expect(await page.locator("#raise-reward").evaluate((section) => getComputedStyle(section, "::after").pointerEvents)).toBe("none");
+  await fifty.click();
+  await expect(fifty).toBeChecked();
+  await expect(page.locator("#raise-reward")).toHaveAttribute("data-front", "true");
+  await page.locator('[data-testid="raise-reward-chip"][data-value="20"]').click();
   // The page's end is reached and kept: nothing pulls the page back to a section.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await page.waitForTimeout(700);
@@ -402,7 +453,7 @@ test("/raise's preview writes its date in UTC, as the card does: where the reade
   expect(said).toBeGreaterThan(0);
 });
 
-test("/raise on a wide screen: the examples and the action stand beside the sections in a box no taller than the window, the strip has no item for them, and the next section comes up in shade", async ({ browser }) => {
+test("/raise on a wide screen: the examples and the action stand beside the sections in a box no taller than the window, the strip has no item for them, and the section in front stands in the light", async ({ browser }) => {
   // Where the reader's day of the expiry is not UTC's, the date's section gains a line saying the
   // preview's day. The box of examples must not take it: the chat's preview, drawn in UTC, is
   // measured first in UTC, where the line never shows, then in a zone where it does.
@@ -454,27 +505,15 @@ test("/raise on a wide screen: the examples and the action stand beside the sect
   expect(first.action[1]).toBeLessThanOrEqual(first.height);
   expect(await page.locator("#raise-preview").evaluate((box) => getComputedStyle(box).scrollbarWidth)).toBe("none");
 
-  // No control steps to the next section on any width. Here, beside the examples, a section is
-  // read a screenful at a step: the next one's head shows at the screen's foot, in shade, and the
-  // strip moves between the four.
+  // No control steps to the next section on any width: the page scrolls, the strip moves between
+  // the four, and the one in front stands in the light. What stands beside is never in shade.
   await expect(page.getByTestId("raise-nav-next")).toHaveCount(0);
   const items = strip.locator(".ah-strip__item:visible");
   await items.nth(1).click();
   await expect(page.locator("#raise-reward")).toBeFocused();
-  await expect
-    .poll(async () => {
-      const seen = await look();
-      return seen.starts[0]?.id === "raise-reward" && seen.starts[0].at - seen.stripEnd < 24 ? seen.starts[1]?.id : undefined;
-    })
-    .toBe("raise-expiry");
-  const peek = (await look()).starts[1]!;
-  expect(peek.at).toBeGreaterThan(first.height * 0.6);
-  // The haze lies over that head: a layer of the page's own colour that takes no pointer.
-  const haze = await page.locator(".ah-sections").evaluate((column) => {
-    const style = getComputedStyle(column, "::after");
-    return { position: style.position, events: style.pointerEvents, image: style.backgroundImage.slice(0, 15) };
-  });
-  expect(haze).toEqual({ position: "sticky", events: "none", image: "linear-gradient" });
+  await expect(page.locator("#raise-reward")).toHaveAttribute("data-front", "true");
+  await expect(page.locator("#raise-ask")).toHaveAttribute("data-front", "false");
+  expect(await page.locator("#raise-preview").evaluate((box) => getComputedStyle(box, "::after").content)).toBe("none");
   await items.nth(3).click();
   await expect(page.locator("#raise-who")).toBeFocused();
   const last = await look();

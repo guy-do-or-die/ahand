@@ -12,6 +12,7 @@ export { Flip, type FlipProps } from "./Flip";
 export { ChainRail, type ChainRailProps, type RailRoute } from "./ChainRail";
 export { railHandsOf, type LeftOut, type RailHand } from "./rail";
 export { ChipRow, type ChipOption, type ChipRowProps } from "./ChipRow";
+export { useSideSwipe } from "./sideSwipe";
 export { CopyRow, type CopyRowProps } from "./CopyRow";
 export { CostLine, type CostLineProps } from "./CostLine";
 export { AskerText, DealCard, DealPicture, dealDescriptionOf, type DealCardProps, type DealDescription } from "./DealCard";
