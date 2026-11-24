@@ -20,6 +20,11 @@ export interface ChipRowProps {
    */
   onPress?: (key: string) => void;
   desktop?: boolean;
+  /**
+   * The row switches what is shown, not what is chosen: the one in view stands on a tone, as the
+   * current section does in the strip, and amber stays for a choice that changes the Hand.
+   */
+  quiet?: boolean;
   className?: string;
 }
 
@@ -28,7 +33,7 @@ export interface ChipRowProps {
  * the chosen one is an amber fill with an ink border at weight 800. The arrow keys move the
  * choice, as in any radio group.
  */
-export function ChipRow({ label, options, selectedKey, onSelect, onPress, desktop = false, className }: ChipRowProps) {
+export function ChipRow({ label, options, selectedKey, onSelect, onPress, desktop = false, quiet = false, className }: ChipRowProps) {
   const move = (from: number, by: number) => {
     const next = options[(from + by + options.length) % options.length];
     if (next) onSelect(next.key);
@@ -57,7 +62,7 @@ export function ChipRow({ label, options, selectedKey, onSelect, onPress, deskto
               const chips = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
               chips?.[(index + (event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length]?.focus();
             }}
-            className={clsx("ah-chip", desktop && "ah-chip--desktop", selected && "ah-chip--selected", option.dashed && !selected && "ah-chip--dashed")}
+            className={clsx("ah-chip", desktop && "ah-chip--desktop", quiet && "ah-chip--quiet", selected && "ah-chip--selected", option.dashed && !selected && "ah-chip--dashed")}
           >
             {option.label}
           </button>

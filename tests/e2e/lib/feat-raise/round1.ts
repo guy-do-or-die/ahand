@@ -49,6 +49,8 @@ try {
     await page.getByTestId("raise-what").fill(TITLE[lang]);
     await page.waitForTimeout(1500);
     await shoot("top");
+    // The page's look is the second of the preview's two.
+    await page.locator("#raise-preview").getByRole("radio").nth(1).click();
     await page.getByTestId("raise-preview").scrollIntoViewIfNeeded();
     await shoot("preview-no-account", page.getByTestId("raise-preview"));
 

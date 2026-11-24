@@ -144,6 +144,7 @@ test("dark at 180 days, public, and one with no reward (no approve); each holds 
   await page.getByRole("button", { name: /Raise another hand/ }).click();
   await compose(page, { title: "A thank-you for a good book tip", reward: { custom: "0" } });
   await expect(page.getByTestId("raise-no-reward")).toBeVisible();
+  await page.locator("#raise-preview").getByRole("radio", { name: "On the page" }).click();
   await expect(page.getByTestId("raise-preview")).toContainText("No reward: a thank-you only");
   const nonce = await chain.client.getTransactionCount({ address: raiser });
   await swipe(page, 1);
@@ -237,12 +238,18 @@ test("the compose state: one level-one heading bound to its field, the asker in 
 
   // No account yet: the preview names no address, least of all the zero one.
   await page.getByTestId("raise-what").fill("A quiet room in Tbilisi for a week");
+  await page.locator("#raise-preview").getByRole("radio", { name: "On the page" }).click();
   const preview = page.getByTestId("raise-preview");
   // The card's own "Asked by" row says the address comes once an account is connected.
   await expect(preview.locator('.ah-deal__foot[data-raiser="later"]')).toHaveText(/Asked by\s*your address, once you connect/);
   await expect(preview).toHaveAttribute("data-raiser", "none");
   expect(await preview.innerText()).not.toMatch(/0x[0-9a-fA-F]/);
   await shot(page, "smoke-compose-no-account");
+
+  // "Your call" pressed puts the caret in the amount at once, so the next thing typed is the amount.
+  await page.locator('[data-testid="raise-reward-chip"][data-value="custom"]').click();
+  await expect(page.getByTestId("raise-reward-custom").locator("input")).toBeFocused();
+  await page.locator('[data-testid="raise-reward-chip"][data-value="20"]').click();
 
   // The title: 160 characters fit, the 161st stops the swipe and says why.
   await expect(page.getByTestId("raise-title-count")).toHaveText("Title: 34 of 160 characters");

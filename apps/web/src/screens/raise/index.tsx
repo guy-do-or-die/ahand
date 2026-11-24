@@ -1,5 +1,6 @@
 import { approveCall, KEYS_PURPOSE, raiseCall, readLimits, type Call } from "@ahand/sdk";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { erc20Abi, keccak256, stringToBytes, type Address } from "viem";
 
 import { config, PREVIEWS, TESTNET } from "../../config";
@@ -8,7 +9,7 @@ import { t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
-import { CostLine, DealCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, Sheet, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached } from "../../ui";
+import { ChipRow, CostLine, DealCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, Sheet, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached } from "../../ui";
 import { DayPick } from "../../ui/DayPick";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, connectedWallet, useSend, useTypedSigner, useWallet } from "../../wallet";
@@ -128,6 +129,9 @@ export default function RaiseScreen() {
   // On a public test network the faucets hand out a few dollars at a time: the smallest chip first.
   const [rewardKey, setRewardKey] = useState<string>(TESTNET && !config.chain.local ? "5" : "20");
   const [custom, setCustom] = useState<MoneyReading>({ status: "empty" });
+  const customBox = useRef<HTMLDivElement>(null);
+  // Which of the two looks the preview shows: the message in a chat, or the page it opens.
+  const [look, setLook] = useState<"chat" | "page">("chat");
   const [days, setDays] = useState<number>(config.defaults.expiryDays || 30);
   // The calendar under the term's row, opened from the date in that row.
   const [picking, setPicking] = useState(false);
@@ -469,29 +473,42 @@ export default function RaiseScreen() {
   const side = (
     <>
       {/* 5. Preview */}
-      {/* The two things a person meets, in the order they meet them: the link's preview in a chat,
-          then the page it opens. Both follow every choice above as it is made. */}
+      {/* The two things a person meets, in the order they meet them: the link as a message in a
+          chat, then the page it opens. One is shown at a time, the chat first, and each follows
+          every choice above as it is made. */}
       <Section id="raise-preview" label={t("raise.preview.label")} beside>
-        <Unfurl mode={mode} host={config.site.replace(/^https?:\/\//, "")} title={title} content={content} reward={reward} decimals={decimals} token={TOKEN} expiry={expiry} />
-        <span className="ah-meta">{t("raise.preview.page")}</span>
-        <div className="ah-example" data-testid={TID.raise.preview} data-raiser={wallet.address ? "connected" : "none"}>
-          {/* Before an account is connected the card's "Asked by" row says the address comes then. */}
-          {expiry !== undefined && reward !== undefined ? (
-            <DealCard
-              state={now ? "open" : undefined}
-              description={{ status: "attached", title: title || t("raise.who.untitled"), ...(content ? { content } : {}) }}
-              reward={reward}
-              decimals={decimals}
-              expiry={expiry}
-              claimBps={10_000}
-              heading="h2"
-              {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
-              {...(wallet.address ? { raiser: wallet.address } : { raiserByLogIn: LOG_IN })}
-            />
-          ) : (
-            <p className="ah-note m-0">{t("common.time.offline")}</p>
-          )}
-        </div>
+        <ChipRow
+          quiet
+          label={t("raise.preview.label")}
+          options={[
+            { key: "chat", label: t("raise.preview.chat") },
+            { key: "page", label: t("raise.preview.page") },
+          ]}
+          selectedKey={look}
+          onSelect={(key) => setLook(key as "chat" | "page")}
+        />
+        {look === "chat" ? (
+          <Unfurl mode={mode} host={config.site.replace(/^https?:\/\//, "")} title={title} content={content} reward={reward} decimals={decimals} token={TOKEN} expiry={expiry} />
+        ) : (
+          <div className="ah-example" data-testid={TID.raise.preview} data-raiser={wallet.address ? "connected" : "none"}>
+            {/* Before an account is connected the card's "Asked by" row says the address comes then. */}
+            {expiry !== undefined && reward !== undefined ? (
+              <DealCard
+                state={now ? "open" : undefined}
+                description={{ status: "attached", title: title || t("raise.who.untitled"), ...(content ? { content } : {}) }}
+                reward={reward}
+                decimals={decimals}
+                expiry={expiry}
+                claimBps={10_000}
+                heading="h2"
+                {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
+                {...(wallet.address ? { raiser: wallet.address } : { raiserByLogIn: LOG_IN })}
+              />
+            ) : (
+              <p className="ah-note m-0">{t("common.time.offline")}</p>
+            )}
+          </div>
+        )}
       </Section>
 
       {/* 6. The swipe: what it is doing, then the one action, then what it will cost. */}
@@ -574,11 +591,17 @@ export default function RaiseScreen() {
             label={t("raise.reward.label")}
             testId={TID.raise.rewardChip}
             selected={rewardKey}
-            onSelect={setRewardKey}
+            // The field is drawn before the press ends, so the focus is given inside the press
+            // itself: a phone opens its keyboard only for a focus the person's own press gave.
+            onSelect={(key) => flushSync(() => setRewardKey(key))}
+            onPress={(key) => {
+              // "Your call" pressed is asking to type an amount; the arrow keys only choose it.
+              if (key === "custom") customBox.current?.querySelector("input")?.focus();
+            }}
             chips={[...REWARDS.map((key) => ({ key, label: money(BigInt(key) * 10n ** BigInt(decimals), decimals, lang) })), { key: "custom", label: t("raise.reward.custom"), dashed: true }]}
           />
           {rewardKey === "custom" ? (
-            <div data-testid={TID.raise.rewardCustom}>
+            <div ref={customBox} data-testid={TID.raise.rewardCustom}>
               <MoneyInput label={t("raise.reward.customLabel")} decimals={decimals} {...(custom.status === "ok" ? { initial: custom.amount } : {})} onReading={setCustom} />
             </div>
           ) : null}

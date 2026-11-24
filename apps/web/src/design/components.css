@@ -328,6 +328,19 @@
   font-weight: var(--fw-semibold);
   color: var(--ink-quiet);
 }
+/* A row that switches what is shown, not what is chosen: the one in view stands on a tone, as the
+   current section does in the strip. Amber stays for a choice that changes the Hand. */
+.ah-chip--quiet {
+  padding: 0 12px;
+  background: none;
+  font-size: var(--fs-body-sm);
+  color: var(--ink-quiet);
+}
+.ah-chip--quiet.ah-chip--selected {
+  background: var(--sunken);
+  font-weight: var(--fw-bold);
+  color: var(--ink);
+}
 .ah-chip--desktop {
   height: 48px;
   border-radius: var(--r-control-lg);
@@ -935,44 +948,54 @@
   padding: 18px 16px;
 }
 
-/* ── The link's preview on /raise: what a chat will show ─────────────
-   The picture is the preview service's own card (packages/card), drawn here from the draft and
-   scaled to the column; under it the title and description lines a messenger sets. One tone
-   holds the address, the picture and the lines together, as a chat's message holds them; no
-   frame, and no bubble tail: the picture already says it is a picture by its own paper. */
+/* ── A link as a chat shows it (raise, "In a chat") ──
+   One message in a chat that is no one messenger's: a bubble narrower than the column, with one
+   tight corner the way a message that came in stands, the link as its text, and beside a rule
+   what a chat adds to a link: the site's name, the title, the line, the picture. The bubble is
+   one step of tone and the picture is the card itself, so nothing here has a frame. */
 .ah-unfurl {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  align-self: stretch;
-  border-radius: var(--r-card-sm);
+  gap: 8px;
+  align-self: flex-start;
+  width: 100%;
+  /* A chat draws the picture about this wide, and leaves room beside a message that came in. */
+  max-width: min(320px, calc(100% - 40px));
+  border-radius: 18px 18px 18px 6px;
   background: var(--sunken);
-  padding: 12px;
+  padding: 10px 12px 12px;
 }
-/* A chat draws the picture about this wide on a phone; from 640px it keeps that width, so the
-   page's own example beside it on a wide screen still starts within the window. */
-@media (min-width: 640px) {
-  .ah-unfurl {
-    max-width: 320px;
-  }
-}
-.ah-unfurl__image {
-  aspect-ratio: 1200 / 630;
+.ah-unfurl__link {
   overflow: hidden;
-  border-radius: 10px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-body-sm);
+  line-height: 1.4;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--ink-a30);
+  text-underline-offset: 3px;
 }
-.ah-unfurl__text {
+.ah-unfurl__quote {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  border-left: var(--bw-focus) solid var(--ink-a20);
+  padding-left: 10px;
+}
+.ah-unfurl__site {
+  font-size: var(--fs-body-xs);
+  font-weight: var(--fw-bold);
+  line-height: 1.4;
+  color: var(--ink-quiet);
 }
 .ah-unfurl__title {
   color: var(--ink);
-  font-size: var(--fs-card-title-sm);
+  font-size: var(--fs-body-md);
   font-weight: var(--fw-heavy);
-  letter-spacing: -0.015em;
-  line-height: 1.2;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -980,12 +1003,18 @@
 }
 .ah-unfurl__desc {
   font-size: var(--fs-body-xs);
-  line-height: var(--lh-body);
+  line-height: 1.4;
   color: var(--ink-a60);
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
+}
+.ah-unfurl__image {
+  aspect-ratio: 1200 / 630;
+  overflow: hidden;
+  margin-top: 6px;
+  border-radius: 8px;
 }
 
 /* ── Sheet: a full screen on phones, a 560px modal from 768px (mock 14/15) ──

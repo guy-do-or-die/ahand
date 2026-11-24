@@ -51,10 +51,6 @@ const en = {
   "raise.who.shared": "With the whole link a person reads everything. The reward, the dates and your address are public in every mode.",
   "raise.who.halves": "How a link reads",
   "raise.who.halvesBody": "The site never receives what stands after # in the address. The code this site serves reads it in your browser, because that is how a link opens.",
-  "raise.who.unfurl": "In a chat it looks like this",
-  "raise.who.unfurl.public": "Anyone who sees the address reads the title and the details.",
-  "raise.who.unfurl.unlisted": "The preview shows the title. The details travel after # and open only with the whole link.",
-  "raise.who.unfurl.dark": "The preview says nothing about the hand, not even its number.",
   "raise.who.noPreviews": "On this test site a chat's link preview shows only the site's name.",
   "raise.who.untitled": "Your title goes here",
   "raise.who.tooLong": "With these words the address would be too long for sites and link previews to open. Shorten them, or choose “Hidden”: then the words travel inside the link.",
@@ -71,7 +67,8 @@ const en = {
 
   // 6. Preview
   "raise.preview.label": "How it will look to whoever gets the link",
-  "raise.preview.page": "And like this when they open it",
+  "raise.preview.chat": "In a chat",
+  "raise.preview.page": "On the page",
 
   // 7. The swipe and its steps
   "raise.swipe": "Raise your hand",

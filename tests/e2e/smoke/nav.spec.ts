@@ -337,9 +337,15 @@ test("/raise on a phone shows a section at a time: the strip stays at the top an
   }
   // No control steps to the next section: its head on the screen, in shade, says there is one.
   await expect(page.getByTestId("raise-nav-next")).toHaveCount(0);
-  // The chat's preview and the page's stand together in the last section.
-  await expect(page.locator("#raise-preview").getByTestId("raise-unfurl")).toBeVisible();
-  await expect(page.locator("#raise-preview").getByTestId("raise-preview")).toBeVisible();
+  // The link as a message in a chat and the page it opens stand in the last section, one at a
+  // time, the chat first.
+  const examples = page.locator("#raise-preview");
+  await expect(examples.getByRole("radio")).toHaveText(["In a chat", "On the page"]);
+  await expect(examples.getByTestId("raise-unfurl")).toBeVisible();
+  await expect(examples.getByTestId("raise-preview")).toHaveCount(0);
+  await examples.getByRole("radio", { name: "On the page" }).click();
+  await expect(examples.getByTestId("raise-preview")).toBeVisible();
+  await expect(examples.getByTestId("raise-unfurl")).toHaveCount(0);
   // From the last back to the first, in one step, and up to the page's own top.
   await items.nth(0).click();
   await expect.poll(async () => (await look()).starts[0]?.id).toBe("raise-ask");
@@ -397,7 +403,6 @@ test("/raise on a wide screen: the examples and the action stand beside the sect
   await expect(inUtc.getByTestId("raise-expiry-line")).toBeVisible({ timeout: 20_000 });
   await expect(inUtc.getByTestId("raise-expiry-utc")).toHaveCount(0);
   await expect(inUtc.getByTestId("raise-unfurl")).toBeInViewport();
-  await expect(inUtc.getByTestId("raise-preview")).toBeInViewport();
   const plain = await unfurl(inUtc);
   await utc.close();
 
@@ -430,7 +435,9 @@ test("/raise on a wide screen: the examples and the action stand beside the sect
   await expect(strip.locator(".ah-strip__item:visible")).toHaveCount(4);
   await expect(strip.locator('[data-section="raise-preview"]')).toBeHidden();
   await expect(page.getByTestId("raise-unfurl")).toBeInViewport();
+  await page.locator("#raise-preview").getByRole("radio", { name: "On the page" }).click();
   await expect(page.getByTestId("raise-preview")).toBeInViewport();
+  await page.locator("#raise-preview").getByRole("radio", { name: "In a chat" }).click();
   // The action is whole on the screen even on a short window, and no scrollbar is drawn in the box of examples.
   const first = await look();
   expect(first.action[1]).toBeLessThanOrEqual(first.height);

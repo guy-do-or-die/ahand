@@ -25,7 +25,15 @@ export interface Chip {
   dashed?: boolean;
 }
 
-export function Chips({ label, chips, selected, onSelect, testId }: { label: string; chips: Chip[]; selected: string; onSelect: (key: string) => void; testId: string }) {
+export function Chips({ label, chips, selected, onSelect, onPress, testId }: {
+  label: string;
+  chips: Chip[];
+  selected: string;
+  onSelect: (key: string) => void;
+  /** A chip was pressed (not reached with the arrow keys), after it is chosen: for what only a press should start. */
+  onPress?: (key: string) => void;
+  testId: string;
+}) {
   const move = (from: number, by: number, row: HTMLElement | null) => {
     const index = (from + by + chips.length) % chips.length;
     const next = chips[index];
@@ -48,7 +56,10 @@ export function Chips({ label, chips, selected, onSelect, testId }: { label: str
             tabIndex={reach ? 0 : -1}
             data-testid={testId}
             data-value={chip.key}
-            onClick={() => onSelect(chip.key)}
+            onClick={() => {
+              onSelect(chip.key);
+              onPress?.(chip.key);
+            }}
             onKeyDown={(event) => {
               const by = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
               if (!by) return;
@@ -244,9 +255,12 @@ export function Visibility({ mode, onMode }: { mode: Mode; onMode: (mode: Mode) 
 }
 
 /**
- * What a messenger shows for this mode, drawn by the preview service's own code: the shared card
- * (packages/card) built from the draft as it is typed, scaled into the column, with the title and
- * description lines under it that the service gives a messenger. Nothing is fetched: before the
+ * What a messenger shows for this mode, as one message in a chat: a bubble with the link as its
+ * text and, beside a rule, what a chat adds to a link, in the order most chats give it: the site's
+ * name, the title and the line the preview service writes, then its picture. The picture is drawn
+ * by the service's own code: the shared card (packages/card) built from the draft as it is typed,
+ * scaled into the bubble. The message copies no one messenger. What each mode lets a preview say
+ * is said where the mode is chosen, so it is not said again here. Nothing is fetched: before the
  * raise the Hand has no number, and the card never needed one. A hidden
  * Hand's address says nothing before `#`, so its preview is the card that names no Hand. The
  * address line is the shape the real one takes, cut short, on this build's chain. Where no server
@@ -285,27 +299,25 @@ export function Unfurl({ mode, host, title, content, reward, decimals, token, ex
   const meta = facts ? metaOf(facts, lang) : undefined;
   return (
     <div className="flex flex-col gap-2" data-testid={TID.raise.unfurl} data-mode={mode} data-previews={PREVIEWS ? "true" : "false"}>
-      <span className="ah-meta">{t("raise.who.unfurl")}</span>
+      {/* One message in a chat: the link as its text, and under it what a chat adds to a link. */}
       <div className="ah-unfurl">
-        <span className="ah-meta ah-meta--exact break-all normal-case">{hidden ? `${host}/#E…` : `${host}/${config.chain.id}/…?d=…#E…`}</span>
+        <span className="ah-unfurl__link">{hidden ? `${host}/#E…` : `${host}/${config.chain.id}/…?d=…#E…`}</span>
         {!PREVIEWS ? (
-          <div className="ah-unfurl__text">
+          <div className="ah-unfurl__quote">
             <span className="ah-unfurl__title">{SITE_NAME}</span>
           </div>
         ) : facts && meta ? (
-          <>
+          <div className="ah-unfurl__quote">
+            <span className="ah-unfurl__site">{SITE_NAME}</span>
+            <span className="ah-unfurl__title" data-testid={TID.raise.unfurlTitle}>{meta.title}</span>
+            <span className="ah-unfurl__desc">{meta.description}</span>
             <CardPicture model={cardModelOf(facts, lang, dark)} alt={meta.imageAlt} />
-            <div className="ah-unfurl__text">
-              <span className="ah-meta">{host}</span>
-              <span className="ah-unfurl__title" data-testid={TID.raise.unfurlTitle}>{meta.title}</span>
-              <span className="ah-unfurl__desc">{meta.description}</span>
-            </div>
-          </>
+          </div>
         ) : (
           <p className="ah-note m-0">{t("common.time.offline")}</p>
         )}
       </div>
-      <p className="ah-label m-0">{PREVIEWS ? t(`raise.who.unfurl.${mode}`) : t("raise.who.noPreviews")}</p>
+      {PREVIEWS ? null : <p className="ah-label m-0">{t("raise.who.noPreviews")}</p>}
     </div>
   );
 }
