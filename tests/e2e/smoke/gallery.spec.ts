@@ -369,7 +369,7 @@ test("who gets the thanks: a row of chips, Me with the account or the way to log
 
   // No account: "Me" is chosen and holds the button that logs in, with what that takes under it.
   // Nothing is chosen until there is an account. Pressing the chip asks to log in too.
-  await expect(bare.getByRole("radio")).toHaveText(["Me", "An address"]);
+  await expect(bare.getByRole("radio")).toHaveText(["Me", "Someone else"]);
   await expect(bare.getByRole("radio", { name: "Me", exact: true })).toBeChecked();
   await expect(bare).toContainText("With your email or a crypto app.");
   await bare.getByRole("button", { name: "Log in" }).click();
@@ -383,9 +383,9 @@ test("who gets the thanks: a row of chips, Me with the account or the way to log
   await expect(connected.locator(".ah-payee")).toHaveAttribute("data-choice", "account");
   await expect(connected.getByTestId("land-read")).toContainText("confirmed by account");
 
-  // "An address": typed on the page with no frame. The contract's address is refused, another
+  // "Someone else": an address typed on the page with no frame. The contract's address is refused, another
   // one is taken, and "Me" is one press back.
-  await connected.getByRole("radio", { name: "An address" }).click();
+  await connected.getByRole("radio", { name: "Someone else" }).click();
   await expect(connected.getByTestId("land-read")).toHaveText("not chosen yet");
   const field = connected.locator("textarea");
   await expect(field).toHaveAttribute("placeholder", "Paste an address");
@@ -400,10 +400,10 @@ test("who gets the thanks: a row of chips, Me with the account or the way to log
   // A pass that keeps nothing: nobody is named at first, and that is a complete choice. The
   // asker's own address is let through, with a question.
   const share = panel(page, "light").locator('[data-case="land-share"]');
-  await expect(share.getByRole("radio")).toHaveText(["No one", "Me", "An address"]);
+  await expect(share.getByRole("radio")).toHaveText(["No one", "Me", "Someone else"]);
   await expect(share.getByRole("radio", { name: "No one" })).toBeChecked();
   await expect(share.getByTestId("land-read")).toHaveText("no one is named");
-  await share.getByRole("radio", { name: "An address" }).click();
+  await share.getByRole("radio", { name: "Someone else" }).click();
   await share.locator("textarea").fill(ASKER);
   await expect(share).toContainText("That is the asker's own address.");
   await expect(share.getByTestId("land-read")).toContainText(`payee ${ASKER} · confirmed by one-time · flagged raiser`);
@@ -438,7 +438,7 @@ for (const query of ["", "?lang=ru", "?lens=on"]) {
     await open(page, query);
     // Open what is closed by default, so its content is checked too.
     const side = panel(page, "light");
-    await side.locator('[data-case="land-bare"]').getByRole("radio", { name: /An address|Адрес/ }).click();
+    await side.locator('[data-case="land-bare"]').getByRole("radio", { name: /Someone else|Другого/ }).click();
     await side.locator('[data-kit="AddressInput"] textarea').fill(ZERO);
 
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();

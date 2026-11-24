@@ -54,8 +54,8 @@ const en = {
 
   "give.setup": "Your account isn't set up on this network yet. That's fine: it gets set up when the asker thanks you.",
   "give.noForwarder":
-    "Your account isn't set up on this network yet, and this site can't set it up for you. Choose 'An address I have' and paste your account's address: the money lands there all the same.",
-  "give.noForwarder.go": "Use 'An address I have'",
+    "Your account isn't set up on this network yet, and this site can't set it up for you. Name your account's address by hand instead: the money lands there all the same.",
+  "give.noForwarder.go": "Use my account's address",
 
   "give.error.refused": "You said no. Nothing was sent.",
   "give.error.failed": "Your answer couldn't be confirmed. Nothing was sent.",

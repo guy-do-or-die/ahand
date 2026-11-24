@@ -224,7 +224,7 @@ test.describe("keyboard only", () => {
     await expect(page.getByTestId("pass-read-back")).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
   });
 
-  test("I can help: Tab to it, write, choose 'An address' with the arrows, type it, swipe with Enter", async ({ page }) => {
+  test("I can help: Tab to it, write, choose 'Someone else' with the arrows, type it, swipe with Enter", async ({ page }) => {
     await visit(page, fixtureOf(run, "unlisted").address);
     await page.locator("body").focus();
     await tabTo(page, byTestId("hand-help"), "I can help");
@@ -236,7 +236,7 @@ test.describe("keyboard only", () => {
     await tabTo(page, (el) => el.getAttribute("role") === "radio", "the choice of who gets the thanks");
     // The arrows choose without pressing: "Me" opens no window to log in on the way.
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("radio", { name: "An address" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "Someone else" })).toBeChecked();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await tabTo(page, (el) => el instanceof HTMLTextAreaElement && el.classList.contains("ah-address"), "the address field");
     await page.keyboard.type(account(7).address);

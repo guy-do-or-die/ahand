@@ -55,7 +55,7 @@ export type Token = "usd" | "blacklist";
 export type Payee =
   /** The persona's connected wallet. */
   | "wallet"
-  /** The persona's own fresh address (named after the persona), pasted into "An address I have". */
+  /** The persona's own fresh address (named after the persona), pasted under "Someone else". */
   | "fresh-address"
   /** A fresh address under its own name, for a second payee of the same persona. */
   | { fresh: string };

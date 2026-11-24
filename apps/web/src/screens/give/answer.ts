@@ -66,7 +66,7 @@ function failureOf(error: unknown): AnswerOutcome {
   return { ok: false, reason: "failed", message: error instanceof Error ? error.message.split("\n")[0] : String(error) };
 }
 
-/** A key confirms: the one-time key of "An address I have". */
+/** A key confirms: the one-time key of an address pasted on the page. */
 export function confirmWithKey(privateKey: Hex): Confirm {
   return async (typed) => ({ ok: true, signature: toCoreSignature(await privateKeyToAccount(privateKey).signTypedData(typed)) });
 }

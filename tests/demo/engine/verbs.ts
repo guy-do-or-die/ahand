@@ -114,7 +114,7 @@ function payeeAddress(ctx: Ctx, actor: Actor, payee: Payee): Address | null {
   return ctx.world.freshAddress(payee === "fresh-address" ? actor.key : payee.fresh);
 }
 
-/** "Who gets the thanks?", in the screen's own section: an address pasted under "An address". */
+/** "Who gets the thanks?", in the screen's own section: an address pasted under "Someone else". */
 async function landAt(ctx: Ctx, actor: Actor, address: Address): Promise<void> {
   const { page } = actor;
   await press(ctx, page.getByRole("radio", { name: phrase("kit.payee.address"), exact: true }));

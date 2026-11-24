@@ -36,7 +36,7 @@ export interface PayeePickerProps {
    * choices are then named by it and the picker draws no question of its own, so it is not asked twice.
    */
   labelledBy?: string;
-  /** An address to start the field of "An address" with. */
+  /** An address to start the field of "Someone else" with. */
   initialAddress?: string;
   /** The choice as it stands: a landing, "none", or undefined while it is not complete. */
   onChange: (picked: Picked) => void;
@@ -53,7 +53,7 @@ export interface PayeePickerProps {
  * - No one (`allowNone`): chosen at first where it is allowed.
  * - Me: the person's own account. With one connected it names it and the choice is complete; with
  *   none, pressing the chip opens the way to log in, and the button under it does the same.
- * - An address: any pasted address (ui/AddressInput.tsx). Refused: the zero address and the
+ * - Someone else: any pasted address (ui/AddressInput.tsx), the person's own included. Refused: the zero address and the
  *   contract's own. Flagged, and let through: the asker's and the token's.
  *
  * More kinds of payee (a cause, an address used before) are more chips: each ends in a `Landing`.
