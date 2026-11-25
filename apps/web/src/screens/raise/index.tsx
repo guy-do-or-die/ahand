@@ -855,9 +855,18 @@ function KeysCard({ ask, onDone, raiser }: { ask: { twice: boolean; answer: (yes
     <Sheet label={t("raise.keys.title")} onClose={() => answer(false)}>
       <div className="flex flex-col gap-4" data-testid={TID.raise.keysCard} data-twice={ask.twice}>
         <p className="m-0 text-[length:var(--fs-body-lg)] leading-[1.5]">{t("raise.keys.body")}</p>
-        {/* The warning stays in both views: it is what keeps the confirmation from being phished. */}
-        <p className="ah-label m-0">{t("raise.keys.warn")}</p>
-        {ask.twice ? <p className="ah-note m-0">{t("raise.keys.twice")}</p> : null}
+        {/* The warning stays in both views, in one line: it is what keeps the confirmation from
+            being phished. What another site could do with it is the lens's. */}
+        <p className="ah-label m-0">
+          {t("raise.keys.warn")}
+          <Proof> {t("raise.keys.warn.lens")}</Proof>
+        </p>
+        {ask.twice ? (
+          <p className="ah-label m-0">
+            {t("raise.keys.twice")}
+            <Proof> {t("raise.keys.twice.lens")}</Proof>
+          </p>
+        ) : null}
         <Disclose label={t("raise.keys.what")}>
           <span className="ah-meta ah-meta--exact" data-testid={TID.raise.keysWhat}>
             {t("raise.keys.lens.message")}
@@ -866,14 +875,11 @@ function KeysCard({ ask, onDone, raiser }: { ask: { twice: boolean; answer: (yes
           {raiser ? <span className="ah-meta ah-meta--exact break-all">raiser: {raiser}</span> : null}
           <span className="ah-meta ah-meta--exact">chainId: {config.chain.id} · verifyingContract: {CORE}</span>
         </Disclose>
-        <div className="flex flex-wrap items-center gap-3">
-          <SwipeButton gesture="raise" data-testid={TID.raise.keysConfirm} onClick={() => answer(true)}>
-            {t("raise.keys.confirm")}
-          </SwipeButton>
-          <QuietButton onClick={() => answer(false)}>
-            {t("raise.keys.back")}
-          </QuietButton>
-        </div>
+        {/* The same action button as everywhere: as wide as the sheet, with the raise's own gesture.
+            Saying no is the sheet's own close. */}
+        <SwipeButton gesture="raise" variant="amber" className="w-full" data-testid={TID.raise.keysConfirm} onClick={() => answer(true)}>
+          {t("raise.keys.confirm")}
+        </SwipeButton>
       </div>
     </Sheet>
   );

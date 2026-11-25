@@ -312,9 +312,14 @@ test("the compose state: one level-one heading bound to its field, the asker in 
   expect(inside.x + inside.width).toBeLessThanOrEqual(width);
   await shot(page, "smoke-keys-card");
 
-  // "Not now": nothing was asked of the account, nothing is kept.
+  // The one action is the same button as everywhere, as wide as the sheet; saying no is the sheet's own close.
+  const confirm = (await page.getByTestId("raise-keys-confirm").boundingBox())!;
+  const within = (await card.boundingBox())!;
+  expect(Math.abs(confirm.width - within.width)).toBeLessThan(2);
+  await expect(card.getByRole("button", { name: "Not now" })).toHaveCount(0);
+  // Closed: nothing was asked of the account, nothing is kept.
   const count = await handsCount(chain, stand.core);
-  await card.getByRole("button", { name: "Not now" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await expect(page.getByTestId("raise-error")).toHaveAttribute("data-value", "common.error.refused");
   expect(await keptHands(page)).toEqual([]);
   expect(await handsCount(chain, stand.core)).toBe(count);

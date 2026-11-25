@@ -86,11 +86,12 @@ const en = {
 
   // The keys card
   "raise.keys.title": "Your link",
-  "raise.keys.body": "Confirm once, so this device can bring your link and the answers to you back later. There is no key for you to keep, and this confirmation can't move money.",
-  "raise.keys.warn": "Confirm it only on this site: another site that got the same confirmation could rebuild your links and read replies to you. It could not take the reward.",
-  "raise.keys.twice": "The first time on this device it asks twice, to check that your account answers the same way both times.",
+  "raise.keys.body": "Confirm once, so this device can bring your link and the answers back to you. It can't move money.",
+  "raise.keys.warn": "Confirm it only on this site.",
+  "raise.keys.warn.lens": "Another site that got the same confirmation could rebuild your links and read replies to you. It could not take the reward.",
+  "raise.keys.twice": "The first time it asks twice.",
+  "raise.keys.twice.lens": "It asks twice to check that your account answers the same way both times.",
   "raise.keys.confirm": "Confirm",
-  "raise.keys.back": "Not now",
   "raise.keys.what": "What exactly you are confirming",
   "raise.keys.lens.message": "Keys(string purpose, address raiser) · domain aHand keys / 1 · as your account shows it",
 
