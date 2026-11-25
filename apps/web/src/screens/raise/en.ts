@@ -45,9 +45,9 @@ const en = {
 
   // 4. Who can see it
   "raise.who.label": "Who can see it",
-  "raise.who.public.site": "Open to anyone. The title and the details can be read without the link, and the hand may be listed.",
-  "raise.who.unlisted.site": "Not listed anywhere. The link's preview shows the title, the details travel inside the link.",
-  "raise.who.dark.site": "Not listed anywhere, and nothing shows outside the link, not even which hand it is.",
+  "raise.who.public.site": "The title and the details are open to everyone. You let aHand show the hand to others and help look for an answer. There are no lists yet.",
+  "raise.who.unlisted.site": "It travels only by your link. The link's preview shows the title, and the details open only with the whole link.",
+  "raise.who.dark.site": "Everything is inside the link. Nothing shows outside it: the preview has no title and does not say which hand it is.",
   "raise.who.shared": "With the whole link a person reads everything. The reward, the dates and your address are public in every mode.",
   "raise.who.halves": "How a link reads",
   "raise.who.halvesBody": "The site never receives what stands after # in the address. The code this site serves reads it in your browser, because that is how a link opens.",

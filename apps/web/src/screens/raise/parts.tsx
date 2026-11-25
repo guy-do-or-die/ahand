@@ -222,17 +222,20 @@ export function Poster({
   );
 }
 
-const MODES: Mode[] = ["unlisted", "public", "dark"];
+const MODES: Mode[] = ["public", "unlisted", "dark"];
 export const MODE_WORD: Record<Mode, string> = { public: "common.word.public", unlisted: "common.word.unlisted", dark: "common.word.dark" };
 
 /**
- * The three visibility cards, unlisted first. The modes differ in two things. One is
+ * The three visibility cards, from the most open to the most closed; which one is chosen at first
+ * is the screen's to say, not the order's. The modes differ in two things. One is
  * whether the Hand may travel beyond the people the link is handed to: a public Hand's words are
  * all outside the link, so anyone may read, repost and list them, and choosing it is agreeing to
  * that (nothing in this build stores or lists public Hands; the card says what the asker allows,
  * not what the site does). The other is what stands open in the address itself (docs/links.md):
  * the title and the details, the title, or nothing, not even the Hand's number. Each card says
- * both in a line; what every mode shares is said once under them.
+ * who the Hand reaches and what shows of it, as it is in this build: a public Hand's card says
+ * that aHand is let to show it and help look, and that there are no lists yet, so it promises no
+ * help the build does not give. What every mode shares is said once under them.
  */
 export function Visibility({ mode, onMode }: { mode: Mode; onMode: (mode: Mode) => void }) {
   const name = useId();
