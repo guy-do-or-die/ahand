@@ -222,7 +222,7 @@ function page(): string {
   } as const;
   const t = (k: keyof typeof W, tag = "span", attrs = "") => `<${tag}${attrs} data-en="${esc(W[k][0])}" data-ru="${esc(W[k][1])}">${esc(W[k][1])}</${tag}>`;
   const chips = (name: string, options: [string, keyof typeof W | string][], chosen: string) =>
-    `<div class="flex flex-wrap gap-2" role="radiogroup" data-name="${name}">${options
+    `<div class="l-opts" role="radiogroup" data-name="${name}">${options
       .map(([value, label]) => {
         const words = label in W ? W[label as keyof typeof W] : [label, label];
         return `<button type="button" role="radio" class="ah-chip${value === chosen ? " ah-chip--selected" : ""}" aria-checked="${value === chosen}" data-v="${value}" data-en="${esc(words[0])}" data-ru="${esc(words[1])}">${esc(words[1])}</button>`;
@@ -246,9 +246,14 @@ ${STYLES.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
   .l-page { max-width: 1120px; margin: 0 auto; padding: 24px 16px 140px; }
   .l-head h1 { font-family: var(--font-display); font-size: var(--fs-title); font-weight: var(--fw-heavy); letter-spacing: -0.02em; margin: 0 0 8px; }
   .l-head p { margin: 0 0 20px; max-width: 62ch; color: var(--ink-a70); }
-  .l-settings { display: grid; gap: 14px; padding: 16px 0 20px; border-bottom: var(--bw-hair) solid var(--ink-a12); margin-bottom: 20px; }
-  .l-setting { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-  .l-setting .ah-label { min-width: 88px; }
+  .l-settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px 28px; padding: 12px 0 16px; border-bottom: var(--bw-hair) solid var(--ink-a12); margin-bottom: 20px; }
+  .l-setting { display: flex; align-items: center; gap: 12px; }
+  .l-setting .ah-label { flex: 0 0 64px; }
+  .l-opts { display: flex; flex-wrap: wrap; gap: 4px; }
+  /* A tool page, not a phone: the app's 44 px amount chips shrink to a row of small ones. */
+  .l-setting .ah-chip { height: 28px; padding: 0 10px; border-radius: var(--r-chip-lg); font-size: var(--fs-body-sm); font-weight: var(--fw-semibold); }
+  .l-setting .ah-chip--selected { font-weight: var(--fw-bold); }
+  .l-settings .l-note { grid-column: 1 / -1; }
   .l-note { margin: 0; color: var(--ink-a60); font-size: var(--fs-body-sm); }
   .l-find { width: 100%; max-width: 420px; margin: 4px 0 20px; }
   .l-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
