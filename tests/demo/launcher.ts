@@ -206,8 +206,10 @@ function page(): string {
     off: ["the calm view", "спокойный вид"],
     phone: ["phone", "телефон"],
     desktop: ["desktop", "десктоп"],
-    live: ["Play in windows", "Показать в окнах"],
-    record: ["Record a video", "Записать ролик"],
+    live: ["Play", "Показать"],
+    record: ["Record", "Записать"],
+    liveHint: ["Play it live in windows side by side, with the director", "Сыграть вживую в окнах рядом, с режиссёром"],
+    recordHint: ["Record it into one video, which plays here when it is done", "Записать одним роликом, он появится здесь"],
     steps: ["Steps", "Шаги"],
     find: ["Find a scenario", "Найти сценарий"],
     stop: ["Stop", "Остановить"],
@@ -233,7 +235,7 @@ function page(): string {
   <p class="l-story" data-en="${esc(e.story.en)}" data-ru="${esc(e.story.ru)}">${esc(e.story.ru)}</p>
   <p class="l-people">${e.people.map((p) => `<span class="ah-tag ah-tag--outline" data-en="${esc(p.en)}" data-ru="${esc(p.ru)}">${esc(p.ru)}</span>`).join(" ")}</p>
   <details class="l-steps"><summary class="ah-quiet ah-quiet--text">${t("steps")}</summary><ol>${e.steps.map((s) => `<li data-en="${esc(s.en)}" data-ru="${esc(s.ru)}">${esc(s.ru)}</li>`).join("")}</ol></details>
-  <div class="l-actions"><button type="button" class="ah-quiet" data-run="live">${t("live")}</button><button type="button" class="ah-quiet" data-run="record">${t("record")}</button></div>
+  <div class="l-actions"><button type="button" class="ah-quiet ah-quiet--text" data-run="live" data-en-title="${esc(W.liveHint[0])}" data-ru-title="${esc(W.liveHint[1])}" title="${esc(W.liveHint[1])}">${t("live")}</button><button type="button" class="ah-quiet ah-quiet--text" data-run="record" data-en-title="${esc(W.recordHint[0])}" data-ru-title="${esc(W.recordHint[1])}" title="${esc(W.recordHint[1])}">${t("record")}</button></div>
   <div class="l-videos"></div>
 </article>`;
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>aHand: сценарии</title>
@@ -257,7 +259,7 @@ ${STYLES.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
   .l-people { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
   .l-steps ol { margin: 8px 0 0; padding-left: 20px; font-size: var(--fs-body-sm); color: var(--ink-a80); }
   .l-steps summary { cursor: pointer; list-style: none; }
-  .l-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
+  .l-actions { display: flex; flex-wrap: wrap; gap: 18px; margin-top: auto; padding-top: 2px; }
   .l-videos video { width: 100%; border-radius: var(--r-card-sm); margin-top: 8px; background: #000; }
   .l-videos a { font-size: var(--fs-body-xs); color: var(--ink-a60); }
   .l-bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--paper); border-top: var(--bw-hair) solid var(--ink-a12); padding: 12px 16px; }
@@ -289,6 +291,7 @@ function draw() {
   if (pick.theme === "device") document.documentElement.removeAttribute("data-theme"); else document.documentElement.dataset.theme = pick.theme;
   for (const el of document.querySelectorAll("[data-en]")) el.textContent = el.dataset[pick.lang];
   for (const el of document.querySelectorAll("[data-en-placeholder]")) el.placeholder = el.getAttribute("data-" + pick.lang + "-placeholder");
+  for (const el of document.querySelectorAll("[data-en-title]")) el.title = el.getAttribute("data-" + pick.lang + "-title");
   for (const group of document.querySelectorAll("[role=radiogroup]")) for (const b of group.querySelectorAll("button")) {
     const on = pick[group.dataset.name] === b.dataset.v;
     b.classList.toggle("ah-chip--selected", on); b.setAttribute("aria-checked", String(on));
