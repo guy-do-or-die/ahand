@@ -12,8 +12,12 @@ import { AnswerThread } from "./Thread";
 /**
  * "Your answers" on /my: every answer this device sent, read from the giver's
  * outbox, which keeps each one's give link, words and chat key. After a reload
- * or in a new tab the giver finds the answer again, copies its link, and reads the asker's replies
- * and writes back in the same thread. Nothing here is on the chain; the list lives on this device.
+ * or in a new tab the giver finds the answer again, reads the asker's replies and writes back in
+ * the same thread. Nothing here is on the chain; the list lives on this device.
+ *
+ * The answer's link is offered as on the screen after answering (give/index.tsx): not while the
+ * answer is delivered or on its way, since a helper has nobody to send it to; under the sentence
+ * that says where it goes when nothing could be reached; and always under the lens, as proof.
  */
 export function MyAnswers() {
   const { entries } = useMyAnswers();
@@ -41,6 +45,14 @@ function MyAnswer({ entry }: { entry: OutboxEntry }) {
   const { envelope } = entry;
   const hand = envelope.hand;
   const delivery = deliveryState(entry.to, relayCount(), entry);
+  const link = (
+    <>
+      <Proof>
+        <span className="ah-field__label">{t("give.answer.label")}</span>
+      </Proof>
+      <CopyRow value={envelope.giveLink!} />
+    </>
+  );
   return (
     <li className="ah-card flex flex-col gap-4 p-4 md:p-5" data-testid={TID.my.answerMine} data-value={envelope.giveLink} data-delivery={delivery} data-acks={`${entry.acks}/${entry.of}`}>
       <div className="flex flex-col gap-1">
@@ -69,8 +81,14 @@ function MyAnswer({ entry }: { entry: OutboxEntry }) {
       )}
 
       <div className="flex flex-col gap-2">
-        <span className="ah-field__label">{t("give.answer.label")}</span>
-        <CopyRow value={envelope.giveLink!} />
+        {delivery === "fallback" ? (
+          <>
+            <Line>{t("give.fallback")}</Line>
+            {link}
+          </>
+        ) : (
+          <Proof>{link}</Proof>
+        )}
         <a href={handPath(hand.chainId, hand.core, hand.handId)} className="ah-quiet ah-quiet--compact self-start">
           {t("my.openHand")}
         </a>
