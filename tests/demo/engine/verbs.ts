@@ -287,7 +287,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       else await expect(page.getByTestId(TID.give.fallback)).toContainText(phrase("give.fallback"), { timeout: 60_000 });
       if (action.as) {
         const copy = page.getByTestId(TID.give.copy);
-        await expect(copy).toBeVisible();
+        await expect(copy).toHaveAttribute("data-value", /#/);
         world.links.set(action.as, (await copy.getAttribute("data-value"))!);
       }
       return ctx.director.beat(1_000);

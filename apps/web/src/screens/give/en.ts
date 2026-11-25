@@ -68,14 +68,13 @@ const en = {
   "give.delivering": "Sending it to the asker…",
   "give.relay.what": "What is a relay?",
   "give.relay.body":
-    "A relay is a small server that holds sealed messages until the asker's device picks them up. It cannot read what a message says, but it sees which inbox the message is for, when it was sent and picked up, and the IP addresses of the devices that send and fetch it. If none can be reached, you can send the link below any other way.",
+    "A relay is a small server that holds sealed messages until the asker's device picks them up. It cannot read what a message says, but it sees which inbox the message is for, when it was sent and picked up, and the IP addresses of the devices that send and fetch it. If none can be reached, the answer can travel as a link instead, back along the people the hand came through.",
   "give.fallback":
     "We couldn't reach them directly. Send this back to whoever sent you the link — each person knows the one before.",
   "give.retrying": "We keep trying on this device while this page is open.",
   "give.retry": "Try again now",
   "give.answer.label": "Your answer, as a link",
   "give.answer.copyHint": "Copy it as it is: the address stands on its own line.",
-  "give.answer.label.calm": "If the asker can't see your answer, send them this link",
   "give.keyFile": "The key file is saved. Keep it with your other keys: future receipts would belong to it.",
 
   "give.thread.title": "Messages",

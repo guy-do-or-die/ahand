@@ -93,8 +93,9 @@ async function openGive(page: Page, address: string): Promise<void> {
 }
 
 async function produced(page: Page): Promise<string> {
+  // The element carries the answer's link whether or not the screen offers it.
   const copy = page.getByTestId("give-copy");
-  await expect(copy).toBeVisible({ timeout: 20_000 });
+  await expect(copy).toHaveAttribute("data-value", /#/, { timeout: 20_000 });
   const address = (await copy.getAttribute("data-value"))!;
   expect(address.startsWith(`${stand.site}/#`)).toBe(true);
   return address;
@@ -283,6 +284,13 @@ test("a Hand with no reward: said by the answer and by where the money would lan
   await page.getByTestId("give-swipe").click();
   await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
   const address = await produced(page);
+  // Delivered, the screen offers no link to send by hand: the people a hand brings together do
+  // not know each other. The link stands under the lens, as the answer's own proof.
+  await expect(page.getByTestId("give-delivered")).toHaveText("Sent to the asker.");
+  await expect(page.getByTestId("give-copy")).toHaveAttribute("data-open", "false");
+  await expect(page.getByTestId("give-copy").getByRole("button")).toHaveCount(0);
+  await expect(page.getByTestId("give-qr")).toHaveCount(0);
+  await expect(page.getByText(address)).toHaveCount(0);
 
   const give = asker<GiveOf>(["give-of", address]);
   expectZeroDataHash(give);
@@ -352,7 +360,7 @@ test("with the relay stopped: the fallback sentence and a copyable give address;
       { timeout: 20_000 },
     );
     const address = await produced(page);
-    await page.getByTestId("give-copy").getByRole("button").click();
+    await page.getByTestId("give-copy").getByRole("button", { name: "Copy link" }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
     await page.getByTestId("give-qr").click();
     await expect(page.locator("[data-qr-dense]")).toBeVisible();

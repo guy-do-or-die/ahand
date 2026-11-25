@@ -125,7 +125,7 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   await helper.page.getByRole("textbox", { name: "The address", exact: true }).fill(account(8).address);
   await helper.page.getByTestId("give-swipe").click();
   const copy = helper.page.getByTestId("give-copy");
-  await expect(copy).toBeVisible({ timeout: 30_000 });
+  await expect(copy).toHaveAttribute("data-value", /#/, { timeout: 30_000 });
   const given = (await copy.getAttribute("data-value"))!;
   expect(given).toContain("#");
 

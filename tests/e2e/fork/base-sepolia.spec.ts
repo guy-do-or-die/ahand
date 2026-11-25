@@ -217,7 +217,7 @@ test.describe("the life on the fork", () => {
       await expect(page.getByTestId("give-land-choice")).toHaveAttribute("data-value", helperPayee);
       await page.getByTestId("give-swipe").click();
       const copy = page.getByTestId("give-copy");
-      await expect(copy).toBeVisible({ timeout: 60_000 });
+      await expect(copy).toHaveAttribute("data-value", /#/, { timeout: 60_000 });
       given = (await copy.getAttribute("data-value"))!;
       expect(given.startsWith(`${SITE}/#`)).toBe(true);
       expect(bob.watch.prompt).toBe(false);

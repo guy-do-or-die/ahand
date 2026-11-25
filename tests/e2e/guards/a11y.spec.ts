@@ -243,7 +243,7 @@ test.describe("keyboard only", () => {
     await tabTo(page, byTestId("give-swipe"), "the swipe 'Send my answer'");
     await expectRing(page, "Send my answer");
     await page.keyboard.press("Enter");
-    await expect(page.getByTestId("give-copy")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("give-copy")).toHaveAttribute("data-value", /#/, { timeout: 30_000 });
   });
 });
 

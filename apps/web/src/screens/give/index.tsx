@@ -592,6 +592,25 @@ function Done({ phase, opened, inbox }: { phase: Extract<Phase, { kind: "done" }
     inbox ? t("give.lens.delivery", { inbox }) : t("give.lens.noInbox"),
   ];
 
+  // The answer as a link, with its code to scan.
+  const link = (
+    <>
+      <Proof>
+        <span className="ah-field__label">{t("give.answer.label")}</span>
+      </Proof>
+      <CopyRow value={result.address} shareText={shareText(phase.words, result.address)} />
+      <Proof>
+        <p className="ah-label ah-label--dim m-0">{t("give.answer.copyHint")}</p>
+      </Proof>
+      <div className="flex flex-wrap gap-3">
+        <QuietButton compact data-testid={TID.give.qr} aria-expanded={showQr} onClick={() => setShowQr((open) => !open)}>
+          {t("common.word.showQr")}
+        </QuietButton>
+      </div>
+      {showQr ? <Qr value={result.digits} /> : null}
+    </>
+  );
+
   return (
     <div className="flex flex-col gap-7" data-signer={give.signer} data-payee={give.payee}>
       <div className="flex flex-col gap-3">
@@ -644,24 +663,15 @@ function Done({ phase, opened, inbox }: { phase: Extract<Phase, { kind: "done" }
         </div>
       )}
 
-      <div className="flex flex-col gap-3">
-        <span className="ah-field__label">
-          <Proof calm={t("give.answer.label.calm")}>{t("give.answer.label")}</Proof>
-        </span>
-        <div data-testid={TID.give.copy} data-value={result.address}>
-          <CopyRow value={result.address} shareText={shareText(phase.words, result.address)} />
-        </div>
-        <Proof>
-          <p className="ah-label ah-label--dim m-0">{t("give.answer.copyHint")}</p>
-        </Proof>
-        <div className="flex flex-wrap gap-3">
-          <QuietButton compact data-testid={TID.give.qr} aria-expanded={showQr} onClick={() => setShowQr((open) => !open)}>
-            {t("common.word.showQr")}
-          </QuietButton>
-        </div>
-        {showQr ? <Qr value={result.digits} /> : null}
-        {phase.keyFile ? <p className="ah-note m-0">{t("give.keyFile")}</p> : null}
+      {/* The answer as a link is not how an answer travels: the people a Hand brings together do
+          not know each other, so there is nobody to send it to. Delivered or on its way, the calm
+          view does not offer it at all. When nothing could be reached it is the way round, back
+          along the people the Hand came through, and stands under the sentence that says so.
+          Under the lens it always stands: it is the answer's own proof. */}
+      <div className="flex flex-col gap-3 empty:hidden" data-testid={TID.give.copy} data-value={result.address} data-open={delivery === "fallback" ? "true" : "false"}>
+        {delivery === "fallback" ? link : <Proof>{link}</Proof>}
       </div>
+      {phase.keyFile ? <p className="ah-note m-0">{t("give.keyFile")}</p> : null}
 
       <Thread phase={phase} opened={opened} inbox={inbox} />
 
