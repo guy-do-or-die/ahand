@@ -101,15 +101,36 @@ export function Sectioned({ label, testId, sections, side, children }: { label: 
       pending = requestAnimationFrame(read);
     };
     // Touching a section brings it in front at once; what was touched works as it always does.
-    const touched = (event: Event) => {
+    // Once the touch has ended the section also comes up under the strip, whether it stood in
+    // shade or in the light lower on the screen.
+    let coming: string | undefined;
+    const sectionOf = (event: Event) => {
       const section = event.target instanceof Element ? event.target.closest<HTMLElement>(".ah-section[id]") : null;
-      if (!section || !named().includes(section)) return;
+      return section && named().includes(section) ? section : undefined;
+    };
+    const touched = (event: Event) => {
+      const section = sectionOf(event);
+      if (!section) return;
+      coming = section.id;
       held.current = { id: section.id, y: window.scrollY, moving: false };
       read();
+    };
+    const pressed = (event: Event) => {
+      const section = sectionOf(event);
+      const id = coming;
+      coming = undefined;
+      if (!section || section.id !== id) return;
+      // Not for a field that takes text: there a keyboard moves the page. And only upward: a
+      // section whose head is already above its place stays where the touch found it.
+      if (event.target instanceof HTMLElement && takesText(event.target)) return;
+      const rest = (box.querySelector(".ah-strip")?.getBoundingClientRect().bottom ?? 0) + 14;
+      if (section.getBoundingClientRect().top - rest < 24) return;
+      bring.current(section.id, false);
     };
     window.addEventListener("scroll", later, { passive: true });
     window.addEventListener("resize", later);
     box.addEventListener("pointerdown", touched, true);
+    box.addEventListener("click", pressed);
     box.addEventListener("focusin", later);
     box.addEventListener("focusout", later);
     wide?.addEventListener("change", later);
@@ -122,6 +143,7 @@ export function Sectioned({ label, testId, sections, side, children }: { label: 
       window.removeEventListener("scroll", later);
       window.removeEventListener("resize", later);
       box.removeEventListener("pointerdown", touched, true);
+      box.removeEventListener("click", pressed);
       box.removeEventListener("focusin", later);
       box.removeEventListener("focusout", later);
       wide?.removeEventListener("change", later);
@@ -129,8 +151,10 @@ export function Sectioned({ label, testId, sections, side, children }: { label: 
     };
   }, []);
 
-  // The strip asks for a section: it is in front from the press, and the page goes to it.
-  const move = useCallback((id: string) => {
+  // A section is asked for (by the strip, or by a touch inside it): it is in front from the
+  // press, and the page goes to it. The strip also sends the focus there; a touch inside leaves
+  // the focus on what was touched.
+  const move = useCallback((id: string, focus = true) => {
     const element = document.getElementById(id);
     if (!element) return;
     const hold = { id, y: window.scrollY, moving: true };
@@ -142,8 +166,10 @@ export function Sectioned({ label, testId, sections, side, children }: { label: 
     }, MOVE_MS);
     setFront(id);
     element.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
-    element.focus({ preventScroll: true });
+    if (focus) element.focus({ preventScroll: true });
   }, []);
+  const bring = useRef(move);
+  bring.current = move;
 
   const ids = useMemo(() => sections.map((section) => section.id), [sections]);
   const shown = front && ids.includes(front) ? front : ids[0];

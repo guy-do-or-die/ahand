@@ -391,7 +391,18 @@ test("/raise on a phone is read a piece at a time by scrolling: the strip stays 
   await fifty.click();
   await expect(fifty).toBeChecked();
   await expect(page.locator("#raise-reward")).toHaveAttribute("data-front", "true");
+  // …and, the touch over, that section comes up under the strip.
+  await expect.poll(async () => (await look()).starts[0]?.id).toBe("raise-reward");
+  await expect.poll(async () => { const seen = await look(); return seen.starts[0]!.at - seen.stripEnd; }).toBeLessThan(24);
+  // The same for a section that is in the light but stands lower on the screen: a touch inside
+  // it brings it up to its place.
+  const low = await page.evaluate(() => Math.round(document.getElementById("raise-reward")!.getBoundingClientRect().top + window.scrollY));
+  await page.evaluate((to) => window.scrollTo(0, to), low - 260);
+  await page.waitForTimeout(400);
   await page.locator('[data-testid="raise-reward-chip"][data-value="20"]').click();
+  await expect(page.locator('[data-testid="raise-reward-chip"][data-value="20"]')).toBeChecked();
+  await expect.poll(async () => (await look()).starts[0]?.id).toBe("raise-reward");
+  await expect.poll(async () => { const seen = await look(); return seen.starts[0]!.at - seen.stripEnd; }).toBeLessThan(24);
   // The page's end is reached and kept: nothing pulls the page back to a section.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await page.waitForTimeout(700);
