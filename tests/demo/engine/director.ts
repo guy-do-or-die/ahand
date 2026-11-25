@@ -12,7 +12,7 @@
  */
 import type { Browser, BrowserContext, Locator, Page } from "@playwright/test";
 
-import { DIRECTOR_WORDS, nameIn, roleIn, titleOf } from "./lang";
+import { DIRECTOR_WORDS, nameIn, roleIn, THEME, titleOf } from "./lang";
 import type { Persona, Scenario } from "./scenario";
 
 export interface DirectorOptions {
@@ -39,12 +39,13 @@ function overlayScript(me: { name: string; role: string; color: string }): void 
   root.innerHTML = `
     <style>
       :host { all: initial; }
+      /* The app's own tokens and fonts (custom properties reach into a shadow root); a persona keeps its colour. */
       .badge { position: fixed; top: 6px; right: 6px; z-index: 2147483647; pointer-events: none;
-        font: 600 12px/1.2 system-ui, sans-serif; color: #fff; background: ${me.color};
-        padding: 4px 8px; border-radius: 999px; box-shadow: 0 1px 4px #0004; }
-      .caption { position: fixed; left: 8px; right: 8px; bottom: 10px; z-index: 2147483647; pointer-events: none;
-        font: 500 14px/1.35 system-ui, sans-serif; color: #fff; background: #111d; border-left: 4px solid ${me.color};
-        padding: 8px 10px; border-radius: 8px; opacity: 0; transition: opacity .25s; }
+        font: var(--fw-bold, 700) 12px/1.2 var(--font-display, system-ui), sans-serif; color: #fff; background: ${me.color};
+        padding: 4px 10px; border-radius: var(--r-pill, 999px); }
+      .caption { position: fixed; left: 10px; right: 10px; bottom: 12px; z-index: 2147483647; pointer-events: none;
+        font: var(--fw-medium, 500) 15px/1.35 var(--font-display, system-ui), sans-serif; color: var(--paper, #fafaf7); background: var(--ink, #101014);
+        box-shadow: inset 4px 0 0 ${me.color}; padding: 10px 12px 10px 16px; border-radius: var(--r-card-sm, 12px); opacity: 0; transition: opacity .25s; }
       .caption.on { opacity: 1; }
       .ring { position: fixed; z-index: 2147483646; pointer-events: none; border: 3px solid ${me.color};
         border-radius: 10px; box-shadow: 0 0 0 4px ${me.color}44; transition: all .2s; display: none; }
@@ -70,20 +71,26 @@ function overlayScript(me: { name: string; role: string; color: string }): void 
   else document.addEventListener("DOMContentLoaded", mount);
 }
 
-const PANEL = `<!doctype html><meta charset="utf-8"><title>aHand · director</title>
+/**
+ * The director's window, drawn with the app's own stylesheet (its chips, buttons, type and theme):
+ * the page is served on the stand's own origin by a route (never reaching the server), so the
+ * app's stylesheets and fonts load as on any of its pages.
+ */
+const panelHtml = (styles: string[]) => `<!doctype html><html><head><meta charset="utf-8"><title>aHand · director</title>
+${styles.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
 <style>
-  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; padding: 14px; background: #0f1115; color: #e8e8e8; }
-  h1 { font-size: 15px; margin: 0 0 4px; } p.story { color: #aab; font-size: 12px; margin: 0 0 10px; }
-  .who { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .who span { padding: 2px 8px; border-radius: 999px; color: #fff; font-size: 12px; }
-  ol { padding-left: 22px; margin: 0; } li { padding: 3px 0; color: #889; }
-  li.done { color: #8c8; } li.now { color: #fff; font-weight: 600; } li.now::marker { color: #ffd43b; }
-  .bar { position: sticky; top: 0; display: flex; gap: 6px; align-items: center; background: #0f1115; padding-bottom: 10px; }
-  button { font: inherit; background: #222832; color: #fff; border: 1px solid #3a4250; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
-  .state { margin-left: auto; font-size: 12px; color: #ffd43b; }
-</style>
-<div class="bar"><button id="pause">❚❚</button><button id="step">Step ›</button><button id="play">▶</button>
-<button id="slower">−</button><span id="speed"></span><button id="faster">+</button><span class="state" id="state"></span></div>
+  body { margin: 0; padding: 14px; background: var(--paper, #fafaf7); color: var(--ink, #101014); font-family: var(--font-display, system-ui); }
+  .bar { position: sticky; top: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: var(--paper, #fafaf7); padding-bottom: 12px; border-bottom: var(--bw-hair, 1px) solid var(--ink-a12, #0002); margin-bottom: 12px; }
+  .state { margin-left: auto; }
+  h1 { font-size: var(--fs-card-title, 20px); font-weight: var(--fw-heavy, 800); letter-spacing: -0.02em; line-height: 1.2; margin: 0 0 6px; }
+  p.story { color: var(--ink-a70, #555); font-size: var(--fs-body-sm, 13px); margin: 0 0 10px; }
+  .who { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .who span { padding: 2px 10px; border-radius: var(--r-pill, 999px); color: #fff; font-size: 12px; font-weight: var(--fw-bold, 700); }
+  ol { padding-left: 22px; margin: 0; font-size: var(--fs-body-sm, 13px); } li { padding: 4px 0; color: var(--ink-a50, #888); }
+  li.done { color: var(--ink-a80, #333); } li.now { color: var(--ink, #101014); font-weight: var(--fw-bold, 700); } li.now::marker { color: var(--amber, #f5b841); }
+</style></head><body>
+<div class="bar"><button class="ah-quiet ah-quiet--compact" id="pause">❚❚</button><button class="ah-quiet ah-quiet--compact" id="step">›</button><button class="ah-quiet ah-quiet--compact" id="play">▶</button>
+<button class="ah-chip" id="slower">−</button><span class="ah-meta" id="speed"></span><button class="ah-chip" id="faster">+</button><span class="ah-label state" id="state"></span></div>
 <h1 id="title"></h1><p class="story" id="story"></p><div class="who" id="who"></div><ol id="steps"></ol>
 <script>
   const send = (cmd) => window.__director(cmd);
@@ -99,7 +106,7 @@ const PANEL = `<!doctype html><meta charset="utf-8"><title>aHand · director</ti
     document.getElementById("steps").innerHTML = s.steps.map((t, i) => '<li class="' + (i < s.at ? "done" : i === s.at ? "now" : "") + '">' + t + "</li>").join("");
     document.querySelector("li.now")?.scrollIntoView({ block: "nearest" });
   };
-</script>`;
+</script></body></html>`;
 
 export interface Cast {
   persona: Persona & { color: string };
@@ -133,13 +140,19 @@ export class Director {
   }
 
   /** Opens the director window and tiles every persona's window beside it. */
-  async stage(browser: Browser, cast: Cast[], captions: string[]): Promise<void> {
+  async stage(browser: Browser, cast: Cast[], captions: string[], site?: string): Promise<void> {
     this.captions = captions;
     if (!this.options.on) return;
-    const context = await browser.newContext({ viewport: { width: 380, height: 760 } });
+    const context = await browser.newContext({ viewport: { width: 380, height: 760 }, ...(THEME ? { colorScheme: THEME } : {}) });
     await context.exposeBinding("__director", (_source, cmd: string) => this.command(cmd));
     this.panel = await context.newPage();
-    await this.panel.setContent(PANEL);
+    // The app's stylesheets as its index.html links them; without a site, the panel's own fallbacks.
+    const styles = site ? await fetch(new URL("/", site)).then((r) => r.text()).then((html) => [...html.matchAll(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)].map((m) => m[1]!)).catch(() => []) : [];
+    if (site) {
+      const at = new URL("/__demo-director", site).href;
+      await context.route(at, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: panelHtml(styles) }));
+      await this.panel.goto(at);
+    } else await this.panel.setContent(panelHtml([]));
     await this.render();
     const width = 380 + 16;
     await tile(this.panel, 0, width, 900);

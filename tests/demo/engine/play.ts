@@ -14,17 +14,25 @@ import { lensOn } from "../../e2e/lib/lens";
 import { chainNow } from "../../e2e/lib/rpc";
 import { Director, directorOptionsFromEnv, type Cast } from "./director";
 import { baselineOf, checkAll } from "./expect";
-import type { Check, Scenario } from "./scenario";
+import type { Check, Expectation, Scenario } from "./scenario";
 import { captionOf, run, type Actor, type Ctx } from "./verbs";
 import { domOn, recordDom, saveDom, type StepMark } from "./dom";
-import { captionIn, DIRECTOR_WORDS, LOCALE, nameIn, roleIn } from "./lang";
+import { captionIn, DIRECTOR_WORDS, LENS, LOCALE, nameIn, PHONE_LIKE, roleIn, THEME, VIEWPORT } from "./lang";
 import { preflight } from "./preflight";
 import { targetOf } from "./target";
 import { walletOf, walletOnTarget } from "./wallets";
 import { watch } from "./watch";
 import { dollars, World } from "./world";
 
-const PHONE = { width: 390, height: 844 };
+/**
+ * With the lens off (DEMO_LENS=off, a show of the calm view) the proof the screen checks read is
+ * not on screen: those checks are left out, and every check on the chain stays.
+ */
+const READS_THE_SCREEN = new Set(["raise-rail-four-states", "raise-terms-on-chain", "receipt-is-prediction", "receipt-events-are-chain", "answer-is-the-give", "reply-reached-helper", "passport-all-ok"]);
+function onScreen(list: Expectation[] | undefined): Expectation[] | undefined {
+  if (LENS === "on" || !list) return list;
+  return list.filter((e) => !("see" in e) && !("open" in e) && !("assert" in e && READS_THE_SCREEN.has(e.assert)));
+}
 
 export async function play(written: Scenario, browser: Browser, info: TestInfo): Promise<void> {
   const target = targetOf();
@@ -56,13 +64,12 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
     for (const [key, base] of Object.entries(scenario.personas)) {
       const persona = { ...base, color: director.colorOf(index++, base) };
       const context = await browser.newContext({
-        viewport: PHONE,
-        // The app opens in the device's language (DEMO_LANG=ru: Russian).
+        viewport: VIEWPORT,
+        // The app opens in the device's language (DEMO_LANG=ru: Russian) and colour scheme (DEMO_THEME).
         locale: LOCALE,
-        hasTouch: true,
-        isMobile: true,
-        deviceScaleFactor: 2,
-        ...(video ? { recordVideo: { dir: info.outputPath(`video-${key}`), size: PHONE } } : {}),
+        ...(THEME ? { colorScheme: THEME } : {}),
+        ...(PHONE_LIKE ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { deviceScaleFactor: 1 }),
+        ...(video ? { recordVideo: { dir: info.outputPath(`video-${key}`), size: VIEWPORT } } : {}),
       });
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
       const watched = await watch(context, { localOnly: scenario.watch?.includes("local-only") ?? false });
@@ -78,14 +85,14 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
       await page.goto("/");
       // Screens open in the calm view; the checks read the proof, which stands under the lens.
       // A persona with `lens: false` keeps the calm view, as an ordinary person sees it.
-      if (persona.lens !== false) await lensOn(page);
+      if (persona.lens !== false && LENS === "on") await lensOn(page);
       actors.set(key, { key, persona, page, watched });
       cast.push({ persona, context, page });
     }
 
     const ctx: Ctx = { world, director, actors, notes: { rail: [], predicted: [], gave: {} }, form: async () => {} };
     const captions = scenario.steps.map((step) => captionIn(step, step.who ? scenario.personas[step.who]!.name : undefined, captionOf));
-    await director.stage(browser, cast, [...captions, DIRECTOR_WORDS.checks]);
+    await director.stage(browser, cast, [...captions, DIRECTOR_WORDS.checks], world.stand.site ?? undefined);
     const pages = cast.map((c) => c.page);
 
     for (const [i, step] of scenario.steps.entries()) {
@@ -95,9 +102,9 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
       marks.push({ t: Date.now(), caption: captions[i]!, ...(step.who ? { who: step.who } : {}) });
       await test.step(`${i + 1}. ${captions[i]}`, async () => {
         const base = await baselineOf(world, step.expect);
-        ctx.form = () => checkAll(ctx, actor, step.form, base);
+        ctx.form = () => checkAll(ctx, actor, onScreen(step.form), base);
         await run(ctx, actor, step);
-        await checkAll(ctx, actor, step.expect, base);
+        await checkAll(ctx, actor, onScreen(step.expect), base);
       });
       await director.caption(actor ? [actor.page] : pages, "");
     }

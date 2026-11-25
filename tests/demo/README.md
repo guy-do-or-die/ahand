@@ -4,6 +4,19 @@ Real user scenarios played in the browser by several people at once. The same sc
 Playwright test in CI, a live show on a running app, a recorded video, and an entry of the
 use-case catalogue ([CATALOGUE.md](CATALOGUE.md)).
 
+## The launcher
+
+`bun run show` with no scenario opens a local page (http://127.0.0.1:47180) drawn with the app's
+own stylesheet and fonts: every stand scenario with its story, people and steps, a search, and the
+settings a show takes, as the atlas varies them: language, theme (the device's, light, dark), the
+lens (with the proof, or the calm view a person first sees), a phone or a desktop, and the pace.
+Each scenario has "Play in windows" (a live show with the director) and "Record a video", which
+plays on the page when it is done. The language and theme switches turn the page too. One show
+runs at a time, each on a fresh stand.
+
+With the lens off, the checks that read the proof on screen are left out (it is not on screen) and
+every check on the chain stays; every scenario passes that way too.
+
 ## A show in one command
 
 On any branch, from the root: a fresh stand on a free slot (up in about 3 s), the scenario live in
@@ -17,7 +30,9 @@ bun run show model-give-fund-thank            # a path of the Hand model
 bun run show --list
 ```
 
-`--speed N`, `--paused` (wait for Step or Play), `--slot N`, `--keep` (leave the stand up).
+`--theme light|dark`, `--lens on|off`, `--width 390|1280`, `--speed N`, `--paused` (wait for Step
+or Play), `--slot N`, `--keep` (leave the stand up). A recording's name says the settings that are
+not the default: `first-thanks.ru.dark.calm.desktop.mp4`.
 
 The gallery: every stand scenario recorded and one static page with its video, story, people,
 steps and checks, in `tests/demo/.gallery/` (`index.html`, `ru.html`, `videos/`); the `gallery`
@@ -31,8 +46,9 @@ bun tests/demo/gallery.ts --ru        # about 25 minutes for every scenario; --o
 
 Russian (`DEMO_LANG=ru`, which `--ru` sets): every browser opens the app in Russian (its locale),
 the checks read the app's Russian dictionaries, the captions, names, roles and the director are
-Russian. A step's own caption is English; `captionRu` gives its Russian (else the verb's Russian
-caption stands in), `titleRu`/`storyRu` the scenario's, `titleRu`/`detailsRu` what a raise types.
+Russian. A scenario's file keeps its English; `scenarios/ru.ts` holds every scenario's title, story
+and written captions in Russian (else the verb's Russian caption stands in); a raise step's
+`titleRu`/`detailsRu` is what it types in Russian.
 
 ## The atlas: every screen in every state
 
@@ -105,6 +121,9 @@ bun tests/demo/stitch.ts tests/demo/test-results/slot-5/<the test's folder>
 | `DEMO_VIDEO=on-failure` | videos recorded, kept only for a scenario that failed |
 | `DEMO_ONLY=a,b` | only these scenario ids |
 | `DEMO_LANG=ru` | the show in Russian |
+| `DEMO_THEME` | `light` or `dark`: the device's colour scheme (the device's own when unset) |
+| `DEMO_LENS=off` | the calm view: the lens stays off, and the checks that read the proof are left out |
+| `DEMO_WIDTH=1280` | a desktop window instead of a phone (390) |
 | `DEMO_TARGET` | `stand` (default), `fork` or `site` (see Targets) |
 | `DEMO_SITE` | with `site`: the branch site's origin, e.g. `https://exp-e2e.ahand.in` |
 | `DEMO_WALLETS=burner` | with `fork`: burners instead of anvil's keys, to rehearse a site run (scenarios whose SDK or seed steps act as anvil's account 1 are skipped, with the reason) |
@@ -248,6 +267,8 @@ in plain words.
 | `scenarios/` | the scenarios, the tracked use cases and the planned ones |
 | `scenarios.spec.ts` | one Playwright test per scenario |
 | `show.ts` | a show in one command (`bun run show`) |
+| `launcher.ts` | the launcher page (`bun run show` with no scenario) |
+| `scenarios/ru.ts` | the scenarios' titles, stories and captions in Russian |
 | `atlas.ts` | every screen in every seeded state, as pictures with live links |
 | `gallery.ts` | the catalogue as a page with a video of every scenario |
 | `engine/lang.ts` | the show's language: locale, Russian captions, names, the director's words |

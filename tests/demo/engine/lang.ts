@@ -16,7 +16,7 @@ export const LOCALE = LANG === "ru" ? "ru-RU" : "en-US";
 
 const NAMES: Record<string, string> = {
   Nina: "Нина", Alex: "Алекс", Gina: "Гина", Vic: "Вик", Bea: "Беа", Bob: "Боб", Cem: "Джем", Dana: "Дана", Emil: "Эмиль",
-  Fay: "Фэй", Gus: "Гас", Hana: "Хана", Alice: "Алиса", Board: "Доска", Finder: "Нашедший", Max: "Макс", Sam: "Сэм",
+  Fay: "Фэй", Gus: "Гас", Hana: "Хана", Alice: "Алиса", Board: "Доска", Finder: "Нашедший", Max: "Макс", Sam: "Сэм", Dora: "Дора", Fred: "Фред", Boardly: "Boardly", "Nina's phone": "Телефон Нины",
 };
 
 /** A persona's name in the show's language. */
@@ -116,3 +116,16 @@ export function captionRu(action: Action, name: string | undefined): string {
       return "";
   }
 }
+
+/**
+ * The rest of how the app is shown (DEMO_THEME, DEMO_LENS, DEMO_WIDTH), as the atlas varies it:
+ * the device's colour scheme (light or dark; the device's default when unset), the lens (on by
+ * default, so the checks can read the proof; off is the calm view a person first sees) and the
+ * window's width (a phone, 390, or a desktop, 1280).
+ */
+export const THEME: "light" | "dark" | undefined = process.env.DEMO_THEME === "dark" ? "dark" : process.env.DEMO_THEME === "light" ? "light" : undefined;
+export const LENS: "on" | "off" = process.env.DEMO_LENS === "off" ? "off" : "on";
+export const WIDTH = Number(process.env.DEMO_WIDTH ?? 390) >= 768 ? 1280 : 390;
+/** The window a persona's page gets: a phone, or a desktop browser. */
+export const VIEWPORT = WIDTH >= 768 ? { width: 1280, height: 800 } : { width: 390, height: 844 };
+export const PHONE_LIKE = WIDTH < 768;

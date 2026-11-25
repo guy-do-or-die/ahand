@@ -8,8 +8,11 @@
  *   bun run show first-thanks --record --ru   # no windows: tests/demo/videos/first-thanks.ru.mp4
  *   bun run show model-give-fund-thank        # a path of the Hand model (tests/demo/model)
  *   bun run show --list                       # every scenario id
+ *   bun run show                              # the launcher: every scenario, the settings, a button
  *
- * Options: --speed N (pace, 1 by default), --paused (wait for Step or Play), --slot N (a stand
+ * Options: --theme light|dark (the device's colour scheme), --lens on|off (off: the calm view a
+ * person first sees; the checks that read the proof are left out), --width 390|1280 (a phone or a
+ * desktop), --speed N (pace, 1 by default), --paused (wait for Step or Play), --slot N (a stand
  * slot; the first free one from 1 to 8 otherwise), --keep (leave the stand up). Ports come from
  * STAND_PORT_BASE (47000 when unset, so the default layout's ports and 3000 stay free). A scenario that
  * runs on the stand only; the fork and the site keep their own commands (README, Targets).
@@ -35,12 +38,14 @@ if (flag("--list")) {
   process.exit(0);
 }
 // The scenario id: the one argument that is neither a flag nor a flag's value.
-const takesValue = new Set(["--speed", "--slot"]);
+const takesValue = new Set(["--speed", "--slot", "--theme", "--lens", "--width", "--port"]);
 const id = argv.find((a, i) => !a.startsWith("--") && !takesValue.has(argv[i - 1] ?? ""));
 if (!id) {
-  console.error("usage: bun run show <scenario id> [--ru] [--record] [--speed N] [--paused] [--slot N] [--keep] | --list");
-  process.exit(2);
+  // No scenario named: the launcher, a page with every scenario and the settings (launcher.ts).
+  await import("./launcher.ts");
+  await new Promise(() => {});
 }
+if (!id) process.exit(0);
 const isModel = model.includes(id);
 if (!isModel && !catalogue.includes(id)) {
   console.error(`no stand scenario "${id}": bun run show --list`);
@@ -67,7 +72,10 @@ function run(command: string, args: string[], extra: Record<string, string> = {}
 const slot = await freeSlot();
 const record = flag("--record");
 const lang = flag("--ru") ? "ru" : "en";
-console.log(`show: ${id}, ${lang === "ru" ? "Russian" : "English"}, ${record ? "recorded" : "live"}, stand slot ${slot} (STAND_PORT_BASE ${env.STAND_PORT_BASE})`);
+const theme = value("--theme") === "dark" ? "dark" : value("--theme") === "light" ? "light" : undefined;
+const lens = value("--lens") === "off" ? "off" : "on";
+const width = Number(value("--width") ?? 390) >= 768 ? 1280 : 390;
+console.log(`show: ${id}, ${lang === "ru" ? "Russian" : "English"}, ${theme ?? "the device's"} theme, lens ${lens}, ${width} px, ${record ? "recorded" : "live"}, stand slot ${slot} (STAND_PORT_BASE ${env.STAND_PORT_BASE})`);
 if (run(bun, ["infra/stand/stand.ts", "up", "--slot", String(slot)]) !== 0) process.exit(1);
 
 const output = join(REPO, "tests/demo/test-results", `show-${id}`);
@@ -78,6 +86,9 @@ try {
     DEMO: "1",
     DEMO_ONLY: id,
     DEMO_LANG: lang,
+    DEMO_LENS: lens,
+    DEMO_WIDTH: String(width),
+    ...(theme ? { DEMO_THEME: theme } : {}),
     STAND_SLOT: String(slot),
     ...(isModel ? { DEMO_MODEL: "simple" } : {}),
     ...(record ? { DEMO_HEADLESS: "1", DEMO_VIDEO: "1" } : {}),
@@ -89,7 +100,8 @@ try {
     if (!folder) throw new Error(`no videos in ${output}`);
     if (run(bun, ["tests/demo/stitch.ts", folder]) !== 0) throw new Error("stitching failed");
     mkdirSync(join(REPO, "tests/demo/videos"), { recursive: true });
-    const video = join(REPO, "tests/demo/videos", `${id}.${lang}.mp4`);
+    // The name says how it was shown when that is not the default: tests/demo/videos/first-thanks.ru.dark.calm.desktop.mp4
+    const video = join(REPO, "tests/demo/videos", `${[id, lang, theme, lens === "off" ? "calm" : undefined, width > 390 ? "desktop" : undefined].filter(Boolean).join(".")}.mp4`);
     renameSync(join(folder, "demo.mp4"), video);
     console.log(`show: ${video}`);
   }

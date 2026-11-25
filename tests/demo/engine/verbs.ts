@@ -21,7 +21,7 @@ import type { Director } from "./director";
 import type { Action, Payee, Persona } from "./scenario";
 import { walletOf } from "./wallets";
 import type { Watched } from "./watch";
-import { LANG } from "./lang";
+import { LANG, LENS } from "./lang";
 import { phrase } from "./words";
 import type { World } from "./world";
 
@@ -287,7 +287,12 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await ctx.form();
       await press(ctx, page.getByTestId(TID.give.swipe));
       await walletOf(actor.persona.wallet).approve?.(page, actor.persona.wallet as never);
-      if ((action.delivery ?? "relay") === "relay") await expect(page.getByTestId(TID.give.delivered)).toContainText(phrase("give.delivered.one"), { timeout: 30_000 });
+      // Delivered: under the lens the count in words, in the calm view (DEMO_LENS=off) "Sent to the
+      // asker"; both carry the count of relays that took it (data-value "1/1").
+      if ((action.delivery ?? "relay") === "relay") {
+        if (LENS === "on") await expect(page.getByTestId(TID.give.delivered)).toContainText(phrase("give.delivered.one"), { timeout: 30_000 });
+        else await expect(page.getByTestId(TID.give.delivered)).toHaveAttribute("data-value", /^[1-9]\d*\//, { timeout: 30_000 });
+      }
       else await expect(page.getByTestId(TID.give.fallback)).toContainText(phrase("give.fallback"), { timeout: 60_000 });
       if (action.as) {
         const copy = page.getByTestId(TID.give.copy);
@@ -326,7 +331,8 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await type(ctx, answer.getByTestId(TID.my.replyInput), action.words);
       await press(ctx, answer.getByTestId(TID.my.replySend));
       // "Delivered to 1 of 1 relay." / "Доставлено на 1 из 1 реле.": the count, in the show's language.
-      await expect(answer.getByRole("status")).toContainText(LANG === "ru" ? /1 из 1/ : /1 of 1/, { timeout: 20_000 });
+      // Under the lens the count of relays; in the calm view (DEMO_LENS=off) the calm sentence.
+      await expect(answer.getByRole("status")).toContainText(LENS === "off" ? phrase("my.reply.sent.calm") : LANG === "ru" ? /1 из 1/ : /1 of 1/, { timeout: 20_000 });
       return ctx.director.beat(1_000);
     }
 
