@@ -58,20 +58,31 @@ describe("secrets: the fragment and the link's text have nowhere to go", () => {
     expect(scan(/document\s*\.\s*cookie|\bcookieStore\b/)).toEqual([]);
   });
 
-  test("session storage only in link-carry.ts, under its two keys", () => {
-    // Its unit test (tests/guards/carry.test.ts) runs in happy-dom's window, outside src.
+  test("session storage only in link-carry.ts, under its two keys, and in store/key-carry.ts, under its one", () => {
+    // Their unit tests (tests/guards/carry.test.ts, key-carry.test.ts) run in happy-dom's window, outside src.
     const uses = scan(/\bsessionStorage\b/);
+    const allowed: Record<string, RegExp> = {
+      "link-carry.ts": /sessionStorage\.(setItem|getItem|removeItem)\(\s*"ahand-(link-carry|give-draft)"/,
+      // One share of an account's store key, from a page leaving to its next load: never the key (key-carry.test.ts).
+      "store/key-carry.ts": /sessionStorage\.(setItem|getItem|removeItem)\(\s*"ahand-key-carry"/,
+    };
     const other = uses.filter((line) => {
       const [file] = line.split(":");
-      return !(file === "link-carry.ts" && /sessionStorage\.(setItem|getItem|removeItem)\(\s*"ahand-(link-carry|give-draft)"/.test(line.split(": ").slice(1).join(": ")));
+      return !allowed[file!]?.test(line.split(": ").slice(1).join(": "));
     });
     expect(other).toEqual([]);
     expect(uses.length).toBeGreaterThan(0);
-    // Each key is named in code there and nowhere else.
-    for (const key of ["ahand-link-carry", "ahand-give-draft"]) {
-      expect(scan(new RegExp(`"${key}"`), (f) => f === "link-carry.ts")).toEqual([]);
-      expect(code("link-carry.ts")).toContain(`"${key}"`);
+    // Each key is named in code in its own file and nowhere else.
+    for (const [key, file] of [["ahand-link-carry", "link-carry.ts"], ["ahand-give-draft", "link-carry.ts"], ["ahand-key-carry", "store/key-carry.ts"]] as const) {
+      expect(scan(new RegExp(`"${key}"`), (f) => f === file)).toEqual([]);
+      expect(code(file)).toContain(`"${key}"`);
     }
+  });
+
+  test("window.name only in store/key-carry.ts", () => {
+    // The other share of a carried store key: it lives with the tab and is erased on every load.
+    expect(scan(/\bwindow\s*\.\s*name\b/, (f) => f === "store/key-carry.ts")).toEqual([]);
+    expect(code("store/key-carry.ts")).toMatch(/window\.name/);
   });
 
   test("localStorage holds only the theme override and the Privy session mark", () => {

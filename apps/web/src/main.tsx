@@ -13,7 +13,8 @@ import { applyTheme, watchTheme } from "./shell/theme";
 import { keepFocusFromZooming } from "./shell/viewport";
 import { escrowStamps, loadPrefs, outboxStore, type Prefs } from "./store/db";
 import { privyMarked, privyReturning } from "./wallet/privy-mark";
-import { setComingBack } from "./wallet/who";
+import { setComingBack, whoNow } from "./wallet/who";
+import { keepStoreKeysOf, openCarried, takeCarriedKeys } from "./store/key-carry";
 
 /** Set by the build from the configuration's `privy` (vite.config.ts); false or absent: nothing of Privy runs. */
 declare const __AHAND_PRIVY__: boolean | undefined;
@@ -61,16 +62,23 @@ async function boot(): Promise<void> {
  * coming back from a social login, at once. Without either, nothing of Privy loads here.
  */
 async function restoreLogin(): Promise<void> {
+  // What a reload of this tab carried of an account's store key is taken out, and erased, on
+  // every load (store/key-carry.ts); it is used only while someone is on their way back in.
+  const carried = takeCarriedKeys();
   if (typeof __AHAND_PRIVY__ !== "boolean" || !__AHAND_PRIVY__) return;
   if (!privyMarked() && !privyReturning()) return;
   // Until this ends the frame draws no "Log in": the person is logged in, and is being let back in.
   setComingBack(true);
+  // What the device keeps for them opens at once; their keys still wait for the confirmation.
+  await openCarried(carried).catch(() => undefined);
   try {
     const { restoreSession } = await import("./wallet/state");
     await restoreSession();
   } catch {
     // The code failed to load: the person presses "Log in" again.
   } finally {
+    // Nobody came in, or another account did: a carried key is not theirs to read with.
+    keepStoreKeysOf(whoNow());
     setComingBack(false);
   }
 }

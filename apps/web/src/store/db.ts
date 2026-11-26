@@ -400,6 +400,11 @@ export function dropStoreKeysOf(raiser: string): void {
   if (dropped) keysChanged();
 }
 
+/** The accounts (`ownerKey`) whose store keys this tab holds now. */
+export function storeKeyOwners(): string[] {
+  return [...storeKeys.keys()];
+}
+
 /** Calls `listener` whenever a store key arrives or leaves: what a screen read before may open now, or no longer. */
 export function onStoreKeys(listener: () => void): () => void {
   keyListeners.add(listener);

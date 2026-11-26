@@ -37,6 +37,11 @@ export function onWhoChange(listener: (left: Address | undefined, now: Address |
   leavers.add(listener);
 }
 
+/** The account that is in now, for code outside a component. */
+export function whoNow(): Address | undefined {
+  return who;
+}
+
 export function useWho(): Address | undefined {
   return useSyncExternalStore(
     (listener) => {

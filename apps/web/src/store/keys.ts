@@ -4,6 +4,7 @@ import type { Address, Hex } from "viem";
 
 import type { TypedOutcome } from "../wallet/useTypedSigner";
 import { onWhoChange } from "../wallet/who";
+import { dropHeld, heldKey, holdKey, keepStoreKeysOf } from "./key-carry";
 import { bookOf, deviceStoreKey, dropStoreKeysOf, importStoreKey, ownerKey, sealKept, setRepeats, setStoreKey } from "./db";
 
 /**
@@ -64,7 +65,12 @@ export function sessionKey(chainId: number, core: string, raiser: string): strin
  */
 async function openStore(by: string, session: Unlocked): Promise<void> {
   try {
-    setStoreKey(by, session.master ? await importStoreKey(await storeKeyOf(session.master)) : await deviceStoreKey(by));
+    if (session.master) {
+      const bytes = await storeKeyOf(session.master);
+      // Carried into this load already (key-carry.ts): the same key, so nothing is read again.
+      if (heldKey(by) !== bytes) setStoreKey(by, await importStoreKey(bytes));
+      holdKey(by, bytes);
+    } else setStoreKey(by, await deviceStoreKey(by));
     void sealKept(by).catch(() => undefined);
   } catch {
     // No store key: reads and writes go on in the clear, as on a device that cannot store.
@@ -103,13 +109,16 @@ export function forgetAccount(raiser: string): void {
   let changed = false;
   for (const key of [...unlocked.keys()]) if (key.endsWith(tail)) changed = unlocked.delete(key) || changed;
   for (const key of [...refused]) if (key.endsWith(tail)) changed = refused.delete(key) || changed;
-  // What the device keeps for the account is ciphertext again from here on.
+  // What the device keeps for the account is ciphertext again from here on, in this tab and after a reload of it.
   dropStoreKeysOf(raiser);
+  dropHeld(raiser);
   if (changed) emit();
 }
 
-onWhoChange((left) => {
+onWhoChange((left, now) => {
   if (left) forgetAccount(left);
+  // Whoever is in now reads only their own: a key carried for another account goes.
+  if (now) keepStoreKeysOf(now);
 });
 
 /** What this device learned about the account's answers: undefined when it has not (or cannot read it). */
