@@ -115,6 +115,29 @@
 .lp-sample__one[data-current="true"] {
   visibility: visible;
 }
+/* On a wide screen the example stands beside the headline with nothing under it, so the card is
+   as tall as the example in turn: the place still keeps the tallest one's height (every example
+   lies in the cell as before, and the page holds still), but the card's tone is painted by the
+   caption's line and by the example in turn, not by the whole place. Under a short example the
+   page shows through instead of an empty stretch of card. On a phone the card is the place: what
+   follows it would move otherwise. */
+@media (min-width: 1000px) {
+  .lp-sample {
+    gap: 0;
+    background: none;
+    padding: 0;
+  }
+  .lp-sample__head {
+    border-radius: var(--r-card-lg) var(--r-card-lg) 0 0;
+    background: var(--card);
+    padding: 14px 22px;
+  }
+  .lp-sample__one {
+    border-radius: 0 0 var(--r-card-lg) var(--r-card-lg);
+    background: var(--card);
+    padding: 0 22px 24px;
+  }
+}
 /* An example arrives the way a Hand does: down its route, beat after beat, from who asked through
    those who passed it on to the reader. The asker's hand greets once, as it does on the receiver's
    card. The example the page opens with stands still, and so does every one out of turn. */
