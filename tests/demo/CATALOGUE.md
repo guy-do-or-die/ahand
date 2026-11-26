@@ -138,7 +138,7 @@ Runs on: stand, fork, site · covers: uc:chain, flow:raise, flow:my-hands, flow:
    - screen: `give.delivered` shows, says give.delivered.one (acks=1)
 6. Nina opens My hands on the device that raised it and reads the answer
 7. Nina thanks the answer: one transaction pays everyone
-   - before the swipe: screen: `wallet.connected` shows, data-value=@nina
+   - before the swipe: screen: `shell.personOpen` shows, data-value=@nina
    - before the swipe: screen: `thank.cost` shows, says kit.cost.line
    - Core: Hand "ladder" state thanked
    - the transaction: payouts 50 paid to @gina
