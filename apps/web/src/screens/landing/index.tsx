@@ -46,6 +46,8 @@ function GestureCard({ gesture }: { gesture: Gesture }) {
   const backId = useId();
   const front = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
+  // A press on a card plays its gesture again, at once: the card answers the hand that touched it.
+  const [played, setPlayed] = useState(0);
   const turn = (to: boolean) => {
     setOwn(to);
     // The side that was pressed turns away; the hand that pressed it lands on the other side.
@@ -54,9 +56,11 @@ function GestureCard({ gesture }: { gesture: Gesture }) {
   // Core's call on the back is proof: in the calm view the card is its sentence and does not turn.
   if (!lens) {
     return (
-      <li className="lp-flip" data-open={false} data-testid={TID.landing.gesture} data-value={gesture}>
-        <div className="lp-flip__face lp-flip__front">
-          <GestureEmoji kind={KIND[gesture]} turn={TURN[gesture]} className="lp-flip__emoji" />
+      <li className="lp-flip" data-open={false} data-testid={TID.landing.gesture} data-value={gesture} data-played={played}>
+        {/* The press is a pointer's small pleasure and nothing more: the card says the same to a keyboard and a screen reader without it. */}
+        <div className="lp-flip__face lp-flip__front" onClick={() => setPlayed((n) => n + 1)}>
+          {/* A new element each time, so the motion starts from its first frame; once pressed it moves at the start of its round. */}
+          <GestureEmoji key={played} kind={KIND[gesture]} turn={played > 0 ? 0 : TURN[gesture]} className="lp-flip__emoji" />
           <span className="text-[length:var(--fs-card-title)] font-extrabold leading-[1.15] tracking-[-0.015em]">{t(`landing.${gesture}.say`)}</span>
           <span className="lp-flip__more">{t(`landing.${gesture}.more`)}</span>
         </div>
@@ -234,7 +238,6 @@ export default function LandingScreen() {
             <GestureCard key={gesture} gesture={gesture} />
           ))}
         </ol>
-        <p className="m-0 text-[length:var(--fs-body-md)]">{t("landing.honest")}</p>
       </section>
 
       <div className="max-w-[720px]">

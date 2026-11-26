@@ -56,7 +56,7 @@ const en = {
   "landing.pass.say": "Pass it on, maybe keep a share",
   "landing.pass.more": "Send the link to someone who might know. No account needed.",
   "landing.help.say": "Help, and wait for thanks",
-  "landing.help.more": "Only the asker reads your answer. You say where the thanks go.",
+  "landing.help.more": "Only the asker reads your answer. The asker decides whether to thank.",
   "landing.thank.say": "Thank, and everyone is paid",
   "landing.thank.more": "Your thanks pays everyone on the way at once. Without it the reward comes back.",
   "landing.lens.back": "Core's own words",
@@ -65,7 +65,6 @@ const en = {
   "landing.lens.help": "Signed in this browser by the link's key and by the helper's own account. Nothing is written on chain until the thank. Core checks the answer for free with checkGive.",
   "landing.lens.thank": "One call pays each share kept on the route, then the rest to the helper's payee. From the expiry on, anyone may call refund and the whole reward goes back to the raiser.",
 
-  "landing.honest": "Thanking is voluntary: the asker decides.",
 
   "landing.open.ask": "Got a link?",
   "landing.open.title": "Got a link? Paste it",
