@@ -344,7 +344,8 @@ test("a 428-byte link gets a code and its version; a link past version 25 is cal
     const version = Number(await code.getAttribute("data-qr-version"));
     expect(version).toBeGreaterThanOrEqual(13);
     expect(version).toBeLessThanOrEqual(15);
-    await expect(code).toContainText(`QR v${version}`);
+    // Which code it is (its version) is told by the drawing's own data; in words it is the lens's.
+    await expect(code).not.toContainText("QR v");
     const drawing = code.locator("svg");
     await drawing.scrollIntoViewIfNeeded();
     await expect(drawing).toBeVisible();

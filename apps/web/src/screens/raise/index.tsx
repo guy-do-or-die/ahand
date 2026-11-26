@@ -5,7 +5,7 @@ import { erc20Abi, keccak256, stringToBytes, type Address } from "viem";
 
 import { config, PREVIEWS, TESTNET } from "../../config";
 import { navigate, placeNow, usePlace } from "../../router";
-import { keepInTab, keptInTab } from "../../tab-kept";
+import { cameBack, keepInTab, keptInTab } from "../../tab-kept";
 import { clientOf, useChainStatus, useCost, useNow } from "../../chain";
 import { t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
@@ -289,9 +289,12 @@ export default function RaiseScreen() {
         setProblem(undefined);
         setPhase({ kind: "up", up, back: true });
       }
-    } else if (place.state?.to) {
+    } else if (place.state?.to && cameBack()) {
       // The tab was reloaded: its memory is gone, and the hand is found on its own page.
       navigate(place.state.to, { replace: true });
+    } else {
+      // The screen was asked for anew at an address whose entry an older visit had marked: the form.
+      navigate("/raise", { replace: true });
     }
     // Runs when the entry changes (Back, Forward), never on a change of phase.
   }, [keptId]);

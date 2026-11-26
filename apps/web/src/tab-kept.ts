@@ -1,3 +1,7 @@
+import { useCallback } from "react";
+
+import { navigate, placeNow, usePlace } from "./router";
+
 /**
  * What a screen made and still holds, kept in this tab's memory under an id a history entry can
  * carry (router.ts, `state.kept`). A result that lives only in a screen's own state is lost the
@@ -21,4 +25,33 @@ export function keepInTab(value: unknown): string {
 /** What was kept under an id, while this tab still holds it. */
 export function keptInTab<T>(id: string | undefined): T | undefined {
   return id === undefined ? undefined : (kept.get(id) as T | undefined);
+}
+
+/**
+ * Whether the page was loaded by coming back to an entry (a reload, Back, Forward) and not by
+ * going somewhere anew. A browser keeps an entry's state when the same address is opened again,
+ * so the state alone does not say which it was: someone who asks for the screen afresh wants the
+ * screen, not the result an older visit left on that entry.
+ */
+export function cameBack(): boolean {
+  const how = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type;
+  return how === "reload" || how === "back_forward";
+}
+
+/**
+ * A screen's result that stands on its history entry: read from the entry the tab is on, and put
+ * on it by `keep`, which replaces the entry in place (the address does not change, nothing
+ * scrolls). `to` names where the result is found once the tab's memory is gone, if anywhere.
+ */
+export function useKept<T>(path: string, to?: (value: T) => string | undefined): [T | undefined, (value: T) => void] {
+  const place = usePlace();
+  const value = keptInTab<T>(place.state?.kept);
+  const keep = useCallback(
+    (next: T) => {
+      const found = to?.(next);
+      navigate(path, { replace: true, state: { ...(placeNow().state ?? {}), kept: keepInTab(next), ...(found ? { to: found } : {}) } });
+    },
+    [path],
+  );
+  return [value, keep];
 }

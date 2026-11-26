@@ -7,7 +7,8 @@ import { clientOf, useChainStatus, useHand, useNow } from "../../chain";
 import { config } from "../../config";
 import { t, useLang } from "../../i18n";
 import { takeCarriedDraft, useHoldsDraft, useHoldsLink } from "../../link-carry";
-import { navigate } from "../../router";
+import { navigate, placeNow } from "../../router";
+import { cameBack, useKept } from "../../tab-kept";
 import { useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import {
@@ -83,8 +84,12 @@ export default function GiveScreen() {
   useHoldsLink(!!link);
 
   // With no link in this tab there is nothing to answer: back to the Hand view, which says so.
+  // Unless this entry held an answer already sent (the tab was reloaded): then to that answer's page.
   useEffect(() => {
-    if (!link) navigate("/", { replace: true, state: { view: "hand" } });
+    if (link) return;
+    const found = cameBack() ? placeNow().state?.to : undefined;
+    if (found) navigate(found, { replace: true });
+    else navigate("/", { replace: true, state: { view: "hand" } });
   }, [link]);
 
   if (!link || opening.status === "none") {
@@ -182,7 +187,12 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const [landing, setLanding] = useState<Landing>();
   const [picker, setPicker] = useState({ key: 0, initial: "", hideAccount: false });
   const [connecting, setConnecting] = useState(false);
-  const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  const [own, setPhase] = useState<Phase>({ kind: "idle" });
+  // An answer that was sent stands on its history entry: Back to this screen finds the answer and
+  // its conversation, not the form again. Once the tab's memory is gone the entry leads to the
+  // answer's own page (/my/answers/<key>).
+  const [sent, keepSent] = useKept<Extract<Phase, { kind: "done" }>>("/give", (done) => (done.entryKey ? `/my/answers/${done.entryKey}` : undefined));
+  const phase: Phase = sent ?? own;
 
   // "Log in to get paid" through Google, Apple or X reloads the page: what is typed goes with the
   // link (link-carry.ts) and comes back here, for this Hand only, once. Taken in an effect, not in
@@ -254,7 +264,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     const payee = landing.payee;
     // The answer is written: the choice is let go.
     setLanding(undefined);
-    setPhase({ kind: "done", result: outcome, words, payee, keyFile });
+    keepSent({ kind: "done", result: outcome, words, payee, keyFile });
     if (!inbox || relayCount() === 0) return;
     try {
       const entry = await sendToInbox(inbox, {
@@ -264,7 +274,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
         giveLink: outcome.address,
         ...(words ? { text: words } : {}),
       });
-      setPhase({ kind: "done", result: outcome, words, payee, keyFile, entryKey: entry.key, chatKey: entry.chatKey });
+      keepSent({ kind: "done", result: outcome, words, payee, keyFile, entryKey: entry.key, chatKey: entry.chatKey });
     } catch {
       // Not even written down (storage refused and memory failed): the fallback below still holds the link.
     }

@@ -11,6 +11,7 @@ import { TID } from "../../testids";
 import { DealCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, Row, SwipeButton, money, payeeSummary, percent, railHandsOf, shortAddress, useWords, type Picked } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
+import { useKept } from "../../tab-kept";
 import { failureOf, keepMax, makePass, pathOf, shareOf, KEEP_STEP, type Failure, type Held, type Made } from "../hand/held";
 import { Unreachable } from "../hand/Unreachable";
 import { LINK_OPTIONS, cardDescription, pollNow, useDecimals, useOpening, useReread } from "../hand/useHeld";
@@ -124,7 +125,8 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   const [picked, setPicked] = useState<Picked>();
   const [connecting, setConnecting] = useState(false);
   const [making, setMaking] = useState(false);
-  const [made, setMade] = useState<Made>();
+  // The link that was made stands on its history entry: Back to this screen finds it, not the form again.
+  const [made, setMade] = useKept<Made>("/pass");
   const [failure, setFailure] = useState<Failure>();
 
   if (!read.data || decimals === undefined) {
