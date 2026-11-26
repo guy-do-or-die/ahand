@@ -516,7 +516,7 @@ export function Kit() {
 
       <Section name="ThemeToggle">
         <div className="g-row">
-          <ThemeToggle label />
+          <ThemeToggle />
         </div>
       </Section>
 

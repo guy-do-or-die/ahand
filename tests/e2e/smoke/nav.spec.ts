@@ -151,7 +151,9 @@ test("logging in from the header brings the person sheet connected: the header c
   await expect(open).toHaveAttribute("data-value", account(1).address);
   await expect(page.getByTestId("shell-log-in")).toHaveCount(0);
   await expect(sheet).toHaveAttribute("data-who", "me");
-  await expect(sheet.getByTestId("shell-person-address")).toContainText(account(1).address.slice(0, 10));
+  await expect(sheet.getByTestId("shell-person-address")).toHaveAttribute("data-value", account(1).address);
+  // The calm view shows the address short; the whole of it is the lens's.
+  await expect(sheet.getByTestId("shell-person-address")).toContainText(account(1).address.slice(0, 6));
   const balance = sheet.getByTestId("shell-person-balance");
   await expect(balance).toHaveAttribute("data-value", /^[0-9]+$/);
   await expect(balance).toContainText("$");

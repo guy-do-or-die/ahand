@@ -67,7 +67,7 @@ test("the lens switch stands beside the theme switch, drawn alike (a bare glyph,
   const theme = page.getByTestId("shell-theme").getByRole("button");
   await expect(page.getByTestId("shell-header").getByTestId("shell-lens")).toHaveCount(0);
   await expect(page.getByTestId("shell-footer").getByTestId("shell-lens")).toBeVisible();
-  await expect(lens).toHaveAccessibleName("Show the proof");
+  await expect(lens).toHaveAccessibleName("Show addresses and exact numbers");
   await expect(lens).toHaveAttribute("aria-pressed", "false");
   await expect(lens).toHaveAttribute("aria-keyshortcuts", "?");
   await expect(lens).toHaveAttribute("title", /\?/);
@@ -192,7 +192,7 @@ test("in Russian the switch says what it shows, and the footer carries none of t
     await quiet(context, stand.site!);
     const page = await context.newPage();
     await page.goto("/", { waitUntil: "networkidle" });
-    await expect(page.getByTestId("shell-lens")).toHaveAccessibleName("Показать доказательства");
+    await expect(page.getByTestId("shell-lens")).toHaveAccessibleName("Показать адреса и точные числа");
     expect((await page.getByTestId("shell-lens").innerText()).trim()).toBe("");
     await expect(page.getByTestId("shell-footer-core")).toHaveCount(0);
     await expect(page.getByTestId("shell-footer")).not.toContainText(/без аудита|без владельца|без комиссии/i);

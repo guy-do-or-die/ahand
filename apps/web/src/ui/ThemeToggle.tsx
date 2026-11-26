@@ -10,10 +10,10 @@ import { useWords } from "./words";
  * A half-filled disc, the usual contrast glyph, and not a sun or a moon: emoji are kept for
  * the brand's gestures.
  *
- * It shows the theme on <html>, not one of its own: the person sheet has a second switch, and
- * each follows whichever was pressed.
+ * It shows the theme on <html>, not one of its own: the person sheet has the same choice in
+ * words, and each follows whichever was pressed.
  */
-export function ThemeToggle({ className, label = false }: { className?: string; label?: boolean }) {
+export function ThemeToggle({ className }: { className?: string }) {
   const words = useWords();
   const theme = useSyncExternalStore(subscribeTheme, currentTheme, currentTheme);
 
@@ -26,32 +26,25 @@ export function ThemeToggle({ className, label = false }: { className?: string; 
     <button
       type="button"
       onClick={flip}
-      // With its word shown, the name starts with that word, so what is seen is what is heard.
-      aria-label={label ? `${theme === "dark" ? words.theme.dark : words.theme.light}: ${words.theme.switch}` : words.theme.switch}
+      aria-label={words.theme.switch}
       className={className}
       style={{
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        gap: label ? 8 : 0,
         minWidth: 44,
         height: 44,
-        padding: label ? "0 4px" : 0,
+        padding: 0,
         background: "none",
         border: 0,
         cursor: "pointer",
-        color: label ? "var(--ink-quiet)" : "var(--ink)",
+        color: "var(--ink)",
       }}
     >
       <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" style={{ transform: theme === "dark" ? "rotate(180deg)" : "none" }}>
         <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="1.5" />
         <path d="M10 2.5 A7.5 7.5 0 0 1 10 17.5 Z" fill="currentColor" />
       </svg>
-      {label ? (
-        <span className="ah-label" style={{ color: "inherit" }}>
-          {theme === "dark" ? words.theme.dark : words.theme.light}
-        </span>
-      ) : null}
     </button>
   );
 }

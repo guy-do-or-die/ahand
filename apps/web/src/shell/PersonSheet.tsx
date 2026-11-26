@@ -8,13 +8,14 @@ import { chainName } from "../i18n/common/chain";
 import { navigate } from "../router";
 import { useMyHands, usePassed } from "../screens/my/hooks";
 import { TID } from "../testids";
-import { CopyRow, QuietButton, Sheet, ThemeToggle, money } from "../ui";
+import { CopyRow, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress } from "../ui";
 import { PersonDisc } from "../ui/PersonDisc";
 import { addPasskey, ConnectSheet, disconnectWallet, useWallet, useWalletWords } from "../wallet";
 import { askToEnter, doneEntering } from "./person";
 import { addPasskeyAside, clearPasskeyNote, PasskeyRow, usePasskeyNote } from "./passkey";
 import { Faucets, OnExplorer } from "./OnExplorer";
-import { toggleLens, useLens } from "./lens";
+import { useLens } from "./lens";
+import { LensToggle } from "./LensToggle";
 import { hidePerson, type PersonShown } from "./person";
 
 /**
@@ -68,26 +69,19 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** A row that leads somewhere: what it is on the left, its figure or its arrow on the right. */
+/** A row that leads to a screen (ui/Rows.tsx): the sheet closes first, so the screen is not left under a layer. */
 function RowLink({ to, label, value, testId }: { to: string; label: string; value?: string | undefined; testId?: string }) {
   return (
-    <a
+    <Row
       href={to}
-      className="ah-person__row ah-person__row--link"
-      data-testid={testId}
-      onClick={(event) => {
+      label={label}
+      {...(value !== undefined ? { value } : {})}
+      {...(testId ? { testId } : {})}
+      onPress={(event) => {
         event.preventDefault();
         go(to);
       }}
-    >
-      <span>{label}</span>
-      <span className="ah-person__value">
-        {value}
-        <svg width="8" height="14" viewBox="0 0 8 14" aria-hidden="true">
-          <path d="M1 1 L7 7 L1 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </span>
-    </a>
+    />
   );
 }
 
@@ -117,11 +111,7 @@ function Me({ address }: { address: Address | undefined }) {
         title={t("common.person.me")}
         sub={<span className="ah-label">{address ? (wallet.privy ? words.privy.loggedIn : words.connected) : t("common.person.loggedOut")}</span>}
       />
-      {address ? (
-        <div data-testid={TID.shell.personAddress}>
-          <CopyRow value={address} />
-        </div>
-      ) : (
+      {address ? null : (
         // The way in opens over the page, not over this sheet (shell/person.ts `askToEnter`).
         <QuietButton data-testid={TID.shell.personLogIn} onClick={askToEnter} className="self-start">
           {viaPrivy ? words.logIn : words.title}
@@ -136,17 +126,14 @@ function Me({ address }: { address: Address | undefined }) {
       <Settings />
 
       {address ? (
-        <QuietButton
-          variant="text"
-          data-testid={TID.shell.personLogOut}
-          className="self-start"
-          onClick={() => {
+        <Row
+          label={wallet.privy ? words.privy.logOut : words.disconnect}
+          testId={TID.shell.personLogOut}
+          onPress={() => {
             void disconnectWallet();
             close();
           }}
-        >
-          {wallet.privy ? words.privy.logOut : words.disconnect}
-        </QuietButton>
+        />
       ) : null}
     </>
   );
@@ -177,11 +164,15 @@ function Money({ address }: { address: Address }) {
   return (
     <Section title={t("common.person.money")}>
       <p className="ah-person__sum" data-testid={TID.shell.personBalance} data-value={held.data?.amount.toString() ?? ""}>
-        {held.data ? money(held.data.amount, held.data.decimals, lang, { cents: true }) : held.error ? "—" : "…"}
+        {held.data ? money(held.data.amount, held.data.decimals, lang) : held.error ? "—" : "…"}
       </p>
       <p className="ah-label m-0">
         {held.error && !held.data ? t("common.person.money.unread") : t(TESTNET ? "common.person.money.test" : "common.person.money.real", { network: chainName(config.chain), symbol: TOKEN.symbol })}
       </p>
+      {/* Where money from elsewhere is sent: the address, short in the calm view, whole under the lens. */}
+      <div data-testid={TID.shell.personAddress} data-value={address}>
+        <CopyRow value={address} {...(lens ? {} : { display: shortAddress(address) })} />
+      </div>
       {lens ? <p className="ah-meta ah-meta--exact m-0 break-all">{`${TOKEN.symbol} ${TOKEN.address}.balanceOf(${address})${held.data ? ` = ${held.data.amount.toString()}` : ""}`}</p> : null}
       {waiting.data !== undefined && waiting.data > 0n && decimals !== undefined ? (
         <RowLink to="/waiting" label={t("common.word.waitingForYou")} value={money(waiting.data, decimals, lang, { cents: true })} testId={TID.shell.personWaiting} />
@@ -205,10 +196,13 @@ function Hands() {
   );
 }
 
-/** This device's settings: the same three switches the page's edges carry, here with their names. */
+/**
+ * This device's settings: the same three the page's edges carry, here with their names. The theme
+ * and the lens are the footer's own glyphs (one glyph for one thing, wherever it is), so a person
+ * who knows them there knows them here; the language is a choice of words.
+ */
 function Settings() {
   const lang = useLang();
-  const lens = useLens();
   return (
     <Section title={t("common.person.settings")}>
       <div className="ah-person__row">
@@ -223,13 +217,11 @@ function Settings() {
       </div>
       <div className="ah-person__row">
         <span>{t("common.person.settings.theme")}</span>
-        <ThemeToggle label />
+        <ThemeToggle className="ah-person__glyph" />
       </div>
       <div className="ah-person__row">
-        <span id="person-lens">{t("common.lensToggle")}</span>
-        <button type="button" role="switch" aria-checked={lens} aria-labelledby="person-lens" className="ah-switch" data-testid={TID.shell.personLens} onClick={toggleLens}>
-          <span aria-hidden="true" />
-        </button>
+        <span>{t("common.person.settings.lens")}</span>
+        <LensToggle testId={TID.shell.personLens} className="ah-person__glyph" />
       </div>
       <RowLink to="/defaults" label={t("common.footer.defaults")} />
     </Section>
