@@ -23,7 +23,6 @@ const en = {
   "common.chain.84532": "Base Sepolia (test network)",
   "common.chain.8453": "Base",
   "common.footer.withoutUs": "Do it without us",
-  "common.footer.defaults": "About these defaults",
   "common.footer.nav": "About this site",
   "common.language": "Language",
   "common.language.en": "English",

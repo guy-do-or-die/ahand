@@ -11,7 +11,6 @@ const ru: Record<keyof typeof en, string> = {
   "common.chain.84532": "Base Sepolia (тестовая сеть)",
   "common.chain.8453": "Base",
   "common.footer.withoutUs": "Сделать без нас",
-  "common.footer.defaults": "Об этих настройках",
   "common.footer.nav": "Об этом сайте",
   "common.language": "Язык",
   "common.language.en": "English",

@@ -20,7 +20,6 @@ export const TID = {
     footer: "shell-footer",
     footerCore: "shell-footer-core",
     footerWithoutUs: "shell-footer-without-us",
-    footerDefaults: "shell-footer-defaults",
     theme: "shell-theme",
     notFound: "shell-not-found",
     notFoundHome: "shell-not-found-home",
@@ -387,9 +386,8 @@ export const TID = {
     limitHere: "core-limit-here", // data-value: paid passes at worst; data-gas-k
   },
 
-  /** `/defaults`, `/without-us`. */
+  /** `/without-us`. */
   about: {
-    default: "defaults-row", // data-value and data-key: the row's catalogue key
     exitFile: "without-us-exit",
     command: "without-us-command",
     explorer: "without-us-explorer",

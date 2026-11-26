@@ -1,10 +1,10 @@
 /**
  * The pages that say what aHand is and is not (about-pages): the landing and its
- * "Got a link? Paste it" row against real seeded Hands on a real local chain, "About these
- * defaults" in both languages, and axe on both. The "What it can't promise" screen was removed on
- * 2026-11-22: an old /limits link lands on the not-found page. Earlier fixes are held here too:
- * the gestures come before the paste row and each card front takes its own height, /without-us
- * reads whole, and /core and /defaults write Russian numbers and units.
+ * "Got a link? Paste it" row against real seeded Hands on a real local chain, and axe on it.
+ * The "What it can't promise" and "About these defaults" screens are removed: an old /limits or
+ * /defaults link lands on the not-found page. Earlier fixes are held here too: the gestures come
+ * before the paste row and each card front takes its own height, /without-us reads whole, and
+ * /core writes Russian numbers and units.
  *
  *   STAND_SLOT=6 bunx playwright test tests/e2e/smoke/about.spec.ts
  */
@@ -159,38 +159,12 @@ test("an old /limits link lands on the not-found page, which leads back to the s
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("“About these defaults” marks every row as not the project owner's, with no row numbers", async ({ page }) => {
-  await page.goto("/defaults");
-  await expect(page.getByTestId("defaults-row").first()).not.toContainText(/D-\d+/);
-  await lensOn(page);
-  const rows = page.getByTestId("defaults-row");
-  await expect(rows.first()).toBeVisible();
-  const count = await rows.count();
-  expect(count).toBeGreaterThanOrEqual(12);
-  for (let i = 0; i < count; i++) {
-    await expect(rows.nth(i)).toContainText("Chosen for this experiment, not by the project's owner.");
-    await expect(rows.nth(i)).not.toContainText(/D-\d+/);
-    await expect(rows.nth(i)).toHaveAttribute("data-value", /^d[0-9]+[a-z]*$/);
+test("the removed pages are not found: /defaults and /limits lead to the not-found page, and the footer links to neither", async ({ page }) => {
+  for (const path of ["/defaults", "/limits"]) {
+    await page.goto(path);
+    await expect(page.locator('[data-screen="not-found"]')).toBeVisible();
   }
-  for (const key of ["d21", "d26a", "d32", "d49", "d61", "d62", "d63", "d66"]) {
-    await expect(page.locator(`[data-testid="defaults-row"][data-value="${key}"]`)).toHaveCount(1);
-  }
-  // The relays row takes its key from the relays the app is built with: the stand's own relay on
-  // this computer gives d40, a relay anywhere else d40public, the rule of relaysArePublic on /defaults.
-  const relays = stand.relay ? [stand.relay] : [];
-  const relaysKey = relays.some((url) => !["127.0.0.1", "localhost", "[::1]"].includes(new URL(url).hostname)) ? "d40public" : "d40";
-  const relaysRow = page.locator(`[data-testid="defaults-row"][data-value="${relaysKey}"]`);
-  await expect(relaysRow).toHaveCount(1);
-  await expect(page.locator(`[data-testid="defaults-row"][data-value="${relaysKey === "d40" ? "d40public" : "d40"}"]`)).toHaveCount(0);
-  if (relays.length) await expect(relaysRow).toContainText(`NIP-17 · ${relays.join(" · ")}`);
-  await expect(rows.filter({ hasText: "The helper gets at least 70%" })).toHaveCount(1);
-  await expect(rows.filter({ hasText: "A hand is open for 30 days" })).toHaveCount(1);
-  await expect(rows.filter({ hasText: "payoutGasK = 250" })).toHaveCount(1);
-
-  await toRussian(page);
-  await expect(rows).toHaveCount(count);
-  for (let i = 0; i < count; i++) await expect(rows.nth(i)).toContainText("Выбрано для этого эксперимента, а не владельцем проекта.");
-  await expect(rows.filter({ hasText: "Рука открыта 30 дней" })).toHaveCount(1);
+  await expect(page.getByTestId("shell-footer").locator('a[href="/defaults"], a[href="/limits"]')).toHaveCount(0);
 });
 
 /** "$1,500" as the page writes it in either language (ui/format.ts `money`, whole dollars). */
@@ -380,7 +354,7 @@ test("the landing's examples come by themselves: the next after nine seconds wit
   await context.close();
 });
 
-for (const path of ["/", "/defaults"]) {
+for (const path of ["/"]) {
   for (const lang of ["en", "ru"] as const) {
     test(`axe finds no serious or critical issue on the ${path} screen (${lang})`, async ({ page }) => {
       await page.goto(path);
@@ -476,15 +450,11 @@ test("/without-us's refund line reads whole in both languages", async ({ page })
   await expect(page.locator("[data-screen]")).not.toContainText("наступил expiry");
 });
 
-test("/core and /defaults write Russian numbers and units on the Russian page", async ({ page }) => {
+test("/core writes Russian numbers and units on the Russian page", async ({ page }) => {
   await page.goto("/core");
   await expect(page.getByTestId("core-cap")).toHaveAttribute("data-value", String(180 * 86_400), { timeout: 15_000 });
   await toRussian(page);
   await expect(page.locator("[data-screen]")).toContainText(/Его код на месте: [\d\u00a0 ]+ байт(а)?\./);
   await expect(page.getByTestId("core-cap")).toContainText("15\u00a0552\u00a0000 с = 180 дн.");
   await expect(page.locator("[data-screen]")).toContainText("фабрика развёртывания (CREATE2) по фиксированному адресу");
-  await page.goto("/defaults");
-  await toRussian(page);
-  await lensOn(page);
-  await expect(page.locator('[data-testid="defaults-row"][data-key="d26b"]')).toContainText("expiry = время блока + 30 дн.");
 });

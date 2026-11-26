@@ -21,7 +21,7 @@ const PersonEnter = lazy(() => import("./PersonSheet").then((module) => ({ defau
 /**
  * The frame every screen is mounted in: the header (the local ribbon, then lockup,
  * EN · RU and the viewer's own button), the screen, and the footer (under the lens only, Core's address linking to /core;
- * then the two links (Do it without us, About these defaults), and the lens and the theme switch side by side).
+ * then the one link (Do it without us), and the lens and the theme switch side by side).
  */
 
 const MONO = "font-[family-name:var(--font-meta)] uppercase tracking-[var(--track-mono-sm)]";
@@ -270,9 +270,6 @@ export function Footer() {
         <nav aria-label={t("common.footer.nav")} className="flex flex-1 flex-wrap gap-x-5 text-[length:var(--fs-body-sm)]">
           <a href="/without-us" data-testid={TID.shell.footerWithoutUs} className={link}>
             {t("common.footer.withoutUs")}
-          </a>
-          <a href="/defaults" data-testid={TID.shell.footerDefaults} className={link}>
-            {t("common.footer.defaults")}
           </a>
         </nav>
         <span className="flex shrink-0 flex-col items-end lg:flex-row lg:items-center lg:gap-x-4">

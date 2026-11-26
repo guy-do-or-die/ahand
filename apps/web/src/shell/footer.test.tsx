@@ -100,11 +100,11 @@ describe("footer: the lens switch drawn like the theme switch, Core's line under
     expect(line.textContent).not.toMatch(/unaudited|owner|fee/i);
   });
 
-  test("the two links stay as they were, and none leads to /limits (removed on 2026-11-22)", () => {
+  test("one link stays, and none leads to /limits or /defaults (both removed)", () => {
     const doc = footer(false);
     expect(doc.querySelector('a[href="/limits"]')).toBeNull();
     expect(byId(doc, TID.shell.footerWithoutUs)?.getAttribute("href")).toBe("/without-us");
-    expect(byId(doc, TID.shell.footerDefaults)?.getAttribute("href")).toBe("/defaults");
+    expect(doc.querySelector('a[href="/defaults"]')).toBeNull();
   });
 
   test("the old keys are gone and the lens line reads the same in both languages", () => {

@@ -63,7 +63,7 @@ const PAGES: { path: string; things: Record<string, string> }[] = [
       card: ".lp-flip__face",
       cardLine: ".lp-flip__more",
       footer: '[data-testid="shell-footer"]',
-      footerLink: '[data-testid="shell-footer-defaults"]',
+      footerLink: '[data-testid="shell-footer-without-us"]',
     },
   },
   { path: "/raise", things: { ask: '[data-testid="raise-what"]', strip: '[data-testid="raise-nav"]', swipe: '[data-testid="raise-swipe"]', go: ".ah-go" } },
@@ -102,7 +102,7 @@ test("the served stylesheets write every width and height condition as min- or m
     if (new URL(response.url()).pathname.endsWith(".css") && response.ok()) bodies.push(response.text());
   });
   const page = await context.newPage();
-  for (const path of ["/", "/raise", "/limits", "/defaults", "/core", "/check"]) {
+  for (const path of ["/", "/raise", "/limits", "/core", "/check"]) {
     await page.goto(path);
     await expect(page.getByTestId("shell-footer")).toBeAttached({ timeout: 20_000 });
     // Each page's sheets are read whole before the next page is asked for: a body is gone once its page is.

@@ -128,7 +128,6 @@ function cards(s: Seeded): Card[] {
     plain("print", "/print", "empty", "пусто"),
     plain("check", "/check", "empty", "пусто"),
     plain("core", "/core", "the contract", "контракт"),
-    plain("defaults", "/defaults", "the defaults", "настройки по умолчанию"),
     plain("without-us", "/without-us", "without the site", "без сайта"),
     plain("not-found", "/no/such/place", "no such page", "нет такой страницы"),
     plain("exit", "/exit.html", "the exit page", "страница выхода", async (page) => void (await expect(page.locator("body")).not.toBeEmpty())),
@@ -222,7 +221,7 @@ const SCREEN_NAMES: Record<string, [string, string]> = {
   landing: ["The start", "Главная"], raise: ["Raise a hand", "Поднять руку"], hand: ["A hand", "Рука"], pass: ["Pass it on", "Передать дальше"],
   give: ["Answer", "Ответить"], thank: ["Thank", "Поблагодарить"], proof: ["The passport", "Паспорт"], waiting: ["Money waiting", "Ожидающие деньги"],
   care: ["Care", "Забота о руке"], my: ["My hands", "Мои руки"], print: ["Print", "Печать"], check: ["Check", "Проверка"], core: ["The contract", "Контракт"],
-  defaults: ["The defaults", "Настройки по умолчанию"], "without-us": ["Without us", "Без нас"],
+  "without-us": ["Without us", "Без нас"],
   "not-found": ["No such page", "Нет такой страницы"], exit: ["The exit page", "Страница выхода"],
 };
 /** The switches' own words. */

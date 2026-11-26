@@ -104,7 +104,6 @@ const SCREENS: Shot[] = [
   },
   { slug: "check", go: at("/check") },
   { slug: "core", go: at("/core") },
-  { slug: "defaults", go: at("/defaults") },
   { slug: "without-us", go: at("/without-us") },
   { slug: "dev-wallet", go: at("/dev/wallet"), clock: true },
   { slug: "not-found", go: at("/no/such/place") },
