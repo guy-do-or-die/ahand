@@ -139,7 +139,7 @@ test("the Deal card shows each state in words, and a hand with no reward never s
     await expect(bare.locator('[data-role="asker"]')).toContainText("open until 20 Dec, in 1 month");
     await expect(bare.locator('[data-role="you"]')).toContainText("No reward: a thank-you only");
     await expect(bare.locator('[data-role="asker"]')).not.toContainText("No reward");
-    await expect(bare).toContainText("there is no share to keep");
+    await expect(bare).not.toContainText("If you pass it on");
     await expect(bare).toContainText("the hand closes");
     await expect(bare).not.toContainText("at least");
     await expect(bare).not.toContainText("$0");
@@ -151,7 +151,7 @@ test("the Deal card shows each state in words, and a hand with no reward never s
   // The hand is open, not the reward.
   await expect(bareRu.locator('[data-role="asker"]')).toContainText("рука открыта до 20 дек, через 1 месяц");
   await expect(bareRu.locator('[data-role="you"]')).toContainText("Без награды: только спасибо");
-  await expect(bareRu).toContainText("доли здесь нет");
+  await expect(bareRu).not.toContainText("Передашь дальше");
   await expect(bareRu).toContainText("рука закроется");
   await expect(bareRu).not.toContainText("$0");
   const openRu = panel(page, "light").locator('[data-case="open"] .ah-deal');

@@ -10,13 +10,14 @@ import { chainName } from "../../i18n/common/chain";
 import { handKey } from "../../store/db";
 import { TID } from "../../testids";
 import { Carried, CostLine, Disclose, ErrorBand, Mark, Proof, ActButton, TxRail } from "../../ui";
-import { ConnectButton, pressedNow, refundedProbe, useKeptSend, useWallet, type SendResult } from "../../wallet";
+import { ConnectSheet, pressedNow, refundedProbe, useKeptSend, useWallet, type SendResult } from "../../wallet";
 import { OnExplorer } from "../../shell/OnExplorer";
 
 /**
  * After the end, still open: "Time's up. Anyone can send the reward back to the
  * asker now." Core's `refund` passes from the second the Hand ends, for any caller, and always
- * pays the asker. Any connected account can press it; the call is tried against the network
+ * pays the asker. Any account can press it (with nobody in, the button itself opens the way in
+ * and sends nothing); the call is tried against the network
  * first, so a refusal arrives as its sentence and nothing is sent. Whether the Hand is past its
  * end is the network's clock (the caller decides from `stateAt(useNow())`), never this device's.
  *
@@ -28,6 +29,8 @@ export function SendBack({ core, handId, funded }: { core: Address; handId: bigi
   const wallet = useWallet();
   const { offline, stale } = useChainStatus();
   const [result, setResult] = useState<SendResult>();
+  // The way in, opened by the button itself when nobody is in.
+  const [asking, setAsking] = useState(false);
   const probe = useMemo(() => refundedProbe(core, handId), [core, handId]);
   const kept = useKeptSend(`refund:${handKey(config.chain.id, core, handId)}`, { refund: probe }, (resumed) => {
     if (resumed.ok || resumed.reason !== "stopped") setResult(resumed);
@@ -47,7 +50,6 @@ export function SendBack({ core, handId, funded }: { core: Address; handId: bigi
 
   return (
     <div className="flex flex-col gap-4" data-testid={TID.hand.timesUp}>
-      <p className="m-0 text-[length:var(--fs-body-lg)] font-bold leading-snug">{t(funded ? "hand.sendBack.title" : "hand.sendBack.title.noReward")}</p>
       {result?.ok ? (
         <p className="m-0 flex flex-wrap items-center gap-2 font-bold" data-testid={TID.hand.wentBack}>
           {t(funded ? "hand.sendBack.done" : "hand.sendBack.doneNoReward")}
@@ -58,7 +60,6 @@ export function SendBack({ core, handId, funded }: { core: Address; handId: bigi
         </p>
       ) : (
         <>
-          <ConnectButton />
           {kept.unknown ? (
             <p className="ah-note m-0" role="status" data-testid={TID.hand.sendBackInFlight} data-value="unknown">
               {t("common.send.unknown")}
@@ -69,10 +70,13 @@ export function SendBack({ core, handId, funded }: { core: Address; handId: bigi
             </p>
           ) : null}
           {wallet.status === "connected" && !wallet.canSend ? <p className="ah-label m-0">{t("hand.sendBack.cannot")}</p> : null}
-          {wallet.status !== "connected" ? <p className="ah-label m-0">{t("hand.sendBack.needs")}</p> : null}
-          <ActButton data-testid={TID.hand.sendBack} disabled={!ready || busy} onClick={() => void go()} className="w-full">
-            {funded ? t("common.word.sendBack") : t("hand.sendBack.noReward")}
+          {/* One button, named by what it does. With nobody in, its press opens the way in and
+              sends nothing; the card above already says that anyone may do this and where the
+              reward goes. */}
+          <ActButton data-testid={TID.hand.sendBack} disabled={busy || (wallet.status === "connected" && !ready)} onClick={() => (wallet.status === "connected" ? void go() : setAsking(true))}>
+            {t(funded ? "hand.sendBack.title" : "hand.sendBack.title.noReward")}
           </ActButton>
+          {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
           {ready && cost.status === "checking" ? <p className="ah-meta m-0">{t("hand.sendBack.checking")}</p> : null}
           {ready && cost.status === "ok" ? <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} /> : null}
           {ready && cost.status === "refused" ? <ErrorBand what={t(messageIdOf(cost.refusal))} code={`CORE · ${cost.refusal.name}`} /> : null}

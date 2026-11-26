@@ -69,7 +69,8 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   await expect(card).toContainText(unlisted.title);
   await expect(card).toHaveAttribute("data-state", "open");
   await expect(page.getByTestId("hand-rail")).toHaveAttribute("data-value", "1");
-  await expect(page.getByTestId("hand-help-note")).toContainText("The asker decides whether to thank.");
+  // Nothing hangs between the card and the two actions: that the asker decides is said where a helper commits, on /give.
+  await expect(page.locator('[data-screen="hand"]')).not.toContainText("decides whether to thank");
   await expect(page.getByTestId("hand-tab-only")).toBeVisible();
   expect(page.url()).not.toContain("#");
 
@@ -382,7 +383,8 @@ test("a hand with no reward says so and never shows $0; the address bar keeps no
   const card = page.getByTestId("hand-deal-card");
   await expect(card).toHaveAttribute("data-reward", "0");
   await expect(card).toContainText("No reward: a thank-you only");
-  await expect(card).toContainText("there is no share to keep");
+  // With no reward the card has no row about a share.
+  await expect(card).not.toContainText("If you pass it on");
   expect(await page.evaluate(() => location.href)).not.toContain("#");
   expect(await page.locator("body").innerText()).not.toMatch(/\$0(?![.,]?\d*[1-9])/);
   await page.getByTestId("hand-pass").click();
@@ -425,7 +427,7 @@ test("the network fails as a dark link opens: the link is kept and said so, the 
   await expect(band).toContainText("Your link is still open in this tab. Nothing was sent.");
   // The code NETWORK is the lens's; the calm view says the sentence and what was kept.
   await expect(band).not.toContainText("NETWORK");
-  await expect(band).toContainText("This link lives in this tab only.");
+  await expect(band).toContainText("Keep the message with the link");
   await expect(page.locator("body")).not.toContainText(/ContractFunction|HttpRequest|Error\b/);
   // Not a verdict: no refusal, and nothing that sends the person away from their link.
   await expect(page.getByTestId("hand-error")).toHaveCount(0);
@@ -515,8 +517,6 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
       expect(label.ends, `${lang} ${id} label ends on the solid fill`).toBeLessThanOrEqual(0.58);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${lang}: no sideways scroll`).toBe(true);
-    // The honest line about thanks is still on the page.
-    await expect(page.getByTestId("hand-help-note")).toBeVisible();
     expect(await axe(page), `${lang}: axe with the bar`).toEqual([]);
 
     // A keyboard: while a text field has the focus the bar steps aside and the two buttons stand

@@ -3,8 +3,6 @@ import type en from "./en";
 // The hand screen's words in Russian: the same keys as en.ts, checked by the type.
 const ru: Record<keyof typeof en, string> = {
   "hand.title": "Рука",
-  "hand.helpNote": "Благодарить или нет — решает автор.",
-  "hand.helpNote.noReward": "Благодарить или нет — решает автор.",
   "hand.passesLeft": "{n, plural, one {Можно передать ещё # раз} few {Можно передать ещё # раза} many {Можно передать ещё # раз} other {Можно передать ещё # раза}}.",
   "hand.passesNone": "Дальше этот путь не пойдёт. Помочь всё ещё можно.",
   "hand.noLink": "Чтобы передать дальше или помочь, открой ссылку, которую тебе прислали.",
@@ -15,7 +13,6 @@ const ru: Record<keyof typeof en, string> = {
 
   "hand.offline.auto": "Пробуем снова сами, раз в несколько секунд.",
 
-  "hand.closed": "Эта рука закрыта.",
   "hand.receipt.reading": "Читаем, чем всё кончилось, из записей самой сети…",
   "hand.receipt.failed": "Сейчас не прочитать, чем всё кончилось. Рука всё равно закрыта.",
   "hand.newer.look": "Поискать новую руку этого автора",
@@ -46,8 +43,6 @@ const ru: Record<keyof typeof en, string> = {
 
   "hand.sendBack.title": "Вернуть награду автору",
   "hand.sendBack.title.noReward": "Закрыть руку",
-  "hand.sendBack.noReward": "Закрыть руку",
-  "hand.sendBack.needs": "Это может сделать любой подключённый аккаунт. Награда вернётся автору, кто бы ни нажал.",
   "hand.sendBack.cannot": "Этот аккаунт пока ничего не может отправить. Подключи другой.",
   "hand.sendBack.checking": "Сначала пробуем это в сети…",
   "hand.sendBack.done": "Награда вернулась автору.",

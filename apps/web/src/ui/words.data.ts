@@ -92,7 +92,6 @@ const EN = {
     atLeast: (amount: string) => `at least ${amount}`,
     ifPass: "If you pass it on",
     keepShare: "keep a share you choose",
-    noShare: "there is no share to keep",
     ifNobody: (date: string) => `If nobody is thanked by ${date}`,
     /** In the card's calm form the date stands once, at the asker; this row points back at it. */
     ifNobodyThen: "If nobody is thanked by then",
@@ -289,7 +288,6 @@ const RU: Words = {
     atLeast: (amount: string) => `минимум ${amount}`,
     ifPass: "Передашь дальше",
     keepShare: "оставь себе долю, сколько решишь",
-    noShare: "доли здесь нет",
     ifNobody: (date: string) => `Никого не поблагодарят до ${date}`,
     ifNobodyThen: "Если до тех пор никого не поблагодарят",
     inTime: (span: string) => `через ${span}`,

@@ -13,7 +13,7 @@ import { proofPathOf } from "./held";
 import { OnExplorer } from "../../shell/OnExplorer";
 
 /**
- * A closed Hand: how it ended, read from Core's own events in the block
+ * A closed Hand (the card over it says how and when it closed, so this says it no second time): how it ended, read from Core's own events in the block
  * that closed it, then, under the lens only, the bounded look for a newer Hand by the same asker
  * and, always, the line that sends the reader back to whoever sent the link. Under the receipt, the
  * way to the Hand's passport, where the receipt checks itself.
@@ -51,14 +51,15 @@ export interface ClosedProps {
   closedAt: number;
   state: "thanked" | "refunded";
   decimals: number;
+  /** The reader holds a link of this Hand (someone sent it to them). */
+  sent: boolean;
 }
 
-export function Closed({ core, handId, raiser, closedAt, state, decimals }: ClosedProps) {
+export function Closed({ core, handId, raiser, closedAt, state, decimals, sent }: ClosedProps) {
   const receipt = useReceipt(core, handId, closedAt);
   return (
     <div className="flex flex-col gap-5" data-testid={TID.hand.closed} data-value={state}>
       <div className="flex flex-col gap-3">
-        <p className="m-0 text-[length:var(--fs-card-title)] font-extrabold leading-tight tracking-[-0.02em]">{t("hand.closed")}</p>
         {receipt.status === "reading" ? <p className="ah-meta m-0">{t("hand.receipt.reading")}</p> : null}
         {receipt.status === "read" ? (
           <>
@@ -87,9 +88,12 @@ export function Closed({ core, handId, raiser, closedAt, state, decimals }: Clos
       <Proof>
         <Newer core={core} handId={handId} raiser={raiser} />
       </Proof>
-      <p className="ah-label m-0" data-testid={TID.hand.askSender}>
-        {t("hand.askSender")}
-      </p>
+      {/* Whom to ask for a newer one: said to someone a link was sent to, not to a visitor who came by the Hand's number. */}
+      {sent ? (
+        <p className="ah-label m-0" data-testid={TID.hand.askSender}>
+          {t("hand.askSender")}
+        </p>
+      ) : null}
     </div>
   );
 }

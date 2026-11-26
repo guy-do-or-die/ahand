@@ -3,8 +3,6 @@
 // live in i18n/common and are used from there.
 const en = {
   "hand.title": "A hand",
-  "hand.helpNote": "The asker decides whether to thank.",
-  "hand.helpNote.noReward": "The asker decides whether to thank.",
   "hand.passesLeft": "Room for {n, plural, one {# more pass} other {# more passes}}.",
   "hand.passesNone": "This route can't go further. You can still help.",
   "hand.noLink": "To pass it on or help, open the link you were sent.",
@@ -15,7 +13,6 @@ const en = {
 
   "hand.offline.auto": "Trying again on its own every few seconds.",
 
-  "hand.closed": "This hand is closed.",
   "hand.receipt.reading": "Reading how it ended from the chain's own records…",
   "hand.receipt.failed": "Can't read how it ended right now. The hand is closed all the same.",
   "hand.newer.look": "Look for a newer hand by this asker",
@@ -46,8 +43,6 @@ const en = {
 
   "hand.sendBack.title": "Send the reward back",
   "hand.sendBack.title.noReward": "Close this hand",
-  "hand.sendBack.noReward": "Close this hand",
-  "hand.sendBack.needs": "Any connected account can do it. The reward goes back to the asker, whoever presses.",
   "hand.sendBack.cannot": "This account can't send anything yet. Connect another one.",
   "hand.sendBack.checking": "Trying it against the network first…",
   "hand.sendBack.done": "The reward went back.",

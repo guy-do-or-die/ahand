@@ -43,7 +43,7 @@ const en = {
   "common.updated": "This site was updated while this tab was open.",
   "common.updated.kept": "Reload the page to go on. Nothing was sent. A link opened in this tab will have to be opened again.",
   "common.updated.reload": "Reload",
-  "common.tabOnly": "This link lives in this tab only. Reloading forgets it — keep the message it came in.",
+  "common.tabOnly": "Keep the message with the link: after a reload it won't open here.",
   "common.gallery": "Opening the component gallery…",
 
   // ── A person: the header's button and the sheet it opens (shell/PersonSheet.tsx) ──
@@ -80,7 +80,6 @@ const en = {
   "common.word.raise": "Raise a hand",
   "common.word.passOn": "Pass it on",
   "common.word.canHelp": "I can help",
-  "common.word.sendBack": "Send it back",
   "common.word.waitingForYou": "Waiting for you",
   "common.word.public": "Public",
   "common.word.unlisted": "Unlisted",
