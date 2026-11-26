@@ -14,10 +14,8 @@ import { TWIST_WORDS, type TwistWords } from "./twist-words";
  * turns it in 360 ms of `rotateY`; under `prefers-reduced-motion` the sides swap with no motion.
  * Tapping the back turns it again.
  *
- * A receipt row ("row") turns as one card: the back takes the front's place. A hand on the rail
- * ("rail") turns where it stands and stays up, filled with ink, while its back opens as a sheet
- * under the whole rail, as wide as the rail, so no hand, the viewer's chip or the empty slot is
- * pushed off the screen (twist.css lays it out; the document order stays button, then back).
+ * A row turns as one card: the back takes the front's place. A receipt's row turns to its formula,
+ * and a hand on a route (ui/RouteProofs.tsx) to its signed record.
  *
  * The back is rendered only while it is shown (or turning), so what it checks is checked when
  * someone looks: "the checks this browser just ran".
@@ -33,13 +31,8 @@ export interface FlipProps {
   back: () => ReactNode;
   /** What the back is, for a screen reader: "what was checked". */
   backLabel: string;
-  /** "rail": a hand on the ChainRail, its back a sheet under the rail; "row": a receipt row, turning as one card. */
-  variant: "rail" | "row";
   className?: string;
-  /**
-   * Which side is up, when the caller holds it (the rail turns one hand at a time). Left out, the
-   * card holds it itself.
-   */
+  /** Which side is up, when the caller holds it. Left out, the card holds it itself. */
   flipped?: boolean;
   /** Called at each turn with the side that should now be up. */
   onTurn?: (flipped: boolean) => void;
@@ -84,7 +77,7 @@ function reveal(front: HTMLElement, back: HTMLElement, smooth: boolean): void {
   else front.scrollIntoView?.({ block: "start", inline: "nearest", behavior });
 }
 
-export function Flip({ front, back, backLabel, variant, className, flipped: held, onTurn }: FlipProps) {
+export function Flip({ front, back, backLabel, className, flipped: held, onTurn }: FlipProps) {
   const words = useTwistWords();
   const reduced = useReducedMotion();
   const id = useId();
@@ -146,7 +139,7 @@ export function Flip({ front, back, backLabel, variant, className, flipped: held
 
   return (
     <div
-      className={clsx("ah-flip", `ah-flip--${variant}`, flipped && "ah-flip--flipped", className)}
+      className={clsx("ah-flip ah-flip--row", flipped && "ah-flip--flipped", className)}
       data-testid={TID.twist.flip}
       data-flipped={String(flipped)}
     >

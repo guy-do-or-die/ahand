@@ -665,22 +665,6 @@ dialog.ah-sheet .ah-sheet__panel {
   }
 }
 
-/* A hand on the rail that opens its person: the hand as it was, pressable. */
-.ah-rail__person {
-  display: block;
-  border: 0;
-  padding: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-.ah-rail__person:focus-visible {
-  outline: var(--bw-focus) solid var(--ink);
-  outline-offset: 2px;
-  border-radius: var(--r-control);
-}
-
 /* ── The receiver's card as the route's spine ──
    An open Hand whose link is held reads top to bottom in three beats: who asked, who passed it
    on, you. Three, however long the route: those who passed it on are one line that opens. Each
@@ -914,10 +898,35 @@ button.ah-spine__answered {
 .ah-spine__end .ah-label {
   margin: 0;
 }
-/* A hand on the rail stands on the page too (the rail is drawn under the lens, on /thank and in an answer). */
-.ah-rail__gesture {
-  background: none;
-  font-size: 22px;
+/* ── A route hand by hand (ui/RouteProofs.tsx): the spine's own rows, one for each hand ──
+   A hand is named in one line beside its gesture. One that a later route left out is crossed out
+   with the share it had kept. Under the lens a row turns over to its record (twist.css). */
+.ah-route__hand {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-height: 28px;
+  font-size: var(--fs-body-md);
+  font-weight: var(--fw-semibold);
+  line-height: 28px;
+}
+.ah-route__dropped {
+  color: var(--ink-quiet);
+}
+.ah-route__share {
+  font-weight: var(--fw-regular);
+}
+.ah-route__flag {
+  font-size: var(--fs-body-xs);
+  font-weight: var(--fw-regular);
+  color: var(--ink-quiet);
+}
+.ah-spine__row[data-dropped="true"] .ah-spine__gesture {
+  opacity: 0.45;
+}
+.ah-route .ah-flip__front {
+  text-align: left;
 }
 
 

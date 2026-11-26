@@ -8,7 +8,7 @@ import type { InboxRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { t } from "../../i18n";
-import { ChainRail, Chat, ChatBox, Mark, Proof, QuietButton, SwipeButton, count, minute, money, percent, railHandsOf, shortAddress, useLang, useLens, type RailHand } from "../../ui";
+import { Chat, ChatBox, Mark, Proof, QuietButton, RouteProofs, SwipeButton, count, minute, money, percent, railHandsOf, shortAddress, useLang, useLens, type RailHand } from "../../ui";
 import { handPath } from "../give/Mine";
 import { useThanksOnWay, type AnswerRead, type ThankOnWay } from "./hooks";
 import { reply, threadOf, useInboxVersion } from "./inbox";
@@ -98,7 +98,7 @@ export function AnswerCard(props: {
       {/* The route, Core's verdict and the answer's own figures are proof: the lens's. */}
       <Proof>
         <div className="flex flex-col gap-3">
-          <ChainRail hands={hands} you={false} next={false} route={{ chainId: opened.head.chainId, core: opened.head.core, hand: opened.hand, signedShakes: opened.signedShakes, signedGive: opened.signedGive, reward, decimals }} />
+          <RouteProofs hands={hands} route={{ chainId: opened.head.chainId, core: opened.head.core, hand: opened.hand, signedShakes: opened.signedShakes, signedGive: opened.signedGive, reward, decimals }} />
           <dl className="m-0 flex flex-col gap-1">
             {rows.map((row, index) => (
               <div key={index} className="flex items-baseline justify-between gap-3 py-1">

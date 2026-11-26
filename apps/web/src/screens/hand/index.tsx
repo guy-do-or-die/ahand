@@ -11,7 +11,7 @@ import { navigate, unmarkHandView, usePlace } from "../../router";
 import type { ScreenProps } from "../../routes";
 import { addressOf, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { ChainRail, CopyRow, DealCard, dealDescriptionOf, Disclose, ErrorBand, Mark, Proof, QuietButton, SwipeButton, day, shortAddress, useLens, type DealDescription, type RailHand } from "../../ui";
+import { CopyRow, DealCard, dealDescriptionOf, Disclose, ErrorBand, Mark, Proof, QuietButton, RouteProofs, SwipeButton, day, shortAddress, useLens, type DealDescription, type RailHand } from "../../ui";
 import { ConnectButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
 import { arrivalOf, canRetry, failureOf, holderStatements, proofPathOf, routeHands, type Failure, type Held } from "./held";
@@ -229,7 +229,7 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
   // narrow and short, where two buttons one over the other would take a third of it and more.
   const bar = actions && narrow && !typing;
   // In the calm view the card is the route's spine, so no separate rail is drawn; under the lens
-  // the card stands in full and the rail's hands turn over.
+  // the card stands in full and the route's rows turn over.
   const person = (hand: RailHand) => {
     if (hand.address) showPerson(hand.address, { role: hand.role === "asker" ? "asker" : "onRoute", ...(hand.name ? { name: hand.name } : {}) });
   };
@@ -264,7 +264,7 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
           together, before what can be done about it. */}
       <div className="flex min-w-0 flex-col gap-5 md:col-start-1 md:row-start-1">
         {description.status === "lost" ? <div data-testid={TID.hand.lost}>{card}</div> : card}
-        {opened && lens ? <Route opened={opened} reward={view.reward} decimals={decimals} you={live && !closed} next={live && state === "open" && (left ?? 0) > 0} onPerson={person} /> : null}
+        {opened && lens ? <Route opened={opened} reward={view.reward} decimals={decimals} you={live && !closed} onPerson={person} /> : null}
       </div>
 
       <aside className="flex min-w-0 flex-col gap-5 md:sticky md:top-6 md:col-start-2 md:row-span-2 md:row-start-1">
@@ -470,15 +470,15 @@ function Actions({ left, until, funded, inBar, off }: { left: number; until: str
 }
 
 /**
- * The route as people, right under the message: who asked, who passed it on, the viewer, and the
- * place of whoever is next. The rail names each of them, so no sentence repeats it. The rail gets
- * the signed route for the flip; a pass at the asker's own address carries the "asker" flag.
+ * The route as people, right under the message, hand by hand: who asked, who passed it on and the
+ * viewer. It gets the signed route, so each row turns over to its own record; a pass at the asker's
+ * own address carries the "asker" flag.
  */
-function Route({ opened, reward, decimals, you, next, onPerson }: { opened: OpenedAddress; reward: bigint; decimals: number; you: boolean; next: boolean; onPerson: (hand: RailHand) => void }) {
+function Route({ opened, reward, decimals, you, onPerson }: { opened: OpenedAddress; reward: bigint; decimals: number; you: boolean; onPerson: (hand: RailHand) => void }) {
   const hands: RailHand[] = routeHands(opened);
   return (
     <div className="flex flex-col gap-2" data-testid={TID.hand.rail} data-value={hands.length}>
-      <ChainRail
+      <RouteProofs
         hands={hands}
         route={{
           chainId: opened.head.chainId,
@@ -490,8 +490,6 @@ function Route({ opened, reward, decimals, you, next, onPerson }: { opened: Open
           decimals,
         }}
         you={you}
-        next={next}
-        caption={false}
         onPerson={onPerson}
       />
     </div>

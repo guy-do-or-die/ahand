@@ -13,14 +13,14 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { zeroAddress, type Address, type PublicClient } from "viem";
 
 import { clientOf } from "../chain/hooks";
-import type { RailRoute } from "./ChainRail";
+import type { RailRoute } from "./RouteProofs";
 import { CoreText, refusalSentence, useTicks, useTwistWords, type TwistWords } from "./Flip";
 import { count, money, percent } from "./format";
 import { useLang, type Lang } from "./ambient";
 import { TID } from "../testids";
 
 /**
- * The back of a pass on the ChainRail: in mono, the share it kept as a percentage
+ * The back of a pass on the route (ui/RouteProofs.tsx): in mono, the share it kept as a percentage
  * and as money at today's reward, where that share lands, the key that held the link, then
  * the checks of the SDK's `runSteps` for this pass ticking one by one in Core's order, and last
  * Core's own answer from `checkRouteOnChain`, read at a named block.

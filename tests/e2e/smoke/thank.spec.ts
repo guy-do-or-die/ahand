@@ -313,8 +313,8 @@ test("the re-signed pair: the second shows the dropped holder and its share, and
   await expect(row).toHaveAttribute("data-payee", dropped.payee!);
   await expect(row.locator("s")).toContainText(dropped.payee!);
   await expect(row.locator("s")).toContainText("kept 5%");
-  // The rail puts the dropped holder back at its place, crossed out with its share.
-  const left = page.locator('.ah-rail [data-dropped="true"]');
+  // The route puts the dropped holder back at its place, crossed out with its share.
+  const left = page.locator('.ah-route [data-dropped="true"]');
   await expect(left).toHaveCount(1);
   await expect(left.locator("s").first()).toContainText(`${dropped.payee!.slice(0, 6)}`);
   await expect(left).toContainText("5%");

@@ -4,7 +4,6 @@ import { useState, type ReactNode } from "react";
 import { config } from "../config";
 import {
   AddressInput,
-  ChainRail,
   ChipRow,
   CopyRow,
   CostLine,
@@ -22,6 +21,7 @@ import {
   QuietButton,
   ReceiptTable,
   RewardBar,
+  RouteProofs,
   Sheet,
   SwipeButton,
   ThemeToggle,
@@ -367,21 +367,21 @@ export function Kit() {
         <RewardBar progress={0.7} size="lg" label={say.bar} />
       </Section>
 
-      <Section name="ChainRail">
-        <Case name="three hands, then you, then whoever is next">
-          <ChainRail hands={SHORT_ROUTE} />
+      <Section name="RouteProofs">
+        <Case name="three hands, then you">
+          <RouteProofs hands={SHORT_ROUTE} you />
         </Case>
-        <Case name="ten hands: the rail scrolls sideways">
-          <ChainRail hands={LONG_ROUTE} />
+        <Case name="ten hands, one under another">
+          <RouteProofs hands={LONG_ROUTE} you />
         </Case>
         <Case name="a finished route: no viewer, the helper last">
-          <ChainRail hands={[...SHORT_ROUTE, { role: "helper", address: HELPER }]} you={false} />
+          <RouteProofs hands={[...SHORT_ROUTE, { role: "helper", address: HELPER }]} />
         </Case>
         <Case name="a pass that named the asker's own address is flagged on the hand" id="rail-asker">
-          <ChainRail hands={[{ role: "asker", address: ASKER }, { role: "passer", address: ASKER, flag: "asker" }, { role: "helper", address: HELPER }]} you={false} next={false} />
+          <RouteProofs hands={[{ role: "asker", address: ASKER }, { role: "passer", address: ASKER, flag: "asker" }, { role: "helper", address: HELPER }]} />
         </Case>
         <Case name="a re-signed answer: the holder it left out is crossed out with its share" id="rail-dropped">
-          <ChainRail hands={[{ role: "asker", address: ASKER }, { role: "passer", address: HOLDER_A }, { role: "passer", address: HOLDER_B, dropped: { share: "5%" } }, { role: "helper", address: HELPER }]} you={false} next={false} />
+          <RouteProofs hands={[{ role: "asker", address: ASKER }, { role: "passer", address: HOLDER_A }, { role: "passer", address: HOLDER_B, dropped: { share: "5%" } }, { role: "helper", address: HELPER }]} />
         </Case>
       </Section>
 

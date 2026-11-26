@@ -9,7 +9,7 @@ export { atLeast, count, day, inBothZones, minute, money, moneyExact, percent, s
 
 export { AddressInput, type AddressInputProps } from "./AddressInput";
 export { Flip, type FlipProps } from "./Flip";
-export { ChainRail, type ChainRailProps, type RailRoute } from "./ChainRail";
+export { RouteProofs, type RouteProofsProps, type RailRoute } from "./RouteProofs";
 export { railHandsOf, type LeftOut, type RailHand } from "./rail";
 export { Chat, ChatBox, type ChatLine } from "./Chat";
 export { ChipRow, type ChipOption, type ChipRowProps } from "./ChipRow";

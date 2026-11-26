@@ -17,7 +17,7 @@ const KIT = [
   "ChipRow",
   "RewardBar",
   "DealCard",
-  "ChainRail",
+  "RouteProofs",
   "ReceiptTable",
   "Sheet",
   "Disclose",
@@ -187,7 +187,7 @@ test("the asker's own card speaks about whoever helps and calls the 70% the floo
   await expect(ru).not.toContainText("Передашь дальше");
 });
 
-test("the rail flags a pass at the asker's own address and crosses out a holder a re-signed answer left out", async ({ page }) => {
+test("the route flags a pass at the asker's own address and crosses out a holder a re-signed answer left out", async ({ page }) => {
   await open(page);
   const flagged = panel(page, "light").locator('[data-case="rail-asker"]');
   await expect(flagged.locator('[data-flag="asker"]')).toHaveCount(1);

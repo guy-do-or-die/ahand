@@ -7,7 +7,7 @@ import { clientOf, useChainStatus, useCost, useHand, useNow } from "../../chain"
 import { t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
-import { ChainRail, CostLine, DealCard, dealDescriptionOf, ErrorBand, Mark, Proof, QuietButton, SwipeButton, TxRail, minute, percent, railHandsOf, shortAddress, type RailHand } from "../../ui";
+import { CostLine, DealCard, dealDescriptionOf, ErrorBand, Mark, Proof, QuietButton, RouteProofs, SwipeButton, TxRail, minute, percent, railHandsOf, shortAddress, type RailHand } from "../../ui";
 import { canBatch, ConnectButton, connectedWallet, thankedProbe, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
@@ -296,7 +296,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
           />
           <span>{t("thank.checked")}</span>
         </p>
-        <ChainRail hands={rail} you={false} next={false} />
+        <RouteProofs hands={rail} />
       </div>
 
       {resigned ? (

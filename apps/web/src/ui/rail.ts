@@ -3,7 +3,7 @@ import { isAddressEqual, zeroAddress, type Address } from "viem";
 
 /*
  * The rail's people, worked out from a signed route. No React here, so screens' pure modules
- * (screens/hand/held.ts) and their tests use it too; ChainRail draws what it returns.
+ * (screens/hand/held.ts) and their tests use it too; RouteProofs draws what it returns.
  */
 
 /** One hand on the route. Labels are positions and facts, never relationships. */

@@ -122,7 +122,7 @@ export function ReceiptTable({ rows, landed, decimals, caption, className }: Rec
               className={clsx(helper && "ah-receipt__row--highlight", index === lines.length - 1 && "ah-receipt__row--pretotal")}
             >
               <td colSpan={2} className="ah-receipt__cell">
-                {lens ? <Flip variant="row" front={front} backLabel={twist.backOfRow} back={() => <RowBack line={line} rows={rows} total={total} decimals={decimals} lang={lang} words={twist} />} /> : front}
+                {lens ? <Flip front={front} backLabel={twist.backOfRow} back={() => <RowBack line={line} rows={rows} total={total} decimals={decimals} lang={lang} words={twist} />} /> : front}
               </td>
             </tr>
           );

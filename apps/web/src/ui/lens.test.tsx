@@ -33,7 +33,7 @@ const { Identity } = await import("./Identity");
 const { TxRail } = await import("./TxRail");
 const { CostLine } = await import("./CostLine");
 const { ReceiptTable } = await import("./ReceiptTable");
-const { ChainRail } = await import("./ChainRail");
+const { RouteProofs } = await import("./RouteProofs");
 const { ErrorBand } = await import("./ErrorBand");
 const { shortAddress } = await import("./format");
 const fx = await import("../gallery/fixtures");
@@ -188,7 +188,7 @@ describe("who, in words", () => {
   });
 
   test("the rail names hands in words and does not turn in the calm view", () => {
-    const route = <ChainRail hands={fx.SHORT_ROUTE} />;
+    const route = <RouteProofs hands={fx.SHORT_ROUTE} />;
     const calm = text(draw(false, route));
     expect(calm).toContain("the asker");
     expect(calm).not.toContain(shortAddress(fx.ASKER));

@@ -99,7 +99,7 @@ export interface DealCardProps {
    * however many), who answered, and last the viewer's place on an open Hand (the amount that
    * reaches them, under its condition) or what the Hand came to. Without `spine` the card knows no
    * route and draws the asker and the last row only. Under the lens the card is drawn in full and
-   * the screen draws the rail, whose hands turn over.
+   * the screen draws the route hand by hand, whose rows turn over (ui/RouteProofs.tsx).
    */
   spine?: {
     hands: readonly RailHand[];
@@ -263,7 +263,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
   // The calm view, on every screen that shows a Hand: the route's spine, a beat for each of who
   // asked, who passed it on, who answered, and last either the viewer's own place on an open Hand
   // or what the Hand came to. Under the lens the card is drawn in full below and the screen draws
-  // the rail, whose hands turn over.
+  // the route hand by hand, whose rows turn over.
   if (!lens) {
     const hands = spine?.hands ?? [];
     const passers = hands.filter((hand) => hand.role === "passer" && !hand.dropped);

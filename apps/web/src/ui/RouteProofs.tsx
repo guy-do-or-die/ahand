@@ -1,11 +1,11 @@
 import { handHash, readHand, type Hand, type SignedGive, type SignedShake } from "@ahand/sdk";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Address } from "viem";
 
 import { clsx } from "../lib/clsx";
 import type { RailHand } from "./rail";
-import { Flip, useReducedMotion, useTwistWords } from "./Flip";
+import { Flip, useTwistWords } from "./Flip";
 import { count, money, percent, shortAddress } from "./format";
+import { GestureEmoji } from "./Gesture";
 import { GiveBack } from "./GiveBack";
 import { coreAnswer, Exact, Fact, ProofBody, ShakeBack, useProof } from "./ShakeBack";
 import { useLang, useLens } from "./ambient";
@@ -28,24 +28,20 @@ export interface RailRoute {
   decimals?: number;
 }
 
-export interface ChainRailProps {
+export interface RouteProofsProps {
   /** Oldest first: the asker, then each hand so far. */
   hands: RailHand[];
   route?: RailRoute;
-  /** The amber chip for the viewer after the last hand. */
+  /** A last beat for the viewer, where the route has reached them: "It reached you". */
   you?: boolean;
-  /** The dashed empty slot after the viewer: "the next person?". */
-  next?: boolean;
-  /** The line under the rail: "3 hands so far." */
-  caption?: boolean;
   /** Opens a hand's person (the shell's person sheet) for a hand whose address is known, where hands do not turn (the calm view). */
   onPerson?: (hand: RailHand) => void;
   className?: string;
 }
 
-const GESTURE = { asker: "✋", passer: "🤝", helper: "🙌" } as const;
+const GESTURE = { asker: "raise", passer: "shake", helper: "cheer" } as const;
 
-/** Whether the route stands behind exactly these hands, so each card can turn to its own part. */
+/** Whether the route stands behind exactly these hands, so each row can turn to its own part. */
 export function routeFits(hands: readonly RailHand[], route: RailRoute | undefined): route is RailRoute {
   if (!route) return false;
   const signed = hands.filter((hand) => !hand.dropped);
@@ -60,105 +56,66 @@ function placesOf(hands: readonly RailHand[]): (number | undefined)[] {
   return hands.map((hand) => (hand.dropped ? undefined : place++));
 }
 
-/** Room kept between the viewer's chip and the rail's edge when the rail scrolls to it, in CSS pixels. */
-const EDGE = 8;
-
 /**
- * Scrolls the rail sideways, and nothing but the rail, until the viewer's chip shows, with the
- * empty slot after it where both fit.
- */
-function showYou(list: HTMLElement, smooth: boolean): void {
-  const you = list.querySelector(".ah-rail__you");
-  if (!you) return;
-  const frame = list.getBoundingClientRect();
-  const end = (list.querySelector(".ah-rail__slot") ?? you).getBoundingClientRect();
-  // Far enough to show the end of the rail, but never so far that the chip's own start is cut.
-  const by = Math.min(Math.max(end.right + EDGE - frame.right, 0), you.getBoundingClientRect().left - EDGE - frame.left);
-  if (Math.abs(by) >= 1) list.scrollBy?.({ left: by, behavior: smooth ? "smooth" : "auto" });
-}
-
-/**
- * The route as people: hands joined by 2px lines. The segment that reached the viewer is
- * amber, the viewer is an amber chip, and a dashed slot after it stands for whoever is next.
- * A long route scrolls sideways; the list can be focused so the keyboard can scroll it.
- * Given the signed route, each hand turns over: the asker's back holds the Hand's terms, a
- * pass's back its Shake, the helper's back its Give, each checked when it turns. One hand is
- * turned at a time, and its back opens under the rail, so the rail itself never moves; when
- * the hand is turned back, the rail scrolls to the viewer's chip.
+ * The route as people, hand by hand: the spine every Hand's card is drawn as (design/talk.css,
+ * `.ah-spine`), one row for each hand, the asker on top. It is the one way a route is drawn: there
+ * is no second, sideways drawing of it.
  *
- * The turning and the addresses are proof: in the calm view (lens off) the hands are named in
- * words ("the asker", "someone", or a proved name) and do not turn.
+ * Given the signed route, under the lens each row turns over (ui/Flip.tsx, a row turns as one
+ * card): the asker's back holds the Hand's terms, a pass's back its Shake, the helper's back its
+ * Give, each checked when it turns. The turning and the addresses are proof: in the calm view the
+ * hands are named in words ("the asker", "someone", or a proved name) and do not turn; one whose
+ * address is known opens its person instead.
+ *
+ * A holder that a later, re-signed route left out stands crossed out at its place, with the share
+ * it had kept: it never turns and is not counted.
  */
 export type { LeftOut, RailHand } from "./rail";
 
-export function ChainRail({ hands, route, you = true, next = you, caption = true, onPerson, className }: ChainRailProps) {
+export function RouteProofs({ hands, route, you = false, onPerson, className }: RouteProofsProps) {
   const words = useWords();
   const twist = useTwistWords();
-  const reduced = useReducedMotion();
   const lens = useLens();
   const soFar = words.rail.count(hands.filter((hand) => !hand.dropped).length);
   const flips = lens && routeFits(hands, route);
   const places = placesOf(hands);
-  const list = useRef<HTMLOListElement>(null);
-  /** The hand now turned over, by its place on the rail. */
-  const [turned, setTurned] = useState<number | undefined>(undefined);
-  const wasTurned = useRef(false);
-  useEffect(() => {
-    if (turned === undefined && wasTurned.current && list.current) showYou(list.current, !reduced);
-    wasTurned.current = turned !== undefined;
-    // Only a turn runs this.
-  }, [turned]);
-  // The lines between the rail's parts: twist.css lays the rail out as that many joined columns.
-  const links = hands.length - 1 + (you ? 1 : 0) + (next ? 1 : 0);
   return (
-    <div className={clsx("ah-stack", flips && "ah-railbox", className)} data-flippable={flips ? "true" : undefined}>
-      <ol
-        ref={list}
-        className={clsx("ah-rail", flips && "ah-rail--flips")}
-        style={flips ? ({ "--ah-rail-links": links } as CSSProperties) : undefined}
-        tabIndex={0}
-        aria-label={soFar}
-      >
-        {hands.map((hand, index) => {
-          const named = hand.name ? (
-            <span className="ah-rail__name ah-rail__name--human">{hand.name}</span>
-          ) : hand.address && lens ? (
-            <span className="ah-rail__name ah-exact">{shortAddress(hand.address)}</span>
-          ) : hand.role === "asker" ? (
-            <span className="ah-rail__name ah-rail__name--human">{words.rail.asker}</span>
-          ) : (
-            <span className="ah-rail__name ah-rail__name--human">{words.rail.someone}</span>
-          );
-          const face = (
-            <span className="ah-rail__hand">
-              <span aria-hidden="true" className="ah-rail__gesture">
-                {GESTURE[hand.role]}
+    <ol className={clsx("ah-spine ah-route", className)} aria-label={soFar} data-flippable={flips ? "true" : undefined}>
+      {hands.map((hand, index) => {
+        const named = hand.name ? (
+          <span className="ah-route__name">{hand.name}</span>
+        ) : hand.address && lens ? (
+          <span className="ah-route__name ah-exact">{shortAddress(hand.address)}</span>
+        ) : (
+          <span className="ah-route__name">{hand.role === "asker" ? words.rail.asker : words.rail.someone}</span>
+        );
+        const face = (
+          <span className="ah-route__hand">
+            <span className="sr-only">{words.rail[hand.role]}: </span>
+            {hand.dropped ? <s className="ah-route__dropped">{named}</s> : named}
+            {hand.dropped ? (
+              <>
+                {hand.dropped.share ? <s className="ah-route__dropped ah-route__share">{hand.dropped.share}</s> : null}
+                <span className="sr-only">, {words.rail.dropped}</span>
+              </>
+            ) : null}
+            {hand.flag === "asker" ? (
+              <span className="ah-route__flag" data-testid={TID.kit.railFlag}>
+                {words.rail.askerOwn}
               </span>
-              <span className="sr-only">{words.rail[hand.role]}: </span>
-              {hand.dropped ? <s className="ah-rail__dropped">{named}</s> : named}
-              {hand.dropped ? (
-                <>
-                  {hand.dropped.share ? <s className="ah-rail__share">{hand.dropped.share}</s> : null}
-                  <span className="sr-only">, {words.rail.dropped}</span>
-                </>
-              ) : null}
-              {hand.flag === "asker" ? (
-                <span className="ah-rail__flag" data-testid={TID.kit.railFlag}>
-                  {words.rail.askerOwn}
-                </span>
-              ) : null}
+            ) : null}
+          </span>
+        );
+        const place = places[index];
+        const flag = hand.flag === "asker" ? <p className="ah-back__flag">{words.rail.askerOwnWhy}</p> : null;
+        return (
+          <li key={index} className="ah-spine__row" data-role={hand.role} data-dropped={hand.dropped ? "true" : undefined} data-flag={hand.flag}>
+            <span className="ah-spine__node">
+              <GestureEmoji kind={GESTURE[hand.role]} still className="ah-spine__gesture" />
             </span>
-          );
-          const place = places[index];
-          const flag = hand.flag === "asker" ? <p className="ah-back__flag">{words.rail.askerOwnWhy}</p> : null;
-          return (
-            <li key={index} className="ah-rail__item" data-role={hand.role} data-dropped={hand.dropped ? "true" : undefined} data-flag={hand.flag}>
-              {index > 0 ? <span aria-hidden="true" className={clsx("ah-rail__line", hand.dropped && "ah-rail__line--dropped")} /> : null}
+            <div className="ah-spine__body">
               {flips && place !== undefined ? (
                 <Flip
-                  variant="rail"
-                  flipped={turned === index}
-                  onTurn={(up) => setTurned(up ? index : undefined)}
                   front={face}
                   backLabel={hand.role === "asker" ? twist.backOfAsker : hand.role === "helper" ? twist.backOfGive : twist.backOfPass}
                   back={() => (
@@ -170,32 +127,27 @@ export function ChainRail({ hands, route, you = true, next = you, caption = true
                 />
               ) : onPerson && hand.address && !hand.dropped ? (
                 // In the calm view a hand does not turn; one whose address is known opens its person.
-                <button type="button" className="ah-rail__person" data-testid={TID.kit.railPerson} onClick={() => onPerson(hand)}>
+                <button type="button" className="ah-person-link ah-route__person" data-testid={TID.kit.railPerson} onClick={() => onPerson(hand)}>
                   {face}
                 </button>
               ) : (
                 face
               )}
-            </li>
-          );
-        })}
-        {you ? (
-          <li className="ah-rail__item">
-            <span aria-hidden="true" className="ah-rail__line ah-rail__line--reaching" />
-            <span className="ah-rail__you">{words.rail.you}</span>
+            </div>
           </li>
-        ) : null}
-        {next ? (
-          <li className="ah-rail__item">
-            <span aria-hidden="true" className="ah-rail__line ah-rail__line--next" />
-            <span className="ah-rail__slot">
-              <span className="sr-only">{words.rail.next}</span>
-            </span>
-          </li>
-        ) : null}
-      </ol>
-      {caption ? <p className="ah-label">{soFar}</p> : null}
-    </div>
+        );
+      })}
+      {you ? (
+        <li className="ah-spine__row" data-role="you">
+          <span className="ah-spine__node" aria-hidden="true">
+            <i className="ah-spine__dot" />
+          </span>
+          <div className="ah-spine__body">
+            <p className="ah-spine__you">{words.spine.you}</p>
+          </div>
+        </li>
+      ) : null}
+    </ol>
   );
 }
 

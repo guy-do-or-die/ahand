@@ -27,12 +27,10 @@ const EN = {
   chat: { you: "You", send: "Send" },
   rail: {
     count: (n: number) => (n === 1 ? "1 hand so far." : `${n} hands so far.`),
-    you: "You",
     someone: "someone",
     asker: "the asker",
     passer: "passed it on",
     helper: "helped",
-    next: "the next person?",
     askerOwn: "the asker's own address",
     askerOwnWhy: "This pass named the asker's own address: its share goes back to the asker, or the link went to the asker's key. The contract allows it.",
     dropped: "left out of this route",
@@ -231,12 +229,10 @@ const RU: Words = {
       const form = ruHands.select(n);
       return `Уже ${n} ${form === "one" ? "рука" : form === "few" ? "руки" : "рук"}.`;
     },
-    you: "Ты",
     someone: "кто-то",
     asker: "автор",
     passer: "передали дальше",
     helper: "помогли",
-    next: "следующий?",
     askerOwn: "адрес самого автора",
     askerOwnWhy: "Эта передача назвала адрес самого автора: её доля вернётся автору, или ссылка ушла на ключ автора. Контракт это разрешает.",
     dropped: "не вошёл в этот путь",

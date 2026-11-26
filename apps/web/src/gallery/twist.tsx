@@ -14,7 +14,7 @@ import { keccak256, stringToHex, zeroAddress, zeroHash, type Address, type Hex }
 import { privateKeyToAddress } from "viem/accounts";
 
 import { config } from "../config";
-import { ChainRail, QuietButton, ReceiptTable, useLang, type RailHand, type RailRoute } from "../ui";
+import { QuietButton, ReceiptTable, RouteProofs, useLang, type RailHand, type RailRoute } from "../ui";
 import { ASKER, BLOCK, CORE, DECIMALS, HELPER, HOLDER_A, HOLDER_B, TOKEN, dollars } from "./fixtures";
 import { TID } from "../testids";
 
@@ -189,13 +189,13 @@ export function TwistGallery() {
     <>
       <Section name="Flip">
         <Case id="twist-route" name="a route signed in this browser for a hand never raised: every check passes here, Core says no such hand">
-          {sample ? <ChainRail hands={sample.hands} route={sample.route} you={false} next={false} /> : null}
+          {sample ? <RouteProofs hands={sample.hands} route={sample.route} /> : null}
         </Case>
         <Case id="twist-broken" name="the second pass made by a wrong key: the check fails in Core's order, the rest is not reached">
-          {broken ? <ChainRail hands={broken.hands.slice(0, 3)} route={withoutGive(broken.route)} /> : null}
+          {broken ? <RouteProofs hands={broken.hands.slice(0, 3)} route={withoutGive(broken.route)} /> : null}
         </Case>
         <Case id="twist-plain" name="no route given: the rail does not turn">
-          <ChainRail hands={[{ role: "asker", address: ASKER }, { role: "passer", address: HOLDER_A }]} />
+          <RouteProofs hands={[{ role: "asker", address: ASKER }, { role: "passer", address: HOLDER_A }]} />
         </Case>
       </Section>
 
