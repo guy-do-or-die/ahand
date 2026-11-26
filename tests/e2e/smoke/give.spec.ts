@@ -195,8 +195,19 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
   const both = craft<{ envelopes: { kind: string; text?: string }[] }>(["deliver-listen", "--n", String(hand.n), "--count", "2", "--wait", "8000"]);
   expect(both.envelopes.some((e) => e.kind === "note" && e.text === back)).toBe(true);
 
-  // After a reload the tab's link is gone, but the answer and its thread are on /my.
+  // The answer stands on its history entry: away and Back finds it and its conversation, not the form.
+  await page.getByTestId("shell-header").getByRole("link").first().click();
+  await expect(page).not.toHaveURL(/\/give$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/give$/);
+  await expect(page.getByTestId("give-thread").locator('[data-from="you"]').filter({ hasText: back })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("give-words")).toHaveCount(0);
+
+  // After a reload the tab's link is gone: the entry leads to the answer's own page, and the
+  // answer and its thread are on /my.
   await page.reload();
+  await expect(page).toHaveURL(/\/my\/answers\/[0-9a-f-]{36}$/, { timeout: 20_000 });
+  await expect(page.getByTestId("my-answer-page")).toHaveAttribute("data-value", address);
   await page.goto("/my");
   const mine = page.locator(`[data-testid="my-answer-mine"][data-value="${address}"]`);
   await expect(page.getByTestId("my-answers-mine")).toBeVisible({ timeout: 20_000 });

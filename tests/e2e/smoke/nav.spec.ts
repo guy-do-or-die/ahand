@@ -192,6 +192,21 @@ test("logging in from the header brings the person sheet connected: the header c
   await expect(page.getByTestId("shell-log-in")).toBeVisible();
 });
 
+test("a row of the person sheet adds one history entry: one Back returns to where the sheet was opened", async ({ page }) => {
+  await page.goto("/raise");
+  await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
+  await pickDevAccount(page, 1);
+  await page.getByTestId("shell-person-open").click();
+  const before = await page.evaluate(() => history.length);
+  await page.getByTestId("shell-person-hands").click();
+  await expect(page).toHaveURL(/\/my$/);
+  // The link is followed once, though both the row's own handler and the page's link handler see the press.
+  expect(await page.evaluate(() => history.length)).toBe(before + 1);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/raise$/);
+  await expect(page.getByTestId("raise-what")).toBeVisible();
+});
+
 test("the line over the asker's words opens the asker as a person: the same sheet, with the address and nothing claimed beyond it", async ({ page }) => {
   await visit(page, fixtureOf(run, "unlisted").address);
   await page.getByTestId("kit-deal-raiser").click();

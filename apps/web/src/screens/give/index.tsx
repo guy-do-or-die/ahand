@@ -7,7 +7,7 @@ import { clientOf, useChainStatus, useHand, useNow } from "../../chain";
 import { config } from "../../config";
 import { t, useLang } from "../../i18n";
 import { takeCarriedDraft, useHoldsDraft, useHoldsLink } from "../../link-carry";
-import { navigate, placeNow } from "../../router";
+import { arrivedAt, navigate } from "../../router";
 import { cameBack, useKept } from "../../tab-kept";
 import { useOpened } from "../../store/memory";
 import { TID } from "../../testids";
@@ -87,7 +87,8 @@ export default function GiveScreen() {
   // Unless this entry held an answer already sent (the tab was reloaded): then to that answer's page.
   useEffect(() => {
     if (link) return;
-    const found = cameBack() ? placeNow().state?.to : undefined;
+    // Read from the entry as the page was loaded on it: the start of the app re-marks a "/" entry.
+    const found = cameBack() && arrivedAt().path === "/give" ? arrivedAt().state?.to : undefined;
     if (found) navigate(found, { replace: true });
     else navigate("/", { replace: true, state: { view: "hand" } });
   }, [link]);
