@@ -228,6 +228,30 @@ describe("my: the conversation under an answer is the device's", () => {
     }
   });
 
+  test("when the account leaves, the tab stops listening: a note sent afterwards is not stored until someone is back in", async () => {
+    db.configureDb({ name: `inbox-leave-${process.pid}` });
+    const who = await import("../../wallet/who");
+    const box = newInbox();
+    const helper = await answered(box, "I know a quiet flat");
+    const inbox = await listening(box.secret, NOV_1);
+    const thread = inbox.threadKey(key, helper.pub);
+    await note(box, helper, "While you are in.", Math.floor(NOV_1 / 1000));
+    await until(async () => (await db.heardIn(thread)).length === 1, 5_000, "the first note");
+    expect(inbox.readOf(key)).toBeDefined();
+
+    who.setWho("0x70997970C51812dc3A010C7d01b50e0d17dc79C8");
+    who.setWho(undefined);
+    expect(inbox.readOf(key)).toBeUndefined();
+    await note(box, helper, "After you left.", Math.floor(NOV_1 / 1000) + 5);
+    await Bun.sleep(500);
+    expect((await db.heardIn(thread)).map((record) => record.text)).toEqual(["While you are in."]);
+
+    // Back in: the same tab listens again and reads what it missed.
+    inbox.listenOn(key, box.secret, getHand);
+    await until(async () => (await db.heardIn(thread)).length === 2, 5_000, "the note sent meanwhile");
+    Date.now = realNow;
+  });
+
   test("the raiser's reply is an outbox entry with its wrap and no key, and reaches the helper as the Hand's inbox", async () => {
     db.configureDb({ name: `inbox-own-replies-${process.pid}` });
     const box = newInbox();

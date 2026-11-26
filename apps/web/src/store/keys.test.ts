@@ -6,7 +6,8 @@ import { privateKeyToAccount } from "viem/accounts";
 
 import type { TypedOutcome } from "../wallet/useTypedSigner";
 import { closeDb, configureDb } from "./db";
-import { repeatsOnDevice, unlock, unlockRefusedFor, unlockedFor, type KeysTyped } from "./keys";
+import { setWho } from "../wallet/who";
+import { forgetAccount, repeatsOnDevice, unlock, unlockRefusedFor, unlockedFor, type KeysTyped } from "./keys";
 
 // anvil's first public test key: never a real key.
 const raiser = privateKeyToAccount("0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80");
@@ -64,5 +65,24 @@ describe("the keys confirmation's verdict", () => {
     const again = await unlock(chain, core, raiser.address, async (typed: KeysTyped) => ({ ...answer(await raiser.signTypedData(typed)), kind: "key" }));
     expect(again.ok).toBe(true);
     expect(unlockRefusedFor(chain, core, raiser.address)).toBe(false);
+  });
+
+  test("when the account leaves, its master leaves this tab with it; another account's stays", async () => {
+    fresh();
+    const chain = 31339;
+    const other = privateKeyToAccount("0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d");
+    const signAs = (who: typeof raiser) => async (typed: KeysTyped) => ({ ...answer(await who.signTypedData(typed)), kind: "key" as const });
+    expect((await unlock(chain, core, raiser.address, signAs(raiser))).ok).toBe(true);
+    expect((await unlock(chain, core, other.address, signAs(other))).ok).toBe(true);
+    expect(unlockedFor(chain, core, raiser.address)?.master).toBeDefined();
+
+    // Logged in, then logged out: the frame's copy of who is in changes, and the keys go.
+    setWho(raiser.address);
+    setWho(undefined);
+    expect(unlockedFor(chain, core, raiser.address)).toBeUndefined();
+    expect(unlockedFor(chain, core, other.address)?.master).toBeDefined();
+
+    forgetAccount(other.address);
+    expect(unlockedFor(chain, core, other.address)).toBeUndefined();
   });
 });

@@ -20,6 +20,8 @@ export interface ReadBook {
   expect(inbox: string): void;
   /** Undefined for a key that was never expected. */
   marksOf(inbox: string): ReadMarks | undefined;
+  /** Stops keeping marks for an inbox key: a later read of it starts from nothing. */
+  forget(inbox: string): void;
 }
 
 const bare = (key: string) => key.replace(/^0x/i, "").toLowerCase();
@@ -84,6 +86,9 @@ export function readBook(Base: typeof WebSocket, onChange: () => void): ReadBook
     Socket: Watched,
     expect(inbox) {
       if (!marks.has(bare(inbox))) marks.set(bare(inbox), new Map());
+    },
+    forget(inbox) {
+      if (marks.delete(bare(inbox))) onChange();
     },
     marksOf(inbox) {
       const of = marks.get(bare(inbox));

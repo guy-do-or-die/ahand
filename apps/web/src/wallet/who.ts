@@ -10,10 +10,24 @@ import type { Address } from "viem";
 let who: Address | undefined;
 const listeners = new Set<() => void>();
 
+/** Called when the account that is in changes, with the one that left (if any) and the one that is in now. */
+const leavers = new Set<(left: Address | undefined, now: Address | undefined) => void>();
+
 export function setWho(address: Address | undefined): void {
   if (who === address) return;
+  const left = who;
   who = address;
   for (const listener of [...listeners]) listener();
+  for (const leaver of [...leavers]) leaver(left, address);
+}
+
+/**
+ * Tells `listener` whenever the account that is in changes: logged out, session found gone, or
+ * another account in its place. Whatever a tab holds for an account alone (its keys, its open
+ * inbox, its words in memory) is let go of there, so "Log out" leaves nothing of it behind.
+ */
+export function onWhoChange(listener: (left: Address | undefined, now: Address | undefined) => void): void {
+  leavers.add(listener);
 }
 
 export function useWho(): Address | undefined {

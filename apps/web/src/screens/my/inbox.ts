@@ -6,6 +6,7 @@ import { keccak256, stringToBytes, type Hex } from "viem";
 import { CLIENTS } from "../../chain";
 import { config } from "../../config";
 import { onWake } from "../../shell/wake";
+import { onWhoChange } from "../../wallet/who";
 import { deviceClock, forHand, get, put, putIfAbsent, remove, type InboxRecord } from "../../store/db";
 import { sendToInbox } from "../give/deliver";
 import { hear, keepHeard } from "../give/heard";
@@ -245,6 +246,26 @@ export function listenOn(hand: string, secret: Hex, getHand?: GetHand): void {
   listening.set(hand, { inbox, stop });
   emit();
 }
+
+/**
+ * Stops listening on every inbox this tab has open and forgets what it read of them. An inbox is
+ * read with its Hand's key, which belongs to the account that unlocked it: when that account
+ * leaves, the tab must not go on receiving and storing its answers.
+ */
+export function stopListening(): void {
+  if (listening.size === 0) return;
+  for (const { inbox, stop } of listening.values()) {
+    stop();
+    reads?.forget(inbox);
+  }
+  listening.clear();
+  unkept.clear();
+  emit();
+}
+
+onWhoChange((left) => {
+  if (left) stopListening();
+});
 
 /** The id of the conversation under one answer (store/db.ts `HeardRecord.thread`): the Hand and the helper's chat key. */
 export function threadKey(hand: string, peer: string): string {

@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { Address, Hex } from "viem";
 
 import type { TypedOutcome } from "../wallet/useTypedSigner";
+import { onWhoChange } from "../wallet/who";
 import { bookOf, setRepeats } from "./db";
 
 /**
@@ -71,6 +72,24 @@ export function useSessionVersion(): number {
     () => version,
   );
 }
+
+/**
+ * Lets go of everything this tab holds for an account: its master and the verdict of its last
+ * confirmation. Called when the account leaves (logged out, its session gone, another in its
+ * place): the master must not outlive the account's presence, or "Log out" would leave a tab
+ * that can still rebuild its links and open its replies until someone reloads it.
+ */
+export function forgetAccount(raiser: string): void {
+  const tail = `:${raiser.toLowerCase()}`;
+  let changed = false;
+  for (const key of [...unlocked.keys()]) if (key.endsWith(tail)) changed = unlocked.delete(key) || changed;
+  for (const key of [...refused]) if (key.endsWith(tail)) changed = refused.delete(key) || changed;
+  if (changed) emit();
+}
+
+onWhoChange((left) => {
+  if (left) forgetAccount(left);
+});
 
 /** What this device learned about the account's answers: undefined when it has not (or cannot read it). */
 export async function repeatsOnDevice(raiser: Address): Promise<boolean | undefined> {
