@@ -224,7 +224,8 @@ test("print: a short dark link prints as the tag; a link of ten passes is not of
   await shot(page, "print-tag-390-en");
   await page.emulateMedia({ media: "print" });
   await expect(tag).toBeVisible();
-  await expect(tag).toContainText("Found this? Scan it.");
+  // A reason to scan: what is asked, then what scanning does, with no frame and no emoji.
+  await expect(tag).toContainText("Scan to help or to pass it on");
   // In print only the sheet stands: the paste box, the header and the button are gone.
   await expect(page.getByTestId("print-go")).toBeHidden();
   await expect(page.getByTestId("shell-header")).toBeHidden();
@@ -273,7 +274,7 @@ test("in Russian at 390 px: /care and /print speak Russian and nothing runs past
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await shot(page, "care-390-ru");
   await printAddress(page, made.address);
-  await expect(page.getByTestId("print-tag")).toContainText("Нашёл? Отсканируй.", { timeout: 20_000 });
+  await expect(page.getByTestId("print-tag")).toContainText("Отсканируй, чтобы помочь или передать дальше", { timeout: 20_000 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await shot(page, "print-tag-390-ru");
   await context.close();

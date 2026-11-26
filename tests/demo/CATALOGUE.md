@@ -965,7 +965,7 @@ Runs on: stand, fork, site · covers: uc:lost-and-found, uc:zero-reward, uc:dark
 
 1. Nina raises a hand: “Found these keys? They are mine.”, 0 test dollars, dark
 2. Nina prints the link
-   - screen: `print.tag` shows, says print.tag.found
+   - screen: `print.tag` shows, says print.scan
    - screen: 0 × `print.tooDense`
 3. Fred scans the tag
    - screen: `hand.dealCard` shows, says kit.deal.noReward

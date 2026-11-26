@@ -240,7 +240,7 @@ export const lostAndFound = defineScenario({
   personas: { nina, fred: walletless("Fred", "helper") },
   steps: [
     { who: "nina", do: "raise", title: "Found these keys? They are mine.", reward: { custom: "0" }, visibility: "dark", as: "keys" },
-    { who: "nina", do: "print", link: "keys", expect: [{ see: "print.tag", says: "print.tag.found" }, { see: "print.tooDense", count: 0 }] },
+    { who: "nina", do: "print", link: "keys", expect: [{ see: "print.tag", says: "print.scan" }, { see: "print.tooDense", count: 0 }] },
     { who: "fred", do: "open", link: "keys", caption: "Fred scans the tag", expect: [{ see: "hand.dealCard", says: "kit.deal.noReward" }] },
     { who: "fred", do: "give", words: "Found them by the fountain; I left them at the café counter.", payee: "fresh-address" },
     { who: "nina", do: "thank", hand: "keys", expect: [{ tx: { events: ["Thanked", "Given"], payouts: [] } }] },

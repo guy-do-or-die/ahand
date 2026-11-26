@@ -48,27 +48,59 @@
   fill: var(--ah-raw-ink);
 }
 
-/* The tag: the code on the left, the words on the right. */
+/* The tag: the code on the left; beside it, as tall as the code, what is asked and the reward at
+   its top and what scanning does at its foot. The lockup closes the sheet, at its right. */
 .ah-print-tag {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 4mm;
-  height: 100%;
 }
 .ah-print-tag__words {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  justify-content: space-between;
   gap: 2mm;
   min-width: 0;
+  /* as tall as the code, not as the lockup that stands under it */
+  margin-bottom: 7mm;
 }
-.ah-print-tag__found {
+.ah-print-tag__ask {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5mm;
+}
+.ah-print-tag__title {
+  display: -webkit-box;
   margin: 0;
-  font-size: 15pt;
+  overflow: hidden;
+  font-size: 11pt;
   font-weight: 800;
-  line-height: 1.04;
+  line-height: 1.12;
   letter-spacing: -0.02em;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
 }
-.ah-print-tag__mark,
+.ah-print-tag__reward {
+  margin: 0;
+  font-size: 9.5pt;
+  font-weight: 800;
+}
+.ah-print-tag__scan {
+  margin: 0;
+  font-size: 7.5pt;
+  line-height: 1.3;
+}
+/* The code as aHand's own: the lockup stands under it, at its middle, with no line between or
+   around them. The code's drawing carries its own quiet zone, and the lockup stays outside it. */
+.ah-print-codeframe {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.5mm;
+}
 .ah-print-receipt__head {
   font-family: var(--font-meta);
   font-size: 6.5pt;
@@ -105,6 +137,9 @@
   font-size: 10pt;
   font-weight: 700;
   text-align: center;
+}
+.ah-print-card__code .ah-print-codeframe {
+  align-self: center;
 }
 
 /* The receipt: the table, then the code to the passport and the command. */

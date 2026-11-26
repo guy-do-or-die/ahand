@@ -8,7 +8,8 @@ import { t, useLang } from "../../i18n";
 import { usePlace } from "../../router";
 import { rememberText, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { CopyRow, DealCard, dealDescriptionOf, Disclose, ErrorBand, Qr, QuietButton, ReceiptTable, ActButton, day, qrOf, type QrCode } from "../../ui";
+import { CopyRow, DealCard, dealDescriptionOf, Disclose, ErrorBand, Qr, QuietButton, ReceiptTable, ActButton, day, money, qrOf, type QrCode } from "../../ui";
+import { Logo } from "../../ui/Logo";
 import { CODE_MM, DPI_FOR_THREE_DOTS, MIN_MODULE_MM, moduleMm, offered, type Format } from "./fit";
 import { closingOf, namesHand, paperDate } from "./head";
 import { NotPrintable, openHeldLink, passportAddress, peekHeld, printableOf, receiptOfSearch, type Printable } from "./link";
@@ -123,6 +124,7 @@ function Paste() {
 
 function Sheets({ ready }: { ready: Extract<Prepared, { status: "ready" }> }) {
   const { opened, printable, code } = ready;
+  const lang = useLang();
   const formats = offered(code.version === undefined ? undefined : code.side);
   const [format, setFormat] = useState<Format | undefined>(formats[0]);
   const chosen = format && formats.includes(format) ? format : formats[0];
@@ -162,10 +164,15 @@ function Sheets({ ready }: { ready: Extract<Prepared, { status: "ready" }> }) {
       {chosen === "tag" ? (
         <Sheet format="tag" testId={TID.print.tag} version={code.version!}>
           <div className="ah-print-tag">
-            <Code code={code} format="tag" />
+            <Framed code={code} format="tag" />
+            {/* A reason to scan: what is asked, in the asker's own words, and the reward. Then what
+                scanning does, and whose paper this is. */}
             <div className="ah-print-tag__words">
-              <p className="ah-print-tag__found">{t("print.tag.found")}</p>
-              <span className="ah-print-tag__mark">aHand · HAND {opened.hand.handId.toString()}</span>
+              <div className="ah-print-tag__ask">
+                <p className="ah-print-tag__title">{printable.description.status === "attached" && printable.description.title ? printable.description.title : t("print.noWords")}</p>
+                {view && decimals !== undefined && view.reward > 0n ? <p className="ah-print-tag__reward">{t("print.reward", { amount: money(view.reward, decimals, lang) })}</p> : null}
+              </div>
+              <p className="ah-print-tag__scan">{t("print.scan")}</p>
             </div>
           </div>
         </Sheet>
@@ -187,8 +194,8 @@ function Sheets({ ready }: { ready: Extract<Prepared, { status: "ready" }> }) {
               />
             ) : null}
             <div className="ah-print-card__code">
-              <Code code={code} format="card" />
-              <p className="ah-print-card__scan">{t("print.card.scan")}</p>
+              <Framed code={code} format="card" />
+              <p className="ah-print-card__scan">{t("print.scan")}</p>
             </div>
           </div>
         </Sheet>
@@ -229,6 +236,21 @@ function Code({ code, format, label }: { code: QrCode; format: Format | "receipt
       <rect width={code.side} height={code.side} className="ah-print-code__ground" />
       <path d={code.path} className="ah-print-code__ink" />
     </svg>
+  );
+}
+
+/**
+ * The code as aHand's own: the lockup stands under it, with no frame. It lies outside the code's
+ * quiet zone (the code's drawing carries its four quiet modules itself), so nothing here touches
+ * what a camera reads: the code keeps its size and its lowest error-correction level, which is
+ * what lets it fit the tag.
+ */
+function Framed({ code, format }: { code: QrCode; format: Format }) {
+  return (
+    <div className="ah-print-codeframe">
+      <Code code={code} format={format} />
+      <Logo size={format === "tag" ? 12 : 15} />
+    </div>
   );
 }
 
