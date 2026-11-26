@@ -41,7 +41,6 @@ function ports(send: Ports["send"], extra: Partial<Ports> = {}): Ports {
   return {
     raiser: RAISER,
     account: async () => RAISER,
-    confirmKeys: async () => true,
     // A signer whose two answers differ: the seed is made fresh and locked on the device.
     signKeys: (() => {
       let n = 0;

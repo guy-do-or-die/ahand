@@ -36,7 +36,7 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | uc:branching Leaked capability key, truncated route: branching | ✅ | [branching](#branching), [resigned-route](#resigned-route) |  |
 | uc:cross-language Cross-language SDK signing | ⚙️ Core/SDK |  |  |
 | uc:walletless-pass Walletless paid pass | ✅ | [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [hiring](#hiring) |  |
-| flow:raise Raise: compose, steps, keys card, share | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [zero-reward](#zero-reward), [entropy-signer](#entropy-signer) |  |
+| flow:raise Raise: compose, steps, share | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [zero-reward](#zero-reward), [entropy-signer](#entropy-signer) |  |
 | flow:my-hands My hands: unlock, answers, rebuild on another device | ✅ | [first-loop](#first-loop), [life](#life), [branching](#branching), [rebuild-other-device](#rebuild-other-device) | answers-on-a-new-device |
 | flow:care Care: add to the reward, extend | ✅ | [care-fund-extend](#care-fund-extend) |  |
 | flow:thank Thank: verdict, re-signed route, predicted receipt | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [relay-down](#relay-down), [zero-reward](#zero-reward), [resigned-route](#resigned-route), [not-set-up-helper](#not-set-up-helper) |  |

@@ -34,7 +34,6 @@ try {
           await page.getByTestId("raise-swipe").click();
           const who = scheme === "dark" ? 5 : 2;
           await page.getByTestId(`dev-account-${who}`).click();
-          await page.getByTestId("raise-keys-confirm").click();
           await page.getByTestId("raise-up").waitFor({ timeout: 30_000 });
           await page.getByTestId("raise-qr").click();
         }

@@ -126,7 +126,6 @@ function portsOf(double: Double, opts: { repeats: boolean; signal?: AbortSignal;
   return {
     raiser: double.address,
     account: async () => double.address,
-    confirmKeys: async () => true,
     // An account that repeats signs with its key (keys are made only from a key's signature that
     // recovers to the raiser); one that differs answers differently each time.
     signKeys: async (typed) =>
@@ -304,7 +303,7 @@ describe("words that do not fit", () => {
     const double = batchingWallet(ANVIL_KEYS[1]!);
     const ports: Ports = {
       ...portsOf(double, { repeats: true }),
-      confirmKeys: () => Promise.reject(new Error("the keys card must not open")),
+      signKeys: () => Promise.reject(new Error("the account must not be asked for the keys")),
       send: () => Promise.reject(new Error("nothing may be sent")),
     };
     expect(await raise(draft("т".repeat(161)), ctx, ports)).toEqual({

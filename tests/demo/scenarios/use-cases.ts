@@ -40,7 +40,7 @@ export const USE_CASES: UseCase[] = [
   { id: "uc:branching", name: "Leaked capability key, truncated route: branching", reach: "browser" },
   { id: "uc:cross-language", name: "Cross-language SDK signing", reach: "core" },
   { id: "uc:walletless-pass", name: "Walletless paid pass", reach: "browser" },
-  { id: "flow:raise", name: "Raise: compose, steps, keys card, share", reach: "browser" },
+  { id: "flow:raise", name: "Raise: compose, steps, share", reach: "browser" },
   { id: "flow:my-hands", name: "My hands: unlock, answers, rebuild on another device", reach: "browser" },
   { id: "flow:care", name: "Care: add to the reward, extend", reach: "browser" },
   { id: "flow:thank", name: "Thank: verdict, re-signed route, predicted receipt", reach: "browser" },

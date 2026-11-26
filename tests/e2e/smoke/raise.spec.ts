@@ -289,40 +289,6 @@ test("the compose state: one level-one heading bound to its field, the asker in 
   await page.getByTestId("raise-what").fill("A quiet room in Tbilisi for a week");
   await page.getByTestId("raise-details").fill("June 3 to 10.");
   await expect(page.getByTestId("raise-swipe")).toBeEnabled();
-
-  // The keys card: its toggle is a short sentence that fits the phone; the exact message is inside, wrapped.
-  await page.getByTestId("raise-swipe").click();
-  await page.getByTestId("dev-account-2").click();
-  const card = page.getByTestId("raise-keys-card");
-  await expect(card).toBeVisible();
-  // The exact message is proof: the calm view leaves it to the wallet's own screen, the lens shows it.
-  const toggle = card.getByRole("button", { name: "What exactly you are confirming" });
-  await expect(toggle).toHaveCount(0);
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press("?");
-  await expect(page.locator("html")).toHaveAttribute("data-lens", "on");
-  const width = page.viewportSize()!.width;
-  const box = (await toggle.boundingBox())!;
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(width);
-  await toggle.click();
-  const message = page.getByTestId("raise-keys-what");
-  await expect(message).toContainText("Keys(string purpose, address raiser)");
-  const inside = (await message.boundingBox())!;
-  expect(inside.x + inside.width).toBeLessThanOrEqual(width);
-  await shot(page, "smoke-keys-card");
-
-  // The one action is the same button as everywhere, as wide as the sheet; saying no is the sheet's own close.
-  const confirm = (await page.getByTestId("raise-keys-confirm").boundingBox())!;
-  const within = (await card.boundingBox())!;
-  expect(Math.abs(confirm.width - within.width)).toBeLessThan(2);
-  await expect(card.getByRole("button", { name: "Not now" })).toHaveCount(0);
-  // Closed: nothing was asked of the account, nothing is kept.
-  const count = await handsCount(chain, stand.core);
-  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
-  await expect(page.getByTestId("raise-error")).toHaveAttribute("data-value", "common.error.refused");
-  expect(await keptHands(page)).toEqual([]);
-  expect(await handsCount(chain, stand.core)).toBe(count);
   await context.close();
 });
 

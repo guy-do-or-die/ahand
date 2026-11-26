@@ -91,8 +91,6 @@ export const TID = {
     looks: "raise-looks", // the box that holds the preview's look; a swipe to the side switches it
     swipe: "raise-swipe",
     steps: "raise-steps",
-    keysCard: "raise-keys-card",
-    keysConfirm: "raise-keys-confirm",
     txRail: "raise-tx-rail",
     up: "raise-up",
     pending: "raise-pending",
@@ -109,7 +107,6 @@ export const TID = {
     titleCount: "raise-title-count", // data-value: characters; data-over
     detailsCount: "raise-details-count", // data-value: characters; data-over
     tooLong: "raise-too-long", // data-value: what is over its cap
-    keysWhat: "raise-keys-what",
     pendingConnect: "raise-pending-connect",
     stopWaiting: "raise-stop-waiting",
     unknown: "raise-unknown",

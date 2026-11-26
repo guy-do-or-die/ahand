@@ -44,11 +44,10 @@ try {
       await page.getByTestId("raise-what").fill(lang === "ru" ? "Кто одолжит лестницу в Батуми на выходные?" : "Who can lend a ladder in Batumi this weekend?");
       await page.locator('[data-testid="raise-reward-chip"][data-value="50"]').click();
       await page.getByTestId("raise-swipe").click();
-      await page.getByTestId(`dev-account-${who}`).click();
       // No block comes until resumed: the raise waits in the pool after it is sent.
       await pauseBlocks(chain);
       try {
-        await page.getByTestId("raise-keys-confirm").click();
+        await page.getByTestId(`dev-account-${who}`).click();
         await page.locator('[data-testid="raise-tx-rail"][data-value="sent"]').waitFor({ timeout: 30_000 });
         await page.waitForTimeout(400);
         const width = await page.evaluate(() => document.documentElement.scrollWidth);

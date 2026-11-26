@@ -77,25 +77,22 @@ async function connected(actor: Actor): Promise<void> {
 }
 
 /**
- * Answers the connect sheet and the raise's keys card as often as they come. It waits for this
- * persona's own entry in the sheet, not for the sheet: a sheet that flashes while closing after a
- * pick would otherwise be answered again while the keys card is already up.
+ * Answers the connect sheet as often as it comes, and returns once the raise has moved past
+ * connecting (its steps stand at a later one, or the hand is up). It waits for this persona's own
+ * entry in the sheet, not for the sheet: a sheet that flashes while closing after a pick would
+ * otherwise be answered again.
  */
 async function answerPrompts(ctx: Ctx, actor: Actor): Promise<void> {
   const { page, persona } = actor;
   const entry = walletOf(persona.wallet).entry(page, persona.wallet as never);
-  const keys = page.getByTestId(TID.raise.keysConfirm);
+  const on = page.locator(`[data-testid="${TID.raise.steps}"]:not([data-step="connect"]), [data-testid="${TID.raise.up}"]`).first();
   for (let round = 0; round < 3; round++) {
     const which = await Promise.race([
       entry.waitFor({ timeout: 15_000 }).then(() => "connect" as const),
-      keys.waitFor({ timeout: 15_000 }).then(() => "keys" as const),
+      on.waitFor({ timeout: 15_000 }).then(() => "on" as const),
     ]).catch(() => undefined);
-    // The keys card wins when both show: the sheet may still be closing after the pick.
-    if (which === "keys" || (await keys.isVisible())) {
-      await ctx.director.beat(500);
-      return press(ctx, keys);
-    }
-    if (which !== "connect") return;
+    // Moving on wins when both show: the sheet may still be closing after the pick.
+    if (which !== "connect" || (await on.isVisible())) return;
     await ctx.director.beat(500);
     const kind = walletOf(persona.wallet);
     if (kind.answer) {

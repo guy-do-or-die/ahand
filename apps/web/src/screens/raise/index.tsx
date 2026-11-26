@@ -1,4 +1,4 @@
-import { approveCall, KEYS_PURPOSE, raiseCall, readLimits, type Call } from "@ahand/sdk";
+import { approveCall, raiseCall, readLimits, type Call } from "@ahand/sdk";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { erc20Abi, keccak256, stringToBytes, type Address } from "viem";
@@ -9,7 +9,7 @@ import { t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
-import { ChipRow, CostLine, DealCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, Sheet, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe } from "../../ui";
+import { ChipRow, CostLine, DealCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe } from "../../ui";
 import { DayPick } from "../../ui/DayPick";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, connectedWallet, useSend, useTypedSigner, useWallet } from "../../wallet";
@@ -153,7 +153,6 @@ export default function RaiseScreen() {
 
   const [phase, setPhase] = useState<Phase>({ kind: "looking" });
   const [problem, setProblem] = useState<Problem | undefined>();
-  const [keysAsk, setKeysAsk] = useState<{ twice: boolean; answer: (yes: boolean) => void } | undefined>();
   const [connectAsk, setConnectAsk] = useState<{ answer: (address: Address | undefined) => void } | undefined>();
   const [showing, setShowing] = useState(false);
   /** The raise itself has left (its hash is on the device): the TxRail shows from "Sent" on. */
@@ -289,7 +288,6 @@ export default function RaiseScreen() {
   };
 
   /* ── the ports flow.ts asks through ── */
-  const confirmKeys = (twice: boolean) => new Promise<boolean>((answer) => setKeysAsk({ twice, answer }));
   const ensureWallet = async (): Promise<Address | undefined> => {
     if (wallet.status === "connected" && wallet.address) return wallet.address;
     setPhase({ kind: "working", step: "connect", of: 1 });
@@ -328,7 +326,6 @@ export default function RaiseScreen() {
       const outcome = await raise(draft, { ...ctx, maxExpiryPeriod: facts.cap }, {
         raiser,
         account: async () => (await connectedWallet())?.account.address,
-        confirmKeys,
         signKeys: (typed) => signer.sign(typed),
         send: (calls, options) => tx.send(calls, options),
         onStep: (step, of) => setPhase({ kind: "working", step, of }),
@@ -350,7 +347,7 @@ export default function RaiseScreen() {
       return;
     }
     setPhase({ kind: "up", up });
-    const outcome = await rebuild(up, ctx, { raiser, confirmKeys, signKeys: (typed) => signer.sign(typed), onStep: () => undefined });
+    const outcome = await rebuild(up, ctx, { raiser, signKeys: (typed) => signer.sign(typed), onStep: () => undefined });
     setShowing(false);
     if (outcome.ok) setPhase({ kind: "up", up: outcome.up });
     else setProblem(outcome.problem);
@@ -383,7 +380,6 @@ export default function RaiseScreen() {
           }}
         />
         {problem ? <Band problem={problem} sentence={sentence(problem)} /> : null}
-        {keysAsk ? <KeysCard ask={keysAsk} onDone={() => setKeysAsk(undefined)} raiser={wallet.address} /> : null}
         {connectAsk ? <Connect ask={connectAsk} onDone={() => setConnectAsk(undefined)} /> : null}
       </Frame>
     );
@@ -757,7 +753,6 @@ export default function RaiseScreen() {
           {addressOver && tooLong ? <TooLong sentence={sentence(tooLong)} what="address" /> : null}
         </Section>
       </Sectioned>
-      {keysAsk ? <KeysCard ask={keysAsk} onDone={() => setKeysAsk(undefined)} raiser={wallet.address} /> : null}
       {connectAsk ? <Connect ask={connectAsk} onDone={() => setConnectAsk(undefined)} /> : null}
     </SectionedScreen>
   );
@@ -843,46 +838,6 @@ function Steps({ phase, needsConnect, amount }: { phase: Extract<Phase, { kind: 
         </li>
       ))}
     </ol>
-  );
-}
-
-function KeysCard({ ask, onDone, raiser }: { ask: { twice: boolean; answer: (yes: boolean) => void }; onDone: () => void; raiser: Address | undefined }) {
-  const answer = (yes: boolean) => {
-    onDone();
-    ask.answer(yes);
-  };
-  return (
-    <Sheet label={t("raise.keys.title")} onClose={() => answer(false)}>
-      <div className="flex flex-col gap-4" data-testid={TID.raise.keysCard} data-twice={ask.twice}>
-        <p className="m-0 text-[length:var(--fs-body-lg)] leading-[1.5]">{t("raise.keys.body")}</p>
-        {/* The warning stays in both views, in one line: it is what keeps the confirmation from
-            being phished. What another site could do with it is the lens's. */}
-        <p className="ah-label m-0">
-          {t("raise.keys.warn")}
-          <Proof> {t("raise.keys.warn.lens")}</Proof>
-        </p>
-        {ask.twice ? (
-          <p className="ah-label m-0">
-            {t("raise.keys.twice")}
-            <Proof> {t("raise.keys.twice.lens")}</Proof>
-          </p>
-        ) : null}
-        <Disclose label={t("raise.keys.what")}>
-          <span className="ah-meta ah-meta--exact" data-testid={TID.raise.keysWhat}>
-            {t("raise.keys.lens.message")}
-          </span>
-          <span className="ah-meta ah-meta--exact normal-case">purpose: {KEYS_PURPOSE}</span>
-          {raiser ? <span className="ah-meta ah-meta--exact break-all">raiser: {raiser}</span> : null}
-          <span className="ah-meta ah-meta--exact">chainId: {config.chain.id} · verifyingContract: {CORE}</span>
-        </Disclose>
-        {/* The same action button as everywhere, as wide as the sheet. The press agrees and raises
-            nothing yet, so the hand is a still thumbs-up, not the raise's own gesture. Saying no is
-            the sheet's own close. */}
-        <SwipeButton gesture="raise" emoji="👍" still variant="amber" className="w-full" data-testid={TID.raise.keysConfirm} onClick={() => answer(true)}>
-          {t("raise.keys.confirm")}
-        </SwipeButton>
-      </div>
-    </Sheet>
   );
 }
 

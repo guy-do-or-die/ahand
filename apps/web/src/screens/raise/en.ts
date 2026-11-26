@@ -84,17 +84,6 @@ const en = {
   "raise.steps.raise": "Raise",
   "raise.steps.tried": "Before anything is sent, we check that it will go through.",
 
-  // The keys card
-  "raise.keys.title": "Your link",
-  "raise.keys.body": "Confirm once, so this device can bring your link and the answers back to you. It can't move money.",
-  "raise.keys.warn": "Confirm it only on this site.",
-  "raise.keys.warn.lens": "Another site that got the same confirmation could rebuild your links and read replies to you. It could not take the reward.",
-  "raise.keys.twice": "The first time it asks twice.",
-  "raise.keys.twice.lens": "It asks twice to check that your account answers the same way both times.",
-  "raise.keys.confirm": "Confirm",
-  "raise.keys.what": "What exactly you are confirming",
-  "raise.keys.lens.message": "Keys(string purpose, address raiser) · domain aHand keys / 1 · as your account shows it",
-
   // 8. States
   "raise.up": "Your hand is up",
   "raise.pending": "Your last raise is still on its way",

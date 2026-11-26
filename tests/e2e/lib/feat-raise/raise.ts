@@ -1,6 +1,6 @@
 /**
  * Helpers of the raise smoke (tests/e2e/smoke/raise.spec.ts): fill the compose surface, swipe and
- * answer the connect sheet and the keys card, read the device's IndexedDB as plain text, and run
+ * answer the connect sheet, read the device's IndexedDB as plain text, and run
  * the craft tool for opening an address and listing a link's secret forms.
  */
 import { resolve } from "node:path";
@@ -45,8 +45,7 @@ export async function compose(page: Page, c: Compose): Promise<void> {
 }
 
 /**
- * Presses the swipe, connects `account` if the connect sheet opens, and confirms the keys card as
- * often as it comes (twice-asking is one card; a later raise in the same tab asks none).
+ * Presses the swipe and connects `account` if the connect sheet opens.
  */
 export async function swipe(page: Page, account: number): Promise<void> {
   await expect(page.getByTestId("raise-swipe")).toBeEnabled({ timeout: 15_000 });
@@ -54,22 +53,23 @@ export async function swipe(page: Page, account: number): Promise<void> {
   await answerPrompts(page, account);
 }
 
-/** Answers the connect sheet and the keys card if they come, until neither is shown. */
+/**
+ * Answers the connect sheet if it comes, and returns once the raise has moved past connecting
+ * (its steps stand at a later one, or the hand is up). The screen asks nothing else of its own.
+ */
 export async function answerPrompts(page: Page, account: number): Promise<void> {
   const entry = page.getByTestId(`dev-account-${account}`);
-  const keys = page.getByTestId("raise-keys-confirm");
+  const on = page.locator('[data-testid="raise-steps"]:not([data-step="connect"]), [data-testid="raise-up"]').first();
   for (let round = 0; round < 3; round++) {
     const which = await Promise.race([
       entry.waitFor({ timeout: 15_000 }).then(() => "connect" as const),
-      keys.waitFor({ timeout: 15_000 }).then(() => "keys" as const),
+      on.waitFor({ timeout: 15_000 }).then(() => "on" as const),
     ]).catch(() => undefined);
-    // The keys card wins when both show: the connect sheet may still be closing after the pick.
-    if (which === "keys" || (await keys.isVisible())) return keys.click();
-    // The entry was just seen in the open sheet: press it there. Reopening the sheet through
-    // pickDevAccount raced the sheet's own closing (review round 1 gate: an entry seen while the
-    // sheet closed sent the helper looking for "Connect a wallet" behind the keys card).
-    if (which === "connect") await entry.click({ timeout: 10_000 }).catch(() => undefined);
-    else return;
+    // Moving on wins when both show: the connect sheet may still be closing after the pick.
+    if (which !== "connect" || (await on.isVisible())) return;
+    // The entry was just seen in the open sheet: press it there. A press missed while the sheet
+    // closes is retried by the next round.
+    await entry.click({ timeout: 10_000 }).catch(() => undefined);
   }
 }
 
@@ -113,13 +113,12 @@ export function craft<T = Record<string, unknown>>(...args: string[]): T {
 
 /**
  * Presses the swipe and answers with a wallet the browser announced (EIP-6963), by its name in
- * the connect sheet; then confirms the keys card. With `connected`, the wallet is connected already.
+ * the connect sheet. With `connected`, the wallet is connected already.
  */
 export async function swipeWith(page: Page, walletName: string, opts: { connected?: boolean } = {}): Promise<void> {
   await expect(page.getByTestId("raise-swipe")).toBeEnabled({ timeout: 15_000 });
   await page.getByTestId("raise-swipe").click();
   if (!opts.connected) await page.getByTestId("kit-connect-option").filter({ hasText: walletName }).click();
-  await page.getByTestId("raise-keys-confirm").click();
 }
 
 /** The `hands` records the device keeps, as plain objects. */

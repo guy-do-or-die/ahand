@@ -31,7 +31,7 @@ export type RaiseRecord = HandRecord;
  * Found: it lands and its link is shown. Not found once the nonce moved on:
  * the record is marked dropped, the locked copy goes, and the form is free again.
  *
- * No React here: the screen passes its ports (the keys card, the wallet's answers, the sender).
+ * No React here: the screen passes its ports (the wallet's answers, the sender).
  */
 
 export interface Draft {
@@ -61,8 +61,6 @@ export interface Ports {
   raiser: Address;
   /** The account the wallet has connected now: a change stops the raise before the next send. */
   account(): Promise<Address | undefined>;
-  /** Shows the keys card and waits: true when the person confirms it, false when they step back. */
-  confirmKeys(twice: boolean): Promise<boolean>;
   /** The keys message, through the wallet's typed-data confirmation. */
   signKeys(typedData: KeysTyped): Promise<TypedOutcome>;
   send(
@@ -131,16 +129,16 @@ function typedProblem(outcome: Extract<TypedOutcome | UnlockOutcome, { ok: false
 /**
  * The keys confirmation, through `store/keys.ts` (the one module /my uses too). Already given in
  * this tab: its master, without asking. An account this device knows answers differently each
- * time: no master and no question, its seeds are made fresh. Otherwise the screen says what is
- * asked (`confirmKeys`, twice the first time), then the account is asked.
+ * time: no master and no question, its seeds are made fresh. Otherwise the account is asked,
+ * twice the first time on this device. The screen asks nothing of its own before that: the press
+ * that raises is the person's yes, and an account with a window of its own shows the message there.
  */
-async function keysOf(ctx: RaiseContext, ports: Pick<Ports, "raiser" | "confirmKeys" | "signKeys" | "onStep">): Promise<KeysVerdict> {
+async function keysOf(ctx: RaiseContext, ports: Pick<Ports, "raiser" | "signKeys" | "onStep">): Promise<KeysVerdict> {
   const { raiser } = ports;
   const known = unlockedFor(ctx.chainId, ctx.core, raiser);
   if (known) return { ok: true, ...(known.master ? { master: known.master } : {}) };
   const repeats = await repeatsOnDevice(raiser);
   if (repeats === false) return { ok: true };
-  if (!(await ports.confirmKeys(repeats === undefined))) return { ok: false, problem: { id: "common.error.refused" } };
   ports.onStep("keys", 0);
   const outcome = await unlock(ctx.chainId, ctx.core, raiser, ports.signKeys);
   if (!outcome.ok) return { ok: false, problem: typedProblem(outcome) };
@@ -596,7 +594,7 @@ async function fromLockedCopy(record: RaiseRecord, raised: Raised, ctx: RaiseCon
 }
 
 /** For an account that repeats: the link of a raised Hand, rebuilt after one keys confirmation. */
-export async function rebuild(up: Up, ctx: RaiseContext, ports: Pick<Ports, "raiser" | "confirmKeys" | "signKeys" | "onStep">): Promise<Outcome> {
+export async function rebuild(up: Up, ctx: RaiseContext, ports: Pick<Ports, "raiser" | "signKeys" | "onStep">): Promise<Outcome> {
   const keys = await keysOf(ctx, ports);
   if (!keys.ok) return keys;
   if (!keys.master) return { ok: false, problem: { id: "raise.error.copyLost" } };
