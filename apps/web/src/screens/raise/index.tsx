@@ -562,13 +562,14 @@ export default function RaiseScreen() {
           { id: "raise-preview", label: t("raise.nav.preview"), beside: true },
         ]}
         side={side}
+        locked={working}
       >
         {/* 1. What are you looking for? */}
         {/* The question is this section's heading, set as every section's is: the loud thing here is
             what the asker types. The raised hand stands on the action, not here a second time. */}
         <Section id="raise-ask" heading="h1" label={<label htmlFor="raise-what">{t("raise.what")}</label>}>
           {/* The title and the details under it are typed as one thing (parts.tsx, Poster). */}
-          <Poster title={poster} details={details} onTitle={setPoster} onDetails={setDetails} disabled={working} titleMax={POSTER_STOP} detailsMax={MAX_DETAILS} titleOver={titleOver} detailsOver={detailsOver} />
+          <Poster title={poster} details={details} onTitle={setPoster} onDetails={setDetails} titleMax={POSTER_STOP} detailsMax={MAX_DETAILS} titleOver={titleOver} detailsOver={detailsOver} />
           <p className="ah-label m-0 flex flex-wrap justify-between gap-x-4 gap-y-1">
             <span id="raise-what-hint">{t("raise.what.hint")}</span>
             {/* The calm view counts only near the limit; the lens always counts. */}

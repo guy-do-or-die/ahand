@@ -389,6 +389,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
           { id: "give-hand", label: t("give.nav.hand"), beside: true },
         ]}
         side={side}
+        locked={busy}
       >
         {/* 1. The answer. Its heading is the screen's: a screen in sections has no title above them. */}
         <Section id="give-answer" heading="h1" label={<label htmlFor="give-words">{t("give.words.title")}</label>}>
@@ -416,7 +417,6 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               placeholder={t("give.words.placeholder")}
               aria-describedby="give-words-hint give-words-count"
               onChange={(event) => setText(event.target.value)}
-              disabled={busy}
             />
           </Compose>
           <p className="ah-label m-0 flex flex-wrap justify-between gap-x-4 gap-y-1">

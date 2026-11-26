@@ -248,6 +248,7 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
           { id: "pass-hand", label: t("pass.nav.hand"), beside: true },
         ]}
         side={side}
+        locked={making}
       >
         {/* 1. The share. Its heading is the screen's: a screen in sections has no title above them. */}
         <Section id="pass-share" heading="h1" label={funded ? <label htmlFor="pass-keep">{t("pass.share.title")}</label> : t("pass.share.title")}>
@@ -261,7 +262,7 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
                 max={max}
                 step={KEEP_STEP}
                 value={keep}
-                disabled={max === 0 || making}
+                disabled={max === 0}
                 style={{ "--slider-fill": fill } as CSSProperties}
                 aria-valuetext={percent(keep, lang)}
                 aria-describedby="pass-share-max"

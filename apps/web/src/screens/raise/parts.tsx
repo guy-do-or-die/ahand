@@ -104,7 +104,6 @@ export function Poster({
   details,
   onTitle,
   onDetails,
-  disabled,
   titleMax,
   detailsMax,
   titleOver,
@@ -114,7 +113,6 @@ export function Poster({
   details: string;
   onTitle: (title: string) => void;
   onDetails: (details: string) => void;
-  disabled: boolean;
   /** The title field's hard stop, well past the cap: only a runaway paste is kept out. The cap itself is said in words. */
   titleMax: number;
   detailsMax: number;
@@ -166,7 +164,6 @@ export function Poster({
           id="raise-what"
           data-testid={TID.raise.what}
           value={title}
-          disabled={disabled}
           maxLength={titleMax}
           placeholder={t(titleKey(EXAMPLES[at]!))}
           data-example={EXAMPLES[at]!.id}
@@ -202,7 +199,6 @@ export function Poster({
           id="raise-details"
           data-testid={TID.raise.details}
           value={details}
-          disabled={disabled}
           maxLength={detailsMax}
           placeholder={t("raise.details.placeholder")}
           aria-label={t("raise.details.label")}

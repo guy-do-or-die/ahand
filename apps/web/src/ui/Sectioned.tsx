@@ -10,8 +10,8 @@ const HELD_FOR = 56;
 /** How long a move asked of the strip may take: the section asked for stays in front meanwhile. */
 const MOVE_MS = 900;
 
-/** What the frame tells its sections: which one is in front, and which one is the last. */
-const Front = createContext<{ front: string | undefined; last: string | undefined }>({ front: undefined, last: undefined });
+/** What the frame tells its sections: which one is in front, which one is the last, and whether the form is locked. */
+const Front = createContext<{ front: string | undefined; last: string | undefined; locked: boolean }>({ front: undefined, last: undefined, locked: false });
 
 /**
  * The frame of a screen that asks for more than one thing (design/sections.css). It has four
@@ -34,10 +34,36 @@ const Front = createContext<{ front: string | undefined; last: string | undefine
  * not brought to rest at all, because a keyboard moves the page and the two would fight. The
  * last section is as tall as the window's room, so it can come up under the strip like the rest.
  *
+ * `locked`: the screen is carrying its action out (asking the account, sending, waiting for the
+ * network). What was pressed is what goes, so nothing in the sections can be changed meanwhile:
+ * they stand in one disabled `fieldset`, which every browser honours for every control inside,
+ * the field being typed in is left (a phone's keyboard goes with it), and all of them stand in
+ * shade. The strip, the side (a `Section` set `beside` too) and the action stay as they are.
+ *
  * `sections` lists every `Section` that has an `id`, in the order they stand on the screen.
  */
-export function Sectioned({ label, testId, sections, side, children }: { label: string; testId?: string; sections: StripSection[]; side?: ReactNode; children: ReactNode }) {
+export function Sectioned({
+  label,
+  testId,
+  sections,
+  side,
+  locked = false,
+  children,
+}: {
+  label: string;
+  testId?: string;
+  sections: StripSection[];
+  side?: ReactNode;
+  locked?: boolean;
+  children: ReactNode;
+}) {
   const frame = useRef<HTMLDivElement>(null);
+  const form = useRef<HTMLFieldSetElement>(null);
+  // A field that is disabled under the caret keeps the focus in some browsers: leave it by hand.
+  useEffect(() => {
+    const active = document.activeElement;
+    if (locked && active instanceof HTMLElement && form.current?.contains(active)) active.blur();
+  }, [locked]);
   const [front, setFront] = useState(sections[0]?.id);
   const [last, setLast] = useState<string>();
   // The section in front as the scroll last left it: the next reading starts from it.
@@ -173,12 +199,14 @@ export function Sectioned({ label, testId, sections, side, children }: { label: 
 
   const ids = useMemo(() => sections.map((section) => section.id), [sections]);
   const shown = front && ids.includes(front) ? front : ids[0];
-  const told = useMemo(() => ({ front: shown, last }), [shown, last]);
+  const told = useMemo(() => ({ front: shown, last, locked }), [shown, last, locked]);
   return (
     <Front.Provider value={told}>
       <div ref={frame} className="ah-sided">
         <SectionStrip label={label} sections={sections} current={front} onMove={move} {...(testId ? { testId } : {})} />
-        <div className="ah-sections">{children}</div>
+        <fieldset ref={form} className="ah-lock" disabled={locked}>
+          <div className="ah-sections">{children}</div>
+        </fieldset>
         {side ? <div className="ah-sided__side">{side}</div> : null}
       </div>
     </Front.Provider>
@@ -232,13 +260,13 @@ export function Section({
 }) {
   const box = useRef<HTMLElement>(null);
   useClipped(box, beside);
-  const { front, last } = useContext(Front);
+  const { front, last, locked } = useContext(Front);
   return (
     <section
       ref={box}
       id={id}
       tabIndex={id ? -1 : undefined}
-      data-front={id && front !== undefined ? (front === id ? "true" : "false") : undefined}
+      data-front={id && front !== undefined ? (front === id && !(locked && !beside) ? "true" : "false") : undefined}
       data-last={id && last === id ? "" : undefined}
       className={clsx("flex flex-col gap-3", id && "ah-section", className)}
     >

@@ -113,6 +113,16 @@
   flex-direction: column;
   gap: 72px;
 }
+/* The sections stand in one fieldset, so the frame can lock every control in them at once
+   (ui/Sectioned.tsx `locked`). It is a plain box: none of a fieldset's own border, padding or
+   least width. */
+.ah-lock {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 /* The shade is a layer of the page's own colour over the section, not a paler ink: every letter
    keeps its own colour under it, it takes no taps, so what is in shade works at the first touch,
    and it comes and goes without moving anything. */

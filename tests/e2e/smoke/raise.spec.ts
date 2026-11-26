@@ -175,6 +175,13 @@ async function pausedRaise(page: Page, index: number): Promise<bigint> {
   await answerPrompts(page, index);
   // The raise is in the pool and its hash is on the device before the reload.
   await expect.poll(async () => JSON.parse(await dumpDb(page)).hands.some((h: { status?: string }) => h.status === "sent"), { timeout: 20_000 }).toBe(true);
+  // While the raise is on its way nothing in the form can be changed: what was pressed is what
+  // goes. Every control in the sections is off, none of them is in the light, and the side stays.
+  await expect(page.getByTestId("raise-what")).toBeDisabled();
+  await expect(page.getByTestId("raise-details")).toBeDisabled();
+  await expect(page.getByTestId("raise-reward-chip").first()).toBeDisabled();
+  await expect(page.locator('.ah-sections .ah-section[data-front="true"]')).toHaveCount(0);
+  await expect(page.locator("#raise-preview").getByRole("radio", { name: "On the page" })).toBeEnabled();
   await page.reload();
   await expect(page.getByTestId("raise-pending")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("raise-pending")).toContainText("Your last raise is still on its way");
