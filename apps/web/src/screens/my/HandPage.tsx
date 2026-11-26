@@ -155,7 +155,10 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
           testId={TID.my.keepOpen}
           {...(care !== undefined ? { value: <span data-testid={TID.my.careBand}>{care === 0 ? t("my.left.underDay") : t("my.left.days", { n: care })}</span> } : {})}
         />
-        <Row href="/thank" label={t("my.paste")} testId={TID.my.pasteAnswer} />
+        {/* An answer handed over as a link is the way round a failed delivery; opening that link works by itself, so the row is the lens's. */}
+        <Proof>
+          <Row href="/thank" label={t("my.paste")} testId={TID.my.pasteAnswer} />
+        </Proof>
       </Rows>
 
       {lens && record ? (

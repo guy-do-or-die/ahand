@@ -337,7 +337,7 @@
 /* 🙏 bows twice beside the helper's chip, then rests. */
 .ah-sweep__bow {
   display: inline-block;
-  margin-left: 6px;
+  margin-right: 6px;
   font-family: var(--emoji);
   font-size: 18px;
   line-height: 1;

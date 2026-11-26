@@ -185,7 +185,8 @@ test("the give fixture: Core's check, the predicted table, the thanks, and a rec
     ["passed", getAddress(holder), "1500000"],
     ["helped", getAddress(give.giver), "28500000"],
   ]);
-  await expect(page.getByTestId("thank-warning")).toHaveText("Saying thanks pays the helper and everyone who passed it on. It can't be undone.");
+  // Who gets what stands in the table: no second sentence repeats it over the action.
+  await expect(page.locator('[data-screen="thank"], [data-testid="shell-main"]').first()).not.toContainText("It can't be undone");
   // Each row opens its formula.
   await page.getByTestId("thank-predicted-row").first().getByRole("button", { name: /how it's counted/ }).click();
   await expect(page.getByTestId("thank-predicted-row").first()).toContainText("30000000 × 500 ÷ 10 000 = 1500000");
@@ -281,7 +282,6 @@ test("a hand with no reward: Thanked and Given land, no money row is paid, and n
   await expect(page.getByTestId("thank-no-reward")).toBeVisible({ timeout: 20_000 });
   await pickDevAccount(page, 1);
   await expect(page.getByTestId("thank-cost")).toContainText(/costs about/, { timeout: 20_000 });
-  await expect(page.getByTestId("thank-warning")).toHaveText("Saying thanks closes this hand for good. It can't be undone.");
   await thankAndWait(page);
 
   await page.getByRole("button", { name: /What the chain recorded/ }).click();

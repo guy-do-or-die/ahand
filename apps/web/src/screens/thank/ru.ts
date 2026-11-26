@@ -3,7 +3,9 @@ import type en from "./en";
 // The thank screen's words in Russian: the same keys as en.ts, checked by the type. Speaks as «ты».
 const ru: Record<keyof typeof en, string> = {
   "thank.title": "Поблагодарить",
-  "thank.lead": "Когда кто-то может помочь, его ответ приходит сюда. Вставь его — он будет проверен раньше всего остального.",
+  "thank.lead": "Помощник прислал ссылку? Вставь её сюда.",
+  "thank.answer": "Ответ",
+  "thank.answer.them": "Помощник",
   "thank.input.label": "Что тебе прислали",
   "thank.input.placeholder": "https://…/#…",
   "thank.input.hint": "Адрес, который заканчивается на #… — из сообщения или из «Моих рук».",
@@ -19,6 +21,7 @@ const ru: Record<keyof typeof en, string> = {
   "thank.error.thankedOther": "За эту руку уже поблагодарили — за другой ответ.",
 
   "thank.checked": "Ответ проверен: все, кто передавал, учтены, и помощник его подтвердил.",
+  "thank.checked.calm": "Ответ проверен.",
   "thank.lens.checked": "checkGive · eth_call · блок {block} · ok",
   "thank.lens.checkedSetup": "checkGive через forwarder, с настройкой аккаунта · блок {block} · ok",
   "thank.lens.giveHash": "giveHash {hash}",
@@ -60,8 +63,6 @@ const ru: Record<keyof typeof en, string> = {
   "thank.lens.shakeFormula": "{reward} × {bps} ÷ 10 000 = {amount}",
   "thank.lens.giveFormula": "{reward} − {paid} = {amount} · claim {bps} bps",
 
-  "thank.warning": "Спасибо — и помощник, и все, кто передавал, получат свою долю. Отменить нельзя.",
-  "thank.warning.noReward": "Спасибо закроет эту руку навсегда. Отменить нельзя.",
   "thank.swipe": "Сказать спасибо",
   "thank.connect": "Чтобы сказать спасибо, подключи аккаунт, который поднял эту руку.",
   "thank.costChecking": "Считаем, сколько это стоит…",
@@ -75,7 +76,6 @@ const ru: Record<keyof typeof en, string> = {
   "thank.left": "{amount} ушло из контракта на {payee}",
   "thank.waiting": "{amount} ждёт {payee}",
   "thank.done.calm": "Спасибо сказано. Вот все выплаты.",
-  "thank.done.before.calm": "За эту руку уже поблагодарили — за этот ответ. Вот все выплаты.",
   "thank.waiting.calm": "{amount} хранится, пока его не заберёт тот, кому оно причитается.",
   "thank.waiting.why":
     "Выплата не смогла пройти, поэтому она ждёт в контракте. Тот, кому она причитается, может её забрать, или кто угодно может её доставить.",

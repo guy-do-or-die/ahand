@@ -204,10 +204,10 @@ export const TID = {
     setupBand: "thank-setup-band",
     twoSteps: "thank-two-steps",
     predicted: "thank-predicted",
-    warning: "thank-warning",
     swipe: "thank-swipe",
     cost: "thank-cost",
     txRail: "thank-tx-rail",
+    answer: "thank-answer", // the helper's own words, when this device holds them
     busy: "thank-busy", // the layer over the page while the thanks is carried out
     done: "thank-done",
     receipt: "thank-receipt",

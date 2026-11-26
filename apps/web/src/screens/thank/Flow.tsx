@@ -7,8 +7,8 @@ import { clientOf, useChainStatus, useCost, useHand, useNow } from "../../chain"
 import { t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
-import { Carried, CostLine, DealCard, dealDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, RouteProofs, SwipeButton, TxRail, minute, percent, railHandsOf, shortAddress, type RailHand } from "../../ui";
-import { canBatch, ConnectButton, connectedWallet, thankedProbe, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
+import { Chat, Carried, CostLine, DealCard, dealDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, RouteProofs, SwipeButton, TxRail, minute, percent, railHandsOf, shortAddress, type RailHand } from "../../ui";
+import { canBatch, ConnectSheet, connectedWallet, thankedProbe, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
 import { Predicted } from "./Predicted";
@@ -103,6 +103,8 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   const wallet = useWallet();
   const send = useSend();
   const [outcome, setOutcome] = useState<Outcome | undefined>(undefined);
+  // The way in, opened by the action itself when nobody is in.
+  const [asking, setAsking] = useState(false);
   const [landed, setLanded] = useState<boolean[] | undefined>(undefined);
   const [ticked, setTicked] = useState<boolean[]>(() => checked.dropped.map(() => false));
   const [anyway, setAnyway] = useState(false);
@@ -273,6 +275,8 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
           {...(view.closedAt ? { closedAt: view.closedAt } : {})}
           claimBps={view.minClaimBps}
           viewer="asker"
+          // The terms decided what came; at the moment of thanking they decide nothing more.
+          short
           raiser={view.raiser}
           handId={hand.handId}
           {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
@@ -280,6 +284,12 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
       ) : (
         <p className="ah-label m-0">{t("common.loading")}</p>
       )}
+
+      {/* What the thanks is for: the helper's own words, when this device holds them (an answer
+          that came through the relays; one pasted as a link carries none). */}
+      {checked.record.words ? (
+        <Chat lines={[{ id: checked.record.id, mine: false, text: checked.record.words }]} label={t("thank.answer")} their={t("thank.answer.them")} peer="helper" testId={TID.thank.answer} />
+      ) : null}
 
       {/* Step 2 passed: Core's own answer, with its source. */}
       <div className="flex flex-col gap-2">
@@ -294,9 +304,14 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
               </span>
             }
           />
-          <span>{t("thank.checked")}</span>
+          <span>
+            <Proof calm={t("thank.checked.calm")}>{t("thank.checked")}</Proof>
+          </span>
         </p>
-        <RouteProofs hands={rail} />
+        {/* Who stood on the route, hand by hand, is proof: in the calm view the rows are nameless. */}
+        <Proof>
+          <RouteProofs hands={rail} />
+        </Proof>
       </div>
 
       {resigned ? (
@@ -432,11 +447,9 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
         </div>
       ) : null}
 
-      {/* The action: the wallet, the cost, the warning and the swipe. */}
+      {/* The action: its cost and the swipe. Who gets what stands in the table above. */}
       {!done && stoppedBy !== "closed" && stoppedBy !== "expired" ? (
         <div className="flex flex-col gap-4">
-          {wallet.status !== "connected" ? <p className="ah-label m-0">{t("thank.connect")}</p> : null}
-          <ConnectButton />
           {wallet.status === "connected" && !isRaiser ? (
             <div data-testid={TID.thank.error} data-value="NotRaiser">
               <ErrorBand what={t("core.NotRaiser")} kept={t("common.error.nothingSent")} code="NotRaiser" />
@@ -455,19 +468,18 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
               )}
             </div>
           ) : null}
-          <p className="m-0 text-[length:var(--fs-body-lg)] font-bold leading-snug" data-testid={TID.thank.warning}>
-            {t(noReward ? "thank.warning.noReward" : "thank.warning")}
-          </p>
           <SwipeButton
             gesture="bow"
             variant="amber"
             className="w-full"
             data-testid={TID.thank.swipe}
-            disabled={!ready || sending || cost.status === "refused" || outcome?.kind === "failed"}
-            onClick={() => void sayThanks()}
+            // With nobody in, the press opens the way in and sends nothing.
+            disabled={wallet.status === "connected" ? !ready || sending || cost.status === "refused" || outcome?.kind === "failed" : false}
+            onClick={() => (wallet.status === "connected" ? void sayThanks() : setAsking(true))}
           >
             {t("thank.swipe")}
           </SwipeButton>
+          {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
         </div>
       ) : null}
 

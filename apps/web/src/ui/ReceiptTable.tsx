@@ -89,12 +89,13 @@ export function ReceiptTable({ rows, landed, decimals, caption, className }: Rec
               </span>
               {amount ? (
                 <span className="ah-receipt__sum">
-                  {helper ? <span className="ah-receipt__amount--chip">{amount}</span> : amount}
+                  {/* Before the amount: every amount ends at the same right edge. */}
                   {helper && state === "done" ? (
                     <span aria-hidden="true" className="ah-sweep__bow" data-testid={TID.twist.bow}>
                       🙏
                     </span>
                   ) : null}
+                  {helper ? <span className="ah-receipt__amount--chip">{amount}</span> : amount}
                   {line.waiting ? (
                     <span className="ah-receipt__mark">
                       <Mark kind="waiting" />
@@ -103,12 +104,12 @@ export function ReceiptTable({ rows, landed, decimals, caption, className }: Rec
                 </span>
               ) : (
                 <span className="ah-receipt__sum ah-receipt__none">
-                  {helper ? words.receipt.thanksOnly : words.receipt.keptNothing}
                   {helper && state === "done" ? (
                     <span aria-hidden="true" className="ah-sweep__bow" data-testid={TID.twist.bow}>
                       🙏
                     </span>
                   ) : null}
+                  {helper ? words.receipt.thanksOnly : words.receipt.keptNothing}
                 </span>
               )}
             </span>

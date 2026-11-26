@@ -61,6 +61,11 @@ export interface DealCardProps {
    */
   viewer?: "holder" | "asker" | "helper";
   /**
+   * The Hand without its rows of terms: who asked, the words, the reward and the date. For a
+   * screen where the terms no longer decide anything (thanking an answer).
+   */
+  short?: boolean;
+  /**
    * For the viewer "helper", who has answered: one quiet line under their own beat, for what the
    * screen knows and the card does not (where the money would land, when it is not their account).
    */
@@ -168,7 +173,7 @@ export function DealPicture({ title, content, reward, decimals, shares, classNam
   );
 }
 
-function Card({ state, description, reward, decimals, expiry, closedAt, claimBps, viewer = "holder", helperNote, raiser, raiserByLogIn, raiserName, onRaiser, handId, block, timeZone, offlineSaid, spine, heading = "h2", children, className, picture = false }: DealCardProps & { picture?: boolean }) {
+function Card({ state, description, reward, decimals, expiry, closedAt, claimBps, viewer = "holder", short = false, helperNote, raiser, raiserByLogIn, raiserName, onRaiser, handId, block, timeZone, offlineSaid, spine, heading = "h2", children, className, picture = false }: DealCardProps & { picture?: boolean }) {
   const lang = useLang();
   const lens = useLens() && !picture;
   const kit = useWords();
@@ -412,7 +417,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
           ) : null}
         </ol>
         {state === undefined && !offlineSaid ? <p className="ah-note">{words.noClock}</p> : null}
-        {state === "open" && !picture ? (
+        {state === "open" && !picture && !short ? (
           <dl className="ah-deal__rows">
             {funded && floor !== undefined && own ? (
               <div className="ah-deal__row">
@@ -568,7 +573,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
       ) : null}
       {state === undefined && !offlineSaid ? <p className="ah-note">{words.noClock}</p> : null}
 
-      {state === "open" ? (
+      {state === "open" && !short ? (
         <dl className="ah-deal__rows">
           {funded && floor !== undefined && !brief ? (
             <div className="ah-deal__row">

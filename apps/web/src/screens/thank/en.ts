@@ -2,7 +2,9 @@
 // Keys with a `lens` segment are the specialist layer: Core's own names in mono are allowed there.
 const en = {
   "thank.title": "Thank",
-  "thank.lead": "When someone can help, what they send back comes here. Paste it, and it is checked before anything else.",
+  "thank.lead": "A helper sent you a link? Paste it here.",
+  "thank.answer": "The answer",
+  "thank.answer.them": "The helper",
   "thank.input.label": "What came back to you",
   "thank.input.placeholder": "https://…/#…",
   "thank.input.hint": "An address that ends in #… — from a message, or from My hands.",
@@ -20,6 +22,7 @@ const en = {
 
   // Step 2 passed
   "thank.checked": "This answer checks out: everyone who passed it on is counted, and the helper confirmed it.",
+  "thank.checked.calm": "The answer is checked.",
   "thank.lens.checked": "checkGive · eth_call · block {block} · ok",
   "thank.lens.checkedSetup": "checkGive through the forwarder, setup counted in · block {block} · ok",
   "thank.lens.giveHash": "giveHash {hash}",
@@ -69,8 +72,6 @@ const en = {
   "thank.lens.giveFormula": "{reward} − {paid} = {amount} · claim {bps} bps",
 
   // The action
-  "thank.warning": "Saying thanks pays the helper and everyone who passed it on. It can't be undone.",
-  "thank.warning.noReward": "Saying thanks closes this hand for good. It can't be undone.",
   "thank.swipe": "Say thanks",
   "thank.connect": "To say thanks, connect the account that raised this hand.",
   "thank.costChecking": "Working out what it costs…",
@@ -87,7 +88,6 @@ const en = {
   "thank.left": "{amount} left the contract for {payee}",
   "thank.waiting": "{amount} is waiting for {payee}",
   "thank.done.calm": "Thanked. Here is every payout.",
-  "thank.done.before.calm": "This hand was already thanked for this answer. Here is every payout.",
   "thank.waiting.calm": "{amount} is held until the one it belongs to takes it.",
   "thank.waiting.why": "Their payout couldn't move, so it waits in the contract. They can take it out, or anyone can deliver it to them.",
   "thank.noMoney": "No money moved: this hand had no reward.",

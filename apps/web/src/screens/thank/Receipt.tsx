@@ -55,10 +55,14 @@ export function ThankReceipt({
 
   return (
     <section className="flex flex-col gap-4" data-testid={TID.thank.done} data-hash={hash}>
-      <p className="m-0 flex items-start gap-3 text-[length:var(--fs-title-m)] font-extrabold leading-[1.08] tracking-[-0.03em]">
-        <GestureEmoji kind="bow" className="shrink-0" />
-        <span>{t(before ? (lens ? "thank.done.before" : "thank.done.before.calm") : lens ? "thank.done" : "thank.done.calm")}</span>
-      </p>
+      {/* A thanks said before this visit is said by the Hand's own card above ("Thanked on…"): the
+          calm view adds no second headline. A thanks just said is the moment itself. */}
+      {before && !lens ? null : (
+        <p className="m-0 flex items-start gap-3 text-[length:var(--fs-title-m)] font-extrabold leading-[1.08] tracking-[-0.03em]">
+          <GestureEmoji kind="bow" className="shrink-0" />
+          <span>{t(before ? "thank.done.before" : lens ? "thank.done" : "thank.done.calm")}</span>
+        </p>
+      )}
 
       <div data-testid={TID.thank.receipt} data-landed={landed ? landed.map(String).join(",") : ""}>
         <ReceiptTable rows={receipt.rows} {...(landed ? { landed } : {})} decimals={decimals} />
