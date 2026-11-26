@@ -3,12 +3,10 @@ import type en from "./en";
 // The print screen's words in Russian: the same keys as en.ts, checked by the type.
 const ru: Record<keyof typeof en, string> = {
   "print.title": "Печать",
-  "print.kicker": "На бумаге",
   "print.lead": "Карточка на стену или бирка на посылку. В коде вся ссылка: кто отсканирует, сможет передать её дальше.",
-  "print.none": "Сначала открой ссылку: вставь её сюда или открой печать со страницы руки.",
+  "print.none": "Открой печать из QR-кода своей ссылки или вставь ссылку сюда.",
   "print.paste.label": "Твоя ссылка",
   "print.paste.open": "Открыть",
-  "print.paste.memory": "Ссылка остаётся только в этой вкладке. Обновишь страницу — она забудется.",
   "print.notLive": "Эту не напечатать: на бумагу идёт только ссылка, которую ещё можно передать дальше.",
   "print.checking": "Проверяем ссылку…",
 
@@ -18,7 +16,6 @@ const ru: Record<keyof typeof en, string> = {
   "print.tooDense": "Слишком плотно для маленькой печати. Покажи с экрана.",
   "print.onScreen": "С экрана",
   "print.go": "Напечатать",
-  "print.inkOnly": "Печатается чёрным по белому, какая бы ни была тема.",
   "print.card.scan": "Отсканируй и посмотри, как помочь.",
   "print.tag.found": "Нашёл? Отсканируй.",
   "print.secret": "У кого эта бумага, у того и ссылка. Вешай её только там, где не жалко выложить саму ссылку.",

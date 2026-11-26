@@ -117,7 +117,6 @@ function Paste() {
       <QuietButton className="self-start" data-testid={TID.print.open} disabled={text.trim() === ""} onClick={() => rememberText(text, "paste")}>
         {t("print.paste.open")}
       </QuietButton>
-      <p className="ah-label ah-label--dim m-0">{t("print.paste.memory")}</p>
     </div>
   );
 }
@@ -200,7 +199,6 @@ function Sheets({ ready }: { ready: Extract<Prepared, { status: "ready" }> }) {
           <ActButton data-testid={TID.print.go} onClick={() => window.print()}>
             {t("print.go")}
           </ActButton>
-          <p className="ah-label m-0">{t("print.inkOnly")}</p>
           <p className="ah-label ah-label--dim m-0">{t("print.secret")}</p>
         </div>
       ) : null}
@@ -346,7 +344,6 @@ function ReceiptPrint({ chainId, handId }: { chainId: number; handId: bigint }) 
           <ActButton data-testid={TID.print.go} onClick={() => window.print()}>
             {t("print.go")}
           </ActButton>
-          <p className="ah-label m-0">{t("print.inkOnly")}</p>
         </>
       )}
     </Frame>
@@ -358,7 +355,6 @@ function ReceiptPrint({ chainId, handId }: { chainId: number; handId: bigint }) 
 function Head({ title, lead }: { title: string; lead: string }) {
   return (
     <div className="flex flex-col gap-2">
-      <span className="ah-meta">{t("print.kicker")}</span>
       <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{title}</h1>
       <p className="ah-label m-0">{lead}</p>
     </div>

@@ -1,12 +1,10 @@
 // The print screen's words in English. Keys are dotted ids; ru.ts has the same keys.
 const en = {
   "print.title": "Print",
-  "print.kicker": "On paper",
   "print.lead": "A card for a wall or a tag for a parcel. The code holds the whole link: whoever scans it can pass it on.",
-  "print.none": "Open a link first: paste it here, or come from the hand's page.",
+  "print.none": "Open printing from your link's QR code, or paste the link here.",
   "print.paste.label": "Your link",
   "print.paste.open": "Open",
-  "print.paste.memory": "The link stays in this tab only. A reload forgets it.",
   "print.notLive": "This one can't be printed: only a link that can still be passed on goes on paper.",
   "print.checking": "Checking the link…",
 
@@ -16,7 +14,6 @@ const en = {
   "print.tooDense": "Too dense to print small. Show it on a screen.",
   "print.onScreen": "On a screen",
   "print.go": "Print",
-  "print.inkOnly": "Prints in ink on white, whatever the theme.",
   "print.card.scan": "Scan to see how you can help.",
   "print.tag.found": "Found this? Scan it.",
   "print.secret": "Whoever holds this paper holds the link. Put it only where you'd post the link itself.",
