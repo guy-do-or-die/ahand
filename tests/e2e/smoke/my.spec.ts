@@ -227,6 +227,12 @@ test("a give in the inbox is an answer only after Core's checkGive; a broken one
   expect(heard.ok).toBe(true);
   expect(heard.envelopes).toContainEqual(expect.objectContaining({ kind: "note", text: reply, replyTo: mine.inbox, hand: expect.objectContaining({ handId: mine.handId }) }));
 
+  // The raiser's own line is there after a reload too: no relay sends it back, the device kept it.
+  await page.reload();
+  await pickDevAccount(page, 1);
+  await unlock(page);
+  await expect(page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"]`)).toContainText(reply, { timeout: 20_000 });
+
   // On /my the count says one answer: the refused one is not counted.
   await page.goto("/my");
   await pickDevAccount(page, 1);

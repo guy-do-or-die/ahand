@@ -120,6 +120,34 @@ describe("my: one inbox record per Give", () => {
   });
 });
 
+describe("my: the raiser's own replies", () => {
+  test("a reply a relay took is in the thread of the next session too, once, and beside the helper's words", async () => {
+    db.configureDb({ name: `inbox-own-replies-${process.pid}` });
+    const box = newInbox();
+    const sent = await deliver(box, A, 1_793_534_000, "I know a quiet flat");
+    await session(box.secret, NOV_1, 1);
+
+    // The tab that replies.
+    Date.now = () => NOV_1 + 60_000;
+    const first = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
+    const took = await first.reply(key, { chainId: CHAIN, core: CORE, handId: "7" }, box.secret, sent.replyTo as `0x${string}`, "Thank you. Is it free in June?");
+    Date.now = realNow;
+    expect(took.acks).toBeGreaterThan(0);
+    expect(first.threadOf(key, sent.replyTo as `0x${string}`).map((line) => [line.mine, line.text])).toEqual([[true, "Thank you. Is it free in June?"]]);
+    expect((await db.forHand("inbox", key)).map((record) => record.sent)).toEqual([[{ text: "Thank you. Is it free in June?", at: Math.floor((NOV_1 + 60_000) / 1000) }]]);
+
+    // A later tab: nothing in its memory, and no relay sends the raiser's own line back.
+    const later = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
+    expect(later.threadOf(key, sent.replyTo as `0x${string}`)).toEqual([]);
+    later.listenOn(key, box.secret, getHand);
+    await until(async () => later.threadOf(key, sent.replyTo as `0x${string}`).length >= 1, 5_000, "the kept reply");
+    await Bun.sleep(150);
+    // The answer's record is still one, with its words, and the reply stands in the thread once.
+    expect(later.threadOf(key, sent.replyTo as `0x${string}`).map((line) => [line.mine, line.text])).toEqual([[true, "Thank you. Is it free in June?"]]);
+    expect((await db.forHand("inbox", key)).map((record) => [record.words, record.sent?.length])).toEqual([["I know a quiet flat", 1]]);
+  });
+});
+
 describe("my: one card per Give", () => {
   const answer = (giveHash: `0x${string}`): Judged => ({ verdict: "answer", giveHash, opened: {} as never, needsSetup: false, block: 1n });
   const record = (id: string, firstSeen: number, extra: Partial<InboxRecord> = {}): InboxRecord => ({ id, hand: key, giveLink: A, firstSeen, ...extra });

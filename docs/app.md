@@ -110,6 +110,8 @@ The locked copy (`lockSeed`, `openSeed`, `dropSeed`) binds the raise intent as A
 
 Clearing the storage loses only "My hands on this device", answers seen and the outbox; every flow still works from a link.
 
+The raiser's replies in an answer's thread are sent once, without the outbox, and each one a relay took is kept with that answer's record on the device (`sent` of the `inbox` record, `screens/my/inbox.ts`): no relay sends a person's own line back to them, so without it the raiser's side of the thread was gone after a reload. The helper's lines are not kept: the relays send them again to every session.
+
 A give counts as delivered by the outbox's own rule (`acksNeeded` of `@ahand/deliver`, [delivery](delivery.md)): two relays acknowledged it, or every relay when fewer are configured. Until then `/give` says "Sending it to the asker…" and `/my` "Not delivered yet", even when one relay already holds it, unless no relay is left to try; a give that waits makes every screen open the outbox at start (`stillDelivering`, `apps/web/src/screens/give/waiting.ts`). Retries start after 10 s and double up to ten minutes. An account whose keys confirmations repeat but are not its own key's signature (a smart account, a wrapped or a passkey's) gets no master; `/my` says so in its own sentence (`my.unlock.notKey`) rather than that its answers differ.
 
 ## What is logged

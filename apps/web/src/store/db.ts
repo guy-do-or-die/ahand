@@ -108,6 +108,11 @@ export interface InboxRecord {
   routeKeys?: string[];
   words?: string;
   replyTo?: string;
+  /**
+   * The raiser's own replies to this answer, oldest first: kept here so the thread survives a
+   * reload. The helper's lines are not kept: the relays send them again to every session.
+   */
+  sent?: { text: string; at: number }[];
 }
 
 export interface PassedRecord {

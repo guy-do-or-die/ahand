@@ -5,7 +5,7 @@ import { keccak256, stringToBytes, type Hex } from "viem";
 
 import { CLIENTS } from "../../chain";
 import { config } from "../../config";
-import { deviceClock, get, put, putIfAbsent, remove, type InboxRecord } from "../../store/db";
+import { deviceClock, forHand, get, put, putIfAbsent, remove, type InboxRecord } from "../../store/db";
 import { OPTIONS } from "./place";
 import { readBook, type ReadBook } from "./reads";
 
@@ -13,7 +13,8 @@ import { readBook, type ReadBook } from "./reads";
  * The raiser's side of delivery: this tab listens on each unlocked Hand's
  * inbox key through packages/deliver. A "give" envelope is written to the device's `inbox` store
  * (a give link holds no secret by format) and judged by Core only when shown. A "note" (a
- * helper's reply in the thread) and the raiser's own replies stay in this tab's memory.
+ * helper's reply in the thread) stays in this tab's memory: the relays send it again to every
+ * session. The raiser's own replies no relay sends back, so each is kept with its answer's record.
  *
  * One record per Give: the give link is opened and the
  * record kept under `giveHash(hand, give)`, the id /thank looks it up by, and written only if
@@ -236,7 +237,23 @@ export function listenOn(hand: string, secret: Hex, getHand?: GetHand): void {
     }
   });
   listening.set(hand, { inbox, stop });
+  // The raiser's own lines of earlier sessions: no relay sends them back, the device kept them.
+  void loadKept(hand).catch(() => undefined);
   emit();
+}
+
+/** Puts the raiser's own replies this device kept into the tab's threads. */
+async function loadKept(hand: string): Promise<void> {
+  for (const record of await forHand("inbox", hand)) {
+    for (const line of record.replyTo ? (record.sent ?? []) : []) addLine(hand, { peer: record.replyTo as Hex, text: line.text, mine: true, at: line.at });
+  }
+}
+
+/** Keeps one reply with the answer it went to. A device that cannot store keeps it for this tab only. */
+async function keepReply(hand: string, to: Hex, line: { text: string; at: number }): Promise<void> {
+  const record = (await forHand("inbox", hand)).find((kept) => kept.replyTo?.toLowerCase() === to.toLowerCase());
+  if (!record) return;
+  await put("inbox", { ...record, sent: [...(record.sent ?? []), line] });
 }
 
 /**
@@ -255,7 +272,10 @@ function threadKey(hand: string, peer: Hex): string {
 
 function addLine(hand: string, line: ThreadLine): void {
   const key = threadKey(hand, line.peer);
-  threads.set(key, [...(threads.get(key) ?? []), line].sort((a, b) => a.at - b.at));
+  const lines = threads.get(key) ?? [];
+  // A line is in a thread once: the relays send the helper's again, and a kept one is loaded again.
+  if (lines.some((have) => have.mine === line.mine && have.at === line.at && have.text === line.text)) return;
+  threads.set(key, [...lines, line].sort((a, b) => a.at - b.at));
   emit();
 }
 
@@ -268,12 +288,17 @@ export function threadOf(hand: string, peer: Hex | undefined): ThreadLine[] {
  * the helper can answer back into the same inbox. Says how many relays took it.
  *
  * Unlike the giver's lines (give/Thread.tsx, through the outbox and its `acksNeeded` rule), a reply
- * is sent once, without the outbox: no retry, nothing kept on this device. Answer.tsx shows it in
- * the thread as soon as one relay took it and says how many did; when none did it says so and keeps
- * the words in the box to send again.
+ * is sent once, without the outbox: no retry. Answer.tsx shows it in the thread as soon as one
+ * relay took it and says how many did; when none did it says so and keeps the words in the box to
+ * send again. A reply a relay took is kept with the answer it went to (`sent` of its inbox record),
+ * so the raiser's side of the thread is there after a reload: no relay sends it back to them.
  */
 export async function reply(hand: string, ref: HandRef, secret: Hex, to: Hex, text: string): Promise<{ acks: number; of: number }> {
   const sent = await carrier().send(to, { v: 1, kind: "note", hand: ref, text }, secret);
-  if (sent.acks > 0) addLine(hand, { peer: to, text, mine: true, at: Math.floor(deviceClock() / 1000) });
+  if (sent.acks > 0) {
+    const at = Math.floor(deviceClock() / 1000);
+    addLine(hand, { peer: to, text, mine: true, at });
+    await keepReply(hand, to, { text, at }).catch(() => undefined);
+  }
   return { acks: sent.acks, of: sent.of };
 }
