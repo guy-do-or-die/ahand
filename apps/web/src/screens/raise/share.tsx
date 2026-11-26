@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useNow } from "../../chain";
 import { navigate } from "../../router";
@@ -6,15 +6,17 @@ import { stampSeed } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { t } from "../../i18n";
 import { TID } from "../../testids";
-import { CopyRow, Disclose, ErrorBand, GestureEmoji, Mark, Proof, Qr, QuietButton, shortAddress, TxRail, type TxReached } from "../../ui";
+import { CopyRow, Disclose, ErrorBand, GestureEmoji, Mark, Proof, Qr, QuietButton, Row, Rows, shortAddress, TxRail, type TxReached } from "../../ui";
 import { saved, type Up } from "./flow";
 import { OnExplorer } from "../../shell/OnExplorer";
 
 /**
- * After the raise: "Your hand is up.", the TxRail going on to Final, the
- * address in a dashed copy row (from this tab's memory), Share, Show QR (bare, everything inside,
- * digits), Print a card and Add a reminder. For an account whose confirmations differ, the band
- * and the required "I saved the link", which deletes the locked copy.
+ * After the raise: "Your hand is up" and the TxRail going on to Final; then what was made, as
+ * whoever gets the link will see it in a chat; the one thing to do with it (copy the link, or
+ * share it where the system can); and the other ways as a short list of quiet rows: show the QR
+ * (bare, everything inside, digits), print a card, add a reminder. The ways on (another hand, My
+ * hands) are two plain links at the foot. For an account whose confirmations differ, the band and
+ * the required "I saved the link", which deletes the locked copy.
  */
 
 export interface ShareProps {
@@ -28,9 +30,11 @@ export interface ShareProps {
   onShow?: () => void;
   showing?: boolean;
   onAgain: () => void;
+  /** The Hand as whoever gets the link will see it in a chat: the message the form showed while it was written. */
+  message?: ReactNode;
 }
 
-export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow, showing, onAgain }: ShareProps) {
+export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow, showing, onAgain, message }: ShareProps) {
   const { raised, written, locked } = up;
   const handId = raised.hand.handId.toString();
   const [qr, setQr] = useState(false);
@@ -95,28 +99,27 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
       ) : null}
 
       {written ? (
-        <div className="flex flex-col gap-3">
-          <p className="ah-label m-0">{t("raise.share.line")}</p>
-          <div data-testid={TID.raise.copy}>
-            <CopyRow value={written.address} shareText={`${t("raise.share.line")}\n${written.address}`} />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <QuietButton compact data-testid={TID.raise.qr} aria-expanded={qr} onClick={() => setQr(!qr)}>
-              {qr ? t("raise.share.hideQr") : t("raise.share.qr")}
-            </QuietButton>
-            <QuietButton compact data-testid={TID.raise.print} disabled={mustSave} onClick={() => go("/print")}>
-              {t("raise.share.print")}
-            </QuietButton>
-            <QuietButton compact data-testid={TID.raise.reminder} disabled={mustSave} onClick={() => go(`/care/${chainId}/${handId}`)}>
-              {t("raise.share.reminder")}
-            </QuietButton>
-          </div>
-          {qr ? (
-            <div className="flex flex-col gap-2" data-testid={`${TID.raise.qr}-code`}>
-              <Qr value={written.qr} />
-              <p className="ah-label m-0">{t("raise.share.qrNote")}</p>
+        <div className="flex flex-col gap-5">
+          {/* What was made, as whoever gets it will see it, then the one thing to do with it. */}
+          {message}
+          <div className="flex flex-col gap-3">
+            <p className="ah-label m-0">{t("raise.share.line")}</p>
+            <div data-testid={TID.raise.copy}>
+              <CopyRow value={written.address} shareText={`${t("raise.share.line")}\n${written.address}`} />
             </div>
-          ) : null}
+          </div>
+          {/* The other ways to hand it on, and what else can be done now, as a short list. */}
+          <Rows label={t("raise.share.more")}>
+            <Row label={qr ? t("raise.share.hideQr") : t("raise.share.qr")} testId={TID.raise.qr} expanded={qr} onPress={() => setQr(!qr)} />
+            {qr ? (
+              <div className="flex flex-col gap-2 pb-3" data-testid={`${TID.raise.qr}-code`}>
+                <Qr value={written.qr} />
+                <p className="ah-label m-0">{t("raise.share.qrNote")}</p>
+              </div>
+            ) : null}
+            <Row label={t("raise.share.print")} testId={TID.raise.print} disabled={mustSave} onPress={() => go("/print")} />
+            <Row label={t("raise.share.reminder")} testId={TID.raise.reminder} disabled={mustSave} onPress={() => go(`/care/${chainId}/${handId}`)} />
+          </Rows>
           <Proof>
             <p className="ah-label m-0 flex flex-wrap items-center gap-2">
               <span>{t("raise.share.checked", { id: handId })}</span>
@@ -164,11 +167,12 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
         <Mark kind="chain" />
       </Disclose>
 
-      <div className="flex flex-wrap gap-3">
-        <QuietButton disabled={mustSave} onClick={onAgain}>
+      {/* The ways on from here are not this screen's action: two plain links. */}
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        <QuietButton compact variant="text" disabled={mustSave} onClick={onAgain}>
           {t("raise.share.again")}
         </QuietButton>
-        <QuietButton disabled={mustSave} onClick={() => navigate("/my")}>
+        <QuietButton compact variant="text" disabled={mustSave} onClick={() => navigate("/my")}>
           {t("common.word.myHands")}
         </QuietButton>
       </div>

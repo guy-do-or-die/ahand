@@ -378,6 +378,18 @@ export default function RaiseScreen() {
             setDetails("");
             setPhase({ kind: "compose" });
           }}
+          message={
+            <Unfurl
+              mode={phase.up.record.mode}
+              host={config.site.replace(/^https?:\/\//, "")}
+              title={phase.up.record.title}
+              content={phase.up.record.content ?? ""}
+              reward={phase.up.raised.reward}
+              decimals={decimals}
+              token={TOKEN}
+              expiry={phase.up.raised.expiry}
+            />
+          }
         />
         {problem ? <Band problem={problem} sentence={sentence(problem)} /> : null}
         {connectAsk ? <Connect ask={connectAsk} onDone={() => setConnectAsk(undefined)} /> : null}

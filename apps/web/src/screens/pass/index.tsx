@@ -8,7 +8,7 @@ import { useHoldsLink } from "../../link-carry";
 import { navigate } from "../../router";
 import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { CopyRow, DealCard, ErrorBand, Mark, PayeePicker, Proof, Qr, QuietButton, SwipeButton, money, payeeSummary, percent, railHandsOf, shortAddress, useWords, type Picked } from "../../ui";
+import { CopyRow, DealCard, ErrorBand, Mark, PayeePicker, Proof, Qr, QuietButton, Row, Rows, SwipeButton, money, payeeSummary, percent, railHandsOf, shortAddress, useWords, type Picked } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
 import { failureOf, keepMax, makePass, pathOf, shareOf, KEEP_STEP, type Failure, type Held, type Made } from "../hand/held";
@@ -325,15 +325,6 @@ function MadeView({ made, decimals, reward }: { made: Made; decimals: number; re
   return (
     <div className="mx-auto flex w-full max-w-[620px] flex-col gap-6">
       <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("pass.made")}</h1>
-      <div data-testid={TID.pass.copy}>
-        <CopyRow value={made.address} />
-      </div>
-      <div className="flex flex-wrap gap-3">
-        <QuietButton data-testid={TID.pass.qr} aria-expanded={qr} onClick={() => setQr(!qr)}>
-          {t("common.word.showQr")}
-        </QuietButton>
-      </div>
-      {qr ? <Qr value={made.qr} /> : null}
       <div className="flex flex-col gap-2" data-testid={TID.pass.readBack} data-payee={readBack.payee ?? ""} data-bps={readBack.keptBps} data-shakes={readBack.shakes}>
         <p className="m-0 text-[length:var(--fs-body-lg)] font-bold leading-snug">
           {readBack.payee && readBack.keptBps === 0 ? (
@@ -360,11 +351,23 @@ function MadeView({ made, decimals, reward }: { made: Made; decimals: number; re
           />
         </span>
       </div>
-      <p className="ah-label m-0">{t("pass.sendIt")}</p>
+      {/* The one thing to do with the link, then the other ways as a short list. */}
+      <div className="flex flex-col gap-3">
+        <p className="ah-label m-0">{t("pass.sendIt")}</p>
+        <div data-testid={TID.pass.copy}>
+          <CopyRow value={made.address} />
+        </div>
+      </div>
+      <Rows label={t("pass.more")}>
+        <Row label={t("common.word.showQr")} testId={TID.pass.qr} expanded={qr} onPress={() => setQr(!qr)} />
+        {qr ? (
+          <div className="pb-3">
+            <Qr value={made.qr} />
+          </div>
+        ) : null}
+        <Row label={t("pass.toHand")} onPress={see} />
+      </Rows>
       <p className="ah-label m-0">{t("pass.oldLink")}</p>
-      <QuietButton onClick={see} className="self-start">
-        {t("pass.toHand")}
-      </QuietButton>
       <p className="ah-label ah-label--dim m-0">{t("common.tabOnly")}</p>
     </div>
   );
