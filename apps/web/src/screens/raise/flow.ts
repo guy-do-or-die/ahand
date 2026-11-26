@@ -3,7 +3,7 @@ import { messageIdOf, PUBLIC_PART_MAX_CHARS } from "@ahand/sdk/app";
 import { erc20Abi, getAddress, isAddressEqual, type Address, type Hex, type PublicClient } from "viem";
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 
-import { all, dropSeed, handKey, lockSeed, openSeed, put, remove, reserveNumber, stampSeed, type HandRecord, type Mode } from "../../store/db";
+import { all, dropSeed, get, handKey, lockSeed, openSeed, ownerKey, put, remove, reserveNumber, stampSeed, takeDeviceStoreKey, type HandRecord, type Mode } from "../../store/db";
 import { repeatsOnDevice, unlock, unlockedFor, type KeysTyped, type UnlockOutcome } from "../../store/keys";
 import { approvalProbe, raisedProbe } from "../../wallet/effects";
 import type { Intent, Probe, SendResult, StepInfo, TypedOutcome } from "../../wallet";
@@ -582,9 +582,17 @@ export async function resumeRaise(record: RaiseRecord, ctx: RaiseContext, follow
   return fromLockedCopy(up.up.record, up.up.raised, ctx);
 }
 
-async function fromLockedCopy(record: RaiseRecord, raised: Raised, ctx: RaiseContext): Promise<Outcome> {
-  const seed = await openSeed(record.intent);
-  if (!seed || record.inboxSecret === undefined) return { ok: false, problem: { id: "raise.error.copyLost" } };
+async function fromLockedCopy(kept: RaiseRecord, raised: Raised, ctx: RaiseContext): Promise<Outcome> {
+  const seed = await openSeed(kept.intent);
+  if (!seed || kept.inboxSecret === undefined) return { ok: false, problem: { id: "raise.error.copyLost" } };
+  // The Hand's words are sealed for its account (store/db.ts). An account with a locked copy has
+  // no key of its own to derive: this device keeps its store key beside the copy, and opens the
+  // words with it as it opens the seed, with nobody in.
+  let record = kept;
+  if (kept.sealed && (await takeDeviceStoreKey(ownerKey(kept.chainId, kept.core, kept.raiser)).catch(() => false))) {
+    record = ((await get("hands", kept.intent).catch(() => undefined)) as RaiseRecord | undefined) ?? kept;
+  }
+  if (record.inboxSecret === undefined) return { ok: false, problem: { id: "raise.error.copyLost" } };
   const described = describedAgain(record, record.inboxSecret);
   if (described.dataHash !== raised.hand.dataHash || !isAddressEqual(privateKeyToAddress(keyOfSeed(seed)), raised.hand.rootKey)) {
     return { ok: false, problem: { id: "raise.error.otherTerms" } };
@@ -598,14 +606,16 @@ export async function rebuild(up: Up, ctx: RaiseContext, ports: Pick<Ports, "rai
   const keys = await keysOf(ctx, ports);
   if (!keys.ok) return keys;
   if (!keys.master) return { ok: false, problem: { id: "raise.error.copyLost" } };
-  const { record, raised } = up;
+  const { raised } = up;
+  // The record was read before the confirmation, when its words were still sealed: read it again.
+  const record = ((await get("hands", up.record.intent).catch(() => undefined)) as RaiseRecord | undefined) ?? up.record;
   const seed = await rootSeedOf(keys.master, record.book, record.n);
   const described = describedAgain(record, await inboxSecretOf(keys.master, record.book, record.n));
   if (described.dataHash !== raised.hand.dataHash || !isAddressEqual(privateKeyToAddress(keyOfSeed(seed)), raised.hand.rootKey)) {
     return { ok: false, problem: { id: "raise.error.otherTerms" } };
   }
   const written = await writeLinks({ site: ctx.site, chainId: ctx.chainId, core: ctx.core, hand: raised.hand, seed, described, options: ctx.options });
-  return { ok: true, up: { ...up, written } };
+  return { ok: true, up: { ...up, record, written } };
 }
 
 /** "I saved the link": the locked copy is deleted. */

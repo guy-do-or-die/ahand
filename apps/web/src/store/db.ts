@@ -436,6 +436,20 @@ export async function deviceStoreKey(by: string): Promise<CryptoKey> {
   }
 }
 
+/**
+ * Takes the store key this device keeps for an account, if it keeps one (`deviceStoreKey` made
+ * it): true when it is in memory now. For what the device may do for such an account with nobody
+ * in, as it already does with the locked copy of a new Hand's seed: the device holds everything
+ * needed, so the account's presence adds no secret.
+ */
+export async function takeDeviceStoreKey(by: string): Promise<boolean> {
+  if (storeKeys.has(by)) return true;
+  const kept = await single("vault", "readonly", (s) => s.get(`store:${by}`) as IDBRequest<CryptoKey | undefined>);
+  if (!kept) return false;
+  setStoreKey(by, kept);
+  return true;
+}
+
 const bound = (store: SealedStore, id: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode(`aHand.store/1:${store}:${id}`);
 
 async function seal(store: SealedStore, id: string, by: string, key: CryptoKey, fields: Record<string, unknown>): Promise<Sealed> {

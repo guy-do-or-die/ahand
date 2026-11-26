@@ -162,14 +162,14 @@ describe("my: the conversation under an answer is the device's", () => {
 
     // No relay is asked: this is what the device holds.
     expect(await kept(thread)).toEqual([
-      { text: "It is free from June.", at: second - 120, pos: NOV_1 - 120_000 },
+      { text: "It is free from June.", at: second - 120, pos: NOV_1 - 120_000 + 999 },
       { text: "The owner answers after six.", at: second + 600, pos: NOV_1 },
     ]);
     // Heard again in a later session, each is still one record with its first place.
     await listening(box.secret, NOV_5);
     await Bun.sleep(300);
     Date.now = realNow;
-    expect((await db.heardIn(thread)).map((record) => record.pos).sort()).toEqual([NOV_1 - 120_000, NOV_1]);
+    expect((await db.heardIn(thread)).map((record) => record.pos).sort()).toEqual([NOV_1 - 120_000 + 999, NOV_1]);
   });
 
   test("a note kept by a relay from a clock that runs ahead stands no later than it was first read here", async () => {

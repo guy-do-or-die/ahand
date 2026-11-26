@@ -41,9 +41,13 @@ export interface HeardLine {
  * Where a message of the other person stands on this device, decided once, when it is first read
  * here: `now` (this device's clock, ms) if this device saw it arrive, else its writer's time,
  * never later than `now`.
+ *
+ * A writer's time is whole seconds, and the message stands at the end of its second. A message
+ * this device did not see arrive was written while the reader was away from the conversation, so
+ * it stands after anything the reader wrote in that same second, never before it.
  */
 export function placeOf(message: { at: number; live: boolean }, now: number): number {
-  return message.live ? now : Math.min(message.at * 1000, now);
+  return message.live ? now : Math.min(message.at * 1000 + 999, now);
 }
 
 /** An outbox entry's place among the reader's own: its `ms`, or its time for an entry of an older build. */

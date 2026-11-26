@@ -25,7 +25,7 @@ describe("where the other person's message stands", () => {
   });
 
   test("kept by a relay from before: at its writer's time, never later than it was first read here", () => {
-    expect(placeOf({ at: 1_799_999_400, live: false }, T)).toBe(1_799_999_400_000);
+    expect(placeOf({ at: 1_799_999_400, live: false }, T)).toBe(1_799_999_400_999);
     expect(placeOf({ at: 1_800_000_600, live: false }, T)).toBe(T);
   });
 
@@ -83,6 +83,13 @@ describe("a conversation read later from what a relay kept", () => {
   test("a clock far ahead: its messages stand no later than they were first read here", () => {
     const lines = conversation([own("q1", 1_000), own("q2", 3_700_000)], [heard("a1", 5_000, 86_400, { live: false, readAfterMs: 3_600_000 })]);
     expect(order(lines)).toEqual(["q1", "a1", "q2"]);
+  });
+
+  test("written in the same second as the reader's own message, while the reader was away: it stands after it", () => {
+    // The reader wrote at 800 ms of a second and left; the other person wrote at 950 ms of that second.
+    const lines = conversation([own("q", 800)], [heard("a", 950, 0, { live: false, readAfterMs: 60_000 })]);
+    expect(order(lines)).toEqual(["q", "a"]);
+    expect(marks(lines)).toEqual({ q: "seen" });
   });
 
   test("nothing stands before the conversation's first message", () => {

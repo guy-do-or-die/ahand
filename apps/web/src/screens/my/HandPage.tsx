@@ -40,7 +40,8 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   const secrets = useSecrets(record, account);
   const { reads: answers, settled } = useAnswers(record ? key : undefined, core ? { chainId, core, handId } : undefined, read.data?.state);
   // "Nothing has arrived yet." only after an unlocked read of the inbox; locked, it says locked.
-  const sight = useInboxSight(record, account, secrets, settled, useOpensItself(account));
+  const opening = useOpensItself(account);
+  const sight = useInboxSight(record, account, secrets, settled, opening);
   const lens = useLens();
 
   const view = read.data?.coreHand;
@@ -140,6 +141,8 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
               reward={view?.reward ?? 0n}
               decimals={decimals}
               open={state === "open"}
+              // Another account's own lock opens nothing here: to it the messages are locked, and said so.
+              opening={opening && sight !== "other"}
               {...(secrets?.inbox ? { inboxSecret: secrets.inbox.secret } : {})}
             />
           ))}

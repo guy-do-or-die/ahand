@@ -34,6 +34,8 @@ export function AnswerCard(props: {
   open: boolean;
   /** The Hand's inbox secret, to reply from; none while locked. */
   inboxSecret?: Hex;
+  /** The lock is opening by itself: what is sealed is about to open, so the card does not call it locked. */
+  opening?: boolean;
 }) {
   const { read, reward, decimals, open } = props;
   const lang = useLang();
@@ -47,7 +49,7 @@ export function AnswerCard(props: {
     // (no "Thank", no split) until Core has answered for now.
     return (
       <article className="ah-card flex flex-col gap-4 p-4 md:p-5" data-testid={TID.my.answerKept} data-value={read.record.id} aria-busy={judged ? undefined : "true"}>
-        <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} />
+        <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} />
         <Line dim>{t("my.answers.checking")}</Line>
         {judged ? <Line dim>{t("common.time.offline")}</Line> : null}
       </article>
@@ -97,7 +99,7 @@ export function AnswerCard(props: {
     <article className="ah-card flex flex-col gap-4 p-4 md:p-5" data-testid={TID.my.answer} data-value={judged.giveHash}>
       {/* The answer is the conversation's first message: the helper's words, then the thread. */}
       {read.record.words || read.record.sealed ? null : <Line dim>{t("my.answer.noWords")}</Line>}
-      <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} />
+      <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} />
 
       {open ? (
         <div className="flex flex-col gap-3">
@@ -160,6 +162,7 @@ function Thread({
   firstSeen,
   kept,
   sealed,
+  opening,
 }: {
   handKey: string;
   ref_: HandRef;
@@ -172,6 +175,8 @@ function Thread({
   kept: { text: string; at: number }[] | undefined;
   /** The answer's words are sealed for an account that is not in. */
   sealed: boolean;
+  /** The lock is opening by itself (parts.tsx `useOpensItself`). */
+  opening: boolean;
 }) {
   const thread = peer ? threadKey(handKey, peer) : undefined;
   const heard = useHeard(thread);
@@ -206,7 +211,7 @@ function Thread({
   };
   return (
     <div className="flex flex-col gap-3">
-      {ready && locked > 0 ? (
+      {ready && locked > 0 && !opening ? (
         <p className="ah-label ah-label--dim m-0" data-testid={TID.my.threadLocked} data-value={locked}>
           {t("my.reply.locked", { n: locked })}
         </p>

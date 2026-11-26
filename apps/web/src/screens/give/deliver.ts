@@ -57,13 +57,19 @@ function changed(entry: OutboxEntry): void {
 // entries are read from the store again.
 onStoreKeys(() => {
   if (!outbox) return;
+  // Until they are read again a conversation's own side is not all there: a screen waits for it.
+  listed = false;
+  notify();
   void outbox
     .then((box) => box.list())
-    .then((listed) => {
-      for (const entry of listed) entries.set(entry.key, entry);
-      notify();
+    .then((again) => {
+      for (const entry of again) entries.set(entry.key, entry);
     })
-    .catch(() => undefined);
+    .catch(() => undefined)
+    .then(() => {
+      listed = true;
+      notify();
+    });
 });
 
 // Another tab wrote or changed an entry: this tab reads it from the store, and tells nobody.
