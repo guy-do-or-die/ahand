@@ -18,8 +18,10 @@
  *   test, which stops carrying it): the page asks for a sign of life when it wakes, connects
  *   again, and the message arrives;
  * - a thanked Hand: the conversation stays, and both can still write;
- * - the asker's page reloaded with nobody in, and with another account in: the conversation the
- *   device keeps is shown, with no field to write in; the field comes back with the asker;
+ * - the asker's page reloaded with nobody in, and with another account in: the device holds no
+ *   words (its whole store is read back and searched), the page says how many messages it keeps,
+ *   and the asker's confirmation brings everything back;
+ * - logging out: the same, at once and in the same tab, and the tab stops reading the inbox;
  * - a chain slow to answer: an answer Core accepted on an earlier visit shows its conversation at
  *   once while Core is asked again, with nothing to act on until Core has answered.
  */
@@ -410,38 +412,106 @@ test("a thanked hand: the conversation stays on both sides, and both can still w
   await close(contexts);
 });
 
-test("the asker's page with nobody in, and with another account in, shows the conversation the device keeps and no field; back in, the field is there", async ({ browser, baseURL }) => {
-  const { asker, helper, contexts } = await started(browser, baseURL!);
+/** Everything this browser keeps for the site, as its own storage shows it: every store's values as one text. */
+async function deviceText(page: Page): Promise<string> {
+  return page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("ahand");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const text = (value: unknown): string => {
+      if (value instanceof Uint8Array) return new TextDecoder("latin1").decode(value);
+      if (Array.isArray(value)) return value.map(text).join(" ");
+      if (value && typeof value === "object") return Object.entries(value as Record<string, unknown>).map(([key, inner]) => `${key} ${text(inner)}`).join(" ");
+      return String(value);
+    };
+    let out = "";
+    for (const store of Array.from(db.objectStoreNames)) {
+      const rows = await new Promise<unknown[]>((resolve) => {
+        const request = db.transaction(store, "readonly").objectStore(store).getAll();
+        request.onsuccess = () => resolve(request.result);
+      });
+      out += ` ${text(rows)}`;
+    }
+    db.close();
+    return `${out} ${text({ ...localStorage })} ${text({ ...sessionStorage })}`;
+  });
+}
+
+test("without the asker's account the device holds no words: the page says how many messages it keeps, another account opens nothing, and the asker gets it all back", async ({ browser, baseURL }) => {
+  const { raised, asker, helper, contexts } = await started(browser, baseURL!);
   await askerSays(asker, "Is it open before nine?");
   await expect(helper.getByTestId("give-thread").locator('[data-from="asker"]')).toHaveCount(1, { timeout: 15_000 });
   await helperSays(helper, "From eight on weekdays.");
   await expect(asker.getByTestId("my-thread").locator('[data-from="helper"]')).toHaveCount(2, { timeout: 15_000 });
   const askerSees = [`helper: ${ANSWER}`, "you: Is it open before nine?", "helper: From eight on weekdays."];
+  const words = [ANSWER, "Is it open before nine?", "From eight on weekdays.", raised.title, raised.content];
 
-  // Reloaded: the stand's accounts do not outlive a reload, so nobody is in and the Hand is locked.
+  // With the asker in, the same store already holds ciphertext: the account's key is in the tab's memory only.
+  await expect
+    .poll(
+      async () => {
+        const kept = await deviceText(asker);
+        return words.filter((one) => kept.includes(one));
+      },
+      { timeout: 15_000 },
+    )
+    .toEqual([]);
+
+  // Reloaded: the stand's accounts do not outlive a reload, so nobody is in.
   await asker.reload();
   await expect(asker.getByTestId("my-answers")).toHaveAttribute("data-state", "locked", { timeout: 20_000 });
-  await expect(asker.getByTestId("my-thread").locator("li")).toHaveCount(3, { timeout: 20_000 });
-  expect(await linesOf(asker, "my-thread")).toEqual(askerSees);
-  expect(await marksOf(asker, "my-thread")).toEqual([null, "seen", null]);
+  const locked = asker.getByTestId("my-thread-locked");
+  await expect(locked).toHaveAttribute("data-value", "3", { timeout: 20_000 });
+  await expect(locked).toHaveText("3 messages are kept on this device, locked with your account.");
+  await expect(asker.getByTestId("my-thread")).toHaveCount(0);
   await expect(asker.getByTestId("my-reply-input")).toHaveCount(0);
-  // What the helper writes now is not read: that needs the Hand's key.
-  await helperSays(helper, "Ten at the weekend.");
-  await asker.waitForTimeout(2_000);
-  await expect(asker.getByTestId("my-thread").locator("li")).toHaveCount(3);
+  const page = await asker.getByTestId("shell-main").innerText();
+  for (const one of words) expect(page).not.toContain(one);
 
-  // Another account: the same conversation, said to be another account's Hand, and no field.
+  // Another account: its own key opens nothing of this Hand.
   await pickDevAccount(asker, 2);
   await expect(asker.getByTestId("my-other-account")).toBeVisible({ timeout: 20_000 });
-  expect(await linesOf(asker, "my-thread")).toEqual(askerSees);
-  await expect(asker.getByTestId("my-reply-input")).toHaveCount(0);
+  await expect(asker.getByTestId("my-thread-locked")).toHaveAttribute("data-value", "3");
+  await expect(asker.getByTestId("my-thread")).toHaveCount(0);
+  // What the helper writes meanwhile is not read: that needs the Hand's key.
+  await helperSays(helper, "Ten at the weekend.");
 
-  // The asker: the lock opens, the new message is read and the field stands.
+  // The asker: the same confirmation gives the same key, the words are back, and the new message is read.
   await pickDevAccount(asker, 1);
   await expect(asker.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked", { timeout: 20_000 });
   await expect(asker.getByTestId("my-thread").locator("li")).toHaveCount(4, { timeout: 20_000 });
   expect(await linesOf(asker, "my-thread")).toEqual([...askerSees, "helper: Ten at the weekend."]);
+  await expect(asker.getByTestId("my-thread-locked")).toHaveCount(0);
   await expect(asker.getByTestId("my-reply-input")).toBeVisible();
+  await expect(asker.getByTestId("shell-main")).toContainText(raised.title);
+  await close(contexts);
+});
+
+test("logging out closes the conversation at once: no words on the page or in the device's store, and nothing more is read until the asker is back", async ({ browser, baseURL }) => {
+  const { asker, helper, contexts } = await started(browser, baseURL!);
+  await askerSays(asker, "Is it open before nine?");
+  await expect(helper.getByTestId("give-thread").locator('[data-from="asker"]')).toHaveCount(1, { timeout: 15_000 });
+
+  await asker.getByTestId("shell-person-open").click();
+  await asker.getByTestId("shell-person-log-out").click();
+  // The same tab, no reload: the conversation is a number, the field is gone.
+  await expect(asker.getByTestId("my-thread-locked")).toHaveAttribute("data-value", "2", { timeout: 10_000 });
+  await expect(asker.getByTestId("my-thread")).toHaveCount(0);
+  await expect(asker.getByTestId("my-reply-input")).toHaveCount(0);
+  const kept = await deviceText(asker);
+  for (const one of [ANSWER, "Is it open before nine?"]) expect(kept).not.toContain(one);
+
+  // The tab no longer listens on the Hand's inbox: what arrives now is not stored.
+  await helperSays(helper, "From eight on weekdays.");
+  await asker.waitForTimeout(2_500);
+  await expect(asker.getByTestId("my-thread-locked")).toHaveAttribute("data-value", "2");
+
+  await pickDevAccount(asker, 1);
+  await expect(asker.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked", { timeout: 20_000 });
+  await expect(asker.getByTestId("my-thread").locator("li")).toHaveCount(3, { timeout: 20_000 });
+  expect(await linesOf(asker, "my-thread")).toEqual([`helper: ${ANSWER}`, "you: Is it open before nine?", "helper: From eight on weekdays."]);
   await close(contexts);
 });
 
@@ -452,16 +522,21 @@ test("while the chain is slow to answer, an answer Core accepted before shows it
   // Core has said yes on this visit: the card is an answer, with its action.
   await expect(asker.getByTestId("my-answer-thank")).toBeVisible({ timeout: 20_000 });
 
-  // From now on every read of the chain takes six seconds, as a public network can on a bad day.
+  // From now on every question to a contract takes six seconds, as a public network can on a bad day.
   const rpc = new URL(readStand(slot).rpc).origin;
+  let slow = true;
   await asker.route(`${rpc}/**`, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 6_000));
+    if (slow && (route.request().postData() ?? "").includes("eth_call")) await new Promise((resolve) => setTimeout(resolve, 6_000));
     await route.continue();
   });
   await asker.reload();
-  // The conversation is the device's and stands at once, said to be checked, with nothing to act on.
+  await pickDevAccount(asker, 1);
+  await expect(asker.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked", { timeout: 20_000 });
+  // The conversation is the device's and stands as soon as the account is in, said to be checked,
+  // with nothing to act on.
   const kept = asker.getByTestId("my-answer-kept");
   await expect(kept).toBeVisible({ timeout: 4_000 });
+  await expect(asker.getByTestId("my-thread").locator("li")).toHaveCount(2, { timeout: 4_000 });
   expect(await linesOf(asker, "my-thread")).toEqual([`helper: ${ANSWER}`, "you: Is it open before nine?"]);
   await expect(kept).toContainText("Checking this answer with the contract");
   await expect(asker.getByTestId("my-answer-thank")).toHaveCount(0);
@@ -469,7 +544,7 @@ test("while the chain is slow to answer, an answer Core accepted before shows it
 
   // The chain answers at its pace again, and Core with it: the card is an answer once more, with
   // its action, and the conversation unchanged.
-  await asker.unroute(`${rpc}/**`);
+  slow = false;
   await expect(asker.getByTestId("my-answer-thank")).toBeVisible({ timeout: 40_000 });
   await expect(asker.getByTestId("my-answer-kept")).toHaveCount(0);
   expect(await linesOf(asker, "my-thread")).toEqual([`helper: ${ANSWER}`, "you: Is it open before nine?"]);

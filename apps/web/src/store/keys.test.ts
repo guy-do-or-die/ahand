@@ -5,7 +5,7 @@ import { getAddress, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
 import type { TypedOutcome } from "../wallet/useTypedSigner";
-import { closeDb, configureDb } from "./db";
+import { closeDb, configureDb, get, handKey, put } from "./db";
 import { setWho } from "../wallet/who";
 import { forgetAccount, repeatsOnDevice, unlock, unlockRefusedFor, unlockedFor, type KeysTyped } from "./keys";
 
@@ -84,5 +84,43 @@ describe("the keys confirmation's verdict", () => {
 
     forgetAccount(other.address);
     expect(unlockedFor(chain, core, other.address)).toBeUndefined();
+  });
+
+  test("the confirmation opens what the device keeps for the account, and leaving closes it", async () => {
+    fresh();
+    const chain = 31340;
+    const hand = handKey(chain, core, 7n);
+    const signIn = () => unlock(chain, core, raiser.address, async (typed: KeysTyped) => ({ ...answer(await raiser.signTypedData(typed)), kind: "key" }));
+    expect((await signIn()).ok).toBe(true);
+    await put("hands", { intent: "raise-7", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "dark", title: "Who knows a quiet flat?", hand, handId: "7" });
+    await put("inbox", { id: "0xgive", hand, giveLink: "https://x/#g", firstSeen: 1, words: "I know one near the park" });
+    expect((await get("inbox", "0xgive"))?.words).toBe("I know one near the park");
+
+    setWho(raiser.address);
+    setWho(undefined);
+    const closed = await get("inbox", "0xgive");
+    expect(closed?.words).toBeUndefined();
+    expect(closed?.sealed).toBeDefined();
+    expect((await get("hands", "raise-7"))?.title).toBe("");
+
+    // The same account again: the same signature gives the same key, and everything is back.
+    expect((await signIn()).ok).toBe(true);
+    expect((await get("inbox", "0xgive"))?.words).toBe("I know one near the park");
+    expect((await get("hands", "raise-7"))?.title).toBe("Who knows a quiet flat?");
+  });
+
+  test("an account whose answers differ has no key to derive: this device keeps one for it, and its words open on the next visit", async () => {
+    fresh();
+    const chain = 31341;
+    const hand = handKey(chain, core, 8n);
+    let n = 0;
+    const differs = () => unlock(chain, core, raiser.address, async () => answer(`0x${(++n).toString(16).padStart(2, "0").repeat(65)}` as Hex));
+    expect(await differs()).toEqual({ ok: true, unlocked: { repeats: false } });
+    await put("hands", { intent: "raise-8", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "dark", title: "Who can lend a ladder?", hand, handId: "8" });
+    setWho(raiser.address);
+    setWho(undefined);
+    expect((await get("hands", "raise-8"))?.title).toBe("");
+    expect((await differs()).ok).toBe(true);
+    expect((await get("hands", "raise-8"))?.title).toBe("Who can lend a ladder?");
   });
 });

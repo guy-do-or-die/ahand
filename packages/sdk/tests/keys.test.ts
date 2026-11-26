@@ -6,6 +6,7 @@ import {
   KEYS_PURPOSE,
   NotAKeySignatureError,
   inboxSecretOf,
+  storeKeyOf,
   keysTypedData,
   masterOf,
   matchRoot,
@@ -79,6 +80,21 @@ describe("master, root seed and inbox secret", () => {
     expect(await rootSeedOf(master, "0x0123456789abcdee", 7)).not.toBe(seed);
     expect(await rootSeedOf(await masterOf(await signatureOf(other), message(other)), book, 7)).not.toBe(seed);
     expect(await rootSeedOf(await masterOf(await signatureOf(raiser, 1), message(raiser, 1)), book, 7)).not.toBe(seed);
+  });
+
+  it("the store key is HKDF-SHA256 with its own info: 32 bytes, the same for the same signature, unrelated to seeds and inbox secrets", async () => {
+    const signature = await signatureOf();
+    const master = await masterOf(signature, message());
+    const key = await storeKeyOf(master);
+    expect(key).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(key).toBe(await webCryptoHkdf(hexToBytes(signature), "aHand.keys/1", stringToBytes("aHand.store/1"), 32));
+    expect(await storeKeyOf(await masterOf(await signatureOf(), message()))).toBe(key);
+    expect(key).not.toBe(await inboxSecretOf(master, book, 0));
+    expect(key.startsWith(await rootSeedOf(master, book, 0))).toBe(false);
+    // Another account, or the same account on another chain, has another.
+    expect(await storeKeyOf(await masterOf(await signatureOf(other), message(other)))).not.toBe(key);
+    expect(await storeKeyOf(await masterOf(await signatureOf(raiser, 1), message(raiser, 1)))).not.toBe(key);
+    await expect(storeKeyOf("0x1234")).rejects.toThrow(/32 bytes/);
   });
 
   it("rootSeedOf and inboxSecretOf differ, and the inbox secret is 32 bytes", async () => {

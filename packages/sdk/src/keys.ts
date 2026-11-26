@@ -11,13 +11,17 @@ import { toCoreSignature } from "./sign.js";
  *   master                         = HKDF-Extract(salt = "aHand.keys/1", signature)
  *   rootSeedOf(master, book, n)    = HKDF-Expand(master, "aHand.root/1"  ‖ book ‖ n, 16)
  *   inboxSecretOf(master, book, n) = HKDF-Expand(master, "aHand.inbox/1" ‖ book ‖ n, 32)
+ *   storeKeyOf(master)             = HKDF-Expand(master, "aHand.store/1", 32)
  *
  * HKDF-SHA256 as RFC 5869 defines it, computed with WebCrypto's HMAC-SHA256 so that the master can
  * be kept between the two steps (WebCrypto's own HKDF runs both at once; a test checks that the
  * results are the same). `book` is 8 random bytes made once per device and raiser and `n` the
  * raiser's own Hand number in that book, written as 4 bytes, big-endian. The two infos differ, so
  * neither key tells anything about the other, and the inbox key is never derived from a link seed,
- * which every holder has.
+ * which every holder has. The store key is one per account (on a chain and Core): a device seals
+ * with it what it keeps for that account, the raiser's own words and the conversations under their
+ * Hands, so that without the account what the device holds is ciphertext; it signs nothing and
+ * opens nothing on any network.
  *
  * A key's signature is brought to Core's 65-byte form before it is used, so the same key gives the
  * same master whichever way its wallet writes `v` or `s`. Only the raiser's own key's signature of
@@ -42,6 +46,7 @@ export const KEYS_TYPES = {
 const EXTRACT_SALT = "aHand.keys/1";
 const ROOT_INFO = "aHand.root/1";
 const INBOX_INFO = "aHand.inbox/1";
+const STORE_INFO = "aHand.store/1";
 export const BOOK_BYTES = 8;
 /** How far `matchRoot` looks by default: Hand numbers 0 to 1 000 of one book. */
 export const MATCH_ROOT_MAX_N = 1_000;
@@ -129,6 +134,14 @@ export async function rootSeedOf(master: Hex, book: Hex, n: number): Promise<Hex
 /** The inbox secret of the raiser's Hand number `n` in `book`: 32 bytes, another HKDF info. */
 export async function inboxSecretOf(master: Hex, book: Hex, n: number): Promise<Hex> {
   return expand(master, infoOf(INBOX_INFO, book, n), 32);
+}
+
+/**
+ * The account's store key: 32 bytes for a symmetric cipher (the app uses AES-256-GCM), the same on
+ * every device the account's key signs on, and unrelated to any root seed or inbox secret.
+ */
+export async function storeKeyOf(master: Hex): Promise<Hex> {
+  return expand(master, stringToBytes(STORE_INFO), 32);
 }
 
 /** 8 random bytes, one per device and raiser. */

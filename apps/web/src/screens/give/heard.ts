@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 
-import { deviceClock, get, heardIn, putIfAbsent, type HeardRecord } from "../../store/db";
+import { deviceClock, get, heardIn, onStoreKeys, putIfAbsent, type HeardRecord } from "../../store/db";
 import { onTabs, tellTabs } from "../../store/tabs";
 import { placeOf, type HeardLine } from "./conversation";
 
@@ -22,6 +22,8 @@ const stored = new Set<string>();
 const loads = new Map<string, Promise<void>>();
 /** Conversations whose kept messages this tab has read (or could not): what it shows is all the device has. */
 const ready = new Set<string>();
+/** How many kept messages of a conversation could not be opened: sealed for an account that is not in. */
+const locked = new Map<string, number>();
 const listeners = new Set<() => void>();
 let version = 0;
 
@@ -50,13 +52,24 @@ function take(thread: string, line: HeardLine): void {
 
 async function read(thread: string): Promise<void> {
   let changed = false;
-  for (const record of await heardIn(thread)) {
-    const line = lineOf(record);
+  let sealed = 0;
+  const records = await heardIn(thread);
+  for (const record of records) {
     stored.add(record.id);
+    // Sealed for an account that is not in: counted, and not a line.
+    if (record.sealed) {
+      sealed++;
+      continue;
+    }
+    const line = lineOf(record);
     const have = lines.get(thread)?.find((one) => one.id === line.id);
     // The store's copy stands: it was written first, here or in another tab.
     if (have && have.pos === line.pos) continue;
     take(thread, line);
+    changed = true;
+  }
+  if ((locked.get(thread) ?? 0) !== sealed) {
+    locked.set(thread, sealed);
     changed = true;
   }
   if (changed) emit();
@@ -89,6 +102,12 @@ export function useHeard(thread: string | undefined): readonly HeardLine[] {
     if (thread) void loadHeard(thread);
   }, [thread]);
   return heardOf(thread);
+}
+
+/** How many messages the device keeps of a conversation that this tab cannot open: their account is not in. */
+export function useHeardLocked(thread: string | undefined): number {
+  useHeardVersion();
+  return thread ? (locked.get(thread) ?? 0) : 0;
 }
 
 /**
@@ -137,6 +156,26 @@ export async function hear(thread: string, message: { id: string; text: string; 
 export async function keepHeard(thread: string): Promise<void> {
   for (const line of lines.get(thread) ?? []) await write(thread, line).catch(() => undefined);
 }
+
+// An account's store key arrived or left. A conversation under a Hand (its id names the Hand
+// before a bar) is that Hand's raiser's: what this tab holds of it in the clear is let go of, and
+// what the device keeps is read again, opened or counted as the key allows. A helper's
+// conversations have no account and stay as they are.
+onStoreKeys(() => {
+  let changed = false;
+  for (const thread of [...lines.keys()]) {
+    if (!thread.includes("|")) continue;
+    lines.delete(thread);
+    changed = true;
+  }
+  for (const thread of [...loads.keys()]) {
+    if (!thread.includes("|")) continue;
+    ready.delete(thread);
+    loads.delete(thread);
+    void loadHeard(thread);
+  }
+  if (changed) emit();
+});
 
 // Another tab wrote a message of a conversation this tab has open: read it from the store.
 onTabs((word) => {

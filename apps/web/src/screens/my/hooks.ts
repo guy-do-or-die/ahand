@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Address } from "viem";
 
 import { clientOf, useChainStatus } from "../../chain";
 import { config } from "../../config";
-import { all, forHand, markAccepted, type HandRecord, type InboxRecord, type PassedRecord } from "../../store/db";
+import { all, forHand, markAccepted, onStoreKeys, storeKeysVersion, type HandRecord, type InboxRecord, type PassedRecord } from "../../store/db";
 import { judgeGive, onePerGive, type HandPlace, type Judged } from "./answers";
 import { RELAYS, isProvisional, listenOn, readOf, rekey, useInboxVersion, useStoredVersion } from "./inbox";
 import { inboxSight, type InboxSight } from "./logic";
@@ -22,6 +22,14 @@ let listVersion = 0;
 export function listChanged(): void {
   listVersion++;
   for (const listener of listListeners) listener();
+}
+
+// What was read without an account's store key opens when the key arrives, and closes when it leaves.
+onStoreKeys(listChanged);
+
+/** Re-renders the caller when a store key arrives or leaves; returns a number that changes then. */
+export function useStoreKeys(): number {
+  return useSyncExternalStore(onStoreKeys, storeKeysVersion, storeKeysVersion);
 }
 
 export type Loaded<T> = { status: "loading" } | { status: "ok"; value: T } | { status: "refused" };
@@ -139,6 +147,8 @@ export interface Answers {
 export function useAnswers(key: string | undefined, place: HandPlace | undefined, state: string | undefined): Answers {
   // Changes when an answer was written to the store, not on every relay's word or thread line.
   const inbox = useStoredVersion();
+  // The helper's words are sealed for the account: read again when its key arrives or leaves.
+  const keys = useStoreKeys();
   // Answers the network could not check are checked again each time the chain answers again.
   const { offline } = useChainStatus(place?.chainId);
   const wasOffline = useRef(offline);
@@ -149,7 +159,7 @@ export function useAnswers(key: string | undefined, place: HandPlace | undefined
   }, [offline]);
   const [reads, setReads] = useState<AnswerRead[]>([]);
   // What the last finished pass was asked: it is the current one only if nothing changed since.
-  const asked = key && place ? `${key}|${state}|${inbox}|${backOnline}` : "";
+  const asked = key && place ? `${key}|${state}|${inbox}|${backOnline}|${keys}` : "";
   const [done, setDone] = useState("");
   useEffect(() => {
     if (!key || !place) {
@@ -189,7 +199,7 @@ export function useAnswers(key: string | undefined, place: HandPlace | undefined
     return () => {
       live = false;
     };
-  }, [key, place?.chainId, place?.core, place?.handId, state, inbox, backOnline]); // `place` by its parts: a new object each render names the same Hand
+  }, [key, place?.chainId, place?.core, place?.handId, state, inbox, backOnline, keys]); // `place` by its parts: a new object each render names the same Hand
   // One card per Give: the same answer delivered twice, or also pasted, is shown once, at its earliest time.
   return { reads: onePerGive(reads), settled: done === asked && reads.every((read) => read.judged && read.judged.verdict !== "offline") };
 }

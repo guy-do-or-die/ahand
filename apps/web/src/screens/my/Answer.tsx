@@ -12,7 +12,7 @@ import { Addr, Chat, ChatBox, Mark, type ChatLine, Proof, QuietButton, RouteProo
 import { conversation, msOf, type OwnLine } from "../give/conversation";
 import { relayCount, retryNow, useNotesTo, useOutboxListed } from "../give/deliver";
 import { awaitsDelivery } from "../give/flow";
-import { useHeard, useHeardReady } from "../give/heard";
+import { useHeard, useHeardLocked, useHeardReady } from "../give/heard";
 import { handPath } from "../give/Mine";
 import { useThanksOnWay, type AnswerRead, type ThankOnWay } from "./hooks";
 import { reply, threadKey } from "./inbox";
@@ -47,7 +47,7 @@ export function AnswerCard(props: {
     // (no "Thank", no split) until Core has answered for now.
     return (
       <article className="ah-card flex flex-col gap-4 p-4 md:p-5" data-testid={TID.my.answerKept} data-value={read.record.id} aria-busy={judged ? undefined : "true"}>
-        <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} />
+        <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} />
         <Line dim>{t("my.answers.checking")}</Line>
         {judged ? <Line dim>{t("common.time.offline")}</Line> : null}
       </article>
@@ -96,8 +96,8 @@ export function AnswerCard(props: {
   return (
     <article className="ah-card flex flex-col gap-4 p-4 md:p-5" data-testid={TID.my.answer} data-value={judged.giveHash}>
       {/* The answer is the conversation's first message: the helper's words, then the thread. */}
-      {read.record.words ? null : <Line dim>{t("my.answer.noWords")}</Line>}
-      <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} />
+      {read.record.words || read.record.sealed ? null : <Line dim>{t("my.answer.noWords")}</Line>}
+      <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} />
 
       {open ? (
         <div className="flex flex-col gap-3">
@@ -145,9 +145,11 @@ export function AnswerCard(props: {
  * The conversation under an answer (ui/Chat.tsx): the helper's words as its first message, the
  * helper's notes as the device keeps them (give/heard.ts), and the raiser's own replies from the
  * outbox. Its order and marks are give/conversation.ts's, the same as on the helper's side. All of
- * it is read from the device, so it stands whether or not the Hand is unlocked, as the answer's
- * first words do. The raiser writes from the Hand's inbox key, so the field stands only once the
- * Hand is unlocked and the answer named where to write.
+ * it is read from the device, where it is sealed for the account that raised the Hand
+ * (store/db.ts): with that account in and its keys confirmed it is shown; without, the device
+ * holds ciphertext and the page says only how many messages it keeps. The raiser writes from the
+ * Hand's inbox key, so the field stands only once the Hand is unlocked and the answer named where
+ * to write.
  */
 function Thread({
   handKey,
@@ -157,6 +159,7 @@ function Thread({
   first,
   firstSeen,
   kept,
+  sealed,
 }: {
   handKey: string;
   ref_: HandRef;
@@ -167,6 +170,8 @@ function Thread({
   firstSeen: number;
   /** Replies an earlier build kept with the answer's record. */
   kept: { text: string; at: number }[] | undefined;
+  /** The answer's words are sealed for an account that is not in. */
+  sealed: boolean;
 }) {
   const thread = peer ? threadKey(handKey, peer) : undefined;
   const heard = useHeard(thread);
@@ -179,12 +184,14 @@ function Thread({
   const relays = relayCount();
   const own: OwnLine[] = [
     ...(kept ?? []).map((line, index) => ({ id: `kept-${index}`, text: line.text, ms: line.at * 1000, waiting: false })),
-    ...notes.map((entry) => ({ id: entry.key, text: entry.envelope.text!, ms: msOf(entry), waiting: awaitsDelivery(peer, relays, entry) })),
+    ...notes.filter((entry) => entry.envelope.text !== undefined).map((entry) => ({ id: entry.key, text: entry.envelope.text!, ms: msOf(entry), waiting: awaitsDelivery(peer, relays, entry) })),
   ];
+  // What the device keeps of this conversation and cannot open: it is sealed for the account that
+  // raised the Hand, and that account has not confirmed its keys here. Said as a number, never shown.
+  const lockedHeard = useHeardLocked(thread);
+  const locked = (sealed ? 1 : 0) + lockedHeard + notes.filter((entry) => entry.envelope.text === undefined).length;
   const lines: ChatLine[] = [
     ...(first ? [{ id: "answer", mine: false, text: first, at: Math.floor(firstSeen / 1000) }] : []),
-    // Locked or not: what the device keeps of the conversation is shown as the answer itself is.
-    // The lock holds what needs the Hand's key: reading the relays for more, and writing.
     ...conversation(own, heard, firstSeen),
   ];
   const last = notes[notes.length - 1];
@@ -199,6 +206,11 @@ function Thread({
   };
   return (
     <div className="flex flex-col gap-3">
+      {ready && locked > 0 ? (
+        <p className="ah-label ah-label--dim m-0" data-testid={TID.my.threadLocked} data-value={locked}>
+          {t("my.reply.locked", { n: locked })}
+        </p>
+      ) : null}
       {ready && lines.length > 0 ? <Chat lines={lines} label={t("my.reply.thread")} their={t("my.reply.them")} peer="helper" testId={TID.my.thread} /> : null}
       {/* A reply is the asker's own words. Enter sends it. */}
       {secret && peer ? <ChatBox value={text} onChange={setText} onSend={send} label={t("my.reply.label")} maxLength={2000} inputTestId={TID.my.replyInput} sendTestId={TID.my.replySend} /> : null}

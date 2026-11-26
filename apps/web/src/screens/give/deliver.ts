@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { config } from "../../config";
 import { onWake } from "../../shell/wake";
-import { openDb, outboxStore } from "../../store/db";
+import { onStoreKeys, openDb, outboxStore } from "../../store/db";
 import { onTabs, tellTabs } from "../../store/tabs";
 import { msOf, type HeardLine } from "./conversation";
 import { fromInbox } from "./flow";
@@ -52,6 +52,19 @@ function changed(entry: OutboxEntry): void {
   notify();
   tellTabs({ outbox: entry.key });
 }
+
+// An account's store key arrived or left: the words of its replies open or close with it, so the
+// entries are read from the store again.
+onStoreKeys(() => {
+  if (!outbox) return;
+  void outbox
+    .then((box) => box.list())
+    .then((listed) => {
+      for (const entry of listed) entries.set(entry.key, entry);
+      notify();
+    })
+    .catch(() => undefined);
+});
 
 // Another tab wrote or changed an entry: this tab reads it from the store, and tells nobody.
 onTabs((word) => {

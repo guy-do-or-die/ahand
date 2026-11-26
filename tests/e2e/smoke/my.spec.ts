@@ -329,7 +329,10 @@ test("locked, the screen says the answers are locked and never that there are no
   // note that more may wait; unlocked, the relay is read again.
   await page.goto(`/my/${answered.chainId}/${answered.handId}`);
   await expect(section).toHaveAttribute("data-state", "locked");
-  await expect(page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"]`)).toContainText(words, { timeout: 20_000 });
+  // The answer's words are sealed for the asker's account: locked, the card says only that one message is kept.
+  const lockedCard = page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"]`);
+  await expect(lockedCard).toContainText("1 message is kept on this device, locked with your account.", { timeout: 20_000 });
+  await expect(lockedCard).not.toContainText(words);
   await expect(section).toContainText("Unlock to check for new answers.");
   await expect(section).not.toContainText("Nothing has arrived yet.");
   await unlock(page);
@@ -347,7 +350,9 @@ test("locked, the screen says the answers are locked and never that there are no
   await pickDevAccount(page, 2);
   await expect(countOf(page, quiet)).toHaveAttribute("data-state", "other", { timeout: 15_000 });
   await expect(countOf(page, quiet)).toHaveText("Raised with another account.");
-  await page.getByTestId("my-list").getByText(quiet.title).click();
+  // Its words are sealed for the account that raised it: to another account the row is a number.
+  await expect(page.getByTestId("my-list")).not.toContainText(quiet.title);
+  await page.locator(`[data-testid="my-item"][data-value="${keyOf(quiet)}"] a`).first().click();
   await expect(page.getByTestId("my-other-account")).toContainText("This hand was raised with another account.", { timeout: 15_000 });
   await expect(section).toHaveAttribute("data-state", "other");
   await expect(page.getByTestId("shell-main")).not.toContainText("unlock");
@@ -391,11 +396,14 @@ test("one Give is one inbox record under its giveHash: sent twice through the re
   const card = page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"]`);
   await expect(card).toBeVisible({ timeout: 20_000 });
   await expect(card).toHaveCount(1);
-  type Row = { id: string; hand: string; giveLink: string; firstSeen: number; words?: string };
+  type Row = { id: string; hand: string; giveLink: string; firstSeen: number; words?: string; sealed?: { by: string } };
   const ofThisGive = async () => (await deviceAll<Row>(page, "inbox")).filter((row) => row.giveLink === give.address);
   await expect.poll(async () => (await ofThisGive()).map((row) => row.id)).toEqual([give.giveHash]);
   const first = (await ofThisGive())[0]!;
-  expect(first.words).toBe(words);
+  // The helper's words stand on the page; in the store they are sealed for the asker's account.
+  await expect(card).toContainText(words);
+  expect(first.words).toBeUndefined();
+  expect(first.sealed?.by).toBe(`${mine.chainId}:${mine.core.toLowerCase()}:${mine.raiser.toLowerCase()}`);
 
   // A reload is a new session: the relay sends both wraps again; nothing writes over the first time.
   await page.reload();

@@ -18,7 +18,14 @@ export function setWho(address: Address | undefined): void {
   const left = who;
   who = address;
   for (const listener of [...listeners]) listener();
-  for (const leaver of [...leavers]) leaver(left, address);
+  // Each on its own: one that fails must not keep the others from letting go of the account.
+  for (const leaver of [...leavers]) {
+    try {
+      leaver(left, address);
+    } catch {
+      // nothing to do for it here: the others still let go
+    }
+  }
 }
 
 /**

@@ -136,6 +136,7 @@ export const TID = {
     answerRefused: "my-answer-refused",
     answerThank: "my-answer-thank",
     thread: "my-thread", // the conversation under an answer; its lines carry data-from: you | helper
+    threadLocked: "my-thread-locked", // messages the device keeps sealed for an account that is not in; data-value: how many
     answerKept: "my-answer-kept", // an answer Core accepted before, shown with its conversation while Core is asked again; data-value: the record's id
     linkCopy: "my-link-copy", // the copy row of a link shown again
     linkQr: "my-link-qr",

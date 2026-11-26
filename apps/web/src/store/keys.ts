@@ -1,10 +1,10 @@
-import { keysTypedData, masterOf, NotAKeySignatureError } from "@ahand/sdk";
+import { keysTypedData, masterOf, NotAKeySignatureError, storeKeyOf } from "@ahand/sdk";
 import { useSyncExternalStore } from "react";
 import type { Address, Hex } from "viem";
 
 import type { TypedOutcome } from "../wallet/useTypedSigner";
 import { onWhoChange } from "../wallet/who";
-import { bookOf, setRepeats } from "./db";
+import { bookOf, deviceStoreKey, dropStoreKeysOf, importStoreKey, ownerKey, sealKept, setRepeats, setStoreKey } from "./db";
 
 /**
  * The keys confirmation: the one module /raise and /my ask it through.
@@ -19,6 +19,10 @@ import { bookOf, setRepeats } from "./db";
  * answers differ (a passkey, an MPC or smart account) gives no master: nothing is derived from it.
  * Nor does one whose answers repeat but are not its own key's signature (a smart account with a
  * key owner, a wrapped one): its verdict stays "repeats", and `notKey` says why there is no master.
+ *
+ * The same confirmation opens what the device keeps for the account: its store key is derived
+ * from the master and handed to the store for as long as the account is in (`openStore`), and let
+ * go of when it leaves (`forgetAccount`).
  *
  * Storage is optional here, the same way for both screens: a device that cannot read `books`
  * (a private window) asks twice, as for a new account; one that cannot write the verdict keeps it
@@ -49,7 +53,22 @@ function emit(): void {
 
 /** The session key of an account on a chain and Core: the keys message is bound to all three. */
 export function sessionKey(chainId: number, core: string, raiser: string): string {
-  return `${chainId}:${core.toLowerCase()}:${raiser.toLowerCase()}`;
+  return ownerKey(chainId, core, raiser);
+}
+
+/**
+ * Gives the device's store the account's store key (store/db.ts "sealing"), so what the device
+ * keeps for the account opens while it is in, and what it writes is sealed. With a master the key
+ * is derived from it, the same on every visit and written nowhere; an account that gives no
+ * master gets the key this device keeps for it. Where storage refuses there is nothing to seal.
+ */
+async function openStore(by: string, session: Unlocked): Promise<void> {
+  try {
+    setStoreKey(by, session.master ? await importStoreKey(await storeKeyOf(session.master)) : await deviceStoreKey(by));
+    void sealKept(by).catch(() => undefined);
+  } catch {
+    // No store key: reads and writes go on in the clear, as on a device that cannot store.
+  }
 }
 
 export function unlockedFor(chainId: number, core: string, raiser: string | undefined): Unlocked | undefined {
@@ -84,6 +103,8 @@ export function forgetAccount(raiser: string): void {
   let changed = false;
   for (const key of [...unlocked.keys()]) if (key.endsWith(tail)) changed = unlocked.delete(key) || changed;
   for (const key of [...refused]) if (key.endsWith(tail)) changed = refused.delete(key) || changed;
+  // What the device keeps for the account is ciphertext again from here on.
+  dropStoreKeysOf(raiser);
   if (changed) emit();
 }
 
@@ -135,6 +156,8 @@ async function ask(chainId: number, core: Address, raiser: Address, sign: (typed
       result = { repeats: true, notKey: true };
     }
   }
+  // The store key first: whoever hears that the account is unlocked reads and writes sealed records at once.
+  await openStore(sessionKey(chainId, core, raiser), result);
   unlocked.set(sessionKey(chainId, core, raiser), result);
   emit();
   return { ok: true, unlocked: result };

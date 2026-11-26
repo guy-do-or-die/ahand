@@ -23,8 +23,14 @@ import type { Intent } from "../wallet/send";
  * | heard   | the other person's messages in a conversation, as they reached here    | thread + message |
  *
  * A conversation's own side is in `outbox` (each message written down before it is sent); the
- * other person's side is in `heard`. Both are plain words, as the helper's first words in `inbox`
- * are: whoever opens this browser can read them, with or without an account.
+ * other person's side is in `heard`.
+ *
+ * What a device keeps for an account is sealed (below, "sealing"): the raiser's own words in
+ * `hands`, the helper's first words in `inbox`, the conversation in `heard` and the raiser's
+ * replies in `outbox` are AES-256-GCM ciphertext under the account's store key, which lives in
+ * this tab's memory only while the account is in and has confirmed its keys. Without the account
+ * the device holds a skeleton (which Hands, which answers, how many messages, when) and no words.
+ * A helper has no account: what a helper's device keeps of a conversation is plain.
  *
  * Only this module touches `indexedDB`; the secrets guard checks that.
  */
@@ -89,6 +95,19 @@ export interface HandRecord {
   dataHash?: Hex;
   /** A dropped raise /raise has told about, and the raiser has raised again since. */
   droppedSeen?: boolean;
+  /** `title`, `content` and `salt` as ciphertext; then `title` is "" and the other two are absent. */
+  sealed?: Sealed;
+}
+
+/**
+ * Fields of a record as ciphertext: AES-256-GCM of their JSON under the store key of the account
+ * `by` (`ownerKey`), with the store's name and the record's key bound as associated data, so a
+ * blob moved to another record does not open.
+ */
+export interface Sealed {
+  by: string;
+  iv: Uint8Array;
+  ct: Uint8Array;
 }
 
 /**
@@ -124,6 +143,8 @@ export interface InboxRecord {
    * written: a reply is now an outbox entry, written down before it is sent.
    */
   sent?: { text: string; at: number }[];
+  /** `words` and `sent` as ciphertext; then both are absent. */
+  sealed?: Sealed;
 }
 
 /**
@@ -145,6 +166,8 @@ export interface HeardRecord {
    * than the moment it was first read here.
    */
   pos: number;
+  /** `text` as ciphertext; then `text` is "". */
+  sealed?: Sealed;
 }
 
 export interface PassedRecord {
@@ -226,6 +249,7 @@ let opening: Promise<IDBDatabase> | undefined;
 /** Tests point the store at their own factory or database name; the app never calls this. */
 export function configureDb(options: { factory?: IDBFactory; name?: string }): void {
   closeDb();
+  handOwners.clear(); // another database holds other Hands
   factory = options.factory;
   name = options.name ?? DB_NAME;
 }
@@ -319,9 +343,201 @@ interface Records {
 }
 type Keyed = keyof Records;
 
-/** Writes one record of a keyed store (books, hands, inbox, passed, sends). */
-export function put<S extends Keyed>(store: S, value: Records[S]): Promise<void> {
-  return single(store, "readwrite", (s) => s.put(value)).then(() => undefined);
+/* ───────────────────────────────────────────────────────────── sealing ── */
+
+/**
+ * What the device keeps for an account is ciphertext without that account.
+ *
+ * The key. An account whose keys confirmation repeats has a store key derived from it
+ * (@ahand/sdk `storeKeyOf`): the same key on every visit, never written anywhere. An account
+ * whose confirmations differ has none to derive, so the device makes it one at random and keeps
+ * it, non-extractable, in `vault`: that key opens for whoever uses this browser's storage with
+ * this site's code, so for such an account sealing hides nothing from the device itself
+ * (store/keys.ts says which kind an account is).
+ *
+ * In memory. `setStoreKey` is called when the account confirms its keys, `dropStoreKey` when it
+ * leaves; in between this module seals on every write and opens on every read. A read without the
+ * key returns the record with `sealed` on it and the sealed fields empty or absent; writing such a
+ * record back keeps the ciphertext as it was.
+ *
+ * What is sealed: `hands` title, content, salt; `inbox` words, sent; `heard` text; `outbox` the
+ * text of a reply written from a Hand's inbox key (an entry with a wrap and no chat key). Whose it
+ * is: a Hand's record names its raiser; an answer, a message and a reply belong to the raiser of
+ * the Hand they are about, found in `hands`. Records of a Hand this device does not hold, and
+ * everything a helper's side keeps, have no account to seal for and stay plain.
+ */
+
+/** The account a record is sealed for: the raiser on a chain and Core (the keys message is bound to all three). */
+export function ownerKey(chainId: number, core: string, raiser: string): string {
+  return `${chainId}:${core.toLowerCase()}:${raiser.toLowerCase()}`;
+}
+
+const SEALED_FIELDS = { hands: ["title", "content", "salt"], inbox: ["words", "sent"], heard: ["text"] } as const;
+type SealedStore = keyof typeof SEALED_FIELDS | "outbox";
+/** Fields a record type requires: emptied, not removed, when sealed. */
+const REQUIRED: Record<string, string> = { title: "", text: "" };
+
+const storeKeys = new Map<string, CryptoKey>();
+const keyListeners = new Set<() => void>();
+let keysVersion = 0;
+
+function keysChanged(): void {
+  keysVersion++;
+  for (const listener of [...keyListeners]) listener();
+}
+
+/** The account's store key, for as long as this tab may read and write what the device keeps for it. */
+export function setStoreKey(by: string, key: CryptoKey): void {
+  storeKeys.set(by, key);
+  keysChanged();
+}
+
+/** Lets go of the store keys of a raiser (on every chain and Core): what is sealed for them is ciphertext again. */
+export function dropStoreKeysOf(raiser: string): void {
+  const tail = `:${raiser.toLowerCase()}`;
+  let dropped = false;
+  for (const by of [...storeKeys.keys()]) if (by.endsWith(tail)) dropped = storeKeys.delete(by) || dropped;
+  if (dropped) keysChanged();
+}
+
+/** Calls `listener` whenever a store key arrives or leaves: what a screen read before may open now, or no longer. */
+export function onStoreKeys(listener: () => void): () => void {
+  keyListeners.add(listener);
+  return () => keyListeners.delete(listener);
+}
+
+/** A number that changes whenever a store key arrives or leaves. */
+export function storeKeysVersion(): number {
+  return keysVersion;
+}
+
+/** A store key from the 32 bytes the account's confirmation gives (@ahand/sdk `storeKeyOf`). */
+export function importStoreKey(bytes: Hex): Promise<CryptoKey> {
+  return crypto.subtle.importKey("raw", new Uint8Array(hexToBytes(bytes)), "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+/**
+ * The store key of an account that has none to derive: made at random on first use and kept,
+ * non-extractable, in `vault`. It is this device's, not the account's: another device cannot open
+ * what this one sealed, and neither can this one once its storage is cleared.
+ */
+export async function deviceStoreKey(by: string): Promise<CryptoKey> {
+  const name = `store:${by}`;
+  const existing = await single("vault", "readonly", (s) => s.get(name) as IDBRequest<CryptoKey | undefined>);
+  if (existing) return existing;
+  const made = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  try {
+    await single("vault", "readwrite", (s) => s.add(made, name));
+    return made;
+  } catch {
+    const theirs = await single("vault", "readonly", (s) => s.get(name) as IDBRequest<CryptoKey | undefined>);
+    if (!theirs) throw new Error("the account's device key could not be kept");
+    return theirs;
+  }
+}
+
+const bound = (store: SealedStore, id: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode(`aHand.store/1:${store}:${id}`);
+
+async function seal(store: SealedStore, id: string, by: string, key: CryptoKey, fields: Record<string, unknown>): Promise<Sealed> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const plain = new TextEncoder().encode(JSON.stringify(fields));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: bound(store, id) }, key, plain));
+  return { by, iv, ct };
+}
+
+/** The sealed fields, or undefined without the account's key (or when the blob is not this record's). */
+async function unseal(store: SealedStore, id: string, sealed: Sealed): Promise<Record<string, unknown> | undefined> {
+  const key = storeKeys.get(sealed.by);
+  if (!key) return undefined;
+  try {
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(sealed.iv), additionalData: bound(store, id) }, key, new Uint8Array(sealed.ct));
+    return JSON.parse(new TextDecoder().decode(plain)) as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
+}
+
+const handOwners = new Map<string, string>();
+
+/** The account that raised a Hand this device holds (`handKey` → `ownerKey`), read from `hands` as stored. */
+async function ownerOfHand(hand: string): Promise<string | undefined> {
+  const known = handOwners.get(hand);
+  if (known) return known;
+  const [record] = await single("hands", "readonly", (s) => s.index("hand").getAll(hand) as IDBRequest<HandRecord[]>);
+  if (!record) return undefined;
+  const by = ownerKey(record.chainId, record.core, record.raiser);
+  handOwners.set(hand, by);
+  return by;
+}
+
+const ID_FIELD = { hands: "intent", inbox: "id", heard: "id" } as const;
+
+function ownerOf(store: keyof typeof SEALED_FIELDS, record: Record<string, unknown>): Promise<string | undefined> {
+  if (store === "hands") return Promise.resolve(ownerKey(record.chainId as number, record.core as string, record.raiser as string));
+  if (store === "inbox") return ownerOfHand(record.hand as string);
+  const thread = record.thread as string;
+  // The asker's side names the Hand before a bar; a helper's conversation has no account.
+  return thread.includes("|") ? ownerOfHand(thread.slice(0, thread.indexOf("|"))) : Promise.resolve(undefined);
+}
+
+/** The private fields a record carries in the clear: a required one counts only when it says something. */
+function clearFields(store: keyof typeof SEALED_FIELDS, record: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const name of SEALED_FIELDS[store]) {
+    const value = record[name];
+    if (value === undefined || (name in REQUIRED && value === REQUIRED[name])) continue;
+    out[name] = value;
+  }
+  return out;
+}
+
+function withoutFields(store: keyof typeof SEALED_FIELDS, record: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...record };
+  for (const name of SEALED_FIELDS[store]) {
+    if (name in REQUIRED) out[name] = REQUIRED[name];
+    else delete out[name];
+  }
+  return out;
+}
+
+/** A record as it is written: its private fields sealed when its account's key is here. */
+async function toStored<S extends Keyed>(store: S, value: Records[S]): Promise<Records[S]> {
+  if (!(store in SEALED_FIELDS)) return value;
+  const name = store as keyof typeof SEALED_FIELDS;
+  const record = value as unknown as Record<string, unknown>;
+  const clear = clearFields(name, record);
+  // Nothing in the clear: a record read without its key goes back with its ciphertext untouched.
+  if (Object.keys(clear).length === 0) return value;
+  const { sealed: _stale, ...rest } = record;
+  const by = await ownerOf(name, record).catch(() => undefined);
+  const key = by ? storeKeys.get(by) : undefined;
+  // Nobody to seal for now: written plain, and sealed when its account next confirms its keys (`sealKept`).
+  if (!by || !key) return rest as unknown as Records[S];
+  const sealed = await seal(name, record[ID_FIELD[name]] as string, by, key, clear);
+  return { ...withoutFields(name, rest), sealed } as unknown as Records[S];
+}
+
+/** A record as it is read: opened when its account's key is here, else with `sealed` still on it. */
+async function fromStored<S extends Keyed>(store: S, stored: Records[S]): Promise<Records[S]>;
+async function fromStored<S extends Keyed>(store: S, stored: Records[S] | undefined): Promise<Records[S] | undefined>;
+async function fromStored<S extends Keyed>(store: S, stored: Records[S] | undefined): Promise<Records[S] | undefined> {
+  if (!stored || !(store in SEALED_FIELDS)) return stored;
+  const name = store as keyof typeof SEALED_FIELDS;
+  const record = stored as unknown as Record<string, unknown>;
+  const sealed = record.sealed as Sealed | undefined;
+  if (!sealed) return stored;
+  const fields = await unseal(name, record[ID_FIELD[name]] as string, sealed);
+  if (!fields) return stored;
+  const { sealed: _opened, ...rest } = record;
+  return { ...rest, ...fields } as unknown as Records[S];
+}
+
+const fromStoredAll = <S extends Keyed>(store: S, stored: Records[S][]): Promise<Records[S][]> => Promise.all(stored.map((one) => fromStored(store, one)));
+
+/** Writes one record of a keyed store (books, hands, inbox, passed, sends, heard), sealing what is its account's. */
+export async function put<S extends Keyed>(store: S, value: Records[S]): Promise<void> {
+  const stored = await toStored(store, value);
+  await single(store, "readwrite", (s) => s.put(stored));
 }
 
 /**
@@ -330,9 +546,10 @@ export function put<S extends Keyed>(store: S, value: Records[S]): Promise<void>
  * write first.
  */
 export async function putIfAbsent<S extends Keyed>(store: S, value: Records[S]): Promise<boolean> {
+  const stored = await toStored(store, value);
   const db = await openDb();
   const tx = db.transaction(store, "readwrite");
-  const request = tx.objectStore(store).add(value);
+  const request = tx.objectStore(store).add(stored);
   const written = new Promise<boolean>((resolve, reject) => {
     request.onsuccess = () => resolve(true);
     request.onerror = (event) => {
@@ -350,8 +567,8 @@ export async function putIfAbsent<S extends Keyed>(store: S, value: Records[S]):
 }
 
 /** Reads one record of a keyed store by its key. */
-export function get<S extends Keyed>(store: S, key: string): Promise<Records[S] | undefined> {
-  return single(store, "readonly", (s) => s.get(key) as IDBRequest<Records[S] | undefined>);
+export async function get<S extends Keyed>(store: S, key: string): Promise<Records[S] | undefined> {
+  return fromStored(store, await single(store, "readonly", (s) => s.get(key) as IDBRequest<Records[S] | undefined>));
 }
 
 /** Deletes one record of a keyed store. */
@@ -360,13 +577,13 @@ export function remove(store: Keyed, key: string): Promise<void> {
 }
 
 /** Every record of a keyed store. */
-export function all<S extends Keyed>(store: S): Promise<Records[S][]> {
-  return single(store, "readonly", (s) => s.getAll() as IDBRequest<Records[S][]>);
+export async function all<S extends Keyed>(store: S): Promise<Records[S][]> {
+  return fromStoredAll(store, await single(store, "readonly", (s) => s.getAll() as IDBRequest<Records[S][]>));
 }
 
 /** The records of hands, inbox or passed that belong to one Hand (`handKey`). */
-export function forHand<S extends "hands" | "inbox" | "passed">(store: S, hand: string): Promise<Records[S][]> {
-  return single(store, "readonly", (s) => s.index("hand").getAll(hand) as IDBRequest<Records[S][]>);
+export async function forHand<S extends "hands" | "inbox" | "passed">(store: S, hand: string): Promise<Records[S][]> {
+  return fromStoredAll(store, await single(store, "readonly", (s) => s.index("hand").getAll(hand) as IDBRequest<Records[S][]>));
 }
 
 /** Writes on an inbox record that Core accepted its Give once, leaving every other field as the store holds it. */
@@ -382,26 +599,131 @@ export async function markAccepted(id: string): Promise<void> {
 }
 
 /** The other person's messages this device keeps for one conversation. */
-export function heardIn(thread: string): Promise<HeardRecord[]> {
-  return single("heard", "readonly", (s) => s.index("thread").getAll(thread) as IDBRequest<HeardRecord[]>);
+export async function heardIn(thread: string): Promise<HeardRecord[]> {
+  return fromStoredAll("heard", await single("heard", "readonly", (s) => s.index("thread").getAll(thread) as IDBRequest<HeardRecord[]>));
 }
 
 /** My Hands raised by one account on this device. */
-export function handsOf(raiser: string): Promise<HandRecord[]> {
-  return single("hands", "readonly", (s) => s.index("raiser").getAll(raiser.toLowerCase()) as IDBRequest<HandRecord[]>);
+export async function handsOf(raiser: string): Promise<HandRecord[]> {
+  return fromStoredAll("hands", await single("hands", "readonly", (s) => s.index("raiser").getAll(raiser.toLowerCase()) as IDBRequest<HandRecord[]>));
+}
+
+/** What of an outbox entry this module reads: packages/deliver's `OutboxEntry`, as far as sealing goes. */
+interface OutboxShape {
+  chatKey?: unknown;
+  wrap?: unknown;
+  envelope?: { kind?: string; text?: string; hand?: { chainId: number; core: string; handId: string } };
+  sealed?: Sealed;
+}
+
+/**
+ * The Hand a reply written from its inbox key is about, or undefined for any other entry. Such an
+ * entry holds its wrap and no chat key (packages/deliver `keepKey: false`): only the raiser's
+ * replies are written so, and only their words are the account's to seal. A helper's entries keep
+ * their chat key and stay plain.
+ */
+function replyHand(entry: OutboxShape): string | undefined {
+  const envelope = entry.envelope;
+  if (!envelope || envelope.kind !== "note" || entry.chatKey !== undefined || !entry.wrap || !envelope.hand) return undefined;
+  return handKey(envelope.hand.chainId, envelope.hand.core, envelope.hand.handId);
+}
+
+async function outboxToStored<V>(key: string, value: V): Promise<V> {
+  const entry = value as OutboxShape;
+  const hand = replyHand(entry);
+  // Without its words (read without the key) it goes back with its ciphertext untouched.
+  if (!hand || typeof entry.envelope!.text !== "string") return value;
+  const { sealed: _stale, ...rest } = entry;
+  const by = await ownerOfHand(hand).catch(() => undefined);
+  const storeKey = by ? storeKeys.get(by) : undefined;
+  if (!by || !storeKey) return rest as V;
+  const { text, ...envelope } = entry.envelope!;
+  return { ...rest, envelope, sealed: await seal("outbox", key, by, storeKey, { text }) } as V;
+}
+
+async function outboxFromStored<V>(key: string, stored: V | undefined): Promise<V | undefined> {
+  const entry = stored as OutboxShape | undefined;
+  if (!entry?.sealed) return stored;
+  const fields = await unseal("outbox", key, entry.sealed);
+  if (!fields) return stored;
+  const { sealed: _opened, ...rest } = entry;
+  return { ...rest, envelope: { ...rest.envelope, text: fields.text } } as V;
 }
 
 /**
  * A key-value view of the `outbox` store with the shape packages/deliver's `OutboxStore` takes
- * (get, set, delete, keys). Values must be plain data.
+ * (get, set, delete, keys). Values must be plain data. The words of a raiser's reply are sealed
+ * as they are written and opened as they are read, like every other store's; without the
+ * account's key such an entry comes back with `sealed` on it and no `envelope.text`, which is all
+ * a retry needs: it republishes the entry's wrap.
  */
 export function outboxStore<V>() {
   return {
-    get: (key: string) => single("outbox", "readonly", (s) => s.get(key) as IDBRequest<V | undefined>),
-    set: (key: string, value: V) => single("outbox", "readwrite", (s) => s.put(value, key)).then(() => undefined),
+    get: async (key: string) => outboxFromStored(key, await single("outbox", "readonly", (s) => s.get(key) as IDBRequest<V | undefined>)),
+    set: async (key: string, value: V) => {
+      const stored = await outboxToStored(key, value);
+      await single("outbox", "readwrite", (s) => s.put(stored, key));
+    },
     delete: (key: string) => single("outbox", "readwrite", (s) => s.delete(key)).then(() => undefined),
     keys: () => single("outbox", "readonly", (s) => s.getAllKeys()).then((keys) => keys.map(String)),
   };
+}
+
+/**
+ * Seals what the device already keeps in the clear for an account, once its store key is here:
+ * records written by an earlier build, and any written while nobody was in to seal for. Each
+ * record is written back only if its words are still the ones that were sealed, in one
+ * transaction, so a writer that changed it meanwhile is not undone; it is sealed the next time.
+ */
+export async function sealKept(by: string): Promise<void> {
+  if (!storeKeys.has(by)) return;
+  const reseal = async (store: keyof typeof SEALED_FIELDS, stored: Record<string, unknown>) => {
+    const clear = clearFields(store, stored);
+    if (Object.keys(clear).length === 0) return;
+    const next = (await toStored(store, stored as never)) as unknown as { sealed?: Sealed };
+    if (!next.sealed) return;
+    const id = stored[ID_FIELD[store]] as string;
+    const seen = JSON.stringify(clear);
+    const tx = (await openDb()).transaction(store, "readwrite");
+    const records = tx.objectStore(store);
+    const read = records.get(id) as IDBRequest<Record<string, unknown> | undefined>;
+    read.onsuccess = () => {
+      const current = read.result;
+      if (current && JSON.stringify(clearFields(store, current)) === seen) records.put({ ...withoutFields(store, current), sealed: next.sealed });
+    };
+    await settled(tx);
+  };
+
+  const hands = (await single("hands", "readonly", (s) => s.getAll() as IDBRequest<HandRecord[]>)).filter((record) => ownerKey(record.chainId, record.core, record.raiser) === by);
+  const mine = new Set<string>();
+  for (const record of hands) {
+    await reseal("hands", record as unknown as Record<string, unknown>);
+    if (record.hand) mine.add(record.hand);
+  }
+  for (const hand of mine) {
+    for (const record of await single("inbox", "readonly", (s) => s.index("hand").getAll(hand) as IDBRequest<Record<string, unknown>[]>)) await reseal("inbox", record);
+    const threads = IDBKeyRange.bound(`${hand}|`, `${hand}|\uffff`);
+    for (const record of await single("heard", "readonly", (s) => s.index("thread").getAll(threads) as IDBRequest<Record<string, unknown>[]>)) await reseal("heard", record);
+  }
+  const keys = (await single("outbox", "readonly", (s) => s.getAllKeys())).map(String);
+  for (const key of keys) {
+    const stored = await single("outbox", "readonly", (s) => s.get(key) as IDBRequest<OutboxShape | undefined>);
+    const hand = stored ? replyHand(stored) : undefined;
+    if (!stored || !hand || !mine.has(hand) || typeof stored.envelope!.text !== "string") continue;
+    const next = await outboxToStored(key, stored);
+    if (!next.sealed) continue;
+    const seen = stored.envelope!.text;
+    const tx = (await openDb()).transaction("outbox", "readwrite");
+    const entries = tx.objectStore("outbox");
+    const read = entries.get(key) as IDBRequest<OutboxShape | undefined>;
+    read.onsuccess = () => {
+      const current = read.result;
+      if (!current || current.sealed || current.envelope?.text !== seen) return;
+      const { text: _sealedNow, ...envelope } = current.envelope;
+      entries.put({ ...current, envelope, sealed: next.sealed }, key);
+    };
+    await settled(tx);
+  }
 }
 
 /* ─────────────────────────────────────────────────────────────── prefs ── */

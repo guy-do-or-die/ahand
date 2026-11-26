@@ -109,6 +109,7 @@ const en = {
   "my.refused.noForwarder": "The helper's account isn't set up on this network, and this site has no way to set it up. Ask them to answer from an address they have.",
   "my.refused.unknown": "This couldn't be checked with the contract.",
 
+  "my.reply.locked": "{n, plural, one {# message is} other {# messages are}} kept on this device, locked with your account.",
   "my.reply.label": "Write to the helper",
   "my.reply.sent": "Delivered to {acks} of {of, plural, one {# relay} other {# relays}}.",
   "my.reply.them": "The helper",

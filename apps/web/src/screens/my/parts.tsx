@@ -96,6 +96,8 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
   // Asked once for an account, by itself: a refusal or a failure leaves the button, never a loop.
   const asked = useRef<string | undefined>(undefined);
   useEffect(() => {
+    // Nobody in: the account that comes next is asked afresh, the same one included (it logged out and back in).
+    if (!account) asked.current = undefined;
     if (!place || !account || unlocked || !quiet || asked.current === account) return;
     asked.current = account;
     void press();
