@@ -11,7 +11,7 @@ import { t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
-import { ChipRow, CostLine, DealCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe } from "../../ui";
+import { Busy, ChipRow, CostLine, DealCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe } from "../../ui";
 import { DayPick } from "../../ui/DayPick";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, connectedWallet, useSend, useTypedSigner, useWallet } from "../../wallet";
@@ -576,17 +576,23 @@ export default function RaiseScreen() {
       </Section>
 
       {/* 6. The swipe: what it is doing, then the one action, then what it will cost. */}
-      <section className="ah-sided__state flex flex-col gap-4">
-        {working ? <Steps phase={phase} needsConnect={wallet.status !== "connected"} amount={reward !== undefined && reward > 0n ? exactMoney(reward, decimals, lang) : undefined} /> : null}
-        {working && raiseSent ? (
-          <div data-testid={TID.raise.txRail} data-value={reached} data-offline={unreachable ? "true" : "false"}>
-            <TxRail reached={reached} local={!config.chain.hasL1} offline={unreachable} />
-          </div>
-        ) : working && unreachable ? (
-          <p className="ah-note m-0" data-testid={TID.raise.offline}>
-            {t("common.time.offline")}
-          </p>
-        ) : null}
+      {/* While the raise is carried out the page is covered and its progress stands in the middle:
+          nothing under it can be changed, and the steps are where the eye is. */}
+      {working ? (
+        <Busy label={t("raise.working")} testId={TID.raise.busy}>
+          <Steps phase={phase} needsConnect={wallet.status !== "connected"} amount={reward !== undefined && reward > 0n ? exactMoney(reward, decimals, lang) : undefined} />
+          {raiseSent ? (
+            <div data-testid={TID.raise.txRail} data-value={reached} data-offline={unreachable ? "true" : "false"}>
+              <TxRail reached={reached} local={!config.chain.hasL1} offline={unreachable} />
+            </div>
+          ) : unreachable ? (
+            <p className="ah-note m-0" data-testid={TID.raise.offline}>
+              {t("common.time.offline")}
+            </p>
+          ) : null}
+        </Busy>
+      ) : null}
+      <section className="ah-sided__state flex flex-col gap-4 empty:hidden">
         {problem ? <Band problem={problem} sentence={sentence(problem)} /> : null}
         {problem?.id === "raise.error.short" ? <Faucets /> : null}
         {failed ? <ErrorBand what={t("raise.error.facts")} /> : null}
@@ -879,23 +885,30 @@ function TooLong({ sentence, what }: { sentence: string; what: "title" | "detail
   );
 }
 
+/**
+ * What the raise does, step by step, each on its own line and in plain words: the way in when it
+ * is needed, the link, the reward put aside when there is one, the hand going up. A step is done,
+ * under way or still to come. What a step is called on the chain (an allowance, a call) is proof:
+ * under the lens the same lines say that instead.
+ */
 function Steps({ phase, needsConnect, amount }: { phase: Extract<Phase, { kind: "working" }>; needsConnect: boolean; amount: string | undefined }) {
-  const lock = phase.step === "allow" ? (amount ? t("raise.steps.allowAmount", { amount }) : t("raise.steps.allow")) : phase.step === "raise" && phase.of > 1 ? t("raise.steps.raise2") : phase.step === "raise" ? t("raise.steps.raise") : t("raise.steps.lock");
-  const items: { key: string; label: string }[] = [
-    ...(needsConnect || phase.step === "connect" ? [{ key: "connect", label: t(LOG_IN ? "raise.steps.logIn" : "raise.steps.connect") }] : []),
+  const items: { key: Step | "connect"; label: ReactNode }[] = [
+    ...(needsConnect || phase.step === "connect" ? [{ key: "connect" as const, label: t(LOG_IN ? "raise.steps.logIn" : "raise.steps.connect") }] : []),
     { key: "keys", label: t("raise.steps.keys") },
-    { key: "lock", label: lock },
+    // With a reward there is a line for putting it aside: its own confirmation where the account
+    // asks for one, and done together with the raise where it does not.
+    ...(amount ? [{ key: "allow" as const, label: <Proof calm={t("raise.steps.aside", { amount })}>{t("raise.steps.allowAmount", { amount })}</Proof> }] : []),
+    { key: "raise", label: <Proof calm={t("raise.steps.up")}>{t(phase.of > 1 ? "raise.steps.raise2" : "raise.steps.raise")}</Proof> },
   ];
-  const at = phase.step === "connect" ? "connect" : phase.step === "keys" ? "keys" : "lock";
-  const index = items.findIndex((item) => item.key === at);
+  const index = items.findIndex((item) => item.key === phase.step);
   return (
     <ol className="m-0 flex list-none flex-col gap-2 p-0" aria-label={t("raise.steps.label")} data-testid={TID.raise.steps} data-step={phase.step}>
       {items.map((item, i) => (
-        <li key={item.key} className="flex items-center gap-3" aria-current={i === index ? "step" : undefined}>
+        <li key={item.key} className="flex items-center gap-3" aria-current={i === index ? "step" : undefined} data-state={i < index ? "done" : i === index ? "now" : "next"}>
           <span
             aria-hidden="true"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-[length:var(--bw-emph)] border-[var(--ink)] font-[family-name:var(--font-meta)] text-[length:var(--fs-mono-md)]"
-            style={{ background: i < index ? "var(--ink)" : i === index ? "var(--amber)" : "transparent", color: i < index ? "var(--paper)" : "var(--ink)" }}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-[family-name:var(--font-meta)] text-[length:var(--fs-mono-xs)]"
+            style={{ background: i < index ? "var(--ink)" : i === index ? "var(--amber)" : "var(--sunken)", color: i < index ? "var(--paper)" : i === index ? "var(--on-amber)" : "var(--ink-quiet)" }}
           >
             {i < index ? "✓" : i + 1}
           </span>

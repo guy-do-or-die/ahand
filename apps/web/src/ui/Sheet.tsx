@@ -25,11 +25,15 @@ export interface SheetProps {
 export function Sheet({ label, labelEmoji, tall = false, actions, onClose, children }: SheetProps) {
   const words = useWords();
   const dialog = useRef<HTMLDialogElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
     if (!element.open) element.showModal();
+    // The browser gives the focus to the first control, the close button, and draws its ring at
+    // once. The panel takes it instead: the next Tab reaches the close button as before.
+    panel.current?.focus({ preventScroll: true });
     return () => element.close();
   }, []);
 
@@ -46,7 +50,7 @@ export function Sheet({ label, labelEmoji, tall = false, actions, onClose, child
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className={clsx("ah-sheet__panel", tall && "ah-sheet__panel--tall")}>
+      <div ref={panel} tabIndex={-1} className={clsx("ah-sheet__panel", tall && "ah-sheet__panel--tall")}>
         <div className="flex items-center justify-between">
           <span className="ah-label flex items-center gap-2">
             {labelEmoji ? <Emoji size={16}>{labelEmoji}</Emoji> : null}

@@ -48,7 +48,9 @@ export function navigate(to: string, options: { replace?: boolean; state?: Place
   if (!to.startsWith("/")) throw new Error("navigate: a path on this site starts with /");
   // Going to where the tab already is adds no entry: a link that is followed both by the page's
   // own handler and by `interceptLinks` would otherwise leave two, and Back would seem to do nothing.
-  if (!options.replace && to === place.path + place.search && JSON.stringify(options.state ?? null) === JSON.stringify(place.state)) return;
+  // Judged by the address as it is now, not as this module last read it.
+  const now = read();
+  if (!options.replace && to === now.path + now.search && JSON.stringify(options.state ?? null) === JSON.stringify(now.state)) return;
   window.history[options.replace ? "replaceState" : "pushState"](options.state ?? null, "", to);
   if (!options.replace) window.scrollTo(0, 0);
   refresh();

@@ -15,6 +15,7 @@ const en = {
   "pass.noReward": "This hand carries no reward, so there is no share to keep.",
   "pass.make": "Make my link",
   "pass.making": "Making your link here, in this tab…",
+  "pass.working": "Making your link",
   "pass.made": "Your link is ready",
   "pass.readBack.share": "This link pays {payee} {pct} if its route is thanked.",
   "pass.readBack.calm": "You get {pct} if the asker thanks someone further down this link.",

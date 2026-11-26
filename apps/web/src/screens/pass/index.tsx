@@ -8,7 +8,7 @@ import { useHoldsLink } from "../../link-carry";
 import { navigate } from "../../router";
 import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { DealCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, Row, SwipeButton, money, payeeSummary, percent, railHandsOf, shortAddress, useWords, type Picked } from "../../ui";
+import { Busy, DealCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, Row, SwipeButton, money, payeeSummary, percent, railHandsOf, shortAddress, useWords, type Picked } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
 import { useKept } from "../../tab-kept";
@@ -231,9 +231,17 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
           {t("pass.make")}
         </SwipeButton>
       </Go>
+      {/* While the link is made the page is covered: the pass kept and the name on it are what was pressed. */}
+      {making ? (
+        <Busy label={t("pass.working")} testId={TID.pass.busy}>
+          <p className="ah-label m-0" role="status">
+            {t("pass.making")}
+          </p>
+        </Busy>
+      ) : null}
       <section>
-        <p id="pass-swipe-note" className="ah-label m-0" role={making ? "status" : undefined}>
-          {making ? t("pass.making") : (waitingFor ?? t("common.tabOnly"))}
+        <p id="pass-swipe-note" className="ah-label m-0">
+          {waitingFor ?? t("common.tabOnly")}
         </p>
       </section>
     </>

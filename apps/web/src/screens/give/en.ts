@@ -45,6 +45,7 @@ const en = {
 
   "give.swipe": "Send my answer",
   "give.swipe.busy": "Checking…",
+  "give.working": "Sending your answer",
   "give.swipe.note": "Answering costs nothing.",
 
   "give.check.confirm": "Confirming your answer",

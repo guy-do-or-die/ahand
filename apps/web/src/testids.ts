@@ -90,6 +90,7 @@ export const TID = {
     preview: "raise-preview",
     looks: "raise-looks", // the box that holds the preview's look; a swipe to the side switches it
     swipe: "raise-swipe",
+    busy: "raise-busy", // the layer over the page while the raise is carried out
     steps: "raise-steps",
     txRail: "raise-tx-rail",
     up: "raise-up",
@@ -263,6 +264,7 @@ export const TID = {
 
   /** Pass on `/pass`. */
   pass: {
+    busy: "pass-busy", // the layer over the page while the link is made
     nav: "pass-nav", // the sections strip
     land: "pass-land-choice", // data-value: the address the share lands at, empty until one is chosen
     slider: "pass-slider",
@@ -285,6 +287,7 @@ export const TID = {
     swipe: "give-swipe",
     setupBand: "give-setup-band",
     noForwarder: "give-no-forwarder",
+    busy: "give-busy", // the layer over the page while the answer is checked and confirmed
     checking: "give-checking",
     delivered: "give-delivered",
     thanked: "give-thanked", // the asker thanked this very answer

@@ -1031,6 +1031,11 @@ dialog.ah-sheet::backdrop {
   min-height: min(100%, 820px);
   padding: 20px var(--pad-screen);
 }
+/* The sheet takes the focus itself when it opens, so no ring is drawn on its close button
+   before anyone has reached for it with the keyboard. */
+.ah-sheet__panel:focus {
+  outline: none;
+}
 .ah-sheet__close {
   display: flex;
   align-items: center;
@@ -1039,6 +1044,7 @@ dialog.ah-sheet::backdrop {
   height: 44px;
   margin-right: -8px;
   border: 0;
+  border-radius: 50%;
   background: none;
   font-family: var(--font-display);
   font-size: 22px;
@@ -1047,8 +1053,11 @@ dialog.ah-sheet::backdrop {
   cursor: pointer;
 }
 @media (min-width: 768px) {
+  /* The page under a sheet goes into the same shade a section not in front stands in
+     (design/sections.css): a veil of the page's own colour, not a grey dimmer. The veil is thick
+     enough that what lies under reads as one tone and nothing of it shows at the panel's sides. */
   dialog.ah-sheet {
-    background: var(--scrim);
+    background: rgb(var(--paper-rgb) / 0.88);
     align-items: center;
     padding: 56px 24px;
   }
@@ -1060,15 +1069,56 @@ dialog.ah-sheet::backdrop {
     min-height: 0;
     width: var(--w-sheet);
     max-width: 100%;
-    background: var(--paper);
-    background-clip: padding-box;
-    border: var(--bw-emph) solid var(--ink);
+    /* A card on the veiled page: its own tone and no frame. */
+    background: var(--card);
     border-radius: var(--r-card-lg);
     padding: 28px 28px 24px;
   }
   /* Chat-style sheets: fixed height so the conversation scrolls inside. */
   .ah-sheet__panel--tall {
     height: min(78vh, 780px);
+  }
+}
+
+/* ── Busy: the page while its one action is carried out (ui/Busy.tsx) ──
+   The page goes into the same shade a sheet puts it in, and what is being done stands on a card
+   in the middle: at the foot of a phone's screen, where the press was, in the middle of a wider
+   one. The layer takes every touch and wheel, so nothing under it moves. It stays under the
+   app's own sheets (native dialogs, the top layer) and under an account's own window. */
+.ah-busy {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(var(--paper-rgb) / 0.88);
+  overscroll-behavior: contain;
+  touch-action: none;
+}
+.ah-busy__card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(100%, 440px);
+  border-radius: var(--r-card-lg);
+  padding: 22px 22px 24px;
+  background: var(--card);
+}
+.ah-busy__card:focus {
+  outline: none;
+}
+.ah-busy__title {
+  margin: 0;
+  font-size: var(--fs-card-title);
+  font-weight: var(--fw-heavy);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+@media (min-width: 768px) {
+  .ah-busy {
+    align-items: center;
   }
 }
 

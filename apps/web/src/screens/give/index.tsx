@@ -12,6 +12,7 @@ import { cameBack, useKept } from "../../tab-kept";
 import { useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import {
+  Busy,
   CopyRow,
   DealCard,
   dealDescriptionOf,
@@ -389,7 +390,12 @@ function Answer({ opened }: { opened: OpenedAddress }) {
         {dealCard}
       </Section>
       <section className="flex flex-col gap-4">
-        {busy ? <Progress step={phase.step} /> : null}
+        {/* While the answer is checked and confirmed the page is covered, with the steps in the middle. */}
+        {busy ? (
+          <Busy label={t("give.working")} testId={TID.give.busy}>
+            <Progress step={phase.step} />
+          </Busy>
+        ) : null}
         {phase.kind === "failed" ? <Failure outcome={phase.outcome} /> : null}
         {phase.kind === "wrong-network" ? (
           <div data-testid={TID.give.wrongNetwork} data-value={String(config.chain.id)}>

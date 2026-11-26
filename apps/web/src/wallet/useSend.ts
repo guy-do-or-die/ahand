@@ -47,11 +47,18 @@ export interface UseSend {
   reset(): void;
 }
 
-/** One block of the build's chain: the pace of every look at a sent action. */
+/**
+ * One block of the build's chain: the pace of every look at a sent action. While an action is on
+ * its way a person is waiting, so the chain is asked at its own pace (a second at the least) and
+ * not at the idle poll's, which a build may set far slower to spare its RPC.
+ */
 function nextBlock(): Promise<void> {
-  return watcherOf(app.chain.id)
+  const watcher = watcherOf(app.chain.id);
+  const hurry = setInterval(() => void watcher.refresh(), Math.max(app.chain.blockTimeMs, 1_000));
+  return watcher
     .nextTip()
-    .then(() => undefined);
+    .then(() => undefined)
+    .finally(() => clearInterval(hurry));
 }
 
 export function useSend(): UseSend {
