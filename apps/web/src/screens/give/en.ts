@@ -20,8 +20,8 @@ const en = {
   "give.agree.title": "Before you agree",
 
   "give.words.title": "How can you help?",
-  "give.words.reward": "If they thank you, you get at least {amount}.",
-  "give.words.noReward": "This hand carries no reward: a thank-you only.",
+  "give.words.reward": "The asker decides whether to thank. If they do, you get at least {amount}.",
+  "give.words.noReward": "The asker decides whether to thank. This hand carries no reward: a thank-you only.",
   "give.words.placeholder": "For example: who you know, what you can do, and when.",
   "give.words.meta": "Only the asker sees your words.",
   "give.words.count": "{n} of {max} characters",
