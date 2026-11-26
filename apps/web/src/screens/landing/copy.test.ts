@@ -25,6 +25,18 @@ describe("landing: a newcomer meets the gestures before the paste box", () => {
     expect(css).toMatch(/\.lp-mark \{[^}]*white-space: nowrap;/);
   });
 
+  test("over each gesture one short line says when a reader makes it, with no full stop", () => {
+    for (const words of [en, ru]) {
+      const whens = (["raise", "pass", "help", "thank"] as const).map((gesture) => words[`landing.${gesture}.when`]);
+      for (const when of whens) {
+        expect(when).toMatch(/^[^.;—]+$/);
+        expect(when.length).toBeLessThanOrEqual(24);
+      }
+      expect(new Set(whens).size).toBe(4);
+    }
+    expect(source("./index.tsx").match(/t\(`landing\.\$\{gesture\}\.when`\)/g)).toHaveLength(2);
+  });
+
   test("the last card says who gets the money in words a native would use", () => {
     expect(ru["landing.thank.say"]).toBe("Поблагодари, и все получат своё");
   });

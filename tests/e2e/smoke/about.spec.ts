@@ -55,6 +55,8 @@ test("the landing says what this is, turns each of the four gestures over to Cor
   await expect(gestures).toHaveCount(4);
   expect(await gestures.evaluateAll((cards) => cards.map((card) => card.getAttribute("data-value")))).toEqual(["raise", "pass", "help", "thank"]);
   await expect(page.getByRole("heading", { name: "Four gestures" })).toBeVisible();
+  // Each card says first whose moment it is: the page is for anyone, and a reader finds their own.
+  await expect(gestures.locator(".lp-flip__when")).toHaveText(["You need help", "You know who can help", "You can help yourself", "Someone helped you"]);
   await expect(gestures.nth(1)).toContainText("Pass it on, maybe keep a share");
   await expect(gestures.nth(2)).toContainText("Help, and wait for thanks");
   await expect(gestures.nth(3)).toContainText("Thank, and everyone is paid");

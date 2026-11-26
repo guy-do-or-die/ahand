@@ -40,6 +40,7 @@ const DYNAMIC: readonly { family: RegExp; file: string; template: string }[] = [
   { family: /^landing\.\w+\.say$/, file: "screens/landing/index.tsx", template: "`landing.${gesture}.say`" },
   { family: /^landing\.lens\.\w+$/, file: "screens/landing/index.tsx", template: "`landing.lens.${gesture}`" },
   { family: /^landing\.\w+\.more$/, file: "screens/landing/index.tsx", template: "`landing.${gesture}.more`" },
+  { family: /^landing\.\w+\.when$/, file: "screens/landing/index.tsx", template: "`landing.${gesture}.when`" },
   { family: /^landing\.example\.\w+\.title$/, file: "screens/landing/examples.ts", template: "`landing.example.${example.id}.title`" },
   { family: /^landing\.example\.\w+\.details$/, file: "screens/landing/examples.ts", template: "`landing.example.${example.id}.details`" },
   { family: /^check\.state\.\w+$/, file: "screens/check/model.ts", template: "`check.state.${standing}`" },

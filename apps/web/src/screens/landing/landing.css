@@ -249,6 +249,15 @@
   font-size: 46px;
   line-height: 1;
 }
+/* When a reader would make the gesture: the situation, said quietly over the card's sentence. The
+   page is for anyone, and the four gestures belong to two different people (one asks and thanks,
+   others pass on and help), so each card says whose moment it is and the reader finds their own. */
+.lp-flip__when {
+  margin-bottom: -6px;
+  font-size: var(--fs-body-md);
+  line-height: 1.3;
+  color: var(--ink-quiet);
+}
 /* What a newcomer would ask next about the gesture, said quietly under its sentence. */
 .lp-flip__more {
   font-size: var(--fs-body-md);

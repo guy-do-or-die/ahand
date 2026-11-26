@@ -61,6 +61,8 @@ function GestureCard({ gesture }: { gesture: Gesture }) {
         <div className="lp-flip__face lp-flip__front" onClick={() => setPlayed((n) => n + 1)}>
           {/* A new element each time, so the motion starts from its first frame; once pressed it moves at the start of its round. */}
           <GestureEmoji key={played} kind={KIND[gesture]} turn={played > 0 ? 0 : TURN[gesture]} className="lp-flip__emoji" />
+          {/* When a reader makes this gesture: a visitor in any role finds their own card by it. */}
+          <span className="lp-flip__when">{t(`landing.${gesture}.when`)}</span>
           <span className="text-[length:var(--fs-card-title)] font-extrabold leading-[1.15] tracking-[-0.015em]">{t(`landing.${gesture}.say`)}</span>
           <span className="lp-flip__more">{t(`landing.${gesture}.more`)}</span>
         </div>
@@ -71,7 +73,9 @@ function GestureCard({ gesture }: { gesture: Gesture }) {
     <li className="lp-flip" data-open={open} data-testid={TID.landing.gesture} data-value={gesture}>
       <button ref={front} type="button" className="lp-flip__face lp-flip__front" aria-expanded={open} aria-controls={backId} onClick={() => turn(!open)}>
         <GestureEmoji kind={KIND[gesture]} turn={TURN[gesture]} className="lp-flip__emoji" />
-        <span className="text-[length:var(--fs-card-title)] font-extrabold leading-[1.15] tracking-[-0.015em]">{t(`landing.${gesture}.say`)}</span>
+        {/* When a reader makes this gesture: a visitor in any role finds their own card by it. */}
+          <span className="lp-flip__when">{t(`landing.${gesture}.when`)}</span>
+          <span className="text-[length:var(--fs-card-title)] font-extrabold leading-[1.15] tracking-[-0.015em]">{t(`landing.${gesture}.say`)}</span>
         <span className="lp-flip__more">{t(`landing.${gesture}.more`)}</span>
         <span className="lp-flip__turn" aria-hidden="true">
           ↻ {t("landing.turn")}
