@@ -875,9 +875,10 @@ function KeysCard({ ask, onDone, raiser }: { ask: { twice: boolean; answer: (yes
           {raiser ? <span className="ah-meta ah-meta--exact break-all">raiser: {raiser}</span> : null}
           <span className="ah-meta ah-meta--exact">chainId: {config.chain.id} · verifyingContract: {CORE}</span>
         </Disclose>
-        {/* The same action button as everywhere: as wide as the sheet, with the raise's own gesture.
-            Saying no is the sheet's own close. */}
-        <SwipeButton gesture="raise" variant="amber" className="w-full" data-testid={TID.raise.keysConfirm} onClick={() => answer(true)}>
+        {/* The same action button as everywhere, as wide as the sheet. The press agrees and raises
+            nothing yet, so the hand is a still thumbs-up, not the raise's own gesture. Saying no is
+            the sheet's own close. */}
+        <SwipeButton gesture="raise" emoji="👍" still variant="amber" className="w-full" data-testid={TID.raise.keysConfirm} onClick={() => answer(true)}>
           {t("raise.keys.confirm")}
         </SwipeButton>
       </div>
