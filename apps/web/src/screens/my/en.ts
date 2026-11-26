@@ -21,7 +21,10 @@ const en = {
   "my.onWay.thanked": "Hand {id} is closed: the thanks went through.",
 
   "my.mine.title": "Your answers",
-  "my.mine.why": "Answers sent from this device. While this page is open, the asker's messages arrive here.",
+  "my.mine.one": "Your answer",
+  "my.mine.notHere": "This answer is not on this device.",
+  "my.mine.replies": "{n, plural, one {# message back} other {# messages back}}",
+  "my.mine.notYet": "Not delivered yet",
   "my.mine.hand": "Hand {id}",
   "my.mine.noWords": "Sent without words.",
   "my.mine.sent": "Sent from this device {time}",

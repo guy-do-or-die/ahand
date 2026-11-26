@@ -3,31 +3,30 @@ import type { OutboxEntry } from "@ahand/deliver";
 import { config } from "../../config";
 import { t } from "../../i18n";
 import { TID } from "../../testids";
-import { CopyRow, Proof, QuietButton, minute, useLang } from "../../ui";
-import { Line, Section } from "../my/parts";
-import { relayCount, retryNow, useMyAnswers } from "./deliver";
+import { LinkOut, Proof, QuietButton, Row, Rows, minute, useLang } from "../../ui";
+import { Line, Section, Title } from "../my/parts";
+import { relayCount, retryNow, useMyAnswers, useReplies } from "./deliver";
 import { deliveryState } from "./flow";
 import { AnswerThread } from "./Thread";
 
 /**
- * "Your answers" on /my: every answer this device sent, read from the giver's
- * outbox, which keeps each one's give link, words and chat key. After a reload
- * or in a new tab the giver finds the answer again, reads the asker's replies and writes back in
- * the same thread. Nothing here is on the chain; the list lives on this device.
+ * "Your answers" on /my: every answer this device sent, read from the giver's outbox, which keeps
+ * each one's give link, words and chat key. Nothing here is on the chain; the list lives on this
+ * device.
  *
- * The answer's link is offered as on the screen after answering (give/index.tsx): not while the
- * answer is delivered or on its way, since a helper has nobody to send it to; under the sentence
- * that says where it goes when nothing could be reached; and always under the lens, as proof.
+ * In the list an answer is one row that opens it, as a Hand is: what was answered, then where it
+ * stands (when it was sent, whether it has got through, how many messages came back). Its
+ * conversation stands on a page of its own (`/my/answers/<key>`), so several answers are a list,
+ * not conversations stacked one under another, and a conversation has an address to come back to.
  */
 export function MyAnswers() {
   const { entries } = useMyAnswers();
   if (entries.length === 0) return null;
   return (
     <Section title={t("my.mine.title")} testId={TID.my.answersMine}>
-      <Line dim>{t("my.mine.why")}</Line>
-      <ul className="m-0 flex list-none flex-col gap-4 p-0">
+      <ul className="ah-hand-rows">
         {entries.map((entry) => (
-          <MyAnswer key={entry.key} entry={entry} />
+          <AnswerRow key={entry.key} entry={entry} />
         ))}
       </ul>
     </Section>
@@ -40,30 +39,75 @@ export function handPath(chainId: number, core: string, handId: string): string 
   return canonical && canonical.toLowerCase() === core.toLowerCase() ? `/${chainId}/${handId}` : `/${chainId}/${core}/${handId}`;
 }
 
-function MyAnswer({ entry }: { entry: OutboxEntry }) {
+function AnswerRow({ entry }: { entry: OutboxEntry }) {
   const lang = useLang();
+  const { envelope } = entry;
+  const delivery = deliveryState(entry.to, relayCount(), entry);
+  // The asker's messages are read from the relays while the list is open: how many came says whether to look in.
+  const replies = useReplies(entry.chatKey, entry.to, envelope.hand, entry.at);
+  return (
+    <li data-testid={TID.my.answerMine} data-value={envelope.giveLink} data-delivery={delivery} data-acks={`${entry.acks}/${entry.of}`}>
+      <a href={`/my/answers/${entry.key}`} className="ah-hand-row">
+        <span className="ah-hand-row__title ah-hand-row__title--words">{envelope.text || t("my.mine.noWords")}</span>
+        <span className="ah-hand-row__state">
+          {replies.length > 0 ? (
+            <span data-new="" data-testid={TID.my.answerReplies} data-value={replies.length}>
+              {t("my.mine.replies", { n: replies.length })}
+            </span>
+          ) : null}
+          {delivery === "delivered" ? null : <span>{t("my.mine.notYet")}</span>}
+          <span>{minute(entry.at, lang)}</span>
+        </span>
+        <svg className="ah-hand-row__go" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" focusable="false">
+          <path d="M1 1 L7 7 L1 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </a>
+    </li>
+  );
+}
+
+/**
+ * One answer this device sent, on its own page: the conversation, whose first message is the
+ * answer, and under it the way to the Hand it answered. The device keeps the Hand's number and not
+ * its words, so the Hand is a row that opens it, not a card.
+ *
+ * The answer's link is offered as on the screen after answering (give/index.tsx): not while the
+ * answer is delivered or on its way, since a helper has nobody to send it to; under the sentence
+ * that says where it goes when nothing could be reached; and always under the lens, as proof.
+ */
+export function AnswerPage({ entryKey }: { entryKey: string }) {
+  const lang = useLang();
+  const { loaded, entries } = useMyAnswers();
+  const entry = entries.find((one) => one.key === entryKey);
+  if (!entry) {
+    return (
+      <div className="flex flex-col gap-4">
+        <Title>{t("my.mine.one")}</Title>
+        <Line>{loaded ? t("my.mine.notHere") : t("common.loading")}</Line>
+        {loaded ? (
+          <Rows label={t("my.mine.one")}>
+            <Row href="/my" label={t("common.word.myHands")} />
+          </Rows>
+        ) : null}
+      </div>
+    );
+  }
   const { envelope } = entry;
   const hand = envelope.hand;
   const delivery = deliveryState(entry.to, relayCount(), entry);
-  const link = (
-    <>
-      <Proof>
-        <span className="ah-field__label">{t("give.answer.label")}</span>
-      </Proof>
-      <CopyRow value={envelope.giveLink!} />
-    </>
-  );
+  const link = <LinkOut address={envelope.giveLink!} line={<Proof>{t("give.answer.label")}</Proof>} />;
   return (
-    <li className="ah-card flex flex-col gap-4 p-4 md:p-5" data-testid={TID.my.answerMine} data-value={envelope.giveLink} data-delivery={delivery} data-acks={`${entry.acks}/${entry.of}`}>
-      <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-6" data-testid={TID.my.answerPage} data-value={envelope.giveLink} data-delivery={delivery} data-acks={`${entry.acks}/${entry.of}`}>
+      <div className="flex flex-col gap-2">
+        <Title>{t("my.mine.one")}</Title>
+        <span className="ah-label ah-label--dim">{t("my.mine.sent", { time: minute(entry.at, lang) })}</span>
         <Proof>
           <span className="ah-meta ah-exact">{t("my.mine.hand", { id: hand.handId })}</span>
         </Proof>
-        <span className="ah-meta ah-meta--dim">{t("my.mine.sent", { time: minute(entry.at, lang) })}</span>
         {envelope.text ? null : <Line dim>{t("my.mine.noWords")}</Line>}
       </div>
 
-      {/* The answer is the conversation's first message below, and says there that it is delivered.
+      {/* The answer is the conversation's first message below, and its mark says it is on its way.
           Only an answer that has not got through says so here, with the way to try again. */}
       {delivery === "delivered" ? null : (
         <div className="flex flex-wrap items-center gap-3">
@@ -73,20 +117,14 @@ function MyAnswer({ entry }: { entry: OutboxEntry }) {
           </QuietButton>
         </div>
       )}
-
-      <div className="flex flex-col gap-2">
-        {delivery === "fallback" ? (
-          <>
-            <Line>{t("give.fallback")}</Line>
-            {link}
-          </>
-        ) : (
-          <Proof>{link}</Proof>
-        )}
-        <a href={handPath(hand.chainId, hand.core, hand.handId)} className="ah-quiet ah-quiet--compact self-start">
-          {t("my.openHand")}
-        </a>
-      </div>
+      {delivery === "fallback" ? (
+        <div className="flex flex-col gap-3">
+          <Line>{t("give.fallback")}</Line>
+          {link}
+        </div>
+      ) : (
+        <Proof>{link}</Proof>
+      )}
 
       <AnswerThread
         chatKey={entry.chatKey}
@@ -96,6 +134,10 @@ function MyAnswer({ entry }: { entry: OutboxEntry }) {
         testId={TID.my.answerThread}
         {...(delivery === "delivered" ? { answerNote: <Proof>{t("my.mine.delivered", { acks: entry.acks, of: entry.of })}</Proof> } : {})}
       />
-    </li>
+
+      <Rows label={t("my.mine.one")}>
+        <Row href={handPath(hand.chainId, hand.core, hand.handId)} label={t("my.openHand")} />
+      </Rows>
+    </div>
   );
 }

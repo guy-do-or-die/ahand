@@ -497,6 +497,18 @@ dialog.ah-sheet .ah-sheet__panel {
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
+/* An answer's own words as a row's first line: said, not a title, and never more than two lines. */
+.ah-hand-row__title--words {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-family: inherit;
+  font-size: var(--fs-body-lg);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0;
+  line-height: 1.35;
+}
 .ah-hand-row__state {
   display: flex;
   flex-wrap: wrap;

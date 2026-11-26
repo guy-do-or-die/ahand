@@ -202,9 +202,15 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
   await expect(page.getByTestId("my-answers-mine")).toBeVisible({ timeout: 20_000 });
   await expect(mine).toHaveAttribute("data-delivery", "delivered");
   await expect(mine).toContainText(words);
+  // In the list an answer is one row, saying how many messages came back; the row opens its page.
+  await expect(mine.getByTestId("my-answer-replies")).toHaveAttribute("data-value", "1", { timeout: 20_000 });
+  await mine.getByRole("link").click();
+  await expect(page).toHaveURL(/\/my\/answers\/[0-9a-f-]{36}$/);
+  const own = page.getByTestId("my-answer-page");
+  await expect(own).toHaveAttribute("data-value", address);
   // This test reads with the lens on, where the answer's link stands as its proof.
-  await expect(mine.getByRole("button", { name: "Copy link" })).toBeVisible();
-  const kept = mine.getByTestId("my-answer-thread");
+  await expect(own.getByRole("button", { name: "Copy link" })).toBeVisible();
+  const kept = own.getByTestId("my-answer-thread");
   await expect(kept.locator('[data-from="asker"]')).toContainText(answer, { timeout: 20_000 });
   await expect(kept.locator('[data-from="you"]').filter({ hasText: back })).toBeVisible();
 
@@ -302,8 +308,11 @@ test("a Hand with no reward: said by the answer and by where the money would lan
   await page.goto("/my");
   const mine = page.locator(`[data-testid="my-answer-mine"][data-value="${address}"]`);
   await expect(mine).toHaveAttribute("data-delivery", "delivered", { timeout: 20_000 });
-  await expect(mine.getByRole("button", { name: "Copy link" })).toHaveCount(0);
-  await expect(mine.getByText(address)).toHaveCount(0);
+  await mine.getByRole("link").click();
+  const own = page.getByTestId("my-answer-page");
+  await expect(own).toHaveAttribute("data-delivery", "delivered");
+  await expect(own.getByRole("button", { name: "Copy link" })).toHaveCount(0);
+  await expect(own.getByText(address)).toHaveCount(0);
 
   const give = asker<GiveOf>(["give-of", address]);
   expectZeroDataHash(give);
