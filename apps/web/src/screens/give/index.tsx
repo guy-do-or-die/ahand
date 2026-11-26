@@ -295,10 +295,36 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   );
 
   if (phase.kind === "done") {
+    // The Hand the answer went to stands over the conversation, with the helper's own beat on its
+    // route: it is the screen's heading, so nothing of the form (its title, its question) stays.
+    const answered = (note: ReactNode) =>
+      view ? (
+        <DealCard
+          state={state === "missing" ? undefined : state}
+          description={description}
+          reward={view.reward}
+          decimals={decimals}
+          expiry={view.expiry}
+          {...(view.closedAt ? { closedAt: view.closedAt } : {})}
+          claimBps={claimBps}
+          viewer="helper"
+          helperNote={note}
+          spine={{ hands: [...railHandsOf(opened), { role: "helper" }], shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
+          raiser={opened.hand.raiser}
+          handId={handId}
+          {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
+          lang={lang}
+          heading="h1"
+        />
+      ) : (
+        <>
+          <Title />
+          {dealCard}
+        </>
+      );
     return (
       <Frame>
-        <Title />
-        <Done phase={phase} opened={opened} inbox={inbox} />
+        <Done phase={phase} opened={opened} inbox={inbox} card={answered} />
       </Frame>
     );
   }
@@ -571,7 +597,7 @@ function Failure({ outcome }: { outcome: Exclude<AnswerOutcome, { ok: true }> })
   );
 }
 
-function Done({ phase, opened, inbox }: { phase: Extract<Phase, { kind: "done" }>; opened: OpenedAddress; inbox: Hex | undefined }) {
+function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "done" }>; opened: OpenedAddress; inbox: Hex | undefined; card: (note: ReactNode) => ReactNode }) {
   const { result } = phase;
   const entry = useEntry(phase.entryKey);
   const delivery = deliveryState(inbox, relayCount(), entry);
@@ -611,45 +637,52 @@ function Done({ phase, opened, inbox }: { phase: Extract<Phase, { kind: "done" }
     </>
   );
 
+  // Where the money would land is said only when the card cannot: it is not the person's own
+  // account (an address they named), or the thanks are in and the share may be waiting for them.
+  const wallet = useWallet();
+  const own = wallet.address !== undefined && isAddressEqual(wallet.address, phase.payee);
+  const toWaiting = (
+    <button type="button" className="ah-person-link" data-testid={TID.give.toWaiting} onClick={() => navigate("/waiting")}>
+      {t("give.waiting.go")}
+    </button>
+  );
+  const note = thanked ? (
+    <>
+      {t("give.waiting.thanked")} {toWaiting}
+    </>
+  ) : own ? (
+    <Proof>{t("give.waiting", { payee: shortAddress(phase.payee) })}</Proof>
+  ) : (
+    <>
+      <Proof calm={t("give.waiting.calm")}>{t("give.waiting", { payee: shortAddress(phase.payee) })}</Proof> {toWaiting}
+    </>
+  );
+  // Under the answer itself, once the asker's side has it: one word, and how many relays under the lens.
+  const delivered =
+    delivery === "delivered" && entry ? (
+      <span data-testid={TID.give.delivered} data-value={`${entry.acks}/${entry.of}`} role="status">
+        <Proof calm={t("give.delivered.calm")}>{t(entry.of === 1 ? "give.delivered.one" : "give.delivered.many", { acks: entry.acks, of: entry.of })}</Proof>
+      </span>
+    ) : undefined;
+  const hand = { chainId: opened.domain.chainId, core: opened.domain.verifyingContract, handId: opened.hand.handId.toString() };
+
   return (
     <div className="flex flex-col gap-7" data-signer={give.signer} data-payee={give.payee}>
-      <div className="flex flex-col gap-3">
-        {/* Once delivered, the delivered line is the headline of the calm view; a second one would only repeat it. */}
-        <Proof calm={delivery === "delivered" ? null : <h2 className="m-0 text-[length:var(--fs-card-title-lg)] font-extrabold leading-tight tracking-[-0.02em]">{t("give.done.title")}</h2>}>
-          <h2 className="m-0 text-[length:var(--fs-card-title-lg)] font-extrabold leading-tight tracking-[-0.02em]">{t("give.done.title")}</h2>
-        </Proof>
-        {thanked ? (
-          <p className="ah-note m-0 flex items-center gap-3 text-[length:var(--fs-body-lg)] font-bold" data-testid={TID.give.thanked} role="status">
-            <GestureEmoji kind="bow" size={40} />
-            {t("give.thanked")}
-          </p>
-        ) : null}
-        <Proof>
-          <p className="ah-label m-0 flex flex-wrap items-center gap-2">
-            {t("give.done.checked")} <Mark kind="checked" source={<span className="ah-meta ah-meta--exact">{lensLines[1]}</span>} />
-          </p>
-        </Proof>
-        {result.setup ? (
-          <p className="ah-note m-0" data-testid={TID.give.setupBand}>
-            {t("give.setup")}
-          </p>
-        ) : null}
-      </div>
+      {card(note)}
 
-      {delivery === "delivered" && entry ? (
-        <div className="flex flex-col gap-2">
-          <p className="m-0 text-[length:var(--fs-body-lg)] font-bold" data-testid={TID.give.delivered} data-value={`${entry.acks}/${entry.of}`} role="status">
-            <Proof calm={t("give.delivered.calm")}>{t(entry.of === 1 ? "give.delivered.one" : "give.delivered.many", { acks: entry.acks, of: entry.of })}</Proof>
-          </p>
-          <Disclose label={t("give.relay.what")}>
-            <p className="ah-label m-0">{t("give.relay.body")}</p>
-          </Disclose>
-        </div>
-      ) : delivery === "sending" ? (
-        <p className="ah-label m-0" role="status">
-          {t("give.delivering")}
+      {thanked ? (
+        <p className="ah-note m-0 flex items-center gap-3 text-[length:var(--fs-body-lg)] font-bold" data-testid={TID.give.thanked} role="status">
+          <GestureEmoji kind="bow" size={40} />
+          {t("give.thanked")}
         </p>
-      ) : (
+      ) : null}
+      {result.setup ? (
+        <p className="ah-note m-0" data-testid={TID.give.setupBand}>
+          {t("give.setup")}
+        </p>
+      ) : null}
+
+      {delivery === "fallback" ? (
         <div className="flex flex-col gap-3" data-testid={TID.give.fallback} role="status">
           <p className="m-0 text-[length:var(--fs-body-lg)] font-bold leading-snug">{t("give.fallback")}</p>
           {inbox && relayCount() > 0 ? (
@@ -661,7 +694,7 @@ function Done({ phase, opened, inbox }: { phase: Extract<Phase, { kind: "done" }
             </div>
           ) : null}
         </div>
-      )}
+      ) : null}
 
       {/* The answer as a link is not how an answer travels: the people a Hand brings together do
           not know each other, so there is nobody to send it to. Delivered or on its way, the calm
@@ -673,22 +706,22 @@ function Done({ phase, opened, inbox }: { phase: Extract<Phase, { kind: "done" }
       </div>
       {phase.keyFile ? <p className="ah-note m-0">{t("give.keyFile")}</p> : null}
 
-      <Thread phase={phase} opened={opened} inbox={inbox} />
+      {/* The conversation: the answer is its first message, and says itself where it has got to. */}
+      <AnswerThread chatKey={phase.chatKey} inbox={inbox} hand={hand} since={entry?.at} testId={TID.give.thread} answerNote={delivered} />
 
-      <div className="flex flex-col gap-2 border-t-[length:var(--bw-hair)] border-[var(--ink-a12)] pt-4">
-        <p className="m-0 flex flex-wrap items-baseline gap-2">
-          {thanked ? (
-            t("give.waiting.thanked")
-          ) : (
-            <Proof calm={t("give.waiting.calm")}>{t("give.waiting", { payee: shortAddress(phase.payee) })}</Proof>
-          )}
-        </p>
-        <Identity address={phase.payee} full />
-        <QuietButton compact className="self-start" data-testid={TID.give.toWaiting} onClick={() => navigate("/waiting")}>
-          {t("give.waiting.go")}
-        </QuietButton>
-      </div>
-
+      {/* What was checked, what a relay is and the answer's own figures are proof: the lens's. */}
+      <Proof>
+        <div className="flex flex-col gap-3">
+          <h2 className="ah-meta ah-meta--ink m-0">{t("give.done.title")}</h2>
+          <p className="ah-label m-0 flex flex-wrap items-center gap-2">
+            {t("give.done.checked")} <Mark kind="checked" source={<span className="ah-meta ah-meta--exact">{lensLines[1]}</span>} />
+          </p>
+          <Identity address={phase.payee} full />
+        </div>
+      </Proof>
+      <Disclose label={t("give.relay.what")}>
+        <p className="ah-label m-0">{t("give.relay.body")}</p>
+      </Disclose>
       <Disclose label={t("give.lens.heading")}>
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           {lensLines.map((line) => (
@@ -726,10 +759,4 @@ function useThankedMe(opened: OpenedAddress, giveHash: Hex): boolean {
     };
   }, [closed, chainId, core, handId, giveHash]);
   return mine;
-}
-
-function Thread({ phase, opened, inbox }: { phase: Extract<Phase, { kind: "done" }>; opened: OpenedAddress; inbox: Hex | undefined }) {
-  const hand = useMemo(() => ({ chainId: opened.domain.chainId, core: opened.domain.verifyingContract, handId: opened.hand.handId.toString() }), [opened]);
-  const first = useEntry(phase.entryKey);
-  return <AnswerThread chatKey={phase.chatKey} inbox={inbox} hand={hand} since={first?.at} testId={TID.give.thread} titleId="give-thread-title" />;
 }

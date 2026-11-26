@@ -791,6 +791,88 @@
   user-select: none;
 }
 
+/* ── Chat: a conversation as a messenger draws it (ui/Chat.tsx) ──────────
+   The side says whose a message is: the reader's own on the right on a stronger tone, the other
+   person's on the left. No frames and no names over the messages. Messages of one person stand
+   close together, and a change of speaker gets air. */
+.ah-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ah-chat__line {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-start;
+  gap: 3px;
+  max-width: min(86%, 30rem);
+}
+.ah-chat__line[data-from="you"] {
+  align-items: flex-end;
+  align-self: flex-end;
+}
+.ah-chat__line[data-from="you"] + .ah-chat__line:not([data-from="you"]),
+.ah-chat__line:not([data-from="you"]) + .ah-chat__line[data-from="you"] {
+  margin-top: 11px;
+}
+.ah-chat__bubble {
+  margin: 0;
+  border-radius: 18px 18px 18px 6px;
+  background: var(--sunken);
+  padding: 8px 13px 9px;
+  font-size: var(--fs-body-lg);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ah-chat__line[data-from="you"] .ah-chat__bubble {
+  border-radius: 18px 18px 6px 18px;
+  background: var(--ink-a15);
+}
+.ah-chat__note {
+  padding: 0 6px 2px;
+  font-size: var(--fs-body-xs);
+  color: var(--ink-quiet);
+}
+/* The next message: one field with its button inside. The tone is the field, the focus is one
+   line round it, and the button is ink once there are words to send. */
+.ah-chatbox {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  border-radius: 24px;
+  background: var(--sunken);
+  padding: 4px 4px 4px 16px;
+}
+.ah-chatbox:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.ah-chatbox__field {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0 9px;
+}
+.ah-chatbox__send {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+}
+.ah-chatbox__send:disabled {
+  background: none;
+  color: var(--ink-a55);
+}
+
 /* ── Slider (solver share) — 4px track, ink fill, ringed thumb ──────── */
 .ah-slider {
   appearance: none;

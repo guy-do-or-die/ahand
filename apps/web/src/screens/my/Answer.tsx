@@ -8,8 +8,7 @@ import type { InboxRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { t } from "../../i18n";
-import { ChainRail, Mark, Proof, QuietButton, SwipeButton, count, minute, money, percent, railHandsOf, shortAddress, useLang, useLens, type RailHand } from "../../ui";
-import { Compose, ComposeText } from "../../ui/Compose";
+import { ChainRail, Chat, ChatBox, Mark, Proof, QuietButton, SwipeButton, count, minute, money, percent, railHandsOf, shortAddress, useLang, useLens, type RailHand } from "../../ui";
 import { handPath } from "../give/Mine";
 import { useThanksOnWay, type AnswerRead, type ThankOnWay } from "./hooks";
 import { reply, threadOf, useInboxVersion } from "./inbox";
@@ -136,7 +135,7 @@ function Thread({ handKey, ref_, secret, peer }: { handKey: string; ref_: HandRe
   // Sent once, without the outbox (see `reply` in inbox.ts): no "waiting to be delivered" state here.
   const send = async () => {
     const words = text.trim();
-    if (!words) return;
+    if (!words || state.status === "sending") return;
     setState({ status: "sending" });
     try {
       const sent = await reply(handKey, ref_, secret, peer, words);
@@ -149,48 +148,15 @@ function Thread({ handKey, ref_, secret, peer }: { handKey: string; ref_: HandRe
     }
   };
   return (
-    <div className="flex flex-col gap-3 border-t border-[var(--ink-a10)] pt-3">
-      {lines.length > 0 ? (
-        <ol className="m-0 flex list-none flex-col gap-2 p-0">
-          {lines.map((line, index) => (
-            <li key={index} className={line.mine ? "self-end text-right" : "self-start"}>
-              <span className="ah-meta mr-2">{line.mine ? t("my.reply.you") : t("my.reply.them")}</span>
-              <span className="text-[length:var(--fs-body-sm)]">{line.text}</span>
-            </li>
-          ))}
-        </ol>
-      ) : null}
-      {/* A reply is the asker's own words: typed on the page (ui/Compose.tsx). Enter sends it. */}
-      <Compose>
-        <ComposeText
-          data-testid={TID.my.replyInput}
-          aria-label={t("my.reply.label")}
-          placeholder={t("my.reply.label")}
-          value={text}
-          maxLength={2000}
-          enterKeyHint="send"
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            void send();
-          }}
-        />
-      </Compose>
-      <div className="flex flex-wrap items-center gap-3">
-        <QuietButton compact data-testid={TID.my.replySend} disabled={state.status === "sending" || text.trim() === ""} onClick={() => void send()}>
-          {t("my.reply.send")}
-        </QuietButton>
+    <div className="flex flex-col gap-3">
+      {lines.length > 0 ? <Chat lines={lines.map((line, index) => ({ id: String(index), mine: line.mine, text: line.text }))} label={t("my.reply.thread")} their={t("my.reply.them")} peer="helper" testId={TID.my.thread} /> : null}
+      {/* A reply is the asker's own words. Enter sends it. */}
+      <ChatBox value={text} onChange={setText} onSend={() => void send()} label={t("my.reply.label")} maxLength={2000} busy={state.status === "sending"} inputTestId={TID.my.replyInput} sendTestId={TID.my.replySend} />
+      {state.status === "sent" || state.status === "failed" ? (
         <span className="ah-label ah-label--dim" role="status">
-          {state.status === "sent" ? (
-            <Proof calm={t("my.reply.sent.calm")}>{t("my.reply.sent", { acks: state.acks, of: state.of })}</Proof>
-          ) : state.status === "failed" ? (
-            t("my.reply.failed")
-          ) : (
-            t("my.reply.hint")
-          )}
+          {state.status === "sent" ? <Proof calm={t("my.reply.sent.calm")}>{t("my.reply.sent", { acks: state.acks, of: state.of })}</Proof> : t("my.reply.failed")}
         </span>
-      </div>
+      ) : null}
     </div>
   );
 }

@@ -59,7 +59,12 @@ export interface DealCardProps {
    * refuses their Give, so the rows speak about whoever helps, and `claimBps` (then the Hand's
    * `minClaimBps`) is labelled as the floor they set.
    */
-  viewer?: "holder" | "asker";
+  viewer?: "holder" | "asker" | "helper";
+  /**
+   * For the viewer "helper", who has answered: one quiet line under their own beat, for what the
+   * screen knows and the card does not (where the money would land, when it is not their account).
+   */
+  helperNote?: ReactNode;
   /**
    * `hands(id).raiser`. Absent only on /raise's preview before an account is connected: the row
    * then says the address comes once one is, never a zero address.
@@ -163,7 +168,7 @@ export function DealPicture({ title, content, reward, decimals, shares, classNam
   );
 }
 
-function Card({ state, description, reward, decimals, expiry, closedAt, claimBps, viewer = "holder", raiser, raiserByLogIn, raiserName, onRaiser, handId, block, timeZone, offlineSaid, spine, heading = "h2", children, className, picture = false }: DealCardProps & { picture?: boolean }) {
+function Card({ state, description, reward, decimals, expiry, closedAt, claimBps, viewer = "holder", helperNote, raiser, raiserByLogIn, raiserName, onRaiser, handId, block, timeZone, offlineSaid, spine, heading = "h2", children, className, picture = false }: DealCardProps & { picture?: boolean }) {
   const lang = useLang();
   const lens = useLens() && !picture;
   const kit = useWords();
@@ -266,12 +271,14 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
     const kept = reaches ? floorAmount(reward - floor!, decimals, lang) : undefined;
     const shares = spine?.shares?.map((share) => (share > 0n ? floorAmount(share, decimals, lang) : undefined));
     // The viewer has a place on the route when they hold a link that can still be passed or answered.
-    const you = !own && claimBps !== undefined && (state === "open" || state === undefined);
+    // Whoever has answered stands at the helper's beat instead: the card says there what would reach them.
+    const answered = viewer === "helper";
+    const you = !own && !answered && claimBps !== undefined && (state === "open" || state === undefined);
     const over = state === "expired" || closedSentence !== undefined;
     // Each fact stands once. The whole reward is said at the asker unless the viewer's own beat
     // shows that very amount (nothing was kept on the way); the date stands at the asker, with how
     // far off it is by the chain's clock, and the row about nobody being thanked points back at it.
-    const whole = !you || reaches;
+    const whole = !(you || answered) || reaches;
     const ahead = block && state === "open" && expiry > block.timestamp ? span(block.timestamp, expiry, lang, timeZone) : undefined;
     const far = block && state === "open" && expiry > block.timestamp ? (ahead ? words.inTime(ahead) : words.soon) : undefined;
     return (
@@ -331,8 +338,23 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
                     {kit.spine.answered}
                   </button>
                 ) : (
-                  <p className="ah-spine__answered">{kit.spine.answered}</p>
+                  <p className="ah-spine__answered">{answered ? kit.spine.yourAnswer : kit.spine.answered}</p>
                 )}
+                {/* The helper's own view: what reaches them, on amber, and on what condition. */}
+                {answered && claimBps !== undefined ? (
+                  <p className={clsx("ah-deal__money", !funded && "ah-deal__money--none")} data-plate={funded ? (reaches ? "reaches" : "reward") : "none"}>
+                    {funded ? (
+                      <span className="ah-deal__sum">
+                        <span className="ah-marker">{reaches ? floorMoney : amount}</span>
+                      </span>
+                    ) : null}
+                    {funded ? " " : null}
+                    <span className="ah-deal__terms">
+                      <span className="ah-deal__what">{funded ? (state === "thanked" ? kit.spine.thankedYou : kit.spine.ifThanked) : words.noReward}</span>
+                    </span>
+                  </p>
+                ) : null}
+                {answered && helperNote ? <p className="ah-spine__quiet">{helperNote}</p> : null}
               </div>
             </li>
           ) : null}

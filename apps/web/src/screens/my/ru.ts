@@ -32,7 +32,7 @@ const ru: Record<keyof typeof en, string> = {
   "my.mine.noWords": "Отправлено без слов.",
   "my.mine.sent": "Отправлено с этого устройства {time}",
   "my.mine.delivered": "Доставлено на {acks} из {of} реле.",
-  "my.mine.delivered.calm": "Отправлено автору.",
+  "my.mine.delivered.calm": "Доставлено",
   "my.mine.waiting": "Ещё не доставлено. Пока открыта любая страница этого сайта, устройство пробует снова.",
 
   "my.unlock": "Открыть ссылки и ответы",
@@ -106,13 +106,11 @@ const ru: Record<keyof typeof en, string> = {
   "my.refused.unknown": "Это не удалось проверить у контракта.",
 
   "my.reply.label": "Ответить им",
-  "my.reply.hint": "Они увидят это у себя во вкладке.",
-  "my.reply.send": "Отправить",
   "my.reply.sent": "Доставлено на {acks} из {of} реле.",
   "my.reply.sent.calm": "Отправлено помощнику.",
   "my.reply.failed": "Ни одно реле не приняло. Ничего не потеряно: попробуй ещё раз или напиши им другим путём.",
-  "my.reply.you": "Ты",
-  "my.reply.them": "Они",
+  "my.reply.them": "Помощник",
+  "my.reply.thread": "Сообщения",
 
   "my.paste": "Вставить ответ",
   "my.addReward": "Добавить к награде",

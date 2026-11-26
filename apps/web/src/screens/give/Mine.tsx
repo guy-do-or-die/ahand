@@ -59,19 +59,13 @@ function MyAnswer({ entry }: { entry: OutboxEntry }) {
         <Proof>
           <span className="ah-meta ah-exact">{t("my.mine.hand", { id: hand.handId })}</span>
         </Proof>
-        {envelope.text ? (
-          <p className="m-0 whitespace-pre-wrap break-words text-[length:var(--fs-body-lg)] font-semibold leading-snug">“{envelope.text}”</p>
-        ) : (
-          <Line dim>{t("my.mine.noWords")}</Line>
-        )}
         <span className="ah-meta ah-meta--dim">{t("my.mine.sent", { time: minute(entry.at, lang) })}</span>
+        {envelope.text ? null : <Line dim>{t("my.mine.noWords")}</Line>}
       </div>
 
-      {delivery === "delivered" ? (
-        <Line>
-          <Proof calm={t("my.mine.delivered.calm")}>{t("my.mine.delivered", { acks: entry.acks, of: entry.of })}</Proof>
-        </Line>
-      ) : (
+      {/* The answer is the conversation's first message below, and says there that it is delivered.
+          Only an answer that has not got through says so here, with the way to try again. */}
+      {delivery === "delivered" ? null : (
         <div className="flex flex-wrap items-center gap-3">
           <Line>{t("my.mine.waiting")}</Line>
           <QuietButton compact variant="text" onClick={() => void retryNow()}>
@@ -94,7 +88,14 @@ function MyAnswer({ entry }: { entry: OutboxEntry }) {
         </a>
       </div>
 
-      <AnswerThread chatKey={entry.chatKey} inbox={entry.to} hand={hand} since={entry.at} testId={TID.my.answerThread} titleId={`my-thread-${entry.key}`} />
+      <AnswerThread
+        chatKey={entry.chatKey}
+        inbox={entry.to}
+        hand={hand}
+        since={entry.at}
+        testId={TID.my.answerThread}
+        {...(delivery === "delivered" ? { answerNote: <Proof calm={t("my.mine.delivered.calm")}>{t("my.mine.delivered", { acks: entry.acks, of: entry.of })}</Proof> } : {})}
+      />
     </li>
   );
 }

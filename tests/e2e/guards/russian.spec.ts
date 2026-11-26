@@ -141,7 +141,7 @@ test("raise, open, pass on, help and thank in Russian: the design's sentences, a
   await expect(helper.getByTestId("give-swipe")).toContainText("Отправить ответ");
   await helper.getByTestId("give-swipe").click();
   // The calm view says it plainly; how many relays took it is the lens's (data-value keeps the count).
-  await expect(helper.getByTestId("give-delivered")).toHaveText("Отправлено автору.", { timeout: 30_000 });
+  await expect(helper.getByTestId("give-delivered")).toHaveText("Доставлено", { timeout: 30_000 });
   await expect(helper.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1");
   await noEnglish(helper, "/give, delivered");
   const given = (await helper.getByTestId("give-copy").getAttribute("data-value"))!;

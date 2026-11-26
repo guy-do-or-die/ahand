@@ -288,7 +288,12 @@ test("a Hand with no reward: said by the answer and by where the money would lan
   const address = await produced(page);
   // Delivered, the screen offers no link to send by hand: the people a hand brings together do
   // not know each other. The link stands under the lens, as the answer's own proof.
-  await expect(page.getByTestId("give-delivered")).toHaveText("Sent to the asker.");
+  await expect(page.getByTestId("give-delivered")).toHaveText("Delivered");
+  // The screen is the hand the answer went to and the conversation: the hand's own words are its one
+  // heading, and nothing of the form stays over what was sent.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("I can help");
+  await expect(page.locator('[data-testid="kit-spine"] [data-role="helper"]')).toContainText("You answered");
   await expect(page.getByTestId("give-copy")).toHaveAttribute("data-open", "false");
   await expect(page.getByTestId("give-copy").getByRole("button")).toHaveCount(0);
   await expect(page.getByTestId("give-qr")).toHaveCount(0);

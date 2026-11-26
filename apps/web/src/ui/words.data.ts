@@ -23,6 +23,8 @@ const EN = {
     link: "Copy link",
     share: "Share",
   },
+  /** A conversation (ui/Chat.tsx): the reader's own name for a screen reader, and the button that sends. */
+  chat: { you: "You", send: "Send" },
   rail: {
     count: (n: number) => (n === 1 ? "1 hand so far." : `${n} hands so far.`),
     you: "You",
@@ -62,6 +64,10 @@ const EN = {
     you: "It reached you",
     /** The beat of whoever answered, on a Hand that has an answer. */
     answered: "Someone answered",
+    /** The helper's own beat on their screens, and what stands beside the amount there. */
+    yourAnswer: "You answered",
+    ifThanked: "if they thank you",
+    thankedYou: "they thanked you",
     /** Above the nearest passes of a very long route: how many came before them. */
     earlier: (n: number) => (n === 1 ? "and 1 more before them" : `and ${n} more before them`),
   },
@@ -219,6 +225,7 @@ const RU: Words = {
     link: "Скопировать ссылку",
     share: "Поделиться",
   },
+  chat: { you: "Ты", send: "Отправить" },
   rail: {
     count: (n: number) => {
       const form = ruHands.select(n);
@@ -261,6 +268,9 @@ const RU: Words = {
     flagged: "Одна из передач назвала",
     you: "Дошло до тебя",
     answered: "Кто-то ответил",
+    yourAnswer: "Твой ответ",
+    ifThanked: "если тебя поблагодарят",
+    thankedYou: "тебя поблагодарили",
     earlier: (n: number) => `и ещё ${n} до них`,
   },
   deal: {
