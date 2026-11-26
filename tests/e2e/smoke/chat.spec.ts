@@ -19,13 +19,15 @@
  *   again, and the message arrives;
  * - a thanked Hand: the conversation stays, and both can still write;
  * - the asker's page reloaded with nobody in, and with another account in: the conversation the
- *   device keeps is shown, with no field to write in; the field comes back with the asker.
+ *   device keeps is shown, with no field to write in; the field comes back with the asker;
+ * - a chain slow to answer: an answer Core accepted on an earlier visit shows its conversation at
+ *   once while Core is asked again, with nothing to act on until Core has answered.
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 import { account, pickDevAccount } from "../lib/accounts";
 import { devicePut, handKey } from "../lib/feat-my/store";
-import { runProgram, standSlot, startService, stopService } from "../lib/stand";
+import { readStand, runProgram, standSlot, startService, stopService } from "../lib/stand";
 
 
 const slot = standSlot();
@@ -440,5 +442,36 @@ test("the asker's page with nobody in, and with another account in, shows the co
   await expect(asker.getByTestId("my-thread").locator("li")).toHaveCount(4, { timeout: 20_000 });
   expect(await linesOf(asker, "my-thread")).toEqual([...askerSees, "helper: Ten at the weekend."]);
   await expect(asker.getByTestId("my-reply-input")).toBeVisible();
+  await close(contexts);
+});
+
+test("while the chain is slow to answer, an answer Core accepted before shows its conversation at once, and Thank only once Core has answered again", async ({ browser, baseURL }) => {
+  const { asker, helper, contexts } = await started(browser, baseURL!);
+  await askerSays(asker, "Is it open before nine?");
+  await expect(helper.getByTestId("give-thread").locator('[data-from="asker"]')).toHaveCount(1, { timeout: 15_000 });
+  // Core has said yes on this visit: the card is an answer, with its action.
+  await expect(asker.getByTestId("my-answer-thank")).toBeVisible({ timeout: 20_000 });
+
+  // From now on every read of the chain takes six seconds, as a public network can on a bad day.
+  const rpc = new URL(readStand(slot).rpc).origin;
+  await asker.route(`${rpc}/**`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 6_000));
+    await route.continue();
+  });
+  await asker.reload();
+  // The conversation is the device's and stands at once, said to be checked, with nothing to act on.
+  const kept = asker.getByTestId("my-answer-kept");
+  await expect(kept).toBeVisible({ timeout: 4_000 });
+  expect(await linesOf(asker, "my-thread")).toEqual([`helper: ${ANSWER}`, "you: Is it open before nine?"]);
+  await expect(kept).toContainText("Checking this answer with the contract");
+  await expect(asker.getByTestId("my-answer-thank")).toHaveCount(0);
+  await expect(asker.getByTestId("my-answer")).toHaveCount(0);
+
+  // The chain answers at its pace again, and Core with it: the card is an answer once more, with
+  // its action, and the conversation unchanged.
+  await asker.unroute(`${rpc}/**`);
+  await expect(asker.getByTestId("my-answer-thank")).toBeVisible({ timeout: 40_000 });
+  await expect(asker.getByTestId("my-answer-kept")).toHaveCount(0);
+  expect(await linesOf(asker, "my-thread")).toEqual([`helper: ${ANSWER}`, "you: Is it open before nine?"]);
   await close(contexts);
 });

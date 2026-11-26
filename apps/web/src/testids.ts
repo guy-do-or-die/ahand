@@ -33,6 +33,7 @@ export const TID = {
     noCoreRetry: "shell-no-core-retry",
     personOpen: "shell-person-open", // the header's mark of a connected account; data-value: the viewer's address
     logIn: "shell-log-in", // the header's way in, with no account connected
+    comingBack: "shell-coming-back", // in place of "Log in" while a kept session is being let back in
     myHands: "shell-my-hands", // the header's link to this device's hands, with no account connected and a hand passed on from here
     person: "shell-person", // the open sheet; data-who: me | other
     personAddress: "shell-person-address",
@@ -135,6 +136,7 @@ export const TID = {
     answerRefused: "my-answer-refused",
     answerThank: "my-answer-thank",
     thread: "my-thread", // the conversation under an answer; its lines carry data-from: you | helper
+    answerKept: "my-answer-kept", // an answer Core accepted before, shown with its conversation while Core is asked again; data-value: the record's id
     linkCopy: "my-link-copy", // the copy row of a link shown again
     linkQr: "my-link-qr",
     replyInput: "my-reply-input",

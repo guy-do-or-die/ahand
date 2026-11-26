@@ -10,9 +10,9 @@ import { TID } from "../../testids";
 import { t } from "../../i18n";
 import { Addr, Chat, ChatBox, Mark, type ChatLine, Proof, QuietButton, RouteProofs, SwipeButton, count, minute, money, percent, railHandsOf, shortAddress, useLang, useLens, type RailHand } from "../../ui";
 import { conversation, msOf, type OwnLine } from "../give/conversation";
-import { relayCount, retryNow, useNotesTo } from "../give/deliver";
+import { relayCount, retryNow, useNotesTo, useOutboxListed } from "../give/deliver";
 import { awaitsDelivery } from "../give/flow";
-import { useHeard } from "../give/heard";
+import { useHeard, useHeardReady } from "../give/heard";
 import { handPath } from "../give/Mine";
 import { useThanksOnWay, type AnswerRead, type ThankOnWay } from "./hooks";
 import { reply, threadKey } from "./inbox";
@@ -40,6 +40,19 @@ export function AnswerCard(props: {
   const lens = useLens();
   const judged = read.judged;
   const firstSeen = minute(Math.floor(read.record.firstSeen / 1000), lang);
+
+  if ((!judged || judged.verdict === "offline") && read.record.accepted) {
+    // Core said yes to this Give on an earlier visit and is being asked again. The conversation
+    // that belongs to it is the device's and is shown meanwhile; nothing is offered to act on
+    // (no "Thank", no split) until Core has answered for now.
+    return (
+      <article className="ah-card flex flex-col gap-4 p-4 md:p-5" data-testid={TID.my.answerKept} data-value={read.record.id} aria-busy={judged ? undefined : "true"}>
+        <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} />
+        <Line dim>{t("my.answers.checking")}</Line>
+        {judged ? <Line dim>{t("common.time.offline")}</Line> : null}
+      </article>
+    );
+  }
 
   if (!judged || judged.verdict === "offline") {
     // Not judged yet: still asking Core, or the network did not answer (asked again when it does).
@@ -155,8 +168,13 @@ function Thread({
   /** Replies an earlier build kept with the answer's record. */
   kept: { text: string; at: number }[] | undefined;
 }) {
-  const heard = useHeard(peer ? threadKey(handKey, peer) : undefined);
+  const thread = peer ? threadKey(handKey, peer) : undefined;
+  const heard = useHeard(thread);
   const notes = useNotesTo(peer, ref_);
+  // Drawn once both sides are read from the device, so the conversation appears whole and not
+  // the answer first and the rest a moment later.
+  const outboxListed = useOutboxListed();
+  const ready = useHeardReady(thread) && outboxListed;
   const [text, setText] = useState("");
   const relays = relayCount();
   const own: OwnLine[] = [
@@ -181,7 +199,7 @@ function Thread({
   };
   return (
     <div className="flex flex-col gap-3">
-      {lines.length > 0 ? <Chat lines={lines} label={t("my.reply.thread")} their={t("my.reply.them")} peer="helper" testId={TID.my.thread} /> : null}
+      {ready && lines.length > 0 ? <Chat lines={lines} label={t("my.reply.thread")} their={t("my.reply.them")} peer="helper" testId={TID.my.thread} /> : null}
       {/* A reply is the asker's own words. Enter sends it. */}
       {secret && peer ? <ChatBox value={text} onChange={setText} onSend={send} label={t("my.reply.label")} maxLength={2000} inputTestId={TID.my.replyInput} sendTestId={TID.my.replySend} /> : null}
       {/* A reply's mark says where it has got to. Only one that was tried and is still not delivered

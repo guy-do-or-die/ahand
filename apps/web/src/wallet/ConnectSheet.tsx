@@ -11,6 +11,7 @@ import { PRIVY } from "./config";
 import { privyPhase, watchPrivyPhase } from "./privy";
 import { cameBackFromSocial } from "./privy-mark";
 import { connectWallet, foundOptions, logIn, optionAddress, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
+import { useComingBack } from "./who";
 import { useWalletWords } from "./words";
 
 /**
@@ -297,7 +298,10 @@ function DevOption({ option, busy, onPick }: { option: WalletOption; busy: boole
 export function LogInButton({ className, onConnected }: { className?: string; onConnected?: (address: Address) => void }) {
   const wallet = useWallet();
   const [open, setOpen] = useState(false);
+  const comingBack = useComingBack();
   if (wallet.status === "connected" && wallet.address) return null;
+  // Being let back in without a window (who.ts): there is nothing to press meanwhile.
+  if (comingBack && !open) return null;
   return (
     <div className={clsx("flex flex-wrap items-center gap-3", className)}>
       <LogIn testId={CONNECT_TID} disabled={open && VIA_PRIVY} onPress={() => setOpen(true)} />

@@ -13,6 +13,7 @@ import { applyTheme, watchTheme } from "./shell/theme";
 import { keepFocusFromZooming } from "./shell/viewport";
 import { escrowStamps, loadPrefs, outboxStore, type Prefs } from "./store/db";
 import { privyMarked, privyReturning } from "./wallet/privy-mark";
+import { setComingBack } from "./wallet/who";
 
 /** Set by the build from the configuration's `privy` (vite.config.ts); false or absent: nothing of Privy runs. */
 declare const __AHAND_PRIVY__: boolean | undefined;
@@ -62,11 +63,15 @@ async function boot(): Promise<void> {
 async function restoreLogin(): Promise<void> {
   if (typeof __AHAND_PRIVY__ !== "boolean" || !__AHAND_PRIVY__) return;
   if (!privyMarked() && !privyReturning()) return;
+  // Until this ends the frame draws no "Log in": the person is logged in, and is being let back in.
+  setComingBack(true);
   try {
     const { restoreSession } = await import("./wallet/state");
     await restoreSession();
   } catch {
     // The code failed to load: the person presses "Log in" again.
+  } finally {
+    setComingBack(false);
   }
 }
 

@@ -7,7 +7,8 @@ import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
 import { Proof, QuietButton, useLens } from "../../ui";
 import { useTypedSigner, useWallet } from "../../wallet";
-import { unlock, unlockedFor, useSessionVersion } from "./session";
+import { useComingBack } from "../../wallet/who";
+import { unlock, unlockRefusedFor, unlockedFor, useSessionVersion } from "./session";
 
 /** A section of the screen: a mono heading over a 1.5px ink rule. */
 export function Section({ title, children, testId, state }: { title: string; children: ReactNode; testId?: string; state?: string }) {
@@ -40,6 +41,25 @@ export function keysPlace(): { chainId: number; core: Address } | undefined {
 }
 
 /**
+ * Whether the lock is opening by itself right now, with nothing for the person to press: someone
+ * is being let back in after a reload (wallet/who.ts), or the account that is in confirms on the
+ * page (one Privy keeps while the lens is off, and the stand's test accounts) and has not refused.
+ * While it is, no screen says "unlock": it says it is opening, and what it is checking.
+ */
+export function useOpensItself(account: Address | undefined): boolean {
+  useSessionVersion();
+  const wallet = useWallet();
+  const lens = useLens();
+  const comingBack = useComingBack();
+  const place = keysPlace();
+  if (!place) return false;
+  if (!account) return comingBack;
+  if (unlockedFor(place.chainId, place.core, account)) return false;
+  const quiet = wallet.devRole !== undefined || (wallet.email === true && !lens);
+  return quiet && !unlockRefusedFor(place.chainId, place.core, account);
+}
+
+/**
  * The keys confirmation of /my: one per session, for the connected account, shown only to the
  * account that raised the Hands it unlocks.
  *
@@ -54,6 +74,7 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
   useSessionVersion();
   const wallet = useWallet();
   const lens = useLens();
+  const comingBack = useComingBack();
   const { sign, asking } = useTypedSigner();
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const place = keysPlace();
@@ -82,6 +103,14 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
   }, [account, unlocked, quiet]);
 
   if (!place) return null;
+  if (!account && comingBack) {
+    // Logged in and being let back in: the same quiet line as while the lock opens by itself.
+    return (
+      <p className="ah-label ah-label--dim m-0" data-testid={TID.my.unlock} data-value="opening" role="status">
+        {t("my.unlock.opening")}
+      </p>
+    );
+  }
   if (!account) return <Line>{t("my.unlock.logIn")}</Line>;
   if (unlocked) {
     return (

@@ -16,7 +16,7 @@ import type { Unlocked } from "../../store/keys";
  * while it still exists.
  */
 
-export { sessionKey, unlock, unlockedFor, useSessionVersion, type Unlocked, type UnlockOutcome } from "../../store/keys";
+export { sessionKey, unlock, unlockedFor, unlockRefusedFor, useSessionVersion, type Unlocked, type UnlockOutcome } from "../../store/keys";
 
 /** What this device can do for one of its Hands once the account is unlocked. */
 export interface HandSecrets {

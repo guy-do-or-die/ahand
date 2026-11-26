@@ -26,3 +26,29 @@ export function useWho(): Address | undefined {
     () => undefined,
   );
 }
+
+/**
+ * Whether someone is on their way back in: this browser holds the mark of a session
+ * (privy-mark.ts) and the app is letting them in without a window, which takes a moment after the
+ * page loads. Until that ends nobody is connected, yet the page must not tell a person who is
+ * logged in to log in: the frame draws no "Log in", and a screen that waits for the account says
+ * it is opening. main.tsx sets it around the restore; false again whether it let them in or not.
+ */
+let comingBack = false;
+
+export function setComingBack(on: boolean): void {
+  if (comingBack === on) return;
+  comingBack = on;
+  for (const listener of [...listeners]) listener();
+}
+
+export function useComingBack(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => comingBack,
+    () => false,
+  );
+}

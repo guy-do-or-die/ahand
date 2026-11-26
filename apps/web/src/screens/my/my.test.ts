@@ -164,6 +164,12 @@ describe("my: what the screen may say about answers", () => {
   test("only an unlocked read that every relay answered is 'read'", () => {
     expect(inboxSight(at)).toBe("read");
     expect(inboxSight({ ...at, unlocked: false })).toBe("locked");
+    // A lock that is opening by itself asks nothing of the person: the screen says it is checking.
+    expect(inboxSight({ ...at, unlocked: false, opening: true })).toBe("reading");
+    expect(answersLines(inboxSight({ ...at, unlocked: false, opening: true }), 1, 0)).toEqual([{ id: "my.answers.reading" }]);
+    expect(countLine(inboxSight({ ...at, unlocked: false, opening: true }), 0)).toEqual({ id: "my.answers.reading" });
+    // Another account's Hand stays another account's, opening or not.
+    expect(inboxSight({ ...at, unlocked: false, opening: true, other: true })).toBe("other");
     // Locked wins over anything a past visit left behind.
     expect(inboxSight({ ...at, unlocked: false, key: undefined, read: 0 })).toBe("locked");
     expect(inboxSight({ ...at, key: false })).toBe("no-key");

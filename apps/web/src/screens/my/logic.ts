@@ -104,6 +104,8 @@ export function inboxSight(at: {
   /** An account is in and it is not the Hand's raiser. */
   other?: boolean;
   unlocked: boolean;
+  /** Not unlocked yet, and opening by itself with nothing to press (parts.tsx `useOpensItself`). */
+  opening?: boolean;
   /** Whether the session gave the Hand's reply key; undefined while it is being worked out. */
   key: boolean | undefined;
   /** Relays that answered the read in full, and relays that could not be read. */
@@ -114,7 +116,8 @@ export function inboxSight(at: {
 }): InboxSight {
   if (at.relays === 0) return at.busy ? "reading" : "no-relay";
   if (at.other) return "other";
-  if (!at.unlocked) return "locked";
+  // Opening by itself is already reading as far as the person is concerned: nothing asks them to unlock.
+  if (!at.unlocked) return at.opening ? "reading" : "locked";
   if (at.key === false) return "no-key";
   if (at.key === undefined) return "reading";
   if (at.read === 0 && at.failed >= at.relays) return "unreachable";

@@ -114,6 +114,12 @@ export interface InboxRecord {
   words?: string;
   replyTo?: string;
   /**
+   * Core's `checkGive` said yes to this Give on this device at least once. It says nothing about
+   * now: Core is asked again on every visit. It only lets the page show the conversation that
+   * belongs to the answer while Core is being asked, instead of a card that says "checking".
+   */
+  accepted?: true;
+  /**
    * The raiser's own replies to this answer as an earlier build kept them, oldest first. Read, never
    * written: a reply is now an outbox entry, written down before it is sent.
    */
@@ -361,6 +367,18 @@ export function all<S extends Keyed>(store: S): Promise<Records[S][]> {
 /** The records of hands, inbox or passed that belong to one Hand (`handKey`). */
 export function forHand<S extends "hands" | "inbox" | "passed">(store: S, hand: string): Promise<Records[S][]> {
   return single(store, "readonly", (s) => s.index("hand").getAll(hand) as IDBRequest<Records[S][]>);
+}
+
+/** Writes on an inbox record that Core accepted its Give once, leaving every other field as the store holds it. */
+export async function markAccepted(id: string): Promise<void> {
+  const tx = (await openDb()).transaction("inbox", "readwrite");
+  const store = tx.objectStore("inbox");
+  const read = store.get(id) as IDBRequest<InboxRecord | undefined>;
+  read.onsuccess = () => {
+    const record = read.result;
+    if (record && !record.accepted) store.put({ ...record, accepted: true });
+  };
+  await settled(tx);
 }
 
 /** The other person's messages this device keeps for one conversation. */

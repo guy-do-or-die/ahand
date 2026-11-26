@@ -20,6 +20,8 @@ const lines = new Map<string, HeardLine[]>();
 /** Ids this tab knows to be in the store, so a line kept in memory only can be written later. */
 const stored = new Set<string>();
 const loads = new Map<string, Promise<void>>();
+/** Conversations whose kept messages this tab has read (or could not): what it shows is all the device has. */
+const ready = new Set<string>();
 const listeners = new Set<() => void>();
 let version = 0;
 
@@ -64,7 +66,12 @@ async function read(thread: string): Promise<void> {
 export function loadHeard(thread: string): Promise<void> {
   let load = loads.get(thread);
   if (!load) {
-    load = read(thread).catch(() => undefined);
+    load = read(thread)
+      .catch(() => undefined)
+      .then(() => {
+        ready.add(thread);
+        emit();
+      });
     loads.set(thread, load);
   }
   return load;
@@ -82,6 +89,15 @@ export function useHeard(thread: string | undefined): readonly HeardLine[] {
     if (thread) void loadHeard(thread);
   }, [thread]);
   return heardOf(thread);
+}
+
+/**
+ * Whether what the device keeps of a conversation has been read into this tab. Until then a
+ * screen draws none of it, so the conversation appears whole and not one side after the other.
+ */
+export function useHeardReady(thread: string | undefined): boolean {
+  useHeardVersion();
+  return thread === undefined || ready.has(thread);
 }
 
 async function write(thread: string, line: HeardLine): Promise<void> {

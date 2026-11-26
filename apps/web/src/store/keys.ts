@@ -36,6 +36,8 @@ export type KeysTyped = ReturnType<typeof keysTypedData>;
 export type UnlockOutcome = { ok: true; unlocked: Unlocked } | { ok: false; reason: "rejected" | "no-wallet" | "wrong-network" | "failed"; message?: string };
 
 const unlocked = new Map<string, Unlocked>();
+/** Accounts whose last confirmation was refused or failed: the lock does not open by itself for them. */
+const refused = new Set<string>();
 const listeners = new Set<() => void>();
 let version = 0;
 
@@ -53,7 +55,12 @@ export function unlockedFor(chainId: number, core: string, raiser: string | unde
   return raiser ? unlocked.get(sessionKey(chainId, core, raiser)) : undefined;
 }
 
-/** Re-renders the caller when an account is unlocked; returns a number that changes then. */
+/** Whether the last keys confirmation asked of this account was refused or failed (in this tab). */
+export function unlockRefusedFor(chainId: number, core: string, raiser: string | undefined): boolean {
+  return raiser ? refused.has(sessionKey(chainId, core, raiser)) : false;
+}
+
+/** Re-renders the caller when an account is unlocked or its confirmation fails; returns a number that changes then. */
 export function useSessionVersion(): number {
   return useSyncExternalStore(
     (listener) => {
@@ -75,6 +82,17 @@ export async function repeatsOnDevice(raiser: Address): Promise<boolean | undefi
  * its answers repeat, and keeps the result for this tab.
  */
 export async function unlock(chainId: number, core: Address, raiser: Address, sign: (typed: KeysTyped) => Promise<TypedOutcome>): Promise<UnlockOutcome> {
+  const key = sessionKey(chainId, core, raiser);
+  refused.delete(key);
+  const outcome = await ask(chainId, core, raiser, sign);
+  if (!outcome.ok) {
+    refused.add(key);
+    emit();
+  }
+  return outcome;
+}
+
+async function ask(chainId: number, core: Address, raiser: Address, sign: (typed: KeysTyped) => Promise<TypedOutcome>): Promise<UnlockOutcome> {
   const typed = keysTypedData(chainId, core, raiser);
   const first = await sign(typed);
   if (!first.ok) return { ok: false, reason: first.reason, ...(first.message ? { message: first.message } : {}) };

@@ -10,7 +10,7 @@ import { LogIn } from "../ui/LogIn";
 import { Logo } from "../ui/Logo";
 import { PersonDisc } from "../ui/PersonDisc";
 import { ThemeToggle } from "../ui/ThemeToggle";
-import { useWho } from "../wallet/who";
+import { useComingBack, useWho } from "../wallet/who";
 import { useLens } from "./lens";
 import { LensToggle } from "./LensToggle";
 import { askToEnter, showMe, useEntering, usePersonShown } from "./person";
@@ -173,7 +173,17 @@ function useDeviceHands(ask: boolean): boolean {
 function Viewer() {
   // The frame's own copy of who is connected: reading it starts no wallet code (wallet/who.ts).
   const address = useWho();
-  const hands = useDeviceHands(address === undefined);
+  const comingBack = useComingBack();
+  const hands = useDeviceHands(address === undefined && !comingBack);
+  if (address === undefined && comingBack) {
+    // Logged in and being let back in (wallet/who.ts): no "Log in" to press, and the mark's place is kept.
+    return (
+      <>
+        <LangSwitch />
+        <span className="ah-person-btn" aria-hidden="true" data-testid={TID.shell.comingBack} />
+      </>
+    );
+  }
   if (address === undefined) {
     return (
       <>

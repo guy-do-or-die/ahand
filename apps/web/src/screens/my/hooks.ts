@@ -3,7 +3,7 @@ import type { Address } from "viem";
 
 import { clientOf, useChainStatus } from "../../chain";
 import { config } from "../../config";
-import { all, forHand, type HandRecord, type InboxRecord, type PassedRecord } from "../../store/db";
+import { all, forHand, markAccepted, type HandRecord, type InboxRecord, type PassedRecord } from "../../store/db";
 import { judgeGive, onePerGive, type HandPlace, type Judged } from "./answers";
 import { RELAYS, isProvisional, listenOn, readOf, rekey, useInboxVersion, useStoredVersion } from "./inbox";
 import { inboxSight, type InboxSight } from "./logic";
@@ -180,7 +180,10 @@ export function useAnswers(key: string | undefined, place: HandPlace | undefined
       // kept it so) moves to its giveHash now that it opens, with its first-seen time.
       for (const [index, record] of records.entries()) {
         const read = judged[index];
-        if (read?.verdict === "answer" && isProvisional(record)) void rekey(record, read.opened).catch(() => undefined);
+        if (read?.verdict !== "answer") continue;
+        // Kept with the record, so the next visit shows its conversation while Core is asked again.
+        const kept = record.accepted ? Promise.resolve() : markAccepted(record.id).catch(() => undefined);
+        if (isProvisional(record)) void kept.then(() => rekey({ ...record, accepted: true }, read.opened)).catch(() => undefined);
       }
     })();
     return () => {
@@ -194,9 +197,10 @@ export function useAnswers(key: string | undefined, place: HandPlace | undefined
 /**
  * What the screen may say about a Hand's answers (logic.ts `inboxSight`): locked until the
  * connected account, the one that raised it, has confirmed its keys this visit; then by what the
- * relays answered. `settled` is `useAnswers`'s.
+ * relays answered. `settled` is `useAnswers`'s. `opening`: the lock is opening by itself
+ * (parts.tsx `useOpensItself`), so the screen says it is checking, not that it is locked.
  */
-export function useInboxSight(record: HandRecord | undefined, connected: Address | undefined, secrets: HandSecrets | undefined, settled: boolean): InboxSight {
+export function useInboxSight(record: HandRecord | undefined, connected: Address | undefined, secrets: HandSecrets | undefined, settled: boolean, opening = false): InboxSight {
   useSessionVersion();
   useInboxVersion();
   const mine = record && connected && record.raiser.toLowerCase() === connected.toLowerCase();
@@ -205,6 +209,8 @@ export function useInboxSight(record: HandRecord | undefined, connected: Address
     relays: RELAYS.length,
     other: Boolean(record && connected && !mine),
     unlocked: Boolean(mine && unlockedFor(record.chainId, record.core, record.raiser)),
+    // With an account in, only its own Hands open; while someone is being let back in, any may.
+    opening: opening && Boolean(mine || !connected),
     key: secrets && Boolean(secrets.inbox),
     read: read?.read ?? 0,
     failed: read?.failed ?? 0,

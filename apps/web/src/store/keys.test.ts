@@ -6,7 +6,7 @@ import { privateKeyToAccount } from "viem/accounts";
 
 import type { TypedOutcome } from "../wallet/useTypedSigner";
 import { closeDb, configureDb } from "./db";
-import { repeatsOnDevice, unlock, type KeysTyped } from "./keys";
+import { repeatsOnDevice, unlock, unlockRefusedFor, unlockedFor, type KeysTyped } from "./keys";
 
 // anvil's first public test key: never a real key.
 const raiser = privateKeyToAccount("0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80");
@@ -50,5 +50,19 @@ describe("the keys confirmation's verdict", () => {
     const outcome = await unlock(31337, core, raiser.address, async () => answer("0x"));
     expect(outcome.ok).toBe(false);
     expect(!outcome.ok && outcome.reason).toBe("failed");
+  });
+
+  test("a refused confirmation is remembered until the next one is asked, so the lock is not said to be opening by itself", async () => {
+    fresh();
+    const chain = 31338; // its own session key: other tests unlock this account on 31337
+    expect(unlockRefusedFor(chain, core, raiser.address)).toBe(false);
+    const refused = await unlock(chain, core, raiser.address, async () => ({ ok: false, reason: "rejected" }));
+    expect(refused).toEqual({ ok: false, reason: "rejected" });
+    expect(unlockRefusedFor(chain, core, raiser.address)).toBe(true);
+    expect(unlockedFor(chain, core, raiser.address)).toBeUndefined();
+
+    const again = await unlock(chain, core, raiser.address, async (typed: KeysTyped) => ({ ...answer(await raiser.signTypedData(typed)), kind: "key" }));
+    expect(again.ok).toBe(true);
+    expect(unlockRefusedFor(chain, core, raiser.address)).toBe(false);
   });
 });

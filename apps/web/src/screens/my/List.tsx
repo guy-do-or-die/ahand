@@ -17,7 +17,7 @@ import { countLine, daysLeft, formatCode, parseCode, parseHandNumber, secondsLef
 import { GET_HAND, OPTIONS, SITE, coreOn, domainOn } from "./place";
 import { rebuildBare } from "./rebuild";
 import { hasBook, unlock, unlockedFor } from "./session";
-import { Line, Section, Title, UnlockBar, keysPlace } from "./parts";
+import { Line, Section, Title, UnlockBar, keysPlace, useOpensItself } from "./parts";
 import { useTypedSigner } from "../../wallet";
 
 /** /my: the Hands raised on this device. The one source of the list is the device's store. The Hands it passed on are /my/passed (Passed.tsx). */
@@ -135,7 +135,7 @@ function ListItem({ record, account }: { record: HandRecord; account: Address | 
   const answers = useAnswers(key, handId !== undefined ? { chainId: record.chainId, core, handId } : undefined, read.data?.state);
   const answered = answers.reads.filter((answer) => answer.judged?.verdict === "answer").length;
   // "No answers yet" only after an unlocked read of the inbox; locked, the line says locked.
-  const sight = useInboxSight(record, account, secrets, answers.settled);
+  const sight = useInboxSight(record, account, secrets, answers.settled, useOpensItself(account));
   const count = countLine(sight, answered);
   const settling = useSettleStuck(record);
 

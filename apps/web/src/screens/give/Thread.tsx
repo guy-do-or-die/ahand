@@ -5,7 +5,7 @@ import { t } from "../../i18n";
 import { TID } from "../../testids";
 import { Chat, ChatBox } from "../../ui";
 import { conversation, msOf } from "./conversation";
-import { relayCount, sendToInbox, useReplies, useThreadSent } from "./deliver";
+import { relayCount, sendToInbox, useReplies, useRepliesReady, useThreadSent } from "./deliver";
 import { awaitsDelivery, MAX_WORDS, wordsOf } from "./flow";
 
 /**
@@ -29,6 +29,8 @@ export function AnswerThread(props: {
   const { chatKey, inbox, hand } = props;
   const sent = useThreadSent(chatKey);
   const replies = useReplies(chatKey, inbox, hand);
+  // Drawn once both sides are read from the device, so the conversation appears whole.
+  const ready = useRepliesReady(chatKey);
   const [draft, setDraft] = useState("");
 
   if (!inbox || relayCount() === 0) {
@@ -65,8 +67,8 @@ export function AnswerThread(props: {
   return (
     <div className="flex flex-col gap-4">
       {wordless && props.answerNote ? <p className="ah-label m-0">{props.answerNote}</p> : null}
-      <Chat lines={lines} label={t("give.thread.title")} their={t("give.thread.asker")} peer="asker" testId={props.testId} replies={replies.length} />
-      {replies.length === 0 ? <p className="ah-label ah-label--dim m-0">{t("give.thread.empty")}</p> : null}
+      <Chat lines={ready ? lines : []} label={t("give.thread.title")} their={t("give.thread.asker")} peer="asker" testId={props.testId} replies={replies.length} />
+      {ready && replies.length === 0 ? <p className="ah-label ah-label--dim m-0">{t("give.thread.empty")}</p> : null}
       {/* A reply is the giver's own words. Enter sends it. */}
       {chatKey ? <ChatBox value={draft} onChange={setDraft} onSend={answer} label={t("give.thread.reply")} maxLength={MAX_WORDS} inputTestId={TID.give.replyInput} sendTestId={TID.give.replySend} /> : null}
     </div>

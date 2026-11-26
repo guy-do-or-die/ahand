@@ -7,7 +7,7 @@ import { openDb, outboxStore } from "../../store/db";
 import { onTabs, tellTabs } from "../../store/tabs";
 import { msOf, type HeardLine } from "./conversation";
 import { fromInbox } from "./flow";
-import { hear, useHeard } from "./heard";
+import { hear, useHeard, useHeardReady } from "./heard";
 
 /**
  * The giver's side of delivery. One outbox per tab over the device's
@@ -36,6 +36,8 @@ export const RETRY_MS = 10_000;
 
 let transport: GiveTransport | undefined;
 let outbox: Promise<Outbox> | undefined;
+/** The outbox's entries have been read from the device into this tab. */
+let listed = false;
 const entries = new Map<string, OutboxEntry>();
 const listeners = new Set<() => void>();
 let version = 0;
@@ -98,6 +100,7 @@ export function giverOutbox(): Promise<Outbox> {
     }
     const opened = openOutbox(transportOf(), store, { retryMs: RETRY_MS, onChange: changed });
     for (const entry of await opened.list()) entries.set(entry.key, entry);
+    listed = true;
     notify(); // a screen that read the entries before they were loaded draws them now
     return opened;
   })();
@@ -135,6 +138,20 @@ export function useMyAnswers(): { loaded: boolean; entries: OutboxEntry[] } {
   useSyncExternalStore(subscribe, () => version);
   const gives = [...entries.values()].filter((entry) => entry.envelope.kind === "give" && entry.envelope.giveLink);
   return { loaded, entries: gives.sort((a, b) => b.at - a.at || a.key.localeCompare(b.key)) };
+}
+
+/** Whether this tab has read what the device's outbox holds: until then a conversation's own side is not all there. */
+export function useOutboxListed(): boolean {
+  useSyncExternalStore(subscribe, () => version);
+  useEffect(() => {
+    void giverOutbox().catch(() => undefined);
+  }, []);
+  return listed;
+}
+
+/** Whether the asker's replies this device keeps for a give have been read into this tab (heard.ts). */
+export function useRepliesReady(chatKey: Hex | undefined): boolean {
+  return useHeardReady(chatKey ? threadOf(chatKey) : undefined);
 }
 
 const inWritingOrder = (a: OutboxEntry, b: OutboxEntry) => msOf(a) - msOf(b) || a.key.localeCompare(b.key);

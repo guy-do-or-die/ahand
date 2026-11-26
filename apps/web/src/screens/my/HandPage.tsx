@@ -20,7 +20,7 @@ import { GET_HAND, OPTIONS, SITE, coreOn, decimalsOf, domainOn } from "./place";
 import { codeOf } from "../raise/link";
 import { describeKept, rebuildBare, rebuildWithWords, seedFitsRoot } from "./rebuild";
 import { hasBook, type HandSecrets } from "./session";
-import { Line, Section, Title, UnlockBar } from "./parts";
+import { Line, Section, Title, UnlockBar, useOpensItself } from "./parts";
 
 type Shown =
   | { status: "idle" | "building" }
@@ -40,7 +40,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   const secrets = useSecrets(record, account);
   const { reads: answers, settled } = useAnswers(record ? key : undefined, core ? { chainId, core, handId } : undefined, read.data?.state);
   // "Nothing has arrived yet." only after an unlocked read of the inbox; locked, it says locked.
-  const sight = useInboxSight(record, account, secrets, settled);
+  const sight = useInboxSight(record, account, secrets, settled, useOpensItself(account));
   const lens = useLens();
 
   const view = read.data?.coreHand;

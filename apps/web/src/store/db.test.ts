@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { all, closeDb, configureDb, get, put, putIfAbsent, remove, type InboxRecord, type SendRecord } from "./db";
+import { all, closeDb, configureDb, get, markAccepted, put, putIfAbsent, remove, type InboxRecord, type SendRecord } from "./db";
 
 let run = 0;
 afterEach(() => closeDb());
@@ -42,5 +42,22 @@ describe("sends: a money action on its way", () => {
     expect(await get("sends", kept.id)).toEqual(kept);
     await remove("sends", kept.id);
     expect(await get("sends", kept.id)).toBeUndefined();
+  });
+});
+
+describe("markAccepted: Core said yes once", () => {
+  test("only the mark is written: what another writer put on the record meanwhile stays", async () => {
+    fresh();
+    await put("inbox", { ...record(1), words: "I know a quiet flat", replyTo: "0x01" });
+    // Another writer adds to the record after a reader took its copy.
+    await put("inbox", { ...record(1), words: "I know a quiet flat", replyTo: "0x01", routeKeys: ["0xa"] });
+    await markAccepted("0xgive");
+    expect(await get("inbox", "0xgive")).toEqual({ ...record(1), words: "I know a quiet flat", replyTo: "0x01", routeKeys: ["0xa"], accepted: true });
+  });
+
+  test("a record that is gone is not brought back", async () => {
+    fresh();
+    await markAccepted("0xgone");
+    expect(await all("inbox")).toEqual([]);
   });
 });
