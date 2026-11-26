@@ -14,8 +14,8 @@ import { OnExplorer } from "../../shell/OnExplorer";
 
 /**
  * A closed Hand: how it ended, read from Core's own events in the block
- * that closed it, then the bounded look for a newer Hand by the same asker and,
- * always, the line that sends the reader back to whoever sent the link. Under the receipt, the
+ * that closed it, then, under the lens only, the bounded look for a newer Hand by the same asker
+ * and, always, the line that sends the reader back to whoever sent the link. Under the receipt, the
  * way to the Hand's passport, where the receipt checks itself.
  */
 
@@ -82,7 +82,11 @@ export function Closed({ core, handId, raiser, closedAt, state, decimals }: Clos
           </a>
         </Proof>
       </div>
-      <Newer core={core} handId={handId} raiser={raiser} />
+      {/* The look for newer Hands is a tool for whoever checks: what it finds are numbers of Hands
+          that open with no words and nothing to do. The calm view keeps the one useful line. */}
+      <Proof>
+        <Newer core={core} handId={handId} raiser={raiser} />
+      </Proof>
       <p className="ah-label m-0" data-testid={TID.hand.askSender}>
         {t("hand.askSender")}
       </p>

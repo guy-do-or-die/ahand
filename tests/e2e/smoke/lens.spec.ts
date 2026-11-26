@@ -180,10 +180,14 @@ test("a closed Hand's receipt says who got what in words; the lens adds the addr
   await expect(closed).not.toContainText(SHORT);
   await expect(page.getByTestId("hand-proof-link")).toHaveCount(0);
   await expect(page.getByTestId("hand-newer-count")).toHaveCount(0);
+  // The whole look for newer hands is the lens's: the calm view keeps one line, whom to ask.
+  await expect(page.getByTestId("hand-newer-look")).toHaveCount(0);
+  await expect(page.getByTestId("hand-ask-sender")).toBeVisible();
   await lensOn(page);
   await expect(closed).toContainText(SHORT);
   await expect(page.getByTestId("hand-proof-link").first()).toBeVisible();
   await expect(page.getByTestId("hand-newer-count")).toBeVisible();
+  await expect(page.getByTestId("hand-newer-look")).toBeVisible();
 });
 
 test("in Russian the switch says what it shows, and the footer carries none of the old line", async ({ browser }) => {

@@ -74,6 +74,8 @@ await shot("no-reward", f("noReward").address, undefined, [390]);
 await shot("give-holder", (run.fixtures.give as unknown as { giveAddress: string }).giveAddress, undefined, [390]);
 await shot("expired", f("expired").address);
 await shot("refunded-newer", f("refunded").address, async (page) => {
+  // The look for newer hands stands under the lens.
+  await page.getByTestId("shell-lens").click();
   await page.getByTestId("hand-newer-look").click();
   await page.getByTestId("hand-newer-found").waitFor();
 });

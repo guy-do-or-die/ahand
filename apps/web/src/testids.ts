@@ -274,7 +274,7 @@ export const TID = {
     nav: "pass-nav", // the sections strip
     land: "pass-land-choice", // data-value: the address the share lands at, empty until one is chosen
     slider: "pass-slider", // under "Your call" only
-    keepChip: "pass-keep-chip", // data-value: 0 | 500 | 1000 (basis points) | custom
+    keepChip: "pass-keep-chip", // data-value: 0 | 100 | 500 | 1000 (basis points) | custom
     shareMoney: "pass-share-money",
     noReward: "pass-no-reward",
     swipe: "pass-swipe",

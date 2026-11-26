@@ -105,7 +105,7 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   // Ready shares as chips, as every choice is offered; any other share is "Your call", which opens the slider.
   const keep = (bps: number | "custom") => page.locator(`[data-testid="pass-keep-chip"][data-value="${bps}"]`);
   const slider = page.getByTestId("pass-slider");
-  await expect(page.getByTestId("pass-keep-chip")).toHaveText(["0%", "5%", "10%", "Your call"]);
+  await expect(page.getByTestId("pass-keep-chip")).toHaveText(["0%", "1%", "5%", "10%", "Your call"]);
   await expect(keep(0)).toBeChecked();
   await expect(slider).toHaveCount(0);
   await keep("custom").click();
