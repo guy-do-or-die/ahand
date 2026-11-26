@@ -46,10 +46,19 @@ export interface Wrapped {
   key: Hex;
 }
 
-/** What a listener learns besides the envelope: the rumor's id (one per message, retries included) and time. */
+/**
+ * What a listener learns besides the envelope: the rumor's id (one per message, retries included),
+ * its time (seconds, the sender's machine), and whether this machine saw it arrive.
+ */
 export interface Meta {
   id: string;
   at: number;
+  /**
+   * True when the relay pushed it over a connection that had already sent everything it kept
+   * (after its EOSE): the message arrived now. False for a message a relay kept from before this
+   * connection asked, which says nothing about when it was written.
+   */
+  live: boolean;
 }
 
 /**
@@ -93,6 +102,12 @@ export interface GiveTransport {
    * passes every check. Keeps listening and reconnects until the returned function is called.
    */
   listen(secret: Hex, onEnvelope: (envelope: Envelope, from: Hex, meta: Meta) => void, since?: number, options?: ListenOptions): () => void;
+  /**
+   * Asks every listener's connection for a sign of life now, and makes one that is waiting to
+   * reconnect try at once. For the moments a page knows its network may have changed under it:
+   * it became visible again, or the browser says it is back online.
+   */
+  check(): void;
 }
 
 export interface TransportOptions {
@@ -106,6 +121,13 @@ export interface TransportOptions {
    * growing. Default 30 000 ms.
    */
   stableMs?: number;
+  /**
+   * How long a listener's connection may say nothing before it is asked for a sign of life (a
+   * `REQ` that matches no stored event). A connection that then stays silent for `timeoutMs` is
+   * taken as dead, closed and made again: a network that changes under an open page leaves the
+   * socket open and carrying nothing, and no `close` ever comes. Default 25 000 ms; 0 never asks.
+   */
+  pingMs?: number;
   /** The WebSocket constructor; the global one by default. */
   WebSocket?: typeof WebSocket;
 }
@@ -272,19 +294,23 @@ function subscribe(
   url: string,
   filter: Record<string, unknown>,
   sk: Uint8Array,
-  onEvent: (event: unknown) => void,
+  onEvent: (event: unknown, live: boolean) => void,
   onRead: (read: RelayRead) => void,
   timeoutMs: number,
   maxBackoffMs: number,
   stableMs: number,
-): () => void {
+  pingMs: number,
+): { stop(): void; check(): void } {
   const subId = `ahand-${Math.random().toString(36).slice(2, 10)}`;
+  const pingId = `${subId}-p`;
   let ws: WebSocket | undefined;
   let stopped = false;
   let pause = FIRST_PAUSE_MS;
   let retry: ReturnType<typeof setTimeout> | undefined;
   /** Silences the current connection's timers. */
   let quiet: (() => void) | undefined;
+  /** Asks the current connection for a sign of life; nothing while there is none. */
+  let ask: (() => void) | undefined;
   let last: string | undefined;
   const report = (read: RelayRead) => {
     if (stopped) return;
@@ -309,6 +335,13 @@ function subscribe(
     let deadline: ReturnType<typeof setTimeout> | undefined;
     /** Runs while the subscription is closed and waits on authentication, which may come after `deadline`. */
     let authWait: ReturnType<typeof setTimeout> | undefined;
+    /** When the relay last said anything on this connection, ms. */
+    let heardAt = 0;
+    let idle: ReturnType<typeof setInterval> | undefined;
+    /** Runs while a sign of life is awaited. */
+    let pingWait: ReturnType<typeof setTimeout> | undefined;
+    /** The read ran past its time limit on an open connection: it is watched like one that finished. */
+    let slow = false;
     const socket = (() => {
       try {
         return new WS(url);
@@ -320,16 +353,19 @@ function subscribe(
     })();
     if (!socket) return;
     ws = socket;
-    quiet = () => {
+    const silence = () => {
       dead = true;
+      ask = undefined;
       clearTimeout(deadline);
       clearTimeout(authWait);
+      clearTimeout(pingWait);
+      clearInterval(idle);
+      pingWait = undefined;
     };
+    quiet = silence;
     /** The connection is over: the pause starts afresh only if it read in full and then held. */
     const ended = () => {
-      dead = true;
-      clearTimeout(deadline);
-      clearTimeout(authWait);
+      silence();
       if (readAt !== undefined && Date.now() - readAt >= stableMs) pause = FIRST_PAUSE_MS;
       again();
     };
@@ -356,11 +392,39 @@ function subscribe(
       const why = authId === undefined ? "it sent no NIP-42 challenge" : "it did not answer the NIP-42 authentication";
       fail(`${closedFor} (${why} within ${timeoutMs} ms)`);
     };
+    /**
+     * A sign of life: a second subscription that matches no stored event (`limit: 0`), so the
+     * relay answers it with one short frame. Anything the relay says counts. Asked only of a
+     * connection that has read in full or ran past its time limit while reading; one still within
+     * that limit is left to it.
+     */
+    const ping = () => {
+      if (dead || !(finished || slow) || pingWait !== undefined) return;
+      try {
+        socket.send(JSON.stringify(["REQ", pingId, { ...filter, limit: 0 }]));
+      } catch {
+        return fail("closed: the connection could not be written to");
+      }
+      const askedAt = Date.now();
+      pingWait = setTimeout(() => {
+        pingWait = undefined;
+        if (dead || heardAt >= askedAt) return;
+        fail(`timeout: the relay went silent (no sign of life within ${timeoutMs} ms)`);
+      }, timeoutMs);
+    };
+    ask = ping;
+    if (pingMs > 0) {
+      // Looked at several times within the limit, so a silence is found soon after it reaches it.
+      idle = setInterval(() => {
+        if (Date.now() - heardAt >= pingMs) ping();
+      }, Math.max(50, pingMs / 5));
+    }
     deadline = setTimeout(() => {
       if (finished || dead) return;
       if (!opened) return fail(`timeout: no connection within ${timeoutMs} ms`);
       if (closedFor !== undefined) return authStuck();
       // The subscription is open: what the relay sends later is still heard, and a late EOSE reports it read.
+      slow = true;
       report({ url, state: "failed", reason: `timeout: the relay did not finish its answer within ${timeoutMs} ms` });
     }, timeoutMs);
     socket.onopen = () => {
@@ -368,16 +432,20 @@ function subscribe(
       socket.send(JSON.stringify(["REQ", subId, filter]));
     };
     socket.onmessage = (m) => {
+      heardAt = Date.now();
       const msg = frame(m.data);
       if (!msg) return;
       const [type] = msg;
       if (type === "EVENT" && msg[1] === subId) {
-        onEvent(msg[2]);
+        onEvent(msg[2], finished);
       } else if (type === "EOSE" && msg[1] === subId) {
         finished = true;
         readAt = Date.now();
         clearTimeout(deadline);
         report({ url, state: "read" });
+      } else if ((type === "EOSE" || type === "CLOSED") && msg[1] === pingId) {
+        // The sign of life came: the second subscription has done its work.
+        if (type === "EOSE") socket.send(JSON.stringify(["CLOSE", pingId]));
       } else if (type === "AUTH") {
         challenge = challengeOf(msg) ?? challenge;
         if (wantsAuth && challenge !== undefined && authId === undefined) authenticate();
@@ -424,21 +492,33 @@ function subscribe(
   };
 
   connect();
-  return () => {
-    stopped = true;
-    if (retry) clearTimeout(retry);
-    quiet?.();
-    if (ws) {
-      const socket = ws;
-      socket.onclose = null;
-      socket.onmessage = null;
-      try {
-        if (socket.readyState === 1) socket.send(JSON.stringify(["CLOSE", subId]));
-        socket.close();
-      } catch {
-        // already closed
+  return {
+    stop() {
+      stopped = true;
+      if (retry) clearTimeout(retry);
+      quiet?.();
+      if (ws) {
+        const socket = ws;
+        socket.onclose = null;
+        socket.onmessage = null;
+        try {
+          if (socket.readyState === 1) socket.send(JSON.stringify(["CLOSE", subId]));
+          socket.close();
+        } catch {
+          // already closed
+        }
       }
-    }
+    },
+    check() {
+      if (stopped) return;
+      if (retry) {
+        // Waiting out a pause: the network may be back, so try now, from the first pause again.
+        clearTimeout(retry);
+        retry = undefined;
+        pause = FIRST_PAUSE_MS;
+        connect();
+      } else ask?.();
+    },
   };
 }
 
@@ -449,6 +529,9 @@ export function nostrTransport(relays: readonly string[], options: TransportOpti
   const timeoutMs = options.timeoutMs ?? 3000;
   const maxBackoffMs = options.maxBackoffMs ?? 30_000;
   const stableMs = options.stableMs ?? 30_000;
+  const pingMs = options.pingMs ?? 25_000;
+  /** Every listener's connections, to ask for a sign of life. */
+  const checks = new Set<() => void>();
 
   const wrap = (to: Hex, envelope: Envelope | Omit<Envelope, "replyTo">, from?: Hex, at?: number): Wrapped => {
     const key = from ? prefixed(from) : newChatKey().secret;
@@ -488,7 +571,7 @@ export function nostrTransport(relays: readonly string[], options: TransportOpti
       const opened = new Set<string>();
       const unopenable = new Set<string>();
       const seenMessages = new Set<string>();
-      const onEvent = (raw: unknown) => {
+      const onEvent = (raw: unknown, live: boolean) => {
         const id = (raw as { id?: unknown } | null)?.id;
         if (typeof id !== "string" || opened.has(id) || unopenable.has(id)) return;
         const wrapEvent = verifiedWrap(raw);
@@ -505,11 +588,20 @@ export function nostrTransport(relays: readonly string[], options: TransportOpti
         if (listenOptions.hand && !sameHand(got.envelope.hand, listenOptions.hand)) return;
         if (seenMessages.has(got.id)) return;
         seenMessages.add(got.id);
-        onEnvelope(got.envelope, got.from, { id: got.id, at: got.at });
+        onEnvelope(got.envelope, got.from, { id: got.id, at: got.at, live });
       };
       const onRead = listenOptions.onRelay ?? (() => {});
-      const stops = urls.map((url) => subscribe(WS, url, filter, sk, onEvent, onRead, timeoutMs, maxBackoffMs, stableMs));
-      return () => stops.forEach((stop) => stop());
+      const subs = urls.map((url) => subscribe(WS, url, filter, sk, onEvent, onRead, timeoutMs, maxBackoffMs, stableMs, pingMs));
+      const check = () => subs.forEach((sub) => sub.check());
+      checks.add(check);
+      return () => {
+        checks.delete(check);
+        subs.forEach((sub) => sub.stop());
+      };
+    },
+
+    check() {
+      for (const check of [...checks]) check();
     },
   };
 }

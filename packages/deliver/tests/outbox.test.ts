@@ -37,6 +37,7 @@ function scripted(relays: string[], publish: (wrap: NostrEvent, targets: readonl
     },
     send: real.send,
     listen: real.listen,
+    check: real.check,
   };
 }
 
@@ -441,6 +442,111 @@ describe("races and failures", () => {
       box.close();
     } finally {
       await relay.stop();
+    }
+  });
+});
+
+describe("one sender's messages keep their order", () => {
+  const noteOf = (text: string): Omit<Envelope, "replyTo"> => ({ v: 1, kind: "note", hand: { ...HAND }, text });
+
+  test("messages written in one second get later and later times, so the same words twice are two messages, read in the order sent", async () => {
+    const relay = await spawnRelay(freePort());
+    try {
+      const inbox = newChatKey();
+      const key = newChatKey();
+      const store = new Map<string, OutboxEntry>();
+      // The clock stands still: everything here is written in the same millisecond.
+      const box = openOutbox(nostrTransport([relay.url]), store, { ...fast, now: () => 1_800_000_000_500 });
+      try {
+        const said = ["ok", "ok", "one", "two", "three"];
+        const entries: OutboxEntry[] = [];
+        for (const text of said) entries.push(await box.send(inbox.pub, noteOf(text), key.secret));
+        expect(entries.map((e) => e.at)).toEqual([1_800_000_000, 1_800_000_001, 1_800_000_002, 1_800_000_003, 1_800_000_004]);
+        expect(entries.map((e) => e.ms)).toEqual([1_800_000_000_500, 1_800_000_000_501, 1_800_000_000_502, 1_800_000_000_503, 1_800_000_000_504]);
+        expect(new Set(entries.map((e) => e.id)).size).toBe(5);
+
+        const heard: Array<{ text: string; at: number }> = [];
+        const stop = nostrTransport([relay.url]).listen(inbox.secret, (e, _from, meta) => heard.push({ text: e.text!, at: meta.at }));
+        await until(() => heard.length === 5, 5000, "all five notes");
+        expect(heard.sort((a, b) => a.at - b.at).map((h) => h.text)).toEqual(said);
+        stop();
+      } finally {
+        box.close();
+      }
+    } finally {
+      await relay.stop();
+    }
+  });
+
+  test("an outbox opened again goes on after what the earlier session wrote", async () => {
+    const dead = `ws://127.0.0.1:${freePort()}`;
+    const inbox = newChatKey();
+    const key = newChatKey();
+    const store = new Map<string, OutboxEntry>();
+    const first = openOutbox(nostrTransport([dead]), store, { ...fast, now: () => 1_800_000_009_000 });
+    const before = await first.send(inbox.pub, noteOf("before"), key.secret);
+    first.close();
+    // The machine's clock was set back meanwhile.
+    const second = openOutbox(nostrTransport([dead]), store, { ...fast, now: () => 1_800_000_000_000 });
+    try {
+      const after = await second.send(inbox.pub, noteOf("after"), key.secret);
+      expect(after.at).toBe(before.at + 1);
+      expect(after.ms).toBe(before.ms! + 1);
+      // Another sender's time is its own.
+      const other = await second.send(inbox.pub, noteOf("another thread"));
+      expect(other.at).toBe(1_800_000_000);
+    } finally {
+      second.close();
+    }
+  });
+});
+
+describe("a key the outbox does not keep", () => {
+  test("keepKey false: the entry holds the wrap and no key, is delivered, and is retried without one", async () => {
+    const port = freePort();
+    const url = `ws://127.0.0.1:${port}`;
+    const helper = newChatKey();
+    const inbox = newChatKey(); // the asker writes from the Hand's inbox key
+    const store = new Map<string, OutboxEntry>();
+    const box = openOutbox(nostrTransport([url], { maxBackoffMs: 300 }), store, fast);
+    try {
+      const written: OutboxEntry[] = [];
+      const reply: Omit<Envelope, "replyTo"> = { v: 1, kind: "note", hand: { ...HAND }, text: "Is it open before nine?" };
+      const entry = await box.send(helper.pub, reply, inbox.secret, { keepKey: false, onWritten: (e) => written.push(e) });
+      expect(entry.chatKey).toBeUndefined();
+      expect(entry.wrap).toBeDefined();
+      expect(entry.envelope.replyTo).toBe(inbox.pub);
+      expect(entry.acks).toBe(0);
+      expect(written).toHaveLength(1);
+      expect(written[0]!.tries).toBe(0);
+      // Nothing the store holds contains the key.
+      expect(JSON.stringify([...store.values()])).not.toContain(inbox.secret.slice(2));
+
+      const relay = await spawnRelay(port);
+      try {
+        const heard: Array<{ envelope: Envelope; from: string }> = [];
+        const stop = nostrTransport([url]).listen(helper.secret, (envelope, from) => heard.push({ envelope, from }));
+        await until(() => heard.length === 1, 5000, "the reply, once the relay is there");
+        expect(heard[0]).toEqual({ envelope: { ...reply, replyTo: inbox.pub }, from: inbox.pub });
+        await until(() => store.get(entry.key)?.acks === 1, 5000, "the acknowledgement");
+        expect(store.get(entry.key)!.id).toBe(entry.id!);
+        stop();
+      } finally {
+        await relay.stop();
+      }
+    } finally {
+      box.close();
+    }
+  });
+
+  test("keepKey false without a key is refused before anything is written", async () => {
+    const store = new Map<string, OutboxEntry>();
+    const box = openOutbox(nostrTransport([`ws://127.0.0.1:${freePort()}`]), store, fast);
+    try {
+      await expect(box.send(newChatKey().pub, { v: 1, kind: "note", hand: { ...HAND }, text: "x" }, undefined, { keepKey: false })).rejects.toThrow(/must be given/);
+      expect(store.size).toBe(0);
+    } finally {
+      box.close();
     }
   });
 });

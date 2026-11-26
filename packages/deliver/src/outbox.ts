@@ -8,6 +8,16 @@
  * `acksNeeded(relays, need)` relays acknowledged it (`DELIVERED_ACKS`, 2 by default); the rest are
  * still tried for `restMs` after that moment (`deliveredAt`). Nothing is dropped unless the caller forgets it by id. The
  * entry also keeps the chat key, so the thread survives a reload (a random key per Give).
+ *
+ * One sender's messages keep the order they were written in. Each entry's time (`at`, seconds: the
+ * time the message itself carries) is later than that of the sender's entry before it, so two
+ * messages written in one second are two messages with two ids, read by the other side in the
+ * order they were sent; and each keeps the moment it was written in milliseconds (`ms`), which is
+ * what this device orders its own side by.
+ *
+ * A sender whose key the outbox must not keep (the asker writes from a Hand's inbox key, which the
+ * device does not store) hands the key over for one call (`keepKey: false`): the wrap is made
+ * before the entry is written, and the entry holds the wrap and no key. Retries need no key.
  */
 import type { NostrEvent } from "nostr-tools/pure";
 import { checkEnvelope, newChatKey, prefixed, publicKeyOf, type Envelope, type Hex } from "./envelope.ts";
@@ -37,10 +47,15 @@ export interface OutboxEntry {
   key: string;
   to: Hex;
   envelope: Envelope;
-  /** The chat key's secret. Not a link key: it can sign no Shake and no Give. */
-  chatKey: Hex;
-  /** The message's time (seconds, this machine's clock). */
+  /**
+   * The chat key's secret. Not a link key: it can sign no Shake and no Give. Absent when the
+   * sender's key was not the outbox's to keep (`keepKey: false`): then `wrap` is there from the start.
+   */
+  chatKey?: Hex;
+  /** The message's time (seconds, this machine's clock), later than the sender's entry before it. */
   at: number;
+  /** When it was written (milliseconds, this machine's clock), later than the sender's entry before it. Absent on entries of older builds. */
+  ms?: number;
   /** The message id (the rumor's), known after the first attempt. */
   id?: string;
   /** The gift wrap (plain event fields), made on the first attempt and republished unchanged on every retry. */
@@ -80,13 +95,21 @@ export interface OutboxOptions {
   now?: () => number;
 }
 
+export interface SendOptions {
+  /** False: sign the wrap with `chatKey` at once and keep the wrap, not the key. Needs a `chatKey`. */
+  keepKey?: boolean;
+  /** Called with the entry as soon as it is written down, before it is tried. */
+  onWritten?: (entry: OutboxEntry) => void;
+}
+
 export interface Outbox {
   /**
    * Writes `envelope` down for `to`, then tries it once. Without `chatKey` a new one is made and kept
    * in the entry. A missing `replyTo` is filled with the chat key's public key. A malformed envelope is
-   * refused (rejects) before anything is written.
+   * refused (rejects) before anything is written. With `keepKey: false` the key signs the wrap now
+   * and is not written down. `onWritten` is called once the entry is in the store, before the try.
    */
-  send(to: Hex, envelope: Envelope | Omit<Envelope, "replyTo">, chatKey?: Hex): Promise<OutboxEntry>;
+  send(to: Hex, envelope: Envelope | Omit<Envelope, "replyTo">, chatKey?: Hex, options?: SendOptions): Promise<OutboxEntry>;
   /**
    * Tries every entry with a relay left to try, now, without waiting for its pause; resolves with
    * every entry after the round. An entry whose attempt is already running is tried once more after
@@ -112,6 +135,14 @@ export function openOutbox(transport: GiveTransport, store: OutboxStore, options
   const tickMs = options.tickMs ?? 1000;
   const now = options.now ?? Date.now;
   const onError = options.onError ?? ((error: unknown) => console.warn("outbox:", error));
+  /** Each sender's latest entry times (`at`, `ms`), by the sender's public key: the next is later. */
+  const latest = new Map<string, { at: number; ms: number }>();
+  const later = (entry: OutboxEntry) => {
+    const sender = entry.envelope.replyTo.toLowerCase();
+    const before = latest.get(sender);
+    const ms = entry.ms ?? entry.at * 1000;
+    latest.set(sender, { at: Math.max(before?.at ?? 0, entry.at), ms: Math.max(before?.ms ?? 0, ms) });
+  };
   const inFlight = new Map<string, Promise<OutboxEntry | undefined>>();
   /** A fresh attempt queued behind the running one, per entry (one at most: later flushes share it). */
   const queued = new Map<string, Promise<OutboxEntry | undefined>>();
@@ -158,6 +189,7 @@ export function openOutbox(transport: GiveTransport, store: OutboxStore, options
       const next: OutboxEntry = { ...entry, relays: { ...entry.relays }, tries: entry.tries + 1, lastTry: Math.floor(now() / 1000) };
       try {
         if (!next.wrap) {
+          if (!next.chatKey) throw new Error("the entry holds neither a wrap nor a key to make one");
           const made = transport.wrap(next.to, next.envelope, next.chatKey, next.at);
           next.wrap = made.wrap;
           next.id = made.id;
@@ -228,27 +260,42 @@ export function openOutbox(transport: GiveTransport, store: OutboxStore, options
       });
   };
   const timer = setInterval(tick, tickMs);
+  // What earlier sessions wrote is read once, so each sender's next entry is later than its last.
+  const known = list().then((entries) => entries.forEach(later));
+  known.catch(() => undefined);
   round(false).catch(onError);
 
   return {
-    async send(to, envelope, chatKey) {
+    async send(to, envelope, chatKey, sendOptions = {}) {
+      if (sendOptions.keepKey === false && !chatKey) throw new Error("send: a key that is not kept must be given");
       const key = chatKey ? prefixed(chatKey) : newChatKey().secret;
       const pub = publicKeyOf(key);
       // Refuse what could never be sent before writing it down, so the outbox holds only real messages.
       const full = checkEnvelope({ ...envelope, replyTo: (envelope as Envelope).replyTo ?? pub });
       if (full.replyTo !== pub) throw new Error("envelope: replyTo must be the sender's own chat key");
+      await known.catch(() => undefined);
+      const before = latest.get(pub.toLowerCase());
+      const ms = Math.max(now(), (before?.ms ?? 0) + 1);
       const entry: OutboxEntry = {
         key: crypto.randomUUID(),
         to: prefixed(to),
         envelope: full,
-        chatKey: key,
-        at: Math.floor(now() / 1000),
+        ...(sendOptions.keepKey === false ? {} : { chatKey: key }),
+        at: Math.max(Math.floor(now() / 1000), (before?.at ?? 0) + 1),
+        ms,
         relays: {},
         acks: 0,
         of: transport.relays.length,
         tries: 0,
       };
+      if (sendOptions.keepKey === false) {
+        const made = transport.wrap(entry.to, full, key, entry.at);
+        entry.wrap = made.wrap;
+        entry.id = made.id;
+      }
+      later(entry);
       await save(entry);
+      sendOptions.onWritten?.(entry);
       return (await attempt(entry.key)) ?? entry;
     },
     flush: () => round(false, true),

@@ -494,3 +494,116 @@ describe("listening: clock margin and the Hand", () => {
     stop();
   });
 });
+
+describe("a connection that says nothing more", () => {
+  const subIdOf = (m: unknown[]) => m[1] as string;
+
+  test("a relay that goes silent without closing is asked for a sign of life, then left and connected to again; what it kept meanwhile arrives", async () => {
+    const inbox = newChatKey();
+    const late = note(inbox.pub, "written while the connection was dead");
+    // The first connection answers its read in full and then never says anything again, and never
+    // closes: what a network that changed under an open page leaves behind. Later ones work.
+    const relay = fixtureRelay({
+      onMessage(ws, m) {
+        if (ws.data.first === undefined) ws.data.first = relay.connections.length === 1;
+        if (m[0] !== "REQ") return;
+        if (ws.data.first) {
+          if (!ws.data.answered) ws.send(["EOSE", subIdOf(m)]);
+          ws.data.answered = true;
+          return;
+        }
+        if ((m[2] as { limit?: number }).limit !== 0) ws.send(["EVENT", subIdOf(m), late.wrap]);
+        ws.send(["EOSE", subIdOf(m)]);
+      },
+    });
+    try {
+      const at = collect();
+      const reads: RelayRead[] = [];
+      const stop = nostrTransport([relay.url], { pingMs: 150, timeoutMs: 300 }).listen(inbox.secret, at.on, undefined, { onRelay: (read) => reads.push(read) });
+      await until(() => at.got.length === 1, 5000, "the note the second connection brings");
+      expect(at.got[0]!.envelope.text).toBe("written while the connection was dead");
+      expect(relay.connections.length).toBe(2);
+      // The sign of life was asked with a subscription of its own that matches nothing kept.
+      const pings = relay.received.filter((r) => r.conn === 0 && r.message[0] === "REQ" && (r.message[2] as { limit?: number }).limit === 0);
+      expect(pings.length).toBe(1);
+      expect(reads.map((r) => (r.state === "failed" ? reasonPrefix(r.reason) : r.state))).toEqual(["read", "timeout", "read"]);
+      stop();
+    } finally {
+      await relay.stop();
+    }
+  });
+
+  test("a relay that answers the sign of life keeps its connection, and the second subscription is closed", async () => {
+    const inbox = newChatKey();
+    const relay = fixtureRelay({
+      onMessage(ws, m) {
+        if (m[0] === "REQ") ws.send(["EOSE", subIdOf(m)]);
+      },
+    });
+    try {
+      const stop = nostrTransport([relay.url], { pingMs: 100, timeoutMs: 300 }).listen(inbox.secret, () => undefined);
+      await until(() => relay.received.filter((r) => r.message[0] === "CLOSE").length >= 2, 5000, "two signs of life asked and closed");
+      expect(relay.connections.length).toBe(1);
+      stop();
+    } finally {
+      await relay.stop();
+    }
+  });
+
+  test("check() asks at once, and makes a listener waiting out a pause connect now", async () => {
+    const inbox = newChatKey();
+    let refuse = true;
+    const relay = fixtureRelay({
+      onOpen(ws) {
+        if (refuse) ws.close();
+      },
+      onMessage(ws, m) {
+        if (m[0] === "REQ") ws.send(["EOSE", subIdOf(m)]);
+      },
+    });
+    try {
+      const reads: RelayRead[] = [];
+      const t = nostrTransport([relay.url], { pingMs: 0, timeoutMs: 300, maxBackoffMs: 60_000 });
+      const stop = t.listen(inbox.secret, () => undefined, undefined, { onRelay: (read) => reads.push(read) });
+      // Refused four times, the pause before the next try has grown to four seconds.
+      await until(() => relay.connections.length >= 4, 10_000, "four refused connections");
+      await Bun.sleep(200); // the fourth is closed too, and the listener waits out its pause
+      refuse = false;
+      const before = relay.connections.length;
+      t.check();
+      await until(() => reads.at(-1)?.state === "read", 1000, "a read right after check()");
+      expect(relay.connections.length).toBe(before + 1);
+      // With no pings of its own (pingMs 0), check() still asks an open connection.
+      const asked = () => relay.received.filter((r) => r.message[0] === "REQ" && (r.message[2] as { limit?: number }).limit === 0).length;
+      expect(asked()).toBe(0);
+      t.check();
+      await until(() => asked() === 1, 1000, "the sign of life check() asks");
+      stop();
+    } finally {
+      await relay.stop();
+    }
+  }, 15_000);
+
+  test("a message a relay kept is not live; one it pushes after its EOSE is", async () => {
+    const inbox = newChatKey();
+    const kept = note(inbox.pub, "kept from before");
+    const pushed = note(inbox.pub, "pushed as it came");
+    const relay = fixtureRelay({
+      onMessage(ws, m) {
+        if (m[0] !== "REQ" || (m[2] as { limit?: number }).limit === 0) return;
+        ws.send(["EVENT", subIdOf(m), kept.wrap]);
+        ws.send(["EOSE", subIdOf(m)]);
+        setTimeout(() => ws.send(["EVENT", subIdOf(m), pushed.wrap]), 100);
+      },
+    });
+    try {
+      const at = collect();
+      const stop = nostrTransport([relay.url], { pingMs: 0 }).listen(inbox.secret, at.on);
+      await until(() => at.got.length === 2, 5000, "both notes");
+      expect(at.got.map((g) => [g.envelope.text, g.meta.live])).toEqual([["kept from before", false], ["pushed as it came", true]]);
+      stop();
+    } finally {
+      await relay.stop();
+    }
+  });
+});
