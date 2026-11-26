@@ -153,7 +153,9 @@ test("a pasted address shows what waits for it, read only, with the sentence for
   // the row and can be pressed (the merge keeps the build's visitor Deliver over the fix round's
   // drawn-but-off control), the line beside it says what pressing asks for, and the same call
   // stands ready for a terminal.
-  await expect(page.locator("h1")).toHaveText("Money waiting for an address");
+  await expect(page.locator("h1")).toHaveText(/ waits for someone$/);
+  await expect(page.getByTestId("waiting-head")).toHaveAttribute("data-mine", "false");
+  await expect(page.getByTestId("waiting-head")).toContainText("Anyone can deliver it: the money goes only to the one it is owed to.");
   await expect(row(page, token).getByTestId("waiting-deliver")).toBeEnabled();
   await expect(row(page, token)).toContainText("You'll be asked to Connect a wallet first");
   await expect(row(page, token).getByTestId("kit-without-us")).toBeVisible();
@@ -166,10 +168,8 @@ test("a pasted address shows what waits for it, read only, with the sentence for
   await expect(page.getByTestId("shell-person-open")).toHaveCount(0);
   await expect(row(page, token).getByTestId("waiting-deliver")).toBeFocused();
   expect(await pending(chain, stand.core, token, payee)).toBe(onChain);
-  // The money-is-safe sentence and a link that opens this page for the payee.
-  await expect(page.getByTestId("waiting-safe")).toContainText("This money is safe where it is.");
-  const friend = await page.getByTestId("waiting-friend-link").getAttribute("data-value");
-  expect(friend).toBe(`${new URL(page.url()).origin}/waiting?for=${payee}`);
+  // A visitor is already the someone who can deliver: the page does not ask them to send it on.
+  await expect(page.getByTestId("waiting-safe")).toHaveCount(0);
 
   // The Hand this device passed on shows its Pending event, read by its own number.
   const events = page.getByTestId("waiting-events");
@@ -293,7 +293,7 @@ test("the payee connected takes it out to another address; the money lands there
   await expect(row(page, token)).toHaveAttribute("data-amount", amount.toString());
   await expect(page.getByTestId("waiting-deliver")).toHaveCount(0);
 
-  await page.getByRole("radio", { name: "To another address" }).click();
+  await page.getByRole("radio", { name: "Somewhere else" }).click();
   const to = page.getByTestId("waiting-take-out-to").locator("textarea");
   await to.fill("0x0000000000000000000000000000000000000000");
   await expect(page.getByTestId("waiting-take-out")).toBeDisabled(); // the zero address is refused

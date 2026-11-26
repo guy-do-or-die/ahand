@@ -2,8 +2,18 @@
 // This is the one screen where "safe" may stand, and only in waiting.safe (the words guard allows it here).
 // Keys with a `lens` segment are the specialist layer: Core's own names, in mono.
 const en = {
-  "waiting.title": "Money waiting for an address",
-  "waiting.intro": "When money can't reach its address at the moment a hand is thanked or sent back, it is held until it can. From here it can be taken out, or delivered.",
+  "waiting.title": "Money that waits",
+  "waiting.title.nothing": "Everything went through",
+  "waiting.title.mine": "{amount} waits for you",
+  "waiting.title.mineMany": "Money waits for you",
+  "waiting.title.someone": "{amount} waits for someone",
+  "waiting.title.someoneMany": "Money waits for someone",
+  "waiting.lead.guest": "Money that could not be delivered at once waits here. Connect your account to see yours.",
+  "waiting.lead.guest.logIn": "Money that could not be delivered at once waits here. Log in to see yours.",
+  "waiting.lead.nothing": "If a payment cannot be delivered at once, it waits here.",
+  "waiting.lead.mine": "This money could not reach you at once.",
+  "waiting.lead.someone": "Anyone can deliver it: the money goes only to the one it is owed to.",
+  "waiting.done.calm": "{amount} sent.",
 
   // Whose money
   "waiting.look.label": "Whose money? Paste any address to look",
@@ -11,21 +21,18 @@ const en = {
   "waiting.look.readOnly": "Looking only reads. Nothing is sent.",
   "waiting.look.bad": "That isn't a whole address yet: 0x and forty characters.",
   "waiting.look.mine": "Show my own",
-  "waiting.start": "Paste any address, or Connect a wallet, to see what waits for it.",
-  "waiting.start.logIn": "Paste any address, or Log in, to see what waits for it.",
   "waiting.for": "For this address",
 
   // What waits
   "waiting.heading": "Waiting for this address",
   "waiting.reading": "Reading the contract…",
-  "waiting.nothing": "Nothing is waiting for this address.",
   "waiting.offline": "Can't reach the network right now. Nothing was sent, and the money is where it was.",
 
   // The two actions
   "waiting.takeOut": "Take it out",
   "waiting.takeOut.where": "Where the money lands",
-  "waiting.takeOut.here": "To this address",
-  "waiting.takeOut.elsewhere": "To another address",
+  "waiting.takeOut.here": "To my account",
+  "waiting.takeOut.elsewhere": "Somewhere else",
   "waiting.takeOut.toLabel": "Paste the address it should land at",
   "waiting.takeOut.only": "Only this address can send its money somewhere else.",
   "waiting.deliver": "Deliver",

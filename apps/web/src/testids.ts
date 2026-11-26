@@ -325,6 +325,7 @@ export const TID = {
     withdrawn: "waiting-withdrawn",
     error: "waiting-error",
     txRail: "waiting-tx-rail",
+    head: "waiting-head", // data-value: guest | reading | nothing | waits; data-mine: whether the money is the viewer's own
     busy: "waiting-busy", // the layer over the page while the money is sent
     events: "waiting-events",
     inFlight: "waiting-in-flight",

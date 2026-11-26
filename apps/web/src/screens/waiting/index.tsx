@@ -267,7 +267,10 @@ function Actions({ token, payee, offer, from, kept, onDone }: { token: TokenConf
           ) : null}
         </>
       ) : (
-        <p className="ah-label m-0">{t(visitor ? (config.privy ? "waiting.deliver.visitorLogIn" : "waiting.deliver.visitor") : "waiting.deliver.note")}</p>
+        // Who may deliver and where the money goes is said once, under the title; the exact terms are the lens's.
+        <Proof>
+          <p className="ah-label m-0">{t(visitor ? (config.privy ? "waiting.deliver.visitorLogIn" : "waiting.deliver.visitor") : "waiting.deliver.note")}</p>
+        </Proof>
       )}
       {visitor ? null : ahead && !busy ? (
         <FailureBand failure={ahead} {...(cost.status === "failed" ? { said: cost.message } : {})} />
@@ -308,11 +311,11 @@ function tokenName(token: TokenConfig): string {
   return token.label;
 }
 
-function Row({ token, amount, payee, atBlock, children }: { token: TokenConfig; amount: bigint; payee: Address; atBlock?: bigint; children?: ReactNode }) {
+function Row({ token, amount, payee, atBlock, alone = false, children }: { token: TokenConfig; amount: bigint; payee: Address; atBlock?: bigint; alone?: boolean; children?: ReactNode }) {
   const lang = useLang();
   return (
-    <li className="ah-card flex flex-col gap-4 p-5" data-testid={TID.waiting.row} data-value={token.address} data-amount={amount.toString()}>
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <li className={alone ? "flex flex-col gap-4" : "ah-card flex flex-col gap-4 p-5"} data-testid={TID.waiting.row} data-value={token.address} data-amount={amount.toString()}>
+      <div className={alone ? "hidden" : "flex flex-wrap items-end justify-between gap-3"}>
         <div className="flex flex-col gap-1">
           <span className="ah-label">{tokenName(token)}</span>
           <span className="text-[length:var(--fs-title-m)] font-extrabold leading-none tracking-[-0.03em] tabular-nums">{amountOf(token, amount, lang)}</span>
@@ -355,6 +358,7 @@ function TokenRow({
   amount,
   payee,
   atBlock,
+  alone,
   offer,
   connected,
   onDone,
@@ -363,6 +367,8 @@ function TokenRow({
   amount: bigint;
   payee: Address;
   atBlock: bigint | undefined;
+  /** The only sum that waits, already said in the page's title: the row is then the action alone. */
+  alone: boolean;
   offer: Offer | undefined;
   connected: Address | undefined;
   onDone: (done: Done) => void;
@@ -379,7 +385,7 @@ function TokenRow({
   // Nothing waits and nothing of ours is on its way: no row (the screen says "nothing").
   if (amount === 0n && !inFlight) return null;
   return (
-    <Row token={token} amount={amount} payee={payee} {...(atBlock !== undefined ? { atBlock } : {})}>
+    <Row token={token} amount={amount} payee={payee} alone={alone} {...(atBlock !== undefined ? { atBlock } : {})}>
       <InFlight kept={kept} />
       {/* Over the page while a send pressed here is carried out, in the row once it has ended. */}
       {reached || pressedNow(kept) ? (
@@ -394,7 +400,11 @@ function TokenRow({
       {resumedFailure ? <FailureBand failure={resumedFailure} /> : null}
       {/* A visitor's Deliver is on the row too: its press opens "Connect a wallet" first. */}
       {offer ? <Actions token={token} payee={payee} offer={offer} from={connected} kept={kept} onDone={onDone} /> : null}
-      {offer?.deliver && !offer.connectFirst ? <p className="ah-label ah-label--dim m-0">{t("waiting.takeOut.only")}</p> : null}
+      {offer?.deliver && !offer.connectFirst ? (
+        <Proof>
+          <p className="ah-label ah-label--dim m-0">{t("waiting.takeOut.only")}</p>
+        </Proof>
+      ) : null}
     </Row>
   );
 }
@@ -520,21 +530,53 @@ export default function WaitingScreen() {
   const offer = payee ? offerOf(payee, { ...(connected ? { address: connected } : {}), canSend: wallet.canSend, ...(balance.data !== undefined ? { balance: balance.data } : {}) }) : undefined;
 
   const rows = waiting.data?.filter((row) => row.amount > 0n) ?? [];
+  // Whose money the page shows: the person's own, or someone else's.
+  const mine = payee !== undefined && connected !== undefined && isAddressEqual(payee, connected);
+  const status = !payee ? "guest" : waiting.data === undefined ? "reading" : rows.length === 0 ? "nothing" : "waits";
+  const sum = rows.length === 1 ? amountOf(rows[0]!.token, rows[0]!.amount, lang) : undefined;
+  const title =
+    status === "waits"
+      ? sum
+        ? t(mine ? "waiting.title.mine" : "waiting.title.someone", { amount: sum })
+        : t(mine ? "waiting.title.mineMany" : "waiting.title.someoneMany")
+      : status === "nothing"
+        ? t("waiting.title.nothing")
+        : t("waiting.title");
+  const lead =
+    status === "guest"
+      ? t(config.privy ? "waiting.lead.guest.logIn" : "waiting.lead.guest")
+      : status === "nothing"
+        ? t("waiting.lead.nothing")
+        : status === "waits"
+          ? t(mine ? "waiting.lead.mine" : "waiting.lead.someone")
+          : undefined;
   const last = done[done.length - 1];
   const friendLink = payee && typeof window !== "undefined" ? `${window.location.origin}${pathFor(payee)}` : undefined;
 
   return (
     <section className="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-6 py-10 md:px-10" data-screen="waiting" data-payee={payee ?? ""}>
-      <div className="flex flex-col gap-3">
-        <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("waiting.title")}</h1>
-        <p className="m-0 text-[length:var(--fs-body-md)] leading-snug">{t("waiting.intro")}</p>
+      {/* The page speaks to whoever is here: the person whose money waits, a visitor who can
+          deliver someone else's, or someone with no account in yet. What waits is said in the title. */}
+      <div className="flex flex-col gap-3" data-testid={TID.waiting.head} data-value={status} data-mine={mine ? "true" : "false"}>
+        <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{title}</h1>
+        {lead ? (
+          <p className="m-0 text-[length:var(--fs-body-lg)] leading-snug" {...(status === "nothing" ? { "data-testid": TID.waiting.nothing } : {})}>
+            {lead}
+          </p>
+        ) : null}
       </div>
 
-      <div className="flex flex-col gap-4">
-        <div className="empty:hidden" data-testid={TID.waiting.connect}>
-          <ConnectButton />
-        </div>
-        <Look />
+      <div className="flex flex-col gap-4 empty:hidden">
+        {/* The way in stands here only for someone with nothing to look at yet; an action asks for it by itself. */}
+        {!payee ? (
+          <div className="empty:hidden" data-testid={TID.waiting.connect}>
+            <ConnectButton />
+          </div>
+        ) : null}
+        {/* Looking at any address is a tool for whoever checks. */}
+        <Proof>
+          <Look />
+        </Proof>
         {fromLink && connected && !isAddressEqual(fromLink, connected) ? (
           <a href="/waiting" className="ah-label self-start underline decoration-dashed underline-offset-4">
             {t("waiting.look.mine")}
@@ -542,26 +584,23 @@ export default function WaitingScreen() {
         ) : null}
       </div>
 
-      {!payee ? (
-        <p className="ah-label m-0">{t(config.privy ? "waiting.start.logIn" : "waiting.start")}</p>
-      ) : (
+      {!payee ? null : (
         <>
-          <div className="flex flex-col gap-1">
-            <span className="ah-meta">{t("waiting.for")}</span>
-            <Identity address={payee} full />
-          </div>
+          <Proof>
+            <div className="flex flex-col gap-1">
+              <span className="ah-meta">{t("waiting.for")}</span>
+              <Identity address={payee} full />
+            </div>
+          </Proof>
 
           <section className="flex flex-col gap-3">
-            <Heading>{t("waiting.heading")}</Heading>
+            <Proof>
+              <Heading>{t("waiting.heading")}</Heading>
+            </Proof>
             {waiting.data === undefined ? (
               <p className="ah-label m-0">{waiting.error || offline ? t("common.time.offline") : t("waiting.reading")}</p>
             ) : (
               <>
-                {rows.length === 0 ? (
-                  <p className="m-0 text-[length:var(--fs-body-lg)] font-bold" data-testid={TID.waiting.nothing}>
-                    {t("waiting.nothing")}
-                  </p>
-                ) : null}
                 {/* Every token keeps its row mounted, so a send in flight is followed to its end even once nothing waits. */}
                 <ul className="m-0 flex list-none flex-col gap-4 p-0">
                   {waiting.data.map(({ token, amount }) => (
@@ -571,6 +610,8 @@ export default function WaitingScreen() {
                       amount={amount}
                       payee={payee}
                       atBlock={waiting.atBlock}
+                      // One sum is said in the title: its row is then the action alone.
+                      alone={rows.length === 1 && !lens}
                       offer={offer}
                       connected={connected}
                       onDone={(next) => setDone((before) => [...before, next])}
@@ -582,7 +623,8 @@ export default function WaitingScreen() {
             {lens ? <p className="ah-meta m-0">{t("waiting.lens.perToken")}</p> : null}
           </section>
 
-          {offer?.cannotPay && rows.length > 0 ? (
+          {/* For the person whose money waits and who cannot pay for taking it: someone else can deliver it. A visitor is already that someone. */}
+          {connected && offer?.cannotPay && rows.length > 0 ? (
             <section className="ah-card flex flex-col gap-3 p-5" data-testid={TID.waiting.safe}>
               <p className="m-0 text-[length:var(--fs-card-title)] font-extrabold leading-[1.12] tracking-[-0.02em]">{t("waiting.safe")}</p>
               {friendLink ? (
@@ -602,10 +644,14 @@ export default function WaitingScreen() {
                 return (
                   <div key={`${event.transactionHash}:${event.logIndex}`} className="flex flex-col gap-2">
                     <p className="m-0 text-[length:var(--fs-card-title)] font-extrabold leading-[1.12] tracking-[-0.02em]">
-                      {t("waiting.done", { amount: token ? amountOf(token, event.amount, lang) : event.amount.toString() })}
+                      <Proof calm={t("waiting.done.calm", { amount: token ? amountOf(token, event.amount, lang) : event.amount.toString() })}>
+                        {t("waiting.done", { amount: token ? amountOf(token, event.amount, lang) : event.amount.toString() })}
+                      </Proof>
                     </p>
-                    <span className="ah-meta">{t("waiting.done.to")}</span>
-                    <Identity address={event.to} full />
+                    <Proof>
+                      <span className="ah-meta">{t("waiting.done.to")}</span>
+                      <Identity address={event.to} full />
+                    </Proof>
                     <Mark kind="chain" source={<span className="ah-meta ah-meta--exact">{t("waiting.lens.withdrawn", { block: count(event.blockNumber), index: event.logIndex, tx: event.transactionHash })}</span>} />
                     <Proof>
                   <OnExplorer tx={event.transactionHash} />
@@ -616,7 +662,8 @@ export default function WaitingScreen() {
             </section>
           ) : null}
 
-          <Known payee={payee} done={done} />
+          {/* What this device's own Hands left for the address is evidence, and a read of its own: the lens's. */}
+          {lens ? <Known payee={payee} done={done} /> : null}
         </>
       )}
     </section>
