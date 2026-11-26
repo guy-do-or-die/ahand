@@ -9,7 +9,7 @@ import { t } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { handKey } from "../../store/db";
 import { TID } from "../../testids";
-import { Carried, CostLine, Disclose, ErrorBand, Mark, Proof, SwipeButton, TxRail } from "../../ui";
+import { Carried, CostLine, Disclose, ErrorBand, Mark, Proof, ActButton, TxRail } from "../../ui";
 import { ConnectButton, pressedNow, refundedProbe, useKeptSend, useWallet, type SendResult } from "../../wallet";
 import { OnExplorer } from "../../shell/OnExplorer";
 
@@ -70,9 +70,9 @@ export function SendBack({ core, handId, funded }: { core: Address; handId: bigi
           ) : null}
           {wallet.status === "connected" && !wallet.canSend ? <p className="ah-label m-0">{t("hand.sendBack.cannot")}</p> : null}
           {wallet.status !== "connected" ? <p className="ah-label m-0">{t("hand.sendBack.needs")}</p> : null}
-          <SwipeButton gesture="raise" still data-testid={TID.hand.sendBack} disabled={!ready || busy} onClick={() => void go()} className="w-full">
+          <ActButton data-testid={TID.hand.sendBack} disabled={!ready || busy} onClick={() => void go()} className="w-full">
             {funded ? t("common.word.sendBack") : t("hand.sendBack.noReward")}
-          </SwipeButton>
+          </ActButton>
           {ready && cost.status === "checking" ? <p className="ah-meta m-0">{t("hand.sendBack.checking")}</p> : null}
           {ready && cost.status === "ok" ? <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} /> : null}
           {ready && cost.status === "refused" ? <ErrorBand what={t(messageIdOf(cost.refusal))} code={`CORE · ${cost.refusal.name}`} /> : null}

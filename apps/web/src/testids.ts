@@ -144,6 +144,7 @@ export const TID = {
     addReward: "my-add-reward",
     keepOpen: "my-keep-open",
     print: "my-print",
+    otherAccount: "my-other-account", // the hand was raised with another account than the one that is in
     addByNumberInput: "my-add-by-number-input",
     addByNumberSubmit: "my-add-by-number-submit",
     addByNumberError: "my-add-by-number-error",
@@ -272,7 +273,8 @@ export const TID = {
     busy: "pass-busy", // the layer over the page while the link is made
     nav: "pass-nav", // the sections strip
     land: "pass-land-choice", // data-value: the address the share lands at, empty until one is chosen
-    slider: "pass-slider",
+    slider: "pass-slider", // under "Your call" only
+    keepChip: "pass-keep-chip", // data-value: 0 | 500 | 1000 (basis points) | custom
     shareMoney: "pass-share-money",
     noReward: "pass-no-reward",
     swipe: "pass-swipe",

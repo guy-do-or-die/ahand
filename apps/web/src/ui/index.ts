@@ -43,6 +43,7 @@ export { QR_MAX_VERSION, QR_MIN_PIXELS_PER_MODULE, QR_QUIET_MODULES, qrOf, qrSeg
 export { lineLanded, receiptAmounts, receiptLines, type ReceiptAmounts, type ReceiptLine, type ReceiptLines } from "./receipt";
 export { Row, Rows } from "./Rows";
 export { LinkOut } from "./LinkOut";
+export { ActButton } from "./ActButton";
 export { Busy, Carried, underWay } from "./Busy";
 export { StepList, type StepItem } from "./StepList";
 export { TermPick } from "./TermPick";

@@ -9,6 +9,7 @@ const ru: Record<keyof typeof en, string> = {
   "pass.hand.label": "Рука, которую передаёшь",
   "pass.share.title": "Сколько оставишь себе?",
   "pass.slider": "Твоя доля",
+  "pass.share.custom": "Своя доля",
   "pass.share": "{pct} — около {amount}, если за этот путь поблагодарят",
   "pass.shareNone": "0% — себе ничего, всё идёт дальше",
   "pass.shareMax": "Не больше {pct}: остальное автор обещал помощнику.",

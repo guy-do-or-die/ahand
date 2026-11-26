@@ -48,7 +48,6 @@ const en = {
   "care.reminder.title": "Reminder",
   "care.reminder.button": "Download a reminder",
   "care.reminder.when": "{n, plural, one {Your calendar reminds you # day before it closes.} other {Your calendar reminds you # days before it closes.}}",
-  "care.reminder.local": "The file is made on this page. Nothing is sent anywhere.",
   "care.reminder.summary": "Hand {id} closes",
   "care.reminder.description": "Open until {date}. To keep it open longer or add to the reward: {url}",
   "care.reminder.alarm": "Hand {id} closes in {n, plural, one {# day} other {# days}}.",

@@ -21,7 +21,7 @@ import {
   Mark,
   Proof,
   QuietButton,
-  SwipeButton,
+  ActButton,
   TxRail,
   count,
   money,
@@ -278,9 +278,7 @@ function Actions({ token, payee, offer, from, kept, onDone }: { token: TokenConf
       ) : call && !busy ? (
         <p className="ah-label ah-label--dim m-0">{t("waiting.cost.checking")}</p>
       ) : null}
-      <SwipeButton
-        gesture={takeOut ? "cheer" : "shake"}
-        emoji={takeOut ? "🫴" : "🫱"}
+      <ActButton
         variant={takeOut ? "amber" : "ink"}
         data-testid={takeOut ? TID.waiting.takeOut : TID.waiting.deliver}
         data-token={token.address}
@@ -294,7 +292,7 @@ function Actions({ token, payee, offer, from, kept, onDone }: { token: TokenConf
         }}
       >
         {action}
-      </SwipeButton>
+      </ActButton>
       {failure ? <FailureBand failure={failure.failure} {...(failure.said ? { said: failure.said } : {})} /> : null}
       {call ? <WithoutUs call={call} /> : null}
       {/* Once an account is connected the row prices the same call for it; the press itself sent nothing. */}

@@ -189,6 +189,11 @@ describe("my: what the screen may say about answers", () => {
       expect(en).toHaveProperty([line.id]);
     }
     expect(countLine("locked", 0)).toEqual({ id: "my.answers.locked" });
+    // Another account is in: no "unlock", which it could not do; the list names the matter.
+    expect(countLine("other", 0)).toEqual({ id: "my.answers.other" });
+    expect(countLine("other", 2)).toEqual({ id: "my.answers.count", values: { n: 2 } });
+    expect(answersLines("other", 0, 0)).toEqual([]);
+    expect(inboxSight({ relays: 1, other: true, unlocked: false, key: undefined, read: 0, failed: 0, busy: false })).toBe("other");
     expect(countLine("read", 0)).toEqual({ id: "my.answers.count", values: { n: 0 } });
     // Answers this device already holds are counted; locked, with the note that more may wait.
     expect(countLine("locked", 2)).toEqual({ id: "my.answers.lockedCount", values: { n: 2 } });

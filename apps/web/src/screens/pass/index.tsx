@@ -8,7 +8,7 @@ import { useHoldsLink } from "../../link-carry";
 import { navigate } from "../../router";
 import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { Busy, DealCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, Row, SwipeButton, money, payeeSummary, percent, railHandsOf, shortAddress, useWords, type Picked } from "../../ui";
+import { Busy, ChipRow, DealCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, Row, SwipeButton, money, payeeSummary, percent, railHandsOf, shortAddress, useWords, type Picked } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
 import { useKept } from "../../tab-kept";
@@ -30,6 +30,9 @@ import { LINK_OPTIONS, cardDescription, pollNow, useDecimals, useOpening, useRer
  * A network that can't be reached is not a verdict on the link: the screen keeps it, says so and
  * reads again on its own (the Hand view's Unreachable).
  */
+/** The shares offered ready, in basis points: nothing, and two round ones. Those above what can be kept here are left out. */
+const READY_KEEPS = [0, 500, 1000];
+
 export default function PassScreen() {
   const opened = useOpened();
   useLang();
@@ -122,6 +125,8 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   const left = useMemo(() => passesLeft(opened.hand, opened.signedShakes), [opened]);
 
   const [keep, setKeep] = useState(0);
+  // "Your call": the share is set on the slider, not by a ready chip.
+  const [own, setOwn] = useState(false);
   const [picked, setPicked] = useState<Picked>();
   const [connecting, setConnecting] = useState(false);
   const [making, setMaking] = useState(false);
@@ -261,25 +266,39 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
         locked={making}
       >
         {/* 1. The share. Its heading is the screen's: a screen in sections has no title above them. */}
-        <Section id="pass-share" heading="h1" label={funded ? <label htmlFor="pass-keep">{t("pass.share.title")}</label> : t("pass.share.title")}>
+        <Section id="pass-share" heading="h1" label={t("pass.share.title")}>
           {funded ? (
             <>
-              <input
-                id="pass-keep"
-                type="range"
-                className="ah-slider"
-                min={0}
-                max={max}
-                step={KEEP_STEP}
-                value={keep}
-                disabled={max === 0}
-                style={{ "--slider-fill": fill } as CSSProperties}
-                aria-valuetext={percent(keep, lang)}
-                aria-describedby="pass-share-max"
-                data-testid={TID.pass.slider}
-                data-max={max}
-                onChange={(event) => setKeep(Number(event.target.value))}
+              {/* Ready shares first, as every choice on these screens is offered. Any other share is
+                  "Your call", which opens the slider. */}
+              <ChipRow
+                label={t("pass.share.title")}
+                testId={TID.pass.keepChip}
+                options={[...READY_KEEPS.filter((bps) => bps <= max).map((bps) => ({ key: String(bps), label: percent(bps, lang) })), ...(max > 0 ? [{ key: "custom", label: t("pass.share.custom"), dashed: true }] : [])]}
+                selectedKey={own ? "custom" : String(keep)}
+                onSelect={(key) => {
+                  setOwn(key === "custom");
+                  if (key !== "custom") setKeep(Number(key));
+                }}
               />
+              {own ? (
+                <input
+                  id="pass-keep"
+                  type="range"
+                  className="ah-slider"
+                  min={0}
+                  max={max}
+                  step={KEEP_STEP}
+                  value={keep}
+                  style={{ "--slider-fill": fill } as CSSProperties}
+                  aria-label={t("pass.slider")}
+                  aria-valuetext={percent(keep, lang)}
+                  aria-describedby="pass-share-max"
+                  data-testid={TID.pass.slider}
+                  data-max={max}
+                  onChange={(event) => setKeep(Number(event.target.value))}
+                />
+              ) : null}
               {/* A running sentence, not a table: tabular figures would make "." and "," digit-wide in this face ("$2 . 50"). */}
               <p className="m-0 text-[length:var(--fs-body-lg)] font-bold" data-testid={TID.pass.shareMoney} data-value={keep} aria-live="polite">
                 {keep === 0 ? t("pass.shareNone") : t("pass.share", { pct: percent(keep, lang), amount: money(shareOf(view.reward, keep), decimals, lang) })}

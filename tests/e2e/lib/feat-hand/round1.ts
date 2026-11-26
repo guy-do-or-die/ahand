@@ -180,14 +180,14 @@ for (const lang of ["en", "ru"] as const) {
   const { context, page } = await open(390, lang);
   await page.goto(fixture("dark").address);
   await page.getByTestId("hand-pass").click();
-  await page.getByTestId("pass-slider").fill("500");
+  await page.locator('[data-testid="pass-keep-chip"][data-value="500"]').click();
   const sentence = page.getByTestId("pass-share-money");
   console.log(`  ${lang}: "${await text(page, "pass-share-money")}" · font-variant-numeric ${await sentence.evaluate((el) => getComputedStyle(el).fontVariantNumeric)}`);
   await sentence.screenshot({ path: join(out, `4-after-share-sentence-${lang}.png`) });
-  await page.getByTestId("pass-slider").fill("0");
+  await page.locator('[data-testid="pass-keep-chip"][data-value="0"]').click();
   await sentence.screenshot({ path: join(out, `4-after-share-sentence-zero-${lang}.png`) });
   // What the reviewers saw: the same element with the tabular figures it had.
-  await page.getByTestId("pass-slider").fill("500");
+  await page.locator('[data-testid="pass-keep-chip"][data-value="500"]').click();
   await sentence.evaluate((el) => el.classList.add("tabular-nums"));
   await sentence.screenshot({ path: join(out, `4-before-share-sentence-${lang}.png`) });
   await sentence.evaluate((el) => el.classList.remove("tabular-nums"));
@@ -270,7 +270,7 @@ console.log("1. the chain stops as a link opens, and comes back");
     await shot(page, `1-after-chain-back-${lang}-${width}`);
     await context.close();
   }
-  await held.page.getByTestId("pass-slider").waitFor({ timeout: 30_000 });
+  await held.page.locator('[data-testid="pass-keep-chip"]').first().waitFor({ timeout: 30_000 });
   if (!(await held.page.evaluate(() => (window as unknown as { stillHere?: boolean }).stillHere))) throw new Error("the pass page was reloaded");
   await held.page.getByTestId("pass-swipe").click();
   await held.page.getByTestId("pass-read-back").waitFor();

@@ -92,13 +92,17 @@ export function predictSplit(reward: bigint, signedShakes: readonly SignedShake[
  * - `locked`: no keys confirmation this visit (or another account's Hand), so the inbox is unread;
  * - `no-key`: unlocked, but this device does not hold the Hand's reply key;
  * - `reading`: the read is under way;
- * - `unreachable`: no relay could be reached.
+ * - `unreachable`: no relay could be reached;
+ * - `other`: an account is in, and it is not the one this Hand was raised with. The lock opens
+ *   for that account only, so nothing here can be unlocked and the screen says which is the matter.
  */
-export type InboxSight = "no-relay" | "locked" | "no-key" | "reading" | "unreachable" | "read";
+export type InboxSight = "no-relay" | "locked" | "other" | "no-key" | "reading" | "unreachable" | "read";
 
 export function inboxSight(at: {
   /** Relays the build names. */
   relays: number;
+  /** An account is in and it is not the Hand's raiser. */
+  other?: boolean;
   unlocked: boolean;
   /** Whether the session gave the Hand's reply key; undefined while it is being worked out. */
   key: boolean | undefined;
@@ -109,6 +113,7 @@ export function inboxSight(at: {
   busy: boolean;
 }): InboxSight {
   if (at.relays === 0) return at.busy ? "reading" : "no-relay";
+  if (at.other) return "other";
   if (!at.unlocked) return "locked";
   if (at.key === false) return "no-key";
   if (at.key === undefined) return "reading";
@@ -128,6 +133,8 @@ export function countLine(sight: InboxSight, answers: number): WordsLine {
   switch (sight) {
     case "locked":
       return { id: "my.answers.locked" };
+    case "other":
+      return { id: "my.answers.other" };
     case "no-key":
       return { id: "my.answers.noKey" };
     case "no-relay":
@@ -151,6 +158,9 @@ export function answersLines(sight: InboxSight, cards: number, relaysRead: numbe
       return [{ id: "my.answers.noRelay" }];
     case "locked":
       return [{ id: cards > 0 ? "my.answers.lockedMore" : "my.answers.locked" }];
+    case "other":
+      // The page says it once, over the answers, with what to do.
+      return [];
     case "no-key":
       return [{ id: "my.answers.noKey" }];
     case "reading":

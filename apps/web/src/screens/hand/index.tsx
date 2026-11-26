@@ -11,7 +11,7 @@ import { navigate, unmarkHandView, usePlace } from "../../router";
 import type { ScreenProps } from "../../routes";
 import { addressOf, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { CopyRow, DealCard, dealDescriptionOf, Disclose, ErrorBand, Mark, Proof, QuietButton, RouteProofs, SwipeButton, day, shortAddress, useLens, type DealDescription, type RailHand } from "../../ui";
+import { CopyRow, DealCard, dealDescriptionOf, Disclose, ErrorBand, Mark, Proof, QuietButton, RouteProofs, ActButton, SwipeButton, day, shortAddress, useLens, type DealDescription, type RailHand } from "../../ui";
 import { ConnectButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
 import { arrivalOf, canRetry, failureOf, holderStatements, proofPathOf, routeHands, type Failure, type Held } from "./held";
@@ -109,9 +109,9 @@ function Refused({ failure, onRetry }: { failure: Failure; onRetry?: () => void 
       <ErrorBand what={t(failure.id)} code={codeText(failure)} />
       {lens && failure.detail ? <p className="ah-meta ah-meta--exact m-0">{failure.detail}</p> : null}
       {again ? (
-        <SwipeButton gesture="raise" still data-testid={TID.hand.retry} onClick={onRetry} className="w-full">
+        <ActButton data-testid={TID.hand.retry} onClick={onRetry}>
           {t("hand.retry")}
-        </SwipeButton>
+        </ActButton>
       ) : null}
       <QuietButton onClick={() => navigate("/")} className="self-start">
         {t("hand.toStart")}

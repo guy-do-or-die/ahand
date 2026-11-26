@@ -42,7 +42,7 @@ export function GestureEmoji({
   kind: GestureKind;
   /** Font size in px; without it the size comes from the class or the parent. */
   size?: number;
-  /** Another emoji with this gesture's motion (🫴 on the waiting screen's take-out). */
+  /** Another emoji with this gesture's motion. */
   emoji?: string;
   still?: boolean;
   /** When in the five-second round this gesture moves, in seconds; unset, its place decides. */

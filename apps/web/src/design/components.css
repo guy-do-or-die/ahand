@@ -895,7 +895,9 @@
   user-select: all;
 }
 /* "Copy link": the one thing a done screen is for, so the first and largest button. */
-.ah-copy {
+/* ── A screen's one action that is no gesture (ui/ActButton.tsx; "Copy link" is one too): the
+   gesture button's height, fill and words, and no hand. ── */
+.ah-act {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -910,10 +912,35 @@
   font-size: var(--fs-btn);
   font-weight: var(--fw-bold);
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background-color var(--dur-tone-out) var(--ease-tone);
 }
-.ah-copy:focus-visible {
+.ah-act--amber {
+  background: var(--amber);
+  color: var(--on-amber);
+}
+.ah-act:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ah-act:focus-visible {
   outline: 2px solid var(--amber);
   outline-offset: 2px;
+}
+@media (hover: hover) {
+  .ah-act:not(:disabled):hover {
+    background: var(--ink-hover);
+  }
+  .ah-act--amber:not(:disabled):hover {
+    background: var(--amber-hover);
+  }
+}
+.ah-act:not(:disabled):active {
+  background: var(--ink-press);
+}
+.ah-act--amber:not(:disabled):active {
+  background: var(--amber-press);
 }
 .ah-copyrow__share {
   width: 100%;

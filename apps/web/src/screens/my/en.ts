@@ -62,6 +62,7 @@ const en = {
   "my.hand.notHereWhy": "Add it by its number if you raised it, or open the link you saved.",
   "my.hand.more": "More for this hand",
   "my.hand.keptWords": "Your words, as this device keeps them. They are checked once you unlock.",
+  "my.hand.keptWords.only": "Your words, as this device keeps them.",
   "my.hand.wordsMismatch": "The words kept here don't match what the contract keeps, so the link is shown without them.",
 
   "my.link.show": "Show the link again",
@@ -75,6 +76,8 @@ const en = {
 
   "my.answers.title": "Answers",
   "my.answers.locked": "Answers are locked — unlock to check.",
+  "my.answers.other": "Raised with another account.",
+  "my.hand.otherAccount": "This hand was raised with another account. Log in with that one to read the answers and show the link.",
   "my.answers.lockedCount": "{n, plural, one {# answer} other {# answers}} here — unlock to check for more.",
   "my.answers.lockedMore": "Unlock to check for new answers.",
   "my.answers.reading": "Checking for answers…",

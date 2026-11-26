@@ -76,7 +76,7 @@ export function CopyRow({ value, display, dashed = true, onCopied, className, li
 
   return (
     <div className="ah-stack ah-copyrow" data-testid={TID.kit.copyRow}>
-      <button type="button" onClick={copy} className="ah-copy" data-testid={TID.kit.copyButton} data-state={state}>
+      <button type="button" onClick={copy} className="ah-act" data-testid={TID.kit.copyButton} data-state={state}>
         <span aria-live="polite">{state === "copied" ? words.copy.copied : words.copy.link}</span>
       </button>
       {canShare ? (

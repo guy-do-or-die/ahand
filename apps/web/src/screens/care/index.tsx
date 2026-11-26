@@ -10,7 +10,7 @@ import type { ScreenProps } from "../../routes";
 import { handKey } from "../../store/db";
 import { useMyHand } from "../my/hooks";
 import { TID } from "../../testids";
-import { AskerText, Carried, CopyRow, CostLine, StepList, TermPick, DealCard, dealDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, day, money, type DealDescription, type MoneyReading, type TxReached } from "../../ui";
+import { AskerText, Carried, CopyRow, CostLine, StepList, TermPick, DealCard, dealDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, TxRail, day, money, type DealDescription, type MoneyReading, type TxReached } from "../../ui";
 import { approvalProbe, ConnectButton, extendedProbe, fundedProbe, pressedNow, useKeptSend, useWallet, type KeptSend, type SendResult } from "../../wallet";
 import { exactMoney } from "../raise/exact";
 import { UnlockBar } from "../my/parts";
@@ -302,15 +302,14 @@ function Fund({ view, decimals, raiser, handId }: { view: CoreHand; decimals: nu
           <InFlight kept={kept} action="fund" />
           {problem ? <Band what={problem.what} {...(problem.code ? { code: problem.code } : {})} /> : null}
           {raiser ? (
-            <SwipeButton
-              gesture="raise"
+            <ActButton
               variant="amber"
               data-testid={TID.care.fundSwipe}
               disabled={!calls || busy || cost.status === "refused" || done !== undefined}
               onClick={() => void send()}
             >
               {amount !== undefined ? t("care.fund.swipe", { amount: exactMoney(amount, decimals, lang) }) : t("care.fund.swipeEmpty")}
-            </SwipeButton>
+            </ActButton>
           ) : null}
           <p className="ah-label m-0">{t("care.steps.why")}</p>
           <Sent
@@ -446,9 +445,9 @@ function Extend({ view, now, cap, raiser, handId }: { view: CoreHand; now: Now |
           <InFlight kept={kept} action="extend" />
           {problem ? <Band what={problem.what} {...(problem.code ? { code: problem.code } : {})} /> : null}
           {raiser ? (
-            <SwipeButton gesture="raise" data-testid={TID.care.extendSwipe} disabled={!usable || busy || cost.status === "refused"} onClick={() => void send()}>
+            <ActButton data-testid={TID.care.extendSwipe} disabled={!usable || busy || cost.status === "refused"} onClick={() => void send()}>
               {usable ? t("care.extend.swipe", { date: day(usable.target, lang) }) : t("care.extend.swipeEmpty")}
-            </SwipeButton>
+            </ActButton>
           ) : null}
           <Sent kept={kept} action="extend" label={t("care.extend.working")} />
           {landed !== undefined ? (
@@ -495,7 +494,6 @@ function Reminder({ view, now, chainId, handId, lang }: { view: CoreHand; now: N
       <QuietButton className="self-start" data-testid={TID.care.reminder} onClick={download}>
         {t("care.reminder.button")}
       </QuietButton>
-      <p className="ah-label ah-label--dim m-0">{t("care.reminder.local")}</p>
     </Section>
   );
 }

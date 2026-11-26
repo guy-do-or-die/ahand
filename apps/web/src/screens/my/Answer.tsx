@@ -84,12 +84,12 @@ export function AnswerCard(props: {
 
       {open ? (
         <div className="flex flex-col gap-3">
-          {/* Who gets what, in one sentence: the whole split stands on /thank, where the button leads. */}
-          <Line>{reward === 0n ? t("my.answer.gets.none") : passed === 0n ? t("my.answer.gets.all", { amount: sum(helps) }) : t("my.answer.gets.split", { helper: sum(helps), passed: sum(passed) })}</Line>
-          {judged.needsSetup ? <Line>{t("my.answer.setup")}</Line> : null}
           <SwipeButton gesture="bow" variant="amber" className="w-full" data-testid={TID.my.answerThank} onClick={thank}>
             {t("my.answer.thank")}
           </SwipeButton>
+          {/* Who gets what, in one quiet sentence under the action: the whole split stands on /thank, where the button leads. */}
+          <Line dim>{reward === 0n ? t("my.answer.gets.none") : passed === 0n ? t("my.answer.gets.all", { amount: sum(helps) }) : t("my.answer.gets.split", { helper: sum(helps), passed: sum(passed) })}</Line>
+          {judged.needsSetup ? <Line dim>{t("my.answer.setup")}</Line> : null}
         </div>
       ) : (
         <Line>{t("my.answer.closed")}</Line>

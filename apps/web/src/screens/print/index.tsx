@@ -8,7 +8,7 @@ import { t, useLang } from "../../i18n";
 import { usePlace } from "../../router";
 import { rememberText, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { CopyRow, DealCard, dealDescriptionOf, Disclose, ErrorBand, Qr, QuietButton, ReceiptTable, SwipeButton, day, qrOf, type QrCode } from "../../ui";
+import { CopyRow, DealCard, dealDescriptionOf, Disclose, ErrorBand, Qr, QuietButton, ReceiptTable, ActButton, day, qrOf, type QrCode } from "../../ui";
 import { CODE_MM, DPI_FOR_THREE_DOTS, MIN_MODULE_MM, moduleMm, offered, type Format } from "./fit";
 import { closingOf, namesHand, paperDate } from "./head";
 import { NotPrintable, openHeldLink, passportAddress, peekHeld, printableOf, receiptOfSearch, type Printable } from "./link";
@@ -197,9 +197,9 @@ function Sheets({ ready }: { ready: Extract<Prepared, { status: "ready" }> }) {
 
       {chosen ? (
         <div className="flex flex-col gap-2">
-          <SwipeButton gesture="raise" data-testid={TID.print.go} onClick={() => window.print()}>
+          <ActButton data-testid={TID.print.go} onClick={() => window.print()}>
             {t("print.go")}
-          </SwipeButton>
+          </ActButton>
           <p className="ah-label m-0">{t("print.inkOnly")}</p>
           <p className="ah-label ah-label--dim m-0">{t("print.secret")}</p>
         </div>
@@ -343,9 +343,9 @@ function ReceiptPrint({ chainId, handId }: { chainId: number; handId: bigint }) 
           </Sheet>
           {question ? null : <p className="ah-label ah-label--dim m-0">{t("print.question.none")}</p>}
           <CopyRow value={verify} />
-          <SwipeButton gesture="raise" data-testid={TID.print.go} onClick={() => window.print()}>
+          <ActButton data-testid={TID.print.go} onClick={() => window.print()}>
             {t("print.go")}
-          </SwipeButton>
+          </ActButton>
           <p className="ah-label m-0">{t("print.inkOnly")}</p>
         </>
       )}

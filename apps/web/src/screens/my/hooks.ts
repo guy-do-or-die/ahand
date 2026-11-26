@@ -203,6 +203,7 @@ export function useInboxSight(record: HandRecord | undefined, connected: Address
   const read = record?.hand ? readOf(record.hand) : undefined;
   return inboxSight({
     relays: RELAYS.length,
+    other: Boolean(record && connected && !mine),
     unlocked: Boolean(mine && unlockedFor(record.chainId, record.core, record.raiser)),
     key: secrets && Boolean(secrets.inbox),
     read: read?.read ?? 0,

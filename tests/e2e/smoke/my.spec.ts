@@ -340,6 +340,16 @@ test("locked, the screen says the answers are locked and never that there are no
   await expect(countOf(page, answered)).toHaveText("1 answer here — unlock to check for more.");
   await expect(countOf(page, quiet)).toHaveText("Answers are locked — unlock to check.");
 
+  // Another account comes in: nothing of this hand can be unlocked by it, so the screen does not
+  // say "unlock". The list names the matter, and the hand's page says it once with what to do.
+  await pickDevAccount(page, 2);
+  await expect(countOf(page, quiet)).toHaveAttribute("data-state", "other", { timeout: 15_000 });
+  await expect(countOf(page, quiet)).toHaveText("Raised with another account.");
+  await page.getByTestId("my-list").getByText(quiet.title).click();
+  await expect(page.getByTestId("my-other-account")).toContainText("This hand was raised with another account.", { timeout: 15_000 });
+  await expect(section).toHaveAttribute("data-state", "other");
+  await expect(page.getByTestId("shell-main")).not.toContainText("unlock");
+
   expect(logs.unbounded).toEqual([]);
 });
 

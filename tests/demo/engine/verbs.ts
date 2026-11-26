@@ -236,8 +236,15 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const bps = action.keepBps ?? 0;
       let payee: Address | null = null;
       if (bps > 0) {
-        await ctx.director.point(page.getByTestId(TID.pass.slider));
-        await page.getByTestId(TID.pass.slider).fill(String(bps));
+        // A ready share is a chip; any other is "Your call", which opens the slider.
+        const ready = page.locator(`[data-testid="${TID.pass.keepChip}"][data-value="${bps}"]`);
+        if ((await ready.count()) > 0) {
+          await press(ctx, ready);
+        } else {
+          await press(ctx, page.locator(`[data-testid="${TID.pass.keepChip}"][data-value="custom"]`));
+          await ctx.director.point(page.getByTestId(TID.pass.slider));
+          await page.getByTestId(TID.pass.slider).fill(String(bps));
+        }
         await expect(page.getByTestId(TID.pass.shareMoney)).toHaveAttribute("data-value", String(bps));
         const choice: Payee = action.payee ?? "fresh-address";
         // "wallet": the holder pastes their own wallet's address (no connection is needed to pass).

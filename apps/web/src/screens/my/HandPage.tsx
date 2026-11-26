@@ -10,7 +10,7 @@ import { handKey, type HandRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { proofPathOf } from "../hand/held";
-import { DealCard, dealDescriptionOf, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type DealDescription } from "../../ui";
+import { DealCard, dealDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type DealDescription } from "../../ui";
 import { ConnectButton, useWallet } from "../../wallet";
 import { AnswerCard } from "./Answer";
 import { useAnswers, useInboxSight, useMyHand, useSecrets } from "./hooks";
@@ -63,7 +63,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
           <div className="flex flex-col gap-2">
             <Title>{record.title}</Title>
             {record.content ? <p className="m-0 text-[length:var(--fs-body-lg)]">{record.content}</p> : null}
-            <Line dim>{words === "mismatch" ? t("my.hand.wordsMismatch") : t("my.hand.keptWords")}</Line>
+            <Line dim>{words === "mismatch" ? t("my.hand.wordsMismatch") : t(sight === "other" ? "my.hand.keptWords.only" : "my.hand.keptWords")}</Line>
           </div>
         ) : null}
         {!record?.title ? <Title>{t("my.added", { id: handId.toString() })}</Title> : null}
@@ -100,8 +100,18 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
 
       {/* 2. The way in, only while it is needed: with nobody in, or with the Hand still locked. */}
       <div className="flex flex-col gap-4 empty:hidden">
-        <ConnectButton />
-        {record ? <UnlockBar account={account} /> : null}
+        {sight === "other" ? (
+          // Another account is in: its own lock is open and opens nothing here, so the page says
+          // what the matter is and what to do, once.
+          <div data-testid={TID.my.otherAccount}>
+            <ErrorBand what={t("my.hand.otherAccount")} />
+          </div>
+        ) : (
+          <>
+            <ConnectButton />
+            {record ? <UnlockBar account={account} /> : null}
+          </>
+        )}
       </div>
 
       {stored.status === "ok" && !record ? (

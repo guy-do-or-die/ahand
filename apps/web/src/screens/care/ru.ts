@@ -50,7 +50,6 @@ const ru: Record<keyof typeof en, string> = {
   "care.reminder.title": "Напоминание",
   "care.reminder.button": "Скачать напоминание",
   "care.reminder.when": "{n, plural, one {Календарь напомнит за # день до закрытия.} few {Календарь напомнит за # дня до закрытия.} many {Календарь напомнит за # дней до закрытия.} other {Календарь напомнит за # дня до закрытия.}}",
-  "care.reminder.local": "Файл создаётся прямо на этой странице. Ничего никуда не уходит.",
   "care.reminder.summary": "Рука {id} закрывается",
   "care.reminder.description": "Открыта до {date}. Продлить или добавить к награде: {url}",
   "care.reminder.alarm": "Рука {id} закроется через {n, plural, one {# день} few {# дня} many {# дней} other {# дня}}.",
