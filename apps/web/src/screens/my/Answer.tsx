@@ -131,9 +131,10 @@ export function AnswerCard(props: {
 /**
  * The conversation under an answer (ui/Chat.tsx): the helper's words as its first message, the
  * helper's notes as the device keeps them (give/heard.ts), and the raiser's own replies from the
- * outbox. Its order and marks are give/conversation.ts's, the same as on the helper's side. The
- * raiser writes from the Hand's inbox key, so the field stands only once the Hand is unlocked and
- * the answer named where to write.
+ * outbox. Its order and marks are give/conversation.ts's, the same as on the helper's side. All of
+ * it is read from the device, so it stands whether or not the Hand is unlocked, as the answer's
+ * first words do. The raiser writes from the Hand's inbox key, so the field stands only once the
+ * Hand is unlocked and the answer named where to write.
  */
 function Thread({
   handKey,
@@ -164,8 +165,9 @@ function Thread({
   ];
   const lines: ChatLine[] = [
     ...(first ? [{ id: "answer", mine: false, text: first, at: Math.floor(firstSeen / 1000) }] : []),
-    // Locked, the page shows the answer alone: its conversation waits for the account.
-    ...(secret ? conversation(own, heard, firstSeen) : []),
+    // Locked or not: what the device keeps of the conversation is shown as the answer itself is.
+    // The lock holds what needs the Hand's key: reading the relays for more, and writing.
+    ...conversation(own, heard, firstSeen),
   ];
   const last = notes[notes.length - 1];
   const waiting = last ? awaitsDelivery(peer, relays, last) : false;
@@ -184,7 +186,7 @@ function Thread({
       {secret && peer ? <ChatBox value={text} onChange={setText} onSend={send} label={t("my.reply.label")} maxLength={2000} inputTestId={TID.my.replyInput} sendTestId={TID.my.replySend} /> : null}
       {/* A reply's mark says where it has got to. Only one that was tried and is still not delivered
           is said in words, with the way to try now; how many relays took the last one is the lens's. */}
-      {secret && last && waiting && last.tries > 0 ? (
+      {last && waiting && last.tries > 0 ? (
         <div className="flex flex-wrap items-center gap-3">
           <Line dim>{t("my.mine.waiting")}</Line>
           <QuietButton compact variant="text" onClick={() => void retryNow()}>

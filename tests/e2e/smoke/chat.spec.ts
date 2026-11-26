@@ -17,7 +17,9 @@
  * - a connection that goes silent without closing (the page's WebSocket is routed through the
  *   test, which stops carrying it): the page asks for a sign of life when it wakes, connects
  *   again, and the message arrives;
- * - a thanked Hand: the conversation stays, and both can still write.
+ * - a thanked Hand: the conversation stays, and both can still write;
+ * - the asker's page reloaded with nobody in, and with another account in: the conversation the
+ *   device keeps is shown, with no field to write in; the field comes back with the asker.
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
@@ -403,5 +405,40 @@ test("a thanked hand: the conversation stays on both sides, and both can still w
   expect(await linesOf(asker, "my-thread")).toEqual(askerSees);
   await expect(helper.getByTestId("give-thread").locator('[data-from="asker"]')).toHaveCount(2, { timeout: 15_000 });
   expect(await linesOf(helper, "give-thread")).toEqual(forHelper(askerSees));
+  await close(contexts);
+});
+
+test("the asker's page with nobody in, and with another account in, shows the conversation the device keeps and no field; back in, the field is there", async ({ browser, baseURL }) => {
+  const { asker, helper, contexts } = await started(browser, baseURL!);
+  await askerSays(asker, "Is it open before nine?");
+  await expect(helper.getByTestId("give-thread").locator('[data-from="asker"]')).toHaveCount(1, { timeout: 15_000 });
+  await helperSays(helper, "From eight on weekdays.");
+  await expect(asker.getByTestId("my-thread").locator('[data-from="helper"]')).toHaveCount(2, { timeout: 15_000 });
+  const askerSees = [`helper: ${ANSWER}`, "you: Is it open before nine?", "helper: From eight on weekdays."];
+
+  // Reloaded: the stand's accounts do not outlive a reload, so nobody is in and the Hand is locked.
+  await asker.reload();
+  await expect(asker.getByTestId("my-answers")).toHaveAttribute("data-state", "locked", { timeout: 20_000 });
+  await expect(asker.getByTestId("my-thread").locator("li")).toHaveCount(3, { timeout: 20_000 });
+  expect(await linesOf(asker, "my-thread")).toEqual(askerSees);
+  expect(await marksOf(asker, "my-thread")).toEqual([null, "seen", null]);
+  await expect(asker.getByTestId("my-reply-input")).toHaveCount(0);
+  // What the helper writes now is not read: that needs the Hand's key.
+  await helperSays(helper, "Ten at the weekend.");
+  await asker.waitForTimeout(2_000);
+  await expect(asker.getByTestId("my-thread").locator("li")).toHaveCount(3);
+
+  // Another account: the same conversation, said to be another account's Hand, and no field.
+  await pickDevAccount(asker, 2);
+  await expect(asker.getByTestId("my-other-account")).toBeVisible({ timeout: 20_000 });
+  expect(await linesOf(asker, "my-thread")).toEqual(askerSees);
+  await expect(asker.getByTestId("my-reply-input")).toHaveCount(0);
+
+  // The asker: the lock opens, the new message is read and the field stands.
+  await pickDevAccount(asker, 1);
+  await expect(asker.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked", { timeout: 20_000 });
+  await expect(asker.getByTestId("my-thread").locator("li")).toHaveCount(4, { timeout: 20_000 });
+  expect(await linesOf(asker, "my-thread")).toEqual([...askerSees, "helper: Ten at the weekend."]);
+  await expect(asker.getByTestId("my-reply-input")).toBeVisible();
   await close(contexts);
 });
