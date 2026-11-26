@@ -5,7 +5,10 @@ import { keccak256, stringToBytes, type Hex } from "viem";
 
 import { CLIENTS } from "../../chain";
 import { config } from "../../config";
+import { onWake } from "../../shell/wake";
 import { deviceClock, forHand, get, put, putIfAbsent, remove, type InboxRecord } from "../../store/db";
+import { sendToInbox } from "../give/deliver";
+import { hear, keepHeard } from "../give/heard";
 import { OPTIONS } from "./place";
 import { readBook, type ReadBook } from "./reads";
 
@@ -13,8 +16,11 @@ import { readBook, type ReadBook } from "./reads";
  * The raiser's side of delivery: this tab listens on each unlocked Hand's
  * inbox key through packages/deliver. A "give" envelope is written to the device's `inbox` store
  * (a give link holds no secret by format) and judged by Core only when shown. A "note" (a
- * helper's reply in the thread) stays in this tab's memory: the relays send it again to every
- * session. The raiser's own replies no relay sends back, so each is kept with its answer's record.
+ * helper's message in the conversation) is written to the device's `heard` store when it first
+ * arrives (give/heard.ts), under the Hand and that helper's chat key, once the device holds an
+ * answer from that key; until then it lives in this tab. The raiser's own replies are outbox
+ * entries (`reply`), as the helper's are. So a conversation read here is on the device, and what
+ * the relays send again is known by its id.
  *
  * One record per Give: the give link is opened and the
  * record kept under `giveHash(hand, give)`, the id /thank looks it up by, and written only if
@@ -29,22 +35,14 @@ import { readBook, type ReadBook } from "./reads";
  * screen say that nothing has arrived.
  */
 
-export interface ThreadLine {
-  /** The other side's chat key (their replyTo), which keys the thread. */
-  peer: Hex;
-  text: string;
-  mine: boolean;
-  /** Seconds, the message's own time (the sender's machine clock, as Nostr has it). */
-  at: number;
-}
-
 let transport: GiveTransport | undefined;
 let reads: ReadBook | undefined;
 /** `handKey` → the inbox key listened on, and how to stop. */
 const listening = new Map<string, { inbox: Hex; stop: () => void }>();
 /** `handKey` → answers that arrived and are not in the store yet. */
 const storing = new Map<string, number>();
-const threads = new Map<string, ThreadLine[]>();
+/** Conversations with messages that live in this tab only: the device holds no answer from their key yet. */
+const unkept = new Map<string, Set<string>>();
 const listeners = new Set<() => void>();
 let version = 0;
 let stored = 0;
@@ -59,7 +57,12 @@ export const RELAYS = [...new Set(config.relays)];
 
 function carrier(): GiveTransport {
   reads ??= readBook(globalThis.WebSocket, emit);
-  transport ??= nostrTransport(RELAYS, { WebSocket: reads.Socket });
+  if (!transport) {
+    const made = nostrTransport(RELAYS, { WebSocket: reads.Socket });
+    transport = made;
+    // The network may have changed under the page: ask each connection for a sign of life.
+    onWake(() => made.check());
+  }
   return transport;
 }
 
@@ -226,6 +229,7 @@ export function listenOn(hand: string, secret: Hex, getHand?: GetHand): void {
       // One at a time in this tab, so two copies of one Give never race to be first.
       intakes = intakes
         .then(() => intake(hand, envelope, meta.id, getHand))
+        .then(() => keepThreads(hand)) // the notes that came before their answer are the device's now
         .catch(() => undefined) // storage refused: the answer is lost on reload, like everything else in a private window
         .finally(() => {
           storing.set(hand, storing.get(hand)! - 1);
@@ -233,27 +237,47 @@ export function listenOn(hand: string, secret: Hex, getHand?: GetHand): void {
           emit();
         });
     } else if (envelope.kind === "note" && envelope.text) {
-      addLine(hand, { peer: from, text: envelope.text, mine: false, at: meta.at });
+      const message = { id: meta.id, text: envelope.text, at: meta.at, live: meta.live };
+      // In the same line as the answers: a note that follows its answer finds the answer stored.
+      intakes = intakes.then(() => hearNote(hand, from, message)).catch(() => undefined);
     }
   });
   listening.set(hand, { inbox, stop });
-  // The raiser's own lines of earlier sessions: no relay sends them back, the device kept them.
-  void loadKept(hand).catch(() => undefined);
   emit();
 }
 
-/** Puts the raiser's own replies this device kept into the tab's threads. */
-async function loadKept(hand: string): Promise<void> {
-  for (const record of await forHand("inbox", hand)) {
-    for (const line of record.replyTo ? (record.sent ?? []) : []) addLine(hand, { peer: record.replyTo as Hex, text: line.text, mine: true, at: line.at });
-  }
+/** The id of the conversation under one answer (store/db.ts `HeardRecord.thread`): the Hand and the helper's chat key. */
+export function threadKey(hand: string, peer: string): string {
+  return `${hand}|${peer.toLowerCase()}`;
 }
 
-/** Keeps one reply with the answer it went to. A device that cannot store keeps it for this tab only. */
-async function keepReply(hand: string, to: Hex, line: { text: string; at: number }): Promise<void> {
-  const record = (await forHand("inbox", hand)).find((kept) => kept.replyTo?.toLowerCase() === to.toLowerCase());
-  if (!record) return;
-  await put("inbox", { ...record, sent: [...(record.sent ?? []), line] });
+/** Whether the device holds an answer whose helper writes from `peer`. */
+async function answeredBy(hand: string, peer: string): Promise<boolean> {
+  const key = peer.toLowerCase();
+  return (await forHand("inbox", hand).catch(() => [])).some((record) => record.replyTo?.toLowerCase() === key);
+}
+
+/**
+ * One helper's note. It is written to the device only when the device holds an answer from the
+ * same chat key: anyone who knows a Hand's inbox key can write to it, and what no answer card
+ * would ever show is not kept beyond this tab.
+ */
+async function hearNote(hand: string, from: Hex, message: { id: string; text: string; at: number; live: boolean }): Promise<void> {
+  const thread = threadKey(hand, from);
+  const keep = await answeredBy(hand, from);
+  if (!keep) unkept.set(hand, (unkept.get(hand) ?? new Set()).add(from.toLowerCase()));
+  await hear(thread, message, keep);
+}
+
+/** Writes to the device the conversations of this Hand that waited in this tab for their answer. */
+async function keepThreads(hand: string): Promise<void> {
+  const waiting = unkept.get(hand);
+  if (!waiting || waiting.size === 0) return;
+  for (const peer of [...waiting]) {
+    if (!(await answeredBy(hand, peer))) continue;
+    waiting.delete(peer);
+    await keepHeard(threadKey(hand, peer));
+  }
 }
 
 /**
@@ -266,39 +290,17 @@ export function readOf(hand: string): { read: number; failed: number; storing: b
   return marks && { ...marks, storing: (storing.get(hand) ?? 0) > 0 };
 }
 
-function threadKey(hand: string, peer: Hex): string {
-  return `${hand}|${peer.toLowerCase()}`;
-}
-
-function addLine(hand: string, line: ThreadLine): void {
-  const key = threadKey(hand, line.peer);
-  const lines = threads.get(key) ?? [];
-  // A line is in a thread once: the relays send the helper's again, and a kept one is loaded again.
-  if (lines.some((have) => have.mine === line.mine && have.at === line.at && have.text === line.text)) return;
-  threads.set(key, [...lines, line].sort((a, b) => a.at - b.at));
-  emit();
-}
-
-export function threadOf(hand: string, peer: Hex | undefined): ThreadLine[] {
-  return peer ? (threads.get(threadKey(hand, peer)) ?? []) : [];
-}
-
 /**
- * Sends the raiser's reply as a "note" to the helper's chat key, from the Hand's inbox key, so
- * the helper can answer back into the same inbox. Says how many relays took it.
+ * Sends the raiser's reply as a "note" to the helper's chat key, from the Hand's inbox key, so the
+ * helper can answer back into the same inbox.
  *
- * Unlike the giver's lines (give/Thread.tsx, through the outbox and its `acksNeeded` rule), a reply
- * is sent once, without the outbox: no retry. Answer.tsx shows it in the thread as soon as one
- * relay took it and says how many did; when none did it says so and keeps the words in the box to
- * send again. A reply a relay took is kept with the answer it went to (`sent` of its inbox record),
- * so the raiser's side of the thread is there after a reload: no relay sends it back to them.
+ * It goes through the outbox, as the giver's lines do (give/deliver.ts): written down before it is
+ * sent, on screen from that moment, and tried again with growing pauses until enough relays hold
+ * it, on any page of the site and after a reload. The inbox key signs the wrap here and is not
+ * written down (`keepKey: false`): the entry holds the wrap, and a retry needs no key, so it goes
+ * on while the Hand is locked. Resolves once it is written down and tried once; rejects when it
+ * could not be written down.
  */
-export async function reply(hand: string, ref: HandRef, secret: Hex, to: Hex, text: string): Promise<{ acks: number; of: number }> {
-  const sent = await carrier().send(to, { v: 1, kind: "note", hand: ref, text }, secret);
-  if (sent.acks > 0) {
-    const at = Math.floor(deviceClock() / 1000);
-    addLine(hand, { peer: to, text, mine: true, at });
-    await keepReply(hand, to, { text, at }).catch(() => undefined);
-  }
-  return { acks: sent.acks, of: sent.of };
+export async function reply(ref: HandRef, secret: Hex, to: Hex, text: string): Promise<void> {
+  await sendToInbox(to, { v: 1, kind: "note", hand: ref, text }, secret, { keepKey: false });
 }

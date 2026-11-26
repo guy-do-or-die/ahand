@@ -111,7 +111,6 @@ const en = {
 
   "my.reply.label": "Write to the helper",
   "my.reply.sent": "Delivered to {acks} of {of, plural, one {# relay} other {# relays}}.",
-  "my.reply.failed": "No relay took it. Nothing was lost: try again, or write to them another way.",
   "my.reply.them": "The helper",
   "my.reply.thread": "Messages",
 

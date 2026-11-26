@@ -111,7 +111,6 @@ const ru: Record<keyof typeof en, string> = {
 
   "my.reply.label": "Написать помощнику",
   "my.reply.sent": "Доставлено на {acks} из {of} реле.",
-  "my.reply.failed": "Ни одно реле не приняло. Ничего не потеряно: попробуй ещё раз или напиши им другим путём.",
   "my.reply.them": "Помощник",
   "my.reply.thread": "Сообщения",
 

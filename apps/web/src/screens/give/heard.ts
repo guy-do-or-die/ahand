@@ -1,0 +1,128 @@
+import { useEffect, useSyncExternalStore } from "react";
+
+import { deviceClock, get, heardIn, putIfAbsent, type HeardRecord } from "../../store/db";
+import { onTabs, tellTabs } from "../../store/tabs";
+import { placeOf, type HeardLine } from "./conversation";
+
+/**
+ * The other person's side of a conversation, on both sides of it: the helper's messages on the
+ * asker's device, the asker's on the helper's. Each message is written to the device's `heard`
+ * store when it first reaches this device, with the place it stands at (conversation.ts
+ * `placeOf`), and is never written again. So a conversation that was read here stays readable
+ * here: after a reload, with no relay in reach, and when the relays no longer keep it. What the
+ * relays send again is known by its id and changes nothing.
+ *
+ * A conversation's id (`thread`) is chosen by its side: the asker's device uses the Hand and the
+ * helper's chat key, the helper's device its own chat key's public half.
+ */
+
+const lines = new Map<string, HeardLine[]>();
+/** Ids this tab knows to be in the store, so a line kept in memory only can be written later. */
+const stored = new Set<string>();
+const loads = new Map<string, Promise<void>>();
+const listeners = new Set<() => void>();
+let version = 0;
+
+function emit(): void {
+  version++;
+  for (const listener of [...listeners]) listener();
+}
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+/** Re-renders the caller when any conversation gains a message. */
+export function useHeardVersion(): number {
+  return useSyncExternalStore(subscribe, () => version, () => version);
+}
+
+const idOf = (thread: string, message: string) => `${thread}:${message}`;
+const lineOf = (record: HeardRecord): HeardLine => ({ id: record.id.slice(record.thread.length + 1), text: record.text, at: record.at, pos: record.pos });
+
+function take(thread: string, line: HeardLine): void {
+  const before = lines.get(thread) ?? [];
+  lines.set(thread, [...before.filter((have) => have.id !== line.id), line]);
+}
+
+async function read(thread: string): Promise<void> {
+  let changed = false;
+  for (const record of await heardIn(thread)) {
+    const line = lineOf(record);
+    stored.add(record.id);
+    const have = lines.get(thread)?.find((one) => one.id === line.id);
+    // The store's copy stands: it was written first, here or in another tab.
+    if (have && have.pos === line.pos) continue;
+    take(thread, line);
+    changed = true;
+  }
+  if (changed) emit();
+}
+
+/** Reads what the device keeps of a conversation into this tab, once. Storage that refuses leaves it empty. */
+export function loadHeard(thread: string): Promise<void> {
+  let load = loads.get(thread);
+  if (!load) {
+    load = read(thread).catch(() => undefined);
+    loads.set(thread, load);
+  }
+  return load;
+}
+
+/** The other person's messages in a conversation, as far as this tab has them. */
+export function heardOf(thread: string | undefined): readonly HeardLine[] {
+  return thread ? (lines.get(thread) ?? []) : [];
+}
+
+/** Loads a conversation's kept messages when the caller mounts, and re-renders it as they come. */
+export function useHeard(thread: string | undefined): readonly HeardLine[] {
+  useHeardVersion();
+  useEffect(() => {
+    if (thread) void loadHeard(thread);
+  }, [thread]);
+  return heardOf(thread);
+}
+
+async function write(thread: string, line: HeardLine): Promise<void> {
+  const id = idOf(thread, line.id);
+  if (stored.has(id)) return;
+  if (await putIfAbsent("heard", { id, thread, text: line.text, at: line.at, pos: line.pos })) {
+    stored.add(id);
+    tellTabs({ heard: thread });
+    return;
+  }
+  // Another tab wrote it first: its place stands, so every tab draws the same conversation.
+  stored.add(id);
+  const kept = await get("heard", id);
+  if (kept && kept.pos !== line.pos) {
+    take(thread, lineOf(kept));
+    emit();
+  }
+}
+
+/**
+ * One message of the other person as it reaches this tab. Known by its id, it changes nothing.
+ * New, it takes its place and, with `keep`, is written to the device. Without `keep` it lives in
+ * this tab until `keepHeard` (a message whose conversation the device does not hold yet).
+ */
+export async function hear(thread: string, message: { id: string; text: string; at: number; live: boolean }, keep: boolean): Promise<void> {
+  await loadHeard(thread);
+  let line = lines.get(thread)?.find((have) => have.id === message.id);
+  if (!line) {
+    line = { id: message.id, text: message.text, at: message.at, pos: placeOf(message, deviceClock()) };
+    take(thread, line);
+    emit();
+  }
+  if (keep) await write(thread, line).catch(() => undefined); // storage refused: it lives in this tab
+}
+
+/** Writes to the device what this tab holds of a conversation and has not written yet. */
+export async function keepHeard(thread: string): Promise<void> {
+  for (const line of lines.get(thread) ?? []) await write(thread, line).catch(() => undefined);
+}
+
+// Another tab wrote a message of a conversation this tab has open: read it from the store.
+onTabs((word) => {
+  if (word.heard && loads.has(word.heard)) void read(word.heard).catch(() => undefined);
+});

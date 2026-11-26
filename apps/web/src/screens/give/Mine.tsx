@@ -48,7 +48,7 @@ function AnswerRow({ entry }: { entry: OutboxEntry }) {
   const { envelope } = entry;
   const delivery = deliveryState(entry.to, relayCount(), entry);
   // The asker's messages are read from the relays while the list is open: how many came says whether to look in.
-  const replies = useReplies(entry.chatKey, entry.to, envelope.hand, entry.at);
+  const replies = useReplies(entry.chatKey, entry.to, envelope.hand);
   return (
     <li data-testid={TID.my.answerMine} data-value={envelope.giveLink} data-delivery={delivery} data-acks={`${entry.acks}/${entry.of}`}>
       <a href={`/my/answers/${entry.key}`} className="ah-hand-row">
@@ -134,7 +134,6 @@ export function AnswerPage({ entryKey }: { entryKey: string }) {
         chatKey={entry.chatKey}
         inbox={entry.to}
         hand={hand}
-        since={entry.at}
         testId={TID.my.answerThread}
         {...(delivery === "delivered" ? { answerNote: <Proof>{t("my.mine.delivered", { acks: entry.acks, of: entry.of })}</Proof> } : {})}
       />

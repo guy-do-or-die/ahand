@@ -13,12 +13,14 @@ import {
   dropSeed,
   forHand,
   handKey,
+  heardIn,
   loadPrefs,
   lockSeed,
   lockedIntents,
   openSeed,
   outboxStore,
   put,
+  putIfAbsent,
   reserveNumber,
   setPref,
   setRepeats,
@@ -86,7 +88,7 @@ function holdsSeed(value: unknown, seed: Hex, seen = new Set<unknown>()): boolea
 }
 
 describe("store: the app's stores", () => {
-  test("the database has exactly the nine stores", async () => {
+  test("the database has exactly the ten stores", async () => {
     const name = fresh();
     await loadPrefs();
     const db: IDBDatabase = await new Promise((resolve) => {
@@ -105,7 +107,7 @@ describe("store: the app's stores", () => {
       request.onupgradeneeded = () => {
         const db = request.result;
         const keyPaths: Record<string, string | undefined> = { books: "raiser", hands: "intent", inbox: "id", outbox: undefined, passed: "id", prefs: undefined, vault: undefined, escrow: "intent" };
-        for (const store of STORES.filter((s) => s !== "sends")) db.createObjectStore(store, keyPaths[store] ? { keyPath: keyPaths[store] } : undefined);
+        for (const store of STORES.filter((s) => s !== "sends" && s !== "heard")) db.createObjectStore(store, keyPaths[store] ? { keyPath: keyPaths[store] } : undefined);
       };
       request.onsuccess = () => {
         request.result.close();
@@ -118,6 +120,31 @@ describe("store: the app's stores", () => {
     await put("sends", { id: "refund:31337:0xcore:1", intent: { kind: "tx", chainId: 31337, step: 0, of: 1 } });
     expect(await all("sends")).toHaveLength(1);
     expect(DB_NAME).toBe("ahand");
+  });
+
+  test("a database made by the second version gains the heard store when it opens, and keeps what it held", async () => {
+    const name = fresh();
+    closeDb();
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open(name, 2);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        const keyPaths: Record<string, string | undefined> = { books: "raiser", hands: "intent", inbox: "id", outbox: undefined, passed: "id", prefs: undefined, vault: undefined, escrow: "intent", sends: "id" };
+        for (const store of STORES.filter((s) => s !== "heard")) db.createObjectStore(store, keyPaths[store] ? { keyPath: keyPaths[store] } : undefined);
+        request.transaction!.objectStore("inbox").put({ id: "0xgive", hand: "31337:0xcore:1", giveLink: "https://x/#g", firstSeen: 1 });
+      };
+      request.onsuccess = () => {
+        request.result.close();
+        resolve();
+      };
+      request.onerror = () => reject(request.error);
+    });
+    configureDb({ name });
+    expect(await putIfAbsent("heard", { id: "t:m1", thread: "t", text: "From eight.", at: 10, pos: 10_500 })).toBe(true);
+    expect(await putIfAbsent("heard", { id: "t:m1", thread: "t", text: "From eight.", at: 10, pos: 99_000 })).toBe(false);
+    await putIfAbsent("heard", { id: "u:m1", thread: "u", text: "Another conversation.", at: 11, pos: 11_000 });
+    expect(await heardIn("t")).toEqual([{ id: "t:m1", thread: "t", text: "From eight.", at: 10, pos: 10_500 }]);
+    expect(await all("inbox")).toHaveLength(1);
   });
 
   test("prefs keep language, lens and theme", async () => {

@@ -9,9 +9,13 @@ import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { t } from "../../i18n";
 import { Addr, Chat, ChatBox, Mark, type ChatLine, Proof, QuietButton, RouteProofs, SwipeButton, count, minute, money, percent, railHandsOf, shortAddress, useLang, useLens, type RailHand } from "../../ui";
+import { conversation, msOf, type OwnLine } from "../give/conversation";
+import { relayCount, retryNow, useNotesTo } from "../give/deliver";
+import { awaitsDelivery } from "../give/flow";
+import { useHeard } from "../give/heard";
 import { handPath } from "../give/Mine";
 import { useThanksOnWay, type AnswerRead, type ThankOnWay } from "./hooks";
-import { reply, threadOf, useInboxVersion } from "./inbox";
+import { reply, threadKey } from "./inbox";
 import { predictSplit } from "./logic";
 import { Line, Section } from "./parts";
 
@@ -80,7 +84,7 @@ export function AnswerCard(props: {
     <article className="ah-card flex flex-col gap-4 p-4 md:p-5" data-testid={TID.my.answer} data-value={judged.giveHash}>
       {/* The answer is the conversation's first message: the helper's words, then the thread. */}
       {read.record.words ? null : <Line dim>{t("my.answer.noWords")}</Line>}
-      <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstAt={Math.floor(read.record.firstSeen / 1000)} />
+      <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} />
 
       {open ? (
         <div className="flex flex-col gap-3">
@@ -126,45 +130,70 @@ export function AnswerCard(props: {
 
 /**
  * The conversation under an answer (ui/Chat.tsx): the helper's words as its first message, the
- * helper's notes read from the relays, and the raiser's own replies. The raiser writes from the
- * Hand's inbox key, so the field stands only once the Hand is unlocked and the answer named where
- * to write.
+ * helper's notes as the device keeps them (give/heard.ts), and the raiser's own replies from the
+ * outbox. Its order and marks are give/conversation.ts's, the same as on the helper's side. The
+ * raiser writes from the Hand's inbox key, so the field stands only once the Hand is unlocked and
+ * the answer named where to write.
  */
-function Thread({ handKey, ref_, secret, peer, first, firstAt }: { handKey: string; ref_: HandRef; secret: Hex | undefined; peer: Hex | undefined; first: string | undefined; firstAt?: number }) {
-  useInboxVersion();
+function Thread({
+  handKey,
+  ref_,
+  secret,
+  peer,
+  first,
+  firstSeen,
+  kept,
+}: {
+  handKey: string;
+  ref_: HandRef;
+  secret: Hex | undefined;
+  peer: Hex | undefined;
+  first: string | undefined;
+  /** When the answer first reached this device (ms, its clock): the conversation starts there. */
+  firstSeen: number;
+  /** Replies an earlier build kept with the answer's record. */
+  kept: { text: string; at: number }[] | undefined;
+}) {
+  const heard = useHeard(peer ? threadKey(handKey, peer) : undefined);
+  const notes = useNotesTo(peer, ref_);
   const [text, setText] = useState("");
-  const [state, setState] = useState<{ status: "idle" | "sending" } | { status: "sent"; acks: number; of: number } | { status: "failed" }>({ status: "idle" });
-  const thread = threadOf(handKey, peer);
-  // The helper's latest message: whatever the raiser wrote before it, the helper has.
-  const heard = thread.reduce((latest, line) => (line.mine ? latest : Math.max(latest, line.at)), 0);
-  const lines: ChatLine[] = [
-    ...(first ? [{ id: "answer", mine: false, text: first, ...(firstAt !== undefined ? { at: firstAt } : {}) }] : []),
-    ...thread.map((line, index): ChatLine => ({ id: String(index), mine: line.mine, text: line.text, at: line.at, ...(line.mine ? { state: line.at <= heard ? ("seen" as const) : ("sent" as const) } : {}) })),
+  const relays = relayCount();
+  const own: OwnLine[] = [
+    ...(kept ?? []).map((line, index) => ({ id: `kept-${index}`, text: line.text, ms: line.at * 1000, waiting: false })),
+    ...notes.map((entry) => ({ id: entry.key, text: entry.envelope.text!, ms: msOf(entry), waiting: awaitsDelivery(peer, relays, entry) })),
   ];
-  // Sent once, without the outbox (see `reply` in inbox.ts): no "waiting to be delivered" state here.
-  const send = async () => {
+  const lines: ChatLine[] = [
+    ...(first ? [{ id: "answer", mine: false, text: first, at: Math.floor(firstSeen / 1000) }] : []),
+    // Locked, the page shows the answer alone: its conversation waits for the account.
+    ...(secret ? conversation(own, heard, firstSeen) : []),
+  ];
+  const last = notes[notes.length - 1];
+  const waiting = last ? awaitsDelivery(peer, relays, last) : false;
+  const send = () => {
     const words = text.trim();
-    if (!words || !secret || !peer || state.status === "sending") return;
-    setState({ status: "sending" });
-    try {
-      const sent = await reply(handKey, ref_, secret, peer, words);
-      if (sent.acks > 0) {
-        setText("");
-        setState({ status: "sent", ...sent });
-      } else setState({ status: "failed" });
-    } catch {
-      setState({ status: "failed" });
-    }
+    if (!words || !secret || !peer) return;
+    // The field is free at once: the reply stands in the conversation from the moment it is
+    // written down, with its mark, and is tried again by itself until it is delivered.
+    setText("");
+    reply(ref_, secret, peer, words).catch(() => setText((now) => now || words)); // not written down: the words go back
   };
   return (
     <div className="flex flex-col gap-3">
       {lines.length > 0 ? <Chat lines={lines} label={t("my.reply.thread")} their={t("my.reply.them")} peer="helper" testId={TID.my.thread} /> : null}
       {/* A reply is the asker's own words. Enter sends it. */}
-      {secret && peer ? <ChatBox value={text} onChange={setText} onSend={() => void send()} label={t("my.reply.label")} maxLength={2000} busy={state.status === "sending"} inputTestId={TID.my.replyInput} sendTestId={TID.my.replySend} /> : null}
-      {/* A reply that went stands in the conversation: that is its sign. How many relays took it is
-          the lens's. Only one that no relay took is said in words, with the words kept in the field. */}
-      <span className="ah-label ah-label--dim empty:hidden" role="status" data-testid={TID.my.replyState} data-value={state.status}>
-        {state.status === "sent" ? <Proof>{t("my.reply.sent", { acks: state.acks, of: state.of })}</Proof> : state.status === "failed" ? t("my.reply.failed") : null}
+      {secret && peer ? <ChatBox value={text} onChange={setText} onSend={send} label={t("my.reply.label")} maxLength={2000} inputTestId={TID.my.replyInput} sendTestId={TID.my.replySend} /> : null}
+      {/* A reply's mark says where it has got to. Only one that was tried and is still not delivered
+          is said in words, with the way to try now; how many relays took the last one is the lens's. */}
+      {secret && last && waiting && last.tries > 0 ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <Line dim>{t("my.mine.waiting")}</Line>
+          <QuietButton compact variant="text" onClick={() => void retryNow()}>
+            {t("give.retry")}
+          </QuietButton>
+        </div>
+      ) : null}
+      <span className="ah-label ah-label--dim empty:hidden" role="status" data-testid={TID.my.replyState} data-value={!last ? "idle" : waiting ? "waiting" : "sent"}>
+        {secret && last && !waiting ? <Proof>{t("my.reply.sent", { acks: last.acks, of: last.of })}</Proof> : null}
       </span>
     </div>
   );

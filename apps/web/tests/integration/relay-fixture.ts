@@ -35,7 +35,9 @@ import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "vi
 
 const RELAY = `${import.meta.dir}/../../../../infra/relay/relay.ts`;
 const relayModule = (await import(RELAY)) as { startRelay(options: { port: number; log?: (line: string) => void }): { url: string; stop(): Promise<void> } };
-export const relay = relayModule.startRelay({ port: 0, log: () => undefined });
+/** Starts another relay like the fixture's own, for the tests that need two. */
+export const startRelay = relayModule.startRelay;
+export const relay = startRelay({ port: 0, log: () => undefined });
 
 const raw = (await Bun.file(`${import.meta.dir}/../../src/config/config.example.json`).json()) as { relays: string[]; chain: { rpcUrls: string[] } };
 raw.relays = [relay.url];

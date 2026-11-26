@@ -731,7 +731,7 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
       {phase.keyFile ? <p className="ah-note m-0">{t("give.keyFile")}</p> : null}
 
       {/* The conversation: the answer is its first message, and says itself where it has got to. */}
-      <AnswerThread chatKey={phase.chatKey} inbox={inbox} hand={hand} since={entry?.at} testId={TID.give.thread} answerNote={delivered} />
+      <AnswerThread chatKey={phase.chatKey} inbox={inbox} hand={hand} testId={TID.give.thread} answerNote={delivered} />
 
       {/* What was checked, what a relay is and the answer's own figures are proof: the lens's. */}
       <Proof>

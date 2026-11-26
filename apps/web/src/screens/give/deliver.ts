@@ -1,9 +1,13 @@
-import { nostrTransport, openOutbox, type Envelope, type GiveTransport, type Hex, type Outbox, type OutboxEntry, type OutboxStore } from "@ahand/deliver";
+import { nostrTransport, openOutbox, publicKeyOf, sameHand, type Envelope, type GiveTransport, type HandRef, type Hex, type Outbox, type OutboxEntry, type OutboxStore } from "@ahand/deliver";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { config } from "../../config";
+import { onWake } from "../../shell/wake";
 import { openDb, outboxStore } from "../../store/db";
+import { onTabs, tellTabs } from "../../store/tabs";
+import { msOf, type HeardLine } from "./conversation";
 import { fromInbox } from "./flow";
+import { hear, useHeard } from "./heard";
 
 /**
  * The giver's side of delivery. One outbox per tab over the device's
@@ -14,6 +18,13 @@ import { fromInbox } from "./flow";
  *
  * What is stored: the give link (no secret by format), the giver's words and replies, the status
  * and the per-Give chat key (a chat key only: it can sign no Shake and no Give).
+ *
+ * The asker's replies to an answer go through the same outbox (my/inbox.ts `reply`), written down
+ * with their wrap and without a key: the Hand's inbox key is not the device's to store.
+ *
+ * Every tab of the site on this device has its own outbox over the one store. A tab tells the
+ * others which entry it wrote (store/tabs.ts), so a conversation open in two tabs is the same in
+ * both; each retries what is undelivered, and a relay takes the same wrap twice as one.
  */
 
 /**
@@ -37,7 +48,21 @@ function notify(): void {
 function changed(entry: OutboxEntry): void {
   entries.set(entry.key, entry);
   notify();
+  tellTabs({ outbox: entry.key });
 }
+
+// Another tab wrote or changed an entry: this tab reads it from the store, and tells nobody.
+onTabs((word) => {
+  if (!word.outbox || !outbox) return;
+  const key = word.outbox;
+  void Promise.resolve(outboxStore<OutboxEntry>().get(key))
+    .then((entry) => {
+      if (!entry) return;
+      entries.set(key, entry);
+      notify();
+    })
+    .catch(() => undefined);
+});
 
 function memoryStore(): OutboxStore {
   const map = new Map<string, OutboxEntry>();
@@ -49,7 +74,15 @@ export function relayCount(): number {
 }
 
 function transportOf(): GiveTransport {
-  transport ??= nostrTransport(config.relays);
+  if (!transport) {
+    const made = nostrTransport(config.relays);
+    transport = made;
+    // The network may have changed under the page: ask each connection, and try what waits now.
+    onWake(() => {
+      made.check();
+      if (outbox) void retryNow().catch(() => undefined);
+    });
+  }
   return transport;
 }
 
@@ -104,17 +137,38 @@ export function useMyAnswers(): { loaded: boolean; entries: OutboxEntry[] } {
   return { loaded, entries: gives.sort((a, b) => b.at - a.at || a.key.localeCompare(b.key)) };
 }
 
-/** Every entry written with this chat key: the giver's own side of the thread, in order. */
+const inWritingOrder = (a: OutboxEntry, b: OutboxEntry) => msOf(a) - msOf(b) || a.key.localeCompare(b.key);
+
+/** Every entry written with this chat key: the giver's own side of the thread, in the order it was written. */
 export function useThreadSent(chatKey: Hex | undefined): OutboxEntry[] {
   useSyncExternalStore(subscribe, () => version);
   if (!chatKey) return [];
-  return [...entries.values()].filter((entry) => entry.chatKey.toLowerCase() === chatKey.toLowerCase()).sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
+  return [...entries.values()].filter((entry) => entry.chatKey?.toLowerCase() === chatKey.toLowerCase()).sort(inWritingOrder);
 }
 
-/** Sends one envelope to the Hand's inbox through the outbox; resolves after its first try. */
-export async function sendToInbox(inbox: Hex, envelope: Omit<Envelope, "replyTo">, chatKey?: Hex): Promise<OutboxEntry> {
+/**
+ * Every note this device wrote to `to` about this Hand: the asker's own side of the conversation
+ * under one answer (`to` is that helper's chat key), in the order it was written. Opens the
+ * outbox, which also retries what is undelivered while the page is open.
+ */
+export function useNotesTo(to: Hex | undefined, hand: HandRef): OutboxEntry[] {
+  useSyncExternalStore(subscribe, () => version);
+  useEffect(() => {
+    void giverOutbox().catch(() => undefined);
+  }, []);
+  if (!to) return [];
+  const peer = to.toLowerCase();
+  return [...entries.values()].filter((entry) => entry.envelope.kind === "note" && entry.to.toLowerCase() === peer && sameHand(entry.envelope.hand, hand)).sort(inWritingOrder);
+}
+
+/**
+ * Sends one envelope through the outbox; resolves after its first try. The entry is on screen as
+ * soon as it is written down, before that try. With `keepKey: false` the key signs the wrap and
+ * is not stored (the asker's replies, signed by the Hand's inbox key).
+ */
+export async function sendToInbox(inbox: Hex, envelope: Omit<Envelope, "replyTo">, chatKey?: Hex, options: { keepKey?: boolean } = {}): Promise<OutboxEntry> {
   const box = await giverOutbox();
-  const entry = await box.send(inbox, envelope, chatKey);
+  const entry = await box.send(inbox, envelope, chatKey, { ...options, onWritten: changed });
   changed(entry);
   return entry;
 }
@@ -125,35 +179,60 @@ export async function retryNow(): Promise<void> {
   for (const entry of await box.flush()) changed(entry);
 }
 
-export interface Reply {
-  id: string;
-  /** Seconds, the machine's clock of whoever wrote it (Nostr's), shown only as an order. */
-  at: number;
-  text: string;
-  replyTo: Hex;
+const pubs = new Map<string, string>();
+/** The conversation's id on the helper's device: the chat key's public half (store/db.ts `HeardRecord.thread`). */
+function threadOf(chatKey: Hex): string {
+  let pub = pubs.get(chatKey);
+  if (!pub) {
+    pub = publicKeyOf(chatKey).toLowerCase();
+    pubs.set(chatKey, pub);
+  }
+  return pub;
+}
+
+/** `thread` → how many callers read it now, and how to stop listening. */
+const hearing = new Map<string, { readers: number; stop: () => void }>();
+
+/**
+ * Listens on a Give's chat key while anything on screen reads its conversation: one subscription
+ * per conversation, however many places show it. No `since`: the key was made for this Give, so
+ * nothing older can be addressed to it, and a floor on the sender's time would drop the replies of
+ * an asker whose clock runs behind.
+ */
+function listenFor(thread: string, chatKey: Hex, inbox: Hex, hand: HandRef): () => void {
+  let entry = hearing.get(thread);
+  if (!entry) {
+    const stop = transportOf().listen(chatKey, (envelope, from, meta) => {
+      // Only the Hand's own inbox key is the asker; anything else addressed to the key is a stranger's.
+      if (!fromInbox(from, inbox) || envelope.kind !== "note" || !envelope.text || !sameHand(envelope.hand, hand)) return;
+      void hear(thread, { id: meta.id, text: envelope.text, at: meta.at, live: meta.live }, true);
+    });
+    entry = { readers: 0, stop };
+    hearing.set(thread, entry);
+  }
+  entry.readers++;
+  const mine = entry;
+  return () => {
+    if (--mine.readers > 0) return;
+    hearing.delete(thread);
+    mine.stop();
+  };
 }
 
 /**
  * The asker's replies to this give: gift wraps to the giver's chat key whose sender is the Hand's
- * own inbox key and whose envelope names this Hand. Anything else addressed to the key is a
- * stranger's and is not shown. Kept in memory; after a reload they are read again from the relays.
+ * own inbox key and whose envelope names this Hand. Each is kept on the device when it first
+ * arrives (heard.ts), so the conversation is there after a reload whether or not a relay still
+ * has it; while this is on screen the relays are listened to for more.
  */
-export function useReplies(chatKey: Hex | undefined, inbox: Hex | undefined, hand: { chainId: number; core: string; handId: string } | undefined, since: number | undefined): Reply[] {
-  const [replies, setReplies] = useState<Reply[]>([]);
+export function useReplies(chatKey: Hex | undefined, inbox: Hex | undefined, hand: HandRef | undefined): readonly HeardLine[] {
+  const thread = chatKey ? threadOf(chatKey) : undefined;
+  const replies = useHeard(thread);
   const handKey = hand ? `${hand.chainId}:${hand.core.toLowerCase()}:${hand.handId}` : undefined;
   useEffect(() => {
-    if (!chatKey || !inbox || !handKey || config.relays.length === 0) return;
-    setReplies([]);
-    const stop = transportOf().listen(
-      chatKey,
-      (envelope, from, meta) => {
-        if (!fromInbox(from, inbox) || envelope.kind !== "note" || !envelope.text) return;
-        if (`${envelope.hand.chainId}:${envelope.hand.core.toLowerCase()}:${envelope.hand.handId}` !== handKey) return;
-        setReplies((before) => (before.some((r) => r.id === meta.id) ? before : [...before, { id: meta.id, at: meta.at, text: envelope.text!, replyTo: envelope.replyTo }].sort((a, b) => a.at - b.at)));
-      },
-      since,
-    );
-    return stop;
-  }, [chatKey, inbox, handKey, since]);
+    if (!chatKey || !thread || !inbox || !hand || config.relays.length === 0) return;
+    return listenFor(thread, chatKey, inbox, hand);
+    // `hand` by its parts: a new object each render names the same Hand.
+  }, [chatKey, thread, inbox, handKey]);
   return replies;
 }

@@ -20,13 +20,18 @@ import type { Intent } from "../wallet/send";
  * | vault   | one AES-GCM key per device, made non-extractable                      | "device"       |
  * | escrow  | the locked copy of a new Hand's seed (signers that do not repeat)      | intent         |
  * | sends   | a money action on its way from this device (care, /waiting, send-back) | action + place |
+ * | heard   | the other person's messages in a conversation, as they reached here    | thread + message |
+ *
+ * A conversation's own side is in `outbox` (each message written down before it is sent); the
+ * other person's side is in `heard`. Both are plain words, as the helper's first words in `inbox`
+ * are: whoever opens this browser can read them, with or without an account.
  *
  * Only this module touches `indexedDB`; the secrets guard checks that.
  */
 
 export const DB_NAME = "ahand";
-export const DB_VERSION = 2;
-export const STORES = ["books", "hands", "inbox", "outbox", "passed", "prefs", "vault", "escrow", "sends"] as const;
+export const DB_VERSION = 3;
+export const STORES = ["books", "hands", "inbox", "outbox", "passed", "prefs", "vault", "escrow", "sends", "heard"] as const;
 export type StoreName = (typeof STORES)[number];
 
 export type Mode = "public" | "unlisted" | "dark";
@@ -109,10 +114,31 @@ export interface InboxRecord {
   words?: string;
   replyTo?: string;
   /**
-   * The raiser's own replies to this answer, oldest first: kept here so the thread survives a
-   * reload. The helper's lines are not kept: the relays send them again to every session.
+   * The raiser's own replies to this answer as an earlier build kept them, oldest first. Read, never
+   * written: a reply is now an outbox entry, written down before it is sent.
    */
   sent?: { text: string; at: number }[];
+}
+
+/**
+ * One message of the other person in a conversation, kept when it first reached this device and
+ * never written again: a relay that no longer has it, or that cannot be reached, takes nothing
+ * away from what was read here.
+ */
+export interface HeardRecord {
+  /** `thread:message id` (the message's own id, the same on every relay and every retry). */
+  id: string;
+  /** The conversation: `handKey|the helper's chat key` on the asker's device, the chat key's public key on the helper's. */
+  thread: string;
+  text: string;
+  /** The message's own time (seconds, its writer's clock). */
+  at: number;
+  /**
+   * Where it stands in the conversation here (milliseconds, this device's clock, `deviceClock`):
+   * the moment it arrived, when this device saw it arrive; else its writer's time, never later
+   * than the moment it was first read here.
+   */
+  pos: number;
 }
 
 export interface PassedRecord {
@@ -220,6 +246,7 @@ function upgrade(db: IDBDatabase): void {
   if (!has("vault")) db.createObjectStore("vault");
   if (!has("escrow")) db.createObjectStore("escrow", { keyPath: "intent" });
   if (!has("sends")) db.createObjectStore("sends", { keyPath: "id" });
+  if (!has("heard")) db.createObjectStore("heard", { keyPath: "id" }).createIndex("thread", "thread");
 }
 
 /** The open database. Rejects where storage is refused (some private windows): callers carry on without it. */
@@ -282,6 +309,7 @@ interface Records {
   inbox: InboxRecord;
   passed: PassedRecord;
   sends: SendRecord;
+  heard: HeardRecord;
 }
 type Keyed = keyof Records;
 
@@ -333,6 +361,11 @@ export function all<S extends Keyed>(store: S): Promise<Records[S][]> {
 /** The records of hands, inbox or passed that belong to one Hand (`handKey`). */
 export function forHand<S extends "hands" | "inbox" | "passed">(store: S, hand: string): Promise<Records[S][]> {
   return single(store, "readonly", (s) => s.index("hand").getAll(hand) as IDBRequest<Records[S][]>);
+}
+
+/** The other person's messages this device keeps for one conversation. */
+export function heardIn(thread: string): Promise<HeardRecord[]> {
+  return single("heard", "readonly", (s) => s.index("thread").getAll(thread) as IDBRequest<HeardRecord[]>);
 }
 
 /** My Hands raised by one account on this device. */

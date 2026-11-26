@@ -138,7 +138,7 @@ export const TID = {
     linkCopy: "my-link-copy", // the copy row of a link shown again
     linkQr: "my-link-qr",
     replyInput: "my-reply-input",
-    replyState: "my-reply-state", // data-value: idle | sending | sent | failed
+    replyState: "my-reply-state", // data-value: idle | waiting | sent (the newest reply)
     replySend: "my-reply-send",
     pasteAnswer: "my-paste-answer",
     addReward: "my-add-reward",
