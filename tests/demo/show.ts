@@ -18,13 +18,14 @@
  * runs on the stand only; the fork and the site keep their own commands (README, Targets).
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, renameSync, statSync } from "node:fs";
+import { mkdirSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { slotInUse } from "../../infra/stand/stand.ts";
 import { modelPaths } from "./model/paths.ts";
 import { scenarioOf } from "./model/generate.ts";
 import { SCENARIOS } from "./scenarios/index.ts";
+import { codeStamp, videoName, VIDEOS } from "./videos.ts";
 
 const REPO = resolve(import.meta.dirname, "../..");
 const argv = process.argv.slice(2);
@@ -79,6 +80,8 @@ console.log(`show: ${id}, ${lang === "ru" ? "Russian" : "English"}, ${theme ?? "
 if (run(bun, ["infra/stand/stand.ts", "up", "--slot", String(slot)]) !== 0) process.exit(1);
 
 const output = join(REPO, "tests/demo/test-results", `show-${id}`);
+// The code this show plays, taken before it starts, so the video is stamped with what it shows.
+const stamp = record ? codeStamp() : undefined;
 let status = 1;
 try {
   // --grep keeps the other scenarios out of the list (each test's title is "<id>: <title>").
@@ -99,10 +102,11 @@ try {
     const folder = readdirSync(output).map((name) => join(output, name)).find((path) => statSync(path).isDirectory() && readdirSync(path).some((f) => f.startsWith("video-")));
     if (!folder) throw new Error(`no videos in ${output}`);
     if (run(bun, ["tests/demo/stitch.ts", folder]) !== 0) throw new Error("stitching failed");
-    mkdirSync(join(REPO, "tests/demo/videos"), { recursive: true });
-    // The name says how it was shown when that is not the default: tests/demo/videos/first-thanks.ru.dark.calm.desktop.mp4
-    const video = join(REPO, "tests/demo/videos", `${[id, lang, theme, lens === "off" ? "calm" : undefined, width > 390 ? "desktop" : undefined].filter(Boolean).join(".")}.mp4`);
+    mkdirSync(VIDEOS, { recursive: true });
+    // The name says how it was shown (videos.ts); the stamp next to it, which code it shows.
+    const video = join(VIDEOS, videoName(id, { lang, theme, lens, width }));
     renameSync(join(folder, "demo.mp4"), video);
+    writeFileSync(video.replace(/\.mp4$/, ".json"), `${JSON.stringify({ stamp, recorded: new Date().toISOString(), commit: spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: REPO, encoding: "utf8" }).stdout.trim() })}\n`);
     console.log(`show: ${video}`);
   }
 } finally {

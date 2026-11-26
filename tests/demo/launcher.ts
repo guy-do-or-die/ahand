@@ -21,9 +21,9 @@ import { captionOf } from "./engine/verbs.ts";
 import type { Scenario } from "./engine/scenario.ts";
 import { SCENARIOS } from "./scenarios/index.ts";
 import { USE_CASES } from "./scenarios/use-cases.ts";
+import { codeStamp, stampOf, VIDEOS } from "./videos.ts";
 
 const REPO = resolve(import.meta.dirname, "../..");
-const VIDEOS = join(REPO, "tests/demo/videos");
 const argv = process.argv.slice(2);
 const PORT = Number(argv.includes("--port") ? argv[argv.indexOf("--port") + 1] : 47180);
 const bun = process.execPath;
@@ -148,7 +148,12 @@ const stateOf = () => {
   return current ? { ...rest, log: current.log.slice(-40) } : null;
 };
 
-const videosOf = (id: string) => (existsSync(VIDEOS) ? readdirSync(VIDEOS).filter((f) => f.startsWith(`${id}.`) && f.endsWith(".mp4")).sort() : []);
+// The code's stamp now, read again at most every few seconds (the page asks every second while a show runs).
+let stamp = { value: "", at: 0 };
+const stampNow = () => (Date.now() - stamp.at > 5000 ? (stamp = { value: codeStamp(), at: Date.now() }) : stamp).value;
+/** A scenario's videos, each with whether it shows the code as it is now (videos.ts). */
+const videosOf = (id: string, now: string) =>
+  existsSync(VIDEOS) ? readdirSync(VIDEOS).filter((f) => f.startsWith(`${id}.`) && f.endsWith(".mp4")).sort().map((file) => ({ file, fresh: stampOf(file) === now })) : [];
 
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json; charset=utf-8" } });
 
@@ -164,7 +169,10 @@ Bun.serve({
     const url = new URL(request.url);
     const path = url.pathname;
     if (path === "/") return new Response(page(), { headers: { "content-type": "text/html; charset=utf-8" } });
-    if (path === "/api/state") return json({ run: stateOf(), videos: Object.fromEntries(ENTRIES.map((e) => [e.id, videosOf(e.id)])) });
+    if (path === "/api/state") {
+      const now = stampNow();
+      return json({ run: stateOf(), videos: Object.fromEntries(ENTRIES.map((e) => [e.id, videosOf(e.id, now)])) });
+    }
     if (path === "/api/run" && request.method === "POST") {
       try {
         start((await request.json()) as Parameters<typeof start>[0]);
@@ -218,6 +226,8 @@ function page(): string {
     failed: ["Failed", "Не прошёл"],
     stopped: ["Stopped", "Остановлен"],
     videos: ["Recorded", "Записано"],
+    staleVideo: ["The video for these settings shows older code: record it again", "Ролик с этими настройками снят на старом коде, запишите заново"],
+    otherVideos: ["With other settings:", "С другими настройками:"],
     calmNote: ["With the lens off, the checks that read the proof on screen are left out; the chain's checks stay.", "Без лупы проверки, которые читают доказательства на экране, пропускаются; проверки в сети остаются."],
   } as const;
   const t = (k: keyof typeof W, tag = "span", attrs = "") => `<${tag}${attrs} data-en="${esc(W[k][0])}" data-ru="${esc(W[k][1])}">${esc(W[k][1])}</${tag}>`;
@@ -266,7 +276,8 @@ ${STYLES.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
   .l-steps summary { cursor: pointer; list-style: none; }
   .l-actions { display: flex; flex-wrap: wrap; gap: 18px; margin-top: auto; padding-top: 2px; }
   .l-videos video { width: 100%; border-radius: var(--r-card-sm); margin-top: 8px; background: #000; }
-  .l-videos a { font-size: var(--fs-body-xs); color: var(--ink-a60); }
+  .l-videos p { margin: 8px 0 0; }
+  .l-videos a { color: inherit; }
   .l-bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--paper); border-top: var(--bw-hair) solid var(--ink-a12); padding: 12px 16px; }
   .l-bar__in { max-width: 1120px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
   .l-bar pre { flex-basis: 100%; margin: 0; max-height: 7.5em; overflow: auto; font-family: var(--font-meta); font-size: var(--fs-mono-xs); color: var(--ink-a60); white-space: pre-wrap; }
@@ -304,6 +315,7 @@ function draw() {
   document.querySelector("[data-when=calm]").hidden = pick.lens !== "off";
   document.title = W.title[pick.lang === "ru" ? 1 : 0];
   try { localStorage.setItem("ahand-demo-launcher", JSON.stringify(pick)); } catch {}
+  drawVideos();
 }
 for (const group of document.querySelectorAll("[role=radiogroup]")) group.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return; pick[group.dataset.name] = b.dataset.v; draw();
@@ -320,19 +332,30 @@ document.querySelector(".l-list").addEventListener("click", async (e) => {
   poll();
 });
 document.querySelector(".l-stop").addEventListener("click", async () => { await fetch("/api/stop", { method: "POST" }); poll(); });
-let timer;
+let timer, last;
+// The video's name for the chosen settings, as videos.ts names it.
+const wanted = (id) => [id, pick.lang, pick.theme === "device" ? "" : pick.theme, pick.lens === "off" ? "calm" : "", pick.width === "1280" ? "desktop" : ""].filter(Boolean).join(".") + ".mp4";
+function drawVideos() {
+  if (!last) return;
+  const L = pick.lang === "ru" ? 1 : 0;
+  for (const card of document.querySelectorAll(".l-card")) {
+    const list = last[card.dataset.id] || [];
+    const name = wanted(card.dataset.id);
+    const mine = list.find((v) => v.file === name);
+    const others = list.filter((v) => v.fresh && v.file !== name);
+    const box = card.querySelector(".l-videos");
+    // Only what shows the code as it is now: an older video is not shown, only said to be older.
+    const html = (mine && mine.fresh ? '<video controls preload="metadata" src="/videos/' + name + '"></video>' : "")
+      + (mine && !mine.fresh ? '<p class="ah-meta">' + W.staleVideo[L] + "</p>" : "")
+      + (others.length ? '<p class="ah-meta">' + W.otherVideos[L] + " " + others.map((v) => '<a href="/videos/' + v.file + '" target="_blank">' + v.file.slice(card.dataset.id.length + 1, -4) + "</a>").join(" · ") + "</p>" : "");
+    if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
+  }
+}
 async function poll() {
   clearTimeout(timer);
   const { run, videos } = await (await fetch("/api/state")).json();
-  for (const card of document.querySelectorAll(".l-card")) {
-    const list = videos[card.dataset.id] || [];
-    const box = card.querySelector(".l-videos");
-    const want = list.join("|");
-    if (box.dataset.list !== want) {
-      box.dataset.list = want;
-      box.innerHTML = list.length ? '<video controls preload="metadata" src="/videos/' + list[list.length - 1] + '"></video>' + list.map((f) => '<a href="/videos/' + f + '" target="_blank">' + f + "</a>").join(" · ") : "";
-    }
-  }
+  last = videos;
+  drawVideos();
   const bar = document.querySelector(".l-bar");
   for (const b of document.querySelectorAll("[data-run]")) b.disabled = !!(run && run.status === "running");
   if (run) {

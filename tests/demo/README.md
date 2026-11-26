@@ -10,9 +10,13 @@ use-case catalogue ([CATALOGUE.md](CATALOGUE.md)).
 own stylesheet and fonts: every stand scenario with its story, people and steps, a search, and the
 settings a show takes, as the atlas varies them: language, theme (the device's, light, dark), the
 lens (with the proof, or the calm view a person first sees), a phone or a desktop, and the pace.
-Each scenario has "Play in windows" (a live show with the director) and "Record a video", which
-plays on the page when it is done. The language and theme switches turn the page too. One show
+Each scenario has Play (a live show in windows, with the director) and Record (one video, which
+plays on the page when it is done). The language and theme switches turn the page too. One show
 runs at a time, each on a fresh stand.
+
+A card plays only the video recorded with the chosen settings, and only while it shows the code as
+it is: `show.ts` writes a stamp of the code it played next to each video (`videos.ts`), and a video
+whose stamp differs from the code now is not played; the card says to record it again.
 
 With the lens off, the checks that read the proof on screen are left out (it is not on screen) and
 every check on the chain stays; every scenario passes that way too.
@@ -268,6 +272,7 @@ in plain words.
 | `scenarios.spec.ts` | one Playwright test per scenario |
 | `show.ts` | a show in one command (`bun run show`) |
 | `launcher.ts` | the launcher page (`bun run show` with no scenario) |
+| `videos.ts` | a recorded video's name and the stamp of the code it shows |
 | `scenarios/ru.ts` | the scenarios' titles, stories and captions in Russian |
 | `atlas.ts` | every screen in every seeded state, as pictures with live links |
 | `gallery.ts` | the catalogue as a page with a video of every scenario |
