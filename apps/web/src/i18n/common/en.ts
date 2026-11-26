@@ -40,6 +40,9 @@ const en = {
   "common.crash.body": "Something broke while drawing it. Nothing was sent.",
   "common.crash.retry": "Try again",
   "common.offline.kept": "This screen didn't load. Everything open in this tab is still here. Nothing was sent.",
+  "common.updated": "This site was updated while this tab was open.",
+  "common.updated.kept": "Reload the page to go on. Nothing was sent. A link opened in this tab will have to be opened again.",
+  "common.updated.reload": "Reload",
   "common.tabOnly": "This link lives in this tab only. Reloading forgets it — keep the message it came in.",
   "common.gallery": "Opening the component gallery…",
 

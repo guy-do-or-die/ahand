@@ -699,3 +699,27 @@ test("a screen whose code cannot arrive draws the offline band, not the crash sc
   await expect(page.getByTestId("give-words")).toBeVisible({ timeout: 20_000 });
   expect(new URL(page.url()).hash).toBe("");
 });
+
+test("a screen whose code is gone because the site was updated says so and offers to reload, not that the network is away", async ({ page }) => {
+  const unlisted = fixture("unlisted");
+  // The site serves another build than this tab will run: /give's chunk as this tab knows it is
+  // gone, and the site's own page, asked for by the app, names another script.
+  await page.route(/\/assets\/give-[^/]*\.js$/, (route) => route.fulfill({ status: 404, body: "" }));
+  await page.route(
+    (url) => url.origin === new URL(stand.site!).origin && url.pathname === "/",
+    // Only the app's own question to the site: the page itself (a navigation) loads as it is.
+    (route) =>
+      route.request().resourceType() === "fetch"
+        ? route.fulfill({ status: 200, contentType: "text/html", body: '<!doctype html><script type="module" src="/assets/index-another.js"></script>' })
+        : route.continue(),
+  );
+  await page.goto(unlisted.address);
+  await expect(page.getByTestId("hand-deal-card")).toHaveAttribute("data-state", "open");
+  await page.getByTestId("hand-help").click();
+  const band = page.getByTestId("shell-offline");
+  await expect(band).toHaveAttribute("data-value", "common.updated", { timeout: 20_000 });
+  await expect(band).toContainText("This site was updated while this tab was open.");
+  await expect(band).not.toContainText("Can't reach the network");
+  await expect(page.getByTestId("shell-offline-retry")).toHaveText("Reload");
+  await expect(page.getByTestId("shell-crash")).toHaveCount(0);
+});

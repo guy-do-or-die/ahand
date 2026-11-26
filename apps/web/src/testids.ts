@@ -26,7 +26,7 @@ export const TID = {
     notFoundHome: "shell-not-found-home",
     crash: "shell-crash",
     crashRetry: "shell-crash-retry",
-    offline: "shell-offline", // a screen whose code could not load; data-value: common.time.offline
+    offline: "shell-offline", // a screen whose code could not load; data-value: common.time.offline, or common.updated when the site serves another build
     offlineRetry: "shell-offline-retry",
     explorer: "shell-explorer", // a link to the chain's explorer; data-value: the tx hash or address it opens
     faucets: "shell-faucets", // where this test network's money comes from
@@ -134,6 +134,8 @@ export const TID = {
     answerRefused: "my-answer-refused",
     answerThank: "my-answer-thank",
     thread: "my-thread", // the conversation under an answer; its lines carry data-from: you | helper
+    linkCopy: "my-link-copy", // the copy row of a link shown again
+    linkQr: "my-link-qr",
     replyInput: "my-reply-input",
     replyState: "my-reply-state", // data-value: idle | sending | sent | failed
     replySend: "my-reply-send",
