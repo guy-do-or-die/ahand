@@ -52,6 +52,8 @@ const ru: Record<keyof typeof en, string> = {
   "hand.sendBack.checking": "Сначала пробуем это в сети…",
   "hand.sendBack.done": "Награда вернулась автору.",
   "hand.sendBack.doneNoReward": "Эта рука закрыта.",
+  "hand.sendBack.working": "Возвращаем награду",
+  "hand.sendBack.working.noReward": "Закрываем руку",
 
   "hand.evidence": "Что доказывает эта ссылка",
   "hand.lens.link": "Ссылка · {kind} · {shakes, plural, one {# передача} few {# передачи} many {# передач} other {# передачи}} · форма {shape}",

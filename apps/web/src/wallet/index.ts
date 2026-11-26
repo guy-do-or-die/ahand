@@ -20,7 +20,7 @@ export {
   type StepInfo,
 } from "./send";
 export { approvalProbe, extendedProbe, fundedProbe, raisedProbe, refundedProbe, thankedProbe, withdrawnProbe } from "./effects";
-export { useKeptSend, type KeptSend } from "./useKeptSend";
+export { pressedNow, useKeptSend, type KeptSend } from "./useKeptSend";
 export {
   addPasskey,
   connectedWallet,

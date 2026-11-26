@@ -9,8 +9,8 @@ import { chainName } from "../../i18n/common/chain";
 import type { ScreenProps } from "../../routes";
 import { handKey } from "../../store/db";
 import { TID } from "../../testids";
-import { AskerText, CopyRow, CostLine, DealCard, dealDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, day, money, type DealDescription, type MoneyReading, type TxReached } from "../../ui";
-import { approvalProbe, ConnectButton, extendedProbe, fundedProbe, useKeptSend, useWallet, type KeptSend, type SendResult } from "../../wallet";
+import { AskerText, Carried, CopyRow, CostLine, StepList, DealCard, dealDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, day, money, type DealDescription, type MoneyReading, type TxReached } from "../../ui";
+import { approvalProbe, ConnectButton, extendedProbe, fundedProbe, pressedNow, useKeptSend, useWallet, type KeptSend, type SendResult } from "../../wallet";
 import { exactMoney } from "../raise/exact";
 import { UnlockBar } from "../my/parts";
 import { reminderIcs, reminderName, alarmLead } from "./calendar";
@@ -297,7 +297,12 @@ function Fund({ view, decimals, raiser, handId }: { view: CoreHand; decimals: nu
             </SwipeButton>
           ) : null}
           <p className="ah-label m-0">{t("care.steps.why")}</p>
-          <Sent tx={tx.state} testId={TID.care.txRail} action="fund" />
+          <Sent
+            kept={kept}
+            action="fund"
+            label={t("care.fund.working")}
+            {...(amount !== undefined ? { steps: [t("care.fund.step.aside", { amount: exactMoney(amount, decimals, lang) }), t("care.fund.step.add")] } : {})}
+          />
           {done !== undefined ? (
             <p className="m-0 font-semibold" role="status" data-testid={`${TID.care.txRail}-fund-done`} data-reward={done.toString()}>
               {t("care.fund.done", { amount: exactMoney(done, decimals, lang) })} {t("care.fund.stays")}
@@ -417,7 +422,7 @@ function Extend({ view, now, cap, raiser, handId }: { view: CoreHand; now: Now |
               {usable ? t("care.extend.swipe", { date: day(usable.target, lang) }) : t("care.extend.swipeEmpty")}
             </SwipeButton>
           ) : null}
-          <Sent tx={tx.state} testId={TID.care.txRail} action="extend" />
+          <Sent kept={kept} action="extend" label={t("care.extend.working")} />
           {landed !== undefined ? (
             <p className="m-0 font-semibold" role="status" data-testid={`${TID.care.txRail}-extend-done`} data-expiry={landed}>
               {t("care.extend.done", { date: day(landed, lang) })}
@@ -484,14 +489,23 @@ function Priced({ cost }: { cost: CostRead }) {
   return null;
 }
 
-function Sent({ tx, testId, action }: { tx: KeptSend["tx"]["state"]; testId: string; action: string }) {
+function Sent({ kept, action, label, steps }: { kept: KeptSend; action: "fund" | "extend"; label: string; steps?: readonly string[] }) {
   const { offline, stale } = useChainStatus();
-  if (tx.phase === "idle" || tx.phase === "checking") return null;
+  const tx = kept.tx.state;
+  if (tx.phase === "idle") return null;
   const reached = (tx.reached ?? "sent") as TxReached;
+  // A send that asks twice says both things it does, by name, and which one it is at.
+  const listed = steps && tx.of > 1 && !tx.atomic ? steps : undefined;
   return (
-    <div data-testid={testId} data-action={action} data-value={reached} data-phase={tx.phase}>
-      <TxRail reached={reached} local={!config.chain.hasL1} offline={(offline || stale) && tx.phase !== "done" && tx.phase !== "failed"} />
-    </div>
+    // Over the page while a send pressed here is carried out, in the page once it has ended.
+    <Carried busy={pressedNow(kept)} label={label} testId={TID.care.busy}>
+      {listed ? <StepList items={listed.map((step, i) => ({ key: String(i), label: step }))} at={tx.phase === "done" ? listed.length : tx.step} /> : null}
+      {tx.phase === "checking" ? null : (
+        <div data-testid={TID.care.txRail} data-action={action} data-value={reached} data-phase={tx.phase}>
+          <TxRail reached={reached} local={!config.chain.hasL1} offline={(offline || stale) && tx.phase !== "done" && tx.phase !== "failed"} />
+        </div>
+      )}
+    </Carried>
   );
 }
 

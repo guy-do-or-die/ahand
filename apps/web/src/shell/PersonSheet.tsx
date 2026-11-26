@@ -109,7 +109,8 @@ function Me({ address }: { address: Address | undefined }) {
       <Head
         address={address}
         title={t("common.person.me")}
-        sub={<span className="ah-label">{address ? (wallet.privy ? words.privy.loggedIn : words.connected) : t("common.person.loggedOut")}</span>}
+        // Being in needs no words: the money and the way out below say it.
+        {...(address ? {} : { sub: <span className="ah-label">{t("common.person.loggedOut")}</span> })}
       />
       {address ? null : (
         // The way in opens over the page, not over this sheet (shell/person.ts `askToEnter`).
@@ -127,7 +128,7 @@ function Me({ address }: { address: Address | undefined }) {
 
       {address ? (
         <Row
-          label={wallet.privy ? words.privy.logOut : words.disconnect}
+          label={words.logOut}
           testId={TID.shell.personLogOut}
           onPress={() => {
             void disconnectWallet();
@@ -166,9 +167,13 @@ function Money({ address }: { address: Address }) {
       <p className="ah-person__sum" data-testid={TID.shell.personBalance} data-value={held.data?.amount.toString() ?? ""}>
         {held.data ? money(held.data.amount, held.data.decimals, lang) : held.error ? "—" : "…"}
       </p>
-      <p className="ah-label m-0">
-        {held.error && !held.data ? t("common.person.money.unread") : t(TESTNET ? "common.person.money.test" : "common.person.money.real", { network: chainName(config.chain), symbol: TOKEN.symbol })}
-      </p>
+      {/* Which dollars and where: said for money that is worth something. That a build runs on a
+          test network is the page's own band, said once for every screen. */}
+      {held.error && !held.data ? (
+        <p className="ah-label m-0">{t("common.person.money.unread")}</p>
+      ) : TESTNET ? null : (
+        <p className="ah-label m-0">{t("common.person.money.real", { network: chainName(config.chain), symbol: TOKEN.symbol })}</p>
+      )}
       {/* Where money from elsewhere is sent: the address, short in the calm view, whole under the lens. */}
       <div data-testid={TID.shell.personAddress} data-value={address}>
         <CopyRow value={address} {...(lens ? {} : { display: shortAddress(address) })} />
@@ -197,7 +202,8 @@ function Hands() {
 }
 
 /**
- * This device's settings: the same three the page's edges carry, here with their names. The theme
+ * This device's settings: the same three the page's edges carry, here with their names, and
+ * nothing else (what the settings are and why stands at the page's foot). The theme
  * and the lens are the footer's own glyphs (one glyph for one thing, wherever it is), so a person
  * who knows them there knows them here; the language is a choice of words.
  */
@@ -223,7 +229,6 @@ function Settings() {
         <span>{t("common.person.settings.lens")}</span>
         <LensToggle testId={TID.shell.personLens} className="ah-person__glyph" />
       </div>
-      <RowLink to="/defaults" label={t("common.footer.defaults")} />
     </Section>
   );
 }

@@ -404,14 +404,17 @@ function Answer({ opened }: { opened: OpenedAddress }) {
         ) : null}
       </section>
       <Go>
-        <SwipeButton gesture="cheer" variant="amber" className="w-full" data-testid={TID.give.swipe} disabled={!canSwipe} aria-busy={busy} aria-describedby="give-swipe-note" onClick={() => void send()}>
+        <SwipeButton gesture="cheer" variant="amber" className="w-full" data-testid={TID.give.swipe} disabled={!canSwipe} aria-busy={busy} {...(waitingFor ? { "aria-describedby": "give-swipe-note" } : {})} onClick={() => void send()}>
           {busy ? t("give.swipe.busy") : t("give.swipe")}
         </SwipeButton>
       </Go>
       <section className="flex flex-col gap-4">
-        <p id="give-swipe-note" className="ah-label m-0">
-          {waitingFor ?? t("give.swipe.note")}
-        </p>
+        {/* Only what the action still waits for: a ready action needs no words under it. */}
+        {waitingFor ? (
+          <p id="give-swipe-note" className="ah-label m-0">
+            {waitingFor}
+          </p>
+        ) : null}
         {offline ? <p className="ah-label m-0">{t("common.time.offline")}</p> : null}
       </section>
     </>

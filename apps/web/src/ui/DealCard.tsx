@@ -421,11 +421,11 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
               </div>
             ) : null}
             {/* With a reward, what passing on means is the pass screen's to say. With none, the card
-                itself says that passing is free and there is no share to keep. */}
+                itself says that there is no share to keep. */}
             {brief && funded ? null : (
               <div className="ah-deal__row">
                 <dt>{own ? own.ifPass : words.ifPass}</dt>
-                <dd>{funded ? (own ? own.keepShare : words.keepShare) : words.passFree}</dd>
+                <dd>{funded ? (own ? own.keepShare : words.keepShare) : words.noShare}</dd>
               </div>
             )}
             <div className="ah-deal__row">
@@ -595,11 +595,11 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
             </div>
           ) : null}
           {/* With a reward, what passing on means is the pass screen's to say. With none, the card
-              itself says that passing is free and there is no share to keep. */}
+              itself says that there is no share to keep. */}
           {brief && funded ? null : (
             <div className="ah-deal__row">
               <dt>{own ? own.ifPass : words.ifPass}</dt>
-              <dd>{funded ? (own ? own.keepShare : words.keepShare) : words.passFree}</dd>
+              <dd>{funded ? (own ? own.keepShare : words.keepShare) : words.noShare}</dd>
             </div>
           )}
           {nobody}

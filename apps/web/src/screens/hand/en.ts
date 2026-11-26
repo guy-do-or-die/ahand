@@ -52,6 +52,8 @@ const en = {
   "hand.sendBack.checking": "Trying it against the network first…",
   "hand.sendBack.done": "The reward went back.",
   "hand.sendBack.doneNoReward": "This hand is closed.",
+  "hand.sendBack.working": "Sending the reward back",
+  "hand.sendBack.working.noReward": "Closing the hand",
 
   "hand.evidence": "What this link proves",
   "hand.lens.link": "Link · {kind} · {shakes, plural, one {# pass} other {# passes}} · shape {shape}",

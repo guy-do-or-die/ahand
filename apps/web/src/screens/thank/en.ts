@@ -77,6 +77,7 @@ const en = {
   "thank.step": "Step {step} of {of}",
   "thank.step.setup": "Setting up the helper's account",
   "thank.step.thanks": "Saying thanks",
+  "thank.working": "Thanking the helper",
 
   // After
   // Never "who got what": Paid is what left the contract, and a token that takes its own cut

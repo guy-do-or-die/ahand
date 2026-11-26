@@ -7,7 +7,7 @@ import { clientOf, useChainStatus, useCost, useHand, useNow } from "../../chain"
 import { t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
-import { CostLine, DealCard, dealDescriptionOf, ErrorBand, Mark, Proof, QuietButton, RouteProofs, SwipeButton, TxRail, minute, percent, railHandsOf, shortAddress, type RailHand } from "../../ui";
+import { Carried, CostLine, DealCard, dealDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, RouteProofs, SwipeButton, TxRail, minute, percent, railHandsOf, shortAddress, type RailHand } from "../../ui";
 import { canBatch, ConnectButton, connectedWallet, thankedProbe, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
@@ -382,20 +382,28 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
 
       {payouts && decimals !== undefined && !done ? <Predicted payouts={payouts} decimals={decimals} noReward={noReward} gas={checked.gas} /> : null}
 
+      {/* The thanks on its way: over the page while it is carried out, in the page once it has ended
+          (or while a lost answer is looked for, which is said in words and may take long). */}
       {send.state.phase !== "idle" ? (
-        <div className="flex flex-col gap-2" data-testid={TID.thank.txRail} data-phase={send.state.phase} data-step={send.state.step} data-of={send.state.of}>
-          {send.state.of > 1 && !send.state.atomic ? (
-            <p className="ah-label m-0">
-              {t("thank.step", { step: send.state.step + 1, of: send.state.of })} · {t(send.state.step === 0 ? "thank.step.setup" : "thank.step.thanks")}
-            </p>
-          ) : null}
-          <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={offline && send.state.phase === "watching"} />
-          {unknown ? (
-            <p className="ah-note m-0" role="status" data-testid={TID.thank.unknown}>
-              {t("common.send.unknown")}
-            </p>
-          ) : null}
-        </div>
+        <Carried busy={sending && !unknown} label={t("thank.working")} testId={TID.thank.busy}>
+          <div className="flex flex-col gap-4" data-testid={TID.thank.txRail} data-phase={send.state.phase} data-step={send.state.step} data-of={send.state.of}>
+            {send.state.of > 1 && !send.state.atomic ? (
+              <StepList
+                items={[
+                  { key: "setup", label: t("thank.step.setup") },
+                  { key: "thanks", label: t("thank.step.thanks") },
+                ]}
+                at={send.state.phase === "done" ? 2 : send.state.step}
+              />
+            ) : null}
+            <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={offline && send.state.phase === "watching"} />
+            {unknown ? (
+              <p className="ah-note m-0" role="status" data-testid={TID.thank.unknown}>
+                {t("common.send.unknown")}
+              </p>
+            ) : null}
+          </div>
+        </Carried>
       ) : null}
 
       {outcome?.kind === "done" && decimals !== undefined ? (

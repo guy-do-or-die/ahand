@@ -9,8 +9,8 @@ import { t } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { handKey } from "../../store/db";
 import { TID } from "../../testids";
-import { CostLine, Disclose, ErrorBand, Mark, Proof, SwipeButton, TxRail } from "../../ui";
-import { ConnectButton, refundedProbe, useKeptSend, useWallet, type SendResult } from "../../wallet";
+import { Carried, CostLine, Disclose, ErrorBand, Mark, Proof, SwipeButton, TxRail } from "../../ui";
+import { ConnectButton, pressedNow, refundedProbe, useKeptSend, useWallet, type SendResult } from "../../wallet";
 import { OnExplorer } from "../../shell/OnExplorer";
 
 /**
@@ -79,12 +79,17 @@ export function SendBack({ core, handId, funded }: { core: Address; handId: bigi
           {ready && cost.status === "offline" ? <ErrorBand what={t("common.error.offline")} /> : null}
         </>
       )}
-      {tx.state.reached ? (
-        <div data-testid={TID.hand.sendBackRail} data-value={tx.state.reached} data-phase={tx.state.phase}>
-          <div data-testid={TID.kit.txRail} data-value={tx.state.reached}>
-            <TxRail reached={tx.state.reached} local={!config.chain.hasL1} offline={(offline || stale) && tx.state.phase === "watching"} />
-          </div>
-        </div>
+      {/* Over the page while a send pressed here is carried out, in the page once it has ended. */}
+      {tx.state.reached || pressedNow(kept) ? (
+        <Carried busy={pressedNow(kept)} label={t(funded ? "hand.sendBack.working" : "hand.sendBack.working.noReward")} testId={TID.hand.sendBackBusy}>
+          {tx.state.reached ? (
+            <div data-testid={TID.hand.sendBackRail} data-value={tx.state.reached} data-phase={tx.state.phase}>
+              <div data-testid={TID.kit.txRail} data-value={tx.state.reached}>
+                <TxRail reached={tx.state.reached} local={!config.chain.hasL1} offline={(offline || stale) && tx.state.phase === "watching"} />
+              </div>
+            </div>
+          ) : null}
+        </Carried>
       ) : null}
       {result && !result.ok ? <ErrorBand what={failureSentence(result)} {...(result.reason === "refused" ? { code: `CORE · ${result.refusal.name}` } : {})} /> : null}
       <Disclose label={t("common.footer.withoutUs")}>

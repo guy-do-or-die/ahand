@@ -19,15 +19,14 @@ const EN = {
   refused: "You said no. Nothing was connected.",
   failed: "Couldn't connect. Nothing was sent.",
   connected: "Connected",
-  disconnect: "Disconnect",
+  /** The way out of the account, by the name every site gives it, however the person came in. */
+  logOut: "Log out",
   otherNetwork: (network: string) => `This account is on another network. Switch it to ${network} to go on.`,
   step: (n: number, of: number) => `Step ${n} of ${of}`,
   /** Logging in through Privy's one window (a build whose configuration has `privy`). */
   privy: {
     opening: "Opening log in…",
     unavailable: "Logging in can't be reached right now. You can still connect a crypto app from this browser.",
-    loggedIn: "Logged in",
-    logOut: "Log out",
     failed: "Logging in didn't finish. Nothing was sent.",
     retry: "Try again",
     close: "Close",
@@ -58,14 +57,12 @@ const RU: WalletWords = {
   refused: "Ты отказался. Ничего не подключено.",
   failed: "Не получилось подключиться. Ничего не отправлено.",
   connected: "Подключено",
-  disconnect: "Отключить",
+  logOut: "Выйти",
   otherNetwork: (network) => `Этот аккаунт в другой сети. Переключи его на «${network}», чтобы продолжить.`,
   step: (n, of) => `Шаг ${n} из ${of}`,
   privy: {
     opening: "Открываем вход…",
     unavailable: "Вход сейчас недоступен. Можно подключить криптоприложение из этого браузера.",
-    loggedIn: "Вход выполнен",
-    logOut: "Выйти",
     failed: "Вход не завершился. Ничего не отправлено.",
     retry: "Попробовать снова",
     close: "Закрыть",

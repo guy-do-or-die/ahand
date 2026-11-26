@@ -56,7 +56,7 @@ const en = {
   "landing.pass.say": "Pass it on, maybe keep a share",
   "landing.pass.more": "Send the link to someone who might know. No account needed.",
   "landing.help.say": "Help, and wait for thanks",
-  "landing.help.more": "Only the asker reads your answer. Answering costs you nothing.",
+  "landing.help.more": "Only the asker reads your answer. You say where the thanks go.",
   "landing.thank.say": "Thank, and everyone is paid",
   "landing.thank.more": "Your thanks pays everyone on the way at once. Without it the reward comes back.",
   "landing.lens.back": "Core's own words",

@@ -68,11 +68,6 @@
   line-height: 1.04;
   letter-spacing: -0.02em;
 }
-.ah-print-tag__free {
-  margin: 0;
-  font-size: 8pt;
-  line-height: 1.3;
-}
 .ah-print-tag__mark,
 .ah-print-receipt__head {
   font-family: var(--font-meta);

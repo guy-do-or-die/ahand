@@ -32,6 +32,17 @@ function ends(result: SendResult): boolean {
   return result.ok || result.reason !== "stopped";
 }
 
+/**
+ * Whether a send pressed in this visit is under way: asked for, on its way or watched, and not yet
+ * ended. A send found from before a reload is only followed, and one whose answer was lost is
+ * being looked for: neither is this, so a screen covers the page for the first and says the other
+ * two in words.
+ */
+export function pressedNow(kept: KeptSend): boolean {
+  const phase = kept.tx.state.phase;
+  return !kept.resumed && !kept.unknown && phase !== "idle" && phase !== "done" && phase !== "failed";
+}
+
 export function useKeptSend(id: string | undefined, probes: Partial<Record<SendAction, Probe>>, onResumed?: (result: SendResult) => void): KeptSend {
   const tx = useSend();
   const [holding, setHolding] = useState(id !== undefined);

@@ -151,7 +151,7 @@ test("the Deal card shows each state in words, and a hand with no reward never s
   // The hand is open, not the reward.
   await expect(bareRu.locator('[data-role="asker"]')).toContainText("рука открыта до 20 дек, через 1 месяц");
   await expect(bareRu.locator('[data-role="you"]')).toContainText("Без награды: только спасибо");
-  await expect(bareRu).toContainText("бесплатно. Доли здесь нет");
+  await expect(bareRu).toContainText("доли здесь нет");
   await expect(bareRu).toContainText("рука закроется");
   await expect(bareRu).not.toContainText("$0");
   const openRu = panel(page, "light").locator('[data-case="open"] .ah-deal');

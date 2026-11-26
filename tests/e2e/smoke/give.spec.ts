@@ -435,7 +435,7 @@ test("the answer in sections: one level-one heading bound to its field, the mone
   await page.getByRole("radio", { name: "Someone else" }).click();
   await page.getByLabel("The address", { exact: true }).fill(PASTED);
   await expect(land).toContainText(`${PASTED.slice(0, 6)}…${PASTED.slice(-4)}`);
-  await expect(page.locator("#give-swipe-note")).toHaveText("Answering costs nothing.");
+  await expect(page.locator("#give-swipe-note")).toHaveCount(0);
 
   // Pressing an item moves there and gives it the focus, and writes nothing to the address.
   await land.click();

@@ -10,6 +10,7 @@ import { navigate, usePlace } from "../../router";
 import { all } from "../../store/db";
 import { TID } from "../../testids";
 import {
+  Carried,
   AddressInput,
   ChipRow,
   CopyRow,
@@ -31,7 +32,7 @@ import {
   type AddressReading,
   type Lang,
 } from "../../ui";
-import { ConnectButton, ConnectSheet, useKeptSend, useWallet, withdrawnProbe, type KeptSend, type SendResult } from "../../wallet";
+import { ConnectButton, ConnectSheet, pressedNow, useKeptSend, useWallet, withdrawnProbe, type KeptSend, type SendResult } from "../../wallet";
 import {
   addressFromSearch,
   failureOf,
@@ -382,10 +383,15 @@ function TokenRow({
   return (
     <Row token={token} amount={amount} payee={payee} {...(atBlock !== undefined ? { atBlock } : {})}>
       <InFlight kept={kept} />
-      {reached ? (
-        <div data-testid={TID.waiting.txRail} data-value={reached} data-phase={kept.tx.state.phase}>
-          <TxRail reached={reached} local={!config.chain.hasL1} offline={(offline || stale) && kept.tx.state.phase === "watching"} />
-        </div>
+      {/* Over the page while a send pressed here is carried out, in the row once it has ended. */}
+      {reached || pressedNow(kept) ? (
+        <Carried busy={pressedNow(kept)} label={t("waiting.working")} testId={TID.waiting.busy}>
+          {reached ? (
+            <div data-testid={TID.waiting.txRail} data-value={reached} data-phase={kept.tx.state.phase}>
+              <TxRail reached={reached} local={!config.chain.hasL1} offline={(offline || stale) && kept.tx.state.phase === "watching"} />
+            </div>
+          ) : null}
+        </Carried>
       ) : null}
       {resumedFailure ? <FailureBand failure={resumedFailure} /> : null}
       {/* A visitor's Deliver is on the row too: its press opens "Connect a wallet" first. */}

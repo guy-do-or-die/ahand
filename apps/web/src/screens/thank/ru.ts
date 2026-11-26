@@ -68,6 +68,7 @@ const ru: Record<keyof typeof en, string> = {
   "thank.step": "Шаг {step} из {of}",
   "thank.step.setup": "Настраиваем аккаунт помощника",
   "thank.step.thanks": "Отправляем спасибо",
+  "thank.working": "Благодарим помощника",
 
   "thank.done": "Спасибо сказано. Все выплаты — прямо из сети.",
   "thank.done.before": "За эту руку уже поблагодарили — за этот ответ. Все выплаты — прямо из сети.",

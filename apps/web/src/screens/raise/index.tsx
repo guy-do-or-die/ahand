@@ -11,7 +11,7 @@ import { t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
-import { Busy, ChipRow, CostLine, DealCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe } from "../../ui";
+import { Busy, ChipRow, CostLine, StepList, DealCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe } from "../../ui";
 import { DayPick } from "../../ui/DayPick";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, connectedWallet, useSend, useTypedSigner, useWallet } from "../../wallet";
@@ -901,22 +901,7 @@ function Steps({ phase, needsConnect, amount }: { phase: Extract<Phase, { kind: 
     { key: "raise", label: <Proof calm={t("raise.steps.up")}>{t(phase.of > 1 ? "raise.steps.raise2" : "raise.steps.raise")}</Proof> },
   ];
   const index = items.findIndex((item) => item.key === phase.step);
-  return (
-    <ol className="m-0 flex list-none flex-col gap-2 p-0" aria-label={t("raise.steps.label")} data-testid={TID.raise.steps} data-step={phase.step}>
-      {items.map((item, i) => (
-        <li key={item.key} className="flex items-center gap-3" aria-current={i === index ? "step" : undefined} data-state={i < index ? "done" : i === index ? "now" : "next"}>
-          <span
-            aria-hidden="true"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-[family-name:var(--font-meta)] text-[length:var(--fs-mono-xs)]"
-            style={{ background: i < index ? "var(--ink)" : i === index ? "var(--amber)" : "var(--sunken)", color: i < index ? "var(--paper)" : i === index ? "var(--on-amber)" : "var(--ink-quiet)" }}
-          >
-            {i < index ? "✓" : i + 1}
-          </span>
-          <span className={i === index ? "font-bold" : "ah-label"}>{item.label}</span>
-        </li>
-      ))}
-    </ol>
-  );
+  return <StepList items={items} at={index} label={t("raise.steps.label")} data-testid={TID.raise.steps} data-step={phase.step} />;
 }
 
 function Connect({ ask, onDone }: { ask: { answer: (address: Address | undefined) => void }; onDone: () => void }) {

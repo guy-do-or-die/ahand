@@ -93,7 +93,7 @@ const en = {
   "raise.pending.aside": "You can raise another hand meanwhile. This screen looks for the one on its way each time it opens.",
 
   // 9. Share
-  "raise.share.line": "Send it to people who might know someone. Passing it on is free for them.",
+  "raise.share.line": "Send it to people who might know someone.",
   "raise.share.qrNote": "The code carries the whole link inside, as digits: it shows nothing before the #.",
   "raise.share.print": "Print a card",
   "raise.share.reminder": "Add a reminder",

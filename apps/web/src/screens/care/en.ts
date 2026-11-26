@@ -21,6 +21,9 @@ const en = {
   "care.fund.swipe": "Add {amount}",
   "care.fund.swipeEmpty": "Add to the reward",
   "care.fund.done": "Added. The reward is now {amount}.",
+  "care.fund.working": "Adding to the reward",
+  "care.fund.step.aside": "Put {amount} aside",
+  "care.fund.step.add": "Add it to the reward",
 
   "care.extend.title": "Keep it open longer",
   "care.extend.chips": "How much longer",
@@ -35,6 +38,7 @@ const en = {
   "care.extend.swipe": "Keep it open until {date}",
   "care.extend.swipeEmpty": "Keep it open longer",
   "care.extend.done": "Done. Open until {date}.",
+  "care.extend.working": "Keeping it open longer",
   "care.extend.how": "How this date is worked out",
   "care.extend.lens.now": "now = block {block} · {timestamp} · MAX_EXPIRY_PERIOD {cap} s",
   "care.extend.lens.formula": "extend(handId, min({from} + {days} d, now + cap − 600)) = {target}",

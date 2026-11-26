@@ -92,7 +92,7 @@ const EN = {
     atLeast: (amount: string) => `at least ${amount}`,
     ifPass: "If you pass it on",
     keepShare: "keep a share you choose",
-    passFree: "it's free. There is no share to keep",
+    noShare: "there is no share to keep",
     ifNobody: (date: string) => `If nobody is thanked by ${date}`,
     /** In the card's calm form the date stands once, at the asker; this row points back at it. */
     ifNobodyThen: "If nobody is thanked by then",
@@ -207,6 +207,8 @@ const EN = {
     alt: "A code that carries this link",
     tooDense: "Too long for a code. Send it as text.",
   },
+  /** The page covered while an action is carried out (ui/Busy.tsx): what it says when that takes long. */
+  busy: { long: "This is taking longer than usual.", uncover: "Show the page" },
   /** A ready link (ui/LinkOut.tsx): the row that shows its code, the sheet's name, and the list's name. */
   link: { showQr: "Show as a code to scan", qrTitle: "Scan to open the link", more: "Other ways" },
   error: { label: "What happened" },
@@ -285,7 +287,7 @@ const RU: Words = {
     atLeast: (amount: string) => `минимум ${amount}`,
     ifPass: "Передашь дальше",
     keepShare: "оставь себе долю, сколько решишь",
-    passFree: "бесплатно. Доли здесь нет",
+    noShare: "доли здесь нет",
     ifNobody: (date: string) => `Никого не поблагодарят до ${date}`,
     ifNobodyThen: "Если до тех пор никого не поблагодарят",
     inTime: (span: string) => `через ${span}`,
@@ -387,6 +389,7 @@ const RU: Words = {
     alt: "Код, в котором лежит эта ссылка",
     tooDense: "Слишком длинно для кода. Отправь текстом.",
   },
+  busy: { long: "Это идёт дольше обычного.", uncover: "Показать страницу" },
   link: { showQr: "Показать кодом для камеры", qrTitle: "Наведи камеру, чтобы открыть ссылку", more: "Другие способы" },
   error: { label: "Что случилось" },
 };

@@ -29,6 +29,7 @@ const en = {
   "waiting.takeOut.toLabel": "Paste the address it should land at",
   "waiting.takeOut.only": "Only this address can send its money somewhere else.",
   "waiting.deliver": "Deliver",
+  "waiting.working": "Sending the money",
   "waiting.deliver.note": "Whoever presses, it lands only at this address.",
   // Nobody connected: Deliver is still on the row, and its press opens "Connect a wallet"
   "waiting.deliver.visitor": "Anyone can deliver it. You'll be asked to Connect a wallet first. Whoever presses, the money lands only at this address.",

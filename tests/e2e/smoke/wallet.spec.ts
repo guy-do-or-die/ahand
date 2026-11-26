@@ -112,7 +112,7 @@ test("once connected, the screen offers no way in and says nothing of the accoun
   await expect(page.getByTestId("shell-person-open")).toHaveAttribute("data-value", first);
   // No screen says who is in a second time, nor offers a second way in or out.
   await expect(connect).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Disconnect" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Log out" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Connect a wallet" })).toHaveCount(0);
   // The person's own account stands in their sheet, with the way out. Another account is out, then in.
   await page.getByTestId("shell-person-open").click();

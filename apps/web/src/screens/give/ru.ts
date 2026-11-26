@@ -46,7 +46,6 @@ const ru: Record<keyof typeof en, string> = {
   "give.swipe": "Отправить ответ",
   "give.swipe.busy": "Проверяем…",
   "give.working": "Отправляем твой ответ",
-  "give.swipe.note": "Ответ ничего не стоит.",
 
   "give.check.confirm": "Подтверждаем твой ответ",
   "give.check.here": "Проверяем здесь, в порядке Core",

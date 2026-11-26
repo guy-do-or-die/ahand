@@ -23,6 +23,9 @@ const ru: Record<keyof typeof en, string> = {
   "care.fund.swipe": "Добавить {amount}",
   "care.fund.swipeEmpty": "Добавить к награде",
   "care.fund.done": "Добавлено. Теперь награда {amount}.",
+  "care.fund.working": "Добавляем к награде",
+  "care.fund.step.aside": "Отложить {amount}",
+  "care.fund.step.add": "Добавить к награде",
 
   "care.extend.title": "Продлить",
   "care.extend.chips": "На сколько продлить",
@@ -37,6 +40,7 @@ const ru: Record<keyof typeof en, string> = {
   "care.extend.swipe": "Оставить открытой до {date}",
   "care.extend.swipeEmpty": "Продлить",
   "care.extend.done": "Готово. Открыта до {date}.",
+  "care.extend.working": "Продлеваем",
   "care.extend.how": "Как считается эта дата",
   "care.extend.lens.now": "now = блок {block} · {timestamp} · MAX_EXPIRY_PERIOD {cap} s",
   "care.extend.lens.formula": "extend(handId, min({from} + {days} d, now + cap − 600)) = {target}",

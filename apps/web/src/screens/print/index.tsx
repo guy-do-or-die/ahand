@@ -166,7 +166,6 @@ function Sheets({ ready }: { ready: Extract<Prepared, { status: "ready" }> }) {
             <Code code={code} format="tag" />
             <div className="ah-print-tag__words">
               <p className="ah-print-tag__found">{t("print.tag.found")}</p>
-              <p className="ah-print-tag__free">{t("print.tag.free")}</p>
               <span className="ah-print-tag__mark">aHand · HAND {opened.hand.handId.toString()}</span>
             </div>
           </div>

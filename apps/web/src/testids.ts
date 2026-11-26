@@ -177,6 +177,7 @@ export const TID = {
     reminder: "care-reminder",
     error: "care-error",
     txRail: "care-tx-rail",
+    busy: "care-busy", // the layer over the page while a send pressed here is carried out
     fundDone: "care-tx-rail-fund-done",
     extendDone: "care-tx-rail-extend-done",
     words: "care-words", // data-value: device | unknown | mismatch
@@ -204,6 +205,7 @@ export const TID = {
     swipe: "thank-swipe",
     cost: "thank-cost",
     txRail: "thank-tx-rail",
+    busy: "thank-busy", // the layer over the page while the thanks is carried out
     done: "thank-done",
     receipt: "thank-receipt",
     proof: "thank-proof",
@@ -260,6 +262,7 @@ export const TID = {
     giveRefused: "hand-give-refused",
     sendBackInFlight: "hand-send-back-in-flight",
     sendBackRail: "hand-send-back-rail",
+    sendBackBusy: "hand-send-back-busy", // the layer over the page while the reward goes back
   },
 
   /** Pass on `/pass`. */
@@ -319,6 +322,7 @@ export const TID = {
     withdrawn: "waiting-withdrawn",
     error: "waiting-error",
     txRail: "waiting-tx-rail",
+    busy: "waiting-busy", // the layer over the page while the money is sent
     events: "waiting-events",
     inFlight: "waiting-in-flight",
     unknown: "waiting-unknown",

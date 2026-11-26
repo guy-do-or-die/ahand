@@ -1,0 +1,34 @@
+import type { ReactNode } from "react";
+
+/** One thing an action does on its way, in the person's own words. */
+export interface StepItem {
+  key: string;
+  label: ReactNode;
+}
+
+/**
+ * What an action does, item by item, while it is carried out: the ones done are ticked, the one
+ * being done now is marked and bold, the ones to come are quiet. A screen whose action takes more
+ * than one thing shows this list in the layer over the page (ui/Busy.tsx) instead of a count
+ * ("2 of 2"), so the person reads what is happening and not how many times to wait.
+ *
+ * `at` is the index of the item being done now; the number of items says all are done.
+ */
+export function StepList({ items, at, label, ...rest }: { items: readonly StepItem[]; at: number; label?: string } & { [attribute: `data-${string}`]: string | number | undefined }) {
+  return (
+    <ol className="m-0 flex list-none flex-col gap-2 p-0" aria-label={label} {...rest}>
+      {items.map((item, i) => (
+        <li key={item.key} className="flex items-center gap-3" aria-current={i === at ? "step" : undefined} data-state={i < at ? "done" : i === at ? "now" : "next"}>
+          <span
+            aria-hidden="true"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-[family-name:var(--font-meta)] text-[length:var(--fs-mono-xs)]"
+            style={{ background: i < at ? "var(--ink)" : i === at ? "var(--amber)" : "var(--sunken)", color: i < at ? "var(--paper)" : i === at ? "var(--on-amber)" : "var(--ink-quiet)" }}
+          >
+            {i < at ? "✓" : i + 1}
+          </span>
+          <span className={i === at ? "font-bold" : "ah-label"}>{item.label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
