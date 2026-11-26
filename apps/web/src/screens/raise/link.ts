@@ -221,8 +221,16 @@ export async function writeLinks(input: WriteInput): Promise<Written> {
   const description = readDescription(opened);
   if (hand.dataHash !== zeroHash && description.status !== "attached") throw new Error("the link does not carry its words");
 
+  const code = await codeOf(opened, { domain: chain, hand, seed, site, options });
+  return { address, shape: described.shape, qr: code.qr, linkBytes: link.length, qrBytes: code.bytes, description };
+}
+
+/**
+ * What a QR code carries for a first link that has been opened: the bare form, everything inside,
+ * the link as digits. One writing of it, for the link just raised and for one shown again.
+ */
+export async function codeOf(opened: Parameters<typeof carryFor>[0], input: { domain: ReturnType<typeof domain>; hand: Hand; seed: Hex; site: string; options: LinkOptions }): Promise<{ qr: string; bytes: number }> {
   const carry = carryFor(opened, "bare");
-  const bare = await encodeLive({ domain: chain, hand, signedShakes: [], seed, attachments: carry.linkPart }, options);
-  const qr = toAddress({ site, link: bare, shape: "bare", form: "digits" }, options);
-  return { address, shape: described.shape, qr, linkBytes: link.length, qrBytes: bare.length, description };
+  const bare = await encodeLive({ domain: input.domain, hand: input.hand, signedShakes: [], seed: input.seed, attachments: carry.linkPart }, input.options);
+  return { qr: toAddress({ site: input.site, link: bare, shape: "bare", form: "digits" }, input.options), bytes: bare.length };
 }

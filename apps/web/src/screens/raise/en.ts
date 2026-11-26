@@ -93,14 +93,11 @@ const en = {
 
   // 9. Share
   "raise.share.line": "Send it to people who might know someone. Passing it on is free for them.",
-  "raise.share.qr": "Show QR",
-  "raise.share.hideQr": "Hide QR",
   "raise.share.qrNote": "The code carries the whole link inside, as digits: it shows nothing before the #.",
   "raise.share.print": "Print a card",
   "raise.share.reminder": "Add a reminder",
   "raise.share.checked": "This link opens hand {id} with your words.",
   "raise.share.tabOnly": "Answers come to “My hands”. This link can be shown there again.",
-  "raise.share.more": "Other ways",
   "raise.share.again": "Raise another hand",
   "raise.share.evidence": "What the contract recorded",
   "raise.share.lens.raised": "Raised · hand {id} · block {block} · tx {tx}",

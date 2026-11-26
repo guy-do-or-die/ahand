@@ -6,7 +6,7 @@ import { stampSeed } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { t } from "../../i18n";
 import { TID } from "../../testids";
-import { CopyRow, Disclose, ErrorBand, GestureEmoji, Mark, Proof, Qr, QuietButton, Row, Rows, shortAddress, TxRail, type TxReached } from "../../ui";
+import { Disclose, ErrorBand, GestureEmoji, LinkOut, Mark, Proof, QuietButton, Row, shortAddress, TxRail, type TxReached } from "../../ui";
 import { saved, type Up } from "./flow";
 import { OnExplorer } from "../../shell/OnExplorer";
 
@@ -21,7 +21,8 @@ import { OnExplorer } from "../../shell/OnExplorer";
 
 export interface ShareProps {
   up: Up;
-  reached: TxReached;
+  /** How far the raise has got; left out for a hand shown again long after, when nothing is followed. */
+  reached?: TxReached;
   local: boolean;
   chainId: number;
   txHash?: string;
@@ -37,7 +38,6 @@ export interface ShareProps {
 export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow, showing, onAgain, message }: ShareProps) {
   const { raised, written, locked } = up;
   const handId = raised.hand.handId.toString();
-  const [qr, setQr] = useState(false);
   const [ticked, setTicked] = useState(false);
   const [gone, setGone] = useState(false);
   const [dropFailed, setDropFailed] = useState(false);
@@ -87,9 +87,11 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
           <GestureEmoji kind="raise" className="mr-2" />
           {t("raise.up")}
         </h1>
-        <div data-testid={TID.raise.txRail} data-value={reached}>
-          <TxRail reached={reached} local={local} />
-        </div>
+        {reached ? (
+          <div data-testid={TID.raise.txRail} data-value={reached}>
+            <TxRail reached={reached} local={local} />
+          </div>
+        ) : null}
       </div>
 
       {locked && written ? (
@@ -102,24 +104,11 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
         <div className="flex flex-col gap-5">
           {/* What was made, as whoever gets it will see it, then the one thing to do with it. */}
           {message}
-          <div className="flex flex-col gap-3">
-            <p className="ah-label m-0">{t("raise.share.line")}</p>
-            <div data-testid={TID.raise.copy}>
-              <CopyRow value={written.address} shareText={`${t("raise.share.line")}\n${written.address}`} />
-            </div>
-          </div>
-          {/* The other ways to hand it on, and what else can be done now, as a short list. */}
-          <Rows label={t("raise.share.more")}>
-            <Row label={qr ? t("raise.share.hideQr") : t("raise.share.qr")} testId={TID.raise.qr} expanded={qr} onPress={() => setQr(!qr)} />
-            {qr ? (
-              <div className="flex flex-col gap-2 pb-3" data-testid={`${TID.raise.qr}-code`}>
-                <Qr value={written.qr} />
-                <p className="ah-label m-0">{t("raise.share.qrNote")}</p>
-              </div>
-            ) : null}
+          {/* The link and the ways to hand it on: the one block every screen with a ready link uses. */}
+          <LinkOut address={written.address} qr={written.qr} line={t("raise.share.line")} shareText={`${t("raise.share.line")}\n${written.address}`} qrNote={<Proof>{t("raise.share.qrNote")}</Proof>} copyTestId={TID.raise.copy} qrTestId={TID.raise.qr}>
             <Row label={t("raise.share.print")} testId={TID.raise.print} disabled={mustSave} onPress={() => go("/print")} />
             <Row label={t("raise.share.reminder")} testId={TID.raise.reminder} disabled={mustSave} onPress={() => go(`/care/${chainId}/${handId}`)} />
-          </Rows>
+          </LinkOut>
           <Proof>
             <p className="ah-label m-0 flex flex-wrap items-center gap-2">
               <span>{t("raise.share.checked", { id: handId })}</span>

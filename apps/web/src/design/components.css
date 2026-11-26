@@ -1854,6 +1854,20 @@ dialog.ah-sheet::backdrop {
   fill: var(--ah-raw-ink);
 }
 
+/* A code in its sheet (ui/LinkOut.tsx): in the middle, at a size a camera reads, never wider than the sheet. */
+.ah-qr-sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0 8px;
+  text-align: center;
+}
+.ah-qr-sheet .ah-qr {
+  align-items: center;
+  width: min(100%, 340px);
+}
+
 /* ── Cost line ── */
 .ah-cost {
   display: flex;

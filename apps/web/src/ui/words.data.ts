@@ -207,6 +207,8 @@ const EN = {
     alt: "A code that carries this link",
     tooDense: "Too long for a code. Send it as text.",
   },
+  /** A ready link (ui/LinkOut.tsx): the row that shows its code, the sheet's name, and the list's name. */
+  link: { showQr: "Show as a code to scan", qrTitle: "Scan to open the link", more: "Other ways" },
   error: { label: "What happened" },
 };
 
@@ -385,6 +387,7 @@ const RU: Words = {
     alt: "Код, в котором лежит эта ссылка",
     tooDense: "Слишком длинно для кода. Отправь текстом.",
   },
+  link: { showQr: "Показать кодом для камеры", qrTitle: "Наведи камеру, чтобы открыть ссылку", more: "Другие способы" },
   error: { label: "Что случилось" },
 };
 

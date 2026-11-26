@@ -10,20 +10,21 @@ import { handKey, type HandRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { proofPathOf } from "../hand/held";
-import { CopyRow, DealCard, dealDescriptionOf, Mark, Proof, Row, Rows, shortAddress, useLens, type DealDescription } from "../../ui";
+import { DealCard, dealDescriptionOf, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type DealDescription } from "../../ui";
 import { ConnectButton, useWallet } from "../../wallet";
 import { AnswerCard } from "./Answer";
 import { useAnswers, useInboxSight, useMyHand, useSecrets } from "./hooks";
 import { readOf } from "./inbox";
 import { answersLines, daysLeft, formatCode, secondsLeft, wantsCare } from "./logic";
 import { GET_HAND, OPTIONS, SITE, coreOn, decimalsOf, domainOn } from "./place";
+import { codeOf } from "../raise/link";
 import { describeKept, rebuildBare, rebuildWithWords, seedFitsRoot } from "./rebuild";
 import { hasBook, type HandSecrets } from "./session";
 import { Line, Section, Title, UnlockBar } from "./parts";
 
 type Shown =
   | { status: "idle" | "building" }
-  | { status: "ok"; address: string; words: "attached" | "mismatch" | "none" }
+  | { status: "ok"; address: string; qr?: string; words: "attached" | "mismatch" | "none" }
   | { status: "no"; id: string };
 
 /** /my/<chain>/<hand>: one Hand of this device, its link again, and its answers. */
@@ -235,7 +236,9 @@ function ShowLink({
       if (opened.hand.handId !== handId) throw new Error("the rebuilt link names another hand");
       const status = readDescription(opened).status;
       onShown(rebuilt.address);
-      setShown({ status: "ok", address: rebuilt.address, words: status === "attached" ? "attached" : rebuilt.words === "attached" ? "mismatch" : rebuilt.words });
+      // What a code carries, written the way the raise wrote it (raise/link.ts); a link is shown without one if that fails.
+      const code = await codeOf(opened, { domain, hand, seed: secrets.seed, site: SITE, options: OPTIONS }).catch(() => undefined);
+      setShown({ status: "ok", address: rebuilt.address, ...(code ? { qr: code.qr } : {}), words: status === "attached" ? "attached" : rebuilt.words === "attached" ? "mismatch" : rebuilt.words });
     } catch {
       setShown({ status: "no", id: "common.time.offline" });
     }
@@ -257,8 +260,8 @@ function ShowLink({
       ) : null}
       {shown.status === "ok" ? (
         <div className="flex flex-col gap-2" data-testid={TID.my.linkRow} data-value={shown.address} data-words={shown.words}>
-          <Line>{shown.words === "attached" ? t("my.link.here") : t("my.link.bare")}</Line>
-          <CopyRow value={shown.address} />
+          {/* The same block as on the screen a Hand goes up on: one drawing of a ready link. */}
+          <LinkOut address={shown.address} {...(shown.qr ? { qr: shown.qr } : {})} line={shown.words === "attached" ? t("my.link.here") : t("my.link.bare")} copyTestId={TID.my.linkCopy} qrTestId={TID.my.linkQr} />
           <Proof>
             <div className="flex flex-wrap items-center gap-2">
               <Mark kind="checked" />
@@ -266,7 +269,6 @@ function ShowLink({
             </div>
           </Proof>
           {shown.words === "mismatch" ? <Line dim>{t("my.hand.wordsMismatch")}</Line> : null}
-          <Line dim>{t("common.tabOnly")}</Line>
         </div>
       ) : null}
     </div>

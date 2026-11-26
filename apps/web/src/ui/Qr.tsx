@@ -2,6 +2,7 @@ import { useMemo } from "react";
 
 import { clsx } from "../lib/clsx";
 import { QR_MAX_VERSION, QR_MIN_PIXELS_PER_MODULE, qrOf } from "./qr-code";
+import { useLens } from "./ambient";
 import { useWords } from "./words";
 
 export interface QrProps {
@@ -22,6 +23,7 @@ export interface QrProps {
  */
 export function Qr({ value, maxVersion = QR_MAX_VERSION, label, className }: QrProps) {
   const words = useWords().qr;
+  const lens = useLens();
   const code = useMemo(() => qrOf(value, maxVersion), [value, maxVersion]);
 
   if (code.dense) {
@@ -41,9 +43,12 @@ export function Qr({ value, maxVersion = QR_MAX_VERSION, label, className }: QrP
           <path d={code.path} />
         </svg>
       </div>
-      <span className="ah-meta">
-        QR v{code.version} · {code.modules}×{code.modules} · L
-      </span>
+      {/* Which code it is (its version and size) is a matter of numbers: the lens's. */}
+      {lens ? (
+        <span className="ah-meta">
+          QR v{code.version} · {code.modules}×{code.modules} · L
+        </span>
+      ) : null}
     </div>
   );
 }

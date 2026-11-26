@@ -8,7 +8,7 @@ import { useHoldsLink } from "../../link-carry";
 import { navigate } from "../../router";
 import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { CopyRow, DealCard, ErrorBand, Mark, PayeePicker, Proof, Qr, QuietButton, Row, Rows, SwipeButton, money, payeeSummary, percent, railHandsOf, shortAddress, useWords, type Picked } from "../../ui";
+import { DealCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, Row, SwipeButton, money, payeeSummary, percent, railHandsOf, shortAddress, useWords, type Picked } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
 import { failureOf, keepMax, makePass, pathOf, shareOf, KEEP_STEP, type Failure, type Held, type Made } from "../hand/held";
@@ -314,7 +314,6 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
  */
 function MadeView({ made, decimals, reward }: { made: Made; decimals: number; reward: bigint }) {
   const lang = useLang();
-  const [qr, setQr] = useState(false);
   const { readBack } = made;
   const sharePct = `${percent(readBack.keptBps, lang)}${reward > 0n ? ` (${money(shareOf(reward, readBack.keptBps), decimals, lang)})` : ""}`;
   const see = () => {
@@ -351,22 +350,10 @@ function MadeView({ made, decimals, reward }: { made: Made; decimals: number; re
           />
         </span>
       </div>
-      {/* The one thing to do with the link, then the other ways as a short list. */}
-      <div className="flex flex-col gap-3">
-        <p className="ah-label m-0">{t("pass.sendIt")}</p>
-        <div data-testid={TID.pass.copy}>
-          <CopyRow value={made.address} />
-        </div>
-      </div>
-      <Rows label={t("pass.more")}>
-        <Row label={t("common.word.showQr")} testId={TID.pass.qr} expanded={qr} onPress={() => setQr(!qr)} />
-        {qr ? (
-          <div className="pb-3">
-            <Qr value={made.qr} />
-          </div>
-        ) : null}
+      {/* The link and the ways to hand it on: the one block every screen with a ready link uses. */}
+      <LinkOut address={made.address} qr={made.qr} line={t("pass.sendIt")} copyTestId={TID.pass.copy} qrTestId={TID.pass.qr}>
         <Row label={t("pass.toHand")} onPress={see} />
-      </Rows>
+      </LinkOut>
       <p className="ah-label m-0">{t("pass.oldLink")}</p>
       <p className="ah-label ah-label--dim m-0">{t("common.tabOnly")}</p>
     </div>

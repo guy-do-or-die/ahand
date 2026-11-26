@@ -22,7 +22,6 @@ const en = {
   "pass.readBack.named": "This link names {payee} on its route and keeps no share: everything travels on.",
   "pass.readBack.named.calm": "You are named on this link's route. It keeps no share: everything travels on.",
   "pass.sendIt": "Send it to people who might know someone. Passing it on is free for them.",
-  "pass.more": "Other ways",
   "pass.oldLink": "Whoever sent you the link can pass it to others too. That's normal.",
   "pass.toHand": "See what they will see",
   "pass.noLink": "To pass it on, open the link you were sent.",
