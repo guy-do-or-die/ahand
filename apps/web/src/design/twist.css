@@ -299,10 +299,11 @@
 }
 
 /* ── The marker sweep ────────────────────────────────────────────────── */
-/* A marker stroke runs along the foot of the row, left to right, and stays there. It never
-   lies behind the row's words: amber carries ink-on-amber text only, and in the dark theme the
-   row's words are paper-coloured. The finished state is the stroke's own style, so with no
-   animation (less motion) a swept row simply shows it. */
+/* A marker stroke runs along the foot of the row, left to right, as that row's payout is read
+   from the chain, and then goes: once every row is swept a stroke under each of them says
+   nothing more, and a row keeps only its own hairline. It never lies behind the row's words:
+   amber carries ink-on-amber text only, and in the dark theme the row's words are paper-coloured.
+   With less motion nothing sweeps, so nothing is drawn: the amounts and their marks say it all. */
 .ah-sweep {
   position: absolute;
   left: 0;
@@ -319,6 +320,11 @@
 }
 .ah-sweep--sweeping {
   animation: ah-sweep 420ms cubic-bezier(0.5, 0, 0.3, 1) both;
+}
+/* Swept: the stroke lies a moment, then fades out. */
+.ah-sweep--done {
+  opacity: 0;
+  transition: opacity 500ms ease 700ms;
 }
 @keyframes ah-sweep {
   0% {
@@ -344,5 +350,10 @@
   .ah-sweep--sweeping,
   .ah-sweep__bow {
     animation: none;
+  }
+  .ah-sweep--sweeping,
+  .ah-sweep--done {
+    visibility: hidden;
+    transition: none;
   }
 }

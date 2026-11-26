@@ -7,10 +7,10 @@ import { TID } from "../testids";
 /**
  * The marker sweep. When a thank lands, the amber marker of the brand's
  * covers sweeps the receipt row by row, in the order of Core's events, as a stroke along the
- * foot of each row that stays there; the last row it reaches is the helper's, whose chip it stops under
+ * foot of each row that lies a moment and fades; the last row it reaches is the helper's, whose chip it stops under
  * while 🙏 bows. A row is swept only after its own flag says its log was read, and never before
  * the row above it: the animation replays the evidence, it does not run ahead of it. With less
- * motion every row whose turn has come shows its finished state at once.
+ * motion nothing sweeps and no stroke is drawn: a row's state is still told by `data-state`.
  *
  * Amber is only ever a fill here and never lies behind words (in the dark theme they are
  * paper-coloured); no shadow.
