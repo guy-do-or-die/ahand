@@ -34,8 +34,7 @@ export function walletConfigOf(chain: ChainConfig, connectors: CreateConnectorFn
 }
 
 /**
- * `window.ethereum` as a connector. No `shimDisconnect`: nothing is kept on this device, and
- * "Use another account" asks the app itself.
+ * `window.ethereum` as a connector. No `shimDisconnect`: nothing is kept on this device.
  */
 export function browserFallback(): CreateConnectorFn {
   return injected({ shimDisconnect: false });

@@ -107,7 +107,7 @@ function row(page: Page, token: Address) {
  * goes on with that account.
  */
 async function deliverAsVisitor(page: Page, token: Address, which: number): Promise<void> {
-  await expect(page.getByTestId("wallet-connected")).toHaveCount(0);
+  await expect(page.getByTestId("shell-person-open")).toHaveCount(0);
   const deliver = row(page, token).getByTestId("waiting-deliver");
   await expect(deliver).toBeEnabled();
   await deliver.click();
@@ -115,7 +115,7 @@ async function deliverAsVisitor(page: Page, token: Address, which: number): Prom
   await expect(sheet).toBeVisible();
   await sheet.getByTestId(`dev-account-${which}`).click();
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByTestId("wallet-connected")).toHaveAttribute("data-value", account(which).address);
+  await expect(page.getByTestId("shell-person-open")).toHaveAttribute("data-value", account(which).address);
   // The person is put back on the row they pressed in (its button, or its actions while the button is off).
   await expect
     .poll(() => page.evaluate(() => document.activeElement?.closest('[data-testid="waiting-row"]')?.getAttribute("data-value") ?? null))
@@ -163,7 +163,7 @@ test("a pasted address shows what waits for it, read only, with the sentence for
   await expect(page.getByTestId("kit-connect-sheet")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("kit-connect-sheet")).toHaveCount(0);
-  await expect(page.getByTestId("wallet-connected")).toHaveCount(0);
+  await expect(page.getByTestId("shell-person-open")).toHaveCount(0);
   await expect(row(page, token).getByTestId("waiting-deliver")).toBeFocused();
   expect(await pending(chain, stand.core, token, payee)).toBe(onChain);
   // The money-is-safe sentence and a link that opens this page for the payee.
@@ -243,7 +243,7 @@ test("after the unblock command, account 5 presses Deliver, the reloaded tab hol
     await deliver.click();
     await expect(row(page, token).getByTestId("waiting-tx-rail")).toBeVisible();
     await page.reload();
-    await expect(page.getByTestId("wallet-connected")).toHaveCount(0);
+    await expect(page.getByTestId("shell-person-open")).toHaveCount(0);
     await expect(row(page, token).getByTestId("waiting-in-flight")).toContainText("Nothing is sent a second time.");
     await expect(row(page, token).getByTestId("waiting-deliver")).toHaveAttribute("data-held", "true");
     await expect(row(page, token).getByTestId("waiting-deliver")).toBeDisabled();
@@ -288,7 +288,7 @@ test("the payee connected takes it out to another address; the money lands there
 
   await page.goto("/waiting");
   await pickDevAccount(page, 2);
-  await expect(page.getByTestId("wallet-connected")).toHaveAttribute("data-value", payee);
+  await expect(page.getByTestId("shell-person-open")).toHaveAttribute("data-value", payee);
   await expect(row(page, token)).toHaveAttribute("data-amount", amount.toString());
   await expect(page.getByTestId("waiting-deliver")).toHaveCount(0);
 

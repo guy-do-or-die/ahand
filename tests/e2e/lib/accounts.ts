@@ -41,11 +41,34 @@ export function devAccountTestId(which: number | typeof NOT_SET_UP): string {
 }
 
 /**
- * Connects the dev wallet (local builds only) as account `which`: opens "Connect a wallet" if the
- * sheet is closed, then presses the account's entry. The ids are those of `apps/web/src/testids.ts`.
+ * Connects the dev wallet (local builds only) as account `which`, the way a person would. The
+ * sheet already open: its entry is pressed. Else the way in is opened: the screen's own "Connect a
+ * wallet" where it has one, the header's "Log in" where it has none. The header brings the
+ * person's sheet up once someone is in, and this closes it again. With an account already in, no
+ * screen offers a way in, so the header's sheet logs out first. The ids are those of
+ * `apps/web/src/testids.ts`.
  */
 export async function pickDevAccount(page: Page, which: number | typeof NOT_SET_UP): Promise<void> {
   const entry = page.getByTestId(devAccountTestId(which));
-  if (!(await entry.isVisible())) await page.getByTestId("connect-wallet").click();
+  if (await entry.isVisible()) return entry.click();
+  const person = page.getByTestId("shell-person-open");
+  if (await person.isVisible()) {
+    await person.click();
+    await page.getByTestId("shell-person-log-out").click();
+  }
+  const own = page.getByTestId("connect-wallet").first();
+  const header = page.getByTestId("shell-log-in");
+  await own.or(header).first().waitFor({ timeout: 15_000 });
+  if (await own.isVisible()) {
+    await own.click();
+    await entry.click();
+    return;
+  }
+  await header.click();
   await entry.click();
+  const sheet = page.getByTestId("shell-person");
+  await sheet.waitFor({ timeout: 15_000 });
+  // By its class, not its name: the page may be in either language.
+  await page.locator("dialog[open] .ah-sheet__close").click();
+  await sheet.waitFor({ state: "hidden" });
 }

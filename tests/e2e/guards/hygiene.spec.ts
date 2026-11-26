@@ -134,7 +134,7 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   await asker.page.getByTestId("thank-input").fill(given);
   await asker.page.getByTestId("thank-open").click();
   await expect(asker.page.getByTestId("thank-predicted")).toBeVisible({ timeout: 30_000 });
-  if (!(await asker.page.getByTestId("wallet-connected").isVisible())) await pickDevAccount(asker.page, 1);
+  if (!(await asker.page.getByTestId("shell-person-open").isVisible())) await pickDevAccount(asker.page, 1);
   await expect(asker.page.getByTestId("thank-swipe")).toBeEnabled({ timeout: 20_000 });
   await asker.page.getByTestId("thank-swipe").click();
   await expect(asker.page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });

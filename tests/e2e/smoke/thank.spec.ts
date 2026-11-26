@@ -69,7 +69,7 @@ async function paste(page: Page, address: string): Promise<void> {
 async function readyToThank(page: Page): Promise<void> {
   await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });
   await pickDevAccount(page, 1);
-  await expect(page.getByTestId("wallet-connected")).toHaveAttribute("data-value", account(1).address);
+  await expect(page.getByTestId("shell-person-open")).toHaveAttribute("data-value", account(1).address);
   await expect(page.getByTestId("thank-cost")).toContainText(/costs about/, { timeout: 20_000 });
   await expect(page.getByTestId("thank-swipe")).toBeEnabled();
 }
@@ -322,7 +322,7 @@ test("the re-signed pair: the second shows the dropped holder and its share, and
   await expect(page.getByTestId("thank-first-seen")).toContainText("First seen on this device");
 
   await pickDevAccount(page, 1);
-  await expect(page.getByTestId("wallet-connected")).toHaveAttribute("data-value", account(1).address);
+  await expect(page.getByTestId("shell-person-open")).toHaveAttribute("data-value", account(1).address);
   await expect(page.getByTestId("thank-swipe")).toBeDisabled();
   await expect(page.getByTestId("thank-anyway")).toBeDisabled();
   await page.getByTestId("thank-dropped-tick").check();
@@ -370,7 +370,7 @@ test("a second account connected, not the raiser: stopped before sending with th
   await paste(page, fresh.given.address);
   await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });
   await pickDevAccount(page, 2);
-  await expect(page.getByTestId("wallet-connected")).toHaveAttribute("data-value", account(2).address);
+  await expect(page.getByTestId("shell-person-open")).toHaveAttribute("data-value", account(2).address);
   const error = page.getByTestId("thank-error");
   await expect(error).toHaveAttribute("data-value", "NotRaiser");
   await expect(error).toContainText("Only the account that raised this hand can do that.");

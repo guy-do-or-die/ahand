@@ -10,7 +10,7 @@ import { clsx } from "../lib/clsx";
 import { PRIVY } from "./config";
 import { privyPhase, watchPrivyPhase } from "./privy";
 import { cameBackFromSocial } from "./privy-mark";
-import { connectWallet, disconnectWallet, foundOptions, logIn, optionAddress, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
+import { connectWallet, foundOptions, logIn, optionAddress, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
 import { useWalletWords } from "./words";
 
 /**
@@ -285,40 +285,23 @@ function DevOption({ option, busy, onPick }: { option: WalletOption; busy: boole
 }
 
 /**
- * The connect control a screen puts where an account is needed.
+ * The way in, on a screen that needs an account and has none: "Log in" (Privy's window, opened
+ * directly) or "Connect a wallet" (the app's own sheet). It opens the way in itself.
  *
- * With Privy: "Log in", which opens Privy's window directly; once in, the person's own short
- * address with "Log out" (Privy's logout). Without: "Connect a wallet", or the connected address
- * with "Disconnect" and "Use another account" (the same sheet, never a second "Connect a wallet"
- * beside a connected one). It opens the way in itself; both states keep the `connect-wallet` id.
+ * With an account connected it draws nothing. Who is in, logging out and changing the account
+ * belong to the header's person sheet (shell/PersonSheet.tsx), which every screen has, so no
+ * screen says them a second time.
  */
 export function ConnectButton({ className, onConnected }: { className?: string; onConnected?: (address: Address) => void }) {
   const words = useWalletWords();
   const wallet = useWallet();
   const [open, setOpen] = useState(false);
-  const connected = wallet.status === "connected" && wallet.address;
+  if (wallet.status === "connected" && wallet.address) return null;
   return (
     <div className={clsx("flex flex-wrap items-center gap-3", className)}>
-      {connected && wallet.address ? (
-        <>
-          <span className="ah-label flex flex-wrap items-baseline gap-2" data-testid={TID.wallet.connected} data-value={wallet.address}>
-            {wallet.privy ? words.privy.loggedIn : words.connected}: <Identity address={wallet.address} own />
-          </span>
-          <QuietButton compact variant="text" onClick={() => void disconnectWallet()}>
-            {wallet.privy ? words.privy.logOut : words.disconnect}
-          </QuietButton>
-          {/* With Privy, another account is "Log out", then "Log in": one window, not a second way in. */}
-          {VIA_PRIVY ? null : (
-            <QuietButton compact variant="text" data-testid={CONNECT_TID} onClick={() => setOpen(true)}>
-              {words.another}
-            </QuietButton>
-          )}
-        </>
-      ) : (
-        <QuietButton compact data-testid={CONNECT_TID} disabled={open && VIA_PRIVY} onClick={() => setOpen(true)} aria-label={VIA_PRIVY ? words.logIn : words.title}>
-          {VIA_PRIVY ? words.logIn : words.title}
-        </QuietButton>
-      )}
+      <QuietButton compact data-testid={CONNECT_TID} disabled={open && VIA_PRIVY} onClick={() => setOpen(true)} aria-label={VIA_PRIVY ? words.logIn : words.title}>
+        {VIA_PRIVY ? words.logIn : words.title}
+      </QuietButton>
       {open ? <ConnectSheet onClose={() => setOpen(false)} {...(onConnected ? { onConnected } : {})} /> : null}
     </div>
   );

@@ -151,8 +151,8 @@ test("raise, open, pass on, help and thank in Russian: the design's sentences, a
   await asker.getByTestId("thank-input").fill(given);
   await asker.getByTestId("thank-open").click();
   await expect(asker.getByTestId("thank-predicted")).toBeVisible({ timeout: 30_000 });
-  if (!(await asker.getByTestId("wallet-connected").isVisible())) await pickDevAccount(asker, 1);
-  await expect(asker.getByTestId("wallet-connected")).toHaveAttribute("data-value", account(1).address);
+  if (!(await asker.getByTestId("shell-person-open").isVisible())) await pickDevAccount(asker, 1);
+  await expect(asker.getByTestId("shell-person-open")).toHaveAttribute("data-value", account(1).address);
   await expect(asker.getByTestId("thank-warning")).toHaveText("Спасибо — и помощник, и все, кто передавал, получат свою долю. Отменить нельзя.");
   await expect(asker.getByTestId("thank-swipe")).toContainText("Сказать спасибо");
   await expect(asker.getByTestId("thank-swipe")).toBeEnabled({ timeout: 20_000 });

@@ -30,7 +30,7 @@ export default defineScenario({
       who: "nina",
       do: "thank",
       hand: "ladder",
-      form: [{ see: "wallet.connected", attr: { "data-value": "@nina" } }, { see: "thank.cost", says: "kit.cost.line" }],
+      form: [{ see: "shell.personOpen", attr: { "data-value": "@nina" } }, { see: "thank.cost", says: "kit.cost.line" }],
       expect: [
         { hand: "ladder", state: "thanked" },
         { tx: { payouts: [{ kind: "paid", payee: "@gina", amount: "50" }] } },

@@ -29,7 +29,7 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]
 async function connect(page: Page, which: number): Promise<void> {
   await page.getByTestId("connect-wallet").first().click();
   await page.getByTestId(`dev-account-${which}`).click();
-  await page.getByTestId("wallet-connected").waitFor();
+  await page.getByTestId("shell-person-open").waitFor();
 }
 
 async function main(argv: string[]): Promise<void> {

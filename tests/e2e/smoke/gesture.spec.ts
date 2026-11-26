@@ -267,7 +267,7 @@ test("thank: the thank button bows, and so does the receipt's hand", async ({ br
   await page.getByTestId("thank-open").click();
   await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });
   await pickDevAccount(page, 1);
-  await expect(page.getByTestId("wallet-connected")).toHaveAttribute("data-value", account(1).address);
+  await expect(page.getByTestId("shell-person-open")).toHaveAttribute("data-value", account(1).address);
   await expect(page.getByTestId("thank-swipe")).toBeEnabled({ timeout: 20_000 });
   await expectMoving(page, page.getByTestId("thank-swipe").locator("[data-gesture]"), "bow", "thank-swipe-bow");
   await page.getByTestId("thank-swipe").click();

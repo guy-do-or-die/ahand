@@ -5,7 +5,7 @@ import { config } from "../../config";
 import { t } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
-import { QuietButton } from "../../ui";
+import { Proof, QuietButton } from "../../ui";
 import { useTypedSigner } from "../../wallet";
 import { unlock, unlockedFor, useSessionVersion } from "./session";
 
@@ -53,8 +53,11 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
   const unlocked = unlockedFor(place.chainId, place.core, account);
   if (unlocked) {
     return (
-      <div className="flex flex-col gap-2" data-testid={TID.my.unlock} data-value="unlocked">
-        <Line>{t("my.unlock.done")}</Line>
+      // Unlocked is how the page simply is: the calm view says nothing of it, the lens says so.
+      <div className="flex flex-col gap-2 empty:hidden" data-testid={TID.my.unlock} data-value="unlocked">
+        <Proof>
+          <Line>{t("my.unlock.done")}</Line>
+        </Proof>
         {unlocked.notKey ? <Line dim>{t("my.unlock.notKey")}</Line> : !unlocked.repeats ? <Line dim>{t("my.unlock.differs")}</Line> : null}
       </div>
     );

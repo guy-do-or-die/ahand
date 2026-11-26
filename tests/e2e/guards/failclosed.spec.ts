@@ -150,7 +150,7 @@ test("8. a re-signed answer that drops a holder: the dropped holder is named and
   await expect(band).toContainText(SENTENCE.resigned);
   await expect(page.getByTestId("thank-dropped")).toHaveCount(resigned.dropped!.length);
   await pickDevAccount(page, 1);
-  await expect(page.getByTestId("wallet-connected")).toHaveAttribute("data-value", run.raiser.address);
+  await expect(page.getByTestId("shell-person-open")).toHaveAttribute("data-value", run.raiser.address);
   await expect(page.getByTestId("thank-swipe")).toBeDisabled();
   await expect(page.getByTestId("thank-anyway")).toBeDisabled();
   expect((await hands(chain, run.core, BigInt(resigned.handId))).closedAt).toBe(0);

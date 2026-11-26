@@ -1,8 +1,8 @@
 /**
  * The wallet layer in a real browser against a real local chain:
  * /dev/wallet connects the dev wallet's accounts, asks each for the same typed message twice,
- * shows the network's time beside the browser's, follows a time jump, names the connect control
- * "Use another account" once connected, and sends a test approve through the four states, after
+ * shows the network's time beside the browser's, follows a time jump, leaves the account and the
+ * way out to the header once connected, and sends a test approve through the four states, after
  * which the allowance is read from the chain itself.
  *
  *   STAND_BASE_URL=http://127.0.0.1:18331 bunx playwright test tests/e2e/smoke/wallet.spec.ts
@@ -104,27 +104,23 @@ test("account 1 gives the same answer twice; account 5 two different ones", asyn
   expect(five.verdict).toBe("different");
 });
 
-test("once connected, the control says 'Use another account', never 'Connect a wallet' beside 'Disconnect'", async ({ page }) => {
+test("once connected, the screen offers no way in and says nothing of the account: both are the header's", async ({ page }) => {
   await open(page);
   const connect = page.getByTestId("connect-wallet");
   await expect(connect).toHaveText("Connect a wallet");
   const first = await connectAs(page, 1);
-  await expect(page.getByTestId("wallet-connected")).toHaveAttribute("data-value", first);
-  // The person's own account is how they know which one they use: its short address stands in
-  // the calm view too (the lens is off here), never "someone".
-  await expect(page.locator("html")).not.toHaveAttribute("data-lens", "on");
-  await expect(page.getByTestId("wallet-connected")).toContainText(`${first.slice(0, 6)}…${first.slice(-4)}`);
-  await expect(page.getByTestId("wallet-connected")).not.toContainText("someone");
-  await expect(page.getByRole("button", { name: "Disconnect" })).toBeVisible();
-  await expect(connect).toHaveText("Use another account");
+  await expect(page.getByTestId("shell-person-open")).toHaveAttribute("data-value", first);
+  // No screen says who is in a second time, nor offers a second way in or out.
+  await expect(connect).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Disconnect" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Connect a wallet" })).toHaveCount(0);
-  // The same control still opens the sheet: switching to account 2 goes through it.
-  await connect.click();
-  await page.getByTestId("dev-account-2").click();
-  await expect(page.getByTestId("dev-wallet-account")).toHaveAttribute("data-value", account(2).address);
-  await expect(connect).toHaveText("Use another account");
-  await page.getByRole("button", { name: "Disconnect" }).click();
+  // The person's own account stands in their sheet, with the way out. Another account is out, then in.
+  await page.getByTestId("shell-person-open").click();
+  await expect(page.getByTestId("shell-person-address")).toContainText(first.slice(0, 6));
+  await page.getByTestId("shell-person-log-out").click();
   await expect(connect).toHaveText("Connect a wallet");
+  await connectAs(page, 2);
+  await expect(page.getByTestId("shell-person-open")).toHaveAttribute("data-value", account(2).address);
 });
 
 test("the account that is not set up yet answers wrapped per ERC-6492", async ({ page }) => {

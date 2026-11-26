@@ -214,7 +214,7 @@ for (const [width, theme, lang] of [
       await page.getByTestId("thank-open").click();
       await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });
       await pickDevAccount(page, 1);
-      await expect(page.getByTestId("wallet-connected")).toHaveAttribute("data-value", account(1).address);
+      await expect(page.getByTestId("shell-person-open")).toHaveAttribute("data-value", account(1).address);
       await expect(page.getByTestId("thank-swipe")).toBeEnabled({ timeout: 20_000 });
       await page.getByTestId("thank-swipe").click();
       await expect(page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });

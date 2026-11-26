@@ -71,9 +71,9 @@ async function choose(actor: Actor): Promise<void> {
 
 /** Connects the persona's wallet unless the page already shows one connected. */
 async function connected(actor: Actor): Promise<void> {
-  if ((await actor.page.getByTestId(TID.wallet.connected).count()) === 0) await choose(actor);
+  if ((await actor.page.getByTestId(TID.shell.personOpen).count()) === 0) await choose(actor);
   const address = walletOf(actor.persona.wallet).address(actor.persona.wallet as never);
-  if (address) await expect(actor.page.getByTestId(TID.wallet.connected).first()).toHaveAttribute("data-value", address);
+  if (address) await expect(actor.page.getByTestId(TID.shell.personOpen).first()).toHaveAttribute("data-value", address);
 }
 
 /**
@@ -368,7 +368,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       // The view follows the chain's next block, no reload.
       await expect(card).toHaveAttribute("data-state", "expired", { timeout: 20_000 });
       await ctx.director.point(page.getByTestId(TID.hand.timesUp));
-      if ((await page.getByTestId(TID.wallet.connected).count()) === 0) await choose(actor);
+      if ((await page.getByTestId(TID.shell.personOpen).count()) === 0) await choose(actor);
       await ctx.form();
       await press(ctx, page.getByTestId(TID.hand.sendBack));
       await expect(page.getByTestId(TID.hand.closed)).toHaveAttribute("data-value", "refunded", { timeout: 30_000 });

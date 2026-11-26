@@ -34,7 +34,7 @@ async function connect(page: Page, who: number): Promise<void> {
   const entry = page.getByTestId(devAccountTestId(who));
   if (!(await entry.isVisible())) await page.getByTestId("connect-wallet").click();
   await entry.click();
-  await page.getByTestId("wallet-connected").waitFor();
+  await page.getByTestId("shell-person-open").waitFor();
 }
 
 async function paste(page: Page, lang: "en" | "ru", address: string): Promise<void> {

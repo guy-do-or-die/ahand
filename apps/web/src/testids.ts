@@ -433,7 +433,6 @@ export const TID = {
   /** The wallet layer (wallet/ConnectSheet.tsx), wherever a screen mounts it. */
   wallet: {
     connect: "connect-wallet",
-    connected: "wallet-connected", // data-value: the connected address
     devAccount: "dev-account", // + "-<n>" | "-not-set-up" (tests/e2e/lib/accounts.ts)
     privyStatus: "privy-status", // "Opening log in…" while Privy loads (data-value "failed": the login did not finish), in a build whose configuration has `privy`
     linkAgain: "privy-link-again", // back from a social login with no link open: open it once more

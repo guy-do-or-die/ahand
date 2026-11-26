@@ -177,7 +177,7 @@ test("relay off: the helper sees the fallback sentence, and the asker thanks fro
   await asker.page.getByTestId("thank-open").click();
   await expect(asker.page.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });
   await pickDevAccount(asker.page, 1);
-  await expect(asker.page.getByTestId("wallet-connected").first()).toHaveAttribute("data-value", RAISER.address);
+  await expect(asker.page.getByTestId("shell-person-open").first()).toHaveAttribute("data-value", RAISER.address);
   await expect(asker.page.getByTestId("thank-cost")).toContainText(/costs about/, { timeout: 20_000 });
   await asker.page.getByTestId("thank-swipe").click();
   await expect(asker.page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });

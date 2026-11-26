@@ -132,7 +132,7 @@ async function open(page: Page, address: string): Promise<void> {
 }
 
 async function connectIfAsked(page: Page): Promise<void> {
-  if ((await page.getByTestId("wallet-connected").count()) > 0) return;
+  if ((await page.getByTestId("shell-person-open").count()) > 0) return;
   await page.getByTestId("connect-wallet").first().click();
   await page.getByTestId("kit-connect-option").filter({ hasText: FORK_WALLET_NAME }).click();
 }
@@ -239,7 +239,7 @@ test.describe("the life on the fork", () => {
       await page.getByTestId("thank-open").click();
       await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 30_000 });
       await connectIfAsked(page);
-      await expect(page.getByTestId("wallet-connected").first()).toHaveAttribute("data-value", wallet.address, { timeout: 20_000 });
+      await expect(page.getByTestId("shell-person-open").first()).toHaveAttribute("data-value", wallet.address, { timeout: 20_000 });
       await expect(page.getByTestId("thank-cost")).toContainText(/costs about/, { timeout: 30_000 });
       await expect(page.getByTestId("thank-swipe")).toBeEnabled();
       await page.getByTestId("thank-swipe").click();
@@ -301,6 +301,6 @@ test.describe("the life on the fork", () => {
     await expect(option).toHaveCount(1);
     await expect(option).toContainText("The crypto app in this browser");
     await option.click();
-    await expect(page.getByTestId("wallet-connected").first()).toHaveAttribute("data-value", address, { timeout: 20_000 });
+    await expect(page.getByTestId("shell-person-open").first()).toHaveAttribute("data-value", address, { timeout: 20_000 });
   });
 });

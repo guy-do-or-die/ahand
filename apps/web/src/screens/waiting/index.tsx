@@ -527,7 +527,7 @@ export default function WaitingScreen() {
       </div>
 
       <div className="flex flex-col gap-4">
-        <div data-testid={TID.waiting.connect}>
+        <div className="empty:hidden" data-testid={TID.waiting.connect}>
           <ConnectButton />
         </div>
         <Look />

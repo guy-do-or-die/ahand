@@ -40,10 +40,10 @@ export async function phone(browser: Browser, lang: "en" | "ru" = "en"): Promise
 
 /** Connects dev account `which` on the current page unless it is already the connected one. */
 export async function connectAs(page: Page, which: number, address: Address): Promise<void> {
-  const connected = page.getByTestId("wallet-connected");
+  const connected = page.getByTestId("shell-person-open");
   if ((await connected.count()) > 0 && (await connected.first().getAttribute("data-value"))?.toLowerCase() === address.toLowerCase()) return;
   await pickDevAccount(page, which);
-  await expect(page.getByTestId("wallet-connected").first()).toHaveAttribute("data-value", new RegExp(address, "i"), { timeout: 15_000 });
+  await expect(page.getByTestId("shell-person-open").first()).toHaveAttribute("data-value", new RegExp(address, "i"), { timeout: 15_000 });
 }
 
 /** Core's MAX_EXPIRY_PERIOD. */
