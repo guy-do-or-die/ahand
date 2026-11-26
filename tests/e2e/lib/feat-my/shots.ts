@@ -84,21 +84,19 @@ for (const [name, viewport, lang] of [
   await page.screenshot({ path: join(out, `${name}-empty.png`), fullPage: true });
   await keep(page);
   await page.reload();
-  await connect(page);
+  // Locked is how the list stands with nobody in; a test account opens the lock by logging in.
   await page.locator('[data-testid="my-answer-count"][data-state="locked"]').first().waitFor();
   await page.screenshot({ path: join(out, `${name}-list-locked.png`), fullPage: true });
-  await page.getByTestId("my-unlock").click();
-  await page.getByTestId("my-unlock").and(page.locator('[data-value="unlocked"]')).waitFor();
+  await connect(page);
+  await page.getByTestId("my-unlock").and(page.locator('[data-value="unlocked"]')).waitFor({ state: "attached" });
   await page.locator('[data-testid="my-answer-count"][data-state="read"][data-value="1"]').waitFor({ timeout: 20_000 });
   await page.locator('[data-testid="my-answer-count"][data-state="read"][data-value="0"]').waitFor();
   await page.screenshot({ path: join(out, `${name}-list.png`), fullPage: true });
   await page.goto(`${site}/my/${quiet.chainId}/${quiet.handId}`);
-  await connect(page);
   await page.locator('[data-testid="my-answers"][data-state="locked"]').waitFor();
   await page.screenshot({ path: join(out, `${name}-hand-locked.png`), fullPage: true });
   await page.goto(`${site}/my/${raised.chainId}/${raised.handId}`);
   await connect(page);
-  await page.getByTestId("my-unlock").click();
   await page.getByTestId("my-answer").first().waitFor({ timeout: 20_000 });
   await page.getByTestId("my-answer-refused").first().waitFor();
   await page.getByTestId("my-show-link").click();
@@ -124,7 +122,6 @@ for (const [name, viewport, lang] of [
   await keep(lone);
   await lone.reload();
   await connect(lone);
-  await lone.getByTestId("my-unlock").click();
   await lone.locator('[data-testid="my-answer-count"][data-state="unreachable"]').first().waitFor({ timeout: 20_000 });
   await lone.screenshot({ path: join(out, `${name}-list-unreachable.png`), fullPage: true });
   await cut.close();

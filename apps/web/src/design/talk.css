@@ -462,6 +462,104 @@ dialog.ah-sheet .ah-sheet__panel {
     background: var(--sunken);
   }
 }
+/* ── The hands of this device, as a list of rows (screens/my/List.tsx) ──
+   A row is one hand: what was asked, then where it stands, and the whole row opens it. No card,
+   no button: a hairline between rows, a tone under the pointer. An answer that waits is in ink. */
+.ah-hand-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ah-hand-rows > li + li {
+  border-top: var(--bw-hair) solid var(--ink-a10);
+}
+.ah-hand-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 -10px;
+  border-radius: var(--r-control);
+  padding: 14px 10px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.ah-hand-row > * {
+  grid-column: 1;
+}
+.ah-hand-row__go {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  color: var(--ink-quiet);
+}
+@media (hover: hover) {
+  a.ah-hand-row:hover {
+    background: var(--sunken);
+  }
+}
+.ah-hand-row__title {
+  font-family: var(--font-display);
+  font-size: var(--fs-card-title);
+  font-weight: var(--fw-heavy);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.ah-hand-row__state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: var(--fs-body-sm);
+  color: var(--ink-quiet);
+}
+.ah-hand-row__state [data-new] {
+  font-weight: var(--fw-bold);
+  color: var(--ink);
+}
+/* ── Rows: a screen's lesser ways on, as a short list (ui/Rows.tsx) ──
+   The same row as the person sheet's: no frame, a tone under the pointer, an arrow at the end. */
+.ah-rows {
+  display: flex;
+  flex-direction: column;
+}
+.ah-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: calc(100% + 20px);
+  min-height: 48px;
+  margin: 0 -10px;
+  border: 0;
+  border-radius: var(--r-control);
+  padding: 0 10px;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-body-lg);
+  font-weight: var(--fw-medium);
+  line-height: 1.3;
+  text-align: left;
+  color: var(--ink);
+  text-decoration: none;
+}
+.ah-row:disabled {
+  color: var(--ink-a55);
+}
+@media (hover: hover) {
+  .ah-row:not(:disabled):hover {
+    background: var(--sunken);
+  }
+}
+.ah-row__value {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-body-md);
+  color: var(--ink-quiet);
+}
 .ah-person__value {
   display: inline-flex;
   align-items: center;

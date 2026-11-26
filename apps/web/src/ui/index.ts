@@ -41,3 +41,4 @@ export { amountsIn, payeeOf, readAddress, readAskerWords, readMoney, type Addres
 export type { GiveSigning, Landing, Picked } from "./land";
 export { QR_MAX_VERSION, QR_MIN_PIXELS_PER_MODULE, QR_QUIET_MODULES, qrOf, qrSegments, type QrCode } from "./qr-code";
 export { lineLanded, receiptAmounts, receiptLines, type ReceiptAmounts, type ReceiptLine, type ReceiptLines } from "./receipt";
+export { Row, Rows } from "./Rows";

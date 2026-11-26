@@ -9,12 +9,12 @@ import { chainName } from "../../i18n/common/chain";
 import { navigate } from "../../router";
 import { bookOf, forHand, handKey, put, type HandRecord, type PassedRecord } from "../../store/db";
 import { TID } from "../../testids";
-import { CopyRow, Mark, Proof, QuietButton, RewardBar, SwipeButton, day, money, useLang, useLens } from "../../ui";
+import { CopyRow, Mark, Proof, QuietButton, SwipeButton, day, useLang, useLens } from "../../ui";
 import { ConnectButton, resume, useWallet } from "../../wallet";
 import { onItsWay, resumeRaise, type RaiseContext } from "../raise/flow";
 import { listChanged, useAnswers, useInboxSight, useMyHands, usePassed, useSecrets } from "./hooks";
-import { countLine, daysLeft, formatCode, parseCode, parseHandNumber, secondsLeft, wantsCare } from "./logic";
-import { GET_HAND, OPTIONS, SITE, coreOn, decimalsOf, domainOn } from "./place";
+import { countLine, daysLeft, formatCode, parseCode, parseHandNumber, secondsLeft } from "./logic";
+import { GET_HAND, OPTIONS, SITE, coreOn, domainOn } from "./place";
 import { rebuildBare } from "./rebuild";
 import { hasBook, unlock, unlockedFor } from "./session";
 import { Line, Section, Title, UnlockBar, keysPlace } from "./parts";
@@ -30,14 +30,15 @@ export default function MyList() {
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-4">
-        <Title>{t("my.title")}</Title>
+      <Title>{t("my.title")}</Title>
+      {/* The way in, only while it is needed: with nobody in, or with the hands still locked. */}
+      <div className="flex flex-col gap-4 empty:hidden">
         <ConnectButton />
         <UnlockBar account={account} />
       </div>
 
       {hands.status === "ok" && hands.value.length > 0 ? (
-        <ul className="m-0 flex list-none flex-col gap-4 p-0" data-testid={TID.my.list}>
+        <ul className="ah-hand-rows" data-testid={TID.my.list}>
           {hands.value.map((record) => (
             <ListItem key={record.intent} record={record} account={account} />
           ))}
@@ -56,8 +57,6 @@ export default function MyList() {
         {t("my.deviceOnly")}
       </Line>
 
-      <AddByNumber account={account} />
-
       {passed.status === "ok" && passed.value.length > 0 ? (
         <Section title={t("my.passed.title")}>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -70,6 +69,8 @@ export default function MyList() {
 
       {lens ? (
         <Section title={t("my.lens.title")}>
+          {/* A hand this device does not list is a matter of numbers and codes: the lens's. */}
+          <AddByNumber account={account} />
           <DeviceCode account={account} />
           <RebuildFromCode account={account} />
         </Section>
@@ -131,8 +132,6 @@ function StateLine({ state, expiry, closedAt, funded }: { state: string | undefi
 }
 
 function ListItem({ record, account }: { record: HandRecord; account: Address | undefined }) {
-  const lang = useLang();
-  const now = useNow();
   const core = record.core as Address;
   const handId = record.handId ? BigInt(record.handId) : undefined;
   const read = useHand(handId !== undefined ? core : undefined, handId, record.chainId);
@@ -147,14 +146,14 @@ function ListItem({ record, account }: { record: HandRecord; account: Address | 
 
   if (handId === undefined || !key) {
     return (
-      <li className="ah-card flex flex-col gap-2 border-dashed p-4" data-testid={TID.my.item} data-value={record.intent} data-status={record.status ?? ""}>
-        <p className="m-0 font-extrabold">{record.title}</p>
+      <li className="ah-hand-row ah-hand-row--still" data-testid={TID.my.item} data-value={record.intent} data-status={record.status ?? ""}>
+        <span className="ah-hand-row__title">{record.title}</span>
         {record.status === "dropped" ? (
-          <p className="ah-label m-0" data-testid={TID.my.raiseDropped}>
+          <span className="ah-hand-row__state" data-testid={TID.my.raiseDropped}>
             {t("raise.my.dropped")}
-          </p>
+          </span>
         ) : (
-          <Line>{record.status === "reverted" ? t("my.reverted") : settling ? t("raise.my.checking") : t("my.notUp")}</Line>
+          <span className="ah-hand-row__state">{record.status === "reverted" ? t("my.reverted") : settling ? t("raise.my.checking") : t("my.notUp")}</span>
         )}
       </li>
     );
@@ -162,57 +161,32 @@ function ListItem({ record, account }: { record: HandRecord; account: Address | 
 
   const coreHand = read.data?.coreHand;
   const state = read.data?.state;
-  const decimals = coreHand ? decimalsOf(coreHand.token) : 18;
-  const left = coreHand ? secondsLeft(coreHand.expiry, now?.timestamp) : undefined;
   const href = `/my/${record.chainId}/${handId}`;
   const other = account && record.raiser.toLowerCase() !== account.toLowerCase();
-  // A closed Hand has nothing left to do: its card says only how it ended, not the floor a
-  // helper would get or that answers wait to be checked.
+  // A closed Hand has nothing left to do: its row says only how it ended.
   const closed = state === "thanked" || state === "refunded";
 
+  // One row for a Hand, and the whole row opens it: what was asked, then where it stands. What
+  // the Hand pays and what can be done with it are its own page's.
   return (
-    <li className="ah-card flex flex-col gap-3 p-4 md:p-5" data-testid={TID.my.item} data-value={key} data-state={state ?? "unknown"}>
-      <a href={href} className="flex flex-col gap-1 text-[var(--ink)] no-underline">
+    <li data-testid={TID.my.item} data-value={key} data-state={state ?? "unknown"}>
+      <a href={href} className="ah-hand-row">
         <Proof>
           <span className="ah-meta ah-exact">#{handId.toString()}</span>
         </Proof>
-        <span className="text-[length:var(--fs-card-title-lg)] font-extrabold leading-tight tracking-[-0.02em]">{record.title || t("my.added", { id: handId.toString() })}</span>
+        <span className="ah-hand-row__title">{record.title || t("my.added", { id: handId.toString() })}</span>
+        <span className="ah-hand-row__state">
+          <span data-testid={TID.my.answerCount} data-value={answered} data-state={sight} data-new={answered > 0 ? "" : undefined} hidden={closed}>
+            {t(count.id, count.values)}
+          </span>
+          {coreHand ? <StateLine state={state} expiry={coreHand.expiry} closedAt={coreHand.closedAt} funded={coreHand.reward > 0n} /> : null}
+        </span>
+        <svg className="ah-hand-row__go" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" focusable="false">
+          <path d="M1 1 L7 7 L1 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </a>
       {!record.title ? <Line dim>{t("my.addedWhy")}</Line> : null}
-      {coreHand && closed ? (
-        state === "thanked" && coreHand.reward > 0n ? (
-          <span className="ah-label">{t("my.paidOut", { reward: money(coreHand.reward, decimals, lang) })}</span>
-        ) : null
-      ) : coreHand ? (
-        coreHand.reward > 0n ? (
-          <div className="flex flex-col gap-2">
-            <RewardBar
-              progress={coreHand.minClaimBps / 10_000}
-              label={t("my.floor", { floor: money((coreHand.reward * BigInt(coreHand.minClaimBps)) / 10_000n, decimals, lang), reward: money(coreHand.reward, decimals, lang) })}
-            />
-            <span className="ah-label">
-              {t("my.floor", { floor: money((coreHand.reward * BigInt(coreHand.minClaimBps)) / 10_000n, decimals, lang), reward: money(coreHand.reward, decimals, lang) })}
-            </span>
-          </div>
-        ) : (
-          <span className="ah-label">{t("my.noReward")}</span>
-        )
-      ) : null}
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[length:var(--fs-body-sm)] font-semibold">
-        {coreHand ? <StateLine state={state} expiry={coreHand.expiry} closedAt={coreHand.closedAt} funded={coreHand.reward > 0n} /> : null}
-        <span data-testid={TID.my.answerCount} data-value={answered} data-state={sight} hidden={closed}>
-          {t(count.id, count.values)}
-        </span>
-      </div>
       {other ? <Line dim>{t("my.otherAccount")}</Line> : null}
-      {coreHand && wantsCare(state, left) ? (
-        <a href={`/care/${record.chainId}/${handId}`} className="ah-alert no-underline" data-testid={TID.my.careBand}>
-          {t("my.careBand", { n: daysLeft(left!) })}
-        </a>
-      ) : null}
-      <a href={href} className="ah-quiet ah-quiet--compact self-start">
-        {t("my.open")}
-      </a>
     </li>
   );
 }

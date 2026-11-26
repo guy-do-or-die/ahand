@@ -170,9 +170,8 @@ test("the raiser's own device: /care shows the kept words framed as this device'
   await page.goto("/my");
   await keepOnDevice(page, raised);
   await page.goto(`/care/${stand.chainId}/${raised.handId}`);
-  await connectAs(page, 1, ASKER.address);
 
-  // Locked: the words are this device's, said so, and the card claims nothing.
+  // Locked (nobody is in yet): the words are this device's, said so, and the card claims nothing.
   const words = page.getByTestId("care-words");
   await expect(words).toHaveAttribute("data-value", "unknown", { timeout: 20_000 });
   await expect(words).toContainText(title);
@@ -180,8 +179,9 @@ test("the raiser's own device: /care shows the kept words framed as this device'
   await expect(page.getByTestId("kit-deal-card")).not.toContainText(title);
   await shot(page, "care-words-locked-390-en");
 
-  // Unlocked here: the kept words give the dataHash Core keeps, and the card is the hand's own.
-  await page.getByTestId("my-unlock").click();
+  // Unlocked here (a test account confirms with no window, so logging in opens the lock): the kept
+  // words give the dataHash Core keeps, and the card is the hand's own.
+  await connectAs(page, 1, ASKER.address);
   await expect(words).toHaveAttribute("data-value", "device", { timeout: 15_000 });
   await expect(words).toHaveText("Your words, as this device keeps them. They match what the contract keeps.");
   await expect(page.getByTestId("kit-deal-card")).toContainText(title);
@@ -192,7 +192,6 @@ test("the raiser's own device: /care shows the kept words framed as this device'
   await keepOnDevice(page, { ...raised, title: "Who can lend a car this weekend?" });
   await page.reload();
   await connectAs(page, 1, ASKER.address);
-  await page.getByTestId("my-unlock").click();
   await expect(words).toHaveAttribute("data-value", "mismatch", { timeout: 15_000 });
   await expect(page.getByTestId("kit-deal-card")).not.toContainText("Who can lend a car");
   await context.close();

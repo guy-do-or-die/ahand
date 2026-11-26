@@ -68,6 +68,9 @@ export function AnswerCard(props: {
   const give = opened.signedGive!.give;
   const rows = predictSplit(reward, opened.signedShakes, give);
   const hands: RailHand[] = railHandsOf(opened, { helper: "signer" });
+  const helps = rows[rows.length - 1]!.amount;
+  const passed = reward - helps;
+  const sum = (amount: bigint) => money(amount, decimals, lang);
   const thank = () => {
     rememberText(read.record.giveLink, "handover");
     navigate("/thank");
@@ -75,67 +78,67 @@ export function AnswerCard(props: {
 
   return (
     <article className="ah-card flex flex-col gap-4 p-4 md:p-5" data-testid={TID.my.answer} data-value={judged.giveHash}>
-      <div className="flex flex-col gap-1">
-        <p className="ah-meta m-0">{t("my.answer.words")}</p>
-        {read.record.words ? <p className="m-0 text-[length:var(--fs-body-lg)] font-semibold leading-snug">{t("my.answer.quoted", { words: read.record.words })}</p> : <Line dim>{t("my.answer.noWords")}</Line>}
-      </div>
-
-      <ChainRail hands={hands} you={false} next={false} route={{ chainId: opened.head.chainId, core: opened.head.core, hand: opened.hand, signedShakes: opened.signedShakes, signedGive: opened.signedGive, reward, decimals }} />
-
-      <div className="flex flex-col gap-2">
-        <p className="ah-meta m-0">{t("my.answer.split")}</p>
-        <dl className="m-0 flex flex-col gap-1">
-          {rows.map((row, index) => (
-            <div key={index} className="flex items-baseline justify-between gap-3 border-b border-[var(--ink-a10)] py-1">
-              <dt className="min-w-0 text-[length:var(--fs-body-sm)]">
-                {row.role === "helper" ? t("my.answer.helper") : t("my.answer.passer")}
-                {row.payee && lens ? <span className="ah-exact ah-meta ml-2">{shortAddress(row.payee)}</span> : null}
-              </dt>
-              <dd className="m-0 shrink-0 text-right font-bold tabular-nums">
-                {row.amount > 0n ? (
-                  <span className={row.role === "helper" ? "ah-marker px-1" : undefined}>{money(row.amount, decimals, lang, { cents: true })}</span>
-                ) : (
-                  <span className="ah-label ah-label--dim">{row.role === "helper" ? t("my.answer.thanksOnly") : t("my.answer.keepsNothing")}</span>
-                )}
-                {lens ? <span className="ah-meta ml-2">{percent(row.bps, lang)}</span> : null}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        {lens ? <p className="ah-meta ah-meta--dim m-0">{t("my.lens.split")}</p> : null}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Mark kind="chain" source={<span className="ah-meta ah-meta--exact">{t("my.lens.coreOk", { block: count(judged.block) })}</span>} />
-        {lens ? <span className="ah-meta ah-meta--exact">{t("my.lens.giveHash", { hash: `${judged.giveHash.slice(0, 10)}…${judged.giveHash.slice(-6)}` })}</span> : null}
-      </div>
-      {judged.needsSetup ? <Line>{t("my.answer.setup")}</Line> : null}
-      <Proof>
-        <p className="ah-meta ah-meta--dim m-0">{t("my.lens.firstSeen", { time: firstSeen })}</p>
-      </Proof>
+      {/* The answer is the conversation's first message: the helper's words, then the thread. */}
+      {read.record.words ? null : <Line dim>{t("my.answer.noWords")}</Line>}
+      <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} />
 
       {open ? (
-        <SwipeButton gesture="bow" variant="amber" data-testid={TID.my.answerThank} onClick={thank}>
-          {t("my.answer.thank")}
-        </SwipeButton>
+        <div className="flex flex-col gap-3">
+          {/* Who gets what, in one sentence: the whole split stands on /thank, where the button leads. */}
+          <Line>{reward === 0n ? t("my.answer.gets.none") : passed === 0n ? t("my.answer.gets.all", { amount: sum(helps) }) : t("my.answer.gets.split", { helper: sum(helps), passed: sum(passed) })}</Line>
+          {judged.needsSetup ? <Line>{t("my.answer.setup")}</Line> : null}
+          <SwipeButton gesture="bow" variant="amber" className="w-full" data-testid={TID.my.answerThank} onClick={thank}>
+            {t("my.answer.thank")}
+          </SwipeButton>
+        </div>
       ) : (
         <Line>{t("my.answer.closed")}</Line>
       )}
 
-      {props.inboxSecret && read.record.replyTo ? <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex} /> : null}
+      {/* The route, Core's verdict and the answer's own figures are proof: the lens's. */}
+      <Proof>
+        <div className="flex flex-col gap-3">
+          <ChainRail hands={hands} you={false} next={false} route={{ chainId: opened.head.chainId, core: opened.head.core, hand: opened.hand, signedShakes: opened.signedShakes, signedGive: opened.signedGive, reward, decimals }} />
+          <dl className="m-0 flex flex-col gap-1">
+            {rows.map((row, index) => (
+              <div key={index} className="flex items-baseline justify-between gap-3 py-1">
+                <dt className="ah-meta min-w-0">
+                  {row.role === "helper" ? t("my.answer.helper") : t("my.answer.passer")}
+                  {row.payee ? <span className="ah-exact ml-2">{shortAddress(row.payee)}</span> : null}
+                </dt>
+                <dd className="ah-meta ah-meta--exact m-0 shrink-0">
+                  {sum(row.amount)} · {percent(row.bps, lang)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="ah-meta ah-meta--dim m-0">{t("my.lens.split")}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Mark kind="chain" source={<span className="ah-meta ah-meta--exact">{t("my.lens.coreOk", { block: count(judged.block) })}</span>} />
+            <span className="ah-meta ah-meta--exact">{t("my.lens.giveHash", { hash: `${judged.giveHash.slice(0, 10)}…${judged.giveHash.slice(-6)}` })}</span>
+          </div>
+          <p className="ah-meta ah-meta--dim m-0">{t("my.lens.firstSeen", { time: firstSeen })}</p>
+        </div>
+      </Proof>
     </article>
   );
 }
 
-function Thread({ handKey, ref_, secret, peer }: { handKey: string; ref_: HandRef; secret: Hex; peer: Hex }) {
+/**
+ * The conversation under an answer (ui/Chat.tsx): the helper's words as its first message, the
+ * helper's notes read from the relays, and the raiser's own replies. The raiser writes from the
+ * Hand's inbox key, so the field stands only once the Hand is unlocked and the answer named where
+ * to write.
+ */
+function Thread({ handKey, ref_, secret, peer, first }: { handKey: string; ref_: HandRef; secret: Hex | undefined; peer: Hex | undefined; first: string | undefined }) {
   useInboxVersion();
-  const lines = threadOf(handKey, peer);
   const [text, setText] = useState("");
   const [state, setState] = useState<{ status: "idle" | "sending" } | { status: "sent"; acks: number; of: number } | { status: "failed" }>({ status: "idle" });
+  const lines = [...(first ? [{ id: "answer", mine: false, text: first }] : []), ...threadOf(handKey, peer).map((line, index) => ({ id: String(index), mine: line.mine, text: line.text }))];
   // Sent once, without the outbox (see `reply` in inbox.ts): no "waiting to be delivered" state here.
   const send = async () => {
     const words = text.trim();
-    if (!words || state.status === "sending") return;
+    if (!words || !secret || !peer || state.status === "sending") return;
     setState({ status: "sending" });
     try {
       const sent = await reply(handKey, ref_, secret, peer, words);
@@ -149,14 +152,14 @@ function Thread({ handKey, ref_, secret, peer }: { handKey: string; ref_: HandRe
   };
   return (
     <div className="flex flex-col gap-3">
-      {lines.length > 0 ? <Chat lines={lines.map((line, index) => ({ id: String(index), mine: line.mine, text: line.text }))} label={t("my.reply.thread")} their={t("my.reply.them")} peer="helper" testId={TID.my.thread} /> : null}
+      {lines.length > 0 ? <Chat lines={lines} label={t("my.reply.thread")} their={t("my.reply.them")} peer="helper" testId={TID.my.thread} /> : null}
       {/* A reply is the asker's own words. Enter sends it. */}
-      <ChatBox value={text} onChange={setText} onSend={() => void send()} label={t("my.reply.label")} maxLength={2000} busy={state.status === "sending"} inputTestId={TID.my.replyInput} sendTestId={TID.my.replySend} />
-      {state.status === "sent" || state.status === "failed" ? (
-        <span className="ah-label ah-label--dim" role="status">
-          {state.status === "sent" ? <Proof calm={t("my.reply.sent.calm")}>{t("my.reply.sent", { acks: state.acks, of: state.of })}</Proof> : t("my.reply.failed")}
-        </span>
-      ) : null}
+      {secret && peer ? <ChatBox value={text} onChange={setText} onSend={() => void send()} label={t("my.reply.label")} maxLength={2000} busy={state.status === "sending"} inputTestId={TID.my.replyInput} sendTestId={TID.my.replySend} /> : null}
+      {/* A reply that went stands in the conversation: that is its sign. How many relays took it is
+          the lens's. Only one that no relay took is said in words, with the words kept in the field. */}
+      <span className="ah-label ah-label--dim empty:hidden" role="status" data-testid={TID.my.replyState} data-value={state.status}>
+        {state.status === "sent" ? <Proof>{t("my.reply.sent", { acks: state.acks, of: state.of })}</Proof> : state.status === "failed" ? t("my.reply.failed") : null}
+      </span>
     </div>
   );
 }

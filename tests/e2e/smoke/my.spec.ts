@@ -112,11 +112,13 @@ async function keepOnDevice(page: Page, r: MyRaise, repeats = true): Promise<voi
   ]);
 }
 
-async function unlock(page: Page): Promise<void> {
-  const button = page.getByTestId("my-unlock");
-  await expect(button).toBeVisible();
-  if ((await button.getAttribute("data-value")) !== "unlocked") await button.click();
-  await expect(page.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked");
+/**
+ * Unlocked: logged in as the dev wallet's account `who`, whose confirmation needs no window, so
+ * the lock opens by itself (an account with a window of its own would press the button instead).
+ */
+async function unlock(page: Page, who = 1): Promise<void> {
+  if (!(await page.getByTestId("shell-person-open").isVisible())) await pickDevAccount(page, who);
+  await expect(page.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked", { timeout: 20_000 });
 }
 
 /** The device's list, connected as account 1 (the asker), after a reload. */
@@ -146,14 +148,20 @@ test("raised on this device, reloaded, unlocked: Show the link again writes an a
   const item = page.locator(`[data-testid="my-item"][data-value="${keyOf(mine)}"]`);
   await expect(item).toContainText(mine.title);
   await expect(item).toHaveAttribute("data-state", "open");
-  await expect(item.getByRole("meter")).toBeVisible();
-  await expect(item.getByTestId("my-care-band")).toHaveAttribute("href", `/care/${mine.chainId}/${mine.handId}`);
+  // A hand is one row that opens it: no button of its own, and what it pays is its page's to say.
+  await expect(item.getByRole("button")).toHaveCount(0);
+  await expect(item.getByRole("link")).toHaveCount(1);
   await expect(item).toContainText(/2 days left|3 days left/);
 
   await unlock(page);
   await item.getByRole("link", { name: mine.title }).click();
   await expect(page).toHaveURL(new RegExp(`/my/${mine.chainId}/${mine.handId}$`));
   await expect(page.getByTestId("hand-deal-card")).toContainText(mine.title); // the kept words matched Core's dataHash
+  // The page is the hand, its answers and a short list of what else can be done: the days left stand
+  // on the row that keeps it open longer, and nothing leads back but the header.
+  await expect(page.getByTestId("my-keep-open")).toHaveAttribute("href", `/care/${mine.chainId}/${mine.handId}`);
+  await expect(page.getByTestId("my-care-band")).toHaveText(/2 days left|3 days left/);
+  await expect(page.getByRole("link", { name: /All my hands/ })).toHaveCount(0);
 
   await page.getByTestId("my-show-link").click();
   const row = page.getByTestId("my-link-row");
@@ -198,31 +206,34 @@ test("a give in the inbox is an answer only after Core's checkGive; a broken one
 
   const answer = page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"]`);
   await expect(answer).toBeVisible({ timeout: 20_000 });
-  await expect(answer).toContainText(words);
-  await expect(answer).toContainText(/Their words/);
+  // The answer is the conversation's first message, on the helper's side, with no label over it.
+  await expect(answer.getByTestId("my-thread").locator('[data-from="helper"]').first()).toContainText(words);
+  await expect(answer).not.toContainText(/Their words/);
+  await expect(answer).toContainText(/The helper gets the whole/);
   await expect(answer.getByTestId("my-answer-thank")).toBeVisible();
   const refused = page.locator('[data-testid="my-answer-refused"][data-value="core.InvalidGiverSig"]');
   await expect(refused).toBeVisible();
   await expect(refused).toContainText("The helper's confirmation doesn't check out.");
   await expect(page.getByTestId("my-answer")).toHaveCount(1);
 
-  // The helper's words are quoted as each language quotes: “…” in English, «…» in Russian.
-  await expect(answer).toContainText(`“${words}”`);
+  // A refused answer's words are quoted as each language quotes: “…” in English, «…» in Russian.
+  // An accepted one stands as a message, and a message needs no quotes.
   await expect(refused).toContainText(`“${brokenWords}”`);
+  await expect(answer).not.toContainText(/[“”]/);
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-ru").click();
-  await expect(answer).toContainText(`«${words}»`);
   await expect(refused).toContainText(`«${brokenWords}»`);
   await expect(page.getByTestId("my-answers")).not.toContainText(/[“”]/);
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-en").click();
-  await expect(answer).toContainText(`“${words}”`);
+  await expect(refused).toContainText(`“${brokenWords}”`);
 
   const reply = "Thank you! Is it quiet in the mornings?";
   await answer.getByTestId("my-reply-input").fill(reply);
   await answer.getByTestId("my-reply-send").click();
-  // The calm view says it went; how many relays took it is the lens's.
-  await expect(answer.getByRole("status")).toContainText("Sent to the helper.");
+  // A reply that went stands in the conversation, on the asker's side: that is its sign.
+  await expect(answer.getByTestId("my-reply-state")).toHaveAttribute("data-value", "sent");
+  await expect(answer.getByTestId("my-thread").locator('[data-from="you"]')).toContainText(reply);
   const heard = craft<{ ok: boolean; envelopes: { kind: string; text?: string; replyTo: string; hand: { handId: string } }[] }>("deliver-listen", "--secret", sent.chatSecret, "--wait", "8000");
   expect(heard.ok).toBe(true);
   expect(heard.envelopes).toContainEqual(expect.objectContaining({ kind: "note", text: reply, replyTo: mine.inbox, hand: expect.objectContaining({ handId: mine.handId }) }));
@@ -264,9 +275,8 @@ test("locked, the screen says the answers are locked and never that there are no
   await keepOnDevice(page, answered);
   await keepOnDevice(page, quiet);
   await page.reload();
-  await pickDevAccount(page, 1);
 
-  // The list, locked: neither hand claims to have no answers, in either language.
+  // The list, locked (nobody is in yet; logging in with a test account opens the lock by itself): neither hand claims to have no answers, in either language.
   for (const hand of [answered, quiet]) {
     await expect(countOf(page, hand)).toHaveAttribute("data-state", "locked");
     await expect(countOf(page, hand)).toHaveText("Answers are locked — unlock to check.");
@@ -299,7 +309,6 @@ test("locked, the screen says the answers are locked and never that there are no
 
   // The quiet hand's page, locked again by the reload: the same sentence, and not "Nothing has arrived yet."
   await page.goto(`/my/${quiet.chainId}/${quiet.handId}`);
-  await pickDevAccount(page, 1);
   const section = page.getByTestId("my-answers");
   await expect(section).toHaveAttribute("data-state", "locked");
   await expect(section).toContainText("Answers are locked — unlock to check.");
@@ -317,7 +326,6 @@ test("locked, the screen says the answers are locked and never that there are no
   // The answered hand's page, locked: the answer this device already holds is shown, with the
   // note that more may wait; unlocked, the relay is read again.
   await page.goto(`/my/${answered.chainId}/${answered.handId}`);
-  await pickDevAccount(page, 1);
   await expect(section).toHaveAttribute("data-state", "locked");
   await expect(page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"]`)).toContainText(words, { timeout: 20_000 });
   await expect(section).toContainText("Unlock to check for new answers.");
@@ -328,7 +336,6 @@ test("locked, the screen says the answers are locked and never that there are no
 
   // The list after a reload (locked again): what is held is counted, and more may wait.
   await page.goto("/my");
-  await pickDevAccount(page, 1);
   await expect(countOf(page, answered)).toHaveAttribute("data-value", "1");
   await expect(countOf(page, answered)).toHaveText("1 answer here — unlock to check for more.");
   await expect(countOf(page, quiet)).toHaveText("Answers are locked — unlock to check.");
@@ -344,7 +351,6 @@ test("with no relay in reach the screen says it can't check, not that there are 
   await page.goto("/my");
   await keepOnDevice(page, quiet);
   await page.reload();
-  await pickDevAccount(page, 1);
   await expect(countOf(page, quiet)).toHaveAttribute("data-state", "locked");
   await unlock(page);
   await expect(countOf(page, quiet)).toHaveAttribute("data-state", "unreachable");
@@ -447,6 +453,9 @@ test("Add a hand by its number refuses another account's hand and keeps one of i
   // behind it is inert and a fill there types into nothing (the field read empty: "my.add.bad").
   await expect(page.getByTestId("shell-person-open").first()).toHaveAttribute("data-value", account(1).address);
 
+  // A hand this device does not list is a matter of numbers: the way to add one is the lens's.
+  await expect(page.getByTestId("my-add-by-number-input")).toHaveCount(0);
+  await page.getByTestId("shell-lens").click();
   await page.getByTestId("my-add-by-number-input").fill(theirs.handId);
   await page.getByTestId("my-add-by-number-submit").click();
   await expect(page.getByTestId("my-add-by-number-error")).toHaveAttribute("data-value", "my.add.notYours");
@@ -458,7 +467,6 @@ test("Add a hand by its number refuses another account's hand and keeps one of i
   const added = page.locator(`[data-testid="my-item"][data-value="${stand.chainId}:${stand.core.toLowerCase()}:${own}"]`);
   await expect(added).toBeVisible();
   // Added by its number alone, this device has no reply key for it: unlocked, it says so, not "No answers yet".
-  await expect(added.getByTestId("my-answer-count")).toHaveAttribute("data-state", "locked");
   await unlock(page);
   await expect(added.getByTestId("my-answer-count")).toHaveAttribute("data-state", "no-key");
   await expect(added.getByTestId("my-answer-count")).toHaveText("This device doesn't hold this hand's reply key, so it can't read its answers.");
@@ -475,8 +483,7 @@ test("an account that answers differently each time: replies still open from the
   await page.goto("/my");
   await keepOnDevice(page, differs, false);
   await page.goto(`/my/${differs.chainId}/${differs.handId}`);
-  await pickDevAccount(page, 5);
-  await unlock(page);
+  await unlock(page, 5);
   await expect(page.getByTestId("my-unlock")).toContainText("answers differently each time");
 
   await page.getByTestId("my-show-link").click();

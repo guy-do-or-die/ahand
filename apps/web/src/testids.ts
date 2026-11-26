@@ -135,6 +135,7 @@ export const TID = {
     answerThank: "my-answer-thank",
     thread: "my-thread", // the conversation under an answer; its lines carry data-from: you | helper
     replyInput: "my-reply-input",
+    replyState: "my-reply-state", // data-value: idle | sending | sent | failed
     replySend: "my-reply-send",
     pasteAnswer: "my-paste-answer",
     addReward: "my-add-reward",

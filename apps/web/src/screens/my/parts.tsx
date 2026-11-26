@@ -1,12 +1,12 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Address } from "viem";
 
 import { config } from "../../config";
 import { t } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
-import { Proof, QuietButton } from "../../ui";
-import { useTypedSigner } from "../../wallet";
+import { Proof, QuietButton, useLens } from "../../ui";
+import { useTypedSigner, useWallet } from "../../wallet";
 import { unlock, unlockedFor, useSessionVersion } from "./session";
 
 /** A section of the screen: a mono heading over a 1.5px ink rule. */
@@ -40,29 +40,27 @@ export function keysPlace(): { chainId: number; core: Address } | undefined {
 }
 
 /**
- * "Unlock links and replies": one keys confirmation per session, for the connected account.
- * Shown only to the account that raised the Hands it unlocks.
+ * The keys confirmation of /my: one per session, for the connected account, shown only to the
+ * account that raised the Hands it unlocks.
+ *
+ * An account that confirms on the page, with no window of its own (one Privy keeps while the lens
+ * is off, and the stand's test accounts), is asked as soon as it is in: a button there would only
+ * be a second press for something the person cannot judge, and the page would stand locked for no
+ * reason they can see. An account with a window of its own (a crypto wallet, or one Privy keeps
+ * under the lens) is asked only when the person presses, so no window opens by itself. If the
+ * asking fails, the button stands with the reason.
  */
 export function UnlockBar({ account }: { account: Address | undefined }) {
   useSessionVersion();
+  const wallet = useWallet();
+  const lens = useLens();
   const { sign, asking } = useTypedSigner();
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const place = keysPlace();
-  if (!place) return null;
-  if (!account) return <Line>{t(config.privy ? "my.unlock.logIn" : "my.unlock.connect")}</Line>;
-  const unlocked = unlockedFor(place.chainId, place.core, account);
-  if (unlocked) {
-    return (
-      // Unlocked is how the page simply is: the calm view says nothing of it, the lens says so.
-      <div className="flex flex-col gap-2 empty:hidden" data-testid={TID.my.unlock} data-value="unlocked">
-        <Proof>
-          <Line>{t("my.unlock.done")}</Line>
-        </Proof>
-        {unlocked.notKey ? <Line dim>{t("my.unlock.notKey")}</Line> : !unlocked.repeats ? <Line dim>{t("my.unlock.differs")}</Line> : null}
-      </div>
-    );
-  }
+  const unlocked = place && account ? unlockedFor(place.chainId, place.core, account) : undefined;
+  const quiet = wallet.devRole !== undefined || (wallet.email === true && !lens);
   const press = async () => {
+    if (!place || !account) return;
     setProblem(undefined);
     const outcome = await unlock(place.chainId, place.core, account, sign);
     if (!outcome.ok)
@@ -74,6 +72,36 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
             : t("my.unlock.failed", { reason: outcome.message ?? outcome.reason }),
       );
   };
+  // Asked once for an account, by itself: a refusal or a failure leaves the button, never a loop.
+  const asked = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!place || !account || unlocked || !quiet || asked.current === account) return;
+    asked.current = account;
+    void press();
+    // `press` is a new closure every render; it runs once per account that confirms on the page.
+  }, [account, unlocked, quiet]);
+
+  if (!place) return null;
+  if (!account) return <Line>{t(config.privy ? "my.unlock.logIn" : "my.unlock.connect")}</Line>;
+  if (unlocked) {
+    return (
+      // Unlocked is how the page simply is: the calm view says nothing of it, the lens says so.
+      <div className="flex flex-col gap-2 empty:hidden" data-testid={TID.my.unlock} data-value="unlocked">
+        <Proof>
+          <Line>{t("my.unlock.done")}</Line>
+        </Proof>
+        {unlocked.notKey ? <Line dim>{t("my.unlock.notKey")}</Line> : !unlocked.repeats ? <Line dim>{t("my.unlock.differs")}</Line> : null}
+      </div>
+    );
+  }
+  // Being asked by itself: one quiet line, and no button to press meanwhile.
+  if (quiet && !problem) {
+    return (
+      <p className="ah-label ah-label--dim m-0" data-testid={TID.my.unlock} data-value="opening" role="status">
+        {t("my.unlock.opening")}
+      </p>
+    );
+  }
   return (
     <div className="ah-panel flex flex-col gap-3">
       <QuietButton data-testid={TID.my.unlock} data-value="locked" disabled={asking} onClick={() => void press()} className="self-start">

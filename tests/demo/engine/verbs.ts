@@ -295,11 +295,14 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const { page } = actor;
       await page.goto(`/my/${world.chainId}/${world.handId(action.hand)}`);
       const unlock = page.getByTestId(TID.my.unlock);
-      // The page asks for the wallet first, unless this tab is still connected.
-      await expect(unlock.or(page.getByTestId(TID.wallet.connect).first())).toBeVisible({ timeout: 30_000 });
-      if (!(await unlock.isVisible())) await choose(actor);
-      await expect(unlock).toBeVisible({ timeout: 30_000 });
-      if ((await unlock.getAttribute("data-value")) !== "unlocked") await press(ctx, unlock);
+      const way = page.getByTestId(TID.wallet.connect).first();
+      // The page asks for the account first, unless this tab is still connected. The lock then
+      // opens by itself for an account that confirms on the page; one with a window of its own
+      // presses the button.
+      await expect(unlock.or(way).first()).toBeAttached({ timeout: 30_000 });
+      if (await way.isVisible()) await choose(actor);
+      await expect(unlock).toHaveAttribute("data-value", /^(locked|unlocked)$/, { timeout: 30_000 });
+      if ((await unlock.getAttribute("data-value")) === "locked") await press(ctx, unlock);
       await expect(unlock).toHaveAttribute("data-value", "unlocked", { timeout: 30_000 });
       const answer = action.words ? page.getByTestId(TID.my.answer).filter({ hasText: action.words }) : page.getByTestId(TID.my.answer);
       await expect(answer).toHaveCount(1, { timeout: 30_000 });

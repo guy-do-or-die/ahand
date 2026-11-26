@@ -10,7 +10,7 @@ import { handKey, type HandRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { proofPathOf } from "../hand/held";
-import { CopyRow, DealCard, dealDescriptionOf, Mark, Proof, QuietButton, shortAddress, useLens, type DealDescription } from "../../ui";
+import { CopyRow, DealCard, dealDescriptionOf, Mark, Proof, Row, Rows, shortAddress, useLens, type DealDescription } from "../../ui";
 import { ConnectButton, useWallet } from "../../wallet";
 import { AnswerCard } from "./Answer";
 import { useAnswers, useInboxSight, useMyHand, useSecrets } from "./hooks";
@@ -50,14 +50,16 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   const left = view ? secondsLeft(view.expiry, now?.timestamp) : undefined;
   const words = useCheckedWords(record, secrets, view?.dataHash);
 
+  // The card speaks as the Hand, so it carries the words only once they are checked against what
+  // the contract keeps (after the lock opens). Until then the device's own copy stands over the
+  // card, said to be the device's; a copy that does not match is never shown as the Hand's.
   const description: DealDescription = dealDescriptionOf(words === "attached" && record ? { status: "attached", title: record.title, ...(record.content !== undefined ? { content: record.content } : {}) } : undefined);
+  const care = view && wantsCare(state, left) ? daysLeft(left!) : undefined;
 
   return (
     <div className="flex flex-col gap-8">
+      {/* 1. The Hand itself. Its card is the page's heading once its words are checked. */}
       <div className="flex flex-col gap-3">
-        <a href="/my" className="ah-meta inline-flex min-h-[44px] items-center self-start">
-          ← {t("my.hand.back")}
-        </a>
         {record?.title && words !== "attached" ? (
           <div className="flex flex-col gap-2">
             <Title>{record.title}</Title>
@@ -66,48 +68,39 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
           </div>
         ) : null}
         {!record?.title ? <Title>{t("my.added", { id: handId.toString() })}</Title> : null}
+        {view && read.data ? (
+          <div data-testid={TID.hand.dealCard}>
+            <DealCard
+              state={state === "missing" ? undefined : state}
+              description={description}
+              reward={view.reward}
+              decimals={decimals}
+              expiry={view.expiry}
+              closedAt={view.closedAt}
+              claimBps={view.minClaimBps}
+              viewer="asker"
+              raiser={view.raiser}
+              handId={handId}
+              heading={words === "attached" ? "h1" : "h2"}
+              {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
+            />
+          </div>
+        ) : (
+          <Line>{read.error ? t("common.time.offline") : t("common.loading")}</Line>
+        )}
+        {view && core ? (
+          // The Hand's passport, where its record and receipt check themselves:
+          // a way into the proof, so only under the lens.
+          <Proof>
+            <a href={proofPathOf(chainId, core, handId, config.cores.canonical)} className="ah-label inline-flex min-h-[44px] items-center self-start font-bold" data-testid={TID.my.proofLink}>
+              {t("hand.proofLink")}
+            </a>
+          </Proof>
+        ) : null}
       </div>
 
-      {view && read.data ? (
-        <div data-testid={TID.hand.dealCard}>
-          <DealCard
-            state={state === "missing" ? undefined : state}
-            description={description}
-            reward={view.reward}
-            decimals={decimals}
-            expiry={view.expiry}
-            closedAt={view.closedAt}
-            claimBps={view.minClaimBps}
-            viewer="asker"
-            raiser={view.raiser}
-            handId={handId}
-            heading={words === "attached" ? "h1" : "h2"}
-            {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
-          />
-        </div>
-      ) : read.error ? (
-        <Line>{t("common.time.offline")}</Line>
-      ) : (
-        <Line>{t("common.loading")}</Line>
-      )}
-
-      {view && core ? (
-        // The Hand's passport, where its record and receipt check themselves:
-        // a way into the proof, so only under the lens.
-        <Proof>
-          <a href={proofPathOf(chainId, core, handId, config.cores.canonical)} className="ah-label inline-flex min-h-[44px] items-center self-start font-bold" data-testid={TID.my.proofLink}>
-            {t("hand.proofLink")}
-          </a>
-        </Proof>
-      ) : null}
-
-      {view && wantsCare(state, left) ? (
-        <a href={`/care/${chainId}/${handId}`} className="ah-alert no-underline" data-testid={TID.my.careBand}>
-          {t("my.careBand", { n: daysLeft(left!) })}
-        </a>
-      ) : null}
-
-      <div className="flex flex-col gap-4">
+      {/* 2. The way in, only while it is needed: with nobody in, or with the Hand still locked. */}
+      <div className="flex flex-col gap-4 empty:hidden">
         <ConnectButton />
         {record ? <UnlockBar account={account} /> : null}
       </div>
@@ -119,33 +112,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
         </div>
       ) : null}
 
-      {record && view ? <ShowLink record={record} secrets={secrets} rootKey={view.rootKey} chainId={chainId} core={core!} handId={handId} onShown={setRebuilt} /> : null}
-
-      <div className="flex flex-wrap gap-3">
-        <a href="/thank" className="ah-quiet ah-quiet--compact" data-testid={TID.my.pasteAnswer}>
-          {t("my.paste")}
-        </a>
-        <a href={`/care/${chainId}/${handId}`} className="ah-quiet ah-quiet--compact" data-testid={TID.my.addReward}>
-          {t("my.addReward")}
-        </a>
-        <a href={`/care/${chainId}/${handId}`} className="ah-quiet ah-quiet--compact" data-testid={TID.my.keepOpen}>
-          {t("my.keepOpen")}
-        </a>
-        <a
-          href="/print"
-          className="ah-quiet ah-quiet--compact"
-          data-testid={TID.my.print}
-          onClick={(event) => {
-            if (!rebuilt) return;
-            event.preventDefault();
-            rememberText(rebuilt, "handover");
-            navigate("/print");
-          }}
-        >
-          {t("my.print")}
-        </a>
-      </div>
-
+      {/* 3. What the page is for: the answers, each a conversation. */}
       {record && core ? (
         <Section title={t("my.answers.title")} testId={TID.my.answers} state={sight}>
           {answersLines(sight, answers.length, readOf(key)?.read ?? 0).map((line) => (
@@ -168,6 +135,30 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
           ))}
         </Section>
       ) : null}
+
+      {/* 4. What else can be done with the Hand, as a short list: none of it is the page's action. */}
+      <Rows label={t("my.hand.more")}>
+        {record && view ? <ShowLink record={record} secrets={secrets} rootKey={view.rootKey} chainId={chainId} core={core!} handId={handId} onShown={setRebuilt} /> : null}
+        <Row href={`/care/${chainId}/${handId}`} label={t("my.addReward")} testId={TID.my.addReward} />
+        <Row
+          href={`/care/${chainId}/${handId}`}
+          label={t("my.keepOpen")}
+          testId={TID.my.keepOpen}
+          {...(care !== undefined ? { value: <span data-testid={TID.my.careBand}>{care === 0 ? t("my.left.underDay") : t("my.left.days", { n: care })}</span> } : {})}
+        />
+        <Row
+          href="/print"
+          label={t("my.print")}
+          testId={TID.my.print}
+          onPress={(event) => {
+            if (!rebuilt) return;
+            event.preventDefault();
+            rememberText(rebuilt, "handover");
+            navigate("/print");
+          }}
+        />
+        <Row href="/thank" label={t("my.paste")} testId={TID.my.pasteAnswer} />
+      </Rows>
 
       {lens && record ? (
         <Section title={t("my.lens.title")}>
@@ -250,25 +241,15 @@ function ShowLink({
     }
   };
 
-  if (!secrets) {
-    return (
-      <QuietButton data-testid={TID.my.showLink} disabled className="self-start">
-        {t("my.link.show")}
-      </QuietButton>
-    );
-  }
+  if (!secrets) return <Row label={t("my.link.show")} testId={TID.my.showLink} disabled />;
   return (
-    <div className="flex flex-col gap-3">
+    <div className={shown.status === "idle" || shown.status === "building" ? "contents" : "flex flex-col gap-3 pb-3"}>
       {secrets.fromCopy ? (
         <p className="ah-note m-0" data-testid={TID.my.lockedCopy}>
           {t("my.link.lockedHere")}
         </p>
       ) : null}
-      {shown.status !== "ok" ? (
-        <QuietButton data-testid={TID.my.showLink} disabled={shown.status === "building"} onClick={() => void show()} className="self-start">
-          {t("my.link.show")}
-        </QuietButton>
-      ) : null}
+      {shown.status !== "ok" ? <Row label={t("my.link.show")} testId={TID.my.showLink} disabled={shown.status === "building"} onPress={() => void show()} /> : null}
       {shown.status === "no" ? (
         <p className="ah-label m-0" role="status" data-testid={TID.my.linkRefused} data-value={shown.id}>
           {t(shown.id)}
