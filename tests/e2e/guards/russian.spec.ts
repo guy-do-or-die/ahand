@@ -131,7 +131,7 @@ test("raise, open, pass on, help and thank in Russian: the design's sentences, a
   await visit(helper, passed);
   await helper.getByTestId("hand-help").click();
   await expect(helper.getByTestId("give-words")).toBeVisible({ timeout: 20_000 });
-  await expect(helper.getByTestId("shell-main")).toContainText("Благодарить или нет, решает автор. Если поблагодарит, тебе минимум");
+  await expect(helper.getByTestId("shell-main")).toContainText("Благодарить или нет, решает автор. Твои слова увидит только он.");
   await expect(helper.getByTestId("shell-main")).toContainText("Кого благодарить?");
   await noEnglish(helper, "/give");
   await helper.getByTestId("give-words").fill("У меня есть палатка на двоих, могу привезти в пятницу.");

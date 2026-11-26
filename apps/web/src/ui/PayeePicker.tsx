@@ -142,7 +142,10 @@ export function PayeePicker({ purpose, allowNone = false, share = false, account
 
       {choice === "account" && account ? (
         <div className="flex flex-col gap-1">
-          <Identity address={account} full />
+          {/* Which address that is, is the lens's: the calm view says where the money goes in the person's own terms. */}
+          <Proof>
+            <Identity address={account} full />
+          </Proof>
           <p className="ah-label m-0">{purpose === "give" ? words.accountGive : share ? words.accountShare : words.accountName}</p>
         </div>
       ) : null}

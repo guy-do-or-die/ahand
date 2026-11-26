@@ -168,15 +168,17 @@ html:has(.ah-sided) footer {
 .ah-sided .ah-section[data-front] {
   scroll-snap-align: start;
 }
-/* The last section is as tall as the room under the strip and over the action, so its head can
-   come up under the strip as every other section's does. This is the small window's height,
-   which does not change while the page is in use. */
+/* The last section keeps room under itself, so its head can come up into the top quarter of the
+   room under the strip, where a section comes in front (ui/Sectioned.tsx). Seven tenths of that
+   room is enough with the action and the page's foot under it, and leaves no screenful of empty
+   page at the end. This is the small window's height, which does not change while the page is in
+   use. */
 .ah-sided {
   --go-room: 104px;
 }
 .ah-sided .ah-section[data-last] {
-  min-height: calc(100vh - var(--strip-h) - 14px - var(--go-room));
-  min-height: calc(100svh - var(--strip-h) - 14px - var(--go-room));
+  min-height: calc((100vh - var(--strip-h) - 14px) * 0.7 - var(--go-room));
+  min-height: calc((100svh - var(--strip-h) - 14px) * 0.7 - var(--go-room));
 }
 
 /* The screen's one action stays within reach on a phone while its sections scroll under it, and
@@ -188,6 +190,10 @@ html:has(.ah-sided) footer {
   margin: 0 calc(var(--pad-screen) * -1);
   padding: 18px var(--pad-screen) max(12px, env(safe-area-inset-bottom));
   background: linear-gradient(to bottom, transparent, var(--paper) 18px);
+  /* what the action still waits for stands over it */
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 html:has(.ah-go) {
   scroll-padding-bottom: 104px;
@@ -306,6 +312,12 @@ html:has(.ah-strip) {
   /* the action stands beside the sections here, so the last one has the room down to the window's foot */
   .ah-sided {
     --go-room: 24px;
+  }
+  /* …and it keeps the whole room, so its head comes up under the strip as every other's does:
+     beside the sections there is no empty stretch to see, the side stands there */
+  .ah-sided .ah-section[data-last] {
+    min-height: calc(100vh - var(--strip-h) - 14px - var(--go-room));
+    min-height: calc(100svh - var(--strip-h) - 14px - var(--go-room));
   }
 
 }

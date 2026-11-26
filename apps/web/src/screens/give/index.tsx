@@ -404,19 +404,21 @@ function Answer({ opened }: { opened: OpenedAddress }) {
         ) : null}
       </section>
       <Go>
-        <SwipeButton gesture="cheer" variant="amber" className="w-full" data-testid={TID.give.swipe} disabled={!canSwipe} aria-busy={busy} {...(waitingFor ? { "aria-describedby": "give-swipe-note" } : {})} onClick={() => void send()}>
-          {busy ? t("give.swipe.busy") : t("give.swipe")}
-        </SwipeButton>
-      </Go>
-      <section className="flex flex-col gap-4">
-        {/* Only what the action still waits for: a ready action needs no words under it. */}
+        {/* What the action still waits for stands with it, in reach wherever the page is scrolled to. A ready action needs no words. */}
         {waitingFor ? (
           <p id="give-swipe-note" className="ah-label m-0">
             {waitingFor}
           </p>
         ) : null}
-        {offline ? <p className="ah-label m-0">{t("common.time.offline")}</p> : null}
-      </section>
+        <SwipeButton gesture="cheer" variant="amber" className="w-full" data-testid={TID.give.swipe} disabled={!canSwipe} aria-busy={busy} {...(waitingFor ? { "aria-describedby": "give-swipe-note" } : {})} onClick={() => void send()}>
+          {busy ? t("give.swipe.busy") : t("give.swipe")}
+        </SwipeButton>
+      </Go>
+      {offline ? (
+        <section>
+          <p className="ah-label m-0">{t("common.time.offline")}</p>
+        </section>
+      ) : null}
     </>
   );
 
@@ -466,9 +468,9 @@ function Answer({ opened }: { opened: OpenedAddress }) {
             />
           </Compose>
           <p className="ah-label m-0 flex flex-wrap justify-between gap-x-4 gap-y-1">
-            {/* One line under the words: what the helper stands to get, and who reads them. */}
+            {/* One line under the answer: who decides and who reads it. A hand with no reward says that first: a helper must not write expecting money. */}
             <span id="give-words-hint">
-              {noReward ? t("give.words.noReward") : t("give.words.reward", { amount: claimText(claim, decimals, lang, money) })} {t("give.words.meta")}
+              {t(noReward ? "give.words.line.noReward" : "give.words.line")}
             </span>
             {/* The calm view counts only near the limit; the lens always counts (as on /raise). */}
             <span id="give-words-count" className="ah-meta" hidden={!lens && typedCount < MAX_WORDS * 0.8}>

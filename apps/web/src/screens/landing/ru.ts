@@ -4,7 +4,7 @@ import type en from "./en";
 const ru: Record<keyof typeof en, string> = {
   "landing.hero.lead": "Подними руку.",
   "landing.hero.line": "Дальше — *твои люди*.",
-  "landing.lead": "Попроси о том, что нужно, и положи на это награду. Ссылка идёт от человека к человеку, пока не дойдёт до того, кто может помочь.",
+  "landing.lead": "Попроси о том, что нужно, и предложи за это награду. Ссылка идёт от человека к человеку, пока не дойдёт до того, кто может помочь.",
   "landing.sample.label": "Что увидят твои люди",
   "landing.sample.next": "Другой пример",
   "landing.sample.pause": "Остановить смену примеров",
@@ -50,7 +50,7 @@ const ru: Record<keyof typeof en, string> = {
   "landing.how": "Четыре жеста",
   "landing.turn": "Перевернуть",
   "landing.turnBack": "Перевернуть обратно",
-  "landing.raise.say": "Попроси и положи награду",
+  "landing.raise.say": "Попроси и предложи награду",
   "landing.raise.more": "Она ждёт столько, сколько выберешь. Продлить и добавить можно позже.",
   "landing.pass.say": "Передай дальше, можешь взять долю",
   "landing.pass.more": "Отправь ссылку тому, кто может знать. Аккаунт для этого не нужен.",
