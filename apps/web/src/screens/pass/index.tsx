@@ -1,4 +1,4 @@
-import { marginOf, passesLeft, type OpenedAddress } from "@ahand/sdk";
+import { marginOf, passesLeft, readDescription, type OpenedAddress } from "@ahand/sdk";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
 import { useChainStatus, useHand, useNow } from "../../chain";
@@ -8,13 +8,15 @@ import { useHoldsLink } from "../../link-carry";
 import { navigate } from "../../router";
 import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { Busy, ChipRow, DealCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, Row, SwipeButton, money, payeeSummary, percent, railHandsOf, shortAddress, useWords, type Picked } from "../../ui";
+import { Busy, ChipRow, DealCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, railHandsOf, shortAddress, useWords, type Picked } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
 import { useKept } from "../../tab-kept";
-import { failureOf, keepMax, makePass, pathOf, shareOf, KEEP_STEP, type Failure, type Held, type Made } from "../hand/held";
+import { failureOf, keepMax, makePass, shareOf, KEEP_STEP, type Failure, type Held, type Made } from "../hand/held";
 import { Unreachable } from "../hand/Unreachable";
-import { LINK_OPTIONS, cardDescription, pollNow, useDecimals, useOpening, useReread } from "../hand/useHeld";
+import { LINK_OPTIONS, cardDescription, knownToken, pollNow, useDecimals, useOpening, useReread } from "../hand/useHeld";
+import { Unfurl } from "../raise/parts";
+import type { Mode } from "../../store/db";
 
 /**
  * Pass it on. The link this tab holds is opened again and passed on in this page:
@@ -190,9 +192,19 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   );
 
   if (made) {
+    // The Hand's own words and token, for the picture of the link in a chat.
+    const read = readDescription(opened);
+    const said = read.status === "attached" ? { title: read.title, content: read.content } : {};
+    const token = knownToken(view.token);
     return (
       <Frame>
-        <MadeView made={made} decimals={decimals} reward={view.reward} />
+        <MadeView
+          made={made}
+          decimals={decimals}
+          reward={view.reward}
+          // The link as a chat will show it: the same picture the screen a Hand goes up on shows.
+          message={token ? <Unfurl mode={seenAs(opened)} host={config.site.replace(/^https?:\/\//, "")} title={said.title ?? ""} content={said.content ?? ""} reward={view.reward} decimals={decimals} token={token} expiry={view.expiry} /> : undefined}
+        />
       </Frame>
     );
   }
@@ -341,15 +353,19 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
  * The new link: the copy row, Share, a QR on request, and what the written link says, read back
  * from its own bytes and marked "checked here".
  */
-function MadeView({ made, decimals, reward }: { made: Made; decimals: number; reward: bigint }) {
+/**
+ * What a chat can read of a link, as the raise screen names it: a bare link shows nothing of the
+ * Hand, a described one its title, and its details too when they travel in the open with it.
+ */
+function seenAs(opened: OpenedAddress): Mode {
+  if (opened.seen.shape !== "described") return "dark";
+  return opened.publicPart.texts.length > 1 ? "public" : "unlisted";
+}
+
+function MadeView({ made, decimals, reward, message }: { made: Made; decimals: number; reward: bigint; message?: ReactNode }) {
   const lang = useLang();
   const { readBack } = made;
   const sharePct = `${percent(readBack.keptBps, lang)}${reward > 0n ? ` (${money(shareOf(reward, readBack.keptBps), decimals, lang)})` : ""}`;
-  const see = () => {
-    const path = pathOf(made.address.slice(0, made.address.indexOf("#")));
-    if (made.shape === "bare" || !path) navigate("/", { state: { view: "hand" } });
-    else navigate(`${path}${new URL(made.address.slice(0, made.address.indexOf("#"))).search}`);
-  };
   return (
     <div className="mx-auto flex w-full max-w-[620px] flex-col gap-6">
       <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("pass.made")}</h1>
@@ -380,11 +396,11 @@ function MadeView({ made, decimals, reward }: { made: Made; decimals: number; re
         </span>
       </div>
       {/* The link and the ways to hand it on: the one block every screen with a ready link uses. */}
-      <LinkOut address={made.address} qr={made.qr} line={t("pass.sendIt")} copyTestId={TID.pass.copy} qrTestId={TID.pass.qr}>
-        <Row label={t("pass.toHand")} onPress={see} />
-      </LinkOut>
-      <p className="ah-label m-0">{t("pass.oldLink")}</p>
-      <p className="ah-label ah-label--dim m-0">{t("common.tabOnly")}</p>
+      {/* What was made, as whoever gets it will see it. */}
+      {message}
+      <LinkOut address={made.address} qr={made.qr} line={t("pass.sendIt")} copyTestId={TID.pass.copy} qrTestId={TID.pass.qr} />
+      {/* One note, about this link: it lives on this page only. */}
+      <p className="ah-label ah-label--dim m-0">{t("pass.copyNow")}</p>
     </div>
   );
 }

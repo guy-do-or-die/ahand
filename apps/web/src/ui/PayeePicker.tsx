@@ -138,8 +138,6 @@ export function PayeePicker({ purpose, allowNone = false, share = false, account
         }}
       />
 
-      {choice === "none" ? <p className="ah-label m-0">{words.noneLine}</p> : null}
-
       {choice === "account" && account ? (
         <div className="flex flex-col gap-1">
           {/* Which address that is, is the lens's: the calm view says where the money goes in the person's own terms. */}
