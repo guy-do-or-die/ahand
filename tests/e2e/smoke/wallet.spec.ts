@@ -158,9 +158,9 @@ test("an approve goes Sent → In a block → the two further states, and the al
   // Sent may pass between two renders on a 1 s chain; In a block, safe and final are each shown.
   expect(seen.filter((s) => s !== "sent")).toEqual(["in-block", "safe", "final"]);
   expect(["sent", "in-block"]).toContain(seen[0]!);
-  // The calm view says it in one sentence; under the lens both further steps carry the LOCAL
-  // STAND-IN tag on a chain with no Ethereum behind it.
-  await expect(rail).toContainText("Done. It can't be undone.");
+  // The calm view says nothing once the action is final; under the lens both further steps carry
+  // the LOCAL STAND-IN tag on a chain with no Ethereum behind it.
+  await expect(rail.locator('[role="status"]')).toHaveCount(0);
   await expect(rail.locator(".ah-tx__local")).toHaveCount(0);
   await page.getByTestId("shell-lens").click();
   await expect(rail.locator(".ah-tx__local")).toBeVisible();

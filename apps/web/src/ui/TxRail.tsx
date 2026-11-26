@@ -31,7 +31,9 @@ const ORDER: readonly TxReached[] = ["sent", "in-block", "safe", "final"];
  * colour alone.
  *
  * That is the lens's view. The calm view says the same progress as one plain sentence ("It went
- * through. Making it final…"), with the offline line under it as ever.
+ * through. Making it final…"), with the offline line under it as ever, and says nothing once the
+ * action is final: the screen's own words say what was done, and a line that it is done, and
+ * cannot be undone, adds nothing after the fact.
  */
 export function TxRail({ reached, local = false, offline = false, className }: TxRailProps) {
   const words = useWords();
@@ -43,10 +45,12 @@ export function TxRail({ reached, local = false, offline = false, className }: T
     </p>
   ) : null;
   if (!lens) {
+    const calm = words.tx.calm[at];
+    if (calm === undefined && !offline) return null;
     return (
       <div className={clsx("ah-stack", className)}>
         <p className="ah-label m-0" role="status" data-reached={reached}>
-          {words.tx.calm[at]}
+          {calm}
         </p>
         {offlineLine}
       </div>

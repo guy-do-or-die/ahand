@@ -139,7 +139,7 @@ test("the Deal card shows each state in words, and a hand with no reward never s
     await expect(bare.locator('[data-role="asker"]')).toContainText("open until 20 Dec, in 1 month");
     await expect(bare.locator('[data-role="you"]')).toContainText("No reward: a thank-you only");
     await expect(bare.locator('[data-role="asker"]')).not.toContainText("No reward");
-    await expect(bare).toContainText("it's free. There is no share to keep");
+    await expect(bare).toContainText("there is no share to keep");
     await expect(bare).toContainText("the hand closes");
     await expect(bare).not.toContainText("at least");
     await expect(bare).not.toContainText("$0");

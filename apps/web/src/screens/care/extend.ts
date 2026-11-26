@@ -41,17 +41,23 @@ export interface ExtendChoice {
  */
 export function extendChoices(now: number, end: number, cap: number, margin = EXPIRY_MARGIN): ExtendChoice[] {
   const open = now < end;
-  const fromEnd = (key: ChipKey, days: number): ExtendChoice => {
-    if (!open) return { key, target: 0, moves: false, capped: false };
-    const wanted = end + days * DAY;
-    const target = expiryAfter(now, wanted - now, cap, margin);
-    return { key, target, moves: target >= end + MIN_MOVE, capped: target < wanted };
-  };
+  const fromEnd = (key: ChipKey, days: number): ExtendChoice => ({ key, ...extendBy(now, end, days, cap, margin) });
   const max: ExtendChoice = open ? (() => {
     const target = expiryAfter(now, cap, cap, margin);
     return { key: "max" as const, target, moves: target >= end + MIN_MOVE, capped: false };
   })() : { key: "max", target: 0, moves: false, capped: false };
   return [fromEnd("30", 30), fromEnd("90", 90), max];
+}
+
+/**
+ * The end moved whole days later than it stands, cut at the cap: what +30 and +90 mean, and what
+ * a day picked in the calendar means (so many days after the day the Hand ends on now).
+ */
+export function extendBy(now: number, end: number, days: number, cap: number, margin = EXPIRY_MARGIN): Omit<ExtendChoice, "key"> {
+  if (now >= end) return { target: 0, moves: false, capped: false };
+  const wanted = end + days * DAY;
+  const target = expiryAfter(now, wanted - now, cap, margin);
+  return { target, moves: target >= end + MIN_MOVE, capped: target < wanted };
 }
 
 /** True while the Hand is open and less than ten minutes of network time are left. */

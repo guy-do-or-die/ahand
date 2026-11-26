@@ -14,67 +14,9 @@ import { Compose, ComposeText } from "../../ui/Compose";
 import { EXAMPLES, titleKey } from "../landing/examples";
 
 /**
- * Small pieces of the raise screen. `Chips` is the kit's chip row with a test id and a value on
- * each chip (the kit's ChipRow takes none); the rest are the visibility cards, the chat preview and
- * the plain disclosure that holds controls (the kit's Disclose holds evidence only).
+ * Small pieces of the raise screen: the visibility cards, the chat preview and the plain
+ * disclosure that holds controls (the kit's Disclose holds evidence only).
  */
-
-export interface Chip {
-  key: string;
-  label: string;
-  dashed?: boolean;
-}
-
-export function Chips({ label, chips, selected, onSelect, onPress, testId }: {
-  label: string;
-  chips: Chip[];
-  selected: string;
-  onSelect: (key: string) => void;
-  /** A chip was pressed (not reached with the arrow keys), after it is chosen: for what only a press should start. */
-  onPress?: (key: string) => void;
-  testId: string;
-}) {
-  const move = (from: number, by: number, row: HTMLElement | null) => {
-    const index = (from + by + chips.length) % chips.length;
-    const next = chips[index];
-    if (!next) return;
-    onSelect(next.key);
-    row?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[index]?.focus();
-  };
-  return (
-    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={label}>
-      {chips.map((chip, index) => {
-        const on = chip.key === selected;
-        // With none chosen (the value was set another way) the first chip takes the keyboard.
-        const reach = on || (index === 0 && !chips.some((each) => each.key === selected));
-        return (
-          <button
-            key={chip.key}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            tabIndex={reach ? 0 : -1}
-            data-testid={testId}
-            data-value={chip.key}
-            onClick={() => {
-              onSelect(chip.key);
-              onPress?.(chip.key);
-            }}
-            onKeyDown={(event) => {
-              const by = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
-              if (!by) return;
-              event.preventDefault();
-              move(index, by, event.currentTarget.parentElement);
-            }}
-            className={clsx("ah-chip", on && "ah-chip--selected", chip.dashed && !on && "ah-chip--dashed")}
-          >
-            {chip.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 /** How long an example stands in the empty field before the next: time to read one line twice. */
 export const EXAMPLE_MS = 5_000;

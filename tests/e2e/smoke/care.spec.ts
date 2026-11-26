@@ -38,8 +38,10 @@ test("add 10 test dollars: the reward grows by exactly that, and a link made bef
 
   const { context, page } = await phone(browser);
   await page.goto(`/care/${stand.chainId}/${id}`);
-  await expect(page.getByTestId("care-fund-input")).toBeVisible({ timeout: 20_000 });
+  // The forms are the raiser's: they stand once their account is in.
+  await expect(page.getByTestId("kit-deal-card")).toBeVisible({ timeout: 20_000 });
   await connectAs(page, 1, ASKER.address);
+  await expect(page.getByTestId("care-fund-input")).toBeVisible({ timeout: 20_000 });
   await page.getByTestId("care-fund-input").locator("input").fill("10");
   await expect(page.getByTestId("kit-cost-line").first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Every link already out there stays good.").first()).toBeVisible();
@@ -83,10 +85,17 @@ test("keep it open: +30 days from the end exactly, then 'up to 180 days from tod
 
   const { context, page } = await phone(browser);
   await page.goto(`/care/${stand.chainId}/${id}`);
-  await expect(page.locator('[data-testid="care-extend-chip"][data-value="30"]')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("kit-deal-card")).toBeVisible({ timeout: 20_000 });
   await connectAs(page, 1, ASKER.address);
+  await expect(page.locator('[data-testid="care-extend-chip"][data-value="30"]')).toBeVisible({ timeout: 20_000 });
   await page.locator('[data-testid="care-extend-chip"][data-value="30"]').click();
   await expect(page.locator('[data-testid="care-extend-chip"][data-value="30"]')).toHaveAttribute("data-target", String(before.expiry + 30 * DAY));
+  // Any other day comes from the calendar the date opens, the same row a term is chosen in on /raise.
+  const date = page.getByTestId("care-extend-date");
+  await date.click();
+  await expect(page.getByTestId("care-extend-calendar")).toHaveAttribute("data-min", /^\d{4}-\d{2}-\d{2}$/);
+  await date.click();
+  await expect(page.getByTestId("care-extend-calendar")).toHaveCount(0);
   await expect(page.getByTestId("kit-cost-line").first()).toBeVisible({ timeout: 15_000 });
   await shot(page, "care-extend-390-en");
   await page.getByTestId("care-extend-swipe").click();
@@ -151,11 +160,18 @@ test("a second account sees the NotRaiser sentence and no send button", async ({
   const made = make("--mode", "unlisted", "--reward", "5");
   const { context, page } = await phone(browser);
   await page.goto(`/care/${stand.chainId}/${made.handId}`);
-  await expect(page.getByTestId("care-fund-input")).toBeVisible({ timeout: 20_000 });
+  // Nobody is in: one line on who may do this, the way in, and nothing to fill in.
+  await expect(page.getByTestId("shell-main")).toContainText("Only the account that raised this hand can add to it or keep it open.", { timeout: 20_000 });
+  await expect(page.getByTestId("shell-main")).not.toContainText("Your hand");
+  await expect(page.getByTestId("care-fund-input")).toHaveCount(0);
   await connectAs(page, 2, OTHER.address);
   const band = page.locator('[data-testid="care-error"][data-value="NotRaiser"]');
   await expect(band).toBeVisible();
-  await expect(band).toContainText("Only the account that raised this hand can do that.");
+  await expect(band).toContainText("This hand was raised with another account.");
+  // Said once: the line for a visitor is gone, and so are the forms only the raiser can use.
+  await expect(page.getByTestId("shell-main")).not.toContainText("Only the account that raised this hand");
+  await expect(page.getByTestId("care-fund-input")).toHaveCount(0);
+  await expect(page.locator('[data-testid="care-extend-chip"]')).toHaveCount(0);
   await expect(page.getByTestId("care-fund-swipe")).toHaveCount(0);
   await expect(page.getByTestId("care-extend-swipe")).toHaveCount(0);
   await shot(page, "care-not-raiser-390-en");

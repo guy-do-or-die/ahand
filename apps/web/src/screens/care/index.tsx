@@ -8,13 +8,15 @@ import { t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import type { ScreenProps } from "../../routes";
 import { handKey } from "../../store/db";
+import { useMyHand } from "../my/hooks";
 import { TID } from "../../testids";
-import { AskerText, Carried, CopyRow, CostLine, StepList, DealCard, dealDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, day, money, type DealDescription, type MoneyReading, type TxReached } from "../../ui";
+import { AskerText, Carried, CopyRow, CostLine, StepList, TermPick, DealCard, dealDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, day, money, type DealDescription, type MoneyReading, type TxReached } from "../../ui";
 import { approvalProbe, ConnectButton, extendedProbe, fundedProbe, pressedNow, useKeptSend, useWallet, type KeptSend, type SendResult } from "../../wallet";
 import { exactMoney } from "../raise/exact";
 import { UnlockBar } from "../my/parts";
 import { reminderIcs, reminderName, alarmLead } from "./calendar";
-import { DAY, capDays, extendChoices, inLastMinutes, type ChipKey } from "./extend";
+import { DAY, capDays, extendBy, extendChoices, inLastMinutes, type ChipKey } from "./extend";
+import { daysBetween, fieldDate } from "../raise/link";
 import { useCareWords, type CareWords } from "./words";
 
 /**
@@ -105,11 +107,14 @@ export default function CareScreen({ params }: ScreenProps) {
   const decimals = useDecimals(view?.token);
   const connected = wallet.status === "connected" && wallet.address ? wallet.address : undefined;
   const words = useCareWords({ chainId, core: CORE, handId, dataHash: view?.dataHash, connected, getHand, options: LINK_OPTIONS });
+  // Whether this device raised the Hand (its own list keeps it), whichever account is in now.
+  const kept = useMyHand(handKey(chainId, CORE, handId));
+  const raisedHere = kept.status === "ok" && kept.value !== undefined;
 
   if (!known) {
     return (
       <Frame>
-        <Title id={handId} />
+        <Title id={handId} mine={raisedHere} />
         <Band what={t("care.untrusted")} />
       </Frame>
     );
@@ -117,7 +122,7 @@ export default function CareScreen({ params }: ScreenProps) {
   if (!view || decimals === undefined) {
     return (
       <Frame>
-        <Title id={handId} />
+        <Title id={handId} mine={raisedHere} />
         <p className="ah-label m-0">{read.error ? t("common.time.offline") : t("care.loading")}</p>
       </Frame>
     );
@@ -129,9 +134,13 @@ export default function CareScreen({ params }: ScreenProps) {
   const isRaiser = raiser !== undefined && isAddressEqual(raiser, view.raiser);
   const closed = state === "missing" ? "core.NotRaised" : state === "thanked" || state === "refunded" ? "core.NotOpen" : state === "expired" ? "core.Expired" : undefined;
 
+  // Whose hand the page says it is: the account's that raised it, or one this device raised (its
+  // record), whichever account is in now. To anyone else it is a hand, not "your hand".
+  const mine = isRaiser || raisedHere;
+
   return (
     <Frame>
-      <Title id={handId} />
+      <Title id={handId} mine={mine} />
       {words.from === "device" && words.check !== "attached" ? <Kept words={words} connected={connected} /> : null}
       <div data-testid={TID.kit.dealCard}>
         <DealCard
@@ -142,7 +151,7 @@ export default function CareScreen({ params }: ScreenProps) {
           expiry={view.expiry}
           closedAt={view.closedAt}
           claimBps={view.minClaimBps}
-          viewer="asker"
+          {...(mine ? { viewer: "asker" as const } : {})}
           raiser={view.raiser}
           handId={handId}
           {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
@@ -160,11 +169,16 @@ export default function CareScreen({ params }: ScreenProps) {
         <Band what={t(closed)} code={closed.slice(5)} />
       ) : (
         <>
-          <div className="flex flex-col gap-3">
-            <p className="ah-label m-0">{t("care.who")}</p>
-            <ConnectButton />
-            {raiser && !isRaiser ? <Band what={t("core.NotRaiser")} code="NotRaiser" /> : null}
-          </div>
+          {/* The raiser reads nothing about who may do this. Anyone else reads it once: with the
+              way in when nobody is in, as the reason when another account is. */}
+          {isRaiser ? null : raiser ? (
+            <Band what={t("care.who.other")} code="NotRaiser" />
+          ) : (
+            <div className="flex flex-col gap-3">
+              <p className="ah-label m-0">{t("care.who")}</p>
+              <ConnectButton />
+            </div>
+          )}
           <Fund view={view} decimals={decimals} raiser={isRaiser ? raiser : undefined} handId={handId} />
           <Extend view={view} now={now} cap={cap} raiser={isRaiser ? raiser : undefined} handId={handId} />
         </>
@@ -263,6 +277,8 @@ function Fund({ view, decimals, raiser, handId }: { view: CoreHand; decimals: nu
     settled(await kept.send(calls, { steps }));
   };
 
+  // Offered to the raiser only. Without them it stands just to follow a send from before a reload.
+  if (!raiser && !kept.resumed) return null;
   return (
     <Section title={t("care.fund.title")} lead={t("care.fund.stays")}>
       <div data-testid={TID.care.fundInput}>
@@ -320,7 +336,8 @@ function Fund({ view, decimals, raiser, handId }: { view: CoreHand; decimals: nu
 function Extend({ view, now, cap, raiser, handId }: { view: CoreHand; now: Now | undefined; cap: number | undefined; raiser: Address | undefined; handId: bigint }) {
   const lang = useLang();
   // No chip after a confirmed extension: the next one is chosen again, never sent by a second swipe.
-  const [chosen, setChosen] = useState<ChipKey | undefined>("30");
+  // A ready term, or so many days after the Hand's end (a day picked in the calendar).
+  const [chosen, setChosen] = useState<{ kind: "chip"; key: ChipKey } | { kind: "days"; days: number } | undefined>({ kind: "chip", key: "30" });
   const [problem, setProblem] = useState<{ what: string; code?: string }>();
   const [landed, setLanded] = useState<number>();
   const settled = (result: SendResult) => {
@@ -337,7 +354,9 @@ function Extend({ view, now, cap, raiser, handId }: { view: CoreHand; now: Now |
   const tx = kept.tx;
 
   const choices = now && cap !== undefined ? extendChoices(now.timestamp, view.expiry, cap) : undefined;
-  const choice = choices?.find((item) => item.key === chosen);
+  const termAt = (at: number, limit: number) =>
+    chosen?.kind === "chip" ? extendChoices(at, view.expiry, limit).find((item) => item.key === chosen.key) : chosen ? { key: "days" as const, ...extendBy(at, view.expiry, chosen.days, limit) } : undefined;
+  const choice = now && cap !== undefined ? termAt(now.timestamp, cap) : undefined;
   const usable = choice && choice.moves ? choice : undefined;
   // The price moves with every block for the "today" chip; a minute's step is enough for a price.
   const minute = usable ? Math.floor(usable.target / 60) : undefined;
@@ -349,7 +368,7 @@ function Extend({ view, now, cap, raiser, handId }: { view: CoreHand; now: Now |
   const send = async () => {
     if (!raiser || busy || !now || cap === undefined) return;
     // The target is taken again at the moment of pressing, from the latest block.
-    const fresh = extendChoices(now.timestamp, view.expiry, cap).find((item) => item.key === chosen);
+    const fresh = termAt(now.timestamp, cap);
     if (!fresh?.moves) return;
     setProblem(undefined);
     setLanded(undefined);
@@ -357,40 +376,49 @@ function Extend({ view, now, cap, raiser, handId }: { view: CoreHand; now: Now |
   };
 
   const label = (key: ChipKey) => (key === "max" ? t("care.extend.max", { n: cap !== undefined ? capDays(cap) : 180 }) : t("care.extend.plus", { n: Number(key) }));
+  // The calendar's span: the day after the Hand ends now, to the last day Core allows.
+  const span = now && cap !== undefined ? { min: fieldDate(view.expiry + DAY), max: fieldDate(now.timestamp + cap - 600) } : undefined;
 
+  // Offered to the raiser only. Without them it stands just to follow a send from before a reload.
+  if (!raiser && !kept.resumed) return null;
   return (
     <Section title={t("care.extend.title")} lead={t("care.extend.later")}>
       {choices ? (
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("care.extend.chips")}>
-          {choices.map((item) => {
-            const selected = item.key === chosen && item.moves;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                disabled={!item.moves || busy}
-                title={item.moves ? undefined : t("care.extend.off")}
-                data-testid={TID.care.extendChip}
-                data-value={item.key}
-                data-target={item.target}
-                className={`ah-chip${selected ? " ah-chip--selected" : ""}${item.key === "max" && !selected ? " ah-chip--dashed" : ""}`}
-                onClick={() => setChosen(item.key)}
-              >
-                {label(item.key)}
-              </button>
-            );
-          })}
-        </div>
+        // The same row a term is chosen in when a Hand is raised: ready terms, then the date, which opens the calendar.
+        <TermPick
+          label={t("care.extend.chips")}
+          chips={choices.map((item) => ({
+            key: item.key,
+            label: label(item.key),
+            dashed: item.key === "max",
+            disabled: !item.moves,
+            ...(item.moves ? {} : { title: t("care.extend.off") }),
+            data: { "data-target": item.target },
+          }))}
+          selected={chosen?.kind === "chip" && choice?.moves ? chosen.key : undefined}
+          onSelect={(key) => setChosen({ kind: "chip", key: key as ChipKey })}
+          date={
+            span && span.min <= span.max
+              ? { value: fieldDate(usable?.target ?? view.expiry), text: day(usable?.target ?? view.expiry, lang), min: span.min, max: span.max, chosen: chosen?.kind === "days" }
+              : undefined
+          }
+          onPick={(date) => {
+            if (!span) return;
+            // The last day offered is the cap itself; any other is so many days after today's end.
+            const days = daysBetween(fieldDate(view.expiry), date);
+            setChosen(date === span.max ? { kind: "chip", key: "max" } : days === 30 || days === 90 ? { kind: "chip", key: String(days) as ChipKey } : { kind: "days", days });
+          }}
+          lang={lang}
+          disabled={busy}
+          calendarId="care-extend-days"
+          testIds={{ chip: TID.care.extendChip, date: TID.care.extendDate, calendar: TID.care.extendCalendar }}
+        />
       ) : (
         <p className="ah-note m-0">{t("common.time.offline")}</p>
       )}
-      {usable ? (
-        <p className="ah-label m-0" data-expiry={usable.target}>
-          {t("care.extend.until", { date: day(usable.target, lang) })} {usable.capped ? t("care.extend.capped") : null}
-        </p>
-      ) : choices && (chosen !== undefined || !choices.some((item) => item.moves)) ? (
+      {usable?.capped ? (
+        <p className="ah-label m-0">{t("care.extend.capped")}</p>
+      ) : !usable && choices && (chosen !== undefined || !choices.some((item) => item.moves)) ? (
         <p className="ah-label m-0">{t("care.extend.off")}</p>
       ) : null}
       {late ? (
@@ -408,7 +436,7 @@ function Extend({ view, now, cap, raiser, handId }: { view: CoreHand; now: Now |
           <span className="ah-meta ah-meta--exact">
             {usable.key === "max"
               ? t("care.extend.lens.max", { target: String(usable.target) })
-              : t("care.extend.lens.formula", { from: String(view.expiry), days: usable.key, target: String(usable.target) })}
+              : t("care.extend.lens.formula", { from: String(view.expiry), days: chosen?.kind === "days" ? String(chosen.days) : usable.key, target: String(usable.target) })}
           </span>
         </Disclose>
       ) : null}
@@ -563,11 +591,11 @@ function Section({ title, lead, children }: { title: string; lead: string; child
   );
 }
 
-function Title({ id }: { id: bigint }) {
+function Title({ id, mine }: { id: bigint; mine: boolean }) {
   return (
     <div className="flex flex-col gap-2">
       <span className="ah-meta">
-        ✋ <Proof calm={t("care.kicker.calm")}>{t("care.kicker", { id: id.toString() })}</Proof>
+        ✋ <Proof calm={t(mine ? "care.kicker.calm" : "care.kicker.other")}>{t("care.kicker", { id: id.toString() })}</Proof>
       </span>
       <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("care.title")}</h1>
     </div>

@@ -112,7 +112,6 @@ const ru: Record<keyof typeof en, string> = {
   "my.paste": "Ответ пришёл ссылкой?",
   "my.addReward": "Добавить к награде",
   "my.keepOpen": "Продлить",
-  "my.print": "Напечатать карточку",
 
   "my.lens.title": "Доказательства",
   "my.lens.code": "Код этого устройства",

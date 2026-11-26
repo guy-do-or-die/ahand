@@ -112,7 +112,6 @@ const en = {
   "my.paste": "An answer came as a link?",
   "my.addReward": "Add to the reward",
   "my.keepOpen": "Keep it open longer",
-  "my.print": "Print a card",
 
   "my.lens.title": "Evidence",
   "my.lens.code": "This device's code",

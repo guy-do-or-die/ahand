@@ -373,7 +373,7 @@ test("a hand with no reward says so and never shows $0; the address bar keeps no
   const card = page.getByTestId("hand-deal-card");
   await expect(card).toHaveAttribute("data-reward", "0");
   await expect(card).toContainText("No reward: a thank-you only");
-  await expect(card).toContainText("it's free. There is no share to keep");
+  await expect(card).toContainText("there is no share to keep");
   expect(await page.evaluate(() => location.href)).not.toContain("#");
   expect(await page.locator("body").innerText()).not.toMatch(/\$0(?![.,]?\d*[1-9])/);
   await page.getByTestId("hand-pass").click();

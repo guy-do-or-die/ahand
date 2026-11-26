@@ -11,8 +11,7 @@ import { t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
-import { Busy, ChipRow, CostLine, StepList, DealCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe } from "../../ui";
-import { DayPick } from "../../ui/DayPick";
+import { Busy, ChipRow, CostLine, StepList, TermPick, DealCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, connectedWallet, useSend, useTypedSigner, useWallet } from "../../wallet";
 import { exactMoney } from "./exact";
@@ -35,7 +34,7 @@ import {
   type Up,
 } from "./flow";
 import { daysForDate, expiryFor, fieldDate, MAX_BEFORE_HASH, MAX_DETAILS, MAX_TITLE, passesAt, previewDayApart, weigh } from "./link";
-import { Chips, MODE_WORD, Opens, Poster, Unfurl, Visibility } from "./parts";
+import { MODE_WORD, Opens, Poster, Unfurl, Visibility } from "./parts";
 import { Share } from "./share";
 import { Faucets, OnExplorer } from "../../shell/OnExplorer";
 
@@ -116,6 +115,9 @@ function splitPoster(poster: string, details: string): { title: string; content:
   return { title: first.trim(), content };
 }
 
+/** The reward a new form starts with. On a public test network the faucets hand out a few dollars at a time: the smallest chip first. */
+const FIRST_REWARD = TESTNET && !config.chain.local ? "5" : "20";
+
 export default function RaiseScreen() {
   const lang = useLang();
   const lens = useLens();
@@ -129,8 +131,7 @@ export default function RaiseScreen() {
 
   const [poster, setPoster] = useState("");
   const [details, setDetails] = useState("");
-  // On a public test network the faucets hand out a few dollars at a time: the smallest chip first.
-  const [rewardKey, setRewardKey] = useState<string>(TESTNET && !config.chain.local ? "5" : "20");
+  const [rewardKey, setRewardKey] = useState<string>(FIRST_REWARD);
   const [custom, setCustom] = useState<MoneyReading>({ status: "empty" });
   const customBox = useRef<HTMLDivElement>(null);
   // Which of the two looks the preview shows: the message in a chat, or the page it opens.
@@ -138,24 +139,26 @@ export default function RaiseScreen() {
   // A swipe to the side switches the look too: left for the page, right back to the chat.
   const lookSwipe = useSideSwipe((to) => setLook(to === "next" ? "page" : "chat"));
   const [days, setDays] = useState<number>(config.defaults.expiryDays || 30);
-  // The calendar under the term's row, opened from the date in that row.
-  const [picking, setPicking] = useState(false);
-  // The date in the row, which opens the calendar: the keyboard comes back to it when the calendar closes.
-  const dateChip = useRef<HTMLButtonElement>(null);
-  const closeCalendar = () => {
-    setPicking(false);
-    requestAnimationFrame(() => dateChip.current?.focus());
-  };
-  // Opened, the calendar is brought whole onto the screen where it fits (clear of the pinned action).
-  useEffect(() => {
-    if (picking) document.getElementById("raise-expiry-days")?.scrollIntoView({ block: "nearest" });
-  }, [picking]);
   const [mode, setMode] = useState<Mode>("unlisted");
   const [minClaimBps, setMinClaimBps] = useState<number>(config.defaults.minClaimBps || 7000);
   const [payoutGasK, setPayoutGasK] = useState<number>(config.defaults.payoutGasK || 250);
 
   const [phase, setPhase] = useState<Phase>({ kind: "looking" });
   const [problem, setProblem] = useState<Problem | undefined>();
+  // A new hand starts from nothing: no words, and every choice back at the one a first visit
+  // gets. What was chosen for the last hand was chosen for that hand.
+  const startAnew = () => {
+    setPoster("");
+    setDetails("");
+    setRewardKey(FIRST_REWARD);
+    setCustom({ status: "empty" });
+    setDays(config.defaults.expiryDays || 30);
+    setMode("unlisted");
+    setMinClaimBps(config.defaults.minClaimBps || 7000);
+    setPayoutGasK(config.defaults.payoutGasK || 250);
+    setLook("chat");
+    setProblem(undefined);
+  };
   const [connectAsk, setConnectAsk] = useState<{ answer: (address: Address | undefined) => void } | undefined>();
   const [showing, setShowing] = useState(false);
   /** The raise itself has left (its hash is on the device): the TxRail shows from "Sent" on. */
@@ -275,8 +278,7 @@ export default function RaiseScreen() {
       if (upKey.current !== undefined && phase.kind === "up") {
         upKey.current = undefined;
         tx.reset();
-        setPoster("");
-        setDetails("");
+        startAnew();
         setPhase({ kind: "compose" });
       }
       return;
@@ -426,8 +428,7 @@ export default function RaiseScreen() {
             // A new entry for the new raise: Back from it returns to this hand, not to nothing.
             navigate("/raise");
             tx.reset();
-            setPoster("");
-            setDetails("");
+            startAnew();
             setPhase({ kind: "compose" });
           }}
           message={
@@ -658,10 +659,10 @@ export default function RaiseScreen() {
 
         {/* 2. Reward */}
         <Section id="raise-reward" label={t("raise.reward.label")}>
-          <Chips
+          <ChipRow
             label={t("raise.reward.label")}
             testId={TID.raise.rewardChip}
-            selected={rewardKey}
+            selectedKey={rewardKey}
             // The field is drawn before the press ends, so the focus is given inside the press
             // itself: a phone opens its keyboard only for a focus the person's own press gave.
             onSelect={(key) => flushSync(() => setRewardKey(key))}
@@ -669,7 +670,7 @@ export default function RaiseScreen() {
               // "Your call" pressed is asking to type an amount; the arrow keys only choose it.
               if (key === "custom") customBox.current?.querySelector("input")?.focus();
             }}
-            chips={[...REWARDS.map((key) => ({ key, label: money(BigInt(key) * 10n ** BigInt(decimals), decimals, lang) })), { key: "custom", label: t("raise.reward.custom"), dashed: true }]}
+            options={[...REWARDS.map((key) => ({ key, label: money(BigInt(key) * 10n ** BigInt(decimals), decimals, lang) })), { key: "custom", label: t("raise.reward.custom"), dashed: true }]}
           />
           {rewardKey === "custom" ? (
             <div ref={customBox} data-testid={TID.raise.rewardCustom}>
@@ -705,12 +706,12 @@ export default function RaiseScreen() {
           <Opens label={t("raise.fine.label")} summary={lens ? `${percent(minClaimBps, lang)} · ${payoutGasK}` : t("raise.fine.calm", { pct: percent(minClaimBps, lang) })} testId={TID.raise.fineTune}>
             <div className="flex flex-col gap-2" data-testid={TID.raise.minClaim} data-value={minClaimBps}>
               <span className="ah-field__label">{t("raise.fine.minClaim", { pct: percent(minClaimBps, lang) })}</span>
-              <Chips
+              <ChipRow
                 label={t("raise.fine.minClaim", { pct: percent(minClaimBps, lang) })}
                 testId={`${TID.raise.minClaim}-chip`}
-                selected={String(minClaimBps)}
+                selectedKey={String(minClaimBps)}
                 onSelect={(key) => setMinClaimBps(Number(key))}
-                chips={MIN_CLAIMS.map((bps) => ({ key: String(bps), label: percent(bps, lang) }))}
+                options={MIN_CLAIMS.map((bps) => ({ key: String(bps), label: percent(bps, lang) }))}
               />
               <span className="ah-label">{t("raise.fine.minClaimWhy")}</span>
             </div>
@@ -718,12 +719,12 @@ export default function RaiseScreen() {
             <Proof>
             <div className="flex flex-col gap-2" data-testid={TID.raise.payoutRoom} data-value={payoutGasK}>
               <span className="ah-field__label">{t("raise.fine.room", { k: String(payoutGasK) })}</span>
-              <Chips
+              <ChipRow
                 label={t("raise.fine.room", { k: String(payoutGasK) })}
                 testId={`${TID.raise.payoutRoom}-chip`}
-                selected={String(payoutGasK)}
+                selectedKey={String(payoutGasK)}
                 onSelect={(key) => setPayoutGasK(Number(key))}
-                chips={ROOMS.map((k) => ({ key: String(k), label: String(k) }))}
+                options={ROOMS.map((k) => ({ key: String(k), label: String(k) }))}
               />
               <span className="ah-label">{t("raise.fine.roomWhy", { passes: String(passesAt(250)), more: String(passesAt(200)) })}</span>
               {payoutGasK !== 250 ? <span className="ah-label">{t("raise.fine.roomNow", { k: String(payoutGasK), passes: String(passesAt(payoutGasK)) })}</span> : null}
@@ -736,53 +737,30 @@ export default function RaiseScreen() {
         {/* 3. How many days it stays open: a ready number, or any date in the system's own date field.
             The field always shows the date the days come to, so the date is said once, in it. */}
         <Section id="raise-expiry" label={t("raise.expiry.for")}>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <Chips
-              label={t("raise.expiry.for")}
-              testId={TID.raise.expiryChip}
-              selected={DAYS.includes(days) ? String(days) : ""}
-              onSelect={(key) => setDays(Number(key))}
-              chips={DAYS.map((n) => ({ key: String(n), label: count(n) }))}
-            />
-            {/* The date the days come to, said in the row; it opens the calendar for any other date. */}
-            {now && facts && untilDate ? (
-              <button
-                ref={dateChip}
-                type="button"
-                className={DAYS.includes(days) ? "ah-chip ah-chip--date" : "ah-chip ah-chip--date ah-chip--selected"}
-                aria-current={DAYS.includes(days) ? undefined : "true"}
-                aria-expanded={picking}
-                aria-controls="raise-expiry-days"
-                data-testid={TID.raise.expiryDate}
-                data-value={fieldDate(expiry ?? now.timestamp + days * DAY_SECONDS)}
-                onClick={() => setPicking(!picking)}
-              >
-                {t("raise.expiry.untilDate", { date: untilDate })}
-                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d={picking ? "M3.5 10L8 5.5l4.5 4.5" : "M3.5 6L8 10.5 12.5 6"} />
-                </svg>
-              </button>
-            ) : null}
-          </div>
-          <div id="raise-expiry-days">
-            {picking && now && facts ? (
-              <DayPick
-                value={fieldDate(expiry ?? now.timestamp + days * DAY_SECONDS)}
-                min={fieldDate(now.timestamp + DAY_SECONDS)}
-                max={fieldDate(now.timestamp + facts.cap - 600)}
-                lang={lang}
-                label={t("raise.expiry.pick")}
-                earlier={t("raise.expiry.earlier")}
-                later={t("raise.expiry.later")}
-                testId={TID.raise.expiryCalendar}
-                onPick={(date) => {
-                  setDays(daysForDate(date, now.timestamp, facts.cap));
-                  closeCalendar();
-                }}
-                onClose={closeCalendar}
-              />
-            ) : null}
-          </div>
+          <TermPick
+            label={t("raise.expiry.for")}
+            chips={DAYS.map((n) => ({ key: String(n), label: count(n) }))}
+            selected={DAYS.includes(days) ? String(days) : undefined}
+            onSelect={(key) => setDays(Number(key))}
+            // The date the days come to, said in the row; it opens the calendar for any other date.
+            date={
+              now && facts && untilDate
+                ? {
+                    value: fieldDate(expiry ?? now.timestamp + days * DAY_SECONDS),
+                    text: untilDate,
+                    min: fieldDate(now.timestamp + DAY_SECONDS),
+                    max: fieldDate(now.timestamp + facts.cap - 600),
+                    chosen: !DAYS.includes(days),
+                  }
+                : undefined
+            }
+            onPick={(date) => {
+              if (now && facts) setDays(daysForDate(date, now.timestamp, facts.cap));
+            }}
+            lang={lang}
+            calendarId="raise-expiry-days"
+            testIds={{ chip: TID.raise.expiryChip, date: TID.raise.expiryDate, calendar: TID.raise.expiryCalendar }}
+          />
           {expiry !== undefined && untilDate ? (
             <p className="ah-label m-0" data-expiry={expiry} data-testid={TID.raise.expiryLine}>
               {t(reward !== undefined && reward > 0n ? "raise.expiry.until" : "raise.expiry.untilNone")}

@@ -6,6 +6,11 @@ export interface ChipOption {
   label: string;
   /** The dashed "your call" chip. */
   dashed?: boolean;
+  /** A choice that cannot be made now; `title` says why to a pointer. */
+  disabled?: boolean;
+  title?: string;
+  /** What a test reads from the chip beside its key (`data-target` and the like). */
+  data?: { [attribute: `data-${string}`]: string | number | undefined };
 }
 
 export interface ChipRowProps {
@@ -26,6 +31,8 @@ export interface ChipRowProps {
    */
   quiet?: boolean;
   className?: string;
+  /** Put on every chip, which says its key in `data-value`. */
+  testId?: string;
 }
 
 /**
@@ -33,11 +40,16 @@ export interface ChipRowProps {
  * the chosen one is an amber fill with an ink border at weight 800. The arrow keys move the
  * choice, as in any radio group.
  */
-export function ChipRow({ label, options, selectedKey, onSelect, onPress, desktop = false, quiet = false, className }: ChipRowProps) {
-  const move = (from: number, by: number) => {
-    const next = options[(from + by + options.length) % options.length];
-    if (next) onSelect(next.key);
+export function ChipRow({ label, options, selectedKey, onSelect, onPress, desktop = false, quiet = false, className, testId }: ChipRowProps) {
+  // The next chip that can be chosen, going round; the one left from when there is no other.
+  const reach = (from: number, by: number) => {
+    for (let step = 1; step <= options.length; step++) {
+      const index = (((from + by * step) % options.length) + options.length) % options.length;
+      if (!options[index]?.disabled) return index;
+    }
+    return from;
   };
+  const first = options.findIndex((option) => !option.disabled);
   return (
     <div className={clsx("flex flex-wrap gap-2", className)} role="radiogroup" aria-label={label}>
       {options.map((option, index) => {
@@ -48,19 +60,25 @@ export function ChipRow({ label, options, selectedKey, onSelect, onPress, deskto
             type="button"
             role="radio"
             aria-checked={selected}
-            tabIndex={selected || (selectedKey === undefined && index === 0) ? 0 : -1}
+            tabIndex={selected || (!options.some((each) => each.key === selectedKey) && index === first) ? 0 : -1}
+            disabled={option.disabled}
+            title={option.title}
+            data-testid={testId}
             data-value={option.key}
+            {...option.data}
             onClick={() => {
               onSelect(option.key);
               onPress?.(option.key);
             }}
             onKeyDown={(event) => {
-              if (event.key === "ArrowRight" || event.key === "ArrowDown") move(index, 1);
-              else if (event.key === "ArrowLeft" || event.key === "ArrowUp") move(index, -1);
-              else return;
+              const by = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+              if (by === 0) return;
               event.preventDefault();
-              const chips = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
-              chips?.[(index + (event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length]?.focus();
+              const to = reach(index, by);
+              const next = options[to];
+              if (!next || to === index) return;
+              onSelect(next.key);
+              event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[to]?.focus();
             }}
             className={clsx("ah-chip", desktop && "ah-chip--desktop", quiet && "ah-chip--quiet", selected && "ah-chip--selected", option.dashed && !selected && "ah-chip--dashed")}
           >

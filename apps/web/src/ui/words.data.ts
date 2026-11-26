@@ -49,7 +49,7 @@ const EN = {
     localTag: "Local stand-in",
     localWhy: "This local network has no Ethereum behind it. Here these two steps mean 1 and 2 blocks later.",
     /** The calm view's one sentence for each step (the lens shows the four steps instead). */
-    calm: ["Sending…", "It went through. Making it final…", "It went through. Almost final…", "Done. It can't be undone."] as readonly string[],
+    calm: ["Sending…", "It went through. Making it final…", "It went through. Almost final…"] as readonly string[],
   },
   disclose: { show: "show", hide: "hide" },
   /** The route as the spine of the receiver's screen: who asked, who passed it on, you (ui/Spine.tsx). */
@@ -210,7 +210,9 @@ const EN = {
   /** The page covered while an action is carried out (ui/Busy.tsx): what it says when that takes long. */
   busy: { long: "This is taking longer than usual.", uncover: "Show the page" },
   /** A ready link (ui/LinkOut.tsx): the row that shows its code, the sheet's name, and the list's name. */
-  link: { showQr: "Show as a code to scan", qrTitle: "Scan to open the link", more: "Other ways" },
+  /** The row a term is chosen in (ui/TermPick.tsx): the date the choice comes to, and the calendar it opens. */
+  term: { until: (date: string) => `until ${date}`, pick: "The last day it stays open", earlier: "Earlier month", later: "Later month" },
+  link: { showQr: "Show QR code", qrTitle: "QR code", print: "Print it", more: "Other ways" },
   error: { label: "What happened" },
 };
 
@@ -254,7 +256,7 @@ const RU: Words = {
     todo: "ещё нет",
     localTag: "Локальная замена",
     localWhy: "За этой локальной сетью нет Ethereum. Здесь эти два шага значат: на 1 и на 2 блока позже.",
-    calm: ["Отправляем…", "Прошло. Закрепляем…", "Прошло. Почти закреплено…", "Готово. Отменить это уже нельзя."],
+    calm: ["Отправляем…", "Прошло. Закрепляем…", "Прошло. Почти закреплено…"],
   },
   disclose: { show: "показать", hide: "скрыть" },
   spine: {
@@ -390,7 +392,8 @@ const RU: Words = {
     tooDense: "Слишком длинно для кода. Отправь текстом.",
   },
   busy: { long: "Это идёт дольше обычного.", uncover: "Показать страницу" },
-  link: { showQr: "Показать кодом для камеры", qrTitle: "Наведи камеру, чтобы открыть ссылку", more: "Другие способы" },
+  term: { until: (date: string) => `до ${date}`, pick: "Последний день, когда рука открыта", earlier: "Месяц раньше", later: "Месяц позже" },
+  link: { showQr: "Показать QR-код", qrTitle: "QR-код", print: "Напечатать", more: "Другие способы" },
   error: { label: "Что случилось" },
 };
 

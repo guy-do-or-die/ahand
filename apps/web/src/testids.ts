@@ -172,6 +172,8 @@ export const TID = {
     fundInput: "care-fund-input",
     fundSwipe: "care-fund-swipe",
     extendChip: "care-extend-chip", // data-value: 30 | 90 | max
+    extendDate: "care-extend-date", // the date the choice comes to (data-value: 2027-04-01); it opens the calendar
+    extendCalendar: "care-extend-calendar",
     extendSwipe: "care-extend-swipe",
     lastMinutes: "care-last-minutes",
     reminder: "care-reminder",

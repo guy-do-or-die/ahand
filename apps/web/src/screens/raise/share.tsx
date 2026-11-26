@@ -105,8 +105,7 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
           {/* What was made, as whoever gets it will see it, then the one thing to do with it. */}
           {message}
           {/* The link and the ways to hand it on: the one block every screen with a ready link uses. */}
-          <LinkOut address={written.address} qr={written.qr} line={t("raise.share.line")} shareText={`${t("raise.share.line")}\n${written.address}`} qrNote={<Proof>{t("raise.share.qrNote")}</Proof>} copyTestId={TID.raise.copy} qrTestId={TID.raise.qr}>
-            <Row label={t("raise.share.print")} testId={TID.raise.print} disabled={mustSave} onPress={() => go("/print")} />
+          <LinkOut address={written.address} qr={written.qr} line={t("raise.share.line")} shareText={`${t("raise.share.line")}\n${written.address}`} qrNote={<Proof>{t("raise.share.qrNote")}</Proof>} copyTestId={TID.raise.copy} qrTestId={TID.raise.qr} printTestId={TID.raise.print} {...(mustSave ? {} : { onPrint: () => go("/print") })}>
             <Row label={t("raise.share.reminder")} testId={TID.raise.reminder} disabled={mustSave} onPress={() => go(`/care/${chainId}/${handId}`)} />
           </LinkOut>
           <Proof>

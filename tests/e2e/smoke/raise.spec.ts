@@ -409,6 +409,8 @@ test("the hand that is up stays on its history entry: Back from the card and the
   const up = page.getByTestId("raise-up");
 
   // Away and Back: the hand, not an empty form.
+  // Printing stands with the code: the same code on paper.
+  await page.getByTestId("raise-qr").click();
   await page.getByTestId("raise-print").click();
   await expect(page).toHaveURL(/\/print$/);
   await page.goBack();
@@ -429,6 +431,8 @@ test("the hand that is up stays on its history entry: Back from the card and the
   // A new raise is a new entry: Back from its form returns to this hand, Forward to the form.
   await page.getByRole("button", { name: /Raise another hand/ }).click();
   await expect(page.getByTestId("raise-what")).toBeVisible();
+  // A new hand starts from nothing: the last hand's reward (5) is not carried over.
+  await expect(page.locator('[data-testid="raise-reward-chip"][aria-checked="true"]')).toHaveAttribute("data-value", "20");
   await page.goBack();
   await expect(up).toHaveAttribute("data-hand-id", handId.toString());
   await page.goForward();

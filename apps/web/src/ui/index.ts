@@ -45,3 +45,4 @@ export { Row, Rows } from "./Rows";
 export { LinkOut } from "./LinkOut";
 export { Busy, Carried, underWay } from "./Busy";
 export { StepList, type StepItem } from "./StepList";
+export { TermPick } from "./TermPick";

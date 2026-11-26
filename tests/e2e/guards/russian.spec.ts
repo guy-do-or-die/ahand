@@ -103,7 +103,7 @@ test("raise, open, pass on, help and thank in Russian: the design's sentences, a
   await expect(up).toBeVisible({ timeout: 40_000 });
   await expect(up).toContainText("Рука поднята");
   const handId = BigInt((await up.getAttribute("data-hand-id"))!);
-  await expect(asker.getByTestId("shell-main")).toContainText("Отправь тем, кто может знать нужного человека.");
+  await expect(asker.getByTestId("shell-main")).toContainText("Отправь тем, кто может знать нужного человека или может помочь сам.");
   await noEnglish(asker, "/raise, the hand is up");
   const raised = await copied(asker);
 

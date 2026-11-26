@@ -241,7 +241,8 @@ test("after the unblock command, account 5 presses Deliver, the reloaded tab hol
   await pauseBlocks(chain);
   try {
     await deliver.click();
-    await expect(row(page, token).getByTestId("waiting-tx-rail")).toBeVisible();
+    // A send pressed here covers the page, with its line on the layer.
+    await expect(page.getByTestId("waiting-busy").getByTestId("waiting-tx-rail")).toBeVisible();
     await page.reload();
     await expect(page.getByTestId("shell-person-open")).toHaveCount(0);
     await expect(row(page, token).getByTestId("waiting-in-flight")).toContainText("Nothing is sent a second time.");

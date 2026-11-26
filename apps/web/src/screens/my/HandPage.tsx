@@ -42,8 +42,6 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   // "Nothing has arrived yet." only after an unlocked read of the inbox; locked, it says locked.
   const sight = useInboxSight(record, account, secrets, settled);
   const lens = useLens();
-  // The link rebuilt on this page, if any: /print takes it from tab memory, as from /raise.
-  const [rebuilt, setRebuilt] = useState<string>();
 
   const view = read.data?.coreHand;
   const state = read.data?.state;
@@ -139,24 +137,13 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
 
       {/* 4. What else can be done with the Hand, as a short list: none of it is the page's action. */}
       <Rows label={t("my.hand.more")}>
-        {record && view ? <ShowLink record={record} secrets={secrets} rootKey={view.rootKey} chainId={chainId} core={core!} handId={handId} onShown={setRebuilt} /> : null}
+        {record && view ? <ShowLink record={record} secrets={secrets} rootKey={view.rootKey} chainId={chainId} core={core!} handId={handId} /> : null}
         <Row href={`/care/${chainId}/${handId}`} label={t("my.addReward")} testId={TID.my.addReward} />
         <Row
           href={`/care/${chainId}/${handId}`}
           label={t("my.keepOpen")}
           testId={TID.my.keepOpen}
           {...(care !== undefined ? { value: <span data-testid={TID.my.careBand}>{care === 0 ? t("my.left.underDay") : t("my.left.days", { n: care })}</span> } : {})}
-        />
-        <Row
-          href="/print"
-          label={t("my.print")}
-          testId={TID.my.print}
-          onPress={(event) => {
-            if (!rebuilt) return;
-            event.preventDefault();
-            rememberText(rebuilt, "handover");
-            navigate("/print");
-          }}
         />
         <Row href="/thank" label={t("my.paste")} testId={TID.my.pasteAnswer} />
       </Rows>
@@ -201,7 +188,6 @@ function ShowLink({
   chainId,
   core,
   handId,
-  onShown,
 }: {
   record: HandRecord;
   secrets: HandSecrets | undefined;
@@ -209,7 +195,6 @@ function ShowLink({
   chainId: number;
   core: Address;
   handId: bigint;
-  onShown: (address: string) => void;
 }) {
   const [shown, setShown] = useState<Shown>({ status: "idle" });
   const show = async () => {
@@ -235,7 +220,6 @@ function ShowLink({
       const opened = await openAddress(rebuilt.address, GET_HAND, OPTIONS);
       if (opened.hand.handId !== handId) throw new Error("the rebuilt link names another hand");
       const status = readDescription(opened).status;
-      onShown(rebuilt.address);
       // What a code carries, written the way the raise wrote it (raise/link.ts); a link is shown without one if that fails.
       const code = await codeOf(opened, { domain, hand, seed: secrets.seed, site: SITE, options: OPTIONS }).catch(() => undefined);
       setShown({ status: "ok", address: rebuilt.address, ...(code ? { qr: code.qr } : {}), words: status === "attached" ? "attached" : rebuilt.words === "attached" ? "mismatch" : rebuilt.words });
@@ -261,7 +245,15 @@ function ShowLink({
       {shown.status === "ok" ? (
         <div className="flex flex-col gap-2" data-testid={TID.my.linkRow} data-value={shown.address} data-words={shown.words}>
           {/* The same block as on the screen a Hand goes up on: one drawing of a ready link. */}
-          <LinkOut address={shown.address} {...(shown.qr ? { qr: shown.qr } : {})} line={shown.words === "attached" ? t("my.link.here") : t("my.link.bare")} copyTestId={TID.my.linkCopy} qrTestId={TID.my.linkQr} />
+          <LinkOut address={shown.address} {...(shown.qr ? { qr: shown.qr } : {})} line={shown.words === "attached" ? t("my.link.here") : t("my.link.bare")} copyTestId={TID.my.linkCopy}
+            qrTestId={TID.my.linkQr}
+            printTestId={TID.my.print}
+            // /print takes the link from the tab's memory, as from the screen a Hand goes up on.
+            onPrint={() => {
+              rememberText(shown.address, "handover");
+              navigate("/print");
+            }}
+          />
           <Proof>
             <div className="flex flex-wrap items-center gap-2">
               <Mark kind="checked" />
