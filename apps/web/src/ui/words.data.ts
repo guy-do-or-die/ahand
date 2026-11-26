@@ -23,8 +23,8 @@ const EN = {
     link: "Copy link",
     share: "Share",
   },
-  /** A conversation (ui/Chat.tsx): the reader's own name for a screen reader, and the button that sends. */
-  chat: { you: "You", send: "Send" },
+  /** A conversation (ui/Chat.tsx): the reader's own name for a screen reader, the button that sends, and what each mark on a message says. */
+  chat: { you: "You", send: "Send", waiting: "Not sent yet", sent: "Sent", seen: "They have it: they wrote after it" },
   rail: {
     count: (n: number) => (n === 1 ? "1 hand so far." : `${n} hands so far.`),
     someone: "someone",
@@ -223,7 +223,7 @@ const RU: Words = {
     link: "Скопировать ссылку",
     share: "Поделиться",
   },
-  chat: { you: "Ты", send: "Отправить" },
+  chat: { you: "Ты", send: "Отправить", waiting: "Ещё не отправлено", sent: "Отправлено", seen: "Дошло: после него тебе ответили" },
   rail: {
     count: (n: number) => {
       const form = ruHands.select(n);

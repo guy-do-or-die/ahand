@@ -80,7 +80,7 @@ try {
     await shot(p, `give-form-${which}-390`);
     // 2. The done screen, delivered, with a reply from the asker.
     await p.getByTestId("give-swipe").click();
-    await p.getByTestId("give-delivered").waitFor({ timeout: 20_000 });
+    await p.getByTestId("give-delivered").waitFor({ state: "attached", timeout: 20_000 });
     const listen = JSON.parse(runProgram("tests/e2e/lib/craft.ts", ["deliver-listen", "--n", String(fx.unlisted!.n), "--slot", String(slot), "--count", "9", "--wait", "4000"], { allowFailure: true }).stdout) as { envelopes: { kind: string; replyTo: string; at: number }[] };
     const last = listen.envelopes.filter((e) => e.kind === "give").sort((a, b) => a.at - b.at).at(-1)!;
     runProgram("tests/e2e/lib/feat-give/asker.ts", ["reply", "--n", String(fx.unlisted!.n), "--to", last.replyTo, "--hand", fx.unlisted!.address, "--text", which === "en" ? "Thank you! Please send the number here." : "Спасибо! Пришли номер сюда.", "--slot", String(slot)]);

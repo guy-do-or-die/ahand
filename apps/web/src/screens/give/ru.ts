@@ -79,7 +79,6 @@ const ru: Record<keyof typeof en, string> = {
   "give.thread.title": "Сообщения",
   "give.thread.empty": "Здесь появятся ответы автора.",
   "give.thread.asker": "Автор",
-  "give.thread.queued": "ждёт доставки",
   "give.thread.reply": "Написать автору",
   "give.thread.noInbox": "Эта рука не говорит, куда писать, поэтому сообщений здесь не будет. Твой ответ уходит ссылкой выше.",
   "give.waiting": "Если тебя поблагодарят, деньги придут на {payee}.",

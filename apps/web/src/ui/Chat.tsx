@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
+import { useLang } from "./ambient";
 import { ComposeText } from "./Compose";
+import { clockTime, day, second } from "./format";
 import { useWords } from "./words";
 
 /** One message of a conversation. */
@@ -8,7 +10,16 @@ export interface ChatLine {
   id: string;
   mine: boolean;
   text: string;
-  /** One quiet word under the message about where it is: "Sending…", "Not delivered yet". */
+  /** When it was written, in seconds, by its writer's own clock. */
+  at?: number;
+  /**
+   * Where the reader's own message has got to, as every messenger marks it: "waiting" (nothing
+   * has taken it yet), "sent" (it is on its way: one tick), "seen" (the other person wrote after
+   * it, so they have it: two ticks). Nothing is claimed that is not known: two ticks stand only
+   * for a message the other person has answered.
+   */
+  state?: "waiting" | "sent" | "seen";
+  /** A line under the message for what a mark cannot say. */
   note?: ReactNode;
 }
 
@@ -19,23 +30,67 @@ export interface ChatLine {
  * Which side a message stands on says whose it is, so no name is written over each one; a screen
  * reader hears the name before the words.
  *
+ * In a message's corner stand its time of day and, for the reader's own, its mark. The time is
+ * quiet and short; pressing it shows the exact moment with its zone, and pressing again puts the
+ * short one back. A day's date stands once, over that day's first message.
+ *
  * `their` names the other person ("The asker", "The helper") and `peer` is what `data-from` says
  * for their messages, so a test tells the sides apart; the reader's own carry `data-from="you"`.
  */
 export function Chat({ lines, label, their, peer, testId, replies }: { lines: readonly ChatLine[]; label: string; their: string; peer: string; testId?: string; replies?: number }) {
   const words = useWords().chat;
+  const lang = useLang();
+  // The message whose exact time is shown: one at a time.
+  const [exact, setExact] = useState<string | undefined>(undefined);
   return (
     <ol className="ah-chat" aria-label={label} data-testid={testId} data-count={lines.length} data-replies={replies}>
-      {lines.map((line) => (
-        <li key={line.id} className="ah-chat__line" data-from={line.mine ? "you" : peer}>
-          <p className="ah-chat__bubble">
-            <span className="sr-only">{line.mine ? words.you : their}: </span>
-            {line.text}
-          </p>
-          {line.note ? <span className="ah-chat__note">{line.note}</span> : null}
-        </li>
-      ))}
+      {lines.map((line, index) => {
+        const before = lines[index - 1];
+        const date = line.at !== undefined ? day(line.at, lang) : undefined;
+        const newDay = date !== undefined && (before?.at === undefined || day(before.at, lang) !== date);
+        return (
+          <li key={line.id} className="ah-chat__line" data-from={line.mine ? "you" : peer} data-state={line.state}>
+            {newDay ? <span className="ah-chat__day">{date}</span> : null}
+            <p className="ah-chat__bubble">
+              <span className="sr-only">{line.mine ? words.you : their}: </span>
+              {line.text}
+              {line.at !== undefined || line.state ? (
+                <span className="ah-chat__meta">
+                  {line.at !== undefined ? (
+                    <button type="button" className="ah-chat__time" aria-expanded={exact === line.id} onClick={() => setExact(exact === line.id ? undefined : line.id)}>
+                      {exact === line.id ? second(line.at, lang) : clockTime(line.at, lang)}
+                    </button>
+                  ) : null}
+                  {line.state ? <Mark state={line.state} label={words[line.state]} /> : null}
+                </span>
+              ) : null}
+            </p>
+            {line.note ? <span className="ah-chat__note">{line.note}</span> : null}
+          </li>
+        );
+      })}
     </ol>
+  );
+}
+
+/** One tick, two ticks, or a small clock while nothing has taken the message yet. The word is for a screen reader and a pointer. */
+function Mark({ state, label }: { state: "waiting" | "sent" | "seen"; label: string }) {
+  return (
+    <span className="ah-chat__mark" role="img" aria-label={label} title={label}>
+      <svg viewBox="0 0 20 12" width="18" height="11" aria-hidden="true" focusable="false">
+        {state === "waiting" ? (
+          <>
+            <circle cx="14" cy="6" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
+            <path d="M14 3.4V6l1.9 1.3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+          </>
+        ) : (
+          <>
+            {state === "seen" ? <path d="M1.5 6.4 4.6 9.5 11 2.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /> : null}
+            <path d="M8 6.4 11.1 9.5 17.5 2.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </>
+        )}
+      </svg>
+    </span>
   );
 }
 

@@ -26,7 +26,6 @@ const en = {
   "my.mine.noWords": "Sent without words.",
   "my.mine.sent": "Sent from this device {time}",
   "my.mine.delivered": "Delivered to {acks} of {of, plural, one {# relay} other {# relays}}.",
-  "my.mine.delivered.calm": "Delivered",
   "my.mine.waiting": "Not delivered yet. While any page of this site is open, this device tries again.",
 
   "my.unlock": "Unlock links and replies",

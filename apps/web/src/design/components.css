@@ -693,6 +693,49 @@
   font-size: var(--fs-body-xs);
   color: var(--ink-quiet);
 }
+/* The time and the mark stand in the message's last corner, small and quiet: they are read after
+   the words, if at all. The time is pressed for the exact moment. */
+.ah-chat__meta {
+  display: inline-flex;
+  float: right;
+  align-items: center;
+  gap: 4px;
+  margin: 7px -3px -3px 12px;
+  font-size: 11.5px;
+  line-height: 1.2;
+  color: var(--ink-quiet);
+  white-space: nowrap;
+}
+.ah-chat__time {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  cursor: pointer;
+}
+.ah-chat__time[aria-expanded="true"] {
+  color: var(--ink);
+}
+.ah-chat__mark {
+  display: inline-flex;
+}
+/* The day, once, over its first message: a line of its own in the middle of the conversation. */
+.ah-chat__day {
+  align-self: center;
+  padding: 10px 0 6px;
+  font-size: var(--fs-body-xs);
+  color: var(--ink-quiet);
+}
+.ah-chat__line:has(.ah-chat__day) {
+  align-self: stretch;
+  max-width: none;
+}
+.ah-chat__line:has(.ah-chat__day) .ah-chat__bubble {
+  max-width: min(86%, 30rem);
+}
 /* The next message: one field with its button inside. The tone is the field, the focus is one
    line round it, and the button is ink once there are words to send. */
 .ah-chatbox {

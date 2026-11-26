@@ -111,6 +111,11 @@ export function minute(timestamp: number, lang: Lang, timeZone?: string): string
   return `${day(timestamp, lang, timeZone)} ${clock}`;
 }
 
+/** "16:05": the time of day alone, for a message in a conversation; `timestamp` is in seconds. */
+export function clockTime(timestamp: number, lang: Lang, timeZone?: string): string {
+  return new Intl.DateTimeFormat(LOCALE[lang], { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(timestamp * 1000));
+}
+
 /**
  * "20 Dec 2026, 16:00:00 GMT+4" for evidence: one second of the chain's clock with its date, its
  * time and the zone it is written in; `timestamp` is in seconds.

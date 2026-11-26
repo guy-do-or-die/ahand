@@ -94,7 +94,7 @@ function MyAnswer({ entry }: { entry: OutboxEntry }) {
         hand={hand}
         since={entry.at}
         testId={TID.my.answerThread}
-        {...(delivery === "delivered" ? { answerNote: <Proof calm={t("my.mine.delivered.calm")}>{t("my.mine.delivered", { acks: entry.acks, of: entry.of })}</Proof> } : {})}
+        {...(delivery === "delivered" ? { answerNote: <Proof>{t("my.mine.delivered", { acks: entry.acks, of: entry.of })}</Proof> } : {})}
       />
     </li>
   );

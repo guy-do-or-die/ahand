@@ -8,7 +8,7 @@ import type { InboxRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { t } from "../../i18n";
-import { Chat, ChatBox, Mark, Proof, QuietButton, RouteProofs, SwipeButton, count, minute, money, percent, railHandsOf, shortAddress, useLang, useLens, type RailHand } from "../../ui";
+import { Chat, ChatBox, Mark, type ChatLine, Proof, QuietButton, RouteProofs, SwipeButton, count, minute, money, percent, railHandsOf, shortAddress, useLang, useLens, type RailHand } from "../../ui";
 import { handPath } from "../give/Mine";
 import { useThanksOnWay, type AnswerRead, type ThankOnWay } from "./hooks";
 import { reply, threadOf, useInboxVersion } from "./inbox";
@@ -80,7 +80,7 @@ export function AnswerCard(props: {
     <article className="ah-card flex flex-col gap-4 p-4 md:p-5" data-testid={TID.my.answer} data-value={judged.giveHash}>
       {/* The answer is the conversation's first message: the helper's words, then the thread. */}
       {read.record.words ? null : <Line dim>{t("my.answer.noWords")}</Line>}
-      <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} />
+      <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstAt={Math.floor(read.record.firstSeen / 1000)} />
 
       {open ? (
         <div className="flex flex-col gap-3">
@@ -130,11 +130,17 @@ export function AnswerCard(props: {
  * Hand's inbox key, so the field stands only once the Hand is unlocked and the answer named where
  * to write.
  */
-function Thread({ handKey, ref_, secret, peer, first }: { handKey: string; ref_: HandRef; secret: Hex | undefined; peer: Hex | undefined; first: string | undefined }) {
+function Thread({ handKey, ref_, secret, peer, first, firstAt }: { handKey: string; ref_: HandRef; secret: Hex | undefined; peer: Hex | undefined; first: string | undefined; firstAt?: number }) {
   useInboxVersion();
   const [text, setText] = useState("");
   const [state, setState] = useState<{ status: "idle" | "sending" } | { status: "sent"; acks: number; of: number } | { status: "failed" }>({ status: "idle" });
-  const lines = [...(first ? [{ id: "answer", mine: false, text: first }] : []), ...threadOf(handKey, peer).map((line, index) => ({ id: String(index), mine: line.mine, text: line.text }))];
+  const thread = threadOf(handKey, peer);
+  // The helper's latest message: whatever the raiser wrote before it, the helper has.
+  const heard = thread.reduce((latest, line) => (line.mine ? latest : Math.max(latest, line.at)), 0);
+  const lines: ChatLine[] = [
+    ...(first ? [{ id: "answer", mine: false, text: first, ...(firstAt !== undefined ? { at: firstAt } : {}) }] : []),
+    ...thread.map((line, index): ChatLine => ({ id: String(index), mine: line.mine, text: line.text, at: line.at, ...(line.mine ? { state: line.at <= heard ? ("seen" as const) : ("sent" as const) } : {}) })),
+  ];
   // Sent once, without the outbox (see `reply` in inbox.ts): no "waiting to be delivered" state here.
   const send = async () => {
     const words = text.trim();

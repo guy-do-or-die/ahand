@@ -657,11 +657,12 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
       <Proof calm={t("give.waiting.calm")}>{t("give.waiting", { payee: shortAddress(phase.payee) })}</Proof> {toWaiting}
     </>
   );
-  // Under the answer itself, once the asker's side has it: one word, and how many relays under the lens.
+  // The answer's own mark says it is on its way. In words it is said once for a screen reader, and
+  // under the lens with how many relays took it.
   const delivered =
     delivery === "delivered" && entry ? (
       <span data-testid={TID.give.delivered} data-value={`${entry.acks}/${entry.of}`} role="status">
-        <Proof calm={t("give.delivered.calm")}>{t(entry.of === 1 ? "give.delivered.one" : "give.delivered.many", { acks: entry.acks, of: entry.of })}</Proof>
+        <Proof calm={<span className="sr-only">{t("give.delivered.calm")}</span>}>{t(entry.of === 1 ? "give.delivered.one" : "give.delivered.many", { acks: entry.acks, of: entry.of })}</Proof>
       </span>
     ) : undefined;
   const hand = { chainId: opened.domain.chainId, core: opened.domain.verifyingContract, handId: opened.hand.handId.toString() };

@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 
 import { t } from "../../i18n";
 import { TID } from "../../testids";
-import { Chat, ChatBox } from "../../ui";
+import { Chat, ChatBox, type ChatLine } from "../../ui";
 import { relayCount, sendToInbox, useReplies, useThreadSent } from "./deliver";
 import { awaitsDelivery, MAX_WORDS, wordsOf } from "./flow";
 
@@ -23,7 +23,7 @@ export function AnswerThread(props: {
   since: number | undefined;
   /** The list's test id: `give-thread` on /give, `my-answer-thread` on /my. */
   testId: string;
-  /** What stands under the answer itself once it is delivered (a message still on its way says so itself). */
+  /** What stands under the answer itself once it is on its way, for what its mark cannot say. */
   answerNote?: ReactNode;
 }) {
   const { chatKey, inbox, hand, since } = props;
@@ -36,16 +36,19 @@ export function AnswerThread(props: {
     return <p className="ah-label ah-label--dim m-0">{t("give.thread.noInbox")}</p>;
   }
 
-  const lines = [
+  // The asker's latest message: whatever the giver wrote before it, the asker has.
+  const heard = replies.reduce((latest, reply) => Math.max(latest, reply.at), 0);
+  const lines: ChatLine[] = [
     ...sent
       .filter((entry) => entry.envelope.text)
-      .map((entry) => {
-        const queued = awaitsDelivery(inbox, relayCount(), entry);
-        const note = queued ? t("give.thread.queued") : entry.envelope.kind === "give" ? props.answerNote : undefined;
-        return { id: entry.key, at: entry.at, mine: true, text: entry.envelope.text!, ...(note ? { note } : {}) };
+      .map((entry): ChatLine => {
+        const state = awaitsDelivery(inbox, relayCount(), entry) ? "waiting" : entry.at <= heard ? "seen" : "sent";
+        // What a mark cannot say stands under the answer itself (how many relays took it: the lens's).
+        const note = entry.envelope.kind === "give" && state !== "waiting" ? props.answerNote : undefined;
+        return { id: entry.key, at: entry.at, mine: true, text: entry.envelope.text!, state, ...(note ? { note } : {}) };
       }),
-    ...replies.map((reply) => ({ id: reply.id, at: reply.at, mine: false, text: reply.text })),
-  ].sort((a, b) => a.at - b.at);
+    ...replies.map((reply): ChatLine => ({ id: reply.id, at: reply.at, mine: false, text: reply.text })),
+  ].sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
 
   async function answer() {
     const words = wordsOf(draft);

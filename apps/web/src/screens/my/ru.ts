@@ -27,7 +27,6 @@ const ru: Record<keyof typeof en, string> = {
   "my.mine.noWords": "Отправлено без слов.",
   "my.mine.sent": "Отправлено с этого устройства {time}",
   "my.mine.delivered": "Доставлено на {acks} из {of} реле.",
-  "my.mine.delivered.calm": "Доставлено",
   "my.mine.waiting": "Ещё не доставлено. Пока открыта любая страница этого сайта, устройство пробует снова.",
 
   "my.unlock": "Открыть ссылки и ответы",
