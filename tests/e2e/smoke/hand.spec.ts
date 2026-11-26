@@ -103,18 +103,27 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await expect(page.getByTestId("hand-deal-card")).toContainText(dark.title);
   await page.getByTestId("hand-pass").click();
 
-  // Ready shares as chips, as every choice is offered; any other share is "Your call", which opens the slider.
+  // Ready shares as chips, as every choice is offered; any other share is "Other", which opens the slider.
   const keep = (bps: number | "custom") => page.locator(`[data-testid="pass-keep-chip"][data-value="${bps}"]`);
   const slider = page.getByTestId("pass-slider");
-  await expect(page.getByTestId("pass-keep-chip")).toHaveText(["0%", "1%", "5%", "10%", "Your call"]);
+  await expect(page.getByTestId("pass-keep-chip")).toHaveText(["0%", "1%", "3%", "5%", "Other"]);
+  // The chips stand on one line on a phone.
+  expect(new Set(await page.getByTestId("pass-keep-chip").evaluateAll((chips) => chips.map((chip) => Math.round(chip.getBoundingClientRect().top)))).size).toBe(1);
+  // Ten percent is not a ready share: it is set on the slider.
+  const tenPercent = async () => {
+    await keep("custom").click();
+    await slider.fill("1000");
+  };
   await expect(keep(0)).toBeChecked();
   await expect(slider).toHaveCount(0);
   await keep("custom").click();
   await expect(slider).toHaveAttribute("data-max", "3000");
   await slider.fill("1700");
   await expect(page.getByTestId("pass-share-money")).toHaveAttribute("data-value", "1700");
-  await keep(1000).click();
+  await keep(300).click();
   await expect(slider).toHaveCount(0);
+  await expect(page.getByTestId("pass-share-money")).toHaveAttribute("data-value", "300");
+  await tenPercent();
   await expect(page.getByTestId("pass-share-money")).toHaveAttribute("data-value", "1000");
   await expect(page.getByTestId("pass-share-money")).toContainText("10% — about $5 if this route is thanked");
   // A running sentence: with tabular figures this typeface sets "." and "," as wide as a digit ("$2 . 50").
@@ -130,7 +139,7 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await expect(land.getByRole("radio", { name: "No one" })).toBeChecked();
   await expect(page.getByTestId("pass-swipe")).toBeEnabled();
   // A share needs someone: nobody is no longer a choice, and with no account nothing is chosen. "Me" is the way to log in, with no second button under it.
-  await keep(1000).click();
+  await tenPercent();
   await expect(strip.locator('[data-section="pass-share"]')).toContainText("10%");
   await expect(strip.locator('[data-section="pass-land"]')).toContainText("not chosen");
   await expect(land.getByRole("radio")).toHaveText(["Me", "Someone else"]);
@@ -162,7 +171,7 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await keep(0).click();
   await expect(land.getByRole("radio", { name: "Someone else" })).toBeChecked();
   await expect(page.getByTestId("pass-swipe")).toBeEnabled();
-  await keep(1000).click();
+  await tenPercent();
   await expect(field).toHaveValue(payee);
   await expect(page.getByTestId("pass-land-choice")).toHaveAttribute("data-value", payee);
   await expect(page.getByTestId("pass-swipe")).toBeEnabled();

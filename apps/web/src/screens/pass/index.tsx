@@ -30,8 +30,8 @@ import { LINK_OPTIONS, cardDescription, pollNow, useDecimals, useOpening, useRer
  * A network that can't be reached is not a verdict on the link: the screen keeps it, says so and
  * reads again on its own (the Hand view's Unreachable).
  */
-/** The shares offered ready, in basis points: nothing, a token one, and two round ones. Those above what can be kept here are left out. */
-const READY_KEEPS = [0, 100, 500, 1000];
+/** The shares offered ready, in basis points: nothing and three small ones, few and short enough to stand in one row on a phone with the chip for any other share. Those above what can be kept here are left out. */
+const READY_KEEPS = [0, 100, 300, 500];
 
 export default function PassScreen() {
   const opened = useOpened();

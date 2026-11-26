@@ -8,7 +8,7 @@ const en = {
   "pass.nav.hand": "The hand",
   "pass.hand.label": "The hand you are passing on",
   "pass.share.title": "How much do you keep?",
-  "pass.share.custom": "Your call",
+  "pass.share.custom": "Other",
   "pass.slider": "Your share",
   "pass.share": "{pct} — about {amount} if this route is thanked",
   "pass.shareNone": "0% — you keep nothing, it all travels on",

@@ -56,13 +56,15 @@ await shot("pass-0", f("unlisted").address, async (page) => {
 });
 await shot("pass-10-land", f("dark").address, async (page) => {
   await page.getByTestId("hand-pass").click();
-  await page.locator('[data-testid="pass-keep-chip"][data-value="1000"]').click();
+  await page.locator('[data-testid="pass-keep-chip"][data-value="custom"]').click();
+  await page.getByTestId("pass-slider").fill("1000");
   await page.locator('#pass-land [role="radio"][data-value="address"]').click();
   await page.locator("#pass-land textarea").fill(run.core);
 }, [390]);
 await shot("pass-made", f("dark").address, async (page) => {
   await page.getByTestId("hand-pass").click();
-  await page.locator('[data-testid="pass-keep-chip"][data-value="1000"]').click();
+  await page.locator('[data-testid="pass-keep-chip"][data-value="custom"]').click();
+  await page.getByTestId("pass-slider").fill("1000");
   await page.locator('#pass-land [role="radio"][data-value="address"]').click();
   await page.locator("#pass-land textarea").fill("0x14dC79964da2C08b23698B3D3cc7Ca32193d9955");
   await page.getByTestId("pass-swipe").click();
