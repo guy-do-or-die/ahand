@@ -9,7 +9,12 @@ import { useSyncExternalStore } from "react";
 export interface Place {
   path: string;
   search: string;
-  state: { view?: "hand" } | null;
+  /**
+   * `view: "hand"`: the Hand view of a bare link on "/". `kept`: the id of what this entry's
+   * screen made, in the tab's memory (tab-kept.ts); `to`: where that result is found once the
+   * tab's memory is gone.
+   */
+  state: { view?: "hand"; kept?: string; to?: string } | null;
 }
 export type Params = Record<string, string>;
 

@@ -401,6 +401,48 @@ test("a wallet that takes approve and raise as one batch: a reload before the ba
   await context.close();
 });
 
+test("the hand that is up stays on its history entry: Back from the card and the reminder returns to it, a new raise is a new entry, and a reload goes to the hand's own page", async ({ browser }) => {
+  const { context, page } = await fresh(browser);
+  await compose(page, { title: `Back to the hand ${Date.now() % 100000}`, reward: "5" });
+  await swipe(page, 1);
+  const { handId } = await upOf(page);
+  const up = page.getByTestId("raise-up");
+
+  // Away and Back: the hand, not an empty form.
+  await page.getByTestId("raise-print").click();
+  await expect(page).toHaveURL(/\/print$/);
+  await page.goBack();
+  await expect(up).toHaveAttribute("data-hand-id", handId.toString());
+  await expect(page.getByTestId("raise-what")).toHaveCount(0);
+  await page.getByTestId("raise-reminder").click();
+  await expect(page).toHaveURL(new RegExp(`/care/${stand.chainId}/${handId}$`));
+  await page.goBack();
+  await expect(up).toHaveAttribute("data-hand-id", handId.toString());
+
+  // The code opens in a sheet over the page and leaves the page as it was.
+  await page.getByTestId("raise-qr").click();
+  await expect(page.getByTestId("raise-qr-code").locator("[data-qr-dense]")).toBeVisible();
+  await page.locator("dialog[open] .ah-sheet__close").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(up).toBeVisible();
+
+  // A new raise is a new entry: Back from its form returns to this hand, Forward to the form.
+  await page.getByRole("button", { name: /Raise another hand/ }).click();
+  await expect(page.getByTestId("raise-what")).toBeVisible();
+  await page.goBack();
+  await expect(up).toHaveAttribute("data-hand-id", handId.toString());
+  await page.goForward();
+  await expect(page.getByTestId("raise-what")).toBeVisible();
+  await expect(up).toHaveCount(0);
+  await page.goBack();
+  await expect(up).toBeVisible();
+
+  // A reload empties the tab's memory: the entry leads to the hand's own page, where it is found again.
+  await page.reload();
+  await expect(page).toHaveURL(new RegExp(`/my/${stand.chainId}/${handId}$`));
+  await context.close();
+});
+
 test("the empty question field shows examples in turn: the landing's own set, held while the field has the focus, going on when it is left", async ({ browser }) => {
   const { context, page } = await fresh(browser);
   const field = page.getByTestId("raise-what");

@@ -4,6 +4,8 @@ import { flushSync } from "react-dom";
 import { erc20Abi, keccak256, stringToBytes, type Address } from "viem";
 
 import { config, PREVIEWS, TESTNET } from "../../config";
+import { navigate, placeNow, usePlace } from "../../router";
+import { keepInTab, keptInTab } from "../../tab-kept";
 import { clientOf, useChainStatus, useCost, useNow } from "../../chain";
 import { t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
@@ -78,7 +80,8 @@ type Phase =
   | { kind: "compose" }
   | { kind: "working"; step: Step | "connect"; of: number }
   | { kind: "pending"; record: RaiseRecord; unknown?: boolean }
-  | { kind: "up"; up: Up };
+  /** `back`: shown again on its history entry (Back from print or a reminder): the transaction is long done, so nothing is followed. */
+  | { kind: "up"; up: Up; back?: boolean };
 
 interface Facts {
   cap: number;
@@ -251,8 +254,52 @@ export default function RaiseScreen() {
     setPhase((before) => (before.kind === "pending" && outcome.problem.pending ? before : { kind: "compose" }));
   };
 
+  // The hand that is up belongs to its history entry, not only to this screen's state: going to
+  // print or to the reminder and coming Back must find it again, not an empty form (tab-kept.ts).
+  const place = usePlace();
+  const keptId = place.state?.kept;
+  const upKey = useRef<string | undefined>(undefined);
+  // A hand is put on an entry once, the one it went up on: it never follows the person to another.
+  const placed = useRef(new WeakSet<Up>());
+  useEffect(() => {
+    if (phase.kind !== "up" || phase.up.locked || placed.current.has(phase.up)) return;
+    placed.current.add(phase.up);
+    const id = keepInTab(phase.up);
+    upKey.current = id;
+    navigate("/raise", { replace: true, state: { kept: id, to: `/my/${config.chain.id}/${phase.up.raised.hand.handId}` } });
+    // Runs when a hand goes up, or when the entry it stands on changes.
+  }, [phase, keptId]);
+  useEffect(() => {
+    if (keptId === undefined) {
+      // An entry with no hand of its own (a new raise asked for, or Forward past one): the form.
+      if (upKey.current !== undefined && phase.kind === "up") {
+        upKey.current = undefined;
+        tx.reset();
+        setPoster("");
+        setDetails("");
+        setPhase({ kind: "compose" });
+      }
+      return;
+    }
+    const up = keptInTab<Up>(keptId);
+    if (up) {
+      upKey.current = keptId;
+      placed.current.add(up);
+      if (!(phase.kind === "up" && phase.up === up)) {
+        setProblem(undefined);
+        setPhase({ kind: "up", up, back: true });
+      }
+    } else if (place.state?.to) {
+      // The tab was reloaded: its memory is gone, and the hand is found on its own page.
+      navigate(place.state.to, { replace: true });
+    }
+    // Runs when the entry changes (Back, Forward), never on a change of phase.
+  }, [keptId]);
+
   useEffect(() => {
     live.current = true;
+    // An entry that holds its hand shows it: nothing unfinished is looked for over it.
+    if (keptInTab<Up>(placeNow().state?.kept)) return;
     unfinished(ctx)
       .then(async (record) => {
         if (!live.current) return;
@@ -366,13 +413,15 @@ export default function RaiseScreen() {
       <Frame>
         <Share
           up={phase.up}
-          reached={tx.state.reached ? reached : "in-block"}
+          {...(phase.back ? {} : { reached: tx.state.reached ? reached : ("in-block" as const) })}
           local={!config.chain.hasL1}
           chainId={config.chain.id}
           {...(tx.state.hash ? { txHash: tx.state.hash } : phase.up.record.txHash ? { txHash: phase.up.record.txHash } : {})}
           {...(tx.state.result?.ok ? { blockNumber: tx.state.result.receipt.blockNumber } : {})}
           {...(!phase.up.written && !phase.up.locked ? { onShow: () => void showLink(phase.up), showing } : {})}
           onAgain={() => {
+            // A new entry for the new raise: Back from it returns to this hand, not to nothing.
+            navigate("/raise");
             tx.reset();
             setPoster("");
             setDetails("");
