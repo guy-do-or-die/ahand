@@ -181,6 +181,12 @@
 .ah-gesture-word::before {
   content: attr(data-word);
 }
+/* Behind the top of the screen where the gesture is made: at the screen's own right edge. */
+.ah-gesture-word--page {
+  top: -6px;
+  right: 0;
+  font-size: 120px;
+}
 .ah-gesture--still {
   animation: none;
 }

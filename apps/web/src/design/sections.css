@@ -20,6 +20,11 @@
   margin: 0 calc(var(--pad-screen) * -1);
   padding: 8px var(--pad-screen);
   border-bottom: var(--bw-hair) solid var(--ink-a10);
+}
+/* Once it has come to the window's top it lies over what scrolls under it, on the page's own
+   ground. Before that it is a part of the page and stands on whatever the page's top holds
+   (ui/Sectioned.tsx sets `data-stuck`). */
+.ah-strip[data-stuck] {
   background: var(--paper);
 }
 .ah-strip__row {
@@ -205,6 +210,9 @@ html:has(.ah-strip) {
 /* The screen's own box. Its side padding is the page's padding, which the strip and the pinned
    action reach across to the window's edges, so the two are one number here and not two. */
 .ah-sided-page {
+  /* a layer of its own, so the gesture's word can stand behind what the screen holds */
+  position: relative;
+  isolation: isolate;
   margin-inline: auto;
   width: 100%;
   max-width: 720px;

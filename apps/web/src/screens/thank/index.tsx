@@ -7,7 +7,7 @@ import { t, useLang } from "../../i18n";
 import { all } from "../../store/db";
 import { addressOf, openedLink } from "../../store/memory";
 import { TID } from "../../testids";
-import { ErrorBand, QuietButton, TxRail } from "../../ui";
+import { ErrorBand, GestureWord, QuietButton, TxRail } from "../../ui";
 import { thankedProbe, useSend, type SendResult } from "../../wallet";
 import { checkThank, isGiveFragment, keepIntent, type CheckResult, type ThankRecord } from "./check";
 import { ThankFlow } from "./Flow";
@@ -62,7 +62,8 @@ export default function ThankScreen() {
   const showInput = !result?.ok && !checking;
 
   return (
-    <section className="mx-auto flex w-full max-w-[680px] flex-col gap-6 px-6 py-10 md:px-10" data-screen="thank">
+    <section className="relative isolate mx-auto flex w-full max-w-[680px] flex-col gap-6 px-6 py-10 md:px-10" data-screen="thank">
+      <GestureWord kind="bow" className="ah-gesture-word--page" />
       <header className="flex flex-col gap-3">
         <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("thank.title")}</h1>
         {showInput ? <p className="m-0 text-[length:var(--fs-body-lg)] leading-snug">{t("thank.lead")}</p> : null}

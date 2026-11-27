@@ -1,4 +1,5 @@
 import { clsx } from "../lib/clsx";
+import { GestureWord, type GestureKind } from "./Gesture";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { SectionStrip, type StripSection } from "./SectionStrip";
@@ -96,7 +97,11 @@ export function Sectioned({
       // before it is over, and a page that came to rest in between would move from under the
       // finger, so the press would land beside what it was aimed at.
       document.documentElement.classList.toggle("ah-typing", typing || leaving);
-      const strip = box.querySelector(".ah-strip")?.getBoundingClientRect();
+      const bar = box.querySelector(".ah-strip");
+      const strip = bar?.getBoundingClientRect();
+      // The strip is a part of the page until it has come to the window's top; from then on it
+      // lies over what scrolls under it and takes the page's own ground (design/sections.css).
+      bar?.toggleAttribute("data-stuck", strip !== undefined && strip.top <= 0);
       const rest = (strip?.bottom ?? 0) + 14;
       const hold = held.current;
       const holding = hold ? all.find((section) => section.id === hold.id) : undefined;
@@ -238,10 +243,15 @@ function calm(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** The box of a screen that holds `Sectioned`: the page's width and the padding the strip and the action reach across. */
-export function SectionedScreen({ name, children }: { name: string; children: ReactNode }) {
+/**
+ * The box of a screen that holds `Sectioned`: the page's width and the padding the strip and the
+ * action reach across. `gesture`: the screen is where that gesture is made, and its name stands
+ * as a quiet word behind the screen's top (ui/Gesture.tsx, `GestureWord`).
+ */
+export function SectionedScreen({ name, gesture, children }: { name: string; gesture?: GestureKind; children: ReactNode }) {
   return (
     <section className="ah-sided-page" data-screen={name}>
+      {gesture ? <GestureWord kind={gesture} className="ah-gesture-word--page" /> : null}
       {children}
     </section>
   );

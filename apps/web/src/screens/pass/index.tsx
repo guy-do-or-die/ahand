@@ -265,7 +265,7 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   );
 
   return (
-    <SectionedScreen name="pass">
+    <SectionedScreen name="pass" gesture="shake">
       <Sectioned
         label={t("pass.nav.label")}
         testId={TID.pass.nav}

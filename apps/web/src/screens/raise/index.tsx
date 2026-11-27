@@ -624,7 +624,7 @@ export default function RaiseScreen() {
   );
 
   return (
-    <SectionedScreen name="raise">
+    <SectionedScreen name="raise" gesture="raise">
       {/* The screen in sections (ui/Sectioned.tsx). The strip names them with what each is set to
           now and moves between them; on a phone the one action stays within reach under them, and
           from 1100 px the example and the action stand beside them. */}
