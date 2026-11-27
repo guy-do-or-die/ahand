@@ -27,6 +27,7 @@ import { listening } from "./lib/drill/ports";
 import { injectWallet, rpcCall } from "./lib/exit-page/provider";
 import { balanceOf, hands, pending, rpc, thanks, type Rpc } from "./lib/rpc";
 import { readStand, REPO_ROOT, runProgram, seed, standFile, standSlot, startService, stopService, tokenOf, type StandInfo } from "./lib/stand";
+import { allowClipboard } from "./lib/clipboard";
 
 test.describe.configure({ mode: "serial" });
 
@@ -66,7 +67,7 @@ function record(): { server: "view" | "static" | null; ports: { site: number; re
 
 async function person(browser: Browser): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await allowClipboard(context);
   const page = await context.newPage();
   page.on("dialog", (dialog) => void dialog.accept());
   return { context, page };

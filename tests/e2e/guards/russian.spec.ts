@@ -17,6 +17,7 @@ import { compose, copied, swipe } from "../lib/feat-raise/raise";
 import { hands, rpc } from "../lib/rpc";
 import { readStand } from "../lib/stand";
 import { forge, quiet, visit } from "./lib/guard";
+import { allowClipboard } from "../lib/clipboard";
 
 const stand = readStand();
 const chain = rpc(stand.rpc);
@@ -77,7 +78,7 @@ test("the search works: /raise in English shows English catalogue values", async
 async function person(browser: Browser): Promise<Page> {
   const context = await browser.newContext({ locale: "ru-RU", viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await quiet(context, stand.site!);
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await allowClipboard(context);
   const page = await context.newPage();
   page.on("dialog", (dialog) => void dialog.accept());
   return page;

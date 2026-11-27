@@ -25,6 +25,7 @@ import { hands, pauseBlocks, resumeBlocks, rpc } from "../lib/rpc";
 import { readStand, tokenOf } from "../lib/stand";
 import { craft, forge, quiet, secretsOf, visit } from "./lib/guard";
 import { Recorder, describeHits, linkNeedles, search, type Hay, type Needle } from "./lib/record";
+import { allowClipboard } from "../lib/clipboard";
 
 const stand = readStand();
 const chain = rpc(stand.rpc);
@@ -39,7 +40,7 @@ test.afterEach(async () => {
 async function person(browser: Browser, recorder?: Recorder, who = "someone"): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await quiet(context, stand.site!);
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await allowClipboard(context);
   recorder?.watch(context, who);
   const page = await context.newPage();
   page.on("dialog", (dialog) => void dialog.accept());

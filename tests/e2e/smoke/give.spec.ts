@@ -29,6 +29,7 @@ import { account, NOT_SET_UP, pickDevAccount } from "../lib/accounts";
 import { lensOn } from "../lib/lens";
 import { storageText } from "../lib/feat-give/storage";
 import { readStand, runProgram, seed, standSlot, startService, stopService } from "../lib/stand";
+import { allowClipboard } from "../lib/clipboard";
 
 test.describe.configure({ mode: "serial" });
 
@@ -384,7 +385,7 @@ test("back from a social login: the answer typed before it is in the field again
 
 test("with the relay stopped: the fallback sentence and a copyable give address; started again, the outbox delivers it", async ({ page, context }) => {
   const hand = fixtures.twoPasses;
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await allowClipboard(context);
   stopService(slot, "relay");
   try {
     await openGive(page, hand.address);

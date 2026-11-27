@@ -20,6 +20,7 @@ import { chainNow, handsCount, hands, pauseBlocks, resumeBlocks, rpc, type Rpc }
 import { readStand, tokenOf, type StandInfo } from "../lib/stand";
 import { BATCH_WALLET_NAME, injectBatchWallet } from "../lib/feat-raise/batch-wallet";
 import { answerPrompts, compose, copied, craft, dumpDb, escrowKeys, keptHands, swipe, swipeWith } from "../lib/feat-raise/raise";
+import { allowClipboard } from "../lib/clipboard";
 
 const DAY = 86_400;
 const USD = 1_000_000n;
@@ -49,7 +50,7 @@ async function shot(page: Page, name: string): Promise<void> {
 
 async function fresh(browser: Browser, prepare?: (context: BrowserContext) => Promise<void>): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await allowClipboard(context);
   await prepare?.(context);
   const page = await context.newPage();
   page.on("dialog", (dialog) => void dialog.accept());

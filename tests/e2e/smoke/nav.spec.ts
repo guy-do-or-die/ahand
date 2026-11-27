@@ -388,9 +388,22 @@ test("/raise on a phone is read a piece at a time by scrolling: the strip stays 
   const swipe = (from: number, to: number) =>
     page.getByTestId("raise-looks").evaluate(
       (box, [x0, x1]) => {
-        const touch = (x: number) => new Touch({ identifier: 1, target: box, clientX: x, clientY: 300 });
-        box.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [touch(x0!)], changedTouches: [touch(x0!)] }));
-        box.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [], changedTouches: [touch(x1!)] }));
+        const send = (type: string, x: number, down: boolean) => {
+          let event: Event;
+          try {
+            const touch = new Touch({ identifier: 1, target: box, clientX: x, clientY: 300 });
+            event = new TouchEvent(type, { bubbles: true, touches: down ? [touch] : [], changedTouches: [touch] });
+          } catch {
+            // WebKit on a desktop builds no Touch: the same event, its two lists set by hand.
+            const touch = { identifier: 1, target: box, clientX: x, clientY: 300 };
+            event = new Event(type, { bubbles: true });
+            Object.defineProperty(event, "touches", { value: down ? [touch] : [] });
+            Object.defineProperty(event, "changedTouches", { value: [touch] });
+          }
+          box.dispatchEvent(event);
+        };
+        send("touchstart", x0!, true);
+        send("touchend", x1!, false);
       },
       [from, to],
     );

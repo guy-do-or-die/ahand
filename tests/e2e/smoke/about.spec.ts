@@ -176,6 +176,8 @@ for (const [name, viewport] of [
   ["a phone", { width: 390, height: 844 }],
 ] as const) {
   test(`the landing's examples on ${name}: one at a time, each with amounts that add up, in a place that never changes its height, and after the last comes the first`, async ({ browser }) => {
+    // Eighteen examples in two languages, a dozen questions of each: WebKit answers them more slowly.
+    test.slow(process.env.AHAND_PW_ENGINE === "webkit");
     const context = await browser.newContext({ viewport, hasTouch: false, isMobile: false });
     await quietDevServer(context, stand.site!);
     const page = await context.newPage();

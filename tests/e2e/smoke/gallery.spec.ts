@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { allowClipboard, WEBKIT } from "../lib/clipboard";
 
 /**
  * The design system's gallery (apps/web/gallery.html), served by Vite or by a built stand:
@@ -290,6 +291,7 @@ test("under the lens a date on the Deal card opens to the second Core keeps, in 
 });
 
 test("Cyrillic headlines are drawn in Onest, Latin ones in Schibsted Grotesk", async ({ page }) => {
+  test.skip(WEBKIT, "the faces a node was drawn with are read through Chromium's own protocol");
   await open(page, "?lang=ru");
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   // The asker's words stand isolated in a <bdi> inside the title; its text is the bdi's own.
@@ -558,7 +560,7 @@ test("long words are clamped behind Read all, so the reward and the rows stay ne
 });
 
 test("a link's copy row: a full-width Copy link first, the link itself under it", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await allowClipboard(context);
   await open(page);
   for (const theme of THEMES) {
     const link = panel(page, theme).locator('[data-case="copy-link"]');

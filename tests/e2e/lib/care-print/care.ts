@@ -13,6 +13,7 @@ import { pickDevAccount } from "../accounts";
 import { devicePut, handKey } from "../feat-my/store";
 import type { Rpc } from "../rpc";
 import { REPO_ROOT, runProgram, standSlot } from "../stand";
+import { allowClipboard } from "../clipboard";
 
 export const DAY = 86_400;
 export const MARGIN = 600;
@@ -32,7 +33,7 @@ export async function shot(page: Page, name: string): Promise<void> {
 /** A phone-sized context (390 × 844, touch), the language chosen before the first page. */
 export async function phone(browser: Browser, lang: "en" | "ru" = "en"): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, acceptDownloads: true, locale: lang === "ru" ? "ru-RU" : "en-US" });
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await allowClipboard(context);
   const page = await context.newPage();
   page.on("dialog", (dialog) => void dialog.accept());
   return { context, page };

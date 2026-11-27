@@ -5,6 +5,7 @@ import { chromium, expect, test } from "@playwright/test";
  * cache (chromium-1255) and a page runs script. Needs no stand: STAND_BASE_URL=about:blank.
  */
 test("the browser launches and runs a page", async ({ browser, page }, testInfo) => {
+  test.skip(process.env.AHAND_PW_ENGINE === "webkit", "this check is of the Chromium build");
   const executable = chromium.executablePath();
   expect(executable).toContain("chromium");
   expect(browser.version()).toMatch(/^\d+\.\d+\.\d+\.\d+$/);

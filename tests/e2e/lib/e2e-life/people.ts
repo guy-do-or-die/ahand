@@ -21,6 +21,7 @@ import { quietDevServer } from "../feat-hand/helpers";
 import { lensOn } from "../lens";
 import { coreAbi, type Rpc } from "../rpc";
 import type { StandInfo } from "../stand";
+import { allowClipboard } from "../clipboard";
 
 /** One request a person's browser made. */
 export interface Sent {
@@ -103,7 +104,7 @@ function watchScript(): void {
 /** A new person: an isolated context at 390×844 with touch, watched as described above. */
 export async function person(browser: Browser, name: string, stand: StandInfo): Promise<Person> {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await allowClipboard(context);
   const sent: Sent[] = [];
   const offHost: string[] = [];
   await context.route(
