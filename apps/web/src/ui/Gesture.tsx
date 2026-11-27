@@ -22,6 +22,18 @@ export const GESTURE_WORD: Record<GestureKind, string> = {
   bow: "thank",
 };
 
+/**
+ * How wide each name is, in ems of its own size, as `GestureWord` sets it (the display face at
+ * weight 900, letters 0.03em closer): measured in Chromium and WebKit, which agree to a hundredth.
+ * A holder that gives the name a measure to fill reads it as `--word-em`.
+ */
+const GESTURE_WORD_EM: Record<GestureKind, number> = {
+  raise: 2.46,
+  shake: 2.93,
+  cheer: 2,
+  bow: 2.83,
+};
+
 /** The keyframes each gesture idles with (design/tokens.css); tests read the same table. */
 export const GESTURE_KEYFRAMES: Record<GestureKind, string> = {
   raise: "ah-raise",
@@ -76,13 +88,22 @@ export function GestureEmoji({
 
 /**
  * A gesture's name as a quiet figure behind what stands on it: large, in the lockup's own face,
- * and barely darker than its ground. All four names are set at one size, which their holder
- * gives: the size at which the longest of them, shake, still stands clear of what it must not lie under. It takes no room and no press, so nothing on the page moves
+ * and barely darker than its ground. Its holder gives it its size: one size for all four on the
+ * landing's cards, where they stand side by side, and on a gesture's own screen the largest that
+ * fits between the header and the strip without being wider than its measure. It takes no room and no press, so nothing on the page moves
  * for it. It is a picture of a word and not text to be read: drawn by the style sheet from
  * `data-word`, so it is not selected, not found by a search of the page and not read aloud, and
  * the words in front say what the screen is for.
  * Whatever holds it is a box it can stand behind (design/components.css, `.ah-gesture-word`).
  */
 export function GestureWord({ kind, className }: { kind: GestureKind; className?: string }) {
-  return <span aria-hidden="true" data-gesture-word={kind} data-word={GESTURE_WORD[kind]} className={clsx("ah-gesture-word", className)} />;
+  return (
+    <span
+      aria-hidden="true"
+      data-gesture-word={kind}
+      data-word={GESTURE_WORD[kind]}
+      className={clsx("ah-gesture-word", className)}
+      style={{ "--word-em": GESTURE_WORD_EM[kind] } as CSSProperties}
+    />
+  );
 }
