@@ -7,7 +7,7 @@
  * English and Russian, light and dark, the lens off and on, and one page that shows them with the
  * switches and a link that opens the same screen live on the stand.
  *
- *   bun tests/demo/atlas.ts [--only hand,thank] [--langs ru,en] [--themes light,dark] [--lens off,on] [--widths 390,1280] [--down]
+ *   bun tests/demo/atlas.ts [--only hand,thank] [--langs ru,en] [--themes light,dark] [--lens off,on] [--widths 390,1280] [--engine webkit] [--down]
  *   bun tests/demo/atlas.ts --repo ../design-pass-copy --out tests/demo/.atlas-design   # another branch's checkout
  *
  * --repo shoots another checkout of this repository (a branch with another design, say): its stand,
@@ -21,7 +21,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { chromium, expect, type Browser, type Page } from "@playwright/test";
+import { chromium, expect, webkit, type Browser, type Page } from "@playwright/test";
 
 import { slotInUse } from "../../infra/stand/stand.ts";
 import { quiet, visit } from "../e2e/guards/lib/guard";
@@ -38,6 +38,8 @@ const THEMES = list("--themes", ["light", "dark"]) as ("light" | "dark")[];
 const LENSES = list("--lens", ["off", "on"]) as ("off" | "on")[];
 /** A phone (390) and a desktop (1280), as tests/e2e/shots.spec.ts takes them. */
 const WIDTHS = list("--widths", ["390", "1280"]).map(Number);
+/** The engine that draws the pages: Chromium, or WebKit (Safari's) with --engine webkit. */
+const ENGINE_NAME = argv.includes("--engine") ? argv[argv.indexOf("--engine") + 1]! : "chromium";
 const ONLY = argv.includes("--only") ? argv[argv.indexOf("--only") + 1]!.split(",") : undefined;
 const env = { ...(process.env as Record<string, string>), STAND_PORT_BASE: process.env.STAND_PORT_BASE ?? "47000" };
 const bun = process.execPath;
@@ -315,7 +317,7 @@ async function main(): Promise<void> {
     // --only shoots some screens again and keeps the others' pictures.
     if (!ONLY) rmSync(OUT, { recursive: true, force: true });
     mkdirSync(OUT, { recursive: true });
-    const browser = await chromium.launch();
+    const browser = await (ENGINE_NAME === "webkit" ? webkit : chromium).launch();
     const rows: { card: Card; slug: string; shots: string[] }[] = [];
     try {
       for (const [i, card] of cards(s).entries()) {

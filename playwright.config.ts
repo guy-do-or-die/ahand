@@ -16,8 +16,9 @@
  * files go to whichever worker is free; within a file nothing changes.
  *
  * Results go to tests/e2e/test-results/slot-<slot or x>, so runs of different slots never wipe
- * each other's. Chromium only. Projects: `phone` (390×844, touch), the default, and `desk`
- * (1280×800), which runs only when asked for (`--project desk`).
+ * each other's. Chromium, or WebKit (Safari's engine) with AHAND_PW_ENGINE=webkit. Projects:
+ * `phone` (390×844, touch), the default, and `desk` (1280×800), which runs only when asked for
+ * (`--project desk`).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -87,7 +88,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   use: {
     baseURL,
-    browserName: "chromium",
+    browserName: process.env.AHAND_PW_ENGINE === "webkit" ? "webkit" : "chromium",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
