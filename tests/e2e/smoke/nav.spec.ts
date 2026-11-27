@@ -104,6 +104,9 @@ test("a device that keeps a hand without an account gets one quiet link to its h
   await page.goto("/");
   await expect(page.getByTestId("shell-log-in")).toBeVisible();
   await expect(page.getByTestId("shell-my-hands")).toHaveCount(0);
+  // Without the link the lockup, the language and the way in are one row, each centred on it.
+  const middles = await page.evaluate(() => ["shell-logo", "shell-lang", "shell-log-in"].map((id) => { const box = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect(); return Math.round((box.top + box.bottom) / 2); }));
+  expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(8);
   await devicePut(page, [{ store: "passed", value: { id: "smoke-nav-passed", hand: "smoke-nav-hand", chainId: 31337, core: "0x0000000000000000000000000000000000000001", handId: "1", position: 0 } }]);
   await page.reload();
   const mine = page.getByTestId("shell-my-hands");
@@ -113,10 +116,13 @@ test("a device that keeps a hand without an account gets one quiet link to its h
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-ru").click();
   await expect(mine).toHaveText("Мои руки");
-  // One row: the lockup, the link, the language and the way in, nothing off the side or into the page's margin.
+  // With the link the row is too long for a phone beside the lockup at its size: the link, the
+  // language and the way in stand in one row under the lockup, nothing off the side or into the page's margin.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
-  const tops = await page.evaluate(() => ["shell-logo", "shell-my-hands", "shell-lang", "shell-log-in"].map((id) => Math.round(document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().bottom)));
-  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(8);
+  const boxes = await page.evaluate(() => ["shell-logo", "shell-my-hands", "shell-lang", "shell-log-in"].map((id) => { const box = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect(); return { top: Math.round(box.top), bottom: Math.round(box.bottom) }; }));
+  const [lockup, ...viewer] = boxes as [(typeof boxes)[number], ...typeof boxes];
+  expect(Math.max(...viewer.map((box) => box.bottom)) - Math.min(...viewer.map((box) => box.bottom))).toBeLessThanOrEqual(8);
+  expect(Math.min(...viewer.map((box) => box.top))).toBeGreaterThanOrEqual(lockup.bottom - 8);
   expect(await page.getByTestId("shell-log-in").evaluate((node) => Math.round(node.getBoundingClientRect().right))).toBeLessThanOrEqual(360 - 16);
   // At 320px the row does not fit: it wraps, the way in under the lockup, and nothing runs off the side in either language.
   await page.setViewportSize({ width: 320, height: 700 });
@@ -384,7 +390,7 @@ test("/raise on a phone is read a piece at a time by scrolling: the strip stays 
   // Let go near a section, the page comes to rest with that section's head under the strip.
   await page.evaluate(() => window.scrollTo(0, 0));
   const head = await page.evaluate(() => Math.round(document.getElementById("raise-reward")!.getBoundingClientRect().top + window.scrollY));
-  await page.evaluate((to) => window.scrollTo(0, to), head - 110);
+  await page.evaluate((to) => window.scrollTo(0, to), head - 100);
   await expect.poll(async () => (await look()).starts[0]).toMatchObject({ id: "raise-reward" });
   await expect.poll(async () => { const seen = await look(); return seen.starts[0]!.at - seen.stripEnd; }).toBeLessThan(24);
   // The preview's two looks are also switched by a swipe to the side.

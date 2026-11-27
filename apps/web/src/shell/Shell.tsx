@@ -211,7 +211,7 @@ export function Header() {
   return (
     <header data-testid={TID.shell.header}>
       <Ribbon />
-      {/* Under 360px the lockup, "My hands", the language and Log in do not fit one row: the row
+      {/* On a phone the lockup, "My hands", the language and Log in do not fit one row: the row
           wraps, and the viewer's part stands under the lockup on the right, with nothing off the side. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 sm:px-6 md:px-10">
         {/* Named by its text, not by aria-label: the lockup's letters sit in separate boxes around the
@@ -219,10 +219,10 @@ export function Header() {
         <a href="/" data-testid={TID.shell.logo} className="inline-flex min-h-11 items-center text-ink no-underline">
           {/* The lockup at a size that holds its own beside a screen's headline: a step smaller on a phone, where the header's row is short. */}
           <span aria-hidden="true" className="inline-flex sm:hidden">
-            <Logo size={24} />
+            <Logo size={32} />
           </span>
           <span aria-hidden="true" className="hidden sm:inline-flex">
-            <Logo size={28} />
+            <Logo size={40} />
           </span>
           <span className="sr-only">{t("common.home")}</span>
         </a>
