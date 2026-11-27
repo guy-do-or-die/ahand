@@ -313,12 +313,8 @@ test("the re-signed pair: the second shows the dropped holder and its share, and
   await expect(row).toHaveAttribute("data-payee", dropped.payee!);
   await expect(row.locator("s")).toContainText(dropped.payee!);
   await expect(row.locator("s")).toContainText("kept 5%");
-  // The route puts the dropped holder back at its place, crossed out with its share.
-  const left = page.locator('.ah-route [data-dropped="true"]');
-  await expect(left).toHaveCount(1);
-  await expect(left.locator("s").first()).toContainText(`${dropped.payee!.slice(0, 6)}`);
-  await expect(left).toContainText("5%");
-  await expect(left).toContainText("left out of this route");
+  // The band says who was left out, once: the route is not drawn a second time under the card.
+  await expect(page.locator(".ah-route")).toHaveCount(0);
   await expect(page.getByTestId("thank-first-seen")).toContainText("First seen on this device");
 
   await pickDevAccount(page, 1);

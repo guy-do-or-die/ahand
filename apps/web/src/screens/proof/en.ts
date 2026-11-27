@@ -2,11 +2,16 @@
 // The sentence keys `proof.core` … `proof.refunded` are the SDK's (`Check.sentence`, proof.ts).
 const en = {
   "proof.title": "The passport",
-  "proof.intro": "Every claim about hand #{hand}, checked again in this browser against the chain. A plain sentence first. Open any line for the evidence.",
-  "proof.readAt": "Read at block {block}",
-  "proof.meta": "Chain {chain} · Core {core} · Hand {hand}",
+  "proof.intro": "Every claim about hand #{hand}, checked again in this browser against the chain.",
+  "proof.meta": "Chain {chain}, Core {core}, hand {hand}, read at block {block}",
   "proof.loading": "Reading the hand from the chain…",
-  "proof.tally": "{ok, plural, one {# check holds} other {# checks hold}} · {nc, plural, =0 {nothing left unchecked} one {# can't be checked here} other {# can't be checked here}} · {fail, plural, =0 {no findings} one {# finding} other {# findings}}",
+  "proof.tally.ok": "{n, plural, one {# check holds} other {# checks hold}}, nothing disagrees.",
+  "proof.tally.okToo": "{n, plural, one {# check holds} other {# checks hold}}.",
+  "proof.tally.fail": "{n, plural, one {# check does not match} other {# checks do not match}}.",
+  "proof.tally.nc": "{n, plural, one {One can't be checked here} other {# can't be checked here}}.",
+  "proof.part.ok": "holds",
+  "proof.part.fail": "does not match",
+  "proof.part.nc": "can't be checked here",
   "proof.openHand": "Open this hand",
 
   // The eleven parts of the timeline.
@@ -78,8 +83,6 @@ const en = {
   "proof.lens.move": "Transfer · token {token} · to {to} · amount {amount} · log {index}",
 
   // Verdicts.
-  "proof.verdict.ok": "Holds",
-  "proof.verdict.finding": "Finding",
   "proof.finding": "This does not match. Expected {expected}, found {actual}.",
   "proof.nc": "Not checkable here",
   "proof.nc.core": "This site was built without the contract's deployment facts, so the address can't be derived here.",
@@ -91,15 +94,13 @@ const en = {
   "proof.giveHashMatches": "giveHash matches Core",
 
   // The evidence under each line (specialist layer: Core's own names).
-  "proof.lens.evidence": "Evidence",
+  "proof.lens.evidence": "How this was checked",
+  "proof.lens.same": "Expected and found, the same",
   "proof.lens.formula": "Formula",
   "proof.lens.inputs": "Inputs",
   "proof.lens.expected": "Expected",
   "proof.lens.actual": "Actual",
-  "proof.lens.source": "Source",
-  "proof.lens.block": "block {block}",
   "proof.lens.log": "log {index}",
-  "proof.lens.computed": "computed here, in this browser",
 
   // The long read between the raise and the closing.
   "proof.between": "This hand was topped up or extended. Reading the stretch between takes {n, plural, one {# request} other {# requests}} to the network.",

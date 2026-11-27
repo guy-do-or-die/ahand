@@ -10,7 +10,7 @@ export type Lang = "en" | "ru";
 
 export interface AmbientValue {
   lang: Lang;
-  /** The specialist's lens: every disclosure stands open. */
+  /** The specialist's lens: the page's evidence is marked on it, each source one press away. */
   lens: boolean;
 }
 

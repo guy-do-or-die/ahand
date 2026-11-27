@@ -71,20 +71,21 @@ test("the landing says what this is, turns each of the four gestures over to Cor
   await expect(help).toHaveAttribute("data-played", "1");
   expect(await help.locator("[data-gesture]").evaluate((mark) => getComputedStyle(mark).animationDelay)).toBe("0s");
 
-  // Under the lens every card stands turned to Core's call, and each still turns back and over.
+  // Under the lens a card still stands on its front, as in the calm view: pressing it turns it
+  // over to Core's call, and it turns back.
   await lensOn(page);
   const raise = gestures.nth(0);
-  await expect(raise).toHaveAttribute("data-open", "true");
+  await expect(raise).toHaveAttribute("data-open", "false");
   await expect(raise.locator("pre")).toContainText("raise(token, reward, expiry, rootKey, payoutGasK, minClaimBps, dataHash)");
   await expect(gestures.nth(1).locator("pre")).toContainText("checkRoute(handId, signedShakes)");
   await expect(gestures.nth(2).locator("pre")).toContainText("checkGive(handId, signedShakes, signedGive)");
   await expect(gestures.nth(3).locator("pre")).toContainText("thank(handId, signedShakes, signedGive, dataHash)");
-  await raise.getByRole("button", { name: /Turn it back/ }).click();
-  await expect(raise).toHaveAttribute("data-open", "false");
   const front = raise.getByRole("button", { name: /Ask, and lock a reward/ });
   await expect(front).toHaveAttribute("aria-expanded", "false");
   await front.click();
   await expect(raise).toHaveAttribute("data-open", "true");
+  await raise.getByRole("button", { name: /Turn it back/ }).click();
+  await expect(raise).toHaveAttribute("data-open", "false");
 
   // The honest sentence stays, as the second sentence of the gesture it is about; it leads to no limits screen.
   await expect(page.locator('[data-testid="landing-gesture"][data-value="help"]')).toContainText("The asker decides whether to thank.");
@@ -383,9 +384,10 @@ test("the landing shows the four gestures before the paste row, which is one que
   await ask.click();
   await expect(page.getByTestId("landing-open-input")).toBeFocused();
   await expect(page.getByText("Got a link? Paste it")).toBeVisible();
-  // The raise card's front is one short sentence: it is shorter than its back, which the lens turns in.
+  // The raise card's front is one short sentence: it is shorter than its back, which a press turns in under the lens.
   const front = first.height;
   await lensOn(page);
+  await gestures.first().locator(".lp-flip__front").click();
   await expect(gestures.first()).toHaveAttribute("data-open", "true");
   await page.waitForTimeout(500);
   expect(front).toBeLessThan(((await gestures.first().boundingBox())!).height);

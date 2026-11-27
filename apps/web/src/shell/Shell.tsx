@@ -24,7 +24,6 @@ const PersonEnter = lazy(() => import("./PersonSheet").then((module) => ({ defau
  * then the one link (Do it without us), and the lens and the theme switch side by side).
  */
 
-const MONO = "font-[family-name:var(--font-meta)] uppercase tracking-[var(--track-mono-sm)]";
 
 /** The test-money ribbon: on a local stand, and on a public test network (Base Sepolia) named by its network. */
 export function Ribbon() {
@@ -236,8 +235,7 @@ export function Header() {
 }
 
 /**
- * The footer's one mono line, under the lens only: "Core 0x0f05…9685", a quiet link to /core. The
- * address keeps its case (mono is exact data; the style sets the rest in capitals).
+ * The footer's line under the lens only: "Core 0x0f05…9685", a quiet link to /core, the address in mono.
  *
  * The first build's line was "Unaudited · Core {core} · No owner · No fee" (the calm view without
  * the address). Since 2026-11-21: the footer drops "Unaudited", "No owner" and
@@ -250,7 +248,7 @@ function CoreLine({ core }: { core: string }) {
   return (
     <span className="whitespace-nowrap">
       {before}
-      <span className="normal-case">{shortAddress(core)}</span>
+      <span className="ah-exact">{shortAddress(core)}</span>
       {after}
     </span>
   );
@@ -283,7 +281,7 @@ export function Footer() {
             <a
               href="/core"
               data-testid={TID.shell.footerCore}
-              className={`${MONO} inline-flex min-h-11 items-center text-[length:var(--fs-mono-sm)] leading-[1.6] text-[color:var(--ink-a60)] no-underline hover:text-ink lg:order-1`}
+              className="inline-flex min-h-11 items-center text-[length:var(--fs-body-xs)] leading-[1.6] text-[color:var(--ink-a60)] no-underline hover:text-ink lg:order-1"
             >
               <CoreLine core={core} />
             </a>
@@ -298,7 +296,7 @@ export function Footer() {
 
 function Loading() {
   return (
-    <p role="status" className={`${MONO} m-0 px-6 py-12 text-[length:var(--fs-mono-sm)] text-[color:var(--ink-quiet)] md:px-10`}>
+    <p role="status" className="m-0 px-6 py-12 text-[length:var(--fs-body-xs)] text-[color:var(--ink-quiet)] md:px-10">
       {t("common.loading")}
     </p>
   );

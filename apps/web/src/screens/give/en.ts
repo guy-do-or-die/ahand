@@ -14,7 +14,6 @@ const en = {
 
   "give.nav.label": "Sections of this screen",
   "give.nav.words": "Answer",
-  "give.nav.agree": "Check",
   "give.nav.hand": "The hand",
   "give.hand.label": "The hand you are answering",
   "give.agree.title": "Before you agree",

@@ -145,7 +145,7 @@ function RulerView({ measured }: { measured: Measured }) {
       </ol>
       <p className="ah-meta m-0">{t("check.ruler.total", { n: ruler.total })}</p>
       {outside > 0 ? <p className="ah-meta m-0">{t("check.ruler.outside", { n: outside })}</p> : null}
-      {ruler.segments.some((segment) => segment.kind === "secret") ? <p className="ah-label ah-label--dim m-0 normal-case">{t("check.ruler.secretNote")}</p> : null}
+      {ruler.segments.some((segment) => segment.kind === "secret") ? <p className="ah-label ah-label--dim m-0">{t("check.ruler.secretNote")}</p> : null}
     </div>
   );
 }
@@ -172,7 +172,7 @@ function StepsView({ here, shown }: { here: Extract<Here, { state: "done" }>; sh
                 {step.position === undefined ? "" : `(${step.position})`}
                 {visible ? ` · ${account ? t("check.status.not-reached") : t(`check.status.${step.status}`)}` : ""}
               </span>
-              {visible && account ? <span className="ah-label ah-label--dim normal-case">{t("check.status.account")}</span> : null}
+              {visible && account ? <span className="ah-label ah-label--dim">{t("check.status.account")}</span> : null}
             </span>
           </li>
         );
@@ -187,7 +187,7 @@ function StepsView({ here, shown }: { here: Extract<Here, { state: "done" }>; sh
 function WordsView({ label, words }: { label: string; words: OfflineWords }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="ah-label ah-label--dim normal-case">{label}</span>
+      <span className="ah-label ah-label--dim">{label}</span>
       {words.texts.map((text, index) => (
         <p key={index} className="check-words m-0">
           <AskerText text={text} block />
@@ -248,7 +248,7 @@ function OfflineView({ reading, lang }: { reading: OfflineReading; lang: Lang })
           <h3 className="check-part__title">{t("check.offline.words")}</h3>
           {outside ? <WordsView label={t("check.offline.words.outside")} words={outside} /> : null}
           {inside ? <WordsView label={t("check.offline.words.inside")} words={inside} /> : null}
-          <p className="ah-label ah-label--dim m-0 normal-case">{t("check.offline.words.note")}</p>
+          <p className="ah-label ah-label--dim m-0">{t("check.offline.words.note")}</p>
         </div>
       ) : null}
     </div>
@@ -304,7 +304,7 @@ function CoreSaid({ core, give, lang }: { core: Extract<Core, { state: "done" }>
         <p className="m-0 font-bold">{coreText}</p>
         <span className="ah-meta ah-meta--exact">{answerName(core.answer, "accepted")}</span>
         <Mark kind="chain" source={`${give ? "checkGive" : "checkRoute"} · eth_call · BLOCK ${count(core.block)}`} />
-        {core.answer.kind === "accepted" && !said.state ? <p className="ah-label ah-label--dim m-0 normal-case">{t("check.core.scope")}</p> : null}
+        {core.answer.kind === "accepted" && !said.state ? <p className="ah-label ah-label--dim m-0">{t("check.core.scope")}</p> : null}
       </div>
     </>
   );
@@ -532,9 +532,9 @@ function CheckScreenBody() {
           <QuietButton type="submit" data-testid={TID.check.run}>
             {measured || failure ? t("check.another") : t("check.run")}
           </QuietButton>
-          {measured || failure ? <span className="ah-label ah-label--dim normal-case">{fromMemory ? t("check.fromMemory") : t("check.cleared")}</span> : null}
+          {measured || failure ? <span className="ah-label ah-label--dim">{fromMemory ? t("check.fromMemory") : t("check.cleared")}</span> : null}
         </div>
-        <p className="ah-label m-0 normal-case">{t("check.privacy")}</p>
+        <p className="ah-label m-0">{t("check.privacy")}</p>
       </form>
 
       {failure ? <ErrorBand what={`${t("check.error.title")} ${t(failure)}`} kept={keptAfter(t(failure))} code={failure} /> : null}
@@ -570,7 +570,7 @@ function CheckScreenBody() {
             {here.state === "failed" ? <ErrorBand what={`${t("check.error.title")} ${t(here.messageId)}`} kept={keptAfter(t(here.messageId))} code={here.messageId} /> : null}
             {doneHere ? (
               <>
-                <p className="ah-label ah-label--dim m-0 normal-case">{t("check.here.chainOnly")}</p>
+                <p className="ah-label ah-label--dim m-0">{t("check.here.chainOnly")}</p>
                 <StepsView here={doneHere} shown={shown} />
                 {ticked ? (
                   <div className="check-claim">

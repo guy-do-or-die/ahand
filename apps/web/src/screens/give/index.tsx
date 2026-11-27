@@ -29,6 +29,7 @@ import {
   Qr,
   QuietButton,
   shortAddress,
+  Addr,
   SwipeButton,
   type DealDescription,
   type Landing,
@@ -424,16 +425,14 @@ function Answer({ opened }: { opened: OpenedAddress }) {
 
   return (
     <SectionedScreen name="give">
-      {/* The screen in sections (ui/Sectioned.tsx): the answer and where the money lands, and with
-          the lens on what the answer says field by field; the Hand being answered and the one
-          action stand beside them from 1100 px. */}
+      {/* The screen in sections (ui/Sectioned.tsx): the answer and where the money lands; the Hand
+          being answered and the one action stand beside them from 1100 px. The lens adds no section. */}
       <Sectioned
         label={t("give.nav.label")}
         testId={TID.give.nav}
         sections={[
           { id: "give-answer", label: t("give.nav.words") },
           { id: "give-land", label: payeeWords.nav, value: payeeSummary(landing, payeeWords) },
-          ...(lens ? [{ id: "give-agree", label: t("give.nav.agree") }] : []),
           { id: "give-hand", label: t("give.nav.hand"), beside: true },
         ]}
         side={side}
@@ -510,18 +509,15 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               </QuietButton>
             </div>
           ) : null}
-        </Section>
-
-        {/* 3. What the answer says, field by field: exact data, so the lens's. The calm view has
-            said the two things a person agrees to already: what they stand to get, under their
-            words, and where it lands, in the section above. */}
-        {lens ? (
-          <Section id="give-agree" label={t("give.agree.title")}>
-            <div data-testid={TID.give.agree}>
+          {/* What the answer says, field by field: exact data, so the lens's, one press away at
+              the end of this section. The calm view has said the two things a person agrees to
+              already: what they stand to get, under their words, and where it lands, above. */}
+          <Disclose label={t("give.agree.title")}>
+            <div className="w-full" data-testid={TID.give.agree}>
               <AgreeCard opened={opened} landing={landing} waitingFor={waitingFor} claim={claim} decimals={decimals} noReward={noReward} lang={lang} />
             </div>
-          </Section>
-        ) : null}
+          </Disclose>
+        </Section>
       </Sectioned>
 
       {connecting ? <ConnectSheet onClose={() => setConnecting(false)} /> : null}
@@ -563,16 +559,14 @@ function AgreeCard({
     : t("give.agree.claimMoney", { percent: percent(opened.end.claimBps, lang), amount: claimText(claim, decimals, lang, money) });
   const by = landing?.signing.kind === "account" ? "give.agree.byAccount" : "give.agree.byOneTime";
   return (
-    <div className="ah-card flex flex-col gap-1 px-4 py-3" data-payee={landing?.payee} data-claim={String(opened.end.claimBps)}>
+    <div className="flex flex-col gap-1" data-payee={landing?.payee} data-claim={String(opened.end.claimBps)}>
       <p className="ah-label m-0 py-2">{t("give.agree.intro")}</p>
       <dl className="m-0">
         <Row label={t("give.agree.network")}>
           {chainName(config.chain)} <span className="ah-meta ah-meta--exact">· {opened.domain.chainId}</span>
         </Row>
         <Row label={t("give.agree.contract")}>
-          <span className="ah-meta ah-meta--exact" title={core}>
-            {shortAddress(core)}
-          </span>
+          <Addr address={core} />
         </Row>
         <Row label={t("give.agree.hand")}>{t("give.agree.handNumber", { n: opened.hand.handId.toString() })}</Row>
         <Row label={t("give.agree.claim")}>{claimLine}</Row>
@@ -748,7 +742,7 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
       <Disclose label={t("give.lens.heading")}>
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           {lensLines.map((line) => (
-            <li key={line} className="ah-meta ah-meta--exact break-all normal-case">
+            <li key={line} className="ah-meta ah-meta--exact break-all">
               {line}
             </li>
           ))}

@@ -94,10 +94,23 @@ test("the lens shows the evidence where it stood, stays on after a reload, and ?
   await page.getByTestId("shell-lens").click();
   await expect(page.locator("html")).toHaveAttribute("data-lens", "on");
   await expect(page.getByTestId("shell-lens")).toHaveAttribute("aria-pressed", "true");
+  // The lens marks the evidence on the same page and opens none of it by itself.
   const text = await mainText(page);
-  expect(text).toMatch(/hands\(\d+\)\.reward = /);
-  expect(text).toMatch(/On chain/i);
   expect(text).toMatch(SHORT);
+  expect(text).not.toMatch(/hands\(\d+\)\./);
+  await expect(page.locator(".ah-evidence")).toHaveCount(0);
+  // A figure opens its source when pressed, and the next one shuts the last.
+  await page.locator(".ah-deal__sum .ah-figure").click();
+  const reward = page.locator('[data-source="reward"]');
+  await expect(reward).toContainText(/Read from the network, block [\d\s\u00a0]+/);
+  await expect(reward).toContainText(/hands\(\d+\)\.reward = /);
+  await page.locator(".ah-spine__when .ah-figure").click();
+  await expect(reward).toHaveCount(0);
+  await expect(page.locator('[data-source="expiry"]')).toContainText(/hands\(\d+\)\.expiry = /);
+  await page.locator(".ah-spine__when .ah-figure").click();
+  await expect(page.locator(".ah-evidence")).toHaveCount(0);
+  // Nothing on the page is set in capitals by a style.
+  expect(await page.evaluate(() => Array.from(document.querySelectorAll("main *")).filter((node) => getComputedStyle(node).textTransform === "uppercase").length)).toBe(0);
   await expect(page.getByTestId("shell-lens").locator("circle")).toHaveAttribute("fill", "currentColor");
   // Under the lens the footer keeps one quiet line: Core's short address, linking to /core.
   const core = page.getByTestId("shell-footer-core");

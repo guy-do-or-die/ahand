@@ -30,6 +30,8 @@ const EN = {
   backOfGive: "What this answer carries, checked here",
   backOfAsker: "The terms of this hand",
   backOfRow: "How this row is counted, and its record on chain",
+  /** The word beside a hand's address that turns the row over to its signed record. */
+  record: "record",
   checking: "Checking…",
   notReached: "not reached",
   inOrder: "Checked in this browser, in Core's order",
@@ -97,6 +99,7 @@ const RU: typeof EN = {
   backOfGive: "Что несёт этот ответ — проверено здесь",
   backOfAsker: "Условия этой руки",
   backOfRow: "Как посчитана эта строка и её запись в сети",
+  record: "запись",
   checking: "Проверяю…",
   notReached: "не дошло",
   inOrder: "Проверено в этом браузере, в порядке Core",

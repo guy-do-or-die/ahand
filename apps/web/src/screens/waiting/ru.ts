@@ -23,7 +23,6 @@ const ru: Record<keyof typeof en, string> = {
   "waiting.look.mine": "Показать мои",
   "waiting.for": "Для этого адреса",
 
-  "waiting.heading": "Ждёт этот адрес",
   "waiting.reading": "Читаем контракт…",
   "waiting.offline": "Сеть сейчас недоступна. Ничего не отправлено, деньги там же, где были.",
 

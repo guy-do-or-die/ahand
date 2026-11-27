@@ -25,29 +25,9 @@
   padding: 0;
   background: none;
 }
-.ah-deal__lead {
-  gap: 10px;
-}
-/* The hand beside the line stands on the page: a system emoji needs no plate under it. */
-.ah-deal__lead .ah-deal__gesture,
-.ah-deal__head .ah-deal__gesture {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 28px;
-  height: 28px;
-  font-size: 22px;
-}
+
 .ah-deal__intro {
   font-size: var(--fs-body-md);
-}
-.ah-deal__head {
-  align-items: center;
-  gap: 10px;
-}
-.ah-deal__head .ah-deal__title {
-  margin: 0;
-  font-size: var(--fs-card-title-lg);
 }
 
 .ah-asker__label {
@@ -86,12 +66,10 @@
 }
 /* Each line beside the amount starts as a line does. */
 .ah-deal__what::first-letter,
-.ah-deal__of::first-letter,
-.ah-deal__when::first-letter {
+.ah-deal__of::first-letter {
   text-transform: uppercase;
 }
-.ah-deal__of,
-.ah-deal__when {
+.ah-deal__of {
   font-size: var(--fs-body-sm);
   color: var(--ink-quiet);
 }
@@ -103,10 +81,6 @@
   gap: 10px;
   border-top: 0;
   padding-top: 0;
-}
-:root[data-lens="on"] .ah-deal__rows {
-  border-top: var(--bw-hair) solid var(--ink-a12);
-  padding-top: 14px;
 }
 @media (min-width: 768px) {
   .ah-deal {
@@ -546,6 +520,10 @@ dialog.ah-sheet .ah-sheet__panel {
   color: var(--ink);
   text-decoration: none;
 }
+/* A row that opens something under itself turns its arrow down while that stands open. */
+.ah-row[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
 .ah-row:disabled {
   color: var(--ink-a55);
 }
@@ -616,7 +594,6 @@ dialog.ah-sheet .ah-sheet__panel {
     var(--paper)
   );
 }
-
 
 @media (prefers-reduced-motion: reduce) {
   .ah-person-btn .ah-person-disc {
@@ -857,6 +834,42 @@ button.ah-spine__answered {
 .ah-spine__end .ah-label {
   margin: 0;
 }
+/* ── What the lens adds to the spine: an address beside each hand (a link to the chain's
+   explorer), a word beside it that turns the row over to that hand's signed record where the route
+   is known (ui/Flip.tsx), and the network's time under the card. The rows themselves are the calm
+   view's. ── */
+.ah-deal__lead,
+.ah-spine__who-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  margin: 0;
+}
+.ah-spine__turn .ah-flip__front {
+  width: auto;
+  min-height: 28px;
+  font-size: var(--fs-body-xs);
+  font-weight: var(--fw-medium);
+  color: var(--ink-quiet);
+  text-decoration: underline dotted var(--ink-a45);
+  text-underline-offset: 4px;
+}
+/* Turned, the record takes the row's whole width under the line it belongs to. */
+.ah-spine__turn.ah-flip--flipped {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+.ah-spine__turn:not(.ah-flip--flipped) .ah-flip__back {
+  position: absolute;
+}
+.ah-deal__clock {
+  margin: 0;
+}
+.ah-deal--spine .ah-deal__clock {
+  padding-left: 42px;
+}
+
 /* ── A route hand by hand (ui/RouteProofs.tsx): the spine's own rows, one for each hand ──
    A hand is named in one line beside its gesture. One that a later route left out is crossed out
    with the share it had kept. Under the lens a row turns over to its record (twist.css). */
@@ -887,7 +900,6 @@ button.ah-spine__answered {
 .ah-route .ah-flip__front {
   text-align: left;
 }
-
 
 /* The date in the term's row: a chip that says the date and opens the calendar under the row. */
 .ah-chip--date {

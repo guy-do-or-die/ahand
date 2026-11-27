@@ -3,12 +3,13 @@ import { useSyncExternalStore } from "react";
 import { setPref } from "../store/db";
 
 /**
- * The lens: one switch that opens every disclosure in place, so the evidence under
- * each sentence shows without changing the layout. The footer's switch beside the theme switch
- * and the `?` key flip it; the choice is kept in `prefs` on this device. While it is on, <html> carries `data-lens="on"` for
- * styles, and `useLens()` re-renders whoever reads it (Disclose, the Deal card's lens lines). It
- * also brings up Privy's own confirmation windows for an account Privy keeps (wallet/privy-host.tsx
- * `showWalletUIs`, the change of 2026-11-21).
+ * The lens: one switch that marks the evidence on the page it is on, without changing the page.
+ * Figures get dots under them and open their source when pressed, addresses appear beside who
+ * they belong to, and nothing opens by itself (ui/open-one.ts, docs/app.md "The lens adds and
+ * opens nothing by itself"). The footer's switch beside the theme switch and the `?` key flip it;
+ * the choice is kept in `prefs` on this device. While it is on, <html> carries `data-lens="on"` for
+ * styles, and `useLens()` re-renders whoever reads it. It also brings up Privy's own confirmation
+ * windows for an account Privy keeps (wallet/privy-host.tsx `showWalletUIs`, the change of 2026-11-21).
  */
 
 let on = false;

@@ -66,8 +66,9 @@ const en = {
   "hand.retry": "Try again",
 
   // The way to the Hand's own proof.
-  "hand.proofLink": "See the proof →",
-  "hand.checkLink": "Check this link in detail →",
+  "hand.proofLink": "The hand's passport",
+  "hand.proofs": "Proof",
+  "hand.checkLink": "Check this link in detail",
 
   // The labels the app writes over an error, in mono. Core's own names stay as written.
   "hand.code.network": "NETWORK",

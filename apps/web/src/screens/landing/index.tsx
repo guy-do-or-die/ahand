@@ -41,15 +41,15 @@ const CORE_WORDS: Record<Gesture, string[]> = {
 
 function GestureCard({ gesture }: { gesture: Gesture }) {
   const lens = useLens();
-  const [own, setOwn] = useState<boolean>();
-  const open = own ?? lens;
+  // Under the lens a card turns over when it is pressed: it starts on its front, as in the calm view.
+  const [open, setOpen] = useState(false);
   const backId = useId();
   const front = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   // A press on a card plays its gesture again, at once: the card answers the hand that touched it.
   const [played, setPlayed] = useState(0);
   const turn = (to: boolean) => {
-    setOwn(to);
+    setOpen(to);
     // The side that was pressed turns away; the hand that pressed it lands on the other side.
     requestAnimationFrame(() => (to ? back : front).current?.focus({ preventScroll: true }));
   };

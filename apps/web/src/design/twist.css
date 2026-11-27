@@ -59,10 +59,8 @@
 }
 .ah-flip__hint {
   margin: 10px 0 0;
-  font-family: var(--font-meta);
-  font-size: var(--fs-mono-xs);
-  letter-spacing: var(--track-mono-sm);
-  text-transform: uppercase;
+  font-family: var(--font-display);
+  font-size: var(--fs-body-xs);
   color: var(--ink-quiet);
 }
 
@@ -74,12 +72,12 @@
   width: 100%;
   min-height: 44px;
 }
+/* The back is a source like any other (components.css, `.ah-evidence`): a block on tone. */
 .ah-flip--row .ah-flip__back {
-  border: var(--bw-emph) solid var(--ink);
-  border-radius: var(--r-chip-lg);
-  padding: 10px 12px;
+  border-radius: var(--r-control-lg);
+  padding: 12px 14px;
   margin: 4px 0;
-  background: var(--card);
+  background: var(--sunken);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -88,7 +86,7 @@
   }
 }
 
-/* ── The back: machine truth, in mono ───────────────────────────────── */
+/* ── The back: exact values in mono, what they are in the reading voice ── */
 .ah-back {
   display: flex;
   flex-direction: column;
@@ -117,10 +115,14 @@
 .ah-back__fact dt,
 .ah-back__label {
   margin: 0;
-  font-size: var(--fs-mono-xs);
-  letter-spacing: var(--track-mono);
-  text-transform: uppercase;
+  font-family: var(--font-display);
+  font-size: var(--fs-body-xs);
+  font-weight: var(--fw-medium);
   color: var(--ink-quiet);
+}
+/* Core's own name for a field is a value: it stays in mono. */
+.ah-back__fact dt .ah-exact {
+  font-size: var(--fs-mono-sm);
 }
 .ah-back__label {
   margin-top: 6px;
@@ -181,43 +183,26 @@
 }
 .ah-back__answer {
   margin: 0;
-  font-weight: var(--fw-medium);
-  letter-spacing: var(--track-mono-sm);
-  text-transform: uppercase;
+  font-weight: var(--fw-bold);
   overflow-wrap: anywhere;
 }
-/* Core's yes, said in ink fill: the "on chain" mark's own shape. */
-.ah-back__core[data-status="ok"] .ah-back__answer {
-  align-self: flex-start;
-  border-radius: var(--r-chip-sm);
-  padding: 2px 6px;
-  background: var(--ink);
-  color: var(--paper);
-}
+/* What the checks came to, in words and in ink: no tag around it. */
 .ah-back__verdict {
-  align-self: flex-start;
   margin: 2px 0 0;
-  border: var(--bw-emph) solid var(--ink);
-  border-radius: var(--r-chip-sm);
-  padding: 2px 6px;
+  font-family: var(--font-display);
+  font-size: var(--fs-body-sm);
   font-weight: var(--fw-bold);
-  letter-spacing: var(--track-mono-sm);
-  text-transform: uppercase;
-}
-.ah-back__verdict[data-status="match"] {
-  background: var(--amber);
-  color: var(--on-amber);
-}
-.ah-back__verdict[data-status="differ"] {
-  border-style: dashed;
 }
 .ah-back__events li {
   display: flex;
   flex-direction: column;
 }
 
-/* ── The receipt's rows as cards ─────────────────────────────────────── */
-.ah-receipt--flips td.ah-receipt__cell {
+/* ── The receipt's rows ──────────────────────────────────────────────────
+   One drawing in both views: who got what in the reading voice, the amount on the right. The lens
+   adds to a row and changes nothing in it: the row's words turn it over to how it is counted
+   (dots under them say so), and the address beside them is a link to the chain's explorer. */
+.ah-receipt td.ah-receipt__cell {
   padding: 0;
   text-align: left;
   white-space: normal;
@@ -235,14 +220,34 @@
   padding: 8px 0;
 }
 .ah-receipt__what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
   min-width: 0;
-  font-family: var(--font-meta);
-  font-size: 11.5px;
-  letter-spacing: var(--track-mono-sm);
+  font-size: var(--fs-body-sm);
+  font-weight: var(--fw-medium);
   line-height: 1.5;
+}
+/* A flex row has no first letter of its own: the words inside start as a line does. */
+.ah-receipt__what > span:first-child::first-letter,
+.ah-receipt__turn .ah-flip__front::first-letter,
+.ah-receipt tfoot th::first-letter {
   text-transform: uppercase;
-  text-decoration: underline dashed var(--ink-a30);
-  text-underline-offset: 3px;
+}
+.ah-receipt__turn .ah-flip__front {
+  width: auto;
+  min-height: 28px;
+  text-decoration: underline dotted var(--ink-a45);
+  text-underline-offset: 4px;
+}
+/* Turned, the row's count takes the row's whole width under its words. */
+.ah-receipt__line:has(.ah-flip--flipped) {
+  flex-wrap: wrap;
+}
+.ah-receipt__line:has(.ah-flip--flipped) .ah-receipt__what,
+.ah-receipt__turn.ah-flip--flipped {
+  flex: 1 0 100%;
 }
 .ah-receipt__sum {
   flex-shrink: 0;
@@ -272,30 +277,9 @@
 .ah-receipt--flips tr[data-landed="false"] .ah-receipt__line {
   color: var(--ink-quiet);
 }
-.ah-receipt--flips .ah-receipt__row--highlight .ah-receipt__what {
-  font-weight: var(--fw-medium);
-}
-/* The calm view (lens off): the rows stand still, and who got what is said in the human voice,
-   with no address and no dashed underline that would promise a back to turn to. */
-.ah-receipt:not(.ah-receipt--flips) td.ah-receipt__cell {
-  padding: 0;
-  text-align: left;
-  white-space: normal;
-  font-size: inherit;
-  font-weight: inherit;
-}
-.ah-receipt:not(.ah-receipt--flips) .ah-receipt__what,
-.ah-receipt:not(.ah-receipt--flips) tfoot th {
-  font-family: var(--font-display);
+.ah-receipt tfoot th {
   font-size: var(--fs-body-sm);
   font-weight: var(--fw-medium);
-  letter-spacing: 0;
-  text-transform: none;
-  text-decoration: none;
-}
-.ah-receipt:not(.ah-receipt--flips) .ah-receipt__what::first-letter,
-.ah-receipt:not(.ah-receipt--flips) tfoot th::first-letter {
-  text-transform: uppercase;
 }
 
 /* ── The marker sweep ────────────────────────────────────────────────── */

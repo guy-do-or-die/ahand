@@ -97,8 +97,8 @@ export function SendBack({ core, handId, funded }: { core: Address; handId: bigi
       ) : null}
       {result && !result.ok ? <ErrorBand what={failureSentence(result)} {...(result.reason === "refused" ? { code: `CORE · ${result.refusal.name}` } : {})} /> : null}
       <Disclose label={t("common.footer.withoutUs")}>
-        <span className="ah-meta ah-meta--exact break-all normal-case">{castLine(call, { rpc: "$RPC" })}</span>
-        <span className="ah-meta ah-meta--exact break-all normal-case">{`refund(${handId}) · to ${core} · data ${call.data}`}</span>
+        <span className="ah-meta ah-meta--exact break-all">{castLine(call, { rpc: "$RPC" })}</span>
+        <span className="ah-meta ah-meta--exact break-all">{`refund(${handId}) · to ${core} · data ${call.data}`}</span>
       </Disclose>
     </div>
   );

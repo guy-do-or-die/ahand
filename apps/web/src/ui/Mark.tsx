@@ -1,7 +1,7 @@
-import { useId, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { clsx } from "../lib/clsx";
-import { useLens } from "./ambient";
+import { useOpenOne } from "./open-one";
 import { useShown } from "./Proof";
 import { useWords } from "./words";
 
@@ -14,7 +14,7 @@ export interface MarkProps {
    * waiting = money that waits in the contract for its payee.
    */
   kind: MarkKind;
-  /** What the mark opens: its source, in mono. With none, the mark is a plain tag. */
+  /** What the mark opens: its source, in mono. With none, the mark is plain words. */
   source?: ReactNode;
   /**
    * For a mark whose source stands elsewhere, under a sentence it shares with a figure: the
@@ -25,70 +25,45 @@ export interface MarkProps {
   className?: string;
 }
 
-const GLYPH: Record<MarkKind, string> = { checked: "✓", chain: "⛓️", waiting: "⏳" };
-
 /**
- * The three marks, which never look alike: an ink outline, an ink fill, a dashed outline.
- * Each carries its words, so the state is never told by shape or colour alone. A mark with a
- * source is a button that opens it underneath; the lens opens every one.
+ * How a claim is known, in two or three quiet words beside it. The words carry it: there is no
+ * tag around them and no glyph. A mark with a source is a button, underlined with dots like every
+ * figure that opens, and its source opens underneath when it is pressed (one at a time on a page,
+ * ui/open-one.ts).
  *
  * "Checked here" and "On chain" say how a claim is known, which is proof: they stand only under
- * the lens. "Waiting" says where money is, so it stays in the calm view too, as a plain tag
- * that opens nothing until the lens is on.
+ * the lens. "Waiting" says where money is, so it stays in the calm view too, as plain words
+ * that open nothing until the lens is on.
  */
 export function Mark({ kind, source, opens, className }: MarkProps) {
   const words = useWords();
-  const lens = useLens();
   const shown = useShown();
-  const [own, setOwn] = useState(false);
-  const id = useId();
-  const open = lens || own;
+  const own = useOpenOne();
   if (!shown && kind !== "waiting") return null;
-  const face = (
-    <>
-      <span aria-hidden="true" className="ah-mark__glyph">
-        {GLYPH[kind]}
-      </span>
-      {words.marks[kind]}
-    </>
+  const face = words.marks[kind];
+  const caret = (open: boolean) => (
+    <span aria-hidden="true" className="ah-mark__caret">
+      {open ? "▴" : "▾"}
+    </span>
   );
 
-  if (!shown) return <span className={clsx("ah-mark", `ah-mark--${kind}`, className)}>{face}</span>;
-  if (opens) {
+  if (opens && shown) {
     return (
-      <button
-        type="button"
-        className={clsx("ah-mark ah-mark--button", `ah-mark--${kind}`, className)}
-        aria-expanded={opens.open}
-        aria-controls={opens.open ? opens.id : undefined}
-        onClick={opens.toggle}
-      >
-        {face}
-        <span aria-hidden="true" className="ah-mark__caret">
-          {opens.open ? "▴" : "▾"}
-        </span>
+      <button type="button" className={clsx("ah-mark ah-mark--button", `ah-mark--${kind}`, className)} aria-expanded={opens.open} aria-controls={opens.open ? opens.id : undefined} onClick={opens.toggle}>
+        <span className="ah-mark__words">{face}</span>
+        {caret(opens.open)}
       </button>
     );
   }
-  if (source === undefined || source === null) {
-    return <span className={clsx("ah-mark", `ah-mark--${kind}`, className)}>{face}</span>;
-  }
+  if (!shown || source === undefined || source === null) return <span className={clsx("ah-mark", `ah-mark--${kind}`, className)}>{face}</span>;
   return (
     <span className={clsx("ah-markbox", className)}>
-      <button
-        type="button"
-        className={clsx("ah-mark ah-mark--button", `ah-mark--${kind}`)}
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        onClick={() => setOwn(!open)}
-      >
-        {face}
-        <span aria-hidden="true" className="ah-mark__caret">
-          {open ? "▴" : "▾"}
-        </span>
+      <button type="button" className={clsx("ah-mark ah-mark--button", `ah-mark--${kind}`)} aria-expanded={own.open} aria-controls={own.open ? own.id : undefined} onClick={own.toggle}>
+        <span className="ah-mark__words">{face}</span>
+        {caret(own.open)}
       </button>
-      {open ? (
-        <span id={id} className="ah-evidence">
+      {own.open ? (
+        <span id={own.id} className="ah-evidence">
           {source}
         </span>
       ) : null}

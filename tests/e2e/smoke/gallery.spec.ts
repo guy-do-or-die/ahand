@@ -202,7 +202,7 @@ test("the route flags a pass at the asker's own address and crosses out a holder
   await expect(dropped.locator("ol")).toHaveAttribute("aria-label", "3 hands so far.");
 });
 
-test("a figure is plain words in the calm view, and the lens opens every source", async ({ page }) => {
+test("a figure is plain words in the calm view; under the lens it opens its source when pressed, one at a time", async ({ page }) => {
   await open(page);
   const card = panel(page, "light").locator('[data-case="open"] .ah-deal');
   // The calm view (since 2026-11-21): the amount and the floor are words, nothing opens.
@@ -214,56 +214,78 @@ test("a figure is plain words in the calm view, and the lens opens every source"
 
   await open(page, "?lens=on");
   const lensed = panel(page, "dark").locator('[data-case="open"] .ah-deal');
-  await expect(lensed).toContainText("hands(12).reward = 40000000");
-  await expect(lensed.locator(".ah-mark--chain").first()).toBeVisible();
-  // Core rounds each pass's share down, so the helper's least is the ceiling.
-  await expect(lensed).toContainText("⌈40 × 7000 / 10 000⌉ = 28");
-  await expect(lensed).toContainText("hands(12).expiry = 1797768000");
-  await expect(lensed).toContainText("Network time · block 1 234 · 20 Nov 14:02");
-  await expect(panel(page, "dark").locator('[data-case="thanked"] .ah-deal')).toContainText("hands(12).closedAt = 1796299200");
+  // The same card, and nothing open by itself.
+  await expect(lensed.locator(".ah-deal__sum")).toHaveText("$28");
+  await expect(lensed).toContainText("of $40: $12 was kept along the way");
+  await expect(page.locator(".ah-deal .ah-evidence")).toHaveCount(0);
+  await expect(lensed.locator(".ah-mark")).toHaveCount(0);
+  // The amber amount is what reaches the reader: it opens to its sum. Core rounds each pass's
+  // share down, so the helper's least is the ceiling.
+  await lensed.getByRole("button", { name: "$28" }).click();
+  await expect(lensed.locator('[data-source="floor"]')).toContainText("Worked out here, in this browser");
+  await expect(lensed.locator('[data-source="floor"]')).toContainText("⌈40 × 7000 / 10 000⌉ = 28");
+  // The date opens to Core's field, and the sum shuts.
+  await lensed.getByRole("button", { name: /20\sDec/ }).click();
+  await expect(lensed.locator('[data-source="floor"]')).toHaveCount(0);
+  await expect(lensed.locator('[data-source="expiry"]')).toContainText("hands(12).expiry = 1797768000");
+  await expect(lensed).toContainText("Network time: block 1 234, 20 Nov 14:02");
+  // The whole reward, said at the asker, opens to Core's own field.
+  await lensed.getByRole("button", { name: "$40", exact: true }).click();
+  await expect(lensed.locator('[data-source="expiry"]')).toHaveCount(0);
+  await expect(lensed.locator('[data-source="reward"]')).toContainText("hands(12).reward = 40000000");
+  await expect(lensed.locator('[data-source="reward"]')).toContainText("Read from the network, block 1 234");
+  const thanked = panel(page, "dark").locator('[data-case="thanked"] .ah-deal');
+  await thanked.getByRole("button", { name: /3\sDec/ }).click();
+  await expect(thanked).toContainText("hands(12).closedAt = 1796299200");
   // A card with no hand behind it yet (the raise screen's preview) names no source, lens or not.
   const preview = panel(page, "dark").locator('[data-case="preview"] .ah-deal');
-  await expect(preview).toContainText("$40 reward · open until 20 Dec");
+  await expect(preview).toContainText("open until 20 Dec");
   await expect(preview).not.toContainText("hands(");
-  await expect(preview.locator(".ah-mark--chain")).toHaveCount(0);
+  await expect(preview.locator(".ah-figure")).toHaveCount(0);
 });
 
-test("under the lens a date on the Deal card stands with the second Core keeps, in the reader's zone and in UTC", async ({ page }) => {
+test("under the lens a date on the Deal card opens to the second Core keeps, in the reader's zone and in UTC", async ({ page }) => {
   await open(page);
   const calm = panel(page, "light");
   await expect(calm.locator('[data-case="open"] .ah-deal')).not.toContainText("hands(12).expiry");
   await expect(calm.locator('[data-case="thanked"] .ah-deal')).not.toContainText("closedAt");
-  await expect(calm.locator('[data-case="thanked"] .ah-deal').getByRole("button", { name: "On chain" })).toHaveCount(0);
+  await expect(calm.locator('[data-case="thanked"] .ah-deal .ah-figure')).toHaveCount(0);
 
   await open(page, "?lens=on");
   const side = panel(page, "light");
   const card = (id: string) => side.locator(`[data-case="${id}"] .ah-deal`);
-  const source = (id: string, field: "expiry" | "closedAt") => card(id).locator(`[data-source="${field}"]`);
+  /** Presses the card's date and hands back the source it opens. */
+  const source = async (id: string, field: "expiry" | "closedAt", date: RegExp) => {
+    await card(id).getByRole("button", { name: date }).click();
+    return card(id).locator(`[data-source="${field}"]`);
+  };
 
   // Open: "open until 20 Dec" is hands(12).expiry. The gallery's reader is in UTC: one line.
-  await expect(source("open", "expiry")).toContainText("hands(12).expiry = 1797768000");
-  await expect(source("open", "expiry")).toContainText("20 Dec 2026, 12:00:00 UTC");
-  await expect(source("open", "expiry").locator(".ah-mark--chain")).toBeVisible();
-  await expect(source("open", "expiry")).toContainText("block 1 234");
+  const open_ = await source("open", "expiry", /20\sDec/);
+  await expect(open_).toContainText("hands(12).expiry = 1797768000");
+  await expect(open_).toContainText("20 Dec 2026, 12:00:00 UTC");
+  await expect(open_).toContainText("Read from the network, block 1 234");
 
   // A reader elsewhere gets their own zone first, then UTC.
-  await expect(source("zone", "expiry").locator(".ah-meta--exact")).toHaveText(["hands(12).expiry = 1797768000", "20 Dec 2026, 16:00:00 GMT+4", "20 Dec 2026, 12:00:00 UTC"]);
+  await expect((await source("zone", "expiry", /20\sDec/)).locator(".ah-meta--exact")).toHaveText(["hands(12).expiry = 1797768000", "20 Dec 2026, 16:00:00 GMT+4", "20 Dec 2026, 12:00:00 UTC"]);
 
   // Time's up, and no block yet: the same field behind "was open until" and "until".
-  await expect(source("expired", "expiry")).toContainText("hands(12).expiry = 1797768000");
-  await expect(source("no-clock", "expiry")).toContainText("hands(12).expiry = 1797768000");
-  await expect(source("no-clock", "expiry")).not.toContainText("block");
+  await expect(await source("expired", "expiry", /20\sDec/)).toContainText("hands(12).expiry = 1797768000");
+  const noClock = await source("no-clock", "expiry", /20\sDec/);
+  await expect(noClock).toContainText("hands(12).expiry = 1797768000");
+  await expect(noClock).toContainText("Read from the network");
+  await expect(noClock).not.toContainText("block");
 
-  // Closed: "Thanked on 3 Dec." is hands(12).closedAt, and the chain mark beside it says it is open.
-  const thanked = card("thanked");
-  await expect(thanked.locator(".ah-deal__closed").getByRole("button", { name: "On chain" })).toHaveAttribute("aria-expanded", "true");
-  await expect(source("thanked", "closedAt").locator(".ah-meta--exact")).toHaveText(["hands(12).closedAt = 1796299200", "3 Dec 2026, 12:00:00 UTC"]);
-  await expect(source("thanked", "closedAt")).toContainText("block 1 234");
-  await expect(source("refunded", "closedAt")).toContainText("hands(12).closedAt = 1797854400");
+  // Closed: "Thanked on 3 Dec." is hands(12).closedAt, opened by the date in the sentence.
+  const thanked = await source("thanked", "closedAt", /3\sDec/);
+  await expect(thanked.locator(".ah-meta--exact")).toHaveText(["hands(12).closedAt = 1796299200", "3 Dec 2026, 12:00:00 UTC"]);
+  await expect(thanked).toContainText("block 1 234");
+  await expect(await source("refunded", "closedAt", /\d+\sDec/)).toContainText("hands(12).closedAt = 1797854400");
 
   // In Russian the dates are written the Russian way; Core's names stay as they are.
   await open(page, "?lang=ru&lens=on");
   const ru = panel(page, "light").locator('[data-case="zone"] .ah-deal');
+  await ru.locator(".ah-spine__when .ah-figure").click();
   await expect(ru.locator('[data-source="expiry"] .ah-meta--exact')).toHaveText(["hands(12).expiry = 1797768000", "20 дек. 2026 г., 16:00:00 GMT+4", "20 дек. 2026 г., 12:00:00 UTC"]);
 });
 
@@ -280,10 +302,11 @@ test("Cyrillic headlines are drawn in Onest, Latin ones in Schibsted Grotesk", a
   expect(russian.some((family) => /Onest/i.test(family)), `drawn with: ${russian.join(", ")}`).toBe(true);
   expect(russian.every((family) => /Onest|Schibsted/i.test(family)), `drawn with: ${russian.join(", ")}`).toBe(true);
 
-  // Mono in Russian is still IBM Plex Mono, whose Cyrillic is self-hosted too (a mark is proof:
-  // it stands under the lens).
+  // Mono in Russian is still IBM Plex Mono, whose Cyrillic is self-hosted too: a date's source
+  // writes the month in mono, and it stands under the lens once the date is pressed.
   await open(page, "?lang=ru&lens=on");
-  const mono = await fontsDrawn(page, '[data-panel="light"] [data-kit="Mark"] .ah-mark--checked');
+  await panel(page, "light").locator('[data-case="zone"] .ah-deal .ah-spine__when .ah-figure').click();
+  const mono = await fontsDrawn(page, '[data-panel="light"] [data-case="zone"] [data-source="expiry"] .ah-meta--exact:nth-of-type(2)');
   expect(mono.some((family) => /IBM Plex Mono/i.test(family)), `drawn with: ${mono.join(", ")}`).toBe(true);
 
   await open(page);

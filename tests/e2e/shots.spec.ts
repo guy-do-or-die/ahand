@@ -181,7 +181,8 @@ test("the flip's back: a pass on a two-pass Hand, turned over, with Core's answe
           // The twist is proof: hands turn over only under the lens.
           await lensOn(page);
           const rail = page.getByTestId("hand-rail");
-          await expect(rail.locator("[data-flippable]")).toHaveAttribute("data-flippable", "true", { timeout: 15_000 });
+          await expect(rail).toHaveAttribute("data-flippable", "true", { timeout: 15_000 });
+          await rail.getByTestId("kit-spine-fold").click();
           const card = rail.getByTestId("twist-flip").nth(1);
           await card.getByTestId("twist-flip-front").click();
           await expect(card).toHaveAttribute("data-flipped", "true");

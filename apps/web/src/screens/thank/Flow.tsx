@@ -7,7 +7,7 @@ import { clientOf, useChainStatus, useCost, useHand, useNow } from "../../chain"
 import { t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
-import { Chat, Carried, CostLine, DealCard, dealDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, RouteProofs, SwipeButton, TxRail, minute, percent, railHandsOf, shortAddress, type RailHand } from "../../ui";
+import { Chat, Carried, CostLine, DealCard, dealDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, TxRail, minute, percent, shortAddress } from "../../ui";
 import { canBatch, ConnectSheet, connectedWallet, thankedProbe, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
@@ -254,11 +254,6 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
 
   const sending = send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed";
   const description = readDescription(opened);
-  // The holders a re-signed route left out stand crossed out at their places.
-  const rail: RailHand[] = railHandsOf(
-    { hand, signedShakes, signedGive },
-    { leftOut: resigned ? checked.dropped.map((holder) => ({ ...holder, ...(holder.bps > 0 ? { share: percent(holder.bps, lang) } : {}) })) : [] },
-  );
   const noReward = view !== undefined && view.reward === 0n;
   const allTicked = ticked.every(Boolean);
   const done = outcome?.kind === "done";
@@ -293,25 +288,22 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
 
       {/* Step 2 passed: Core's own answer, with its source. */}
       <div className="flex flex-col gap-2">
-        <p className="m-0 flex flex-wrap items-center gap-2 text-[length:var(--fs-body-md)] font-semibold">
+        <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[length:var(--fs-body-md)] font-semibold">
+          <span>
+            <Proof calm={t("thank.checked.calm")}>{t("thank.checked")}</Proof>
+          </span>
           <Mark
             kind="chain"
             source={
               <span className="flex flex-col gap-1">
                 <span className="ah-meta ah-meta--exact">{t(setup ? "thank.lens.checkedSetup" : "thank.lens.checked", { block: checked.checkedAt.toString() })}</span>
-                <span className="ah-meta ah-meta--exact break-all">{t("thank.lens.giveHash", { hash: checked.giveHash })}</span>
+                <span className="ah-meta ah-meta--exact">{t("thank.lens.giveHash", { hash: checked.giveHash })}</span>
                 <span className="ah-meta">{t("thank.lens.firstSeen", { time: minute(Math.floor(checked.firstSeen / 1000), lang) })}</span>
               </span>
             }
           />
-          <span>
-            <Proof calm={t("thank.checked.calm")}>{t("thank.checked")}</Proof>
-          </span>
         </p>
-        {/* Who stood on the route, hand by hand, is proof: in the calm view the rows are nameless. */}
-        <Proof>
-          <RouteProofs hands={rail} />
-        </Proof>
+        {/* Who stood on the route is said once: the asker's address beside the card's first line, each other hand's in its row of the split below. */}
       </div>
 
       {resigned ? (

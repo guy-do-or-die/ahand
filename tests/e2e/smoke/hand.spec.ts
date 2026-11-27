@@ -193,7 +193,9 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await expect(other.getByTestId("hand-rail")).toHaveAttribute("data-value", "2");
   // The calm view says only that someone passed it on; the lens shows the address the pass named.
   await expect(other.getByTestId("hand-rail")).toContainText("Someone passed it on");
+  // Under the lens the address stands beside the pass, in the line that opens.
   await lensOn(other);
+  await other.getByTestId("hand-rail").getByTestId("kit-spine-fold").click();
   await expect(other.getByTestId("hand-rail")).toContainText(`${payee.slice(0, 6)}…${payee.slice(-4)}`);
   await other.context().close();
 });
@@ -305,7 +307,7 @@ test("past its end by the network's clock (the browser's two years behind) it re
   await expect(page.getByTestId("hand-deal-card")).toContainText("The reward went back on");
   await expect(page.getByTestId("hand-closed").locator("table")).toContainText("$15.00");
   // Under the receipt, the way to the Hand's passport.
-  await expect(page.getByTestId("hand-closed").getByTestId("hand-proof-link")).toHaveAttribute("href", `/${run.chainId}/${expired.handId}/proof`);
+  await expect(page.getByTestId("hand-proof-link")).toHaveAttribute("href", `/${run.chainId}/${expired.handId}/proof`);
 
   const row = await hands(chain, run.core, BigInt(expired.handId));
   expect(Number(row.closedAt)).toBeGreaterThan(0);
@@ -668,27 +670,32 @@ test("a link opened while the network is down says NETWORK and that the link is 
   expect(page.url()).not.toContain("#");
 });
 
-test("every Hand leads to its proof: a thanked one under its receipt with no count beside it; an open one at the end of what its link proves, and to /check with nothing in the address", async ({ page }) => {
+test("every Hand leads to its passport by a quiet row under the page, with no count beside it; what an open link proves opens in place and leads to /check with nothing in the address", async ({ page }) => {
   // The proof, the count of requests and the evidence under the card stand under the lens.
   await lensOn(page);
   const thanked = fixture("thanked");
   await page.goto(thanked.address);
   await expect(page.getByTestId("hand-closed")).toHaveAttribute("data-value", "thanked");
-  await expect(page.getByTestId("hand-closed").getByTestId("hand-proof-link")).toHaveAttribute("href", `/${run.chainId}/${thanked.handId}/proof`);
+  // One row to the passport on the page, whatever state the Hand is in.
+  await expect(page.getByTestId("hand-proof-link")).toHaveCount(1);
+  await expect(page.getByTestId("hand-proof-link")).toHaveAttribute("href", `/${run.chainId}/${thanked.handId}/proof`);
   // No count of the hands it went through ("So far: the asker and 2 more.", "3 hands so far.").
   await expect(page.locator("main")).not.toContainText(/\bso far\b/i);
-  await page.getByTestId("hand-closed").getByTestId("hand-proof-link").click();
+  await page.getByTestId("hand-proof-link").click();
   await expect(page).toHaveURL(new RegExp(`/${run.chainId}/${thanked.handId}/proof$`));
   await expect(page.locator('[data-screen="proof"]')).toBeVisible();
 
   const unlisted = fixture("unlisted");
   await page.goto("about:blank");
   await page.goto(unlisted.address);
-  await page.getByRole("button", { name: /What this link proves/i }).click();
+  // The two rows stand shut under the Hand; the first opens in place, as one source block.
   await expect(page.getByTestId("hand-proof-link")).toHaveAttribute("href", `/${run.chainId}/${unlisted.handId}/proof`);
-  await expect(page.getByTestId("hand-proof-link")).toHaveText("See the proof →");
+  await expect(page.getByTestId("hand-proof-link")).toHaveText("The hand's passport");
+  await expect(page.getByTestId("hand-check-link")).toHaveCount(0);
+  await page.getByTestId("hand-evidence").click();
+  await expect(page.locator('[data-source="link"]')).toContainText("Worked out here, in this browser");
   const toCheck = page.getByTestId("hand-check-link");
-  await expect(toCheck).toHaveText("Check this link in detail →");
+  await expect(toCheck).toHaveText("Check this link in detail");
   await toCheck.click();
   await expect(page).toHaveURL(/\/check$/);
   const url = new URL(page.url());

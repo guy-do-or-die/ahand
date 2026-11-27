@@ -64,8 +64,9 @@ const ru: Record<keyof typeof en, string> = {
   "hand.offline.opening": "Сеть сейчас недоступна. Ничего не отправлено.",
   "hand.retry": "Попробовать снова",
 
-  "hand.proofLink": "Посмотреть доказательство →",
-  "hand.checkLink": "Разобрать ссылку подробно →",
+  "hand.proofLink": "Паспорт руки",
+  "hand.proofs": "Доказательства",
+  "hand.checkLink": "Разобрать ссылку подробно",
 
   "hand.code.network": "СЕТЬ",
   "hand.code.error": "ОШИБКА",

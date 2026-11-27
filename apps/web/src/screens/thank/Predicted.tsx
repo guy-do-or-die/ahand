@@ -2,7 +2,7 @@ import type { ThankGas } from "@ahand/sdk";
 
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
-import { Disclose, Mark, Proof, count, percent, receiptAmounts, shortAddress, useLens, useWords } from "../../ui";
+import { Addr, Disclose, Mark, Proof, count, percent, receiptAmounts, useLens, useWords } from "../../ui";
 import { namesNoOne, type Payout } from "./model";
 
 /**
@@ -58,7 +58,7 @@ export function Predicted({ payouts, decimals, noReward, gas }: { payouts: Payou
                   <span className="min-w-0">
                     <span className="font-semibold">{t(helper ? "thank.predicted.helper" : "thank.predicted.passed")}</span>
                     <Proof>
-                      {nobody ? null : <span className="ah-exact ml-2 text-[length:var(--fs-mono-md)]">{shortAddress(payout.payee)}</span>}
+                      {nobody ? null : <Addr address={payout.payee} className="ml-2" />}
                       {payout.bps > 0 ? <span className="ah-meta ml-2">{percent(payout.bps, lang)}</span> : null}
                     </Proof>
                   </span>
@@ -95,7 +95,9 @@ export function Predicted({ payouts, decimals, noReward, gas }: { payouts: Payou
       {/* A sentence for people, so the human voice: sentence case, never the mono of exact data. */}
       {/* What happens to a payout that cannot go through is a rare case told in the contract's terms: the lens's. */}
       {noReward || !lens ? null : <p className="ah-label m-0">{t("thank.predicted.waitsIfBlocked")}</p>}
-      {lens ? <span className="ah-meta ah-meta--dim">{t("thank.lens.fit", { gas: count(gas.gasLimit), bytes: count(gas.calldataBytes) })}</span> : null}
+      <Disclose label={t("thank.lens.fitLabel")}>
+        <span className="ah-meta">{t("thank.lens.fit", { gas: count(gas.gasLimit), bytes: count(gas.calldataBytes) })}</span>
+      </Disclose>
     </section>
   );
 }

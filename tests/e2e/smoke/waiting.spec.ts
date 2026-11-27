@@ -197,12 +197,14 @@ test("another account may Deliver but not take it out; while the payee is blocke
   // Why a token can refuse (its issuer's power) is for those who check: under the lens.
   await expect(row(page, token).getByTestId("waiting-issuer")).toHaveCount(0);
   await expect(deliver).toBeDisabled();
-  // The token's own answer is exact data: not in the calm view at all, and open under the lens.
+  // The token's own answer is exact data: not in the calm view at all, and one press away under the lens.
   await expect(error).not.toContainText(/BLACKLISTED|reverted/i);
   await expect(error.getByRole("button", { name: "What the token said" })).toHaveCount(0);
   await page.locator("h1").click();
   await page.keyboard.press("?");
   const said = error.getByRole("button", { name: "What the token said" });
+  await expect(said).toHaveAttribute("aria-expanded", "false");
+  await said.click();
   await expect(said).toHaveAttribute("aria-expanded", "true");
   await expect(error).toContainText("BLACKLISTED");
   const issuer = row(page, token).getByTestId("waiting-issuer");
@@ -301,7 +303,8 @@ test("the payee connected takes it out to another address; the money lands there
   const takeOut = page.getByTestId("waiting-take-out");
   await expect(row(page, token).getByTestId("kit-cost-line")).toContainText("costs about");
   await expect(takeOut).toBeEnabled();
-  // Under the lens the cast line stands open under "Do it without us" and never pushes the phone page sideways.
+  // Under the lens the cast line is one press away under "Do it without us" and never pushes the phone page sideways.
+  await row(page, token).getByTestId("kit-without-us").getByRole("button", { name: "Do it without us" }).click();
   await expect(row(page, token).getByTestId("kit-without-us").getByRole("button", { name: "Do it without us" })).toHaveAttribute("aria-expanded", "true");
   await expect(row(page, token).getByTestId("kit-without-us")).toContainText("cast send");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

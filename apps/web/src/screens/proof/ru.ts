@@ -3,11 +3,16 @@ import type en from "./en";
 // The passport's words in Russian: the same keys as en.ts, checked by the type.
 const ru: Record<keyof typeof en, string> = {
   "proof.title": "Паспорт",
-  "proof.intro": "Всё, что говорится о руке №{hand}, заново проверено в этом браузере по данным сети. Сначала простая фраза. Открой любую строку, чтобы увидеть доказательство.",
-  "proof.readAt": "Прочитано в блоке {block}",
-  "proof.meta": "Сеть {chain} · Core {core} · Рука {hand}",
+  "proof.intro": "Всё, что говорится о руке №{hand}, проверено заново в этом браузере по данным сети.",
+  "proof.meta": "Сеть {chain}, Core {core}, рука {hand}, прочитано в блоке {block}",
   "proof.loading": "Читаем руку из сети…",
-  "proof.tally": "{ok, plural, one {# проверка сходится} few {# проверки сходятся} many {# проверок сходятся} other {# проверки сходятся}} · {nc, plural, =0 {непроверенного нет} one {# нельзя проверить здесь} few {# нельзя проверить здесь} many {# нельзя проверить здесь} other {# нельзя проверить здесь}} · {fail, plural, =0 {расхождений нет} one {# расхождение} few {# расхождения} many {# расхождений} other {# расхождения}}",
+  "proof.tally.ok": "{n, plural, one {# проверка сходится} few {# проверки сходятся} many {# проверок сходятся} other {# проверки сходятся}}, расхождений нет.",
+  "proof.tally.okToo": "{n, plural, one {# проверка сходится} few {# проверки сходятся} many {# проверок сходятся} other {# проверки сходятся}}.",
+  "proof.tally.fail": "{n, plural, one {# проверка расходится} few {# проверки расходятся} many {# проверок расходятся} other {# проверки расходятся}}.",
+  "proof.tally.nc": "{n, plural, one {Одну здесь не проверить} few {# здесь не проверить} many {# здесь не проверить} other {# здесь не проверить}}.",
+  "proof.part.ok": "сходится",
+  "proof.part.fail": "расходится",
+  "proof.part.nc": "здесь не проверить",
   "proof.openHand": "Открыть эту руку",
 
   "proof.section.core": "Этот контракт",
@@ -72,8 +77,6 @@ const ru: Record<keyof typeof en, string> = {
   "proof.lens.noCode": "не прочитан",
   "proof.lens.move": "Transfer · token {token} · to {to} · amount {amount} · log {index}",
 
-  "proof.verdict.ok": "Сходится",
-  "proof.verdict.finding": "Расхождение",
   "proof.finding": "Не сходится. Ожидалось {expected}, найдено {actual}.",
   "proof.nc": "Здесь не проверить",
   "proof.nc.core": "Этот сайт собран без данных о развёртывании контракта, поэтому адрес здесь не вывести.",
@@ -84,15 +87,13 @@ const ru: Record<keyof typeof en, string> = {
   "proof.nc.other": "Этому браузеру не с чем было сверить.",
   "proof.giveHashMatches": "giveHash совпадает с Core",
 
-  "proof.lens.evidence": "Доказательство",
+  "proof.lens.evidence": "Как это проверено",
+  "proof.lens.same": "Ожидалось и найдено одно и то же",
   "proof.lens.formula": "Формула",
   "proof.lens.inputs": "Входные данные",
   "proof.lens.expected": "Ожидалось",
   "proof.lens.actual": "Найдено",
-  "proof.lens.source": "Источник",
-  "proof.lens.block": "блок {block}",
   "proof.lens.log": "лог {index}",
-  "proof.lens.computed": "посчитано здесь, в этом браузере",
 
   "proof.between": "Эту руку пополняли или продлевали. Чтобы прочитать отрезок между, нужно {n, plural, one {# обращение} few {# обращения} many {# обращений} other {# обращения}} к сети.",
   "proof.between.go": "Прочитать",

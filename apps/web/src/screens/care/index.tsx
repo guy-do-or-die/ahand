@@ -593,7 +593,12 @@ function Title({ id, mine }: { id: bigint; mine: boolean }) {
   return (
     <div className="flex flex-col gap-2">
       <span className="ah-meta">
-        ✋ <Proof calm={t(mine ? "care.kicker.calm" : "care.kicker.other")}>{t("care.kicker", { id: id.toString() })}</Proof>
+        ✋ {t(mine ? "care.kicker.calm" : "care.kicker.other")}
+        {/* The lens adds the Hand's number beside the same words. */}
+        <Proof>
+          {" "}
+          <span className="ah-meta--exact">{id.toString()}</span>
+        </Proof>
       </span>
       <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("care.title")}</h1>
     </div>

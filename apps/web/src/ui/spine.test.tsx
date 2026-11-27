@@ -122,12 +122,14 @@ describe("the receiver's card as the route's spine", () => {
     expect(calm).not.toContain("If you help and they thank you");
   });
 
-  test("under the lens the card is drawn in full: Core's own figure, no spine, and no bubble either", () => {
+  test("under the lens the card is the same spine, with figures that open and an address beside who asked", () => {
     const markup = draw(true, card(route(2)));
-    expect(markup).not.toContain("ah-spine");
+    expect(markup).toContain("ah-deal--spine");
+    expect(markup.match(/class="ah-spine__row"/g)?.length).toBe(draw(false, card(route(2))).match(/class="ah-spine__row"/g)?.length);
     expect(markup).not.toContain("ah-asker__bubble");
     expect(markup).toContain("ah-asker__words");
     expect(markup).toContain("ah-figure");
+    expect(markup).not.toContain("ah-evidence");
   });
 
   test("a card that knows no route still reads as the spine: who asked, then the viewer's place, with what was kept said beside the amount", () => {

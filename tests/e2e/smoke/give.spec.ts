@@ -140,16 +140,19 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
   await expect(page.getByTestId("give-nav").locator('[data-section="give-agree"]')).toHaveCount(0);
   await expect(page.locator("#give-land .ah-payee p")).toHaveText(["We can't check who owns an address. Read it twice."]);
   await expect(page.getByRole("checkbox", { name: /Keep this answer's key/ })).toHaveCount(0);
-  // Keeping the one-time key is for those who check: the lens shows the choice, and the card.
+  // Keeping the one-time key is for those who check: the lens shows the choice, and a shut row
+  // that opens what the answer says field by field. It adds no section to the form.
   await lensOn(page);
   await page.getByRole("checkbox", { name: /Keep this answer's key/ }).check();
+  await expect(page.getByTestId("give-agree")).toHaveCount(0);
+  await page.getByRole("button", { name: "Before you agree" }).click();
   const card = page.getByTestId("give-agree");
   await expect(card.locator("[data-payee]")).toHaveAttribute("data-payee", PASTED);
   await expect(card).toContainText("Local test network");
   await expect(card).toContainText(/100% of the reward — \$[0-9.,]+ today/);
   await expect(card).toContainText(`number ${hand.handId}`);
   await expect(card).toContainText("Who confirms it");
-  await expect(page.getByTestId("give-nav").locator('[data-section="give-agree"]')).toHaveCount(1);
+  await expect(page.getByTestId("give-nav").locator('[data-section="give-agree"]')).toHaveCount(0);
 
   const download = page.waitForEvent("download");
   await page.getByTestId("give-swipe").click();

@@ -171,7 +171,7 @@
   flex-direction: column;
   gap: 12px;
   min-height: 100%;
-  /* a tone, not a frame (design/talk.css, "Surfaces"); the back keeps its dashed hairline */
+  /* a tone, not a frame (design/talk.css, "Surfaces") */
   border: var(--bw-hair) solid transparent;
   border-radius: var(--r-card);
   background: var(--ink-a035);
@@ -201,12 +201,11 @@
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
+/* The back is a source like any other (components.css, `.ah-evidence`): a block on tone. */
 .lp-flip__back {
   transform: rotateY(-180deg);
   visibility: hidden;
-  background: var(--paper);
-  border-style: dashed;
-  border-color: var(--ink-a30);
+  background: var(--sunken);
 }
 /* Each side takes its own height: the side turned away leaves the flow and lies over the
    one in view, so a closed card is as tall as its front, not as its back. */
@@ -224,24 +223,8 @@
   transform: rotateY(0deg);
   visibility: visible;
 }
-/* Under the lens a card's back is Core's own call, written in mono: it needs a line long enough
-   not to break a name in two, so the cards stand two in a row, never four. And both sides keep
-   their place in the card's one cell, so a card is as tall as its taller side whichever is turned
-   up, and turning one moves nothing around it. */
-@media (min-width: 640px) {
-  :root[data-lens="on"] .lp-gestures {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-:root[data-lens="on"] .lp-flip:not([data-open="true"]) .lp-flip__back,
-:root[data-lens="on"] .lp-flip[data-open="true"] .lp-flip__front {
-  position: relative;
-  inset: auto;
-}
-:root[data-lens="on"] .lp-flip__code {
-  overflow-wrap: break-word;
-}
-:root[data-lens="on"] .lp-flip__back .ah-label {
+/* A card's back is Core's own call, written in mono; the words under it are read in ink. */
+.lp-flip__back .ah-label {
   color: var(--ink);
 }
 .lp-flip__emoji {
@@ -284,12 +267,10 @@
   border: 0;
   background: none;
   padding: 0;
-  font-family: var(--font-meta);
-  font-size: var(--fs-mono-sm);
-  letter-spacing: var(--track-mono);
-  text-transform: uppercase;
+  font: inherit;
+  font-size: var(--fs-body-xs);
   color: var(--ink-a70);
-  text-decoration: underline dashed var(--ink-a40);
+  text-decoration: underline dotted var(--ink-a45);
   text-underline-offset: 4px;
   cursor: pointer;
 }

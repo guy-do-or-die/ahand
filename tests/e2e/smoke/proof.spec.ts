@@ -54,6 +54,13 @@ interface Line {
 let stand: StandInfo;
 let fixtures: SeedRun["fixtures"];
 
+/** Opens the part of the passport that holds what `inside` finds, the way a person does: by its row. */
+async function openPartOf(page: Page, inside: string): Promise<void> {
+  const row = page.locator(".proof-section").filter({ has: page.locator(inside) }).getByTestId("proof-part");
+  if ((await row.getAttribute("aria-expanded")) !== "true") await row.click();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+}
+
 /** How craft.ts is told which chain: the slot, or the helper chain's file when STAND_FILE names one. */
 const standArgs = (): string[] => (process.env.STAND_FILE ? ["--stand", process.env.STAND_FILE] : ["--slot", String(standSlot())]);
 const craft = <T>(args: string[]): T => JSON.parse(runProgram("tests/e2e/lib/craft.ts", [...args, ...standArgs()]).stdout) as T;
@@ -115,12 +122,22 @@ test("the thanked Hand's passport: every line carries a mark, none failed, the g
     expect(["ok", "not-checkable"], `${line.id} is ${line.verdict}`).toContain(line.verdict);
     expect(["checked", "chain", "waiting"]).toContain(line.mark);
   }
-  // Each line shows its mark's words (the three marks never look alike: ✓ / ⛓ / ⏳ and their words).
+  // What the checks came to is one sentence, and every part is a shut row with its own outcome.
+  await expect(page.getByTestId("proof-tally")).toHaveText(/^\d+ checks hold, nothing disagrees\.( (One|\d+) can't be checked here\.)?$/);
+  const parts = page.getByTestId("proof-part");
+  for (const part of await parts.all()) {
+    await expect(part).toHaveAttribute("aria-expanded", "false");
+    await expect(part).toContainText(/holds|can't be checked here/);
+  }
+  await expect(page.locator(".proof-lines:visible")).toHaveCount(0);
+  // Each line has one way to its source, and no tag.
   const checks = page.getByTestId("proof-check");
-  for (let index = 0; index < lines.length; ++index) await expect(checks.nth(index).locator(".ah-mark")).toHaveCount(1);
+  for (let index = 0; index < lines.length; ++index) await expect(checks.nth(index).getByTestId("proof-how")).toHaveCount(1);
+  await expect(page.locator(".proof .ah-mark, .proof .ah-tag")).toHaveCount(0);
   // A line that can't be checked says so in words and is never a finding.
   await expect(page.locator(".proof-finding")).toHaveCount(0);
   for (const line of lines.filter((l) => l.verdict === "not-checkable")) {
+    await openPartOf(page, `[data-value="${line.id}"]`);
     await expect(page.locator(`[data-value="${line.id}"] .proof-nc`)).toBeVisible();
   }
   const ids = lines.map((line) => line.id);
@@ -132,9 +149,12 @@ test("the thanked Hand's passport: every line carries a mark, none failed, the g
   expect(lines.find((line) => line.id === "time.closed")!.verdict).toBe("ok");
   expect(ids.indexOf("time.closed")).toBeLessThan(ids.findIndex((id) => id.startsWith("payout.")));
   expect(lines.find((line) => line.id === "core")!.verdict).toBe("ok"); // the stand's deployment facts derive its Core
+  // One part stands open at a time: opening the answer's part shuts the one opened above.
+  await openPartOf(page, '[data-testid="proof-givehash-matches"]');
+  await expect(page.getByTestId("proof-part").and(page.locator('[aria-expanded="true"]'))).toHaveCount(1);
   await expect(page.getByTestId("proof-givehash-matches")).toBeVisible();
   await expect(page.getByTestId("proof-givehash-matches")).toHaveText(/giveHash matches Core/i);
-  await expect(page.getByTestId("proof-givehash-matches")).toHaveCSS("text-transform", "uppercase");
+  await expect(page.getByTestId("proof-givehash-matches")).toHaveCSS("text-transform", "none");
 
   // "Check it all again" re-runs and ticks the same lines in order.
   await page.getByTestId("proof-again").click();
@@ -168,7 +188,9 @@ test("the passport shows how the thanks was sent, the token's own Transfer under
   await expect(sent).toHaveAttribute("data-fee", String(receipt.gasUsed * receipt.effectiveGasPrice));
   await expect(sent).toContainText(/The thanks was sent by 0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4} in block [\d\s\u00a0]+\. Sending it cost them [\d.]+ ETH, about \$[\d.]+ at the ETH price of \d+ \w+\./);
   await expect(sent.locator('[data-verdict-tag="ok"]')).toHaveCount(0); // information, not a verdict
-  await sent.getByRole("button", { name: /evidence/i }).click();
+  await openPartOf(page, '[data-testid="proof-sent"]');
+  await sent.getByTestId("proof-how").click();
+  await expect(sent.locator(".ah-evidence")).toContainText(/Read from the network, block/);
   await expect(sent).toContainText(`gasUsed ${receipt.gasUsed}`);
   await expect(sent).toContainText(`from ${getAddress(receipt.from)}`);
 
@@ -186,7 +208,9 @@ test("the passport shows how the thanks was sent, the token's own Transfer under
   // The first line says its inputs come with the site, and its back side carries the command and the two code hashes.
   const core = page.locator('[data-testid="proof-check"][data-value="core"]');
   await expect(page.getByTestId("proof-core-caveat")).toContainText("come with this site");
-  await core.getByRole("button", { name: /evidence/i }).click();
+  await openPartOf(page, '[data-testid="proof-check"][data-value="core"]');
+  await core.getByTestId("proof-how").click();
+  await expect(core.locator(".ah-evidence")).toContainText("Worked out here, in this browser");
   await expect(page.getByTestId("proof-core-command")).toContainText('cast" keccak');
   await expect(page.getByTestId("proof-core-command")).toContainText(/git checkout [0-9a-f]{40} /);
   const hashes = page.getByTestId("proof-code-hashes");
@@ -514,7 +538,7 @@ test("the passport names a route position as a pass and says the words are the a
   expect(sentences).toContain("These are the asker's own words, unchanged since the hand was raised. Nobody checked whether they are true.");
   await toRussian(page);
   await expect(page.locator(".proof-line__sentence").filter({ hasText: /^Передача 1 сделана тем самым ключом/ })).toHaveCount(1);
-  await expect(page.locator(".proof header .ah-meta")).toContainText(/^Сеть \d+ · Core 0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4} · Рука \d+ · Прочитано в блоке/);
+  await expect(page.getByTestId("proof-meta")).toContainText(/^Сеть \d+, Core 0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4}, рука \d+, прочитано в блоке/);
 });
 
 test("the printed receipt says what was asked, how and when the hand closed and who asked; on paper the amounts stand in one column", async ({ page }) => {

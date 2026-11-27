@@ -275,7 +275,10 @@ test("Hand view: a seeded two-pass link turns over; Core answers checkRoute ok a
   const two = fixture("twoPasses");
   await page.goto(two.address);
   const rail = page.getByTestId("hand-rail");
-  await expect(rail.locator("[data-flippable]")).toHaveAttribute("data-flippable", "true", { timeout: 15_000 });
+  // The rail is the card's own spine: under the lens the asker's row and each pass in the opened
+  // line carry a word that turns the row over.
+  await expect(rail).toHaveAttribute("data-flippable", "true", { timeout: 15_000 });
+  await rail.getByTestId("kit-spine-fold").click();
   const cards = rail.getByTestId("twist-flip");
   await expect(cards).toHaveCount(3);
 
@@ -310,9 +313,11 @@ test("Hand view: a seeded two-pass link turns over; Core answers checkRoute ok a
 
 test("Hand view: the route stands hand by hand, one under another, and a row turns in place: its back inside the list and the page, next after its button", async ({ page }) => {
   await page.goto(fixture("unlisted").address);
+  // The rail is the card's own spine: no second list is drawn for the lens.
   const rail = page.getByTestId("hand-rail");
-  const list = rail.locator("ol.ah-route");
+  const list = rail;
   await expect(list).toHaveAttribute("data-flippable", "true", { timeout: 15_000 });
+  await expect(page.locator("ol.ah-route")).toHaveCount(0);
   // One drawing of a route: rows of the spine, each lower than the one before, and nothing sideways.
   const tops = await list.locator(":scope > li").evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().top)));
   expect(tops.length).toBeGreaterThanOrEqual(2);
@@ -338,7 +343,8 @@ test("Hand view, a 320 px phone and a route of three hands: each row turns by it
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto(fixture("twoPasses").address);
   const rail = page.getByTestId("hand-rail");
-  await expect(rail.locator("ol.ah-route")).toHaveAttribute("data-flippable", "true", { timeout: 15_000 });
+  await expect(rail).toHaveAttribute("data-flippable", "true", { timeout: 15_000 });
+  await rail.getByTestId("kit-spine-fold").click();
   const cards = rail.getByTestId("twist-flip");
   await expect(cards).toHaveCount(3);
 
@@ -361,6 +367,7 @@ test("Hand view: a thanked Hand's helper turns over to GIVEHASH MATCHES CORE, an
   const thanked = fixture("thanked");
   await page.goto(thanked.giveAddress!);
   await expect(page.getByTestId("hand-closed")).toHaveAttribute("data-value", "thanked", { timeout: 15_000 });
+  await page.getByTestId("hand-rail").getByTestId("kit-spine-fold").click();
   const cards = page.getByTestId("hand-rail").getByTestId("twist-flip");
   await expect(cards).toHaveCount(3);
   await cards.nth(2).getByTestId("twist-flip-front").click();

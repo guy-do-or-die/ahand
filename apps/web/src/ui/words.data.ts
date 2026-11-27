@@ -40,6 +40,12 @@ const EN = {
     chain: "On chain",
     waiting: "Waiting",
   },
+  /** The line that opens a source (ui/Source.tsx): where its values come from. */
+  source: {
+    chain: "Read from the network",
+    chainAt: (block: string) => `Read from the network, block ${block}`,
+    here: "Worked out here, in this browser",
+  },
   tx: {
     label: "How far it has got",
     steps: ["Sent", "In a block", "Recorded on Ethereum", "Final"] as readonly string[],
@@ -245,6 +251,11 @@ const RU: Words = {
     checked: "Проверено здесь",
     chain: "В сети",
     waiting: "Ждёт",
+  },
+  source: {
+    chain: "Прочитано из сети",
+    chainAt: (block: string) => `Прочитано из сети, блок ${block}`,
+    here: "Посчитано здесь, в этом браузере",
   },
   tx: {
     label: "Как далеко оно дошло",

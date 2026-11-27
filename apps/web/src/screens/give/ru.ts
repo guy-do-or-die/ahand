@@ -14,7 +14,6 @@ const ru: Record<keyof typeof en, string> = {
 
   "give.nav.label": "Разделы этого экрана",
   "give.nav.words": "Ответ",
-  "give.nav.agree": "Проверка",
   "give.nav.hand": "Рука",
   "give.hand.label": "Рука, на которую отвечаешь",
   "give.agree.title": "Прежде чем согласиться",

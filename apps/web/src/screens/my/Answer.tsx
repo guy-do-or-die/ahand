@@ -8,7 +8,7 @@ import type { InboxRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { t } from "../../i18n";
-import { Chat, ChatBox, Mark, type ChatLine, Proof, QuietButton, RouteProofs, SwipeButton, count, minute, money, percent, railHandsOf, shortAddress, useLang, useLens, type RailHand } from "../../ui";
+import { Addr, Chat, ChatBox, Mark, type ChatLine, Proof, QuietButton, RouteProofs, SwipeButton, count, minute, money, percent, railHandsOf, shortAddress, useLang, useLens, type RailHand } from "../../ui";
 import { handPath } from "../give/Mine";
 import { useThanksOnWay, type AnswerRead, type ThankOnWay } from "./hooks";
 import { reply, threadOf, useInboxVersion } from "./inbox";
@@ -104,7 +104,7 @@ export function AnswerCard(props: {
               <div key={index} className="flex items-baseline justify-between gap-3 py-1">
                 <dt className="ah-meta min-w-0">
                   {row.role === "helper" ? t("my.answer.helper") : t("my.answer.passer")}
-                  {row.payee ? <span className="ah-exact ml-2">{shortAddress(row.payee)}</span> : null}
+                  {row.payee ? <Addr address={row.payee} className="ml-2" /> : null}
                 </dt>
                 <dd className="ah-meta ah-meta--exact m-0 shrink-0">
                   {sum(row.amount)} · {percent(row.bps, lang)}
@@ -200,7 +200,7 @@ function OnWay({ record }: { record: InboxRecord & { thank: ThankOnWay } }) {
   return (
     <li className="flex flex-col gap-2 border-b border-[var(--ink-a10)] pb-3" data-testid={TID.my.thankOnWay} data-value={record.id} data-state={thanked ? "thanked" : "on-way"}>
       <p className="m-0 font-semibold">{thanked ? t("my.onWay.thanked", { id: id ?? "" }) : t("my.onWay.item", { id: id ?? "" })}</p>
-      {lens ? <span className="ah-meta ah-meta--exact break-all normal-case">{t("my.lens.onWay", { kind: kind ?? "?", chain: String(on ?? chainId), hash: hash ?? "—" })}</span> : null}
+      {lens ? <span className="ah-meta ah-meta--exact break-all">{t("my.lens.onWay", { kind: kind ?? "?", chain: String(on ?? chainId), hash: hash ?? "—" })}</span> : null}
       {core && id ? (
         <a href={handPath(chainId, core, id)} className="ah-quiet ah-quiet--compact self-start">
           {t("my.openHand")}

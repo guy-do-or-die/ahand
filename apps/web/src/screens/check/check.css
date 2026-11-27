@@ -18,11 +18,8 @@
 }
 .check-part__title {
   margin: 0;
-  font-family: var(--font-meta);
-  font-size: var(--fs-mono-md);
-  font-weight: var(--fw-medium);
-  letter-spacing: var(--track-mono);
-  text-transform: uppercase;
+  font-size: var(--fs-body-md);
+  font-weight: var(--fw-bold);
 }
 
 .check-columns {

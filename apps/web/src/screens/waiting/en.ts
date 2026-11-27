@@ -24,7 +24,6 @@ const en = {
   "waiting.for": "For this address",
 
   // What waits
-  "waiting.heading": "Waiting for this address",
   "waiting.reading": "Reading the contract…",
   "waiting.offline": "Can't reach the network right now. Nothing was sent, and the money is where it was.",
 

@@ -140,9 +140,9 @@ describe("proof: the timeline's arrangement", () => {
     expect(sentenceKeyOf(thanked[6]!)).toBe("proof.share");
   });
 
-  test("the mono line under the title is the catalogue's, in Russian too", () => {
-    expect(en["proof.meta"]).toBe("Chain {chain} · Core {core} · Hand {hand}");
-    expect(ru["proof.meta"]).toBe("Сеть {chain} · Core {core} · Рука {hand}");
+  test("the line that says what was read is the catalogue's, in Russian too", () => {
+    expect(en["proof.meta"]).toBe("Chain {chain}, Core {core}, hand {hand}, read at block {block}");
+    expect(ru["proof.meta"]).toBe("Сеть {chain}, Core {core}, рука {hand}, прочитано в блоке {block}");
   });
 
   test("the lines without this site name the CLI from a clone, never a registry package", () => {

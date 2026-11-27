@@ -73,7 +73,7 @@ function Option({ option, address, busy, onPick }: { option: WalletOption; addre
         {option.icon ? <img src={option.icon} alt="" width={36} height={36} className="h-9 w-9 shrink-0 rounded-[var(--r-control)]" /> : <Initial name={title} {...(dev ? { mark: option.devWho === "not-set-up" ? "6" : String(option.devWho) } : {})} />}
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-[length:var(--fs-card-title-sm)] font-bold leading-tight">{title}</span>
-          {address ? <Identity address={address} own /> : null}
+          {address ? <Identity address={address} own plain /> : null}
           {dev && option.devRole === "entropy" ? <span className="ah-tag self-start">{words.dev.entropyTag}</span> : null}
           {dev && option.devRole === "unset" ? (
             <>

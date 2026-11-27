@@ -8,7 +8,7 @@ import { t } from "../../i18n";
 import { navigate } from "../../router";
 import type { ScreenProps } from "../../routes";
 import { TID } from "../../testids";
-import { ProofPage, CopyRow, Disclose, ErrorBand, Mark, QuietButton, count, day, money, moneyExact, receiptAmounts, shortAddress, useLang, type Lang } from "../../ui";
+import { ProofPage, CopyRow, Disclose, ErrorBand, QuietButton, Source, useOpenOne, count, day, money, moneyExact, receiptAmounts, shortAddress, useLang, type Lang } from "../../ui";
 import { reproduceLine } from "../core/facts";
 import {
   amountOfCheck,
@@ -25,6 +25,7 @@ import {
   sourceLine,
   tallyOf,
   verdictOf,
+  type Verdict,
   verifyLine,
 } from "./model";
 import { bundleExtra, ethShort, feeOf, moveFor, readPageFacts, sentLines, timeChecks, withoutCoreBuild, withPageChecks, type PageFacts, type Sent } from "./sent";
@@ -104,50 +105,68 @@ function sentenceOf(check: Check, record: HandRecord, lang: Lang, exact: boolean
 
 /* ───────────────────────────────────────────────────────────── evidence ── */
 
-function SourceText({ check }: { check: Check }) {
+/** What a check rests on beyond the block: the event or view it read, with its transaction and log. */
+function sourceDetail(check: Check): string | undefined {
   const source = sourceLine(check.source);
-  if (source.block === undefined) return <span className="ah-meta ah-meta--exact">{t("proof.lens.computed")}</span>;
+  if (source.block === undefined) return undefined;
+  return `${source.what}${source.tx ? ` · ${source.tx}` : ""}${source.logIndex !== undefined ? ` · ${t("proof.lens.log", { index: source.logIndex })}` : ""}`;
+}
+
+/**
+ * What a line opens to: one source block (ui/Source.tsx). Its first line says in words where the
+ * values come from; then the formula, what went into it, and what was expected and found, said
+ * once when the two are the same.
+ */
+function Evidence({ id, check, children }: { id: string; check: Check; children?: ReactNode }) {
+  const inputs = Object.entries(check.inputs);
+  const source = sourceLine(check.source);
+  const detail = sourceDetail(check);
+  const same = check.expected === check.actual;
   return (
-    <span className="ah-meta ah-meta--exact break-all">
-      {source.what} · {t("proof.lens.block", { block: count(source.block) })}
-      {source.tx ? ` · ${source.tx}` : ""}
-      {source.logIndex !== undefined ? ` · ${t("proof.lens.log", { index: source.logIndex })}` : ""}
-    </span>
+    <Source id={id} from={source.block === undefined ? "here" : "chain"} block={source.block} name={check.id}>
+      <dl className="proof-evidence">
+        {detail ? <dd>{detail}</dd> : null}
+        {check.formula ? (
+          <>
+            <dt>{t("proof.lens.formula")}</dt>
+            <dd>{check.formula}</dd>
+          </>
+        ) : null}
+        {inputs.length > 0 ? (
+          <>
+            <dt>{t("proof.lens.inputs")}</dt>
+            <dd>
+              {inputs.map(([name, value]) => (
+                <span key={name} className="block">
+                  {name} = {value}
+                </span>
+              ))}
+            </dd>
+          </>
+        ) : null}
+        <dt>{t(same ? "proof.lens.same" : "proof.lens.expected")}</dt>
+        <dd>{check.expected}</dd>
+        {same ? null : (
+          <>
+            <dt>{t("proof.lens.actual")}</dt>
+            <dd>{check.actual}</dd>
+          </>
+        )}
+        {children}
+      </dl>
+    </Source>
   );
 }
 
-function Evidence({ check, children }: { check: Check; children?: ReactNode }) {
-  const inputs = Object.entries(check.inputs);
+/** The row under a line's sentence that opens its source: "How this was checked". */
+function How({ source, testId }: { source: { id: string; open: boolean; toggle: () => void }; testId?: string }) {
   return (
-    <dl className="proof-evidence">
-      {check.formula ? (
-        <>
-          <dt>{t("proof.lens.formula")}</dt>
-          <dd>{check.formula}</dd>
-        </>
-      ) : null}
-      {inputs.length > 0 ? (
-        <>
-          <dt>{t("proof.lens.inputs")}</dt>
-          <dd>
-            {inputs.map(([name, value]) => (
-              <span key={name} className="block break-all">
-                {name} = {value}
-              </span>
-            ))}
-          </dd>
-        </>
-      ) : null}
-      <dt>{t("proof.lens.expected")}</dt>
-      <dd className="break-all">{check.expected}</dd>
-      <dt>{t("proof.lens.actual")}</dt>
-      <dd className="break-all">{check.actual}</dd>
-      <dt>{t("proof.lens.source")}</dt>
-      <dd>
-        <SourceText check={check} />
-      </dd>
-      {children}
-    </dl>
+    <button type="button" className="ah-disclose" aria-expanded={source.open} aria-controls={source.open ? source.id : undefined} data-testid={testId} onClick={source.toggle}>
+      <span className="ah-disclose__toggle">{t("proof.lens.evidence")}</span>
+      <span aria-hidden="true" className="ah-disclose__caret">
+        {source.open ? "▴" : "▾"}
+      </span>
+    </button>
   );
 }
 
@@ -186,6 +205,7 @@ function CoreEvidence({ facts }: { facts: PageFacts | undefined }) {
  * snapshot of the configuration, and says so.
  */
 function SentLine({ sent, record, refunded, shown, lang }: { sent: Sent | undefined; record: HandRecord; refunded: boolean; shown: boolean; lang: Lang }) {
+  const how = useOpenOne();
   if (!shown) return null;
   if (!sent) {
     return (
@@ -204,20 +224,23 @@ function SentLine({ sent, record, refunded, shown, lang }: { sent: Sent | undefi
       <p className="proof-line__sentence">
         {t(refunded ? "proof.sent.refund" : "proof.sent.thank", { who: shortAddress(sent.from), block: count(sent.blockNumber), eth: point(ethShort(fee)), usd: point(usd), date })}
       </p>
+      <p className="proof-nc">{t("proof.sent.info")}</p>
       <div className="proof-line__marks">
-        <Mark kind="chain" source={`eth_getTransactionReceipt · ${t("proof.lens.block", { block: count(sent.blockNumber) })}`} />
-        <span className="ah-tag">{t("proof.sent.info")}</span>
+        <How source={how} testId={TID.proof.how} />
         <OnExplorer tx={sent.hash} />
       </div>
-      <Disclose label={t("proof.lens.evidence")} summary="tx">
-        <span className="proof-evidence">
-          {sentLines(sent, record).map((line) => (
-            <span key={line} className="block break-all">
-              {line}
-            </span>
-          ))}
-        </span>
-      </Disclose>
+      {how.open ? (
+        <Source id={how.id} from="chain" block={sent.blockNumber} name="sent">
+          <span className="proof-evidence">
+            <span className="block">eth_getTransactionReceipt</span>
+            {sentLines(sent, record).map((line) => (
+              <span key={line} className="block">
+                {line}
+              </span>
+            ))}
+          </span>
+        </Source>
+      ) : null}
     </li>
   );
 }
@@ -225,9 +248,9 @@ function SentLine({ sent, record, refunded, shown, lang }: { sent: Sent | undefi
 /* ─────────────────────────────────────────────────────────────── a line ── */
 
 function Line({ check, record, facts, section, shown, lang, exact }: { check: Check; record: HandRecord; facts: PageFacts | undefined; section: number; shown: boolean; lang: Lang; exact: boolean }) {
+  const how = useOpenOne();
   const verdict = verdictOf(check);
   const mark = markOf(check);
-  const source = sourceLine(check.source);
   const paid = check.id.startsWith("payout.") && check.actual.startsWith("Paid");
   const move = paid ? moveFor(check, record, facts?.sent) : undefined;
   const askerHop = askerHopKeyOf(check, record.coreHand.raiser);
@@ -254,56 +277,39 @@ function Line({ check, record, facts, section, shown, lang, exact }: { check: Ch
       ) : null}
       {shown ? (
         <>
-          <div className="proof-line__marks">
-            <Mark
-              kind={mark}
-              source={
-                source.block === undefined ? (
-                  t("proof.lens.computed")
-                ) : (
-                  <>
-                    {source.what} · {t("proof.lens.block", { block: count(source.block) })}
-                  </>
-                )
-              }
-            />
-            {verdict === "ok" ? (
-              <span className="ah-tag ah-tag--outline" data-verdict-tag="ok">
-                ✓ {t("proof.verdict.ok")}
-              </span>
-            ) : null}
-            {check.id === "give-hash" && verdict === "ok" ? (
-              <span className="ah-tag ah-tag--ink" data-testid={TID.proof.givehashMatches}>
-                {t("proof.giveHashMatches")}
-              </span>
-            ) : null}
-          </div>
           {verdict === "not-checkable" ? (
             <p className="proof-nc">
-              <span className="ah-tag">{t("proof.nc")}</span> {t(notCheckableKeyOf(check))}
+              {t("proof.nc")}. {t(notCheckableKeyOf(check))}
             </p>
           ) : null}
           {verdict === "fail" ? (
             <div className="proof-finding" role="note">
-              <span className="ah-tag ah-tag--ink">{t("proof.verdict.finding")}</span>
               <p className="m-0">{t("proof.finding", { expected: check.expected, actual: check.actual })}</p>
             </div>
+          ) : null}
+          {check.id === "give-hash" && verdict === "ok" ? (
+            <p className="proof-nc" data-testid={TID.proof.givehashMatches}>
+              {t("proof.giveHashMatches")}
+            </p>
           ) : null}
           {paid && facts?.sent ? (
             <div className="proof-move" data-testid={TID.proof.move} data-found={String(move !== undefined)} data-log={move ? move.logIndex : ""} data-to={move?.to ?? ""} data-amount={move ? String(move.amount) : ""}>
               {move ? (
                 <>
                   <p className="m-0">{t("proof.move", { amount: amountText(record, move.amount, lang, exact), who: shortAddress(move.to) })}</p>
-                  <span className="ah-meta ah-meta--exact break-all">{t("proof.lens.move", { token: move.token, to: move.to, amount: String(move.amount), index: move.logIndex })}</span>
+                  <span className="ah-meta ah-meta--exact">{t("proof.lens.move", { token: move.token, to: move.to, amount: String(move.amount), index: move.logIndex })}</span>
                 </>
               ) : (
                 <p className="m-0">{t("proof.move.none")}</p>
               )}
             </div>
           ) : null}
-          <Disclose label={t("proof.lens.evidence")} summary={check.id.replace(/0x[0-9a-fA-F]{40}/, (address) => shortAddress(address))}>
-            <Evidence check={check}>{check.id === "core" ? <CoreEvidence facts={facts} /> : null}</Evidence>
-          </Disclose>
+          <How source={how} testId={TID.proof.how} />
+          {how.open ? (
+            <Evidence id={how.id} check={check}>
+              {check.id === "core" ? <CoreEvidence facts={facts} /> : null}
+            </Evidence>
+          ) : null}
         </>
       ) : (
         <span className="proof-line__wait ah-meta" aria-hidden="true">
@@ -314,12 +320,43 @@ function Line({ check, record, facts, section, shown, lang, exact }: { check: Ch
   );
 }
 
+/**
+ * One part of the passport: a row that says what the part is and, on the right, what its checks
+ * came to, and opens to its lines when pressed. One part stands open at a time. The lines stay in
+ * the document while the part is shut, so a check ticks in whether or not anyone is looking.
+ */
+function Part({ name, index, title, state, children }: { name: string; index: number; title: string; state: "pending" | Verdict; children: ReactNode }) {
+  const part = useOpenOne("part");
+  return (
+    <li className="proof-section" data-section={name} data-state={state}>
+      <div className="proof-section__node" aria-hidden="true">
+        {index}
+      </div>
+      <h2 className="proof-section__title">
+        <button type="button" className="proof-section__row" aria-expanded={part.open} aria-controls={part.id} data-testid={TID.proof.part} onClick={part.toggle}>
+          <span>{title}</span>
+          <span className="proof-section__state">
+            {state === "pending" ? "· · ·" : state === "ok" ? `✓ ${t("proof.part.ok")}` : state === "fail" ? t("proof.part.fail") : t("proof.part.nc")}
+            <span aria-hidden="true" className="ah-disclose__caret">
+              {part.open ? " ▴" : " ▾"}
+            </span>
+          </span>
+        </button>
+      </h2>
+      <ul id={part.id} className="proof-lines" hidden={!part.open}>
+        {children}
+      </ul>
+    </li>
+  );
+}
+
 /* ──────────────────────────────────────────────────────────── the screen ── */
 
 /**
- * The passport is itself the proof a person came to see, so its evidence is drawn whatever the lens
- * says (`ProofPage`): each mark and disclosure one tap away, and all of them open under the lens.
- * The calm view only keeps the way here out of ordinary screens.
+ * The passport is itself the proof a person came to see, so it is drawn the same whatever the lens
+ * says (`ProofPage`): what the checks came to in one sentence, then each part as a shut row with
+ * its own outcome, each line's source one press away. The calm view only keeps the way here out of
+ * ordinary screens.
  */
 export default function ProofScreen({ params }: ScreenProps) {
   return (
@@ -425,10 +462,6 @@ function ProofScreenBody({ params }: ScreenProps) {
       <header className="flex flex-col gap-3">
         <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("proof.title")}</h1>
         <p className="m-0 text-[length:var(--fs-body-lg)] leading-snug">{t("proof.intro", { hand: params.hand ?? "" })}</p>
-        <p className="ah-meta m-0 break-all">
-          {t("proof.meta", { chain: chainId, core: core ? shortAddress(core) : "—", hand: params.hand ?? "" })}
-          {load.phase === "ready" ? ` · ${t("proof.readAt", { block: count(load.record.block) })}` : ""}
-        </p>
       </header>
 
       {load.phase === "reading" ? (
@@ -451,12 +484,13 @@ function ProofScreenBody({ params }: ScreenProps) {
         />
       ) : null}
 
-      {load.phase === "ready" ? <Passport load={load} shown={shown} lang={lang} running={running} readingBetween={readingBetween} onAgain={() => void run()} onBetween={between} onDownload={download} handPath={handPath} core={core!} /> : null}
+      {load.phase === "ready" ? <Passport chainId={chainId} load={load} shown={shown} lang={lang} running={running} readingBetween={readingBetween} onAgain={() => void run()} onBetween={between} onDownload={download} handPath={handPath} core={core!} /> : null}
     </section>
   );
 }
 
 function Passport({
+  chainId,
   load,
   shown,
   lang,
@@ -468,6 +502,7 @@ function Passport({
   handPath,
   core,
 }: {
+  chainId: number;
   load: Extract<Load, { phase: "ready" }>;
   shown: number;
   lang: Lang;
@@ -494,7 +529,7 @@ function Passport({
   return (
     <>
       <p className="proof-tally" role="status" aria-live="polite" data-testid={TID.proof.tally} data-done={done}>
-        {done ? t("proof.tally", { ok: tally.ok, nc: tally.notCheckable, fail: tally.fail }) : t("proof.again.running")}
+        {done ? [tally.fail > 0 ? t("proof.tally.fail", { n: tally.fail }) : "", t(tally.fail > 0 ? "proof.tally.okToo" : "proof.tally.ok", { n: tally.ok }), tally.notCheckable > 0 ? t("proof.tally.nc", { n: tally.notCheckable }) : ""].filter(Boolean).join(" ") : t("proof.again.running")}
       </p>
 
       {record.between && !record.between.read ? (
@@ -507,21 +542,20 @@ function Passport({
       ) : null}
 
       <ol className="proof-timeline" aria-label={t("proof.title")}>
-        {sections.map((section) => (
-          <li key={section.key} className="proof-section" data-section={section.key}>
-            <div className="proof-section__node" aria-hidden="true">
-              {section.index}
-            </div>
-            <h2 className="proof-section__title">{t(`proof.section.${section.key}`)}</h2>
-            <ul className="proof-lines">
+        {sections.map((section) => {
+          const first = ordinal;
+          const verdicts = section.checks.map(verdictOf);
+          const state = first + section.checks.length > shown ? "pending" : verdicts.includes("fail") ? "fail" : verdicts.includes("not-checkable") ? "not-checkable" : "ok";
+          return (
+            <Part key={section.key} name={section.key} index={section.index} title={t(`proof.section.${section.key}`)} state={state}>
               {section.key === sentIn ? <SentLine sent={facts?.sent} record={record} refunded={refunded} shown={ordinal < shown} lang={lang} /> : null}
               {section.checks.map((check) => {
                 ordinal += 1;
                 return <Line key={check.id} check={check} record={record} facts={facts} section={section.index} shown={ordinal <= shown} lang={lang} exact={exact} />;
               })}
-            </ul>
-          </li>
-        ))}
+            </Part>
+          );
+        })}
       </ol>
 
       <div className="proof-actions">
@@ -539,18 +573,21 @@ function Passport({
         </a>
       </div>
       <p className="ah-label ah-label--dim m-0">{t("proof.download.note")}</p>
+      <p className="ah-meta m-0" data-testid={TID.proof.meta}>
+        {t("proof.meta", { chain: chainId, core: shortAddress(core), hand: record.handId.toString(), block: count(record.block) })}
+      </p>
 
       <div data-testid={TID.proof.withoutSite} className="flex flex-col gap-3">
         <Disclose label={t("proof.withoutSite")}>
-          <span className="ah-label m-0 normal-case">{t("proof.withoutSite.body")}</span>
-          {commit ? null : <span className="ah-label m-0 normal-case">{t("proof.withoutSite.noCommit")}</span>}
+          <span className="ah-label m-0">{t("proof.withoutSite.body")}</span>
+          {commit ? null : <span className="ah-label m-0">{t("proof.withoutSite.noCommit")}</span>}
           <div className="grid w-full grid-cols-[minmax(0,1fr)]">
             <CopyRow value={verifyLine({ ...(commit ? { commit } : {}), ...(rpc ? { rpc } : {}), core, handId: record.handId })} />
           </div>
           <code className="ah-meta ah-meta--exact break-all" data-testid={TID.proof.verifyLine}>
             {verifyLine({ ...(commit ? { commit } : {}), ...(rpc ? { rpc } : {}), core, handId: record.handId })}
           </code>
-          <span className="ah-label m-0 normal-case">{t("proof.withoutSite.bundle")}</span>
+          <span className="ah-label m-0">{t("proof.withoutSite.bundle")}</span>
           <code className="ah-meta ah-meta--exact break-all">{bundleLine(record.chainId, record.handId, rpc)}</code>
         </Disclose>
       </div>

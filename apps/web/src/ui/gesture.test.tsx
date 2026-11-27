@@ -17,6 +17,7 @@ import { SwipeButton } from "./SwipeButton";
 const DESIGN = join(import.meta.dir, "../design");
 const components = readFileSync(join(DESIGN, "components.css"), "utf8");
 const tokens = readFileSync(join(DESIGN, "tokens.css"), "utf8");
+const talk = readFileSync(join(DESIGN, "talk.css"), "utf8");
 const KINDS = Object.keys(GESTURE_EMOJI) as GestureKind[];
 
 /** The declarations of the one top-level rule whose selector is exactly `selector`. */
@@ -97,7 +98,8 @@ describe("gesture emoji", () => {
   test("a gesture given a turn carries it; the Deal card's hand greets once", () => {
     expect(renderToStaticMarkup(<GestureEmoji kind="shake" turn={3.1} />)).toContain("--gesture-turn:3.1s");
     expect(renderToStaticMarkup(<GestureEmoji kind="shake" />)).not.toContain("--gesture-turn");
-    expect(rule(components, ".ah-deal__gesture")).toMatch(/animation-iteration-count:\s*1/);
+    // The card is the route's spine in both views: its hand is the spine's.
+    expect(rule(talk, ".ah-spine__gesture")).toMatch(/animation-iteration-count:\s*1/);
   });
 });
 

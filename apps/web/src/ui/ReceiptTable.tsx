@@ -4,7 +4,8 @@ import { zeroAddress } from "viem";
 import { clsx } from "../lib/clsx";
 import { useLang, useLens, type Lang } from "./ambient";
 import { Flip, useTwistWords, type TwistWords } from "./Flip";
-import { count, money, shortAddress } from "./format";
+import { Addr } from "./Addr";
+import { count, money } from "./format";
 import { Mark } from "./Mark";
 import { Exact } from "./ShakeBack";
 import { lineLanded, receiptAmounts, receiptLines, type ReceiptLine } from "./receipt";
@@ -78,13 +79,14 @@ export function ReceiptTable({ rows, landed, decimals, caption, className }: Rec
           // Core logs a pass that kept nothing with the zero address as its payee: nobody to name.
           const payee = lens && line.payee && line.payee !== zeroAddress ? line.payee : undefined;
           const state: SweepState | undefined = sweep?.[index];
+          const back = () => <RowBack line={line} rows={rows} total={total} decimals={decimals} lang={lang} words={twist} />;
           const front = (
             <span className="ah-receipt__line">
               {state ? <Sweep state={state} /> : null}
               <span className="ah-receipt__what">
-                {what}
-                {what && payee ? " · " : null}
-                {payee ? <span className="ah-exact">{shortAddress(payee)}</span> : null}
+                {/* Under the lens the row's words turn it over to how it is counted; the address beside them is a link of its own. */}
+                {lens ? <Flip className="ah-receipt__turn" front={what} backLabel={twist.backOfRow} back={back} /> : <span>{what}</span>}
+                {payee ? <Addr address={payee} /> : null}
                 {landed && !read ? <span className="sr-only"> ({words.receipt.notRead})</span> : null}
               </span>
               {amount ? (
@@ -123,7 +125,7 @@ export function ReceiptTable({ rows, landed, decimals, caption, className }: Rec
               className={clsx(helper && "ah-receipt__row--highlight", index === lines.length - 1 && "ah-receipt__row--pretotal")}
             >
               <td colSpan={2} className="ah-receipt__cell">
-                {lens ? <Flip front={front} backLabel={twist.backOfRow} back={() => <RowBack line={line} rows={rows} total={total} decimals={decimals} lang={lang} words={twist} />} /> : front}
+                {front}
               </td>
             </tr>
           );

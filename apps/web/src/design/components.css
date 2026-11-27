@@ -124,7 +124,6 @@
 /* Dark theme: the ink variant inverts to a paper fill via the tokens —
    amber stays the single accent, so paired CTAs keep their two voices. */
 
-
 .ah-swipe:disabled {
   opacity: 0.4;
   cursor: not-allowed;
@@ -358,11 +357,8 @@
 }
 .ah-receipt th {
   height: 40px;
-  font-family: var(--font-meta);
-  font-size: 11.5px;
+  font-size: var(--fs-body-xs);
   font-weight: var(--fw-regular);
-  letter-spacing: var(--track-mono-sm);
-  text-transform: uppercase;
   color: var(--ink-a70);
   text-align: left;
 }
@@ -433,48 +429,32 @@
   font-weight: var(--fw-heavy);
 }
 
-/* ── Two-voice type system ──────────────────────────────────────────────
-   .ah-meta = MACHINE TRUTH only (addresses, hashes, ids, dates, byte
-   counts, URLs, the OG source stamp): tracked uppercase mono, so any mono
-   on screen reliably signals "exact, verified data".
-   .ah-label = every HUMAN word (section labels, prompts, captions): warm
-   sentence-case Schibsted, so the vocabulary reads as voice, not chrome. */
+/* ── Two voices ─────────────────────────────────────────────────────────
+   .ah-meta--exact = an exact value a reader can check against the chain (an address, a hash, a
+   field of Core's with what it holds, a formula): mono, in its own letters, never in capitals,
+   so mono on screen reliably means "copy this and compare".
+   .ah-meta alone = a quiet line about such values (where they were read, what they are), and
+   .ah-label = every other human word: both in the device's reading voice, sentence case.
+   Nothing on any screen is set in tracked capitals. */
 .ah-meta {
-  font-family: var(--font-meta);
-  font-size: 10.5px;
-  line-height: 1.6;
-  letter-spacing: var(--track-mono);
-  text-transform: uppercase;
-  color: var(--ink-quiet);
-}
-.ah-meta--dim {
-  letter-spacing: var(--track-mono-sm);
-}
-.ah-meta--ink {
-  color: var(--ink);
-}
-/* An address or a hash may break anywhere; it never pushes the page sideways */
-/* Mono means exact data a reader can check, and that lives under the lens and on the pages
-   that are themselves the proof. In the calm view every line a person reads here is a person's
-   word (a kicker, a status, a counter), so it speaks in the human voice: sentence case, no
-   tracking. With the lens on, and on those pages, the label keeps its machine voice. */
-:root:not([data-lens="on"]) .ah-meta:not(.ah-meta--exact):not(:where([data-screen="proof"], [data-screen="check"], [data-screen="core"], [data-screen="dev-wallet"], [data-screen="without-us"]) *),
-:root:not([data-lens="on"]) .ah-disclose,
-:root:not([data-lens="on"]) .ah-linkrow__action {
   font-family: var(--font-display);
   font-size: var(--fs-body-xs);
   font-weight: var(--fw-medium);
   line-height: 1.4;
   letter-spacing: 0;
-  text-transform: none;
+  color: var(--ink-quiet);
 }
+.ah-meta--ink {
+  color: var(--ink);
+}
+/* An address or a hash may break anywhere; it never pushes the page sideways */
 .ah-meta--exact {
-  text-transform: none;
-  letter-spacing: 0;
+  font-family: var(--font-meta);
+  font-size: 12px;
+  font-weight: var(--fw-regular);
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
-/* Inside an uppercase mono line, exact data keeps its own letters: 0x stays 0x, and an
-   address keeps the capitals that are its checksum. */
 .ah-label {
   font-family: var(--font-display);
   font-size: 13.5px;
@@ -835,10 +815,7 @@
   padding: 14px 18px;
 }
 .ah-alert__label {
-  font-family: var(--font-meta);
-  font-size: var(--fs-mono-sm);
-  letter-spacing: var(--track-mono);
-  text-transform: uppercase;
+  font-size: var(--fs-body-xs);
   color: var(--paper-a75);
 }
 .ah-alert__text {
@@ -877,10 +854,8 @@
 }
 .ah-linkrow__action {
   flex-shrink: 0;
-  font-size: 10px;
-  letter-spacing: 0.07em;
+  font-size: var(--fs-body-xs);
   font-weight: var(--fw-medium);
-  text-transform: uppercase;
   color: var(--ink);
 }
 .ah-linkrow:disabled {
@@ -1162,7 +1137,7 @@ dialog.ah-sheet::backdrop {
 /* ── Disclosure toggle (fine-tune / add to the pot) ─────────────────── */
 .ah-disclose {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
   min-height: 44px;
   padding: 0 8px;
@@ -1171,23 +1146,27 @@ dialog.ah-sheet::backdrop {
   border-radius: var(--r-chip);
   background: none;
   cursor: pointer;
-  font-family: var(--font-meta);
-  font-size: 10.5px;
-  letter-spacing: var(--track-mono);
-  text-transform: uppercase;
+  font-family: var(--font-display);
+  font-size: var(--fs-body-xs);
+  font-weight: var(--fw-medium);
+  line-height: 1.4;
   color: var(--ink-quiet);
   transition: color var(--dur-hover) ease;
   flex-wrap: wrap;
+  align-content: center;
   row-gap: 2px;
   text-align: left;
 }
 .ah-disclose__toggle {
-  text-decoration: underline dashed var(--ink-a30);
+  text-decoration: underline dotted var(--ink-a45);
   text-underline-offset: 4px;
-  white-space: nowrap;
 }
 .ah-disclose__summary {
   white-space: nowrap;
+}
+.ah-disclose__caret,
+.ah-mark__caret {
+  font-size: 9px;
 }
 
 /* ── Quiet flat hovers (pointer devices only) ───────────────────────── */
@@ -1222,11 +1201,8 @@ dialog.ah-sheet::backdrop {
   gap: 12px;
 }
 .ah-soon__chip {
-  font-family: var(--font-meta);
-  font-size: 10px;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  border: var(--bw-emph) dashed var(--ink-a25);
+  font-size: 12px;
+  border: var(--bw-hair) solid var(--ink-a25);
   border-radius: var(--r-chip-sm);
   padding: 3px 7px;
   color: var(--ink-quiet);
@@ -1260,7 +1236,7 @@ dialog.ah-sheet::backdrop {
   white-space: nowrap;
 }
 
-/* ── A figure that opens to its source: a dashed underline says "tap me" ── */
+/* ── A figure that opens to its source: dots under it say "press me" ── */
 .ah-figure {
   position: relative;
   border: 0;
@@ -1269,7 +1245,7 @@ dialog.ah-sheet::backdrop {
   font: inherit;
   color: inherit;
   cursor: pointer;
-  text-decoration: underline dashed var(--ink-a40);
+  text-decoration: underline dotted var(--ink-a45);
   text-underline-offset: 4px;
 }
 .ah-figure.ah-marker {
@@ -1287,81 +1263,101 @@ dialog.ah-sheet::backdrop {
   inset: -12px -4px;
 }
 
-/* ── Evidence: what a disclosure, a mark or a figure opens. Mono lines under a dashed rule. ── */
+/* ── Evidence: what a figure, a mark or a disclosure opens. The one drawing of a source on every
+   screen: a block on tone, a line in words that says where the values come from, the values in
+   mono. No rule down its side, no frame, no tag. ── */
 .ah-evidence {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
-  margin: 2px 0 6px;
-  border-left: var(--bw-emph) dashed var(--ink-a30);
-  padding: 4px 0 4px 12px;
+  gap: 3px;
+  margin: 8px 0 6px;
+  border-radius: var(--r-control-lg);
+  background: var(--sunken);
+  padding: 12px 14px;
+  font-weight: var(--fw-regular);
   text-align: left;
 }
 .ah-evidence--wide {
   align-self: stretch;
   width: 100%;
 }
+.ah-evidence__from {
+  margin-bottom: 3px;
+  font-family: var(--font-display);
+  font-size: var(--fs-body-xs);
+  font-weight: var(--fw-medium);
+  line-height: 1.4;
+  color: var(--ink-quiet);
+}
+.ah-evidence .ah-meta--exact {
+  color: var(--ink);
+}
+/* A source opened inside a source stands on the same tone: tone is never laid on tone. */
+.ah-evidence .ah-evidence {
+  margin: 0;
+  border-radius: 0;
+  background: none;
+  padding: 0;
+}
 
-/* ── Marks: three tags that never look alike ───────────────────────────
-   checked here = ink outline · on chain = ink fill, paper text · waiting = dashed outline */
+/* ── An address that leads to the chain's explorer (ui/Addr.tsx). Dashes under it, as under every
+   link that leaves the page; dots are for what opens in place. ── */
+.ah-addr {
+  color: inherit;
+  text-decoration: underline dashed var(--ink-a30);
+  text-underline-offset: 4px;
+}
+.ah-meta.ah-addr {
+  color: var(--ink-quiet);
+}
+@media (hover: hover) {
+  .ah-addr:hover {
+    color: var(--ink);
+  }
+}
+
+/* ── Marks: how a claim is known, in quiet words beside it ── */
 .ah-markbox {
   display: inline-flex;
   flex-direction: column;
   align-items: flex-start;
-  vertical-align: middle;
+  vertical-align: baseline;
   max-width: 100%;
 }
 .ah-mark {
   position: relative;
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 5px;
-  height: 24px;
-  border: var(--bw-emph) solid var(--ink);
-  border-radius: var(--r-chip-sm);
-  padding: 0 7px;
+  border: 0;
+  padding: 0;
   background: none;
-  font-family: var(--font-meta);
-  font-size: var(--fs-mono-xs);
+  font-family: var(--font-display);
+  font-size: var(--fs-body-xs);
   font-weight: var(--fw-medium);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  line-height: 1.4;
   white-space: nowrap;
-  color: var(--ink);
-}
-.ah-mark--chain {
-  background: var(--ink);
-  color: var(--paper);
-}
-.ah-mark--waiting {
-  border-style: dashed;
-  border-color: var(--ink-a45);
+  color: var(--ink-quiet);
 }
 .ah-mark--button {
   cursor: pointer;
 }
-.ah-mark__glyph {
-  font-family: var(--emoji);
-  font-size: 11px;
-  letter-spacing: 0;
-}
-.ah-mark__caret {
-  font-size: 8px;
-  letter-spacing: 0;
+.ah-mark--button .ah-mark__words {
+  text-decoration: underline dotted var(--ink-a45);
+  text-underline-offset: 4px;
 }
 
 /* ── Tag: a small mono label for a fact about the thing beside it ── */
 .ah-tag {
   display: inline-block;
-  border: var(--bw-hair) dashed var(--ink-a40);
+  border: var(--bw-hair) solid var(--ink-a40);
   border-radius: var(--r-chip-sm);
-  padding: 1px 5px;
-  font-family: var(--font-meta);
-  font-size: var(--fs-mono-2xs);
-  line-height: 14px;
-  letter-spacing: var(--track-mono-sm);
-  text-transform: uppercase;
+  padding: 1px 6px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: var(--fw-medium);
+  line-height: 16px;
   color: var(--ink-quiet);
 }
 .ah-tag--ink {
@@ -1422,11 +1418,8 @@ dialog.ah-sheet::backdrop {
 }
 .ah-tx__label {
   padding-right: 8px;
-  font-family: var(--font-meta);
-  font-size: var(--fs-mono-2xs);
-  line-height: 1.45;
-  letter-spacing: var(--track-mono-sm);
-  text-transform: uppercase;
+  font-size: 12px;
+  line-height: 1.4;
   color: var(--ink-quiet);
   overflow-wrap: break-word;
 }
@@ -1434,13 +1427,10 @@ dialog.ah-sheet::backdrop {
 .ah-tx__local {
   grid-column: 3 / 5;
   margin-top: 8px;
-  border-top: var(--bw-emph) dashed var(--ink-a40);
+  border-top: var(--bw-hair) solid var(--ink-a20);
   padding-top: 5px;
-  font-family: var(--font-meta);
-  font-size: var(--fs-mono-2xs);
-  line-height: 1.45;
-  letter-spacing: var(--track-mono-sm);
-  text-transform: uppercase;
+  font-size: 12px;
+  line-height: 1.4;
   color: var(--ink-quiet);
 }
 .ah-tx__step[data-state="done"] .ah-tx__label,
@@ -1460,20 +1450,7 @@ dialog.ah-sheet::backdrop {
   background: var(--card);
   background-clip: padding-box;
 }
-.ah-deal__head {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-}
-.ah-deal__gesture {
-  flex-shrink: 0;
-  margin-top: 1px;
-  font-family: var(--emoji);
-  font-size: 40px;
-  line-height: 1;
-  /* the hand greets whoever opens the card, once, and leaves the moving to the action below */
-  animation-iteration-count: 1;
-}
+
 /* The line over the asker's words, with the card's hand standing in it */
 .ah-deal__lead {
   display: flex;
@@ -1488,10 +1465,7 @@ dialog.ah-sheet::backdrop {
   line-height: 1.3;
   color: var(--ink-quiet);
 }
-.ah-deal__lead .ah-deal__gesture {
-  margin-top: 0;
-  font-size: 28px;
-}
+
 /* The asker's words are a quotation: the opening mark hangs in the margin, so the lines of
    the words keep one straight edge. The marks are the card's, not the asker's. */
 .ah-deal__title--quote {
@@ -1583,9 +1557,7 @@ dialog.ah-sheet::backdrop {
     border-radius: var(--r-card-lg);
     padding: 26px;
   }
-  .ah-deal__gesture {
-    font-size: 46px;
-  }
+
   .ah-deal__title {
     font-size: var(--fs-title-m);
   }
@@ -1964,6 +1936,7 @@ dialog.ah-sheet::backdrop {
       keeps the capitals that are its checksum, Core's names keep theirs. Last in the file, so
       it holds on any element. ── */
 .ah-exact {
+  font-family: var(--font-meta);
   text-transform: none;
   letter-spacing: 0;
 }

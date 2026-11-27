@@ -8,7 +8,7 @@ import { config } from "../../config";
 import { t } from "../../i18n";
 import { navigate } from "../../router";
 import { TID } from "../../testids";
-import { Mark, Proof, QuietButton, ReceiptTable } from "../../ui";
+import { Mark, Proof, QuietButton, ReceiptTable, Row, Rows } from "../../ui";
 import { proofPathOf } from "./held";
 import { OnExplorer } from "../../shell/OnExplorer";
 
@@ -73,15 +73,14 @@ export function Closed({ core, handId, raiser, closedAt, state, decimals, sent }
           </>
         ) : null}
         {receipt.status === "failed" ? <p className="ah-label m-0">{t("hand.receipt.failed")}</p> : null}
-        <Proof>
-          <a
-            href={proofPathOf(config.chain.id, core, handId, config.cores.canonical)}
-            className="ah-label inline-flex min-h-[44px] items-center self-start font-bold"
-            data-testid={TID.hand.proofLink}
-          >
-            {t("hand.proofLink")}
-          </a>
-        </Proof>
+        {/* With a link in the tab the passport's row stands with what the link proves, under the page. */}
+        {sent ? null : (
+          <Proof>
+            <Rows label={t("hand.proofs")}>
+              <Row label={t("hand.proofLink")} href={proofPathOf(config.chain.id, core, handId, config.cores.canonical)} testId={TID.hand.proofLink} />
+            </Rows>
+          </Proof>
+        )}
       </div>
       {/* The look for newer Hands is a tool for whoever checks: what it finds are numbers of Hands
           that open with no words and nothing to do. The calm view keeps the one useful line. */}

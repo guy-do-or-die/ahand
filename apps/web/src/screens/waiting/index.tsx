@@ -189,7 +189,7 @@ function WithoutUs({ call }: { call: ReturnType<typeof withdrawCall> }) {
     <Proof>
       <div data-testid={TID.kit.withoutUs}>
         <Disclose label={t("waiting.withoutUs")}>
-          <span className="ah-label m-0 normal-case">{t("waiting.withoutUs.body")}</span>
+          <span className="ah-label m-0">{t("waiting.withoutUs.body")}</span>
           {/* The whole line is copied; on screen it is shortened so it never pushes the page sideways (the calldata stands in full below). */}
           <div className="grid w-full grid-cols-[minmax(0,1fr)]">
             <CopyRow value={castLine(call, RPC ? { rpc: RPC } : {})} display={`cast send ${shortAddress(call.to)} ${call.data.slice(0, 10)}…`} />
@@ -330,6 +330,12 @@ function Row({ token, amount, payee, atBlock, alone = false, children }: { token
         />
       </div>
       {children}
+      {/* One sum is said in the title, so its row has no head: the lens then sets the mark under the action. */}
+      {alone ? (
+        <Proof>
+          <Mark kind="waiting" source={<span className="ah-meta ah-meta--exact">{t("waiting.lens.view", { token: token.address, payee, amount: amount.toString(), block: atBlock !== undefined ? count(atBlock) : "—" })}</span>} />
+        </Proof>
+      ) : null}
     </li>
   );
 }
@@ -573,10 +579,12 @@ export default function WaitingScreen() {
             <ConnectButton />
           </div>
         ) : null}
-        {/* Looking at any address is a tool for whoever checks. */}
-        <Proof>
-          <Look />
-        </Proof>
+        {/* Looking at any address is a tool for whoever checks. With nothing to show yet it stands here. */}
+        {!payee ? (
+          <Proof>
+            <Look />
+          </Proof>
+        ) : null}
         {fromLink && connected && !isAddressEqual(fromLink, connected) ? (
           <a href="/waiting" className="ah-label self-start underline decoration-dashed underline-offset-4">
             {t("waiting.look.mine")}
@@ -586,17 +594,7 @@ export default function WaitingScreen() {
 
       {!payee ? null : (
         <>
-          <Proof>
-            <div className="flex flex-col gap-1">
-              <span className="ah-meta">{t("waiting.for")}</span>
-              <Identity address={payee} full />
-            </div>
-          </Proof>
-
           <section className="flex flex-col gap-3">
-            <Proof>
-              <Heading>{t("waiting.heading")}</Heading>
-            </Proof>
             {waiting.data === undefined ? (
               <p className="ah-label m-0">{waiting.error || offline ? t("common.time.offline") : t("waiting.reading")}</p>
             ) : (
@@ -611,7 +609,7 @@ export default function WaitingScreen() {
                       payee={payee}
                       atBlock={waiting.atBlock}
                       // One sum is said in the title: its row is then the action alone.
-                      alone={rows.length === 1 && !lens}
+                      alone={rows.length === 1}
                       offer={offer}
                       connected={connected}
                       onDone={(next) => setDone((before) => [...before, next])}
@@ -620,7 +618,6 @@ export default function WaitingScreen() {
                 </ul>
               </>
             )}
-            {lens ? <p className="ah-meta m-0">{t("waiting.lens.perToken")}</p> : null}
           </section>
 
           {/* For the person whose money waits and who cannot pay for taking it: someone else can deliver it. A visitor is already that someone. */}
@@ -662,8 +659,20 @@ export default function WaitingScreen() {
             </section>
           ) : null}
 
-          {/* What this device's own Hands left for the address is evidence, and a read of its own: the lens's. */}
-          {lens ? <Known payee={payee} done={done} /> : null}
+          {/* What the lens adds stands under the page, which it leaves as it is: whose address this
+              is, how the sums are counted, a look at any other address, and what this device's own
+              Hands left for this one (evidence, and a read of its own). */}
+          {lens ? (
+            <>
+              <div className="flex flex-col gap-1">
+                <span className="ah-meta">{t("waiting.for")}</span>
+                <Identity address={payee} full />
+                <p className="ah-meta m-0">{t("waiting.lens.perToken")}</p>
+              </div>
+              <Look />
+              <Known payee={payee} done={done} />
+            </>
+          ) : null}
         </>
       )}
     </section>

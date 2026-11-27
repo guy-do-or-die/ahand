@@ -1,8 +1,12 @@
 import { useId, useState } from "react";
 
 import { TID } from "../testids";
+import { useLens } from "./ambient";
+import { Flip, useTwistWords } from "./Flip";
+import { Addr } from "./Addr";
 import { GestureEmoji } from "./Gesture";
 import type { RailHand } from "./rail";
+import { RouteBack, type RailRoute } from "./RouteProofs";
 import { useWords } from "./words";
 
 /** How many passes the opened line lists, counted back from the viewer; a longer route says how many came before. */
@@ -22,7 +26,10 @@ const NEAREST = 40;
  * counts the earlier ones.
  *
  * A pass that named the asker's own address is said without opening anything (the SDK's
- * `raiserHops`; the rail's flag under the lens).
+ * `raiserHops`).
+ *
+ * The lens adds the address a pass named beside its "someone" (a link to the chain's explorer),
+ * and, given the signed route, a word that turns the row over to the pass's own Shake (ui/Flip.tsx).
  */
 export function SpinePassers({
   hands,
@@ -30,7 +37,10 @@ export function SpinePassers({
   shares,
   onPerson,
   fixed = false,
+  route,
 }: {
+  /** The signed route these passes are part of, pass i being its Shake i: under the lens each address turns to it. */
+  route?: RailRoute | undefined;
   /** In a picture of a card (DealCard.tsx `DealPicture`) the line says how many and does not open. */
   fixed?: boolean;
   hands: readonly RailHand[];
@@ -41,6 +51,8 @@ export function SpinePassers({
   onPerson?: ((hand: RailHand) => void) | undefined;
 }) {
   const words = useWords();
+  const twist = useTwistWords();
+  const lens = useLens();
   const [open, setOpen] = useState(false);
   const id = useId();
   const flagged = hands.some((hand) => hand.flag === "asker");
@@ -90,6 +102,8 @@ export function SpinePassers({
                     <span className="ah-spine__who">{who}</span>
                   )}
                   {share ? <span className="ah-spine__share">{words.spine.kept(share, 1)}</span> : null}
+                  {lens && hand.address ? <Addr address={hand.address} /> : null}
+                  {lens && route ? <Flip className="ah-spine__turn" front={twist.record} backLabel={twist.backOfPass} back={() => <RouteBack route={route} hand={hand} place={index + 1} />} /> : null}
                 </li>
               );
             })}

@@ -4,7 +4,8 @@ import type { Address } from "viem";
 import { clsx } from "../lib/clsx";
 import type { RailHand } from "./rail";
 import { Flip, useTwistWords } from "./Flip";
-import { count, money, percent, shortAddress } from "./format";
+import { Addr } from "./Addr";
+import { count, money, percent } from "./format";
 import { GestureEmoji } from "./Gesture";
 import { GiveBack } from "./GiveBack";
 import { coreAnswer, Exact, Fact, ProofBody, ShakeBack, useProof } from "./ShakeBack";
@@ -61,11 +62,12 @@ function placesOf(hands: readonly RailHand[]): (number | undefined)[] {
  * `.ah-spine`), one row for each hand, the asker on top. It is the one way a route is drawn: there
  * is no second, sideways drawing of it.
  *
- * Given the signed route, under the lens each row turns over (ui/Flip.tsx, a row turns as one
- * card): the asker's back holds the Hand's terms, a pass's back its Shake, the helper's back its
- * Give, each checked when it turns. The turning and the addresses are proof: in the calm view the
- * hands are named in words ("the asker", "someone", or a proved name) and do not turn; one whose
- * address is known opens its person instead.
+ * Under the lens each hand is named by its address, a link to the chain's explorer (ui/Addr.tsx),
+ * and, given the signed route, a word beside it turns the row over (ui/Flip.tsx): the asker's back
+ * holds the Hand's terms, a pass's back its Shake, the helper's back its Give, each checked when
+ * it turns. The turning and the addresses are proof: in the calm view the hands are named in words
+ * ("the asker", "someone", or a proved name) and do not turn; one whose address is known opens its
+ * person instead.
  *
  * A holder that a later, re-signed route left out stands crossed out at its place, with the share
  * it had kept: it never turns and is not counted.
@@ -85,7 +87,7 @@ export function RouteProofs({ hands, route, you = false, onPerson, className }: 
         const named = hand.name ? (
           <span className="ah-route__name">{hand.name}</span>
         ) : hand.address && lens ? (
-          <span className="ah-route__name ah-exact">{shortAddress(hand.address)}</span>
+          <Addr address={hand.address} className="ah-route__name" />
         ) : (
           <span className="ah-route__name">{hand.role === "asker" ? words.rail.asker : words.rail.someone}</span>
         );
@@ -107,7 +109,6 @@ export function RouteProofs({ hands, route, you = false, onPerson, className }: 
           </span>
         );
         const place = places[index];
-        const flag = hand.flag === "asker" ? <p className="ah-back__flag">{words.rail.askerOwnWhy}</p> : null;
         return (
           <li key={index} className="ah-spine__row" data-role={hand.role} data-dropped={hand.dropped ? "true" : undefined} data-flag={hand.flag}>
             <span className="ah-spine__node">
@@ -115,18 +116,13 @@ export function RouteProofs({ hands, route, you = false, onPerson, className }: 
             </span>
             <div className="ah-spine__body">
               {flips && place !== undefined ? (
-                <Flip
-                  front={face}
-                  backLabel={hand.role === "asker" ? twist.backOfAsker : hand.role === "helper" ? twist.backOfGive : twist.backOfPass}
-                  back={() => (
-                    <>
-                      {flag}
-                      {hand.role === "asker" ? <TermsBack route={route} /> : hand.role === "helper" ? <GiveBack route={route} /> : <ShakeBack route={route} position={place - 1} />}
-                    </>
-                  )}
-                />
-              ) : onPerson && hand.address && !hand.dropped ? (
+                <div className="ah-spine__who-line">
+                  {face}
+                  <Flip className="ah-spine__turn" front={twist.record} backLabel={hand.role === "asker" ? twist.backOfAsker : hand.role === "helper" ? twist.backOfGive : twist.backOfPass} back={() => <RouteBack route={route} hand={hand} place={place} />} />
+                </div>
+              ) : onPerson && hand.address && !hand.dropped && !lens ? (
                 // In the calm view a hand does not turn; one whose address is known opens its person.
+                // Under the lens the address is itself a link, which cannot stand in a button.
                 <button type="button" className="ah-person-link ah-route__person" data-testid={TID.kit.railPerson} onClick={() => onPerson(hand)}>
                   {face}
                 </button>
@@ -148,6 +144,20 @@ export function RouteProofs({ hands, route, you = false, onPerson, className }: 
         </li>
       ) : null}
     </ol>
+  );
+}
+
+/**
+ * What a hand on the signed route turns over to: the asker's the Hand's terms, a pass's its Shake,
+ * the helper's its Give. `place` is the hand's place on the signed route (the asker 0, Shake i at i + 1).
+ */
+export function RouteBack({ route, hand, place }: { route: RailRoute; hand: RailHand; place: number }) {
+  const words = useWords();
+  return (
+    <>
+      {hand.flag === "asker" ? <p className="ah-back__flag">{words.rail.askerOwnWhy}</p> : null}
+      {hand.role === "asker" ? <TermsBack route={route} /> : hand.role === "helper" ? <GiveBack route={route} /> : <ShakeBack route={route} position={place - 1} />}
+    </>
   );
 }
 

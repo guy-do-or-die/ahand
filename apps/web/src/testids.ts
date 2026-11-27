@@ -251,6 +251,7 @@ export const TID = {
     sendBack: "hand-send-back",
     wentBack: "hand-went-back",
     statements: "hand-statements",
+    evidence: "hand-evidence", // under the lens: the row that opens what the link proved here
     copy: "hand-copy",
     error: "hand-error",
     networkTime: "hand-network-time",
@@ -333,6 +334,9 @@ export const TID = {
 
   /** The passport `/<chain>/<hand>/proof`. */
   proof: {
+    part: "proof-part", // a part of the passport: the row that opens its lines
+    how: "proof-how", // under a line: the row that opens its source
+    meta: "proof-meta", // the chain, Core, the hand and the block it was read at
     check: "proof-check", // data-index: 1..11
     again: "proof-again",
     download: "proof-download",
@@ -488,6 +492,7 @@ export const TID = {
     spineKept: "kit-spine-kept", // what those passes kept
     spineWhole: "kit-spine-whole", // the whole reward, at the asker (left out where the viewer's own beat shows that amount)
     spineFar: "kit-spine-far", // after the date: how far off it is by the chain's clock
+    dealClock: "kit-deal-clock", // under the lens: the block the card was read at and its time
     spinePass: "kit-spine-pass", // one pass, once the line is open; data-index: its place among the passes
     spinePerson: "kit-spine-person", // a pass's name where its address is known: it opens that person
     dealAmountFlag: "kit-deal-amount-flag",

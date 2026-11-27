@@ -4,12 +4,16 @@ import type { Address } from "viem";
 import { clsx } from "../lib/clsx";
 import { TID } from "../testids";
 import { Ambient, useLang, useLens, type Lang } from "./ambient";
+import { Flip, useTwistWords } from "./Flip";
 import { atLeast, count, day, inBothZones, minute, money, moneyExact, percent, span, unitsText } from "./format";
 import { GestureEmoji } from "./Gesture";
 import { Identity } from "./Identity";
 import { amountsIn, readAskerWords, type MentionedAmount, type WordsReading } from "./judge";
-import { Mark } from "./Mark";
+import { Addr } from "./Addr";
+import { useOpenOne } from "./open-one";
 import type { RailHand } from "./rail";
+import { RouteBack, routeFits, type RailRoute } from "./RouteProofs";
+import { Source } from "./Source";
 import { SpinePassers } from "./Spine";
 import { useWords } from "./words";
 
@@ -99,18 +103,23 @@ export interface DealCardProps {
    */
   offlineSaid?: boolean;
   /**
-   * The route this Hand came by. In the calm view the card is always the route's spine, a row for
-   * each of who asked (the words, the whole reward and the date), who passed it on (one line,
-   * however many), who answered, and last the viewer's place on an open Hand (the amount that
-   * reaches them, under its condition) or what the Hand came to. Without `spine` the card knows no
-   * route and draws the asker and the last row only. Under the lens the card is drawn in full and
-   * the screen draws the route hand by hand, whose rows turn over (ui/RouteProofs.tsx).
+   * The route this Hand came by. The card is always the route's spine, a row for each of who asked
+   * (the words, the whole reward and the date), who passed it on (one line, however many), who
+   * answered, and last the viewer's place on an open Hand (the amount that reaches them, under its
+   * condition) or what the Hand came to. Without `spine` the card knows no route and draws the
+   * asker and the last row only.
+   *
+   * The lens adds to these rows and changes none: an address beside each hand (a link to the
+   * chain's explorer, ui/Addr.tsx), and, given the signed `route`, a word beside it that turns the
+   * row over to that hand's own signed record (ui/Flip.tsx).
    */
   spine?: {
     hands: readonly RailHand[];
     /** What each pass kept, in the token's smallest units and in the passes' order (Core's own sum for each, rounded down). */
     shares?: readonly bigint[];
     onPerson?: (hand: RailHand) => void;
+    /** The signed route behind the hands: under the lens each hand turns over to its part of it. */
+    route?: RailRoute;
     testId?: string;
   };
   /** "h1" where the card is the page's own heading (the Hand view). */
@@ -124,13 +133,14 @@ export interface DealCardProps {
  * The Deal card: the top of every screen that shows a Hand. In thirty seconds it
  * says who asks for what, the reward and until when, what you get if you help and are
  * thanked, what you keep if you pass it on, and that the reward goes back if nobody is
- * thanked. Each figure opens to its source: the reward and the dates to Core's own fields, the
- * floor to its sum.
+ * thanked. Under the lens the card is the same card: each figure then opens to its source when
+ * it is pressed (the reward and the dates to Core's own fields, the floor to its sum), the asker's
+ * address stands beside the line that says someone asked, and one line says the network's time.
  *
  * The title and details are the asker's own words, which Core does not check. They stand
  * as a quotation under "Someone raised a hand:", so the form itself says whose words they are;
- * the line that says nobody checked them is drawn under the lens, and in the calm view whenever
- * the words give a reason for care (hidden characters, or an amount that is not the reward).
+ * the line that says nobody checked them is drawn whenever the words give a reason for care
+ * (hidden characters, or an amount that is not the reward).
  * They are drawn isolated from the card's own text, with hidden characters shown as tokens
  * and look-alikes marked, clamped behind "Read all" so the terms Core backs stay on the first
  * screen, and any amount they mention that differs from the reward is said beside them.
@@ -181,14 +191,11 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
   // The words the asker reads on their own screens (viewer "asker"); undefined for anyone else.
   const own = viewer === "asker" ? words.asker : undefined;
   const titleId = useId();
-  const rewardId = useId();
-  const expiryId = useId();
-  const closedId = useId();
-  const floorId = useId();
-  const [rewardOpen, setRewardOpen] = useState(false);
-  const [expiryOpen, setExpiryOpen] = useState(false);
-  const [closedOpen, setClosedOpen] = useState(false);
-  const [floorOpen, setFloorOpen] = useState(false);
+  const twist = useTwistWords();
+  const rewardSource = useOpenOne();
+  const expirySource = useOpenOne();
+  const closedSource = useOpenOne();
+  const floorSource = useOpenOne();
   // A picture's title is the asker's line in an illustration, not a heading of the page around it.
   const Heading = (picture ? "p" : heading) as typeof heading;
   const attached = description.status === "attached" ? description : undefined;
@@ -200,43 +207,55 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
   const found = asker ? [...new Set([...asker.title.found, ...(asker.content?.found ?? [])])] : [];
   // Amounts the words mention that are not the reward Core holds.
   const otherAmounts = useMemo(() => (attached ? amountsBesides(attached.title, attached.content, reward, decimals) : []), [attached?.title, attached?.content, reward, decimals]);
-  // The words give a reason for care: then "not checked" is said in the calm view too.
+  // The words give a reason for care: then the card says they are the asker's and not checked.
   const wary = found.length > 0 || otherAmounts.length > 0;
 
   const funded = reward > 0n;
   // "29 Jan" stays on one line: a date cut from its month reads as two facts.
-  const until = day(expiry, lang, timeZone).replace(" ", "\u00a0");
+  const until = day(expiry, lang, timeZone).replace(" ", " ");
   const closedOn = closedAt ? day(closedAt, lang, timeZone) : until;
   // Core rounds every pass's share down and leaves the dust to the helper: the least is the ceiling.
   const floor = claimBps !== undefined ? atLeast(reward, claimBps) : undefined;
   // Only a Hand with a number was read from the chain; a preview has no source to open. In the
-  // calm view (lens off) no figure opens: the amounts and dates are plain words there.
-  const onChain = handId !== undefined;
-  const figures = onChain && lens;
-  const showReward = figures && (lens || rewardOpen);
-  const showExpiry = figures && (lens || expiryOpen);
-  // A closed Hand whose closing second did not come along says the day and opens nothing.
-  const closedSource = figures && closedAt ? closedAt : undefined;
-  const showClosed = closedSource !== undefined && (lens || closedOpen);
-  const showFloor = lens || floorOpen;
+  // calm view no figure opens: the amounts and dates are plain words there.
+  const figures = handId !== undefined && lens;
 
   const when = picture ? undefined : state === "open" ? around(words.openUntil) : state === undefined ? around(words.until) : state === "expired" ? around(words.wasOpenUntil) : undefined;
   const closedSentence = state === "thanked" ? around(words.thanked) : state === "refunded" ? around(funded ? words.refunded : words.closed) : undefined;
-  const blockLine = block ? `${words.block} ${count(block.number)}` : undefined;
   const amount = money(reward, decimals, lang);
   // The least a helper gets: every digit below a cent (floorAmount), said as the floor the asker set on their own screens.
   const floorMoney = floor === undefined ? "" : floorAmount(floor, decimals, lang);
   const floorText = floor === undefined ? "" : own ? own.floor(floorMoney, percent(claimBps ?? 0, lang)) : words.atLeast(floorMoney);
   const ifHelp = own ? own.ifHelp : words.ifHelp;
-  // The calm view of whoever holds or sees the link: the message says the amount and the screen's
-  // own lines say what passing on means, so the card keeps only what neither says.
-  const brief = !lens && !own;
+  // Whoever holds or sees the link: the message says the amount and the screen's own lines say
+  // what passing on means, so the card keeps only what neither says.
+  const brief = !own;
   // Passes before this place kept a share: the amber amount is then what reaches whoever helps
-  // from here, and the whole reward stands beside it. Under the lens the amber amount is Core's
-  // own figure and the row below works the least out.
+  // from here, and the whole reward stands at the asker.
   const reaches = brief && funded && floor !== undefined && floor < reward;
-  // The hand waves once when the card arrives and then rests; a closed Hand's hand never moves.
-  const gesture = <GestureEmoji kind="raise" still={state !== undefined && state !== "open"} className="ah-deal__gesture" />;
+
+  // What each figure rests on, opened under the figure that was pressed.
+  const rewardBlock =
+    figures && rewardSource.open ? (
+      <Source id={rewardSource.id} from="chain" block={block?.number} name="reward">
+        <span className="ah-meta ah-meta--exact">
+          hands({handId.toString()}).reward = {reward.toString()}
+        </span>
+        <span className="ah-meta ah-meta--exact">
+          {reward.toString()} / 10^{decimals} = {unitsText(reward, decimals)}
+        </span>
+      </Source>
+    ) : null;
+  const floorBlock =
+    lens && floor !== undefined && floorSource.open ? (
+      <Source id={floorSource.id} from="here" name="floor">
+        <span className="ah-meta">{own ? own.floorWhy : words.floorWhy}</span>
+        <span className="ah-meta ah-meta--exact">⌈reward × claimBps / 10 000⌉</span>
+        <span className="ah-meta ah-meta--exact">
+          ⌈{unitsText(reward, decimals)} × {claimBps} / 10 000⌉ = {unitsText(floor, decimals)}
+        </span>
+      </Source>
+    ) : null;
 
   const flags = (
     <>
@@ -249,95 +268,141 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
       {otherAmounts.length > 0 ? <AmountFlag differing={otherAmounts} reward={reward} decimals={decimals} /> : null}
     </>
   );
-  const nobody = (
-    <div className="ah-deal__row">
-      <dt>{own ? own.ifNobody(until) : words.ifNobody(until)}</dt>
-      <dd>{funded ? (own ? own.goesBack : words.goesBack) : words.closes}</dd>
-    </div>
-  );
-  // The line over the words already says someone asked: in the calm view the row stands only
-  // for a proved name, or to say the address comes once an account is connected.
+  // The line over the words already says someone asked, and under the lens the address stands
+  // beside it: the row stands only for a proved name, or to say the address comes once an account
+  // is connected.
   const foot =
-    raiser && !lens && !(raiserName && !own) ? null : (
+    raiser && !(raiserName && !own) ? null : (
       <div className="ah-deal__foot" data-raiser={raiser ? "known" : "later"}>
         <span className="ah-label">{own ? own.askedBy : words.askedBy}</span>
         {raiser ? <Identity address={raiser} name={raiserName} /> : <span className="ah-label">{raiserByLogIn ? words.askedByLaterLogIn : words.askedByLater}</span>}
       </div>
     );
 
-  // The calm view, on every screen that shows a Hand: the route's spine, a beat for each of who
-  // asked, who passed it on, who answered, and last either the viewer's own place on an open Hand
-  // or what the Hand came to. Under the lens the card is drawn in full below and the screen draws
-  // the route hand by hand, whose rows turn over.
-  if (!lens) {
-    const hands = spine?.hands ?? [];
-    const passers = hands.filter((hand) => hand.role === "passer" && !hand.dropped);
-    const helper = hands.find((hand) => hand.role === "helper" && !hand.dropped);
-    const kept = reaches ? floorAmount(reward - floor!, decimals, lang) : undefined;
-    const shares = spine?.shares?.map((share) => (share > 0n ? floorAmount(share, decimals, lang) : undefined));
-    // The viewer has a place on the route when they hold a link that can still be passed or answered.
-    // Whoever has answered stands at the helper's beat instead: the card says there what would reach them.
-    const answered = viewer === "helper";
-    const you = !own && !answered && claimBps !== undefined && (state === "open" || state === undefined);
-    const over = state === "expired" || closedSentence !== undefined;
-    // Each fact stands once. The whole reward is said at the asker unless the viewer's own beat
-    // shows that very amount (nothing was kept on the way); the date stands at the asker, with how
-    // far off it is by the chain's clock, and the row about nobody being thanked points back at it.
-    const whole = !(you || answered) || reaches;
-    const ahead = block && state === "open" && expiry > block.timestamp ? span(block.timestamp, expiry, lang, timeZone) : undefined;
-    const far = block && state === "open" && expiry > block.timestamp ? (ahead ? words.inTime(ahead) : words.soon) : undefined;
-    return (
-      <article className={clsx("ah-deal ah-deal--spine", className)} aria-labelledby={titleId} data-state={state ?? "unknown"} data-funded={funded} data-viewer={viewer}>
-        <ol className="ah-spine" data-testid={spine?.testId ?? TID.kit.spine} data-value={hands.length}>
-          <li className="ah-spine__row" data-role="asker">
-            <span className="ah-spine__node">
-              <GestureEmoji kind="raise" still={state !== undefined && state !== "open"} className="ah-spine__gesture" />
-            </span>
-            <div className="ah-spine__body">
-              {description.status === "attached" && asker ? (
-                <AskerWords
-                  plain
-                  title={description.title}
-                  content={description.content}
-                  reading={asker}
-                  titleId={titleId}
-                  heading={Heading}
-                  gesture={null}
-                  intro={own ? own.intro : words.intro}
-                  label={wary ? (own ? own.wordsLabel : words.wordsLabel) : undefined}
-                  onRaiser={onRaiser}
-                  whole={picture}
-                />
-              ) : (
+  const hands = spine?.hands ?? [];
+  const passers = hands.filter((hand) => hand.role === "passer" && !hand.dropped);
+  const helper = hands.find((hand) => hand.role === "helper" && !hand.dropped);
+  // The signed route stands behind exactly these hands: under the lens each address turns over to its record.
+  const route = lens && routeFits(hands, spine?.route) ? spine?.route : undefined;
+  const kept = reaches ? floorAmount(reward - floor!, decimals, lang) : undefined;
+  const shares = spine?.shares?.map((share) => (share > 0n ? floorAmount(share, decimals, lang) : undefined));
+  // The viewer has a place on the route when they hold a link that can still be passed or answered.
+  // Whoever has answered stands at the helper's beat instead: the card says there what would reach them.
+  const answered = viewer === "helper";
+  const you = !own && !answered && claimBps !== undefined && (state === "open" || state === undefined);
+  const over = state === "expired" || closedSentence !== undefined;
+  // Each fact stands once. The whole reward is said at the asker unless the viewer's own beat
+  // shows that very amount (nothing was kept on the way); the date stands at the asker, with how
+  // far off it is by the chain's clock, and the row about nobody being thanked points back at it.
+  const whole = !(you || answered) || reaches;
+  const ahead = block && state === "open" && expiry > block.timestamp ? span(block.timestamp, expiry, lang, timeZone) : undefined;
+  const far = block && state === "open" && expiry > block.timestamp ? (ahead ? words.inTime(ahead) : words.soon) : undefined;
+  // Under the lens: the asker's address beside the line over the words, and beside it the word
+  // that turns the row over to the Hand's terms.
+  const askerAddress =
+    lens && raiser ? (
+      <>
+        <Addr address={raiser} />
+        {route ? <Flip className="ah-spine__turn" front={twist.record} backLabel={twist.backOfAsker} back={() => <RouteBack route={route} hand={hands[0]!} place={0} />} /> : null}
+      </>
+    ) : null;
+  /** The amount on amber, with what it is: at the viewer's beat or the helper's. */
+  const plate = (what: ReactNode, extra?: ReactNode) => (
+    <p className={clsx("ah-deal__money", !funded && "ah-deal__money--none")} data-plate={funded ? (reaches ? "reaches" : "reward") : "none"}>
+      {funded ? (
+        <span className="ah-deal__sum">
+          {figures ? (
+            <Figure source={reaches ? floorSource : rewardSource} className="ah-marker">
+              {reaches ? floorMoney : amount}
+            </Figure>
+          ) : (
+            <span className="ah-marker">{reaches ? floorMoney : amount}</span>
+          )}
+        </span>
+      ) : null}
+      {funded ? " " : null}
+      <span className="ah-deal__terms">
+        <span className="ah-deal__what">{what}</span>
+        {extra}
+      </span>
+    </p>
+  );
+  // The amber amount's source opens under it; with the whole reward said at the asker, the reward's opens there.
+  const underPlate = reaches ? floorBlock : whole ? null : rewardBlock;
+
+  return (
+    <article className={clsx("ah-deal ah-deal--spine", className)} aria-labelledby={titleId} data-state={state ?? "unknown"} data-funded={funded} data-viewer={viewer}>
+      <ol className="ah-spine" data-testid={spine?.testId ?? TID.kit.spine} data-value={hands.length} data-flippable={route ? "true" : undefined}>
+        <li className="ah-spine__row" data-role="asker">
+          <span className="ah-spine__node">
+            <GestureEmoji kind="raise" still={state !== undefined && state !== "open"} className="ah-spine__gesture" />
+          </span>
+          <div className="ah-spine__body">
+            {description.status === "attached" && asker ? (
+              <AskerWords
+                title={description.title}
+                content={description.content}
+                reading={asker}
+                titleId={titleId}
+                heading={Heading}
+                intro={own ? own.intro : words.intro}
+                beside={askerAddress}
+                label={wary ? (own ? own.wordsLabel : words.wordsLabel) : undefined}
+                onRaiser={onRaiser}
+                whole={picture}
+              />
+            ) : (
+              <>
                 <Heading id={titleId} className="ah-deal__title ah-spine__bare">
                   {own ? own.bare : words.bare}
                 </Heading>
-              )}
-              {flags}
-              {/* With no date (a picture) and the whole reward said at the reader's own beat, the line has nothing to say. */}
-              {whole || when ? (
-                <p className="ah-spine__quiet ah-spine__terms">
-                  {whole ? <span data-testid={TID.kit.spineWhole}>{funded ? kit.spine.reward(amount) : words.noReward}</span> : null}
-                  {whole && when ? <span aria-hidden="true"> · </span> : null}
-                  {when ? (
-                    <span className="ah-spine__when">
-                      {when[0]}
-                      {until}
-                      {when[1]}
-                      {far ? <span data-testid={TID.kit.spineFar}>, {far}</span> : null}
-                    </span>
-                  ) : null}
-                </p>
-              ) : null}
-            </div>
-          </li>
-          {passers.length > 0 ? <SpinePassers hands={passers} kept={kept} shares={shares} onPerson={spine?.onPerson} fixed={picture} /> : null}
-          {helper ? (
-            <li className="ah-spine__row" data-role="helper">
-              <span className="ah-spine__node">
-                <GestureEmoji kind="cheer" still className="ah-spine__gesture" />
-              </span>
-              <div className="ah-spine__body">
+                {askerAddress}
+              </>
+            )}
+            {flags}
+            {/* With no date (a picture) and the whole reward said at the reader's own beat, the line has nothing to say. */}
+            {whole || when ? (
+              <p className="ah-spine__quiet ah-spine__terms">
+                {whole ? (
+                  <span data-testid={TID.kit.spineWhole}>
+                    {funded ? (
+                      figures ? (
+                        <>
+                          {around(kit.spine.reward)[0]}
+                          <Figure source={rewardSource}>{amount}</Figure>
+                          {around(kit.spine.reward)[1]}
+                        </>
+                      ) : (
+                        kit.spine.reward(amount)
+                      )
+                    ) : (
+                      words.noReward
+                    )}
+                  </span>
+                ) : null}
+                {whole && when ? <span aria-hidden="true"> · </span> : null}
+                {when ? (
+                  <span className="ah-spine__when">
+                    {when[0]}
+                    {figures ? <Figure source={expirySource}>{until}</Figure> : until}
+                    {when[1]}
+                    {far ? <span data-testid={TID.kit.spineFar}>, {far}</span> : null}
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
+            {whole ? rewardBlock : null}
+            {figures && when && expirySource.open ? <DateSource id={expirySource.id} field="expiry" handId={handId} seconds={expiry} timeZone={timeZone} block={block?.number} /> : null}
+          </div>
+        </li>
+        {passers.length > 0 ? <SpinePassers hands={passers} kept={kept} shares={shares} onPerson={spine?.onPerson} fixed={picture} route={route} /> : null}
+        {helper ? (
+          <li className="ah-spine__row" data-role="helper">
+            <span className="ah-spine__node">
+              <GestureEmoji kind="cheer" still className="ah-spine__gesture" />
+            </span>
+            <div className="ah-spine__body">
+              <div className="ah-spine__who-line">
                 {spine?.onPerson && helper.address ? (
                   <button type="button" className="ah-person-link ah-spine__answered" data-testid={TID.kit.spinePerson} onClick={() => spine.onPerson!(helper)}>
                     {kit.spine.answered}
@@ -345,257 +410,75 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
                 ) : (
                   <p className="ah-spine__answered">{answered ? kit.spine.yourAnswer : kit.spine.answered}</p>
                 )}
-                {/* The helper's own view: what reaches them, on amber, and on what condition. */}
-                {answered && claimBps !== undefined ? (
-                  <p className={clsx("ah-deal__money", !funded && "ah-deal__money--none")} data-plate={funded ? (reaches ? "reaches" : "reward") : "none"}>
-                    {funded ? (
-                      <span className="ah-deal__sum">
-                        <span className="ah-marker">{reaches ? floorMoney : amount}</span>
-                      </span>
-                    ) : null}
-                    {funded ? " " : null}
-                    <span className="ah-deal__terms">
-                      <span className="ah-deal__what">{funded ? (state === "thanked" ? kit.spine.thankedYou : kit.spine.ifThanked) : words.noReward}</span>
-                    </span>
-                  </p>
-                ) : null}
-                {answered && helperNote ? <p className="ah-spine__quiet">{helperNote}</p> : null}
+                {lens && helper.address ? <Addr address={helper.address} /> : null}
+                {lens && helper.address && route ? <Flip className="ah-spine__turn" front={twist.record} backLabel={twist.backOfGive} back={() => <RouteBack route={route} hand={helper} place={passers.length + 1} />} /> : null}
               </div>
-            </li>
-          ) : null}
-          {you ? (
-            <li className="ah-spine__row" data-role="you">
-              <span className="ah-spine__node" aria-hidden="true">
-                <i className="ah-spine__dot" />
-              </span>
-              <div className="ah-spine__body">
-                <p className="ah-spine__you">{kit.spine.you}</p>
-                {/* What reaches the viewer if they help, on amber; the whole it is part of stands at the asker. */}
-                <p className={clsx("ah-deal__money", !funded && "ah-deal__money--none")} data-plate={funded ? (reaches ? "reaches" : "reward") : "none"}>
-                  {funded ? (
-                    <span className="ah-deal__sum">
-                      <span className="ah-marker">{reaches ? floorMoney : amount}</span>
-                    </span>
-                  ) : null}
-                  {funded ? " " : null}
-                  <span className="ah-deal__terms">
-                    <span className="ah-deal__what">{funded ? (state === "open" ? ifHelp : words.rewardWord) : words.noReward}</span>
-                    {/* With no row for those who passed it on, what they kept is said here. */}
-                    {reaches && passers.length === 0 ? (
-                      <>
-                        <span className="sr-only"> · </span>
-                        <span className="ah-deal__of" data-testid={TID.kit.dealOfWhole}>
-                          {words.ofWhole(amount, kept!)}
-                        </span>
-                      </>
-                    ) : null}
-                  </span>
-                </p>
-              </div>
-            </li>
-          ) : null}
-          {over ? (
-            <li className="ah-spine__row" data-role="end">
-              <span className="ah-spine__node" aria-hidden="true">
-                <i className="ah-spine__dot" />
-              </span>
-              <div className="ah-spine__body ah-spine__end">
-                {state === "expired" ? (
+              {/* The helper's own view: what reaches them, on amber, and on what condition. */}
+              {answered && claimBps !== undefined ? plate(funded ? (state === "thanked" ? kit.spine.thankedYou : kit.spine.ifThanked) : words.noReward) : null}
+              {answered && claimBps !== undefined ? underPlate : null}
+              {answered && helperNote ? <p className="ah-spine__quiet">{helperNote}</p> : null}
+            </div>
+          </li>
+        ) : null}
+        {you ? (
+          <li className="ah-spine__row" data-role="you">
+            <span className="ah-spine__node" aria-hidden="true">
+              <i className="ah-spine__dot" />
+            </span>
+            <div className="ah-spine__body">
+              <p className="ah-spine__you">{kit.spine.you}</p>
+              {/* What reaches the viewer if they help, on amber; the whole it is part of stands at the asker. */}
+              {plate(
+                funded ? (state === "open" ? ifHelp : words.rewardWord) : words.noReward,
+                // With no row for those who passed it on, what they kept is said here.
+                reaches && passers.length === 0 ? (
                   <>
-                    <p className="ah-deal__state">{words.timeUp}</p>
-                    <p className="ah-label">{funded ? (own ? own.sendBack : words.sendBack) : words.closeNow}</p>
+                    <span className="sr-only"> · </span>
+                    <span className="ah-deal__of" data-testid={TID.kit.dealOfWhole}>
+                      {words.ofWhole(amount, kept!)}
+                    </span>
                   </>
-                ) : closedSentence ? (
+                ) : null,
+              )}
+              {underPlate}
+            </div>
+          </li>
+        ) : null}
+        {over ? (
+          <li className="ah-spine__row" data-role="end">
+            <span className="ah-spine__node" aria-hidden="true">
+              <i className="ah-spine__dot" />
+            </span>
+            <div className="ah-spine__body ah-spine__end">
+              {state === "expired" ? (
+                <>
+                  <p className="ah-deal__state">{words.timeUp}</p>
+                  <p className="ah-label">{funded ? (own ? own.sendBack : words.sendBack) : words.closeNow}</p>
+                </>
+              ) : closedSentence ? (
+                <>
                   <p className="ah-deal__state">
                     {closedSentence[0]}
-                    {closedOn}
+                    {/* A closed Hand whose closing second did not come along says the day and opens nothing. */}
+                    {figures && closedAt ? <Figure source={closedSource}>{closedOn}</Figure> : closedOn}
                     {closedSentence[1]}
                   </p>
-                ) : null}
-              </div>
-            </li>
-          ) : null}
-        </ol>
-        {state === undefined && !offlineSaid ? <p className="ah-note">{words.noClock}</p> : null}
-        {state === "open" && !picture && !short ? (
-          <dl className="ah-deal__rows">
-            {funded && floor !== undefined && own ? (
-              <div className="ah-deal__row">
-                <dt>{ifHelp}</dt>
-                <dd>{floorText}</dd>
-              </div>
-            ) : null}
-            {/* With a reward, what passing on means is the pass screen's to say. With none, the card
-                has no row about a share: there is none to speak of. */}
-            {brief || !funded ? null : (
-              <div className="ah-deal__row">
-                <dt>{own ? own.ifPass : words.ifPass}</dt>
-                <dd>{own ? own.keepShare : words.keepShare}</dd>
-              </div>
-            )}
-            <div className="ah-deal__row">
-              <dt>{own ? own.ifNobodyThen : words.ifNobodyThen}</dt>
-              <dd>{funded ? (own ? own.goesBack : words.goesBack) : words.closes}</dd>
+                  {figures && closedAt && closedSource.open ? <DateSource id={closedSource.id} field="closedAt" handId={handId} seconds={closedAt} timeZone={timeZone} block={block?.number} /> : null}
+                </>
+              ) : null}
             </div>
-          </dl>
+          </li>
         ) : null}
-        {children}
-        {picture ? null : foot}
-      </article>
-    );
-  }
-
-  return (
-    <article className={clsx("ah-deal", className)} aria-labelledby={titleId} data-state={state ?? "unknown"} data-funded={funded} data-viewer={viewer}>
-      {description.status === "attached" && asker ? (
-        <AskerWords
-          title={description.title}
-          content={description.content}
-          reading={asker}
-          titleId={titleId}
-          plain
-          heading={Heading}
-          gesture={gesture}
-          intro={own ? own.intro : words.intro}
-          label={lens || wary ? (own ? own.wordsLabel : words.wordsLabel) : undefined}
-          onRaiser={onRaiser}
-        />
-      ) : (
-        <div className="ah-deal__head">
-          {gesture}
-          <Heading id={titleId} className="ah-deal__title min-w-0 flex-1">
-            {own ? own.bare : words.bare}
-          </Heading>
-        </div>
-      )}
-
-      {flags}
-
-      <div className="ah-stack">
-        {/* The thank-you attached to the message: the amount on amber, what it is, and until when. */}
-        <p className={clsx("ah-deal__money", !funded && "ah-deal__money--none")} data-plate={funded ? (reaches ? "reaches" : "reward") : "none"}>
-          {funded ? (
-            <span className="ah-deal__sum">
-              {figures ? (
-                <button type="button" className="ah-figure ah-marker" aria-expanded={showReward} aria-controls={showReward ? rewardId : undefined} onClick={() => setRewardOpen(!showReward)}>
-                  {amount}
-                </button>
-              ) : (
-                <span className="ah-marker">{reaches ? floorMoney : amount}</span>
-              )}
-            </span>
-          ) : null}
-          {funded ? " " : null}
-          <span className="ah-deal__terms">
-            {/* While the hand is open the amount stands under its condition (a condition, not a
-                promise of thanks); a hand that is over, or read under the lens where the row below
-                says the condition, calls it the reward. */}
-            <span className="ah-deal__what">{funded ? (brief && state === "open" ? ifHelp : words.rewardWord) : words.noReward}</span>
-            {/* Both amounts: on amber what reaches whoever helps from here, beside it the whole
-                reward it is part of and what was kept on the way. */}
-            {reaches ? (
-              <>
-                <span className="sr-only"> · </span>
-                <span className="ah-deal__of" data-testid={TID.kit.dealOfWhole}>
-                  {words.ofWhole(amount, floorAmount(reward - floor!, decimals, lang))}
-                </span>
-              </>
-            ) : null}
-            {when ? (
-              <>
-                <span className="sr-only"> · </span>
-                <span className="ah-deal__when">
-                  {when[0]}
-                  {figures ? (
-                    <button type="button" className="ah-figure" aria-expanded={showExpiry} aria-controls={showExpiry ? expiryId : undefined} onClick={() => setExpiryOpen(!showExpiry)}>
-                      {until}
-                    </button>
-                  ) : (
-                    until
-                  )}
-                  {when[1]}
-                </span>
-              </>
-            ) : null}
-          </span>
-        </p>
-        {funded && showReward ? (
-          <div id={rewardId} className="ah-evidence" data-source="reward">
-            <span className="ah-meta ah-meta--exact">
-              hands({handId.toString()}).reward = {reward.toString()}
-            </span>
-            <span className="ah-meta ah-meta--exact">
-              {reward.toString()} / 10^{decimals} = {unitsText(reward, decimals)}
-            </span>
-            <span className="flex flex-wrap items-center gap-2">
-              <Mark kind="chain" />
-              {blockLine ? <span className="ah-meta">{blockLine}</span> : null}
-            </span>
-          </div>
-        ) : null}
-        {when && showExpiry ? (
-          <DateSource id={expiryId} field="expiry" handId={handId} seconds={expiry} timeZone={timeZone}>
-            <span className="flex flex-wrap items-center gap-2">
-              <Mark kind="chain" />
-              {blockLine ? <span className="ah-meta">{blockLine}</span> : null}
-            </span>
-          </DateSource>
-        ) : null}
-      </div>
-
-      {state === "expired" ? (
-        <div className="ah-stack">
-          <p className="ah-deal__state">{words.timeUp}</p>
-          <p className="ah-label">{funded ? (own ? own.sendBack : words.sendBack) : words.closeNow}</p>
-        </div>
-      ) : null}
-      {closedSentence ? (
-        <div className="ah-deal__foot ah-deal__closed">
-          <p className="ah-deal__state">
-            {closedSentence[0]}
-            {closedSource !== undefined ? (
-              <button type="button" className="ah-figure" aria-expanded={showClosed} aria-controls={showClosed ? closedId : undefined} onClick={() => setClosedOpen(!showClosed)}>
-                {closedOn}
-              </button>
-            ) : (
-              closedOn
-            )}
-            {closedSentence[1]}
-          </p>
-          {/* The mark beside the sentence opens the same source as the date in it. */}
-          {closedSource !== undefined ? <Mark kind="chain" opens={{ id: closedId, open: showClosed, toggle: () => setClosedOpen(!showClosed) }} /> : onChain ? <Mark kind="chain" /> : null}
-          {closedSource !== undefined && showClosed ? (
-            <DateSource id={closedId} field="closedAt" handId={handId} seconds={closedSource} timeZone={timeZone}>
-              {blockLine ? <span className="ah-meta">{blockLine}</span> : null}
-            </DateSource>
-          ) : null}
-        </div>
-      ) : null}
+      </ol>
       {state === undefined && !offlineSaid ? <p className="ah-note">{words.noClock}</p> : null}
-
-      {state === "open" && !short ? (
+      {state === "open" && !picture && !short ? (
         <dl className="ah-deal__rows">
-          {funded && floor !== undefined && !brief ? (
+          {funded && floor !== undefined && own ? (
             <div className="ah-deal__row">
               <dt>{ifHelp}</dt>
-              <dd data-open={showFloor}>
-                {lens ? (
-                  <button type="button" className="ah-figure" aria-expanded={showFloor} aria-controls={showFloor ? floorId : undefined} onClick={() => setFloorOpen(!showFloor)}>
-                    {floorText}
-                  </button>
-                ) : (
-                  floorText
-                )}
-                {showFloor ? (
-                  <div id={floorId} className="ah-evidence">
-                    <span className="ah-label">{own ? own.floorWhy : words.floorWhy}</span>
-                    <span className="ah-meta ah-meta--exact">⌈reward × claimBps / 10 000⌉</span>
-                    <span className="ah-meta ah-meta--exact">
-                      ⌈{unitsText(reward, decimals)} × {claimBps} / 10 000⌉ = {unitsText(floor, decimals)}
-                    </span>
-                    <Mark kind="checked" />
-                  </div>
-                ) : null}
+              <dd data-open={lens && floorSource.open}>
+                {lens ? <Figure source={floorSource}>{floorText}</Figure> : floorText}
+                {floorBlock}
               </dd>
             </div>
           ) : null}
@@ -607,19 +490,29 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
               <dd>{own ? own.keepShare : words.keepShare}</dd>
             </div>
           )}
-          {nobody}
+          <div className="ah-deal__row">
+            <dt>{own ? own.ifNobodyThen : words.ifNobodyThen}</dt>
+            <dd>{funded ? (own ? own.goesBack : words.goesBack) : words.closes}</dd>
+          </div>
         </dl>
       ) : null}
-
       {children}
-
-      {foot}
+      {picture ? null : foot}
       {lens && block ? (
-        <p className="ah-meta">
-          {words.networkTime} · {blockLine} · {minute(block.timestamp, lang, timeZone)}
+        <p className="ah-meta ah-deal__clock" data-testid={TID.kit.dealClock}>
+          {words.networkTime}: {words.block} {count(block.number)}, {minute(block.timestamp, lang, timeZone)}
         </p>
       ) : null}
     </article>
+  );
+}
+
+/** A figure under the lens: the value itself is the button that opens what it rests on. */
+function Figure({ source, className, children }: { source: { id: string; open: boolean; toggle: () => void }; className?: string; children: ReactNode }) {
+  return (
+    <button type="button" className={clsx("ah-figure", className)} aria-expanded={source.open} aria-controls={source.open ? source.id : undefined} onClick={source.toggle}>
+      {children}
+    </button>
   );
 }
 
@@ -636,12 +529,12 @@ function around(sentence: (value: string) => string): readonly [string, string] 
 
 /**
  * What a date on the card opens to: Core's own field with the second it holds, then that second
- * as a date and time in the reader's zone and in UTC. The caller adds the mark and the block.
+ * as a date and time in the reader's zone and in UTC.
  */
-function DateSource({ id, field, handId, seconds, timeZone, children }: { id: string; field: "expiry" | "closedAt"; handId: bigint | undefined; seconds: number; timeZone: string | undefined; children?: ReactNode }) {
+function DateSource({ id, field, handId, seconds, timeZone, block }: { id: string; field: "expiry" | "closedAt"; handId: bigint | undefined; seconds: number; timeZone: string | undefined; block: bigint | undefined }) {
   const lang = useLang();
   return (
-    <div id={id} className="ah-evidence ah-evidence--wide" data-source={field}>
+    <Source id={id} from="chain" block={block} name={field}>
       <span className="ah-meta ah-meta--exact">
         hands({handId?.toString()}).{field} = {seconds}
       </span>
@@ -650,8 +543,7 @@ function DateSource({ id, field, handId, seconds, timeZone, children }: { id: st
           {line}
         </span>
       ))}
-      {children}
-    </div>
+    </Source>
   );
 }
 
@@ -702,15 +594,12 @@ function AskerWords({
   reading,
   titleId,
   heading: Heading,
-  gesture,
   intro,
+  beside,
   label,
   onRaiser,
-  plain = false,
   whole = false,
 }: {
-  /** The words stand as words, with no bubble around them (every card since 2026-11-22). */
-  plain?: boolean;
   /** The words stand whole: nothing is clamped and there is no "Read all" (a picture has nothing to press). */
   whole?: boolean;
   title: string;
@@ -718,10 +607,10 @@ function AskerWords({
   reading: { title: WordsReading; content?: WordsReading | undefined };
   titleId: string;
   heading: "h1" | "h2";
-  /** The card's hand, standing beside the line over the words. */
-  gesture: ReactNode;
   /** The line over the words: the holder's, or the asker's own on their screens. */
   intro: string;
+  /** What the lens sets beside that line: the asker's address. */
+  beside: ReactNode;
   /** Whose words these are, and that nobody checked them; left out where the bubble says enough. */
   label: string | undefined;
   /** Opens the asker as a person; the line over the words is then a button. */
@@ -755,8 +644,7 @@ function AskerWords({
 
   return (
     <div className="ah-asker" id={wordsId} data-open={open ? "true" : "false"}>
-      <p className="ah-deal__lead">
-        {gesture}
+      <div className="ah-deal__lead">
         {onRaiser ? (
           <button type="button" className="ah-deal__intro ah-person-link" data-testid={TID.kit.dealRaiser} onClick={onRaiser}>
             {intro}
@@ -764,9 +652,10 @@ function AskerWords({
         ) : (
           <span className="ah-deal__intro">{intro}</span>
         )}
-      </p>
+        {beside}
+      </div>
       {/* The asker's words are a message from a person: in the reader's own device font, under the line that says who asks. */}
-      <div className={plain ? "ah-asker__words" : "ah-asker__bubble"}>
+      <div className="ah-asker__words">
         <Heading id={titleId} ref={titleRef} className={clsx("ah-deal__title", clamped && "ah-clamp ah-clamp--title")}>
           <AskerText text={title} reading={titleRead} />
         </Heading>

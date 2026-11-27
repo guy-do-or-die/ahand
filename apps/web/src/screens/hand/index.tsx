@@ -11,7 +11,7 @@ import { navigate, unmarkHandView, usePlace } from "../../router";
 import type { ScreenProps } from "../../routes";
 import { addressOf, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { CopyRow, DealCard, dealDescriptionOf, Disclose, ErrorBand, Mark, Proof, QuietButton, RouteProofs, ActButton, SwipeButton, day, shortAddress, useLens, type DealDescription, type RailHand } from "../../ui";
+import { CopyRow, DealCard, dealDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, ActButton, SwipeButton, day, shortAddress, useLens, useOpenOne, type DealDescription, type RailHand, type RailRoute } from "../../ui";
 import { ConnectButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
 import { arrivalOf, canRetry, failureOf, holderStatements, proofPathOf, routeHands, type Failure, type Held } from "./held";
@@ -228,8 +228,8 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
   // the buttons stand in the page instead: they are never absent. The same on a screen both
   // narrow and short, where two buttons one over the other would take a third of it and more.
   const bar = actions && narrow && !typing;
-  // In the calm view the card is the route's spine, so no separate rail is drawn; under the lens
-  // the card stands in full and the route's rows turn over.
+  // The card is the route's spine in both views, so no separate rail is drawn: under the lens each
+  // hand's address stands in its row and turns over to its signed record.
   const person = (hand: RailHand) => {
     if (hand.address) showPerson(hand.address, { role: hand.role === "asker" ? "asker" : "onRoute", ...(hand.name ? { name: hand.name } : {}) });
   };
@@ -250,7 +250,7 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
         handId={view.handId}
         offlineSaid={cut && !closed}
         {...(block ? { block } : {})}
-        {...(opened ? { spine: { hands: routeHands(opened), shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)), onPerson: person, testId: TID.hand.rail } } : {})}
+        {...(opened ? { spine: { hands: routeHands(opened), shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)), onPerson: person, route: routeOf(opened, view.reward, decimals), testId: TID.hand.rail } } : {})}
       />
     </div>
   );
@@ -264,7 +264,6 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
           together, before what can be done about it. */}
       <div className="flex min-w-0 flex-col gap-5 md:col-start-1 md:row-start-1">
         {description.status === "lost" ? <div data-testid={TID.hand.lost}>{card}</div> : card}
-        {opened && lens ? <Route opened={opened} reward={view.reward} decimals={decimals} you={live && !closed} onPerson={person} /> : null}
       </div>
 
       <aside className="flex min-w-0 flex-col gap-5 md:sticky md:top-6 md:col-start-2 md:row-span-2 md:row-start-1">
@@ -282,7 +281,9 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
         {state === "open" && !opened ? <LinkAgain /> : null}
         {!opened && !closed ? (
           <Proof>
-            <ProofLink to={proof} />
+            <Rows label={t("hand.proofs")}>
+              <Row label={t("hand.proofLink")} href={proof} testId={TID.hand.proofLink} />
+            </Rows>
           </Proof>
         ) : null}
         {kind === "addressed" && state === "open" ? <p className="ah-note m-0">{t("hand.addressed")}</p> : null}
@@ -299,7 +300,7 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
 
       {opened ? (
         <div className="flex min-w-0 flex-col gap-6 md:col-start-1 md:row-start-2">
-          <Evidence opened={opened} left={left ?? 0} lens={lens} proof={proof} check={state === "open"} />
+          <Evidence opened={opened} left={left ?? 0} proof={proof} check={state === "open"} />
         </div>
       ) : null}
     </div>
@@ -419,15 +420,6 @@ function ActionBar({ left, off }: { left: number; off: boolean }) {
   );
 }
 
-/** "See the proof →": the Hand's passport. */
-function ProofLink({ to }: { to: string }) {
-  return (
-    <a href={to} className="ah-label inline-flex min-h-[44px] items-center self-start font-bold" data-testid={TID.hand.proofLink}>
-      {t("hand.proofLink")}
-    </a>
-  );
-}
-
 /**
  * Pass it on, and I can help, with the honest line under the help button. With `inBar` the two
  * buttons stand in the bottom bar instead (ActionBar), and only the lines stay here. `off` while
@@ -467,41 +459,28 @@ function Actions({ left, until, funded, inBar, off }: { left: number; until: str
   );
 }
 
-/**
- * The route as people, right under the message, hand by hand: who asked, who passed it on and the
- * viewer. It gets the signed route, so each row turns over to its own record; a pass at the asker's
- * own address carries the "asker" flag.
- */
-function Route({ opened, reward, decimals, you, onPerson }: { opened: OpenedAddress; reward: bigint; decimals: number; you: boolean; onPerson: (hand: RailHand) => void }) {
-  const hands: RailHand[] = routeHands(opened);
-  return (
-    <div className="flex flex-col gap-2" data-testid={TID.hand.rail} data-value={hands.length}>
-      <RouteProofs
-        hands={hands}
-        route={{
-          chainId: opened.head.chainId,
-          core: opened.head.core,
-          hand: opened.hand,
-          signedShakes: opened.signedShakes,
-          ...(opened.signedGive ? { signedGive: opened.signedGive } : {}),
-          reward,
-          decimals,
-        }}
-        you={you}
-        onPerson={onPerson}
-      />
-    </div>
-  );
+/** The signed route behind the card's spine: under the lens each hand's address turns over to its part of it. */
+function routeOf(opened: OpenedAddress, reward: bigint, decimals: number): RailRoute {
+  return {
+    chainId: opened.head.chainId,
+    core: opened.head.core,
+    hand: opened.hand,
+    signedShakes: opened.signedShakes,
+    ...(opened.signedGive ? { signedGive: opened.signedGive } : {}),
+    reward,
+    decimals,
+  };
 }
 
 /**
- * The evidence under the card, one tap away (the lens opens it): what the link proved here, the
- * description's hash against Core's, how far the route can still go, and holders' own lists,
- * which are never the asker's words and stand only here. It ends with the way to the
- * Hand's passport and, on an open Hand, to /check for the whole link: /check reads the link from
- * this tab's memory, so nothing of it enters the address.
+ * The evidence under the card, which only the lens draws: two quiet rows. The first opens in place
+ * to what the link proved here (the description's hash against Core's, how far the route can still
+ * go, and holders' own lists, which are never the asker's words and stand only here) and ends
+ * with the way to /check for the whole link: /check reads the link from this tab's memory, so
+ * nothing of it enters the address. The second leads to the Hand's passport.
  */
-function Evidence({ opened, left, lens, proof, check }: { opened: OpenedAddress; left: number; lens: boolean; proof: string; check: boolean }) {
+function Evidence({ opened, left, proof, check }: { opened: OpenedAddress; left: number; proof: string; check: boolean }) {
+  const one = useOpenOne();
   const extra = holderStatements(opened);
   const rows: ReactNode[] = [
     t("hand.lens.link", { kind: opened.head.kind, shakes: opened.signedShakes.length, shape: opened.seen.shape }),
@@ -511,32 +490,36 @@ function Evidence({ opened, left, lens, proof, check }: { opened: OpenedAddress;
     t("hand.lens.terms", { raiser: shortAddress(opened.hand.raiser), token: shortAddress(opened.hand.token), root: shortAddress(opened.hand.rootKey) }),
   ];
   return (
-    <Disclose label={t("hand.evidence")}>
-      {rows.map((row, index) => (
-        <span key={index} className="ah-meta ah-meta--exact break-all">
-          {row}
-        </span>
-      ))}
-      <Mark kind="checked" />
-      {lens && extra.length > 0 ? (
-        <div className="flex flex-col gap-1 pt-2" data-testid={TID.hand.statements}>
-          <span className="ah-meta ah-meta--ink">{t("hand.lens.statements")}</span>
-          {extra.map((list) => (
-            <span key={String(list.at)} className="ah-meta ah-meta--exact break-all">
-              {list.at === "give" ? t("hand.lens.statementGive") : t("hand.lens.statementAt", { n: list.at + 1 })}: {list.statements.map((s) => `${s.name}=${s.value}`).join(" · ")}
-            </span>
-          ))}
-        </div>
-      ) : null}
-      <span className="flex flex-col pt-2">
-        <ProofLink to={proof} />
-        {check ? (
-          <a href="/check" className="ah-label inline-flex min-h-[44px] items-center self-start font-bold" data-testid={TID.hand.checkLink}>
-            {t("hand.checkLink")}
-          </a>
+    <Proof>
+      <Rows label={t("hand.proofs")}>
+        <Row label={t("hand.evidence")} expanded={one.open} testId={TID.hand.evidence} onPress={one.toggle} />
+        {one.open ? (
+          <Source id={one.id} from="here" name="link">
+            {rows.map((row, index) => (
+              <span key={index} className="ah-meta ah-meta--exact">
+                {row}
+              </span>
+            ))}
+            {extra.length > 0 ? (
+              <div className="flex flex-col gap-1 pt-2" data-testid={TID.hand.statements}>
+                <span className="ah-meta">{t("hand.lens.statements")}</span>
+                {extra.map((list) => (
+                  <span key={String(list.at)} className="ah-meta ah-meta--exact">
+                    {list.at === "give" ? t("hand.lens.statementGive") : t("hand.lens.statementAt", { n: list.at + 1 })}: {list.statements.map((s) => `${s.name}=${s.value}`).join(" · ")}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            {check ? (
+              <a href="/check" className="ah-label inline-flex min-h-[44px] items-center self-start font-bold" data-testid={TID.hand.checkLink}>
+                {t("hand.checkLink")}
+              </a>
+            ) : null}
+          </Source>
         ) : null}
-      </span>
-    </Disclose>
+        <Row label={t("hand.proofLink")} href={proof} testId={TID.hand.proofLink} />
+      </Rows>
+    </Proof>
   );
 }
 
