@@ -12,19 +12,20 @@ import { privyMarked } from "../../wallet/privy-mark";
 import { readServedBuild, type ServedBuild } from "../core/facts";
 
 /**
- * "Do it without us": the app itself, to keep. One action, the archive of this very build
- * (apps/web/pack.ts), and one line that says what it is for. Unpacked and served anywhere, it
+ * "Do it without us": the app itself, to keep. One action, this very build as one file
+ * (apps/web/pack.ts, ahand.html), and one line that says what it is for. Opened anywhere, it
  * thanks, sends back and takes out with no site of ours.
  *
  * A device that logs in by email is told at once that the copy cannot open that account: what a
  * person needs to act safely is never behind the lens.
  *
- * Under the lens stand the archive's facts and how to check it, and the ways that need no app at
- * all: exit.html (one file), one command over contracts/exit/ahand.sh, and a block explorer's
- * form field by field. The Core's address and the network close the page.
+ * Under the lens stand the file's facts, how to check it and how to put it at an address, and the
+ * ways that need no app at all: exit.html, one command over contracts/exit/ahand.sh, and a block
+ * explorer's form field by field. The Core's address and the network close the page.
  *
- * A kept copy shows this screen too. It has nothing to download: it says that it is a copy, and
- * under the lens it takes the network address it reads first (config/own-rpc.ts).
+ * A kept copy shows this screen too. It has nothing to download: it says that it is a copy, and,
+ * opened from disk, that a crypto app in the browser cannot see a file. Under the lens it takes
+ * the network address it reads first (config/own-rpc.ts) and gives the line that serves it.
  */
 
 const H2 = "m-0 text-[length:var(--fs-card-title-lg)] font-extrabold leading-[1.1] tracking-[-0.02em]";
@@ -56,7 +57,7 @@ function Form({ fn, say, fields }: { fn: string; say: string; fields: [string, s
   );
 }
 
-/** What this site's `/build.json` says, asked once: the copy's archive and the hash of its folder. */
+/** What this site's `/build.json` says, asked once: the copy's file and its sha256. */
 function useServedBuild(ask: boolean): ServedBuild | undefined {
   const [build, setBuild] = useState<ServedBuild>();
   useEffect(() => {
@@ -75,26 +76,37 @@ function useServedBuild(ask: boolean): ServedBuild | undefined {
   return build;
 }
 
-/** The archive's size in megabytes, to one place, written as the language writes numbers. */
+/** The file's size in megabytes, to one place, written as the language writes numbers. */
 function megabytes(bytes: number, lang: string): string {
   return new Intl.NumberFormat(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(bytes / 1_000_000);
 }
 
-/** Under the lens, on the site: the archive's facts, how to run it and how to check it. */
+/** The line that serves a folder to this computer only, and the address the copy then has, as a person types it. */
+const SERVE = ["python3 -m http.server 8080 --bind 127.0.0.1", "127.0.0.1:8080/ahand.html"];
+
+/** How a copy gets an address, where a crypto app in the browser can see it. */
+function Serve() {
+  return (
+    <>
+      <p className="m-0">{t("without-us.copy.serve")}</p>
+      <Command lines={SERVE} />
+    </>
+  );
+}
+
+/** Under the lens, on the site: the file's facts, how to check it and how to put it at an address. */
 function CopyFacts({ build, lang }: { build: ServedBuild | undefined; lang: string }) {
   const copy = build?.kind === "served" ? build.copy : undefined;
-  const command = build?.kind === "served" ? build.command : undefined;
   return (
-    <article className={PART} data-testid={TID.about.copy} data-hash={copy?.hash ?? ""}>
+    <article className={PART} data-testid={TID.about.copy} data-hash={copy?.sha256 ?? ""}>
       <h2 className={H2}>{t("without-us.copy.title")}</h2>
       {build === undefined ? null : copy ? (
         <>
-          <p className="ah-meta ah-meta--ink m-0">{t("without-us.copy.facts", { file: copy.file, size: megabytes(copy.bytes, lang), n: copy.files })}</p>
-          <p className="m-0">{t("without-us.copy.serve")}</p>
-          <Command lines={["npx serve -s ahand-app", "python3 -m http.server -d ahand-app 8080"]} />
+          <p className="ah-meta ah-meta--ink m-0">{t("without-us.copy.facts", { file: copy.file, size: megabytes(copy.bytes, lang) })}</p>
           <p className="m-0">{t("without-us.copy.hash")}</p>
-          <p className="ah-meta ah-meta--ink ah-meta--exact m-0 break-all">{copy.hash}</p>
-          {command ? <Command lines={[command]} /> : null}
+          <p className="ah-meta ah-meta--ink ah-meta--exact m-0 break-all">{copy.sha256}</p>
+          <Command lines={[`sha256sum ${copy.file}`]} />
+          <Serve />
         </>
       ) : (
         <p className="m-0">{t("without-us.copy.none")}</p>
@@ -190,6 +202,8 @@ function Frame({ children }: { children: ReactNode }) {
 export default function WithoutUsScreen() {
   const lang = useLang(); // re-render on a language switch
   const own = isCopy();
+  // A page opened from disk: it reads the chain, and a crypto app in the browser cannot see it.
+  const asFile = own && typeof window !== "undefined" && window.location.protocol === "file:";
   const build = useServedBuild(!own);
   const copy = build?.kind === "served" ? build.copy : undefined;
   const core = config.cores.canonical ?? config.cores.trusted[0]?.core ?? "";
@@ -198,13 +212,20 @@ export default function WithoutUsScreen() {
   return (
     <Frame>
       {own ? (
-        <p className="m-0 text-[length:var(--fs-body-lg)]" data-testid={TID.about.own}>
-          {t("without-us.own")}
-        </p>
+        <div className="flex flex-col gap-3">
+          <p className="m-0 text-[length:var(--fs-body-lg)]" data-testid={TID.about.own}>
+            {t("without-us.own")}
+          </p>
+          {asFile ? (
+            <p className="ah-note m-0" data-testid={TID.about.asFile}>
+              {t("without-us.asFile")}
+            </p>
+          ) : null}
+        </div>
       ) : (
         <div className="flex flex-col gap-3 sm:max-w-[420px]">
-          {/* The archive is named by the build's own record; until it is read, the name every build packs under. */}
-          <a href={`/${copy?.file ?? "ahand-app.zip"}`} download className="ah-act no-underline" data-testid={TID.about.getApp} aria-describedby="without-us-keep">
+          {/* The file is named by the build's own record; until it is read, the name every build writes it under. */}
+          <a href={`/${copy?.file ?? "ahand.html"}`} download className="ah-act no-underline" data-testid={TID.about.getApp} aria-describedby="without-us-keep">
             {t("without-us.get")}
           </a>
           <p id="without-us-keep" className="ah-label m-0">
@@ -220,6 +241,12 @@ export default function WithoutUsScreen() {
 
       <Proof>
         {own ? <OwnRpc /> : <CopyFacts build={build} lang={lang} />}
+        {asFile ? (
+          <article className={PART} data-testid={TID.about.serve}>
+            <h2 className={H2}>{t("without-us.serve.title")}</h2>
+            <Serve />
+          </article>
+        ) : null}
 
         <article className={PART} data-testid={TID.about.exitFile}>
           <h2 className={H2}>{t("without-us.file.title")}</h2>

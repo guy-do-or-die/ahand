@@ -41,7 +41,7 @@ Every setting is public; nothing here is a secret.
 |---|---|
 | `VIEW_PORT` | the port to listen on (default 8080) |
 | `VIEW_HOST` | the address to listen on (default `127.0.0.1`) |
-| `VIEW_DIST` | the built app's folder: `index.html`, `exit.html`, `build.json`, `ahand-app.zip`, `assets/` |
+| `VIEW_DIST` | the built app's folder: `index.html`, `exit.html`, `build.json`, `sw.js`, `ahand.html`, `assets/` |
 | `VIEW_RPC` | one JSON-RPC address of the chain to read |
 | `VIEW_CHAIN` | that chain's id |
 | `VIEW_CORES` | the Cores to trust on that chain, comma-separated |

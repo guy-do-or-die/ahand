@@ -39,7 +39,7 @@ import { getContractAddress } from "viem";
 
 import { viewTokensOf } from "../../apps/view/src/config.ts";
 import type { AppConfigInput } from "../../apps/web/src/config/schema.ts";
-import { packApp } from "../../apps/web/pack.ts";
+import { copyRecordOf } from "../../apps/web/pack.ts";
 import { buildRecord } from "../../tools/manifest.ts";
 import { forge, foundryPath } from "./foundry.ts";
 import { checkSlot, pathsOf, portsOf, REPO_ROOT, slotFromEnv, SLOT_COUNT, type SlotPorts } from "./ports.ts";
@@ -566,7 +566,7 @@ function setConfigSite(slot: number, site: string): void {
   writeJson(paths.config, { ...config, site });
 }
 
-/** Builds index, gallery, exit and the worker into the slot's dist with its configuration, packs the copy, then writes build.json. */
+/** Builds index, gallery, exit, the worker and the copy into the slot's dist with its configuration, then writes build.json. */
 async function build(slot: number): Promise<string> {
   const paths = pathsOf(slot);
   // A build is for the site port. On a dev stand the configuration keeps the dev server's address,
@@ -586,12 +586,12 @@ async function build(slot: number): Promise<string> {
     child.once("close", (exit) => done(exit ?? 1));
   });
   if (code !== 0) throw new Error(`the app's build failed (exit ${code}); its log is ${log}:\n${tail(log)}`);
-  for (const page of ["index.html", "gallery.html", "exit.html", "sw.js"]) {
+  for (const page of ["index.html", "gallery.html", "exit.html", "sw.js", "ahand.html"]) {
     if (!existsSync(join(paths.dist, page))) throw new Error(`the build made no ${page} in ${paths.dist}`);
   }
 
-  // The copy people keep is packed from the finished pages, before the folder is hashed: the archive is one of its files.
-  const copy = packApp(paths.dist, paths.config);
+  // The copy people keep stands beside the pages, and the folder's hash covers it.
+  const copy = copyRecordOf(paths.dist);
   // The app's inputs may differ from the commit (tracked changes or new files in apps/web or packages): `dirty`.
   const record = { ...buildRecord(paths.dist), copy };
   writeJson(join(paths.dist, "build.json"), record);

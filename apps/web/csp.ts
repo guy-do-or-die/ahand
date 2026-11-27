@@ -8,8 +8,9 @@
  *   font-src 'self'; connect-src 'self' <rpc urls> <relay urls>; worker-src 'none';
  *   object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
  *
- * The copy people keep (pack.ts writes it from a finished build) carries the same policy with
- * `COPY_CONNECT` added to connect-src, and nothing else changed.
+ * The copy people keep (one file, pack.ts) carries the same policy with `COPY_CONNECT` added to
+ * connect-src. pack.ts `copyCsp` then names its one inline script by sha256 and lets it load the
+ * fonts it carries inside itself.
  *
  * A configuration with `keep` (the site keeps itself in the browser, keep/worker.ts) says
  * `worker-src 'self'`: the page may register this site's own /sw.js and no other worker.

@@ -86,7 +86,8 @@ test.beforeAll(async ({ browser }) => {
   port = (front.address() as AddressInfo).port;
   site = `http://localhost:${port}`;
   expect(new URL(site).origin).not.toBe(new URL(stand.site!).origin);
-  context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  // Every other spec runs with workers blocked (playwright.config.ts): this one is about the worker.
+  context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: "allow" });
 });
 
 test.afterAll(async () => {

@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 
+import { originHere } from "../../here";
 import { t, useLang } from "../../i18n";
 import { navigate } from "../../router";
 import { remember } from "../../store/memory";
@@ -158,7 +159,7 @@ type Said = { kind: "empty" } | { kind: "bad" } | { kind: "foreign"; paste: Extr
 
 /** Holds what was pasted in this tab's memory and goes to the Hand view. */
 function openPaste(paste: Paste): void {
-  const site = window.location.origin;
+  const site = originHere();
   if (paste.kind === "link") {
     remember({ before: `${site}/`, fragment: paste.fragment, via: "paste" });
     navigate("/", { state: { view: "hand" } });
@@ -178,7 +179,7 @@ function OpenLink() {
   const input = useRef<HTMLInputElement>(null);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const paste = readPaste(text, window.location.origin);
+    const paste = readPaste(text, originHere());
     if (paste.kind === "empty" || paste.kind === "bad") return setSaid({ kind: paste.kind });
     if ((paste.kind === "address" || paste.kind === "public") && paste.foreign) return setSaid({ kind: "foreign", paste });
     openPaste(paste);

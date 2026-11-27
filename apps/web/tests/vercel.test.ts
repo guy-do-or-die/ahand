@@ -189,6 +189,25 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
     expect(answer.headers["Referrer-Policy"]).toBe("no-referrer");
   });
 
+  test("the copy people keep is served as built and states its own policy: its one script by hash, any https RPC, data: fonts, no Privy, no worker", () => {
+    const html = readFileSync(join(dist, "ahand.html"), "utf8");
+    const answer = serve("/ahand.html");
+    expect(answer.file).toBe(join(dist, "ahand.html"));
+    // The header adds only what a meta tag cannot say, so vercel.json does not move with the app's code.
+    expect(answer.headers["Content-Security-Policy"]).toBe("frame-ancestors 'none'");
+    expect(answer.headers["Referrer-Policy"]).toBe("no-referrer");
+    expect(JSON.stringify(vercelJson(config, readFileSync(join(dist, "exit.html"), "utf8")))).not.toContain(staticHashes(html)[0]!);
+    // The policy is the file's own, and with the header it is what the stand's server sends for the same file.
+    const meta = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/)![1]!.replaceAll("&quot;", '"').replaceAll("&amp;", "&");
+    expect(`${meta}; frame-ancestors 'none'`).toBe(contentSecurityPolicy(connectSourcesOf(config), { inline: staticHashes(html), anyRpc: true }));
+    expect(meta).toContain("worker-src 'none'");
+    expect(meta).not.toContain("privy");
+    expect(html).toContain('<meta name="ahand-copy" content="1" />');
+    expect(html).not.toContain("auth.privy.io");
+    // One file: nothing of it is left at an address.
+    expect(html).not.toMatch(/<script[^>]*\bsrc=|<link[^>]*rel="(?:stylesheet|modulepreload)"|["'`]\/assets\//);
+  });
+
   test("logging in through Privy: the app's pages name Privy's and WalletConnect's sources and nothing else of them; exit.html and the stand never do", () => {
     expect(config.privy).toEqual({ appId: "clt69jwp204btq1o3q72cupji", origins: ["https://ahand.in", "https://*.ahand.in", ...[3000, 3001, 3300, 3400, 3411, 5173].map((port) => `http://localhost:${port}`)] });
     const page = serve("/raise").headers["Content-Security-Policy"]!;

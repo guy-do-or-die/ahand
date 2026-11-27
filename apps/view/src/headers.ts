@@ -9,11 +9,12 @@ import type { ViewConfig } from "./config.ts";
  *   font-src 'self'; connect-src 'self' <rpc urls> <relay urls>; worker-src 'none';
  *   object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
  *
- * Two additions, both for pages of the build that carry their code inline (exit.html is one
- * self-contained file): script-src also names the sha256 of each inline script of the very file
- * served, so exactly the shipped code runs and nothing injected does; and exit.html, which takes
- * any RPC address its reader types, may connect to any https address and to this machine, and
- * may load the fonts it carries inside itself as data: URLs (a font cannot send anything anywhere).
+ * Two additions, both for pages of the build that carry their code inline (exit.html and the copy
+ * people keep, ahand.html, are each one self-contained file): script-src also names the sha256 of
+ * each inline script of the very file served, so exactly the shipped code runs and nothing
+ * injected does; and those two pages, which take any RPC address their reader types, may connect
+ * to any https address and to this machine, and may load the fonts they carry inside themselves
+ * as data: URLs (a font cannot send anything anywhere).
  *
  * With `privy` (the app logs in through Privy) the app's pages also name Privy's login frame, its
  * API and WalletConnect's (`PRIVY_SOURCES`, the same as the app's own policy); exit.html never does.

@@ -40,11 +40,11 @@ describe("core: the facts /core shows", () => {
 
   test("the copy people keep is read from the same record, and a malformed entry is no copy", () => {
     const hash = "a".repeat(64);
-    const copy = { file: "ahand-app.zip", bytes: 1_200_000, sha256: "b".repeat(64), hash: "c".repeat(64), files: 98 };
+    const copy = { file: "ahand.html", bytes: 2_300_000, sha256: "b".repeat(64) };
     const read = (entry: unknown) => readServedBuild("application/json", JSON.stringify({ hash, copy: entry }));
-    expect(read(copy)).toEqual({ kind: "served", hash, copy: { file: "ahand-app.zip", bytes: 1_200_000, hash: "c".repeat(64), files: 98 } });
+    expect(read(copy)).toEqual({ kind: "served", hash, copy });
     // A path elsewhere, a hash that is not one, or a size that is not a count: the record stands, with no copy.
-    for (const bad of [{ ...copy, file: "../x.zip" }, { ...copy, file: "https://x.example/a.zip" }, { ...copy, hash: "nope" }, { ...copy, bytes: 0 }, { ...copy, files: 1.5 }, "ahand-app.zip", null]) {
+    for (const bad of [{ ...copy, file: "../x.html" }, { ...copy, file: "https://x.example/a.html" }, { ...copy, file: "ahand.zip" }, { ...copy, sha256: "nope" }, { ...copy, bytes: 0 }, "ahand.html", null]) {
       expect(read(bad)).toEqual({ kind: "served", hash });
     }
   });

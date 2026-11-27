@@ -20,8 +20,6 @@ const TYPES: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
   ".webmanifest": "application/manifest+json",
   ".wasm": "application/wasm",
-  // The copy people keep (apps/web/pack.ts): the build packed beside itself.
-  ".zip": "application/zip",
 };
 
 export function typeOf(path: string): string {

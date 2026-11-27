@@ -4,6 +4,7 @@ import { isAddress, isAddressEqual, zeroAddress, type Address } from "viem";
 
 import { clientOf, useBlockRead, useChainStatus, useCost } from "../../chain";
 import { config, TESTNET, type TokenConfig } from "../../config";
+import { originHere } from "../../here";
 import { t } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { navigate, usePlace } from "../../router";
@@ -557,7 +558,7 @@ export default function WaitingScreen() {
           ? t(mine ? "waiting.lead.mine" : "waiting.lead.someone")
           : undefined;
   const last = done[done.length - 1];
-  const friendLink = payee && typeof window !== "undefined" ? `${window.location.origin}${pathFor(payee)}` : undefined;
+  const friendLink = payee && typeof window !== "undefined" ? `${originHere()}${pathFor(payee)}` : undefined;
 
   return (
     <section className="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-6 py-10 md:px-10" data-screen="waiting" data-payee={payee ?? ""}>

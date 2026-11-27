@@ -18,7 +18,7 @@ export interface KeptFile {
   bytes: number;
 }
 
-/** What a set is made from: a build's hash and its files, without the archive people download. */
+/** What a set is made from: a build's hash and its files, without the copy people download. */
 export interface KeepRecord {
   hash: string;
   files: KeptFile[];
@@ -41,7 +41,7 @@ const whole = (value: unknown): value is number => typeof value === "number" && 
 
 /**
  * Reads a `/build.json`. Anything that is not a build record with an `index.html` is nothing to
- * keep. The archive the record names as `copy.file` is left out: it holds the same files again.
+ * keep. The file the record names as `copy.file` is left out: it is the same app again, whole.
  */
 export function readRecord(value: unknown): KeepRecord | undefined {
   if (typeof value !== "object" || value === null) return undefined;

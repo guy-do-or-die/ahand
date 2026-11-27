@@ -7,8 +7,8 @@ const B = "b".repeat(64);
 const file = (path: string, sha256 = A, bytes = 10) => ({ path, sha256, bytes });
 
 describe("the build record a set is made from", () => {
-  test("a record's files, without the archive it names", () => {
-    const record = readRecord({ hash: B, files: [file("ahand-app.zip"), file("index.html"), file("assets/app-1.js")], copy: { file: "ahand-app.zip" } });
+  test("a record's files, without the copy people download that it names", () => {
+    const record = readRecord({ hash: B, files: [file("ahand.html"), file("index.html"), file("assets/app-1.js")], copy: { file: "ahand.html" } });
     expect(record).toEqual({ hash: B, files: [file("index.html"), file("assets/app-1.js")] });
   });
 

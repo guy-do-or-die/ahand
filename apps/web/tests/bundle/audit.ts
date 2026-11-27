@@ -88,6 +88,8 @@ export const READING_LINKS: Readonly<Record<string, string>> = {
 
 /** exit.html's own text: the one-line local web server command it prints for a page opened from disk. */
 const EXIT_LOCAL_HINT = "http://127.0.0.1:";
+/** The copy people keep, ahand.html: its policy lets it read a network on this machine (csp.ts COPY_CONNECT). */
+const COPY_LOCAL = ["http://127.0.0.1:", "http://localhost:"];
 
 export interface AuditConfig {
   chain: { rpcUrls: string[]; local: boolean };
@@ -181,6 +183,7 @@ export function audit(folder: string, config: AuditConfig): { findings: Finding[
       if (allowed.has(origin) || origin in LIBRARY_TEXT || origin in CHAIN_TEXT || origin in READING_LINKS) continue;
       if (config.privy && privySdk.has(file)) continue;
       if (file === "exit.html" && `${origin}:`.startsWith(EXIT_LOCAL_HINT)) continue;
+      if (file === "ahand.html" && COPY_LOCAL.some((local) => `${origin}:`.startsWith(local))) continue;
       findings.push({ file, what: `an address that is not the configured RPC, relay or site: ${origin}` });
     }
     if (!config.chain.local) {
@@ -190,7 +193,7 @@ export function audit(folder: string, config: AuditConfig): { findings: Finding[
         if (lower.includes(key)) findings.push({ file, what: `anvil's test key ${index} in a build that is not local` });
       });
     }
-    if ((file === "index.html" || file === "gallery.html") && !text.includes('http-equiv="Content-Security-Policy"')) {
+    if ((file === "index.html" || file === "gallery.html" || file === "ahand.html") && !text.includes('http-equiv="Content-Security-Policy"')) {
       findings.push({ file, what: "no CSP meta tag" });
     }
   }

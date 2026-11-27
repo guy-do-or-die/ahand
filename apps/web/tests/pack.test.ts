@@ -1,47 +1,30 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
-import { hashDir } from "../../../tools/manifest.ts";
-import { COPY_CONNECT, appCsp, cspMetaTag } from "../csp.ts";
-import { COPY_FILE, COPY_FOLDER, COPY_MARK, copyIndexHtml, packApp, readZip, zipOf } from "../pack.ts";
+import { COPY_CONNECT, appCsp } from "../csp.ts";
+import { COPY_FILE, COPY_MARK, copyCsp, copyPage, copyRecordOf } from "../pack.ts";
 
 /**
- * The copy people keep (pack.ts): what differs from the build it is packed from, that the archive
- * reads back whole and is the same bytes twice, and that the hash the site names is the hash of
- * the unpacked folder.
+ * The copy people keep (pack.ts): one file. What its page differs in from the page the build
+ * made, that nothing of it is left at an address, and what the site's record says of it.
  */
 
 const SOURCES = { rpcUrls: ["https://rpc.example"], relays: ["wss://relay.example"] };
-const page = (meta: string) => `<!doctype html>\n<html>\n  <head>\n    <meta name="referrer" content="no-referrer" />\n    ${meta}\n    <title>aHand</title>\n  </head>\n  <body><div id="root"></div></body>\n</html>\n`;
+const CODE = 'const mark = {light:"/ahand-mark-light.svg",dark:`/ahand-mark-dark.svg`}; document.title = "aHand";';
+/** A page as the one-file build leaves it: the referrer tag, the icon at the site's root, styles and one script inline. */
+const built = (code = CODE) =>
+  `<!doctype html>\n<html>\n  <head>\n    <meta name="referrer" content="no-referrer" />\n    <link rel="icon" type="image/svg+xml" href="/ahand-icon.svg" />\n    <title>aHand</title>\n    <script type="module" crossorigin>${code}</script>\n    <style>body{margin:0}</style>\n  </head>\n  <body><div id="root"></div></body>\n</html>\n`;
+const ROOT_FILES = { "ahand-icon.svg": Buffer.from("<svg>icon</svg>"), "ahand-mark-light.svg": Buffer.from("<svg>light</svg>"), "ahand-mark-dark.svg": Buffer.from("<svg>dark</svg>") };
+const inside = (svg: string) => `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+const sha = (text: string) => `'sha256-${createHash("sha256").update(text, "utf8").digest("base64")}'`;
 
 const made: string[] = [];
 afterAll(() => {
   for (const dir of made) rmSync(dir, { recursive: true, force: true });
 });
-
-/** A small built folder: a page with the site's policy, two assets, another page, and a build.json that must stay behind. */
-function fakeBuild(): { dist: string; config: string } {
-  const root = mkdtempSync(join(tmpdir(), "ahand-pack-test-"));
-  made.push(root);
-  const dist = join(root, "dist");
-  const files: Record<string, string> = {
-    "index.html": page(cspMetaTag(SOURCES)),
-    "exit.html": "<!doctype html><title>exit</title>",
-    "assets/index-abc.js": "export const a = 1;\n".repeat(400),
-    "assets/Ж.css": "body{margin:0}",
-    "build.json": '{"hash":"stale"}',
-  };
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dist, path)), { recursive: true });
-    writeFileSync(join(dist, path), text);
-  }
-  const config = join(root, "config.json");
-  writeFileSync(config, JSON.stringify({ chain: { rpcUrls: SOURCES.rpcUrls }, relays: SOURCES.relays }));
-  return { dist, config };
-}
 
 describe("the copy's policy", () => {
   test("adds any https address and this machine to connect-src, and changes nothing else", () => {
@@ -56,81 +39,76 @@ describe("the copy's policy", () => {
   test("the site's own policy never names them", () => {
     for (const source of COPY_CONNECT) expect(appCsp(SOURCES).split("; ").find((d) => d.startsWith("connect-src"))!.split(" ")).not.toContain(source);
   });
-});
 
-describe("a copy's index.html", () => {
-  test("carries the copy's policy in place of the site's, then the mark", () => {
-    const html = copyIndexHtml(page(cspMetaTag(SOURCES)), SOURCES);
-    expect(html).toContain(`${cspMetaTag({ ...SOURCES, copy: true })}\n    ${COPY_MARK}`);
-    expect(html.match(/http-equiv="Content-Security-Policy"/g)).toHaveLength(1);
-    expect(html).toContain("<title>aHand</title>");
-  });
-
-  test("a page with no policy (a dev build) is refused, and so is a copy packed twice", () => {
-    expect(() => copyIndexHtml(page(""), SOURCES)).toThrow("no Content-Security-Policy");
-    expect(() => copyIndexHtml(copyIndexHtml(page(cspMetaTag(SOURCES)), SOURCES), SOURCES)).toThrow("already a copy");
-  });
-});
-
-describe("the archive", () => {
-  const entries = [
-    { path: "ahand-app/a.txt", bytes: Buffer.from("hello ".repeat(200)) },
-    { path: "ahand-app/Ж/b.bin", bytes: Buffer.from([0, 1, 2, 3, 255]) },
-    { path: "ahand-app/empty", bytes: Buffer.alloc(0) },
-  ];
-
-  test("reads back whole, names in UTF-8, and is the same bytes twice", () => {
-    const archive = zipOf(entries);
-    expect(Buffer.compare(archive, zipOf(entries))).toBe(0);
-    const back = readZip(archive);
-    expect(back.map((entry) => entry.path)).toEqual(entries.map((entry) => entry.path));
-    for (const [i, entry] of back.entries()) expect(Buffer.compare(Buffer.from(entry.bytes), entries[i]!.bytes)).toBe(0);
-    expect(archive.length).toBeLessThan(600); // the repeated text is deflated
-  });
-
-  test("a changed byte inside a file is noticed", () => {
-    const archive = zipOf([{ path: "ahand-app/Ж/b.bin", bytes: Buffer.from([0, 1, 2, 3, 255]) }]);
-    archive[30 + Buffer.byteLength("ahand-app/Ж/b.bin") + 2]! ^= 0xff;
-    expect(() => readZip(archive)).toThrow("does not read back");
+  test("a copy's page: its one script by sha256 and no other, fonts from the page itself, no worker, no Privy", () => {
+    const policy = copyCsp({ ...SOURCES, ...{ privy: true, keep: true } }, built());
+    expect(policy).toBe(
+      appCsp({ ...SOURCES, copy: true }, "meta")
+        .replace("script-src 'self'", `script-src 'self' ${sha(CODE)}`)
+        .replace("font-src 'self'", "font-src 'self' data:"),
+    );
+    expect(policy).toContain("worker-src 'none'");
+    expect(policy).not.toContain("privy");
+    expect(policy).not.toContain("unsafe-eval");
+    expect(() => copyCsp(SOURCES, "<!doctype html><title>no code</title>")).toThrow("no code");
+    expect(() => copyCsp(SOURCES, '<script src="https://other.example/a.js"></script>')).toThrow("from an address");
   });
 });
 
-describe("packing a build", () => {
-  test("the archive holds every file but build.json and itself, a build.json of its own, and the hash the record names", () => {
-    const { dist, config } = fakeBuild();
-    const tree = { commit: "0".repeat(40), dirty: false };
-    const copy = packApp(dist, config, tree);
-    const archive = readFileSync(join(dist, COPY_FILE));
-    expect(copy.file).toBe(COPY_FILE);
-    expect(copy.bytes).toBe(archive.length);
-    expect(copy.sha256).toBe(createHash("sha256").update(archive).digest("hex"));
-
-    const out = join(dirname(dist), "unpacked");
-    for (const entry of readZip(archive)) {
-      mkdirSync(dirname(join(out, entry.path)), { recursive: true });
-      writeFileSync(join(out, entry.path), entry.bytes);
-    }
-    const folder = join(out, COPY_FOLDER);
-    const hashed = hashDir(folder);
-    expect(hashed.files.map((file) => file.path)).toEqual(["assets/index-abc.js", "assets/Ж.css", "exit.html", "index.html"]);
-    expect(copy.hash).toBe(hashed.hash);
-    expect(copy.files).toBe(4);
-
-    const record = JSON.parse(readFileSync(join(folder, "build.json"), "utf8")) as { hash: string; commit: string; copy?: unknown };
-    expect(record.hash).toBe(copy.hash);
-    expect(record.commit).toBe(tree.commit);
-    expect(record.copy).toBeUndefined();
-    expect(readFileSync(join(folder, "index.html"), "utf8")).toContain(COPY_MARK);
-    // The build itself is left as it was.
-    expect(readFileSync(join(dist, "index.html"), "utf8")).not.toContain("ahand-copy");
-    expect(readFileSync(join(dist, "build.json"), "utf8")).toBe('{"hash":"stale"}');
+describe("the copy's page", () => {
+  test("the policy and the mark stand right after the referrer tag, before any code", () => {
+    const page = copyPage(built(), SOURCES, ROOT_FILES);
+    const policy = copyCsp(SOURCES, page).replaceAll("&", "&amp;").replaceAll('"', "&quot;");
+    expect(page).toContain(`<meta name="referrer" content="no-referrer" />\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />\n    ${COPY_MARK}`);
+    expect(page.indexOf("http-equiv=")).toBeLessThan(page.indexOf("<script"));
+    expect(page.match(/ahand-copy/g)).toHaveLength(1);
   });
 
-  test("packed again, the archive is the same bytes", () => {
-    const { dist, config } = fakeBuild();
-    const tree = { commit: null, dirty: null };
-    const first = packApp(dist, config, tree);
-    const second = packApp(dist, config, tree);
-    expect(second).toEqual(first);
+  test("the files the site serves from its root are written into the page, and the script's hash is taken after that", () => {
+    const page = copyPage(built(), SOURCES, ROOT_FILES);
+    expect(page).toContain(`href="${inside("<svg>icon</svg>")}"`);
+    expect(page).toContain(`light:"${inside("<svg>light</svg>")}"`);
+    expect(page).toContain(`dark:\`${inside("<svg>dark</svg>")}\``);
+    expect(page).not.toMatch(/["'`]\/ahand-/);
+    const code = /<script[^>]*>([\s\S]*?)<\/script>/.exec(page)![1]!;
+    expect(page).toContain(sha(code));
+    expect(code).not.toBe(CODE);
+  });
+
+  test("a longer name that only starts the same is left alone", () => {
+    const page = copyPage(built('const other = "/ahand-icon.svg.map";'), SOURCES, ROOT_FILES);
+    expect(page).toContain('"/ahand-icon.svg.map"');
+  });
+
+  test("a page that still asks an address for a file, or is not the build's page, is refused", () => {
+    expect(() => copyPage(built().replace("<style>", '<link rel="stylesheet" href="./assets/a.css"><style>'), SOURCES)).toThrow("still asks an address");
+    expect(() => copyPage(built('import("/assets/lang-ru.js")'), SOURCES)).toThrow("still asks an address");
+    // A library's own words about a tag are not a tag.
+    expect(() => copyPage(built('const warning = `valid for a <link rel="modulepreload" as="..." /> tag`;'), SOURCES)).not.toThrow();
+    expect(() => copyPage(built().replace('<meta name="referrer" content="no-referrer" />', ""), SOURCES)).toThrow("no referrer");
+    expect(() => copyPage(copyPage(built(), SOURCES, ROOT_FILES), SOURCES, ROOT_FILES)).toThrow("already a copy");
+    expect(() => copyPage(built(), SOURCES, { "notes.txt": Buffer.from("x") })).toThrow("cannot carry");
+  });
+
+  test("the same build's page is the same bytes twice", () => {
+    expect(copyPage(built(), SOURCES, ROOT_FILES)).toBe(copyPage(built(), SOURCES, ROOT_FILES));
+  });
+});
+
+describe("what the site's record says of its copy", () => {
+  test("the file's name, its size and its sha256: one number to check", () => {
+    const dist = mkdtempSync(join(tmpdir(), "ahand-pack-test-"));
+    made.push(dist);
+    const page = copyPage(built(), SOURCES, ROOT_FILES);
+    writeFileSync(join(dist, COPY_FILE), page);
+    expect(copyRecordOf(dist)).toEqual({ file: "ahand.html", bytes: Buffer.byteLength(page), sha256: createHash("sha256").update(page).digest("hex") });
+  });
+
+  test("a build with no copy, or with some other page under its name, stops", () => {
+    const dist = mkdtempSync(join(tmpdir(), "ahand-pack-test-"));
+    made.push(dist);
+    expect(() => copyRecordOf(dist)).toThrow("made no ahand.html");
+    writeFileSync(join(dist, COPY_FILE), built());
+    expect(() => copyRecordOf(dist)).toThrow("not a copy's page");
   });
 });

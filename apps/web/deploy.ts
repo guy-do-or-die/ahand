@@ -4,8 +4,8 @@
  * so its settings live in apps/web/vercel.json, which this file writes and checks:
  *
  *   bun apps/web/deploy.ts build   what Vercel's buildCommand runs: builds the app with the
- *                                   public configuration into apps/web/dist, packs the copy
- *                                   people keep (pack.ts, ahand-app.zip), writes build.json
+ *                                   public configuration into apps/web/dist, the copy people
+ *                                   keep beside it (pack.ts, ahand.html), writes build.json
  *                                   beside it, and fails if apps/web/vercel.json is not exactly
  *                                   what this build needs (a stale exit.html hash would block its script)
  *   bun apps/web/deploy.ts write   builds into a scratch folder and writes apps/web/vercel.json
@@ -44,7 +44,7 @@ import { parseDeployment } from "@ahand/abi";
 import { buildRecord } from "../../tools/manifest.ts";
 import { viewTokensOf } from "../view/src/config.ts";
 import { appCsp, appHeaders, type CspSources } from "./csp.ts";
-import { packApp } from "./pack.ts";
+import { COPY_FILE, copyRecordOf } from "./pack.ts";
 
 export const WEB_DIR = import.meta.dirname;
 export const REPO_ROOT = resolve(WEB_DIR, "../..");
@@ -160,8 +160,12 @@ export function vercelJson(config: PublicConfig, exitHtml: string) {
     ],
     headers: [
       { source: "/(.*)", headers: asList(rest) },
-      { source: "/((?!exit\\.html$).*)", headers: asList({ "Content-Security-Policy": csp! }) },
+      { source: "/((?!(?:exit|ahand)\\.html$).*)", headers: asList({ "Content-Security-Policy": csp! }) },
       { source: "/exit.html", headers: asList({ "Content-Security-Policy": exitCsp(sourcesOf(config), exitHtml) }) },
+      // The copy people keep states its whole policy in its own meta tag (pack.ts), its one script's
+      // sha256 among it. The header adds only what a meta tag cannot say, so this file does not
+      // move each time the app's code does.
+      { source: `/${COPY_FILE}`, headers: asList({ "Content-Security-Policy": "frame-ancestors 'none'" }) },
       { source: "/assets/(.*)", headers: asList({ "Cache-Control": "public, max-age=31536000, immutable" }) },
       { source: "/build.json", headers: asList({ "Cache-Control": "no-cache" }) },
       // The worker is the one file a browser checks on its own to learn that keeping changed or stopped.
@@ -240,11 +244,14 @@ export function exitProblem(html: string): string | undefined {
 export function buildApp(configFile: string, outDir: string, cacheDir?: string): void {
   const run = spawnSync(process.execPath, ["run", "build"], {
     cwd: WEB_DIR,
-    env: { ...process.env, AHAND_CONFIG: configFile, AHAND_OUT_DIR: outDir, ...(cacheDir ? { AHAND_VITE_CACHE: cacheDir } : {}) },
+    // A public build is a production build whoever starts it: under another NODE_ENV (a test
+    // runner's) the libraries ship their development code, and the copy people keep would not
+    // be the file the host builds.
+    env: { ...process.env, NODE_ENV: "production", AHAND_CONFIG: configFile, AHAND_OUT_DIR: outDir, ...(cacheDir ? { AHAND_VITE_CACHE: cacheDir } : {}) },
     stdio: ["ignore", "inherit", "inherit"],
   });
   if (run.status !== 0) throw new Error(`the app's build failed (exit ${run.status})`);
-  for (const page of ["index.html", "exit.html", "sw.js"]) {
+  for (const page of ["index.html", "exit.html", "sw.js", COPY_FILE]) {
     if (!existsSync(join(outDir, page))) throw new Error(`the build made no ${page} in ${outDir}`);
   }
   if (existsSync(join(outDir, "gallery.html"))) throw new Error("a public build must not carry the gallery");
@@ -407,10 +414,10 @@ async function main(argv: string[]): Promise<number> {
     const scratch = mkdtempSync(join(tmpdir(), "ahand-vercel-"));
     const configFile = writePublicConfig(scratch);
     buildApp(configFile, out);
-    const copy = packApp(out, configFile);
+    const copy = copyRecordOf(out);
     const record = { ...buildRecord(out), copy };
     writeFileSync(join(out, "build.json"), formatJson(record));
-    console.log(`vercel: packed ${copy.file}, ${copy.bytes} bytes; its folder's hash is ${copy.hash}`);
+    console.log(`vercel: the copy people keep is ${copy.file}, ${copy.bytes} bytes, sha256 ${copy.sha256}`);
     console.log(`vercel: built ${record.files.length} files into ${out}, hash ${record.hash}, commit ${record.commit ?? "unknown"}${record.dirty ? " (dirty)" : ""}`);
     const functionDir = join(VERCEL_ROOT, FUNCTION_DIR);
     await buildFunction(configFile, out, functionDir);

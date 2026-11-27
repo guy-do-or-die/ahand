@@ -161,6 +161,7 @@ describe("static server: rule and headers", () => {
     mkdirSync(join(root, "assets"));
     writeFileSync(join(root, "index.html"), "<!doctype html><title>index</title>");
     writeFileSync(join(root, "exit.html"), '<!doctype html><title>exit</title><script type="module">run()</script>');
+    writeFileSync(join(root, "ahand.html"), '<!doctype html><title>copy</title><script type="module">app()</script>');
     writeFileSync(join(root, "build.json"), '{"hash":"x"}');
     writeFileSync(join(root, "assets", "app-1.js"), "console.log(1)");
   });
@@ -243,6 +244,14 @@ describe("static server: rule and headers", () => {
       // Its fonts are inlined in the single file, so only exit.html may load data: fonts.
       expect(exitCsp).toContain("font-src 'self' data:;");
       expect(deep.headers.get("content-security-policy")).toContain("font-src 'self';");
+
+      // The copy people keep is one file too: the same, by its own script's hash.
+      const copy = await fetch(`${base}/ahand.html`);
+      expect(await copy.text()).toContain("<title>copy</title>");
+      const copyCsp = copy.headers.get("content-security-policy")!;
+      expect(copyCsp).toContain(`script-src 'self' 'sha256-${createHash("sha256").update("app()", "utf8").digest("base64")}';`);
+      expect(copyCsp).toContain("connect-src 'self' http://127.0.0.1:18635 https: http://127.0.0.1:* http://localhost:*;");
+      expect(copyCsp).toContain("font-src 'self' data:;");
       const build = await fetch(`${base}/build.json`);
       expect(build.status).toBe(200);
       expect(await build.json()).toEqual({ hash: "x" });

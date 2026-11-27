@@ -12,7 +12,7 @@ import type { AppConfig } from "./schema";
 
 export const COPY_META = "ahand-copy";
 
-/** Whether this page is a kept copy, by the mark pack.ts wrote into its index.html. */
+/** Whether this page is a kept copy, by the mark pack.ts wrote into it. */
 export function isCopy(doc: Pick<Document, "querySelector"> | undefined = typeof document === "undefined" ? undefined : document): boolean {
   return doc?.querySelector(`meta[name="${COPY_META}"]`) != null;
 }

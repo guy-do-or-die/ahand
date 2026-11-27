@@ -47,6 +47,25 @@ describe("bundle audit", () => {
     }
   });
 
+  test("the copy people keep may name this machine in its policy, and nothing else beyond the configuration; it must carry a policy", () => {
+    const policy = `<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://rpc.example.org https: http://127.0.0.1:* http://localhost:*" />`;
+    const clean = folderWith({ "index.html": `<head>${meta}</head>`, "ahand.html": `<head>${policy}</head><script type="module">"https://viem.sh/docs"</script>` });
+    const dirty = folderWith({ "index.html": `<head>${meta}</head>`, "ahand.html": '<head></head><script type="module">"https://cdn.tracker.example/x.js"</script>', "assets/a.js": '"http://localhost:9999"' });
+    try {
+      expect(audit(clean, publicConfig).findings).toEqual([]);
+      const found = audit(dirty, publicConfig).findings.map((finding) => `${finding.file}: ${finding.what}`).sort();
+      expect(found).toEqual([
+        "ahand.html: an address that is not the configured RPC, relay or site: https://cdn.tracker.example",
+        "ahand.html: no CSP meta tag",
+        // Only the copy's page may: the same address in the site's own files is found.
+        "assets/a.js: an address that is not the configured RPC, relay or site: http://localhost:9999",
+      ]);
+    } finally {
+      rmSync(clean, { recursive: true });
+      rmSync(dirty, { recursive: true });
+    }
+  });
+
   test("a third-party origin, a source map, the mnemonic, a key and a missing meta are all found", () => {
     const folder = folderWith({
       "index.html": "<head></head>",

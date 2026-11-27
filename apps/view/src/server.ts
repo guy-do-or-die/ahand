@@ -156,7 +156,9 @@ export function createView(config: ViewConfig, options: ViewOptions = {}): Serve
       const type = typeOf(file);
       let csp = appCsp;
       if (type.startsWith("text/html")) {
-        csp = cspFor(config, { inline: inlineScriptHashes(bytes.toString("utf8")), anyRpc: file === resolve(config.dist, "exit.html") });
+        // exit.html and the copy people keep (ahand.html) are whole in one file and take any RPC their reader types.
+        const own = file === resolve(config.dist, "exit.html") || file === resolve(config.dist, "ahand.html");
+        csp = cspFor(config, { inline: inlineScriptHashes(bytes.toString("utf8")), anyRpc: own });
       }
       const headers = { "Content-Type": type, "Cache-Control": cacheControlOf(pathname) };
       return sendText(200, headers, bytes, csp, (c) => files.compressed(file, bytes, c));

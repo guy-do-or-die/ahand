@@ -203,10 +203,10 @@ test("/without-us is one action in the calm view, the app to keep, and under the
   await expect(get).toHaveText("Download the app");
   await expect(page.locator('[data-screen="without-us"]')).toContainText("Keep the file. If this site is ever gone, it still thanks, sends back and takes out.");
   for (const hidden of ["without-us-exit", "without-us-command", "without-us-explorer", "without-us-core", "without-us-copy", "without-us-email"]) await expect(page.getByTestId(hidden)).toHaveCount(0);
-  expect(await get.getAttribute("href")).toBe("/ahand-app.zip");
-  const archive = await request.get("/ahand-app.zip");
-  expect(archive.status()).toBe(200);
-  expect(archive.headers()["content-type"]).toContain("zip");
+  expect(await get.getAttribute("href")).toBe("/ahand.html");
+  const file = await request.get("/ahand.html");
+  expect(file.status()).toBe(200);
+  expect(file.headers()["content-type"]).toContain("text/html");
 
   await lensOn(page);
   await expect(page.getByTestId("without-us-copy")).toHaveAttribute("data-hash", /^[0-9a-f]{64}$/);

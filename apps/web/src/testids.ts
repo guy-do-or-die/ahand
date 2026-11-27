@@ -407,10 +407,12 @@ export const TID = {
     explorer: "without-us-explorer",
     download: "without-us-download",
     core: "without-us-core",
-    getApp: "without-us-get", // the one action: the app itself, as an archive to keep
+    getApp: "without-us-get", // the one action: the app itself, as one file to keep
     email: "without-us-email", // the line for a device that logs in by email
     own: "without-us-own", // a kept copy says it is one
-    copy: "without-us-copy", // under the lens: the archive's facts; data-hash: the unpacked folder's hash
+    asFile: "without-us-as-file", // a copy opened from disk: a crypto app in the browser cannot see it
+    serve: "without-us-serve", // a copy opened from disk, under the lens: the line that gives it an address
+    copy: "without-us-copy", // under the lens: the file's facts; data-hash: its sha256
     rpc: "without-us-rpc", // a kept copy, under the lens: the network address it reads first
     rpcInput: "without-us-rpc-input",
     rpcUse: "without-us-rpc-use",

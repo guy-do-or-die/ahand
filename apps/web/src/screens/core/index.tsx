@@ -4,6 +4,7 @@ import { size, type Address } from "viem";
 
 import { clientOf } from "../../chain";
 import { config, PREVIEWS } from "../../config";
+import { isCopy } from "../../config/own-rpc";
 import { t } from "../../i18n";
 import { KEEPS, readKept, resumeKeeping, stopKeeping, type Kept } from "../../keep";
 import { TID } from "../../testids";
@@ -149,6 +150,12 @@ function CoreScreenBody() {
       () => live && setChain({ state: "failed" }),
     );
 
+    // The copy people keep is one file with no record beside it: there is nothing to ask for.
+    if (isCopy()) {
+      return () => {
+        live = false;
+      };
+    }
     // Asked at this moment, past any cache: what this site serves now.
     fetch("/build.json", { cache: "no-store" })
       .then(async (response) => (response.ok ? readServedBuild(response.headers.get("content-type"), await response.text()) : ({ kind: "none" } as const)))
@@ -279,8 +286,9 @@ function CoreScreenBody() {
         </code>
       </Part>
 
-      <Part title={t("core.buildTitle")} testid={TID.core.buildHash} data-state={build.state === "done" ? build.value.kind : build.state}>
-        {build.state !== "done" ? <p className="ah-meta m-0">{t("core.build.reading")}</p> : null}
+      <Part title={t("core.buildTitle")} testid={TID.core.buildHash} data-state={isCopy() ? "copy" : build.state === "done" ? build.value.kind : build.state}>
+        {isCopy() ? <p className="m-0">{t("core.build.copy")}</p> : null}
+        {!isCopy() && build.state !== "done" ? <p className="ah-meta m-0">{t("core.build.reading")}</p> : null}
         {build.state === "done" && build.value.kind === "none" ? <p className="m-0">{t("core.build.none")}</p> : null}
         {build.state === "done" && build.value.kind === "served" ? (
           <>

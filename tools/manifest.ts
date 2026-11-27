@@ -90,10 +90,10 @@ export interface BuildRecord {
   dirty: boolean | null;
   files: HashedFile[];
   /**
-   * The copy people keep, packed from this build (apps/web/pack.ts): the archive beside the build
-   * and the hash of the folder it unpacks to. Absent in a copy's own build.json.
+   * The copy people keep, built with this build (apps/web/pack.ts): the one file beside the build
+   * and its sha256.
    */
-  copy?: { file: string; bytes: number; sha256: string; hash: string; files: number };
+  copy?: { file: string; bytes: number; sha256: string };
 }
 
 /**

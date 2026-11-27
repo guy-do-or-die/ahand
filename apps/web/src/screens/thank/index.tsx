@@ -3,6 +3,7 @@ import type { Address } from "viem";
 
 import { clientOf, useChainStatus } from "../../chain";
 import { config } from "../../config";
+import { originHere } from "../../here";
 import { t, useLang } from "../../i18n";
 import { all } from "../../store/db";
 import { addressOf, openedLink } from "../../store/memory";
@@ -34,7 +35,7 @@ export default function ThankScreen() {
     const mine = ++run.current;
     setResult(undefined);
     setChecking(trimmed);
-    const answer = await checkThank(trimmed, window.location.origin, clientOf());
+    const answer = await checkThank(trimmed, originHere(), clientOf());
     if (run.current !== mine) return;
     setChecking(undefined);
     setResult(answer);

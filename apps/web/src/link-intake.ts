@@ -1,4 +1,4 @@
-import { refresh } from "./router";
+import { addressOf, refresh } from "./router";
 import { remember } from "./store/memory";
 
 /**
@@ -24,7 +24,8 @@ export function intake(where: Where = window): boolean {
   const fragment = href.slice(mark + 1);
   const before = href.slice(0, mark);
   const path = where.location.pathname + where.location.search;
-  const onRoot = where.location.pathname === "/";
+  // In a copy the page's path is the file's: the app's own address says whether this is its start.
+  const onRoot = addressOf(where.location).path === "/";
   const state = onRoot && fragment ? { view: "hand" as const } : where.history.state;
   where.history.replaceState(state, "", path);
   if (fragment) remember({ before, fragment, via: "address" });

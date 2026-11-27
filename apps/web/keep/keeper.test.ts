@@ -74,12 +74,12 @@ describe("keeping a build", () => {
     expect(await newestKept(caches)).toEqual({ hash: H1, files: 3, bytes: 19, at: expect.any(Number) });
   });
 
-  test("the archive the record names is not stored", async () => {
+  test("the copy people download, which the record names, is not stored", async () => {
     const { sets, caches } = store();
-    const one = site({ ...BUILD_1, "ahand-app.zip": "zip" }, H1, { copy: { file: "ahand-app.zip" } });
+    const one = site({ ...BUILD_1, "ahand.html": "<p>the whole app</p>" }, H1, { copy: { file: "ahand.html" } });
     expect(await keepBuild(deps(caches, one.serve))).toBe("kept");
-    expect(sets.get(setName(H1))!.has("/ahand-app.zip")).toBe(false);
-    expect(one.asked).not.toContain("/ahand-app.zip");
+    expect(sets.get(setName(H1))!.has("/ahand.html")).toBe(false);
+    expect(one.asked).not.toContain("/ahand.html");
   });
 
   test("a build already kept whole costs one look at the record", async () => {

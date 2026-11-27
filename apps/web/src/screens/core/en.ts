@@ -37,6 +37,7 @@ const en = {
   "core.build.body.static": "The fingerprint of every file of this site, read from /build.json just now. Hash the files you got and compare. This site adds nothing to its pages: every page address serves /index.html as built.",
   "core.build.none": "There is no build to hash: this server makes its pages as they are asked for (a development server), so it serves no /build.json.",
   "core.build.reading": "Reading /build.json…",
+  "core.build.copy": "This page is the copy itself, one file. Hash the file and compare with the sha256 the site named for it.",
   "core.build.files": "{n, plural, one {# file} other {# files}}",
   "core.keptTitle": "Kept on this device",
   "core.kept.body": "This browser keeps every file of this build, each checked against its fingerprint. If the server stops answering, this address still opens here.",

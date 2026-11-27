@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { navigate, placeNow } from "./router";
+import { addressOf, navigate, placeNow } from "./router";
 import { deviceClock } from "./store/db";
 import { openedLink, remember, subscribeOpened, type OpenedLink } from "./store/memory";
 import { privyReturning } from "./wallet/privy-mark";
@@ -176,11 +176,18 @@ export function takeCarriedDraft(hand: DraftHand): string | undefined {
 
 /* ──────────────────────────────────────────────────────────── the keys ── */
 
+/** The app's own address as the page stands on it now (router.ts: the page's own on the site, `at` in a copy). */
+function addressText(): string {
+  const { path, search } = addressOf(location);
+  return path + search;
+}
+
 /** Where the page stands now: its path and whether "/" is the Hand view. */
 function here(): { path: string; hand: boolean } | undefined {
   if (typeof location === "undefined") return undefined;
   const state = typeof history === "undefined" ? null : (history.state as { view?: string } | null);
-  return { path: location.pathname, hand: location.pathname === "/" && state?.view === "hand" };
+  const { path } = addressOf(location);
+  return { path, hand: path === "/" && state?.view === "hand" };
 }
 
 /**
@@ -339,7 +346,7 @@ export function restoreCarriedLink(returning: boolean = privyReturning(), now: n
   const link = openedLink();
   if (carried.draft && link) keepRestored(link, carried.draft);
   if (carried.hand) {
-    if (!where.hand) navigate(location.pathname + location.search, { replace: true, state: { view: "hand" } });
+    if (!where.hand) navigate(addressText(), { replace: true, state: { view: "hand" } });
     keepHandMark(carried.fragment);
   }
   return true;
@@ -370,10 +377,10 @@ export function keepHandMark(fragment: string, every: number = MARK_EVERY_MS, wi
       return;
     }
     const shown = placeNow();
-    if (location.pathname !== "/" || shown.path !== "/" || shown.state?.view !== "hand") return;
+    if (addressOf(location).path !== "/" || shown.path !== "/" || shown.state?.view !== "hand") return;
     if (openedLink()?.fragment !== fragment) return;
     if ((history.state as { view?: string } | null)?.view === "hand") return;
-    navigate(location.pathname + location.search, { replace: true, state: { view: "hand" } });
+    navigate(addressText(), { replace: true, state: { view: "hand" } });
   };
   setTimeout(look, every);
 }

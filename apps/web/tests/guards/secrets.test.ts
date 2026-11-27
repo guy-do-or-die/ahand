@@ -24,7 +24,9 @@ import { code, filesUnder, hits } from "./files";
  *   EventSource in the app's own code;
  * - no query string written: no `searchParams.set/append` and no `new URLSearchParams` built from
  *   anything but `location.search` (the SDK's toAddress writes `?d=`, the public part, and
- *   nothing else);
+ *   nothing else). One exception, in router.ts alone: the copy people keep is one file whose
+ *   path cannot name a screen, so its router writes the app's own address (a path and its public
+ *   query, after `navigate` refused any fragment) into one parameter, `at`;
  * - in store/, the word "seed" appears only in db.ts, the one module that writes the locked copy;
  *   escrow.test.ts proves at run time that what it writes is ciphertext only.
  *
@@ -115,6 +117,14 @@ describe("secrets: the fragment and the link's text have nowhere to go", () => {
   test("no query string is written", () => {
     expect(scan(/searchParams\s*\.\s*(set|append)\s*\(/, gallery)).toEqual([]);
     expect(scan(/new\s+URLSearchParams\s*\(\s*(?!\)|(window\.)?location\.search\s*\))/, gallery)).toEqual([]);
+  });
+
+  test("the one parameter a copy's router writes, `at`, is written in router.ts alone, from an address it has already refused a fragment in", () => {
+    expect(scan(/[?&]at=|\$\{AT\}=/, (f) => f === "router.ts")).toEqual([]);
+    const router = code("router.ts");
+    // The only way into `at` is the target of `navigate`, encoded whole.
+    expect(router.match(/\$\{AT\}=\$\{[^}]*\}/g)).toEqual(["${AT}=${encodeURIComponent(to)}"]);
+    expect(router.indexOf('includes("#")) throw')).toBeLessThan(router.indexOf("hrefFor(to, window.location)"));
   });
 
   test("no navigation carries a fragment the app wrote", () => {

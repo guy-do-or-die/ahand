@@ -253,6 +253,10 @@ describe("files, headers and the log", () => {
     const exitCsp = exit.response.headers.get("content-security-policy")!;
     expect(exitCsp).toMatch(/script-src 'self' 'sha256-[A-Za-z0-9+/=]+'/);
     expect(exitCsp).toContain("https:");
+    // The copy people keep (ahand.html) is one file too, and is served the same way.
+    writeFileSync(join(dist, "ahand.html"), EXIT);
+    const copyCsp = (await get("/ahand.html")).response.headers.get("content-security-policy")!;
+    expect(copyCsp).toBe(exitCsp);
     // Only the exit kit at the root: another file of that name elsewhere in the build gets the app's.
     mkdirSync(join(dist, "kit"), { recursive: true });
     writeFileSync(join(dist, "kit", "exit.html"), EXIT);

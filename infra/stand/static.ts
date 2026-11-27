@@ -169,7 +169,8 @@ export function startStatic(options: StaticOptions) {
       const page: Record<string, string> = {};
       if (html) {
         const inline = inlineScriptHashes(readFileSync(found.file, "utf8"));
-        const anyRpc = !found.fallback && found.file === resolve(options.dir, "exit.html");
+        // exit.html and the copy people keep (ahand.html): each whole in one file, each takes any RPC its reader types.
+        const anyRpc = !found.fallback && (found.file === resolve(options.dir, "exit.html") || found.file === resolve(options.dir, "ahand.html"));
         if (inline.length > 0 || anyRpc) page["Content-Security-Policy"] = contentSecurityPolicy(options.connect ?? [], { inline, anyRpc, privy: options.privy, keep: options.keep });
       }
       const cache = url.pathname.startsWith("/assets/") && !found.fallback ? "public, max-age=31536000, immutable" : "no-cache";

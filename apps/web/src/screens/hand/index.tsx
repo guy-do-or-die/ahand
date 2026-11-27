@@ -5,6 +5,7 @@ import { isAddressEqual, type Address } from "viem";
 
 import { useChainStatus, useHand, useNow } from "../../chain";
 import { config } from "../../config";
+import { originHere } from "../../here";
 import { t, useLang } from "../../i18n";
 import { useHoldsLink } from "../../link-carry";
 import { navigate, unmarkHandView, usePlace } from "../../router";
@@ -153,7 +154,7 @@ function PublicView({ chainId, core, handId, path, search }: { chainId: number; 
       const named = core ?? config.cores.canonical ?? undefined;
       if (!named) return { status: "failed", failure: { id: "link.no-canonical-core", code: "NO MAIN CONTRACT", label: { id: "hand.code.noCanonical" } } };
       if (!/(^\?|&)d=/.test(search)) return { status: "ok", hand: await getHand({ chainId, core: named, handId }), description: { status: "none" } };
-      const { hand, publicPart } = await viewOf(`${window.location.origin}${path}${search}`, (seen) => getHand(seen), LINK_OPTIONS);
+      const { hand, publicPart } = await viewOf(`${originHere()}${path}${search}`, (seen) => getHand(seen), LINK_OPTIONS);
       if (!hand) return { status: "failed", failure: { id: "link.malformed", code: "LINK · MALFORMED", label: { id: "hand.code.link.malformed" } } };
       const read = publicPart ? readDescriptionOf(hand, publicPart) : undefined;
       const description: DealDescription = dealDescriptionOf(read);

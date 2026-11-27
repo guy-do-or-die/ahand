@@ -16,9 +16,9 @@
  * files go to whichever worker is free; within a file nothing changes.
  *
  * Results go to tests/e2e/test-results/slot-<slot or x>, so runs of different slots never wipe
- * each other's. Chromium, or WebKit (Safari's engine) with AHAND_PW_ENGINE=webkit. Projects:
- * `phone` (390×844, touch), the default, and `desk` (1280×800), which runs only when asked for
- * (`--project desk`).
+ * each other's. Chromium, or WebKit (Safari's engine) with AHAND_PW_ENGINE=webkit, and with no
+ * service worker but in smoke/keeps.spec.ts. Projects: `phone` (390×844, touch), the default,
+ * and `desk` (1280×800), which runs only when asked for (`--project desk`).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -89,6 +89,10 @@ export default defineConfig({
   use: {
     baseURL,
     browserName: process.env.AHAND_PW_ENGINE === "webkit" ? "webkit" : "chromium",
+    // A stand brought up with --keep registers the site's worker, and a worker answers requests
+    // before a spec's own routes see them (a stubbed /build.json, a blocked chunk). Every spec
+    // runs without it, whatever the stand, but the one that is about it (smoke/keeps.spec.ts).
+    serviceWorkers: "block",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },

@@ -34,23 +34,21 @@ export type ServedBuild =
   | { kind: "served"; hash: string; command?: string; commit?: string | null; dirty?: boolean; files?: number; copy?: ServedCopy }
   | { kind: "none" };
 
-/** The copy people keep, as the site's `/build.json` names it (apps/web/pack.ts): the archive and the hash of the folder it unpacks to. */
+/** The copy people keep, as the site's `/build.json` names it (apps/web/pack.ts): one file and its sha256. */
 export interface ServedCopy {
   file: string;
   bytes: number;
-  hash: string;
-  files: number;
+  sha256: string;
 }
 
-/** Reads the `copy` entry of a `/build.json`; anything but a plain file name beside the build with a 64-hex hash is no copy. */
+/** Reads the `copy` entry of a `/build.json`; anything but a plain file name beside the build with a 64-hex sha256 is no copy. */
 function readCopy(value: unknown): ServedCopy | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const copy = value as Record<string, unknown>;
-  if (typeof copy.file !== "string" || !/^[a-z0-9][a-z0-9.-]*\.zip$/.test(copy.file)) return undefined;
-  if (typeof copy.hash !== "string" || !/^[0-9a-f]{64}$/.test(copy.hash)) return undefined;
+  if (typeof copy.file !== "string" || !/^[a-z0-9][a-z0-9.-]*\.html$/.test(copy.file)) return undefined;
+  if (typeof copy.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(copy.sha256)) return undefined;
   if (typeof copy.bytes !== "number" || !Number.isSafeInteger(copy.bytes) || copy.bytes <= 0) return undefined;
-  if (typeof copy.files !== "number" || !Number.isSafeInteger(copy.files) || copy.files <= 0) return undefined;
-  return { file: copy.file, bytes: copy.bytes, hash: copy.hash, files: copy.files };
+  return { file: copy.file, bytes: copy.bytes, sha256: copy.sha256 };
 }
 
 /**
