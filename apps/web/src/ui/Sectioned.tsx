@@ -80,6 +80,8 @@ export function Sectioned({
     // What stands beside on a wide screen is in view throughout: it is never in front or in shade.
     const named = () => Array.from(box.querySelectorAll<HTMLElement>(".ah-section[id]")).filter((section) => !(wide?.matches && section.closest(".ah-sided__side")));
 
+    // A press that began while a field was typed in and has not ended yet.
+    let leaving = false;
     const read = () => {
       const all = named();
       if (all.length === 0) return;
@@ -89,8 +91,11 @@ export function Sectioned({
       const active = document.activeElement;
       const typing = active instanceof HTMLElement && takesText(active);
       if (typing) next = all.find((section) => section.contains(active))?.id;
-      // While a field is typed in the page is not brought to rest (design/sections.css, `ah-typing`).
-      document.documentElement.classList.toggle("ah-typing", typing);
+      // While a field is typed in the page is not brought to rest (design/sections.css, `ah-typing`),
+      // and not until a press that began then has ended: the press takes the focus from the field
+      // before it is over, and a page that came to rest in between would move from under the
+      // finger, so the press would land beside what it was aimed at.
+      document.documentElement.classList.toggle("ah-typing", typing || leaving);
       const strip = box.querySelector(".ah-strip")?.getBoundingClientRect();
       const rest = (strip?.bottom ?? 0) + 14;
       const hold = held.current;
@@ -135,6 +140,7 @@ export function Sectioned({
       return section && named().includes(section) ? section : undefined;
     };
     const touched = (event: Event) => {
+      leaving = document.documentElement.classList.contains("ah-typing");
       const section = sectionOf(event);
       if (!section) return;
       coming = section.id;
@@ -153,8 +159,15 @@ export function Sectioned({
       if (section.getBoundingClientRect().top - rest < 24) return;
       bring.current(section.id, false);
     };
+    const released = () => {
+      if (!leaving) return;
+      leaving = false;
+      later();
+    };
     window.addEventListener("scroll", later, { passive: true });
     window.addEventListener("resize", later);
+    window.addEventListener("pointerup", released, true);
+    window.addEventListener("pointercancel", released, true);
     box.addEventListener("pointerdown", touched, true);
     box.addEventListener("click", pressed);
     box.addEventListener("focusin", later);
@@ -168,6 +181,8 @@ export function Sectioned({
       cancelAnimationFrame(pending);
       window.removeEventListener("scroll", later);
       window.removeEventListener("resize", later);
+      window.removeEventListener("pointerup", released, true);
+      window.removeEventListener("pointercancel", released, true);
       box.removeEventListener("pointerdown", touched, true);
       box.removeEventListener("click", pressed);
       box.removeEventListener("focusin", later);
