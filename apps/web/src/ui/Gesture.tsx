@@ -76,7 +76,8 @@ export function GestureEmoji({
 
 /**
  * A gesture's name as a quiet figure behind what stands on it: large, in the lockup's own face,
- * and barely darker than its ground. It takes no room and no press, so nothing on the page moves
+ * and barely darker than its ground. All four names are set at one size, which their holder
+ * gives: the size at which the longest of them, shake, still stands clear of what it must not lie under. It takes no room and no press, so nothing on the page moves
  * for it. It is a picture of a word and not text to be read: drawn by the style sheet from
  * `data-word`, so it is not selected, not found by a search of the page and not read aloud, and
  * the words in front say what the screen is for.

@@ -179,11 +179,14 @@
 .ah-gesture-word::before {
   content: attr(data-word);
 }
-/* Behind the top of the screen where the gesture is made: at the screen's own right edge. */
+/* Behind the top of the screen where the gesture is made: at the screen's own right edge. One
+   size for all four names: the one at which the longest, shake (2.93em wide), takes no more than
+   three fifths of a phone and so stays clear of the strip's first item, which stands on a tone
+   of its own. */
 .ah-gesture-word--page {
-  top: -6px;
+  top: calc(90px - 0.8em);
   right: 0;
-  font-size: 120px;
+  font-size: min(82px, 20.8vw);
 }
 .ah-gesture--still {
   animation: none;

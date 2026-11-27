@@ -199,11 +199,12 @@
   font: inherit;
   cursor: pointer;
 }
-/* The gesture's name, beside its hand and behind the card's words. */
+/* The gesture's name, beside its hand at the hand's height. One size on every card and at every
+   width: the one at which the longest, shake, stands clear of the hand on the narrowest card. */
 .lp-flip__front > .ah-gesture-word {
-  top: 10px;
+  top: calc(41px - 0.4em);
   right: -4px;
-  font-size: 92px;
+  font-size: 56px;
 }
 .lp-flip__front:focus-visible,
 .lp-flip__back button:focus-visible {
