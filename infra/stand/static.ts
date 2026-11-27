@@ -20,6 +20,9 @@
  * sources (apps/web/csp.ts PRIVY_CSP), as the build's own meta tag and face do: two policies both
  * apply, so a header without them would keep Privy's window from loading. exit.html never gets them.
  *
+ * With a configuration that keeps the site in the browser (`keep`), the app's pages say
+ * `worker-src 'self'`, as their meta tag does, so the page may register /sw.js. exit.html never does.
+ *
  *   bun infra/stand/static.ts --dir <folder> --port <port> [--config <app config.json>] [--host 127.0.0.1]
  */
 import { createHash } from "node:crypto";
@@ -46,6 +49,8 @@ export interface PageSources {
   anyRpc?: boolean;
   /** The app logs in through Privy: its sources, except on a page that takes any RPC (exit.html). */
   privy?: boolean;
+  /** The app keeps itself in the browser: its pages may register the site's own worker; exit.html never. */
+  keep?: boolean;
 }
 
 /**
@@ -67,7 +72,7 @@ export function contentSecurityPolicy(connect: readonly string[], page: PageSour
     page.anyRpc ? "font-src 'self' data:" : "font-src 'self'",
     ["connect-src 'self'", ...new Set(connectSources)].join(" "),
     ...(privy ? [`frame-src ${PRIVY_CSP.frame.join(" ")}`, `child-src ${PRIVY_CSP.frame.join(" ")}`] : []),
-    "worker-src 'none'",
+    `worker-src ${page.keep === true && !page.anyRpc ? "'self'" : "'none'"}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",
@@ -130,12 +135,14 @@ export interface StaticOptions {
   connect?: readonly string[];
   /** The app logs in through Privy (its configuration has `privy`). */
   privy?: boolean;
+  /** The app keeps itself in the browser (its configuration has `keep`). */
+  keep?: boolean;
   log?: (line: string) => void;
 }
 
 /** Starts the server; `stop()` on the result frees the port. */
 export function startStatic(options: StaticOptions) {
-  const headers = securityHeaders(options.connect ?? [], { privy: options.privy });
+  const headers = securityHeaders(options.connect ?? [], { privy: options.privy, keep: options.keep });
   const log = options.log ?? ((line: string) => console.log(line));
   const answer = (method: string, path: string, status: number, body: BodyInit | null, extra: Record<string, string> = {}) => {
     log(`${method} ${path} ${status}`);
@@ -163,7 +170,7 @@ export function startStatic(options: StaticOptions) {
       if (html) {
         const inline = inlineScriptHashes(readFileSync(found.file, "utf8"));
         const anyRpc = !found.fallback && found.file === resolve(options.dir, "exit.html");
-        if (inline.length > 0 || anyRpc) page["Content-Security-Policy"] = contentSecurityPolicy(options.connect ?? [], { inline, anyRpc, privy: options.privy });
+        if (inline.length > 0 || anyRpc) page["Content-Security-Policy"] = contentSecurityPolicy(options.connect ?? [], { inline, anyRpc, privy: options.privy, keep: options.keep });
       }
       const cache = url.pathname.startsWith("/assets/") && !found.fallback ? "public, max-age=31536000, immutable" : "no-cache";
       const type = file.type || "application/octet-stream";
@@ -196,7 +203,7 @@ if (import.meta.main) {
     const configPath = flag(argv, "--config");
     const config = configPath ? JSON.parse(readFileSync(configPath, "utf8")) : undefined;
     const connect = config ? connectSourcesOf(config) : [];
-    const server = startStatic({ dir: resolve(dir), port, hostname: flag(argv, "--host"), connect, privy: Boolean(config?.privy) });
+    const server = startStatic({ dir: resolve(dir), port, hostname: flag(argv, "--host"), connect, privy: Boolean(config?.privy), keep: config?.keep === true });
     console.log(`static: serving ${resolve(dir)} on http://${server.hostname}:${server.port} (all paths to index.html)`);
     const stop = () => {
       server.stop(true);

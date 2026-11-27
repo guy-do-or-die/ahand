@@ -48,11 +48,12 @@ const DEPLOYMENT = {
 
 describe("arguments", () => {
   test("up with every flag", () => {
-    expect(parseArgs(["up", "--slot", "9", "--dev", "--no-view", "--ahead", "0"])).toEqual({
+    expect(parseArgs(["up", "--slot", "9", "--dev", "--no-view", "--keep", "--ahead", "0"])).toEqual({
       command: "up",
       slot: 9,
       dev: true,
       noView: true,
+      keep: true,
       ahead: 0,
       all: false,
       json: false,
@@ -106,6 +107,12 @@ describe("configuration and stand.json", () => {
 
   test("the app's own loader accepts it", () => {
     expect(() => parseConfig(config)).not.toThrow();
+  });
+  test("a stand keeps nothing in the browser unless asked to (--keep)", () => {
+    expect(config.keep).toBeUndefined();
+    const kept = configOf(DEPLOYMENT, ports, "http://127.0.0.1:18390", { keep: true });
+    expect(kept.keep).toBe(true);
+    expect(parseConfig(kept).keep).toBe(true);
   });
   test("chain, Cores, deployment facts, tokens, helpers, relay, site, prices", () => {
     expect(config.chain).toEqual({ id: 31337, rpcUrls: ["http://127.0.0.1:18635"], local: true });
@@ -181,6 +188,13 @@ describe("static server: rule and headers", () => {
     expect(exit).not.toContain("privy");
     expect(exit).not.toContain("walletconnect");
     expect(securityHeaders(connect, { privy: true })["Content-Security-Policy"]).toContain("frame-src https://auth.privy.io");
+  });
+
+  test("with keep, the same header as the app's own policy, so the page may register /sw.js; exit.html never may", () => {
+    const connect = ["http://127.0.0.1:18635", "ws://127.0.0.1:18637"];
+    expect(contentSecurityPolicy(connect, { keep: true })).toBe(appCsp({ rpcUrls: [connect[0]!], relays: [connect[1]!], keep: true }, "header"));
+    expect(contentSecurityPolicy(connect, { keep: true })).toContain("worker-src 'self';");
+    expect(contentSecurityPolicy(connect, { keep: true, anyRpc: true, inline: ["'sha256-x'"] })).toContain("worker-src 'none';");
   });
 
   test("existing files as they are, every other path to index, missing files with an extension 404", () => {

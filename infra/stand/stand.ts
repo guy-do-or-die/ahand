@@ -2,7 +2,7 @@
  * The local stand: one command brings up a whole aHand on this machine,
  * and ten can run side by side, one per slot.
  *
- *   bun infra/stand/stand.ts up [--slot N] [--dev] [--no-view] [--ahead SECONDS]
+ *   bun infra/stand/stand.ts up [--slot N] [--dev] [--no-view] [--keep] [--ahead SECONDS]
  *   bun infra/stand/stand.ts down [--slot N | --all]
  *   bun infra/stand/stand.ts status [--slot N] [--json]
  *   bun infra/stand/stand.ts build --slot N
@@ -15,7 +15,9 @@
  * contracts/script/Deploy.s.sol under the forge lock, into the slot's own deployment file; reads
  * that file (never console text); writes the app's configuration and stand.json; starts the relay;
  * then builds the app and serves it (through the view server when it is there and healthy, else through
- * static.ts), or with --dev runs the Vite dev server instead.
+ * static.ts), or with --dev runs the Vite dev server instead. With --keep the built site keeps
+ * itself in the browser, as a public build does (the configuration's `keep`); without it a stand's
+ * /sw.js only removes what an earlier build kept.
  *
  * Every service runs detached in its own process group, with one process id in pids.json and one
  * log in logs/; stopping a service kills its group and waits until its port is free. The slot
@@ -71,6 +73,8 @@ export interface Args {
   slot: number;
   dev: boolean;
   noView: boolean;
+  /** --keep: the built site keeps itself in the browser, as a public build does (the app configuration's `keep`). */
+  keep: boolean;
   ahead: number;
   all: boolean;
   json: boolean;
@@ -80,7 +84,7 @@ export interface Args {
 }
 
 export const USAGE = `usage:
-  bun infra/stand/stand.ts up [--slot N] [--dev] [--no-view] [--ahead SECONDS]
+  bun infra/stand/stand.ts up [--slot N] [--dev] [--no-view] [--keep] [--ahead SECONDS]
   bun infra/stand/stand.ts down [--slot N | --all]
   bun infra/stand/stand.ts status [--slot N] [--json]
   bun infra/stand/stand.ts build --slot N
@@ -90,7 +94,7 @@ export const USAGE = `usage:
 export function parseArgs(argv: string[], env: Record<string, string | undefined> = process.env): Args {
   const [command, ...rest] = argv;
   if (!COMMANDS.includes(command as Command)) throw new Error(`unknown command ${command ?? "(none)"}\n${USAGE}`);
-  const args: Args = { command: command as Command, slot: 0, dev: false, noView: false, ahead: AHEAD_SECONDS, all: false, json: false, service: undefined };
+  const args: Args = { command: command as Command, slot: 0, dev: false, noView: false, keep: false, ahead: AHEAD_SECONDS, all: false, json: false, service: undefined };
   let slot: number | undefined;
   const positional: string[] = [];
   for (let i = 0; i < rest.length; i++) {
@@ -103,6 +107,7 @@ export function parseArgs(argv: string[], env: Record<string, string | undefined
     if (word === "--slot") slot = checkSlot(Number(value()));
     else if (word === "--dev") args.dev = true;
     else if (word === "--no-view") args.noView = true;
+    else if (word === "--keep") args.keep = true;
     else if (word === "--all") args.all = true;
     else if (word === "--json") args.json = true;
     else if (word === "--ahead") {
@@ -168,7 +173,7 @@ export const siteUrl = (ports: SlotPorts) => `http://${HOST}:${ports.site}`;
 export const devUrl = (ports: SlotPorts) => `http://${HOST}:${ports.dev}`;
 
 /** The app's configuration for a slot, from its deployment file. */
-export function configOf(deployment: DeploymentIn, ports: SlotPorts, site: string): AppConfigInput {
+export function configOf(deployment: DeploymentIn, ports: SlotPorts, site: string, options: { keep?: boolean } = {}): AppConfigInput {
   const prices: AppConfigInput["prices"] = { ...PRICES };
   return {
     chain: { id: deployment.chainId, rpcUrls: [rpcUrl(ports)], local: true },
@@ -189,6 +194,7 @@ export function configOf(deployment: DeploymentIn, ports: SlotPorts, site: strin
     prices,
     // the helper gets at least 70%, room for each payout 250 thousand gas, 30 days.
     defaults: { minClaimBps: 7000, payoutGasK: 250, expiryDays: 30 },
+    ...(options.keep ? { keep: true } : {}),
   };
 }
 
@@ -560,7 +566,7 @@ function setConfigSite(slot: number, site: string): void {
   writeJson(paths.config, { ...config, site });
 }
 
-/** Builds index, gallery and exit into the slot's dist with its configuration, packs the copy, then writes build.json. */
+/** Builds index, gallery, exit and the worker into the slot's dist with its configuration, packs the copy, then writes build.json. */
 async function build(slot: number): Promise<string> {
   const paths = pathsOf(slot);
   // A build is for the site port. On a dev stand the configuration keeps the dev server's address,
@@ -580,7 +586,7 @@ async function build(slot: number): Promise<string> {
     child.once("close", (exit) => done(exit ?? 1));
   });
   if (code !== 0) throw new Error(`the app's build failed (exit ${code}); its log is ${log}:\n${tail(log)}`);
-  for (const page of ["index.html", "gallery.html", "exit.html"]) {
+  for (const page of ["index.html", "gallery.html", "exit.html", "sw.js"]) {
     if (!existsSync(join(paths.dist, page))) throw new Error(`the build made no ${page} in ${paths.dist}`);
   }
 
@@ -622,6 +628,7 @@ async function startView(slot: number): Promise<{ ok: true } | { ok: false; why:
       VIEW_RELAYS: (config?.relays ?? [stand.relay]).join(","),
       // The tokens the app lists: the view server writes an amount only in one of them.
       VIEW_TOKENS: viewTokensOf(config?.tokens ?? stand.tokens),
+      ...(config?.keep === true ? { VIEW_KEEP: "1" } : {}),
     },
   });
   try {
@@ -695,7 +702,8 @@ export async function up(args: Args, say: (line: string) => void = console.log):
 
     const mode = args.dev ? "dev" : "built";
     const site = args.dev ? devUrl(ports) : siteUrl(ports);
-    writeJson(paths.config, configOf(deployment, ports, site));
+    if (args.keep && args.dev) throw new Error("--keep is for a built site: a dev server has no build to keep");
+    writeJson(paths.config, configOf(deployment, ports, site, { keep: args.keep }));
     const record = standOf({ slot, mode, site, ports, deployment, aheadSeconds: args.ahead, server: null, serverNote: "", deploymentFile: paths.deployment, deploymentSha256: sha256 });
     writeJson(paths.stand, record);
 

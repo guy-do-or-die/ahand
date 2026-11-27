@@ -11,6 +11,9 @@
  * The copy people keep (pack.ts writes it from a finished build) carries the same policy with
  * `COPY_CONNECT` added to connect-src, and nothing else changed.
  *
+ * A configuration with `keep` (the site keeps itself in the browser, keep/worker.ts) says
+ * `worker-src 'self'`: the page may register this site's own /sw.js and no other worker.
+ *
  * In a `<meta>` tag `frame-ancestors` is left out: browsers ignore it there and Chromium reports
  * the ignored directive as a console error. It only works as a header, which the view server sends.
  *
@@ -44,6 +47,8 @@ export interface CspSources {
   relays: readonly string[];
   /** The configuration has `privy`: logging in through Privy. */
   privy?: boolean;
+  /** The configuration has `keep`: the page registers the site's own worker, /sw.js. */
+  keep?: boolean;
   /**
    * The page is the copy people keep and run without the site (pack.ts): it reads the network at
    * an address its reader types, so it may connect to any https address and to this machine.
@@ -55,12 +60,12 @@ export interface CspSources {
 /** What a copy may connect to beyond the build's own addresses: any RPC over https, or one on this machine. */
 export const COPY_CONNECT = ["https:", "http://127.0.0.1:*", "http://localhost:*"] as const;
 
-/** The sources a parsed configuration names: its RPC and relay addresses, and Privy when it has `privy`. */
+/** The sources a parsed configuration names: its RPC and relay addresses, Privy when it has `privy`, its own worker when it has `keep`. */
 export function cspSourcesOf(parsed: unknown): CspSources {
-  const config = (parsed ?? {}) as { chain?: { rpcUrls?: unknown }; relays?: unknown; privy?: unknown };
+  const config = (parsed ?? {}) as { chain?: { rpcUrls?: unknown }; relays?: unknown; privy?: unknown; keep?: unknown };
   const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
   const privy = typeof config.privy === "object" && config.privy !== null;
-  return { rpcUrls: list(config.chain?.rpcUrls), relays: list(config.relays), ...(privy ? { privy: true } : {}) };
+  return { rpcUrls: list(config.chain?.rpcUrls), relays: list(config.relays), ...(privy ? { privy: true } : {}), ...(config.keep === true ? { keep: true } : {}) };
 }
 
 /** A CSP source for a URL: its origin (scheme, host, port). */
@@ -80,7 +85,7 @@ export function appCsp(sources: CspSources, delivery: "header" | "meta" = "heade
     "font-src 'self'",
     `connect-src ${connect.join(" ")}`,
     ...(sources.privy ? [`frame-src ${PRIVY_CSP.frame.join(" ")}`, `child-src ${PRIVY_CSP.frame.join(" ")}`] : []),
-    "worker-src 'none'",
+    `worker-src ${sources.keep ? "'self'" : "'none'"}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",

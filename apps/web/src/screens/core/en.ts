@@ -38,6 +38,12 @@ const en = {
   "core.build.none": "There is no build to hash: this server makes its pages as they are asked for (a development server), so it serves no /build.json.",
   "core.build.reading": "Reading /build.json…",
   "core.build.files": "{n, plural, one {# file} other {# files}}",
+  "core.keptTitle": "Kept on this device",
+  "core.kept.body": "This browser keeps every file of this build, each checked against its fingerprint. If the server stops answering, this address still opens here.",
+  "core.kept.none": "Nothing is kept on this device.",
+  "core.kept.off": "Keeping is switched off in this browser.",
+  "core.kept.stop": "Don't keep it here",
+  "core.kept.resume": "Keep it here",
 
   "core.reproduceTitle": "Check it from a clone",
   "core.reproduce.body": "In a clone of the code, this line rebuilds the contract and prints the hash of its code. It must equal the hash above.",

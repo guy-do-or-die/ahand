@@ -144,6 +144,7 @@ export function parseConfig(input: unknown): AppConfig {
           }),
         }),
     ...(root.previews === undefined ? {} : { previews: boolean(root.previews, "previews") }),
+    ...(root.keep === undefined ? {} : { keep: boolean(root.keep, "keep") }),
     ...(root.privy === undefined || root.privy === null
       ? {}
       : (() => {

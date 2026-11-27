@@ -58,7 +58,7 @@ const configFile = writePublicConfig(join(scratch, "config"));
 const config = JSON.parse(readFileSync(configFile, "utf8"));
 const vercel = JSON.parse(readFileSync(VERCEL_JSON, "utf8"));
 /** The app's headers for the public configuration: its RPC and relays, and Privy (email), which it has. */
-const appOf = () => appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, privy: true });
+const appOf = () => appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, privy: true, keep: true });
 
 beforeAll(() => {
   buildApp(configFile, dist, join(scratch, "vite"));
@@ -192,7 +192,7 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
   test("logging in through Privy: the app's pages name Privy's and WalletConnect's sources and nothing else of them; exit.html and the stand never do", () => {
     expect(config.privy).toEqual({ appId: "clt69jwp204btq1o3q72cupji", origins: ["https://ahand.in", "https://*.ahand.in", ...[3000, 3001, 3300, 3400, 3411, 5173].map((port) => `http://localhost:${port}`)] });
     const page = serve("/raise").headers["Content-Security-Policy"]!;
-    const plain = appCsp({ rpcUrls: config.chain.rpcUrls, relays: config.relays }, "header");
+    const plain = appCsp({ rpcUrls: config.chain.rpcUrls, relays: config.relays, keep: true }, "header");
     // Exactly two directives more, img-src and connect-src longer by Privy's sources; every other directive as before.
     expect(page).toBe(
       plain
@@ -203,7 +203,8 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
     expect(PRIVY_CSP.connect).toEqual(["https://auth.privy.io", "https://*.rpc.privy.systems", "wss://relay.walletconnect.com", "wss://relay.walletconnect.org", "wss://www.walletlink.org", "https://explorer-api.walletconnect.com"]);
     // No script, style or worker from Privy: its code ships in the app's own files.
     expect(page).toContain("script-src 'self';");
-    expect(page).toContain("worker-src 'none'");
+    // The one worker is the site's own (the public build keeps itself in the browser, keep/worker.ts).
+    expect(page).toContain("worker-src 'self'");
     expect(page).toContain("img-src 'self' data: https://explorer-api.walletconnect.com;");
     // The built page's meta tag says the same (without frame-ancestors, which only works as a header).
     const meta = readFileSync(join(dist, "index.html"), "utf8").match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/)![1]!.replaceAll("&quot;", '"').replaceAll("&amp;", "&");
@@ -369,7 +370,7 @@ describe("the view server's Vercel Function, called with Requests as Vercel's No
     index = readFileSync(join(dist, "index.html"), "utf8");
     // The view server reads the test chain through its client; everything else is the public configuration's,
     // so the CSP it writes is the one vercel.json sends for the same path.
-    const fn: FunctionConfig = { rpc: config.chain.rpcUrls[0], chainId: chain.chainId, trusted: [chain.core], canonical: chain.core, relays: config.relays, privy: true, tokens: tokensOf(viewTokensOf(chain.tokens)) };
+    const fn: FunctionConfig = { rpc: config.chain.rpcUrls[0], chainId: chain.chainId, trusted: [chain.core], canonical: chain.core, relays: config.relays, privy: true, keep: true, tokens: tokensOf(viewTokensOf(chain.tokens)) };
     handle = viewFunction(fn, index, { client: chain.client, previewTtlMs: 0 });
   }, 60_000);
 
@@ -532,6 +533,7 @@ describe("the function as Vercel puts it together: the build's folder, traced, a
       // Test USDC, the one token the public configuration lists, as a dollar token.
       VIEW_TOKENS: "0x036CbD53842c5426634e7929541eC2318f3dCF7e:6:USDC:$",
       VIEW_PRIVY: "1",
+      VIEW_KEEP: "1",
     });
 
     // What @vercel/node does: trace the entry from the repository's root (ts, mixed modules), then add includeFiles.

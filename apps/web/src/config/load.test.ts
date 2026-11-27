@@ -89,6 +89,10 @@ describe("the public test network's fields", () => {
     expect(config.faucets?.[0]?.url).toBe("https://faucet.circle.com");
     expect(config.previews).toBe(true);
     expect(parseConfig({ ...sepolia, previews: false }).previews).toBe(false);
+    // The public build keeps itself in the browser; a configuration that does not say so does not.
+    expect(config.keep).toBe(true);
+    expect(parseConfig({ ...sepolia, keep: false }).keep).toBe(false);
+    expect(() => parseConfig({ ...sepolia, keep: "yes" })).toThrow("keep");
   });
 
   test("its relays are @ahand/deliver's recommended ones, in that order (the CSP's connect-src is written from them)", () => {
@@ -101,6 +105,7 @@ describe("the public test network's fields", () => {
     expect(config.chain.explorer).toBeUndefined();
     expect(config.faucets).toBeUndefined();
     expect(config.previews).toBeUndefined();
+    expect(config.keep).toBeUndefined();
   });
 
   test("a faucet is an https URL, and faucets belong to a test network", () => {

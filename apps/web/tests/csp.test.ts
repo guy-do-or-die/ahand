@@ -3,11 +3,23 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { cspFor, PRIVY_SOURCES } from "../../view/src/headers.ts";
-import { appCsp, appHeaders, cspMetaTag, PRIVY_CSP } from "../csp.ts";
+import { appCsp, appHeaders, cspMetaTag, cspSourcesOf, PRIVY_CSP } from "../csp.ts";
 
 const sources = { rpcUrls: ["http://127.0.0.1:18555/"], relays: ["ws://127.0.0.1:18557"] };
 
 describe("the app's CSP", () => {
+  test("a site that keeps itself in the browser may register its own worker and no other: the one directive that changes", () => {
+    const keep = { ...sources, keep: true };
+    expect(appCsp(keep)).toBe(appCsp(sources).replace("worker-src 'none'", "worker-src 'self'"));
+    expect(appCsp({ ...sources, keep: false })).toBe(appCsp(sources));
+    expect(cspMetaTag(keep)).toContain("worker-src 'self'");
+    // The view server says the same in its header, and never on a page that takes any RPC (exit.html).
+    expect(cspFor({ rpc: sources.rpcUrls[0]!, relays: [...sources.relays], keep: true })).toBe(appCsp(keep, "header"));
+    expect(cspFor({ rpc: sources.rpcUrls[0]!, relays: [], keep: true }, { anyRpc: true })).toContain("worker-src 'none'");
+    expect(cspSourcesOf({ chain: { rpcUrls: sources.rpcUrls }, relays: sources.relays, keep: true })).toEqual(keep);
+    expect(cspSourcesOf({ chain: { rpcUrls: sources.rpcUrls }, relays: sources.relays, keep: "yes" })).toEqual(sources);
+  });
+
   test("the header form is the app's policy, word for word", () => {
     expect(appCsp(sources)).toBe(
       "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; " +

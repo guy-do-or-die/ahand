@@ -24,7 +24,7 @@
 | `/print` | `print` | an A6 card or a tag, only when the real QR version stays readable; a receipt |
 | `/<chain>/<hand>/proof` | `proof` | the passport: every fact rebuilt from events and views, a bundle to download, the command to check it without the site |
 | `/check` | `check` | any link: a byte ruler and Core's checks offline, then Core's own answer side by side |
-| `/core` | `core` | the CREATE2 derivation, the domain, the cap, the served build hash, the reproduce command, the twelve limits |
+| `/core` | `core` | the CREATE2 derivation, the domain, the cap, the served build hash, what this device keeps of the site (a build with `keep`), the reproduce command, the twelve limits |
 | `/without-us` | `without-us` | the app itself to keep (one action: `ahand-app.zip`), and under the lens `exit.html`, a command or an explorer |
 | `/gallery`, `/dev/wallet` | local builds only | the UI kit; the dev wallet with anvil's public test accounts |
 
@@ -181,7 +181,7 @@ A give counts as delivered by the outbox's own rule (`acksNeeded` of `@ahand/del
 
 ## What is logged
 
-- **The app**: nothing leaves the device. No `console` call in `src`, no `sessionStorage` but the two keys that carry an opened link, and on /give the answer typed so far, across a social login's reload (`link-carry.ts`; see "Logging in through Privy" below), no cookies, no analytics, no service worker. React's error hooks are no-ops so an error carrying link text never reaches the console. Guards: `apps/web/tests/guards/secrets.test.ts`; `tests/e2e/guards/hygiene.spec.ts` searches every request, console line and storage entry of a run for the seed as hex, base64url and decimal digits.
+- **The app**: nothing leaves the device. No `console` call in `src`, no `sessionStorage` but the two keys that carry an opened link, and on /give the answer typed so far, across a social login's reload (`link-carry.ts`; see "Logging in through Privy" below), no cookies, no analytics, and no service worker but the site's own in a build with `keep`, which stores the build's files and nothing else (see "The site keeps itself in the browser" below). React's error hooks are no-ops so an error carrying link text never reaches the console. Guards: `apps/web/tests/guards/secrets.test.ts`; `tests/e2e/guards/hygiene.spec.ts` searches every request, console line and storage entry of a run for the seed as hex, base64url and decimal digits.
 - **The view server** (`apps/view`) and **`infra/stand/static.ts`**: method, path without the query, status. Never a fragment, never `d`.
 - **The stand's relay** (`infra/relay/relay.ts`): counts only (stored, accepted, rejected, clients).
 
@@ -196,6 +196,19 @@ Every build is packed beside itself as `ahand-app.zip` (`apps/web/pack.ts`; the 
 - Only a copy reads a typed network address (`src/config/own-rpc.ts`): `/without-us` takes it under the lens, asks it which network it is, keeps it in `localStorage` under `ahand-rpc` and loads the page again. It then stands first, with the build's own addresses after it. The contract, the network and the tokens are compiled into the build and are never typed.
 - It needs the root of an address: under a folder (`/ipfs/<cid>/`), or opened from disk, the app's files are not found. Without a rule that gives unknown paths `index.html`, the start page and every move inside the app work, and a reload on another path is the server's 404.
 - Logging in by email needs an address Privy's dashboard allows. Anywhere else the app says at once that logging in can't be reached and offers the browser's wallet, and `/without-us` says so beforehand to a device that logs in by email.
+
+### The site keeps itself in the browser
+
+A build whose configuration says `keep` (`base-sepolia.json` does, a stand only with `up --keep`) registers the site's own worker, `/sw.js` (`apps/web/keep`, the third build, `vite.keep.config.ts`). It is not the way out without the site: it is the same site at the same address, and whoever holds the address decides what a visitor gets. What it does is keep that address working, for a person who was there before, when the server is not: `tests/e2e/smoke/keeps.spec.ts` visits once, stops the server, opens the same address and thanks with a wallet.
+
+- **The server is asked first, always.** While it answers, a visitor gets what they get with no worker: the newest build, never an older one from the store. The store answers when the request fails, takes more than six seconds, or comes back as an error. Then every page address gets the kept `index.html` and a file gets its kept copy.
+- **What is kept is checked.** After a page was served the worker reads `/build.json` and, for a build it does not hold whole, fetches every file the record names but the archive, hashes it, and stores it only when the sha256 is the record's. One wrong file and the set answers no page. The record is stored beside the files. An unchanged file is taken from the set before, not fetched again. Two sets stay, the newest and the one before it, so a tab still running the build before finds its files after the site moved on.
+- **Less data when asked.** On a device that asks sites to use less data (`navigator.connection.saveData`) nothing is fetched to keep.
+- **Seen and stopped on `/core`.** "Kept on this device" names the kept build's hash and its files, read from the browser's own Cache Storage, with one switch that stops keeping in this browser (one line in `localStorage` under `ahand-keep`) and removes what was kept.
+- **Switched off for everyone by a build.** Every build carries `/sw.js`. Without `keep` it is the remover: a browser that still has a keeper fetches the file on its own, empties the store and takes the worker off.
+- **The policy** says `worker-src 'self'` in a build with `keep` and `'none'` in any other, in the page's meta tag and in the header of the view server (`VIEW_KEEP=1`), `static.ts` and `vercel.json`. `exit.html` never may.
+- **What it sees and stores.** The worker sees same-site GET requests. A link's fragment never leaves the page, so it never reaches the worker. It stores build files under their paths and nothing a person opened or typed.
+- **What it does not cover.** A device the person never opened the site on. A browser that clears a site's storage after a week without a visit. A browser inside another app that allows no workers. An address in someone else's hands: their worker replaces this one. What lives on servers: link previews, logging in by email, the relays.
 
 The view server and `static.ts` send `Content-Security-Policy: default-src 'self'; script-src 'self'; … connect-src 'self' <rpc> <relay>; frame-ancestors 'none'` and `Referrer-Policy: no-referrer` (`apps/view/src/headers.ts`). `exit.html` alone also allows any RPC the reader types, and the hash of its one inline script. No third-party script from another origin.
 

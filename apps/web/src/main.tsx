@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 
 import { App } from "./app";
 import { initLang, preloadLang } from "./i18n";
+import { startKeeping } from "./keep";
 import { restoreCarriedLink } from "./link-carry";
 import { startIntake } from "./link-intake";
 import { stillDelivering } from "./screens/give/waiting";
@@ -54,6 +55,7 @@ async function boot(): Promise<void> {
   void resumeOutbox();
   void sweepCopies();
   void restoreLogin();
+  startKeeping();
 }
 
 /**

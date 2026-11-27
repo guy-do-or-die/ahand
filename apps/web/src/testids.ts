@@ -393,6 +393,9 @@ export const TID = {
     limits: "core-limits",
     buildLabel: "core-build-label",
     buildValue: "core-build-value",
+    kept: "core-kept", // a build that keeps itself: data-state kept, none, off or reading; data-value: the kept build's hash
+    keptValue: "core-kept-value",
+    keptSwitch: "core-kept-switch", // stops keeping on this device, or resumes it
     unaudited: "core-unaudited",
     limitHere: "core-limit-here", // data-value: paid passes at worst; data-gas-k
   },

@@ -149,6 +149,12 @@ export interface AppConfig {
   previews?: boolean;
   /** Logging in through Privy; absent means none (the local stand has none). */
   privy?: PrivyConfig;
+  /**
+   * The site keeps itself in the browser: its worker (/sw.js, apps/web/keep) stores the build's
+   * files, checked against /build.json, and answers from them when the server does not. Absent
+   * means no: a stand's build changes too often to be worth storing on every device that looks at it.
+   */
+  keep?: boolean;
 }
 
 /** How often the app polls a chain: its `pollMs`, else its block time but at least a second. */

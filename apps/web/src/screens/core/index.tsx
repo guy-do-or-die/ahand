@@ -5,8 +5,9 @@ import { size, type Address } from "viem";
 import { clientOf } from "../../chain";
 import { config, PREVIEWS } from "../../config";
 import { t } from "../../i18n";
+import { KEEPS, readKept, resumeKeeping, stopKeeping, type Kept } from "../../keep";
 import { TID } from "../../testids";
-import { ProofPage, CopyRow, ErrorBand, Mark, count, useLang } from "../../ui";
+import { ProofPage, CopyRow, ErrorBand, Mark, QuietButton, count, useLang } from "../../ui";
 import { capDays, derive, paidPassesAtWorst, readServedBuild, reproduceLine, type ServedBuild } from "./facts";
 import { LIMIT_NUMBERS } from "./limits";
 import "./core.css";
@@ -18,8 +19,10 @@ import { OnExplorer } from "../../shell/OnExplorer";
  * the contract now (its code, its EIP-712 domain, its 180-day cap) is marked on chain; the CREATE2
  * derivation from the configuration's deployment facts is computed here and compared with the
  * address in use; the build hash is fetched from /build.json at this moment and labelled "served
- * by this site" (a development server has none and says so). Then the command that rebuilds the
- * code hash from a clone, the twelve accepted limits, and the unaudited sentence.
+ * by this site" (a development server has none and says so). A build that keeps itself in the
+ * browser (keep.ts) then says what this device holds of it, read from the browser's own store, with
+ * the one switch that stops it here. Then the command that rebuilds the code hash from a clone,
+ * the twelve accepted limits, and the unaudited sentence.
  */
 
 /** The accepted limit that speaks of a route's length (the fourth). */
@@ -54,6 +57,52 @@ function Row({ name, children }: { name: string; children: ReactNode }) {
       <span className="core-row__name">{name}</span>
       <span className="core-row__value">{children}</span>
     </div>
+  );
+}
+
+/** How often the part looks at the store: keeping starts a moment after a page is served, and a newer build replaces the set. */
+const KEPT_LOOK_MS = 2_000;
+
+/** What this browser keeps of the site, and the switch that stops or resumes it on this device. */
+function KeptPart() {
+  const [kept, setKept] = useState<Kept>();
+  useEffect(() => {
+    let live = true;
+    const look = () => void readKept().then((value) => live && setKept(value));
+    look();
+    const timer = setInterval(look, KEPT_LOOK_MS);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  const flip = () => {
+    if (!kept) return;
+    const off = kept.state === "off";
+    setKept(off ? { state: "none" } : { state: "off" });
+    void (off ? resumeKeeping() : stopKeeping());
+  };
+
+  return (
+    <Part title={t("core.keptTitle")} testid={TID.core.kept} data-state={kept?.state ?? "reading"} data-value={kept?.state === "kept" ? kept.mark.hash : ""}>
+      {kept?.state === "kept" ? (
+        <>
+          <p className="m-0">{t("core.kept.body")}</p>
+          <code className="core-address" data-testid={TID.core.keptValue}>
+            {kept.mark.hash}
+          </code>
+          <span className="ah-meta">sha256 · {t("core.build.files", { n: kept.mark.files })}</span>
+        </>
+      ) : null}
+      {kept?.state === "none" ? <p className="m-0">{t("core.kept.none")}</p> : null}
+      {kept?.state === "off" ? <p className="m-0">{t("core.kept.off")}</p> : null}
+      {kept ? (
+        <QuietButton compact className="self-start" data-testid={TID.core.keptSwitch} onClick={flip}>
+          {t(kept.state === "off" ? "core.kept.resume" : "core.kept.stop")}
+        </QuietButton>
+      ) : null}
+    </Part>
   );
 }
 
@@ -247,6 +296,8 @@ function CoreScreenBody() {
           </>
         ) : null}
       </Part>
+
+      {KEEPS ? <KeptPart /> : null}
 
       <p className="core-comes">{t("core.comesWith")}</p>
 

@@ -5,7 +5,7 @@ import { join, relative } from "node:path";
 import { SRC, hits } from "./files";
 
 /**
- * The browser guard: the app's own code, its exit page and the workspace packages it bundles call
+ * The browser guard: the app's own code, its exit page, its worker and the workspace packages it bundles call
  * nothing that Safari 15.4 does not have. A phone that was never updated keeps its first Safari
  * (an iPhone 14 on iOS 16.0 is in use), and one call to a newer function is enough to stop a
  * screen: `AbortSignal.any` in the code that follows a sent transaction threw on every iOS before
@@ -28,7 +28,7 @@ import { SRC, hits } from "./files";
  */
 
 const ROOT = join(SRC, "..", "..", "..");
-const ROOTS = [SRC, join(SRC, "..", "exit"), ...["sdk", "abi", "deliver", "card"].map((name) => join(ROOT, "packages", name, "src"))];
+const ROOTS = [SRC, join(SRC, "..", "exit"), join(SRC, "..", "keep"), ...["sdk", "abi", "deliver", "card"].map((name) => join(ROOT, "packages", name, "src"))];
 
 const NEWER: [string, RegExp][] = [
   ["AbortSignal.any (Safari 17.4)", /\bAbortSignal\s*\.\s*any\b/],

@@ -17,6 +17,9 @@ import type { ViewConfig } from "./config.ts";
  *
  * With `privy` (the app logs in through Privy) the app's pages also name Privy's login frame, its
  * API and WalletConnect's (`PRIVY_SOURCES`, the same as the app's own policy); exit.html never does.
+ *
+ * With `keep` (the site keeps itself in the browser) the app's pages say `worker-src 'self'`, as
+ * their own meta tag does: the page may register the site's /sw.js. exit.html never does.
  */
 
 /** What logging in through Privy needs beyond the app's own policy (the app's CSP holds the same sources). */
@@ -41,8 +44,9 @@ export function inlineScriptHashes(html: string): string[] {
   return hashes;
 }
 
-export function cspFor(config: Pick<ViewConfig, "rpc" | "relays" | "privy">, page: { inline?: string[]; anyRpc?: boolean } = {}): string {
+export function cspFor(config: Pick<ViewConfig, "rpc" | "relays" | "privy" | "keep">, page: { inline?: string[]; anyRpc?: boolean } = {}): string {
   const privy = config.privy === true && !page.anyRpc;
+  const keep = config.keep === true && !page.anyRpc;
   const connect = ["'self'", sourceOf(config.rpc), ...config.relays.map(sourceOf), ...(privy ? PRIVY_SOURCES.connect : [])];
   if (page.anyRpc) connect.push("https:", "http://127.0.0.1:*", "http://localhost:*");
   const script = ["'self'", ...(page.inline ?? [])];
@@ -54,7 +58,7 @@ export function cspFor(config: Pick<ViewConfig, "rpc" | "relays" | "privy">, pag
     page.anyRpc ? "font-src 'self' data:" : "font-src 'self'",
     `connect-src ${[...new Set(connect)].join(" ")}`,
     ...(privy ? [`frame-src ${PRIVY_SOURCES.frame.join(" ")}`, `child-src ${PRIVY_SOURCES.frame.join(" ")}`] : []),
-    "worker-src 'none'",
+    `worker-src ${keep ? "'self'" : "'none'"}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",

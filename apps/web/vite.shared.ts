@@ -62,6 +62,15 @@ export function hasPrivy(file: string = configFile): boolean {
   return typeof parsed.privy === "object" && parsed.privy !== null;
 }
 
+/**
+ * Whether the configuration says the site keeps itself in the browser (`keep`). The main build
+ * marks the page for it, and the worker's build (vite.keep.config.ts) makes /sw.js the keeper;
+ * without it /sw.js is the remover.
+ */
+export function keepsItself(file: string = configFile): boolean {
+  return (JSON.parse(readFileSync(file, "utf8")) as { keep?: unknown }).keep === true;
+}
+
 const VIRTUAL = "virtual:ahand-config";
 const RESOLVED = `\0${VIRTUAL}`;
 

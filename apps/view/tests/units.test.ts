@@ -347,6 +347,17 @@ describe("configuration", () => {
     expect(cspFor(configFromEnv(env))).not.toContain("privy");
     expect(() => configFromEnv({ ...env, VIEW_PRIVY: "yes" })).toThrow("VIEW_PRIVY");
   });
+
+  it("VIEW_KEEP=1 (the site keeps itself in the browser) lets the app's pages register the site's own worker; absent or 0 allows none", () => {
+    expect(configFromEnv(env).keep).toBeUndefined();
+    expect(configFromEnv({ ...env, VIEW_KEEP: "0" }).keep).toBeUndefined();
+    const keep = configFromEnv({ ...env, VIEW_KEEP: "1" });
+    expect(keep.keep).toBe(true);
+    expect(cspFor(keep)).toContain("worker-src 'self';");
+    expect(cspFor(keep, { anyRpc: true })).toContain("worker-src 'none';");
+    expect(cspFor(configFromEnv(env))).toContain("worker-src 'none';");
+    expect(() => configFromEnv({ ...env, VIEW_KEEP: "yes" })).toThrow("VIEW_KEEP");
+  });
 });
 
 describe("compression and caches", () => {

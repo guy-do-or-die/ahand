@@ -1,0 +1,72 @@
+/**
+ * /sw.js, the worker every build carries (vite.keep.config.ts). A build whose configuration says
+ * `keep` gets the keeper (keeper.ts): the server is asked first and the browser's own store
+ * answers when the server does not. Any other build gets the remover: a browser that still has a
+ * keeper from an earlier build fetches this file on its next visit, and the remover empties the
+ * store and takes itself off. That is the way to switch keeping off for everyone: ship a build
+ * without `keep`.
+ */
+import { answer, forgetAll, keepBuild, type KeepDeps } from "./keeper";
+
+/** Set by the build from the configuration's `keep` (vite.keep.config.ts). */
+declare const __AHAND_KEEP__: boolean;
+
+interface Waits {
+  waitUntil(work: Promise<unknown>): void;
+}
+interface Asks extends Waits {
+  request: Request;
+  respondWith(answer: Promise<Response>): void;
+}
+interface WorkerScope {
+  addEventListener(type: "install" | "activate", listener: (event: Waits) => void): void;
+  addEventListener(type: "fetch", listener: (event: Asks) => void): void;
+  skipWaiting(): Promise<void>;
+  clients: { claim(): Promise<void> };
+  registration: { unregister(): Promise<boolean> };
+  location: { origin: string };
+  caches: CacheStorage;
+  fetch: typeof fetch;
+  crypto: Crypto;
+  navigator: { connection?: { saveData?: boolean } };
+}
+
+const scope = self as unknown as WorkerScope;
+
+/** After a page was served, how long the keeper waits before it fetches, so the page's own requests go first. */
+const SETTLE_MS = 3_000;
+/** No more than one look at /build.json in this long. */
+const LOOK_EVERY_MS = 60_000;
+
+if (__AHAND_KEEP__) {
+  const deps: KeepDeps = {
+    caches: scope.caches,
+    fetch: (input, init) => scope.fetch(input, init),
+    digest: (bytes) => scope.crypto.subtle.digest("SHA-256", bytes),
+    now: () => Date.now(),
+    savingData: () => scope.navigator.connection?.saveData === true,
+    gone: { until: 0 },
+  };
+  let looked = 0;
+  const keepSoon = async (wait: number): Promise<void> => {
+    if (Date.now() - looked < LOOK_EVERY_MS) return;
+    looked = Date.now();
+    await new Promise((done) => setTimeout(done, wait));
+    await keepBuild(deps);
+  };
+
+  scope.addEventListener("install", (event) => event.waitUntil(scope.skipWaiting()));
+  scope.addEventListener("activate", (event) => event.waitUntil(scope.clients.claim().then(() => keepSoon(0))));
+  scope.addEventListener("fetch", (event) => {
+    const request = event.request;
+    if (request.method !== "GET" || request.headers.has("range")) return;
+    if (new URL(request.url).origin !== scope.location.origin) return;
+    const page = request.mode === "navigate";
+    // Whatever goes wrong in here, the request still goes to the server as it would with no worker.
+    event.respondWith(answer(deps, request, { page }).catch(() => scope.fetch(request)));
+    if (page) event.waitUntil(keepSoon(SETTLE_MS));
+  });
+} else {
+  scope.addEventListener("install", (event) => event.waitUntil(scope.skipWaiting()));
+  scope.addEventListener("activate", (event) => event.waitUntil(forgetAll(scope.caches).then(() => scope.registration.unregister())));
+}

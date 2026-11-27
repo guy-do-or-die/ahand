@@ -85,6 +85,8 @@ interface PublicConfig {
   previews?: boolean;
   /** Email sign-in through Privy: the app's pages name Privy's sources in their CSP, exit.html never. */
   privy?: { appId: string } | null;
+  /** The site keeps itself in the browser: the app's pages may register /sw.js, exit.html never. */
+  keep?: boolean;
 }
 
 /** Whether this build answers a Hand's address with the view server's tags and card (absent means yes). */
@@ -97,8 +99,13 @@ export function privyOn(config: Pick<PublicConfig, "privy">): boolean {
   return typeof config.privy === "object" && config.privy !== null;
 }
 
+/** Whether this build keeps itself in the browser. */
+export function keepOn(config: Pick<PublicConfig, "keep">): boolean {
+  return config.keep === true;
+}
+
 function sourcesOf(config: PublicConfig): CspSources {
-  return { rpcUrls: config.chain.rpcUrls, relays: config.relays, ...(privyOn(config) ? { privy: true } : {}) };
+  return { rpcUrls: config.chain.rpcUrls, relays: config.relays, ...(privyOn(config) ? { privy: true } : {}), ...(keepOn(config) ? { keep: true } : {}) };
 }
 
 /** The sha256 sources of the inline scripts of an HTML file, as CSP writes them (the view server and static.ts compute the same). */
@@ -157,6 +164,8 @@ export function vercelJson(config: PublicConfig, exitHtml: string) {
       { source: "/exit.html", headers: asList({ "Content-Security-Policy": exitCsp(sourcesOf(config), exitHtml) }) },
       { source: "/assets/(.*)", headers: asList({ "Cache-Control": "public, max-age=31536000, immutable" }) },
       { source: "/build.json", headers: asList({ "Cache-Control": "no-cache" }) },
+      // The worker is the one file a browser checks on its own to learn that keeping changed or stopped.
+      { source: "/sw.js", headers: asList({ "Cache-Control": "no-cache" }) },
     ],
   };
 }
@@ -235,7 +244,7 @@ export function buildApp(configFile: string, outDir: string, cacheDir?: string):
     stdio: ["ignore", "inherit", "inherit"],
   });
   if (run.status !== 0) throw new Error(`the app's build failed (exit ${run.status})`);
-  for (const page of ["index.html", "exit.html"]) {
+  for (const page of ["index.html", "exit.html", "sw.js"]) {
     if (!existsSync(join(outDir, page))) throw new Error(`the build made no ${page} in ${outDir}`);
   }
   if (existsSync(join(outDir, "gallery.html"))) throw new Error("a public build must not carry the gallery");
@@ -248,7 +257,8 @@ export function buildApp(configFile: string, outDir: string, cacheDir?: string):
  * configuration's one RPC (the view server's CSP names only that one, so the page's header stays the static
  * one), the chain, the Cores it trusts on that chain, the canonical Core, the relays, the listed
  * tokens (the view server writes an amount only in one of them, and "$" only in a dollar one), and
- * VIEW_PRIVY when the app signs in by email through Privy (the view server's CSP then names Privy, as the page's meta tag does).
+ * VIEW_PRIVY when the app signs in by email through Privy (the view server's CSP then names Privy, as the page's meta tag does),
+ * and VIEW_KEEP when the site keeps itself in the browser (the view server's CSP then lets the page register /sw.js, as the meta tag does).
  */
 export function viewEnvOf(config: PublicConfig): Record<string, string> {
   if (config.chain.rpcUrls.length !== 1) throw new Error("the view server reads one RPC, and its CSP would name only that one: the public configuration must have exactly one");
@@ -263,6 +273,7 @@ export function viewEnvOf(config: PublicConfig): Record<string, string> {
     VIEW_SITE: config.site,
     VIEW_TOKENS: viewTokensOf(config.tokens),
     ...(privyOn(config) ? { VIEW_PRIVY: "1" } : {}),
+    ...(keepOn(config) ? { VIEW_KEEP: "1" } : {}),
   };
 }
 
