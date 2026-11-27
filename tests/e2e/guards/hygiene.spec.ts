@@ -108,6 +108,7 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   const holder = await person(browser, recorder, "holder");
   await visit(holder.page, raised);
   await holder.page.getByTestId("hand-pass").click();
+  await holder.page.getByTestId("pass-tune").click();
   await holder.page.locator('[data-testid="pass-keep-chip"][data-value="custom"]').click();
   await holder.page.getByTestId("pass-slider").fill("1000");
   await holder.page.getByRole("radio", { name: "Someone else" }).click();

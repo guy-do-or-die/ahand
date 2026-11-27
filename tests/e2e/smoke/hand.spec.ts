@@ -74,13 +74,20 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   await expect(page.getByTestId("hand-tab-only")).toBeVisible();
   expect(page.url()).not.toContain("#");
 
+  // "Pass it on" is the pass: one press, and the screen opens on the new link, which keeps
+  // nothing and names nobody. No share is asked about and nothing is swiped.
   await page.getByTestId("hand-pass").click();
   await expect(page).toHaveURL(/\/pass$/);
-  await expect(page.getByTestId("pass-share-money")).toHaveAttribute("data-value", "0");
-  await page.getByTestId("pass-swipe").click();
   const readBack = page.getByTestId("pass-read-back");
   await expect(readBack).toHaveAttribute("data-bps", "0");
   await expect(readBack).toHaveAttribute("data-payee", "");
+  await expect(page.getByTestId("pass-swipe")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your link is ready");
+  // A share is a setting from there, and the link already made stays until another is made.
+  await page.getByTestId("pass-tune").click();
+  await expect(page.getByTestId("pass-share-money")).toHaveAttribute("data-value", "0");
+  await page.getByTestId("pass-tune-back").click();
+  await expect(readBack).toHaveAttribute("data-bps", "0");
   // The read-back is said in words; its "checked here" mark is the lens's.
   await expect(readBack).not.toContainText("checked here", { ignoreCase: true });
   const next = await newAddress(page);
@@ -95,6 +102,12 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   const elsewhere = seen.filter((item) => !allowed.has(item.origin) && !item.url.startsWith("data:") && !item.url.startsWith("blob:"));
   expect(elsewhere).toEqual([]);
   expect(seen.some((item) => item.origin === new URL(stand.rpc).origin)).toBe(true);
+
+  // The device keeps that it passed this Hand on: it is the one row of its list.
+  await page.goto("/my/passed");
+  const passed = page.getByTestId("my-passed-item");
+  await expect(passed).toHaveCount(1);
+  await expect(passed).toHaveAttribute("data-value", `${run.chainId}:${stand.core.toLowerCase()}:${unlisted.handId}`);
 });
 
 test("a 10% share lands at a pasted address, read back from the new link; Core's own address is refused", async ({ page, browser }) => {
@@ -102,6 +115,7 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await page.goto(dark.address);
   await expect(page.getByTestId("hand-deal-card")).toContainText(dark.title);
   await page.getByTestId("hand-pass").click();
+  await page.getByTestId("pass-tune").click();
 
   // Ready shares as chips, as every choice is offered; any other share is "Other", which opens the slider.
   const keep = (bps: number | "custom") => page.locator(`[data-testid="pass-keep-chip"][data-value="${bps}"]`);
@@ -204,6 +218,7 @@ test("a pass that keeps nothing can name its holder: the new link carries the ad
   const dark = fixture("dark");
   await page.goto(dark.address);
   await page.getByTestId("hand-pass").click();
+  await page.getByTestId("pass-tune").click();
   const land = page.locator("#pass-land");
   await expect(land.getByRole("radio", { name: "No one" })).toBeChecked();
   await expect(page.getByTestId("pass-land-choice")).toHaveAttribute("data-none", "true");
@@ -232,6 +247,7 @@ test("a lost description still passes; a damaged link, another Core and a newer 
   await expect(page.getByTestId("hand-deal-card")).toHaveAttribute("data-description", "lost");
   await expect(page.getByText("The description didn't arrive with this link. Ask whoever sent it.")).toBeVisible();
   await page.getByTestId("hand-pass").click();
+  await page.getByTestId("pass-tune").click();
   await page.getByTestId("pass-swipe").click();
   await expect(page.getByTestId("pass-read-back")).toHaveAttribute("data-shakes", "1");
 
@@ -399,6 +415,7 @@ test("a hand with no reward says so and never shows $0; the address bar keeps no
   expect(await page.evaluate(() => location.href)).not.toContain("#");
   expect(await page.locator("body").innerText()).not.toMatch(/\$0(?![.,]?\d*[1-9])/);
   await page.getByTestId("hand-pass").click();
+  await page.getByTestId("pass-tune").click();
   await expect(page.getByTestId("pass-no-reward")).toBeVisible();
   await expect(page.getByTestId("pass-slider")).toHaveCount(0);
   expect(await page.locator("body").innerText()).not.toMatch(/\$0(?![.,]?\d*[1-9])/);
@@ -466,6 +483,7 @@ test("the network fails as a dark link opens: the link is kept and said so, the 
   expect(await page.evaluate(() => (window as unknown as { stillHere?: boolean }).stillHere)).toBe(true);
   // The link is the one that came: it still passes on.
   await page.getByTestId("hand-pass").click();
+  await page.getByTestId("pass-tune").click();
   await page.getByTestId("pass-swipe").click();
   await expect(page.getByTestId("pass-read-back")).toHaveAttribute("data-shakes", "1");
 });

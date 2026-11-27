@@ -50,6 +50,7 @@ const ROUTES: Route[] = [
     go: async (page) => {
       await visit(page, fixtureOf(run, "unlisted").address);
       await page.getByTestId("hand-pass").click();
+      await page.getByTestId("pass-tune").click();
       await expect(page.getByTestId("pass-swipe")).toBeVisible({ timeout: 20_000 });
     },
   },
@@ -208,18 +209,14 @@ test.describe("keyboard only", () => {
     await quiet(context, stand.site!);
   });
 
-  test("pass it on: Tab to 'Pass it on', Enter, Tab to the swipe, Enter, the new link is made", async ({ page }) => {
+  test("pass it on: Tab to 'Pass it on', Enter, the new link is made", async ({ page }) => {
     await visit(page, fixtureOf(run, "unlisted").address);
     await page.locator("body").focus();
     await tabTo(page, byTestId("hand-pass"), "Pass it on");
     await expectRing(page, "Pass it on");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/pass$/);
-    // The swipe is disabled (so not focusable) until /pass has read the Hand from the chain.
-    await expect(page.getByTestId("pass-swipe")).toBeEnabled({ timeout: 20_000 });
-    await tabTo(page, byTestId("pass-swipe"), "the swipe 'Make my link'");
-    await expectRing(page, "Make my link");
-    await page.keyboard.press("Enter");
+    // The press was the pass: the link is made at once, keeping nothing.
     await expect(page.getByTestId("pass-read-back")).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
   });
 

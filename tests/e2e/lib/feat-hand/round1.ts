@@ -180,6 +180,7 @@ for (const lang of ["en", "ru"] as const) {
   const { context, page } = await open(390, lang);
   await page.goto(fixture("dark").address);
   await page.getByTestId("hand-pass").click();
+  await page.getByTestId("pass-tune").click();
   await page.locator('[data-testid="pass-keep-chip"][data-value="500"]').click();
   const sentence = page.getByTestId("pass-share-money");
   console.log(`  ${lang}: "${await text(page, "pass-share-money")}" · font-variant-numeric ${await sentence.evaluate((el) => getComputedStyle(el).fontVariantNumeric)}`);
@@ -235,6 +236,7 @@ console.log("1. the chain stops as a link opens, and comes back");
   }
   // The person who already had the Hand open goes to pass it on: /pass opens the link again.
   await held.page.getByTestId("hand-pass").click();
+  await held.page.getByTestId("pass-tune").click();
   await held.page.getByTestId("hand-unreachable").waitFor({ timeout: 20_000 });
   console.log(`  /pass: ${await text(held.page, "hand-unreachable")}`);
   await held.page.evaluate(() => {
