@@ -9,7 +9,7 @@ import { chainName } from "../../i18n/common/chain";
 import { navigate, usePlace } from "../../router";
 import { all } from "../../store/db";
 import { TID } from "../../testids";
-import {
+import { addrsIn,
   Carried,
   AddressInput,
   ChipRow,
@@ -324,7 +324,7 @@ function Row({ token, amount, payee, atBlock, alone = false, children }: { token
           kind="waiting"
           source={
             <span className="ah-meta ah-meta--exact">
-              {t("waiting.lens.view", { token: token.address, payee, amount: amount.toString(), block: atBlock !== undefined ? count(atBlock) : "—" })}
+              {addrsIn(t("waiting.lens.view", { token: token.address, payee, amount: amount.toString(), block: atBlock !== undefined ? count(atBlock) : "—" }), [token.address, payee])}
             </span>
           }
         />
@@ -333,7 +333,7 @@ function Row({ token, amount, payee, atBlock, alone = false, children }: { token
       {/* One sum is said in the title, so its row has no head: the lens then sets the mark under the action. */}
       {alone ? (
         <Proof>
-          <Mark kind="waiting" source={<span className="ah-meta ah-meta--exact">{t("waiting.lens.view", { token: token.address, payee, amount: amount.toString(), block: atBlock !== undefined ? count(atBlock) : "—" })}</span>} />
+          <Mark kind="waiting" source={<span className="ah-meta ah-meta--exact">{addrsIn(t("waiting.lens.view", { token: token.address, payee, amount: amount.toString(), block: atBlock !== undefined ? count(atBlock) : "—" }), [token.address, payee])}</span>} />
         </Proof>
       ) : null}
     </li>

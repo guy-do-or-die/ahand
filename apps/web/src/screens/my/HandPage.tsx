@@ -10,7 +10,7 @@ import { handKey, type HandRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { proofPathOf } from "../hand/held";
-import { DealCard, dealDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type DealDescription } from "../../ui";
+import { Addr, DealCard, dealDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type DealDescription } from "../../ui";
 import { ConnectButton, useWallet } from "../../wallet";
 import { AnswerCard } from "./Answer";
 import { useAnswers, useInboxSight, useMyHand, useSecrets } from "./hooks";
@@ -170,7 +170,9 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
               {t("my.lens.code")}: {formatCode(record.book)} · n = {record.n}
             </p>
           ) : null}
-          <p className="ah-meta ah-meta--exact m-0">raiser {shortAddress(record.raiser)}</p>
+          <p className="ah-meta ah-meta--exact m-0">
+            raiser <Addr address={record.raiser} inline />
+          </p>
         </Section>
       ) : null}
     </div>

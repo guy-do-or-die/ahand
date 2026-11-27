@@ -72,7 +72,7 @@ export function Predicted({ payouts, decimals, noReward, gas }: { payouts: Payou
                 </div>
                 {nobody ? null : (
                   <Disclose label={t("thank.predicted.formula")}>
-                    <span className="ah-meta ah-meta--exact break-all">{payout.payee}</span>
+                    <Addr address={payout.payee} full />
                     <span className="ah-meta ah-meta--exact">
                       {helper
                         ? t("thank.lens.giveFormula", { reward: units(payout.formula.reward), paid: units(payout.formula.rest ?? 0n), amount: units(payout.amount), bps: payout.bps })

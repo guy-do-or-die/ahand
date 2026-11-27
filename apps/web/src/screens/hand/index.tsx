@@ -11,7 +11,7 @@ import { navigate, unmarkHandView, usePlace } from "../../router";
 import type { ScreenProps } from "../../routes";
 import { addressOf, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { CopyRow, DealCard, dealDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, ActButton, SwipeButton, day, shortAddress, useLens, useOpenOne, type DealDescription, type RailHand, type RailRoute } from "../../ui";
+import { CopyRow, DealCard, dealDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, ActButton, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type DealDescription, type RailHand, type RailRoute } from "../../ui";
 import { ConnectButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
 import { arrivalOf, canRetry, failureOf, holderStatements, proofPathOf, routeHands, type Failure, type Held } from "./held";
@@ -497,7 +497,7 @@ function Evidence({ opened, left, proof, check }: { opened: OpenedAddress; left:
           <Source id={one.id} from="here" name="link">
             {rows.map((row, index) => (
               <span key={index} className="ah-meta ah-meta--exact">
-                {row}
+                {typeof row === "string" ? addrsIn(row, [opened.hand.raiser, opened.hand.token]) : row}
               </span>
             ))}
             {extra.length > 0 ? (

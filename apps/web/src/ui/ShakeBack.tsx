@@ -13,7 +13,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { zeroAddress, type Address, type PublicClient } from "viem";
 
 import { clientOf } from "../chain/hooks";
-import { explorerUrl } from "../config";
+import { Addr, hexGroups } from "./Addr";
 import type { RailRoute } from "./RouteProofs";
 import { CoreText, refusalSentence, useTicks, useTwistWords, type TwistWords } from "./Flip";
 import { count, money, percent } from "./format";
@@ -274,27 +274,11 @@ const HEX = /^0x(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/;
  */
 export function Exact({ children }: { children: Address | string }) {
   if (!HEX.test(children)) return <span className="ah-back__exact">{children}</span>;
-  const groups = children.slice(2).match(/.{4}/g)!;
-  const letters = (
-    <>
-      0x
-      {groups.map((group, index) => (
-        <Fragment key={index}>
-          <wbr />
-          <span className="ah-hex__group">{group}</span>
-        </Fragment>
-      ))}
-    </>
-  );
-  // An address (20 bytes) leads to its page on the chain's explorer, where there is one; a hash does not.
-  const href = children.length === 42 ? explorerUrl("address", children) : undefined;
-  return href ? (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="ah-back__exact ah-hex ah-addr" data-value={children}>
-      {letters}
-    </a>
-  ) : (
+  // An address (20 bytes) is drawn by the one component for addresses, which also leads to the chain's explorer; a hash is not one.
+  if (children.length === 42) return <Addr address={children} grouped />;
+  return (
     <span className="ah-back__exact ah-hex" data-value={children}>
-      {letters}
+      {hexGroups(children)}
     </span>
   );
 }

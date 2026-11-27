@@ -8,7 +8,7 @@ import { useHoldsLink } from "../../link-carry";
 import { navigate } from "../../router";
 import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { Busy, ChipRow, DealCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, railHandsOf, shortAddress, useWords, type Picked } from "../../ui";
+import { addrsIn, Busy, ChipRow, DealCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, railHandsOf, shortAddress, useWords, type Picked } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
 import { useKept } from "../../tab-kept";
@@ -373,10 +373,10 @@ function MadeView({ made, decimals, reward, message }: { made: Made; decimals: n
         <p className="m-0 text-[length:var(--fs-body-lg)] font-bold leading-snug">
           {readBack.payee && readBack.keptBps === 0 ? (
             // Named with no share: the calm view says so in words; the address is the lens's.
-            <Proof calm={t("pass.readBack.named.calm")}>{t("pass.readBack.named", { payee: shortAddress(readBack.payee) })}</Proof>
+            <Proof calm={t("pass.readBack.named.calm")}>{addrsIn(t("pass.readBack.named", { payee: shortAddress(readBack.payee) }), [readBack.payee])}</Proof>
           ) : readBack.payee ? (
             // The calm view says whose share it is in words; the address it pays is the lens's.
-            <Proof calm={t("pass.readBack.calm", { pct: sharePct })}>{t("pass.readBack.share", { payee: shortAddress(readBack.payee), pct: sharePct })}</Proof>
+            <Proof calm={t("pass.readBack.calm", { pct: sharePct })}>{addrsIn(t("pass.readBack.share", { payee: shortAddress(readBack.payee), pct: sharePct }), [readBack.payee])}</Proof>
           ) : (
             t("pass.readBack.none")
           )}
@@ -388,7 +388,7 @@ function MadeView({ made, decimals, reward, message }: { made: Made; decimals: n
               <>
                 <span className="ah-meta ah-meta--exact break-all">{t("pass.lens.read", { shakes: readBack.shakes, shape: made.shape })}</span>
                 <span className="ah-meta ah-meta--exact break-all">
-                  {t("pass.lens.terms", { payee: readBack.payee ?? "0x0", claim: readBack.keptBps + readBack.nextClaimBps, next: readBack.nextClaimBps })}
+                  {addrsIn(t("pass.lens.terms", { payee: readBack.payee ?? "0x0", claim: readBack.keptBps + readBack.nextClaimBps, next: readBack.nextClaimBps }), [readBack.payee])}
                 </span>
               </>
             }

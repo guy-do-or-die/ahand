@@ -4,7 +4,7 @@ import type { Hex, TransactionReceipt } from "viem";
 import { config } from "../../config";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
-import { CopyRow, Disclose, GestureEmoji, Mark, Proof, ReceiptTable, count, money, receiptAmounts, shortAddress, useLens } from "../../ui";
+import { Addr, addrsIn, CopyRow, Disclose, GestureEmoji, Mark, Proof, ReceiptTable, count, money, receiptAmounts, shortAddress, useLens } from "../../ui";
 import { ThankSpent } from "./Spent";
 import { OnExplorer } from "../../shell/OnExplorer";
 
@@ -92,11 +92,9 @@ export function ThankReceipt({
               >
                 <span className="flex flex-wrap items-center gap-2 font-semibold">
                   {waiting ? <Mark kind="waiting" /> : <Mark kind="chain" source={<span className="ah-meta ah-meta--exact">{t("thank.lens.event", { event: row.eventName, block: count(row.log.blockNumber), index: row.log.logIndex })}</span>} />}
-                  <span>{lens ? t(waiting ? "thank.waiting" : "thank.left", { amount, payee: shortAddress(row.payee ?? "") }) : t("thank.waiting.calm", { amount })}</span>
+                  <span>{lens ? addrsIn(t(waiting ? "thank.waiting" : "thank.left", { amount, payee: shortAddress(row.payee ?? "") }), [row.payee]) : t("thank.waiting.calm", { amount })}</span>
                 </span>
-                <Proof>
-                  <span className="ah-meta ah-meta--exact break-all">{row.payee}</span>
-                </Proof>
+                <Proof>{row.payee ? <Addr address={row.payee} full /> : null}</Proof>
                 {waiting ? <span className="ah-label">{t("thank.waiting.why")}</span> : null}
               </li>
             );

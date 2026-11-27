@@ -9,7 +9,7 @@ import { t } from "../../i18n";
 import { TID } from "../../testids";
 import { ccipReadIsHere } from "../../chain/ccip";
 import { addressOf, openedLink } from "../../store/memory";
-import { ProofPage, AskerText, ErrorBand, Mark, QuietButton, count, day, minute, percent, shortAddress, useLang, type Lang } from "../../ui";
+import { addrsIn, ProofPage, AskerText, ErrorBand, Mark, QuietButton, count, day, minute, percent, shortAddress, useLang, type Lang } from "../../ui";
 import { agree, answerName, canStillThank, coreSentences, handNow, hereAnswer, standingOf, stepKey, type CoreAnswer, type HandNow, type HereAnswer, type Standing } from "./model";
 import { readOffline, type OfflineReading, type OfflineWords } from "./offline";
 import { outsideLength, rulerOf, splitPasted, type Ruler } from "./ruler";
@@ -216,13 +216,13 @@ function OfflineView({ reading, lang }: { reading: OfflineReading; lang: Lang })
                 <span className="flex min-w-0 flex-col gap-1">
                   <span>
                     {pass.payee
-                      ? t("check.offline.pass.keeps", { n: pass.position + 1, kept: percent(kept, lang), who: shortAddress(pass.payee), next: percent(pass.nextClaimBps, lang) })
+                      ? addrsIn(t("check.offline.pass.keeps", { n: pass.position + 1, kept: percent(kept, lang), who: shortAddress(pass.payee), next: percent(pass.nextClaimBps, lang) }), [pass.payee])
                       : t("check.offline.pass.free", { n: pass.position + 1, next: percent(pass.nextClaimBps, lang) })}
                     {pass.ownWords ? ` ${t("check.offline.ownWords")}` : ""}
                   </span>
                   <span className="ah-meta ah-meta--exact break-all">
                     claimBps {pass.claimBps} → {pass.nextClaimBps}
-                    {pass.payee ? ` · payee ${pass.payee}` : ""}
+                    {pass.payee ? addrsIn(` · payee ${pass.payee}`, [pass.payee]) : ""}
                   </span>
                 </span>
               </li>
@@ -234,7 +234,7 @@ function OfflineView({ reading, lang }: { reading: OfflineReading; lang: Lang })
       {give ? (
         <div className="flex flex-col gap-1">
           <p className="m-0">
-            {t("check.offline.give", { who: shortAddress(give.signer), payee: shortAddress(give.payee) })}{" "}
+            {addrsIn(t("check.offline.give", { who: shortAddress(give.signer), payee: shortAddress(give.payee) }), [give.signer, give.payee])}{" "}
             {give.byKey ? t("check.offline.give.key") : t("check.offline.give.account", { n: give.confirmationBytes })}
           </p>
           <span className="ah-meta ah-meta--exact break-all">
@@ -303,7 +303,7 @@ function CoreSaid({ core, give, lang }: { core: Extract<Core, { state: "done" }>
       <div className="flex flex-col items-start gap-2">
         <p className="m-0 font-bold">{coreText}</p>
         <span className="ah-meta ah-meta--exact">{answerName(core.answer, "accepted")}</span>
-        <Mark kind="chain" source={`${give ? "checkGive" : "checkRoute"} · eth_call · BLOCK ${count(core.block)}`} />
+        <Mark kind="chain" source={`${give ? "checkGive" : "checkRoute"} · eth_call · block ${count(core.block)}`} />
         {core.answer.kind === "accepted" && !said.state ? <p className="ah-label ah-label--dim m-0">{t("check.core.scope")}</p> : null}
       </div>
     </>

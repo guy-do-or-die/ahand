@@ -120,7 +120,7 @@ function CoreScreenBody() {
   const absent = read && "absent" in read ? read : undefined;
   const onChain = read && !("absent" in read) ? read : undefined;
   const paidPasses = paidPassesAtWorst(config.defaults.payoutGasK);
-  const blockSource = onChain ? `BLOCK ${count(onChain.block)}` : undefined;
+  const blockSource = onChain ? `block ${count(onChain.block)}` : undefined;
 
   return (
     <section className="core mx-auto flex w-full max-w-[720px] flex-col gap-7 px-6 py-10 md:px-10" data-screen="core">
@@ -145,7 +145,7 @@ function CoreScreenBody() {
           <div className="core-claim" data-testid={TID.core.absent}>
             <p className="m-0 font-bold">{t("common.noCore.title", { chain: chainName(config.chain) })}</p>
             <p className="m-0">{t("core.absent.body")}</p>
-            <Mark kind="chain" source={`eth_getCode = 0x · BLOCK ${count(absent.block)}`} />
+            <Mark kind="chain" source={`eth_getCode = 0x · block ${count(absent.block)}`} />
           </div>
         ) : null}
         {onChain ? (

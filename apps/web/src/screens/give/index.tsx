@@ -30,6 +30,7 @@ import {
   QuietButton,
   shortAddress,
   Addr,
+  addrsIn,
   SwipeButton,
   type DealDescription,
   type Landing,
@@ -667,10 +668,10 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
       {t("give.waiting.thanked")} {toWaiting}
     </>
   ) : own ? (
-    <Proof>{t("give.waiting", { payee: shortAddress(phase.payee) })}</Proof>
+    <Proof>{addrsIn(t("give.waiting", { payee: shortAddress(phase.payee) }), [phase.payee])}</Proof>
   ) : (
     <>
-      <Proof calm={t("give.waiting.calm")}>{t("give.waiting", { payee: shortAddress(phase.payee) })}</Proof> {toWaiting}
+      <Proof calm={t("give.waiting.calm")}>{addrsIn(t("give.waiting", { payee: shortAddress(phase.payee) }), [phase.payee])}</Proof> {toWaiting}
     </>
   );
   // The answer's own mark says it is on its way. In words it is said once for a screen reader, and
@@ -743,7 +744,7 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           {lensLines.map((line) => (
             <li key={line} className="ah-meta ah-meta--exact break-all">
-              {line}
+              {addrsIn(line, [give.signer, give.payee, result.setup?.forwarder])}
             </li>
           ))}
         </ul>

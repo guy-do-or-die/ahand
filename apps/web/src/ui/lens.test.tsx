@@ -31,6 +31,8 @@ const { Mark } = await import("./Mark");
 const { Disclose } = await import("./Disclose");
 const { DealCard } = await import("./DealCard");
 const { Identity } = await import("./Identity");
+const { addrsIn } = await import("./Addr");
+const { Exact } = await import("./ShakeBack");
 const { TxRail } = await import("./TxRail");
 const { CostLine } = await import("./CostLine");
 const { ReceiptTable } = await import("./ReceiptTable");
@@ -212,6 +214,22 @@ describe("who, in words", () => {
     expect(drawn).toContain(`title="${fx.ASKER}"`);
     expect(drawn).toContain("ah-meta--exact");
     expect(drawn).not.toContain("<a ");
+  });
+
+  test("one component draws every address: in a sentence, short or whole, and among a record's exact values", () => {
+    const short = shortAddress(fx.ASKER);
+    // A sentence keeps its words; the address in it is the address's own component, in either form.
+    const sentence = renderToStaticMarkup(<p>{addrsIn(`The thanks was sent by ${short} in block 7. ${fx.ASKER} · ${short}`, [fx.ASKER, undefined])}</p>);
+    expect(text(sentence)).toBe(`The thanks was sent by ${short} in block 7. ${fx.ASKER} · ${short}`);
+    expect(sentence.match(/class="ah-exact"/g)?.length).toBe(3);
+    expect(sentence.match(new RegExp(`title="${fx.ASKER}"`, "g"))?.length).toBe(2); // the two short ones name the whole
+    // A sentence that names none of them is left as it is.
+    expect(renderToStaticMarkup(<p>{addrsIn("Nothing here.", [fx.ASKER])}</p>)).toBe("<p>Nothing here.</p>");
+    // In a signed record the address stands whole, in groups of four, and copies as itself.
+    const exact = renderToStaticMarkup(<Exact>{fx.ASKER}</Exact>);
+    expect(exact).toContain(`data-value="${fx.ASKER}"`);
+    expect(exact.match(/ah-hex__group/g)?.length).toBe(10);
+    expect(text(exact).replace(/\s/g, "")).toBe(fx.ASKER);
   });
 
   test("the viewer's own account shows its short address in both views", () => {

@@ -7,7 +7,7 @@ import { clientOf, useChainStatus, useCost, useHand, useNow } from "../../chain"
 import { t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
-import { Chat, Carried, CostLine, DealCard, dealDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, TxRail, minute, percent, shortAddress } from "../../ui";
+import { addrsIn, Chat, Carried, CostLine, DealCard, dealDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, TxRail, minute, percent, shortAddress } from "../../ui";
 import { canBatch, ConnectSheet, connectedWallet, thankedProbe, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
@@ -309,9 +309,10 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
       {resigned ? (
         <div className="ah-card flex flex-col gap-3 p-4" data-testid={TID.thank.resigned}>
           <p className="m-0 font-semibold leading-snug">
-            {t("thank.resigned", {
-              holders: checked.dropped.map((d) => (d.payee ? shortAddress(d.payee) : shortAddress(d.key))).join(", "),
-            })}
+            {addrsIn(
+              t("thank.resigned", { holders: checked.dropped.map((d) => (d.payee ? shortAddress(d.payee) : shortAddress(d.key))).join(", ") }),
+              checked.dropped.map((d) => d.payee ?? d.key),
+            )}
           </p>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {checked.dropped.map((holder, index) => (

@@ -1311,6 +1311,11 @@ dialog.ah-sheet::backdrop {
 .ah-meta.ah-addr {
   color: var(--ink-quiet);
 }
+/* Inside a sentence the address is the sentence's own size and colour; mono reads a little larger, so it steps down. */
+.ah-exact.ah-addr,
+span.ah-exact[title^="0x"] {
+  font-size: 0.9em;
+}
 @media (hover: hover) {
   .ah-addr:hover {
     color: var(--ink);

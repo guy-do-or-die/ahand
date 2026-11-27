@@ -8,7 +8,7 @@ import { t } from "../../i18n";
 import { navigate } from "../../router";
 import type { ScreenProps } from "../../routes";
 import { TID } from "../../testids";
-import { ProofPage, CopyRow, Disclose, ErrorBand, QuietButton, Source, useOpenOne, count, day, money, moneyExact, receiptAmounts, shortAddress, useLang, type Lang } from "../../ui";
+import { ProofPage, CopyRow, Disclose, ErrorBand, QuietButton, Source, addrsIn, useOpenOne, count, day, money, moneyExact, receiptAmounts, shortAddress, useLang, type Lang } from "../../ui";
 import { reproduceLine } from "../core/facts";
 import {
   amountOfCheck,
@@ -222,7 +222,7 @@ function SentLine({ sent, record, refunded, shown, lang }: { sent: Sent | undefi
   return (
     <li className="proof-line proof-line--info" data-testid={TID.proof.sent} data-state="read" data-from={sent.from} data-gas={String(sent.gasUsed)} data-fee={String(fee)} data-tx={sent.hash}>
       <p className="proof-line__sentence">
-        {t(refunded ? "proof.sent.refund" : "proof.sent.thank", { who: shortAddress(sent.from), block: count(sent.blockNumber), eth: point(ethShort(fee)), usd: point(usd), date })}
+        {addrsIn(t(refunded ? "proof.sent.refund" : "proof.sent.thank", { who: shortAddress(sent.from), block: count(sent.blockNumber), eth: point(ethShort(fee)), usd: point(usd), date }), [sent.from])}
       </p>
       <p className="proof-nc">{t("proof.sent.info")}</p>
       <div className="proof-line__marks">
@@ -264,7 +264,7 @@ function Line({ check, record, facts, section, shown, lang, exact }: { check: Ch
       data-mark={mark}
       aria-busy={!shown}
     >
-      <p className="proof-line__sentence">{sentenceOf(check, record, lang, exact)}</p>
+      <p className="proof-line__sentence">{addrsIn(sentenceOf(check, record, lang, exact), [payeeOfCheck(check)])}</p>
       {askerHop ? (
         <p className="ah-note m-0" data-testid={TID.proof.askerHop} data-value={check.id}>
           {t(askerHop)}
@@ -296,8 +296,8 @@ function Line({ check, record, facts, section, shown, lang, exact }: { check: Ch
             <div className="proof-move" data-testid={TID.proof.move} data-found={String(move !== undefined)} data-log={move ? move.logIndex : ""} data-to={move?.to ?? ""} data-amount={move ? String(move.amount) : ""}>
               {move ? (
                 <>
-                  <p className="m-0">{t("proof.move", { amount: amountText(record, move.amount, lang, exact), who: shortAddress(move.to) })}</p>
-                  <span className="ah-meta ah-meta--exact">{t("proof.lens.move", { token: move.token, to: move.to, amount: String(move.amount), index: move.logIndex })}</span>
+                  <p className="m-0">{addrsIn(t("proof.move", { amount: amountText(record, move.amount, lang, exact), who: shortAddress(move.to) }), [move.to])}</p>
+                  <span className="ah-meta ah-meta--exact">{addrsIn(t("proof.lens.move", { token: move.token, to: move.to, amount: String(move.amount), index: move.logIndex }), [move.token, move.to])}</span>
                 </>
               ) : (
                 <p className="m-0">{t("proof.move.none")}</p>
@@ -574,7 +574,7 @@ function Passport({
       </div>
       <p className="ah-label ah-label--dim m-0">{t("proof.download.note")}</p>
       <p className="ah-meta m-0" data-testid={TID.proof.meta}>
-        {t("proof.meta", { chain: chainId, core: shortAddress(core), hand: record.handId.toString(), block: count(record.block) })}
+        {addrsIn(t("proof.meta", { chain: chainId, core: shortAddress(core), hand: record.handId.toString(), block: count(record.block) }), [core])}
       </p>
 
       <div data-testid={TID.proof.withoutSite} className="flex flex-col gap-3">
