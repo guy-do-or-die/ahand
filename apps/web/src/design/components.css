@@ -179,23 +179,38 @@
 .ah-gesture-word::before {
   content: attr(data-word);
 }
-/* Behind the top of the screen where the gesture is made, where it joins the header to the strip:
-   it stands on the strip's line (its baseline is 0.755em under its box's top) and is as large as
-   the band between the header's lower edge and that line allows, its tallest letters (0.735em)
-   reaching the header. It is never wider than its measure: the larger part of the screen cut at
-   the golden section, 61.8% from the right, which keeps it clear of the strip's first item (that
-   one stands on a tone of its own), and on a wide screen the 400px of the column the screen
-   keeps beside its sections, over which it then stands. */
+/* Behind the top of the screen where the gesture is made, where it joins the header to what
+   stands under it. It stands on a line (its baseline is 0.755em under its box's top) and is as
+   large as the band above that line allows, its tallest letters (0.735em) reaching the band's top.
+   On a narrow screen the line is the strip's, the band ends at the header's lower edge, and the
+   word is no wider than the larger part of the screen cut at the golden section, 61.8% from the
+   right: clear of the strip's first item, which stands on a tone of its own. */
 .ah-gesture-word--page {
-  --word-band: calc(41px + var(--strip-h, 60px));
+  --word-line: calc(41px + var(--strip-h, 60px));
+  --word-band: var(--word-line);
   --word-measure: min(61.8vw, 400px);
-  top: calc(var(--word-band) - 0.755em);
+  top: calc(var(--word-line) - 0.755em);
   right: 0;
   font-size: min(calc(var(--word-band) / 0.735), calc(var(--word-measure) / var(--word-em)));
 }
+/* On a wide screen the header has room between the lockup and the viewer's part, and the word
+   takes it: centred on the screen, it rises from its line through the whole header (128px there,
+   less a margin under the window's edge), no wider than the golden part of the content and never
+   under the header's sides (--head-side: the wider of them and a gap). A screen with a strip
+   stands the word on the strip's line, and a screen without one on the top of its content. */
 @media (min-width: 1100px) {
   .ah-gesture-word--page {
-    right: var(--pad-screen, 40px);
+    --head-h: 128px;
+    --head-side: 272px;
+    --word-line: 40px;
+    --word-band: calc(var(--word-line) + var(--head-h) - 12px);
+    --word-measure: min(calc((min(100vw, 1120px) - 2 * var(--pad-screen, 40px)) * 0.618), calc(100vw - 2 * var(--head-side)));
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .ah-sided-page > .ah-gesture-word--page {
+    --word-line: calc(41px + var(--strip-h, 60px));
   }
 }
 .ah-gesture--still {

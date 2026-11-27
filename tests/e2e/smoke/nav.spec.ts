@@ -572,6 +572,34 @@ test("/raise on a wide screen: the examples and the action stand beside the sect
   await context.close();
 });
 
+test("on a wide screen a gesture's word rises through the header between its sides: centred, under the window's top, clear of the lockup and of the viewer's part, and standing on the strip's line", async ({ browser }) => {
+  for (const width of [1100, 1280, 1920]) {
+    const context = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: false, isMobile: false, deviceScaleFactor: 1 });
+    const page = await context.newPage();
+    await page.goto("/raise");
+    await expect(page.getByTestId("raise-expiry-line")).toBeVisible({ timeout: 20_000 });
+    const seen = await page.evaluate(() => {
+      const mark = document.querySelector(".ah-gesture-word--page")!;
+      const word = mark.getBoundingClientRect();
+      const header = document.querySelector('[data-testid="shell-header"]')!;
+      const parts = Array.from(header.querySelectorAll("a, button")).map((part) => part.getBoundingClientRect()).filter((box) => box.width > 0);
+      const crossed = parts.filter((box) => box.left < word.right && box.right > word.left && box.top < word.bottom && box.bottom > word.top).length;
+      // The word's baseline is 0.755em under its box's top (design/components.css).
+      const base = word.top + parseFloat(getComputedStyle(mark).fontSize) * 0.755;
+      const root = document.documentElement;
+      return { parts: parts.length, crossed, top: word.top, intoHeader: header.getBoundingClientRect().bottom - word.top, offCentre: (word.left + word.right) / 2 - root.clientWidth / 2, offLine: base - document.querySelector(".ah-strip")!.getBoundingClientRect().bottom, over: root.scrollWidth - root.clientWidth };
+    });
+    expect(seen.parts, `${width}px: the header's parts are found`).toBeGreaterThan(1);
+    expect(seen.crossed, `${width}px: nothing of the header is crossed`).toBe(0);
+    expect(seen.top, `${width}px: under the window's top`).toBeGreaterThanOrEqual(0);
+    expect(seen.intoHeader, `${width}px: it rises into the header`).toBeGreaterThan(40);
+    expect(Math.abs(seen.offCentre), `${width}px: centred`).toBeLessThanOrEqual(1);
+    expect(Math.abs(seen.offLine), `${width}px: on the strip's line`).toBeLessThanOrEqual(2);
+    expect(seen.over, `${width}px: nothing off the side`).toBe(0);
+    await context.close();
+  }
+});
+
 test("/raise, how long it stays open: bare numbers of days and beside them the date they come to, which opens the app's own calendar for any other day up to the contract's last", async ({ page }) => {
   await page.goto("/raise");
   const strip = page.getByTestId("raise-nav");
