@@ -5,8 +5,10 @@ repository: the contracts in `contracts/`, the web client in `apps/web`, the vie
 `apps/view`, the preview card in `packages/card`, the SDK in `packages/sdk`, the subgraph in
 `packages/subgraph`, and the local infrastructure in `infra/`. The code is the source of truth; these pages describe what is built and why.
 
-> **The current SDK and link format.** Core was rewritten (`contracts/src/AHandCore.sol` is the
-> only contract), and the SDK with it. Two pages describe them as they are now:
+> **The current SDK and link format.** Core was rewritten (`contracts/src/AHandCore.sol`), and the
+> SDK with it. `contracts/src/AHandSignals.sol` is a new contract beside Core, written step by
+> step: so far it mints two Signals for a thanked Hand. It is not deployed anywhere, and
+> neither the SDK nor the app reads it yet. Two pages describe Core and the SDK as they are now:
 > [the SDK](sdk.md) and [links](links.md). [Delivery](delivery.md) describes how a giver's answer
 > reaches the raiser over Nostr relays (`packages/deliver`, and `infra/relay` for local tests).
 > [The view server](view.md) describes the preview server for messengers' link previews (`apps/view`).
@@ -19,7 +21,7 @@ repository: the contracts in `contracts/`, the web client in `apps/web`, the vie
 > contract, [app duties](app-duties.md) what Core leaves to any app, [without the site](without-the-site.md)
 > the three ways to move money with no site, [evidence](evidence.md) which check shows what, and the
 > [glossary](glossary.md) the words of the screens.
-> The numbered folders below were written for the earlier Core (with `AHandSignals`,
+> The numbered folders below were written for the earlier Core (with an earlier `AHandSignals`,
 > `AHandWitness`, a subgraph and the earlier link codec) and have not been brought up to date yet;
 > `30-architecture` and `40-applications` still describe the earlier web app (TanStack Start, server
 > routes, XMTP), which `apps/web` replaced:

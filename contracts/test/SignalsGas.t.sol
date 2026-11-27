@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.35;
+
+import {Test} from "forge-std/Test.sol";
+import {AHandCore, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
+import {AHandSignals} from "../src/AHandSignals.sol";
+import {MockUSD} from "./mocks/MockUSD.sol";
+import {giveStructHash, digestOf} from "./Helpers.sol";
+
+/// Signals' gas price list, kept as Core's is (`Gas.t.sol`): each number is written to
+/// `snapshots/SignalsGasTest.json`, and `forge test --gas-snapshot-check true` fails on any change.
+/// Each number is the gas of a whole transaction: 21 000, the calldata and the execution. The
+/// calldata of `mintThank` is 196 bytes whatever the length of the route.
+contract SignalsGasTest is Test {
+    uint256 constant REWARD = 100e6;
+    uint256 constant ROOT_PK = 0xA0A0; // the link's root key
+    uint256 constant GIVER_PK = 0xCA401;
+    uint256 constant NEW_GIVER_PK = 0xCA402;
+    uint16 constant GAS_K = 200; // payout gas, thousands
+
+    AHandCore core;
+    AHandSignals signals;
+    MockUSD usd;
+    address raiser;
+    uint40 expiry;
+
+    function setUp() public {
+        core = new AHandCore();
+        signals = new AHandSignals(core);
+        usd = new MockUSD();
+        raiser = makeAddr("raiser");
+        expiry = uint40(block.timestamp + 30 days);
+        usd.mint(raiser, 1e30);
+        vm.prank(raiser);
+        usd.approve(address(core), type(uint256).max);
+    }
+
+    function _sign(uint256 key, bytes32 digest) internal pure returns (bytes memory) {
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(key, digest);
+        return abi.encodePacked(r, s, v);
+    }
+
+    /// The raiser raises a Hand and thanks the Give of the giver with `giverKey`, with no Shakes.
+    function _thank(uint256 giverKey) internal returns (uint256 id, Give memory give) {
+        vm.prank(raiser);
+        id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, keccak256("ask"));
+        give = Give(vm.addr(giverKey), vm.addr(giverKey), 10_000, bytes32(0), keccak256("answer"));
+        bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
+        vm.prank(raiser);
+        core.thank(
+            id, new SignedShake[](0), SignedGive(give, _sign(ROOT_PK, digest), _sign(giverKey, digest)), bytes32(0)
+        );
+    }
+
+    /// The raiser's first `SIGNAL_THANK` and the giver's first `SIGNAL_GIVE`: two balances are
+    /// written for the first time.
+    function test_gas_mintThank_firstSignals() public {
+        (uint256 id, Give memory give) = _thank(GIVER_PK);
+        signals.mintThank(id, give);
+        vm.snapshotValue("mintThank_firstSignals", vm.lastFrameGas().gasTotalUsed);
+    }
+
+    /// The raiser holds a `SIGNAL_THANK` already, the giver is new.
+    function test_gas_mintThank_newGiver() public {
+        (uint256 first, Give memory firstGive) = _thank(GIVER_PK);
+        signals.mintThank(first, firstGive);
+        (uint256 id, Give memory give) = _thank(NEW_GIVER_PK);
+        signals.mintThank(id, give);
+        vm.snapshotValue("mintThank_newGiver", vm.lastFrameGas().gasTotalUsed);
+    }
+
+    /// Both hold theirs already: two balances go from one to two.
+    function test_gas_mintThank_nextSignals() public {
+        (uint256 first, Give memory firstGive) = _thank(GIVER_PK);
+        signals.mintThank(first, firstGive);
+        (uint256 id, Give memory give) = _thank(GIVER_PK);
+        signals.mintThank(id, give);
+        vm.snapshotValue("mintThank_nextSignals", vm.lastFrameGas().gasTotalUsed);
+    }
+}

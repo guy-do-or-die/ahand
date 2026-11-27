@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.35;
+
+import {Test} from "forge-std/Test.sol";
+import {AHandCore, Shake, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
+import {AHandSignals} from "../src/AHandSignals.sol";
+import {MockUSD} from "./mocks/MockUSD.sol";
+import {shakeStructHash, giveStructHash, digestOf} from "./Helpers.sol";
+
+contract SignalsTest is Test {
+    uint256 constant REWARD = 100e6;
+    bytes32 constant ANSWER = keccak256("the salted answer");
+    bytes32 constant ASK = keccak256("what the raiser asks for");
+    uint16 constant GAS_K = 200; // payout gas, thousands
+    uint256 constant ROOT_PK = 0xA0A0; // the link's root key
+    uint256 constant NEXT_PK = 0xB0B0; // the key the first Shake passes the Hand to
+    uint256 constant LAST_PK = 0xC0C0; // the key the second Shake passes it to
+
+    AHandCore core;
+    AHandSignals signals;
+    MockUSD usd;
+    address alice; // the raiser
+    address bob; // takes no part in the Hand: only brings its Give
+    address carol; // the giver
+    uint256 carolKey;
+    address payee; // where carol asks to be paid
+    uint40 expiry;
+
+    function setUp() public {
+        alice = makeAddr("alice");
+        bob = makeAddr("bob");
+        (carol, carolKey) = makeAddrAndKey("carol");
+        payee = makeAddr("carol's payee");
+        core = new AHandCore();
+        signals = new AHandSignals(core);
+        usd = new MockUSD();
+        expiry = uint40(block.timestamp + 30 days);
+        usd.mint(alice, 1_000_000e6);
+        vm.prank(alice);
+        usd.approve(address(core), type(uint256).max);
+    }
+
+    function _sign(uint256 key, bytes32 digest) internal pure returns (bytes memory) {
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(key, digest);
+        return abi.encodePacked(r, s, v);
+    }
+
+    function _signShake(uint256 key, uint256 id, Shake memory shake) internal view returns (bytes memory) {
+        return _sign(key, digestOf(address(core), shakeStructHash(core, id, shake)));
+    }
+
+    function _raise() internal returns (uint256) {
+        vm.prank(alice);
+        return core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, ASK);
+    }
+
+    /// Alice thanks carol's Give along a route of two Shakes; the Give pays `payee`.
+    function _thankAlongTwoShakes(uint256 id) internal returns (Give memory give) {
+        SignedShake[] memory shakes = new SignedShake[](2);
+        shakes[0].shake = Shake(vm.addr(NEXT_PK), makeAddr("first shaker"), 10_000, 9_000, bytes32(0));
+        shakes[0].keySig = _signShake(ROOT_PK, id, shakes[0].shake);
+        shakes[1].shake = Shake(vm.addr(LAST_PK), makeAddr("second shaker"), 9_000, 8_500, bytes32(0));
+        shakes[1].keySig = _signShake(NEXT_PK, id, shakes[1].shake);
+        (,, bytes32 routeHash) = core.checkRoute(id, shakes);
+
+        give = Give(carol, payee, 8_500, routeHash, ANSWER);
+        bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
+        vm.prank(alice);
+        core.thank(id, shakes, SignedGive(give, _sign(LAST_PK, digest), _sign(carolKey, digest)), bytes32(0));
+    }
+
+    /// `mintThank` refuses `give` for the Hand as not the Give its raiser thanked.
+    function _mintThankReverts(uint256 id, Give memory give) internal {
+        vm.expectRevert(AHandSignals.InvalidGive.selector);
+        signals.mintThank(id, give);
+    }
+
+    /// Anyone brings the Give the raiser thanked, without its route or its signatures: the raiser
+    /// gets one `SIGNAL_THANK` and the Give's signer one `SIGNAL_GIVE`. The Give's payee and the
+    /// one who brought it get nothing.
+    function test_mintThank_raiserAndGiverGetTheirSignals() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
+
+        vm.prank(bob);
+        signals.mintThank(id, give);
+
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 1);
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
+        assertEq(signals.balanceOf(payee, signals.SIGNAL_GIVE()), 0);
+        assertEq(signals.balanceOf(bob, signals.SIGNAL_THANK()), 0);
+        assertEq(signals.balanceOf(bob, signals.SIGNAL_GIVE()), 0);
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_THANK()), 0);
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_GIVE()), 0);
+    }
+
+    /// The two Signals of one Hand's thank are minted once; a second Hand adds to them.
+    function test_mintThank_onceForEachHand() public {
+        uint256 first = _raise();
+        Give memory give = _thankAlongTwoShakes(first);
+        signals.mintThank(first, give);
+
+        vm.expectRevert(AHandSignals.AlreadyMinted.selector);
+        signals.mintThank(first, give);
+
+        uint256 second = _raise();
+        signals.mintThank(second, _thankAlongTwoShakes(second));
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 2);
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 2);
+    }
+
+    /// A Give changed in any one of its five fields is not the Give the raiser thanked. Each
+    /// changed Give is built anew: a memory struct assigned to another is the same struct.
+    function test_mintThank_changedGiveProvesNothing() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
+
+        _mintThankReverts(id, Give(bob, give.payee, give.claimBps, give.routeHash, give.dataHash));
+        _mintThankReverts(id, Give(give.signer, bob, give.claimBps, give.routeHash, give.dataHash));
+        _mintThankReverts(id, Give(give.signer, give.payee, 8_499, give.routeHash, give.dataHash));
+        _mintThankReverts(id, Give(give.signer, give.payee, give.claimBps, bytes32(0), give.dataHash));
+        _mintThankReverts(id, Give(give.signer, give.payee, give.claimBps, give.routeHash, keccak256("another answer")));
+
+        // the Give of one Hand proves nothing about another
+        uint256 other = _raise();
+        _thankAlongTwoShakes(other);
+        _mintThankReverts(other, give);
+
+        // unchanged, it is still the Give the raiser thanked
+        signals.mintThank(id, give);
+    }
+
+    /// Core keeps a second hash for a thanked Hand: whatever the raiser stated with the thank.
+    /// Stated there, the hash of a Give that names someone else as its signer proves nothing.
+    /// The route here is empty: the root key signs the Give.
+    function test_mintThank_raisersStatementProvesNothing() public {
+        uint256 id = _raise();
+        Give memory give = Give(carol, payee, 10_000, bytes32(0), ANSWER);
+        Give memory forged = Give(bob, payee, 10_000, bytes32(0), ANSWER);
+        bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
+        bytes32 forgedHash = giveStructHash(core, id, forged);
+        vm.prank(alice);
+        core.thank(
+            id, new SignedShake[](0), SignedGive(give, _sign(ROOT_PK, digest), _sign(carolKey, digest)), forgedHash
+        );
+
+        _mintThankReverts(id, forged);
+        signals.mintThank(id, give);
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
+        assertEq(signals.balanceOf(bob, signals.SIGNAL_GIVE()), 0);
+    }
+
+    /// Nothing is called on the raiser or on the giver: code there that refuses every call
+    /// cannot stop the mint.
+    function test_mintThank_callsNeitherAccount() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
+        vm.etch(alice, hex"fe");
+        vm.etch(carol, hex"fe");
+
+        signals.mintThank(id, give);
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 1);
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
+    }
+
+    /// With both things wrong, the error names the first in the order of the checks: whether the
+    /// Hand's two Signals were minted already, then the Give.
+    function test_mintThank_firstWrongThingIsNamed() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
+        signals.mintThank(id, give);
+
+        vm.expectRevert(AHandSignals.AlreadyMinted.selector);
+        signals.mintThank(id, Give(bob, give.payee, give.claimBps, give.routeHash, give.dataHash));
+    }
+
+    /// A Hand that was never raised, is still open or was refunded has no Give its raiser thanked.
+    function test_mintThank_onlyAThankedHand() public {
+        Give memory give = Give(carol, payee, 10_000, bytes32(0), ANSWER);
+        _mintThankReverts(1, give);
+
+        uint256 id = _raise();
+        _mintThankReverts(id, give);
+
+        vm.warp(expiry);
+        core.refund(id);
+        _mintThankReverts(id, give);
+    }
+}
