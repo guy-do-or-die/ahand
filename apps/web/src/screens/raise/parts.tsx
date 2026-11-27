@@ -1,10 +1,9 @@
-import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { amountText, cardModelOf, DOLLAR_KINDS, metaOf, type CardModel, type HandFacts, type Lang } from "@ahand/card";
 import { Card, CARD_WIDTH } from "@ahand/card/Card";
 
 import { config, PREVIEWS } from "../../config";
 import type { TokenConfig } from "../../config/schema";
-import { currentTheme, subscribeTheme } from "../../design/theme";
 import { clsx } from "../../lib/clsx";
 import { useLate, useTurns } from "../../lib/turns";
 import type { Mode } from "../../store/db";
@@ -221,7 +220,6 @@ export function Unfurl({ mode, host, title, content, reward, decimals, token, ex
   expiry: number | undefined;
 }) {
   const lang = useLang() as Lang;
-  const dark = useDarkTheme();
   const hidden = mode === "dark";
   const facts: HandFacts | undefined = hidden
     ? { kind: "generic" }
@@ -252,7 +250,9 @@ export function Unfurl({ mode, host, title, content, reward, decimals, token, ex
             <span className="ah-unfurl__site">{SITE_NAME}</span>
             <span className="ah-unfurl__title" data-testid={TID.raise.unfurlTitle}>{meta.title}</span>
             <span className="ah-unfurl__desc">{meta.description}</span>
-            <CardPicture model={cardModelOf(facts, lang, dark)} alt={meta.imageAlt} />
+            {/* On paper in either theme: that is the picture the service hands to every chat, whose
+                theme it cannot know, so it is what the receiver will see. */}
+            <CardPicture model={cardModelOf(facts, lang, false)} alt={meta.imageAlt} />
           </div>
         ) : (
           <p className="ah-note m-0">{t("common.time.offline")}</p>
@@ -288,11 +288,6 @@ function CardPicture({ model, alt }: { model: CardModel; alt: string }) {
 
 /** The lockup the header uses, the same files the service draws into its card. */
 const MARKS = { light: "/ahand-mark-light.svg", dark: "/ahand-mark-dark.svg" };
-
-/** Whether the page is in its dark theme now: the chosen one, else the device's (design/theme.ts). */
-function useDarkTheme(): boolean {
-  return useSyncExternalStore(subscribeTheme, () => currentTheme() === "dark", () => currentTheme() === "dark");
-}
 
 /** The site's own name: the title of index.html, all a preview shows where no server writes one. */
 const SITE_NAME = "aHand";
