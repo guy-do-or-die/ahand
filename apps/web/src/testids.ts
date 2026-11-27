@@ -151,6 +151,8 @@ export const TID = {
     rebuildInput: "my-rebuild-input",
     rebuildSubmit: "my-rebuild-submit",
     passedItem: "my-passed-item",
+    passedList: "my-passed-list",
+    places: "my-places", // the row of links between the three lists; each link's data-value: raised | passed | answers
     rebuildHand: "my-rebuild-hand",
     rebuildResult: "my-rebuild-result",
     rebuildError: "my-rebuild-error", // data-value: the message id

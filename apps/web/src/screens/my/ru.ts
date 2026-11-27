@@ -4,6 +4,9 @@ import type en from "./en";
 const ru: Record<keyof typeof en, string> = {
   "my.title": "Руки, поднятые на этом устройстве",
   "my.empty": "С этого устройства ещё не поднято ни одной руки.",
+  "my.places.raised": "Поднятые",
+  "my.places.passed": "Переданные",
+  "my.places.answers": "Ответы",
   "my.raise": "Поднять руку",
   "my.deviceOnly": "Этот список хранится только на этом устройстве. Но твоя ссылка откроет твою руку где угодно.",
   "my.answers.count": "{n, plural, =0 {Ответов пока нет} one {# ответ} few {# ответа} many {# ответов} other {# ответа}}",
@@ -22,6 +25,7 @@ const ru: Record<keyof typeof en, string> = {
   "my.onWay.thanked": "Рука {id} закрыта: спасибо дошло.",
 
   "my.mine.title": "Твои ответы",
+  "my.mine.empty": "С этого устройства ещё не отправлено ни одного ответа.",
   "my.mine.one": "Твой ответ",
   "my.mine.notHere": "Этого ответа нет на этом устройстве.",
   "my.mine.replies": "{n, plural, one {# сообщение в ответ} few {# сообщения в ответ} many {# сообщений в ответ} other {# сообщения в ответ}}",
@@ -56,6 +60,7 @@ const ru: Record<keyof typeof en, string> = {
   "my.add.offline": "Сеть сейчас недоступна. Ничего не добавлено.",
 
   "my.passed.title": "Руки, переданные тобой с этого устройства",
+  "my.passed.empty": "С этого устройства ещё не передано ни одной руки.",
   "my.passed.item": "Рука {id} · на её пути ты — рука {place}",
 
   "my.hand.notHere": "Этой руки нет в списке этого устройства.",

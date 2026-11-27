@@ -20,16 +20,20 @@ import { AnswerThread } from "./Thread";
  * not conversations stacked one under another, and a conversation has an address to come back to.
  */
 export function MyAnswers() {
-  const { entries } = useMyAnswers();
-  if (entries.length === 0) return null;
+  const { loaded, entries } = useMyAnswers();
   return (
-    <Section title={t("my.mine.title")} testId={TID.my.answersMine}>
-      <ul className="ah-hand-rows">
-        {entries.map((entry) => (
-          <AnswerRow key={entry.key} entry={entry} />
-        ))}
-      </ul>
-    </Section>
+    <div className="flex flex-col gap-8" data-testid={TID.my.answersMine}>
+      <Title>{t("my.mine.title")}</Title>
+      {entries.length > 0 ? (
+        <ul className="ah-hand-rows">
+          {entries.map((entry) => (
+            <AnswerRow key={entry.key} entry={entry} />
+          ))}
+        </ul>
+      ) : (
+        <Line>{loaded ? t("my.mine.empty") : t("common.loading")}</Line>
+      )}
+    </div>
   );
 }
 
@@ -86,7 +90,7 @@ export function AnswerPage({ entryKey }: { entryKey: string }) {
         <Line>{loaded ? t("my.mine.notHere") : t("common.loading")}</Line>
         {loaded ? (
           <Rows label={t("my.mine.one")}>
-            <Row href="/my" label={t("common.word.myHands")} />
+            <Row href="/my/answers" label={t("my.mine.title")} />
           </Rows>
         ) : null}
       </div>

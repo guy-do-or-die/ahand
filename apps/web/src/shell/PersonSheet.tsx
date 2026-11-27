@@ -195,7 +195,7 @@ function Hands() {
   return (
     <Section title={t("common.person.hands")}>
       <RowLink to="/my" label={t("common.person.hands.raised")} value={count(raised)} testId={TID.shell.personHands} />
-      {passed.status === "ok" && passed.value.length > 0 ? <RowLink to="/my" label={t("common.person.hands.passed")} value={count(passed)} /> : null}
+      {passed.status === "ok" && passed.value.length > 0 ? <RowLink to="/my/passed" label={t("common.person.hands.passed")} value={count(passed)} /> : null}
       <RowLink to="/raise" label={t("common.word.raise")} testId={TID.shell.personRaise} />
     </Section>
   );

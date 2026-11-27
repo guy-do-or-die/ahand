@@ -58,6 +58,8 @@ export const ROUTES: readonly Route[] = [
   { name: "give", pattern: "/give", screen: screen(() => import("./screens/give/index.tsx")) },
   { name: "raise", pattern: "/raise", screen: screen(() => import("./screens/raise/index.tsx")) },
   { name: "my", pattern: "/my", screen: my },
+  // The hands this device passed on, and the answers it sent: each list on a screen of its own.
+  { name: "my", pattern: "/my/:list", rules: { list: /^(?:passed|answers)$/ }, screen: my },
   { name: "my", pattern: "/my/:chain/:hand", rules: HAND_RULES, screen: my },
   // One answer this device sent, by the outbox's own id for it (not secret, and not the message's).
   { name: "my", pattern: "/my/answers/:answer", rules: { answer: /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/ }, screen: my },

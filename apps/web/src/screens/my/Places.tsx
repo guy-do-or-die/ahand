@@ -1,0 +1,44 @@
+import { t } from "../../i18n";
+import { clsx } from "../../lib/clsx";
+import { TID } from "../../testids";
+import { useMyAnswers } from "../give/deliver";
+import { useMyHands, usePassed } from "./hooks";
+
+/** The three lists of My hands, by what this device did. */
+export type MyPlace = "raised" | "passed" | "answers";
+
+const PATH: Record<MyPlace, string> = { raised: "/my", passed: "/my/passed", answers: "/my/answers" };
+
+/**
+ * From one list of My hands to another: links, since each list is a screen with an address of its
+ * own. A list is named only when it holds something (the one in view always), and with one name
+ * left there is nowhere to go, so the row is not drawn. It is drawn as the quiet row that says
+ * what is shown (design/components.css, `.ah-chip--quiet`): the list in view stands on a tone.
+ */
+export function MyPlaces({ at }: { at: MyPlace }) {
+  const raised = useMyHands();
+  const passed = usePassed();
+  const answers = useMyAnswers().entries;
+  const holds: Record<MyPlace, boolean> = {
+    raised: raised.status === "ok" && raised.value.length > 0,
+    passed: passed.status === "ok" && passed.value.length > 0,
+    answers: answers.length > 0,
+  };
+  const shown = (["raised", "passed", "answers"] as const).filter((place) => place === at || holds[place]);
+  if (shown.length < 2) return null;
+  return (
+    <nav aria-label={t("common.word.myHands")} className="flex flex-wrap gap-1" data-testid={TID.my.places}>
+      {shown.map((place) => (
+        <a
+          key={place}
+          href={PATH[place]}
+          aria-current={place === at ? "page" : undefined}
+          data-value={place}
+          className={clsx("ah-chip ah-chip--quiet no-underline", place === at && "ah-chip--selected")}
+        >
+          {t(`my.places.${place}`)}
+        </a>
+      ))}
+    </nav>
+  );
+}

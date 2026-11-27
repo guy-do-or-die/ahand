@@ -7,12 +7,12 @@ import { config } from "../../config";
 import { t } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { navigate } from "../../router";
-import { bookOf, forHand, handKey, put, type HandRecord, type PassedRecord } from "../../store/db";
+import { bookOf, forHand, handKey, put, type HandRecord } from "../../store/db";
 import { TID } from "../../testids";
 import { CopyRow, Mark, Proof, QuietButton, SwipeButton, day, useLang, useLens } from "../../ui";
 import { ConnectButton, resume, useWallet } from "../../wallet";
 import { onItsWay, resumeRaise, type RaiseContext } from "../raise/flow";
-import { listChanged, useAnswers, useInboxSight, useMyHands, usePassed, useSecrets } from "./hooks";
+import { listChanged, useAnswers, useInboxSight, useMyHands, useSecrets } from "./hooks";
 import { countLine, daysLeft, formatCode, parseCode, parseHandNumber, secondsLeft } from "./logic";
 import { GET_HAND, OPTIONS, SITE, coreOn, domainOn } from "./place";
 import { rebuildBare } from "./rebuild";
@@ -20,12 +20,11 @@ import { hasBook, unlock, unlockedFor } from "./session";
 import { Line, Section, Title, UnlockBar, keysPlace } from "./parts";
 import { useTypedSigner } from "../../wallet";
 
-/** /my: the Hands raised on this device. The one source of the list is the device's store. */
+/** /my: the Hands raised on this device. The one source of the list is the device's store. The Hands it passed on are /my/passed (Passed.tsx). */
 export default function MyList() {
   const wallet = useWallet();
   const account = wallet.status === "connected" ? wallet.address : undefined;
   const hands = useMyHands();
-  const passed = usePassed();
   const lens = useLens();
   // With no hand in the list there is nothing to unlock and nothing to explain: one phrase, one action.
   const some = hands.status === "ok" && hands.value.length > 0;
@@ -61,16 +60,6 @@ export default function MyList() {
         <Line testId={TID.my.deviceOnly} dim>
           {t("my.deviceOnly")}
         </Line>
-      ) : null}
-
-      {passed.status === "ok" && passed.value.length > 0 ? (
-        <Section title={t("my.passed.title")}>
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {passed.value.map((record) => (
-              <PassedItem key={record.id} record={record} />
-            ))}
-          </ul>
-        </Section>
       ) : null}
 
       {lens ? (
@@ -122,7 +111,7 @@ function useSettleStuck(record: HandRecord): "checking" | undefined {
 }
 
 /** The state line of a Hand by the network's clock: time left, time's up, or how it closed. */
-function StateLine({ state, expiry, closedAt, funded }: { state: string | undefined; expiry: number; closedAt: number; funded: boolean }) {
+export function StateLine({ state, expiry, closedAt, funded }: { state: string | undefined; expiry: number; closedAt: number; funded: boolean }) {
   const lang = useLang();
   const now = useNow();
   if (state === "open") {
@@ -193,17 +182,6 @@ function ListItem({ record, account }: { record: HandRecord; account: Address | 
       </a>
       {!record.title ? <Line dim>{t("my.addedWhy")}</Line> : null}
       {other ? <Line dim>{t("my.otherAccount")}</Line> : null}
-    </li>
-  );
-}
-
-function PassedItem({ record }: { record: PassedRecord }) {
-  const read = useHand(record.core as Address, BigInt(record.handId), record.chainId);
-  const coreHand = read.data?.coreHand;
-  return (
-    <li className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--ink-a10)] py-2" data-testid={TID.my.passedItem} data-value={record.hand} data-state={read.data?.state ?? "unknown"}>
-      <span className="text-[length:var(--fs-body-sm)] font-semibold">{t("my.passed.item", { id: record.handId, place: record.position + 1 })}</span>
-      <span className="ah-label">{coreHand ? <StateLine state={read.data?.state} expiry={coreHand.expiry} closedAt={coreHand.closedAt} funded={coreHand.reward > 0n} /> : null}</span>
     </li>
   );
 }

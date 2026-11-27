@@ -3,6 +3,9 @@
 const en = {
   "my.title": "Hands raised on this device",
   "my.empty": "No hands raised from this device yet.",
+  "my.places.raised": "Raised",
+  "my.places.passed": "Passed on",
+  "my.places.answers": "Answers",
   "my.raise": "Raise a hand",
   "my.deviceOnly": "This list lives on this device only. Your own link still opens your hand.",
   "my.answers.count": "{n, plural, =0 {No answers yet} one {# answer} other {# answers}}",
@@ -21,6 +24,7 @@ const en = {
   "my.onWay.thanked": "Hand {id} is closed: the thanks went through.",
 
   "my.mine.title": "Your answers",
+  "my.mine.empty": "No answer has been sent from this device yet.",
   "my.mine.one": "Your answer",
   "my.mine.notHere": "This answer is not on this device.",
   "my.mine.replies": "{n, plural, one {# message back} other {# messages back}}",
@@ -56,6 +60,7 @@ const en = {
   "my.add.offline": "Can't reach the network right now. Nothing was added.",
 
   "my.passed.title": "Hands you passed on from this device",
+  "my.passed.empty": "No hand has been passed on from this device yet.",
   "my.passed.item": "Hand {id} · you were hand {place} on its route",
 
   "my.hand.notHere": "This hand is not in this device's list.",

@@ -208,13 +208,16 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
   await expect(page.getByTestId("give-words")).toHaveCount(0);
 
   // After a reload the tab's link is gone: the entry leads to the answer's own page, and the
-  // answer and its thread are on /my.
+  // answer is a row of the answers' own list, /my/answers.
   await page.reload();
   await expect(page).toHaveURL(/\/my\/answers\/[0-9a-f-]{36}$/, { timeout: 20_000 });
   await expect(page.getByTestId("my-answer-page")).toHaveAttribute("data-value", address);
-  await page.goto("/my");
+  await page.goto("/my/answers");
   const mine = page.locator(`[data-testid="my-answer-mine"][data-value="${address}"]`);
   await expect(page.getByTestId("my-answers-mine")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your answers");
+  // The list of raised Hands is another screen and does not repeat the answer.
+  await expect(page.getByTestId("my-list")).toHaveCount(0);
   await expect(mine).toHaveAttribute("data-delivery", "delivered");
   await expect(mine).toContainText(words);
   // In the list an answer is one row, saying how many messages came back; the row opens its page.
@@ -320,7 +323,7 @@ test("a Hand with no reward: said by the answer and by where the money would lan
   await expect(page.getByTestId("give-qr")).toHaveCount(0);
   await expect(page.getByText(address)).toHaveCount(0);
   // The card of this answer among "Your answers" offers none either.
-  await page.goto("/my");
+  await page.goto("/my/answers");
   const mine = page.locator(`[data-testid="my-answer-mine"][data-value="${address}"]`);
   await expect(mine).toHaveAttribute("data-delivery", "delivered", { timeout: 20_000 });
   await mine.getByRole("link").click();

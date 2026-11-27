@@ -449,7 +449,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
           {answeredBefore ? (
             <div className="ah-note flex flex-col gap-2" role="status" data-value="answered-before">
               <p className="m-0">{t("give.again")}</p>
-              <a href="/my" className="ah-quiet ah-quiet--compact self-start">
+              <a href="/my/answers" className="ah-quiet ah-quiet--compact self-start">
                 {t("give.again.go")}
               </a>
             </div>
