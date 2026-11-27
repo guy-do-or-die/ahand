@@ -57,7 +57,7 @@ const en = {
   "landing.pass.when": "You know who can help",
   "landing.pass.say": "Pass it on, maybe keep a share",
   "landing.pass.more": "Send the link to someone who might know. No account needed.",
-  "landing.help.when": "You can help yourself",
+  "landing.help.when": "You can help",
   "landing.help.say": "Help, and wait for thanks",
   "landing.help.more": "Only the asker reads your answer. The asker decides whether to thank.",
   "landing.thank.when": "Someone helped you",
