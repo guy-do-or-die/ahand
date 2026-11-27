@@ -93,9 +93,10 @@ function PayoutRow({ payout, written, kept, nobody, units, lang }: { payout: Pay
         {nothing ? (
           <span className="ah-label shrink-0">{kept}</span>
         ) : lens && !nobody ? (
-          <Figure source={how} className={amount}>
-            {written}
-          </Figure>
+          // The amount keeps its own look (the helper's stands on amber); the figure inside it is what is pressed.
+          <span className={amount}>
+            <Figure source={how}>{written}</Figure>
+          </span>
         ) : (
           <span className={amount}>{written}</span>
         )}
