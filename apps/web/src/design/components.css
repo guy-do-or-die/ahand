@@ -163,6 +163,24 @@
   animation: ah-bow var(--dur-gesture) ease var(--gesture-turn, 0s) infinite;
   transform-origin: 50% 100%;
 }
+/* A gesture's name behind what stands on it (ui/Gesture.tsx, `GestureWord`). Its holder stands in
+   front of it: a box of its own layer (`isolation: isolate`) that it is placed in and cut by. */
+.ah-gesture-word {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: var(--font-display);
+  font-weight: 900;
+  line-height: 0.8;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  color: var(--ink-a08);
+}
+.ah-gesture-word::before {
+  content: attr(data-word);
+}
 .ah-gesture--still {
   animation: none;
 }

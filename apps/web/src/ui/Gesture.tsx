@@ -11,6 +11,17 @@ export const GESTURE_EMOJI: Record<GestureKind, string> = {
   bow: "🙏",
 };
 
+/**
+ * Each gesture's own name: the protocol's word, the same in every language, as the product's
+ * name is. Core calls them raise, Shake, Give and thank.
+ */
+export const GESTURE_WORD: Record<GestureKind, string> = {
+  raise: "raise",
+  shake: "shake",
+  cheer: "give",
+  bow: "thank",
+};
+
 /** The keyframes each gesture idles with (design/tokens.css); tests read the same table. */
 export const GESTURE_KEYFRAMES: Record<GestureKind, string> = {
   raise: "ah-raise",
@@ -61,4 +72,16 @@ export function GestureEmoji({
       {emoji ?? GESTURE_EMOJI[kind]}
     </span>
   );
+}
+
+/**
+ * A gesture's name as a quiet figure behind what stands on it: large, in the lockup's own face,
+ * and barely darker than its ground. It takes no room and no press, so nothing on the page moves
+ * for it. It is a picture of a word and not text to be read: drawn by the style sheet from
+ * `data-word`, so it is not selected, not found by a search of the page and not read aloud, and
+ * the words in front say what the screen is for.
+ * Whatever holds it is a box it can stand behind (design/components.css, `.ah-gesture-word`).
+ */
+export function GestureWord({ kind, className }: { kind: GestureKind; className?: string }) {
+  return <span aria-hidden="true" data-gesture-word={kind} data-word={GESTURE_WORD[kind]} className={clsx("ah-gesture-word", className)} />;
 }

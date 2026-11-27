@@ -193,8 +193,17 @@
   transition-delay: 0s, 0s;
 }
 .lp-flip__front {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   font: inherit;
   cursor: pointer;
+}
+/* The gesture's name, beside its hand and behind the card's words. */
+.lp-flip__front > .ah-gesture-word {
+  top: 10px;
+  right: -4px;
+  font-size: 92px;
 }
 .lp-flip__front:focus-visible,
 .lp-flip__back button:focus-visible {
