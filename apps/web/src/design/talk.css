@@ -165,13 +165,6 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-qr__tile {
   border-color: var(--ink-a15);
 }
-/* The receipt's first and total rules: hairlines in a quiet tone, the total said by its weight. */
-.ah-receipt {
-  border-top-color: var(--ink-a25);
-}
-.ah-receipt tr.ah-receipt__row--pretotal {
-  border-bottom-color: var(--ink-a25);
-}
 
 /* ── A person ───────────────────────────────────────────────────────────────────────────────
    The header's button: the viewer's mark when logged in, a plain head otherwise. */

@@ -349,12 +349,19 @@
 /* ── Receipt table (Thank / Pocket) ─────────────────────────────────── */
 .ah-receipt {
   width: 100%;
-  border-collapse: collapse;
-  border-top: var(--bw-emph) solid var(--ink);
+  /* Each cell draws its own rules. With collapsed borders WebKit draws the table's top border
+     (its own, its first row's or that row's cell's) in full over the first column only, because
+     a row's one cell spans both columns. */
+  border-collapse: separate;
+  border-spacing: 0;
 }
-.ah-receipt tr {
+.ah-receipt tr > * {
   border-bottom: var(--bw-hair) solid var(--ink-a10);
 }
+.ah-receipt tbody tr:first-child > * {
+  border-top: var(--bw-emph) solid var(--ink-a25);
+}
+
 .ah-receipt th {
   height: 40px;
   font-size: var(--fs-body-xs);
@@ -395,9 +402,6 @@
   display: block;
   margin-top: 4px;
 }
-.ah-receipt tr.ah-receipt__row--highlight {
-  border-bottom: var(--bw-hair) solid var(--ink-a10);
-}
 .ah-receipt__row--highlight th {
   height: 44px;
   color: var(--ink);
@@ -413,10 +417,10 @@
   padding: 2px 8px;
   border-radius: var(--r-chip);
 }
-.ah-receipt tr.ah-receipt__row--pretotal {
-  border-bottom: var(--bw-emph) solid var(--ink);
+.ah-receipt tr.ah-receipt__row--pretotal > * {
+  border-bottom: var(--bw-emph) solid var(--ink-a25);
 }
-.ah-receipt tfoot tr {
+.ah-receipt tfoot tr > * {
   border-bottom: 0;
 }
 .ah-receipt tfoot th {
