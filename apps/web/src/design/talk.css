@@ -48,7 +48,7 @@
 .ah-deal__sum .ah-marker,
 .ah-deal__sum .ah-figure.ah-marker {
   border-radius: 12px;
-  padding: 7px 12px 8px;
+  padding: 7px calc(12px * var(--mark-room)) 8px;
   font-family: var(--font-display);
   font-size: 26px;
   font-weight: var(--fw-heavy);
@@ -972,8 +972,8 @@ button.ah-spine__answered {
   cursor: default;
 }
 .ah-cal__day--on {
-  background: var(--amber);
-  color: var(--on-amber);
+  background: var(--picked);
+  color: var(--on-mark);
   font-weight: var(--fw-bold);
 }
 @media (hover: hover) {

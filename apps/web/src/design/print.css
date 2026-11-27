@@ -214,6 +214,13 @@
     --ink-rgb: var(--ah-raw-ink-rgb) !important;
     --paper-rgb: var(--ah-raw-card-rgb) !important;
     --card: var(--ah-raw-card) !important;
+    /* amber under words as on paper (tokens.css), whatever the theme on screen */
+    --mark: var(--ah-raw-amber) !important;
+    --on-mark: var(--ah-raw-ink) !important;
+    --mark-room: 1 !important;
+    --picked: var(--ah-raw-amber) !important;
+    --confirm: var(--ah-raw-amber) !important;
+    --on-confirm: var(--ah-raw-ink) !important;
     color-scheme: light !important;
   }
   html,

@@ -92,10 +92,12 @@
 }
 
 .ah-swipe--amber {
-  color: var(--on-amber);
-  --swipe-fill: var(--amber);
-  --swipe-fill-hover: var(--amber-hover);
-  --swipe-fill-press: var(--amber-press);
+  /* The confirming action: amber on paper, and on the dark ground the main action's own fill
+     (tokens.css, --confirm). */
+  color: var(--on-confirm);
+  --swipe-fill: var(--confirm);
+  --swipe-fill-hover: var(--confirm-hover);
+  --swipe-fill-press: var(--confirm-press);
   /* A yellow hand is lost on amber, so this fill thins from three hands back, 22% of it is left
      where the hand begins, and the rest goes under the hand. */
   --swipe-hand: calc(var(--hand-right) + var(--hand-size) * 1.1);
@@ -317,9 +319,9 @@
   cursor: pointer;
 }
 .ah-chip--selected {
-  background: var(--amber);
+  background: var(--picked);
   font-weight: var(--fw-heavy);
-  color: var(--on-amber);
+  color: var(--on-mark);
 }
 .ah-chip--dashed {
   border: var(--bw-emph) dashed var(--ink-a30);
@@ -412,9 +414,9 @@
 }
 .ah-receipt__amount--chip {
   display: inline-block;
-  background: var(--amber);
-  color: var(--on-amber);
-  padding: 2px 8px;
+  background: var(--mark);
+  color: var(--on-mark);
+  padding: 2px calc(8px * var(--mark-room));
   border-radius: var(--r-chip);
 }
 .ah-receipt tr.ah-receipt__row--pretotal > * {
@@ -527,7 +529,7 @@
   color: inherit;
   text-align: left;
   outline: none;
-  caret-color: var(--on-amber);
+  caret-color: var(--on-mark);
 }
 
 /* ── Card ───────────────────────────────────────────────────────────── */
@@ -896,8 +898,8 @@
   transition: background-color var(--dur-tone-out) var(--ease-tone);
 }
 .ah-act--amber {
-  background: var(--amber);
-  color: var(--on-amber);
+  background: var(--confirm);
+  color: var(--on-confirm);
 }
 .ah-act:disabled {
   opacity: 0.4;
@@ -912,14 +914,14 @@
     background: var(--ink-hover);
   }
   .ah-act--amber:not(:disabled):hover {
-    background: var(--amber-hover);
+    background: var(--confirm-hover);
   }
 }
 .ah-act:not(:disabled):active {
   background: var(--ink-press);
 }
 .ah-act--amber:not(:disabled):active {
-  background: var(--amber-press);
+  background: var(--confirm-press);
 }
 .ah-copyrow__share {
   width: 100%;
@@ -1227,14 +1229,15 @@ dialog.ah-sheet::backdrop {
    New pieces, in the same language
    ══════════════════════════════════════════════════════════════════════ */
 
-/* ── Marker: the brand covers' highlighter block. Money stands on it. ── */
+/* ── Marker: the brand covers' highlighter block. Money stands on it. On the dark ground a
+      highlighter has nothing to paint on, so the figure itself is amber (tokens.css, --mark). ── */
 .ah-marker {
   display: inline-block;
   border: 0;
   border-radius: var(--r-chip);
-  padding: 1px 8px 2px;
-  background: var(--amber);
-  color: var(--on-amber);
+  padding: 1px calc(8px * var(--mark-room)) 2px;
+  background: var(--mark);
+  color: var(--on-mark);
   font: inherit;
   font-weight: var(--fw-heavy);
   white-space: nowrap;
@@ -1253,10 +1256,10 @@ dialog.ah-sheet::backdrop {
   text-underline-offset: 4px;
 }
 .ah-figure.ah-marker {
-  padding: 1px 8px 2px;
-  background: var(--amber);
-  color: var(--on-amber);
-  text-decoration-color: var(--on-amber);
+  padding: 1px calc(8px * var(--mark-room)) 2px;
+  background: var(--mark);
+  color: var(--on-mark);
+  text-decoration-color: var(--on-mark);
   text-underline-offset: 3px;
 }
 /* The words stay small; the target is 44px tall */

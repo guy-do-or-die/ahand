@@ -7,10 +7,10 @@
  */
 
 .lp-mark {
-  background: var(--amber);
-  color: var(--on-amber);
+  background: var(--mark);
+  color: var(--on-mark);
   border-radius: var(--r-control-lg);
-  padding: 0 0.16em;
+  padding: 0 calc(0.16em * var(--mark-room));
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
   /* «твои люди» stays on one line, with its full stop. */
