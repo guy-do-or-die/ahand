@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.35;
 
-import {AHandCore, Give} from "./AHandCore.sol";
+import {AHandCore, Give, HAND_TYPEHASH, GIVE_TYPEHASH} from "./AHandCore.sol";
 
 /// @title  AHandSignals
 /// @notice An account holds Signals beside Core. `SIGNAL_THANK` and `SIGNAL_GIVE` say that it took
@@ -14,17 +14,11 @@ import {AHandCore, Give} from "./AHandCore.sol";
 ///         names its Hand, its signer and its route, so the Give's five fields are enough to
 ///         show who gave: neither the route nor a signature is needed, Core checked them at
 ///         the thank. The Hand's raiser is read from `hands`.
+///         The two type hashes, of a Give and of what it names its Hand by, are Core's own,
+///         imported from its file: their type strings are not written out here. The fields
+///         hashed after each are still written out, in `mintThank` and in `_hashHand`, in the
+///         order Core hashes them.
 contract AHandSignals {
-    /// @dev Core's signed formats, written out again: Core keeps its own private, so every
-    ///      reader of `thanks` must. They match Core's letter for letter; with any other letter
-    ///      no Give would hash to what Core keeps, and `mintThank` would refuse them all.
-    bytes32 private constant HAND_TYPEHASH = keccak256(
-        "Hand(uint256 handId,address raiser,address token,address rootKey,uint16 payoutGasK,uint16 minClaimBps,bytes32 dataHash)"
-    );
-    bytes32 private constant GIVE_TYPEHASH = keccak256(
-        "Give(Hand hand,address signer,address payee,uint16 claimBps,bytes32 routeHash,bytes32 dataHash)Hand(uint256 handId,address raiser,address token,address rootKey,uint16 payoutGasK,uint16 minClaimBps,bytes32 dataHash)"
-    );
-
     /// @notice The id of 🙌: the account signed the Give the raiser thanked.
     uint256 public constant SIGNAL_GIVE = 3;
     /// @notice The id of 🙏: the account raised a Hand and thanked a Give.
