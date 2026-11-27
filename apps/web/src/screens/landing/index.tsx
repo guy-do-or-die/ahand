@@ -197,7 +197,7 @@ function OpenLink() {
           <button
             type="button"
             onClick={() => openPaste(said.paste)}
-            className="inline-flex min-h-[48px] items-center justify-center self-start rounded-[var(--r-btn)] border-0 bg-[color:var(--confirm)] px-5 font-bold text-[color:var(--on-confirm)]"
+            className="inline-flex min-h-[48px] items-center justify-center self-start rounded-[var(--r-btn)] border-0 bg-[color:var(--amber)] px-5 font-bold text-[color:var(--on-amber)]"
           >
             {t("landing.open.here")}
           </button>

@@ -51,7 +51,7 @@
   }
 
   ::selection {
-    background-color: var(--select);
-    color: var(--on-select);
+    background-color: var(--amber);
+    color: var(--on-amber);
   }
 }

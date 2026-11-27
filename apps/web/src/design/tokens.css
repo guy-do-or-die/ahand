@@ -3,11 +3,7 @@
  * Single source of truth for every color, radius, spacing, type and motion
  * value in the redesign (local/redesign/README.md → "Design Tokens").
  * Raw color values may appear ONLY in this file.
- * Dark theme = variable inversion on [data-theme="dark"]. Amber is the same colour in both, but
- * not the same thing: on paper it is a highlighter's paint under dark words, and on the dark
- * ground, where paint cannot be laid, it is light: the words themselves are amber (the slots
- * `--mark`, `--picked`, `--confirm` and `--select` below). Where amber carries no words (a dot,
- * a bar, a caret, a tick's box) it is a fill in both.
+ * Dark theme = variable inversion on [data-theme="dark"]; amber unchanged.
  */
 
 /* ── Raw palette (the only hex in the codebase) ─────────────────────── */
@@ -46,19 +42,6 @@
   --card: var(--ah-raw-card);
   --ink-hover: var(--ah-raw-ink-hover);
   --ink-press: var(--ah-raw-ink-press);
-  /* Amber under words, on paper: paint under dark ink.
-     A marked word in a line (and how much room the paint takes at its sides), a picked control,
-     the confirming action with its two answers, and selected text. */
-  --mark: var(--ah-raw-amber);
-  --on-mark: var(--ah-raw-ink);
-  --mark-room: 1;
-  --picked: var(--ah-raw-amber);
-  --confirm: var(--ah-raw-amber);
-  --confirm-hover: var(--ah-raw-amber-hover);
-  --confirm-press: var(--ah-raw-amber-press);
-  --on-confirm: var(--ah-raw-ink);
-  --select: var(--ah-raw-amber);
-  --on-select: var(--ah-raw-ink);
 }
 
 [data-theme="dark"] {
@@ -69,19 +52,6 @@
   --card: var(--ah-raw-surface-dark);
   --ink-hover: var(--ah-raw-paper-hover);
   --ink-press: var(--ah-raw-paper-press);
-  /* Amber under words, on the dark ground: no paint. A marked word and a picked control are
-     written in amber (the picked one on a raised tone), the confirming action is filled like the
-     main one, and selected text is tinted. Dark words on an amber plate do not occur here. */
-  --mark: transparent;
-  --on-mark: var(--ah-raw-amber);
-  --mark-room: 0;
-  --picked: var(--sunken-hi);
-  --confirm: var(--ink);
-  --confirm-hover: var(--ink-hover);
-  --confirm-press: var(--ink-press);
-  --on-confirm: var(--paper);
-  --select: var(--amber-a30);
-  --on-select: var(--ink);
 }
 
 /*
@@ -98,19 +68,6 @@
     --card: var(--ah-raw-surface-dark);
     --ink-hover: var(--ah-raw-paper-hover);
     --ink-press: var(--ah-raw-paper-press);
-    /* Amber under words, on the dark ground: no paint. A marked word and a picked control are
-       written in amber (the picked one on a raised tone), the confirming action is filled like the
-       main one, and selected text is tinted. Dark words on an amber plate do not occur here. */
-    --mark: transparent;
-    --on-mark: var(--ah-raw-amber);
-    --mark-room: 0;
-    --picked: var(--sunken-hi);
-    --confirm: var(--ink);
-    --confirm-hover: var(--ink-hover);
-    --confirm-press: var(--ink-press);
-    --on-confirm: var(--paper);
-    --select: var(--amber-a30);
-    --on-select: var(--ink);
   }
 }
 :root {
@@ -128,8 +85,8 @@
   --amber: var(--ah-raw-amber);
   --amber-hover: var(--ah-raw-amber-hover);
   --amber-press: var(--ah-raw-amber-press);
-  /* A glyph on an amber fill (a tick in its box) is always dark ink, in both themes. Words on
-     amber go through --mark, --picked and --confirm above, which the dark theme sets otherwise. */
+  /* Text on amber fills is always dark ink, both themes (README: amber
+     "always as fill/chip/bar with ink text on it"; amber never inverts). */
   --on-amber: var(--ah-raw-ink);
   /* Modal scrim is always dark, both themes (mock 14: rgba(16,16,20,.45)). */
   --scrim: rgb(var(--ah-raw-ink-rgb) / 0.45);

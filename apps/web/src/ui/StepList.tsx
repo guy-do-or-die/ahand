@@ -22,7 +22,7 @@ export function StepList({ items, at, label, ...rest }: { items: readonly StepIt
           <span
             aria-hidden="true"
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-[family-name:var(--font-meta)] text-[length:var(--fs-mono-xs)]"
-            style={{ background: i < at ? "var(--ink)" : i === at ? "var(--picked)" : "var(--sunken)", color: i < at ? "var(--paper)" : i === at ? "var(--on-mark)" : "var(--ink-quiet)" }}
+            style={{ background: i < at ? "var(--ink)" : i === at ? "var(--amber)" : "var(--sunken)", color: i < at ? "var(--paper)" : i === at ? "var(--on-amber)" : "var(--ink-quiet)" }}
           >
             {i < at ? "✓" : i + 1}
           </span>

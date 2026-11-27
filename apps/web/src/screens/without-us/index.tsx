@@ -59,7 +59,7 @@ export default function WithoutUsScreen() {
           href="/exit.html"
           download="ahand-exit.html"
           data-testid={TID.about.download}
-          className="inline-flex min-h-[48px] items-center justify-center self-start rounded-[var(--r-btn)] border-0 bg-[color:var(--confirm)] px-5 font-bold text-[color:var(--on-confirm)] no-underline"
+          className="inline-flex min-h-[48px] items-center justify-center self-start rounded-[var(--r-btn)] border-0 bg-[color:var(--amber)] px-5 font-bold text-[color:var(--on-amber)] no-underline"
         >
           {t("without-us.file.download")}
         </a>
