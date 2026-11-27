@@ -68,7 +68,7 @@ export function useCareWords(args: {
   const link = useLinkWords({ chainId, core, handId }, args.getHand, args.options);
   const stored = useMyHand(handKey(chainId, core, handId));
   const record = stored.status === "ok" ? stored.value : undefined;
-  const secrets = useSecrets(record, connected);
+  const secrets = useSecrets(record, connected, dataHash);
 
   if (link.status === "attached") return { from: "link", description: link };
   if (!record?.title || !dataHash) return { from: "none" };

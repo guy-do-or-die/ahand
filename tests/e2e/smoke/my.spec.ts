@@ -25,6 +25,7 @@
 import { resolve } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
+import { privateKeyToAccount } from "viem/accounts";
 
 import { account, pickDevAccount } from "../lib/accounts";
 import { deviceAll, deviceDelete, devicePut, handKey } from "../lib/feat-my/store";
@@ -525,6 +526,29 @@ test("an account that answers differently each time: replies still open from the
   await expect(page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"]`)).toContainText(words, { timeout: 20_000 });
 
   expect(logs.unbounded).toEqual([]);
+});
+
+test("a reply key put into the device's record in place of the Hand's own is not used: the page says it holds no key and asks no relay about it", async ({ page }) => {
+  // Account 5's Hands keep their reply key on the device. Something that can write there swapped it for a key of its own.
+  const hand = myRaise("--account", "5", "--title", "Who can mend a kettle?");
+  const planted = `0x${"4b".repeat(32)}` as const;
+  const plantedKey = privateKeyToAccount(planted).publicKey.slice(4, 68);
+  const asked: string[] = [];
+  page.on("websocket", (socket) => socket.on("framesent", (frame) => asked.push(String(frame.payload))));
+
+  await page.goto("/my");
+  await keepOnDevice(page, { ...hand, inboxSecret: planted }, false);
+  await page.goto(`/my/${hand.chainId}/${hand.handId}`);
+  await unlock(page, 5);
+  await expect(page.getByText("This device doesn't hold this hand's reply key")).toBeVisible({ timeout: 20_000 });
+  expect(asked.filter((frame) => frame.includes(plantedKey))).toEqual([]);
+
+  // The Hand's own key in the record again: the page listens on it, as the Hand names it.
+  await keepOnDevice(page, hand, false);
+  await page.reload();
+  await unlock(page, 5);
+  await expect.poll(() => asked.some((frame) => frame.includes(hand.inbox.replace(/^0x/, ""))), { timeout: 20_000 }).toBe(true);
+  expect(asked.filter((frame) => frame.includes(plantedKey))).toEqual([]);
 });
 
 test("an account this device knew as repeating, that now answers another way: no keys are made from the new answer, and the screen says so", async ({ page }) => {

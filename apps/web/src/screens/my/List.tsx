@@ -130,7 +130,7 @@ function ListItem({ record, account }: { record: HandRecord; account: Address | 
   const core = record.core as Address;
   const handId = record.handId ? BigInt(record.handId) : undefined;
   const read = useHand(handId !== undefined ? core : undefined, handId, record.chainId);
-  const secrets = useSecrets(record, account); // starts listening on the inbox once unlocked
+  const secrets = useSecrets(record, account, read.data?.coreHand.dataHash); // starts listening on the inbox once unlocked
   const key = record.hand ?? (handId !== undefined ? handKey(record.chainId, core, handId) : undefined);
   const answers = useAnswers(key, handId !== undefined ? { chainId: record.chainId, core, handId } : undefined, read.data?.state);
   const answered = answers.reads.filter((answer) => answer.judged?.verdict === "answer").length;

@@ -89,3 +89,22 @@ export function describeKept(words: KeptWords, inbox: Hex | undefined, dataHash:
   }
   return undefined;
 }
+
+/**
+ * Whether a reply key is the one the Hand names: the kept words, described with it, give the
+ * dataHash Core keeps. Stricter than `describeKept`, which also takes a Hand that names no key.
+ */
+export function inboxFits(words: KeptWords, inbox: Hex, dataHash: Hex): boolean {
+  try {
+    const described = describeHand({
+      mode: words.mode,
+      title: words.title,
+      ...(words.content !== undefined ? { content: words.content } : {}),
+      inbox,
+      ...(words.mode !== "public" && words.salt ? { salt: words.salt } : {}),
+    }, { publicPartMaxChars: PUBLIC_PART_MAX_CHARS });
+    return described.dataHash.toLowerCase() === dataHash.toLowerCase();
+  } catch {
+    return false;
+  }
+}

@@ -37,7 +37,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   const record = stored.status === "ok" ? stored.value : undefined;
   const read = useHand(core, handId, chainId);
   const now = useNow(chainId);
-  const secrets = useSecrets(record, account);
+  const secrets = useSecrets(record, account, read.data?.coreHand.dataHash);
   const { reads: answers, settled } = useAnswers(record ? key : undefined, core ? { chainId, core, handId } : undefined, read.data?.state);
   // "Nothing has arrived yet." only after an unlocked read of the inbox; locked, it says locked.
   const opening = useOpensItself(account);

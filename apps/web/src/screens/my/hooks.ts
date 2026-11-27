@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { Address } from "viem";
+import type { Address, Hex } from "viem";
 
 import { clientOf, useChainStatus } from "../../chain";
 import { config } from "../../config";
@@ -8,7 +8,7 @@ import { judgeGive, onePerGive, type HandPlace, type Judged } from "./answers";
 import { RELAYS, isProvisional, listenOn, readOf, rekey, useInboxVersion, useStoredVersion } from "./inbox";
 import { inboxSight, type InboxSight } from "./logic";
 import { GET_HAND, OPTIONS } from "./place";
-import { secretsOf, unlockedFor, useSessionVersion, type HandSecrets } from "./session";
+import { checkedSecrets, secretsOf, unlockedFor, useSessionVersion, type HandSecrets } from "./session";
 
 /**
  * The screen's reads of the device's store and of what an unlocked session gives. The list's one
@@ -101,7 +101,7 @@ export function useThanksOnWay(): Loaded<(InboxRecord & { thank: ThankOnWay })[]
  * What an unlocked session gives for one Hand: its link seed and inbox key. Starts listening on
  * the inbox as soon as the key is known. Undefined while locked, or for another account's Hand.
  */
-export function useSecrets(record: HandRecord | undefined, connected: Address | undefined): HandSecrets | undefined {
+export function useSecrets(record: HandRecord | undefined, connected: Address | undefined, dataHash: Hex | undefined): HandSecrets | undefined {
   const session = useSessionVersion();
   const [secrets, setSecrets] = useState<HandSecrets | undefined>(undefined);
   const mine = record && connected && record.raiser.toLowerCase() === connected.toLowerCase();
@@ -113,8 +113,10 @@ export function useSecrets(record: HandRecord | undefined, connected: Address | 
     }
     let live = true;
     secretsOf(record, unlocked).then(
-      (found) => {
+      (derivedOrKept) => {
         if (!live) return;
+        // A key from the device's record is compared with Core's record of the Hand first (session.ts).
+        const found = checkedSecrets(record, derivedOrKept, dataHash);
         setSecrets(found);
         if (found.inbox && record.hand) listenOn(record.hand, found.inbox.secret);
       },
@@ -123,7 +125,7 @@ export function useSecrets(record: HandRecord | undefined, connected: Address | 
     return () => {
       live = false;
     };
-  }, [record?.intent, record?.book, record?.n, unlocked, session]); // the record by its identity: a new object each read names the same Hand
+  }, [record?.intent, record?.book, record?.n, record?.title, record?.inboxSecret, dataHash, unlocked, session]); // the record by its identity: a new object each read names the same Hand
   return secrets;
 }
 
@@ -221,7 +223,8 @@ export function useInboxSight(record: HandRecord | undefined, connected: Address
     unlocked: Boolean(mine && unlockedFor(record.chainId, record.core, record.raiser)),
     // With an account in, only its own Hands open; while someone is being let back in, any may.
     opening: opening && Boolean(mine || !connected),
-    key: secrets && Boolean(secrets.inbox),
+    // A kept key still being compared with Core's record is neither held nor missing yet.
+    key: secrets?.checking ? undefined : secrets && Boolean(secrets.inbox),
     read: read?.read ?? 0,
     failed: read?.failed ?? 0,
     busy: !settled || Boolean(read?.storing),

@@ -4,6 +4,7 @@ import type { Hex } from "viem";
 
 import { openSeed, type HandRecord } from "../../store/db";
 import type { Unlocked } from "../../store/keys";
+import { inboxFits } from "./rebuild";
 
 /**
  * "Unlock links and replies": one keys confirmation per session,
@@ -24,6 +25,16 @@ export interface HandSecrets {
   seed?: Hex;
   /** The Hand's inbox secret (a chat key) and its public key. */
   inbox?: { secret: Hex; pub: Hex };
+  /**
+   * The inbox secret is the one the device's record carries, not one derived from the account.
+   * It is whatever the device's storage says, so it is used only once `checkedSecrets` has
+   * compared it with what Core keeps for the Hand.
+   */
+  inboxKept?: true;
+  /** A kept inbox secret is waiting for Core's record of the Hand to be compared with. */
+  checking?: true;
+  /** A kept inbox secret is not the one the Hand names, so it is not used: nothing is read or written with it. */
+  inboxRefused?: true;
   /** Why there is no seed, when there is none. */
   noSeed?: "no-book" | "copy-dropped";
   /** The seed came from the raise's locked copy, which lives until "I saved the link" (or the sweep). */
@@ -47,11 +58,30 @@ export async function secretsOf(record: HandRecord, session: Unlocked): Promise<
     return { seed: await rootSeedOf(session.master, record.book, record.n), inbox: { secret, pub: publicKeyOf(secret) } };
   }
   const out: HandSecrets = {};
-  if (record.inboxSecret) out.inbox = { secret: record.inboxSecret, pub: publicKeyOf(record.inboxSecret) };
+  if (record.inboxSecret) {
+    out.inbox = { secret: record.inboxSecret, pub: publicKeyOf(record.inboxSecret) };
+    out.inboxKept = true;
+  }
   const copy = await openSeed(record.intent).catch(() => undefined);
   if (copy) {
     out.seed = copy;
     out.fromCopy = true;
   } else out.noSeed = "copy-dropped";
   return out;
+}
+
+/**
+ * A Hand's secrets as a screen may use them. A derived inbox secret comes from the account's own
+ * confirmation and is used as it is. A kept one comes from the device's storage, which anything
+ * that can write there could have changed: it is given out only when, with the Hand's kept words,
+ * it gives the dataHash Core keeps for the Hand. Until Core has been read nothing is listened on;
+ * a secret that does not fit is not used at all, so the device never reads answers from, or
+ * writes replies with, a key the Hand does not name.
+ */
+export function checkedSecrets(record: HandRecord, found: HandSecrets, dataHash: Hex | undefined): HandSecrets {
+  if (!found.inbox || !found.inboxKept) return found;
+  const { inbox, ...rest } = found;
+  if (!dataHash) return { ...rest, checking: true };
+  const words = { mode: record.mode, title: record.title, ...(record.content !== undefined ? { content: record.content } : {}), ...(record.salt ? { salt: record.salt } : {}) };
+  return inboxFits(words, inbox.pub, dataHash) ? found : { ...rest, inboxRefused: true };
 }
