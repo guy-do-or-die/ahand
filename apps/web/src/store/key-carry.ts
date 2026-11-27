@@ -103,6 +103,13 @@ export function holdKey(by: string, key: Hex): void {
   watch();
 }
 
+/** Lets go of what is held and carried for one account on one chain and Core. */
+export function dropHeldFor(by: string): void {
+  if (!held.delete(by)) return;
+  writeName();
+  eraseSlot();
+}
+
 /** Lets go of what is held and carried for a raiser (on every chain and Core), or for everyone. */
 export function dropHeld(raiser?: string): void {
   const tail = raiser ? `:${raiser.toLowerCase()}` : undefined;

@@ -51,6 +51,12 @@ export interface BookRecord {
   next: number;
   /** Whether the account's keys confirmations came out equal when asked twice. */
   repeats?: boolean;
+  /**
+   * What the account's first confirmation on this device gave, per chain and Core (`ownerKey`): the
+   * mark of its master (@ahand/sdk `keysMarkOf`), or "none" for a confirmation that gives no
+   * master. Not a secret. Every later confirmation is compared with it (store/keys.ts).
+   */
+  marks?: Record<string, string>;
 }
 
 export interface HandRecord {
@@ -250,6 +256,8 @@ let opening: Promise<IDBDatabase> | undefined;
 export function configureDb(options: { factory?: IDBFactory; name?: string }): void {
   closeDb();
   handOwners.clear(); // another database holds other Hands
+  deviceKeys.clear();
+  spareKeys.clear();
   factory = options.factory;
   name = options.name ?? DB_NAME;
 }
@@ -378,6 +386,16 @@ type SealedStore = keyof typeof SEALED_FIELDS | "outbox";
 const REQUIRED: Record<string, string> = { title: "", text: "" };
 
 const storeKeys = new Map<string, CryptoKey>();
+/**
+ * A second key that opens for an account and never seals: the key this device keeps for it
+ * (`deviceStoreKey`), beside a store key derived from its confirmation. An account has both when
+ * its confirmation once gave another answer than before (store/keys.ts "changed"): what was
+ * written on those visits is sealed with the device's key, and must open when the earlier answer,
+ * and the derived key with it, is back.
+ */
+const spareKeys = new Map<string, CryptoKey>();
+/** The device-kept keys read in this tab: one object per account, so two reads can be compared. */
+const deviceKeys = new Map<string, CryptoKey>();
 const keyListeners = new Set<() => void>();
 let keysVersion = 0;
 
@@ -397,6 +415,8 @@ export function dropStoreKeysOf(raiser: string): void {
   const tail = `:${raiser.toLowerCase()}`;
   let dropped = false;
   for (const by of [...storeKeys.keys()]) if (by.endsWith(tail)) dropped = storeKeys.delete(by) || dropped;
+  for (const by of [...spareKeys.keys()]) if (by.endsWith(tail)) dropped = spareKeys.delete(by) || dropped;
+  for (const by of [...deviceKeys.keys()]) if (by.endsWith(tail)) deviceKeys.delete(by);
   if (dropped) keysChanged();
 }
 
@@ -427,31 +447,46 @@ export function importStoreKey(bytes: Hex): Promise<CryptoKey> {
  * what this one sealed, and neither can this one once its storage is cleared.
  */
 export async function deviceStoreKey(by: string): Promise<CryptoKey> {
-  const name = `store:${by}`;
-  const existing = await single("vault", "readonly", (s) => s.get(name) as IDBRequest<CryptoKey | undefined>);
+  const existing = await keptDeviceKey(by);
   if (existing) return existing;
+  const name = `store:${by}`;
   const made = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
   try {
     await single("vault", "readwrite", (s) => s.add(made, name));
+    deviceKeys.set(by, made);
     return made;
   } catch {
-    const theirs = await single("vault", "readonly", (s) => s.get(name) as IDBRequest<CryptoKey | undefined>);
+    const theirs = await keptDeviceKey(by);
     if (!theirs) throw new Error("the account's device key could not be kept");
     return theirs;
   }
 }
 
+/** The key this device keeps for an account, if it keeps one: never made here. */
+async function keptDeviceKey(by: string): Promise<CryptoKey | undefined> {
+  const known = deviceKeys.get(by);
+  if (known) return known;
+  const kept = await single("vault", "readonly", (s) => s.get(`store:${by}`) as IDBRequest<CryptoKey | undefined>);
+  if (kept) deviceKeys.set(by, kept);
+  return kept;
+}
+
 /**
  * Takes the store key this device keeps for an account, if it keeps one (`deviceStoreKey` made
- * it): true when it is in memory now. For what the device may do for such an account with nobody
- * in, as it already does with the locked copy of a new Hand's seed: the device holds everything
- * needed, so the account's presence adds no secret.
+ * it): true when the account has a key in memory now. For what the device may do for such an
+ * account with nobody in, as it already does with the locked copy of a new Hand's seed: the device
+ * holds everything needed, so the account's presence adds no secret. Beside a store key derived
+ * from the account's confirmation, the device's key only opens (`spareKeys`).
  */
 export async function takeDeviceStoreKey(by: string): Promise<boolean> {
-  if (storeKeys.has(by)) return true;
-  const kept = await single("vault", "readonly", (s) => s.get(`store:${by}`) as IDBRequest<CryptoKey | undefined>);
-  if (!kept) return false;
-  setStoreKey(by, kept);
+  const kept = await keptDeviceKey(by);
+  const held = storeKeys.get(by);
+  if (!kept) return held !== undefined;
+  if (!held) setStoreKey(by, kept);
+  else if (held !== kept && spareKeys.get(by) !== kept) {
+    spareKeys.set(by, kept);
+    keysChanged();
+  }
   return true;
 }
 
@@ -466,14 +501,16 @@ async function seal(store: SealedStore, id: string, by: string, key: CryptoKey, 
 
 /** The sealed fields, or undefined without the account's key (or when the blob is not this record's). */
 async function unseal(store: SealedStore, id: string, sealed: Sealed): Promise<Record<string, unknown> | undefined> {
-  const key = storeKeys.get(sealed.by);
-  if (!key) return undefined;
-  try {
-    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(sealed.iv), additionalData: bound(store, id) }, key, new Uint8Array(sealed.ct));
-    return JSON.parse(new TextDecoder().decode(plain)) as Record<string, unknown>;
-  } catch {
-    return undefined;
+  for (const key of [storeKeys.get(sealed.by), spareKeys.get(sealed.by)]) {
+    if (!key) continue;
+    try {
+      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(sealed.iv), additionalData: bound(store, id) }, key, new Uint8Array(sealed.ct));
+      return JSON.parse(new TextDecoder().decode(plain)) as Record<string, unknown>;
+    } catch {
+      // Not this key's: the next one, if the account has two.
+    }
   }
+  return undefined;
 }
 
 const handOwners = new Map<string, string>();
@@ -808,6 +845,25 @@ export async function setRepeats(raiser: string, repeats: boolean): Promise<void
   read.onsuccess = () => {
     const record: BookRecord = (read.result as BookRecord | undefined) ?? { raiser: key, book: newBook(), next: 0 };
     store.put({ ...record, repeats });
+  };
+  await settled(tx);
+}
+
+/** What this device kept of the account's first keys confirmation on a chain and Core (`BookRecord.marks`). */
+export async function keptMark(raiser: string, by: string): Promise<string | undefined> {
+  return (await bookOf(raiser))?.marks?.[by];
+}
+
+/** Keeps the mark of the account's first keys confirmation; one already kept is never replaced. */
+export async function keepMark(raiser: string, by: string, mark: string): Promise<void> {
+  const key = raiser.toLowerCase();
+  const db = await openDb();
+  const tx = db.transaction("books", "readwrite");
+  const store = tx.objectStore("books");
+  const read = store.get(key);
+  read.onsuccess = () => {
+    const record: BookRecord = (read.result as BookRecord | undefined) ?? { raiser: key, book: newBook(), next: 0 };
+    if (record.marks?.[by] === undefined) store.put({ ...record, marks: { ...record.marks, [by]: mark } });
   };
   await settled(tx);
 }

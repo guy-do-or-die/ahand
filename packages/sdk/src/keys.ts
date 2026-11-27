@@ -47,6 +47,7 @@ const EXTRACT_SALT = "aHand.keys/1";
 const ROOT_INFO = "aHand.root/1";
 const INBOX_INFO = "aHand.inbox/1";
 const STORE_INFO = "aHand.store/1";
+const MARK_INFO = "aHand.mark/1";
 export const BOOK_BYTES = 8;
 /** How far `matchRoot` looks by default: Hand numbers 0 to 1 000 of one book. */
 export const MATCH_ROOT_MAX_N = 1_000;
@@ -142,6 +143,16 @@ export async function inboxSecretOf(master: Hex, book: Hex, n: number): Promise<
  */
 export async function storeKeyOf(master: Hex): Promise<Hex> {
   return expand(master, stringToBytes(STORE_INFO), 32);
+}
+
+/**
+ * A mark of a master: 16 bytes that are the same whenever the keys confirmation gave the same
+ * master, and unrelated to every key made from it. Not a secret. A device keeps it from an
+ * account's first confirmation and compares it on every later one, so a signer that stops
+ * answering the same way is noticed before anything is made from its new answer.
+ */
+export async function keysMarkOf(master: Hex): Promise<Hex> {
+  return expand(master, stringToBytes(MARK_INFO), 16);
 }
 
 /** 8 random bytes, one per device and raiser. */

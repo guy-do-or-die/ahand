@@ -35,8 +35,13 @@ export function hasBook(record: HandRecord): boolean {
   return record.n >= 0 && /^0x[0-9a-fA-F]{16}$/.test(record.book);
 }
 
+/**
+ * A Hand's keys are found the way they were made, which the record says: one raised while the
+ * account gave no master carries its own inbox secret and has a locked copy, whatever the account
+ * gives now (an account's answer can change and come back, store/keys.ts "changed").
+ */
 export async function secretsOf(record: HandRecord, session: Unlocked): Promise<HandSecrets> {
-  if (session.master) {
+  if (session.master && record.inboxSecret === undefined) {
     if (!hasBook(record)) return { noSeed: "no-book" };
     const secret = await inboxSecretOf(session.master, record.book, record.n);
     return { seed: await rootSeedOf(session.master, record.book, record.n), inbox: { secret, pub: publicKeyOf(secret) } };

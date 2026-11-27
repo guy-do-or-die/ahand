@@ -526,3 +526,26 @@ test("an account that answers differently each time: replies still open from the
 
   expect(logs.unbounded).toEqual([]);
 });
+
+test("an account this device knew as repeating, that now answers another way: no keys are made from the new answer, and the screen says so", async ({ page }) => {
+  const logs = watchLogs(page);
+  // Account 5 confirms with added entropy. The device holds "repeats" for it, and a Hand raised from the answer it gave then.
+  const changed = myRaise("--account", "5", "--title", "Who has a spare bicycle pump?");
+  await page.goto("/my");
+  await keepOnDevice(page, changed);
+  await page.goto(`/my/${changed.chainId}/${changed.handId}`);
+  await unlock(page, 5);
+  await expect(page.getByTestId("my-unlock")).toContainText("answered differently than it did on this device before");
+
+  // The verdict stays for the day the earlier answer is back, and no mark was kept from an answer that does not repeat.
+  const books = (await deviceAll(page, "books")) as { raiser: string; repeats?: boolean; marks?: unknown }[];
+  const book = books.find((one) => one.raiser === changed.raiser.toLowerCase());
+  expect(book?.repeats).toBe(true);
+  expect(book?.marks).toBeUndefined();
+
+  // Nothing is derived for the Hand: no link from a master nobody can get again.
+  await page.getByTestId("my-show-link").click();
+  await expect(page.getByTestId("my-link-refused")).toHaveAttribute("data-value", "my.link.copyDropped");
+
+  expect(logs.unbounded).toEqual([]);
+});

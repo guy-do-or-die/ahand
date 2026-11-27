@@ -1,11 +1,11 @@
-import { keysTypedData, masterOf, NotAKeySignatureError, storeKeyOf } from "@ahand/sdk";
+import { keysMarkOf, keysTypedData, masterOf, NotAKeySignatureError, storeKeyOf } from "@ahand/sdk";
 import { useSyncExternalStore } from "react";
 import type { Address, Hex } from "viem";
 
 import type { TypedOutcome } from "../wallet/useTypedSigner";
 import { onWhoChange } from "../wallet/who";
-import { dropHeld, heldKey, holdKey, keepStoreKeysOf } from "./key-carry";
-import { bookOf, deviceStoreKey, dropStoreKeysOf, importStoreKey, ownerKey, sealKept, setRepeats, setStoreKey } from "./db";
+import { dropHeld, dropHeldFor, heldKey, holdKey, keepStoreKeysOf } from "./key-carry";
+import { bookOf, deviceStoreKey, dropStoreKeysOf, importStoreKey, keepMark, keptMark, ownerKey, sealKept, setRepeats, setStoreKey, takeDeviceStoreKey } from "./db";
 
 /**
  * The keys confirmation: the one module /raise and /my ask it through.
@@ -20,6 +20,15 @@ import { bookOf, deviceStoreKey, dropStoreKeysOf, importStoreKey, ownerKey, seal
  * answers differ (a passkey, an MPC or smart account) gives no master: nothing is derived from it.
  * Nor does one whose answers repeat but are not its own key's signature (a smart account with a
  * key owner, a wrapped one): its verdict stays "repeats", and `notKey` says why there is no master.
+ *
+ * The verdict is watched ever after. With it the device keeps a mark of what the first
+ * confirmation gave (`keysMarkOf` of the master: not a secret, and nothing of any key), and every
+ * later confirmation is compared with it. One that gives another master (the same key moved into
+ * a wallet that signs with fresh randomness, a signer's update) gives none here: `changed`. On
+ * such a visit the account is served as one whose answers differ: a new Hand's keys are made at
+ * random and kept by the device, never derived from an answer no later visit can get again. What
+ * was raised from the earlier answer stays sealed until that answer is back, and then both open.
+ * A device that holds the verdict and no mark yet (an earlier build's) asks twice once more.
  *
  * The same confirmation opens what the device keeps for the account: its store key is derived
  * from the master and handed to the store for as long as the account is in (`openStore`), and let
@@ -36,7 +45,12 @@ export interface Unlocked {
   repeats: boolean;
   /** The confirmations repeat, but they are not the account's own key's signature: no master. */
   notKey?: true;
+  /** This confirmation is not the one this device first saw from the account: no master is made from it. */
+  changed?: true;
 }
+
+/** The mark kept for an account whose confirmation repeats and gives no master. */
+const NO_MASTER = "none";
 
 export type KeysTyped = ReturnType<typeof keysTypedData>;
 export type UnlockOutcome = { ok: true; unlocked: Unlocked } | { ok: false; reason: "rejected" | "no-wallet" | "wrong-network" | "failed"; message?: string };
@@ -70,7 +84,13 @@ async function openStore(by: string, session: Unlocked): Promise<void> {
       // Carried into this load already (key-carry.ts): the same key, so nothing is read again.
       if (heldKey(by) !== bytes) setStoreKey(by, await importStoreKey(bytes));
       holdKey(by, bytes);
-    } else setStoreKey(by, await deviceStoreKey(by));
+      // What a "changed" visit sealed with the device's key opens beside it.
+      await takeDeviceStoreKey(by).catch(() => false);
+    } else {
+      // A derived key carried into this load is not this visit's: nothing new is sealed with it.
+      dropHeldFor(by);
+      setStoreKey(by, await deviceStoreKey(by));
+    }
     void sealKept(by).catch(() => undefined);
   } catch {
     // No store key: reads and writes go on in the clear, as on a device that cannot store.
@@ -127,8 +147,8 @@ export async function repeatsOnDevice(raiser: Address): Promise<boolean | undefi
 }
 
 /**
- * Asks the account for the keys confirmation, twice when this device does not yet know whether
- * its answers repeat, and keeps the result for this tab.
+ * Asks the account for the keys confirmation, twice until this device holds something to compare
+ * the answer with, and keeps the result for this tab.
  */
 export async function unlock(chainId: number, core: Address, raiser: Address, sign: (typed: KeysTyped) => Promise<TypedOutcome>): Promise<UnlockOutcome> {
   const key = sessionKey(chainId, core, raiser);
@@ -142,32 +162,44 @@ export async function unlock(chainId: number, core: Address, raiser: Address, si
 }
 
 async function ask(chainId: number, core: Address, raiser: Address, sign: (typed: KeysTyped) => Promise<TypedOutcome>): Promise<UnlockOutcome> {
+  const by = sessionKey(chainId, core, raiser);
   const typed = keysTypedData(chainId, core, raiser);
   const first = await sign(typed);
   if (!first.ok) return { ok: false, reason: first.reason, ...(first.message ? { message: first.message } : {}) };
-  let repeats = await repeatsOnDevice(raiser);
-  if (repeats === undefined) {
+  const verdict = await repeatsOnDevice(raiser);
+  const kept = verdict ? await keptMark(raiser, by).catch(() => undefined) : undefined;
+  // Asked again when there is nothing to compare the answer with: no verdict yet, or a verdict and no mark.
+  let same = verdict === true;
+  if (verdict === undefined || (verdict && kept === undefined)) {
     const second = await sign(typed);
     if (!second.ok) return { ok: false, reason: second.reason, ...(second.message ? { message: second.message } : {}) };
-    repeats = first.signature.toLowerCase() === second.signature.toLowerCase();
-    await setRepeats(raiser, repeats).catch(() => undefined); // storage refused: the verdict holds for this tab
+    same = first.signature.toLowerCase() === second.signature.toLowerCase();
+    if (verdict === undefined) await setRepeats(raiser, same).catch(() => undefined); // storage refused: the verdict holds for this tab
   }
   // Keys are made only from a key's own signature that recovers to the raiser (the SDK refuses an
   // account's or a passkey's, which may be stored or predictable): for such a signature this device
   // keeps a random seed and inbox, as it does when answers differ. Only that refusal is caught; any
   // other failure is reported, never turned into a locked copy.
-  let result: Unlocked = { repeats: false };
-  if (repeats) {
+  // An account that repeated before and does not now has changed, and its verdict stays: the
+  // earlier answer may come back, and what was made from it with it.
+  let result: Unlocked = verdict && !same ? { repeats: false, changed: true } : { repeats: false };
+  if (same) {
+    let master: Hex | undefined;
     try {
-      result = { master: await masterOf(first.signature, { chainId, core, raiser }), repeats: true };
+      master = await masterOf(first.signature, { chainId, core, raiser });
     } catch (err) {
       if (!(err instanceof NotAKeySignatureError)) return { ok: false, reason: "failed", message: err instanceof Error ? err.message : String(err) };
-      result = { repeats: true, notKey: true };
     }
+    const mark = master ? await keysMarkOf(master) : NO_MASTER;
+    if (kept === undefined) await keepMark(raiser, by, mark).catch(() => undefined); // storage refused: asked twice again next time
+    const was = kept ?? mark;
+    if (was === NO_MASTER) result = { repeats: true, notKey: true };
+    else if (master && was === mark) result = { master, repeats: true };
+    else result = { repeats: false, changed: true };
   }
   // The store key first: whoever hears that the account is unlocked reads and writes sealed records at once.
-  await openStore(sessionKey(chainId, core, raiser), result);
-  unlocked.set(sessionKey(chainId, core, raiser), result);
+  await openStore(by, result);
+  unlocked.set(by, result);
   emit();
   return { ok: true, unlocked: result };
 }

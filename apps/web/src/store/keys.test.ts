@@ -2,10 +2,10 @@ import "fake-indexeddb/auto";
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { getAddress, type Hex } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
+import { privateKeyToAccount, setSignEntropy } from "viem/accounts";
 
 import type { TypedOutcome } from "../wallet/useTypedSigner";
-import { closeDb, configureDb, get, handKey, put } from "./db";
+import { bookOf, closeDb, configureDb, get, handKey, put, setRepeats } from "./db";
 import { setWho } from "../wallet/who";
 import { forgetAccount, repeatsOnDevice, unlock, unlockRefusedFor, unlockedFor, type KeysTyped } from "./keys";
 
@@ -122,5 +122,126 @@ describe("the keys confirmation's verdict", () => {
     expect((await get("hands", "raise-8"))?.title).toBe("");
     expect((await differs()).ok).toBe(true);
     expect((await get("hands", "raise-8"))?.title).toBe("Who can lend a ladder?");
+  });
+});
+
+describe("the watch over an account that repeated", () => {
+  // The same key, signing its own way (the same answer every time) and with fresh randomness (another every time).
+  let asked = 0;
+  const plain = async (typed: KeysTyped): Promise<TypedOutcome> => {
+    asked++;
+    return { ok: true, signature: await raiser.signTypedData(typed), kind: "key", wrapped: false };
+  };
+  const hedged = async (typed: KeysTyped): Promise<TypedOutcome> => {
+    asked++;
+    setSignEntropy(true);
+    try {
+      return { ok: true, signature: await raiser.signTypedData(typed), kind: "key", wrapped: false };
+    } finally {
+      setSignEntropy("0x"); // no extra bytes: the key signs its own way again
+    }
+  };
+  const visit = async (chain: number, sign: (typed: KeysTyped) => Promise<TypedOutcome>) => {
+    forgetAccount(raiser.address); // the tab closed
+    asked = 0;
+    const outcome = await unlock(chain, core, raiser.address, sign);
+    if (!outcome.ok) throw new Error(outcome.reason);
+    return outcome.unlocked;
+  };
+
+  test("an answer that is not the first one gives no master, on every such visit, and the verdict stays", async () => {
+    fresh();
+    const chain = 31350;
+    const first = await visit(chain, plain);
+    expect(first.master).toBeDefined();
+    expect(asked).toBe(2);
+
+    expect(await visit(chain, hedged)).toEqual({ repeats: false, changed: true });
+    expect(asked).toBe(1);
+    expect(await visit(chain, hedged)).toEqual({ repeats: false, changed: true });
+    expect(await repeatsOnDevice(raiser.address)).toBe(true);
+
+    // The earlier answer is back: the earlier master with it, asked once.
+    expect(await visit(chain, plain)).toEqual({ master: first.master!, repeats: true });
+    expect(asked).toBe(1);
+  });
+
+  test("what the device keeps is a mark, not the master, and it is kept per chain and Core", async () => {
+    fresh();
+    const { master } = await visit(31351, plain);
+    const marks = (await bookOf(raiser.address))?.marks ?? {};
+    expect(Object.keys(marks)).toEqual([`31351:${core.toLowerCase()}:${raiser.address.toLowerCase()}`]);
+    expect(Object.values(marks)[0]).toMatch(/^0x[0-9a-f]{32}$/);
+    expect(master!.includes(Object.values(marks)[0]!.slice(2))).toBe(false);
+    // Another chain has another keys message, so nothing to compare with yet: asked twice there, once.
+    await visit(31352, plain);
+    expect(asked).toBe(2);
+    await visit(31352, plain);
+    expect(asked).toBe(1);
+    expect(Object.keys((await bookOf(raiser.address))?.marks ?? {})).toHaveLength(2);
+  });
+
+  test("a device that holds the verdict and no mark asks twice once more, and keeps the mark then", async () => {
+    fresh();
+    const chain = 31353;
+    await setRepeats(raiser.address, true); // as an earlier build left it
+    expect((await visit(chain, plain)).master).toBeDefined();
+    expect(asked).toBe(2);
+    expect((await visit(chain, plain)).master).toBeDefined();
+    expect(asked).toBe(1);
+  });
+
+  test("a signer that stopped repeating before a mark was kept gives no master either", async () => {
+    fresh();
+    const chain = 31354;
+    await setRepeats(raiser.address, true);
+    expect(await visit(chain, hedged)).toEqual({ repeats: false, changed: true });
+    expect(asked).toBe(2);
+    expect((await bookOf(raiser.address))?.marks).toBeUndefined();
+    // Nothing was kept from it, so the answer that repeats is taken when it comes.
+    expect((await visit(chain, plain)).master).toBeDefined();
+  });
+
+  test("an account that repeats and gives no master is asked once after its first visit, and stays so", async () => {
+    fresh();
+    const chain = 31355;
+    const fixed = `0x${raiser.address.slice(2).toLowerCase().padStart(64, "0")}${"00".repeat(32)}01` as Hex;
+    const smart = async (): Promise<TypedOutcome> => {
+      asked++;
+      return answer(fixed);
+    };
+    expect(await visit(chain, smart)).toEqual({ repeats: true, notKey: true });
+    expect(asked).toBe(2);
+    expect(await visit(chain, smart)).toEqual({ repeats: true, notKey: true });
+    expect(asked).toBe(1);
+    // Its Hands' keys are the device's: a key's own signature later changes nothing for them.
+    expect(await visit(chain, plain)).toEqual({ repeats: true, notKey: true });
+  });
+
+  test("a changed visit seals with the device's key: what was raised before stays closed on it, and both open when the earlier answer is back", async () => {
+    fresh();
+    const chain = 31356;
+    const record = (id: string, title: string) => ({ intent: id, raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef" as Hex, n: 0, mode: "dark" as const, title });
+    await visit(chain, plain);
+    await put("hands", record("before", "Who knows a quiet flat?"));
+
+    await visit(chain, hedged);
+    expect((await get("hands", "before"))?.title).toBe("");
+    expect((await get("hands", "before"))?.sealed).toBeDefined();
+    await put("hands", record("during", "Who can lend a ladder?"));
+    expect((await get("hands", "during"))?.title).toBe("Who can lend a ladder?");
+
+    // Another changed visit: the device's key is the same, the earlier one still absent.
+    await visit(chain, hedged);
+    expect((await get("hands", "during"))?.title).toBe("Who can lend a ladder?");
+    expect((await get("hands", "before"))?.title).toBe("");
+
+    await visit(chain, plain);
+    expect((await get("hands", "before"))?.title).toBe("Who knows a quiet flat?");
+    expect((await get("hands", "during"))?.title).toBe("Who can lend a ladder?");
+
+    forgetAccount(raiser.address);
+    expect((await get("hands", "before"))?.title).toBe("");
+    expect((await get("hands", "during"))?.title).toBe("");
   });
 });

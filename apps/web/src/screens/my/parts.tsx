@@ -121,7 +121,7 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
         <Proof>
           <Line>{t("my.unlock.done")}</Line>
         </Proof>
-        {unlocked.notKey ? <Line dim>{t("my.unlock.notKey")}</Line> : !unlocked.repeats ? <Line dim>{t("my.unlock.differs")}</Line> : null}
+        {unlocked.notKey ? <Line dim>{t("my.unlock.notKey")}</Line> : unlocked.changed ? <Line dim>{t("my.unlock.changed")}</Line> : !unlocked.repeats ? <Line dim>{t("my.unlock.differs")}</Line> : null}
       </div>
     );
   }

@@ -315,7 +315,7 @@ function RebuildFromCode({ account }: { account: Address | undefined }) {
       }
       session = outcome.unlocked;
     }
-    if (!session.master) return setState({ status: "error", id: session.notKey ? "my.unlock.notKey" : "my.unlock.differs" });
+    if (!session.master) return setState({ status: "error", id: session.notKey ? "my.unlock.notKey" : session.changed ? "my.unlock.changed" : "my.unlock.differs" });
     setState({ status: "searching" });
     try {
       const client = clientOf(place.chainId);

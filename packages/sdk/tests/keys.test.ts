@@ -6,6 +6,7 @@ import {
   KEYS_PURPOSE,
   NotAKeySignatureError,
   inboxSecretOf,
+  keysMarkOf,
   storeKeyOf,
   keysTypedData,
   masterOf,
@@ -95,6 +96,21 @@ describe("master, root seed and inbox secret", () => {
     expect(await storeKeyOf(await masterOf(await signatureOf(other), message(other)))).not.toBe(key);
     expect(await storeKeyOf(await masterOf(await signatureOf(raiser, 1), message(raiser, 1)))).not.toBe(key);
     await expect(storeKeyOf("0x1234")).rejects.toThrow(/32 bytes/);
+  });
+
+  it("the mark is HKDF-SHA256 with its own info: 16 bytes, the same for the same signature, another for another, unrelated to any key", async () => {
+    const signature = await signatureOf();
+    const master = await masterOf(signature, message());
+    const mark = await keysMarkOf(master);
+    expect(mark).toMatch(/^0x[0-9a-f]{32}$/);
+    expect(mark).toBe(await webCryptoHkdf(hexToBytes(signature), "aHand.keys/1", stringToBytes("aHand.mark/1"), 16));
+    expect(await keysMarkOf(await masterOf(await signatureOf(), message()))).toBe(mark);
+    expect((await storeKeyOf(master)).startsWith(mark)).toBe(false);
+    expect((await inboxSecretOf(master, book, 0)).startsWith(mark)).toBe(false);
+    expect(mark).not.toBe(await rootSeedOf(master, book, 0));
+    expect(await keysMarkOf(await masterOf(await signatureOf(other), message(other)))).not.toBe(mark);
+    expect(await keysMarkOf(await masterOf(await signatureOf(raiser, 1), message(raiser, 1)))).not.toBe(mark);
+    await expect(keysMarkOf("0x1234")).rejects.toThrow(/32 bytes/);
   });
 
   it("rootSeedOf and inboxSecretOf differ, and the inbox secret is 32 bytes", async () => {

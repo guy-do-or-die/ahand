@@ -43,6 +43,7 @@ const en = {
   "my.unlock.refused": "You said no. Links and replies stay locked.",
   "my.unlock.failed": "That didn't work: {reason}",
   "my.unlock.differs": "Your account answers differently each time, so this device keeps each hand's reply key itself. A link can be shown again only while its locked copy is still here.",
+  "my.unlock.changed": "Your account answered differently than it did on this device before. What you raised here earlier stays closed until it answers the same way again. For new hands this device keeps each reply key itself.",
   "my.unlock.notKey": "Your account confirms through a smart account or a passkey, not a plain key, and such a confirmation can't make keys. So this device keeps each hand's reply key itself. A link can be shown again only while its locked copy is still here.",
   // One sentence for the list and for a single hand's page: it names no number of hands.
   "my.unlock.logIn": "Log in with the account you raise hands from to unlock links and replies.",
