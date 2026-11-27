@@ -72,13 +72,12 @@ const en = {
 
   "landing.open.ask": "Got a link?",
   "landing.open.title": "Got a link? Paste it",
-  "landing.open.hint": "Paste an address, a link, or the digits under a QR code.",
+  "landing.open.hint": "Paste a link or the digits under a QR code.",
   "landing.open.go": "Open",
   "landing.open.empty": "Paste an address or a link first.",
   "landing.open.bad": "This isn't an aHand address or link. Nothing was opened.",
   "landing.open.otherSite": "This address was made for {host}. The link opens anywhere. Make sure you trust the site you're on.",
   "landing.open.here": "Open it here",
-  "landing.open.tab": "It stays in this tab only. A reload forgets it.",
 
   "landing.raise": "Raise a hand",
   "landing.raise.note": "The reward is paid only when you thank.",

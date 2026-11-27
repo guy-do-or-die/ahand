@@ -432,8 +432,8 @@ test("the network fails as a dark link opens: the link is kept and said so, the 
   const band = page.getByTestId("hand-unreachable");
   await expect(band).toBeVisible();
   await expect(band).toHaveAttribute("data-held", "true");
-  await expect(band).toContainText("Can't reach the network right now.");
-  await expect(band).toContainText("Your link is still open in this tab. Nothing was sent.");
+  await expect(band).toContainText("Can't reach the network right now. Nothing was sent.");
+  await expect(band).not.toContainText(/on its own|every few seconds/);
   // The code NETWORK is the lens's; the calm view says the sentence and what was kept.
   await expect(band).not.toContainText("NETWORK");
   await expect(band).toContainText("Keep the message with the link");
@@ -475,7 +475,7 @@ test("the link opens and then the network's clock can't be read: the same band, 
   await page.goto(unlisted.address);
   const band = page.getByTestId("hand-unreachable");
   await expect(band).toBeVisible();
-  await expect(band).toContainText("Your link is still open in this tab. Nothing was sent.");
+  await expect(band).toContainText("Nothing was sent.");
   await expect(page.getByTestId("hand-error")).toHaveCount(0);
   await expect(page.getByTestId("hand-pass")).toHaveCount(0);
   expect(cut.failed()).toBeGreaterThan(0);
@@ -659,7 +659,7 @@ test("a link opened while the network is down says NETWORK and that the link is 
   await expect(error).toHaveAttribute("data-code", "NETWORK", { timeout: 20_000 });
   await expect(page.getByTestId("hand-error")).toHaveCount(0);
   await expect(error).not.toContainText("NETWORK");
-  await expect(error).toContainText("Can't reach the network right now. Your link is still open in this tab. Nothing was sent.");
+  await expect(error).toContainText("Can't reach the network right now. Nothing was sent.");
   await expect(error).not.toContainText("ContractFunctionExecutionError");
   await restore();
   await page.getByTestId("hand-retry").click();

@@ -11,7 +11,6 @@ const en = {
   "hand.toStart": "To the start",
   "hand.addressed": "This link shows a route that ends at an address. It can't be passed on or answered from here.",
 
-  "hand.offline.auto": "Trying again on its own every few seconds.",
 
   "hand.receipt.reading": "Reading how it ended from the chain's own records…",
   "hand.receipt.failed": "Can't read how it ended right now. The hand is closed all the same.",
@@ -63,7 +62,7 @@ const en = {
   // The network, while the page shows a Hand: said instead of "open".
   "hand.offline": "Can't reach the network right now. This was read at block {n} and may have changed.",
   "hand.offline.calm": "Can't reach the network right now. What you see here may have changed since.",
-  "hand.offline.opening": "Can't reach the network right now. Your link is still open in this tab. Nothing was sent.",
+  "hand.offline.opening": "Can't reach the network right now. Nothing was sent.",
   "hand.retry": "Try again",
 
   // The way to the Hand's own proof.

@@ -141,8 +141,10 @@ test.beforeAll(() => {
 test("raised on this device, reloaded, unlocked: Show the link again writes an address that opens the same hand", async ({ page }) => {
   const logs = watchLogs(page);
   await page.goto("/my");
+  // An empty list is one phrase and one action: no way in, nothing about where the list lives.
   await expect(page.getByTestId("my-empty")).toBeVisible();
-  await expect(page.getByTestId("my-device-only")).toBeVisible();
+  await expect(page.getByTestId("my-device-only")).toHaveCount(0);
+  await expect(page.locator('[data-screen="my"]').getByTestId("connect-wallet")).toHaveCount(0);
 
   await openMine(page, mine);
   const item = page.locator(`[data-testid="my-item"][data-value="${keyOf(mine)}"]`);

@@ -159,8 +159,8 @@ const INTERNAL_RPC_CODE = -32603;
  * contract" are three ids (the SDK's messageIdOf). A route that leaves the helper less than the
  * asker's minimum has its own sentence, Core's `BelowMinClaim`. A failure of the transport or of
  * the RPC (any viem error that is none of the above and no revert) is the network's: labelled
- * NETWORK, flagged `network`, said as "your link is still open in this tab" when the tab holds
- * one (`held`), with viem's class name kept for the lens only. Anything else is said as
+ * NETWORK, flagged `network`, said with "nothing was sent" when the tab holds a link (`held`),
+ * with viem's class name kept for the lens only. Anything else is said as
  * unknown, never as a verdict on the link.
  */
 export function failureOf(error: unknown, { held = true }: { held?: boolean } = {}): Failure {

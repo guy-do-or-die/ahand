@@ -190,7 +190,7 @@ function OpenLink() {
         </button>
       </form>
       <p id={hintId} className="ah-label ah-label--dim m-0">
-        {t("landing.open.hint")} {t("landing.open.tab")}
+        {t("landing.open.hint")}
       </p>
       {said?.kind === "empty" ? <ErrorBand what={t("landing.open.empty")} /> : null}
       {said?.kind === "bad" ? <ErrorBand what={t("landing.open.bad")} code="LINK · MALFORMED" /> : null}

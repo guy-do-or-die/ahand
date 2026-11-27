@@ -71,13 +71,12 @@ const ru: Record<keyof typeof en, string> = {
 
   "landing.open.ask": "Есть ссылка?",
   "landing.open.title": "Есть ссылка? Вставь её",
-  "landing.open.hint": "Вставь адрес, ссылку или цифры под QR-кодом.",
+  "landing.open.hint": "Вставь ссылку или цифры под QR-кодом.",
   "landing.open.go": "Открыть",
   "landing.open.empty": "Сначала вставь адрес или ссылку.",
   "landing.open.bad": "Это не адрес и не ссылка aHand. Ничего не открыто.",
   "landing.open.otherSite": "Этот адрес сделан для {host}. Ссылка открывается где угодно. Убедись, что доверяешь сайту, на котором находишься.",
   "landing.open.here": "Открыть здесь",
-  "landing.open.tab": "Она останется только в этой вкладке. Обновишь страницу — забудется.",
 
   "landing.raise": "Поднять руку",
   "landing.raise.note": "Награду получат, только когда ты скажешь спасибо.",

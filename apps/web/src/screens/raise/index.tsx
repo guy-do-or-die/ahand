@@ -521,6 +521,8 @@ export default function RaiseScreen() {
 
   const working = phase.kind === "working";
   const noTitle = title === "";
+  // What the action still waits for, said over it: one reason at a time.
+  const waitingFor = noTitle ? t("raise.swipe.needTitle") : tooLong ? sentence(tooLong) : !now ? t("raise.swipe.noClock") : undefined;
   // One meter for one limit: a public Hand's address before `#`, as weigh() counts it against MAX_BEFORE_HASH.
   const addressOver = weighed.over === "address";
   const canSwipe = phase.kind === "compose" && !noTitle && !tooLong && reward !== undefined && expiry !== undefined && !failed;
@@ -600,14 +602,18 @@ export default function RaiseScreen() {
         {priced.status === "refused" && !working ? <ErrorBand what={t(`core.${priced.refusal.name}`)} code={priced.refusal.name} /> : null}
       </section>
       <Go>
-        <SwipeButton gesture="raise" variant="amber" data-testid={TID.raise.swipe} disabled={!canSwipe} aria-describedby="raise-swipe-note" onClick={() => void swipe()} className="w-full">
+        {/* What the action still waits for stands with it, in reach wherever the page is scrolled to. */}
+        {waitingFor ? (
+          <p id="raise-swipe-note" className="ah-label m-0">
+            {waitingFor}
+          </p>
+        ) : null}
+        <SwipeButton gesture="raise" variant="amber" data-testid={TID.raise.swipe} disabled={!canSwipe} {...(waitingFor ? { "aria-describedby": "raise-swipe-note" } : {})} onClick={() => void swipe()} className="w-full">
           {reward !== undefined && reward > 0n ? t("raise.swipe.amount", { amount: exactMoney(reward, decimals, lang) }) : t("raise.swipe")}
         </SwipeButton>
       </Go>
       <section className="flex flex-col gap-4">
-        <p id="raise-swipe-note" className="ah-label m-0">
-          {noTitle ? t("raise.swipe.needTitle") : tooLong ? sentence(tooLong) : !now ? t("raise.swipe.noClock") : t("raise.steps.tried")}
-        </p>
+        {waitingFor ? null : <p className="ah-label m-0">{t("raise.steps.tried")}</p>}
         {priced.status === "ok" ? (
           <div data-testid={TID.raise.cost}>
             <CostLine cost={priced.cost} prices={config.prices} gas={priced.gas} />

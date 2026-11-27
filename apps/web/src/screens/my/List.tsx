@@ -27,17 +27,21 @@ export default function MyList() {
   const hands = useMyHands();
   const passed = usePassed();
   const lens = useLens();
+  // With no hand in the list there is nothing to unlock and nothing to explain: one phrase, one action.
+  const some = hands.status === "ok" && hands.value.length > 0;
 
   return (
     <div className="flex flex-col gap-8">
       <Title>{t("my.title")}</Title>
-      {/* The way in, only while it is needed: with nobody in, or with the hands still locked. */}
-      <div className="flex flex-col gap-4 empty:hidden">
-        <ConnectButton />
-        <UnlockBar account={account} />
-      </div>
+      {/* The way in, only while it is needed: with hands here and nobody in, or with them still locked. */}
+      {some ? (
+        <div className="flex flex-col gap-4 empty:hidden">
+          <ConnectButton />
+          <UnlockBar account={account} />
+        </div>
+      ) : null}
 
-      {hands.status === "ok" && hands.value.length > 0 ? (
+      {some ? (
         <ul className="ah-hand-rows" data-testid={TID.my.list}>
           {hands.value.map((record) => (
             <ListItem key={record.intent} record={record} account={account} />
@@ -53,9 +57,11 @@ export default function MyList() {
           </SwipeButton>
         </div>
       )}
-      <Line testId={TID.my.deviceOnly} dim>
-        {t("my.deviceOnly")}
-      </Line>
+      {some ? (
+        <Line testId={TID.my.deviceOnly} dim>
+          {t("my.deviceOnly")}
+        </Line>
+      ) : null}
 
       {passed.status === "ok" && passed.value.length > 0 ? (
         <Section title={t("my.passed.title")}>
