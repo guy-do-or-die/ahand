@@ -126,8 +126,9 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
         <Section title={t("my.answers.title")} testId={TID.my.answers} state={sight}>
           {answersLines(sight, answers.length, readOf(key)?.read ?? 0).map((line) => (
             <Line key={line.id} dim={line.id === "my.answers.listening"}>
-              {/* How many relays carry the answers is the lens's; the calm view says that it waits. */}
-              {line.id === "my.answers.listening" ? <Proof calm={t("my.answers.listening.calm")}>{t(line.id, line.values)}</Proof> : t(line.id, line.values)}
+              {t(line.id, line.values)}
+              {/* How many relays carry the answers is the lens's, added after the same sentence. */}
+              {line.id === "my.answers.listening" ? <Proof> {t("my.answers.relays", line.values)}</Proof> : null}
             </Line>
           ))}
           {answers.map((answer) => (

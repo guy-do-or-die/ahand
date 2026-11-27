@@ -13,7 +13,7 @@ const en = {
   "waiting.lead.nothing": "If a payment cannot be delivered at once, it waits here.",
   "waiting.lead.mine": "This money could not reach you at once.",
   "waiting.lead.someone": "Anyone can deliver it: the money goes only to the one it is owed to.",
-  "waiting.done.calm": "{amount} sent.",
+  "waiting.done": "{amount} sent.",
 
   // Whose money
   "waiting.look.label": "Whose money? Paste any address to look",
@@ -54,7 +54,6 @@ const en = {
   "waiting.failed": "It didn't go through.",
 
   // After it went
-  "waiting.done": "Sent: {amount} reached the address below.",
   "waiting.done.to": "Landed at",
 
   // Do it without us

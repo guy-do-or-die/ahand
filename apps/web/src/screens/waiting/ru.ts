@@ -14,7 +14,7 @@ const ru: Record<keyof typeof en, string> = {
   "waiting.lead.nothing": "Если какая-то выплата не дойдёт сразу, она будет ждать здесь.",
   "waiting.lead.mine": "Эти деньги не дошли до тебя сразу.",
   "waiting.lead.someone": "Доставить может кто угодно: деньги придут только тому, кому они причитаются.",
-  "waiting.done.calm": "{amount} отправлено.",
+  "waiting.done": "{amount} отправлено.",
 
   "waiting.look.label": "Чьи деньги? Вставь любой адрес, чтобы посмотреть",
   "waiting.look.go": "Посмотреть",
@@ -48,7 +48,6 @@ const ru: Record<keyof typeof en, string> = {
   "waiting.issuer": "Почему токен может отказать? Его эмитент может заморозить адрес, и тогда деньги ждут.",
   "waiting.failed": "Не получилось.",
 
-  "waiting.done": "Отправлено: {amount} пришло на адрес ниже.",
   "waiting.done.to": "Пришли на",
 
   "waiting.withoutUs": "Сделать без нас",

@@ -13,7 +13,7 @@ import { Addr } from "./Addr";
 import { useOpenOne } from "./open-one";
 import type { RailHand } from "./rail";
 import { RouteBack, routeFits, type RailRoute } from "./RouteProofs";
-import { Source } from "./Source";
+import { Figure, Source } from "./Source";
 import { SpinePassers } from "./Spine";
 import { useWords } from "./words";
 
@@ -504,15 +504,6 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
         </p>
       ) : null}
     </article>
-  );
-}
-
-/** A figure under the lens: the value itself is the button that opens what it rests on. */
-function Figure({ source, className, children }: { source: { id: string; open: boolean; toggle: () => void }; className?: string; children: ReactNode }) {
-  return (
-    <button type="button" className={clsx("ah-figure", className)} aria-expanded={source.open} aria-controls={source.open ? source.id : undefined} onClick={source.toggle}>
-      {children}
-    </button>
   );
 }
 

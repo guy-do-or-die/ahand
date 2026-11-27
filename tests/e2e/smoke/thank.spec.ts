@@ -97,9 +97,14 @@ const FINE_PRINT = {
   ru: "Если выплата не может пройти, она хранится, пока её не заберёт тот, кому она причитается, или пока кто-нибудь не доставит её ему.",
 };
 
-/** The fine print under "who gets what": the human voice (sentence case, not mono), and no owner in it. */
+/**
+ * The fine print under "who gets what": one press away behind "The worst case", in the human voice
+ * (sentence case, not mono), and no owner in it.
+ */
 async function expectFinePrint(page: Page, lang: "en" | "ru"): Promise<void> {
   const line = page.getByTestId("thank-predicted").getByText(FINE_PRINT[lang], { exact: true });
+  await expect(line).toHaveCount(0);
+  await page.getByTestId("thank-predicted").getByRole("button", { name: lang === "ru" ? "Худший случай" : "The worst case" }).click();
   await expect(line).toBeVisible();
   await expect(line).toHaveClass(/(^|\s)ah-label(\s|$)/);
   const style = await line.evaluate((node) => {
@@ -187,12 +192,15 @@ test("the give fixture: Core's check, the predicted table, the thanks, and a rec
   ]);
   // Who gets what stands in the table: no second sentence repeats it over the action.
   await expect(page.locator('[data-screen="thank"], [data-testid="shell-main"]').first()).not.toContainText("It can't be undone");
-  // Each row opens its formula.
-  await page.getByTestId("thank-predicted-row").first().getByRole("button", { name: /how it's counted/ }).click();
-  await expect(page.getByTestId("thank-predicted-row").first()).toContainText("30000000 × 500 ÷ 10 000 = 1500000");
+  // Each row's amount opens how it is counted, as one source block under it.
+  const firstRow = page.getByTestId("thank-predicted-row").first();
+  await expect(firstRow).not.toContainText("30000000 × 500");
+  await firstRow.locator(".ah-figure").click();
+  await expect(firstRow.locator('[data-source="payout"]')).toContainText("Worked out here, in this browser");
+  await expect(firstRow).toContainText("30000000 × 500 ÷ 10 000 = 1500000");
 
   await thankAndWait(page);
-  await expect(page.getByTestId("thank-done")).toContainText("Thanked. Here's every payout — straight from the chain.");
+  await expect(page.getByTestId("thank-done")).toContainText("Thanked. Here is every payout.");
 
   const rows = await payouts(page);
   expect(rows).toHaveLength(2);
@@ -217,7 +225,7 @@ test("the give fixture: Core's check, the predicted table, the thanks, and a rec
   expect(await expectRowsMatchReceipts(cost.rows)).toBe(cost.fee);
   expect(cost.gasUsed).toBe(cost.rows[0]!.gasUsed);
   expect(ethBefore - (await chain.client.getBalance({ address: account(1).address }))).toBe(cost.fee);
-  expect(cost.sentence).toMatch(/^Saying thanks cost about \$\d[\d.]* · prices of \d+ \w+$/);
+  expect(cost.sentence).toMatch(/^Saying thanks cost about \$\d[\d.]*, at the prices of \d+ \w+$/);
   // The estimate shown before sending is gone; what stands now is what was used.
   await expect(page.getByTestId("thank-cost")).toHaveCount(0);
 });
@@ -227,7 +235,9 @@ test("the same answer opened again after the thanks: the receipt and what it cos
   const { give } = run.fixtures;
   await paste(page, give.giveAddress);
   const done = page.getByTestId("thank-done");
-  await expect(done).toContainText("This hand was thanked for this answer.", { timeout: 20_000 });
+  // The Hand's own card says it was thanked; the receipt under it adds no second headline, in either view.
+  await expect(done).toContainText("left the contract for", { timeout: 20_000 });
+  await expect(done).not.toContainText(/Thanked\.|was thanked for this answer/);
   await expect(page.getByTestId("thank-swipe")).toHaveCount(0);
 
   const cost = await spent(page);
@@ -273,7 +283,7 @@ test("the undeployed account: the set-up band, two steps, then code, a thanked h
   expect(await expectRowsMatchReceipts(cost.rows)).toBe(cost.fee);
   expect(cost.gasUsed).toBe(cost.rows[0]!.gasUsed + cost.rows[1]!.gasUsed);
   expect(ethBefore - (await chain.client.getBalance({ address: account(1).address }))).toBe(cost.fee);
-  expect(cost.sentence).toMatch(/^Both steps together cost about \$\d[\d.]* · prices of \d+ \w+$/);
+  expect(cost.sentence).toMatch(/^Both steps together cost about \$\d[\d.]*, at the prices of \d+ \w+$/);
 });
 
 test("a hand with no reward: Thanked and Given land, no money row is paid, and no $0 anywhere", async ({ page }) => {
@@ -354,7 +364,7 @@ test("the BlacklistToken fixture: the blocked payee's row reads waiting for, equ
   const rows = await payouts(page);
   const waiting = rows.find((row) => isAddressEqual(row.payee, BLOCKED));
   expect(waiting?.kind).toBe("waiting");
-  expect(waiting?.text).toContain("is waiting for");
+  expect(waiting?.text).toContain("is held until the one it belongs to takes it");
   expect(waiting?.text).not.toMatch(/received/i);
   const after = await pending(chain, stand.core, blacklist, BLOCKED);
   expect(after - before).toBe(waiting!.amount);
@@ -390,7 +400,7 @@ test("in Russian: the fine print names no owner in the human voice, and the done
 
   const block = page.getByTestId("thank-spent");
   await expect(block).toHaveAttribute("data-status", "read", { timeout: 15_000 });
-  await expect(block.getByTestId("thank-spent-sentence")).toHaveText(/^Спасибо стоило около \$\d[\d,]* · цены на \d+ \S+$/);
+  await expect(block.getByTestId("thank-spent-sentence")).toHaveText(/^Спасибо стоило около \$\d[\d,]*, по ценам на \d+ \S+$/);
   await block.getByRole("button", { name: /Транзакция/ }).click();
   const receipt = await chain.client.getTransactionReceipt({ hash: (await page.getByTestId("thank-done").getAttribute("data-hash")) as Hex });
   await expect(block.getByTestId("thank-spent-tx")).toContainText(`потрачено gas ${grouped(receipt.gasUsed)}`);

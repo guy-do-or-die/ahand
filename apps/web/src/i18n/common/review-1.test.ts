@@ -39,10 +39,10 @@ describe("words: review round 1", () => {
 
   // "Payout" covers a Paid and a Pending alike, so the headline is true when one of them waits.
   test("after a thank the headline names the payouts, not who got them", () => {
-    for (const key of ["thank.done", "thank.done.before"]) {
-      expect(en[key]).toEndWith("Here's every payout — straight from the chain.");
-      expect(ru[key]).toEndWith("Все выплаты — прямо из сети.");
-    }
+    // One headline in both views, and none for a thanks said before this visit: the card says that.
+    expect(en["thank.done"]).toEndWith("Here is every payout.");
+    expect(ru["thank.done"]).toEndWith("Вот все выплаты.");
+    expect(en["thank.done.before"]).toBeUndefined();
     expect(en["print.receipt.lead"]).toStartWith("Every payout, ");
     expect(ru["print.receipt.lead"]).toStartWith("Все выплаты — ");
   });

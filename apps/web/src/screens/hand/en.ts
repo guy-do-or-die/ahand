@@ -60,8 +60,8 @@ const en = {
   "hand.lens.statementGive": "The answer",
 
   // The network, while the page shows a Hand: said instead of "open".
-  "hand.offline": "Can't reach the network right now. This was read at block {n} and may have changed.",
-  "hand.offline.calm": "Can't reach the network right now. What you see here may have changed since.",
+  "hand.offline": "Can't reach the network right now. What you see here may have changed since.",
+  "hand.offline.block": "Read at block {n}.",
   "hand.offline.opening": "Can't reach the network right now. Nothing was sent.",
   "hand.retry": "Try again",
 

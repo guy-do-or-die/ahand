@@ -709,7 +709,7 @@ export default function RaiseScreen() {
             <span className="ah-meta ah-meta--exact break-all">{t("raise.reward.lens.token", { address: TOKEN.address, decimals: String(decimals) })}</span>
           </Disclose>
             {/* How the reward may be split: a setting of the reward, so it stands with it, folded. */}
-          <Opens label={t("raise.fine.label")} summary={lens ? `${percent(minClaimBps, lang)} · ${payoutGasK}` : t("raise.fine.calm", { pct: percent(minClaimBps, lang) })} testId={TID.raise.fineTune}>
+          <Opens label={t("raise.fine.label")} summary={`${t("raise.fine.calm", { pct: percent(minClaimBps, lang) })}${lens ? ` · ${payoutGasK}` : ""}`} testId={TID.raise.fineTune}>
             <div className="flex flex-col gap-2" data-testid={TID.raise.minClaim} data-value={minClaimBps}>
               <span className="ah-field__label">{t("raise.fine.minClaim", { pct: percent(minClaimBps, lang) })}</span>
               <ChipRow
@@ -872,17 +872,30 @@ function TooLong({ sentence, what }: { sentence: string; what: "title" | "detail
 /**
  * What the raise does, step by step, each on its own line and in plain words: the way in when it
  * is needed, the link, the reward put aside when there is one, the hand going up. A step is done,
- * under way or still to come. What a step is called on the chain (an allowance, a call) is proof:
- * under the lens the same lines say that instead.
+ * under way or still to come. What a step is called on the chain is proof: under the lens the same
+ * lines carry the call's own name after their words.
  */
+/** A step in words, the same in both views; the lens adds the call it ends in, in the contract's own name. */
+function StepName({ say, call }: { say: string; call: string }) {
+  return (
+    <>
+      {say}
+      <Proof>
+        {" "}
+        <span className="ah-exact">{call}</span>
+      </Proof>
+    </>
+  );
+}
+
 function Steps({ phase, needsConnect, amount }: { phase: Extract<Phase, { kind: "working" }>; needsConnect: boolean; amount: string | undefined }) {
   const items: { key: Step | "connect"; label: ReactNode }[] = [
     ...(needsConnect || phase.step === "connect" ? [{ key: "connect" as const, label: t(LOG_IN ? "raise.steps.logIn" : "raise.steps.connect") }] : []),
     { key: "keys", label: t("raise.steps.keys") },
     // With a reward there is a line for putting it aside: its own confirmation where the account
     // asks for one, and done together with the raise where it does not.
-    ...(amount ? [{ key: "allow" as const, label: <Proof calm={t("raise.steps.aside", { amount })}>{t("raise.steps.allowAmount", { amount })}</Proof> }] : []),
-    { key: "raise", label: <Proof calm={t("raise.steps.up")}>{t(phase.of > 1 ? "raise.steps.raise2" : "raise.steps.raise")}</Proof> },
+    ...(amount ? [{ key: "allow" as const, label: <StepName say={t("raise.steps.aside", { amount })} call="approve" /> }] : []),
+    { key: "raise", label: <StepName say={t("raise.steps.up")} call="raise" /> },
   ];
   const index = items.findIndex((item) => item.key === phase.step);
   return <StepList items={items} at={index} label={t("raise.steps.label")} data-testid={TID.raise.steps} data-step={phase.step} />;

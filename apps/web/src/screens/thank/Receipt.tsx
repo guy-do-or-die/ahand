@@ -57,10 +57,10 @@ export function ThankReceipt({
     <section className="flex flex-col gap-4" data-testid={TID.thank.done} data-hash={hash}>
       {/* A thanks said before this visit is said by the Hand's own card above ("Thanked on…"): the
           calm view adds no second headline. A thanks just said is the moment itself. */}
-      {before && !lens ? null : (
+      {before ? null : (
         <p className="m-0 flex items-start gap-3 text-[length:var(--fs-title-m)] font-extrabold leading-[1.08] tracking-[-0.03em]">
           <GestureEmoji kind="bow" className="shrink-0" />
-          <span>{t(before ? "thank.done.before" : lens ? "thank.done" : "thank.done.calm")}</span>
+          <span>{t("thank.done")}</span>
         </p>
       )}
 
@@ -92,7 +92,7 @@ export function ThankReceipt({
               >
                 <span className="flex flex-wrap items-center gap-2 font-semibold">
                   {waiting ? <Mark kind="waiting" /> : <Mark kind="chain" source={<span className="ah-meta ah-meta--exact">{t("thank.lens.event", { event: row.eventName, block: count(row.log.blockNumber), index: row.log.logIndex })}</span>} />}
-                  <span>{lens ? addrsIn(t(waiting ? "thank.waiting" : "thank.left", { amount, payee: shortAddress(row.payee ?? "") }), [row.payee]) : t("thank.waiting.calm", { amount })}</span>
+                  <span>{waiting ? t("thank.waiting", { amount }) : addrsIn(t("thank.left", { amount, payee: shortAddress(row.payee ?? "") }), [row.payee])}</span>
                 </span>
                 <Proof>{row.payee ? <Addr address={row.payee} full /> : null}</Proof>
                 {waiting ? <span className="ah-label">{t("thank.waiting.why")}</span> : null}

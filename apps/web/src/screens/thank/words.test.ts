@@ -26,13 +26,12 @@ describe("thank words", () => {
 
   test("what was spent is said on the human layer without the specialist's words, and the transaction stands in the lens", () => {
     for (const catalogue of [en, ru] as Record<string, string>[]) {
+      // One sentence in both views; the price snapshot's date is what the lens adds after it.
       expect(catalogue["thank.spent"]).toContain("{usd}");
-      expect(catalogue["thank.spent"]).toContain("{date}");
+      expect(catalogue["thank.spent"]).not.toContain("{date}");
       expect(catalogue["thank.spent.steps"]).toContain("{usd}");
-      // The calm view's sentences leave the price snapshot's date to the lens.
-      expect(catalogue["thank.spent.calm"]).toContain("{usd}");
-      expect(catalogue["thank.spent.calm"]).not.toContain("{date}");
-      expect(catalogue["thank.spent.steps.calm"]).not.toContain("{date}");
+      expect(catalogue["thank.spent.steps"]).not.toContain("{date}");
+      expect(catalogue["thank.spent.asOf"]).toContain("{date}");
       for (const key of ["thank.lens.tx", "thank.lens.tx.hash", "thank.lens.tx.from", "thank.lens.tx.block", "thank.lens.tx.gas", "thank.lens.tx.fee"]) {
         expect(catalogue[key]).toBeTruthy();
       }

@@ -71,8 +71,6 @@ const ru: Record<keyof typeof en, string> = {
   "raise.steps.keys": "Делаем ссылку",
   "raise.steps.aside": "Откладываем награду {amount}",
   "raise.steps.up": "Поднимаем руку",
-  "raise.steps.raise2": "2 из 2: поднять",
-  "raise.steps.raise": "Поднять",
   "raise.steps.tried": "Перед отправкой проверим, что всё пройдёт.",
 
   "raise.up": "Рука поднята",
@@ -121,7 +119,6 @@ const ru: Record<keyof typeof en, string> = {
   "raise.error.tooLarge": "Текст открытой руки должен уместиться в {max} знаков адреса, а сейчас занимает {bytes}. Сократи его или выбери «По ссылке» или «Скрытая» — там подробности передаются внутри ссылки. Ничего не отправлено.",
   "raise.size": "В адресе до #: {bytes} из {max} знаков.",
   "raise.swipe.amount": "Поднять руку · {amount}",
-  "raise.steps.allowAmount": "1 из 2: разрешить {amount}",
   "raise.pending.unknown": "Твоя рука в пути?",
   "raise.pending.offline": "Как только сеть ответит, экран продолжит проверять.",
   "raise.my.checking": "Проверяем, ушла ли эта рука…",

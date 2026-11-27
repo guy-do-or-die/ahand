@@ -18,7 +18,7 @@ export { CopyRow, type CopyRowProps } from "./CopyRow";
 export { CostLine, type CostLineProps } from "./CostLine";
 export { AskerText, DealCard, DealPicture, dealDescriptionOf, type DealCardProps, type DealDescription } from "./DealCard";
 export { Disclose, type DiscloseProps } from "./Disclose";
-export { Source, type SourceProps } from "./Source";
+export { Figure, Source, type SourceProps } from "./Source";
 export { Addr, addrsIn } from "./Addr";
 export { useOpenOne } from "./open-one";
 export { Emoji } from "./Emoji";

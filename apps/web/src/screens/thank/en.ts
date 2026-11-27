@@ -21,8 +21,8 @@ const en = {
   "thank.error.thankedOther": "This hand was already thanked for another answer.",
 
   // Step 2 passed
-  "thank.checked": "This answer checks out: everyone who passed it on is counted, and the helper confirmed it.",
-  "thank.checked.calm": "The answer is checked.",
+  "thank.checked.how": "Everyone who passed it on is counted, and the helper confirmed it.",
+  "thank.checked": "The answer is checked.",
   "thank.lens.checked": "checkGive · eth_call · block {block} · ok",
   "thank.lens.checkedSetup": "checkGive through the forwarder, setup counted in · block {block} · ok",
   "thank.lens.giveHash": "giveHash {hash}",
@@ -48,7 +48,7 @@ const en = {
   "thank.tooLong": "This route is too long to thank in one go.",
   // The worst case is never sent as the limit: the send carries no gas of its own (wallet/send.ts),
   // so the account's app estimates it. The line says so, so the number is not read as the cost.
-  "thank.lens.fitLabel": "Whether it fits in one transaction",
+  "thank.lens.fitLabel": "The worst case",
   "thank.lens.fit":
     "Worst case {gas} gas · {bytes} bytes of calldata · limit 16 777 216 gas. The worst case is used only to check that this route fits one transaction. Your wallet's own estimate is what is sent.",
 
@@ -64,7 +64,6 @@ const en = {
   "thank.predicted.note": "Worked out here from who passed it on and the reward held now.",
   "thank.predicted.passed": "Passed it on",
   "thank.predicted.helper": "Helped",
-  "thank.predicted.formula": "how it's counted",
   "thank.predicted.total": "The whole reward",
   "thank.predicted.waitsIfBlocked":
     "If a payment can't get through, it is held until whoever it belongs to takes it, or anyone delivers it to them.",
@@ -84,24 +83,20 @@ const en = {
   // After
   // Never "who got what": Paid is what left the contract, and a token that takes its own cut
   // delivers less. A payout is the word for a Paid and for a Pending alike.
-  "thank.done": "Thanked. Here's every payout — straight from the chain.",
-  "thank.done.before": "This hand was thanked for this answer. Here's every payout — straight from the chain.",
   "thank.left": "{amount} left the contract for {payee}",
-  "thank.waiting": "{amount} is waiting for {payee}",
-  "thank.done.calm": "Thanked. Here is every payout.",
-  "thank.waiting.calm": "{amount} is held until the one it belongs to takes it.",
+  "thank.done": "Thanked. Here is every payout.",
+  "thank.waiting": "{amount} is held until the one it belongs to takes it.",
   "thank.waiting.why": "Their payout couldn't move, so it waits in the contract. They can take it out, or anyone can deliver it to them.",
   "thank.noMoney": "No money moved: this hand had no reward.",
   "thank.lens.events": "What the chain recorded",
   "thank.lens.event": "{event} · block {block} · log {index}",
 
   // What it cost, from the receipt (the contract takes nothing; this went to the network)
-  "thank.spent": "Saying thanks cost about ${usd} · prices of {date}",
-  "thank.spent.steps": "Both steps together cost about ${usd} · prices of {date}",
-  "thank.spent.calm": "Saying thanks cost about ${usd}",
-  "thank.spent.steps.calm": "Both steps together cost about ${usd}",
+  "thank.spent": "Saying thanks cost about ${usd}",
+  "thank.spent.steps": "Both steps together cost about ${usd}",
   "thank.spent.reading": "Reading what it cost from the network…",
   "thank.spent.unread": "Couldn't read what it cost from the network just now.",
+  "thank.spent.asOf": "at the prices of {date}",
   "thank.lens.tx": "The transaction",
   "thank.lens.tx.hash": "tx {hash}",
   "thank.lens.tx.from": "from {from}",

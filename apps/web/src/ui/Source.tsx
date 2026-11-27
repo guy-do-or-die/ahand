@@ -31,3 +31,16 @@ export function Source({ id, from, block, children, name, className }: SourcePro
     </div>
   );
 }
+
+/**
+ * A figure under the lens: the value itself is the button that opens what it rests on (dots under
+ * it say so). `source` is what `useOpenOne()` hands out; the caller draws the `Source` under the
+ * figure while it is open.
+ */
+export function Figure({ source, className, children }: { source: { id: string; open: boolean; toggle: () => void }; className?: string; children: ReactNode }) {
+  return (
+    <button type="button" className={clsx("ah-figure", className)} aria-expanded={source.open} aria-controls={source.open ? source.id : undefined} onClick={source.toggle}>
+      {children}
+    </button>
+  );
+}

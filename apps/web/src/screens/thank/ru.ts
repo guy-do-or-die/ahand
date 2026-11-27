@@ -20,8 +20,8 @@ const ru: Record<keyof typeof en, string> = {
   "thank.error.closed": "Эта рука уже закрыта.",
   "thank.error.thankedOther": "За эту руку уже поблагодарили — за другой ответ.",
 
-  "thank.checked": "Ответ проверен: все, кто передавал, учтены, и помощник его подтвердил.",
-  "thank.checked.calm": "Ответ проверен.",
+  "thank.checked.how": "Все, кто передавал, учтены, и помощник его подтвердил.",
+  "thank.checked": "Ответ проверен.",
   "thank.lens.checked": "checkGive · eth_call · блок {block} · ok",
   "thank.lens.checkedSetup": "checkGive через forwarder, с настройкой аккаунта · блок {block} · ok",
   "thank.lens.giveHash": "giveHash {hash}",
@@ -42,7 +42,7 @@ const ru: Record<keyof typeof en, string> = {
   "thank.payee.token": "Одна доля на этом пути придёт на адрес самого токена, а он обычно оставляет полученное себе.",
 
   "thank.tooLong": "Этот путь слишком длинный, чтобы поблагодарить за один раз.",
-  "thank.lens.fitLabel": "Поместится ли в одну транзакцию",
+  "thank.lens.fitLabel": "Худший случай",
   "thank.lens.fit":
     "В худшем случае {gas} gas · {bytes} байт calldata · предел 16 777 216 gas. Худший случай нужен только для проверки, что этот путь помещается в одну транзакцию. Отправляется оценка твоего кошелька.",
 
@@ -56,7 +56,6 @@ const ru: Record<keyof typeof en, string> = {
   "thank.predicted.note": "Посчитано здесь — по тому, кто передавал, и по награде, которая есть сейчас.",
   "thank.predicted.passed": "Передали дальше",
   "thank.predicted.helper": "Помогли",
-  "thank.predicted.formula": "как считается",
   "thank.predicted.total": "Вся награда",
   "thank.predicted.waitsIfBlocked":
     "Если выплата не может пройти, она хранится, пока её не заберёт тот, кому она причитается, или пока кто-нибудь не доставит её ему.",
@@ -72,24 +71,20 @@ const ru: Record<keyof typeof en, string> = {
   "thank.step.thanks": "Отправляем спасибо",
   "thank.working": "Благодарим помощника",
 
-  "thank.done": "Спасибо сказано. Все выплаты — прямо из сети.",
-  "thank.done.before": "За эту руку уже поблагодарили — за этот ответ. Все выплаты — прямо из сети.",
   "thank.left": "{amount} ушло из контракта на {payee}",
-  "thank.waiting": "{amount} ждёт {payee}",
-  "thank.done.calm": "Спасибо сказано. Вот все выплаты.",
-  "thank.waiting.calm": "{amount} хранится, пока его не заберёт тот, кому оно причитается.",
+  "thank.done": "Спасибо сказано. Вот все выплаты.",
+  "thank.waiting": "{amount} хранится, пока его не заберёт тот, кому оно причитается.",
   "thank.waiting.why":
     "Выплата не смогла пройти, поэтому она ждёт в контракте. Тот, кому она причитается, может её забрать, или кто угодно может её доставить.",
   "thank.noMoney": "Денег не двигалось: у этой руки не было награды.",
   "thank.lens.events": "Что записала сеть",
   "thank.lens.event": "{event} · блок {block} · лог {index}",
 
-  "thank.spent": "Спасибо стоило около ${usd} · цены на {date}",
-  "thank.spent.steps": "Оба шага вместе стоили около ${usd} · цены на {date}",
-  "thank.spent.calm": "Спасибо стоило около ${usd}",
-  "thank.spent.steps.calm": "Оба шага вместе стоили около ${usd}",
+  "thank.spent": "Спасибо стоило около ${usd}",
+  "thank.spent.steps": "Оба шага вместе стоили около ${usd}",
   "thank.spent.reading": "Читаем из сети, сколько это стоило…",
   "thank.spent.unread": "Сейчас не удалось прочитать из сети, сколько это стоило.",
+  "thank.spent.asOf": "по ценам на {date}",
   "thank.lens.tx": "Транзакция",
   "thank.lens.tx.hash": "tx {hash}",
   "thank.lens.tx.from": "от {from}",

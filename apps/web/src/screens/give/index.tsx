@@ -671,7 +671,13 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
     <Proof>{addrsIn(t("give.waiting", { payee: shortAddress(phase.payee) }), [phase.payee])}</Proof>
   ) : (
     <>
-      <Proof calm={t("give.waiting.calm")}>{addrsIn(t("give.waiting", { payee: shortAddress(phase.payee) }), [phase.payee])}</Proof> {toWaiting}
+      {/* The same sentence in both views: the lens sets the address it names beside it. */}
+      {t("give.waiting.calm")}
+      <Proof>
+        {" "}
+        <Addr address={phase.payee} inline />
+      </Proof>{" "}
+      {toWaiting}
     </>
   );
   // The answer's own mark says it is on its way. In words it is said once for a screen reader, and

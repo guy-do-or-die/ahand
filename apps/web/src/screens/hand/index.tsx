@@ -269,7 +269,9 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
       <aside className="flex min-w-0 flex-col gap-5 md:sticky md:top-6 md:col-start-2 md:row-span-2 md:row-start-1">
         {cut && !closed ? (
           <p className="ah-alert m-0" role="status" data-testid={TID.hand.offline} data-value={readAt?.toString() ?? ""}>
-            {lens ? t("hand.offline", { n: readAt?.toString() ?? "?" }) : t("hand.offline.calm")}
+            {t("hand.offline")}
+            {/* The block it was last read at is the lens's, added after the same sentence. */}
+            <Proof> {t("hand.offline.block", { n: readAt?.toString() ?? "?" })}</Proof>
           </p>
         ) : null}
         {actions ? <Actions left={left ?? 0} until={until} funded={funded} inBar={bar} off={cut} /> : null}

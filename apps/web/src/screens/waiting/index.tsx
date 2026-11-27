@@ -641,9 +641,8 @@ export default function WaitingScreen() {
                 return (
                   <div key={`${event.transactionHash}:${event.logIndex}`} className="flex flex-col gap-2">
                     <p className="m-0 text-[length:var(--fs-card-title)] font-extrabold leading-[1.12] tracking-[-0.02em]">
-                      <Proof calm={t("waiting.done.calm", { amount: token ? amountOf(token, event.amount, lang) : event.amount.toString() })}>
-                        {t("waiting.done", { amount: token ? amountOf(token, event.amount, lang) : event.amount.toString() })}
-                      </Proof>
+                      {/* The same sentence in both views: the lens adds where it landed, under it. */}
+                      {t("waiting.done", { amount: token ? amountOf(token, event.amount, lang) : event.amount.toString() })}
                     </p>
                     <Proof>
                       <span className="ah-meta">{t("waiting.done.to")}</span>

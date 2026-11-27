@@ -8,7 +8,7 @@ import { useHoldsLink } from "../../link-carry";
 import { navigate } from "../../router";
 import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { addrsIn, Busy, ChipRow, DealCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, railHandsOf, shortAddress, useWords, type Picked } from "../../ui";
+import { Addr, addrsIn, Busy, ChipRow, DealCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, railHandsOf, shortAddress, useWords, type Picked } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
 import { useKept } from "../../tab-kept";
@@ -372,14 +372,21 @@ function MadeView({ made, decimals, reward, message }: { made: Made; decimals: n
       <div className="flex flex-col gap-2" data-testid={TID.pass.readBack} data-payee={readBack.payee ?? ""} data-bps={readBack.keptBps} data-shakes={readBack.shakes}>
         <p className="m-0 text-[length:var(--fs-body-lg)] font-bold leading-snug">
           {readBack.payee && readBack.keptBps === 0 ? (
-            // Named with no share: the calm view says so in words; the address is the lens's.
-            <Proof calm={t("pass.readBack.named.calm")}>{addrsIn(t("pass.readBack.named", { payee: shortAddress(readBack.payee) }), [readBack.payee])}</Proof>
+            // Named with no share: said in words.
+            t("pass.readBack.named")
           ) : readBack.payee ? (
-            // The calm view says whose share it is in words; the address it pays is the lens's.
-            <Proof calm={t("pass.readBack.calm", { pct: sharePct })}>{addrsIn(t("pass.readBack.share", { payee: shortAddress(readBack.payee), pct: sharePct }), [readBack.payee])}</Proof>
+            // Whose share it is, in words.
+            t("pass.readBack.share", { pct: sharePct })
           ) : (
             t("pass.readBack.none")
           )}
+          {/* The address the link names is the lens's, set after the same sentence. */}
+          {readBack.payee ? (
+            <Proof>
+              {" "}
+              <Addr address={readBack.payee} inline />
+            </Proof>
+          ) : null}
         </p>
         <span className="flex flex-wrap items-center gap-2">
           <Mark

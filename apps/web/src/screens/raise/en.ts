@@ -77,8 +77,6 @@ const en = {
   "raise.steps.keys": "Making the link",
   "raise.steps.aside": "Setting the {amount} reward aside",
   "raise.steps.up": "Raising the hand",
-  "raise.steps.raise2": "2 of 2: raise",
-  "raise.steps.raise": "Raise",
   "raise.steps.tried": "Before anything is sent, we check that it will go through.",
 
   // 8. States
@@ -132,7 +130,6 @@ const en = {
   "raise.error.tooLarge": "A public hand's words must fit in {max} characters of its address. These take {bytes}. Shorten them, or choose Unlisted or Hidden, where the details travel inside the link. Nothing was sent.",
   "raise.size": "In the address before #: {bytes} of at most {max} characters.",
   "raise.swipe.amount": "Raise your hand · {amount}",
-  "raise.steps.allowAmount": "1 of 2: allow {amount}",
   "raise.pending.unknown": "Is your raise on its way?",
   "raise.pending.offline": "The screen keeps checking once the network answers.",
   "raise.my.checking": "Checking whether this raise went out…",

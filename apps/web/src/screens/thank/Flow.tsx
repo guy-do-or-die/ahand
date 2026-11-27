@@ -290,7 +290,9 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
       <div className="flex flex-col gap-2">
         <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[length:var(--fs-body-md)] font-semibold">
           <span>
-            <Proof calm={t("thank.checked.calm")}>{t("thank.checked")}</Proof>
+            {t("thank.checked")}
+            {/* How it was checked is the lens's, added after the same sentence. */}
+            <Proof> {t("thank.checked.how")}</Proof>
           </span>
           <Mark
             kind="chain"
