@@ -49,6 +49,7 @@ export const TID = {
 
   /** Landing `/`. */
   landing: {
+    why: "landing-why", // the three old habits the product stands on; each item's data-value: mouth | six | forward
     hero: "landing-hero",
     gesture: "landing-gesture", // data-value: raise | pass | help | thank (a flip card)
     openInput: "landing-open-input",

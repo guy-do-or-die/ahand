@@ -49,6 +49,13 @@ const en = {
   "landing.example.photos.details": "From before the 1987 fire. My family lived there and we have none left.",
 
   "landing.how": "Four gestures",
+  "landing.why": "Nothing here is new",
+  "landing.why.mouth": "Word of mouth",
+  "landing.why.mouth.more": "The best things reach us through people we know. A hand travels the same way.",
+  "landing.why.six": "Six handshakes",
+  "landing.why.six.more": "They say any two people are about six handshakes apart. Each time a hand is passed on, that is one of them.",
+  "landing.why.forward": "Pay it forward",
+  "landing.why.forward.more": "Someone once helped you and asked nothing back. Here the help goes on, and the thanks reaches everyone on the way.",
   "landing.turn": "Turn it over",
   "landing.turnBack": "Turn it back",
   "landing.raise.when": "You need help",

@@ -38,6 +38,8 @@ const DYNAMIC: readonly { family: RegExp; file: string; template: string }[] = [
   { family: /^common\.person\.role\.\w+$/, file: "shell/PersonSheet.tsx", template: "`common.person.role.${role}`" },
   { family: /^common\.token\.\w+$/, file: "screens/waiting/index.tsx", template: "`common.token.${token.kind}`" },
   { family: /^my\.places\.\w+$/, file: "screens/my/Places.tsx", template: "`my.places.${place}`" },
+  { family: /^landing\.why\.\w+$/, file: "screens/landing/index.tsx", template: "`landing.why.${idea}`" },
+  { family: /^landing\.why\.\w+\.more$/, file: "screens/landing/index.tsx", template: "`landing.why.${idea}.more`" },
   { family: /^landing\.\w+\.say$/, file: "screens/landing/index.tsx", template: "`landing.${gesture}.say`" },
   { family: /^landing\.lens\.\w+$/, file: "screens/landing/index.tsx", template: "`landing.lens.${gesture}`" },
   { family: /^landing\.\w+\.more$/, file: "screens/landing/index.tsx", template: "`landing.${gesture}.more`" },

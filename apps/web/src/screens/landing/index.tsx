@@ -28,6 +28,9 @@ const GESTURES: readonly Gesture[] = ["raise", "pass", "help", "thank"];
 /** Each card's emoji and its motion: ✋ waves, 🤝 shakes, 🙌 cheers, 🙏 bows. */
 const KIND: Record<Gesture, GestureKind> = { raise: "raise", pass: "shake", help: "cheer", thank: "bow" };
 
+/** The three old habits the product stands on: a friend's word, a short chain of people, help that goes on. */
+const WHY = ["mouth", "six", "forward"] as const;
+
 /** When each card's gesture moves in the five-second round: after the raise button's hand, one after another. */
 const TURN: Record<Gesture, number> = { raise: 2.2, pass: 2.8, help: 3.4, thank: 4 };
 
@@ -210,7 +213,7 @@ function OpenLink() {
 export default function LandingScreen() {
   useLang(); // re-render on a language switch
   return (
-    <section className="mx-auto flex w-full max-w-[1120px] flex-col gap-12 px-6 pb-14 pt-8 md:px-10 md:pt-14" data-screen="landing">
+    <section className="mx-auto flex w-full max-w-[1120px] flex-col gap-20 px-6 pb-14 pt-8 md:gap-24 md:px-10 md:pt-14" data-screen="landing">
       {/* The raised hand stands on the button below and on the first gesture's card: a third one over the headline said nothing more. */}
       <div className="lp-hero">
         <div className="lp-hero__say flex flex-col gap-6">
@@ -239,6 +242,22 @@ export default function LandingScreen() {
             <GestureCard key={gesture} gesture={gesture} />
           ))}
         </ol>
+      </section>
+
+      {/* What the product stands on, in three habits older than any network: said in plain words,
+          on the page's own ground, so the gesture cards above stay the only boxes here. */}
+      <section className="flex flex-col gap-6" aria-labelledby="landing-why" data-testid={TID.landing.why}>
+        <h2 id="landing-why" className="m-0 text-[length:var(--fs-card-title-lg)] font-extrabold leading-[1.1] tracking-[-0.02em]">
+          {t("landing.why")}
+        </h2>
+        <ul className="m-0 grid list-none grid-cols-1 gap-8 p-0 sm:grid-cols-3 sm:gap-10">
+          {WHY.map((idea) => (
+            <li key={idea} className="flex flex-col gap-2" data-value={idea}>
+              <h3 className="m-0 text-[length:var(--fs-card-title)] font-extrabold leading-[1.15] tracking-[-0.015em]">{t(`landing.why.${idea}`)}</h3>
+              <p className="lp-flip__more m-0">{t(`landing.why.${idea}.more`)}</p>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <div className="max-w-[720px]">
