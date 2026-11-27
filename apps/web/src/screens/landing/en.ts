@@ -72,7 +72,6 @@ const en = {
 
   "landing.open.ask": "Got a link?",
   "landing.open.title": "Got a link? Paste it",
-  "landing.open.hint": "Paste a link or the digits under a QR code.",
   "landing.open.go": "Open",
   "landing.open.empty": "Paste an address or a link first.",
   "landing.open.bad": "This isn't an aHand address or link. Nothing was opened.",

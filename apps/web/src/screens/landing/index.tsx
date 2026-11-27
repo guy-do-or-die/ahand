@@ -132,7 +132,6 @@ function OpenLink() {
   const [said, setSaid] = useState<Said>();
   const [open, setOpen] = useState(false);
   const inputId = useId();
-  const hintId = useId();
   const input = useRef<HTMLInputElement>(null);
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -176,7 +175,6 @@ function OpenLink() {
             setText(event.target.value);
             setSaid(undefined);
           }}
-          aria-describedby={hintId}
           aria-invalid={said?.kind === "bad" || said?.kind === "empty" ? true : undefined}
           autoComplete="off"
           autoCapitalize="off"
@@ -189,9 +187,6 @@ function OpenLink() {
           {t("landing.open.go")}
         </button>
       </form>
-      <p id={hintId} className="ah-label ah-label--dim m-0">
-        {t("landing.open.hint")}
-      </p>
       {said?.kind === "empty" ? <ErrorBand what={t("landing.open.empty")} /> : null}
       {said?.kind === "bad" ? <ErrorBand what={t("landing.open.bad")} code="LINK · MALFORMED" /> : null}
       {said?.kind === "foreign" ? (

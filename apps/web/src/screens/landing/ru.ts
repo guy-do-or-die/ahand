@@ -71,7 +71,6 @@ const ru: Record<keyof typeof en, string> = {
 
   "landing.open.ask": "Есть ссылка?",
   "landing.open.title": "Есть ссылка? Вставь её",
-  "landing.open.hint": "Вставь ссылку или цифры под QR-кодом.",
   "landing.open.go": "Открыть",
   "landing.open.empty": "Сначала вставь адрес или ссылку.",
   "landing.open.bad": "Это не адрес и не ссылка aHand. Ничего не открыто.",
