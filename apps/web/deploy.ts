@@ -4,7 +4,8 @@
  * so its settings live in apps/web/vercel.json, which this file writes and checks:
  *
  *   bun apps/web/deploy.ts build   what Vercel's buildCommand runs: builds the app with the
- *                                   public configuration into apps/web/dist, writes build.json
+ *                                   public configuration into apps/web/dist, packs the copy
+ *                                   people keep (pack.ts, ahand-app.zip), writes build.json
  *                                   beside it, and fails if apps/web/vercel.json is not exactly
  *                                   what this build needs (a stale exit.html hash would block its script)
  *   bun apps/web/deploy.ts write   builds into a scratch folder and writes apps/web/vercel.json
@@ -43,6 +44,7 @@ import { parseDeployment } from "@ahand/abi";
 import { buildRecord } from "../../tools/manifest.ts";
 import { viewTokensOf } from "../view/src/config.ts";
 import { appCsp, appHeaders, type CspSources } from "./csp.ts";
+import { packApp } from "./pack.ts";
 
 export const WEB_DIR = import.meta.dirname;
 export const REPO_ROOT = resolve(WEB_DIR, "../..");
@@ -394,8 +396,10 @@ async function main(argv: string[]): Promise<number> {
     const scratch = mkdtempSync(join(tmpdir(), "ahand-vercel-"));
     const configFile = writePublicConfig(scratch);
     buildApp(configFile, out);
-    const record = buildRecord(out);
+    const copy = packApp(out, configFile);
+    const record = { ...buildRecord(out), copy };
     writeFileSync(join(out, "build.json"), formatJson(record));
+    console.log(`vercel: packed ${copy.file}, ${copy.bytes} bytes; its folder's hash is ${copy.hash}`);
     console.log(`vercel: built ${record.files.length} files into ${out}, hash ${record.hash}, commit ${record.commit ?? "unknown"}${record.dirty ? " (dirty)" : ""}`);
     const functionDir = join(VERCEL_ROOT, FUNCTION_DIR);
     await buildFunction(configFile, out, functionDir);

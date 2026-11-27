@@ -4,7 +4,7 @@
  * Each result is asserted from Core's own views. Without any wallet the page still shows the
  * Hand's status, the calldata, the cast lines and the file-page sentence, and the refund's cast
  * line, run in a shell, refunds a second Hand. Then the /without-us screen, in both languages,
- * on the slot's dev site.
+ * on the slot's site: one action in the calm view, and exit.html with the other ways under the lens.
  *
  *   bun infra/stand/stand.ts up --slot 7 --dev && bun infra/stand/stand.ts build --slot 7
  *   STAND_SLOT=7 bunx playwright test tests/e2e/smoke/exit.spec.ts
@@ -20,6 +20,7 @@ import { zeroHash, type Address, type Hex } from "viem";
 
 import { account } from "../lib/accounts";
 import { rpcCall, injectWallet } from "../lib/exit-page/provider";
+import { lensOn } from "../lib/lens";
 import { code, hands, pending, rpc, thanks, type Rpc } from "../lib/rpc";
 import { readStand, REPO_ROOT, seed, standSlot, type StandInfo } from "../lib/stand";
 
@@ -192,11 +193,23 @@ test("thank an account not set up yet in two presses: setup through the forwarde
   expect((await thanks(chain, stand.core, BigInt(undeployed.handId))).giveHash).not.toBe(zeroHash);
 });
 
-test("/without-us renders in English and Russian, and its link to /exit.html answers 200", async ({ page, request }) => {
+test("/without-us is one action in the calm view, the app to keep, and under the lens its link to /exit.html answers 200", async ({ page, request }) => {
   await page.goto("/without-us");
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-en").click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Do it without us");
+  // Calm: the app itself and one line. No command, no address, no second file.
+  const get = page.getByTestId("without-us-get");
+  await expect(get).toHaveText("Download the app");
+  await expect(page.locator('[data-screen="without-us"]')).toContainText("Keep the file. If this site is ever gone, it still thanks, sends back and takes out.");
+  for (const hidden of ["without-us-exit", "without-us-command", "without-us-explorer", "without-us-core", "without-us-copy", "without-us-email"]) await expect(page.getByTestId(hidden)).toHaveCount(0);
+  expect(await get.getAttribute("href")).toBe("/ahand-app.zip");
+  const archive = await request.get("/ahand-app.zip");
+  expect(archive.status()).toBe(200);
+  expect(archive.headers()["content-type"]).toContain("zip");
+
+  await lensOn(page);
+  await expect(page.getByTestId("without-us-copy")).toHaveAttribute("data-hash", /^[0-9a-f]{64}$/);
   await expect(page.getByTestId("without-us-exit")).toBeVisible();
   await expect(page.getByTestId("without-us-command")).toContainText("contracts/exit/ahand.sh");
   await expect(page.getByTestId("without-us-explorer")).toContainText("refund");
@@ -210,5 +223,12 @@ test("/without-us renders in English and Russian, and its link to /exit.html ans
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-ru").click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Сделать без нас");
+  await expect(get).toHaveText("Скачать приложение");
   await expect(page.getByTestId("without-us-exit")).toContainText("exit.html");
+});
+
+test("a device that logs in by email is told the copy cannot open that account", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("ahand-privy", "1"));
+  await page.goto("/without-us");
+  await expect(page.getByTestId("without-us-email")).toContainText("The copy can't open that account");
 });

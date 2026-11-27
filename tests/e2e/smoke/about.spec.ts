@@ -452,6 +452,8 @@ test("the landing's first screen: two sentences, the action with one line under 
 
 test("/without-us's refund line reads whole in both languages", async ({ page }) => {
   await page.goto("/without-us");
+  // The explorer's forms are evidence: they stand under the lens.
+  await lensOn(page);
   await expect(page.locator("[data-screen]")).toContainText("Send it back. Anyone may, from the second the hand's end date passes.");
   await toRussian(page);
   await expect(page.locator("[data-screen]")).toContainText("Вернуть. Может кто угодно, начиная с секунды, когда наступил срок руки.");

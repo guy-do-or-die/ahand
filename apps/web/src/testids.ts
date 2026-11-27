@@ -404,6 +404,15 @@ export const TID = {
     explorer: "without-us-explorer",
     download: "without-us-download",
     core: "without-us-core",
+    getApp: "without-us-get", // the one action: the app itself, as an archive to keep
+    email: "without-us-email", // the line for a device that logs in by email
+    own: "without-us-own", // a kept copy says it is one
+    copy: "without-us-copy", // under the lens: the archive's facts; data-hash: the unpacked folder's hash
+    rpc: "without-us-rpc", // a kept copy, under the lens: the network address it reads first
+    rpcInput: "without-us-rpc-input",
+    rpcUse: "without-us-rpc-use",
+    rpcSaid: "without-us-rpc-said", // data-value: asking | bad | other | silent
+    rpcReset: "without-us-rpc-reset",
   },
 
   /** Print `/print`. */

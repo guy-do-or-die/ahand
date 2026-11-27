@@ -11,8 +11,9 @@ import { code, filesUnder, hits } from "./files";
  * - `location.hash`, `location.href` and `document.URL` are read only by link-intake.ts;
  * - no `console` at all;
  * - no `document.cookie`, no `indexedDB` outside store/db.ts, and `localStorage` only for the
- *   theme override (the literal key "ahand-theme") and the mark that a Privy session may be here
- *   (the literal key "ahand-privy", wallet/privy-mark.ts), neither a secret;
+ *   theme override (the literal key "ahand-theme"), the mark that a Privy session may be here
+ *   (the literal key "ahand-privy", wallet/privy-mark.ts) and the network address typed into a
+ *   kept copy (the literal key "ahand-rpc", config/own-rpc.ts), none of them a secret;
  * - `sessionStorage` in link-carry.ts only, under the literal keys "ahand-link-carry" and
  *   "ahand-give-draft": the one exception, since 2026-11-21, to a reload forgetting an opened link, and widened to
  *   the answer typed on /give on 2026-11-22, the opened link and that
@@ -85,10 +86,10 @@ describe("secrets: the fragment and the link's text have nowhere to go", () => {
     expect(code("store/key-carry.ts")).toMatch(/window\.name/);
   });
 
-  test("localStorage holds only the theme override and the Privy session mark", () => {
+  test("localStorage holds only the theme override, the Privy session mark and a kept copy's network address", () => {
     // The one unit test that stands a Map in for localStorage (the mark's own tests) writes nothing anywhere.
     const uses = scan(/\blocalStorage\b/, (f) => f === "wallet/privy.test.ts");
-    const other = uses.filter((line) => !/localStorage\.(setItem|getItem|removeItem)\(\s*(THEME_KEY|"ahand-theme"|"ahand-privy")/.test(line.split(": ").slice(1).join(": ")));
+    const other = uses.filter((line) => !/localStorage\.(setItem|getItem|removeItem)\(\s*(THEME_KEY|"ahand-theme"|"ahand-privy"|"ahand-rpc")/.test(line.split(": ").slice(1).join(": ")));
     // A line that only names localStorage in a type or a guard is still a use: list them all.
     expect(other).toEqual([]);
   });

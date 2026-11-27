@@ -1,23 +1,39 @@
-import { config } from "../../config";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+
+import { askOwnRpc } from "../../chain/own";
+import { BUILT, config } from "../../config";
+import { isCopy, keepOwnRpc, ownRpcProblem, readOwnRpc } from "../../config/own-rpc";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
 import { chainName } from "../../i18n/common/chain";
 import { OnExplorer } from "../../shell/OnExplorer";
+import { ErrorBand, Proof, QuietButton } from "../../ui";
+import { privyMarked } from "../../wallet/privy-mark";
+import { readServedBuild, type ServedBuild } from "../core/facts";
 
 /**
- * "Do it without us": the three exits for thank, send back and take out, said before
- * they are needed. exit.html (one file, saved from here), one command over contracts/exit/ahand.sh,
- * and a block explorer's form field by field. The Core's address and the network close the page.
+ * "Do it without us": the app itself, to keep. One action, the archive of this very build
+ * (apps/web/pack.ts), and one line that says what it is for. Unpacked and served anywhere, it
+ * thanks, sends back and takes out with no site of ours.
+ *
+ * A device that logs in by email is told at once that the copy cannot open that account: what a
+ * person needs to act safely is never behind the lens.
+ *
+ * Under the lens stand the archive's facts and how to check it, and the ways that need no app at
+ * all: exit.html (one file), one command over contracts/exit/ahand.sh, and a block explorer's
+ * form field by field. The Core's address and the network close the page.
+ *
+ * A kept copy shows this screen too. It has nothing to download: it says that it is a copy, and
+ * under the lens it takes the network address it reads first (config/own-rpc.ts).
  */
 
 const H2 = "m-0 text-[length:var(--fs-card-title-lg)] font-extrabold leading-[1.1] tracking-[-0.02em]";
+/** One part under the lens: a hairline over it, no frame of its own. */
+const PART = "flex flex-col gap-3 border-t-[length:var(--bw-hair)] border-[color:var(--ink-a12)] pt-5";
 
 function Command({ lines, testId }: { lines: string[]; testId?: string }) {
   return (
-    <pre
-      data-testid={testId}
-      className="m-0 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-[var(--r-control-lg)] border border-[color:var(--ink-a20)] bg-[color:var(--ink-a035)] p-3 font-mono text-[length:var(--fs-mono-md)] leading-[1.55]"
-    >
+    <pre data-testid={testId} className="m-0 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-[var(--r-control-lg)] bg-[color:var(--ink-a035)] p-3 font-mono text-[length:var(--fs-mono-md)] leading-[1.55]">
       {lines.join("\n")}
     </pre>
   );
@@ -25,7 +41,7 @@ function Command({ lines, testId }: { lines: string[]; testId?: string }) {
 
 function Form({ fn, say, fields }: { fn: string; say: string; fields: [string, string][] }) {
   return (
-    <div className="flex flex-col gap-2 border-t-[length:var(--bw-hair)] border-[color:var(--ink-a12)] pt-3">
+    <div className="flex flex-col gap-2 pt-1">
       <p className="m-0 font-mono text-[length:var(--fs-mono-lg)] font-medium">{fn}</p>
       <p className="ah-label m-0">{say}</p>
       <dl className="m-0 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1">
@@ -40,82 +56,238 @@ function Form({ fn, say, fields }: { fn: string; say: string; fields: [string, s
   );
 }
 
+/** What this site's `/build.json` says, asked once: the copy's archive and the hash of its folder. */
+function useServedBuild(ask: boolean): ServedBuild | undefined {
+  const [build, setBuild] = useState<ServedBuild>();
+  useEffect(() => {
+    if (!ask) return;
+    let live = true;
+    fetch("/build.json", { cache: "no-store" })
+      .then(async (response) => (response.ok ? readServedBuild(response.headers.get("content-type"), await response.text()) : ({ kind: "none" } as const)))
+      .then(
+        (value) => live && setBuild(value),
+        () => live && setBuild({ kind: "none" }),
+      );
+    return () => {
+      live = false;
+    };
+  }, [ask]);
+  return build;
+}
+
+/** The archive's size in megabytes, to one place, written as the language writes numbers. */
+function megabytes(bytes: number, lang: string): string {
+  return new Intl.NumberFormat(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(bytes / 1_000_000);
+}
+
+/** Under the lens, on the site: the archive's facts, how to run it and how to check it. */
+function CopyFacts({ build, lang }: { build: ServedBuild | undefined; lang: string }) {
+  const copy = build?.kind === "served" ? build.copy : undefined;
+  const command = build?.kind === "served" ? build.command : undefined;
+  return (
+    <article className={PART} data-testid={TID.about.copy} data-hash={copy?.hash ?? ""}>
+      <h2 className={H2}>{t("without-us.copy.title")}</h2>
+      {build === undefined ? null : copy ? (
+        <>
+          <p className="ah-meta ah-meta--ink m-0">{t("without-us.copy.facts", { file: copy.file, size: megabytes(copy.bytes, lang), n: copy.files })}</p>
+          <p className="m-0">{t("without-us.copy.serve")}</p>
+          <Command lines={["npx serve -s ahand-app", "python3 -m http.server -d ahand-app 8080"]} />
+          <p className="m-0">{t("without-us.copy.hash")}</p>
+          <p className="ah-meta ah-meta--ink ah-meta--exact m-0 break-all">{copy.hash}</p>
+          {command ? <Command lines={[command]} /> : null}
+        </>
+      ) : (
+        <p className="m-0">{t("without-us.copy.none")}</p>
+      )}
+    </article>
+  );
+}
+
+type Said = { kind: "asking" } | { kind: "bad" } | { kind: "silent" } | { kind: "other"; chain: number };
+
+/**
+ * A kept copy, under the lens: the network address it reads first. The address is asked which
+ * network it is before it is kept, and the page loads again to read through it: every client is
+ * made once, at start.
+ */
+function OwnRpc() {
+  const kept = readOwnRpc();
+  const [text, setText] = useState(kept ?? "");
+  const [said, setSaid] = useState<Said>();
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (ownRpcProblem(text)) return setSaid({ kind: "bad" });
+    setSaid({ kind: "asking" });
+    const answer = await askOwnRpc(text, BUILT.chain.id);
+    if (answer.kind === "silent") return setSaid({ kind: "silent" });
+    if (answer.kind === "other") return setSaid({ kind: "other", chain: answer.chainId });
+    keepOwnRpc(text);
+    window.location.reload();
+  };
+  const reset = () => {
+    keepOwnRpc(undefined);
+    window.location.reload();
+  };
+  return (
+    <article className={PART} data-testid={TID.about.rpc} data-value={kept ?? ""}>
+      <h2 className={H2}>
+        <label htmlFor="without-us-rpc">{t("without-us.rpc.title")}</label>
+      </h2>
+      <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3" noValidate>
+        <input
+          id="without-us-rpc"
+          data-testid={TID.about.rpcInput}
+          className="ah-input min-h-[44px] min-w-0 flex-1 font-mono text-[length:var(--fs-mono-md)]"
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            setSaid(undefined);
+          }}
+          aria-describedby="without-us-rpc-hint"
+          aria-invalid={said && said.kind !== "asking" ? true : undefined}
+          autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          inputMode="url"
+          placeholder={BUILT.chain.rpcUrls[0] ?? "https://…"}
+        />
+        <QuietButton type="submit" data-testid={TID.about.rpcUse} disabled={said?.kind === "asking"} className="min-h-[44px] self-start sm:self-auto">
+          {t("without-us.rpc.use")}
+        </QuietButton>
+      </form>
+      <p id="without-us-rpc-hint" className="ah-label ah-label--dim m-0">
+        {t("without-us.rpc.hint")}
+      </p>
+      {said?.kind === "asking" ? (
+        <p className="ah-label m-0" role="status" data-testid={TID.about.rpcSaid} data-value="asking">
+          {t("without-us.rpc.asking")}
+        </p>
+      ) : null}
+      {said && said.kind !== "asking" ? (
+        <div data-testid={TID.about.rpcSaid} data-value={said.kind}>
+          <ErrorBand what={said.kind === "other" ? t("without-us.rpc.other", { chain: said.chain }) : t(said.kind === "bad" ? "without-us.rpc.bad" : "without-us.rpc.silent")} />
+        </div>
+      ) : null}
+      {kept ? (
+        <QuietButton compact className="self-start" data-testid={TID.about.rpcReset} onClick={reset}>
+          {t("without-us.rpc.reset")}
+        </QuietButton>
+      ) : null}
+    </article>
+  );
+}
+
+function Frame({ children }: { children: ReactNode }) {
+  return (
+    <section className="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-6 py-10 md:px-10" data-screen="without-us">
+      <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("without-us.title")}</h1>
+      {children}
+    </section>
+  );
+}
+
 export default function WithoutUsScreen() {
-  useLang(); // re-render on a language switch
+  const lang = useLang(); // re-render on a language switch
+  const own = isCopy();
+  const build = useServedBuild(!own);
+  const copy = build?.kind === "served" ? build.copy : undefined;
   const core = config.cores.canonical ?? config.cores.trusted[0]?.core ?? "";
   const rpc = config.chain.rpcUrls[0] ?? "https://…";
   const env = `RPC=${rpc} CORE=${core}`;
   return (
-    <section className="mx-auto flex w-full max-w-[720px] flex-col gap-[var(--gap-section)] px-6 py-10 md:px-10" data-screen="without-us">
-      <header className="flex flex-col gap-3">
-        <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("without-us.title")}</h1>
-        <p className="m-0 text-[length:var(--fs-body-lg)]">{t("without-us.lead")}</p>
-      </header>
+    <Frame>
+      {own ? (
+        <p className="m-0 text-[length:var(--fs-body-lg)]" data-testid={TID.about.own}>
+          {t("without-us.own")}
+        </p>
+      ) : (
+        <div className="flex flex-col gap-3 sm:max-w-[420px]">
+          {/* The archive is named by the build's own record; until it is read, the name every build packs under. */}
+          <a href={`/${copy?.file ?? "ahand-app.zip"}`} download className="ah-act no-underline" data-testid={TID.about.getApp} aria-describedby="without-us-keep">
+            {t("without-us.get")}
+          </a>
+          <p id="without-us-keep" className="ah-label m-0">
+            {t("without-us.keep")}
+          </p>
+          {privyMarked() ? (
+            <p className="ah-note m-0" data-testid={TID.about.email}>
+              {t("without-us.email")}
+            </p>
+          ) : null}
+        </div>
+      )}
 
-      <article className="ah-card flex flex-col gap-3 p-5" data-testid={TID.about.exitFile}>
-        <h2 className={H2}>{t("without-us.file.title")}</h2>
-        <p className="m-0">{t("without-us.file.body")}</p>
-        <a
-          href="/exit.html"
-          download="ahand-exit.html"
-          data-testid={TID.about.download}
-          className="inline-flex min-h-[48px] items-center justify-center self-start rounded-[var(--r-btn)] border-0 bg-[color:var(--amber)] px-5 font-bold text-[color:var(--on-amber)] no-underline"
-        >
-          {t("without-us.file.download")}
-        </a>
-        <p className="ah-meta m-0">exit.html · {t("without-us.file.size")}</p>
-      </article>
+      <Proof>
+        {own ? <OwnRpc /> : <CopyFacts build={build} lang={lang} />}
 
-      <article className="ah-card flex flex-col gap-3 p-5">
-        <h2 className={H2}>{t("without-us.command.title")}</h2>
-        <p className="m-0">{t("without-us.command.body")}</p>
-        <Command
-          testId={TID.about.command}
-          lines={[
-            `${env} bash contracts/exit/ahand.sh status 12`,
-            `${env} bash contracts/exit/ahand.sh refund 12 -- --ledger`,
-            `${env} bash contracts/exit/ahand.sh pending <token> <payee>`,
-            `${env} bash contracts/exit/ahand.sh withdraw <token> <payee> -- --ledger`,
-          ]}
-        />
-        <p className="m-0">{t("without-us.command.thank")}</p>
-        <Command
-          lines={[`bun tools/ahand.ts thank-calldata '<give address>' --rpc ${rpc} --out thank.hex`, `${env} bash contracts/exit/ahand.sh thank thank.hex -- --ledger`]}
-        />
-      </article>
+        <article className={PART} data-testid={TID.about.exitFile}>
+          <h2 className={H2}>{t("without-us.file.title")}</h2>
+          <p className="m-0">{t("without-us.file.body")}</p>
+          <QuietAnchor href="/exit.html" download="ahand-exit.html" testId={TID.about.download}>
+            {t("without-us.file.download")}
+          </QuietAnchor>
+          <p className="ah-meta m-0">exit.html · {t("without-us.file.size")}</p>
+        </article>
 
-      <article className="ah-card flex flex-col gap-4 p-5" data-testid={TID.about.explorer}>
-        <h2 className={H2}>{t("without-us.explorer.title")}</h2>
-        <p className="m-0">{t("without-us.explorer.body")}</p>
-        {core ? <OnExplorer address={core} /> : null}
-        <Form fn="refund" say={t("without-us.explorer.refund")} fields={[["handId (uint256)", t("without-us.explorer.handId")]]} />
-        <Form
-          fn="withdraw"
-          say={t("without-us.explorer.withdraw")}
-          fields={[
-            ["token (address)", t("without-us.explorer.token")],
-            ["payee (address)", t("without-us.explorer.payee")],
-            ["to (address)", t("without-us.explorer.to")],
-          ]}
-        />
-        <Form
-          fn="thank"
-          say={t("without-us.explorer.thank")}
-          fields={[
-            ["handId (uint256)", t("without-us.explorer.handId")],
-            ["signedShakes (tuple[])", t("without-us.explorer.shakes")],
-            ["signedGive (tuple)", t("without-us.explorer.give")],
-            ["dataHash (bytes32)", t("without-us.explorer.dataHash")],
-          ]}
-        />
-      </article>
+        <article className={PART}>
+          <h2 className={H2}>{t("without-us.command.title")}</h2>
+          <p className="m-0">{t("without-us.command.body")}</p>
+          <Command
+            testId={TID.about.command}
+            lines={[
+              `${env} bash contracts/exit/ahand.sh status 12`,
+              `${env} bash contracts/exit/ahand.sh refund 12 -- --ledger`,
+              `${env} bash contracts/exit/ahand.sh pending <token> <payee>`,
+              `${env} bash contracts/exit/ahand.sh withdraw <token> <payee> -- --ledger`,
+            ]}
+          />
+          <p className="m-0">{t("without-us.command.thank")}</p>
+          <Command lines={[`bun tools/ahand.ts thank-calldata '<give address>' --rpc ${rpc} --out thank.hex`, `${env} bash contracts/exit/ahand.sh thank thank.hex -- --ledger`]} />
+        </article>
 
-      <footer className="flex flex-col gap-1 border-t-[length:var(--bw-hair)] border-[color:var(--ink-a12)] pt-3" data-testid={TID.about.core}>
-        <p className="ah-label m-0">{t("without-us.core")}</p>
-        <p className="ah-meta ah-meta--ink ah-meta--exact m-0 text-[length:var(--fs-mono-lg)]">{core}</p>
-        {core ? <OnExplorer address={core} /> : null}
-        <p className="ah-meta m-0">{t("without-us.chain", { chain: config.chain.id, name: chainName(config.chain) })}</p>
-      </footer>
-    </section>
+        <article className={PART} data-testid={TID.about.explorer}>
+          <h2 className={H2}>{t("without-us.explorer.title")}</h2>
+          <p className="m-0">{t("without-us.explorer.body")}</p>
+          {core ? <OnExplorer address={core} /> : null}
+          <Form fn="refund" say={t("without-us.explorer.refund")} fields={[["handId (uint256)", t("without-us.explorer.handId")]]} />
+          <Form
+            fn="withdraw"
+            say={t("without-us.explorer.withdraw")}
+            fields={[
+              ["token (address)", t("without-us.explorer.token")],
+              ["payee (address)", t("without-us.explorer.payee")],
+              ["to (address)", t("without-us.explorer.to")],
+            ]}
+          />
+          <Form
+            fn="thank"
+            say={t("without-us.explorer.thank")}
+            fields={[
+              ["handId (uint256)", t("without-us.explorer.handId")],
+              ["signedShakes (tuple[])", t("without-us.explorer.shakes")],
+              ["signedGive (tuple)", t("without-us.explorer.give")],
+              ["dataHash (bytes32)", t("without-us.explorer.dataHash")],
+            ]}
+          />
+        </article>
+
+        <footer className="flex flex-col gap-1 border-t-[length:var(--bw-hair)] border-[color:var(--ink-a12)] pt-5" data-testid={TID.about.core}>
+          <p className="ah-label m-0">{t("without-us.core")}</p>
+          <p className="ah-meta ah-meta--ink ah-meta--exact m-0 text-[length:var(--fs-mono-lg)]">{core}</p>
+          {core ? <OnExplorer address={core} /> : null}
+          <p className="ah-meta m-0">{t("without-us.chain", { chain: config.chain.id, name: chainName(config.chain) })}</p>
+        </footer>
+      </Proof>
+    </Frame>
+  );
+}
+
+/** A quiet link that saves a file: the look of the quiet button, on an anchor. */
+function QuietAnchor({ href, download, testId, children }: { href: string; download: string; testId: string; children: ReactNode }) {
+  return (
+    <a href={href} download={download} data-testid={testId} className="ah-quiet inline-flex min-h-[44px] items-center self-start no-underline">
+      {children}
+    </a>
   );
 }

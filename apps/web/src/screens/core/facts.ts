@@ -30,7 +30,28 @@ export function reproduceLine(commit?: string): string {
 }
 
 /** What `/build.json` held when it was fetched: the stand writes it beside a built site. */
-export type ServedBuild = { kind: "served"; hash: string; command?: string; commit?: string | null; dirty?: boolean; files?: number } | { kind: "none" };
+export type ServedBuild =
+  | { kind: "served"; hash: string; command?: string; commit?: string | null; dirty?: boolean; files?: number; copy?: ServedCopy }
+  | { kind: "none" };
+
+/** The copy people keep, as the site's `/build.json` names it (apps/web/pack.ts): the archive and the hash of the folder it unpacks to. */
+export interface ServedCopy {
+  file: string;
+  bytes: number;
+  hash: string;
+  files: number;
+}
+
+/** Reads the `copy` entry of a `/build.json`; anything but a plain file name beside the build with a 64-hex hash is no copy. */
+function readCopy(value: unknown): ServedCopy | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const copy = value as Record<string, unknown>;
+  if (typeof copy.file !== "string" || !/^[a-z0-9][a-z0-9.-]*\.zip$/.test(copy.file)) return undefined;
+  if (typeof copy.hash !== "string" || !/^[0-9a-f]{64}$/.test(copy.hash)) return undefined;
+  if (typeof copy.bytes !== "number" || !Number.isSafeInteger(copy.bytes) || copy.bytes <= 0) return undefined;
+  if (typeof copy.files !== "number" || !Number.isSafeInteger(copy.files) || copy.files <= 0) return undefined;
+  return { file: copy.file, bytes: copy.bytes, hash: copy.hash, files: copy.files };
+}
 
 /**
  * Reads a `/build.json` answer. A dev server answers every path with its page, so anything that is
@@ -54,6 +75,7 @@ export function readServedBuild(contentType: string | null, body: string): Serve
     ...(typeof record.commit === "string" || record.commit === null ? { commit: record.commit as string | null } : {}),
     ...(typeof record.dirty === "boolean" ? { dirty: record.dirty } : {}),
     ...(Array.isArray(record.files) ? { files: record.files.length } : {}),
+    ...(readCopy(record.copy) ? { copy: readCopy(record.copy)! } : {}),
   };
 }
 

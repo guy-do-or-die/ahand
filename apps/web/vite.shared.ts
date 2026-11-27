@@ -3,7 +3,7 @@ import { isAbsolute, resolve } from "node:path";
 
 import { defaultClientConditions, type Plugin } from "vite";
 
-import { appHeaders, cspMetaTag, type CspSources } from "./csp.ts";
+import { appHeaders, cspMetaTag, cspSourcesOf, type CspSources } from "./csp.ts";
 import { localChainProblem } from "./src/config/local.ts";
 
 /**
@@ -83,10 +83,7 @@ export function ahandConfig(): Plugin {
 
 /** The RPC and relay addresses of the configuration, and Privy when it has `privy`: the only places the built app may connect to. */
 export function cspSources(): CspSources {
-  const parsed = JSON.parse(readFileSync(configFile, "utf8")) as { chain?: { rpcUrls?: unknown }; relays?: unknown; privy?: unknown };
-  const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
-  const privy = typeof parsed.privy === "object" && parsed.privy !== null;
-  return { rpcUrls: list(parsed.chain?.rpcUrls), relays: list(parsed.relays), ...(privy ? { privy: true } : {}) };
+  return cspSourcesOf(JSON.parse(readFileSync(configFile, "utf8")));
 }
 
 /** The headers `vite preview` sends: the same CSP, Referrer-Policy and nosniff as the view server. */

@@ -1,5 +1,5 @@
 /**
- * A test wallet for exit.html opened from disk: an EIP-1193 provider injected before the page's
+ * A test wallet for exit.html opened from disk, and for the app's kept copy (smoke/copy.spec.ts): an EIP-1193 provider injected before the page's
  * own script, announced through EIP-6963 and set as window.ethereum, that forwards every request
  * to anvil's JSON-RPC from the test process. anvil holds its test accounts unlocked, so
  * eth_sendTransaction is signed by anvil itself; the page never sees a key.
@@ -41,6 +41,9 @@ export async function injectWallet(page: Page, rpcUrl: string, account: Address)
         if (answer.error) throw Object.assign(new Error(answer.error.message), answer.error);
         return answer.result;
       },
+      // The app listens for a change of account or network; this wallet never has one to tell.
+      on() {},
+      removeListener() {},
     };
     const announce = () =>
       window.dispatchEvent(

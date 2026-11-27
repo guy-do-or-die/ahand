@@ -89,6 +89,11 @@ export interface BuildRecord {
   /** Whether the app's inputs (apps/web, packages) differed from that commit; null when it can't be told. */
   dirty: boolean | null;
   files: HashedFile[];
+  /**
+   * The copy people keep, packed from this build (apps/web/pack.ts): the archive beside the build
+   * and the hash of the folder it unpacks to. Absent in a copy's own build.json.
+   */
+  copy?: { file: string; bytes: number; sha256: string; hash: string; files: number };
 }
 
 /**

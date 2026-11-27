@@ -16,3 +16,13 @@ describe("without-us: the explorer's lines read whole in both languages", () => 
     expect(en["without-us.explorer.refund"]).not.toContain("expiry is reached");
   });
 });
+
+describe("without-us: the calm view is one action and one line", () => {
+  test("the line under the button is two short sentences, and names nothing of the network", () => {
+    for (const words of [en, ru]) {
+      expect(words["without-us.keep"].split(". ")).toHaveLength(2);
+      expect(words["without-us.keep"].length).toBeLessThan(110);
+      for (const key of ["without-us.get", "without-us.keep", "without-us.email", "without-us.own"] as const) expect(words[key], key).not.toMatch(/RPC|https?:|0x|zip|hash|хеш/i);
+    }
+  });
+});

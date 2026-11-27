@@ -1,14 +1,21 @@
 import raw from "virtual:ahand-config";
 
 import { parseConfig } from "./load";
+import { readOwnRpc, withOwnRpc } from "./own-rpc";
 import { isTestnet } from "./schema";
 
 export type * from "./schema";
 export { isTestnet } from "./schema";
 export { ConfigError, parseConfig } from "./load";
 
-/** This build's configuration, read from AHAND_CONFIG at build time and checked once at start. */
-export const config = parseConfig(raw);
+/** The configuration exactly as this build carries it, read from AHAND_CONFIG at build time and checked once at start. */
+export const BUILT = parseConfig(raw);
+
+/**
+ * The configuration the app runs on: the build's, and in a kept copy the network address its
+ * person typed stands first (own-rpc.ts). The contract, the network and the tokens are the build's alone.
+ */
+export const config = withOwnRpc(BUILT, readOwnRpc());
 
 /** This build's chain is a test network (local, or a public one such as Base Sepolia): its money is test money. */
 export const TESTNET = isTestnet(config.chain);
