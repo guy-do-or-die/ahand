@@ -13,18 +13,18 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | A share kept | keep a share | взять долю | `landing.shake.say` | `claimBps − nextClaimBps`, margin |
 | A position on a route | Pass {n} | Передача {n} | `check.ruler.shake` | `position` |
 | Route | route | путь | `check.offline.left` | `signedShakes`, `routeHash` |
-| Help | I can help | Могу помочь | `common.word.give` | `Give` |
+| Give | I can help | Могу помочь | `common.word.give` | `Give` |
 | Answer | answer | ответ | `give.done.title` | `SignedGive` |
 | Thank | Say thanks | Сказать спасибо | `thank.swipe` | `thank`, `Thanked` |
-| Send back | Send the reward back | Вернуть награду | `hand.refund.title` | `refund`, `Refunded` |
-| Time's up | Time's up | Срок вышел | `common.state.expired` | `expiry` |
+| Refund | Send the reward back | Вернуть награду | `hand.refund.title` | `refund`, `Refunded` |
+| Expired | Time's up | Срок вышел | `common.state.expired` | `expiry` |
 | Extend | Keep it open longer | Продлить | `care.extend.title` | `extend`, `Extended` |
 | Fund | Add to the reward | Добавить к награде | `care.fund.title` | `fund`, `Funded` |
 | Payout | every payout | все выплаты | `thank.done` | `Paid`, `Pending` |
 | Paid | left the contract | ушло из контракта | `thank.left` | `Paid` |
 | Waiting money | Waiting for you | Ждёт тебя | `common.word.waitingForYou` | `pending` |
-| Take out | Take it out | Забрать | `waiting.withdraw` | `withdraw` |
-| Deliver | Deliver | Доставить | `waiting.withdrawToPayee` | `withdraw` to the payee |
+| Withdraw | Take it out | Забрать | `waiting.withdraw` | `withdraw` |
+| Withdraw to the payee | Deliver | Доставить | `waiting.withdrawToPayee` | `withdraw` to the payee |
 | Asker | asker | автор | `check.now.thanked-other` | `raiser` |
 | Helper | helper | помощник | `thank.answer.them` | `giver`, `signer` |
 | Anyone else | Someone | Кто-то | `common.person.other` | an address |
