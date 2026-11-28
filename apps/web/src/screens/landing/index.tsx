@@ -32,6 +32,18 @@ const KIND: Record<Gesture, GestureKind> = { raise: "raise", pass: "shake", help
 const WHY = ["mouth", "six", "forward"] as const;
 
 /**
+ * Where a habit's line leads a reader who wants the habit itself: the article in the English
+ * Wikipedia, in every language. Not every language has an article on each (Russian has none on
+ * paying it forward), and one place for all keeps the three alike; the link's words say it is the
+ * English one. The build's audit lists where such links may lead (tests/bundle/audit.ts, READING_LINKS).
+ */
+const WHY_HREF: Record<(typeof WHY)[number], string> = {
+  mouth: "https://en.wikipedia.org/wiki/Word_of_mouth",
+  six: "https://en.wikipedia.org/wiki/Six_degrees_of_separation",
+  forward: "https://en.wikipedia.org/wiki/Pay_it_forward",
+};
+
+/**
  * One habit of the statement, under the name its article has: its line opens two sentences that
  * tie it to a hand and a link to that article. One stands open at a time (ui/open-one.ts).
  */
@@ -47,9 +59,8 @@ function Habit({ idea }: { idea: (typeof WHY)[number] }) {
       <div id={id} className="lp-why__fold">
         <div className="lp-why__more">
           <p className="lp-why__lead">{t(`landing.why.${idea}.more`)}</p>
-          {/* The way out to read about the habit itself, named by where it leads. The build's audit
-              lists the places such links may lead (tests/bundle/audit.ts, READING_LINKS). */}
-          <a href={t(`landing.why.${idea}.href`)} target="_blank" rel="noopener noreferrer" className="lp-why__out">
+          {/* The way out to read about the habit itself, named by where it leads. */}
+          <a href={WHY_HREF[idea]} target="_blank" rel="noopener noreferrer" className="lp-why__out">
             {t(`landing.why.${idea}.out`)}
           </a>
         </div>

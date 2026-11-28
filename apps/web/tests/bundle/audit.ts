@@ -83,8 +83,7 @@ export const CHAIN_TEXT: Readonly<Record<string, string>> = Object.freeze(
  * refuse it if it did. Each entry says which words carry the link; a new one is added here by hand.
  */
 export const READING_LINKS: Readonly<Record<string, string>> = {
-  "https://en.wikipedia.org": "the landing's three habits (landing.why.*.href): the article on each",
-  "https://ru.wikipedia.org": "the landing's three habits in Russian (landing.why.*.href): the article on each",
+  "https://en.wikipedia.org": "the landing's three habits (screens/landing, WHY_HREF): the article on each",
 };
 
 /** exit.html's own text: the one-line local web server command it prints for a page opened from disk. */

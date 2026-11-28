@@ -38,7 +38,7 @@ describe("bundle audit", () => {
   test("a page the app's words link a reader to is no finding, and only the listed ones are", () => {
     const folder = folderWith({
       "index.html": '<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'"></head>',
-      "assets/lang-en.js": `"https://en.wikipedia.org/wiki/Word_of_mouth";"https://ru.wikipedia.org/wiki/x";"https://de.wikipedia.org/wiki/x"`,
+      "assets/landing.js": `"https://en.wikipedia.org/wiki/Word_of_mouth";"https://de.wikipedia.org/wiki/x"`,
     });
     try {
       expect(audit(folder, publicConfig).findings.map((finding) => finding.what)).toEqual(["an address that is not the configured RPC, relay or site: https://de.wikipedia.org"]);
