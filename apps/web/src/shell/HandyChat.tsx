@@ -6,6 +6,7 @@ import { t } from "../i18n";
 import { TID } from "../testids";
 import { Chat, ChatBox, type ChatLine } from "../ui/Chat";
 import { readAnswer } from "./handy-answer";
+import { screenOf, startersFor } from "./handy-starters";
 import { useLens } from "./lens";
 import { LensGlyph } from "./LensToggle";
 
@@ -34,7 +35,6 @@ interface Line {
   rated?: "helped" | "not" | "asking";
 }
 
-const STARTERS = ["common.handy.s1", "common.handy.s2", "common.handy.s3", "common.handy.s4"] as const;
 
 /** A link's fragment is the key to a Hand: it never leaves this device. */
 export function stripKeys(text: string): string {
@@ -62,6 +62,8 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
+  const screen = screenOf(page);
+  const starters = startersFor(screen, lens);
 
   useEffect(() => onBusy?.(busy), [busy, onBusy]);
 
@@ -206,14 +208,18 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
       <div ref={scroller} className="ah-handy-chat__scroll">
         {lines.length === 0 ? (
           <div className="ah-handy-chat__empty">
+            {/* What one might ask here, in one's own voice: faint replies on the asker's side, sent by a press. */}
             <div className="ah-handy-chat__starters">
-              {STARTERS.map((key) => (
-                <button key={key} type="button" className="ah-chip ah-chip--quiet ah-handy-chat__starter" onClick={() => void ask(t(key))}>
+              {starters.map((key) => (
+                <button key={key} type="button" className="ah-handy-ghost" onClick={() => void ask(t(key))} data-testid={TID.shell.handyStarter}>
                   {t(key)}
                 </button>
               ))}
             </div>
-            <p className="ah-label m-0">{t("common.handy.note")}</p>
+            <div className="ah-handy-chat__about">
+              {screen !== "other" && screen !== "landing" ? <p className="ah-label m-0">{t("common.handy.sees", { screen: t(`common.handy.screen.${screen}`) })}</p> : null}
+              <p className="ah-label m-0">{t("common.handy.note")}</p>
+            </div>
           </div>
         ) : (
           <Chat lines={chat} label={t("common.handy.conversation")} their={t("common.handy.title")} peer="handy" />

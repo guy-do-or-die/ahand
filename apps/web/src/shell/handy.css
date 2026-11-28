@@ -219,19 +219,27 @@ dialog.ah-sheet.ah-sheet--corner { bottom: calc(16px + var(--ah-corner-lift, 0px
 .ah-handy-chat__scroll::-webkit-scrollbar-track { background: transparent; }
 .ah-handy-chat__scroll::-webkit-scrollbar-thumb { background: var(--ink-a20); border-radius: var(--r-pill); }
 .ah-handy-chat__scroll::-webkit-scrollbar-button { display: none; height: 0; }
-.ah-handy-chat__empty { display: flex; flex-direction: column; gap: 12px; }
-.ah-handy-chat__starters { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.ah-handy-chat__starter {
-  height: auto;
-  min-height: 40px;
-  padding: 8px 12px;
+.ah-handy-chat__empty { display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; min-height: 100%; padding-bottom: 4px; }
+/* The offers stand where the person's own messages will: on the right, the shape of a sent reply,
+   but faint, as words not yet said. A press says them. */
+.ah-handy-chat__starters { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.ah-handy-ghost {
+  max-width: 88%;
+  border: 0;
+  border-radius: 18px 18px 6px 18px;
+  padding: 8px 13px 9px;
+  background: var(--ink-a08);
+  font-family: var(--font-display);
+  font-size: var(--fs-body-lg);
+  line-height: 1.4;
   text-align: left;
-  line-height: 1.3;
-  color: var(--ink);
-  background: var(--sunken);
-  font-weight: var(--fw-semibold, 600);
+  color: var(--ink-quiet);
+  cursor: pointer;
+  transition: background-color var(--dur-hover), color var(--dur-hover);
 }
-.ah-handy-chat__starter:hover { background: var(--sunken-hi); }
+.ah-handy-ghost:hover { background: var(--ink-a15); color: var(--ink); }
+.ah-handy-ghost:focus-visible { outline: var(--bw-focus) solid var(--ink); outline-offset: 2px; color: var(--ink); }
+.ah-handy-chat__about { display: flex; flex-direction: column; gap: 2px; }
 
 /* Under the lens: the exact facts under the calm words, in the lens's exact type, after its mark. */
 .ah-handy-exact { display: flex; gap: 8px; align-items: flex-start; padding: 4px 6px 2px; color: var(--ink-quiet); }

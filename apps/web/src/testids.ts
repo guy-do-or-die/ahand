@@ -30,6 +30,7 @@ export const TID = {
     handyChat: "shell-handy-chat", // the conversation, in the corner and on /handy; data-busy while an answer comes
     handyExact: "shell-handy-exact", // an answer's exact facts, under the lens
     handyHelped: "shell-handy-helped",
+    handyStarter: "shell-handy-starter", // an offered question, faint on the asker's side
     notFound: "shell-not-found",
     notFoundHome: "shell-not-found-home",
     crash: "shell-crash",
