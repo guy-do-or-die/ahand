@@ -15,6 +15,12 @@ contract SignalsSymbolic is Test {
         signals = new AHandSignals(new AHandCore());
     }
 
+    /// Whoever asks, Signals says that no Signal can be moved.
+    function check_defaultLocked_whoeverAsks(address caller) public {
+        vm.prank(caller);
+        assertTrue(signals.defaultLocked());
+    }
+
     /// Signals says it has ERC-165's interface and ERC-1155's, and no other, whatever number
     /// is asked.
     function check_supportsInterface_theTwoAndNoOther(bytes4 interfaceId) public view {

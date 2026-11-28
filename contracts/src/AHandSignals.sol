@@ -22,9 +22,10 @@ import {AHandCore, Give, HAND_TYPEHASH, GIVE_TYPEHASH} from "./AHandCore.sol";
 ///         hashed after each are still written out, in `mintThank` and in `_hashHand`, in the
 ///         order Core hashes them.
 ///         Signals has the ERC-1155 interface, so that wallets and explorers can read it. A
-///         Signal cannot be moved: both transfers and the approval are always refused. A mint
-///         calls no receiver hook, though ERC-1155 requires a mint to another contract to call
-///         that contract's hook and to revert if the contract refuses: no account can refuse a
+///         Signal cannot be moved: both transfers and the approval are always refused, and
+///         Signals says so once, at its deployment, by `DefaultLocked`. A mint calls no
+///         receiver hook, though ERC-1155 requires a mint to another contract to call that
+///         contract's hook and to revert if the contract refuses: no account can refuse a
 ///         Signal that states a fact about it.
 contract AHandSignals is IERC1155 {
     /// @notice The id of 🙌: the account signed the Give the raiser thanked.
@@ -42,6 +43,13 @@ contract AHandSignals is IERC1155 {
 
     /// @notice Whether the `SIGNAL_THANK` and the `SIGNAL_GIVE` of each thanked Hand were minted.
     mapping(uint256 handId => bool) public thankMinted;
+
+    /// @notice Said once, at deployment: no Signal can be moved. The event and `defaultLocked`
+    ///         are the ones ERC-6982, written for ERC-721, has for a whole collection: a
+    ///         marketplace that reads them knows that nothing in the collection is for trading.
+    ///         Signals has no more of ERC-6982: neither the function `locked` nor the event
+    ///         `Locked`, which are for a single id, and not its interface number.
+    event DefaultLocked(bool locked);
 
     // mintThank
     /// @notice This Hand's `SIGNAL_THANK` and `SIGNAL_GIVE` were minted already.
@@ -61,6 +69,8 @@ contract AHandSignals is IERC1155 {
 
     constructor(AHandCore core_) {
         core = core_;
+
+        emit DefaultLocked(true);
     }
 
     /// @notice Mints the two Signals of a Hand's thank, once: one `SIGNAL_THANK` for the Hand's
@@ -127,6 +137,11 @@ contract AHandSignals is IERC1155 {
         bytes calldata
     ) external pure {
         revert Soulbound();
+    }
+
+    /// @notice Always true: no Signal can be moved; see `DefaultLocked`.
+    function defaultLocked() external pure returns (bool) {
+        return true;
     }
 
     /// @notice Whether Signals has the interface with this number, as ERC-165 asks: it has

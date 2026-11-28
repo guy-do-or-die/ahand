@@ -342,6 +342,7 @@ contract SignalsTest is Test {
         assertFalse(signals.supportsInterface(0x0e89341c));
         assertFalse(signals.supportsInterface(0x4e2312e0));
         assertFalse(signals.supportsInterface(0x80ac58cd)); // ERC-721
+        assertFalse(signals.supportsInterface(0x6b61a747)); // ERC-6982: only its part for a whole collection is here
     }
 
     /// Signals is read through the ERC-1155 interface itself: every function the interface
@@ -354,5 +355,25 @@ contract SignalsTest is Test {
 
         assertEq(token.balanceOf(alice, signals.SIGNAL_THANK()), 1);
         assertFalse(token.isApprovedForAll(alice, bob));
+    }
+
+    /// At its deployment, whatever Core it is given, Signals says, as a marketplace reads it,
+    /// that none of its Signals can be moved: `DefaultLocked(true)`, the one thing the
+    /// deployment logs. `defaultLocked` answers the same at any time.
+    function testFuzz_defaultLocked_saidOnceAtDeploymentAndAnsweredAlways(AHandCore anyCore) public {
+        vm.recordLogs();
+        AHandSignals deployed = new AHandSignals(anyCore);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertEq(logs.length, 1);
+        assertEq(logs[0].emitter, address(deployed));
+        assertEq(logs[0].topics.length, 1);
+        assertEq(logs[0].topics[0], keccak256("DefaultLocked(bool)"));
+        assertEq(logs[0].data, abi.encode(true));
+        assertTrue(deployed.defaultLocked());
+
+        uint256 id = _raise();
+        signals.mintThank(id, _thankAlongTwoShakes(id));
+        assertTrue(signals.defaultLocked());
     }
 }
