@@ -188,7 +188,7 @@ function Viewer() {
     return (
       <>
         {hands ? (
-          <a href="/my/passed" className="ah-head-link" data-testid={TID.shell.myHands}>
+          <a href="/my/shaken" className="ah-head-link" data-testid={TID.shell.myHands}>
             {t("common.word.myHands")}
           </a>
         ) : null}

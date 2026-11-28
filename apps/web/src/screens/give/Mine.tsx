@@ -16,7 +16,7 @@ import { AnswerThread } from "./Thread";
  *
  * In the list an answer is one row that opens it, as a Hand is: what was answered, then where it
  * stands (when it was sent, whether it has got through, how many messages came back). Its
- * conversation stands on a page of its own (`/my/answers/<key>`), so several answers are a list,
+ * conversation stands on a page of its own (`/my/given/<key>`), so several answers are a list,
  * not conversations stacked one under another, and a conversation has an address to come back to.
  */
 export function MyAnswers() {
@@ -51,7 +51,7 @@ function AnswerRow({ entry }: { entry: OutboxEntry }) {
   const replies = useReplies(entry.chatKey, entry.to, envelope.hand);
   return (
     <li data-testid={TID.my.answerMine} data-value={envelope.giveLink} data-delivery={delivery} data-acks={`${entry.acks}/${entry.of}`}>
-      <a href={`/my/answers/${entry.key}`} className="ah-hand-row">
+      <a href={`/my/given/${entry.key}`} className="ah-hand-row">
         <span className="ah-hand-row__title ah-hand-row__title--words">{envelope.text || t("my.mine.noWords")}</span>
         <span className="ah-hand-row__state">
           {replies.length > 0 ? (
@@ -90,7 +90,7 @@ export function AnswerPage({ entryKey }: { entryKey: string }) {
         <Line>{loaded ? t("my.mine.notHere") : t("common.loading")}</Line>
         {loaded ? (
           <Rows label={t("my.mine.one")}>
-            <Row href="/my/answers" label={t("my.mine.title")} />
+            <Row href="/my/given" label={t("my.mine.title")} />
           </Rows>
         ) : null}
       </div>

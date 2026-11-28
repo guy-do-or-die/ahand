@@ -211,11 +211,11 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
   await expect(page.getByTestId("give-words")).toHaveCount(0);
 
   // After a reload the tab's link is gone: the entry leads to the answer's own page, and the
-  // answer is a row of the answers' own list, /my/answers.
+  // answer is a row of the answers' own list, /my/given.
   await page.reload();
-  await expect(page).toHaveURL(/\/my\/answers\/[0-9a-f-]{36}$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/my\/given\/[0-9a-f-]{36}$/, { timeout: 20_000 });
   await expect(page.getByTestId("my-answer-page")).toHaveAttribute("data-value", address);
-  await page.goto("/my/answers");
+  await page.goto("/my/given");
   const mine = page.locator(`[data-testid="my-answer-mine"][data-value="${address}"]`);
   await expect(page.getByTestId("my-answers-mine")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your answers");
@@ -226,7 +226,7 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
   // In the list an answer is one row, saying how many messages came back; the row opens its page.
   await expect(mine.getByTestId("my-answer-replies")).toHaveAttribute("data-value", "1", { timeout: 20_000 });
   await mine.getByRole("link").click();
-  await expect(page).toHaveURL(/\/my\/answers\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/my\/given\/[0-9a-f-]{36}$/);
   const own = page.getByTestId("my-answer-page");
   await expect(own).toHaveAttribute("data-value", address);
   // This test reads with the lens on, where the answer's link stands as its proof.
@@ -332,7 +332,7 @@ test("a Hand with no reward: said by the answer and by where the money would lan
   await expect(page.getByTestId("give-qr")).toHaveCount(0);
   await expect(page.getByText(address)).toHaveCount(0);
   // The card of this answer among "Your answers" offers none either.
-  await page.goto("/my/answers");
+  await page.goto("/my/given");
   const mine = page.locator(`[data-testid="my-answer-mine"][data-value="${address}"]`);
   await expect(mine).toHaveAttribute("data-delivery", "delivered", { timeout: 20_000 });
   await mine.getByRole("link").click();

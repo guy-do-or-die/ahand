@@ -20,7 +20,7 @@ import { hasBook, unlock, unlockedFor } from "./session";
 import { Line, Section, Title, UnlockBar, keysPlace, useOpensItself } from "./parts";
 import { useTypedSigner } from "../../wallet";
 
-/** /my: the Hands raised on this device. The one source of the list is the device's store. The Hands it passed on are /my/passed (Passed.tsx). */
+/** /my: the Hands raised on this device. The one source of the list is the device's store. The Hands it passed on are /my/shaken (Passed.tsx). */
 export default function MyList() {
   const wallet = useWallet();
   const account = wallet.status === "connected" ? wallet.address : undefined;

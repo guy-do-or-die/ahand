@@ -198,7 +198,7 @@ test("five messages stand in the order they were written on both sides, and afte
 
   // The helper reloads: the answer's own page, with the whole conversation.
   await helper.reload();
-  await expect(helper).toHaveURL(/\/my\/answers\//, { timeout: 20_000 });
+  await expect(helper).toHaveURL(/\/my\/given\//, { timeout: 20_000 });
   await expect(helper.getByTestId("my-answer-thread").locator("li")).toHaveCount(5, { timeout: 20_000 });
   expect(await linesOf(helper, "my-answer-thread")).toEqual(forHelper(askerSees));
 
@@ -256,12 +256,12 @@ test("a relay that kept nothing: after both sides reload, each still has the oth
 
   const askerSees = [`helper: ${ANSWER}`, "you: Is it open before nine?", "helper: From eight on weekdays."];
   await helper.reload();
-  await expect(helper).toHaveURL(/\/my\/answers\//, { timeout: 20_000 });
+  await expect(helper).toHaveURL(/\/my\/given\//, { timeout: 20_000 });
   await expect(helper.getByTestId("my-answer-thread").locator("li")).toHaveCount(3, { timeout: 20_000 });
   expect(await linesOf(helper, "my-answer-thread")).toEqual(forHelper(askerSees));
   // The list's row counts the asker's messages from the device too. The answers this device sent
-  // are a list of their own (/my/answers), apart from the Hands raised on it.
-  await helper.goto("/my/answers");
+  // are a list of their own (/my/given), apart from the Hands raised on it.
+  await helper.goto("/my/given");
   await expect(helper.getByTestId("my-answer-replies")).toHaveAttribute("data-value", "1", { timeout: 20_000 });
 
   await asker.reload();

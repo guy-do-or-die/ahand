@@ -500,7 +500,7 @@ test("Add a hand by its number refuses another account's hand and keeps one of i
   const places = page.getByTestId("my-places");
   await expect(places.locator('a[aria-current="page"]')).toHaveText("Raised");
   await places.getByRole("link", { name: "Shaken" }).click();
-  await expect(page).toHaveURL(/\/my\/passed$/);
+  await expect(page).toHaveURL(/\/my\/shaken$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hands you passed on from this device");
   await expect(page.getByTestId("my-list")).toHaveCount(0);
   await expect(page.locator(`[data-testid="my-passed-item"][data-value="${keyOf(mine)}"]`)).toHaveAttribute("data-state", "open");

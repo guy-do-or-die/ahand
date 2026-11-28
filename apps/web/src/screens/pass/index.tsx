@@ -167,7 +167,7 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
       // The new link is what this tab now holds: Copy and Share read it from memory's copy here.
       const mark = pass.address.indexOf("#");
       remember({ before: pass.address.slice(0, mark), fragment: pass.address.slice(mark + 1), via: "handover" });
-      // The device keeps that it passed this Hand on (My hands, /my/passed): one record for its
+      // The device keeps that it passed this Hand on (My hands, /my/shaken): one record for its
       // place on the route, so a second link made here for the same Hand takes the first one's place.
       const position = opened.signedShakes.length;
       const hand = handKey(opened.head.chainId, opened.head.core, opened.hand.handId);

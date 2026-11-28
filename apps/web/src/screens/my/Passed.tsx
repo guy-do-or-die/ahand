@@ -8,7 +8,7 @@ import { usePassed } from "./hooks";
 import { StateLine } from "./List";
 import { Line, Title } from "./parts";
 
-/** /my/passed: the Hands this device passed on, each with its place on the route and where the Hand stands now. */
+/** /my/shaken: the Hands this device passed on, each with its place on the route and where the Hand stands now. */
 export default function MyPassed() {
   const passed = usePassed();
   return (

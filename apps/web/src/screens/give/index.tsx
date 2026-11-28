@@ -194,8 +194,8 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const [own, setPhase] = useState<Phase>({ kind: "idle" });
   // An answer that was sent stands on its history entry: Back to this screen finds the answer and
   // its conversation, not the form again. Once the tab's memory is gone the entry leads to the
-  // answer's own page (/my/answers/<key>).
-  const [sent, keepSent] = useKept<Extract<Phase, { kind: "done" }>>("/give", (done) => (done.entryKey ? `/my/answers/${done.entryKey}` : undefined));
+  // answer's own page (/my/given/<key>).
+  const [sent, keepSent] = useKept<Extract<Phase, { kind: "done" }>>("/give", (done) => (done.entryKey ? `/my/given/${done.entryKey}` : undefined));
   const phase: Phase = sent ?? own;
 
   // "Log in to get paid" through Google, Apple or X reloads the page: what is typed goes with the
@@ -450,7 +450,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
           {answeredBefore ? (
             <div className="ah-note flex flex-col gap-2" role="status" data-value="answered-before">
               <p className="m-0">{t("give.again")}</p>
-              <a href="/my/answers" className="ah-quiet ah-quiet--compact self-start">
+              <a href="/my/given" className="ah-quiet ah-quiet--compact self-start">
                 {t("give.again.go")}
               </a>
             </div>

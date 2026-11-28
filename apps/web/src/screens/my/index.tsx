@@ -13,16 +13,16 @@ const GESTURE: Record<MyPlace, GestureKind> = { raised: "raise", passed: "shake"
 
 /**
  * My hands, one list on a screen, by what this device did: `/my`, the Hands raised on it, with
- * the thanks it sent that are still on their way; `/my/passed`, the Hands it passed on;
- * `/my/answers`, the answers it sent. A row of links at the top leads from one list to another and
+ * the thanks it sent that are still on their way; `/my/shaken`, the Hands it passed on;
+ * `/my/given`, the answers it sent (the tabs' own words, Raised, Shaken, Given). A row of links at the top leads from one list to another and
  * names only the lists that hold something. `/my/<chain>/<hand>` is one raised Hand with its link
- * again and its answers; `/my/answers/<key>` is one answer this device sent, with its
+ * again and its answers; `/my/given/<key>` is one answer this device sent, with its
  * conversation. The device's store is every list's one source; no log is read to find a raiser's Hands.
  */
 export default function MyScreen({ params }: ScreenProps) {
   const chain = params.chain;
   const hand = params.hand;
-  const place: MyPlace = params.list === "passed" ? "passed" : params.list === "answers" ? "answers" : "raised";
+  const place: MyPlace = params.list === "shaken" ? "passed" : params.list === "given" ? "answers" : "raised";
   const one = params.answer || (chain && hand);
   return (
     <section className={clsx("relative isolate mx-auto w-full max-w-[720px] px-6 py-10 md:px-10", !one && "ah-worded")} data-screen="my" data-list={one ? undefined : place}>

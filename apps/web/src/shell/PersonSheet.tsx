@@ -198,9 +198,9 @@ function Hands({ address }: { address: Address | undefined }) {
   return (
     <Section title={t("common.person.hands")}>
       <RowLink to="/my" label={t("common.person.hands.raised")} value={raised.status === "ok" ? String(handsFor(raised.value, address).mine.length) : undefined} testId={TID.shell.personHands} />
-      {passed.status === "ok" && passed.value.length > 0 ? <RowLink to="/my/passed" label={t("common.person.hands.passed")} value={count(passed)} /> : null}
+      {passed.status === "ok" && passed.value.length > 0 ? <RowLink to="/my/shaken" label={t("common.person.hands.passed")} value={count(passed)} /> : null}
       {/* Like the row above: the answers this device sent stand here only when there are some. */}
-      {answers.length > 0 ? <RowLink to="/my/answers" label={t("common.person.hands.answers")} value={String(answers.length)} /> : null}
+      {answers.length > 0 ? <RowLink to="/my/given" label={t("common.person.hands.answers")} value={String(answers.length)} /> : null}
       <RowLink to="/raise" label={t("common.word.raise")} testId={TID.shell.personRaise} />
     </Section>
   );

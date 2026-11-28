@@ -117,7 +117,7 @@ test("a device that keeps a hand without an account gets one quiet link to its h
   const mine = page.getByTestId("shell-my-hands");
   await expect(mine).toHaveText("My hands");
   // It leads to what this device has: the Hands it passed on.
-  await expect(mine).toHaveAttribute("href", "/my/passed");
+  await expect(mine).toHaveAttribute("href", "/my/shaken");
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-ru").click();
   await expect(mine).toHaveText("Мои руки");
@@ -148,7 +148,7 @@ test("a device that keeps a hand without an account gets one quiet link to its h
   await devicePut(page, [{ store: "passed", value: { id: "smoke-nav-passed", hand: "smoke-nav-hand", chainId: 31337, core: "0x0000000000000000000000000000000000000001", handId: "1", position: 0 } }]);
   await page.reload();
   await mine.click();
-  await expect(page).toHaveURL(/\/my\/passed$/);
+  await expect(page).toHaveURL(/\/my\/shaken$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hands you passed on from this device");
 });
 
