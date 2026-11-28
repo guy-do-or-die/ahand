@@ -37,8 +37,8 @@
   color: var(--ink-quiet);
 }
 /* The example stands on the card's tone, as the example on the raise screen does (design/talk.css,
-   `.ah-example`): a tone and space, no frame. The card in it is the receiver's own (ui/DealCard.tsx
-   `DealPicture`), and nothing here restyles a beat of it. */
+   `.ah-example`): a tone and space, no frame. The card in it is the receiver's own (ui/HandCard.tsx
+   `HandPicture`), and nothing here restyles a beat of it. */
 .lp-sample {
   display: flex;
   flex-direction: column;

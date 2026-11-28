@@ -519,7 +519,7 @@ test("/check says a thanked, refunded or ended Hand's state before Core's senten
 
 test("/check reached with a link in this tab's memory checks it without a paste, and never prints it", async ({ page }) => {
   await page.goto(fixtures.twoPasses.address);
-  await expect(page.getByTestId("hand-deal-card")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("hand-card")).toBeVisible({ timeout: 20_000 });
   await inApp(page, "/check");
   await expect(page.getByTestId("check-ruler")).toBeVisible();
   await expect(page.getByTestId("check-core-answer")).toHaveAttribute("data-value", "accepted", { timeout: 30_000 });
@@ -543,7 +543,7 @@ test("the passport names a route position as a pass and says the words are the a
 
 test("the printed receipt says what was asked, how and when the hand closed and who asked; on paper the amounts stand in one column", async ({ page }) => {
   await page.goto(fixtures.thanked.address);
-  await expect(page.getByTestId("hand-deal-card")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("hand-card")).toBeVisible({ timeout: 20_000 });
   await inApp(page, `/${stand.chainId}/${fixtures.thanked.handId}/proof`);
   await expect(page.getByTestId("proof-tally")).toHaveAttribute("data-done", "true", { timeout: 30_000 });
   await page.getByTestId("proof-print").click();

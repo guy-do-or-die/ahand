@@ -41,7 +41,7 @@ export function TxRail({ reached, local = false, offline = false, className }: T
   const at = ORDER.indexOf(reached);
   const offlineLine = offline ? (
     <p className="ah-note m-0" role="status" data-testid={TID.kit.txOffline}>
-      {words.deal.noClock}
+      {words.hand.noClock}
     </p>
   ) : null;
   if (!lens) {

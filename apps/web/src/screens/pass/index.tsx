@@ -8,7 +8,7 @@ import { useHoldsLink } from "../../link-carry";
 import { navigate } from "../../router";
 import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { Addr, addrsIn, Busy, ChipRow, DealCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, railHandsOf, shortAddress, useWords, type Picked } from "../../ui";
+import { Addr, addrsIn, Busy, ChipRow, HandCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, railHandsOf, shortAddress, useWords, type Picked } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
 import { useKept } from "../../tab-kept";
@@ -181,7 +181,7 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   }
 
   const card = (
-    <DealCard
+    <HandCard
       state={state === "open" || state === "expired" || closed ? state : undefined}
       description={cardDescription(opened)}
       reward={view.reward}

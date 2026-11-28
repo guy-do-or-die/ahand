@@ -29,7 +29,7 @@ const { Ambient } = await import("./ambient");
 const { Proof, ProofPage } = await import("./Proof");
 const { Mark } = await import("./Mark");
 const { Disclose } = await import("./Disclose");
-const { DealCard } = await import("./DealCard");
+const { HandCard } = await import("./HandCard");
 const { Identity } = await import("./Identity");
 const { addrsIn } = await import("./Addr");
 const { Exact } = await import("./ShakeBack");
@@ -56,7 +56,7 @@ function text(markup: string): string {
 }
 
 const card = (
-  <DealCard
+  <HandCard
     state="open"
     description={{ status: "attached", title: fx.HAND_WORDS.en.title, content: fx.HAND_WORDS.en.content }}
     reward={fx.dollars(40)}
@@ -133,7 +133,7 @@ describe("marks and disclosures are proof", () => {
   });
 });
 
-describe("the Deal card", () => {
+describe("the Hand card", () => {
   test("calm: the reward, the date and the rows in words; no field, no block, no mark, no address", () => {
     const calm = text(draw(false, card));
     expect(calm).toContain("$40");
@@ -158,7 +158,7 @@ describe("the Deal card", () => {
   test("the line that nobody checked the words stands when the words give a reason for care, in both views alike", () => {
     expect(text(draw(true, card))).not.toContain("not checked");
     const wary = (title: string) => (
-      <DealCard state="open" description={{ status: "attached", title }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} claimBps={10_000} raiser={fx.ASKER} handId={12n} timeZone="UTC" />
+      <HandCard state="open" description={{ status: "attached", title }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} claimBps={10_000} raiser={fx.ASKER} handId={12n} timeZone="UTC" />
     );
     for (const lens of [false, true]) {
       // An amount in the words that is not the reward Core holds.
@@ -181,7 +181,7 @@ describe("the Deal card", () => {
       expect(text(calm)).toContain(words);
       expect(lensed).toContain(words);
     }
-    expect(drawn).toContain("ah-deal--spine");
+    expect(drawn).toContain("ah-hand--spine");
     // Added: the asker's address, the figures as buttons, the network's time.
     expect(lensed).toContain(shortAddress(fx.ASKER));
     expect(drawn.match(/class="ah-figure[^"]*" aria-expanded="false"/g)?.length).toBe(2);
@@ -194,7 +194,7 @@ describe("the Deal card", () => {
   });
 
   test("the asker's own card leaves out its 'Asked from your address' row in the calm view", () => {
-    const own = text(draw(false, <DealCard state="thanked" description={{ status: "none" }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} closedAt={fx.THANKED_AT} viewer="asker" raiser={fx.ASKER} handId={12n} timeZone="UTC" />));
+    const own = text(draw(false, <HandCard state="thanked" description={{ status: "none" }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} closedAt={fx.THANKED_AT} viewer="asker" raiser={fx.ASKER} handId={12n} timeZone="UTC" />));
     expect(own).not.toContain("Asked from your address");
     expect(own).not.toContain("someone");
     expect(own).not.toContain("closedAt");

@@ -6,7 +6,7 @@ import { ErrorBand, QuietButton } from "../../ui";
 import { retryWhileVisible } from "./held";
 
 /**
- * The network can't be reached: the place of the Deal card stays as its outline, and a band says
+ * The network can't be reached: the place of the Hand card stays as its outline, and a band says
  * what happened. Nothing here is a verdict on the link. With a link held in this tab, the band
  * adds that nothing was sent, and the one line under it says what to keep: the address bar no
  * longer carries the link, so a reload would not open it. The label is NETWORK in the reader's

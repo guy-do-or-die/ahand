@@ -1,7 +1,7 @@
 /**
  * Every word the link's preview says, in English and Russian: the card's lines and the title and
  * description a messenger sets beside it. The sentences are the receiver's card's own
- * (apps/web/src/ui/words.ts, `deal` and `spine`), so a person meets the same words in the chat
+ * (apps/web/src/ui/words.ts, `hand` and `spine`), so a person meets the same words in the chat
  * and on the page; `apps/web/tests/card-words.test.ts` fails when the two drift apart.
  *
  * Dates are written in UTC: a preview robot has no time zone of its reader, and a day written in
@@ -90,9 +90,9 @@ export interface Line {
 }
 
 export interface CardWords {
-  /** Over the asker's words: whose they are (the receiver's card's `deal.intro`). */
+  /** Over the asker's words: whose they are (the receiver's card's `hand.intro`). */
   intro: string;
-  /** A Hand whose words the address does not carry (`deal.bare`). */
+  /** A Hand whose words the address does not carry (`hand.bare`). */
   bare: string;
   /** An address that says nothing about any Hand. */
   genericLine: string;

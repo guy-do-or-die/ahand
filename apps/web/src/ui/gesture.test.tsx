@@ -95,7 +95,7 @@ describe("gesture emoji", () => {
     }
   });
 
-  test("a gesture given a turn carries it; the Deal card's hand greets once", () => {
+  test("a gesture given a turn carries it; the Hand card's hand greets once", () => {
     expect(renderToStaticMarkup(<GestureEmoji kind="shake" turn={3.1} />)).toContain("--gesture-turn:3.1s");
     expect(renderToStaticMarkup(<GestureEmoji kind="shake" />)).not.toContain("--gesture-turn");
     // The card is the route's spine in both views: its hand is the spine's.

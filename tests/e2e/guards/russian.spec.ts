@@ -111,8 +111,8 @@ test("raise, open, pass on, help and thank in Russian: the design's sentences, a
   // 2. Open.
   const holder = await person(browser);
   await visit(holder, raised);
-  await expect(holder.getByTestId("hand-deal-card")).toContainText("Кто одолжит палатку на выходные?");
-  await expect(holder.getByTestId("hand-deal-card")).toContainText("Кто-то поднял руку:");
+  await expect(holder.getByTestId("hand-card")).toContainText("Кто одолжит палатку на выходные?");
+  await expect(holder.getByTestId("hand-card")).toContainText("Кто-то поднял руку:");
   await expect(holder.getByTestId("hand-pass")).toContainText("Передать дальше");
   await expect(holder.getByTestId("hand-help")).toContainText("Могу помочь");
   await expect(holder.getByTestId("hand-tab-only")).toContainText("Сохрани сообщение со ссылкой");

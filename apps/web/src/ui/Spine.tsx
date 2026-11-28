@@ -13,7 +13,7 @@ import { useWords } from "./words";
 const NEAREST = 40;
 
 /**
- * Those who passed a hand on, as one row of the receiver's screen (the Deal card drawn as the
+ * Those who passed a hand on, as one row of the receiver's screen (the Hand card drawn as the
  * route's spine: who asked, who passed it on, you). Folded, the row is one line whatever their
  * number: Core accepts a route of hundreds of passes, and a count with what they kept together
  * says what a person needs before acting. So the reward at the asker, less this, is the amount at
@@ -41,7 +41,7 @@ export function SpinePassers({
 }: {
   /** The signed route these passes are part of, pass i being its Shake i: under the lens each address turns to it. */
   route?: RailRoute | undefined;
-  /** In a picture of a card (DealCard.tsx `DealPicture`) the line says how many and does not open. */
+  /** In a picture of a card (HandCard.tsx `HandPicture`) the line says how many and does not open. */
   fixed?: boolean;
   hands: readonly RailHand[];
   /** What all of them kept together, written for the page; absent where nothing was kept. */

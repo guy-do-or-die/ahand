@@ -3,7 +3,7 @@ import { useState, type FocusEvent, type PointerEvent } from "react";
 import { t } from "../../i18n";
 import { useTurns } from "../../lib/turns";
 import { TID } from "../../testids";
-import { DealPicture } from "../../ui";
+import { HandPicture } from "../../ui";
 import { DECIMALS, EXAMPLES, detailsKey, titleKey } from "./examples";
 
 /** How long an example stands before the next one comes by itself: time to read it twice. */
@@ -11,7 +11,7 @@ export const STANDS_MS = 9_000;
 
 /**
  * The examples, one at a time, in the place of one card. Each is the receiver's real card drawn
- * as a picture (ui/DealCard.tsx `DealPicture`), so the landing draws no beat of its own and cannot
+ * as a picture (ui/HandCard.tsx `HandPicture`), so the landing draws no beat of its own and cannot
  * part from the receiver's screen. All of them lie in the same cell and only the one in turn is
  * seen, so the place is as tall as the tallest at any width and in either language, and going to
  * another moves nothing on the page.
@@ -81,7 +81,7 @@ export function Sample() {
       <div className="lp-sample__stack">
         {EXAMPLES.map((example) => (
           <div key={example.id} className="lp-sample__one" data-testid={TID.landing.example} data-value={example.id} data-current={example === shown} aria-hidden={example === shown ? undefined : true}>
-            <DealPicture title={t(titleKey(example))} content={example.details ? t(detailsKey(example)) : undefined} reward={example.reward} decimals={DECIMALS} shares={example.route} />
+            <HandPicture title={t(titleKey(example))} content={example.details ? t(detailsKey(example)) : undefined} reward={example.reward} decimals={DECIMALS} shares={example.route} />
           </div>
         ))}
       </div>

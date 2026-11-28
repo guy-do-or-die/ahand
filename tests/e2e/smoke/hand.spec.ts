@@ -65,7 +65,7 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   const unlisted = fixture("unlisted");
   await page.goto(unlisted.address);
 
-  const card = page.getByTestId("hand-deal-card");
+  const card = page.getByTestId("hand-card");
   await expect(card).toBeVisible();
   await expect(card).toContainText(unlisted.title);
   await expect(card).toHaveAttribute("data-state", "open");
@@ -94,7 +94,7 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   expect(next.startsWith(`${stand.site}/${run.chainId}/${unlisted.handId}?d=`)).toBe(true);
 
   const other = await openElsewhere(browser, next);
-  await expect(other.getByTestId("hand-deal-card")).toContainText(unlisted.title);
+  await expect(other.getByTestId("hand-card")).toContainText(unlisted.title);
   await expect(other.getByTestId("hand-rail")).toHaveAttribute("data-value", "2");
   await other.context().close();
 
@@ -107,7 +107,7 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
 test("a holder who is logged in passes on at 0% naming nobody, as one who is not: 'No one' is the choice until asked otherwise", async ({ page }) => {
   const dark = fixture("dark");
   await page.goto(dark.address);
-  await expect(page.getByTestId("hand-deal-card")).toContainText(dark.title);
+  await expect(page.getByTestId("hand-card")).toContainText(dark.title);
   await pickDevAccount(page, 3);
   await expect(page.getByTestId("shell-person-open")).toBeVisible({ timeout: 15_000 });
   await page.getByTestId("hand-pass").click();
@@ -124,7 +124,7 @@ test("a holder who is logged in passes on at 0% naming nobody, as one who is not
 test("a 10% share lands at a pasted address, read back from the new link; Core's own address is refused", async ({ page, browser }) => {
   const dark = fixture("dark");
   await page.goto(dark.address);
-  await expect(page.getByTestId("hand-deal-card")).toContainText(dark.title);
+  await expect(page.getByTestId("hand-card")).toContainText(dark.title);
   await page.getByTestId("hand-pass").click();
 
   // Ready shares as chips, as every choice is offered; any other share is "Other", which opens the slider.
@@ -253,7 +253,7 @@ test("a lost description still passes; a damaged link, another Core and a newer 
   const lost = fixture("lost");
   await page.goto(lost.address);
   await expect(page.getByTestId("hand-lost")).toBeVisible();
-  await expect(page.getByTestId("hand-deal-card")).toHaveAttribute("data-description", "lost");
+  await expect(page.getByTestId("hand-card")).toHaveAttribute("data-description", "lost");
   await expect(page.getByText("The description didn't arrive with this link. Ask whoever sent it.")).toBeVisible();
   await page.getByTestId("hand-pass").click();
   await page.getByTestId("pass-swipe").click();
@@ -272,7 +272,7 @@ test("a lost description still passes; a damaged link, another Core and a newer 
     const error = page.getByTestId("hand-error");
     await expect(error).toHaveAttribute("data-value", id);
     await expect(error).toContainText(sentence);
-    await expect(page.getByTestId("hand-deal-card")).toHaveCount(0);
+    await expect(page.getByTestId("hand-card")).toHaveCount(0);
     if (how === "other-core") await expect(error).not.toContainText("newer app");
     if (how === "version") await expect(error).not.toContainText("doesn't read");
   }
@@ -297,7 +297,7 @@ test("a lost description still passes; a damaged link, another Core and a newer 
     await expect(error, what).toHaveAttribute("data-value", id);
     await expect(error, what).toContainText(sentence);
     await expect(error, what).not.toContainText("Part of this address doesn't match its link");
-    await expect(page.getByTestId("hand-deal-card"), what).toHaveCount(0);
+    await expect(page.getByTestId("hand-card"), what).toHaveCount(0);
     await expect(page.getByTestId("hand-pass"), what).toHaveCount(0);
   }
   // The right Hand with a public part that is not its own keeps its own sentence.
@@ -316,9 +316,9 @@ test("past its end by the network's clock (the browser's two years behind) it re
   const before = await chain.client.readContract({ address: usd.address, abi: erc20Abi, functionName: "balanceOf", args: [run.raiser.address] });
 
   await page.goto(expired.address);
-  await expect(page.getByTestId("hand-deal-card")).toHaveAttribute("data-state", "expired");
+  await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "expired");
   // The sentence stands in the card; the column under it is where it is sent back.
-  await expect(page.getByTestId("hand-deal-card")).toContainText("Time's up.");
+  await expect(page.getByTestId("hand-card")).toContainText("Time's up.");
   await expect(page.getByTestId("hand-expired")).toContainText("Send the reward back");
   await expect(page.getByTestId("hand-expired")).not.toContainText("Time's up.");
   await expect(page.getByTestId("hand-pass")).toHaveCount(0);
@@ -328,7 +328,7 @@ test("past its end by the network's clock (the browser's two years behind) it re
   // The send lands; the next block's read of hands(id) turns the view to the closed one, whose
   // receipt comes from the Refunded and Paid events.
   await expect(page.getByTestId("hand-closed")).toHaveAttribute("data-value", "refunded", { timeout: 20_000 });
-  await expect(page.getByTestId("hand-deal-card")).toContainText("The reward went back on");
+  await expect(page.getByTestId("hand-card")).toContainText("The reward went back on");
   await expect(page.getByTestId("hand-closed").locator("table")).toContainText("$15.00");
   // Under the receipt, the way to the Hand's passport.
   await expect(page.getByTestId("hand-proof-link")).toHaveAttribute("href", `/${run.chainId}/${expired.handId}/proof`);
@@ -373,7 +373,7 @@ test("a refunded hand looks for a newer one by the same asker by hand numbers, w
   await page.getByRole("button", { name: `Hand ${later}`, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/${run.chainId}/${later}$`));
   await expect(page.locator('[data-screen="hand"]')).toHaveAttribute("data-arrival", "public");
-  await expect(page.getByTestId("hand-deal-card")).toBeVisible();
+  await expect(page.getByTestId("hand-card")).toBeVisible();
   await expect(page.getByTestId("hand-pass")).toHaveCount(0);
   await expect(page.getByTestId("hand-help")).toHaveCount(0);
 });
@@ -405,7 +405,7 @@ test("a described address with no link is the public view: the title matched aga
   const open = fixture("public");
   await page.goto(open.address.slice(0, open.address.indexOf("#")));
   await expect(page.locator('[data-screen="hand"]')).toHaveAttribute("data-arrival", "public");
-  await expect(page.getByTestId("hand-deal-card")).toContainText(open.title);
+  await expect(page.getByTestId("hand-card")).toContainText(open.title);
   await expect(page.getByTestId("hand-no-link")).toHaveText("To pass it on or help, open the link you were sent.");
   await expect(page.getByTestId("hand-pass")).toHaveCount(0);
   await expect(page.getByTestId("hand-help")).toHaveCount(0);
@@ -415,7 +415,7 @@ test("a described address with no link is the public view: the title matched aga
 test("a hand with no reward says so and never shows $0; the address bar keeps no fragment", async ({ page }) => {
   const free = fixture("noReward");
   await page.goto(free.address);
-  const card = page.getByTestId("hand-deal-card");
+  const card = page.getByTestId("hand-card");
   await expect(card).toHaveAttribute("data-reward", "0");
   await expect(card).toContainText("No reward: a thank-you only");
   // With no reward the card has no row about a share.
@@ -483,7 +483,7 @@ test("the network fails as a dark link opens: the link is kept and said so, the 
     (window as unknown as { stillHere?: boolean }).stillHere = true;
   });
   await cut.restore();
-  const card = page.getByTestId("hand-deal-card");
+  const card = page.getByTestId("hand-card");
   await expect(card).toContainText(dark.title, { timeout: 20_000 });
   await expect(card).toHaveAttribute("data-state", "open");
   await expect(band).toHaveCount(0);
@@ -506,8 +506,8 @@ test("the link opens and then the network's clock can't be read: the same band, 
   await expect(page.getByTestId("hand-pass")).toHaveCount(0);
   expect(cut.failed()).toBeGreaterThan(0);
   await cut.restore();
-  await expect(page.getByTestId("hand-deal-card")).toContainText(unlisted.title, { timeout: 20_000 });
-  await expect(page.getByTestId("hand-deal-card")).toHaveAttribute("data-state", "open");
+  await expect(page.getByTestId("hand-card")).toContainText(unlisted.title, { timeout: 20_000 });
+  await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "open");
 });
 
 test("on a phone both actions of an open hand are on the first screen, in English and Russian, for a three-line title; the bar steps aside for a keyboard and a closed hand has none", async ({ page }) => {
@@ -523,7 +523,7 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
     await page.goto(made.address);
     await page.getByTestId("shell-lang").click();
     await page.getByTestId(`shell-lang-${lang}`).click();
-    const heading = page.getByTestId("hand-deal-card").getByRole("heading", { level: 1 });
+    const heading = page.getByTestId("hand-card").getByRole("heading", { level: 1 });
     await expect(heading).toHaveText(title);
     // The language is the footer's: choosing it may have scrolled the page to its foot. A reader
     // who opens a Hand starts at its top, and that is where the first screen is measured.
@@ -657,7 +657,7 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
 test("while the network can't be reached the card claims nothing, says the block it was read at, and passing and helping wait; it comes back by itself", async ({ page }) => {
   const unlisted = fixture("unlisted");
   await page.goto(unlisted.address);
-  const card = page.getByTestId("hand-deal-card");
+  const card = page.getByTestId("hand-card");
   await expect(card).toHaveAttribute("data-state", "open");
   await expect(page.getByTestId("hand-offline")).toHaveCount(0);
 
@@ -692,8 +692,8 @@ test("a link opened while the network is down says NETWORK and that the link is 
   await expect(error).not.toContainText("ContractFunctionExecutionError");
   await restore();
   await page.getByTestId("hand-retry").click();
-  await expect(page.getByTestId("hand-deal-card")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
-  await expect(page.getByTestId("hand-deal-card")).toContainText(unlisted.title);
+  await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
+  await expect(page.getByTestId("hand-card")).toContainText(unlisted.title);
   expect(page.url()).not.toContain("#");
 });
 
@@ -737,7 +737,7 @@ test("a screen whose code cannot arrive draws the offline band, not the crash sc
   const giveChunk = /\/assets\/give-[^/]*\.js$/;
   await page.route(giveChunk, (route) => route.abort("internetdisconnected"));
   await page.goto(unlisted.address);
-  await expect(page.getByTestId("hand-deal-card")).toHaveAttribute("data-state", "open");
+  await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "open");
   await page.getByTestId("hand-help").click();
   const band = page.getByTestId("shell-offline");
   await expect(band).toBeVisible({ timeout: 20_000 });
@@ -766,7 +766,7 @@ test("a screen whose code is gone because the site was updated says so and offer
         : route.continue(),
   );
   await page.goto(unlisted.address);
-  await expect(page.getByTestId("hand-deal-card")).toHaveAttribute("data-state", "open");
+  await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "open");
   await page.getByTestId("hand-help").click();
   const band = page.getByTestId("shell-offline");
   await expect(band).toHaveAttribute("data-value", "common.updated", { timeout: 20_000 });

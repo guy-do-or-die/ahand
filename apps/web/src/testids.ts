@@ -245,7 +245,7 @@ export const TID = {
   /** Hand view `/#…`, `/<chain>/<hand>`. */
   hand: {
     checking: "hand-checking",
-    dealCard: "hand-deal-card",
+    card: "hand-card",
     rail: "hand-rail",
     railHand: "hand-rail-hand", // data-index: position
     pass: "hand-pass",
@@ -491,7 +491,7 @@ export const TID = {
   kit: {
     connectSheet: "kit-connect-sheet",
     connectOption: "kit-connect-option", // data-value: the connector's id
-    dealCard: "kit-deal-card",
+    handCard: "kit-hand-card",
     chainRail: "kit-chain-rail",
     railFlag: "kit-rail-flag", // a hand at the asker's own address (its <li> has data-flag="asker")
     flip: "kit-flip", // data-index: position
@@ -512,21 +512,21 @@ export const TID = {
     sheet: "kit-sheet",
     sheetClose: "kit-sheet-close",
     withoutUs: "kit-without-us",
-    dealWordsLabel: "kit-deal-words-label",
-    dealReadAll: "kit-deal-read-all",
-    dealOfWhole: "kit-deal-of-whole", // beside the amount that reaches the helper: the whole reward and what was kept
+    handWordsLabel: "kit-hand-words-label",
+    handReadAll: "kit-hand-read-all",
+    handOfWhole: "kit-hand-of-whole", // beside the amount that reaches the helper: the whole reward and what was kept
     railPerson: "kit-rail-person", // a hand on the rail that opens its person (calm view, address known)
-    dealRaiser: "kit-deal-raiser", // the line over the asker's words, where it opens the asker as a person
+    handRaiser: "kit-hand-raiser", // the line over the asker's words, where it opens the asker as a person
     spine: "kit-spine", // the receiver's card drawn as the route's spine (calm view); data-value: hands on the route
     spineFold: "kit-spine-fold", // the line that counts who passed it on and opens them; data-value: how many
     spineKept: "kit-spine-kept", // what those passes kept
     spineWhole: "kit-spine-whole", // the whole reward, at the asker (left out where the viewer's own beat shows that amount)
     spineFar: "kit-spine-far", // after the date: how far off it is by the chain's clock
-    dealClock: "kit-deal-clock", // under the lens: the block the card was read at and its time
+    handClock: "kit-hand-clock", // under the lens: the block the card was read at and its time
     spinePass: "kit-spine-pass", // one pass, once the line is open; data-index: its place among the passes
     spinePerson: "kit-spine-person", // a pass's name where its address is known: it opens that person
-    dealAmountFlag: "kit-deal-amount-flag",
-    dealHiddenChars: "kit-deal-hidden-chars",
+    handAmountFlag: "kit-hand-amount-flag",
+    handHiddenChars: "kit-hand-hidden-chars",
     txOffline: "kit-tx-offline",
   },
 } as const;

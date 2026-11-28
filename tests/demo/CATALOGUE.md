@@ -128,11 +128,11 @@ Runs on: stand, fork, site · covers: uc:chain, flow:raise, flow:my-hands, flow:
 1. Nina raises a hand: “Who can lend a ladder in Batumi this weekend?”, 50 test dollars, unlisted
    - the address of ladder has the unlisted shape
 2. Alex opens the link
-   - screen: `hand.dealCard` shows, “Who can lend a ladder in Batumi this weekend?”
+   - screen: `hand.card` shows, “Who can lend a ladder in Batumi this weekend?”
    - screen: `hand.rail` shows, data-value=1
 3. Alex passes it on and keeps nothing
 4. Gina opens the link
-   - screen: `hand.dealCard` shows, “Who can lend a ladder in Batumi this weekend?”
+   - screen: `hand.card` shows, “Who can lend a ladder in Batumi this weekend?”
    - screen: `hand.rail` shows, data-value=2
 5. Gina can help and answers
    - screen: `give.delivered` shows, says give.delivered.one (acks=1)
@@ -182,7 +182,7 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
    - raise-terms-on-chain
    - balance of @nina: changes by -50
 2. Alice opens the link
-   - screen: `hand.dealCard` shows, “Who can lend a ladder in Batumi this weekend?”, data-state=open
+   - screen: `hand.card` shows, “Who can lend a ladder in Batumi this weekend?”, data-state=open
    - screen: `hand.rail` shows, data-value=1
 3. Alice passes it on and keeps nothing
    - no-wallet-asked
@@ -247,27 +247,27 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
 21. Nina raises a hand: “Who has a spare tent for one night?”, 5 test dollars, unlisted
    - balance of @nina: changes by -5
 22. Vic opens the link
-   - screen: `hand.dealCard` shows, data-state=open
+   - screen: `hand.card` shows, data-state=open
    - screen: 0 × `hand.expired`
 23. The network's clock moves 8 days ahead
-   - screen of vic: `hand.dealCard` shows, data-state=expired
+   - screen of vic: `hand.card` shows, data-state=expired
    - Core: Hand "tent" state expired
    - the SDK reads tent as expired
 24. Vic's page says Time's up: anyone can send the reward back
-   - screen: `hand.dealCard` shows, says kit.deal.expired
-   - screen: `hand.dealCard` shows, says kit.deal.refund
-   - screen: `hand.expired` shows, says hand.refund.title, not kit.deal.expired
+   - screen: `hand.card` shows, says kit.hand.expired
+   - screen: `hand.card` shows, says kit.hand.refund
+   - screen: `hand.expired` shows, says hand.refund.title, not kit.hand.expired
    - screen: 0 × `hand.pass`
 25. Vic sends the reward back to the asker
    - screen: `hand.closed` shows, data-value=refunded
-   - screen: `hand.dealCard` shows, says kit.deal.refunded
+   - screen: `hand.card` shows, says kit.hand.refunded
    - Core: Hand "tent" state refunded
    - balance of @nina: changes by 5
 26. Nina raises a hand: “A thank-you for a good book tip”, 0 test dollars, unlisted
    - raise-sent-one-transaction
    - Core: Hand "book" reward 0
 27. Alice opens the link
-   - screen: `hand.dealCard` shows, says kit.deal.noReward
+   - screen: `hand.card` shows, says kit.hand.noReward
 28. Alice passes it on and keeps nothing
    - before the swipe: screen: `pass.noReward` shows
    - before the swipe: screen: 0 × `pass.slider`
@@ -491,7 +491,7 @@ Runs on: stand, fork, site · covers: uc:zero-reward, flow:raise, flow:thank · 
    - raise-sent-one-transaction
    - Core: Hand "book" reward 0
 2. Alex opens the link
-   - screen: `hand.dealCard` shows, says kit.deal.noReward
+   - screen: `hand.card` shows, says kit.hand.noReward
 3. Alex passes it on and keeps nothing
    - before the swipe: screen: `pass.noReward` shows
    - before the swipe: screen: 0 × `pass.slider`
@@ -855,7 +855,7 @@ Runs on: stand, fork, site · covers: flow:hand-view, uc:dark · tags: reload, d
 5. Alex opens the link
 6. Alex reloads the page
    - screen: `shell.main` shows, says hand.nothing.title
-   - screen: 0 × `hand.dealCard`
+   - screen: 0 × `hand.card`
 
 Checked on the chain at the end:
 
@@ -876,13 +876,13 @@ Runs on: stand, fork, site · covers: flow:hand-view · tags: offline, fail-clos
 
 1. Nina raises a hand: “Who has a spare umbrella near the station?”, 5 test dollars, unlisted
 2. Alex opens the link
-   - screen: `hand.dealCard` shows, data-state=open
+   - screen: `hand.card` shows, data-state=open
 3. Alex loses the network
    - screen: `hand.offline` shows, says hand.offline
    - screen: `hand.pass` shows, disabled
    - screen: `hand.help` shows, disabled
 4. Alex's network is back
-   - screen: `hand.dealCard` shows, data-state=open
+   - screen: `hand.card` shows, data-state=open
    - screen: `hand.pass` shows, enabled
    - screen: 0 × `hand.offline`
 
@@ -968,7 +968,7 @@ Runs on: stand, fork, site · covers: uc:lost-and-found, uc:zero-reward, uc:dark
    - screen: `print.tag` shows, says print.scan
    - screen: 0 × `print.tooDense`
 3. Fred scans the tag
-   - screen: `hand.dealCard` shows, says kit.deal.noReward
+   - screen: `hand.card` shows, says kit.hand.noReward
 4. Fred can help and answers
 5. Nina thanks the answer: one transaction pays everyone
    - the transaction: events Thanked → Given; no payouts

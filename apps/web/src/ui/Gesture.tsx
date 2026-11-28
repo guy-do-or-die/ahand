@@ -45,7 +45,7 @@ export const GESTURE_KEYFRAMES: Record<GestureKind, string> = {
  * A gesture emoji that moves the way its gesture does: ✋ waves, 🤝 shakes, 🙌 cheers, 🙏 bows.
  * It makes its move once in a round of five seconds and rests for the remainder
  * (design/components.css, `.ah-gesture`), so a screen is alive without flickering. It belongs
- * where the gesture is the hero of the moment: the Deal card, a screen's big emoji, the main
+ * where the gesture is the hero of the moment: the Hand card, a screen's big emoji, the main
  * action. A small emoji inside running text stays a plain <Emoji>, because motion there is only
  * noise. `turn` is the second of the round at which this one moves: gestures that share a screen
  * get different turns and so move one after another, never together. `still` keeps this one from

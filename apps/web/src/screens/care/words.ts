@@ -4,7 +4,7 @@ import { isAddressEqual, type Address, type Hex } from "viem";
 
 import { handKey } from "../../store/db";
 import { useOpened } from "../../store/memory";
-import type { DealDescription } from "../../ui";
+import type { HandDescription } from "../../ui";
 import { useMyHand, useSecrets } from "../my/hooks";
 import { openHeldLink, peekHeld } from "../print/link";
 import { checkKept, type DeviceCheck } from "./kept";
@@ -26,14 +26,14 @@ type GetHand = (head: LinkHead) => Promise<Hand>;
  */
 
 export type CareWords =
-  | { from: "link"; description: DealDescription }
+  | { from: "link"; description: HandDescription }
   | { from: "device"; check: DeviceCheck; title: string; content?: string; raiser: Address }
   | { from: "none" };
 
 /** The words of a held link of this Hand, opened against the trusted Core; "none" otherwise. */
-function useLinkWords(place: { chainId: number; core: Address; handId: bigint }, getHand: GetHand, options: LinkOptions): DealDescription {
+function useLinkWords(place: { chainId: number; core: Address; handId: bigint }, getHand: GetHand, options: LinkOptions): HandDescription {
   const held = useOpened();
-  const [description, setDescription] = useState<DealDescription>({ status: "none" });
+  const [description, setDescription] = useState<HandDescription>({ status: "none" });
   const head = held ? peekHeld(held.fragment, options) : undefined;
   const ours = head !== undefined && head.chainId === place.chainId && head.handId === place.handId && isAddressEqual(head.core, place.core);
   useEffect(() => {

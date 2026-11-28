@@ -92,7 +92,7 @@ async function openGive(page: Page, address: string): Promise<void> {
       if (attempt >= 3) throw error;
     }
   }
-  await expect(page.locator(".ah-deal")).toBeVisible();
+  await expect(page.locator(".ah-hand")).toBeVisible();
 }
 
 async function produced(page: Page): Promise<string> {
@@ -382,7 +382,7 @@ test("back from a social login: the answer typed before it is in the field again
   // A draft written for another Hand: the link comes back, the field stays empty.
   await leave(String(BigInt(hand.handId) + 1000n));
   await page.goto(returning);
-  await expect(page.locator(".ah-deal")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".ah-hand")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("give-words")).toHaveValue("");
   expect(await left()).toEqual([null, null]);
 

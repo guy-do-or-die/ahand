@@ -127,7 +127,7 @@ test.describe("before Core is on the fork", () => {
 
 async function open(page: Page, address: string): Promise<void> {
   await page.goto(address);
-  await expect(page.getByTestId("hand-deal-card")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("hand-card")).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => page.evaluate(() => location.href)).not.toContain("#");
 }
 
@@ -203,8 +203,8 @@ test.describe("the life on the fork", () => {
     await test.step("Alice, no wallet, passes at 0%", async () => {
       const { page } = alice;
       await open(page, raised);
-      await expect(page.getByTestId("hand-deal-card")).toContainText(title);
-      await expect(page.getByTestId("hand-deal-card")).toHaveAttribute("data-state", "open");
+      await expect(page.getByTestId("hand-card")).toContainText(title);
+      await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "open");
       await page.getByTestId("hand-pass").click();
       await expect(page).toHaveURL(/\/pass$/);
       await page.getByTestId("pass-swipe").click();

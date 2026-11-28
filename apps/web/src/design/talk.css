@@ -6,7 +6,7 @@
    promise of a chat: where the mechanism has no chat, the screen says
    what there is.
 
-   Two parts: the Deal card in message form and a person (the header's button and their sheet).
+   Two parts: the Hand card in message form and a person (the header's button and their sheet).
    A long screen's sections have a file of their own (design/sections.css). */
 
 :root {
@@ -14,11 +14,11 @@
   --font-device: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", sans-serif;
 }
 
-/* ── The Deal card as a message ─────────────────────────────────────────────────────────────
+/* ── The Hand card as a message ─────────────────────────────────────────────────────────────
    No frame of its own: who asks, their words, the thank-you attached under it, and
    what happens if nobody is thanked. A screen that needs a frame around it (the raise screen's
    preview) draws the frame itself. */
-.ah-deal {
+.ah-hand {
   gap: 14px;
   border: 0;
   border-radius: 0;
@@ -26,7 +26,7 @@
   background: none;
 }
 
-.ah-deal__intro {
+.ah-hand__intro {
   font-size: var(--fs-body-md);
 }
 
@@ -36,7 +36,7 @@
 
 /* The thank-you attached to the message: the amount on amber, beside it what it is, the whole it
    is part of when passes kept a share, and until when. */
-.ah-deal__money {
+.ah-hand__money {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
@@ -45,8 +45,8 @@
   font-weight: var(--fw-regular);
   line-height: 1.35;
 }
-.ah-deal__sum .ah-marker,
-.ah-deal__sum .ah-figure.ah-marker {
+.ah-hand__sum .ah-marker,
+.ah-hand__sum .ah-figure.ah-marker {
   border-radius: 12px;
   padding: 7px 12px 8px;
   font-family: var(--font-display);
@@ -55,48 +55,48 @@
   line-height: 1;
   letter-spacing: -0.035em;
 }
-.ah-deal__terms {
+.ah-hand__terms {
   display: flex;
   flex-direction: column;
   gap: 1px;
   min-width: 0;
 }
-.ah-deal__what {
+.ah-hand__what {
   font-weight: var(--fw-bold);
 }
 /* Each line beside the amount starts as a line does. */
-.ah-deal__what::first-letter,
-.ah-deal__of::first-letter {
+.ah-hand__what::first-letter,
+.ah-hand__of::first-letter {
   text-transform: uppercase;
 }
-.ah-deal__of {
+.ah-hand__of {
   font-size: var(--fs-body-sm);
   color: var(--ink-quiet);
 }
 /* A hand with no reward says so in words; there is no amount to set on amber. */
-.ah-deal__money--none {
+.ah-hand__money--none {
   grid-template-columns: minmax(0, 1fr);
 }
-.ah-deal__rows {
+.ah-hand__rows {
   gap: 10px;
   border-top: 0;
   padding-top: 0;
 }
 @media (min-width: 768px) {
-  .ah-deal {
+  .ah-hand {
     border-radius: 0;
     padding: 0;
   }
-  .ah-asker__words .ah-deal__title,
+  .ah-asker__words .ah-hand__title,
   .ah-spine__bare {
     font-size: 25px;
   }
-  .ah-asker__words .ah-deal__content {
+  .ah-asker__words .ah-hand__content {
     font-size: 16.5px;
   }
 }
 
-/* A frame for a Deal card shown as an example of what someone else will see. */
+/* A frame for a Hand card shown as an example of what someone else will see. */
 .ah-example {
   border-radius: var(--r-card-lg);
   padding: 18px;
@@ -597,7 +597,7 @@ dialog.ah-sheet .ah-sheet__panel {
    on, you. Three, however long the route: those who passed it on are one line that opens. Each
    amount stands with whose it is: the whole reward at the asker, what was kept at those who
    passed, what reaches the viewer on amber at their own place. A beat's mark is the system's own
-   emoji standing on the page, and one hairline joins the marks. (ui/DealCard.tsx, `spine`.) */
+   emoji standing on the page, and one hairline joins the marks. (ui/HandCard.tsx, `spine`.) */
 .ah-spine {
   display: flex;
   flex-direction: column;
@@ -648,17 +648,17 @@ dialog.ah-sheet .ah-sheet__panel {
   flex-direction: column;
   min-width: 0;
 }
-.ah-deal--spine .ah-deal__lead {
+.ah-hand--spine .ah-hand__lead {
   min-height: 28px;
   margin: 0;
 }
-.ah-deal--spine .ah-deal__intro {
+.ah-hand--spine .ah-hand__intro {
   color: var(--ink-quiet);
 }
 .ah-asker__words {
   margin-top: 2px;
 }
-.ah-asker__words .ah-deal__title,
+.ah-asker__words .ah-hand__title,
 .ah-spine__bare {
   margin: 0;
   font-size: 23px;
@@ -667,10 +667,10 @@ dialog.ah-sheet .ah-sheet__panel {
   letter-spacing: -0.012em;
   text-wrap: pretty;
 }
-.ah-asker__words .ah-deal__title {
+.ah-asker__words .ah-hand__title {
   font-family: var(--font-device);
 }
-.ah-asker__words .ah-deal__content {
+.ah-asker__words .ah-hand__content {
   margin: 8px 0 0;
   font-family: var(--font-device);
   font-size: 16px;
@@ -795,11 +795,11 @@ button.ah-spine__who::after {
   font-weight: var(--fw-bold);
   line-height: 28px;
 }
-.ah-deal--spine .ah-deal__money {
+.ah-hand--spine .ah-hand__money {
   margin: 4px 0 0;
 }
 /* What happens if nobody is thanked belongs to the same card: it keeps the card's text edge. */
-.ah-deal--spine .ah-deal__rows {
+.ah-hand--spine .ah-hand__rows {
   padding-left: 42px;
 }
 
@@ -818,7 +818,7 @@ button.ah-spine__answered {
 .ah-spine__end {
   gap: 4px;
 }
-.ah-spine__end .ah-deal__state {
+.ah-spine__end .ah-hand__state {
   margin: 0;
   line-height: 28px;
 }
@@ -829,7 +829,7 @@ button.ah-spine__answered {
    explorer), a word beside it that turns the row over to that hand's signed record where the route
    is known (ui/Flip.tsx), and the network's time under the card. The rows themselves are the calm
    view's. ── */
-.ah-deal__lead,
+.ah-hand__lead,
 .ah-spine__who-line {
   display: flex;
   flex-wrap: wrap;
@@ -854,10 +854,10 @@ button.ah-spine__answered {
 .ah-spine__turn:not(.ah-flip--flipped) .ah-flip__back {
   position: absolute;
 }
-.ah-deal__clock {
+.ah-hand__clock {
   margin: 0;
 }
-.ah-deal--spine .ah-deal__clock {
+.ah-hand--spine .ah-hand__clock {
   padding-left: 42px;
 }
 

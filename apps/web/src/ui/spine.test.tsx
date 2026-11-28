@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 /**
- * The receiver's card as the route's spine (ui/DealCard.tsx `spine`, ui/Spine.tsx): three beats
+ * The receiver's card as the route's spine (ui/HandCard.tsx `spine`, ui/Spine.tsx): three beats
  * whatever the route's length, each amount with whose it is, and the card as it ever was under
  * the lens. The browser half is tests/e2e/smoke/nav.spec.ts.
  */
@@ -21,7 +21,7 @@ plugin({
 });
 
 const { Ambient } = await import("./ambient");
-const { DealCard } = await import("./DealCard");
+const { HandCard } = await import("./HandCard");
 const { wordsOf } = await import("./words");
 const fx = await import("../gallery/fixtures");
 type RailHand = import("./rail").RailHand;
@@ -45,7 +45,7 @@ const route = (passes: number, flagged = false): RailHand[] => [
 ];
 
 const card = (hands: RailHand[], over: { reward?: number; claimBps?: number; state?: "open" | undefined } = {}) => (
-  <DealCard
+  <HandCard
     state={"state" in over ? over.state : "open"}
     description={{ status: "attached", title: fx.HAND_WORDS.en.title, content: fx.HAND_WORDS.en.content }}
     reward={fx.dollars(over.reward ?? 40)}
@@ -79,7 +79,7 @@ describe("the receiver's card as the route's spine", () => {
     expect(calm).toContain("If nobody is thanked by");
     // No bubble around the words, no plate under a mark, and the people stay folded until asked for.
     expect(markup).not.toContain("ah-asker__bubble");
-    expect(markup).not.toContain("ah-deal__gesture");
+    expect(markup).not.toContain("ah-hand__gesture");
     expect(markup).not.toContain("kit-spine-pass");
     expect(markup).toContain('aria-expanded="false"');
   });
@@ -124,7 +124,7 @@ describe("the receiver's card as the route's spine", () => {
 
   test("under the lens the card is the same spine, with figures that open and an address beside who asked", () => {
     const markup = draw(true, card(route(2)));
-    expect(markup).toContain("ah-deal--spine");
+    expect(markup).toContain("ah-hand--spine");
     expect(markup.match(/class="ah-spine__row"/g)?.length).toBe(draw(false, card(route(2))).match(/class="ah-spine__row"/g)?.length);
     expect(markup).not.toContain("ah-asker__bubble");
     expect(markup).toContain("ah-asker__words");
@@ -134,43 +134,43 @@ describe("the receiver's card as the route's spine", () => {
 
   test("a card that knows no route still reads as the spine: who asked, then the viewer's place, with what was kept said beside the amount", () => {
     const plain = (
-      <DealCard state="open" description={{ status: "attached", title: fx.HAND_WORDS.en.title }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} claimBps={9_000} raiser={fx.ASKER} handId={12n} timeZone="UTC" />
+      <HandCard state="open" description={{ status: "attached", title: fx.HAND_WORDS.en.title }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} claimBps={9_000} raiser={fx.ASKER} handId={12n} timeZone="UTC" />
     );
     const markup = draw(false, plain);
     expect(markup.match(/class="ah-spine__row"/g)?.length).toBe(2);
     expect(markup).toContain('data-value="0"');
     expect(text(markup)).toContain("of $40: $4 was kept along the way");
     // The public view has no place on the route: the asker's row only.
-    const noPlace = draw(false, <DealCard state="open" description={{ status: "none" }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} raiser={fx.ASKER} handId={12n} timeZone="UTC" />);
+    const noPlace = draw(false, <HandCard state="open" description={{ status: "none" }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} raiser={fx.ASKER} handId={12n} timeZone="UTC" />);
     expect(noPlace.match(/class="ah-spine__row"/g)?.length).toBe(1);
     expect(text(noPlace)).toContain("Someone raised a hand.");
     expect(text(noPlace)).toContain("Reward $40 · open until 20 Dec");
-    expect(noPlace).not.toContain("ah-deal__sum");
+    expect(noPlace).not.toContain("ah-hand__sum");
   });
 
   test("the last beat of a Hand that is over is what it came to, and nobody has a place on it", () => {
     const hands: RailHand[] = [...route(1), { role: "helper", address: fx.HELPER }];
     const base = { description: { status: "attached" as const, title: fx.HAND_WORDS.en.title }, reward: fx.dollars(40), decimals: fx.DECIMALS, expiry: fx.EXPIRY, claimBps: 9_000, raiser: fx.ASKER, handId: 12n, timeZone: "UTC", spine: { hands } };
-    const thanked = draw(false, <DealCard {...base} state="thanked" closedAt={fx.THANKED_AT} />);
+    const thanked = draw(false, <HandCard {...base} state="thanked" closedAt={fx.THANKED_AT} />);
     expect([...thanked.matchAll(/class="ah-spine__row" data-role="([a-z]+)"/g)].map((found) => found[1])).toEqual(["asker", "passers", "helper", "end"]);
     expect(text(thanked)).toContain("Someone answered");
     expect(text(thanked)).toContain("Thanked on 3 Dec.");
-    expect(thanked).not.toContain("ah-deal__sum");
+    expect(thanked).not.toContain("ah-hand__sum");
     expect(text(thanked)).toContain("Reward $40");
-    const expired = text(draw(false, <DealCard {...base} state="expired" spine={{ hands: route(1) }} />));
+    const expired = text(draw(false, <HandCard {...base} state="expired" spine={{ hands: route(1) }} />));
     expect(expired).toContain("was open until 20 Dec");
     expect(expired).toContain("Time's up.");
     expect(expired).not.toContain("It reached you");
   });
 
   test("the asker's own card is the same spine in the asker's words, with the floor they set and no amount on amber", () => {
-    const markup = draw(false, <DealCard state="open" viewer="asker" description={{ status: "attached", title: fx.HAND_WORDS.en.title }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} claimBps={7_000} raiser={fx.ASKER} handId={12n} timeZone="UTC" />);
+    const markup = draw(false, <HandCard state="open" viewer="asker" description={{ status: "attached", title: fx.HAND_WORDS.en.title }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} claimBps={7_000} raiser={fx.ASKER} handId={12n} timeZone="UTC" />);
     const calm = text(markup);
     expect(markup.match(/class="ah-spine__row"/g)?.length).toBe(1);
     expect(calm).toContain("You raised a hand:");
     expect(calm).toContain("Reward $40 · open until 20 Dec");
     expect(calm).toContain("$28");
-    expect(markup).not.toContain("ah-deal__sum");
+    expect(markup).not.toContain("ah-hand__sum");
     expect(calm).not.toContain("It reached you");
   });
 
@@ -206,17 +206,17 @@ describe("each fact of a Hand stands once on its card", () => {
   test("the reward is said at the asker only where the viewer's own beat does not show that amount; the date once, with how far off it is; the last row points back at it", () => {
     const base = { description: { status: "attached" as const, title: fx.HAND_WORDS.en.title }, reward: fx.dollars(40), decimals: fx.DECIMALS, expiry: fx.EXPIRY, raiser: fx.ASKER, handId: 12n, block: fx.BLOCK, timeZone: "UTC" };
     // Nothing was kept on the way: the amount stands once, on amber.
-    const whole = text(draw(false, <DealCard {...base} state="open" claimBps={10_000} />));
+    const whole = text(draw(false, <HandCard {...base} state="open" claimBps={10_000} />));
     expect(whole).not.toContain("Reward $40");
     expect(whole.match(/\$40/g)?.length).toBe(1);
     expect(whole).toMatch(/open until 20 Dec ?, in 1 month/);
     expect(whole.match(/20 Dec/g)?.length).toBe(1);
     expect(whole).toContain("If nobody is thanked by then the whole reward goes back");
     // A share was kept: both amounts stand, each with whose it is.
-    const kept = text(draw(false, <DealCard {...base} state="open" claimBps={9_000} spine={{ hands: route(1) }} />));
+    const kept = text(draw(false, <HandCard {...base} state="open" claimBps={9_000} spine={{ hands: route(1) }} />));
     expect(kept).toContain("Reward $40 · open until 20 Dec");
     expect(kept).toMatch(/It reached you \$36/);
     // A Hand that is over says no "in …": there is nothing ahead.
-    expect(text(draw(false, <DealCard {...base} state="expired" claimBps={10_000} />))).not.toMatch(/, in \d/);
+    expect(text(draw(false, <HandCard {...base} state="expired" claimBps={10_000} />))).not.toMatch(/, in \d/);
   });
 });

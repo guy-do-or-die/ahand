@@ -75,7 +75,7 @@ describe("landing: a newcomer meets the gestures before the paste box", () => {
     }
     const screen = source("./index.tsx");
     // The example is the receiver's own card drawn as a picture, so the picture and the screen cannot part (examples.test.tsx).
-    expect(source("./Sample.tsx")).toContain("<DealPicture ");
+    expect(source("./Sample.tsx")).toContain("<HandPicture ");
     const body = screen.slice(screen.indexOf("export default function LandingScreen"));
     expect(body.indexOf("<Sample ")).toBeGreaterThan(body.indexOf("TID.landing.raise"));
     expect(body.indexOf("<Sample ")).toBeLessThan(body.indexOf("GESTURES.map("));

@@ -10,7 +10,7 @@ import { handKey, type HandRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { proofPathOf } from "../hand/held";
-import { Addr, DealCard, dealDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type DealDescription } from "../../ui";
+import { Addr, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type HandDescription } from "../../ui";
 import { LogInButton, useWallet } from "../../wallet";
 import { AnswerCard } from "./Answer";
 import { useAnswers, useInboxSight, useMyHand, useSecrets } from "./hooks";
@@ -53,7 +53,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   // The card speaks as the Hand, so it carries the words only once they are checked against what
   // the contract keeps (after the lock opens). Until then the device's own copy stands over the
   // card, said to be the device's; a copy that does not match is never shown as the Hand's.
-  const description: DealDescription = dealDescriptionOf(words === "attached" && record ? { status: "attached", title: record.title, ...(record.content !== undefined ? { content: record.content } : {}) } : undefined);
+  const description: HandDescription = handDescriptionOf(words === "attached" && record ? { status: "attached", title: record.title, ...(record.content !== undefined ? { content: record.content } : {}) } : undefined);
   const care = view && wantsCare(state, left) ? daysLeft(left!) : undefined;
 
   return (
@@ -69,8 +69,8 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
         ) : null}
         {!record?.title ? <Title>{t("my.added", { id: handId.toString() })}</Title> : null}
         {view && read.data ? (
-          <div data-testid={TID.hand.dealCard}>
-            <DealCard
+          <div data-testid={TID.hand.card}>
+            <HandCard
               state={state === "missing" ? undefined : state}
               description={description}
               reward={view.reward}

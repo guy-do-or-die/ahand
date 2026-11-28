@@ -237,7 +237,7 @@ and its reading in `traceOf` (`paths.ts`).
 - **Names in values**: `@name` is an address (a persona's wallet, else its fresh address, or a
   fresh address made by `payee: { fresh: "name" }`); amounts are test dollars ("45").
 - **Screen checks** name a test id as `group.element` of `apps/web/src/testids.ts` and a
-  sentence as a dictionary key (`raise.up`, `kit.deal.expired`, or `["give.delivered.one", { acks: "1" }]`
+  sentence as a dictionary key (`raise.up`, `kit.hand.expired`, or `["give.delivered.one", { acks: "1" }]`
   for the whole sentence): both are typed, so a renamed id or a removed sentence does not compile.
 - **Chain checks**: `hand` (Core's view), `route` and `give` (Core's own checkRoute and
   checkGive through the SDK), `balance` (`is` or `change` over the step), `pending`, `tx` (the

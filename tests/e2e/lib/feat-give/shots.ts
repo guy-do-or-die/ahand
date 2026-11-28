@@ -38,7 +38,7 @@ async function openGive(page: Page, address: string): Promise<void> {
         window.dispatchEvent(new PopStateEvent("popstate"));
       });
       await page.getByTestId("give-words").waitFor({ timeout: 20_000 });
-      await page.locator(".ah-deal").waitFor();
+      await page.locator(".ah-hand").waitFor();
       return;
     } catch (error) {
       if (attempt >= 3) throw error;

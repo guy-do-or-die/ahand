@@ -14,8 +14,8 @@ import { TID } from "../../testids";
 import {
   Busy,
   CopyRow,
-  DealCard,
-  dealDescriptionOf,
+  HandCard,
+  handDescriptionOf,
   Disclose,
   ErrorBand,
   GestureEmoji,
@@ -32,7 +32,7 @@ import {
   Addr,
   addrsIn,
   SwipeButton,
-  type DealDescription,
+  type HandDescription,
   type Landing,
   railHandsOf,
   useLens,
@@ -189,7 +189,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const token = config.tokens.find((entry) => isAddressEqual(entry.address, opened.hand.token));
   const decimals = token?.decimals ?? 18;
   const said = useMemo(() => readDescription(opened), [opened]);
-  const description: DealDescription = dealDescriptionOf(said);
+  const description: HandDescription = handDescriptionOf(said);
   const inbox = said.inbox as Hex | undefined;
   const claimBps = opened.end.claimBps;
   const reward = view?.reward ?? 0n;
@@ -306,8 +306,8 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     }
   }
 
-  const dealCard = view ? (
-    <DealCard
+  const handCard = view ? (
+    <HandCard
       state={state === "missing" ? undefined : state}
       description={description}
       reward={view.reward}
@@ -335,7 +335,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     // route: it is the screen's heading, so nothing of the form (its title, its question) stays.
     const answered = (note: ReactNode) =>
       view ? (
-        <DealCard
+        <HandCard
           state={state === "missing" ? undefined : state}
           description={description}
           reward={view.reward}
@@ -355,7 +355,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       ) : (
         <>
           <Title />
-          {dealCard}
+          {handCard}
         </>
       );
     return (
@@ -371,7 +371,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     return (
       <Frame>
         <Title />
-        {dealCard}
+        {handCard}
       </Frame>
     );
   }
@@ -382,7 +382,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     return (
       <Frame>
         <Title />
-        {dealCard}
+        {handCard}
         <div data-testid={TID.give.error} data-value={`state-${state}`}>
           <ErrorBand
             what={t("give.closed")}
@@ -411,7 +411,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const side = (
     <>
       <Section id="give-hand" label={t("give.hand.label")} beside>
-        {dealCard}
+        {handCard}
       </Section>
       <section className="flex flex-col gap-4">
         {/* While the answer is checked and confirmed the page is covered, with the steps in the middle. */}

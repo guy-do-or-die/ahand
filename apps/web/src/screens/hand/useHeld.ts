@@ -18,7 +18,7 @@ import { erc20Abi, isAddressEqual, type Address } from "viem";
 
 import { CLIENTS, clientOf, useBlockRead, watcherOf } from "../../chain";
 import { config } from "../../config";
-import { dealDescriptionOf, type DealDescription } from "../../ui";
+import { handDescriptionOf, type HandDescription } from "../../ui";
 import { failureOf, openHeld, type Failure, type Held, type Trusts } from "./held";
 
 /**
@@ -150,12 +150,12 @@ export function useDecimals(token: Address | undefined, chainId: number = config
 }
 
 /**
- * The Deal card's description of an opened link: the asker's own words once they matched the
+ * The Hand card's description of an opened link: the asker's own words once they matched the
  * dataHash Core keeps (`readDescription`, which reads `ofHand` only), "none" for a Hand that
  * states nothing, and "lost" for one whose words did not all arrive.
  */
-export function cardDescription(opened: OpenedAddress): DealDescription {
-  return dealDescriptionOf(readDescription(opened));
+export function cardDescription(opened: OpenedAddress): HandDescription {
+  return handDescriptionOf(readDescription(opened));
 }
 
 /** The forwarder's setup for an account not deployed yet, as the thank screen and the flip ask Core. */

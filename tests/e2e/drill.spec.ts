@@ -107,7 +107,7 @@ test("the view server off, static.ts on: a holder opens a dark link and passes i
   const before = await hands(chain, stand.core, handId);
   const holder = await person(browser);
   await holder.page.goto(dark.address);
-  await expect(holder.page.getByTestId("hand-deal-card")).toContainText(dark.title, { timeout: 20_000 });
+  await expect(holder.page.getByTestId("hand-card")).toContainText(dark.title, { timeout: 20_000 });
   await expect(holder.page.getByTestId("hand-rail")).toHaveAttribute("data-value", "1");
   // The secret left the address bar as soon as the app read it.
   expect(holder.page.url()).not.toContain("#");
@@ -148,7 +148,7 @@ test("relay off: the helper sees the fallback sentence, and the asker thanks fro
   // The helper opens the passed address and answers with dev account 4.
   const helper = await person(browser);
   await helper.page.goto(passed!);
-  await expect(helper.page.getByTestId("hand-deal-card")).toContainText(dark.title, { timeout: 20_000 });
+  await expect(helper.page.getByTestId("hand-card")).toContainText(dark.title, { timeout: 20_000 });
   await expect(helper.page.getByTestId("hand-rail")).toHaveAttribute("data-value", "2");
   await helper.page.getByTestId("hand-help").click();
   await expect(helper.page).toHaveURL(/\/give$/);

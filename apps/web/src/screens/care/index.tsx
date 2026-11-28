@@ -10,7 +10,7 @@ import type { ScreenProps } from "../../routes";
 import { handKey } from "../../store/db";
 import { useMyHand } from "../my/hooks";
 import { TID } from "../../testids";
-import { AskerText, Carried, CopyRow, CostLine, StepList, TermPick, DealCard, dealDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, TxRail, day, money, type DealDescription, type MoneyReading, type TxReached } from "../../ui";
+import { AskerText, Carried, CopyRow, CostLine, StepList, TermPick, HandCard, handDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, TxRail, day, money, type HandDescription, type MoneyReading, type TxReached } from "../../ui";
 import { approvalProbe, LogInButton, extendedProbe, fundedProbe, pressedNow, useKeptSend, useWallet, type KeptSend, type SendResult } from "../../wallet";
 import { exactMoney } from "../raise/exact";
 import { UnlockBar } from "../my/parts";
@@ -129,8 +129,8 @@ export default function CareScreen({ params }: ScreenProps) {
   }
 
   const raiser = connected;
-  const description: DealDescription =
-    words.from === "link" ? words.description : dealDescriptionOf(words.from === "device" && words.check === "attached" ? { status: "attached", title: words.title, ...(words.content !== undefined ? { content: words.content } : {}) } : undefined);
+  const description: HandDescription =
+    words.from === "link" ? words.description : handDescriptionOf(words.from === "device" && words.check === "attached" ? { status: "attached", title: words.title, ...(words.content !== undefined ? { content: words.content } : {}) } : undefined);
   const isRaiser = raiser !== undefined && isAddressEqual(raiser, view.raiser);
   const closed = state === "missing" ? "core.NotRaised" : state === "thanked" || state === "refunded" ? "core.NotOpen" : state === "expired" ? "core.Expired" : undefined;
 
@@ -142,8 +142,8 @@ export default function CareScreen({ params }: ScreenProps) {
     <Frame>
       <Title id={handId} mine={mine} />
       {words.from === "device" && words.check !== "attached" ? <Kept words={words} connected={connected} /> : null}
-      <div data-testid={TID.kit.dealCard}>
-        <DealCard
+      <div data-testid={TID.kit.handCard}>
+        <HandCard
           state={state === "missing" ? undefined : state}
           description={description}
           reward={view.reward}
@@ -199,7 +199,7 @@ function Kept({ words, connected }: { words: Extract<CareWords, { from: "device"
   const canUnlock = words.check === "unknown" && (!connected || isAddressEqual(connected, words.raiser));
   return (
     <div className="flex flex-col gap-2" data-testid={TID.care.words} data-value={words.check}>
-      {/* Not yet (or not) Core's words: drawn as the Deal card draws an asker's, isolated and with hidden characters as tokens. */}
+      {/* Not yet (or not) Core's words: drawn as the Hand card draws an asker's, isolated and with hidden characters as tokens. */}
       <p className="m-0 text-[length:var(--fs-title-m-sm)] font-extrabold leading-[1.06] tracking-[-0.03em]">
         <AskerText text={words.title} />
       </p>

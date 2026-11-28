@@ -1,7 +1,7 @@
 /**
  * Fail closed: eleven ways
  * to hand the app a link, an answer or an address it must not go on with. Each case asserts the
- * plain sentence and that nothing on the screen leads on (no Deal card for a link that did not
+ * plain sentence and that nothing on the screen leads on (no Hand card for a link that did not
  * open, no "Pass it on", no "I can help", no swipe that can be pressed).
  *
  *   STAND_SLOT=2 bunx playwright test tests/e2e/guards/failclosed.spec.ts
@@ -47,7 +47,7 @@ async function refused(page: Page, id: string, sentence: string): Promise<void> 
   await expect(error).toBeVisible({ timeout: 20_000 });
   await expect(error).toHaveAttribute("data-value", id);
   await expect(error).toContainText(sentence);
-  await expect(page.getByTestId("hand-deal-card")).toHaveCount(0);
+  await expect(page.getByTestId("hand-card")).toHaveCount(0);
   await expect(page.getByTestId("hand-pass")).toHaveCount(0);
   await expect(page.getByTestId("hand-help")).toHaveCount(0);
   await expectNoWayOn(page);
@@ -160,9 +160,9 @@ test("9. a hand past its end: Time's up; passing and helping are off, on the Han
   const expired = fixtureOf(run, "expired");
   expect(expired.state).toBe("expired");
   await visit(page, expired.address);
-  await expect(page.getByTestId("hand-deal-card")).toHaveAttribute("data-state", "expired");
-  await expect(page.getByTestId("hand-deal-card")).toContainText("Time's up.");
-  await expect(page.getByTestId("hand-deal-card")).toContainText(SENTENCE.expired.replace("Time's up. ", ""));
+  await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "expired");
+  await expect(page.getByTestId("hand-card")).toContainText("Time's up.");
+  await expect(page.getByTestId("hand-card")).toContainText(SENTENCE.expired.replace("Time's up. ", ""));
   await expect(page.getByTestId("hand-expired")).toContainText(SENTENCE.refund);
   await expect(page.getByTestId("hand-pass")).toHaveCount(0);
   await expect(page.getByTestId("hand-help")).toHaveCount(0);

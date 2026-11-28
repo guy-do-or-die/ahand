@@ -168,7 +168,7 @@ export const reloadForgets = defineScenario({
     { who: "alex", do: "reload", expect: [{ see: "hand.noLink", says: "hand.noLink" }, { see: "hand.pass", count: 0 }, { see: "hand.help", count: 0 }] },
     { who: "nina", do: "raise", title: "Who can lend a ladder, quietly?", reward: "5", visibility: "dark", as: "dark-ladder" },
     { who: "alex", do: "open", link: "dark-ladder" },
-    { who: "alex", do: "reload", expect: [{ see: "shell.main", says: "hand.nothing.title" }, { see: "hand.dealCard", count: 0 }] },
+    { who: "alex", do: "reload", expect: [{ see: "shell.main", says: "hand.nothing.title" }, { see: "hand.card", count: 0 }] },
   ],
   checks: [{ hand: "pump", state: "open" }],
 });
@@ -183,9 +183,9 @@ export const offline = defineScenario({
   personas: { nina, alex: walletless("Alex") },
   steps: [
     { who: "nina", do: "raise", title: "Who has a spare umbrella near the station?", reward: "5", as: "umbrella" },
-    { who: "alex", do: "open", link: "umbrella", expect: [{ see: "hand.dealCard", attr: { "data-state": "open" } }] },
+    { who: "alex", do: "open", link: "umbrella", expect: [{ see: "hand.card", attr: { "data-state": "open" } }] },
     { who: "alex", do: "network", on: false, expect: [{ see: "hand.offline", says: "hand.offline" }, { see: "hand.pass", enabled: false }, { see: "hand.help", enabled: false }] },
-    { who: "alex", do: "network", on: true, expect: [{ see: "hand.dealCard", attr: { "data-state": "open" } }, { see: "hand.pass", enabled: true }, { see: "hand.offline", count: 0 }] },
+    { who: "alex", do: "network", on: true, expect: [{ see: "hand.card", attr: { "data-state": "open" } }, { see: "hand.pass", enabled: true }, { see: "hand.offline", count: 0 }] },
   ],
   checks: [{ hand: "umbrella", state: "open" }],
 });
@@ -241,7 +241,7 @@ export const lostAndFound = defineScenario({
   steps: [
     { who: "nina", do: "raise", title: "Found these keys? They are mine.", reward: { custom: "0" }, visibility: "dark", as: "keys" },
     { who: "nina", do: "print", link: "keys", expect: [{ see: "print.tag", says: "print.scan" }, { see: "print.tooDense", count: 0 }] },
-    { who: "fred", do: "open", link: "keys", caption: "Fred scans the tag", expect: [{ see: "hand.dealCard", says: "kit.deal.noReward" }] },
+    { who: "fred", do: "open", link: "keys", caption: "Fred scans the tag", expect: [{ see: "hand.card", says: "kit.hand.noReward" }] },
     { who: "fred", do: "give", words: "Found them by the fountain; I left them at the café counter.", payee: "fresh-address" },
     { who: "nina", do: "thank", hand: "keys", expect: [{ tx: { events: ["Thanked", "Given"], payouts: [] } }] },
   ],

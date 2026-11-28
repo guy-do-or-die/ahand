@@ -78,7 +78,7 @@ async function expectMoving(page: Page, emoji: Locator, kind: Kind, name: string
   expect(poses.size, `${name}: the transform never changed from ${[...poses][0]}`).toBeGreaterThan(1);
 }
 
-/** The Deal card's hand greets once: its own keyframes, one iteration, then it rests. */
+/** The Hand card's hand greets once: its own keyframes, one iteration, then it rests. */
 async function expectGreetsOnce(emoji: Locator): Promise<void> {
   await expect(emoji).toBeVisible({ timeout: 30_000 });
   await expect(emoji).toHaveAttribute("data-gesture", "raise");
@@ -192,9 +192,9 @@ test("one button at any width: on a phone and on a wide screen the two actions a
   expect(help!.fade[0]).toBeGreaterThan(pass!.fade[0]);
 });
 
-test("an open Hand: the Deal card's hand greets once, pass on shakes and help cheers in turn; a thanked Hand's hand rests", async ({ browser }) => {
+test("an open Hand: the Hand card's hand greets once, pass on shakes and help cheers in turn; a thanked Hand's hand rests", async ({ browser }) => {
   const page = await fresh(browser, run.fixtures.public!.address);
-  const hand = page.getByTestId("hand-deal-card").locator("[data-gesture]").first();
+  const hand = page.getByTestId("hand-card").locator("[data-gesture]").first();
   await expectGreetsOnce(hand);
   const pass = page.getByTestId("hand-pass").first().locator("[data-gesture]");
   const help = page.getByTestId("hand-help").first().locator("[data-gesture]");
@@ -204,8 +204,8 @@ test("an open Hand: the Deal card's hand greets once, pass on shakes and help ch
   await expectStillWhenAsked(page, hand);
 
   await page.goto(run.fixtures.thanked!.address);
-  const rested = page.getByTestId("hand-deal-card").locator("[data-gesture]").first();
-  await expect(page.getByTestId("hand-deal-card")).toHaveAttribute("data-state", "thanked", { timeout: 30_000 });
+  const rested = page.getByTestId("hand-card").locator("[data-gesture]").first();
+  await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "thanked", { timeout: 30_000 });
   expect(await animationOf(rested)).toBe("none");
   await page.context().close();
 });

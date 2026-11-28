@@ -32,14 +32,14 @@ test("Russian has a sentence for every English one, and none is left in English"
   expect(untranslated).toEqual([]);
 });
 
-test("the Deal card's lead-in is a whole sentence, so a title of any shape can follow it", () => {
+test("the Hand card's lead-in is a whole sentence, so a title of any shape can follow it", () => {
   // "Someone is looking for" / «Кто-то ищет» needs a title that completes it; people type
   // questions (the raise screen's own placeholder is one). The asker is always "Someone".
-  expect(WORDS.en.deal.intro).toBe("Someone raised a hand:");
-  expect(WORDS.ru.deal.intro).toBe("Кто-то поднял руку:");
+  expect(WORDS.en.hand.intro).toBe("Someone raised a hand:");
+  expect(WORDS.ru.hand.intro).toBe("Кто-то поднял руку:");
   // It is the bare card's own sentence, with a colon where that one ends.
-  expect(WORDS.en.deal.intro).toBe(WORDS.en.deal.bare.replace(/\.$/, ":"));
-  expect(WORDS.ru.deal.intro).toBe(WORDS.ru.deal.bare.replace(/\.$/, ":"));
+  expect(WORDS.en.hand.intro).toBe(WORDS.en.hand.bare.replace(/\.$/, ":"));
+  expect(WORDS.ru.hand.intro).toBe(WORDS.ru.hand.bare.replace(/\.$/, ":"));
 });
 
 test("the receipt says what was sent, never what somebody got", () => {
@@ -49,22 +49,22 @@ test("the receipt says what was sent, never what somebody got", () => {
   expect(sentences(WORDS.ru.receipt).filter((sentence) => /получ/i.test(sentence))).toEqual([]);
 });
 
-test("the Russian deal card keeps the condition, and the hand is what is open", () => {
-  expect(WORDS.ru.deal.ifHelp).toBe("Если поможешь и тебя поблагодарят");
-  expect(WORDS.ru.deal.openUntil("29 янв")).toBe("рука открыта до 29 янв");
-  expect(WORDS.ru.deal.wasOpenUntil("29 янв")).toBe("рука была открыта до 29 янв");
-  expect(WORDS.ru.deal.ofWhole("$40", "$12")).toBe("из $40: $12 оставили себе по пути");
+test("the Russian hand card keeps the condition, and the hand is what is open", () => {
+  expect(WORDS.ru.hand.ifHelp).toBe("Если поможешь и тебя поблагодарят");
+  expect(WORDS.ru.hand.openUntil("29 янв")).toBe("рука открыта до 29 янв");
+  expect(WORDS.ru.hand.wasOpenUntil("29 янв")).toBe("рука была открыта до 29 янв");
+  expect(WORDS.ru.hand.ofWhole("$40", "$12")).toBe("из $40: $12 оставили себе по пути");
 });
 
 test("the asker's words, the amount note and the copy buttons are said in both languages", () => {
-  expect(WORDS.en.deal.wordsLabel).toBe("In the asker's words — not checked");
-  expect(WORDS.ru.deal.wordsLabel).toBe("Словами автора — не проверено");
+  expect(WORDS.en.hand.wordsLabel).toBe("In the asker's words — not checked");
+  expect(WORDS.ru.hand.wordsLabel).toBe("Словами автора — не проверено");
   // On the asker's own screens the same label speaks to the asker (viewer "asker").
-  expect(WORDS.en.deal.asker.wordsLabel).toBe("In your own words — nobody checked them");
-  expect(WORDS.ru.deal.asker.wordsLabel).toBe("Твоими словами — их никто не проверял");
-  expect(WORDS.en.deal.amountFlag("$5,000", "$1")).toBe("The words mention $5,000. The reward on chain is $1.");
-  expect(WORDS.ru.deal.amountFlag("$5 000", "$1")).toBe("В тексте написано $5 000. Награда в контракте — $1.");
-  expect([WORDS.en.deal.readAll, WORDS.ru.deal.readAll]).toEqual(["Read all", "Читать целиком"]);
+  expect(WORDS.en.hand.asker.wordsLabel).toBe("In your own words — nobody checked them");
+  expect(WORDS.ru.hand.asker.wordsLabel).toBe("Твоими словами — их никто не проверял");
+  expect(WORDS.en.hand.amountFlag("$5,000", "$1")).toBe("The words mention $5,000. The reward on chain is $1.");
+  expect(WORDS.ru.hand.amountFlag("$5 000", "$1")).toBe("В тексте написано $5 000. Награда в контракте — $1.");
+  expect([WORDS.en.hand.readAll, WORDS.ru.hand.readAll]).toEqual(["Read all", "Читать целиком"]);
   expect([WORDS.en.copy.link, WORDS.ru.copy.link, WORDS.en.copy.share, WORDS.ru.copy.share]).toEqual(["Copy link", "Скопировать ссылку", "Share", "Поделиться"]);
   expect(WORDS.en.money.thousands("1000")).toBe("Is that a thousand or more? Write it without a comma: 1000.");
   expect(WORDS.ru.money.thousands("1000")).toBe("Это тысяча или больше? Напиши без запятой: 1000.");

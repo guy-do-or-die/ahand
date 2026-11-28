@@ -131,7 +131,7 @@
 
 /* ── Gesture emoji (ui/Gesture.tsx): each gesture moves its own way, one at a time ──
    ✋ waves, 🤝 shakes, 🙌 cheers, 🙏 bows: once in a round of --dur-gesture, then it rests. Used
-   where the gesture is the hero of the moment (the Deal card, a screen's big emoji, the swipe
+   where the gesture is the hero of the moment (the Hand card, a screen's big emoji, the swipe
    button); a small emoji in running text stays still. --gesture-turn says when in the round a
    gesture takes its turn, so two gestures on one screen never move together: a screen's own
    gesture goes first, a swipe button's after it, the handshake half a round later.
@@ -1566,8 +1566,8 @@ span.ah-exact[title^="0x"] {
   color: var(--ink);
 }
 
-/* ── Deal card: the top of every Hand screen ── */
-.ah-deal {
+/* ── Hand card: the top of every Hand screen ── */
+.ah-hand {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1579,13 +1579,13 @@ span.ah-exact[title^="0x"] {
 }
 
 /* The line over the asker's words, with the card's hand standing in it */
-.ah-deal__lead {
+.ah-hand__lead {
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 0;
 }
-.ah-deal__intro {
+.ah-hand__intro {
   margin: 0;
   font-size: var(--fs-body-md);
   font-weight: var(--fw-medium);
@@ -1595,18 +1595,18 @@ span.ah-exact[title^="0x"] {
 
 /* The asker's words are a quotation: the opening mark hangs in the margin, so the lines of
    the words keep one straight edge. The marks are the card's, not the asker's. */
-.ah-deal__title--quote {
+.ah-hand__title--quote {
   margin-top: 10px;
   padding-left: 0.52em;
   text-indent: -0.52em;
 }
-.ah-deal__title--quote::before {
+.ah-hand__title--quote::before {
   content: open-quote;
 }
-.ah-deal__title--quote::after {
+.ah-hand__title--quote::after {
   content: close-quote;
 }
-.ah-deal__title {
+.ah-hand__title {
   margin: 3px 0 0;
   font-size: var(--fs-title-m-sm);
   font-weight: var(--fw-heavy);
@@ -1615,7 +1615,7 @@ span.ah-exact[title^="0x"] {
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-.ah-deal__content {
+.ah-hand__content {
   margin: 10px 0 0;
   font-size: var(--fs-body-md);
   line-height: var(--lh-body);
@@ -1623,13 +1623,13 @@ span.ah-exact[title^="0x"] {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
-.ah-deal__money {
+.ah-hand__money {
   margin: 0;
   font-size: var(--fs-body-xl);
   font-weight: var(--fw-bold);
   line-height: 1.5;
 }
-.ah-deal__state {
+.ah-hand__state {
   margin: 0;
   font-size: var(--fs-card-title);
   font-weight: var(--fw-heavy);
@@ -1637,7 +1637,7 @@ span.ah-exact[title^="0x"] {
   letter-spacing: var(--track-display);
 }
 /* Three outcomes, each a condition and what follows from it, on one straight left edge */
-.ah-deal__rows {
+.ah-hand__rows {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1645,47 +1645,47 @@ span.ah-exact[title^="0x"] {
   border-top: var(--bw-hair) solid var(--ink-a12);
   padding-top: 14px;
 }
-.ah-deal__row {
+.ah-hand__row {
   display: flex;
   flex-direction: column;
   gap: 1px;
 }
-.ah-deal__row dt {
+.ah-hand__row dt {
   font-size: var(--fs-body-sm);
   font-weight: var(--fw-medium);
   line-height: 1.4;
   color: var(--ink-a70);
 }
-.ah-deal__row dd {
+.ah-hand__row dd {
   margin: 0;
   font-size: var(--fs-body-md);
   font-weight: var(--fw-bold);
   line-height: 1.4;
 }
 /* An opened figure keeps its place and its source opens under it */
-.ah-deal__row dd[data-open="true"] {
+.ah-hand__row dd[data-open="true"] {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
 }
-.ah-deal__row .ah-evidence {
+.ah-hand__row .ah-evidence {
   align-self: stretch;
   margin-top: 8px;
   font-weight: var(--fw-regular);
 }
-.ah-deal__foot {
+.ah-hand__foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
 }
 @media (min-width: 768px) {
-  .ah-deal {
+  .ah-hand {
     border-radius: var(--r-card-lg);
     padding: 26px;
   }
 
-  .ah-deal__title {
+  .ah-hand__title {
     font-size: var(--fs-title-m);
   }
 }

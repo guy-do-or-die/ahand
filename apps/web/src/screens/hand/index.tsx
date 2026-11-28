@@ -12,7 +12,7 @@ import { navigate, unmarkHandView, usePlace } from "../../router";
 import type { ScreenProps } from "../../routes";
 import { addressOf, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { CopyRow, DealCard, dealDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, ActButton, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type DealDescription, type RailHand, type RailRoute } from "../../ui";
+import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, ActButton, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RailHand, type RailRoute } from "../../ui";
 import { LogInButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
 import { arrivalOf, canRetry, failureOf, holderStatements, proofPathOf, routeHands, type Failure, type Held } from "./held";
@@ -74,7 +74,7 @@ export default function HandViewScreen({ params }: ScreenProps) {
   );
 }
 
-/** The Deal card's place while the link is being checked: its outline and one mono line. */
+/** The Hand card's place while the link is being checked: its outline and one mono line. */
 function Checking() {
   return (
     <div className="mx-auto flex w-full max-w-[620px] flex-col gap-4" data-testid={TID.hand.checking} aria-busy="true">
@@ -131,7 +131,7 @@ function LinkView({ held }: { held: Held }) {
   return <HandBody key={again} core={opened.head.core} hand={opened.hand} opened={opened} description={cardDescription(opened)} onRetry={reread} />;
 }
 
-type PublicRead = { status: "checking" } | { status: "unreachable" } | { status: "failed"; failure: Failure } | { status: "ok"; hand: Hand; description: DealDescription };
+type PublicRead = { status: "checking" } | { status: "unreachable" } | { status: "failed"; failure: Failure } | { status: "ok"; hand: Hand; description: HandDescription };
 
 /**
  * A numbered or described address with no link. The Core in the path, or the main contract when none
@@ -157,7 +157,7 @@ function PublicView({ chainId, core, handId, path, search }: { chainId: number; 
       const { hand, publicPart } = await viewOf(`${originHere()}${path}${search}`, (seen) => getHand(seen), LINK_OPTIONS);
       if (!hand) return { status: "failed", failure: { id: "link.malformed", code: "LINK · MALFORMED", label: { id: "hand.code.link.malformed" } } };
       const read = publicPart ? readDescriptionOf(hand, publicPart) : undefined;
-      const description: DealDescription = dealDescriptionOf(read);
+      const description: HandDescription = handDescriptionOf(read);
       return { status: "ok", hand, description };
     })()
       .catch((error: unknown): PublicRead => {
@@ -182,10 +182,10 @@ function PublicView({ chainId, core, handId, path, search }: { chainId: number; 
 }
 
 /**
- * The Hand itself: the Deal card, the route, and what can be done from here at the network's
+ * The Hand itself: the Hand card, the route, and what can be done from here at the network's
  * time. `opened` is the proven link; without it this is the public view.
  */
-function HandBody({ core, hand, opened, description, onRetry }: { core: Address; hand: Hand; opened?: OpenedAddress; description: DealDescription; onRetry: () => void }) {
+function HandBody({ core, hand, opened, description, onRetry }: { core: Address; hand: Hand; opened?: OpenedAddress; description: HandDescription; onRetry: () => void }) {
   const read = useHand(core, hand.handId);
   const now = useNow();
   const chain = useChainStatus();
@@ -236,8 +236,8 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
   };
 
   const card = (
-    <div data-testid={TID.hand.dealCard} data-state={shown ?? "unknown"} data-offline={cut} data-description={description.status} data-reward={view.reward.toString()}>
-      <DealCard
+    <div data-testid={TID.hand.card} data-state={shown ?? "unknown"} data-offline={cut} data-description={description.status} data-reward={view.reward.toString()}>
+      <HandCard
         heading="h1"
         state={shown === "open" || shown === "expired" || closed ? shown : undefined}
         description={description}

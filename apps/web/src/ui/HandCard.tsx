@@ -18,7 +18,7 @@ import { SpinePassers } from "./Spine";
 import { useWords } from "./words";
 
 /** The Hand's own words, as the SDK's `readDescription` found them. */
-export type DealDescription =
+export type HandDescription =
   /** They arrived and matched the hash Core keeps. */
   | { status: "attached"; title: string; content?: string }
   /** Core keeps a hash, and the words did not come with the link. */
@@ -31,20 +31,20 @@ export type DealDescription =
  * or the words this device kept, as `{ status: "attached", title, content }`) to the card's. Words
  * that matched but carry no title count as not all arrived ("lost"); an empty content is left out.
  */
-export function dealDescriptionOf(read: { status: "none" | "attached" | "lost"; title?: string; content?: string } | undefined): DealDescription {
+export function handDescriptionOf(read: { status: "none" | "attached" | "lost"; title?: string; content?: string } | undefined): HandDescription {
   if (!read || read.status === "none") return { status: "none" };
   if (read.status === "attached" && read.title !== undefined) return { status: "attached", title: read.title, ...(read.content ? { content: read.content } : {}) };
   return { status: "lost" };
 }
 
-export interface DealCardProps {
+export interface HandCardProps {
   /**
    * The Hand's state by the network's clock: the SDK's `stateAt(now)` with the latest block's
    * time. Undefined while no block has arrived: the card then shows the dates and claims
    * nothing that depends on "now". The card itself never reads a clock.
    */
   state: "open" | "expired" | "thanked" | "refunded" | undefined;
-  description: DealDescription;
+  description: HandDescription;
   /** `hands(id).reward`, in the token's smallest units. Zero is a Hand with no reward. */
   reward: bigint;
   decimals: number;
@@ -128,7 +128,7 @@ export interface DealCardProps {
 }
 
 /**
- * The Deal card: the top of every screen that shows a Hand. In thirty seconds it
+ * The Hand card: the top of every screen that shows a Hand. In thirty seconds it
  * says who asks for what, the reward and until when, what you get if you help and are
  * thanked, what you keep if you pass it on, and that the reward goes back if nobody is
  * thanked. Under the lens the card is the same card: each figure then opens to its source when
@@ -144,7 +144,7 @@ export interface DealCardProps {
  * screen, and any amount they mention that differs from the reward is said beside them.
  * The words themselves are never altered: this is display only.
  */
-export function DealCard(props: DealCardProps) {
+export function HandCard(props: HandCardProps) {
   if (props.lang === undefined) return <Card {...props} />;
   return (
     <Ambient lang={props.lang}>
@@ -164,7 +164,7 @@ export function DealCard(props: DealCardProps) {
  * `shares` is what each pass kept, in the route's order (zero for a pass that kept nothing). Each
  * must be a whole number of Core's basis points of the reward, as on a real Hand.
  */
-export function DealPicture({ title, content, reward, decimals, shares, className }: { title: string; content?: string | undefined; reward: bigint; decimals: number; shares: readonly bigint[]; className?: string }) {
+export function HandPicture({ title, content, reward, decimals, shares, className }: { title: string; content?: string | undefined; reward: bigint; decimals: number; shares: readonly bigint[]; className?: string }) {
   const kept = shares.reduce((sum, share) => sum + share, 0n);
   return (
     <Card
@@ -181,11 +181,11 @@ export function DealPicture({ title, content, reward, decimals, shares, classNam
   );
 }
 
-function Card({ state, description, reward, decimals, expiry, closedAt, claimBps, viewer = "holder", short = false, helperNote, raiser, raiserName, onRaiser, handId, block, timeZone, offlineSaid, spine, heading = "h2", children, className, picture = false }: DealCardProps & { picture?: boolean }) {
+function Card({ state, description, reward, decimals, expiry, closedAt, claimBps, viewer = "holder", short = false, helperNote, raiser, raiserName, onRaiser, handId, block, timeZone, offlineSaid, spine, heading = "h2", children, className, picture = false }: HandCardProps & { picture?: boolean }) {
   const lang = useLang();
   const lens = useLens() && !picture;
   const kit = useWords();
-  const words = kit.deal;
+  const words = kit.hand;
   // The words the asker reads on their own screens (viewer "asker"); undefined for anyone else.
   const own = viewer === "asker" ? words.asker : undefined;
   const titleId = useId();
@@ -259,7 +259,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
     <>
       {description.status === "lost" ? <p className="ah-note">{words.lost}</p> : null}
       {found.length > 0 ? (
-        <p className="ah-asker__flag" data-testid={TID.kit.dealHiddenChars} data-value={found.join(" ")}>
+        <p className="ah-asker__flag" data-testid={TID.kit.handHiddenChars} data-value={found.join(" ")}>
           {words.hiddenChars}
         </p>
       ) : null}
@@ -271,7 +271,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
   // is connected.
   const foot =
     raiser && !(raiserName && !own) ? null : (
-      <div className="ah-deal__foot" data-raiser={raiser ? "known" : "later"}>
+      <div className="ah-hand__foot" data-raiser={raiser ? "known" : "later"}>
         <span className="ah-label">{own ? own.askedBy : words.askedBy}</span>
         {raiser ? <Identity address={raiser} name={raiserName} /> : <span className="ah-label">{words.askedByLater}</span>}
       </div>
@@ -306,9 +306,9 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
     ) : null;
   /** The amount on amber, with what it is: at the viewer's beat or the helper's. */
   const plate = (what: ReactNode, extra?: ReactNode) => (
-    <p className={clsx("ah-deal__money", !funded && "ah-deal__money--none")} data-plate={funded ? (reaches ? "reaches" : "reward") : "none"}>
+    <p className={clsx("ah-hand__money", !funded && "ah-hand__money--none")} data-plate={funded ? (reaches ? "reaches" : "reward") : "none"}>
       {funded ? (
-        <span className="ah-deal__sum">
+        <span className="ah-hand__sum">
           {figures ? (
             <Figure source={reaches ? floorSource : rewardSource} className="ah-marker">
               {reaches ? floorMoney : amount}
@@ -319,8 +319,8 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
         </span>
       ) : null}
       {funded ? " " : null}
-      <span className="ah-deal__terms">
-        <span className="ah-deal__what">{what}</span>
+      <span className="ah-hand__terms">
+        <span className="ah-hand__what">{what}</span>
         {extra}
       </span>
     </p>
@@ -329,7 +329,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
   const underPlate = reaches ? floorBlock : whole ? null : rewardBlock;
 
   return (
-    <article className={clsx("ah-deal ah-deal--spine", className)} aria-labelledby={titleId} data-state={state ?? "unknown"} data-funded={funded} data-viewer={viewer}>
+    <article className={clsx("ah-hand ah-hand--spine", className)} aria-labelledby={titleId} data-state={state ?? "unknown"} data-funded={funded} data-viewer={viewer}>
       <ol className="ah-spine" data-testid={spine?.testId ?? TID.kit.spine} data-value={hands.length} data-flippable={route ? "true" : undefined}>
         <li className="ah-spine__row" data-role="asker">
           <span className="ah-spine__node">
@@ -351,7 +351,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
               />
             ) : (
               <>
-                <Heading id={titleId} className="ah-deal__title ah-spine__bare">
+                <Heading id={titleId} className="ah-hand__title ah-spine__bare">
                   {own ? own.bare : words.bare}
                 </Heading>
                 {askerAddress}
@@ -432,7 +432,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
                 reaches && passers.length === 0 ? (
                   <>
                     <span className="sr-only"> · </span>
-                    <span className="ah-deal__of" data-testid={TID.kit.dealOfWhole}>
+                    <span className="ah-hand__of" data-testid={TID.kit.handOfWhole}>
                       {words.ofWhole(amount, kept!)}
                     </span>
                   </>
@@ -450,12 +450,12 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
             <div className="ah-spine__body ah-spine__end">
               {state === "expired" ? (
                 <>
-                  <p className="ah-deal__state">{words.expired}</p>
+                  <p className="ah-hand__state">{words.expired}</p>
                   <p className="ah-label">{funded ? (own ? own.refund : words.refund) : words.closeNow}</p>
                 </>
               ) : closedSentence ? (
                 <>
-                  <p className="ah-deal__state">
+                  <p className="ah-hand__state">
                     {closedSentence[0]}
                     {/* A closed Hand whose closing second did not come along says the day and opens nothing. */}
                     {figures && closedAt ? <Figure source={closedSource}>{closedOn}</Figure> : closedOn}
@@ -470,9 +470,9 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
       </ol>
       {state === undefined && !offlineSaid ? <p className="ah-note">{words.noClock}</p> : null}
       {state === "open" && !picture && !short ? (
-        <dl className="ah-deal__rows">
+        <dl className="ah-hand__rows">
           {funded && floor !== undefined && own ? (
-            <div className="ah-deal__row">
+            <div className="ah-hand__row">
               <dt>{ifHelp}</dt>
               <dd data-open={lens && floorSource.open}>
                 {lens ? <Figure source={floorSource}>{floorText}</Figure> : floorText}
@@ -483,12 +483,12 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
           {/* With a reward, what passing on means is the pass screen's to say. With none, the card
               has no row about a share: there is none to speak of. */}
           {brief || !funded ? null : (
-            <div className="ah-deal__row">
+            <div className="ah-hand__row">
               <dt>{own ? own.ifPass : words.ifPass}</dt>
               <dd>{own ? own.keepShare : words.keepShare}</dd>
             </div>
           )}
-          <div className="ah-deal__row">
+          <div className="ah-hand__row">
             <dt>{own ? own.ifNobodyThen : words.ifNobodyThen}</dt>
             <dd>{funded ? (own ? own.goesBack : words.goesBack) : words.closes}</dd>
           </div>
@@ -497,7 +497,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
       {children}
       {picture ? null : foot}
       {lens && block ? (
-        <p className="ah-meta ah-deal__clock" data-testid={TID.kit.dealClock}>
+        <p className="ah-meta ah-hand__clock" data-testid={TID.kit.handClock}>
           {words.networkTime}: {words.block} {count(block.number)}, {minute(block.timestamp, lang, timeZone)}
         </p>
       ) : null}
@@ -545,7 +545,7 @@ function DateSource({ id, field, handId, seconds, timeZone, block }: { id: strin
  * itself, and look-alike words and digits marked. For any screen that shows an asker's words.
  */
 export function AskerText({ text, reading, block = false }: { text: string; reading?: WordsReading; block?: boolean }) {
-  const words = useWords().deal;
+  const words = useWords().hand;
   const read = useMemo(() => reading ?? readAskerWords(text), [reading, text]);
   return (
     <bdi dir="auto" className="ah-asker__text">
@@ -605,7 +605,7 @@ function AskerWords({
   /** Opens the asker as a person; the line over the words is then a button. */
   onRaiser: (() => void) | undefined;
 }) {
-  const words = useWords().deal;
+  const words = useWords().hand;
   const titleRead = reading.title;
   const contentRead = reading.content;
   const [open, setOpen] = useState(false);
@@ -633,34 +633,34 @@ function AskerWords({
 
   return (
     <div className="ah-asker" id={wordsId} data-open={open ? "true" : "false"}>
-      <div className="ah-deal__lead">
+      <div className="ah-hand__lead">
         {onRaiser ? (
-          <button type="button" className="ah-deal__intro ah-person-link" data-testid={TID.kit.dealRaiser} onClick={onRaiser}>
+          <button type="button" className="ah-hand__intro ah-person-link" data-testid={TID.kit.handRaiser} onClick={onRaiser}>
             {intro}
           </button>
         ) : (
-          <span className="ah-deal__intro">{intro}</span>
+          <span className="ah-hand__intro">{intro}</span>
         )}
         {beside}
       </div>
       {/* The asker's words are a message from a person: in the reader's own device font, under the line that says who asks. */}
       <div className="ah-asker__words">
-        <Heading id={titleId} ref={titleRef} className={clsx("ah-deal__title", clamped && "ah-clamp ah-clamp--title")}>
+        <Heading id={titleId} ref={titleRef} className={clsx("ah-hand__title", clamped && "ah-clamp ah-clamp--title")}>
           <AskerText text={title} reading={titleRead} />
         </Heading>
         {content && contentRead ? (
-          <p ref={contentRef} className={clsx("ah-deal__content", clamped && "ah-clamp ah-clamp--content")}>
+          <p ref={contentRef} className={clsx("ah-hand__content", clamped && "ah-clamp ah-clamp--content")}>
             <AskerText text={content} reading={contentRead} block />
           </p>
         ) : null}
         {long || open ? (
-          <button type="button" className="ah-asker__more" aria-expanded={open} aria-controls={wordsId} data-testid={TID.kit.dealReadAll} onClick={() => setOpen(!open)}>
+          <button type="button" className="ah-asker__more" aria-expanded={open} aria-controls={wordsId} data-testid={TID.kit.handReadAll} onClick={() => setOpen(!open)}>
             {open ? words.readLess : words.readAll}
           </button>
         ) : null}
       </div>
       {label ? (
-        <p className="ah-asker__label" data-testid={TID.kit.dealWordsLabel}>
+        <p className="ah-asker__label" data-testid={TID.kit.handWordsLabel}>
           {label}
         </p>
       ) : null}
@@ -678,11 +678,11 @@ function amountsBesides(title: string, content: string | undefined, reward: bigi
 /** Amounts the words mention that are not the reward Core holds, said beside the words. */
 function AmountFlag({ differing, reward, decimals }: { differing: MentionedAmount[]; reward: bigint; decimals: number }) {
   const lang = useLang();
-  const words = useWords().deal;
+  const words = useWords().hand;
   const shown = differing.slice(0, 3).map((found) => money(found.amount, decimals, lang));
   const list = new Intl.ListFormat(lang === "ru" ? "ru" : "en", { type: "conjunction" }).format(shown);
   return (
-    <p className="ah-asker__flag ah-asker__flag--amount" data-testid={TID.kit.dealAmountFlag} data-value={differing.map((found) => unitsText(found.amount, decimals)).join(" ")}>
+    <p className="ah-asker__flag ah-asker__flag--amount" data-testid={TID.kit.handAmountFlag} data-value={differing.map((found) => unitsText(found.amount, decimals)).join(" ")}>
       {reward > 0n ? words.amountFlag(list, money(reward, decimals, lang)) : words.amountFlagNone(list)}
     </p>
   );

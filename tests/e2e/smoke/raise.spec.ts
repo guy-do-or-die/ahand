@@ -75,7 +75,7 @@ async function openedTitle(browser: Browser, address: string): Promise<string> {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   await page.goto(address);
-  const card = page.getByTestId("hand-deal-card");
+  const card = page.getByTestId("hand-card");
   await expect(card).toBeVisible({ timeout: 20_000 });
   const text = await card.innerText();
   await context.close();
@@ -249,7 +249,7 @@ test("the compose state: one level-one heading bound to its field, the asker in 
   await page.locator("#raise-preview").getByRole("radio", { name: "On the page" }).click();
   const preview = page.getByTestId("raise-preview");
   // The card's own "Asked by" row says the address comes once an account is connected.
-  await expect(preview.locator('.ah-deal__foot[data-raiser="later"]')).toHaveText(/Asked by\s*your address, once you log in/);
+  await expect(preview.locator('.ah-hand__foot[data-raiser="later"]')).toHaveText(/Asked by\s*your address, once you log in/);
   await expect(preview).toHaveAttribute("data-raiser", "none");
   expect(await preview.innerText()).not.toMatch(/0x[0-9a-fA-F]/);
   await shot(page, "smoke-compose-no-account");

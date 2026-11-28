@@ -159,7 +159,7 @@ test("raised on this device, reloaded, unlocked: Show the link again writes an a
   await unlock(page);
   await item.getByRole("link", { name: mine.title }).click();
   await expect(page).toHaveURL(new RegExp(`/my/raised/${mine.chainId}/${mine.handId}$`));
-  await expect(page.getByTestId("hand-deal-card")).toContainText(mine.title); // the kept words matched Core's dataHash
+  await expect(page.getByTestId("hand-card")).toContainText(mine.title); // the kept words matched Core's dataHash
   // The page is the hand, its answers and a short list of what else can be done: the days left stand
   // on the row that keeps it open longer, and nothing leads back but the header.
   await expect(page.getByTestId("my-keep-open")).toHaveAttribute("href", `/care/${mine.chainId}/${mine.handId}`);

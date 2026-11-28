@@ -39,7 +39,7 @@ test("add 10 test dollars: the reward grows by exactly that, and a link made bef
   const { context, page } = await phone(browser);
   await page.goto(`/care/${stand.chainId}/${id}`);
   // The forms are the raiser's: they stand once their account is in.
-  await expect(page.getByTestId("kit-deal-card")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("kit-hand-card")).toBeVisible({ timeout: 20_000 });
   await connectAs(page, 1, ASKER.address);
   await expect(page.getByTestId("care-fund-input")).toBeVisible({ timeout: 20_000 });
   await page.getByTestId("care-fund-input").locator("input").fill("10");
@@ -73,7 +73,7 @@ test("add 10 test dollars: the reward grows by exactly that, and a link made bef
   const holder = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const view = await holder.newPage();
   await view.goto(made.address);
-  await expect(view.getByTestId("hand-deal-card")).toContainText("$35", { timeout: 20_000 });
+  await expect(view.getByTestId("hand-card")).toContainText("$35", { timeout: 20_000 });
   await holder.close();
   await context.close();
 });
@@ -85,7 +85,7 @@ test("keep it open: +30 days from the end exactly, then 'up to 180 days from tod
 
   const { context, page } = await phone(browser);
   await page.goto(`/care/${stand.chainId}/${id}`);
-  await expect(page.getByTestId("kit-deal-card")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("kit-hand-card")).toBeVisible({ timeout: 20_000 });
   await connectAs(page, 1, ASKER.address);
   await expect(page.locator('[data-testid="care-extend-chip"][data-value="30"]')).toBeVisible({ timeout: 20_000 });
   await page.locator('[data-testid="care-extend-chip"][data-value="30"]').click();
@@ -192,7 +192,7 @@ test("the raiser's own device: /care shows the kept words framed as this device'
   await expect(words).toHaveAttribute("data-value", "unknown", { timeout: 20_000 });
   await expect(words).toContainText(title);
   await expect(words).toContainText("Your words, as this device keeps them. They are checked once you unlock.");
-  await expect(page.getByTestId("kit-deal-card")).not.toContainText(title);
+  await expect(page.getByTestId("kit-hand-card")).not.toContainText(title);
   await shot(page, "care-words-locked-390-en");
 
   // Unlocked here (a test account confirms with no window, so logging in opens the lock): the kept
@@ -200,8 +200,8 @@ test("the raiser's own device: /care shows the kept words framed as this device'
   await connectAs(page, 1, ASKER.address);
   await expect(words).toHaveAttribute("data-value", "device", { timeout: 15_000 });
   await expect(words).toHaveText("Your words, as this device keeps them. They match what the contract keeps.");
-  await expect(page.getByTestId("kit-deal-card")).toContainText(title);
-  await expect(page.getByTestId("kit-deal-card")).not.toContainText("Someone raised a hand.");
+  await expect(page.getByTestId("kit-hand-card")).toContainText(title);
+  await expect(page.getByTestId("kit-hand-card")).not.toContainText("Someone raised a hand.");
   await shot(page, "care-words-device-390-en");
 
   // Words that are not the hand's own are never shown as its own.
@@ -209,7 +209,7 @@ test("the raiser's own device: /care shows the kept words framed as this device'
   await page.reload();
   await connectAs(page, 1, ASKER.address);
   await expect(words).toHaveAttribute("data-value", "mismatch", { timeout: 15_000 });
-  await expect(page.getByTestId("kit-deal-card")).not.toContainText("Who can lend a car");
+  await expect(page.getByTestId("kit-hand-card")).not.toContainText("Who can lend a car");
   await context.close();
 });
 

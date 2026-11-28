@@ -8,7 +8,7 @@ import { t, useLang } from "../../i18n";
 import { usePlace } from "../../router";
 import { rememberText, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { CopyRow, DealCard, dealDescriptionOf, Disclose, ErrorBand, Qr, QuietButton, ReceiptTable, ActButton, day, money, qrOf, type QrCode } from "../../ui";
+import { CopyRow, HandCard, handDescriptionOf, Disclose, ErrorBand, Qr, QuietButton, ReceiptTable, ActButton, day, money, qrOf, type QrCode } from "../../ui";
 import { Logo } from "../../ui/Logo";
 import { CODE_MM, DPI_FOR_THREE_DOTS, MIN_MODULE_MM, moduleMm, offered, type Format } from "./fit";
 import { closingOf, namesHand, paperDate } from "./head";
@@ -182,9 +182,9 @@ function Sheets({ ready }: { ready: Extract<Prepared, { status: "ready" }> }) {
         <Sheet format="card" testId={TID.print.card} version={code.version!}>
           <div className="ah-print-card">
             {view && decimals !== undefined ? (
-              <DealCard
+              <HandCard
                 state={now && read.data?.state !== "missing" ? read.data?.state : undefined}
-                description={dealDescriptionOf(printable.description)}
+                description={handDescriptionOf(printable.description)}
                 reward={view.reward}
                 decimals={decimals}
                 expiry={view.expiry}

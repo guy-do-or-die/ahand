@@ -111,7 +111,7 @@ test("a seeded address pasted into “Got a link? Paste it” opens the Hand vie
   await paste(page, `  ${unlisted.address}\n`);
   await expect(page).toHaveURL(new RegExp(`/${run.chainId}/${unlisted.handId}\\?d=`));
   expect(page.url()).not.toContain("#");
-  const card = page.getByTestId("hand-deal-card");
+  const card = page.getByTestId("hand-card");
   await expect(card).toBeVisible();
   await expect(card).toContainText(unlisted.title);
 });
@@ -128,7 +128,7 @@ test("the same link under another host shows the other-site sentence first, then
   await expect(page).toHaveURL(/\/$/);
   await said.getByRole("button", { name: "Open it here" }).click();
   await expect(page).toHaveURL(new RegExp(`/${run.chainId}/${unlisted.handId}\\?d=`));
-  await expect(page.getByTestId("hand-deal-card")).toContainText(unlisted.title);
+  await expect(page.getByTestId("hand-card")).toContainText(unlisted.title);
 
   await page.goto("/");
   await toRussian(page);
@@ -143,7 +143,7 @@ test("the QR digits of a seeded link, pasted alone, open the Hand", async ({ pag
   expect(digits).toMatch(/^[1-9][0-9]+$/);
   await page.goto("/");
   await paste(page, digits);
-  await expect(page.getByTestId("hand-deal-card")).toContainText(dark.title);
+  await expect(page.getByTestId("hand-card")).toContainText(dark.title);
   expect(new URL(page.url()).pathname).toBe("/");
   expect(page.url()).not.toContain(digits);
 });
@@ -192,7 +192,7 @@ for (const [name, viewport] of [
     const how = page.locator("#landing-how");
     await expect(all).toHaveCount(EXAMPLES.length);
     // Each example is the receiver's own card: one card's root for each.
-    await expect(sample.locator("article.ah-deal--spine")).toHaveCount(EXAMPLES.length);
+    await expect(sample.locator("article.ah-hand--spine")).toHaveCount(EXAMPLES.length);
     // Nothing is said to a screen reader on arrival.
     await expect(sample.getByRole("status")).toHaveText("");
     for (const lang of ["en", "ru"] as const) {
@@ -235,7 +235,7 @@ for (const [name, viewport] of [
         expect(box.y + box.height).toBeLessThanOrEqual(place.sample.y + place.sample.height);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
         // A screen reader is told the new example's words.
-        await expect(sample.getByRole("status")).toHaveText(await shown.locator(".ah-deal__title").innerText());
+        await expect(sample.getByRole("status")).toHaveText(await shown.locator(".ah-hand__title").innerText());
       }
       // After the last comes the first.
       await expect(sample).toHaveAttribute("data-value", EXAMPLES[0]!.id);
@@ -340,7 +340,7 @@ test("the landing's examples come by themselves: the next after nine seconds wit
   // Asking for another while it is paused still brings one, and that one is said.
   await next.click();
   await expect(sample).toHaveAttribute("data-value", EXAMPLES[4]!.id);
-  await expect(sample.getByRole("status")).toHaveText(await shown.locator(".ah-deal__title").innerText());
+  await expect(sample.getByRole("status")).toHaveText(await shown.locator(".ah-hand__title").innerText());
   await pause.click();
   await expect(pause).toHaveAttribute("data-value", "running");
   await pause.blur();

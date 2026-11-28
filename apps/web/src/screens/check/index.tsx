@@ -183,7 +183,7 @@ function StepsView({ here, shown }: { here: Extract<Here, { state: "done" }>; sh
 
 /* ───────────────────────────────────────────────── with no network ── */
 
-/** The asker's words read from a pasted link: isolated, with hidden and direction characters drawn as tokens, as the Deal card draws them. */
+/** The asker's words read from a pasted link: isolated, with hidden and direction characters drawn as tokens, as the Hand card draws them. */
 function WordsView({ label, words }: { label: string; words: OfflineWords }) {
   return (
     <div className="flex flex-col gap-1">

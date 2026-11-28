@@ -45,7 +45,7 @@ test("a Hand opens calm: plain words and the actions, none of the chain's machin
   await expect(page.getByTestId("shell-ribbon")).toBeVisible();
   await expect(page.locator(".ah-spine .ah-asker__words")).toBeVisible();
   await expect(page.locator(".ah-asker__bubble")).toHaveCount(0);
-  await expect(page.getByTestId("kit-deal-words-label")).toHaveCount(0);
+  await expect(page.getByTestId("kit-hand-words-label")).toHaveCount(0);
   const text = await mainText(page);
   expect(text).toContain("$50");
   // "Someone raised a hand" names the asker; no separate row repeats it without the lens.
@@ -100,7 +100,7 @@ test("the lens shows the evidence where it stood, stays on after a reload, and ?
   expect(text).not.toMatch(/hands\(\d+\)\./);
   await expect(page.locator(".ah-evidence")).toHaveCount(0);
   // A figure opens its source when pressed, and the next one shuts the last.
-  await page.locator(".ah-deal__sum .ah-figure").click();
+  await page.locator(".ah-hand__sum .ah-figure").click();
   const reward = page.locator('[data-source="reward"]');
   await expect(reward).toContainText(/Read from the network, block [\d\s\u00a0]+/);
   await expect(reward).toContainText(/hands\(\d+\)\.reward = /);

@@ -58,7 +58,7 @@ export default defineScenario({
       do: "open",
       link: "ladder",
       expect: [
-        { see: "hand.dealCard", text: TITLE, attr: { "data-state": "open" } },
+        { see: "hand.card", text: TITLE, attr: { "data-state": "open" } },
         { see: "hand.rail", attr: { "data-value": "1" } },
       ],
     },
@@ -170,17 +170,17 @@ export default defineScenario({
     },
     // 8. A third hand: the chain jumps past its end; the view reads Time's up by the chain's clock; Vic sends it back.
     { who: "nina", do: "raise", title: "Who has a spare tent for one night?", reward: "5", days: 7, as: "tent", expect: [{ balance: "@nina", change: "-5" }] },
-    { who: "vic", do: "open", link: "tent", expect: [{ see: "hand.dealCard", attr: { "data-state": "open" } }, { see: "hand.expired", count: 0 }] },
+    { who: "vic", do: "open", link: "tent", expect: [{ see: "hand.card", attr: { "data-state": "open" } }, { see: "hand.expired", count: 0 }] },
     // The browsers keep this machine's clock (40 days behind the chain); only the chain moves, and the view follows it without a reload.
-    { do: "clock", days: 8, expect: [{ see: "hand.dealCard", on: "vic", attr: { "data-state": "expired" } }, { hand: "tent", state: "expired" }, { sdk: "tent", state: "expired" }] },
+    { do: "clock", days: 8, expect: [{ see: "hand.card", on: "vic", attr: { "data-state": "expired" } }, { hand: "tent", state: "expired" }, { sdk: "tent", state: "expired" }] },
     {
       who: "vic",
       do: "look",
       caption: "Vic's page says Time's up: anyone can send the reward back",
       expect: [
-        { see: "hand.dealCard", says: "kit.deal.expired" },
-        { see: "hand.dealCard", says: "kit.deal.refund" },
-        { see: "hand.expired", says: "hand.refund.title", notSays: "kit.deal.expired" },
+        { see: "hand.card", says: "kit.hand.expired" },
+        { see: "hand.card", says: "kit.hand.refund" },
+        { see: "hand.expired", says: "hand.refund.title", notSays: "kit.hand.expired" },
         { see: "hand.pass", count: 0 },
       ],
     },
@@ -189,14 +189,14 @@ export default defineScenario({
       do: "refund",
       expect: [
         { see: "hand.closed", attr: { "data-value": "refunded" } },
-        { see: "hand.dealCard", says: "kit.deal.refunded" },
+        { see: "hand.card", says: "kit.hand.refunded" },
         { hand: "tent", state: "refunded" },
         { balance: "@nina", change: "5" },
       ],
     },
     // 9. A fourth hand with no reward: one transaction (no approve), passed, answered, thanked; Thanked and Given, no payout.
     { who: "nina", do: "raise", title: "A thank-you for a good book tip", reward: { custom: "0" }, as: "book", expect: [{ assert: "raise-sent-one-transaction" }, { hand: "book", reward: "0" }] },
-    { who: "alice", do: "open", link: "book", expect: [{ see: "hand.dealCard", says: "kit.deal.noReward" }] },
+    { who: "alice", do: "open", link: "book", expect: [{ see: "hand.card", says: "kit.hand.noReward" }] },
     { who: "alice", do: "pass", as: "book-via-alice", form: [{ see: "pass.noReward" }, { see: "pass.slider", count: 0 }] },
     { who: "gina", do: "open", link: "book-via-alice" },
     { who: "gina", do: "give", words: BOOK, payee: { fresh: "gina-book" }, as: "book-give", expect: [{ give: "book-give", core: "accepted" }, { see: "give.delivered", says: ["give.delivered.one", { acks: "1" }], exact: true, attr: { "data-value": "1/1" } }] },

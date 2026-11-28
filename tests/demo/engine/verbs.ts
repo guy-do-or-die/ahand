@@ -224,7 +224,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
     case "open": {
       const { page } = who!;
       await page.goto(world.link(action.link));
-      await expect(page.getByTestId(TID.hand.dealCard)).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId(TID.hand.card)).toBeVisible({ timeout: 30_000 });
       // The fragment is taken into the tab and leaves the address bar.
       await expect.poll(() => page.evaluate(() => location.href)).not.toContain("#");
       return ctx.director.beat(1_200);
@@ -383,7 +383,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
     case "refund": {
       const actor = who!;
       const { page } = actor;
-      const card = page.getByTestId(TID.hand.dealCard);
+      const card = page.getByTestId(TID.hand.card);
       // The view follows the chain's next block, no reload.
       await expect(card).toHaveAttribute("data-state", "expired", { timeout: 20_000 });
       await ctx.director.point(page.getByTestId(TID.hand.expired));

@@ -74,7 +74,7 @@ test("after a 40-day jump: raise for 30 and for 180 days, extend the first to 18
   // The ways to care for a Hand are drawn for its raiser only (docs/app.md, "/care says who may act
   // once"): the page is read first, then the raiser comes in, then the chips are there.
   await page.goto(`/care/${stand.chainId}/${first}`);
-  await expect(page.getByTestId("kit-deal-card")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("kit-hand-card")).toBeVisible({ timeout: 20_000 });
   await connectAs(page, 1, asker.address);
   const max = page.locator('[data-testid="care-extend-chip"][data-value="max"]');
   await expect(max).toBeVisible({ timeout: 20_000 });
@@ -95,7 +95,7 @@ test("after a 40-day jump: raise for 30 and for 180 days, extend the first to 18
 test("the Hand seeded before the jump with 30 days reads Time's up", async ({ browser }) => {
   const { context, page } = await phone(browser);
   await page.goto(before.address);
-  const card = page.getByTestId("hand-deal-card");
+  const card = page.getByTestId("hand-card");
   await expect(card).toBeVisible({ timeout: 20_000 });
   await expect(card).toContainText("Time's up", { timeout: 20_000 });
   const row = await hands(chain, stand.core, BigInt(before.handId));

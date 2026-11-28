@@ -167,8 +167,8 @@ describe("the words: a person's message in both languages, by the rules of the w
 
 describe("the picture: each example is the receiver's real card, drawn by the card itself", () => {
   let Sample: typeof import("./Sample").Sample;
-  let DealCard: typeof import("../../ui").DealCard;
-  let DealPicture: typeof import("../../ui").DealPicture;
+  let HandCard: typeof import("../../ui").HandCard;
+  let HandPicture: typeof import("../../ui").HandPicture;
   let Ambient: typeof import("../../ui").Ambient;
   let judge: typeof import("../../ui/judge");
   let fx: typeof import("../../gallery/fixtures");
@@ -178,7 +178,7 @@ describe("the picture: each example is the receiver's real card, drawn by the ca
     i18n.load("en", compileCatalogue({ ...commonEn, ...en }));
     i18n.load("ru", compileCatalogue({ ...commonRu, ...ru }));
     ({ Sample } = await import("./Sample"));
-    ({ DealCard, DealPicture, Ambient } = await import("../../ui"));
+    ({ HandCard, HandPicture, Ambient } = await import("../../ui"));
     judge = await import("../../ui/judge");
     fx = await import("../../gallery/fixtures");
   });
@@ -195,7 +195,7 @@ describe("the picture: each example is the receiver's real card, drawn by the ca
     return parse(
       renderToStaticMarkup(
         <Ambient lang={lang} lens={lens}>
-          <DealPicture title={titleOf(one, lang)} content={detailsOf(one, lang)} reward={one.reward} decimals={DECIMALS} shares={one.route} />
+          <HandPicture title={titleOf(one, lang)} content={detailsOf(one, lang)} reward={one.reward} decimals={DECIMALS} shares={one.route} />
         </Ambient>,
       ),
     );
@@ -207,7 +207,7 @@ describe("the picture: each example is the receiver's real card, drawn by the ca
     return parse(
       renderToStaticMarkup(
         <Ambient lang={lang} lens={false}>
-          <DealCard
+          <HandCard
             state="open"
             description={{ status: "attached", title: titleOf(one, lang), ...(details ? { content: details } : {}) }}
             reward={one.reward}
@@ -265,7 +265,7 @@ describe("the picture: each example is the receiver's real card, drawn by the ca
     for (const one of EXAMPLES) {
       const drawn = picture(one, "en");
       expect(drawn.querySelectorAll("button, a, input, [tabindex]").length, one.id).toBe(0);
-      expect(drawn.querySelectorAll(".ah-deal__rows, .ah-deal__foot, .ah-spine__when, .ah-clamp, h1, h2").length, one.id).toBe(0);
+      expect(drawn.querySelectorAll(".ah-hand__rows, .ah-hand__foot, .ah-spine__when, .ah-clamp, h1, h2").length, one.id).toBe(0);
       expect(drawn.body.textContent, one.id).not.toMatch(/until|\b\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/);
       const fold = drawn.querySelector('[data-testid="kit-spine-fold"]');
       if (one.route.length > 0) expect(fold?.tagName, one.id).toBe("P");
@@ -284,21 +284,21 @@ describe("the picture: each example is the receiver's real card, drawn by the ca
     // The example's component draws the card's picture and names no class or sentence of the card.
     for (const file of ["./Sample.tsx", "./index.tsx"]) {
       const code = source(file).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
-      expect(code, file).not.toMatch(/ah-spine|ah-deal|ah-marker|ah-asker|kit\.spine|kit\.deal|useWords|wordsOf/);
+      expect(code, file).not.toMatch(/ah-spine|ah-hand|ah-marker|ah-asker|kit\.spine|kit\.hand|useWords|wordsOf/);
     }
     const drawn = source("./Sample.tsx");
-    expect(drawn.match(/<DealPicture /g)).toHaveLength(1);
+    expect(drawn.match(/<HandPicture /g)).toHaveLength(1);
     expect(drawn).not.toMatch(/GestureEmoji|<ol|<li/);
     // Drawn: each beat stands inside the card's own root, one card for each example.
     i18n.activate("en");
     const page = parse(renderToStaticMarkup(<Sample />));
-    expect(page.querySelectorAll("article.ah-deal.ah-deal--spine").length).toBe(EXAMPLES.length);
-    const beats = [...page.querySelectorAll(".ah-spine__row, .ah-marker, .ah-deal__title, .ah-deal__content, [data-gesture]")];
+    expect(page.querySelectorAll("article.ah-hand.ah-hand--spine").length).toBe(EXAMPLES.length);
+    const beats = [...page.querySelectorAll(".ah-spine__row, .ah-marker, .ah-hand__title, .ah-hand__content, [data-gesture]")];
     expect(beats.length).toBeGreaterThan(EXAMPLES.length * 4);
-    for (const beat of beats) expect(beat.closest("article.ah-deal")).not.toBeNull();
+    for (const beat of beats) expect(beat.closest("article.ah-hand")).not.toBeNull();
     // The landing's stylesheet may time a beat's arrival (by a move, or by tone alone) and nothing else about the card.
     const css = source("./landing.css").replace(/\/\*[\s\S]*?\*\//g, "");
-    const touching = [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].filter(([, selector]) => /\.ah-(spine|deal|marker|asker)|\[data-gesture/.test(selector!));
+    const touching = [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].filter(([, selector]) => /\.ah-(spine|hand|marker|asker)|\[data-gesture/.test(selector!));
     expect(touching.length).toBeGreaterThan(0);
     for (const [, selector, body] of touching) {
       const properties = body!.split(";").map((line) => line.split(":")[0]!.trim()).filter(Boolean);

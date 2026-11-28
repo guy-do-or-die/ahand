@@ -122,7 +122,7 @@ for (const lang of ["en", "ru"] as const) {
   for (const scheme of ["light", "dark"] as const) {
     const { context, page } = await open(390, lang, scheme);
     await page.goto(threeLines[lang].address);
-    await page.getByTestId("hand-deal-card").waitFor();
+    await page.getByTestId("hand-card").waitFor();
     for (const id of ["hand-pass", "hand-help"]) {
       const box = (await page.getByTestId(id).boundingBox())!;
       if (box.y < 0 || box.y + box.height > 844) throw new Error(`${lang} ${id}: ${box.y}–${box.y + box.height} is outside the 844 px screen`);
@@ -141,7 +141,7 @@ for (const lang of ["en", "ru"] as const) {
 {
   const { context, page } = await open(1280, "en");
   await page.goto(threeLines.en.address);
-  await page.getByTestId("hand-deal-card").waitFor();
+  await page.getByTestId("hand-card").waitFor();
   if ((await page.getByTestId("hand-action-bar").count()) !== 0) throw new Error("the bar shows at 1280 px");
   await shot(page, "2-after-desk-en-1280");
   await context.close();
@@ -203,7 +203,7 @@ console.log("1. the chain stops as a link opens, and comes back");
   // A second person already has the Hand open when the chain stops.
   const held = await open(390, "en");
   await held.page.goto(fixture("unlisted").address);
-  await held.page.getByTestId("hand-deal-card").waitFor();
+  await held.page.getByTestId("hand-card").waitFor();
 
   // anvil hands its state over as gzipped JSON in hex; `--load-state` reads the JSON itself.
   const state = await rpc<string>("anvil_dumpState");
@@ -262,7 +262,7 @@ console.log("1. the chain stops as a link opens, and comes back");
   console.log(`  anvil started again as pid ${anvil.pid} with the saved state; ${standFile} now names it`);
 
   for (const { lang, width, context, page } of views) {
-    const card = page.getByTestId("hand-deal-card");
+    const card = page.getByTestId("hand-card");
     await card.waitFor({ timeout: 30_000 });
     await page.getByText(dark.title).first().waitFor({ timeout: 10_000 });
     if (!(await page.evaluate(() => (window as unknown as { stillHere?: boolean }).stillHere))) throw new Error("the page was reloaded");

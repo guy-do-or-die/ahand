@@ -221,7 +221,7 @@ test("a row of the person sheet adds one history entry: one Back returns to wher
 
 test("the line over the asker's words opens the asker as a person: the same sheet, with the address and nothing claimed beyond it", async ({ page }) => {
   await visit(page, fixtureOf(run, "unlisted").address);
-  await page.getByTestId("kit-deal-raiser").click();
+  await page.getByTestId("kit-hand-raiser").click();
   const sheet = page.getByTestId("shell-person");
   await expect(sheet).toHaveAttribute("data-who", "other");
   await expect(sheet.getByTestId("shell-person-address")).toContainText("0x");
@@ -233,7 +233,7 @@ test("the line over the asker's words opens the asker as a person: the same shee
 
 test("a hand that came through passes reads in three beats, each amount with whose it is: the whole reward at the asker, what was kept at those who passed it on, on amber what reaches the viewer; the line of those who passed opens them, and one opens its person", async ({ page }) => {
   await visit(page, fixtureOf(run, "twoPasses").address);
-  const card = page.getByTestId("hand-deal-card");
+  const card = page.getByTestId("hand-card");
   await expect(card).toHaveAttribute("data-state", "open");
   // Core's own figure stays the card's data; the amber amount is what is left at this place.
   await expect(card).toHaveAttribute("data-reward", "60000000");
@@ -245,11 +245,11 @@ test("a hand that came through passes reads in three beats, each amount with who
   await expect(spine.getByTestId("kit-spine-fold")).toHaveText("2 people passed it on");
   await expect(spine.getByTestId("kit-spine-kept")).toHaveText("kept $3");
   const you = spine.locator('[data-role="you"]');
-  await expect(you.locator(".ah-deal__money")).toHaveAttribute("data-plate", "reaches");
-  await expect(you.locator(".ah-deal__sum")).toHaveText("$57");
+  await expect(you.locator(".ah-hand__money")).toHaveAttribute("data-plate", "reaches");
+  await expect(you.locator(".ah-hand__sum")).toHaveText("$57");
   await expect(you).toContainText("If you help and they thank you");
   // One sentence used to join the two amounts; now each stands in its own row.
-  await expect(card.getByTestId("kit-deal-of-whole")).toHaveCount(0);
+  await expect(card.getByTestId("kit-hand-of-whole")).toHaveCount(0);
   // No rail is drawn beside the spine, and no mark stands on a plate.
   await expect(page.locator(".ah-rail")).toHaveCount(0);
   expect(await spine.locator(".ah-spine__gesture").first().evaluate((mark) => getComputedStyle(mark).backgroundColor)).toBe("rgba(0, 0, 0, 0)");

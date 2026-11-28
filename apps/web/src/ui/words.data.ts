@@ -77,7 +77,7 @@ const EN = {
     /** Above the nearest passes of a very long route: how many came before them. */
     earlier: (n: number) => (n === 1 ? "and 1 more before them" : `and ${n} more before them`),
   },
-  deal: {
+  hand: {
     /**
      * The line above the Hand's own title. A whole sentence, so a title of any shape reads after
      * it: a question, a noun phrase, a plea. It is the bare card's sentence, ending in a colon.
@@ -87,7 +87,7 @@ const EN = {
     lost: "The description didn't arrive with this link. Ask whoever sent it.",
     /** The amount's name where no condition stands over it: a hand that is over, or the lens. It
      *  stands in its own column beside the amount and starts its line, capitalised by the card's
-     *  stylesheet (`.ah-deal__what::first-letter`), so it is a bare word in every language, with no
+     *  stylesheet (`.ah-hand__what::first-letter`), so it is a bare word in every language, with no
      *  dash before it. */
     rewardWord: "reward",
     /** Beside the amount that reaches the helper: the whole reward, and what passes before kept. */
@@ -286,7 +286,7 @@ const RU: Words = {
     thankedYou: "тебя поблагодарили",
     earlier: (n: number) => `и ещё ${n} до них`,
   },
-  deal: {
+  hand: {
     intro: "Кто-то поднял руку:",
     bare: "Кто-то поднял руку.",
     lost: "Описание не дошло вместе со ссылкой. Спроси у того, кто её прислал.",

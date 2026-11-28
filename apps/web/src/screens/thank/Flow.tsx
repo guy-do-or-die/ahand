@@ -7,7 +7,7 @@ import { clientOf, useChainStatus, useCost, useHand, useNow } from "../../chain"
 import { t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
-import { addrsIn, Chat, Carried, CostLine, DealCard, dealDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, TxRail, minute, percent, shortAddress } from "../../ui";
+import { addrsIn, Chat, Carried, CostLine, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, TxRail, minute, percent, shortAddress } from "../../ui";
 import { canBatch, ConnectSheet, connectedWallet, thankedProbe, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
@@ -261,9 +261,9 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   return (
     <div className="flex flex-col gap-6">
       {view && decimals !== undefined ? (
-        <DealCard
+        <HandCard
           state={state === "missing" ? undefined : state}
-          description={dealDescriptionOf(description)}
+          description={handDescriptionOf(description)}
           reward={view.reward}
           decimals={decimals}
           expiry={view.expiry}

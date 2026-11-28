@@ -7,7 +7,7 @@ import {
   ChipRow,
   CopyRow,
   CostLine,
-  DealCard,
+  HandCard,
   Disclose,
   Emoji,
   ErrorBand,
@@ -266,7 +266,7 @@ export function Kit() {
   const say = SAY[lang];
   const hand = HAND_WORDS[lang];
   const described = { status: "attached", title: hand.title, content: hand.content } as const;
-  const deal = { decimals: DECIMALS, expiry: EXPIRY, raiser: ASKER, handId: 12n, block: BLOCK, timeZone: "UTC" } as const;
+  const handProps = { decimals: DECIMALS, expiry: EXPIRY, raiser: ASKER, handId: 12n, block: BLOCK, timeZone: "UTC" } as const;
   const gas = 182_000n;
 
   return (
@@ -279,50 +279,50 @@ export function Kit() {
         </div>
       </Section>
 
-      <Section name="DealCard">
+      <Section name="HandCard">
         <Case name="open · the viewer holds 70%" id="open">
-          <DealCard {...deal} state="open" description={described} reward={dollars(40)} claimBps={7000} />
+          <HandCard {...handProps} state="open" description={described} reward={dollars(40)} claimBps={7000} />
         </Case>
         <Case name="open · no reward" id="no-reward">
-          <DealCard {...deal} state="open" description={described} reward={0n} claimBps={7000} />
+          <HandCard {...handProps} state="open" description={described} reward={0n} claimBps={7000} />
         </Case>
         <Case name="open · the description did not arrive" id="lost">
-          <DealCard {...deal} state="open" description={{ status: "lost" }} reward={dollars(40)} claimBps={7000} />
+          <HandCard {...handProps} state="open" description={{ status: "lost" }} reward={dollars(40)} claimBps={7000} />
         </Case>
         <Case name="expired: time is up, still open on chain" id="expired">
-          <DealCard {...deal} state="expired" description={described} reward={dollars(40)} claimBps={7000} />
+          <HandCard {...handProps} state="expired" description={described} reward={dollars(40)} claimBps={7000} />
         </Case>
         <Case name="thanked, with its receipt" id="thanked">
-          <DealCard {...deal} state="thanked" closedAt={THANKED_AT} description={described} reward={dollars(40)}>
+          <HandCard {...handProps} state="thanked" closedAt={THANKED_AT} description={described} reward={dollars(40)}>
             <ReceiptTable rows={THANK_ROWS} decimals={DECIMALS} />
-          </DealCard>
+          </HandCard>
         </Case>
         <Case name="refunded" id="refunded">
-          <DealCard {...deal} state="refunded" closedAt={REFUNDED_AT} description={described} reward={dollars(40)} />
+          <HandCard {...handProps} state="refunded" closedAt={REFUNDED_AT} description={described} reward={dollars(40)} />
         </Case>
         <Case name="no block yet: dates only, nothing claimed" id="no-clock">
-          <DealCard {...deal} block={undefined} state={undefined} description={described} reward={dollars(40)} claimBps={7000} />
+          <HandCard {...handProps} block={undefined} state={undefined} description={described} reward={dollars(40)} claimBps={7000} />
         </Case>
         <Case name="the public view: no place on a route, a proved name, a title that is no question" id="public">
-          <DealCard {...deal} state="open" description={{ status: "attached", title: HAND_NOUN[lang] }} reward={dollars(1234.5)} raiserName={say.identityName} />
+          <HandCard {...handProps} state="open" description={{ status: "attached", title: HAND_NOUN[lang] }} reward={dollars(1234.5)} raiserName={say.identityName} />
         </Case>
         <Case name="a reader in Tbilisi (UTC+4): a date opens in their zone, then in UTC" id="zone">
-          <DealCard {...deal} timeZone="Asia/Tbilisi" state="open" description={described} reward={dollars(40)} claimBps={7000} />
+          <HandCard {...handProps} timeZone="Asia/Tbilisi" state="open" description={described} reward={dollars(40)} claimBps={7000} />
         </Case>
         <Case name="the asker's own card (/my, /care, /thank): the floor they set, rows about whoever helps" id="asker">
-          <DealCard {...deal} viewer="asker" state="open" description={described} reward={dollars(50)} claimBps={7000} />
+          <HandCard {...handProps} viewer="asker" state="open" description={described} reward={dollars(50)} claimBps={7000} />
         </Case>
         <Case name="a preview, before the hand is on the chain: no number, so no source to open" id="preview">
-          <DealCard {...deal} handId={undefined} state="open" description={described} reward={dollars(40)} />
+          <HandCard {...handProps} handId={undefined} state="open" description={described} reward={dollars(40)} />
         </Case>
         <Case name="the words promise $5,000; the reward on chain is $1" id="amount-flag">
-          <DealCard {...deal} state="open" description={{ status: "attached", ...HOSTILE_WORDS.claim }} reward={dollars(1)} claimBps={9000} />
+          <HandCard {...handProps} state="open" description={{ status: "attached", ...HOSTILE_WORDS.claim }} reward={dollars(1)} claimBps={9000} />
         </Case>
         <Case name="hostile words: a direction override, zero-width characters, look-alikes" id="hostile-words">
-          <DealCard {...deal} state="open" description={{ status: "attached", ...HOSTILE_WORDS.tricks }} reward={dollars(1)} claimBps={9000} />
+          <HandCard {...handProps} state="open" description={{ status: "attached", ...HOSTILE_WORDS.tricks }} reward={dollars(1)} claimBps={9000} />
         </Case>
         <Case name="long words: clamped, the terms stay in view" id="long-words">
-          <DealCard {...deal} state="open" description={{ status: "attached", ...HOSTILE_WORDS.long }} reward={dollars(1)} claimBps={9000} />
+          <HandCard {...handProps} state="open" description={{ status: "attached", ...HOSTILE_WORDS.long }} reward={dollars(1)} claimBps={9000} />
         </Case>
       </Section>
 

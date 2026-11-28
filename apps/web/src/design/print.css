@@ -109,18 +109,18 @@
   color: var(--ink-a60);
 }
 
-/* The card: the Deal card, then the code and its one line. */
+/* The card: the Hand card, then the code and its one line. */
 .ah-print-card {
   display: flex;
   flex-direction: column;
   gap: 4mm;
 }
-.ah-print-card .ah-deal {
+.ah-print-card .ah-hand {
   border: 0;
   padding: 0;
   background: transparent;
 }
-.ah-print-card .ah-deal__content {
+.ah-print-card .ah-hand__content {
   display: -webkit-box;
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;

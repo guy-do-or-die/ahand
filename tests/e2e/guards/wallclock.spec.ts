@@ -63,13 +63,13 @@ for (const [direction, shift] of [
       expect(Math.abs(pageYear - new Date().getFullYear())).toBeGreaterThanOrEqual(1);
 
       await visit(page, fixtureOf(run, "unlisted").address);
-      await expect(page.getByTestId("hand-deal-card")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
+      await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
       await expect(page.getByTestId("hand-expired")).toHaveCount(0);
       await expect(page.getByTestId("hand-pass")).toBeVisible();
 
       await visit(page, fixtureOf(run, "expired").address);
-      await expect(page.getByTestId("hand-deal-card")).toHaveAttribute("data-state", "expired", { timeout: 20_000 });
-      await expect(page.getByTestId("hand-deal-card")).toContainText("Time's up.");
+      await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "expired", { timeout: 20_000 });
+      await expect(page.getByTestId("hand-card")).toContainText("Time's up.");
       await expect(page.getByTestId("hand-expired")).toContainText("Send the reward back");
       await expect(page.getByTestId("hand-pass")).toHaveCount(0);
     });

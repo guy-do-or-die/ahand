@@ -98,7 +98,7 @@ export async function visit(page: Page, address: string): Promise<void> {
     try {
       await page.goto("about:blank");
       await page.goto(address, { waitUntil: "networkidle" });
-      await expect(page.locator('[data-testid="hand-deal-card"], [data-testid="hand-error"]').first()).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator('[data-testid="hand-card"], [data-testid="hand-error"]').first()).toBeVisible({ timeout: 20_000 });
       return;
     } catch (error) {
       if (attempt >= 3) throw error;
