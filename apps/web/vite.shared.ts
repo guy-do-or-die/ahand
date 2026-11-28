@@ -63,6 +63,18 @@ export function hasPrivy(file: string = configFile): boolean {
 }
 
 /**
+ * Handy, the reference agent, answers at its own origin; the app asks it at its own site's
+ * `/api/handy/*`, so the page makes no request to another site. In dev and in `vite preview`
+ * that path goes on to `<handy.origin>/api/*` (on Vercel, deploy.ts writes the same rewrite).
+ */
+export function handyProxy(file: string = configFile): Record<string, { target: string; changeOrigin: true; rewrite: (path: string) => string }> | undefined {
+  const parsed = JSON.parse(readFileSync(file, "utf8")) as { handy?: { origin?: unknown } };
+  const origin = parsed.handy?.origin;
+  if (typeof origin !== "string") return undefined;
+  return { "/api/handy": { target: new URL(origin).origin, changeOrigin: true, rewrite: (path) => path.replace(/^\/api\/handy/, "/api") } };
+}
+
+/**
  * Whether the configuration says the site keeps itself in the browser (`keep`). The main build
  * marks the page for it, and the worker's build (vite.keep.config.ts) makes /sw.js the keeper;
  * without it /sw.js is the remover.

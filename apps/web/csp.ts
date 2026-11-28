@@ -56,8 +56,6 @@ export interface CspSources {
    * Scripts still come from the copy alone.
    */
   copy?: boolean;
-  /** The configuration has `handy`: the reference agent's origin, framed in a corner and asked whether it answers. */
-  handy?: string;
 }
 
 /** What a copy may connect to beyond the build's own addresses: any RPC over https, or one on this machine. */
@@ -65,11 +63,10 @@ export const COPY_CONNECT = ["https:", "http://127.0.0.1:*", "http://localhost:*
 
 /** The sources a parsed configuration names: its RPC and relay addresses, Privy when it has `privy`, its own worker when it has `keep`. */
 export function cspSourcesOf(parsed: unknown): CspSources {
-  const config = (parsed ?? {}) as { chain?: { rpcUrls?: unknown }; relays?: unknown; privy?: unknown; keep?: unknown; handy?: { origin?: unknown } };
+  const config = (parsed ?? {}) as { chain?: { rpcUrls?: unknown }; relays?: unknown; privy?: unknown; keep?: unknown };
   const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
   const privy = typeof config.privy === "object" && config.privy !== null;
-  const handy = typeof config.handy?.origin === "string" ? originOf(config.handy.origin) : undefined;
-  return { rpcUrls: list(config.chain?.rpcUrls), relays: list(config.relays), ...(privy ? { privy: true } : {}), ...(config.keep === true ? { keep: true } : {}), ...(handy ? { handy } : {}) };
+  return { rpcUrls: list(config.chain?.rpcUrls), relays: list(config.relays), ...(privy ? { privy: true } : {}), ...(config.keep === true ? { keep: true } : {}) };
 }
 
 /** A CSP source for a URL: its origin (scheme, host, port). */
@@ -79,9 +76,8 @@ function originOf(url: string): string {
 
 export function appCsp(sources: CspSources, delivery: "header" | "meta" = "header"): string {
   const connect = [
-    ...new Set(["'self'", ...sources.rpcUrls.map(originOf), ...sources.relays.map(originOf), ...(sources.privy ? PRIVY_CSP.connect : []), ...(sources.handy ? [sources.handy] : []), ...(sources.copy ? COPY_CONNECT : [])]),
+    ...new Set(["'self'", ...sources.rpcUrls.map(originOf), ...sources.relays.map(originOf), ...(sources.privy ? PRIVY_CSP.connect : []), ...(sources.copy ? COPY_CONNECT : [])]),
   ];
-  const frames = [...(sources.privy ? PRIVY_CSP.frame : []), ...(sources.handy ? [sources.handy] : [])];
   const directives = [
     "default-src 'self'",
     "script-src 'self'",
@@ -89,7 +85,7 @@ export function appCsp(sources: CspSources, delivery: "header" | "meta" = "heade
     `img-src ${["'self'", "data:", ...(sources.privy ? PRIVY_CSP.img : [])].join(" ")}`,
     "font-src 'self'",
     `connect-src ${connect.join(" ")}`,
-    ...(frames.length ? [`frame-src ${frames.join(" ")}`, `child-src ${frames.join(" ")}`] : []),
+    ...(sources.privy ? [`frame-src ${PRIVY_CSP.frame.join(" ")}`, `child-src ${PRIVY_CSP.frame.join(" ")}`] : []),
     `worker-src ${sources.keep ? "'self'" : "'none'"}`,
     "object-src 'none'",
     "base-uri 'none'",

@@ -87,6 +87,8 @@ interface PublicConfig {
   privy?: { appId: string } | null;
   /** The site keeps itself in the browser: the app's pages may register /sw.js, exit.html never. */
   keep?: boolean;
+  /** Handy, the reference agent: its origin; the site passes /api/handy/* on to its /api/*. */
+  handy?: { origin: string } | null;
 }
 
 /** Whether this build answers a Hand's address with the view server's tags and card (absent means yes). */
@@ -156,6 +158,8 @@ export function vercelJson(config: PublicConfig, exitHtml: string) {
             { source: CARD_PATHS, destination: FUNCTION_URL },
           ]
         : []),
+      // Handy, the reference agent, answers at its own origin; the app asks it here, at its own site.
+      ...(config.handy ? [{ source: "/api/handy/:path*", destination: `${new URL(config.handy.origin).origin}/api/:path*` }] : []),
       { source: APP_PATHS, destination: "/index.html" },
     ],
     headers: [
