@@ -50,7 +50,7 @@ test("a thank with no reward has lines and no money", () => {
   expect(lines.map((line) => line.amount)).toEqual([undefined, undefined]);
 });
 
-test("a refund is one line back to the asker", () => {
+test("a refund is one line back to the raiser", () => {
   const { lines, total } = receiptLines([row("Refunded", { amount: 40_000_000n }), row("Paid", { payee: ASKER, amount: 40_000_000n })]);
   expect(total).toBe(40_000_000n);
   expect(lines).toEqual([{ kind: "back", payee: ASKER, amount: 40_000_000n, waiting: false, rows: [0, 1] }]);

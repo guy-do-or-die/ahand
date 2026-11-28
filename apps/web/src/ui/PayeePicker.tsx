@@ -27,7 +27,7 @@ export interface PayeePickerProps {
   account?: Address;
   /** Opens the screen's own way of logging in. The kit knows nothing about wallets. */
   onConnect: () => void;
-  /** This Hand's Core, asker and token, for the SDK's `payeeProblem`. */
+  /** This Hand's Core, raiser and token, for the SDK's `payeeProblem`. */
   ctx: PayeeContext;
   /**
    * The id of a heading that already asks the picker's question (a section's own heading): the
@@ -53,7 +53,7 @@ export interface PayeePickerProps {
  *   none the chip is the way to log in: pressing it opens that, and it is chosen once there is an
  *   account, so the screen never shows "Me" chosen with nobody behind it.
  * - Someone else: any pasted address (ui/AddressInput.tsx), the person's own included. Refused: the zero address and the
- *   contract's own. Flagged, and let through: the asker's and the token's.
+ *   contract's own. Flagged, and let through: the raiser's and the token's.
  *
  * More kinds of payee (a cause, an address used before) are more chips: each ends in a `Landing`.
  * No key is ever made here for the money: someone with no account gets one by logging in.

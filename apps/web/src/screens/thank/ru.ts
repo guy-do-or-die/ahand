@@ -55,7 +55,7 @@ const ru: Record<keyof typeof en, string> = {
   "thank.predicted.title": "Кто сколько получит",
   "thank.predicted.note": "Посчитано здесь — по тому, кто передавал, и по награде, которая есть сейчас.",
   "thank.predicted.shaken": "Передали дальше",
-  "thank.predicted.helper": "Помогли",
+  "thank.predicted.giver": "Помогли",
   "thank.predicted.total": "Вся награда",
   "thank.predicted.waitsIfBlocked":
     "Если выплата не может пройти, она хранится, пока её не заберёт тот, кому она причитается, или пока кто-нибудь не доставит её ему.",

@@ -24,7 +24,7 @@ export function nameIn(name: string, lang: Lang = LANG): string {
   return lang === "ru" ? (NAMES[name] ?? name) : name;
 }
 
-const ROLES: Record<string, string> = { asker: "автор", shaker: "держатель", helper: "помощник", visitor: "гость" };
+const ROLES: Record<string, string> = { raiser: "автор", shaker: "держатель", giver: "помощник", visitor: "гость" };
 
 /** A persona's role in the show's language. */
 export function roleIn(role: string, lang: Lang = LANG): string {

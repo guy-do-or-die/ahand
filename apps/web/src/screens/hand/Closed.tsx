@@ -14,7 +14,7 @@ import { OnExplorer } from "../../shell/OnExplorer";
 
 /**
  * A closed Hand (the card over it says how and when it closed, so this says it no second time): how it ended, read from Core's own events in the block
- * that closed it, then, under the lens only, the bounded look for a newer Hand by the same asker
+ * that closed it, then, under the lens only, the bounded look for a newer Hand by the same raiser
  * and, always, the line that sends the reader back to whoever sent the link. Under the receipt, the
  * way to the Hand's passport, where the receipt checks itself.
  */
@@ -128,7 +128,7 @@ function failureOf(error: unknown): { offline: boolean; detail?: string } {
 }
 
 /**
- * "Look for a newer hand by this asker": Core numbers its Hands, so every Hand
+ * "Look for a newer hand by this raiser": Core numbers its Hands, so every Hand
  * raised after this one has a larger number, and `hands(id).raiser` says whose it is. Core's
  * `handsCount` is read first (one request); then the screen says how many Hands the look reads
  * and in how many requests (each reads up to 200 Hands in one call through the forwarder), and
@@ -263,7 +263,7 @@ function Newer({ core, handId, raiser }: { core: Address; handId: bigint; raiser
         </div>
       ) : null}
       {look.status === "done" && found.length === 0 ? (
-        <p className="ah-label m-0" data-testid={TID.hand.newerNone} data-value="none-by-asker">
+        <p className="ah-label m-0" data-testid={TID.hand.newerNone} data-value="none-by-raiser">
           {t("hand.newer.none")}
         </p>
       ) : null}

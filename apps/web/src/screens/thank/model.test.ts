@@ -26,7 +26,7 @@ function log(eventName: HandLog["eventName"], args: Record<string, unknown>): Ha
 }
 
 describe("predictPayouts: Core's arithmetic", () => {
-  test("a margin is the reward times its share, rounded down; the helper gets the rest", () => {
+  test("a margin is the reward times its share, rounded down; the giver gets the rest", () => {
     const rows = predictPayouts(30_000_000n, [shake(A, 10_000, 9_500)], give(9_500));
     expect(rows.map((r) => [r.kind, r.payee, r.bps, r.amount])).toEqual([
       ["passed", A, 500, 1_500_000n],
@@ -34,7 +34,7 @@ describe("predictPayouts: Core's arithmetic", () => {
     ]);
   });
 
-  test("rounding down leaves the remainder to the helper, so the rows add up to the reward", () => {
+  test("rounding down leaves the remainder to the giver, so the rows add up to the reward", () => {
     const rows = predictPayouts(1_001n, [shake(A, 10_000, 9_667), shake(B, 9_667, 9_334)], give(9_334));
     expect(rows[0]!.amount).toBe(33n);
     expect(rows[1]!.amount).toBe(33n);
@@ -50,7 +50,7 @@ describe("predictPayouts: Core's arithmetic", () => {
 
 describe("payeeFindings", () => {
   const ctx = { core: CORE, raiser: RAISER, token: TOKEN };
-  test("Core's own address is refused, the asker and the token flagged, a Shake that keeps nothing skipped", () => {
+  test("Core's own address is refused, the raiser and the token flagged, a Shake that keeps nothing skipped", () => {
     const rows = predictPayouts(100n, [shake(CORE, 10_000, 9_000), shake(zeroAddress, 9_000, 9_000), shake(RAISER, 9_000, 8_000)], give(8_000, TOKEN));
     const found = payeeFindings(rows, ctx);
     expect(found.map((f) => [f.row, f.problem])).toEqual([

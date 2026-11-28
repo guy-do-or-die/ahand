@@ -9,8 +9,8 @@ import type { Address } from "viem";
  */
 export type PersonShown =
   | { who: "me" }
-  /** `role` says how this screen knows them: the asker of the hand on screen, or someone on its route. */
-  | { who: "other"; address: Address; name?: string; role?: "asker" | "onRoute" };
+  /** `role` says how this screen knows them: the raiser of the hand on screen, or someone on its route. */
+  | { who: "other"; address: Address; name?: string; role?: "raiser" | "onRoute" };
 
 let shown: PersonShown | undefined;
 const listeners = new Set<() => void>();
@@ -24,7 +24,7 @@ export function showMe(): void {
   set({ who: "me" });
 }
 
-export function showPerson(address: Address, about: { name?: string; role?: "asker" | "onRoute" } = {}): void {
+export function showPerson(address: Address, about: { name?: string; role?: "raiser" | "onRoute" } = {}): void {
   set({ who: "other", address, ...about });
 }
 

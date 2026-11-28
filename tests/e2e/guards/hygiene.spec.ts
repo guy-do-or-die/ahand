@@ -7,9 +7,9 @@
  * 1. The search finds what it should: a seed planted in localStorage (and one printed to the
  *    console) is caught in each of its three forms.
  * 2. One whole life through the screens, three people in three browser contexts, every one of
- *    them recorded: the asker raises on /raise (dev account 1), a shaker with no wallet passes it
- *    on keeping 10% for a pasted address, a helper with no wallet answers to a pasted address, and
- *    the asker thanks on /thank. Then every recording and every storage is searched.
+ *    them recorded: the raiser raises on /raise (dev account 1), a shaker with no wallet passes it
+ *    on keeping 10% for a pasted address, a giver with no wallet answers to a pasted address, and
+ *    the raiser thanks on /thank. Then every recording and every storage is searched.
  * 3. Dev account 5, whose confirmations differ each time: between sending the raise and "I saved
  *    the link" the device's escrow store holds one locked record, and it holds none of the seed's
  *    three forms; after the tick the store is empty.
@@ -91,17 +91,17 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   test.setTimeout(240_000);
   const recorder = new Recorder(rpcOrigin);
 
-  // 1. The asker raises.
-  const asker = await person(browser, recorder, "asker");
-  await asker.page.goto("/raise");
-  await expect(asker.page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
+  // 1. The raiser raises.
+  const raiser = await person(browser, recorder, "raiser");
+  await raiser.page.goto("/raise");
+  await expect(raiser.page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
   const title = `Who can lend a projector on Friday? ${Date.now() % 100_000}`;
-  await compose(asker.page, { title, details: "For an evening film club, ten people.", reward: "20" });
-  await swipe(asker.page, 1);
-  const up = asker.page.getByTestId("raise-up");
+  await compose(raiser.page, { title, details: "For an evening film club, ten people.", reward: "20" });
+  await swipe(raiser.page, 1);
+  const up = raiser.page.getByTestId("raise-up");
   await expect(up).toBeVisible({ timeout: 40_000 });
   const handId = BigInt((await up.getAttribute("data-hand-id"))!);
-  const raised = await copied(asker.page);
+  const raised = await copied(raiser.page);
   expect(raised).toContain("#");
 
   // 2. A shaker with no wallet keeps 10% for a pasted address and passes it on.
@@ -117,33 +117,33 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   const passed = ((await shaker.page.getByTestId("shake-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
   expect(passed).toContain("#");
 
-  // 3. A helper with no wallet answers to a pasted address.
-  const helper = await person(browser, recorder, "helper");
-  await visit(helper.page, passed);
-  await helper.page.getByTestId("hand-give").click();
-  await expect(helper.page.getByTestId("give-words")).toBeVisible({ timeout: 20_000 });
-  await helper.page.getByTestId("give-words").fill("I run a film club myself; you can borrow ours on Friday.");
-  await helper.page.getByRole("radio", { name: "Someone else" }).click();
-  await helper.page.getByRole("textbox", { name: "The address", exact: true }).fill(account(8).address);
-  await helper.page.getByTestId("give-swipe").click();
-  const copy = helper.page.getByTestId("give-copy");
+  // 3. A giver with no wallet answers to a pasted address.
+  const giver = await person(browser, recorder, "giver");
+  await visit(giver.page, passed);
+  await giver.page.getByTestId("hand-give").click();
+  await expect(giver.page.getByTestId("give-words")).toBeVisible({ timeout: 20_000 });
+  await giver.page.getByTestId("give-words").fill("I run a film club myself; you can borrow ours on Friday.");
+  await giver.page.getByRole("radio", { name: "Someone else" }).click();
+  await giver.page.getByRole("textbox", { name: "The address", exact: true }).fill(account(8).address);
+  await giver.page.getByTestId("give-swipe").click();
+  const copy = giver.page.getByTestId("give-copy");
   await expect(copy).toHaveAttribute("data-value", /#/, { timeout: 30_000 });
   const given = (await copy.getAttribute("data-value"))!;
   expect(given).toContain("#");
 
-  // 4. The asker pastes the answer on /thank and thanks.
-  await asker.page.goto("/thank");
-  await asker.page.getByTestId("thank-input").fill(given);
-  await asker.page.getByTestId("thank-open").click();
-  await expect(asker.page.getByTestId("thank-predicted")).toBeVisible({ timeout: 30_000 });
-  if (!(await asker.page.getByTestId("shell-person-open").isVisible())) await pickDevAccount(asker.page, 1);
-  await expect(asker.page.getByTestId("thank-swipe")).toBeEnabled({ timeout: 20_000 });
-  await asker.page.getByTestId("thank-swipe").click();
-  await expect(asker.page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
+  // 4. The raiser pastes the answer on /thank and thanks.
+  await raiser.page.goto("/thank");
+  await raiser.page.getByTestId("thank-input").fill(given);
+  await raiser.page.getByTestId("thank-open").click();
+  await expect(raiser.page.getByTestId("thank-predicted")).toBeVisible({ timeout: 30_000 });
+  if (!(await raiser.page.getByTestId("shell-person-open").isVisible())) await pickDevAccount(raiser.page, 1);
+  await expect(raiser.page.getByTestId("thank-swipe")).toBeEnabled({ timeout: 20_000 });
+  await raiser.page.getByTestId("thank-swipe").click();
+  await expect(raiser.page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
   expect((await hands(chain, stand.core, handId)).closedAt).toBeGreaterThan(0);
 
   // Everything each person's browser keeps, as of the end.
-  for (const [who, p] of [["asker", asker.page], ["shaker", shaker.page], ["helper", helper.page]] as const) await recorder.storage(p, who);
+  for (const [who, p] of [["raiser", raiser.page], ["shaker", shaker.page], ["giver", giver.page]] as const) await recorder.storage(p, who);
 
   const needles: Needle[] = [
     ...linkNeedles("the raised link", raised, secretsOf(raised)),
@@ -161,7 +161,7 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   // The signatures did travel, to the chain: the search for them is not empty-handed.
   expect(recorder.hays.some((hay) => hay.rpc && sigs.some((sig) => hay.text.toLowerCase().includes(sig)))).toBe(true);
 
-  for (const p of [asker, shaker, helper]) await p.context.close();
+  for (const p of [raiser, shaker, giver]) await p.context.close();
 });
 
 /** Lets account `index` spend `amount` for Core from the test side, so a paused chain holds only the raise. */

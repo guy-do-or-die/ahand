@@ -13,7 +13,7 @@ stateAt(now.timestamp);                                               // "open" 
 
 ## Calls per role
 
-**Asker (raiser)**
+**Raiser (raiser)**
 
 | Step | Calls |
 |---|---|
@@ -27,7 +27,7 @@ stateAt(now.timestamp);                                               // "open" 
 
 **Shaker**: `openAddress`/`openLink` (proves the route against the Hand), `readHand`, `readDescription` (and `readDescriptionOf(hand, matched)` where only a described address's `d` was matched), `shakesLeft`, `carryFor` (the `linkPart` and `publicPart` to pass on in a given shape), `shake` (signs a Shake with the link key: no wallet), `canReshape`, `toAddress`. `shakeAs` is `shake` with the shaker's account standing behind the Shake: the account signs that very Shake as typed data under a domain of its own ([below](#a-shakers-own-signature-on-a-shake)), and the proof rides on the Shake's own list of statements, with no change to Core or to the link's format. `readShaker` and `readShakers` (`shaker.ts`) judge it: `"none"`, `"proved"`, `"unchecked"` (a contract account's signature, until `askSigner` asks the chain) or `"refused"` with the reason. The payee a Shake names is written by whoever makes it and proves nothing about who held the link. Only a proof that holds puts an account on a Shake.
 
-**Helper (giver)**: `answerData(words)` → the Give's `dataHash` and the salt that stays with the helper ([below](#the-answer-under-the-gives-datahash)), `signGive` (a key's answer brought to Core's 65-byte form by `toCoreSignature`; a contract's or a wrapped one returned as it came), offline `checkGive` with `askSigner` (`wallet.ts`; ERC-1271 for a deployed account, ERC-6492 for one not deployed yet), then `checkGiveOnChain`, then `encodeGive`. Delivering the give link to the raiser is not the SDK's: the Hand's description names the key answers are wrapped to (`inbox.n1`), and `@ahand/deliver` carries them ([delivery](delivery.md)).
+**Giver (giver)**: `answerData(words)` → the Give's `dataHash` and the salt that stays with the giver ([below](#the-answer-under-the-gives-datahash)), `signGive` (a key's answer brought to Core's 65-byte form by `toCoreSignature`; a contract's or a wrapped one returned as it came), offline `checkGive` with `askSigner` (`wallet.ts`; ERC-1271 for a deployed account, ERC-6492 for one not deployed yet), then `checkGiveOnChain`, then `encodeGive`. Delivering the give link to the raiser is not the SDK's: the Hand's description names the key answers are wrapped to (`inbox.n1`), and `@ahand/deliver` carries them ([delivery](delivery.md)).
 
 **Payee**: `readPending`, `withdrawCall`; anyone may withdraw it to the payee.
 
@@ -45,7 +45,7 @@ stateAt(now.timestamp);                                               // "open" 
 
 ## The answer under the Give's dataHash
 
-An app writes every Give with the helper's words sealed in it (`packages/sdk/src/answer.ts`):
+An app writes every Give with the giver's words sealed in it (`packages/sdk/src/answer.ts`):
 
 ```text
 answer   = keccak256(salt ‖ utf8(words))      salt: 32 random bytes, fresh for every Give; words as normalizeText leaves them
@@ -54,12 +54,12 @@ dataHash = dataHashOf([{ name: "answer", value: answer }])      (aHand.data/1, d
 
 - Both signatures cover the Give, so the words are fixed when the giver confirms; at the thanks the `dataHash` reaches the chain in `Given`.
 - The salt is inside the hashed bytes, not a statement beside the hash: a reader shown the list sees one 32-byte value and cannot test guesses, so a short answer (a phone number, a street) does not come back from the chain, and the same words on two Hands are two unrelated hashes.
-- Empty words are an answer too (`answerData("")`): a `dataHash` of zero would tell the chain the helper wrote nothing.
-- **Who holds the salt.** Only the helper. The web app keeps it beside the words in the helper's own record and never sends it: the outbox entry of a delivered answer (`answerSalt`, [delivery](delivery.md)), or, where no outbox entry holds the answer (the Hand names no inbox, the build has no relay, the outbox could not write it), a `given` record of its own (`screens/give/given.ts`). Only with storage refused (some private windows) is it in the tab alone, and the lens says so; the asker gets the words, not the salt. So the helper alone can prove later what they answered, and chooses to whom; the asker cannot prove the helper's words to anyone, which matters when an answer names a third person. Under the lens the helper sees the salt on the answer's page (`/my/given/<key>`) and can copy it off the device.
+- Empty words are an answer too (`answerData("")`): a `dataHash` of zero would tell the chain the giver wrote nothing.
+- **Who holds the salt.** Only the giver. The web app keeps it beside the words in the giver's own record and never sends it: the outbox entry of a delivered answer (`answerSalt`, [delivery](delivery.md)), or, where no outbox entry holds the answer (the Hand names no inbox, the build has no relay, the outbox could not write it), a `given` record of its own (`screens/give/given.ts`). Only with storage refused (some private windows) is it in the tab alone, and the lens says so; the raiser gets the words, not the salt. So the giver alone can prove later what they answered, and chooses to whom; the raiser cannot prove the giver's words to anyone, which matters when an answer names a third person. Under the lens the giver sees the salt on the answer's page (`/my/given/<key>`) and can copy it off the device.
 - **Checking.** `isAnswerOf(dataHash, words, salt)`: whoever is shown the words and the salt checks them against the Give's `dataHash`, read from the give link or from `Given`. A wrong or missing salt only fails; opening the signed hash to other words would take a keccak256 preimage.
-- **What it does not give.** A Give with a `dataHash` of zero (written before this, or by another app) says nothing about words, and nothing can be added to it later. If the helper's device loses the entry, the salt goes with the words it was kept beside. A later version may also hand the salt to the asker (in the envelope, or inside the give link): the formula stays, so Gives written now lose nothing.
+- **What it does not give.** A Give with a `dataHash` of zero (written before this, or by another app) says nothing about words, and nothing can be added to it later. If the giver's device loses the entry, the salt goes with the words it was kept beside. A later version may also hand the salt to the raiser (in the envelope, or inside the give link): the formula stays, so Gives written now lose nothing.
 
-Core never reads any of this. Tests: `packages/sdk/tests/answer.test.ts`, `apps/web/src/screens/give/flow.test.ts`, `packages/deliver/tests/outbox.test.ts` ("an answer's salt…"), and the give smoke (`tests/e2e/smoke/give.spec.ts`: the salt on the answer's page opens the Give's `dataHash` and is not in what the asker's inbox received).
+Core never reads any of this. Tests: `packages/sdk/tests/answer.test.ts`, `apps/web/src/screens/give/flow.test.ts`, `packages/deliver/tests/outbox.test.ts` ("an answer's salt…"), and the give smoke (`tests/e2e/smoke/give.spec.ts`: the salt on the answer's page opens the Give's `dataHash` and is not in what the raiser's inbox received).
 
 ## Trust: the canonical Core
 
@@ -91,7 +91,7 @@ Logs are read window by window (`readLogWindows`): never more than 2 000 blocks 
 
 ## An account that is not set up yet
 
-Core has no ERC-6492. A helper whose smart account has no code yet signs with a 6492 wrapper; the SDK keeps it as it is until the thank:
+Core has no ERC-6492. A giver whose smart account has no code yet signs with a 6492 wrapper; the SDK keeps it as it is until the thank:
 
 ```ts
 const inner = unwrapErc6492(giverSig)!;                 // { factory, factoryData, signature } via viem's parser; undefined if not wrapped

@@ -165,7 +165,7 @@ describe("proof: the token's own record of a payout", () => {
   test("another payee, another amount or a Transfer outside its place is not taken", () => {
     expect(moveFor(payout("payout.shake.0", GIVER, 2_000_000n, 3), record, sent)).toBeUndefined();
     expect(moveFor(payout("payout.shake.0", HOLDER, 2_000_001n, 3), record, sent)).toBeUndefined();
-    // The helper's Paid must not borrow a Transfer that stands before the Given event.
+    // The giver's Paid must not borrow a Transfer that stands before the Given event.
     const early: Sent = { ...sent, moves: [{ ...sent.moves[1]!, logIndex: 2 }] };
     expect(moveFor(payout("payout.giver", GIVER, 38_000_000n, 6), record, early)).toBeUndefined();
     // Two equal payouts to one address each take their own Transfer.

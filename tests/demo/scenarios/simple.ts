@@ -4,8 +4,8 @@
  */
 import { defineScenario } from "../engine/scenario";
 
-const nina = { name: "Nina", role: "asker", wallet: { kind: "dev", account: 1 } } as const;
-const gina = { name: "Gina", role: "helper", wallet: { kind: "dev", account: 4 } } as const;
+const nina = { name: "Nina", role: "raiser", wallet: { kind: "dev", account: 1 } } as const;
+const gina = { name: "Gina", role: "giver", wallet: { kind: "dev", account: 4 } } as const;
 const walletless = (name: string) => ({ name, role: "shaker", wallet: { kind: "none" } }) as const;
 
 export const zeroReward = defineScenario({
@@ -47,7 +47,7 @@ export const branching = defineScenario({
   covers: ["uc:one-give", "uc:branching", "flow:my-hands"],
   targets: ["stand", "fork", "site"],
   tags: ["branching", "one-give"],
-  personas: { nina, alex: walletless("Alex"), bea: walletless("Bea"), gina, hana: { name: "Hana", role: "helper", wallet: { kind: "none" } } },
+  personas: { nina, alex: walletless("Alex"), bea: walletless("Bea"), gina, hana: { name: "Hana", role: "giver", wallet: { kind: "none" } } },
   steps: [
     { who: "nina", do: "raise", title: "Who can fix a fridge that hums all night?", reward: "20", as: "fridge" },
     { who: "alex", do: "open", link: "fridge" },

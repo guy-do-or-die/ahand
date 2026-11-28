@@ -94,7 +94,7 @@ export async function judgeGive(args: {
 /**
  * One card per Give. Records that Core accepted as the same Give (one
  * giveHash) are one answer, kept in the order this device first saw it: the earliest first-seen
- * time of its copies stands, and the helper's words and chat key come from whichever copy carried
+ * time of its copies stands, and the giver's words and chat key come from whichever copy carried
  * them (a pasted copy has neither). Answers come first, in that order; then whatever is still being
  * checked or waits for the network; then what was refused.
  */

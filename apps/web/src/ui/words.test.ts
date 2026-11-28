@@ -34,7 +34,7 @@ test("Russian has a sentence for every English one, and none is left in English"
 
 test("the Hand card's lead-in is a whole sentence, so a title of any shape can follow it", () => {
   // "Someone is looking for" / «Кто-то ищет» needs a title that completes it; people type
-  // questions (the raise screen's own placeholder is one). The asker is always "Someone".
+  // questions (the raise screen's own placeholder is one). The raiser is always "Someone".
   expect(WORDS.en.hand.intro).toBe("Someone raised a hand:");
   expect(WORDS.ru.hand.intro).toBe("Кто-то поднял руку:");
   // It is the bare card's own sentence, with a colon where that one ends.
@@ -56,12 +56,12 @@ test("the Russian hand card keeps the condition, and the hand is what is open", 
   expect(WORDS.ru.hand.ofWhole("$40", "$12")).toBe("из $40: $12 оставили себе по пути");
 });
 
-test("the asker's words, the amount note and the copy buttons are said in both languages", () => {
+test("the raiser's words, the amount note and the copy buttons are said in both languages", () => {
   expect(WORDS.en.hand.wordsLabel).toBe("In the asker's words — not checked");
   expect(WORDS.ru.hand.wordsLabel).toBe("Словами автора — не проверено");
-  // On the asker's own screens the same label speaks to the asker (viewer "asker").
-  expect(WORDS.en.hand.asker.wordsLabel).toBe("In your own words — nobody checked them");
-  expect(WORDS.ru.hand.asker.wordsLabel).toBe("Твоими словами — их никто не проверял");
+  // On the raiser's own screens the same label speaks to the raiser (viewer "raiser").
+  expect(WORDS.en.hand.raiser.wordsLabel).toBe("In your own words — nobody checked them");
+  expect(WORDS.ru.hand.raiser.wordsLabel).toBe("Твоими словами — их никто не проверял");
   expect(WORDS.en.hand.amountFlag("$5,000", "$1")).toBe("The words mention $5,000. The reward on chain is $1.");
   expect(WORDS.ru.hand.amountFlag("$5 000", "$1")).toBe("В тексте написано $5 000. Награда в контракте — $1.");
   expect([WORDS.en.hand.readAll, WORDS.ru.hand.readAll]).toEqual(["Read all", "Читать целиком"]);

@@ -5,15 +5,15 @@ export default defineScenario({
   id: "relay-down",
   title: "The relay is down: the answer goes back by hand, and the thank still pays",
   story:
-    "Nina raises a hand and Alex passes it on. Then the stand's relay goes down. Gina answers; her page says it could not reach the asker and asks her to send the answer back to whoever sent her the link. The address travels back by hand, Nina pastes it on Thank, and Gina is paid. No server was needed for the money.",
+    "Nina raises a hand and Alex passes it on. Then the stand's relay goes down. Gina answers; her page says it could not reach the raiser and asks her to send the answer back to whoever sent her the link. The address travels back by hand, Nina pastes it on Thank, and Gina is paid. No server was needed for the money.",
   covers: ["uc:exit", "flow:give", "flow:thank"],
   targets: ["stand"],
   tags: ["fault", "relay", "exit"],
   watch: ["no-fragment-after-load"],
   personas: {
-    nina: { name: "Nina", role: "asker", wallet: { kind: "dev", account: 1 } },
+    nina: { name: "Nina", role: "raiser", wallet: { kind: "dev", account: 1 } },
     alex: { name: "Alex", role: "shaker", wallet: { kind: "none" } },
-    gina: { name: "Gina", role: "helper", wallet: { kind: "dev", account: 4 } },
+    gina: { name: "Gina", role: "giver", wallet: { kind: "dev", account: 4 } },
   },
   steps: [
     { who: "nina", do: "raise", title: "Who can tune a piano in Kutaisi?", reward: "20", as: "piano" },

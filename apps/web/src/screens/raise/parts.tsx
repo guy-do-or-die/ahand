@@ -167,10 +167,10 @@ export const MODE_WORD: Record<Mode, string> = { public: "common.word.public", u
  * is the screen's to say, not the order's. The modes differ in two things. One is
  * whether the Hand may travel beyond the people the link is handed to: a public Hand's words are
  * all outside the link, so anyone may read, repost and list them, and choosing it is agreeing to
- * that (nothing in this build stores or lists public Hands; the card says what the asker allows,
+ * that (nothing in this build stores or lists public Hands; the card says what the raiser allows,
  * not what the site does). The other is what stands open in the address itself (docs/links.md):
  * the title and the details, the title, or nothing, not even the Hand's number. Each card says
- * who the Hand reaches and what shows of it: a public Hand's card says what the asker allows
+ * who the Hand reaches and what shows of it: a public Hand's card says what the raiser allows
  * (aHand is let to show it and help look for an answer), not what the site does today. What
  * every mode shares is said once under them.
  */

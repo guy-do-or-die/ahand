@@ -8,17 +8,17 @@ import { isAddressEqual, zeroAddress, type Address } from "viem";
 
 /** One hand on the route. Labels are positions and facts, never relationships. */
 export interface RailHand {
-  role: "asker" | "shaker" | "helper";
+  role: "raiser" | "shaker" | "giver";
   /** Shown short and in mono. Leave it out where no address was named: the rail says "someone". */
   address?: Address;
   /** A name the caller has proved for the address (an ENS name that resolves both ways). */
   name?: string;
   /**
-   * "asker": this Shake paid its share to, or handed the link to, the asker's own address (the
+   * "raiser": this Shake paid its share to, or handed the link to, the raiser's own address (the
    * SDK's `raiserShakes`). Core allows it; the rail says so on the hand
    * and on its back.
    */
-  flag?: "asker";
+  flag?: "raiser";
   /**
    * A shaker a later, re-signed route left out: drawn crossed out with the
    * share it had kept, and said to screen readers as left out. It is not part of the signed route,
@@ -38,21 +38,21 @@ export interface LeftOut {
 }
 
 /**
- * The hands of a signed route, as every screen draws them: the asker, one hand per Shake (named by
- * the payee it wrote, "someone" where it wrote none), and the helper of a Give (named by
+ * The hands of a signed route, as every screen draws them: the raiser, one hand per Shake (named by
+ * the payee it wrote, "someone" where it wrote none), and the giver of a Give (named by
  * its payee, or by its signer where the screen speaks about who answered). A Shake whose payee or
- * next key is the asker's own address carries the "asker" flag (`raiserShakes`). Shakers a
+ * next key is the raiser's own address carries the "raiser" flag (`raiserShakes`). Shakers a
  * re-signed route left out are put back at their places, crossed out.
  */
 export function railHandsOf(
   route: { hand: Pick<Hand, "raiser">; signedShakes: readonly SignedShake[]; signedGive?: SignedGive },
-  options: { helper?: "payee" | "signer"; leftOut?: readonly LeftOut[] } = {},
+  options: { giver?: "payee" | "signer"; leftOut?: readonly LeftOut[] } = {},
 ): RailHand[] {
   const flagged = new Set(raiserShakes(route.hand.raiser, route.signedShakes).map((shake) => shake.position));
   const passes: RailHand[] = route.signedShakes.map(({ shake }, position) => ({
     role: "shaker",
     ...(isAddressEqual(shake.payee, zeroAddress) ? {} : { address: shake.payee }),
-    ...(flagged.has(position) ? { flag: "asker" as const } : {}),
+    ...(flagged.has(position) ? { flag: "raiser" as const } : {}),
   }));
   // Walk the earlier route's places: a left-out shaker stands at its own place, the later route's
   // passes fill the others in order.
@@ -64,8 +64,8 @@ export function railHandsOf(
     if (out) merged.push({ role: "shaker", address: out.payee ?? out.key, dropped: out.margin ? { margin: out.margin } : {} });
     else if (next < passes.length) merged.push(passes[next++]!);
   }
-  const hands: RailHand[] = [{ role: "asker", address: route.hand.raiser }, ...merged];
-  if (route.signedGive) hands.push({ role: "helper", address: options.helper === "signer" ? route.signedGive.give.signer : route.signedGive.give.payee });
+  const hands: RailHand[] = [{ role: "raiser", address: route.hand.raiser }, ...merged];
+  if (route.signedGive) hands.push({ role: "giver", address: options.giver === "signer" ? route.signedGive.give.signer : route.signedGive.give.payee });
   return hands;
 }
 

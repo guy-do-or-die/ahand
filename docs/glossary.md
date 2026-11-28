@@ -25,8 +25,8 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Waiting money | Waiting for you | Ждёт тебя | `common.word.waitingForYou` | `pending` |
 | Withdraw | Take it out | Забрать | `waiting.withdraw` | `withdraw` |
 | Withdraw to the payee | Deliver | Доставить | `waiting.withdrawToPayee` | `withdraw` to the payee |
-| Asker | asker | автор | `check.now.thanked-other` | `raiser` |
-| Helper | helper | помощник | `thank.answer.them` | `giver`, `signer` |
+| Raiser | asker | автор | `check.now.thanked-other` | `raiser` |
+| Giver | helper | помощник | `thank.answer.them` | `giver`, `signer` |
 | Anyone else | Someone | Кто-то | `common.person.other` | an address |
 | Public | Public | Открытая | `common.word.public` | `d` with title and details |
 | Unlisted | Unlisted | По ссылке | `common.word.unlisted` | `d` with the title |

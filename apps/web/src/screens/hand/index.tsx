@@ -232,7 +232,7 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
   // The card is the route's spine in both views, so no separate rail is drawn: under the lens each
   // hand's address stands in its row and turns over to its signed record.
   const person = (hand: RailHand) => {
-    if (hand.address) showPerson(hand.address, { role: hand.role === "asker" ? "asker" : "onRoute", ...(hand.name ? { name: hand.name } : {}) });
+    if (hand.address) showPerson(hand.address, { role: hand.role === "raiser" ? "raiser" : "onRoute", ...(hand.name ? { name: hand.name } : {}) });
   };
 
   const card = (
@@ -247,7 +247,7 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
         {...(closed ? { closedAt: view.closedAt } : {})}
         {...(claimBps !== undefined ? { claimBps } : {})}
         raiser={view.raiser}
-        onRaiser={() => showPerson(view.raiser, { role: "asker" })}
+        onRaiser={() => showPerson(view.raiser, { role: "raiser" })}
         handId={view.handId}
         offlineSaid={cut && !closed}
         {...(block ? { block } : {})}
@@ -478,7 +478,7 @@ function routeOf(opened: OpenedAddress, reward: bigint, decimals: number): RailR
 /**
  * The evidence under the card, which only the lens draws: two quiet rows. The first opens in place
  * to what the link proved here (the description's hash against Core's, how far the route can still
- * go, and shakers' own lists, which are never the asker's words and stand only here) and ends
+ * go, and shakers' own lists, which are never the raiser's words and stand only here) and ends
  * with the way to /check for the whole link: /check reads the link from this tab's memory, so
  * nothing of it enters the address. The second leads to the Hand's passport.
  */
@@ -527,9 +527,9 @@ function Evidence({ opened, left, proof, check }: { opened: OpenedAddress; left:
 }
 
 /**
- * A give link opened here: a shaker passes it back the way it came; the asker
+ * A give link opened here: a shaker passes it back the way it came; the raiser
  * goes on to thank. The address copied is the one this tab holds, from memory. Core's own
- * `checkGive` is asked first, as the helper's flip asks it: when Core refuses the answer, the
+ * `checkGive` is asked first, as the giver's flip asks it: when Core refuses the answer, the
  * front says Core's sentence instead, with nothing to copy and nothing to open.
  */
 function GiveArrived({ raiser, check }: { raiser: boolean; check: GiveCheck }) {

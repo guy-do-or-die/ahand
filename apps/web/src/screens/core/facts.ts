@@ -85,7 +85,7 @@ export function capDays(seconds: number): number {
 /**
  * How many paid passes a route can take at worst and still be thanked in one transaction, when
  * each payout may use `payoutGasK` thousand gas: the SDK's `shakesLeft` from an empty route (every
- * pass keeps a share and its payee burns the whole limit; the helper's own payout is counted too).
+ * pass keeps a share and its payee burns the whole limit; the giver's own payout is counted too).
  * The record's limit says "about 70"; that was for a smaller limit per payout. This is the figure
  * for the setting this build raises Hands with.
  */

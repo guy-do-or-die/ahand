@@ -161,7 +161,7 @@ test.describe("the life on the fork", () => {
     const wallet = await injectForkWallet(raiser.context, RPC, CHAIN, account(1).privateKey);
     const alice = await join("alice");
     const bob = await join("bob");
-    const helperPayee = privateKeyToAccount(generatePrivateKey()).address;
+    const giverPayee = privateKeyToAccount(generatePrivateKey()).address;
     const title = `Who can lend a ladder in Batumi this weekend? ${Date.now() % 100_000}`;
     let handId = 0n;
     let raised = "";
@@ -222,8 +222,8 @@ test.describe("the life on the fork", () => {
       await expect(page).toHaveURL(/\/give$/);
       await page.getByTestId("give-words").fill("I have a three-metre ladder near the boulevard.");
       await page.getByRole("radio", { name: "Someone else" }).click();
-      await page.getByRole("textbox", { name: "The address", exact: true }).fill(helperPayee);
-      await expect(page.getByTestId("give-payee-choice")).toHaveAttribute("data-value", helperPayee);
+      await page.getByRole("textbox", { name: "The address", exact: true }).fill(giverPayee);
+      await expect(page.getByTestId("give-payee-choice")).toHaveAttribute("data-value", giverPayee);
       await page.getByTestId("give-swipe").click();
       const copy = page.getByTestId("give-copy");
       await expect(copy).toHaveAttribute("data-value", /#/, { timeout: 60_000 });
@@ -258,7 +258,7 @@ test.describe("the life on the fork", () => {
       const receipt = await rpc(RPC).client.getTransactionReceipt({ hash });
       expect(receipt.status).toBe("success");
       await expect(done.getByTestId("shell-explorer")).toHaveAttribute("href", `https://sepolia.basescan.org/tx/${hash}`);
-      expect(await balanceOf(helperPayee)).toBe(5n * USD);
+      expect(await balanceOf(giverPayee)).toBe(5n * USD);
       expect((await hands(rpc(RPC), CORE, handId)).closedAt).toBeGreaterThan(0);
     });
 

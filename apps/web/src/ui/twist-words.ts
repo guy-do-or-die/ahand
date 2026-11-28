@@ -28,7 +28,7 @@ const EN = {
   tapBack: "Tap to turn back",
   backOfShake: "What this pass carries, checked here",
   backOfGive: "What this answer carries, checked here",
-  backOfAsker: "The terms of this hand",
+  backOfRaiser: "The terms of this hand",
   backOfRow: "How this row is counted, and its record on chain",
   /** The word beside a hand's address that turns the row over to its signed record. */
   record: "record",
@@ -97,7 +97,7 @@ const RU: typeof EN = {
   tapBack: "Нажми, чтобы перевернуть обратно",
   backOfShake: "Что несёт эта передача — проверено здесь",
   backOfGive: "Что несёт этот ответ — проверено здесь",
-  backOfAsker: "Условия этой руки",
+  backOfRaiser: "Условия этой руки",
   backOfRow: "Как посчитана эта строка и её запись в сети",
   record: "запись",
   checking: "Проверяю…",

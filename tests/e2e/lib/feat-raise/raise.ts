@@ -33,7 +33,7 @@ export async function compose(page: Page, c: Compose): Promise<void> {
   if ([7, 30, 90].includes(days)) {
     await page.locator(`[data-testid="raise-expiry-chip"][data-value="${days}"]`).click();
   } else {
-    // Any other term is the asker's own date; 180 days is the last date the field offers (Core's cap).
+    // Any other term is the raiser's own date; 180 days is the last date the field offers (Core's cap).
     if (days !== 180) throw new Error(`compose: ${days} days has no chip; only the cap (180) is picked as a date here`);
     await page.getByTestId("raise-expiry-date").click();
     const calendar = page.getByTestId("raise-expiry-calendar");

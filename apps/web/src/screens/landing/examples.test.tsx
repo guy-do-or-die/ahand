@@ -218,7 +218,7 @@ describe("the picture: each example is the receiver's real card, drawn by the ca
             handId={12n}
             block={fx.BLOCK}
             timeZone="UTC"
-            spine={{ hands: [{ role: "asker", address: fx.ASKER }, ...one.route.map(() => ({ role: "shaker" as const }))], shares: one.route }}
+            spine={{ hands: [{ role: "raiser", address: fx.ASKER }, ...one.route.map(() => ({ role: "shaker" as const }))], shares: one.route }}
           />
         </Ambient>,
       ),
@@ -253,10 +253,10 @@ describe("the picture: each example is the receiver's real card, drawn by the ca
       for (const one of EXAMPLES) {
         const where = `${lang} ${one.id}`;
         const words = `${titleOf(one, lang)} ${detailsOf(one, lang) ?? ""}`;
-        expect(judge.readAskerWords(words).found, where).toEqual([]);
+        expect(judge.readRaiserWords(words).found, where).toEqual([]);
         expect(judge.amountsIn(words, DECIMALS), where).toEqual([]);
-        expect(real(one, lang).querySelectorAll(".ah-asker__flag, .ah-note").length, where).toBe(0);
-        expect(picture(one, lang).querySelectorAll(".ah-asker__flag, .ah-note").length, where).toBe(0);
+        expect(real(one, lang).querySelectorAll(".ah-raiser__flag, .ah-note").length, where).toBe(0);
+        expect(picture(one, lang).querySelectorAll(".ah-raiser__flag, .ah-note").length, where).toBe(0);
       }
     }
   });
@@ -284,7 +284,7 @@ describe("the picture: each example is the receiver's real card, drawn by the ca
     // The example's component draws the card's picture and names no class or sentence of the card.
     for (const file of ["./Sample.tsx", "./index.tsx"]) {
       const code = source(file).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
-      expect(code, file).not.toMatch(/ah-spine|ah-hand|ah-marker|ah-asker|kit\.spine|kit\.hand|useWords|wordsOf/);
+      expect(code, file).not.toMatch(/ah-spine|ah-hand|ah-marker|ah-raiser|kit\.spine|kit\.hand|useWords|wordsOf/);
     }
     const drawn = source("./Sample.tsx");
     expect(drawn.match(/<HandPicture /g)).toHaveLength(1);
@@ -298,7 +298,7 @@ describe("the picture: each example is the receiver's real card, drawn by the ca
     for (const beat of beats) expect(beat.closest("article.ah-hand")).not.toBeNull();
     // The landing's stylesheet may time a beat's arrival (by a move, or by tone alone) and nothing else about the card.
     const css = source("./landing.css").replace(/\/\*[\s\S]*?\*\//g, "");
-    const touching = [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].filter(([, selector]) => /\.ah-(spine|hand|marker|asker)|\[data-gesture/.test(selector!));
+    const touching = [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].filter(([, selector]) => /\.ah-(spine|hand|marker|raiser)|\[data-gesture/.test(selector!));
     expect(touching.length).toBeGreaterThan(0);
     for (const [, selector, body] of touching) {
       const properties = body!.split(";").map((line) => line.split(":")[0]!.trim()).filter(Boolean);

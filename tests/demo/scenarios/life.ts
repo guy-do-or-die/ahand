@@ -20,15 +20,15 @@ export default defineScenario({
   tags: ["life", "core-loop", "refund", "blocked-payee", "zero-reward", "clock"],
   watch: ["local-only", "no-errors", "no-fragment-after-load"],
   personas: {
-    nina: { name: "Nina", role: "asker", wallet: { kind: "dev", account: 1 } },
+    nina: { name: "Nina", role: "raiser", wallet: { kind: "dev", account: 1 } },
     alice: { name: "Alice", role: "shaker", wallet: { kind: "none" } },
     bob: { name: "Bob", role: "shaker", wallet: { kind: "none" } },
-    gina: { name: "Gina", role: "helper", wallet: { kind: "none" } },
+    gina: { name: "Gina", role: "giver", wallet: { kind: "none" } },
     dora: { name: "Dora", role: "visitor", wallet: { kind: "dev", account: 3 } },
     vic: { name: "Vic", role: "visitor", wallet: { kind: "dev", account: 5 } },
   },
   steps: [
-    // 1. An unlisted hand: 50 test dollars, 30 days, the helper's floor 70%; the rail's four states.
+    // 1. An unlisted hand: 50 test dollars, 30 days, the giver's floor 70%; the rail's four states.
     {
       who: "nina",
       do: "raise",
@@ -132,13 +132,13 @@ export default defineScenario({
       ],
     },
     // 6. Gina's tab shows the reply.
-    { who: "gina", do: "look", caption: "Gina's tab shows Nina's reply", expect: [{ assert: "reply-reached-helper", arg: REPLY }, { see: "give.thread", text: WORDS }, { see: "give.thanked", says: "give.thanked" }, { balance: "@gina-pay", is: "45" }] },
+    { who: "gina", do: "look", caption: "Gina's tab shows Nina's reply", expect: [{ assert: "reply-reached-giver", arg: REPLY }, { see: "give.thread", text: WORDS }, { see: "give.thanked", says: "give.thanked" }, { balance: "@gina-pay", is: "45" }] },
     // 7. A hand in the token that can block: the blocked share waits; unblocked, a stranger delivers it.
     { who: "nina", do: "raise-sdk", token: "blacklist", reward: "20", title: "Who can find me a used cargo bike?", as: "bike" },
     { who: "alice", do: "open", link: "bike" },
     { who: "alice", do: "shake", marginBps: 1000, payee: { fresh: "blocked" }, as: "bike-via-alice" },
     { who: "bob", do: "open", link: "bike-via-alice" },
-    { who: "bob", do: "give", words: "My neighbour sells one, nearly new.", payee: { fresh: "helper2" }, as: "bike-give", expect: [{ see: "give.delivered", says: ["give.delivered.one", { acks: "1" }], exact: true, attr: { "data-value": "1/1" } }] },
+    { who: "bob", do: "give", words: "My neighbour sells one, nearly new.", payee: { fresh: "giver2" }, as: "bike-give", expect: [{ see: "give.delivered", says: ["give.delivered.one", { acks: "1" }], exact: true, attr: { "data-value": "1/1" } }] },
     { do: "block", address: "@blocked", blocked: true },
     {
       who: "nina",
@@ -147,10 +147,10 @@ export default defineScenario({
       expect: [
         { see: "thank.payout", says: "thank.waiting", count: 1 },
         { see: "thank.payout", says: "thank.waiting", attr: { "data-kind": "waiting", "data-payee": "@blocked", "data-amount": "2000000" } },
-        { tx: { payouts: [{ kind: "waiting", payee: "@blocked", amount: "2" }, { kind: "paid", payee: "@helper2", amount: "18" }] } },
+        { tx: { payouts: [{ kind: "waiting", payee: "@blocked", amount: "2" }, { kind: "paid", payee: "@giver2", amount: "18" }] } },
         { pending: "@blocked", token: "blacklist", is: "2" },
         { balance: "@blocked", token: "blacklist", is: "0" },
-        { balance: "@helper2", token: "blacklist", is: "18" },
+        { balance: "@giver2", token: "blacklist", is: "18" },
         { hand: "bike", state: "thanked" },
       ],
     },
@@ -224,6 +224,6 @@ export default defineScenario({
     { received: "@bob-margin", amount: "5" },
     { received: "@gina-pay", amount: "45" },
     { received: "@blocked", amount: "2", token: "blacklist" },
-    { received: "@helper2", amount: "18", token: "blacklist" },
+    { received: "@giver2", amount: "18", token: "blacklist" },
   ],
 });

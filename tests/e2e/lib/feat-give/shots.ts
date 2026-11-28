@@ -78,13 +78,13 @@ try {
     await p.locator('#give-payee [role="radio"][data-value="address"]').click();
     await p.locator("textarea.ah-input--exact").fill("0x14dC79964da2C08b23698B3D3cc7Ca32193d9955");
     await shot(p, `give-form-${which}-390`);
-    // 2. The done screen, delivered, with a reply from the asker.
+    // 2. The done screen, delivered, with a reply from the raiser.
     await p.getByTestId("give-swipe").click();
     await p.getByTestId("give-delivered").waitFor({ state: "attached", timeout: 20_000 });
     const listen = JSON.parse(runProgram("tests/e2e/lib/craft.ts", ["deliver-listen", "--n", String(fx.unlisted!.n), "--slot", String(slot), "--count", "9", "--wait", "4000"], { allowFailure: true }).stdout) as { envelopes: { kind: string; replyTo: string; at: number }[] };
     const last = listen.envelopes.filter((e) => e.kind === "give").sort((a, b) => a.at - b.at).at(-1)!;
-    runProgram("tests/e2e/lib/feat-give/asker.ts", ["reply", "--n", String(fx.unlisted!.n), "--to", last.replyTo, "--hand", fx.unlisted!.address, "--text", which === "en" ? "Thank you! Please send the number here." : "Спасибо! Пришли номер сюда.", "--slot", String(slot)]);
-    await p.getByTestId("give-thread").locator('[data-from="asker"]').waitFor({ timeout: 15_000 });
+    runProgram("tests/e2e/lib/feat-give/raiser.ts", ["reply", "--n", String(fx.unlisted!.n), "--to", last.replyTo, "--hand", fx.unlisted!.address, "--text", which === "en" ? "Thank you! Please send the number here." : "Спасибо! Пришли номер сюда.", "--slot", String(slot)]);
+    await p.getByTestId("give-thread").locator('[data-from="raiser"]').waitFor({ timeout: 15_000 });
     await shot(p, `give-done-${which}-390`);
     await p.context().close();
   }

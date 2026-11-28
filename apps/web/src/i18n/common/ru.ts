@@ -57,7 +57,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.settings.lens": "Подробности",
   "common.person.address": "Адрес",
   "common.person.onlyAddress": "aHand знает о человеке только адрес и больше ничего. Имя появляется, только когда доказано, что оно его.",
-  "common.person.role.asker": "Автор просьбы на этом экране.",
+  "common.person.role.raiser": "Автор просьбы на этом экране.",
   "common.person.role.onRoute": "На пути руки на этом экране.",
   "common.gallery": "Открываем галерею компонентов…",
 

@@ -47,9 +47,9 @@ export function moneyExact(amount: bigint, decimals: number, lang: Lang): string
 }
 
 /**
- * The least a helper is paid at a place on the route where `claimBps` is left. Core pays each
- * pass `Math.mulDiv(reward, claimBps − nextClaimBps, 10 000)`, rounded down, and the helper gets
- * the rest (AHandCore.sol `_payShakers`), so the helper's share is never below
+ * The least a giver is paid at a place on the route where `claimBps` is left. Core pays each
+ * pass `Math.mulDiv(reward, claimBps − nextClaimBps, 10 000)`, rounded down, and the giver gets
+ * the rest (AHandCore.sol `_payShakers`), so the giver's share is never below
  * ⌈reward × claimBps / 10 000⌉. Rounding down here promised one unit less than Core pays.
  */
 export function atLeast(reward: bigint, claimBps: number): bigint {

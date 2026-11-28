@@ -35,7 +35,7 @@ const ru: Record<keyof typeof en, string> = {
   "print.header": "Квитанция · рука №{id}",
   "print.closed.thanked": "Спасибо сказано {date}, блок {block}",
   "print.closed.refunded": "Награда вернулась автору {date}, блок {block}",
-  "print.asker": "Автор: {who}",
+  "print.raiser": "Автор: {who}",
   "print.receipt.mark": "aHand · сеть {chain}",
   "print.question.none": "Вопрос есть только в самой ссылке руки. Чтобы он попал на квитанцию, сначала открой эту ссылку здесь, в этой же вкладке.",
 };

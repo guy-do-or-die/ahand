@@ -16,7 +16,7 @@ export interface PayeeChoice {
   choice: "account" | "address";
   payee: Address;
   signing: GiveSigning;
-  /** The payee is the asker's or the token's own address: allowed, and the person was asked. */
+  /** The payee is the raiser's or the token's own address: allowed, and the person was asked. */
   flagged?: "raiser" | "token";
 }
 

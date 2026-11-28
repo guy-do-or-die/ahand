@@ -40,8 +40,8 @@ function text(markup: string): string {
 }
 
 const route = (passes: number, flagged = false): RailHand[] => [
-  { role: "asker", address: fx.ASKER },
-  ...Array.from({ length: passes }, (_, index): RailHand => (index % 2 === 0 ? { role: "shaker", address: fx.HOLDER_A, ...(flagged && index === 0 ? { flag: "asker" as const } : {}) } : { role: "shaker" })),
+  { role: "raiser", address: fx.ASKER },
+  ...Array.from({ length: passes }, (_, index): RailHand => (index % 2 === 0 ? { role: "shaker", address: fx.HOLDER_A, ...(flagged && index === 0 ? { flag: "raiser" as const } : {}) } : { role: "shaker" })),
 ];
 
 const card = (hands: RailHand[], over: { reward?: number; claimBps?: number; state?: "open" | undefined } = {}) => (
@@ -78,7 +78,7 @@ describe("the receiver's card as the route's spine", () => {
     // What happens when nobody is thanked is still said.
     expect(calm).toContain("If nobody is thanked by");
     // No bubble around the words, no plate under a mark, and the people stay folded until asked for.
-    expect(markup).not.toContain("ah-asker__bubble");
+    expect(markup).not.toContain("ah-raiser__bubble");
     expect(markup).not.toContain("ah-hand__gesture");
     expect(markup).not.toContain("kit-spine-shake");
     expect(markup).toContain('aria-expanded="false"');
@@ -97,10 +97,10 @@ describe("the receiver's card as the route's spine", () => {
     expect(text(none)).not.toContain("kept");
   });
 
-  test("a pass that named the asker's own address is said without opening anything", () => {
+  test("a pass that named the raiser's own address is said without opening anything", () => {
     const markup = draw(false, card(route(2, true)));
-    expect(markup.match(/data-flag="asker"/g)?.length).toBe(1);
-    expect(markup).toMatch(/data-role="shaker" data-flag="asker"/);
+    expect(markup.match(/data-flag="raiser"/g)?.length).toBe(1);
+    expect(markup).toMatch(/data-role="shaker" data-flag="raiser"/);
     expect(text(markup)).toContain("A pass here named the asker's own address");
     expect(draw(false, card(route(2)))).not.toContain("data-flag");
   });
@@ -126,8 +126,8 @@ describe("the receiver's card as the route's spine", () => {
     const markup = draw(true, card(route(2)));
     expect(markup).toContain("ah-hand--spine");
     expect(markup.match(/class="ah-spine__row"/g)?.length).toBe(draw(false, card(route(2))).match(/class="ah-spine__row"/g)?.length);
-    expect(markup).not.toContain("ah-asker__bubble");
-    expect(markup).toContain("ah-asker__words");
+    expect(markup).not.toContain("ah-raiser__bubble");
+    expect(markup).toContain("ah-raiser__words");
     expect(markup).toContain("ah-figure");
     expect(markup).not.toContain("ah-evidence");
   });
@@ -140,7 +140,7 @@ describe("the receiver's card as the route's spine", () => {
     expect(markup.match(/class="ah-spine__row"/g)?.length).toBe(2);
     expect(markup).toContain('data-value="0"');
     expect(text(markup)).toContain("of $40: $4 was kept along the way");
-    // The public view has no place on the route: the asker's row only.
+    // The public view has no place on the route: the raiser's row only.
     const noPlace = draw(false, <HandCard state="open" description={{ status: "none" }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} raiser={fx.ASKER} handId={12n} timeZone="UTC" />);
     expect(noPlace.match(/class="ah-spine__row"/g)?.length).toBe(1);
     expect(text(noPlace)).toContain("Someone raised a hand.");
@@ -149,10 +149,10 @@ describe("the receiver's card as the route's spine", () => {
   });
 
   test("the last beat of a Hand that is over is what it came to, and nobody has a place on it", () => {
-    const hands: RailHand[] = [...route(1), { role: "helper", address: fx.HELPER }];
+    const hands: RailHand[] = [...route(1), { role: "giver", address: fx.HELPER }];
     const base = { description: { status: "attached" as const, title: fx.HAND_WORDS.en.title }, reward: fx.dollars(40), decimals: fx.DECIMALS, expiry: fx.EXPIRY, claimBps: 9_000, raiser: fx.ASKER, handId: 12n, timeZone: "UTC", spine: { hands } };
     const thanked = draw(false, <HandCard {...base} state="thanked" closedAt={fx.THANKED_AT} />);
-    expect([...thanked.matchAll(/class="ah-spine__row" data-role="([a-z]+)"/g)].map((found) => found[1])).toEqual(["asker", "shakers", "helper", "end"]);
+    expect([...thanked.matchAll(/class="ah-spine__row" data-role="([a-z]+)"/g)].map((found) => found[1])).toEqual(["raiser", "shakers", "giver", "end"]);
     expect(text(thanked)).toContain("Someone answered");
     expect(text(thanked)).toContain("Thanked on 3 Dec.");
     expect(thanked).not.toContain("ah-hand__sum");
@@ -163,8 +163,8 @@ describe("the receiver's card as the route's spine", () => {
     expect(expired).not.toContain("It reached you");
   });
 
-  test("the asker's own card is the same spine in the asker's words, with the floor they set and no amount on amber", () => {
-    const markup = draw(false, <HandCard state="open" viewer="asker" description={{ status: "attached", title: fx.HAND_WORDS.en.title }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} claimBps={7_000} raiser={fx.ASKER} handId={12n} timeZone="UTC" />);
+  test("the raiser's own card is the same spine in the raiser's words, with the floor they set and no amount on amber", () => {
+    const markup = draw(false, <HandCard state="open" viewer="raiser" description={{ status: "attached", title: fx.HAND_WORDS.en.title }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} claimBps={7_000} raiser={fx.ASKER} handId={12n} timeZone="UTC" />);
     const calm = text(markup);
     expect(markup.match(/class="ah-spine__row"/g)?.length).toBe(1);
     expect(calm).toContain("You raised a hand:");
@@ -203,7 +203,7 @@ describe("each fact of a Hand stands once on its card", () => {
     expect(span(at(2027, 3, 2), at(2027, 3, 1), "en", "UTC")).toBeUndefined();
   });
 
-  test("the reward is said at the asker only where the viewer's own beat does not show that amount; the date once, with how far off it is; the last row points back at it", () => {
+  test("the reward is said at the raiser only where the viewer's own beat does not show that amount; the date once, with how far off it is; the last row points back at it", () => {
     const base = { description: { status: "attached" as const, title: fx.HAND_WORDS.en.title }, reward: fx.dollars(40), decimals: fx.DECIMALS, expiry: fx.EXPIRY, raiser: fx.ASKER, handId: 12n, block: fx.BLOCK, timeZone: "UTC" };
     // Nothing was kept on the way: the amount stands once, on amber.
     const whole = text(draw(false, <HandCard {...base} state="open" claimBps={10_000} />));

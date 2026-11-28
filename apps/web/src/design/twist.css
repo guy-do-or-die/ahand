@@ -1,6 +1,6 @@
 /*
  * aHand: the twist. Every hand turns over: the flip card (ui/Flip.tsx) and
- * its backs (ShakeBack, GiveBack, the asker's terms, a receipt row's formula), and the marker
+ * its backs (ShakeBack, GiveBack, the raiser's terms, a receipt row's formula), and the marker
  * sweep drawn by the receipt table (ui/Sweep.tsx). Tokens only; no raw colours, no shadows.
  * Amber is only ever a fill with ink over it.
  */
@@ -318,7 +318,7 @@
     transform: scaleX(1);
   }
 }
-/* 🙏 bows twice beside the helper's chip, then rests. */
+/* 🙏 bows twice beside the giver's chip, then rests. */
 .ah-sweep__bow {
   display: inline-block;
   margin-right: 6px;

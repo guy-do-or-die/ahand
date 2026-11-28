@@ -27,11 +27,11 @@ import type { Intent } from "../wallet/send";
  * other person's side is in `heard`.
  *
  * What a device keeps for an account is sealed (below, "sealing"): the raiser's own words in
- * `hands`, the helper's first words in `inbox`, the conversation in `heard` and the raiser's
+ * `hands`, the giver's first words in `inbox`, the conversation in `heard` and the raiser's
  * replies in `outbox` are AES-256-GCM ciphertext under the account's store key, which lives in
  * this tab's memory only while the account is in and has confirmed its keys. Without the account
  * the device holds a skeleton (which Hands, which answers, how many messages, when) and no words.
- * A helper has no account: what a helper's device keeps of a conversation is plain.
+ * A giver has no account: what a giver's device keeps of a conversation is plain.
  *
  * Only this module touches `indexedDB`; the secrets guard checks that.
  */
@@ -173,7 +173,7 @@ export interface InboxRecord {
 export interface HeardRecord {
   /** `thread:message id` (the message's own id, the same on every relay and every retry). */
   id: string;
-  /** The conversation: `handKey|the helper's chat key` on the asker's device, the chat key's public key on the helper's. */
+  /** The conversation: `handKey|the giver's chat key` on the raiser's device, the chat key's public key on the giver's. */
   thread: string;
   text: string;
   /** The message's own time (seconds, its writer's clock). */
@@ -190,10 +190,10 @@ export interface HeardRecord {
 
 /**
  * An answer this device wrote that no outbox entry holds: the Hand named no inbox, the build has no
- * relay, or the entry could not be written. It is the helper's own record, as an outbox entry is
+ * relay, or the entry could not be written. It is the giver's own record, as an outbox entry is
  * for an answer that was sent: the words and the salt they were hashed under into the Give's
- * dataHash (@ahand/sdk `answerData`), so the helper can prove them later. Never sent anywhere. A
- * helper has no account, so it is plain, as the rest of a helper's side is.
+ * dataHash (@ahand/sdk `answerData`), so the giver can prove them later. Never sent anywhere. A
+ * giver has no account, so it is plain, as the rest of a giver's side is.
  */
 export interface GivenRecord {
   /** A random id, never an outbox entry's key: the answer's page is `/my/given/<id>`. */
@@ -228,7 +228,7 @@ export interface Prefs {
 
 /**
  * A raise form not yet sent, kept only for the trip a social login makes away from the page and
- * back (Google, Apple, X through Privy load the page afresh). The asker's own words, as `hands`
+ * back (Google, Apple, X through Privy load the page afresh). The raiser's own words, as `hands`
  * keeps them once raised; no seed, no key, no link. Taken out as /raise opens, used only within
  * half an hour of being written.
  */
@@ -412,7 +412,7 @@ type Keyed = keyof Records;
  * text of a reply written from a Hand's inbox key (an entry with a wrap and no chat key). Whose it
  * is: a Hand's record names its raiser; an answer, a message and a reply belong to the raiser of
  * the Hand they are about, found in `hands`. Records of a Hand this device does not hold, and
- * everything a helper's side keeps, have no account to seal for and stay plain.
+ * everything a giver's side keeps, have no account to seal for and stay plain.
  */
 
 /** The account a record is sealed for: the raiser on a chain and Core (the keys message is bound to all three). */
@@ -572,7 +572,7 @@ function ownerOf(store: keyof typeof SEALED_FIELDS, record: Record<string, unkno
   if (store === "hands") return Promise.resolve(ownerKey(record.chainId as number, record.core as string, record.raiser as string));
   if (store === "inbox") return ownerOfHand(record.hand as string);
   const thread = record.thread as string;
-  // The asker's side names the Hand before a bar; a helper's conversation has no account.
+  // The raiser's side names the Hand before a bar; a giver's conversation has no account.
   return thread.includes("|") ? ownerOfHand(thread.slice(0, thread.indexOf("|"))) : Promise.resolve(undefined);
 }
 
@@ -617,7 +617,7 @@ async function toStored<S extends Keyed>(store: S, value: Records[S]): Promise<R
   // Read without its key, and given words beside it: the ciphertext stays, the words are not written.
   if (unopened) return { ...withoutFields(name, rest), sealed: unopened } as unknown as Records[S];
   const by = await ownerOf(name, record).catch(() => undefined);
-  // Nobody's (a helper's side, a Hand this device does not hold): plain.
+  // Nobody's (a giver's side, a Hand this device does not hold): plain.
   if (!by) return rest as unknown as Records[S];
   const key = await sealingKey(by);
   // A device that refuses to keep a key: plain, and sealed when its account next confirms its keys (`sealKept`).
@@ -728,7 +728,7 @@ interface OutboxShape {
 /**
  * The Hand a reply written from its inbox key is about, or undefined for any other entry. Such an
  * entry holds its wrap and no chat key (packages/deliver `keepKey: false`): only the raiser's
- * replies are written so, and only their words are the account's to seal. A helper's entries keep
+ * replies are written so, and only their words are the account's to seal. A giver's entries keep
  * their chat key and stay plain.
  */
 function replyHand(entry: OutboxShape): string | undefined {

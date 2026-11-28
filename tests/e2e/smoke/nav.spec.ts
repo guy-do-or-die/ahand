@@ -219,7 +219,7 @@ test("a row of the person sheet adds one history entry: one Back returns to wher
   await expect(page.getByTestId("raise-what")).toBeVisible();
 });
 
-test("the line over the asker's words opens the asker as a person: the same sheet, with the address and nothing claimed beyond it", async ({ page }) => {
+test("the line over the raiser's words opens the raiser as a person: the same sheet, with the address and nothing claimed beyond it", async ({ page }) => {
   await visit(page, fixtureOf(run, "unlisted").address);
   await page.getByTestId("kit-hand-raiser").click();
   const sheet = page.getByTestId("shell-person");
@@ -231,7 +231,7 @@ test("the line over the asker's words opens the asker as a person: the same shee
   expect(await serious(page)).toEqual([]);
 });
 
-test("a hand that came through passes reads in three beats, each amount with whose it is: the whole reward at the asker, what was kept at those who passed it on, on amber what reaches the viewer; the line of those who passed opens them, and one opens its person", async ({ page }) => {
+test("a hand that came through passes reads in three beats, each amount with whose it is: the whole reward at the raiser, what was kept at those who passed it on, on amber what reaches the viewer; the line of those who passed opens them, and one opens its person", async ({ page }) => {
   await visit(page, fixtureOf(run, "twoShakes").address);
   const card = page.getByTestId("hand-card");
   await expect(card).toHaveAttribute("data-state", "open");
@@ -240,7 +240,7 @@ test("a hand that came through passes reads in three beats, each amount with who
   const spine = page.getByTestId("hand-rail");
   await expect(spine).toHaveAttribute("data-value", "3");
   await expect(spine.locator("> li")).toHaveCount(3);
-  await expect(spine.locator('[data-role="asker"]')).toContainText("Someone raised a hand:");
+  await expect(spine.locator('[data-role="raiser"]')).toContainText("Someone raised a hand:");
   await expect(spine.getByTestId("kit-spine-whole")).toHaveText("Reward $60");
   await expect(spine.getByTestId("kit-spine-fold")).toHaveText("2 people passed it on");
   await expect(spine.getByTestId("kit-spine-margin")).toHaveText("kept $3");

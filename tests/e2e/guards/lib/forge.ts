@@ -4,9 +4,9 @@
  *
  *   bun tests/e2e/guards/lib/forge.ts <command> [arguments] (--slot N | --stand FILE)
  *
- *   below-min                a dark Hand whose helper's minimum is 90%, and a live link to it
+ *   below-min                a dark Hand whose giver's minimum is 90%, and a live link to it
  *                            whose one Shake keeps 20%: a route Core would let through checkRoute
- *                            but that leaves the helper less than promised. No encoder of the SDK
+ *                            but that leaves the giver less than promised. No encoder of the SDK
  *                            writes such a link (they all refuse it), so the bytes are packed by
  *                            hand with the SDK's own `pack`, which checks only the form.
  *   sigs <address>           every signature a link carries, as lowercase hex without 0x

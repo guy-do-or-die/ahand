@@ -5,15 +5,15 @@ import { onTabs, tellTabs } from "../../store/tabs";
 import { placeOf, type HeardLine } from "./conversation";
 
 /**
- * The other person's side of a conversation, on both sides of it: the helper's messages on the
- * asker's device, the asker's on the helper's. Each message is written to the device's `heard`
+ * The other person's side of a conversation, on both sides of it: the giver's messages on the
+ * raiser's device, the raiser's on the giver's. Each message is written to the device's `heard`
  * store when it first reaches this device, with the place it stands at (conversation.ts
  * `placeOf`), and is never written again. So a conversation that was read here stays readable
  * here: after a reload, with no relay in reach, and when the relays no longer keep it. What the
  * relays send again is known by its id and changes nothing.
  *
- * A conversation's id (`thread`) is chosen by its side: the asker's device uses the Hand and the
- * helper's chat key, the helper's device its own chat key's public half.
+ * A conversation's id (`thread`) is chosen by its side: the raiser's device uses the Hand and the
+ * giver's chat key, the giver's device its own chat key's public half.
  */
 
 const lines = new Map<string, HeardLine[]>();
@@ -159,7 +159,7 @@ export async function keepHeard(thread: string): Promise<void> {
 
 // An account's store key arrived or left. A conversation under a Hand (its id names the Hand
 // before a bar) is that Hand's raiser's: what this tab holds of it in the clear is let go of, and
-// what the device keeps is read again, opened or counted as the key allows. A helper's
+// what the device keeps is read again, opened or counted as the key allows. A giver's
 // conversations have no account and stay as they are.
 onStoreKeys(() => {
   let changed = false;

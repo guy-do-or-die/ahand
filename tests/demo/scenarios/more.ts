@@ -6,9 +6,9 @@
  */
 import { defineScenario } from "../engine/scenario";
 
-const nina = { name: "Nina", role: "asker", wallet: { kind: "dev", account: 1 } } as const;
-const gina = { name: "Gina", role: "helper", wallet: { kind: "dev", account: 4 } } as const;
-const walletless = (name: string, role: "shaker" | "helper" | "visitor" = "shaker") => ({ name, role, wallet: { kind: "none" } }) as const;
+const nina = { name: "Nina", role: "raiser", wallet: { kind: "dev", account: 1 } } as const;
+const gina = { name: "Gina", role: "giver", wallet: { kind: "dev", account: 4 } } as const;
+const walletless = (name: string, role: "shaker" | "giver" | "visitor" = "shaker") => ({ name, role, wallet: { kind: "none" } }) as const;
 
 export const withdraw = defineScenario({
   id: "withdraw",
@@ -46,7 +46,7 @@ export const withdraw = defineScenario({
 
 export const care = defineScenario({
   id: "care-fund-extend",
-  title: "The asker adds to the reward and keeps the Hand open longer; nobody else can",
+  title: "The raiser adds to the reward and keeps the Hand open longer; nobody else can",
   story: "Nina's hand gets no answer in the first days. On Care she adds 10 test dollars to the reward (every link already out there stays good) and keeps it open 30 days longer. Vic opens the same Care page: only the account that raised a hand can do that.",
   covers: ["flow:care"],
   targets: ["stand", "fork", "site"],
@@ -64,7 +64,7 @@ export const care = defineScenario({
 
 export const resigned = defineScenario({
   id: "resigned-route",
-  title: "A shorter route re-signed to leave a shaker out: the asker must tick them before thanking",
+  title: "A shorter route re-signed to leave a shaker out: the raiser must tick them before thanking",
   story:
     "Nina's hand was passed by A (keeping 5%) and B (keeping 5%), and the helper answered. Then A signed a shorter route straight to the helper, leaving B out, and the helper answered again. Nina saw the first answer on this device, so Thank shows the second as re-signed and names B; nothing can be sent until Nina ticks that she knows B is left out. She thanks it anyway: A gets 4, the helper 76, B nothing.",
   covers: ["uc:branching", "flow:thank"],
@@ -97,8 +97,8 @@ export const resigned = defineScenario({
 });
 
 export const notSetUp = defineScenario({
-  id: "not-set-up-helper",
-  title: "A helper whose smart account is not set up yet; the thank sets it up first",
+  id: "not-set-up-giver",
+  title: "A giver whose smart account is not set up yet; the thank sets it up first",
   story:
     "Gina answers from a smart account that has no code on this network yet (ERC-6492). Core accepts her answer with its setup. Nina's Thank says so: two steps, the first sets up Gina's account, the second says thanks, with one swipe. Afterwards the account exists and holds the reward.",
   covers: ["uc:smart-wallets", "flow:thank"],
@@ -129,7 +129,7 @@ export const entropySigner = defineScenario({
   covers: ["flow:raise", "uc:smart-wallets"],
   targets: ["stand"],
   tags: ["signer", "locked-copy"],
-  personas: { vic: { name: "Vic", role: "asker", wallet: { kind: "dev", account: 5 } }, alex: walletless("Alex") },
+  personas: { vic: { name: "Vic", role: "raiser", wallet: { kind: "dev", account: 5 } }, alex: walletless("Alex") },
   steps: [
     { who: "vic", do: "raise", title: "Who can recommend a quiet café to work from?", reward: "5", as: "cafe", expect: [{ see: "raise.copyGone" }, { hand: "cafe", state: "open", raiser: "@vic" }] },
     { who: "alex", do: "open", link: "cafe", caption: "The link Vic saved opens the Hand", expect: [{ see: "hand.rail", attr: { "data-value": "1" } }] },
@@ -144,7 +144,7 @@ export const rebuild = defineScenario({
   covers: ["flow:my-hands"],
   targets: ["stand", "fork", "site"],
   tags: ["devices", "my-hands"],
-  personas: { nina, phone: { name: "Nina's phone", role: "asker", wallet: { kind: "dev", account: 1 } } },
+  personas: { nina, phone: { name: "Nina's phone", role: "raiser", wallet: { kind: "dev", account: 1 } } },
   steps: [
     { who: "nina", do: "raise", title: "Who can lend a tent for the mountains?", reward: "5", as: "tent" },
     { who: "nina", do: "device-code", as: "laptop-code" },
@@ -237,7 +237,7 @@ export const lostAndFound = defineScenario({
   covers: ["uc:lost-and-found", "uc:zero-reward", "uc:dark", "flow:about-pages"],
   targets: ["stand", "fork", "site"],
   tags: ["dark", "print", "zero-reward"],
-  personas: { nina, fred: walletless("Fred", "helper") },
+  personas: { nina, fred: walletless("Fred", "giver") },
   steps: [
     { who: "nina", do: "raise", title: "Found these keys? They are mine.", reward: { custom: "0" }, visibility: "dark", as: "keys" },
     { who: "nina", do: "print", link: "keys", expect: [{ see: "print.tag", says: "print.scan" }, { see: "print.tooDense", count: 0 }] },
@@ -255,7 +255,7 @@ export const exitWithoutSite = defineScenario({
   covers: ["uc:exit"],
   targets: ["stand"],
   tags: ["exit", "fault", "site"],
-  personas: { nina: { name: "Nina", role: "asker", wallet: { kind: "injected", account: 1 } }, alex: walletless("Alex"), gina },
+  personas: { nina: { name: "Nina", role: "raiser", wallet: { kind: "injected", account: 1 } }, alex: walletless("Alex"), gina },
   steps: [
     { who: "nina", do: "raise", title: "Who can lend a drill for an hour?", reward: "20", as: "drill" },
     { who: "alex", do: "open", link: "drill" },

@@ -70,7 +70,7 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   await expect(card).toContainText(unlisted.title);
   await expect(card).toHaveAttribute("data-state", "open");
   await expect(page.getByTestId("hand-rail")).toHaveAttribute("data-value", "1");
-  // Nothing hangs between the card and the two actions: that the asker decides is said where a helper commits, on /give.
+  // Nothing hangs between the card and the two actions: that the raiser decides is said where a giver commits, on /give.
   await expect(page.locator('[data-screen="hand"]')).not.toContainText("decides whether to thank");
   await expect(page.getByTestId("hand-tab-only")).toBeVisible();
   expect(page.url()).not.toContain("#");
@@ -87,7 +87,7 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   await expect(readBack).toHaveAttribute("data-payee", "");
   // The device keeps that it passed this Hand on: one record, which My hands lists.
   const kept = await deviceAll<{ handId: string; position: number }>(page, "shaken");
-  expect(kept.map((record) => [record.handId, record.position])).toEqual([[String(unlisted.handId), 0]]); // the first place on the route after the asker
+  expect(kept.map((record) => [record.handId, record.position])).toEqual([[String(unlisted.handId), 0]]); // the first place on the route after the raiser
   // The read-back is said in words; its "checked here" mark is the lens's.
   await expect(readBack).not.toContainText("checked here", { ignoreCase: true });
   const next = await newAddress(page);
@@ -339,7 +339,7 @@ test("past its end by the network's clock (the browser's two years behind) it re
   expect(after - before).toBe(BigInt(expired.reward));
 });
 
-test("a refunded hand looks for a newer one by the same asker by hand numbers, with exactly the requests it announced; a found hand opens with no actions", async ({ page }) => {
+test("a refunded hand looks for a newer one by the same raiser by hand numbers, with exactly the requests it announced; a found hand opens with no actions", async ({ page }) => {
   // The proof, the count of requests and the evidence under the card stand under the lens.
   await lensOn(page);
   const refunded = fixture("refunded");
@@ -378,7 +378,7 @@ test("a refunded hand looks for a newer one by the same asker by hand numbers, w
   await expect(page.getByTestId("hand-give")).toHaveCount(0);
 });
 
-test("a give link opened by a shaker says pass it back; opened by the asker it leads to thanks", async ({ page }) => {
+test("a give link opened by a shaker says pass it back; opened by the raiser it leads to thanks", async ({ page }) => {
   const give = run.fixtures.give as unknown as { giveAddress: string; title: string };
   await page.goto(give.giveAddress);
   const band = page.getByTestId("hand-give-link");
@@ -391,7 +391,7 @@ test("a give link opened by a shaker says pass it back; opened by the asker it l
   await expect(page.getByTestId("hand-rail")).toHaveAttribute("data-value", "3");
   await expect(page.getByTestId("hand-shake")).toHaveCount(0);
 
-  // The asker connects here: the same link is now an answer to their own hand.
+  // The raiser connects here: the same link is now an answer to their own hand.
   await pickDevAccount(page, 1);
   await expect(page.getByTestId("hand-give-link")).toHaveAttribute("data-value", "raiser");
   await expect(page.getByTestId("hand-give-link")).toContainText("This is an answer to your hand.");
@@ -706,7 +706,7 @@ test("every Hand leads to its passport by a quiet row under the page, with no co
   // One row to the passport on the page, whatever state the Hand is in.
   await expect(page.getByTestId("hand-proof-link")).toHaveCount(1);
   await expect(page.getByTestId("hand-proof-link")).toHaveAttribute("href", `/${run.chainId}/${thanked.handId}/proof`);
-  // No count of the hands it went through ("So far: the asker and 2 more.", "3 hands so far.").
+  // No count of the hands it went through ("So far: the raiser and 2 more.", "3 hands so far.").
   await expect(page.locator("main")).not.toContainText(/\bso far\b/i);
   await page.getByTestId("hand-proof-link").click();
   await expect(page).toHaveURL(new RegExp(`/${run.chainId}/${thanked.handId}/proof$`));

@@ -1,6 +1,6 @@
 import { defineScenario } from "../engine/scenario";
 
-/** The flagship loop with three people: the asker, one shaker who keeps a share, the helper. */
+/** The flagship loop with three people: the raiser, one shaker who keeps a share, the giver. */
 export default defineScenario({
   id: "first-thanks",
   title: "Raise, pass on with a share, answer, thank",
@@ -13,9 +13,9 @@ export default defineScenario({
   targets: ["stand", "fork", "site"],
   tags: ["core-loop", "unlisted", "walletless-shake"],
   personas: {
-    nina: { name: "Nina", role: "asker", wallet: { kind: "dev", account: 1 } },
+    nina: { name: "Nina", role: "raiser", wallet: { kind: "dev", account: 1 } },
     alex: { name: "Alex", role: "shaker", wallet: { kind: "none" } },
-    gina: { name: "Gina", role: "helper", wallet: { kind: "dev", account: 4 } },
+    gina: { name: "Gina", role: "giver", wallet: { kind: "dev", account: 4 } },
   },
   steps: [
     { do: "say", caption: "Three people, three phones. Nobody shares anything but a link.", captionRu: "Три человека, три телефона. Друг другу они передают только ссылку." },

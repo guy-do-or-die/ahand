@@ -72,7 +72,7 @@ const en = {
   "common.person.settings.lens": "Details",
   "common.person.address": "Address",
   "common.person.onlyAddress": "aHand knows a person by their address and nothing else. A name shows only when it is proved to be theirs.",
-  "common.person.role.asker": "Asked for help in the hand on this screen.",
+  "common.person.role.raiser": "Asked for help in the hand on this screen.",
   "common.person.role.onRoute": "On the route of the hand on this screen.",
 
   // ── Vocabulary: one concept, one word ────────────────────

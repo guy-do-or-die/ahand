@@ -1,6 +1,6 @@
 import { defineScenario } from "../engine/scenario";
 
-/** Nobody answered in time: anyone may send the reward back, and the asker is whole. */
+/** Nobody answered in time: anyone may send the reward back, and the raiser is whole. */
 export default defineScenario({
   id: "expired-refund",
   title: "Time's up: a stranger sends the reward back",
@@ -10,7 +10,7 @@ export default defineScenario({
   targets: ["stand", "fork"],
   tags: ["expiry", "refund", "permissionless", "clock"],
   personas: {
-    nina: { name: "Nina", role: "asker", wallet: { kind: "dev", account: 1 } },
+    nina: { name: "Nina", role: "raiser", wallet: { kind: "dev", account: 1 } },
     vic: { name: "Vic", role: "visitor", wallet: { kind: "dev", account: 5 } },
   },
   steps: [
@@ -21,6 +21,6 @@ export default defineScenario({
   ],
   checks: [
     { hand: "tent", state: "refunded" },
-    { askerWhole: "tent" },
+    { raiserWhole: "tent" },
   ],
 });

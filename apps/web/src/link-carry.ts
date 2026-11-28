@@ -39,7 +39,7 @@ import { privyReturning } from "./wallet/privy-mark";
  *   - Storage that refuses (a private window, blocked site data) carries nothing and throws
  *     nothing: the person opens the link once more, and `LinkAgain` (wallet/ConnectSheet.tsx) says so.
  *
- * The answer typed on /give goes with the link (since 2026-11-22): a helper who writes first and
+ * The answer typed on /give goes with the link (since 2026-11-22): a giver who writes first and
  * only then presses "Log in to get paid" would otherwise come back to an empty field. It is written
  * by `writeCarry` at the same moment, under a second key, "ahand-give-draft", only when the link
  * itself was written and /give holds a non-empty draft

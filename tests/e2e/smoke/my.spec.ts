@@ -12,14 +12,14 @@
  *   its words;
  * - a give envelope sent to the Hand's inbox by `craft deliver-send` shows as an answer only once
  *   Core's checkGive said yes; one with a broken giver confirmation shows as refused with its
- *   sentence; a reply typed here arrives at `craft deliver-listen` on the helper's key;
+ *   sentence; a reply typed here arrives at `craft deliver-listen` on the giver's key;
  * - the seed's test book typed into "Rebuild a link from another device's code" rebuilds a seeded
  *   Hand's link, which opens with its words not arrived;
  * - "Add a hand by its number" refuses a Hand raised by another account;
  * - while the session is locked the list and the Hand's page say the answers are locked, in both
  *   languages, and never that there are none; "No answers yet" comes only after every relay has
  *   answered an unlocked read; with no relay in reach the screen says that instead;
- * - the helper's words are quoted “…” in English and «…» in Russian;
+ * - the giver's words are quoted “…” in English and «…» in Russian;
  * - no eth_getLogs without a handId topic is sent by these screens (every RPC request is read).
  */
 import { resolve } from "node:path";
@@ -122,7 +122,7 @@ async function unlock(page: Page, who = 1): Promise<void> {
   await expect(page.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked", { timeout: 20_000 });
 }
 
-/** The device's list, connected as account 1 (the asker), after a reload. */
+/** The device's list, connected as account 1 (the raiser), after a reload. */
 async function openMine(page: Page, raised: MyRaise): Promise<void> {
   await page.goto("/my/raised");
   await keepOnDevice(page, raised);
@@ -189,7 +189,7 @@ test("raised on this device, reloaded, unlocked: Show the link again writes an a
   expect(logs.unbounded).toEqual([]);
 });
 
-test("a give in the inbox is an answer only after Core's checkGive; a broken one is refused with its sentence; a reply reaches the helper", async ({ page }) => {
+test("a give in the inbox is an answer only after Core's checkGive; a broken one is refused with its sentence; a reply reaches the giver", async ({ page }) => {
   const logs = watchLogs(page);
   const give = craft<{ ok: boolean; address: string; giveHash: string }>("give", liveAddress, "--giver", "4");
   expect(give.ok).toBe(true);
@@ -209,8 +209,8 @@ test("a give in the inbox is an answer only after Core's checkGive; a broken one
 
   const answer = page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"]`);
   await expect(answer).toBeVisible({ timeout: 20_000 });
-  // The answer is the conversation's first message, on the helper's side, with no label over it.
-  await expect(answer.getByTestId("my-thread").locator('[data-from="helper"]').first()).toContainText(words);
+  // The answer is the conversation's first message, on the giver's side, with no label over it.
+  await expect(answer.getByTestId("my-thread").locator('[data-from="giver"]').first()).toContainText(words);
   await expect(answer).not.toContainText(/Their words/);
   await expect(answer).toContainText(/The helper gets the whole/);
   await expect(answer.getByTestId("my-answer-thank")).toBeVisible();
@@ -234,7 +234,7 @@ test("a give in the inbox is an answer only after Core's checkGive; a broken one
   const reply = "Thank you! Is it quiet in the mornings?";
   await answer.getByTestId("my-reply-input").fill(reply);
   await answer.getByTestId("my-reply-send").click();
-  // A reply that went stands in the conversation, on the asker's side: that is its sign.
+  // A reply that went stands in the conversation, on the raiser's side: that is its sign.
   await expect(answer.getByTestId("my-reply-state")).toHaveAttribute("data-value", "sent");
   await expect(answer.getByTestId("my-thread").locator('[data-from="you"]')).toContainText(reply);
   const heard = craft<{ ok: boolean; envelopes: { kind: string; text?: string; replyTo: string; hand: { handId: string } }[] }>("deliver-listen", "--secret", sent.chatSecret, "--wait", "8000");
@@ -271,7 +271,7 @@ test("locked, the screen says the answers are locked and never that there are no
   const words = "I have one, three metres. Come by after ten.";
   const give = craft<{ ok: boolean; address: string; giveHash: string }>("give", answered.address, "--giver", "4");
   expect(give.ok).toBe(true);
-  // The answer is on the relay before the asker opens the page: delivered, and not yet readable here.
+  // The answer is on the relay before the raiser opens the page: delivered, and not yet readable here.
   expect(craft<{ ok: boolean; acks: number }>("deliver-send", give.address, "--to", answered.inbox, "--text", words)).toMatchObject({ ok: true, acks: 1 });
 
   await page.goto("/my/raised");
@@ -330,7 +330,7 @@ test("locked, the screen says the answers are locked and never that there are no
   // note that more may wait; unlocked, the relay is read again.
   await page.goto(`/my/raised/${answered.chainId}/${answered.handId}`);
   await expect(section).toHaveAttribute("data-state", "locked");
-  // The answer's words are sealed for the asker's account: locked, the card says only that one message is kept.
+  // The answer's words are sealed for the raiser's account: locked, the card says only that one message is kept.
   const lockedCard = page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"]`);
   await expect(lockedCard).toContainText("1 message is kept on this device, locked with your account.", { timeout: 20_000 });
   await expect(lockedCard).not.toContainText(words);
@@ -404,7 +404,7 @@ test("one Give is one inbox record under its giveHash: sent twice through the re
   const ofThisGive = async () => (await deviceAll<Row>(page, "inbox")).filter((row) => row.giveLink === give.address);
   await expect.poll(async () => (await ofThisGive()).map((row) => row.id)).toEqual([give.giveHash]);
   const first = (await ofThisGive())[0]!;
-  // The helper's words stand on the page; in the store they are sealed for the asker's account.
+  // The giver's words stand on the page; in the store they are sealed for the raiser's account.
   await expect(card).toContainText(words);
   expect(first.words).toBeUndefined();
   expect(first.sealed?.by).toBe(`${mine.chainId}:${mine.core.toLowerCase()}:${mine.raiser.toLowerCase()}`);
@@ -521,7 +521,7 @@ test("an account that answers differently each time: replies still open from the
   await page.getByTestId("my-show-link").click();
   await expect(page.getByTestId("my-link-refused")).toHaveAttribute("data-value", "my.link.copyDropped");
 
-  // The helper answers on the link the raiser saved and sent out.
+  // The giver answers on the link the raiser saved and sent out.
   const words = "I can, Thursday after six.";
   const give = craft<{ ok: boolean; address: string; giveHash: string }>("give", differs.address, "--giver", "4");
   expect(give.ok).toBe(true);

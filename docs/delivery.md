@@ -1,8 +1,8 @@
 # Delivery
 
-How a helper's answer reaches the asker, and how the short thread after it travels. The package is `@ahand/deliver` (`packages/deliver`); the relay for local tests is `infra/relay`.
+How a giver's answer reaches the raiser, and how the short thread after it travels. The package is `@ahand/deliver` (`packages/deliver`); the relay for local tests is `infra/relay`.
 
-What travels here is a **give link** (the helper's signed Give, which carries no secret by format: see [links](links.md)) and short notes. Money never does: a give link pays out only when someone takes it to Core, and Core checks every signature. Delivery is a convenience on top: a give link can also be copied and sent by any other means.
+What travels here is a **give link** (the giver's signed Give, which carries no secret by format: see [links](links.md)) and short notes. Money never does: a give link pays out only when someone takes it to Core, and Core checks every signature. Delivery is a convenience on top: a give link can also be copied and sent by any other means.
 
 ## The carrier: Nostr NIP-17 on public relays
 
@@ -22,17 +22,17 @@ envelope (JSON)                     {v, kind: "give" | "note", hand, giveLink?, 
 
 | Key | Whose | Where it comes from | Who learns its public half |
 |---|---|---|---|
-| inbox key | the asker, one per Hand | `inboxSecretOf` in the SDK, from the asker's signature over typed data naming the chain and Core ([links](links.md)) | whoever holds the description: the `inbox.n1` attachment, in `d` for a public Hand, inside the link for an unlisted or dark one |
-| chat key | the helper, one per Give | `newChatKey()`, random; the outbox keeps it so the thread survives a reload | the asker, as the envelope's `replyTo` |
+| inbox key | the raiser, one per Hand | `inboxSecretOf` in the SDK, from the raiser's signature over typed data naming the chain and Core ([links](links.md)) | whoever holds the description: the `inbox.n1` attachment, in `d` for a public Hand, inside the link for an unlisted or dark one |
+| chat key | the giver, one per Give | `newChatKey()`, random; the outbox keeps it so the thread survives a reload | the raiser, as the envelope's `replyTo` |
 | throwaway key | nobody | made for each gift wrap and forgotten | every relay the wrap reaches |
 
-Neither the inbox key nor a chat key can sign a Shake or a Give. The asker answers to `replyTo`, signing with the inbox key; the helper reads answers with the chat key.
+Neither the inbox key nor a chat key can sign a Shake or a Give. The raiser answers to `replyTo`, signing with the inbox key; the giver reads answers with the chat key.
 
 ## What a relay sees
 
 | A relay sees | A relay does not see |
 |---|---|
-| the recipient's key in the `p` tag: the Hand's inbox key for a give, the helper's chat key for an answer | the envelope: the give link, the text, which Hand, the sender's chat key |
+| the recipient's key in the `p` tag: the Hand's inbox key for a give, the giver's chat key for an answer | the envelope: the give link, the text, which Hand, the sender's chat key |
 | the wrap's time, moved up to two days back, and the time it arrived | the message's real time (inside the rumor) |
 | the wrap's size (no padding) | whether two wraps carry the same message |
 | the IP address and connection times of whoever publishes and whoever reads | |
@@ -50,7 +50,7 @@ So a relay can count the wraps sent to one Hand's inbox key, see when they were 
 - **Delivered** means acknowledged by `DELIVERED_ACKS` = **2** relays, or by every relay when fewer are configured. A reader asks every relay, so one copy is enough to read; the second copy, on another operator's relay, keeps the message if one operator loses what it kept (no public relay announces how long it keeps events, and a well-known one keeps them only in memory). With relays of three or more operators, one that is down does not hold "delivered" back. After that the outbox keeps publishing to the relays that have not acknowledged, for a day from the moment it counted as delivered (`deliveredAt`), so a message that waited offline still reaches them.
 - When no relay is left to try and the entry is not delivered, it says so in `error` and stays: `refused by every relay: …`, or, when some relay did acknowledge, `acknowledged by 1 of 3, 2 needed; the others refused for good: …`. Only the refusals are listed.
 - **One sender's messages keep their order.** Each entry's time (`at`, seconds: the time the message itself carries) is later than that of the same sender's entry before it, and each keeps the moment it was written in milliseconds (`ms`). So two messages written in one second are two messages with two ids (the same words twice are not taken for one retried message), and the other side reads them in the order they were sent.
-- **A key the outbox does not keep.** `send(to, envelope, key, { keepKey: false })` signs the wrap at once and writes down the wrap without the key. The asker's replies are signed by the Hand's inbox key, which the device does not store; their entries hold the wrap, and a retry needs no key.
+- **A key the outbox does not keep.** `send(to, envelope, key, { keepKey: false })` signs the wrap at once and writes down the wrap without the key. The raiser's replies are signed by the Hand's inbox key, which the device does not store; their entries hold the wrap, and a retry needs no key.
 - **An answer's salt stays with its sender.** `send(to, giveEnvelope, key, { answerSalt })` keeps the 32 bytes the words were hashed under in the entry (`answerSalt`) and never puts them in the wrap: the recipient opens the words and no salt ([sdk](sdk.md#the-answer-under-the-gives-datahash)). Refused on any envelope but a give.
 - `flush()` tries every entry now. An entry whose attempt is still running (a publish waiting out its time limit while offline, say) gets one more attempt right after it, so a flush when the network comes back is a fresh try, not that older attempt's result.
 

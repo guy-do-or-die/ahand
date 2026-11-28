@@ -347,7 +347,7 @@ describe("retryWhileVisible: the next try comes on its own, and only while someo
 });
 
 describe("the share and the pass", () => {
-  test("the slider stops where the helper's minimum begins, on a whole step", () => {
+  test("the slider stops where the giver's minimum begins, on a whole step", () => {
     expect(marginMax(10_000, 7_000)).toBe(3_000);
     expect(marginMax(9_525, 7_000)).toBe(2_500);
     expect(marginMax(7_000, 7_000)).toBe(0);
@@ -400,11 +400,11 @@ describe("the share and the pass", () => {
     await expect(makeShake(opened, { marginBps: 500 }, SITE, OPTIONS)).rejects.toThrow();
   });
 
-  test("shakers' own lists stay apart from the asker's words", async () => {
+  test("shakers' own lists stay apart from the raiser's words", async () => {
     const hand = await made("dark");
     const opened = await openHeld(split(hand.address), hand.getHand, OPTIONS);
     expect(shakerStatements(opened)).toEqual([]);
-    expect(routeHands(opened)).toEqual([{ role: "asker", address: RAISER }]);
+    expect(routeHands(opened)).toEqual([{ role: "raiser", address: RAISER }]);
     expect(zeroAddress).toBe("0x0000000000000000000000000000000000000000");
   });
 });

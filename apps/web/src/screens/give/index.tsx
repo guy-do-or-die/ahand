@@ -73,7 +73,7 @@ type Phase =
       payee: Address;
       entryKey?: string;
       chatKey?: Hex;
-      /** The helper's own record of an answer no outbox entry holds (given.ts): its words and salt. */
+      /** The giver's own record of an answer no outbox entry holds (given.ts): its words and salt. */
       givenKey?: string;
       keyFile: boolean;
     };
@@ -287,8 +287,8 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     setPayeeChoice(undefined);
     keepSent({ kind: "done", result: outcome, words, payee, keyFile });
     const ref = { chainId: opened.domain.chainId, core, handId: handId.toString() };
-    // The salt stays with the helper whatever happens to delivery: where no outbox entry holds the
-    // answer, the helper's own record does (given.ts), or, with storage refused, this tab only.
+    // The salt stays with the giver whatever happens to delivery: where no outbox entry holds the
+    // answer, the giver's own record does (given.ts), or, with storage refused, this tab only.
     const keepByHand = async () => {
       const givenKey = await keepGiven({ hand: ref, giveLink: outcome.address, words, salt: outcome.answer.salt });
       if (givenKey) keepSent({ kind: "done", result: outcome, words, payee, keyFile, givenKey });
@@ -301,7 +301,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       const entry = await sendToInbox(inbox, { v: 1, kind: "give", hand: ref, giveLink: outcome.address, ...(words ? { text: words } : {}) }, undefined, { answerSalt: outcome.answer.salt });
       keepSent({ kind: "done", result: outcome, words, payee, keyFile, entryKey: entry.key, chatKey: entry.chatKey });
     } catch {
-      // Not written down by the outbox: the fallback below still holds the link, and the helper's record the salt.
+      // Not written down by the outbox: the fallback below still holds the link, and the giver's record the salt.
       await keepByHand();
     }
   }
@@ -331,7 +331,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   );
 
   if (phase.kind === "done") {
-    // The Hand the answer went to stands over the conversation, with the helper's own beat on its
+    // The Hand the answer went to stands over the conversation, with the giver's own beat on its
     // route: it is the screen's heading, so nothing of the form (its title, its question) stays.
     const answered = (note: ReactNode) =>
       view ? (
@@ -343,9 +343,9 @@ function Answer({ opened }: { opened: OpenedAddress }) {
           expiry={view.expiry}
           {...(view.closedAt ? { closedAt: view.closedAt } : {})}
           claimBps={claimBps}
-          viewer="helper"
-          helperNote={note}
-          spine={{ hands: [...railHandsOf(opened), { role: "helper" }], shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
+          viewer="giver"
+          giverNote={note}
+          spine={{ hands: [...railHandsOf(opened), { role: "giver" }], shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
           raiser={opened.hand.raiser}
           handId={handId}
           {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
@@ -398,8 +398,8 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     );
   }
 
-  // Duty 23: a pass on the route that paid or handed the link to the asker's own address is said
-  // before the helper answers, as on the Hand view's rail.
+  // Duty 23: a pass on the route that paid or handed the link to the raiser's own address is said
+  // before the giver answers, as on the Hand view's rail.
   const atRaiser = raiserShakes(opened.hand.raiser, opened.signedShakes);
 
   const typedCount = Array.from(text).length;
@@ -476,7 +476,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               </a>
             </div>
           ) : null}
-          {/* The helper's own words: typed on the page with no frame, as the asker's are on /raise (ui/Compose.tsx). */}
+          {/* The giver's own words: typed on the page with no frame, as the raiser's are on /raise (ui/Compose.tsx). */}
           <Compose>
             <ComposeText
               id="give-words"
@@ -490,7 +490,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
             />
           </Compose>
           <p className="ah-label m-0 flex flex-wrap justify-between gap-x-4 gap-y-1">
-            {/* One line under the answer: who decides and who reads it. A hand with no reward says that first: a helper must not write expecting money. */}
+            {/* One line under the answer: who decides and who reads it. A hand with no reward says that first: a giver must not write expecting money. */}
             <span id="give-words-hint">
               {t(noReward ? "give.words.line.noReward" : "give.words.line")}
             </span>
@@ -783,8 +783,8 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
 }
 
 /**
- * Whether the asker thanked this very answer: the Hand is closed and the Give Core keeps for its
- * thanks is this one. Read again on every block while the tab is open, so a helper hears the news
+ * Whether the raiser thanked this very answer: the Hand is closed and the Give Core keeps for its
+ * thanks is this one. Read again on every block while the tab is open, so a giver hears the news
  * in plain words without the lens.
  */
 function useThankedMe(opened: OpenedAddress, giveHash: Hex): boolean {

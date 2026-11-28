@@ -63,7 +63,7 @@ export interface Printable {
 
 /**
  * The same route, re-encoded bare with everything inside, in digits. Only a live link (one that
- * holds its seed) is printed: a give link answers the asker and is no use on a wall, and a link
+ * holds its seed) is printed: a give link answers the raiser and is no use on a wall, and a link
  * without its seed can't be passed on by whoever finds it.
  */
 export async function printableOf(opened: OpenedAddress, site: string, options: LinkOptions): Promise<Printable> {

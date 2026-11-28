@@ -14,7 +14,7 @@
  *
  * The early review's fixes are held here too: /check states a closed
  * or ended Hand's state before Core's sentence and checks a link held in tab memory without a
- * paste; the passport says "Pass n" and that the words are the asker's, unchecked; the printed
+ * paste; the passport says "Pass n" and that the words are the raiser's, unchecked; the printed
  * receipt has its head and its amounts in one column on paper.
  */
 import { mkdtempSync } from "node:fs";
@@ -198,7 +198,7 @@ test("the passport shows how the thanks was sent, the token's own Transfer under
   const transfers = parseEventLogs({ abi: erc20Abi, eventName: "Transfer", logs: receipt.logs }).filter(
     (log) => isAddressEqual(log.address, hand.token) && isAddressEqual(log.args.from, stand.core),
   );
-  expect(transfers.length).toBeGreaterThanOrEqual(2); // the shaker's share and the helper's amount
+  expect(transfers.length).toBeGreaterThanOrEqual(2); // the shaker's share and the giver's amount
   const moves = await page.getByTestId("proof-move").evaluateAll((nodes) =>
     nodes.map((node) => ({ found: node.getAttribute("data-found"), log: node.getAttribute("data-log"), to: node.getAttribute("data-to"), amount: node.getAttribute("data-amount") })),
   );
@@ -268,7 +268,7 @@ test("the refunded Hand's passport is the short list, ending in the refund", asy
   expect(lines.some((line) => line.id.startsWith("route.") || line.id === "give-hash")).toBe(false);
   for (const line of lines) expect(line.verdict).not.toBe("fail");
   expect(lines.find((line) => line.id === "time.closed")!.verdict).toBe("ok");
-  // The return's own sending and the token's Transfer back to the asker.
+  // The return's own sending and the token's Transfer back to the raiser.
   const receipt = await rpc(stand.rpc).client.getTransactionReceipt({ hash: fixtures.refunded.refundTx });
   await expect(page.getByTestId("proof-sent")).toHaveAttribute("data-gas", String(receipt.gasUsed));
   await expect(page.getByTestId("proof-sent")).toContainText("The return was sent by");
@@ -308,7 +308,7 @@ test("/check ticks every step of a live address, agrees with Core, and never hol
   expect(text.includes(fixtures.twoShakes.address.split("#")[1]!)).toBe(false);
 });
 
-test("/check: an answer whose helper confirmation was altered fails at the same step here and in Core", async ({ page }) => {
+test("/check: an answer whose giver confirmation was altered fails at the same step here and in Core", async ({ page }) => {
   const tampered = craft<{ address: string }>(["tamper", fixtures.give.giveAddress, "--how", "giver-sig"]).address;
   await page.goto("/check");
   await page.getByTestId("check-input").fill(tampered);
@@ -325,7 +325,7 @@ test("/check says what the Hand itself is: Core accepting an answer never reads 
   const now = page.getByTestId("check-hand-now");
   const core = page.getByTestId("check-core-answer");
 
-  // The very answer the asker thanked: Core still accepts it (checkGive does not look at closedAt).
+  // The very answer the raiser thanked: Core still accepts it (checkGive does not look at closedAt).
   await checkLink(page, fixtures.thanked.giveAddress);
   await expect(core).toHaveAttribute("data-value", "accepted");
   await expect(now).toHaveAttribute("data-state", "thanked-this");
@@ -411,7 +411,7 @@ test("/check with the browser offline: the contract's column says it was not ask
   await expect(page.getByTestId("check-step")).toHaveCount(0);
   await expect(page.getByTestId("check-agree")).toHaveCount(0);
   await expect(page.locator('.ah-mark')).toHaveCount(0); // no mark claims a check that was not made
-  // Offline, the page asked for no file of its own (viem's lazy helper included); only RPC polls fail.
+  // Offline, the page asked for no file of its own (viem's lazy giver included); only RPC polls fail.
   expect(failed.filter((url) => !url.startsWith(stand.rpc))).toEqual([]);
   // Nor is the seed anywhere, though the link is kept in memory for the retry.
   const dom = (await page.content()).toLowerCase();
@@ -427,7 +427,7 @@ test("/check with the browser offline: the contract's column says it was not ask
   await expect(page.getByTestId("check-offline")).toHaveCount(0);
 });
 
-test("/check when only the RPC is cut: the same offline state, and viem's lazy helper is not fetched", async ({ page }) => {
+test("/check when only the RPC is cut: the same offline state, and viem's lazy giver is not fetched", async ({ page }) => {
   await page.goto("/check");
   await expect(page.getByTestId("check-input")).toBeVisible();
   const origin = new URL(stand.rpc).origin;
@@ -530,7 +530,7 @@ test("/check reached with a link in this tab's memory checks it without a paste,
   expect(await page.content()).not.toContain(fixtures.twoShakes.address.split("#")[1]!);
 });
 
-test("the passport names a route position as a pass and says the words are the asker's, unchecked", async ({ page }) => {
+test("the passport names a route position as a pass and says the words are the raiser's, unchecked", async ({ page }) => {
   await openPassport(page, fixtures.thanked.handId);
   const sentences = await page.locator(".proof-line__sentence").allInnerTexts();
   expect(sentences.filter((line) => /^Hand \d/.test(line))).toEqual([]);

@@ -132,7 +132,7 @@ export function parseDeployment(input: unknown): Deployment {
     };
   });
 
-  const helper = (key: "forwarder" | "accountFactory"): HexAddress | null => {
+  const giver = (key: "forwarder" | "accountFactory"): HexAddress | null => {
     if (raw[key] === null) {
       if (local) throw new DeploymentError(`${key} is null on chain 31337`);
       return null;
@@ -155,8 +155,8 @@ export function parseDeployment(input: unknown): Deployment {
     runtimeHash: hash(raw.runtimeHash, "runtimeHash"),
     deployBlock: count(raw.deployBlock, "deployBlock"),
     tokens,
-    forwarder: helper("forwarder"),
-    accountFactory: helper("accountFactory"),
+    forwarder: giver("forwarder"),
+    accountFactory: giver("accountFactory"),
     commit: raw.commit as string | null,
     dirty: raw.dirty as boolean | null,
     solc: text(raw.solc, "solc"),

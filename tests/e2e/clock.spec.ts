@@ -47,7 +47,7 @@ async function raised(page: Page): Promise<bigint> {
 }
 
 test("after a 40-day jump: raise for 30 and for 180 days, extend the first to 180 days from today; every expiry is the chain's time plus the span", async ({ browser }) => {
-  const asker = account(1);
+  const raiser = account(1);
   const { context, page } = await phone(browser);
   await page.goto("/raise");
   await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
@@ -57,7 +57,7 @@ test("after a 40-day jump: raise for 30 and for 180 days, extend the first to 18
   await swipe(page, 1);
   const first = await raised(page);
   const one = await hands(chain, stand.core, first);
-  expect(one.raiser).toBe(asker.address);
+  expect(one.raiser).toBe(raiser.address);
   expect(one.expiry).toBeLessThanOrEqual(one.openedAt + 30 * DAY);
   expect(one.expiry).toBeGreaterThanOrEqual(one.openedAt + 30 * DAY - MARGIN);
 
@@ -75,7 +75,7 @@ test("after a 40-day jump: raise for 30 and for 180 days, extend the first to 18
   // once"): the page is read first, then the raiser comes in, then the chips are there.
   await page.goto(`/care/${stand.chainId}/${first}`);
   await expect(page.getByTestId("kit-hand-card")).toBeVisible({ timeout: 20_000 });
-  await connectAs(page, 1, asker.address);
+  await connectAs(page, 1, raiser.address);
   const max = page.locator('[data-testid="care-extend-chip"][data-value="max"]');
   await expect(max).toBeVisible({ timeout: 20_000 });
   await max.click();

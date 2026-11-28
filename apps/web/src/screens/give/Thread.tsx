@@ -9,8 +9,8 @@ import { relayCount, sendToInbox, useReplies, useRepliesReady, useThreadSent } f
 import { awaitsDelivery, MAX_WORDS, wordsOf } from "./flow";
 
 /**
- * The giver's conversation with the asker (ui/Chat.tsx): the giver's own words and notes, read
- * from the outbox (each keeps the Give's chat key), and the asker's replies over that chat key,
+ * The giver's conversation with the raiser (ui/Chat.tsx): the giver's own words and notes, read
+ * from the outbox (each keeps the Give's chat key), and the raiser's replies over that chat key,
  * kept on the device as they arrive. The answer is its first message. Shown on /give once the
  * answer is written, and on /my for every answer this device sent, so it survives a reload and a
  * closed tab. Its order and marks are conversation.ts's.
@@ -18,7 +18,7 @@ import { awaitsDelivery, MAX_WORDS, wordsOf } from "./flow";
 export function AnswerThread(props: {
   /** The Give's chat key (the outbox entry's), or undefined when nothing was written down. */
   chatKey: Hex | undefined;
-  /** The Hand's inbox key, the only sender whose messages are the asker's. */
+  /** The Hand's inbox key, the only sender whose messages are the raiser's. */
   inbox: Hex | undefined;
   hand: HandRef;
   /** The list's test id: `give-thread` on /give, `my-given-thread` on /my. */
@@ -57,7 +57,7 @@ export function AnswerThread(props: {
     // The field is free at once: the message stands in the conversation from the moment it is
     // written down, and what is typed next is not cleared when this one is taken.
     setDraft("");
-    // Answers go to the Hand's inbox, the key the asker writes from.
+    // Answers go to the Hand's inbox, the key the raiser writes from.
     sendToInbox(inbox, { v: 1, kind: "note", hand, text: words }, chatKey).catch(() => setDraft((now) => now || words)); // not written down: the words go back
   }
 
@@ -67,7 +67,7 @@ export function AnswerThread(props: {
   return (
     <div className="flex flex-col gap-4">
       {wordless && props.answerNote ? <p className="ah-label m-0">{props.answerNote}</p> : null}
-      <Chat lines={ready ? lines : []} label={t("give.thread.title")} their={t("give.thread.asker")} peer="asker" testId={props.testId} replies={replies.length} />
+      <Chat lines={ready ? lines : []} label={t("give.thread.title")} their={t("give.thread.raiser")} peer="raiser" testId={props.testId} replies={replies.length} />
       {ready && replies.length === 0 ? <p className="ah-label ah-label--dim m-0">{t("give.thread.empty")}</p> : null}
       {/* A reply is the giver's own words. Enter sends it. */}
       {chatKey ? <ChatBox value={draft} onChange={setDraft} onSend={answer} label={t("give.thread.reply")} maxLength={MAX_WORDS} inputTestId={TID.give.replyInput} sendTestId={TID.give.replySend} /> : null}

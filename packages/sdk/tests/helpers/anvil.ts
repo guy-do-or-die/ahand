@@ -360,7 +360,7 @@ export function deploymentOf(chain: Chain): HelperDeployment {
 const TOKEN_LABELS: Record<TokenKind, string> = { usd: "Test dollars", blacklist: "Test dollars that can block" };
 
 /**
- * An app configuration for this chain. The defaults of a new Hand: the helper gets at least 70 %,
+ * An app configuration for this chain. The defaults of a new Hand: the giver gets at least 70 %,
  * room for each payout 250 thousand gas, 30 days.
  */
 export function configOf(chain: Chain, site = "http://127.0.0.1", relays: string[] = []) {

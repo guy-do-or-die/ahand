@@ -46,8 +46,8 @@ export function transportOf(chain: ChainConfig, timing: TransportTiming = {}): T
 
 /**
  * A public client that polls at the chain's polling interval (`pollMsOf`). Its `ccipRead` names
- * viem's CCIP-Read helper (./ccip.ts), so the helper ships with the chain layer and a failed call
- * on any screen never asks the site for one more file; with the helper present the setting is
+ * viem's CCIP-Read giver (./ccip.ts), so the giver ships with the chain layer and a failed call
+ * on any screen never asks the site for one more file; with the giver present the setting is
  * viem's default. Where the chain names a `logWindow`, the client's log reads start at it (the
  * SDK's `setLogWindow`), so the first read on Base Sepolia is not a refused one of 2 000 blocks.
  */

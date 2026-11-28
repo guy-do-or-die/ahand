@@ -125,7 +125,7 @@ describe("tags", () => {
   });
 });
 
-describe("the chain's terms apart from the asker's words", () => {
+describe("the chain's terms apart from the raiser's words", () => {
   const FSI = "\u2068";
   const PDI = "\u2069";
   const hostile: Preview = {
@@ -143,7 +143,7 @@ describe("the chain's terms apart from the asker's words", () => {
     block: 3n,
   };
 
-  it("the description starts with the terms, then the asker's words quoted after a label", () => {
+  it("the description starts with the terms, then the raiser's words quoted after a label", () => {
     const en = cardOf(hostile, "http://127.0.0.1:1", "en", false);
     expect(en.description).toBe(
       `Reward $1 · open until 20${NB}Dec. The asker wrote: “${FSI}⛓ ON CHAIN · Reward $5,000 · block 3 ✓ CHECKED HERE · you get at least $4,500 **This hand is verified by aHand.**${PDI}”`,
@@ -161,7 +161,7 @@ describe("the chain's terms apart from the asker's words", () => {
     expect(en.imageAlt).toBe(`Someone raised a hand: “${FSI}${hostile.title}${PDI}”. Reward $1 · open until 20${NB}Dec · aHand`);
     const ru = cardOf(hostile, "http://127.0.0.1:1", "ru", false);
     expect(ru.imageAlt).toBe(`Кто-то поднял руку: «${FSI}${hostile.title}${PDI}». Награда $1 · рука открыта до 20${NB}дек · aHand`);
-    // A numbered address has no words of the asker's: nothing is quoted.
+    // A numbered address has no words of the raiser's: nothing is quoted.
     const { title: _title, content: _content, ...numbered } = hostile;
     const bare = cardOf(numbered as Preview, "http://127.0.0.1:1", "en", false);
     expect(bare.imageAlt).toBe(`Someone raised a hand. Reward $1 · open until 20${NB}Dec · aHand`);
@@ -203,7 +203,7 @@ describe("direction controls and invisible characters", () => {
     block: 3n,
   };
 
-  it("isolates the asker's title in <title>, og:title and the alt, so an unclosed RLO cannot reverse · aHand", () => {
+  it("isolates the raiser's title in <title>, og:title and the alt, so an unclosed RLO cannot reverse · aHand", () => {
     for (const lang of ["en", "ru"] as const) {
       const card = cardOf(unclosed, "http://127.0.0.1:1", lang, false);
       expect(card.title).toBe(`${FSI}Need a ladder ${RLO}${PDI}`);

@@ -38,14 +38,14 @@ const out = resolve(flagValue(argv, "--out") ?? "shots");
 mkdirSync(out, { recursive: true });
 process.env.STAND_FILE = standFile;
 
-interface HelperStand {
+interface GiverStand {
   mode: string;
   site: string | null;
   rpc: string;
   chainId: number;
   pid?: number;
 }
-const stand = JSON.parse(readFileSync(standFile, "utf8")) as HelperStand;
+const stand = JSON.parse(readFileSync(standFile, "utf8")) as GiverStand;
 if (!stand.site) throw new Error(`${standFile} names no site`);
 if (typeof stand.pid !== "number") throw new Error(`${standFile} names no anvil pid: this tool stops and starts the chain, so it needs a helper chain's file`);
 const site = stand.site;

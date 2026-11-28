@@ -12,8 +12,8 @@ bun infra/stand/drill.ts --slot 3 --reuse    # on a stand that is up: each serve
 
 Answers are not delivered in the app. Raise, open, pass, give, thank from a pasted link, refund and withdraw still work.
 
-- The helper's screen says "We couldn't reach them directly. Send this back to whoever sent you the link". The answer then travels as a link, which holds no secret: anyone can carry it back along the route. The asker pastes it into `/thank`, and Core's `checkGive` is the judge.
-- The helper's outbox keeps the answer on the device and tries again, waiting longer each time, while the page is open (`packages/deliver/src/outbox.ts`).
+- The giver's screen says "We couldn't reach them directly. Send this back to whoever sent you the link". The answer then travels as a link, which holds no secret: anyone can carry it back along the route. The raiser pastes it into `/thank`, and Core's `checkGive` is the judge.
+- The giver's outbox keeps the answer on the device and tries again, waiting longer each time, while the page is open (`packages/deliver/src/outbox.ts`).
 - Shown by `drill.ts` stage 2: the relay off, the answer turned into calldata by `tools/ahand.ts thank-calldata` and thanked with `contracts/exit/ahand.sh thank`.
 - On a stand: `bun run stand start --slot N relay`.
 
@@ -36,7 +36,7 @@ A money action already sent is never sent a second time. The device keeps each o
 On Base a sequencer outage can stop blocks. A thank sent in the last minutes may then land after the expiry, where Core refuses it (`Expired`), and only a refund remains. Core has no grace period.
 
 - Prevention is the only remedy: extend well before the end. `extend` works until the expiry second and keeps every route. `/care` warns in the last ten minutes, by the chain's clock, and offers a calendar reminder.
-- If a thank was missed, anyone can `refund` after the expiry. The asker can raise a new Hand, but every link of the old one opens as closed.
+- If a thank was missed, anyone can `refund` after the expiry. The raiser can raise a new Hand, but every link of the old one opens as closed.
 
 ## A token turns hostile
 
@@ -48,7 +48,7 @@ See [limits](limits.md#the-token).
 
 ## A lost link
 
-- **The asker, on the same device**: `/my/raised` rebuilds the link after one keys confirmation. From a clone: `bun tools/ahand.ts recover --book <16 hex> --rpc <rpc> <handId>`, with the keys signature on standard input. The description does not come back: it is never on chain.
-- **The asker, on another device**: needs the first device's 16-character code (not a secret), under the lens on `/my/raised`.
-- **Nobody can rebuild it**: nobody can be thanked. After the expiry anyone can `refund`, and the reward goes back to the asker.
+- **The raiser, on the same device**: `/my/raised` rebuilds the link after one keys confirmation. From a clone: `bun tools/ahand.ts recover --book <16 hex> --rpc <rpc> <handId>`, with the keys signature on standard input. The description does not come back: it is never on chain.
+- **The raiser, on another device**: needs the first device's 16-character code (not a secret), under the lens on `/my/raised`.
+- **Nobody can rebuild it**: nobody can be thanked. After the expiry anyone can `refund`, and the reward goes back to the raiser.
 - **Someone who passed it on** asks whoever sent it for it again. The Shakes already made still count.

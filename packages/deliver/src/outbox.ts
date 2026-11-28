@@ -15,7 +15,7 @@
  * order they were sent; and each keeps the moment it was written in milliseconds (`ms`), which is
  * what this device orders its own side by.
  *
- * A sender whose key the outbox must not keep (the asker writes from a Hand's inbox key, which the
+ * A sender whose key the outbox must not keep (the raiser writes from a Hand's inbox key, which the
  * device does not store) hands the key over for one call (`keepKey: false`): the wrap is made
  * before the entry is written, and the entry holds the wrap and no key. Retries need no key.
  */

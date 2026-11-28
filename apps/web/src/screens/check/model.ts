@@ -13,7 +13,7 @@ export type CoreAnswer = { kind: "accepted" } | { kind: "refused"; name: string;
 export type HereAnswer = CoreAnswer & { undecided?: boolean };
 
 /**
- * The answer of the steps run here. A helper that is an account (its confirmation is not a key's)
+ * The answer of the steps run here. A giver that is an account (its confirmation is not a key's)
  * is judged by its own code: when only that last step fails here, the answer is left to Core.
  */
 export function hereAnswer(steps: readonly StepResult[], giverIsKey: boolean): HereAnswer {
@@ -65,7 +65,7 @@ export function standingOf(now: HandNow, view: Pick<CoreHand, "openedAt">): { st
 /**
  * The catalogue keys of column 3's sentences for a standing and Core's answer: the Hand's state
  * first (none while it is open), then Core's own. On a Hand that is no longer open, an accepted
- * route is "valid" and nothing more: no share and no "the asker can thank it" is promised.
+ * route is "valid" and nothing more: no share and no "the raiser can thank it" is promised.
  */
 export function coreSentences(standing: Standing | undefined, answer: CoreAnswer, give: boolean): { state?: string; valid?: string; core: string } {
   const ended = standing !== undefined && standing !== "open";

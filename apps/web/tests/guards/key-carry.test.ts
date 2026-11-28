@@ -141,7 +141,7 @@ describe("carrying a store key across a reload", () => {
     expect((await db.get("hands", "raise-7"))?.title).toBe("Who knows a quiet flat?");
     expect(carry.heldKey(BY)).toBe(KEY);
 
-    // The asker is who came back in: the key stays.
+    // The raiser is who came back in: the key stays.
     carry.keepStoreKeysOf(ASKER);
     expect((await db.get("hands", "raise-7"))?.title).toBe("Who knows a quiet flat?");
 

@@ -28,7 +28,7 @@ import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "vi
  * The relay answers every new subscription with every wrap it keeps, as a real one does.
  *
  * Two Gives for one Hand, both signed correctly: A on the honest route root → P0 → P1 → P2 →
- * helper (paid at H), and B, the SDK's tail cut paying the same H from a one-time key (sdk
+ * giver (paid at H), and B, the SDK's tail cut paying the same H from a one-time key (sdk
  * resign.test). Only the route comparison is under test, so the chain is a stand-in that answers
  * as Core would for an open Hand whose checks pass.
  */
@@ -117,11 +117,11 @@ const L0 = await encodeLive({ domain: dom, hand, signedShakes: [], seed }, optio
 const L1 = await shakeOn(L0, at("P0"));
 const L2 = await shakeOn(L1, at("P1"));
 const L3 = await shakeOn(L2, at("P2"));
-const helperKey = generatePrivateKey();
+const giverKey = generatePrivateKey();
 /** The honest answer. */
-export const A = await give(L3, helperKey, at("H"));
+export const A = await give(L3, giverKey, at("H"));
 /** A's Give, same terms and so the same giveHash, with a giver confirmation from another key: Core refuses it. */
-export const Abroken = await give(L3, helperKey, at("H"), generatePrivateKey());
+export const Abroken = await give(L3, giverKey, at("H"), generatePrivateKey());
 /** The tail cut: P1 passes again to a fresh key, and a one-time key answers paying the same H. */
 export const B = await give(await shakeOn(L1, at("P1")), generatePrivateKey(), at("H"));
 
@@ -137,15 +137,15 @@ export function newInbox(): ChatKey {
 }
 
 /**
- * What /give does: a "give" envelope from the helper's chat key to the Hand's inbox, published to
+ * What /give does: a "give" envelope from the giver's chat key to the Hand's inbox, published to
  * the relay. `at` is the message's time (seconds). Resolves once the relay acknowledged it.
  */
 export async function deliver(inbox: ChatKey, giveLink: string, at: number, text?: string): Promise<{ id: string; replyTo: Hex }> {
-  const helper = newChatKey();
+  const giver = newChatKey();
   const envelope: Omit<Envelope, "replyTo"> = { v: 1, kind: "give", hand: { chainId: CHAIN, core: CORE, handId: "7" }, giveLink, ...(text ? { text } : {}) };
-  const sent = await nostrTransport([relay.url]).send(inbox.pub, envelope, helper.secret, at);
+  const sent = await nostrTransport([relay.url]).send(inbox.pub, envelope, giver.secret, at);
   if (sent.acks !== 1) throw new Error("the relay did not take the wrap");
-  return { id: sent.id, replyTo: helper.pub };
+  return { id: sent.id, replyTo: giver.pub };
 }
 
 /** Waits until `pred` holds, polling (on the monotonic clock: tests move Date.now). */

@@ -90,7 +90,7 @@ export interface Line {
 }
 
 export interface CardWords {
-  /** Over the asker's words: whose they are (the receiver's card's `hand.intro`). */
+  /** Over the raiser's words: whose they are (the receiver's card's `hand.intro`). */
   intro: string;
   /** A Hand whose words the address does not carry (`hand.bare`). */
   bare: string;
@@ -108,9 +108,9 @@ export interface CardWords {
   thanked(date: string): string;
   refunded(date: string): string;
   closed(date: string): string;
-  /** The asker's details after the terms in a messenger's description; `words` is already one isolated line. */
+  /** The raiser's details after the terms in a messenger's description; `words` is already one isolated line. */
   quoted(words: string): string;
-  /** The asker's title in the image's alt text. */
+  /** The raiser's title in the image's alt text. */
   quote(words: string): string;
   siteName: string;
 }

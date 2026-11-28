@@ -269,7 +269,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
           expiry={view.expiry}
           {...(view.closedAt ? { closedAt: view.closedAt } : {})}
           claimBps={view.minClaimBps}
-          viewer="asker"
+          viewer="raiser"
           // The terms decided what came; at the moment of thanking they decide nothing more.
           short
           raiser={view.raiser}
@@ -280,10 +280,10 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
         <p className="ah-label m-0">{t("common.loading")}</p>
       )}
 
-      {/* What the thanks is for: the helper's own words, when this device holds them (an answer
+      {/* What the thanks is for: the giver's own words, when this device holds them (an answer
           that came through the relays; one pasted as a link carries none). */}
       {checked.record.words ? (
-        <Chat lines={[{ id: checked.record.id, mine: false, text: checked.record.words }]} label={t("thank.answer")} their={t("thank.answer.them")} peer="helper" testId={TID.thank.answer} />
+        <Chat lines={[{ id: checked.record.id, mine: false, text: checked.record.words }]} label={t("thank.answer")} their={t("thank.answer.them")} peer="giver" testId={TID.thank.answer} />
       ) : null}
 
       {/* Step 2 passed: Core's own answer, with its source. */}
@@ -305,7 +305,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
             }
           />
         </p>
-        {/* Who stood on the route is said once: the asker's address beside the card's first line, each other hand's in its row of the split below. */}
+        {/* Who stood on the route is said once: the raiser's address beside the card's first line, each other hand's in its row of the split below. */}
       </div>
 
       {resigned ? (

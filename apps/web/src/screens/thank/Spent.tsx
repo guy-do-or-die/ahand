@@ -52,7 +52,7 @@ function useSpent(sent: readonly Hex[], inHand: TransactionReceipt | undefined, 
  * transaction itself, from its receipt: who sent it, its block and time, the gas it used, the
  * price paid for it, and the fee in ETH and in dollars at the dated snapshot's ETH price. The
  * estimate shown before sending is gone by now; every number here is what the chain recorded.
- * A thanks that took two steps (the helper's account set up first) shows both and their sum.
+ * A thanks that took two steps (the giver's account set up first) shows both and their sum.
  */
 export function ThankSpent({ sent, inHand, chainId }: { sent: readonly Hex[]; inHand?: TransactionReceipt; chainId: number }) {
   const lang = useLang();

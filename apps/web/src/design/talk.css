@@ -1,6 +1,6 @@
 /* ── "Conversation": the look of a hand ─────────────────────────────────────────────────────
    A hand is read as a message from a person with a thank-you attached, not as a card of terms.
-   The asker's words stand as words, with no bubble, in the reader's own device font, the way a
+   The raiser's words stand as words, with no bubble, in the reader's own device font, the way a
    message from a person reads everywhere else on their phone; the site's own voice keeps the brand face,
    and the one loud thing on a screen is the amber amount. It is a metaphor to steer by, not a
    promise of a chat: where the mechanism has no chat, the screen says
@@ -30,7 +30,7 @@
   font-size: var(--fs-body-md);
 }
 
-.ah-asker__label {
+.ah-raiser__label {
   margin: 6px 0 0 4px;
 }
 
@@ -87,11 +87,11 @@
     border-radius: 0;
     padding: 0;
   }
-  .ah-asker__words .ah-hand__title,
+  .ah-raiser__words .ah-hand__title,
   .ah-spine__bare {
     font-size: 25px;
   }
-  .ah-asker__words .ah-hand__content {
+  .ah-raiser__words .ah-hand__content {
     font-size: 16.5px;
   }
 }
@@ -141,7 +141,7 @@ dialog.ah-sheet .ah-sheet__panel {
 }
 /* A note ("not here", "check this") is a quiet band of tone; an error stays the ink band it was. */
 .ah-note,
-.ah-asker__flag {
+.ah-raiser__flag {
   border: 0;
   background: var(--sunken);
 }
@@ -595,7 +595,7 @@ dialog.ah-sheet .ah-sheet__panel {
 /* ── The receiver's card as the route's spine ──
    An open Hand whose link is held reads top to bottom in three beats: who asked, who passed it
    on, you. Three, however long the route: those who passed it on are one line that opens. Each
-   amount stands with whose it is: the whole reward at the asker, what was kept at those who
+   amount stands with whose it is: the whole reward at the raiser, what was kept at those who
    passed, what reaches the viewer on amber at their own place. A beat's mark is the system's own
    emoji standing on the page, and one hairline joins the marks. (ui/HandCard.tsx, `spine`.) */
 .ah-spine {
@@ -633,7 +633,7 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-spine__gesture {
   font-size: 22px;
   line-height: 28px;
-  /* the asker's hand greets whoever opens the card, once, and leaves the moving to the actions */
+  /* the raiser's hand greets whoever opens the card, once, and leaves the moving to the actions */
   animation-iteration-count: 1;
 }
 .ah-spine__dot {
@@ -655,10 +655,10 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-hand--spine .ah-hand__intro {
   color: var(--ink-quiet);
 }
-.ah-asker__words {
+.ah-raiser__words {
   margin-top: 2px;
 }
-.ah-asker__words .ah-hand__title,
+.ah-raiser__words .ah-hand__title,
 .ah-spine__bare {
   margin: 0;
   font-size: 23px;
@@ -667,21 +667,21 @@ dialog.ah-sheet .ah-sheet__panel {
   letter-spacing: -0.012em;
   text-wrap: pretty;
 }
-.ah-asker__words .ah-hand__title {
+.ah-raiser__words .ah-hand__title {
   font-family: var(--font-device);
 }
-.ah-asker__words .ah-hand__content {
+.ah-raiser__words .ah-hand__content {
   margin: 8px 0 0;
   font-family: var(--font-device);
   font-size: 16px;
   line-height: 1.45;
   color: var(--ink-a80);
 }
-.ah-asker__words .ah-asker__more {
+.ah-raiser__words .ah-raiser__more {
   margin: 4px -4px -6px;
 }
 .ah-spine__body > .ah-note,
-.ah-spine__body > .ah-asker__flag {
+.ah-spine__body > .ah-raiser__flag {
   margin-top: 10px;
 }
 .ah-spine__quiet {

@@ -2,8 +2,8 @@
 
 aHand lets someone ask for help and put a reward behind the request. The request travels as a link
 from person to person; each person who passes it on can keep a share of the reward, and whoever
-helps sends an answer back along the route. When the asker says thanks, one call to the contract pays
-the helper and everyone on the route at once; without thanks, the whole reward goes back to the asker
+helps sends an answer back along the route. When the raiser says thanks, one call to the contract pays
+the giver and everyone on the route at once; without thanks, the whole reward goes back to the raiser
 after the end date. The contract (`contracts/src/AHandCore.sol`, "Core") holds the rewards and does
 the arithmetic; the web app, the SDK and the command-line tool are ways to talk to it, and none of
 them is needed to get money out.
@@ -132,7 +132,7 @@ live show (`bun run show <scenario>`, `--ru` in Russian) and an entry of `tests/
 - [docs/app.md](docs/app.md): the web app, `apps/web`.
 - [docs/sdk.md](docs/sdk.md): the SDK, `packages/sdk`.
 - [docs/links.md](docs/links.md): the link format, and the command-line tool `tools/ahand.ts`.
-- [docs/delivery.md](docs/delivery.md): how an answer reaches the asker over Nostr relays.
+- [docs/delivery.md](docs/delivery.md): how an answer reaches the raiser over Nostr relays.
 - [docs/view.md](docs/view.md): the view server for link previews, `apps/view`.
 - [docs/public-test-deployment.md](docs/public-test-deployment.md): the build served on Base Sepolia.
 - [docs/limits.md](docs/limits.md): what Core, the token and this site can't promise.

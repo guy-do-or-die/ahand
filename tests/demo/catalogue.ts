@@ -47,7 +47,7 @@ function render(): string {
     for (const c of s.checks) {
       if ("state" in c) lines.push(`- Hand "${c.hand}" is ${c.state}`);
       else if ("received" in c) lines.push(`- ${name(s.personas, c.received)} received ${c.amount} ${c.token === "blacklist" ? "test dollars that can block" : "test dollars"}`);
-      else lines.push(`- the asker of "${c.askerWhole}" has the whole reward back`);
+      else lines.push(`- the raiser of "${c.raiserWhole}" has the whole reward back`);
     }
     if (s.watch?.length) lines.push("", `Every persona's browser: ${s.watch.join(", ")}.`);
     lines.push("");

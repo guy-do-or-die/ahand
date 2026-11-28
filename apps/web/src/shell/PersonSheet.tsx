@@ -245,7 +245,7 @@ function Settings() {
  * so; a name stands only when the caller proved it (ENS both ways). The address is
  * what this sheet is about, so it stands whole in both views, with the chain's own page for it.
  */
-function Other({ address, name, role }: { address: Address; name?: string | undefined; role?: "asker" | "onRoute" | undefined }) {
+function Other({ address, name, role }: { address: Address; name?: string | undefined; role?: "raiser" | "onRoute" | undefined }) {
   return (
     <>
       <Head address={address} title={name ?? t("common.person.other")} sub={role ? <span className="ah-label">{t(`common.person.role.${role}`)}</span> : undefined} />

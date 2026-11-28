@@ -55,20 +55,20 @@ export function wantsCare(state: string | undefined, seconds: number | undefined
 }
 
 export interface SplitRow {
-  role: "shaker" | "helper";
-  /** A Shake's position on the route; none for the helper. */
+  role: "shaker" | "giver";
+  /** A Shake's position on the route; none for the giver. */
   position?: number;
   /** Where the money would land; undefined for a Shake that named no payee (it keeps nothing). */
   payee?: Address;
   amount: bigint;
-  /** The share in basis points: claimBps − nextClaimBps for a Shake, the rest for the helper. */
+  /** The share in basis points: claimBps − nextClaimBps for a Shake, the rest for the giver. */
   bps: number;
 }
 
 /**
  * Who would get what if this Give were thanked now, by Core's own arithmetic (AHandCore
  * `_payShakers`, `_payGiver`): each Shake's margin is ⌊reward × (claimBps − nextClaimBps) / 10 000⌋,
- * and the helper gets whatever is left, rounding included. A prediction for a reward that can still
+ * and the giver gets whatever is left, rounding included. A prediction for a reward that can still
  * grow, never a record of money that moved.
  */
 export function predictSplit(reward: bigint, signedShakes: readonly SignedShake[], give: Pick<Give, "payee" | "claimBps">): SplitRow[] {
@@ -80,7 +80,7 @@ export function predictSplit(reward: bigint, signedShakes: readonly SignedShake[
     rest -= amount;
     rows.push({ role: "shaker", position, ...(shake.payee === zeroAddress ? {} : { payee: shake.payee }), amount, bps });
   });
-  rows.push({ role: "helper", payee: give.payee, amount: rest, bps: give.claimBps });
+  rows.push({ role: "giver", payee: give.payee, amount: rest, bps: give.claimBps });
   return rows;
 }
 

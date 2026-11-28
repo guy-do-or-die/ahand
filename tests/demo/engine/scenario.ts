@@ -36,8 +36,8 @@ export type WalletSpec =
 export interface Persona {
   /** Shown on the persona's window and in captions. */
   name: string;
-  /** What this persona is in the story: asker, shaker, helper, visitor. */
-  role: "asker" | "shaker" | "helper" | "visitor";
+  /** What this persona is in the story: raiser, shaker, giver, visitor. */
+  role: "raiser" | "shaker" | "giver" | "visitor";
   wallet: WalletSpec;
   /**
    * The lens (the footer's switch): on by default, so the proof the checks read is on screen
@@ -51,7 +51,7 @@ export interface Persona {
 export type Visibility = "public" | "unlisted" | "dark";
 export type Token = "usd" | "blacklist";
 
-/** Where a shaker's share or a helper's money lands. */
+/** Where a shaker's share or a giver's money lands. */
 export type Payee =
   /** The persona's connected wallet. */
   | "wallet"
@@ -130,8 +130,8 @@ export type NamedCheck =
   | "receipt-events-are-chain"
   /** The answer card on /my carries the giveHash of the give address `arg` (Core's own giveHash). */
   | "answer-is-the-give"
-  /** The helper's tab (the acting persona) shows the asker's reply `arg` in the thread, under the helper's own words. */
-  | "reply-reached-helper"
+  /** The giver's tab (the acting persona) shows the raiser's reply `arg` in the thread, under the giver's own words. */
+  | "reply-reached-giver"
   /** The raise sent one transaction only: no approve (a Hand with no reward). */
   | "raise-sent-one-transaction"
   /** The passport's every line is done and none failed. */
@@ -161,13 +161,13 @@ export type Action =
       do: "raise";
       title: string;
       details?: string;
-      /** What the asker types in a Russian show (DEMO_LANG=ru); the English when absent. */
+      /** What the raiser types in a Russian show (DEMO_LANG=ru); the English when absent. */
       titleRu?: string;
       detailsRu?: string;
       reward: "5" | "20" | "50" | { custom: string };
       days?: 7 | 30 | 90 | 180;
       visibility?: Visibility;
-      /** Open "Fine-tune" before raising (to show or check the helper's floor). */
+      /** Open "Fine-tune" before raising (to show or check the giver's floor). */
       fineTune?: boolean;
       as: string;
     }
@@ -198,16 +198,16 @@ export type Action =
    * whoever sent the link, and the give address travels by hand under `as`.
    */
   | { do: "give"; words: string; payee?: Payee; as?: string; delivery?: "relay" | "by-hand" }
-  /** The asker opens /my on the device that raised, unlocks, and waits for the answer (the one with `words`, or the only one). */
+  /** The raiser opens /my on the device that raised, unlocks, and waits for the answer (the one with `words`, or the only one). */
   | { do: "read-answers"; hand: string; words?: string; total?: number }
-  /** The asker replies to the answer open on /my. */
+  /** The raiser replies to the answer open on /my. */
   | { do: "reply"; words: string }
   /**
-   * The asker thanks: from the answer open on /my, else from /my of `hand`, else by pasting `link`
+   * The raiser thanks: from the answer open on /my, else from /my of `hand`, else by pasting `link`
    * on /thank. `anyway`: the route was re-signed shorter; tick every dropped shaker and thank it anyway.
    */
   | { do: "thank"; hand?: string; link?: string; anyway?: boolean }
-  /** The asker pastes a give address on /thank and reads the prediction, without thanking. */
+  /** The raiser pastes a give address on /thank and reads the prediction, without thanking. */
   | { do: "review-thank"; link: string }
   /** The raiser adds to the reward on Care. */
   | { do: "fund"; hand: string; amount: string }
@@ -265,8 +265,8 @@ export type Check =
   | { hand: string; state: "open" | "thanked" | "refunded" | "expired" }
   /** An address (`@name` or a persona key) received exactly this many test dollars during the scenario. */
   | { received: string; amount: string; token?: Token }
-  /** The asker got the whole reward back. */
-  | { askerWhole: string };
+  /** The raiser got the whole reward back. */
+  | { raiserWhole: string };
 
 export interface Scenario {
   /** Stable id: the catalogue's anchor and the test's title prefix. */

@@ -2,15 +2,15 @@
 
 Core has no owner and no switch, so every Hand's money can be moved by calling Core directly. Three ways need nothing from this site: `exit.html`, the shell script `ahand.sh`, and a block explorer's contract form. They cover the three money actions:
 
-- **thank**: the asker pays a route, before the expiry;
-- **refund**: from the expiry on, anyone, and the reward goes back to the asker;
+- **thank**: the raiser pays a route, before the expiry;
+- **refund**: from the expiry on, anyone, and the reward goes back to the raiser;
 - **withdraw**: waiting money to its payee, which anyone may send, or elsewhere, which only the payee may.
 
 The app's `/without-us` shows the three ways for this site's network and Core. `bun infra/stand/drill.ts` turns the stand's servers off in turn and moves money these ways ([runbook](runbook.md)).
 
 ## 1. `exit.html`
 
-One self-contained file in every build (`apps/web/exit/`, built into `dist/exit.html`). Save it from `/without-us`, which names it `ahand-exit.html`. Type any RPC address. The file checks that Core answers there with its signing domain (`aHand`, `core`), reads a Hand by number, judges its state by the latest block's time, and offers refund, withdraw and thank from the helper's answer. Each action works three ways: a wallet's button, one `cast` line, or the explorer's fields. For a helper's account that has no code yet it offers two steps: the setup through the forwarder, then the thank. English and Russian.
+One self-contained file in every build (`apps/web/exit/`, built into `dist/exit.html`). Save it from `/without-us`, which names it `ahand-exit.html`. Type any RPC address. The file checks that Core answers there with its signing domain (`aHand`, `core`), reads a Hand by number, judges its state by the latest block's time, and offers refund, withdraw and thank from the giver's answer. Each action works three ways: a wallet's button, one `cast` line, or the explorer's fields. For a giver's account that has no code yet it offers two steps: the setup through the forwarder, then the thank. English and Russian.
 
 Opened from disk, a browser wallet extension cannot see the page, so its buttons cannot send. The page says so, and prints the command that serves its folder to this computer only:
 
@@ -27,14 +27,14 @@ bash contracts/exit/ahand.sh status <handId>
 bash contracts/exit/ahand.sh refund <handId> -- --account <any account>
 bash contracts/exit/ahand.sh pending <token> <payee>
 bash contracts/exit/ahand.sh withdraw <token> <payee> [to] -- --account <any account, or the payee for another "to">
-bash contracts/exit/ahand.sh extend <handId> +30d -- --account <the asker>
-bash contracts/exit/ahand.sh fund <handId> 5 -- --account <the asker>
-bash contracts/exit/ahand.sh thank thank.hex -- --gas-limit <the worst gas> --account <the asker>
+bash contracts/exit/ahand.sh extend <handId> +30d -- --account <the raiser>
+bash contracts/exit/ahand.sh fund <handId> 5 -- --account <the raiser>
+bash contracts/exit/ahand.sh thank thank.hex -- --gas-limit <the worst gas> --account <the raiser>
 ```
 
 `CORE` is pinned: it must be the CREATE2 address this repository's Core builds to ([deploy](deploy.md)), and any other is refused unless `AHAND_UNPINNED_CORE=1`. Before sending, the script checks that Core is there and answers with its signing domain, and that the Hand's state allows the call by the latest block's time. If Core still refuses, it names Core's error in plain words and exits 1.
 
-The thank's calldata comes from the helper's answer:
+The thank's calldata comes from the giver's answer:
 
 ```sh
 bun tools/ahand.ts thank-calldata "<the answer's address>" --rpc $RPC --out thank.hex

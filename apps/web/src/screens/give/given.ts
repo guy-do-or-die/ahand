@@ -4,10 +4,10 @@ import type { Hex } from "viem";
 import { all, put, type GivenRecord } from "../../store/db";
 
 /**
- * The helper's own record of an answer that no outbox entry holds (store/db.ts `given`): the Hand
+ * The giver's own record of an answer that no outbox entry holds (store/db.ts `given`): the Hand
  * named no inbox, the build has no relay, or the outbox could not write it down. The words and the
  * salt they were hashed under stay on this device, as an outbox entry keeps them for an answer that
- * was sent, so the helper can prove the words later. Nothing here is sent.
+ * was sent, so the giver can prove the words later. Nothing here is sent.
  */
 
 let loaded: Promise<void> | undefined;

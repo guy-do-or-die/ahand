@@ -215,8 +215,8 @@ for (const [name, viewport] of [
         const passes = shown.locator('[data-role="shakers"]');
         await expect(passes).toHaveCount(example.route.length > 0 ? 1 : 0);
         if (example.route.length > 1) await expect(passes).toContainText(String(example.route.length));
-        // The whole reward stands at the asker only where passes kept some of it, and then the three amounts add up.
-        const whole = shown.locator('[data-role="asker"] .ah-spine__terms');
+        // The whole reward stands at the raiser only where passes kept some of it, and then the three amounts add up.
+        const whole = shown.locator('[data-role="raiser"] .ah-spine__terms');
         await expect(whole).toHaveCount(kept > 0n ? 1 : 0);
         if (kept > 0n) {
           await expect(whole).toContainText(dollars(example.reward, lang));
@@ -308,7 +308,7 @@ test("the landing's examples come by themselves: the next after nine seconds wit
   expect((await how.boundingBox())!).toEqual(place.how);
   // One that came by itself is not said to a screen reader.
   await expect(sample.getByRole("status")).toHaveText("");
-  // The asker's hand greets once on arrival, as on the receiver's card. Those who passed it on stand still.
+  // The raiser's hand greets once on arrival, as on the receiver's card. Those who passed it on stand still.
   await page.clock.runFor(9_000);
   const shown = sample.locator('[data-testid="landing-example"][data-current="true"]');
   await expect(sample).toHaveAttribute("data-value", EXAMPLES[3]!.id);

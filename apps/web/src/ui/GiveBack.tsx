@@ -21,7 +21,7 @@ import { coreAnswer, Exact, Fact, mulDiv, ProofBody, shareText, useProof, type C
 import { TID } from "../testids";
 
 /**
- * The back of the helper's card: the Give's claim, who confirmed it and where the
+ * The back of the giver's card: the Give's claim, who confirmed it and where the
  * money lands, the same ticking of Core's checks (the Give's own fields, then the Give after the
  * route), and Core's answer. While the Hand is open that answer is `checkGive`. Once the Hand is
  * thanked it is `thanks(id)`: the giveHash rebuilt here from the Give's fields is compared with
@@ -65,7 +65,7 @@ export function GiveBack({ route }: GiveBackProps) {
     route.chainId,
   );
 
-  // What the route left the helper, at today's reward: Core's own sum, the reward less every margin.
+  // What the route left the giver, at today's reward: Core's own sum, the reward less every margin.
   const margins = route.signedShakes.reduce((sum, { shake }) => sum + (route.reward === undefined ? 0n : mulDiv(route.reward, shake.claimBps - shake.nextClaimBps)), 0n);
   const claim =
     route.reward === undefined || route.reward === 0n || route.decimals === undefined

@@ -425,7 +425,7 @@ describe("compression", () => {
     expect(br.headers.vary).toBe("Accept-Language, Accept-Encoding");
     expect(brotliDecompressSync(br.body).equals(plain.body)).toBe(true);
     expect(gunzipSync(gz.body).equals(plain.body)).toBe(true);
-    expect(plain.body.toString("utf8")).toContain('content="\u2068Compressed page\u2069"'); // the asker's words, isolated
+    expect(plain.body.toString("utf8")).toContain('content="\u2068Compressed page\u2069"'); // the raiser's words, isolated
 
     const tiny = await raw(PORT, "/assets/tiny.js", { "Accept-Encoding": "br" });
     expect(tiny.headers["content-encoding"]).toBeUndefined();
@@ -504,7 +504,7 @@ describe("under a burst of cold cards", () => {
     const counted = await startView({ port }, { client: counting, previewTtlMs: 5_000 });
     try {
       const card = `/og${before.replace("?", ".png?")}`;
-      expect(metaOf((await raw(port, before)).body.toString("utf8"), "og:title")).toBe("\u2068Read once\u2069"); // the asker's words, isolated
+      expect(metaOf((await raw(port, before)).body.toString("utf8"), "og:title")).toBe("\u2068Read once\u2069"); // the raiser's words, isolated
       // One reading of an open Hand: hands(id) once and the latest block, nothing from the token
       // (its facts are VIEW_TOKENS'), so no contract but Core is ever called: not the token, whoever deployed it.
       expect(seen.toSorted()).toEqual([`eth_call ${chain.core.toLowerCase()}`, "eth_getBlockByNumber"]);

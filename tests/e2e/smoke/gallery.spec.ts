@@ -108,11 +108,11 @@ test("the Hand card shows each state in words, and a hand with no reward never s
     await expect(card("public").locator(".ah-hand__intro")).toHaveText("Someone raised a hand:");
     await expect(card("public").locator(".ah-hand__title")).toHaveText("A sublet in Yerevan, June.");
     await expect(card("open")).not.toContainText("is looking for");
-    // The card is the route's spine: the whole reward and the date stand at the asker, and at the
+    // The card is the route's spine: the whole reward and the date stand at the raiser, and at the
     // viewer's place, on amber, what reaches whoever helps from here, under its condition (a
     // condition, not a promise of thanks). The gallery's card knows no route, so what passes kept
     // is said beside the amount.
-    await expect(card("open").locator('[data-role="asker"]')).toContainText("Reward $40 · open until 20 Dec");
+    await expect(card("open").locator('[data-role="raiser"]')).toContainText("Reward $40 · open until 20 Dec");
     await expect(card("open").locator(".ah-hand__money")).toHaveAttribute("data-plate", "reaches");
     await expect(card("open").locator(".ah-hand__sum")).toHaveText("$28");
     await expect(card("open").locator('[data-role="you"]')).toContainText("It reached you$28 If you help and they thank you · of $40: $12 was kept along the way");
@@ -136,10 +136,10 @@ test("the Hand card shows each state in words, and a hand with no reward never s
     await expect(card("no-clock")).not.toContainText("open until");
 
     const bare = card("no-reward");
-    // Each fact once: the date at the asker, with how far off it is; "no reward" at the viewer's own place.
-    await expect(bare.locator('[data-role="asker"]')).toContainText("open until 20 Dec, in 1 month");
+    // Each fact once: the date at the raiser, with how far off it is; "no reward" at the viewer's own place.
+    await expect(bare.locator('[data-role="raiser"]')).toContainText("open until 20 Dec, in 1 month");
     await expect(bare.locator('[data-role="you"]')).toContainText("No reward: a thank-you only");
-    await expect(bare.locator('[data-role="asker"]')).not.toContainText("No reward");
+    await expect(bare.locator('[data-role="raiser"]')).not.toContainText("No reward");
     await expect(bare).not.toContainText("If you pass it on");
     await expect(bare).toContainText("the hand closes");
     await expect(bare).not.toContainText("at least");
@@ -150,14 +150,14 @@ test("the Hand card shows each state in words, and a hand with no reward never s
   await open(page, "?lang=ru");
   const bareRu = panel(page, "light").locator('[data-case="no-reward"] .ah-hand');
   // The hand is open, not the reward.
-  await expect(bareRu.locator('[data-role="asker"]')).toContainText("рука открыта до 20 дек, через 1 месяц");
+  await expect(bareRu.locator('[data-role="raiser"]')).toContainText("рука открыта до 20 дек, через 1 месяц");
   await expect(bareRu.locator('[data-role="you"]')).toContainText("Без награды: только спасибо");
   await expect(bareRu).not.toContainText("Передашь дальше");
   await expect(bareRu).toContainText("рука закроется");
   await expect(bareRu).not.toContainText("$0");
   const openRu = panel(page, "light").locator('[data-case="open"] .ah-hand');
   // A condition, not a promise of thanks.
-  await expect(openRu.locator('[data-role="asker"]')).toContainText("Награда $40 · рука открыта до 20 дек");
+  await expect(openRu.locator('[data-role="raiser"]')).toContainText("Награда $40 · рука открыта до 20 дек");
   await expect(openRu.locator('[data-role="you"]')).toContainText("Дошло до тебя$28 Если поможешь и тебя поблагодарят · из $40: $12 оставили себе по пути");
   await expect(openRu).not.toContainText("Поможешь, и тебя поблагодарят");
   await expect(openRu.locator(".ah-hand__intro")).toHaveText("Кто-то поднял руку:");
@@ -167,10 +167,10 @@ test("the Hand card shows each state in words, and a hand with no reward never s
   await expect(panel(page, "light").locator('[data-case="thanked"] table caption')).toHaveText("Кому сколько отправлено — по записям самой сети");
 });
 
-test("the asker's own card speaks about whoever helps and calls the 70% the floor they set", async ({ page }) => {
+test("the raiser's own card speaks about whoever helps and calls the 70% the floor they set", async ({ page }) => {
   await open(page);
-  const card = panel(page, "light").locator('[data-case="asker"] .ah-hand');
-  await expect(card).toHaveAttribute("data-viewer", "asker");
+  const card = panel(page, "light").locator('[data-case="raiser"] .ah-hand');
+  await expect(card).toHaveAttribute("data-viewer", "raiser");
   await expect(card.locator(".ah-hand__intro")).toHaveText("You raised a hand:");
   await expect(card).toContainText("Whoever helps and is thanked");
   await expect(card).toContainText("at least $35 (the floor you set: 70%)");
@@ -181,17 +181,17 @@ test("the asker's own card speaks about whoever helps and calls the 70% the floo
   await expect(card).not.toContainText("If you pass it on");
   await expect(card).not.toContainText("Someone raised a hand");
   await open(page, "?lang=ru");
-  const ru = panel(page, "light").locator('[data-case="asker"] .ah-hand');
+  const ru = panel(page, "light").locator('[data-case="raiser"] .ah-hand');
   await expect(ru.locator(".ah-hand__intro")).toHaveText("Ты поднял руку:");
   await expect(ru).toContainText("минимум $35 (нижняя граница, которую ты задал: 70%)");
   await expect(ru).not.toContainText("Поможешь");
   await expect(ru).not.toContainText("Передашь дальше");
 });
 
-test("the route flags a pass at the asker's own address and crosses out a shaker a re-signed answer left out", async ({ page }) => {
+test("the route flags a pass at the raiser's own address and crosses out a shaker a re-signed answer left out", async ({ page }) => {
   await open(page);
-  const flagged = panel(page, "light").locator('[data-case="rail-asker"]');
-  await expect(flagged.locator('[data-flag="asker"]')).toHaveCount(1);
+  const flagged = panel(page, "light").locator('[data-case="rail-raiser"]');
+  await expect(flagged.locator('[data-flag="raiser"]')).toHaveCount(1);
   await expect(flagged.getByTestId("kit-rail-flag")).toHaveText("the asker's own address");
   const dropped = panel(page, "light").locator('[data-case="rail-dropped"]');
   const out = dropped.locator('[data-dropped="true"]');
@@ -221,7 +221,7 @@ test("a figure is plain words in the calm view; under the lens it opens its sour
   await expect(page.locator(".ah-hand .ah-evidence")).toHaveCount(0);
   await expect(lensed.locator(".ah-mark")).toHaveCount(0);
   // The amber amount is what reaches the reader: it opens to its sum. Core rounds each Shake's
-  // share down, so the helper's least is the ceiling.
+  // share down, so the giver's least is the ceiling.
   await lensed.getByRole("button", { name: "$28" }).click();
   await expect(lensed.locator('[data-source="floor"]')).toContainText("Worked out here, in this browser");
   await expect(lensed.locator('[data-source="floor"]')).toContainText("⌈40 × 7000 / 10 000⌉ = 28");
@@ -230,7 +230,7 @@ test("a figure is plain words in the calm view; under the lens it opens its sour
   await expect(lensed.locator('[data-source="floor"]')).toHaveCount(0);
   await expect(lensed.locator('[data-source="expiry"]')).toContainText("hands(12).expiry = 1797768000");
   await expect(lensed).toContainText("Network time: block 1 234, 20 Nov 14:02");
-  // The whole reward, said at the asker, opens to Core's own field.
+  // The whole reward, said at the raiser, opens to Core's own field.
   await lensed.getByRole("button", { name: "$40", exact: true }).click();
   await expect(lensed.locator('[data-source="expiry"]')).toHaveCount(0);
   await expect(lensed.locator('[data-source="reward"]')).toContainText("hands(12).reward = 40000000");
@@ -294,7 +294,7 @@ test("Cyrillic headlines are drawn in Onest, Latin ones in Schibsted Grotesk", a
   test.skip(WEBKIT, "the faces a node was drawn with are read through Chromium's own protocol");
   await open(page, "?lang=ru");
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
-  // The asker's words stand isolated in a <bdi> inside the title; its text is the bdi's own.
+  // The raiser's words stand isolated in a <bdi> inside the title; its text is the bdi's own.
   // They are a message from a person, set in the reader's device font, so the brand's faces are
   // read from the card's own words beside the amount.
   await expect(page.locator('[data-panel="light"] [data-case="open"] .ah-hand__title bdi')).toHaveText("Кто знает, где снять квартиру в Ереване на июнь?");
@@ -316,7 +316,7 @@ test("Cyrillic headlines are drawn in Onest, Latin ones in Schibsted Grotesk", a
   expect(english.length > 0 && english.every((family) => /Schibsted/i.test(family)), `drawn with: ${english.join(", ")}`).toBe(true);
 });
 
-test("the address field refuses the zero address and the contract's, and flags the asker's", async ({ page }) => {
+test("the address field refuses the zero address and the contract's, and flags the raiser's", async ({ page }) => {
   await open(page);
   const section = panel(page, "light").locator('[data-kit="AddressInput"]');
   const field = section.locator("textarea");
@@ -430,7 +430,7 @@ test("who gets the thanks: a row of chips, Me names the account or is the way to
   await expect(connected.getByTestId("payee-read")).toContainText("confirmed by account");
 
   // A pass that keeps nothing: nobody is named at first, and that is a complete choice. The
-  // asker's own address is let through, with a question.
+  // raiser's own address is let through, with a question.
   const share = panel(page, "light").locator('[data-case="payee-margin"]');
   await expect(share.getByRole("radio")).toHaveText(["No one", "Me", "Someone else"]);
   await expect(share.getByRole("radio", { name: "No one" })).toBeChecked();
@@ -485,7 +485,7 @@ for (const query of ["", "?lang=ru", "?lens=on"]) {
   });
 }
 
-test("the asker's words are labelled unchecked, and an amount in them that is not the reward is said", async ({ page }) => {
+test("the raiser's words are labelled unchecked, and an amount in them that is not the reward is said", async ({ page }) => {
   await open(page);
   for (const theme of THEMES) {
     const card = panel(page, theme).locator('[data-case="amount-flag"] .ah-hand');
@@ -495,13 +495,13 @@ test("the asker's words are labelled unchecked, and an amount in them that is no
     await expect(flag).toHaveAttribute("data-value", "5000 4500");
     // The figures Core backs still stand in their own place, after the words and the flag.
     // (this case stands after a pass that kept a share: the amber amount is what reaches the
-    // helper, and Core's whole reward, the one the flag names, stands beside it)
+    // giver, and Core's whole reward, the one the flag names, stands beside it)
     await expect(card.locator(".ah-hand__money")).toContainText("of $1: $0.10 was kept along the way");
     // The open case's words mention no amount: no flag, and the line over the words alone says whose
     // they are. They stand as words: no bubble around them, and no plate under the hand.
     const plain = panel(page, theme).locator('[data-case="open"] .ah-hand');
-    await expect(plain.locator(".ah-asker__words")).toBeVisible();
-    await expect(plain.locator(".ah-asker__bubble")).toHaveCount(0);
+    await expect(plain.locator(".ah-raiser__words")).toBeVisible();
+    await expect(plain.locator(".ah-raiser__bubble")).toHaveCount(0);
     expect(await plain.locator(".ah-spine__gesture").first().evaluate((mark) => getComputedStyle(mark).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
     await expect(plain.getByTestId("kit-hand-words-label")).toHaveCount(0);
     await expect(plain.getByTestId("kit-hand-amount-flag")).toHaveCount(0);
@@ -524,7 +524,7 @@ test("direction controls and invisible characters are drawn as tokens, isolated,
   await expect(title.locator("bdi")).toHaveAttribute("dir", "auto");
   await expect(title.locator(".ah-hidden").first()).toHaveAttribute("data-char", "U+202E");
   // No direction control is left in the drawn text.
-  const drawn = await card.locator(".ah-asker").evaluate((node) => node.textContent ?? "");
+  const drawn = await card.locator(".ah-raiser").evaluate((node) => node.textContent ?? "");
   expect(drawn).not.toMatch(/[\u202A-\u202E\u2066-\u2069\u200B-\u200D\u2060\uFEFF\u2028\u2029]/);
   const content = card.locator(".ah-hand__content");
   await expect(content.locator(".ah-hidden")).toHaveText(["⟨ZWSP⟩", "⟨LS⟩", "⟨WJ⟩", "⟨ZWJ⟩"]);

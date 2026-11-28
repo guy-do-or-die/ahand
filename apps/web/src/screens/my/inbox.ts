@@ -17,10 +17,10 @@ import { readBook, type ReadBook } from "./reads";
  * The raiser's side of delivery: this tab listens on each unlocked Hand's
  * inbox key through packages/deliver. A "give" envelope is written to the device's `inbox` store
  * (a give link holds no secret by format) and judged by Core only when shown. A "note" (a
- * helper's message in the conversation) is written to the device's `heard` store when it first
- * arrives (give/heard.ts), under the Hand and that helper's chat key, once the device holds an
+ * giver's message in the conversation) is written to the device's `heard` store when it first
+ * arrives (give/heard.ts), under the Hand and that giver's chat key, once the device holds an
  * answer from that key; until then it lives in this tab. The raiser's own replies are outbox
- * entries (`reply`), as the helper's are. So a conversation read here is on the device, and what
+ * entries (`reply`), as the giver's are. So a conversation read here is on the device, and what
  * the relays send again is known by its id.
  *
  * One record per Give: the give link is opened and the
@@ -133,7 +133,7 @@ function copyId(hand: string, id: Hex, copy: string): string {
 
 /**
  * Writes `record` only if no record has its id; resolves with the record the store keeps.
- * A record already there keeps its first-seen time; only the helper's words and chat key, which
+ * A record already there keeps its first-seen time; only the giver's words and chat key, which
  * a pasted copy lacks, are filled in from a delivered one.
  */
 export async function keepOnce(record: InboxRecord): Promise<InboxRecord> {
@@ -268,19 +268,19 @@ onWhoChange((left) => {
   if (left) stopListening();
 });
 
-/** The id of the conversation under one answer (store/db.ts `HeardRecord.thread`): the Hand and the helper's chat key. */
+/** The id of the conversation under one answer (store/db.ts `HeardRecord.thread`): the Hand and the giver's chat key. */
 export function threadKey(hand: string, peer: string): string {
   return `${hand}|${peer.toLowerCase()}`;
 }
 
-/** Whether the device holds an answer whose helper writes from `peer`. */
+/** Whether the device holds an answer whose giver writes from `peer`. */
 async function answeredBy(hand: string, peer: string): Promise<boolean> {
   const key = peer.toLowerCase();
   return (await forHand("inbox", hand).catch(() => [])).some((record) => record.replyTo?.toLowerCase() === key);
 }
 
 /**
- * One helper's note. It is written to the device only when the device holds an answer from the
+ * One giver's note. It is written to the device only when the device holds an answer from the
  * same chat key: anyone who knows a Hand's inbox key can write to it, and what no answer card
  * would ever show is not kept beyond this tab.
  */
@@ -313,8 +313,8 @@ export function readOf(hand: string): { read: number; failed: number; storing: b
 }
 
 /**
- * Sends the raiser's reply as a "note" to the helper's chat key, from the Hand's inbox key, so the
- * helper can answer back into the same inbox.
+ * Sends the raiser's reply as a "note" to the giver's chat key, from the Hand's inbox key, so the
+ * giver can answer back into the same inbox.
  *
  * It goes through the outbox, as the giver's lines do (give/deliver.ts): written down before it is
  * sent, on screen from that moment, and tried again with growing pauses until enough relays hold

@@ -4,19 +4,19 @@ import { defineScenario } from "../engine/scenario";
  * Someone with no crypto app answers: they sign in with their email through Privy's window and
  * Privy makes them a wallet. A fork brought up with Privy (bun tests/demo/fork.ts up --privy-port
  * 3411): Privy's real service, a Privy test account (engine/privy.ts), Base Sepolia's Core copied
- * locally. The asker thanks from exit.html with her own wallet, so no one else needs Privy.
+ * locally. The raiser thanks from exit.html with her own wallet, so no one else needs Privy.
  */
 export const privyEmail = defineScenario({
   id: "privy-email",
-  title: "A helper with no crypto app signs in by email (Privy) and gets paid",
+  title: "A giver with no crypto app signs in by email (Privy) and gets paid",
   story:
     "Nina raises 20 test dollars for a lost cat and sends the link to Gina. Gina has no crypto app: on Give she presses Log in, types her email in Privy's window and the code it sends, and Privy makes her a wallet. Her answer is signed by it without a window of its own. Nina thanks it, and the 20 land in Gina's Privy wallet.",
   covers: ["uc:smart-wallets", "flow:shake"],
   targets: ["fork"],
-  tags: ["privy", "email", "walletless-helper"],
+  tags: ["privy", "email", "walletless-giver"],
   personas: {
-    nina: { name: "Nina", role: "asker", wallet: { kind: "dev", account: 1 } },
-    gina: { name: "Gina", role: "helper", wallet: { kind: "privy-test", account: 1 } },
+    nina: { name: "Nina", role: "raiser", wallet: { kind: "dev", account: 1 } },
+    gina: { name: "Gina", role: "giver", wallet: { kind: "privy-test", account: 1 } },
   },
   steps: [
     { who: "nina", do: "raise-sdk", reward: "20", title: "Has anyone seen a grey cat near the old market?", as: "cat" },

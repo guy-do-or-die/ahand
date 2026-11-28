@@ -279,7 +279,7 @@
   .ah-print-sheet .ah-receipt__what {
     text-decoration: none;
   }
-  /* The helper's amount loses its amber chip on paper, and with it the chip's padding, so its
+  /* The giver's amount loses its amber chip on paper, and with it the chip's padding, so its
      last digit stands in the same column as every other amount. */
   .ah-print-sheet .ah-receipt__amount--chip {
     background: none;

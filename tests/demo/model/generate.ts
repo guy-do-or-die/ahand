@@ -30,7 +30,7 @@ function dollars(n: number): string {
 
 export function scenarioOf(path: ModelPath): Scenario {
   const id = `model-${path.events.slice(1).map((e) => e.toLowerCase().replace("_", "-")).join("-")}`;
-  const personas: Record<string, Persona> = { nina: { name: "Nina", role: "asker", wallet: { kind: "dev", account: 1 } } };
+  const personas: Record<string, Persona> = { nina: { name: "Nina", role: "raiser", wallet: { kind: "dev", account: 1 } } };
   const steps: Step[] = [];
   let link = "h";
   let shakes = 0;
@@ -50,7 +50,7 @@ export function scenarioOf(path: ModelPath): Scenario {
         break;
       }
       case "GIVE":
-        personas.gina = { name: "Gina", role: "helper", wallet: { kind: "dev", account: 4 } };
+        personas.gina = { name: "Gina", role: "giver", wallet: { kind: "dev", account: 4 } };
         steps.push({ who: "gina", do: "open", link }, { who: "gina", do: "give", words: "I can help with this; message me.", payee: "wallet" });
         break;
       case "FUND":
@@ -81,7 +81,7 @@ export function scenarioOf(path: ModelPath): Scenario {
           ...HOLDERS.slice(0, shakes).map(([key]) => ({ received: key, amount: dollars((total * KEEP_BPS) / 10_000) })),
           { received: "gina", amount: dollars((total * (10_000 - KEEP_BPS * shakes)) / 10_000) },
         ]
-      : [{ hand: "h", state: "refunded" }, { askerWhole: "h" }];
+      : [{ hand: "h", state: "refunded" }, { raiserWhole: "h" }];
   return defineScenario({
     id,
     title: wordsOf(path.events),

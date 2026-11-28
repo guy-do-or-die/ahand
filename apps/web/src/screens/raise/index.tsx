@@ -643,7 +643,7 @@ export default function RaiseScreen() {
       >
         {/* 1. What are you looking for? */}
         {/* The question is this section's heading, set as every section's is: the loud thing here is
-            what the asker types. The raised hand stands on the action, not here a second time. */}
+            what the raiser types. The raised hand stands on the action, not here a second time. */}
         <Section id="raise-ask" heading="h1" label={<label htmlFor="raise-what">{t("raise.what")}</label>}>
           {/* The title and the details under it are typed as one thing (parts.tsx, Poster). */}
           <Poster title={poster} details={details} onTitle={setPoster} onDetails={setDetails} titleMax={POSTER_STOP} detailsMax={MAX_DETAILS} titleOver={titleOver} detailsOver={detailsOver} />

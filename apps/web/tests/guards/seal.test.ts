@@ -30,7 +30,7 @@ import {
  * What the device keeps for an account is ciphertext without that account: the raw database (as
  * the browser's own storage inspector shows it) holds none of the words, another account's key
  * opens nothing, a blob moved to another record does not open, and a record read without the key
- * goes back unchanged. Everything a helper's side keeps has no account and stays plain.
+ * goes back unchanged. Everything a giver's side keeps has no account and stays plain.
  */
 
 const CHAIN = 31337;
@@ -229,7 +229,7 @@ describe("what the device keeps for an account", () => {
     expect((await get("inbox", "0xgive"))!.words).toBe(WORDS[2]!);
   });
 
-  test("a helper's side has no account: its conversation and its entries stay plain", async () => {
+  test("a giver's side has no account: its conversation and its entries stay plain", async () => {
     fresh();
     setStoreKey(BY, await keyOf(1));
     await put("hands", hand());

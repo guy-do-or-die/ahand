@@ -309,8 +309,8 @@ export function Kit() {
         <Case name="a reader in Tbilisi (UTC+4): a date opens in their zone, then in UTC" id="zone">
           <HandCard {...handProps} timeZone="Asia/Tbilisi" state="open" description={described} reward={dollars(40)} claimBps={7000} />
         </Case>
-        <Case name="the asker's own card (/my, /care, /thank): the floor they set, rows about whoever helps" id="asker">
-          <HandCard {...handProps} viewer="asker" state="open" description={described} reward={dollars(50)} claimBps={7000} />
+        <Case name="the raiser's own card (/my, /care, /thank): the floor they set, rows about whoever helps" id="raiser">
+          <HandCard {...handProps} viewer="raiser" state="open" description={described} reward={dollars(50)} claimBps={7000} />
         </Case>
         <Case name="a preview, before the hand is on the chain: no number, so no source to open" id="preview">
           <HandCard {...handProps} handId={undefined} state="open" description={described} reward={dollars(40)} />
@@ -374,14 +374,14 @@ export function Kit() {
         <Case name="ten hands, one under another">
           <RouteProofs hands={LONG_ROUTE} you />
         </Case>
-        <Case name="a finished route: no viewer, the helper last">
-          <RouteProofs hands={[...SHORT_ROUTE, { role: "helper", address: HELPER }]} />
+        <Case name="a finished route: no viewer, the giver last">
+          <RouteProofs hands={[...SHORT_ROUTE, { role: "giver", address: HELPER }]} />
         </Case>
-        <Case name="a pass that named the asker's own address is flagged on the hand" id="rail-asker">
-          <RouteProofs hands={[{ role: "asker", address: ASKER }, { role: "shaker", address: ASKER, flag: "asker" }, { role: "helper", address: HELPER }]} />
+        <Case name="a pass that named the asker's own address is flagged on the hand" id="rail-raiser">
+          <RouteProofs hands={[{ role: "raiser", address: ASKER }, { role: "shaker", address: ASKER, flag: "raiser" }, { role: "giver", address: HELPER }]} />
         </Case>
         <Case name="a re-signed answer: the shaker it left out is crossed out with its share" id="rail-dropped">
-          <RouteProofs hands={[{ role: "asker", address: ASKER }, { role: "shaker", address: HOLDER_A }, { role: "shaker", address: HOLDER_B, dropped: { margin: "5%" } }, { role: "helper", address: HELPER }]} />
+          <RouteProofs hands={[{ role: "raiser", address: ASKER }, { role: "shaker", address: HOLDER_A }, { role: "shaker", address: HOLDER_B, dropped: { margin: "5%" } }, { role: "giver", address: HELPER }]} />
         </Case>
       </Section>
 

@@ -140,7 +140,7 @@ export const ROLE = {
 /** The one fixed test book of the fixtures (8 bytes: the word "fixtures"). */
 export const TEST_BOOK: Hex = "0x6669787475726573";
 
-/** The defaults the app offers: the helper gets at least 70%, 250 thousand gas per payout. */
+/** The defaults the app offers: the giver gets at least 70%, 250 thousand gas per payout. */
 export const DEFAULT_MIN_CLAIM_BPS = 7_000;
 export const DEFAULT_PAYOUT_GAS_K = 250;
 export const DAY = 86_400;
@@ -357,7 +357,7 @@ export class World {
     this.client = createPublicClient({ chain: this.chain, transport, pollingInterval: 50 }) as PublicClient;
     this.test = createTestClient({ chain: this.chain, mode: "anvil", transport });
     this.domain = domainOf(stand.chainId, stand.core);
-    // The stand's Core is the canonical one of its configuration (helper's configOf, stand's config.json).
+    // The stand's Core is the canonical one of its configuration (giver's configOf, stand's config.json).
     this.options = { canonicalCore: stand.core };
     this.site = (site ?? stand.site ?? "http://127.0.0.1").replace(/\/+$/, "");
     this.getHand = getHandFor({ [stand.chainId]: this.client }, [{ chainId: stand.chainId, core: stand.core }]);
@@ -777,7 +777,7 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
   const raise = (name: FixtureName, spec: Omit<RaiseSpec, "title" | "content">) => world.raise({ ...spec, ...TEXTS[name] });
 
   // Short expiries first, so one jump of the chain's clock serves both: the refunded Hand ends
-  // before every later fixture is raised ("newer by the same asker"), the expired one stays open.
+  // before every later fixture is raised ("newer by the same raiser"), the expired one stays open.
   const SHORT = 60;
   const refunded = want("refunded") ? await raise("refunded", { mode: "unlisted", reward: USD(25), expirySeconds: SHORT }) : undefined;
   const expired = want("expired") ? await raise("expired", { mode: "unlisted", reward: USD(15), expirySeconds: SHORT }) : undefined;

@@ -135,7 +135,7 @@ export const TID = {
     answer: "my-answer",
     answerRefused: "my-answer-refused",
     answerThank: "my-answer-thank",
-    thread: "my-thread", // the conversation under an answer; its lines carry data-from: you | helper
+    thread: "my-thread", // the conversation under an answer; its lines carry data-from: you | giver
     threadLocked: "my-thread-locked", // messages the device keeps sealed for an account that is not in; data-value: how many
     answerKept: "my-answer-kept", // an answer Core accepted before, shown with its conversation while Core is asked again; data-value: the record's id
     linkCopy: "my-link-copy", // the copy row of a link shown again
@@ -222,7 +222,7 @@ export const TID = {
     swipe: "thank-swipe",
     cost: "thank-cost",
     txRail: "thank-tx-rail",
-    answer: "thank-answer", // the helper's own words, when this device holds them
+    answer: "thank-answer", // the giver's own words, when this device holds them
     busy: "thank-busy", // the layer over the page while the thanks is carried out
     done: "thank-done",
     receipt: "thank-receipt",
@@ -312,7 +312,7 @@ export const TID = {
     busy: "give-busy", // the layer over the page while the answer is checked and confirmed
     checking: "give-checking",
     delivered: "give-delivered",
-    thanked: "give-thanked", // the asker thanked this very answer
+    thanked: "give-thanked", // the raiser thanked this very answer
     fallback: "give-fallback",
     copy: "give-copy",
     qr: "give-qr",
@@ -321,7 +321,7 @@ export const TID = {
     replySend: "give-reply-send",
     toWaiting: "give-to-waiting",
     error: "give-error",
-    raiserShake: "give-raiser-shake", // data-value: the Shakes (1-based) at the asker's own address
+    raiserShake: "give-raiser-shake", // data-value: the Shakes (1-based) at the raiser's own address
     wrongNetwork: "give-wrong-network",
   },
 
@@ -367,7 +367,7 @@ export const TID = {
     coreCaveat: "proof-core-caveat",
     coreCommand: "proof-core-command",
     codeHashes: "proof-code-hashes",
-    raiserShake: "proof-raiser-shake", // data-value: the line's id (route.i or margin.i) that names the asker's own address
+    raiserShake: "proof-raiser-shake", // data-value: the line's id (route.i or margin.i) that names the raiser's own address
   },
 
   /** Check any link `/check`. */
@@ -493,7 +493,7 @@ export const TID = {
     connectOption: "kit-connect-option", // data-value: the connector's id
     handCard: "kit-hand-card",
     chainRail: "kit-chain-rail",
-    railFlag: "kit-rail-flag", // a hand at the asker's own address (its <li> has data-flag="asker")
+    railFlag: "kit-rail-flag", // a hand at the raiser's own address (its <li> has data-flag="raiser")
     flip: "kit-flip", // data-index: position
     receipt: "kit-receipt",
     receiptRow: "kit-receipt-row", // data-index
@@ -514,13 +514,13 @@ export const TID = {
     withoutUs: "kit-without-us",
     handWordsLabel: "kit-hand-words-label",
     handReadAll: "kit-hand-read-all",
-    handOfWhole: "kit-hand-of-whole", // beside the amount that reaches the helper: the whole reward and what was kept
+    handOfWhole: "kit-hand-of-whole", // beside the amount that reaches the giver: the whole reward and what was kept
     railPerson: "kit-rail-person", // a hand on the rail that opens its person (calm view, address known)
-    handRaiser: "kit-hand-raiser", // the line over the asker's words, where it opens the asker as a person
+    handRaiser: "kit-hand-raiser", // the line over the raiser's words, where it opens the raiser as a person
     spine: "kit-spine", // the receiver's card drawn as the route's spine (calm view); data-value: hands on the route
     spineFold: "kit-spine-fold", // the line that counts who passed it on and opens them; data-value: how many
     spineMargin: "kit-spine-margin", // what those passes kept
-    spineWhole: "kit-spine-whole", // the whole reward, at the asker (left out where the viewer's own beat shows that amount)
+    spineWhole: "kit-spine-whole", // the whole reward, at the raiser (left out where the viewer's own beat shows that amount)
     spineFar: "kit-spine-far", // after the date: how far off it is by the chain's clock
     handClock: "kit-hand-clock", // under the lens: the block the card was read at and its time
     spineShake: "kit-spine-shake", // one Shake, once the line is open; data-index: its place among the Shakes

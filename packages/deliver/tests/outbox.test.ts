@@ -528,14 +528,14 @@ describe("a key the outbox does not keep", () => {
   test("keepKey false: the entry holds the wrap and no key, is delivered, and is retried without one", async () => {
     const port = freePort();
     const url = `ws://127.0.0.1:${port}`;
-    const helper = newChatKey();
-    const inbox = newChatKey(); // the asker writes from the Hand's inbox key
+    const giver = newChatKey();
+    const inbox = newChatKey(); // the raiser writes from the Hand's inbox key
     const store = new Map<string, OutboxEntry>();
     const box = openOutbox(nostrTransport([url], { maxBackoffMs: 300 }), store, fast);
     try {
       const written: OutboxEntry[] = [];
       const reply: Omit<Envelope, "replyTo"> = { v: 1, kind: "note", hand: { ...HAND }, text: "Is it open before nine?" };
-      const entry = await box.send(helper.pub, reply, inbox.secret, { keepKey: false, onWritten: (e) => written.push(e) });
+      const entry = await box.send(giver.pub, reply, inbox.secret, { keepKey: false, onWritten: (e) => written.push(e) });
       expect(entry.chatKey).toBeUndefined();
       expect(entry.wrap).toBeDefined();
       expect(entry.envelope.replyTo).toBe(inbox.pub);
@@ -548,7 +548,7 @@ describe("a key the outbox does not keep", () => {
       const relay = await spawnRelay(port);
       try {
         const heard: Array<{ envelope: Envelope; from: string }> = [];
-        const stop = nostrTransport([url]).listen(helper.secret, (envelope, from) => heard.push({ envelope, from }));
+        const stop = nostrTransport([url]).listen(giver.secret, (envelope, from) => heard.push({ envelope, from }));
         await until(() => heard.length === 1, 5000, "the reply, once the relay is there");
         expect(heard[0]).toEqual({ envelope: { ...reply, replyTo: inbox.pub }, from: inbox.pub });
         await until(() => store.get(entry.key)?.acks === 1, 5000, "the acknowledgement");

@@ -8,7 +8,7 @@ const ctx = {
   raiser: getAddress("0x70997970c51812dc3a010c7d01b50e0d17dc79c8"),
   token: getAddress("0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"),
 };
-const helper: Address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
+const giver: Address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
 
 describe("payeeProblem", () => {
   it("names each of the five cases", () => {
@@ -16,13 +16,13 @@ describe("payeeProblem", () => {
     expect(payeeProblem(ctx.core, ctx)).toBe("core");
     expect(payeeProblem(ctx.raiser, ctx)).toBe("raiser");
     expect(payeeProblem(ctx.token, ctx)).toBe("token");
-    expect(payeeProblem(helper, ctx)).toBe("ok");
+    expect(payeeProblem(giver, ctx)).toBe("ok");
   });
 
   it("ignores letter case: a lower-case and a checksummed address are one address", () => {
     expect(payeeProblem(ctx.core.toLowerCase() as Address, ctx)).toBe("core");
     expect(payeeProblem(ctx.raiser.toUpperCase().replace("0X", "0x") as Address, ctx)).toBe("raiser");
-    expect(payeeProblem(helper.toLowerCase() as Address, { ...ctx, token: helper })).toBe("token");
+    expect(payeeProblem(giver.toLowerCase() as Address, { ...ctx, token: giver })).toBe("token");
   });
 
   it("refuses zero and Core, and only flags the raiser and the token", () => {
@@ -48,8 +48,8 @@ describe("raiserShakes", () => {
   it("names each Shake that pays the raiser or hands the link to the raiser's address, in any letter case", () => {
     const route = [
       shake(other, ctx.raiser.toLowerCase() as Address, 10_000, 9_000), // pays the raiser
-      shake(ctx.raiser, helper, 9_000, 8_000), // the next key is the raiser's address
-      shake(other, helper, 8_000, 7_000), // nothing of the raiser's
+      shake(ctx.raiser, giver, 9_000, 8_000), // the next key is the raiser's address
+      shake(other, giver, 8_000, 7_000), // nothing of the raiser's
       shake(ctx.raiser, ctx.raiser, 7_000, 6_000), // both
     ];
     expect(raiserShakes(ctx.raiser, route)).toEqual([

@@ -69,10 +69,10 @@ export function Predicted({ payouts, decimals, noReward, gas }: { payouts: Payou
 function PayoutRow({ payout, written, kept, nobody, units, lang }: { payout: Payout; written: string; kept: string; nobody: boolean; units: (amount: bigint) => string; lang: Lang }) {
   const lens = useLens();
   const how = useOpenOne();
-  const helper = payout.kind === "helped";
+  const giver = payout.kind === "helped";
   // A share that rounds to nothing reads like one that was never taken: in words.
   const nothing = nobody || (payout.kind === "passed" && payout.amount === 0n);
-  const amount = helper ? "ah-receipt__amount--chip shrink-0 tabular-nums font-extrabold" : "shrink-0 tabular-nums font-bold";
+  const amount = giver ? "ah-receipt__amount--chip shrink-0 tabular-nums font-extrabold" : "shrink-0 tabular-nums font-bold";
   return (
     <li
       className="flex flex-col gap-1 py-3"
@@ -84,7 +84,7 @@ function PayoutRow({ payout, written, kept, nobody, units, lang }: { payout: Pay
     >
       <div className="flex items-baseline justify-between gap-3">
         <span className="min-w-0">
-          <span className="font-semibold">{t(helper ? "thank.predicted.helper" : "thank.predicted.shaken")}</span>
+          <span className="font-semibold">{t(giver ? "thank.predicted.giver" : "thank.predicted.shaken")}</span>
           <Proof>
             {nobody ? null : <Addr address={payout.payee} className="ml-2" />}
             {payout.bps > 0 ? <span className="ah-meta ml-2">{percent(payout.bps, lang)}</span> : null}
@@ -93,7 +93,7 @@ function PayoutRow({ payout, written, kept, nobody, units, lang }: { payout: Pay
         {nothing ? (
           <span className="ah-label shrink-0">{kept}</span>
         ) : lens && !nobody ? (
-          // The amount keeps its own look (the helper's stands on amber); the figure inside it is what is pressed.
+          // The amount keeps its own look (the giver's stands on amber); the figure inside it is what is pressed.
           <span className={amount}>
             <Figure source={how}>{written}</Figure>
           </span>
@@ -105,7 +105,7 @@ function PayoutRow({ payout, written, kept, nobody, units, lang }: { payout: Pay
         <Source id={how.id} from="here" name="payout">
           <Addr address={payout.payee} full />
           <span className="ah-meta ah-meta--exact">
-            {helper
+            {giver
               ? t("thank.lens.giveFormula", { reward: units(payout.formula.reward), paid: units(payout.formula.rest ?? 0n), amount: units(payout.amount), bps: payout.bps })
               : t("thank.lens.shakeFormula", { reward: units(payout.formula.reward), bps: payout.bps, amount: units(payout.amount) })}
           </span>

@@ -90,7 +90,7 @@ export function awaitsDelivery(
   return deliveryState(inbox, relays, entry) !== "delivered";
 }
 
-/** A message in the thread is the asker's only when its sender is the Hand's own inbox key. */
+/** A message in the thread is the raiser's only when its sender is the Hand's own inbox key. */
 export function fromInbox(from: Hex, inbox: Hex | undefined): boolean {
   if (!inbox) return false;
   const bare = (key: string) => key.replace(/^0x/i, "").toLowerCase();

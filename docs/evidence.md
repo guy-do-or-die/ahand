@@ -22,7 +22,7 @@ What shows each property of the system, and what that does not show. Every row n
 | Refund from the expiry on, by anyone | `loop.ts`, part `refund` | Base's own block times |
 | A Hand with no reward | `loop.ts`, part `zero-reward` | |
 | A second token | `loop.ts`, part `second-token` | A token with other decimals |
-| A helper whose account has no code yet is thanked | `loop.ts`, part `undeployed-account`, and `tests/e2e/smoke/thank.spec.ts` | Real smart-wallet factories; the stand's forwarder stands in for Multicall3 |
+| A giver whose account has no code yet is thanked | `loop.ts`, part `undeployed-account`, and `tests/e2e/smoke/thank.spec.ts` | Real smart-wallet factories; the stand's forwarder stands in for Multicall3 |
 | Money moves with the relay, the view server and then the whole site off | `bun infra/stand/drill.ts --slot N`, and `tests/e2e/drill.spec.ts` ([runbook](runbook.md)) | A block explorer's forms: no explorer reads a local chain |
 | Exit without the site | `bash contracts/exit/selftest.sh`, and `tests/e2e/smoke/exit.spec.ts` | `ahand.sh` with `--ledger` or `--account` |
 | The whole life on Base Sepolia's own state | `bun tests/e2e/fork/run.ts`, on a local fork ([public test deployment](public-test-deployment.md#proving-it-on-a-fork-first)) | Anything sent to Base Sepolia itself: the fork sends nothing there |

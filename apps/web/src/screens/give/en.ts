@@ -76,7 +76,7 @@ const en = {
 
   "give.thread.title": "Messages",
   "give.thread.empty": "The asker's replies appear here.",
-  "give.thread.asker": "The asker",
+  "give.thread.raiser": "The asker",
   "give.thread.reply": "Write to the asker",
   "give.thread.noInbox": "This hand doesn't say where to write, so there are no messages here. Your answer travels by the link above.",
   "give.waiting": "If they thank you, the money lands at {payee}.",

@@ -236,7 +236,7 @@ test("an account that answers differently: the link survives the reload from the
   await context.close();
 });
 
-test("the compose state: one level-one heading bound to its field, the asker in words before an account is connected, and the caps hold", async ({ browser }) => {
+test("the compose state: one level-one heading bound to its field, the raiser in words before an account is connected, and the caps hold", async ({ browser }) => {
   const { context, page } = await fresh(browser);
 
   // The page's question is its heading, and still the field's label.

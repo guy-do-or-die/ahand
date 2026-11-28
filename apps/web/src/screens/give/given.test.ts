@@ -7,10 +7,10 @@ import { all, configureDb } from "../../store/db";
 import { keepGiven } from "./given";
 
 /**
- * An answer no outbox entry holds (no inbox, no relay) is still the helper's: its words and salt
+ * An answer no outbox entry holds (no inbox, no relay) is still the giver's: its words and salt
  * are written to the device's `given` store, so they open the Give's dataHash after the tab is gone.
  */
-describe("the helper's record of an answer passed on by hand", () => {
+describe("the giver's record of an answer passed on by hand", () => {
   test("keeps the words and the salt: together they open the Give's dataHash", async () => {
     configureDb({ name: `ahand-given-${process.pid}-1` });
     const answer = answerData("Ask for Rosa at the bakery on Calle 8");

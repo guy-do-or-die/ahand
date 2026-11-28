@@ -51,7 +51,7 @@ function AnswerRow({ entry }: { entry: OutboxEntry }) {
   const lang = useLang();
   const { envelope } = entry;
   const delivery = deliveryState(entry.to, relayCount(), entry);
-  // The asker's messages are read from the relays while the list is open: how many came says whether to look in.
+  // The raiser's messages are read from the relays while the list is open: how many came says whether to look in.
   const replies = useReplies(entry.chatKey, entry.to, envelope.hand);
   return (
     <li data-testid={TID.my.givenItem} data-value={envelope.giveLink} data-delivery={delivery} data-acks={`${entry.acks}/${entry.of}`}>
@@ -74,7 +74,7 @@ function AnswerRow({ entry }: { entry: OutboxEntry }) {
   );
 }
 
-/** An answer the helper passes on by hand: its words, and when it was written. */
+/** An answer the giver passes on by hand: its words, and when it was written. */
 function GivenRow({ record }: { record: GivenRecord }) {
   const lang = useLang();
   return (
@@ -93,7 +93,7 @@ function GivenRow({ record }: { record: GivenRecord }) {
   );
 }
 
-/** The salt the words were hashed under: the helper's alone, so only they can prove the answer. */
+/** The salt the words were hashed under: the giver's alone, so only they can prove the answer. */
 function SaltLine({ salt }: { salt: Hex }) {
   return (
     <Proof>
@@ -140,7 +140,7 @@ function GivenPage({ record }: { record: GivenRecord }) {
  * its words, so the Hand is a row that opens it, not a card.
  *
  * The answer's link is offered as on the screen after answering (give/index.tsx): not while the
- * answer is delivered or on its way, since a helper has nobody to send it to; under the sentence
+ * answer is delivered or on its way, since a giver has nobody to send it to; under the sentence
  * that says where it goes when nothing could be reached; and always under the lens, as proof.
  */
 export function MyGivenPage({ entryKey }: { entryKey: string }) {

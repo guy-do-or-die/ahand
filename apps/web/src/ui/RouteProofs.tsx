@@ -15,7 +15,7 @@ import { TID } from "../testids";
 
 /**
  * The signed route behind the hands, for the back of each card. When it is given and its
- * length matches the hands (the asker, one per Shake, and the helper when a Give ends it),
+ * length matches the hands (the raiser, one per Shake, and the giver when a Give ends it),
  * every hand turns over.
  */
 export interface RailRoute {
@@ -30,7 +30,7 @@ export interface RailRoute {
 }
 
 export interface RouteProofsProps {
-  /** Oldest first: the asker, then each hand so far. */
+  /** Oldest first: the raiser, then each hand so far. */
   hands: RailHand[];
   route?: RailRoute;
   /** A last beat for the viewer, where the route has reached them: "It reached you". */
@@ -40,18 +40,18 @@ export interface RouteProofsProps {
   className?: string;
 }
 
-const GESTURE = { asker: "raise", shaker: "shake", helper: "give" } as const;
+const GESTURE = { raiser: "raise", shaker: "shake", giver: "give" } as const;
 
 /** Whether the route stands behind exactly these hands, so each row can turn to its own part. */
 export function routeFits(hands: readonly RailHand[], route: RailRoute | undefined): route is RailRoute {
   if (!route) return false;
   const signed = hands.filter((hand) => !hand.dropped);
   const expected = 1 + route.signedShakes.length + (route.signedGive ? 1 : 0);
-  if (signed.length !== expected || signed[0]?.role !== "asker") return false;
-  return signed.every((hand, index) => (index === 0 ? hand.role === "asker" : index <= route.signedShakes.length ? hand.role === "shaker" : hand.role === "helper"));
+  if (signed.length !== expected || signed[0]?.role !== "raiser") return false;
+  return signed.every((hand, index) => (index === 0 ? hand.role === "raiser" : index <= route.signedShakes.length ? hand.role === "shaker" : hand.role === "giver"));
 }
 
-/** Each hand's place on the signed route (the asker 0, Shake i at i + 1), or undefined for a dropped one. */
+/** Each hand's place on the signed route (the raiser 0, Shake i at i + 1), or undefined for a dropped one. */
 function placesOf(hands: readonly RailHand[]): (number | undefined)[] {
   let place = 0;
   return hands.map((hand) => (hand.dropped ? undefined : place++));
@@ -59,12 +59,12 @@ function placesOf(hands: readonly RailHand[]): (number | undefined)[] {
 
 /**
  * The route as people, hand by hand: the spine every Hand's card is drawn as (design/talk.css,
- * `.ah-spine`), one row for each hand, the asker on top. It is the one way a route is drawn: there
+ * `.ah-spine`), one row for each hand, the raiser on top. It is the one way a route is drawn: there
  * is no second, sideways drawing of it.
  *
  * Under the lens each hand is named by its address, a link to the chain's explorer (ui/Addr.tsx),
- * and, given the signed route, a word beside it turns the row over (ui/Flip.tsx): the asker's back
- * holds the Hand's terms, a Shake's back its Shake, the helper's back its Give, each checked when
+ * and, given the signed route, a word beside it turns the row over (ui/Flip.tsx): the raiser's back
+ * holds the Hand's terms, a Shake's back its Shake, the giver's back its Give, each checked when
  * it turns. The turning and the addresses are proof: in the calm view the hands are named in words
  * ("the asker", "someone", or a proved name) and do not turn; one whose address is known opens its
  * person instead.
@@ -89,7 +89,7 @@ export function RouteProofs({ hands, route, you = false, onPerson, className }: 
         ) : hand.address && lens ? (
           <Addr address={hand.address} className="ah-route__name" />
         ) : (
-          <span className="ah-route__name">{hand.role === "asker" ? words.rail.asker : words.rail.someone}</span>
+          <span className="ah-route__name">{hand.role === "raiser" ? words.rail.raiser : words.rail.someone}</span>
         );
         const face = (
           <span className="ah-route__hand">
@@ -101,9 +101,9 @@ export function RouteProofs({ hands, route, you = false, onPerson, className }: 
                 <span className="sr-only">, {words.rail.dropped}</span>
               </>
             ) : null}
-            {hand.flag === "asker" ? (
+            {hand.flag === "raiser" ? (
               <span className="ah-route__flag" data-testid={TID.kit.railFlag}>
-                {words.rail.askerOwn}
+                {words.rail.raiserOwn}
               </span>
             ) : null}
           </span>
@@ -118,7 +118,7 @@ export function RouteProofs({ hands, route, you = false, onPerson, className }: 
               {flips && place !== undefined ? (
                 <div className="ah-spine__who-line">
                   {face}
-                  <Flip className="ah-spine__turn" front={twist.record} backLabel={hand.role === "asker" ? twist.backOfAsker : hand.role === "helper" ? twist.backOfGive : twist.backOfShake} back={() => <RouteBack route={route} hand={hand} place={place} />} />
+                  <Flip className="ah-spine__turn" front={twist.record} backLabel={hand.role === "raiser" ? twist.backOfRaiser : hand.role === "giver" ? twist.backOfGive : twist.backOfShake} back={() => <RouteBack route={route} hand={hand} place={place} />} />
                 </div>
               ) : onPerson && hand.address && !hand.dropped && !lens ? (
                 // In the calm view a hand does not turn; one whose address is known opens its person.
@@ -148,21 +148,21 @@ export function RouteProofs({ hands, route, you = false, onPerson, className }: 
 }
 
 /**
- * What a hand on the signed route turns over to: the asker's the Hand's terms, a Shake's its Shake,
- * the helper's its Give. `place` is the hand's place on the signed route (the asker 0, Shake i at i + 1).
+ * What a hand on the signed route turns over to: the raiser's the Hand's terms, a Shake's its Shake,
+ * the giver's its Give. `place` is the hand's place on the signed route (the raiser 0, Shake i at i + 1).
  */
 export function RouteBack({ route, hand, place }: { route: RailRoute; hand: RailHand; place: number }) {
   const words = useWords();
   return (
     <>
-      {hand.flag === "asker" ? <p className="ah-back__flag">{words.rail.askerOwnWhy}</p> : null}
-      {hand.role === "asker" ? <TermsBack route={route} /> : hand.role === "helper" ? <GiveBack route={route} /> : <ShakeBack route={route} position={place - 1} />}
+      {hand.flag === "raiser" ? <p className="ah-back__flag">{words.rail.raiserOwnWhy}</p> : null}
+      {hand.role === "raiser" ? <TermsBack route={route} /> : hand.role === "giver" ? <GiveBack route={route} /> : <ShakeBack route={route} position={place - 1} />}
     </>
   );
 }
 
 /**
- * The asker's back: the Hand's terms, which every Shake and the Give carry inside what they
+ * The raiser's back: the Hand's terms, which every Shake and the Give carry inside what they
  * seal (EIP-712 `Hand`), and Core's `hands(id)` read at a named block to show the same terms.
  */
 function TermsBack({ route }: { route: RailRoute }) {

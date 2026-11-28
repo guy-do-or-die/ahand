@@ -244,7 +244,7 @@ describe("answering a live link (offline half; Core's eth_call is the smoke's)",
     expect(outcome).toMatchObject({ ok: false, reason: "refused", messageId: "core.ZeroPayee" });
   });
 
-  test("the asker cannot answer their own hand", async () => {
+  test("the raiser cannot answer their own hand", async () => {
     const opened = await liveLink();
     const key = newKey();
     const outcome = await answerLink({

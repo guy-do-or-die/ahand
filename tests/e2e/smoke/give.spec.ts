@@ -19,7 +19,7 @@
  * - the stand's relay stopped: the fallback sentence and a copyable give address; started again,
  *   the outbox delivers it by itself.
  *
- * Every Give's dataHash is the helper's words under a salt: never zero, empty words included
+ * Every Give's dataHash is the giver's words under a salt: never zero, empty words included
  * (read back from the produced link).
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -60,7 +60,7 @@ function json<T = Record<string, unknown>>(script: string, args: string[]): T {
   }
 }
 const craft = <T = Record<string, unknown>>(args: string[]) => json<T>("tests/e2e/lib/craft.ts", args);
-const asker = <T = Record<string, unknown>>(args: string[]) => json<T>("tests/e2e/lib/feat-give/asker.ts", args);
+const raiser = <T = Record<string, unknown>>(args: string[]) => json<T>("tests/e2e/lib/feat-give/raiser.ts", args);
 
 interface GiveOf {
   ok: boolean;
@@ -165,7 +165,7 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
   const address = await produced(page);
 
   // The Give inside the link: the one-time key confirmed it, the pasted address receives, the words sealed.
-  const give = asker<GiveOf>(["give-of", address]);
+  const give = raiser<GiveOf>(["give-of", address]);
   expectSealedDataHash(give);
   expect(give.signer).toBe(getAddress(file.address));
   expect(give.payee).toBe(PASTED);
@@ -190,11 +190,11 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
   expect(JSON.stringify(arrived)).not.toContain(file.privateKey.slice(2));
   expect((await storageText(page)).toLowerCase()).not.toContain(file.privateKey.slice(2).toLowerCase());
 
-  // The asker answers from the Hand's inbox key; the reply appears; the giver answers back.
+  // The raiser answers from the Hand's inbox key; the reply appears; the giver answers back.
   const answer = "Thank you! Please send the number here.";
-  expect(asker<{ ok: boolean }>(["reply", "--n", String(hand.n), "--to", envelope.replyTo, "--hand", hand.address, "--text", answer]).ok).toBe(true);
+  expect(raiser<{ ok: boolean }>(["reply", "--n", String(hand.n), "--to", envelope.replyTo, "--hand", hand.address, "--text", answer]).ok).toBe(true);
   const thread = page.getByTestId("give-thread");
-  await expect(thread.locator('[data-from="asker"]')).toContainText(answer, { timeout: 15_000 });
+  await expect(thread.locator('[data-from="raiser"]')).toContainText(answer, { timeout: 15_000 });
   const back = "Sent: +995 555 000 000, ask for Nino.";
   await page.getByTestId("give-reply-input").fill(back);
   await page.getByTestId("give-reply-send").click();
@@ -232,13 +232,13 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
   // This test reads with the lens on, where the answer's link stands as its proof.
   await expect(own.getByRole("button", { name: "Copy link" })).toBeVisible();
   // And the salt of the words, kept on this device only: with the words it opens the Give's
-  // dataHash, and the asker's inbox never received it.
+  // dataHash, and the raiser's inbox never received it.
   const salt = (await own.getByTestId("my-given-salt").getAttribute("data-value")) as Hex;
   expect(salt).toMatch(/^0x[0-9a-f]{64}$/);
   expect(isAnswerOf(give.dataHash, words, salt)).toBe(true);
   expect(JSON.stringify(arrived).toLowerCase()).not.toContain(salt.slice(2));
   const kept = own.getByTestId("my-given-thread");
-  await expect(kept.locator('[data-from="asker"]')).toContainText(answer, { timeout: 20_000 });
+  await expect(kept.locator('[data-from="raiser"]')).toContainText(answer, { timeout: 20_000 });
   await expect(kept.locator('[data-from="you"]').filter({ hasText: back })).toBeVisible();
 
   // The same link opened again: /give says this device already answered it.
@@ -258,7 +258,7 @@ test("dev account 4 as the wallet: it confirms and receives", async ({ page }) =
   await page.getByTestId("give-swipe").click();
   await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
   const address = await produced(page);
-  const give = asker<GiveOf>(["give-of", address]);
+  const give = raiser<GiveOf>(["give-of", address]);
   expectSealedDataHash(give);
   expect(give.signer).toBe(me);
   expect(give.payee).toBe(me);
@@ -280,7 +280,7 @@ test("an account not set up yet: the set-up sentence, a wrapped answer Core acce
     { timeout: 20_000 },
   );
   const address = await produced(page);
-  const give = asker<GiveOf>(["give-of", address]);
+  const give = raiser<GiveOf>(["give-of", address]);
   expectSealedDataHash(give);
   expect(give.signer).toBe(payee);
   expect(give.payee).toBe(payee);
@@ -326,7 +326,7 @@ test("a Hand with no reward: said by the answer and by where the money would lan
   // heading, and nothing of the form stays over what was sent.
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("I can help");
-  await expect(page.locator('[data-testid="kit-spine"] [data-role="helper"]')).toContainText("You answered");
+  await expect(page.locator('[data-testid="kit-spine"] [data-role="giver"]')).toContainText("You answered");
   await expect(page.getByTestId("give-copy")).toHaveAttribute("data-open", "false");
   await expect(page.getByTestId("give-copy").getByRole("button")).toHaveCount(0);
   await expect(page.getByTestId("give-qr")).toHaveCount(0);
@@ -341,7 +341,7 @@ test("a Hand with no reward: said by the answer and by where the money would lan
   await expect(own.getByRole("button", { name: "Copy link" })).toHaveCount(0);
   await expect(own.getByText(address)).toHaveCount(0);
 
-  const give = asker<GiveOf>(["give-of", address]);
+  const give = raiser<GiveOf>(["give-of", address]);
   expectSealedDataHash(give);
   expect(give.payee).toBe(PASTED);
   expect(craft<{ give: { core: string } }>(["open", address]).give.core).toBe("accepted");
@@ -414,7 +414,7 @@ test("with the relay stopped: the fallback sentence and a copyable give address;
     await page.getByTestId("give-qr").click();
     await expect(page.locator("[data-qr-dense]")).toBeVisible();
     expect(craft<{ give: { core: string } }>(["open", address]).give.core).toBe("accepted");
-    expectSealedDataHash(asker<GiveOf>(["give-of", address]));
+    expectSealedDataHash(raiser<GiveOf>(["give-of", address]));
 
     startService(slot, "relay");
     // No press: the outbox retries on its own while the page is open.
@@ -433,7 +433,7 @@ test("with the relay stopped: the fallback sentence and a copyable give address;
 
 test("a link that names no inbox: the answer goes by hand, and the device still keeps its words and salt on the answer's own page", async ({ page }) => {
   // The link was written without the Hand's description, so it names no inbox: nothing is sent and
-  // no outbox entry is made. The helper's own record keeps what proves the words.
+  // no outbox entry is made. The giver's own record keeps what proves the words.
   const hand = fixtures.lost;
   await openGive(page, hand.address);
   const words = "Dr Ana Kapanadze, two streets from Rustaveli; she speaks English.";
@@ -443,7 +443,7 @@ test("a link that names no inbox: the answer goes by hand, and the device still 
   await page.getByTestId("give-swipe").click();
   await expect(page.getByTestId("give-fallback")).toBeVisible({ timeout: 20_000 });
   const address = await produced(page);
-  const give = asker<GiveOf>(["give-of", address]);
+  const give = raiser<GiveOf>(["give-of", address]);
   expectSealedDataHash(give);
 
   // After a reload the tab forgets the answer; the device does not: its own page, with the salt

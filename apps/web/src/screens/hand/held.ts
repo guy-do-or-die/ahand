@@ -156,8 +156,8 @@ const INTERNAL_RPC_CODE = -32603;
 /**
  * The sentence for anything that stopped a link from opening or a call from going through.
  * "names a contract this site doesn't read", "made by a newer app" and "doesn't know a main
- * contract" are three ids (the SDK's messageIdOf). A route that leaves the helper less than the
- * asker's minimum has its own sentence, Core's `BelowMinClaim`. A failure of the transport or of
+ * contract" are three ids (the SDK's messageIdOf). A route that leaves the giver less than the
+ * raiser's minimum has its own sentence, Core's `BelowMinClaim`. A failure of the transport or of
  * the RPC (any viem error that is none of the above and no revert) is the network's: labelled
  * NETWORK, flagged `network`, said with "nothing was sent" when the tab holds a link (`held`),
  * with viem's class name kept for the lens only. Anything else is said as
@@ -252,9 +252,9 @@ export function retryWhileVisible(retry: () => void, page: VisiblePage, ms: numb
 export type RouteHand = RailHand;
 
 /**
- * The route as people: the asker, each Shake, and the helper of a give link, from the kit's
+ * The route as people: the raiser, each Shake, and the giver of a give link, from the kit's
  * `railHandsOf`. A pass that named where its share lands shows that address; one that kept
- * nothing is "someone"; one that named the asker's own address carries the "asker" flag.
+ * nothing is "someone"; one that named the raiser's own address carries the "raiser" flag.
  * Positions and facts, never relationships.
  */
 export function routeHands(opened: Pick<OpenedAddress, "hand" | "signedShakes" | "signedGive">): RouteHand[] {
@@ -269,8 +269,8 @@ export interface ShakerStatements {
 }
 
 /**
- * Lists that hang on a Shake's or the Give's own dataHash: shakers' words, not the asker's. They
- * are shown only in the lens, under "added by a shaker, not the asker".
+ * Lists that hang on a Shake's or the Give's own dataHash: shakers' words, not the raiser's. They
+ * are shown only in the lens, under "added by a shaker, not the raiser".
  */
 export function shakerStatements(opened: Pick<OpenedAddress, "signedShakes" | "signedGive" | "statements">): ShakerStatements[] {
   const found: ShakerStatements[] = [];
@@ -292,8 +292,8 @@ export function shakerStatements(opened: Pick<OpenedAddress, "signedShakes" | "s
 export const KEEP_STEP = 100;
 
 /**
- * The most a shaker can keep: the claim that reached it, less the asker's minimum for the
- * helper (Core refuses a route that leaves less). Rounded down to the slider's step, so the
+ * The most a shaker can keep: the claim that reached it, less the raiser's minimum for the
+ * giver (Core refuses a route that leaves less). Rounded down to the slider's step, so the
  * slider's last stop is a share Core takes.
  */
 export function marginMax(claimBps: number, minClaimBps: number): number {
@@ -342,7 +342,7 @@ export interface Made {
 /**
  * Passes the opened link on: a new Shake signed by the link key, in
  * this page, with no account. The address keeps the shape it came in, with its public part as it
- * came: who can see the words is the asker's choice, not a shaker's. The written address is then
+ * came: who can see the words is the raiser's choice, not a shaker's. The written address is then
  * opened again from its own bytes, against the same Hand, and what it says is returned: the
  * screen shows that, not what was asked for.
  */

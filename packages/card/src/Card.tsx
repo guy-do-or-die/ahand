@@ -6,10 +6,10 @@ import type { CardModel } from "./model.ts";
  * The link's preview card, 1200×630: one drawing for two painters. The view server hands it to
  * satori and resvg and sends the PNG to a messenger; the raise screen draws the very same elements
  * in the page, scaled down, from the draft as it is typed. Both read one `CardModel`, so what the
- * asker sees before raising is what a chat will show.
+ * raiser sees before raising is what a chat will show.
  *
  * It reads as the receiver's card does (docs/app.md, "A Hand's card is the route's spine"): who
- * asked and their words first ("Someone raised a hand:", then the title in the asker's words),
+ * asked and their words first ("Someone raised a hand:", then the title in the raiser's words),
  * then the money and the date in one quiet line, amber only under the amount, each fact once, and
  * last what a Hand that is over came to. At the foot of an open Hand, one quiet line says what
  * opening the link is for. No frame, no band, no button: a picture in a chat cannot be pressed, and

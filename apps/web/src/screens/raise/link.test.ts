@@ -208,7 +208,7 @@ describe("raise: the first link, in each shape", () => {
   });
 });
 
-describe("raise: the asker's own date", () => {
+describe("raise: the raiser's own date", () => {
   const { fieldDate, daysBetween, daysForDate } = require("./link") as typeof import("./link");
   const CAP = 180 * 86_400;
   // Noon UTC on 1 March 2027: the same calendar day in every time zone a test machine is likely in.

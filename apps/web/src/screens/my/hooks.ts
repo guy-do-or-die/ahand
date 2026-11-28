@@ -161,7 +161,7 @@ export interface Answers {
 export function useAnswers(key: string | undefined, place: HandPlace | undefined, state: string | undefined): Answers {
   // Changes when an answer was written to the store, not on every relay's word or thread line.
   const inbox = useStoredVersion();
-  // The helper's words are sealed for the account: read again when its key arrives or leaves.
+  // The giver's words are sealed for the account: read again when its key arrives or leaves.
   const keys = useStoreKeys();
   // Answers the network could not check are checked again each time the chain answers again.
   const { offline } = useChainStatus(place?.chainId);

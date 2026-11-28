@@ -38,14 +38,14 @@ function label(line: ReceiptLine, words: Words): string {
 
 /**
  * What was sent to whom. It opens with a 1.5px ink rule; labels are mono, amounts are right-aligned
- * tabular figures; the helper's row carries an amber chip; the total follows a second rule.
+ * tabular figures; the giver's row carries an amber chip; the total follows a second rule.
  * Every amount is one that a Paid or Pending event carries. Money that waits in the contract
  * wears the waiting mark, so "waiting" never looks like "paid". A row with no payout says so
  * in words, never as a zero.
  *
  * The twist: each row is a flip card whose back is its formula with the real
  * numbers and its events (name, block, transaction). With `landed`, the marker sweeps the rows
- * in order as their flags turn true, and rests under the helper's chip while 🙏 bows.
+ * in order as their flags turn true, and rests under the giver's chip while 🙏 bows.
  *
  * The payees' addresses and the turning rows are proof: the calm view (lens off) says who in
  * words and how much, and the rows stay still.
@@ -72,7 +72,7 @@ export function ReceiptTable({ rows, landed, decimals, caption, className }: Rec
       <tbody>
         {lines.map((line, index) => {
           const read = lineLanded(line, landed);
-          const helper = line.kind === "helped";
+          const giver = line.kind === "helped";
           // A row with no payout is said in words, the same words everywhere: "kept nothing".
           const amount = line.amount !== undefined && line.amount > 0n ? written.rows[index] : undefined;
           const what = label(line, words);
@@ -92,12 +92,12 @@ export function ReceiptTable({ rows, landed, decimals, caption, className }: Rec
               {amount ? (
                 <span className="ah-receipt__sum">
                   {/* Before the amount: every amount ends at the same right edge. */}
-                  {helper && state === "done" ? (
+                  {giver && state === "done" ? (
                     <span aria-hidden="true" className="ah-sweep__bow" data-testid={TID.twist.bow}>
                       🙏
                     </span>
                   ) : null}
-                  {helper ? <span className="ah-receipt__amount--chip">{amount}</span> : amount}
+                  {giver ? <span className="ah-receipt__amount--chip">{amount}</span> : amount}
                   {line.waiting ? (
                     <span className="ah-receipt__mark">
                       <Mark kind="waiting" />
@@ -106,12 +106,12 @@ export function ReceiptTable({ rows, landed, decimals, caption, className }: Rec
                 </span>
               ) : (
                 <span className="ah-receipt__sum ah-receipt__none">
-                  {helper && state === "done" ? (
+                  {giver && state === "done" ? (
                     <span aria-hidden="true" className="ah-sweep__bow" data-testid={TID.twist.bow}>
                       🙏
                     </span>
                   ) : null}
-                  {helper ? words.receipt.thanksOnly : words.receipt.keptNothing}
+                  {giver ? words.receipt.thanksOnly : words.receipt.keptNothing}
                 </span>
               )}
             </span>
@@ -122,7 +122,7 @@ export function ReceiptTable({ rows, landed, decimals, caption, className }: Rec
               data-landed={landed ? String(read) : undefined}
               data-swept={state ? String(state === "done") : undefined}
               data-kind={line.kind}
-              className={clsx(helper && "ah-receipt__row--highlight", index === lines.length - 1 && "ah-receipt__row--pretotal")}
+              className={clsx(giver && "ah-receipt__row--highlight", index === lines.length - 1 && "ah-receipt__row--pretotal")}
             >
               <td colSpan={2} className="ah-receipt__cell">
                 {front}
@@ -194,8 +194,8 @@ export interface Formula {
 
 /**
  * The real numbers behind a row. A margin is Core's `mulDiv(reward, claimBps − nextClaimBps,
- * 10 000)` with the fields its `Shaken` event carries; the helper's amount is the reward less
- * every margin (Core's own rest, so dust goes to the helper); a refund is the whole reward. When
+ * 10 000)` with the fields its `Shaken` event carries; the giver's amount is the reward less
+ * every margin (Core's own rest, so dust goes to the giver); a refund is the whole reward. When
  * an event does not carry the fields (a record without its arguments), the amount stands as
  * Core logged it, and nothing is worked out on the side.
  */

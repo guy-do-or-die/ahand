@@ -4,8 +4,8 @@ const TITLE = "Who can lend a ladder in Batumi this weekend?";
 const WORDS = "I have a three-metre ladder near the boulevard; text me and I'll bring it.";
 
 /**
- * The first run of the whole loop through the screens (was the e2e suite's first-loop spec): the asker raises an unlisted hand of 50, a shaker with no wallet passes at 0%, a
- * helper answers with dev account 4, the asker thanks from My hands; the money is read back.
+ * The first run of the whole loop through the screens (was the e2e suite's first-loop spec): the raiser raises an unlisted hand of 50, a shaker with no wallet passes at 0%, a
+ * giver answers with dev account 4, the raiser thanks from My hands; the money is read back.
  */
 export default defineScenario({
   id: "first-loop",
@@ -15,9 +15,9 @@ export default defineScenario({
   targets: ["stand", "fork", "site"],
   tags: ["core-loop", "gate"],
   personas: {
-    nina: { name: "Nina", role: "asker", wallet: { kind: "dev", account: 1 } },
+    nina: { name: "Nina", role: "raiser", wallet: { kind: "dev", account: 1 } },
     alex: { name: "Alex", role: "shaker", wallet: { kind: "none" } },
-    gina: { name: "Gina", role: "helper", wallet: { kind: "dev", account: 4 } },
+    gina: { name: "Gina", role: "giver", wallet: { kind: "dev", account: 4 } },
   },
   steps: [
     { who: "nina", do: "raise", title: TITLE, details: "Three metres is enough. I can pick it up.", reward: "50", visibility: "unlisted", as: "ladder", expect: [{ link: "ladder", shape: "unlisted" }] },

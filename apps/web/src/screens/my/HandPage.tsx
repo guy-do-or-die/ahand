@@ -78,7 +78,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
               expiry={view.expiry}
               closedAt={view.closedAt}
               claimBps={view.minClaimBps}
-              viewer="asker"
+              viewer="raiser"
               raiser={view.raiser}
               handId={handId}
               heading={words === "attached" ? "h1" : "h2"}

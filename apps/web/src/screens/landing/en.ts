@@ -10,7 +10,7 @@ const en = {
   "landing.sample.pause": "Pause the examples",
   "landing.sample.play": "Let the examples go on",
 
-  // The examples' own words: what an asker wrote. Each is a person's message, so a title may be a
+  // The examples' own words: what an raiser wrote. Each is a person's message, so a title may be a
   // question or a plain line, and the details under it are a sentence or two (examples.ts).
   "landing.example.sublet.title": "Who knows of a sublet in Barcelona for June?",
   "landing.example.sublet.details": "Two of us and a quiet dog.",

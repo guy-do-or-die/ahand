@@ -173,7 +173,7 @@ describe("verify --bundle", () => {
     const file = join(scratch, "tampered.proof.json");
     expect(cli("verify", "--rpc", chain.rpc, "--core", chain.core, String(thanked.hand.handId), "--save", file).status).toBe(0);
     const bundle = JSON.parse(readFileSync(file, "utf8"));
-    // The helper's payout grows by one unit.
+    // The giver's payout grows by one unit.
     const given = bundle.logs.findIndex((log: { eventName: string }) => log.eventName === "Given");
     const payout = bundle.logs[given + 1];
     expect(["Paid", "Pending"]).toContain(payout.eventName);

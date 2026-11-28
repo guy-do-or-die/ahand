@@ -7,8 +7,8 @@
  *   STAND_SLOT=7 bunx playwright test tests/e2e/drill.spec.ts
  *
  * 1. The view server off, static.ts on: a shaker with no wallet opens a dark link and passes it on at 0%.
- * 2. The relay off too: the helper answers that passed link and sees the fallback sentence; the
- *    asker pastes the give address on /thank and thanks. The money is read back from the chain.
+ * 2. The relay off too: the giver answers that passed link and sees the fallback sentence; the
+ *    raiser pastes the give address on /thank and thanks. The money is read back from the chain.
  * 3. The site off too, nothing listens on the site or relay port: dist/exit.html, opened from
  *    disk with the test-injected provider, refunds an expired Hand and delivers a pending payout.
  *
@@ -134,7 +134,7 @@ test("the view server off, static.ts on: a shaker opens a dark link and passes i
   expect(opened.route).toEqual([expect.objectContaining({ payee: null, marginBps: 0 })]);
 });
 
-test("relay off: the helper sees the fallback sentence, and the asker thanks from the pasted give address", async ({ browser }) => {
+test("relay off: the giver sees the fallback sentence, and the raiser thanks from the pasted give address", async ({ browser }) => {
   test.setTimeout(150_000);
   expect(passed, "step 1 wrote no passed address").toBeTruthy();
   stopService(slot, "relay");
@@ -143,53 +143,53 @@ test("relay off: the helper sees the fallback sentence, and the asker thanks fro
   const dark = run.fixtures.dark;
   const handId = BigInt(dark.handId);
   const usd = tokenOf(stand, "usd").address;
-  const helperBefore = await balanceOf(chain, usd, HELPER.address);
+  const giverBefore = await balanceOf(chain, usd, HELPER.address);
 
-  // The helper opens the passed address and answers with dev account 4.
-  const helper = await person(browser);
-  await helper.page.goto(passed!);
-  await expect(helper.page.getByTestId("hand-card")).toContainText(dark.title, { timeout: 20_000 });
-  await expect(helper.page.getByTestId("hand-rail")).toHaveAttribute("data-value", "2");
-  await helper.page.getByTestId("hand-give").click();
-  await expect(helper.page).toHaveURL(/\/give$/);
-  await helper.page.getByTestId("give-words").fill("I renewed exactly this permit in March; one call and I'll walk you through it.");
-  await helper.page.getByRole("radio", { name: "Me", exact: true }).click();
-  await pickDevAccount(helper.page, 4);
-  await expect(helper.page.getByTestId("give-payee-choice")).toHaveAttribute("data-value", HELPER.address);
-  await helper.page.getByTestId("give-swipe").click();
-  await expect(helper.page.getByTestId("give-fallback")).toContainText(
+  // The giver opens the passed address and answers with dev account 4.
+  const giver = await person(browser);
+  await giver.page.goto(passed!);
+  await expect(giver.page.getByTestId("hand-card")).toContainText(dark.title, { timeout: 20_000 });
+  await expect(giver.page.getByTestId("hand-rail")).toHaveAttribute("data-value", "2");
+  await giver.page.getByTestId("hand-give").click();
+  await expect(giver.page).toHaveURL(/\/give$/);
+  await giver.page.getByTestId("give-words").fill("I renewed exactly this permit in March; one call and I'll walk you through it.");
+  await giver.page.getByRole("radio", { name: "Me", exact: true }).click();
+  await pickDevAccount(giver.page, 4);
+  await expect(giver.page.getByTestId("give-payee-choice")).toHaveAttribute("data-value", HELPER.address);
+  await giver.page.getByTestId("give-swipe").click();
+  await expect(giver.page.getByTestId("give-fallback")).toContainText(
     "We couldn't reach them directly. Send this back to whoever sent you the link — each person knows the one before.",
     { timeout: 30_000 },
   );
-  const copy = helper.page.getByTestId("give-copy");
+  const copy = giver.page.getByTestId("give-copy");
   const giveAddress = (await copy.getAttribute("data-value"))!;
   expect(giveAddress.startsWith(`${stand.site}/#`)).toBe(true);
-  await shot(helper.page, "2-relay-off-fallback-390-en");
-  await helper.page.getByTestId("shell-lang").click();
-  await helper.page.getByTestId("shell-lang-ru").click();
-  await expect(helper.page.getByTestId("give-fallback")).not.toContainText("We couldn't reach them");
-  await shot(helper.page, "2-relay-off-fallback-390-ru");
-  await helper.context.close();
+  await shot(giver.page, "2-relay-off-fallback-390-en");
+  await giver.page.getByTestId("shell-lang").click();
+  await giver.page.getByTestId("shell-lang-ru").click();
+  await expect(giver.page.getByTestId("give-fallback")).not.toContainText("We couldn't reach them");
+  await shot(giver.page, "2-relay-off-fallback-390-ru");
+  await giver.context.close();
 
-  // The asker gets the address by hand (any messenger) and pastes it on /thank.
-  const asker = await person(browser);
-  await asker.page.goto("/thank");
-  await asker.page.getByTestId("thank-input").fill(giveAddress);
-  await asker.page.getByTestId("thank-open").click();
-  await expect(asker.page.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });
-  await pickDevAccount(asker.page, 1);
-  await expect(asker.page.getByTestId("shell-person-open").first()).toHaveAttribute("data-value", RAISER.address);
-  await expect(asker.page.getByTestId("thank-cost")).toContainText(/costs about/, { timeout: 20_000 });
-  await asker.page.getByTestId("thank-swipe").click();
-  await expect(asker.page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
-  await shot(asker.page, "2-relay-off-thanked-390-en");
-  await asker.context.close();
+  // The raiser gets the address by hand (any messenger) and pastes it on /thank.
+  const raiser = await person(browser);
+  await raiser.page.goto("/thank");
+  await raiser.page.getByTestId("thank-input").fill(giveAddress);
+  await raiser.page.getByTestId("thank-open").click();
+  await expect(raiser.page.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });
+  await pickDevAccount(raiser.page, 1);
+  await expect(raiser.page.getByTestId("shell-person-open").first()).toHaveAttribute("data-value", RAISER.address);
+  await expect(raiser.page.getByTestId("thank-cost")).toContainText(/costs about/, { timeout: 20_000 });
+  await raiser.page.getByTestId("thank-swipe").click();
+  await expect(raiser.page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
+  await shot(raiser.page, "2-relay-off-thanked-390-en");
+  await raiser.context.close();
 
-  // Core: closed as thanked, and the whole reward reached the helper (the one Shake kept 0%).
+  // Core: closed as thanked, and the whole reward reached the giver (the one Shake kept 0%).
   const closed = await hands(chain, stand.core, handId);
   expect(closed.closedAt).toBeGreaterThan(0);
   expect((await thanks(chain, stand.core, handId)).giveHash).not.toBe(zeroHash);
-  expect((await balanceOf(chain, usd, HELPER.address)) - helperBefore).toBe(BigInt(dark.reward));
+  expect((await balanceOf(chain, usd, HELPER.address)) - giverBefore).toBe(BigInt(dark.reward));
   expect(await listening(ports.relay)).toBe(false);
 });
 

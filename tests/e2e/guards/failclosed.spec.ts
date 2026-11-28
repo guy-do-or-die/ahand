@@ -109,7 +109,7 @@ test("4 and 5. another Core reads 'doesn't read'; a newer version reads 'newer a
   expect(newer).not.toBe(untrusted);
 });
 
-test("6. a route that leaves the helper less than the hand's minimum", async ({ page }) => {
+test("6. a route that leaves the giver less than the hand's minimum", async ({ page }) => {
   const below = forge<{ ok: boolean; address: string; message?: string }>("below-min");
   expect(below.ok, below.message).toBe(true);
   // The SDK refuses it outside the browser too.
@@ -118,7 +118,7 @@ test("6. a route that leaves the helper less than the hand's minimum", async ({ 
   await refused(page, "core.BelowMinClaim", SENTENCE.belowMin);
 });
 
-/** /thank with a pasted give address, as the asker. */
+/** /thank with a pasted give address, as the raiser. */
 async function pasteAnswer(page: Page, address: string): Promise<void> {
   await page.goto("/thank");
   await page.getByTestId("thank-input").fill(address);

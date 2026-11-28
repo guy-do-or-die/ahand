@@ -8,10 +8,10 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 
 | Use case | | Covered by | Planned |
 |---|---|---|---|
-| uc:chain Human seeks human through a chain (flagship) | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [long-chain-3-dark](#long-chain-3-dark), [long-chain-2-public](#long-chain-2-public) |  |
+| uc:chain Human seeks human through a chain (flagship) | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [long-chain-3-dark](#long-chain-3-dark), [long-chain-2-public](#long-chain-2-public) |  |
 | uc:hiring Hiring / recruiting | ✅ | [hiring](#hiring) |  |
 | uc:lost-and-found Lost-and-found: a QR tag as a bearer link, dark, zero reward | ✅ | [lost-and-found-tag](#lost-and-found-tag) |  |
-| uc:household Household services: $8–150, short expiry | ✅ | [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper) |  |
+| uc:household Household services: $8–150, short expiry | ✅ | [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver) |  |
 | uc:agents Agents as shakers, raisers, givers (ERC-1271) | ⚙️ Core/SDK |  |  |
 | uc:app-shaker Apps as shakers with a disclosed margin | ✅ | [app-shake-margin](#app-shake-margin) |  |
 | uc:contract-raisers Contract raisers, pools, DAOs | ⚙️ Core/SDK |  |  |
@@ -22,7 +22,7 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | uc:no-disputes No disputes: the raiser decides; anyone refunds after expiry | ✅ | [life](#life), [expired-refund](#expired-refund) |  |
 | uc:dark Private / dark asks, anonymous shakers | ✅ | [long-chain-3-dark](#long-chain-3-dark), [reload-forgets](#reload-forgets), [lost-and-found-tag](#lost-and-found-tag) |  |
 | uc:boards Public boards and catalogues | — not built |  |  |
-| uc:smart-wallets Smart-contract wallets (Safe, Privy, 7702) | ✅ | [not-set-up-helper](#not-set-up-helper), [entropy-signer](#entropy-signer), [privy-email](#privy-email) | give-words-survive-social-login, privy-passkey |
+| uc:smart-wallets Smart-contract wallets (Safe, Privy, 7702) | ✅ | [not-set-up-giver](#not-set-up-giver), [entropy-signer](#entropy-signer), [privy-email](#privy-email) | give-words-survive-social-login, privy-passkey |
 | uc:blocking-token Hostile or pausing tokens: a blocked payee waits | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw) |  |
 | uc:permissionless Permissionless finalization: strangers refund and withdraw to the payee | ✅ | [life](#life), [expired-refund](#expired-refund), [blocked-payee-waits](#blocked-payee-waits) |  |
 | uc:exit Exit / recovery with the site, relay or indexer down | ✅ | [relay-down](#relay-down), [site-down-exit](#site-down-exit) |  |
@@ -35,14 +35,14 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | uc:replay Chain fork / cross-core replay | ⚙️ Core/SDK |  |  |
 | uc:branching Leaked capability key, truncated route: branching | ✅ | [branching](#branching), [resigned-route](#resigned-route) |  |
 | uc:cross-language Cross-language SDK signing | ⚙️ Core/SDK |  |  |
-| uc:walletless-shake Walletless paid pass | ✅ | [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [hiring](#hiring) |  |
-| flow:raise Raise: compose, steps, share | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [zero-reward](#zero-reward), [entropy-signer](#entropy-signer) |  |
+| uc:walletless-shake Walletless paid pass | ✅ | [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [hiring](#hiring) |  |
+| flow:raise Raise: compose, steps, share | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [zero-reward](#zero-reward), [entropy-signer](#entropy-signer) |  |
 | flow:my-hands My hands: unlock, answers, rebuild on another device | ✅ | [first-loop](#first-loop), [life](#life), [branching](#branching), [rebuild-other-device](#rebuild-other-device) | answers-on-a-new-device |
 | flow:care Care: add to the reward, extend | ✅ | [care-fund-extend](#care-fund-extend) |  |
-| flow:thank Thank: verdict, re-signed route, predicted receipt | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [relay-down](#relay-down), [zero-reward](#zero-reward), [resigned-route](#resigned-route), [not-set-up-helper](#not-set-up-helper) |  |
+| flow:thank Thank: verdict, re-signed route, predicted receipt | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [relay-down](#relay-down), [zero-reward](#zero-reward), [resigned-route](#resigned-route), [not-set-up-giver](#not-set-up-giver) |  |
 | flow:hand-view Hand view: time's up, send back | ✅ | [life](#life), [expired-refund](#expired-refund), [reload-forgets](#reload-forgets), [offline-rpc](#offline-rpc) |  |
-| flow:shake Pass on: share, payee | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [privy-email](#privy-email) | give-words-survive-social-login |
-| flow:give Give: payee choices, delivery, thread | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [relay-down](#relay-down) |  |
+| flow:shake Pass on: share, payee | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [privy-email](#privy-email) | give-words-survive-social-login |
+| flow:give Give: payee choices, delivery, thread | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [relay-down](#relay-down) |  |
 | flow:waiting Waiting: withdraw, or withdraw to the payee for someone else | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw) |  |
 | flow:proof Proof passport and check any link | ✅ | [proof-and-check](#proof-and-check), [public-pages](#public-pages) |  |
 | flow:about-pages Print, defaults, without us | ✅ | [lost-and-found-tag](#lost-and-found-tag), [public-pages](#public-pages) |  |
@@ -80,7 +80,7 @@ Ends of a Hand (state, Shakes, answers, top-ups, extensions): **4 of 36** reache
 | refunded p1 g0 f0 e0 | ⬜ |  | raise → shake → expire → refund (`model-shake-expire-refund`) |
 | thanked p0 g1 f0 e1 | ⬜ |  | raise → answer → extend → thank (`model-give-extend-thank`) |
 | thanked p0 g1 f1 e0 | ⬜ |  | raise → answer → top up → thank (`model-give-fund-thank`) |
-| thanked p1 g1 f0 e0 | ✅ | [first-loop](#first-loop), [life (bike)](#life), [life (book)](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [relay-down](#relay-down), [zero-reward](#zero-reward), [app-shake-margin](#app-shake-margin), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw), [not-set-up-helper](#not-set-up-helper), [proof-and-check](#proof-and-check), [site-down-exit](#site-down-exit) | raise → shake → answer → thank (`model-shake-give-thank`) |
+| thanked p1 g1 f0 e0 | ✅ | [first-loop](#first-loop), [life (bike)](#life), [life (book)](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [relay-down](#relay-down), [zero-reward](#zero-reward), [app-shake-margin](#app-shake-margin), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw), [not-set-up-giver](#not-set-up-giver), [proof-and-check](#proof-and-check), [site-down-exit](#site-down-exit) | raise → shake → answer → thank (`model-shake-give-thank`) |
 | refunded p0 g0 f1 e1 | ⬜ |  | raise → top up → extend → expire → refund (`model-fund-extend-expire-refund`) |
 | refunded p0 g1 f0 e1 | ⬜ |  | raise → answer → extend → expire → refund (`model-give-extend-expire-refund`) |
 | refunded p0 g1 f1 e0 | ⬜ |  | raise → answer → top up → expire → refund (`model-give-fund-expire-refund`) |
@@ -121,9 +121,9 @@ Runs on: stand, fork, site · covers: uc:chain, flow:raise, flow:my-hands, flow:
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Alex | shaker | none |
-| Gina | helper | dev account 4 |
+| Gina | giver | dev account 4 |
 
 1. Nina raises a hand: “Who can lend a ladder in Batumi this weekend?”, 50 test dollars, unlisted
    - the address of ladder has the unlisted shape
@@ -164,10 +164,10 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Alice | shaker | none |
 | Bob | shaker | none |
-| Gina | helper | none |
+| Gina | giver | none |
 | Dora | visitor | dev account 3 |
 | Vic | visitor | dev account 5 |
 
@@ -217,7 +217,7 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
    - Core: Hand "ladder" state thanked, givenBy gina-give
    - the SDK reads ladder as thanked
 11. Gina's tab shows Nina's reply
-   - reply-reached-helper (Thank you! Saturday at ten, by the cathe…)
+   - reply-reached-giver (Thank you! Saturday at ten, by the cathe…)
    - screen: `give.thread` shows, “I have a three-metre ladder near the boulevard; text me and I'll bring it.”
    - screen: `give.thanked` shows, says give.thanked
    - balance of @gina-pay: is 45
@@ -231,10 +231,10 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
 18. Nina thanks the answer: one transaction pays everyone
    - screen: 1 × `thank.payout`, says thank.waiting
    - screen: `thank.payout` shows, says thank.waiting, data-kind=waiting, data-payee=@blocked, data-amount=2000000
-   - the transaction: payouts 2 waiting to @blocked, 18 paid to @helper2
+   - the transaction: payouts 2 waiting to @blocked, 18 paid to @giver2
    - Core holds 2 for @blocked
    - balance of @blocked (token that can block): is 0
-   - balance of @helper2 (token that can block): is 18
+   - balance of @giver2 (token that can block): is 18
    - Core: Hand "bike" state thanked
 19. The token unblocks blocked
 20. Dora, a stranger, delivers the money waiting for blocked
@@ -294,7 +294,7 @@ Checked on the chain at the end:
 - the address “bob-margin” received 5 test dollars
 - the address “gina-pay” received 45 test dollars
 - the address “blocked” received 2 test dollars that can block
-- the address “helper2” received 18 test dollars that can block
+- the address “giver2” received 18 test dollars that can block
 
 Every persona's browser: local-only, no-errors, no-fragment-after-load.
 
@@ -308,9 +308,9 @@ Runs on: stand, fork, site · covers: uc:chain, uc:household, uc:walletless-shak
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Alex | shaker | none |
-| Gina | helper | dev account 4 |
+| Gina | giver | dev account 4 |
 
 1. Three people, three phones. Nobody shares anything but a link.
 2. Nina raises a hand: “Who can lend a ladder in Batumi this weekend?”, 20 test dollars, unlisted
@@ -326,9 +326,9 @@ Checked on the chain at the end:
 - Alex received 2 test dollars
 - Gina received 18 test dollars
 
-### first-thanks-injected-helper
+### first-thanks-injected-giver
 
-**The same loop, the helper on an injected EIP-6963 wallet**
+**The same loop, the giver on an injected EIP-6963 wallet**
 
 As first-thanks, but Gina's wallet is announced to the page through EIP-6963 and signs in the test process, as on a fork or a branch site.
 
@@ -336,9 +336,9 @@ Runs on: stand, fork · covers: uc:chain, uc:household, uc:walletless-shake, flo
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Alex | shaker | none |
-| Gina | helper | injected key 7 |
+| Gina | giver | injected key 7 |
 
 1. Three people, three phones. Nobody shares anything but a link.
 2. Nina raises a hand: “Who can lend a ladder in Batumi this weekend?”, 20 test dollars, unlisted
@@ -364,7 +364,7 @@ Runs on: stand, fork · covers: uc:no-disputes, uc:permissionless, flow:hand-vie
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Vic | visitor | dev account 5 |
 
 1. Nina raises a hand: “Who has a spare tent for one night?”, 5 test dollars, unlisted
@@ -375,23 +375,23 @@ Runs on: stand, fork · covers: uc:no-disputes, uc:permissionless, flow:hand-vie
 Checked on the chain at the end:
 
 - Hand "tent" is refunded
-- the asker of "tent" has the whole reward back
+- the raiser of "tent" has the whole reward back
 
 ### long-chain-3-dark
 
-**3 walletless shakers pass a dark hand at 0%; the helper gets it all**
+**3 walletless shakers pass a dark hand at 0%; the giver gets it all**
 
-Generated: 3 people pass the link on and keep nothing; the helper receives the whole reward.
+Generated: 3 people pass the link on and keep nothing; the giver receives the whole reward.
 
 Runs on: stand, fork, site · covers: uc:chain, uc:long-route, uc:dark · tags: generated, route-length, dark
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Alex | shaker | none |
 | Bea | shaker | none |
 | Cem | shaker | none |
-| Gina | helper | dev account 4 |
+| Gina | giver | dev account 4 |
 
 1. Nina raises a hand: “A long route, dark: who can fix an old radio?”, 50 test dollars, dark
 2. Alex opens the link
@@ -411,18 +411,18 @@ Checked on the chain at the end:
 
 ### long-chain-2-public
 
-**2 walletless shakers pass a public hand at 0%; the helper gets it all**
+**2 walletless shakers pass a public hand at 0%; the giver gets it all**
 
-Generated: 2 people pass the link on and keep nothing; the helper receives the whole reward.
+Generated: 2 people pass the link on and keep nothing; the giver receives the whole reward.
 
 Runs on: stand, fork, site · covers: uc:chain, uc:long-route · tags: generated, route-length, public
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Alex | shaker | none |
 | Bea | shaker | none |
-| Gina | helper | dev account 4 |
+| Gina | giver | dev account 4 |
 
 1. Nina raises a hand: “A long route, public: who can fix an old radio?”, 50 test dollars, public
 2. Alex opens the link
@@ -442,15 +442,15 @@ Checked on the chain at the end:
 
 **The relay is down: the answer goes back by hand, and the thank still pays**
 
-Nina raises a hand and Alex passes it on. Then the stand's relay goes down. Gina answers; her page says it could not reach the asker and asks her to send the answer back to whoever sent her the link. The address travels back by hand, Nina pastes it on Thank, and Gina is paid. No server was needed for the money.
+Nina raises a hand and Alex passes it on. Then the stand's relay goes down. Gina answers; her page says it could not reach the raiser and asks her to send the answer back to whoever sent her the link. The address travels back by hand, Nina pastes it on Thank, and Gina is paid. No server was needed for the money.
 
 Runs on: stand · covers: uc:exit, flow:give, flow:thank · tags: fault, relay, exit
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Alex | shaker | none |
-| Gina | helper | dev account 4 |
+| Gina | giver | dev account 4 |
 
 1. Nina raises a hand: “Who can tune a piano in Kutaisi?”, 20 test dollars, unlisted
 2. Alex opens the link
@@ -483,9 +483,9 @@ Runs on: stand, fork, site · covers: uc:zero-reward, flow:raise, flow:thank · 
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Alex | shaker | none |
-| Gina | helper | dev account 4 |
+| Gina | giver | dev account 4 |
 
 1. Nina raises a hand: “A good novel about how a commune might work?”, 0 test dollars, unlisted
    - raise-sent-one-transaction
@@ -520,11 +520,11 @@ Runs on: stand, fork, site · covers: uc:one-give, uc:branching, flow:my-hands �
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Alex | shaker | none |
 | Bea | shaker | none |
-| Gina | helper | dev account 4 |
-| Hana | helper | none |
+| Gina | giver | dev account 4 |
+| Hana | giver | none |
 
 1. Nina raises a hand: “Who can fix a fridge that hums all night?”, 20 test dollars, unlisted
 2. Alex opens the link
@@ -562,11 +562,11 @@ Runs on: stand, fork, site · covers: uc:hiring, uc:long-route, uc:walletless-sh
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Alex | shaker | none |
 | Bea | shaker | none |
 | Cem | shaker | none |
-| Gina | helper | dev account 4 |
+| Gina | giver | dev account 4 |
 
 1. Nina raises a hand: “Who knows a senior Rust engineer open to a move to Tbilisi?”, 50 test dollars, unlisted
 2. Alex opens the link
@@ -602,9 +602,9 @@ Runs on: stand, fork, site · covers: uc:app-shaker · tags: shares, app
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Boardly | shaker | none |
-| Gina | helper | dev account 4 |
+| Gina | giver | dev account 4 |
 
 1. Nina raises a hand: “Who can walk my dog on weekday mornings?”, 20 test dollars, unlisted
 2. Boardly opens the link
@@ -631,9 +631,9 @@ Runs on: stand · covers: uc:blocking-token, uc:permissionless, flow:waiting · 
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Alex | shaker | none |
-| Gina | helper | dev account 4 |
+| Gina | giver | dev account 4 |
 | Dora | visitor | dev account 3 |
 
 1. Nina raises a hand in the token that can block through the SDK: “Who can find me a used cargo bike?”, 20 test dollars
@@ -669,9 +669,9 @@ Runs on: stand · covers: uc:blocking-token, flow:waiting · tags: pending, with
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Alex | shaker | dev account 2 |
-| Gina | helper | dev account 4 |
+| Gina | giver | dev account 4 |
 
 1. Nina raises a hand in the token that can block through the SDK: “Who can repair a desk lamp from the sixties?”, 20 test dollars
 2. Alex opens the link
@@ -696,7 +696,7 @@ Checked on the chain at the end:
 
 ### care-fund-extend
 
-**The asker adds to the reward and keeps the Hand open longer; nobody else can**
+**The raiser adds to the reward and keeps the Hand open longer; nobody else can**
 
 Nina's hand gets no answer in the first days. On Care she adds 10 test dollars to the reward (every link already out there stays good) and keeps it open 30 days longer. Vic opens the same Care page: only the account that raised a hand can do that.
 
@@ -704,7 +704,7 @@ Runs on: stand, fork, site · covers: flow:care · tags: care, fund, extend
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Vic | visitor | dev account 5 |
 
 1. Nina raises a hand: “Who can take a boat to the islands on Sunday?”, 20 test dollars, unlisted
@@ -727,7 +727,7 @@ Checked on the chain at the end:
 
 ### resigned-route
 
-**A shorter route re-signed to leave a shaker out: the asker must tick them before thanking**
+**A shorter route re-signed to leave a shaker out: the raiser must tick them before thanking**
 
 Nina's hand was passed by A (keeping 5%) and B (keeping 5%), and the helper answered. Then A signed a shorter route straight to the helper, leaving B out, and the helper answered again. Nina saw the first answer on this device, so Thank shows the second as re-signed and names B; nothing can be sent until Nina ticks that she knows B is left out. She thanks it anyway: A gets 4, the helper 76, B nothing.
 
@@ -735,7 +735,7 @@ Runs on: stand, fork · covers: uc:branching, flow:thank · tags: resigned, bran
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 
 1. The stand prepares a Hand answered twice: once by a route, once by a shorter route re-signed to leave a shaker out
 2. Nina pastes the first answer: this device remembers it
@@ -753,9 +753,9 @@ Checked on the chain at the end:
 
 - Hand "kite" is thanked
 
-### not-set-up-helper
+### not-set-up-giver
 
-**A helper whose smart account is not set up yet; the thank sets it up first**
+**A giver whose smart account is not set up yet; the thank sets it up first**
 
 Gina answers from a smart account that has no code on this network yet (ERC-6492). Core accepts her answer with its setup. Nina's Thank says so: two steps, the first sets up Gina's account, the second says thanks, with one swipe. Afterwards the account exists and holds the reward.
 
@@ -763,7 +763,7 @@ Runs on: stand · covers: uc:smart-wallets, flow:thank · tags: erc-6492, smart-
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Alex | shaker | none |
 
 1. Nina raises a hand: “Who can lend a projector for Friday night?”, 20 test dollars, unlisted
@@ -793,7 +793,7 @@ Runs on: stand · covers: flow:raise, uc:smart-wallets · tags: signer, locked-c
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Vic | asker | dev account 5 |
+| Vic | raiser | dev account 5 |
 | Alex | shaker | none |
 
 1. Vic raises a hand: “Who can recommend a quiet café to work from?”, 5 test dollars, unlisted
@@ -816,8 +816,8 @@ Runs on: stand, fork, site · covers: flow:my-hands · tags: devices, my-hands
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
-| Nina's phone | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
+| Nina's phone | raiser | dev account 1 |
 
 1. Nina raises a hand: “Who can lend a tent for the mountains?”, 5 test dollars, unlisted
 2. Nina reads this device's code on My hands
@@ -840,7 +840,7 @@ Runs on: stand, fork, site · covers: flow:hand-view, uc:dark · tags: reload, d
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Alex | shaker | none |
 
 1. Nina raises a hand: “Who can lend a bike pump today?”, 5 test dollars, unlisted
@@ -871,7 +871,7 @@ Runs on: stand, fork, site · covers: flow:hand-view · tags: offline, fail-clos
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Alex | shaker | none |
 
 1. Nina raises a hand: “Who has a spare umbrella near the station?”, 5 test dollars, unlisted
@@ -900,9 +900,9 @@ Runs on: stand, fork, site · covers: flow:proof · tags: proof, check, evidence
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
+| Nina | raiser | dev account 1 |
 | Alex | shaker | none |
-| Gina | helper | dev account 4 |
+| Gina | giver | dev account 4 |
 | Sam | visitor | none |
 
 1. Nina raises a hand: “Who can recommend a vet for a cat?”, 20 test dollars, unlisted
@@ -932,8 +932,8 @@ Runs on: stand, fork · covers: uc:long-route · tags: route-length, gas
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
-| Gina | helper | dev account 4 |
+| Nina | raiser | dev account 1 |
+| Gina | giver | dev account 4 |
 
 1. Nina raises a hand in the dollar token through the SDK: “Who can carry a sofa up four floors?”, 20 test dollars
 2. The link is passed on until the route is full
@@ -960,8 +960,8 @@ Runs on: stand, fork, site · covers: uc:lost-and-found, uc:zero-reward, uc:dark
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
-| Fred | helper | none |
+| Nina | raiser | dev account 1 |
+| Fred | giver | none |
 
 1. Nina raises a hand: “Found these keys? They are mine.”, 0 test dollars, dark
 2. Nina prints the link
@@ -987,9 +987,9 @@ Runs on: stand · covers: uc:exit · tags: exit, fault, site
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | injected key 1 |
+| Nina | raiser | injected key 1 |
 | Alex | shaker | none |
-| Gina | helper | dev account 4 |
+| Gina | giver | dev account 4 |
 
 1. Nina raises a hand: “Who can lend a drill for an hour?”, 20 test dollars, unlisted
 2. Alex opens the link
@@ -1030,16 +1030,16 @@ Checked on the chain at the end:
 
 ### privy-email
 
-**A helper with no crypto app signs in by email (Privy) and gets paid**
+**A giver with no crypto app signs in by email (Privy) and gets paid**
 
 Nina raises 20 test dollars for a lost cat and sends the link to Gina. Gina has no crypto app: on Give she presses Log in, types her email in Privy's window and the code it sends, and Privy makes her a wallet. Her answer is signed by it without a window of its own. Nina thanks it, and the 20 land in Gina's Privy wallet.
 
-Runs on: fork · covers: uc:smart-wallets, flow:shake · tags: privy, email, walletless-helper
+Runs on: fork · covers: uc:smart-wallets, flow:shake · tags: privy, email, walletless-giver
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | asker | dev account 1 |
-| Gina | helper | Privy test account 1 |
+| Nina | raiser | dev account 1 |
+| Gina | giver | Privy test account 1 |
 
 1. Nina raises a hand in the dollar token through the SDK: “Has anyone seen a grey cat near the old market?”, 20 test dollars
 2. Gina opens Nina's link: no wallet, no app
@@ -1054,6 +1054,6 @@ Checked on the chain at the end:
 
 ## Planned
 
-- **answers-on-a-new-device**: On a fresh browser the asker adds her Hand by number: the page says this device holds no reply key, and the device code brings the answers back (flow:my-hands). Waits for a verb for My hands' add-by-number. The reply key comes from the raiser's master with this device's book (IndexedDB, screens/my/session.ts), so a Hand added by number on a fresh browser cannot read its answers and says so; rebuild-other-device shows the way back through the device code.
-- **give-words-survive-social-login**: A helper types the answer, then logs in with a social account from Give; back on Give, the words are still there (uc:smart-wallets, flow:shake). Waits for a social login the engine can drive (Privy's test accounts sign in by email only; a social account needs a real one).
-- **privy-passkey**: A helper signs in to Privy with a passkey from a virtual authenticator (CDP WebAuthn) on Base Sepolia (uc:smart-wallets). Waits for privy-email's wallet kind (privy-test) with a passkey instead of the email, and whether Privy's window accepts a CDP virtual authenticator.
+- **answers-on-a-new-device**: On a fresh browser the raiser adds her Hand by number: the page says this device holds no reply key, and the device code brings the answers back (flow:my-hands). Waits for a verb for My hands' add-by-number. The reply key comes from the raiser's master with this device's book (IndexedDB, screens/my/session.ts), so a Hand added by number on a fresh browser cannot read its answers and says so; rebuild-other-device shows the way back through the device code.
+- **give-words-survive-social-login**: A giver types the answer, then logs in with a social account from Give; back on Give, the words are still there (uc:smart-wallets, flow:shake). Waits for a social login the engine can drive (Privy's test accounts sign in by email only; a social account needs a real one).
+- **privy-passkey**: A giver signs in to Privy with a passkey from a virtual authenticator (CDP WebAuthn) on Base Sepolia (uc:smart-wallets). Waits for privy-email's wallet kind (privy-test) with a passkey instead of the email, and whether Privy's window accepts a CDP virtual authenticator.

@@ -137,7 +137,7 @@ export function sentenceKeyOf(check: Check): string {
 }
 
 /**
- * A Shake line that names the asker's own address (the SDK's
+ * A Shake line that names the raiser's own address (the SDK's
  * `raiserShakes` read from the line's own inputs): on `route.i` the next key or a kept share's payee,
  * on `margin.i` a share above zero paid to it. The catalogue key of the note under the line.
  */

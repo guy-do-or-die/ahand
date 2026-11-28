@@ -9,7 +9,7 @@ import { isNetworkError } from "../../chain/errors";
  * Answering a live link, in this order and no other:
  *
  *   1. the Give: {signer, payee, the claim the route left, its routeHash, the dataHash of the
- *      helper's words under a fresh salt (`answerData`; empty words too, so the chain cannot tell);
+ *      giver's words under a fresh salt (`answerData`; empty words too, so the chain cannot tell);
  *   2. the link key confirms it (`signGiveWithKey`), then the giver's own confirmation;
  *   3. the SDK's offline `checkGive`, asking the account's code where there is code (`askSigner`);
  *   4. Core's own `checkGive` by `eth_call`; for an answer wrapped per ERC-6492 (an account not set
@@ -31,7 +31,7 @@ export interface AnswerInput {
   opened: OpenedAddress;
   signer: Address;
   payee: Address;
-  /** The helper's words as they travel (`wordsOf`); empty for none. */
+  /** The giver's words as they travel (`wordsOf`); empty for none. */
   words: string;
   /** The salt; a fresh one unless a unit test fixes it. */
   salt?: Hex;

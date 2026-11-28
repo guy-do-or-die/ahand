@@ -14,9 +14,9 @@ export type HandFacts =
   | { kind: "generic" }
   | {
       kind: "hand";
-      /** The asker's title, as it matched. Absent when the address carries no words (no `d`). */
+      /** The raiser's title, as it matched. Absent when the address carries no words (no `d`). */
       title?: string;
-      /** The asker's details, only when the raiser made them public too. */
+      /** The raiser's details, only when the raiser made them public too. */
       details?: string;
       terms: Terms;
     };
@@ -25,11 +25,11 @@ export type HandFacts =
 export interface CardModel {
   lang: Lang;
   dark: boolean;
-  /** "Someone raised a hand:" over the asker's words; absent when there are none. */
+  /** "Someone raised a hand:" over the raiser's words; absent when there are none. */
   intro?: string;
-  /** The largest line: the asker's title, or "Someone raised a hand." when there is none. */
+  /** The largest line: the raiser's title, or "Someone raised a hand." when there is none. */
   heading: string;
-  /** The asker's details, public Hands only. */
+  /** The raiser's details, public Hands only. */
   details?: string;
   /** The terms in one quiet line, the amount on amber; absent on the generic card. */
   terms?: Line;
@@ -70,7 +70,7 @@ export function cardModelOf(facts: HandFacts, lang: Lang, dark: boolean): CardMo
 
 /**
  * The title and description a messenger shows. The chain's terms come first and stand alone; the
- * asker's words follow, quoted, labelled and isolated, so nothing they say runs into the terms or
+ * raiser's words follow, quoted, labelled and isolated, so nothing they say runs into the terms or
  * turns them around. Emoji stay: a messenger draws them in its own set.
  */
 export function metaOf(facts: HandFacts, lang: Lang): MetaText {

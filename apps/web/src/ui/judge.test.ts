@@ -78,7 +78,7 @@ test("the zero address and the contract's own address are refused", () => {
   expect(payeeOf(readAddress(ctx.core, ctx))).toBeUndefined();
 });
 
-test("the asker's and the token's addresses are flagged and let through", () => {
+test("the raiser's and the token's addresses are flagged and let through", () => {
   expect(readAddress(ctx.raiser, ctx)).toEqual({ status: "flagged", problem: "raiser", address: ctx.raiser });
   expect(readAddress(ctx.token, ctx)).toEqual({ status: "flagged", problem: "token", address: ctx.token });
   expect(payeeOf(readAddress(ctx.raiser, ctx))).toBe(ctx.raiser);

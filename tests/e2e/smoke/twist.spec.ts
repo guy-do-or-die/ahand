@@ -111,7 +111,7 @@ test("gallery: a pass turns over to its share, payee and key, three checks tick 
   await expect(card).toHaveAttribute("data-flipped", "false");
 });
 
-test("gallery: a pass made by the wrong key fails where Core would fail it, with Core's sentence, and the helper's card ticks seven checks", async ({ page }) => {
+test("gallery: a pass made by the wrong key fails where Core would fail it, with Core's sentence, and the giver's card ticks seven checks", async ({ page }) => {
   const flip = await gallery(page);
   const broken = flip.locator('[data-case="twist-broken"] [data-testid="twist-flip"]').nth(2);
   await broken.getByTestId("twist-flip-front").click();
@@ -119,9 +119,9 @@ test("gallery: a pass made by the wrong key fails where Core would fail it, with
   expect(await back.getByTestId("twist-step").evaluateAll((items) => items.map((item) => item.getAttribute("data-status")))).toEqual(["pass", "pass", "fail"]);
   await expect(back).toContainText("One step on this route wasn't made by whoever held the link.");
 
-  const helper = flip.locator('[data-case="twist-route"] [data-testid="twist-flip"]').nth(3);
-  await helper.getByTestId("twist-flip-front").click();
-  const giveBack = await answered(helper);
+  const giver = flip.locator('[data-case="twist-route"] [data-testid="twist-flip"]').nth(3);
+  await giver.getByTestId("twist-flip-front").click();
+  const giveBack = await answered(giver);
   await expect(giveBack.getByTestId("twist-step")).toHaveCount(7);
   expect(await giveBack.getByTestId("twist-step").evaluateAll((items) => items.every((item) => item.getAttribute("data-status") === "pass"))).toBe(true);
   await expect(giveBack.getByTestId("twist-margin")).toContainText("98% · $39.20 at today's reward");
@@ -140,12 +140,12 @@ test("gallery: a receipt row turns over to its formula with the real numbers and
   expect((await formula.textContent())!.replace(/ /g, " ")).toContain("40 000 000 × (10 000 − 9 800) ÷ 10 000 = 800 000 · $0.80");
   expect(await first.getByTestId("twist-event").evaluateAll((items) => items.map((item) => item.getAttribute("data-value")))).toEqual(["Shaken", "Paid"]);
 
-  const helper = receipt.getByTestId("twist-flip").nth(3);
-  await helper.getByTestId("twist-flip-front").click();
-  expect((await helper.getByTestId("twist-formula").textContent())!.replace(/ /g, " ")).toContain("40 000 000 − 800 000 − 0 − 1 200 000 = 38 000 000 · $38.00");
+  const giver = receipt.getByTestId("twist-flip").nth(3);
+  await giver.getByTestId("twist-flip-front").click();
+  expect((await giver.getByTestId("twist-formula").textContent())!.replace(/ /g, " ")).toContain("40 000 000 − 800 000 − 0 − 1 200 000 = 38 000 000 · $38.00");
 });
 
-test("gallery: the marker sweeps a row only after its flag, in order, and stops at the helper while 🙏 bows", async ({ page }) => {
+test("gallery: the marker sweeps a row only after its flag, in order, and stops at the giver while 🙏 bows", async ({ page }) => {
   await gallery(page);
   const sweep = page.locator('[data-kit="Sweep"]').first();
   for (const id of ["twist-sweep", "twist-sweep-all"]) {
@@ -271,11 +271,11 @@ for (const query of ["?theme=light", "?theme=dark&lang=ru"]) {
   });
 }
 
-test("Hand view: a seeded two-pass link turns over; Core answers checkRoute ok at a block, and the asker's terms match Core", async ({ page }) => {
+test("Hand view: a seeded two-pass link turns over; Core answers checkRoute ok at a block, and the raiser's terms match Core", async ({ page }) => {
   const two = fixture("twoShakes");
   await page.goto(two.address);
   const rail = page.getByTestId("hand-rail");
-  // The rail is the card's own spine: under the lens the asker's row and each Shake in the opened
+  // The rail is the card's own spine: under the lens the raiser's row and each Shake in the opened
   // line carry a word that turns the row over.
   await expect(rail).toHaveAttribute("data-flippable", "true", { timeout: 15_000 });
   await rail.getByTestId("kit-spine-fold").click();
@@ -363,7 +363,7 @@ test("Hand view, a 320 px phone and a route of three hands: each row turns by it
   await expect(cards.nth(0)).toHaveAttribute("data-flipped", "true");
 });
 
-test("Hand view: a thanked Hand's helper turns over to GIVEHASH MATCHES CORE, and its receipt rows to their events on chain", async ({ page }) => {
+test("Hand view: a thanked Hand's giver turns over to GIVEHASH MATCHES CORE, and its receipt rows to their events on chain", async ({ page }) => {
   const thanked = fixture("thanked");
   await page.goto(thanked.giveAddress!);
   await expect(page.getByTestId("hand-closed")).toHaveAttribute("data-value", "thanked", { timeout: 15_000 });

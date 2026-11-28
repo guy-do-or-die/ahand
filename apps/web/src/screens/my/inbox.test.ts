@@ -125,14 +125,14 @@ describe("my: one inbox record per Give", () => {
 describe("my: the conversation under an answer is the device's", () => {
   const HAND = { chainId: CHAIN, core: CORE, handId: "7" };
   const wire = () => nostrTransport([relay.url]);
-  /** A helper's answer from a chat key the test keeps, so it can write notes and read replies. */
+  /** A giver's answer from a chat key the test keeps, so it can write notes and read replies. */
   async function answered(box: ChatKey, words: string): Promise<ChatKey> {
-    const helper = newChatKey();
-    const sent = await wire().send(box.pub, { v: 1, kind: "give", hand: HAND, giveLink: A, text: words }, helper.secret, 1_793_534_000);
+    const giver = newChatKey();
+    const sent = await wire().send(box.pub, { v: 1, kind: "give", hand: HAND, giveLink: A, text: words }, giver.secret, 1_793_534_000);
     expect(sent.acks).toBe(1);
-    return helper;
+    return giver;
   }
-  const note = (box: ChatKey, helper: ChatKey, text: string, at: number, through = wire()) => through.send(box.pub, { v: 1, kind: "note", hand: HAND, text }, helper.secret, at);
+  const note = (box: ChatKey, giver: ChatKey, text: string, at: number, through = wire()) => through.send(box.pub, { v: 1, kind: "note", hand: HAND, text }, giver.secret, at);
   /** What a tab opened now would read from the device, with no relay asked. */
   async function kept(thread: string): Promise<{ text: string; at: number; pos: number }[]> {
     const heard = (await import(`../give/heard.ts?heard-tab=${++tab}`)) as typeof import("../give/heard");
@@ -146,17 +146,17 @@ describe("my: the conversation under an answer is the device's", () => {
     return inbox;
   }
 
-  test("a helper's notes are written to the device as they arrive; a relay that kept nothing takes nothing away", async () => {
+  test("a giver's notes are written to the device as they arrive; a relay that kept nothing takes nothing away", async () => {
     db.configureDb({ name: `inbox-notes-kept-${process.pid}` });
     const box = newInbox();
-    const helper = await answered(box, "I know a quiet flat");
+    const giver = await answered(box, "I know a quiet flat");
     const second = Math.floor(NOV_1 / 1000);
-    await note(box, helper, "It is free from June.", second - 120);
+    await note(box, giver, "It is free from June.", second - 120);
     const inbox = await listening(box.secret, NOV_1);
-    const thread = inbox.threadKey(key, helper.pub);
+    const thread = inbox.threadKey(key, giver.pub);
     await until(async () => (await db.heardIn(thread)).length === 1, 5_000, "the kept note");
     // One the tab sees arrive, from a clock ten minutes ahead: it stands at the moment it arrived.
-    await note(box, helper, "The owner answers after six.", second + 600);
+    await note(box, giver, "The owner answers after six.", second + 600);
     await until(async () => (await db.heardIn(thread)).length === 2, 5_000, "the note that arrived");
     Date.now = realNow;
 
@@ -175,10 +175,10 @@ describe("my: the conversation under an answer is the device's", () => {
   test("a note kept by a relay from a clock that runs ahead stands no later than it was first read here", async () => {
     db.configureDb({ name: `inbox-notes-ahead-${process.pid}` });
     const box = newInbox();
-    const helper = await answered(box, "I know a quiet flat");
-    await note(box, helper, "Written by a clock a day ahead.", Math.floor(NOV_1 / 1000) + 86_400);
+    const giver = await answered(box, "I know a quiet flat");
+    await note(box, giver, "Written by a clock a day ahead.", Math.floor(NOV_1 / 1000) + 86_400);
     const inbox = await listening(box.secret, NOV_1);
-    const thread = inbox.threadKey(key, helper.pub);
+    const thread = inbox.threadKey(key, giver.pub);
     await until(async () => (await db.heardIn(thread)).length === 1, 5_000, "the kept note");
     Date.now = realNow;
     expect((await kept(thread)).map((line) => line.pos)).toEqual([NOV_1]);
@@ -187,18 +187,18 @@ describe("my: the conversation under an answer is the device's", () => {
   test("a note that came before its answer is kept once the answer is; a stranger's note is not kept", async () => {
     db.configureDb({ name: `inbox-notes-early-${process.pid}` });
     const box = newInbox();
-    const helper = newChatKey();
+    const giver = newChatKey();
     const stranger = newChatKey();
-    await note(box, helper, "I wrote before my answer got through.", 1_793_534_100);
+    await note(box, giver, "I wrote before my answer got through.", 1_793_534_100);
     await note(box, stranger, "Nobody answered from this key.", 1_793_534_100);
     const inbox = await listening(box.secret, NOV_1);
     await Bun.sleep(400);
     expect(await db.all("heard")).toEqual([]);
 
-    expect((await wire().send(box.pub, { v: 1, kind: "give", hand: HAND, giveLink: A, text: "I know a quiet flat" }, helper.secret, 1_793_534_200)).acks).toBe(1);
+    expect((await wire().send(box.pub, { v: 1, kind: "give", hand: HAND, giveLink: A, text: "I know a quiet flat" }, giver.secret, 1_793_534_200)).acks).toBe(1);
     await until(async () => (await db.all("heard")).length === 1, 5_000, "the early note, kept with its answer");
     Date.now = realNow;
-    expect((await db.all("heard")).map((record) => [record.thread, record.text])).toEqual([[inbox.threadKey(key, helper.pub), "I wrote before my answer got through."]]);
+    expect((await db.all("heard")).map((record) => [record.thread, record.text])).toEqual([[inbox.threadKey(key, giver.pub), "I wrote before my answer got through."]]);
   });
 
   test("two relays that kept different parts: the conversation is whole, each message once", async () => {
@@ -209,14 +209,14 @@ describe("my: the conversation under an answer is the device's", () => {
     relays.relays = [relay.url, other.url];
     try {
       const box = newInbox();
-      const helper = await answered(box, "I know a quiet flat"); // on the first relay only
+      const giver = await answered(box, "I know a quiet flat"); // on the first relay only
       const onlyOther = nostrTransport([other.url]);
       const both = nostrTransport([relay.url, other.url]);
-      await note(box, helper, "one, on the first relay", 1_793_534_300);
-      await note(box, helper, "two, on the second relay", 1_793_534_301, onlyOther);
-      await note(box, helper, "three, on both", 1_793_534_302, both);
+      await note(box, giver, "one, on the first relay", 1_793_534_300);
+      await note(box, giver, "two, on the second relay", 1_793_534_301, onlyOther);
+      await note(box, giver, "three, on both", 1_793_534_302, both);
       const inbox = await listening(box.secret, NOV_1);
-      const thread = inbox.threadKey(key, helper.pub);
+      const thread = inbox.threadKey(key, giver.pub);
       await until(async () => (await db.heardIn(thread)).length === 3, 5_000, "three notes");
       await Bun.sleep(300);
       Date.now = realNow;
@@ -232,17 +232,17 @@ describe("my: the conversation under an answer is the device's", () => {
     db.configureDb({ name: `inbox-leave-${process.pid}` });
     const who = await import("../../wallet/who");
     const box = newInbox();
-    const helper = await answered(box, "I know a quiet flat");
+    const giver = await answered(box, "I know a quiet flat");
     const inbox = await listening(box.secret, NOV_1);
-    const thread = inbox.threadKey(key, helper.pub);
-    await note(box, helper, "While you are in.", Math.floor(NOV_1 / 1000));
+    const thread = inbox.threadKey(key, giver.pub);
+    await note(box, giver, "While you are in.", Math.floor(NOV_1 / 1000));
     await until(async () => (await db.heardIn(thread)).length === 1, 5_000, "the first note");
     expect(inbox.readOf(key)).toBeDefined();
 
     who.setWho("0x70997970C51812dc3A010C7d01b50e0d17dc79C8");
     who.setWho(undefined);
     expect(inbox.readOf(key)).toBeUndefined();
-    await note(box, helper, "After you left.", Math.floor(NOV_1 / 1000) + 5);
+    await note(box, giver, "After you left.", Math.floor(NOV_1 / 1000) + 5);
     await Bun.sleep(500);
     expect((await db.heardIn(thread)).map((record) => record.text)).toEqual(["While you are in."]);
 
@@ -252,16 +252,16 @@ describe("my: the conversation under an answer is the device's", () => {
     Date.now = realNow;
   });
 
-  test("the raiser's reply is an outbox entry with its wrap and no key, and reaches the helper as the Hand's inbox", async () => {
+  test("the raiser's reply is an outbox entry with its wrap and no key, and reaches the giver as the Hand's inbox", async () => {
     db.configureDb({ name: `inbox-own-replies-${process.pid}` });
     const box = newInbox();
-    const helper = await answered(box, "I know a quiet flat");
+    const giver = await answered(box, "I know a quiet flat");
     await session(box.secret, NOV_1, 1);
 
     const inbox = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
-    await inbox.reply(HAND, box.secret, helper.pub, "Thank you. Is it free in June?");
+    await inbox.reply(HAND, box.secret, giver.pub, "Thank you. Is it free in June?");
     const store = db.outboxStore<OutboxEntry>();
-    const entries = (await Promise.all((await store.keys()).map((k) => store.get(k)))).filter((entry) => entry?.to === helper.pub);
+    const entries = (await Promise.all((await store.keys()).map((k) => store.get(k)))).filter((entry) => entry?.to === giver.pub);
     expect(entries).toHaveLength(1);
     const entry = entries[0]!;
     expect(entry.envelope).toEqual({ v: 1, kind: "note", hand: HAND, text: "Thank you. Is it free in June?", replyTo: box.pub });
@@ -272,8 +272,8 @@ describe("my: the conversation under an answer is the device's", () => {
     expect(JSON.stringify(entry)).not.toContain(box.secret.slice(2));
 
     const heard: { text?: string; from: string }[] = [];
-    const stop = wire().listen(helper.secret, (envelope, from) => heard.push({ text: envelope.text, from }));
-    await until(() => heard.length === 1, 5_000, "the reply at the helper's key");
+    const stop = wire().listen(giver.secret, (envelope, from) => heard.push({ text: envelope.text, from }));
+    await until(() => heard.length === 1, 5_000, "the reply at the giver's key");
     stop();
     expect(heard).toEqual([{ text: "Thank you. Is it free in June?", from: box.pub }]);
   });

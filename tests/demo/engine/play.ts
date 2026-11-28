@@ -28,7 +28,7 @@ import { dollars, World } from "./world";
  * With the lens off (DEMO_LENS=off, a show of the calm view) the proof the screen checks read is
  * not on screen: those checks are left out, and every check on the chain stays.
  */
-const READS_THE_SCREEN = new Set(["raise-rail-four-states", "raise-terms-on-chain", "receipt-is-prediction", "receipt-events-are-chain", "answer-is-the-give", "reply-reached-helper", "passport-all-ok"]);
+const READS_THE_SCREEN = new Set(["raise-rail-four-states", "raise-terms-on-chain", "receipt-is-prediction", "receipt-events-are-chain", "answer-is-the-give", "reply-reached-giver", "passport-all-ok"]);
 function onScreen(list: Expectation[] | undefined): Expectation[] | undefined {
   if (LENS === "on" || !list) return list;
   return list.filter((e) => !("see" in e) && !("open" in e) && !("assert" in e && READS_THE_SCREEN.has(e.assert)));
@@ -183,7 +183,7 @@ async function verify(world: World, check: Check): Promise<void> {
   } else if ("received" in check) {
     expect(await world.received(check.token ?? "usd", world.addr(check.received)), `${check.received} received`).toBe(dollars(check.amount));
   } else {
-    const raiser = world.addr(world.raisers.get(check.askerWhole)!);
-    expect(await world.received("usd", raiser), `the asker of "${check.askerWhole}" is whole`).toBe(0n);
+    const raiser = world.addr(world.raisers.get(check.raiserWhole)!);
+    expect(await world.received("usd", raiser), `the raiser of "${check.raiserWhole}" is whole`).toBe(0n);
   }
 }

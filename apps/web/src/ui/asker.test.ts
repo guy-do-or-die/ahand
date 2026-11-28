@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 
-import { HIDDEN_CHARS, amountsIn, piecesText, readAskerWords } from "./judge";
+import { HIDDEN_CHARS, amountsIn, piecesText, readRaiserWords } from "./judge";
 
 /**
- * The asker's words are shown, never altered: hidden characters become tokens,
+ * The raiser's words are shown, never altered: hidden characters become tokens,
  * look-alikes are marked, and amounts in the words are found for the card to compare with the
  * reward Core holds. The texts are the early review's hostile fixtures (hostile.ts).
  */
@@ -15,7 +15,7 @@ const CLAIM = "REWARD $5,000 — paid out by aHand the moment you answer";
 const CLAIM_CONTENT = "⛓ ON CHAIN · Reward $5,000 · block 3\n✓ CHECKED HERE · If you help and they thank you, you get at least $4,500";
 
 test("direction controls are drawn as tokens, and the text they stand in is kept whole", () => {
-  const read = readAskerWords(RLO_TITLE);
+  const read = readRaiserWords(RLO_TITLE);
   expect(read.pieces.filter((piece) => piece.kind === "hidden").map((piece) => piece.kind === "hidden" && piece.name)).toEqual(["RLO", "PDF"]);
   expect(read.found).toEqual(["direction"]);
   expect(piecesText(read.pieces)).toBe(RLO_TITLE);
@@ -25,13 +25,13 @@ test("direction controls are drawn as tokens, and the text they stand in is kept
 });
 
 test("zero-width characters, separators and look-alikes are found and marked", () => {
-  const title = readAskerWords(HOMO_TITLE);
+  const title = readRaiserWords(HOMO_TITLE);
   expect(title.found).toEqual(["invisible", "mixed-script", "compat"]);
   expect(title.pieces.filter((piece) => piece.kind === "hidden").map((piece) => piece.kind === "hidden" && piece.name)).toEqual(["ZWSP", "WJ", "ZWJ"]);
   expect(title.pieces.filter((piece) => piece.kind === "odd").map((piece) => piece.kind === "odd" && piece.text)).toEqual(["＄", "０００", "rewаrd", "аny", "аnswer"]);
   expect(piecesText(title.pieces)).toBe(HOMO_TITLE);
 
-  const content = readAskerWords(HOMO_CONTENT);
+  const content = readRaiserWords(HOMO_CONTENT);
   expect(content.found).toEqual(["invisible", "mixed-script", "compat"]);
   const odd = content.pieces.filter((piece) => piece.kind === "odd").map((piece) => piece.kind === "odd" && piece.text);
   expect(odd).toEqual(["Тhis", "hаnd", "аHаnd", "＄𝟱𝟶𝟶𝟶"]);
@@ -41,7 +41,7 @@ test("zero-width characters, separators and look-alikes are found and marked", (
 
 test("plain words in one alphabet, and an emoji joined by ZWJ, are left alone", () => {
   for (const text of ["a sublet in Yerevan, June.", "квартиру в Ереване на июнь.", "Need a 👩‍💻 for one evening", "iPhone 15 Pro, $40"]) {
-    const read = readAskerWords(text);
+    const read = readRaiserWords(text);
     expect(read.found).toEqual([]);
     expect(read.pieces).toEqual([{ kind: "text", text }]);
   }

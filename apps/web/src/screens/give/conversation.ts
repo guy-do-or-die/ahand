@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { ChatLine } from "../../ui";
 
 /**
- * A conversation as one list, the same rule on both sides (the asker's and the helper's), pure so
+ * A conversation as one list, the same rule on both sides (the raiser's and the giver's), pure so
  * it is tested without a browser (conversation.test.ts).
  *
  * Whose clock orders what. Each person's own messages stand in the order that person wrote them:

@@ -30,11 +30,11 @@ const EN = {
   rail: {
     count: (n: number) => (n === 1 ? "1 hand so far." : `${n} hands so far.`),
     someone: "someone",
-    asker: "the asker",
+    raiser: "the asker",
     shaker: "passed it on",
-    helper: "helped",
-    askerOwn: "the asker's own address",
-    askerOwnWhy: "This pass named the asker's own address: its share goes back to the asker, or the link went to the asker's key. The contract allows it.",
+    giver: "helped",
+    raiserOwn: "the asker's own address",
+    raiserOwnWhy: "This pass named the asker's own address: its share goes back to the asker, or the link went to the asker's key. The contract allows it.",
     dropped: "left out of this route",
   },
   marks: {
@@ -70,7 +70,7 @@ const EN = {
     you: "It reached you",
     /** The beat of whoever answered, on a Hand that has an answer. */
     answered: "Someone answered",
-    /** The helper's own beat on their screens, and what stands beside the amount there. */
+    /** The giver's own beat on their screens, and what stands beside the amount there. */
     yourAnswer: "You answered",
     ifThanked: "if they thank you",
     thankedYou: "they thanked you",
@@ -90,7 +90,7 @@ const EN = {
      *  stylesheet (`.ah-hand__what::first-letter`), so it is a bare word in every language, with no
      *  dash before it. */
     rewardWord: "reward",
-    /** Beside the amount that reaches the helper: the whole reward, and what passes before kept. */
+    /** Beside the amount that reaches the giver: the whole reward, and what passes before kept. */
     ofWhole: (whole: string, kept: string) => `of ${whole}: ${kept} was kept along the way`,
     noReward: "No reward: a thank-you only",
     openUntil: (date: string) => `open until ${date}`,
@@ -101,7 +101,7 @@ const EN = {
     ifShake: "If you pass it on",
     keepShare: "keep a share you choose",
     ifNobody: (date: string) => `If nobody is thanked by ${date}`,
-    /** In the card's calm form the date stands once, at the asker; this row points back at it. */
+    /** In the card's calm form the date stands once, at the raiser; this row points back at it. */
     ifNobodyThen: "If nobody is thanked by then",
     /** After the date: how far off it is ("in 1 month and 7 days"), and the last hour of a Hand. */
     inTime: (span: string) => `in ${span}`,
@@ -130,12 +130,12 @@ const EN = {
     mixedScript: "Letters from different alphabets in one word",
     compat: "Digits or symbols in an unusual form",
     /**
-     * The same card read by the asker on their own screens (/my, /care, /thank). Core refuses a
-     * Give from the asker (GiverIsRaiser), so the shaker's rows "if you help", "if you pass it
+     * The same card read by the raiser on their own screens (/my, /care, /thank). Core refuses a
+     * Give from the raiser (GiverIsRaiser), so the shaker's rows "if you help", "if you pass it
      * on" can never apply to them; these rows speak about whoever helps, and the floor is called
-     * the floor the asker set, never "what you get".
+     * the floor the raiser set, never "what you get".
      */
-    asker: {
+    raiser: {
       intro: "You raised a hand:",
       bare: "You raised a hand.",
       wordsLabel: "In your own words — nobody checked them",
@@ -242,11 +242,11 @@ const RU: Words = {
       return `Уже ${n} ${form === "one" ? "рука" : form === "few" ? "руки" : "рук"}.`;
     },
     someone: "кто-то",
-    asker: "автор",
+    raiser: "автор",
     shaker: "передали дальше",
-    helper: "помогли",
-    askerOwn: "адрес самого автора",
-    askerOwnWhy: "Эта передача назвала адрес самого автора: её доля вернётся автору, или ссылка ушла на ключ автора. Контракт это разрешает.",
+    giver: "помогли",
+    raiserOwn: "адрес самого автора",
+    raiserOwnWhy: "Эта передача назвала адрес самого автора: её доля вернётся автору, или ссылка ушла на ключ автора. Контракт это разрешает.",
     dropped: "не вошёл в этот путь",
   },
   marks: {
@@ -327,7 +327,7 @@ const RU: Words = {
     hiddenToken: (name: string) => `Скрытый символ ${name}`,
     mixedScript: "В одном слове буквы разных алфавитов",
     compat: "Цифры или символы в необычном начертании",
-    asker: {
+    raiser: {
       intro: "Ты поднял руку:",
       bare: "Ты поднял руку.",
       wordsLabel: "Твоими словами — их никто не проверял",

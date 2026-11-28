@@ -198,7 +198,7 @@ describe("defaults", () => {
     const page = read("docs/defaults.md");
     for (const file of ["apps/web/src/config/base-sepolia.json", "apps/web/src/config/config.example.json"]) {
       const { minClaimBps, expiryDays, payoutGasK } = JSON.parse(read(file)).defaults;
-      expect(page, file).toContain(`| \`minClaimBps\` | ${minClaimBps} | the helper keeps at least ${minClaimBps / 100}% `);
+      expect(page, file).toContain(`| \`minClaimBps\` | ${minClaimBps} | the giver keeps at least ${minClaimBps / 100}% `);
       expect(page, file).toContain(`| \`expiryDays\` | ${expiryDays} | the Hand is open for ${expiryDays} days`);
       expect(page, file).toContain(`| \`payoutGasK\` | ${payoutGasK} | each payout may use ${payoutGasK} thousand gas`);
     }
@@ -282,6 +282,6 @@ describe("how it works", () => {
     expect(page).toContain(`passes left: ${shakesLeft(handOf(own), [shake(10_000, 9_000), shake(9_000, 8_500)])} more`);
     expect(page).toContain("| the first to pass it on | 10% | 4 |");
     expect(page).toContain("| the second | 5% | 2 |");
-    expect(page).toContain("| the helper | 85% | 34 |");
+    expect(page).toContain("| the giver | 85% | 34 |");
   });
 });

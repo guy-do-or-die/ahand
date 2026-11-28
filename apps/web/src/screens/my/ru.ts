@@ -113,7 +113,7 @@ const ru: Record<keyof typeof en, string> = {
   "my.answer.quoted": "«{words}»",
   "my.answer.noWords": "Слов они не добавили.",
   "my.answer.shaker": "Передали дальше",
-  "my.answer.helper": "Помогли",
+  "my.answer.giver": "Помогли",
   "my.answer.thank": "Поблагодарить",
   "my.answer.gets.all": "Помощник получит все {amount}.",
   "my.answer.gets.split": "Помощнику {helper}, передавшим {passed}.",

@@ -164,7 +164,7 @@ test("opened from disk it draws, moves, survives a reload and reads the chain, a
   await expect(page.getByTestId("without-us-serve")).toHaveCount(0);
   await page.reload();
   await expect(page.getByTestId("without-us-as-file")).toBeVisible();
-  // The lens by its own switch (the helper for it starts from a page with an address).
+  // The lens by its own switch (the giver for it starts from a page with an address).
   await page.getByTestId("shell-lens").click();
   await expect(page.locator("html")).toHaveAttribute("data-lens", "on");
   await expect(page.getByTestId("without-us-serve")).toContainText("python3 -m http.server 8080 --bind 127.0.0.1");

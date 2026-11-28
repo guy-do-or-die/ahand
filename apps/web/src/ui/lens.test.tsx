@@ -12,7 +12,7 @@ import { renderToStaticMarkup } from "react-dom/server";
  * is known, no Core field names, no block numbers, no short addresses, no disclosures. With it
  * on, the same page shows where its evidence is: figures and marks that open, each shut until it
  * is pressed, one at a time (ui/open-one.ts). What a person needs to act safely
- * stays in both: the whole address money lands at, the asker's-words warning, an error's
+ * stays in both: the whole address money lands at, the raiser's-words warning, an error's
  * sentence, the cost of a send and a payout that waits. The browser half is
  * tests/e2e/smoke/lens.spec.ts.
  */
@@ -139,16 +139,16 @@ describe("the Hand card", () => {
     expect(calm).toContain("$40");
     expect(calm).toContain("open until 20 Dec");
     // The message says the amount and whose it will be; what passing on means is the screen's to
-    // say, and "Someone raised a hand" already names the asker, so neither row is drawn.
+    // say, and "Someone raised a hand" already names the raiser, so neither row is drawn.
     expect(calm).toContain("If you help and they thank you");
     expect(calm).not.toContain("If you pass it on");
     expect(calm).not.toContain("Asked by");
     expect(calm).toContain("If nobody is thanked by");
-    // The asker's words stand under the line that says who asks, with no bubble around them; the
+    // The raiser's words stand under the line that says who asks, with no bubble around them; the
     // line that nobody checked them is for the lens, and for words that give a reason for care (below).
     expect(calm).not.toContain("In the asker's words — not checked");
-    expect(draw(false, card)).toMatch(/ah-asker__words/);
-    expect(draw(false, card)).not.toMatch(/ah-asker__bubble/);
+    expect(draw(false, card)).toMatch(/ah-raiser__words/);
+    expect(draw(false, card)).not.toMatch(/ah-raiser__bubble/);
     // No bar under the reward: nothing on a Hand progresses.
     expect(draw(false, card)).not.toContain('role="meter"');
     for (const evidence of ["hands(12)", "block", "On chain", "Network time", shortAddress(fx.ASKER), "claimBps"]) expect(calm).not.toContain(evidence);
@@ -182,7 +182,7 @@ describe("the Hand card", () => {
       expect(lensed).toContain(words);
     }
     expect(drawn).toContain("ah-hand--spine");
-    // Added: the asker's address, the figures as buttons, the network's time.
+    // Added: the raiser's address, the figures as buttons, the network's time.
     expect(lensed).toContain(shortAddress(fx.ASKER));
     expect(drawn.match(/class="ah-figure[^"]*" aria-expanded="false"/g)?.length).toBe(2);
     expect(lensed).toContain("Network time: block 1 234");
@@ -193,8 +193,8 @@ describe("the Hand card", () => {
     expect(drawn).not.toContain("ah-evidence");
   });
 
-  test("the asker's own card leaves out its 'Asked from your address' row in the calm view", () => {
-    const own = text(draw(false, <HandCard state="thanked" description={{ status: "none" }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} closedAt={fx.THANKED_AT} viewer="asker" raiser={fx.ASKER} handId={12n} timeZone="UTC" />));
+  test("the raiser's own card leaves out its 'Asked from your address' row in the calm view", () => {
+    const own = text(draw(false, <HandCard state="thanked" description={{ status: "none" }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} closedAt={fx.THANKED_AT} viewer="raiser" raiser={fx.ASKER} handId={12n} timeZone="UTC" />));
     expect(own).not.toContain("Asked from your address");
     expect(own).not.toContain("someone");
     expect(own).not.toContain("closedAt");

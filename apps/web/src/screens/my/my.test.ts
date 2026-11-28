@@ -28,7 +28,7 @@ const CORE = "0x0f0555972388151D2C187f636A0855b6eE9B9685" as Address;
 const SITE = "http://127.0.0.1:18351";
 const OPTIONS = { canonicalCore: CORE };
 const DOMAIN = domainOf(31337, CORE);
-// anvil's public test account 1 (local chains only): the asker in the stand's fixtures.
+// anvil's public test account 1 (local chains only): the raiser in the stand's fixtures.
 const RAISER = privateKeyToAccount("0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d");
 const BOOK = "0x6669787475726573" as Hex;
 
@@ -84,19 +84,19 @@ describe("my: who would get what, by Core's arithmetic", () => {
   const A = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC" as Address;
   const HELPER = "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65" as Address;
 
-  test("each Shake gets its margin rounded down; the helper gets the rest, rounding included", () => {
+  test("each Shake gets its margin rounded down; the giver gets the rest, rounding included", () => {
     // reward 25.000001: 10% of it is 2.5000001 → 2_500_000 units (rounded down)
     const rows = predictSplit(25_000_001n, [shake(10_000, 9_000, A), shake(9_000, 9_000)], { payee: HELPER, claimBps: 9_000 });
     expect(rows).toEqual([
       { role: "shaker", position: 0, payee: A, amount: 2_500_000n, bps: 1_000 },
       { role: "shaker", position: 1, amount: 0n, bps: 0 },
-      { role: "helper", payee: HELPER, amount: 22_500_001n, bps: 9_000 },
+      { role: "giver", payee: HELPER, amount: 22_500_001n, bps: 9_000 },
     ]);
     expect(rows.reduce((sum, row) => sum + row.amount, 0n)).toBe(25_000_001n);
   });
 
-  test("with no Shakes the helper gets the whole reward; with no reward, nothing", () => {
-    expect(predictSplit(40n, [], { payee: HELPER, claimBps: 10_000 })).toEqual([{ role: "helper", payee: HELPER, amount: 40n, bps: 10_000 }]);
+  test("with no Shakes the giver gets the whole reward; with no reward, nothing", () => {
+    expect(predictSplit(40n, [], { payee: HELPER, claimBps: 10_000 })).toEqual([{ role: "giver", payee: HELPER, amount: 40n, bps: 10_000 }]);
     expect(predictSplit(0n, [shake(10_000, 8_000, A)], { payee: HELPER, claimBps: 8_000 }).map((row) => row.amount)).toEqual([0n, 0n]);
   });
 });

@@ -1578,7 +1578,7 @@ span.ah-exact[title^="0x"] {
   background-clip: padding-box;
 }
 
-/* The line over the asker's words, with the card's hand standing in it */
+/* The line over the raiser's words, with the card's hand standing in it */
 .ah-hand__lead {
   display: flex;
   align-items: center;
@@ -1593,8 +1593,8 @@ span.ah-exact[title^="0x"] {
   color: var(--ink-quiet);
 }
 
-/* The asker's words are a quotation: the opening mark hangs in the margin, so the lines of
-   the words keep one straight edge. The marks are the card's, not the asker's. */
+/* The raiser's words are a quotation: the opening mark hangs in the margin, so the lines of
+   the words keep one straight edge. The marks are the card's, not the raiser's. */
 .ah-hand__title--quote {
   margin-top: 10px;
   padding-left: 0.52em;
@@ -1690,21 +1690,21 @@ span.ah-exact[title^="0x"] {
   }
 }
 
-/* ── The asker's words: labelled, isolated, clamped ──
-   The words are the asker's and Core does not check them. They stand as a quotation; a quiet
+/* ── The raiser's words: labelled, isolated, clamped ──
+   The words are the raiser's and Core does not check them. They stand as a quotation; a quiet
    line under them says nobody checked them, in a person's voice and in no shape of the three
    marks, where the card draws it (under the lens, or when the words give a reason for care). */
-.ah-asker {
+.ah-raiser {
   min-width: 0;
 }
-.ah-asker__label {
+.ah-raiser__label {
   margin: 8px 0 0;
   font-size: var(--fs-body-xs);
   font-weight: var(--fw-medium);
   line-height: 1.4;
   color: var(--ink-quiet);
 }
-.ah-asker__text {
+.ah-raiser__text {
   unicode-bidi: isolate;
 }
 /* About three lines of title and eight of details, until "Read all". */
@@ -1721,7 +1721,7 @@ span.ah-exact[title^="0x"] {
   -webkit-line-clamp: 8;
   line-clamp: 8;
 }
-.ah-asker__more {
+.ah-raiser__more {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -1765,7 +1765,7 @@ span.ah-exact[title^="0x"] {
   text-underline-offset: 0.18em;
 }
 /* What the card found in the words, said beside them. Dashed: "check this", not an error. */
-.ah-asker__flag {
+.ah-raiser__flag {
   margin: 0;
   overflow-wrap: break-word;
   border: var(--bw-emph) dashed var(--ink-a30);

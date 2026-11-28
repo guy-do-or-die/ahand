@@ -15,8 +15,8 @@ import { OnExplorer } from "../../shell/OnExplorer";
 
 /**
  * After the end, still open: "Time's up. Anyone can send the reward back to the
- * asker now." Core's `refund` passes from the second the Hand ends, for any caller, and always
- * pays the asker. Any account can press it (with nobody in, the button itself opens the way in
+ * raiser now." Core's `refund` passes from the second the Hand ends, for any caller, and always
+ * pays the raiser. Any account can press it (with nobody in, the button itself opens the way in
  * and sends nothing); the call is tried against the network
  * first, so a refusal arrives as its sentence and nothing is sent. Whether the Hand is past its
  * end is the network's clock (the caller decides from `stateAt(useNow())`), never this device's.

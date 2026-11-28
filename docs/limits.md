@@ -6,15 +6,15 @@ Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and 
 
 ### 1. Thanking is voluntary
 
-Only the raiser can call `thank`. An asker can get help and let the Hand run out, and from the expiry on anyone can `refund` the whole reward to the raiser. Nothing in Core makes anyone pay.
+Only the raiser can call `thank`. An raiser can get help and let the Hand run out, and from the expiry on anyone can `refund` the whole reward to the raiser. Nothing in Core makes anyone pay.
 
-### 2. Whoever passes it on relies on the asker and the helper
+### 2. Whoever passes it on relies on the raiser and the giver
 
-A Give is signed by the last key of a route and by the giver. Anyone who held an earlier key, the asker included (the asker holds the root key), can sign a shorter route that leaves later people out, and the giver can accept it. Core only makes this visible: the thanked route is in the `Shaken` and `Given` events.
+A Give is signed by the last key of a route and by the giver. Anyone who held an earlier key, the raiser included (the raiser holds the root key), can sign a shorter route that leaves later people out, and the giver can accept it. Core only makes this visible: the thanked route is in the `Shaken` and `Given` events.
 
 ### 3. A second address is invisible
 
-`thank` refuses a Give whose signer is the raiser's own address (`GiverIsRaiser`). It compares addresses and nothing more: an asker who answers from a second address looks like any other helper.
+`thank` refuses a Give whose signer is the raiser's own address (`GiverIsRaiser`). It compares addresses and nothing more: an raiser who answers from a second address looks like any other giver.
 
 ### 4. A very long route can't be thanked
 
@@ -23,7 +23,7 @@ Core bounds neither the length of a route nor the gas a payee spends. One transa
 - by size, a route of more than 369 Shakes can never be thanked.
 - by gas, with a token that runs the payee's code on every payment, each paid Shake may burn the Hand's whole payout gas. At 200 thousand gas per payout that is at most 66 paid Shakes, at this site's default of 250 thousand at most 55.
 
-Only that branch is stuck: anyone holding the link can pad a branch with empty Shakes, and a helper reached by a shorter branch can still be thanked. The SDK counts this before a thank is sent (`worstThankGas`, `LONGEST_ROUTE` and `shakesLeft` in `packages/sdk/src/gas.ts`, from figures Core's own test measures).
+Only that branch is stuck: anyone holding the link can pad a branch with empty Shakes, and a giver reached by a shorter branch can still be thanked. The SDK counts this before a thank is sent (`worstThankGas`, `LONGEST_ROUTE` and `shakesLeft` in `packages/sdk/src/gas.ts`, from figures Core's own test measures).
 
 ### 5. Tokens that change balances by themselves don't fit
 
@@ -39,7 +39,7 @@ Shakes and Gives have no deadline of their own and cannot be revoked. They count
 
 ### 8. At most 180 days at a time
 
-`raise` and `extend` reach at most `MAX_EXPIRY_PERIOD`, 180 days, ahead. If the asker misses an extension, the reward goes back and every route collected so far is dead: a closed Hand can't be thanked.
+`raise` and `extend` reach at most `MAX_EXPIRY_PERIOD`, 180 days, ahead. If the raiser misses an extension, the reward goes back and every route collected so far is dead: a closed Hand can't be thanked.
 
 ### 9. Lose the root key and only the way back remains
 
@@ -61,7 +61,7 @@ No professional audit of Core has been done.
 
 ### 13. A token can stop moving
 
-If a token stops moving or changes its rules after a reward is locked, everything Core holds in it is stuck: rewards, waiting money and the way back to the asker. Nobody can rescue it.
+If a token stops moving or changes its rules after a reward is locked, everything Core holds in it is stuck: rewards, waiting money and the way back to the raiser. Nobody can rescue it.
 
 ### 14. USDC has an issuer
 
@@ -75,7 +75,7 @@ A server never receives what follows `#` in an address, but the code this site s
 
 ### 16. Another site can ask for the same keys confirmation
 
-An asker's link keys and inbox key come from one signature of a fixed message (`keysTypedData` in `packages/sdk/src/keys.ts`). The message names the chain, Core and the asker's address, not the site. A site that gets the same confirmation can rebuild that asker's links and read the answers sent to them. It can never take a reward: only the asker's account thanks or gets it back.
+An raiser's link keys and inbox key come from one signature of a fixed message (`keysTypedData` in `packages/sdk/src/keys.ts`). The message names the chain, Core and the raiser's address, not the site. A site that gets the same confirmation can rebuild that raiser's links and read the answers sent to them. It can never take a reward: only the raiser's account thanks or gets it back.
 
 ### 17. A login account depends on Privy
 

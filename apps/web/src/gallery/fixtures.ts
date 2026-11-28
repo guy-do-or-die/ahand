@@ -32,7 +32,7 @@ export const BLOCK = { number: 1234n, timestamp: utc(2026, 11, 20, 14, 2) };
 export const dollars = (amount: number) => BigInt(Math.round(amount * 100)) * 10n ** BigInt(DECIMALS - 2);
 
 /**
- * The Hand's own words are the asker's, so the sample has them in each language. The title is a
+ * The Hand's own words are the raiser's, so the sample has them in each language. The title is a
  * question, as the raise screen's own placeholder is: that is what people type.
  */
 export const HAND_WORDS: Record<Lang, { title: string; content: string }> = {
@@ -52,10 +52,10 @@ export const HAND_NOUN: Record<Lang, string> = {
   ru: "Квартира в Ереване на июнь.",
 };
 
-export const SHORT_ROUTE: RailHand[] = [{ role: "asker", address: ASKER }, { role: "shaker", address: HOLDER_A }, { role: "shaker" }];
+export const SHORT_ROUTE: RailHand[] = [{ role: "raiser", address: ASKER }, { role: "shaker", address: HOLDER_A }, { role: "shaker" }];
 
 export const LONG_ROUTE: RailHand[] = [
-  { role: "asker", address: ASKER },
+  { role: "raiser", address: ASKER },
   ...Array.from({ length: 9 }, (_, index): RailHand => (index % 3 === 1 ? { role: "shaker" } : { role: "shaker", address: index % 2 ? HOLDER_A : HOLDER_B })),
 ];
 
@@ -103,8 +103,8 @@ export function sampleLink(length: number): Uint8Array {
 export const addressOf = (length: number) => `${config.site}/#${toDigits(sampleLink(length))}`;
 
 /**
- * Words an asker could write to mislead (the early review's hostile fixtures, hostile.ts). The
- * card shows them as written, labelled as the asker's, with what it found said beside them.
+ * Words an raiser could write to mislead (the early review's hostile fixtures, hostile.ts). The
+ * card shows them as written, labelled as the raiser's, with what it found said beside them.
  */
 export const HOSTILE_WORDS = {
   /** Copies the app's own marks and promises $5,000 on a Hand that holds $1. */

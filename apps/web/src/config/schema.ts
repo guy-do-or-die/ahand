@@ -94,7 +94,7 @@ export interface PriceSnapshot {
 }
 
 export interface Defaults {
-  /** The least the helper gets, in basis points. */
+  /** The least the giver gets, in basis points. */
   minClaimBps: number;
   /** Gas each payout may use, in thousands. */
   payoutGasK: number;

@@ -39,16 +39,16 @@ test("a Hand opens calm: plain words and the actions, none of the chain's machin
   await expect(page.locator("html")).not.toHaveAttribute("data-lens", "on");
   await expect(page.getByTestId("hand-shake")).toBeVisible();
   await expect(page.getByTestId("hand-give")).toBeVisible();
-  // Safety stays: the test-money ribbon. The asker's words are the first beat of the route's spine,
+  // Safety stays: the test-money ribbon. The raiser's words are the first beat of the route's spine,
   // under the line that says someone asked; the line that nobody checked them is drawn for words
   // that give a reason for care, and under the lens.
   await expect(page.getByTestId("shell-ribbon")).toBeVisible();
-  await expect(page.locator(".ah-spine .ah-asker__words")).toBeVisible();
-  await expect(page.locator(".ah-asker__bubble")).toHaveCount(0);
+  await expect(page.locator(".ah-spine .ah-raiser__words")).toBeVisible();
+  await expect(page.locator(".ah-raiser__bubble")).toHaveCount(0);
   await expect(page.getByTestId("kit-hand-words-label")).toHaveCount(0);
   const text = await mainText(page);
   expect(text).toContain("$50");
-  // "Someone raised a hand" names the asker; no separate row repeats it without the lens.
+  // "Someone raised a hand" names the raiser; no separate row repeats it without the lens.
   expect(text).toContain("Someone raised a hand");
   expect(text).not.toContain("Asked by");
   for (const evidence of EVIDENCE) expect(text).not.toMatch(evidence);

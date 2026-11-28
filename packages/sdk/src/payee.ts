@@ -5,7 +5,7 @@ import type { Address } from "viem";
  *
  * - `zero`: the zero address; Core refuses it (`ZeroPayee`), and money sent there is gone.
  * - `core`: Core's own address; money paid to it is locked in Core for good.
- * - `raiser`: the person who asked; allowed by Core, but paying the asker back is rarely meant.
+ * - `raiser`: the person who asked; allowed by Core, but paying the raiser back is rarely meant.
  * - `token`: the token's own contract; allowed by Core, but most tokens keep what is sent to them.
  *
  * `zero` and `core` are refusals; `raiser` and `token` are flags the screen shows and lets through.
@@ -42,7 +42,7 @@ export interface RaiserShake {
 
 /**
  * The Shakes whose payee or next key is the raiser's address. Core takes both;
- * a share paid back to the asker, or a link handed to the asker's own address, is rarely what the
+ * a share paid back to the raiser, or a link handed to the raiser's own address, is rarely what the
  * shakers meant, so the screen shows each one. A payee counts only where the Shake kept a share.
  */
 export function raiserShakes(raiser: Address, signedShakes: readonly { shake: { nextKey: Address; payee: Address; claimBps: number; nextClaimBps: number } }[]): RaiserShake[] {

@@ -10,7 +10,7 @@
  * giver signature was altered. Every amount the screen shows after a thank is compared with what
  * the chain says: token balances before and after, Core's `pending`, `hands` and `thanks`, code;
  * what the thanks cost is compared with the transaction's own receipt and with the ETH that left
- * the asker's account.
+ * the raiser's account.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { formatEther, getAddress, isAddressEqual, zeroHash, type Address, type Hex } from "viem";
@@ -216,7 +216,7 @@ test("the give fixture: Core's check, the predicted table, the thanks, and a rec
   expect(closed.closedAt).toBeGreaterThan(0);
   expect((await thanks(chain, stand.core, handId)).giveHash).not.toBe(zeroHash);
 
-  // What it cost: one transaction, its line equal to its receipt, and the fee equal to the ETH that left the asker.
+  // What it cost: one transaction, its line equal to its receipt, and the fee equal to the ETH that left the raiser.
   const cost = await spent(page);
   expect(cost.count).toBe(1);
   expect(cost.rows).toHaveLength(1);
@@ -249,7 +249,7 @@ test("the same answer opened again after the thanks: the receipt and what it cos
   expect(cost.rows[0]!.text).toMatch(new RegExp(`block ${grouped(cost.rows[0]!.block)} · \\d+ \\w+ \\d\\d:\\d\\d`));
 });
 
-test("the undeployed account: the set-up band, two steps, then code, a thanked hand and the helper's money", async ({ page }) => {
+test("the undeployed account: the set-up band, two steps, then code, a thanked hand and the giver's money", async ({ page }) => {
   const { undeployed } = run.fixtures;
   const handId = BigInt(undeployed.handId);
   expect(await code(chain, undeployed.account)).toBe("0x");
@@ -265,15 +265,15 @@ test("the undeployed account: the set-up band, two steps, then code, a thanked h
 
   await thankAndWait(page);
   const rows = await payouts(page);
-  const helper = rows.find((row) => isAddressEqual(row.payee, undeployed.account));
-  expect(helper).toBeDefined();
+  const giver = rows.find((row) => isAddressEqual(row.payee, undeployed.account));
+  expect(giver).toBeDefined();
   expect(await code(chain, undeployed.account)).not.toBe("0x");
   const closed = await hands(chain, stand.core, handId);
   expect(closed.closedAt).toBeGreaterThan(0);
   expect((await thanks(chain, stand.core, handId)).giveHash).not.toBe(zeroHash);
-  expect((await balanceOf(chain, usd, undeployed.account)) - before).toBe(helper!.amount);
+  expect((await balanceOf(chain, usd, undeployed.account)) - before).toBe(giver!.amount);
 
-  // What it cost: both steps, each line equal to its own receipt, together the ETH that left the asker.
+  // What it cost: both steps, each line equal to its own receipt, together the ETH that left the raiser.
   const cost = await spent(page);
   expect(cost.count).toBe(2);
   expect(cost.rows).toHaveLength(2);

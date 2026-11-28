@@ -25,7 +25,7 @@ import { decodeEventLog, getAddress, isAddressEqual, zeroAddress, type Address, 
 export interface Payout {
   /** "passed": a shaker's Shake; "helped": the Give's payee. */
   kind: "passed" | "helped";
-  /** The Shake's position on the route; absent for the helper. */
+  /** The Shake's position on the route; absent for the giver. */
   position?: number;
   /** Where it lands. A Shake that keeps nothing names the zero address. */
   payee: Address;
@@ -56,7 +56,7 @@ export function predictPayouts(reward: bigint, signedShakes: readonly SignedShak
   return rows;
 }
 
-/** A payee the screen must speak about: refused (Core's own address) or flagged (the asker, the token). */
+/** A payee the screen must speak about: refused (Core's own address) or flagged (the raiser, the token). */
 export interface PayeeFinding {
   row: number;
   payee: Address;

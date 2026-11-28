@@ -21,7 +21,7 @@ import { Line, Section } from "./parts";
 
 /**
  * One message that reached this Hand's inbox. An answer only after Core's
- * `checkGive` said yes: then the helper's words (labelled as theirs), the route as people, who
+ * `checkGive` said yes: then the giver's words (labelled as theirs), the route as people, who
  * would get what, "Thank", and a reply box. Anything Core or the link refused is listed with
  * its plain reason.
  */
@@ -86,7 +86,7 @@ export function AnswerCard(props: {
   const { opened } = judged;
   const give = opened.signedGive!.give;
   const rows = predictSplit(reward, opened.signedShakes, give);
-  const hands: RailHand[] = railHandsOf(opened, { helper: "signer" });
+  const hands: RailHand[] = railHandsOf(opened, { giver: "signer" });
   const helps = rows[rows.length - 1]!.amount;
   const passed = reward - helps;
   const sum = (amount: bigint) => money(amount, decimals, lang);
@@ -97,7 +97,7 @@ export function AnswerCard(props: {
 
   return (
     <article className="ah-card flex flex-col gap-4 p-4 md:p-5" data-testid={TID.my.answer} data-value={judged.giveHash}>
-      {/* The answer is the conversation's first message: the helper's words, then the thread. */}
+      {/* The answer is the conversation's first message: the giver's words, then the thread. */}
       {read.record.words || read.record.sealed ? null : <Line dim>{t("my.answer.noWords")}</Line>}
       <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} />
 
@@ -107,7 +107,7 @@ export function AnswerCard(props: {
             {t("my.answer.thank")}
           </SwipeButton>
           {/* Who gets what, in one quiet sentence under the action: the whole split stands on /thank, where the button leads. */}
-          <Line dim>{reward === 0n ? t("my.answer.gets.none") : passed === 0n ? t("my.answer.gets.all", { amount: sum(helps) }) : t("my.answer.gets.split", { helper: sum(helps), passed: sum(passed) })}</Line>
+          <Line dim>{reward === 0n ? t("my.answer.gets.none") : passed === 0n ? t("my.answer.gets.all", { amount: sum(helps) }) : t("my.answer.gets.split", { giver: sum(helps), passed: sum(passed) })}</Line>
           {judged.needsSetup ? <Line dim>{t("my.answer.setup")}</Line> : null}
         </div>
       ) : (
@@ -122,7 +122,7 @@ export function AnswerCard(props: {
             {rows.map((row, index) => (
               <div key={index} className="flex items-baseline justify-between gap-3 py-1">
                 <dt className="ah-meta min-w-0">
-                  {row.role === "helper" ? t("my.answer.helper") : t("my.answer.shaker")}
+                  {row.role === "giver" ? t("my.answer.giver") : t("my.answer.shaker")}
                   {row.payee ? <Addr address={row.payee} className="ml-2" /> : null}
                 </dt>
                 <dd className="ah-meta ah-meta--exact m-0 shrink-0">
@@ -144,9 +144,9 @@ export function AnswerCard(props: {
 }
 
 /**
- * The conversation under an answer (ui/Chat.tsx): the helper's words as its first message, the
- * helper's notes as the device keeps them (give/heard.ts), and the raiser's own replies from the
- * outbox. Its order and marks are give/conversation.ts's, the same as on the helper's side. All of
+ * The conversation under an answer (ui/Chat.tsx): the giver's words as its first message, the
+ * giver's notes as the device keeps them (give/heard.ts), and the raiser's own replies from the
+ * outbox. Its order and marks are give/conversation.ts's, the same as on the giver's side. All of
  * it is read from the device, where it is sealed for the account that raised the Hand
  * (store/db.ts): with that account in and its keys confirmed it is shown; without, the device
  * holds ciphertext and the page says only how many messages it keeps. The raiser writes from the
@@ -216,8 +216,8 @@ function Thread({
           {t("my.reply.locked", { n: locked })}
         </p>
       ) : null}
-      {ready && lines.length > 0 ? <Chat lines={lines} label={t("my.reply.thread")} their={t("my.reply.them")} peer="helper" testId={TID.my.thread} /> : null}
-      {/* A reply is the asker's own words. Enter sends it. */}
+      {ready && lines.length > 0 ? <Chat lines={lines} label={t("my.reply.thread")} their={t("my.reply.them")} peer="giver" testId={TID.my.thread} /> : null}
+      {/* A reply is the raiser's own words. Enter sends it. */}
       {secret && peer ? <ChatBox value={text} onChange={setText} onSend={send} label={t("my.reply.label")} maxLength={2000} inputTestId={TID.my.replyInput} sendTestId={TID.my.replySend} /> : null}
       {/* A reply's mark says where it has got to. Only one that was tried and is still not delivered
           is said in words, with the way to try now; how many relays took the last one is the lens's. */}

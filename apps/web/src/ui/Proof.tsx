@@ -19,7 +19,7 @@ export interface ProofProps {
  * what the lens adds, never another version of what the calm view says.
  *
  * Only proof goes behind it. What a person needs to act safely (a warning, an error, the
- * test-network ribbon, a fee they pay, a refusal and its reason, that the asker's words are
+ * test-network ribbon, a fee they pay, a refusal and its reason, that the raiser's words are
  * not checked) never does: those stay in plain words whatever the lens says.
  */
 export function Proof({ children, calm }: ProofProps) {

@@ -812,7 +812,7 @@ async function thankChecks(record: HandRecord, hand: Hand, thanked: HandLog): Pr
     checks.push({ id: "giver", messageId: "proof.giver.key", inputs: {}, expected: text(give.signer), actual: notCheckable, verdict: "not-checkable", source: "computed here" });
   }
 
-  // 9. The helper's amount: the reward minus the margins.
+  // 9. The giver's amount: the reward minus the margins.
   checks.push({
     id: "giver-amount",
     messageId: "proof.giverAmount",

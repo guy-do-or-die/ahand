@@ -90,7 +90,7 @@ function card(s: Scenario): string {
       return `<li>${esc(caption)}${checks.length ? `<ul>${checks.map((c) => `<li class="check">${esc(c)}</li>`).join("")}</ul>` : ""}</li>`;
     })
     .join("");
-  const end = s.checks.map((c) => ("state" in c ? `Hand "${c.hand}" is ${c.state}` : "received" in c ? `${name(s.personas, c.received)} received ${c.amount}` : `the asker of "${c.askerWhole}" has the whole reward back`));
+  const end = s.checks.map((c) => ("state" in c ? `Hand "${c.hand}" is ${c.state}` : "received" in c ? `${name(s.personas, c.received)} received ${c.amount}` : `the raiser of "${c.raiserWhole}" has the whole reward back`));
   return `<article id="${s.id}">
   <h2>${esc(title)}</h2><p class="id">${s.id} · ${s.covers.map(esc).join(", ")}</p>
   <p>${esc(story)}</p><p>${people}</p>

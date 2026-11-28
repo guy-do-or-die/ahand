@@ -16,7 +16,7 @@ const NEAREST = 40;
  * Those who passed a hand on, as one row of the receiver's screen (the Hand card drawn as the
  * route's spine: who asked, who passed it on, you). Folded, the row is one line whatever their
  * number: Core accepts a route of hundreds of Shakes, and a count with what they kept together
- * says what a person needs before acting. So the reward at the asker, less this, is the amount at
+ * says what a person needs before acting. So the reward at the raiser, less this, is the amount at
  * the viewer's place.
  *
  * Opened, the line goes on down the spine as one small row for each Shake, in the route's order:
@@ -25,7 +25,7 @@ const NEAREST = 40;
  * a claim about who held the link. A very long route lists the Shakes nearest to the viewer and
  * counts the earlier ones.
  *
- * A pass that named the asker's own address is said without opening anything (the SDK's
+ * A pass that named the raiser's own address is said without opening anything (the SDK's
  * `raiserShakes`).
  *
  * The lens adds the address a Shake named beside its "someone" (a link to the chain's explorer),
@@ -55,7 +55,7 @@ export function SpineShakers({
   const lens = useLens();
   const [open, setOpen] = useState(false);
   const id = useId();
-  const flagged = hands.some((hand) => hand.flag === "asker");
+  const flagged = hands.some((hand) => hand.flag === "raiser");
   const from = Math.max(0, hands.length - NEAREST);
   return (
     <li className="ah-spine__row" data-role="shakers">
@@ -78,10 +78,10 @@ export function SpineShakers({
           </p>
         ) : null}
         {flagged ? (
-          <p className="ah-spine__quiet" data-role="shaker" data-flag="asker">
+          <p className="ah-spine__quiet" data-role="shaker" data-flag="raiser">
             {words.spine.flagged}{" "}
             <span className="ah-rail__flag" data-testid={TID.kit.railFlag}>
-              {words.rail.askerOwn}
+              {words.rail.raiserOwn}
             </span>
           </p>
         ) : null}

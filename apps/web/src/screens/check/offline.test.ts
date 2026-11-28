@@ -35,20 +35,20 @@ describe("check offline: what a link's bytes say with no network", () => {
     expect(reading.give).toBeUndefined();
   });
 
-  test("an answer: the helper, where the money lands, and whose kind of confirmation it carries", async () => {
+  test("an answer: the giver, where the money lands, and whose kind of confirmation it carries", async () => {
     const { opened } = await liveLink(hand, 2);
-    const helper = privateKeyToAccount(giverKey).address;
+    const giver = privateKeyToAccount(giverKey).address;
     const own = await encodeGive({ domain: ownDomain, hand, signedShakes: opened.signedShakes, signedGive: await giveAt(opened) }, ownOptions);
-    expect(read(own).give).toEqual({ signer: helper, payee: helper, byKey: true, confirmationBytes: 64, ownWords: false });
+    expect(read(own).give).toEqual({ signer: giver, payee: giver, byKey: true, confirmationBytes: 64, ownWords: false });
 
     const elsewhere = await giveAt(opened, payeeAt(9), keccak256(stringToBytes("their words")));
     const other = await encodeGive({ domain: ownDomain, hand, signedShakes: opened.signedShakes, signedGive: elsewhere }, ownOptions);
-    expect(read(other).give).toEqual({ signer: helper, payee: payeeAt(9), byKey: true, confirmationBytes: 64, ownWords: true });
+    expect(read(other).give).toEqual({ signer: giver, payee: payeeAt(9), byKey: true, confirmationBytes: 64, ownWords: true });
 
     // An account's confirmation travels at its own length: 97 bytes here.
     const account = { ...(await giveAt(opened)), giverSig: `0x${"5a".repeat(97)}` as const };
     const wrapped = await encodeGive({ domain: ownDomain, hand, signedShakes: opened.signedShakes, signedGive: account }, ownOptions);
-    expect(read(wrapped).give).toMatchObject({ signer: helper, byKey: false, confirmationBytes: 97 });
+    expect(read(wrapped).give).toMatchObject({ signer: giver, byKey: false, confirmationBytes: 97 });
     expect(read(wrapped).leftBps).toBe(opened.end.claimBps);
   });
 

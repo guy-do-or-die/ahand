@@ -10,7 +10,7 @@ export interface AddressInputProps {
   label: string;
   /** What stands around the field already asks the question: the label is kept for a screen reader only. */
   labelHidden?: boolean;
-  /** This Hand's Core, asker and token: what the SDK's `payeeProblem` judges the address against. */
+  /** This Hand's Core, raiser and token: what the SDK's `payeeProblem` judges the address against. */
   ctx: PayeeContext;
   /** What the field starts with (an account's address filled in by the screen). */
   initial?: string;
@@ -35,7 +35,7 @@ const LINE = 43;
  * `AddressReading`, so the field and its callers stay as they are.
  *
  * The field judges the address at once with the SDK's
- * `payeeProblem`: the zero address and the contract's own address are refused; the asker's
+ * `payeeProblem`: the zero address and the contract's own address are refused; the raiser's
  * and the token's are let through with a question. For any other address it says the one
  * honest thing: nobody can check whose it is.
  */

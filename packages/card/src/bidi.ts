@@ -1,5 +1,5 @@
 /**
- * The asker's words next to the card's own, so that no character in them can turn ours around.
+ * The raiser's words next to the card's own, so that no character in them can turn ours around.
  *
  * In text a reader's program lays out (the page's <title>, the tags a messenger reads), the words
  * go inside a first-strong isolate: U+2068 FSI before, U+2069 PDI after. PDI closes every

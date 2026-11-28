@@ -114,7 +114,7 @@ describe("the words", () => {
     expect(Object.keys(WORDS.ru).sort()).toEqual(Object.keys(WORDS.en).sort());
   });
 
-  it("put the chain's terms before the asker's words in a messenger's description, each isolated", () => {
+  it("put the chain's terms before the raiser's words in a messenger's description, each isolated", () => {
     const meta = metaOf(hand({ title: "Title ‮", details: "Details" }), "en");
     expect(meta.title).toBe(`${FSI}Title ‮${PDI}`);
     expect(meta.description).toBe(`Reward $40 · open until 20${NB}Dec. The asker wrote: “${FSI}Details${PDI}”`);

@@ -165,7 +165,7 @@ function Sheets({ ready }: { ready: Extract<Prepared, { status: "ready" }> }) {
         <Sheet format="tag" testId={TID.print.tag} version={code.version!}>
           <div className="ah-print-tag">
             <Framed code={code} format="tag" />
-            {/* A reason to scan: what is asked, in the asker's own words, and the reward. Then what
+            {/* A reason to scan: what is asked, in the raiser's own words, and the reward. Then what
                 scanning does, and whose paper this is. */}
             <div className="ah-print-tag__words">
               <div className="ah-print-tag__ask">
@@ -342,7 +342,7 @@ function ReceiptPrint({ chainId, handId }: { chainId: number; handId: bigint }) 
                     {t(`print.closed.${closing.how}`, { date: paperDate(closedAt, (at) => day(at, lang)), block: closing.block.toString() })}
                   </p>
                 ) : null}
-                <p className="ah-print-receipt__asker">{t("print.asker", { who: view.raiser })}</p>
+                <p className="ah-print-receipt__asker">{t("print.raiser", { who: view.raiser })}</p>
                 <p className="ah-print-receipt__head">
                   {t("print.receipt.mark", { chain: chainId })} · CORE <span className="normal-case">{CORE}</span>
                 </p>

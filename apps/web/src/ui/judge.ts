@@ -63,7 +63,7 @@ export type AddressReading =
   | { status: "typo" }
   /** The zero address or Core's own: never a payee. */
   | { status: "refused"; problem: "zero" | "core"; address: Address }
-  /** The asker's or the token's own address: allowed, shown with a question. */
+  /** The raiser's or the token's own address: allowed, shown with a question. */
   | { status: "flagged"; problem: "raiser" | "token"; address: Address }
   | { status: "ok"; address: Address };
 
@@ -87,9 +87,9 @@ export function payeeOf(reading: AddressReading): Address | undefined {
   return reading.status === "ok" || reading.status === "flagged" ? reading.address : undefined;
 }
 
-// ── The asker's words ────────────────────────────────────────────────────
+// ── The raiser's words ────────────────────────────────────────────────────
 //
-// The title and details of a Hand are the asker's own words: Core keeps only their hash. They
+// The title and details of a Hand are the raiser's own words: Core keeps only their hash. They
 // are shown, never altered: everything below is for display, and the stored or hashed text is
 // never touched. Characters that change how text is drawn without being seen (direction
 // controls, zero-width characters, line and paragraph separators) are shown as small visible
@@ -201,11 +201,11 @@ function markWords(text: string, out: WordsPiece[], found: Set<WordsReading["fou
 }
 
 /**
- * The asker's words as pieces to draw: plain text, tokens for characters that are not seen,
+ * The raiser's words as pieces to draw: plain text, tokens for characters that are not seen,
  * and marked runs that imitate other letters or digits. Joining the pieces' characters gives
  * back the text exactly, so nothing is dropped or altered: only drawn differently.
  */
-export function readAskerWords(text: string): WordsReading {
+export function readRaiserWords(text: string): WordsReading {
   const pieces: WordsPiece[] = [];
   const found = new Set<WordsReading["found"][number]>();
   let chunk = "";

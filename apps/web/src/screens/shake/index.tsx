@@ -21,10 +21,10 @@ import { handKey, put, type Mode } from "../../store/db";
 /**
  * Pass it on. The link this tab holds is opened again and passed on in this page:
  * the link key signs the next step, so no account is asked for. The screen stands in the
- * sections frame (ui/Sectioned.tsx): the share, a slider from 0% (chosen) to what the asker's
- * minimum for the helper leaves; and "Who gets the thanks?" (the kit's PayeePicker): who this Shake
+ * sections frame (ui/Sectioned.tsx): the share, a slider from 0% (chosen) to what the raiser's
+ * minimum for the giver leaves; and "Who gets the thanks?" (the kit's PayeePicker): who this Shake
  * names on the route, which is where a share kept lands. A pass that keeps nothing may name
- * nobody, and that is how it starts; a share needs someone. Who can see the words is the asker's
+ * nobody, and that is how it starts; a share needs someone. Who can see the words is the raiser's
  * choice, not a shaker's: the new address keeps the shape it came in. The Hand and the one
  * action stand beside the sections. What the screen then says about the new link is read back
  * from the written link itself.

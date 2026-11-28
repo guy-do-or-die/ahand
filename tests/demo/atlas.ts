@@ -2,7 +2,7 @@
  * The atlas: every screen of the app in every state the stand can be put in, to click through
  * without doing anything on a chain. A fresh stand on a free slot (about 3 s), every seed fixture
  * of infra/stand/seed.ts (about 2 s: open, public, dark, a lost-and-found tag, a route with two
- * passes, an answer, a re-signed route, a helper not set up yet, no reward, thanked, time's up,
+ * passes, an answer, a re-signed route, a giver not set up yet, no reward, thanked, time's up,
  * sent back, a blocked payee's share waiting), then a picture of each screen in each state, in
  * English and Russian, light and dark, the lens off and on, and one page that shows them with the
  * switches and a link that opens the same screen live on the stand.
@@ -114,7 +114,7 @@ function cards(s: Seeded): Card[] {
     plain("thank", "/thank", "empty", "пусто"),
     thank("give", "giveAddress", "an answer to thank", "ответ, за который благодарят"),
     thank("resigned", "secondGiveAddress", "a re-signed route: a shaker left out", "переподписанный путь: держателя пропустили"),
-    thank("undeployed", "giveAddress", "a helper's account not set up yet", "аккаунт помощника не развёрнут"),
+    thank("undeployed", "giveAddress", "a giver's account not set up yet", "аккаунт помощника не развёрнут"),
     thank("noReward", "giveAddress", "no reward", "без награды"),
     thank("thanked", "giveAddress", "already thanked", "уже поблагодарили"),
     proof("thanked", "thanked", "поблагодарили"),

@@ -5,7 +5,7 @@ import type { Ruler } from "./ruler";
 
 /**
  * What a link's bytes say by themselves, with no network (also with the RPC
- * off): each Shake's share and payee, the answer's helper and payee, and the words that travel
+ * off): each Shake's share and payee, the answer's giver and payee, and the words that travel
  * with the link. Nothing here is proof. A Shake's confirmation is made over the Hand's terms
  * (EIP-712: `shakeHash(hand, shake)`), and the link does not carry the terms: they are read from
  * Core. So without the network no confirmation can be checked, and the keys cannot be shown to
@@ -42,13 +42,13 @@ export interface OfflineShake {
 }
 
 export interface OfflineGive {
-  /** The helper the answer names. */
+  /** The giver the answer names. */
   signer: Address;
-  /** Where the helper's money would land: the helper's own address unless another is written. */
+  /** Where the giver's money would land: the giver's own address unless another is written. */
   payee: Address;
-  /** Whether the helper's confirmation is a key's (64 bytes on the wire) or an account's own bytes. */
+  /** Whether the giver's confirmation is a key's (64 bytes on the wire) or an account's own bytes. */
   byKey: boolean;
-  /** The length of the helper's confirmation as it travels. */
+  /** The length of the giver's confirmation as it travels. */
   confirmationBytes: number;
   ownWords: boolean;
 }

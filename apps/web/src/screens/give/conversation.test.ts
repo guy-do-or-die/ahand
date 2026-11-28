@@ -93,7 +93,7 @@ describe("a conversation read later from what a relay kept", () => {
   });
 
   test("nothing stands before the conversation's first message", () => {
-    // The helper's give went out at T; the asker's clock is ten minutes behind, and its reply was read from a relay later.
+    // The giver's give went out at T; the raiser's clock is ten minutes behind, and its reply was read from a relay later.
     const lines = conversation([own("give", 0)], [heard("reply", 5_000, -600, { live: false, readAfterMs: 60_000 })], T);
     expect(order(lines)).toEqual(["give", "reply"]);
     expect(marks(lines)).toEqual({ give: "seen" });

@@ -34,7 +34,7 @@ describe("clock: no device time where the chain's time belongs", () => {
     for (const good of ["new Date(block.timestamp * 1000)", "new Date(ms)", "format(Date.UTC(2026, 0, 1))"]) expect(DEVICE_CLOCK.test(good)).toBe(false);
   });
 
-  test("the store's one device-clock read is the labelled helper", () => {
+  test("the store's one device-clock read is the labelled giver", () => {
     const store = filesUnder("store", /\.(ts|tsx)$/);
     const reads = store.flatMap((file) => hits(file, code(file), DEVICE_CLOCK));
     expect(reads).toHaveLength(1);

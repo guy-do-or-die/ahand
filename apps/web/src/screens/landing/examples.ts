@@ -6,11 +6,11 @@
  * shares, a dozen and more).
  *
  * An example is here only if it really travels from person to person and paying on thanks suits
- * it: the answer is with someone the asker cannot find alone, a friend of a friend can point at
- * it, and the asker can tell whether it helped. Things a search or a marketplace does better, and
+ * it: the answer is with someone the raiser cannot find alone, a friend of a friend can point at
+ * it, and the raiser can tell whether it helped. Things a search or a marketplace does better, and
  * things it is unlawful or unsafe to reward, are left out (docs/app.md, "The landing's examples").
  *
- * This module holds what has no language: the amounts and the route. The asker's words are in the
+ * This module holds what has no language: the amounts and the route. The raiser's words are in the
  * catalogues, `landing.example.<id>.title` and `landing.example.<id>.details` in en.ts and ru.ts,
  * so they are typed for parity, read by the words guards, and only the reader's language is
  * fetched. None names a brand or a real person.
@@ -49,7 +49,7 @@ export interface Example {
    * an example shows only amounts a real Hand could show.
    */
   route: readonly bigint[];
-  /** Whether the asker added a line of details under the title. */
+  /** Whether the raiser added a line of details under the title. */
   details: boolean;
 }
 

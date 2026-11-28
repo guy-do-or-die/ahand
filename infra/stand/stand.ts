@@ -192,7 +192,7 @@ export function configOf(deployment: DeploymentIn, ports: SlotPorts, site: strin
     relays: [relayUrl(ports)],
     site,
     prices,
-    // the helper gets at least 70%, room for each payout 250 thousand gas, 30 days.
+    // the giver gets at least 70%, room for each payout 250 thousand gas, 30 days.
     defaults: { minClaimBps: 7000, payoutGasK: 250, expiryDays: 30 },
     ...(options.keep ? { keep: true } : {}),
   };

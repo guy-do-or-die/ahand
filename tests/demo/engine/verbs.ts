@@ -37,11 +37,11 @@ export interface Notes {
   rail: string[];
   raiseAt?: { timestamp: number; nonce: number; days: number; hand: string };
   predicted: { kind: string; payee: string; amount: string }[];
-  /** The answer card open on /my, by the asker's key. */
+  /** The answer card open on /my, by the raiser's key. */
   answer?: Locator;
   /** A Hand's end before Care moved it. */
   expiryBefore?: { hand: string; expiry: number };
-  /** The words each helper gave, by persona key (for the thread's own side). */
+  /** The words each giver gave, by persona key (for the thread's own side). */
   gave: Record<string, string>;
 }
 
@@ -290,7 +290,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await press(ctx, page.getByTestId(TID.give.swipe));
       await walletOf(actor.persona.wallet).approve?.(page, actor.persona.wallet as never);
       // Delivered: under the lens the count in words, in the calm view (DEMO_LENS=off) "Sent to the
-      // asker"; both carry the count of relays that took it (data-value "1/1").
+      // raiser"; both carry the count of relays that took it (data-value "1/1").
       if ((action.delivery ?? "relay") === "relay") {
         if (LENS === "on") await expect(page.getByTestId(TID.give.delivered)).toContainText(phrase("give.delivered.one"), { timeout: 30_000 });
         else await expect(page.getByTestId(TID.give.delivered)).toHaveAttribute("data-value", /^[1-9]\d*\//, { timeout: 30_000 });
@@ -633,7 +633,7 @@ export function captionOf(action: Action, name: string | undefined): string {
     case "shake-sdk":
       return action.until === "full" ? "The link is passed on until the route is full" : `The link is passed on ${action.times ?? 1} more time(s)`;
     case "give-sdk":
-      return "A helper whose smart account is not set up yet answers";
+      return "A giver whose smart account is not set up yet answers";
     case "seed":
       return "The stand prepares a Hand answered twice: once by a route, once by a shorter route re-signed to leave a shaker out";
     case "fund":

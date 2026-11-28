@@ -10,7 +10,7 @@ import type { ScreenProps } from "../../routes";
 import { handKey } from "../../store/db";
 import { useMyHand } from "../my/hooks";
 import { TID } from "../../testids";
-import { AskerText, Carried, CopyRow, CostLine, StepList, TermPick, HandCard, handDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, TxRail, day, money, type HandDescription, type MoneyReading, type TxReached } from "../../ui";
+import { RaiserText, Carried, CopyRow, CostLine, StepList, TermPick, HandCard, handDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, TxRail, day, money, type HandDescription, type MoneyReading, type TxReached } from "../../ui";
 import { approvalProbe, LogInButton, extendedProbe, fundedProbe, pressedNow, useKeptSend, useWallet, type KeptSend, type SendResult } from "../../wallet";
 import { exactMoney } from "../raise/exact";
 import { UnlockBar } from "../my/parts";
@@ -20,7 +20,7 @@ import { daysBetween, fieldDate } from "../raise/link";
 import { useCareWords, type CareWords } from "./words";
 
 /**
- * /care/<chain>/<hand>: what the asker needs after the raise. Add to the reward,
+ * /care/<chain>/<hand>: what the raiser needs after the raise. Add to the reward,
  * keep it open longer, and a reminder file. Every "now" is the network's (useNow); every
  * send is tried first by useSend, so Core's refusals arrive as sentences before anything is sent.
  * Only the account that raised the Hand is offered a send; anyone else reads NotRaiser.
@@ -151,7 +151,7 @@ export default function CareScreen({ params }: ScreenProps) {
           expiry={view.expiry}
           closedAt={view.closedAt}
           claimBps={view.minClaimBps}
-          {...(mine ? { viewer: "asker" as const } : {})}
+          {...(mine ? { viewer: "raiser" as const } : {})}
           raiser={view.raiser}
           handId={handId}
           {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
@@ -199,13 +199,13 @@ function Kept({ words, connected }: { words: Extract<CareWords, { from: "device"
   const canUnlock = words.check === "unknown" && (!connected || isAddressEqual(connected, words.raiser));
   return (
     <div className="flex flex-col gap-2" data-testid={TID.care.words} data-value={words.check}>
-      {/* Not yet (or not) Core's words: drawn as the Hand card draws an asker's, isolated and with hidden characters as tokens. */}
+      {/* Not yet (or not) Core's words: drawn as the Hand card draws an raiser's, isolated and with hidden characters as tokens. */}
       <p className="m-0 text-[length:var(--fs-title-m-sm)] font-extrabold leading-[1.06] tracking-[-0.03em]">
-        <AskerText text={words.title} />
+        <RaiserText text={words.title} />
       </p>
       {words.content ? (
         <p className="m-0 text-[length:var(--fs-body-lg)]">
-          <AskerText text={words.content} />
+          <RaiserText text={words.content} />
         </p>
       ) : null}
       <p className="ah-label ah-label--dim m-0">{t(words.check === "mismatch" ? "care.words.deviceMismatch" : "care.words.deviceUnchecked")}</p>

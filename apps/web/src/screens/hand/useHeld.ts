@@ -150,7 +150,7 @@ export function useDecimals(token: Address | undefined, chainId: number = config
 }
 
 /**
- * The Hand card's description of an opened link: the asker's own words once they matched the
+ * The Hand card's description of an opened link: the raiser's own words once they matched the
  * dataHash Core keeps (`readDescription`, which reads `ofHand` only), "none" for a Hand that
  * states nothing, and "lost" for one whose words did not all arrive.
  */
@@ -169,9 +169,9 @@ export type GiveCheck = { status: "none" | "checking" | "ok" | "unknown" } | { s
 
 /**
  * Core's own `checkGive` on a give link this tab holds, asked again on every block, as the
- * helper's flip asks it (ui/GiveBack). "refused" carries Core's name; a network failure is
+ * giver's flip asks it (ui/GiveBack). "refused" carries Core's name; a network failure is
  * "unknown" and changes nothing on the front (the offline line says it). The front
- * must not tell shakers to pass back, or the asker to open, an answer Core refuses.
+ * must not tell shakers to pass back, or the raiser to open, an answer Core refuses.
  */
 export function useGiveCheck(core: Address, opened: OpenedAddress | undefined): GiveCheck {
   const signed = opened?.signedGive;

@@ -20,7 +20,7 @@ import { hear, useHeard, useHeardReady } from "./heard";
  * words were hashed under (kept, never sent: only the giver can prove the words), the status and
  * the per-Give chat key (a chat key only: it can sign no Shake and no Give).
  *
- * The asker's replies to an answer go through the same outbox (my/inbox.ts `reply`), written down
+ * The raiser's replies to an answer go through the same outbox (my/inbox.ts `reply`), written down
  * with their wrap and without a key: the Hand's inbox key is not the device's to store.
  *
  * Every tab of the site on this device has its own outbox over the one store. A tab tells the
@@ -169,7 +169,7 @@ export function useOutboxListed(): boolean {
   return listed;
 }
 
-/** Whether the asker's replies this device keeps for a give have been read into this tab (heard.ts). */
+/** Whether the raiser's replies this device keeps for a give have been read into this tab (heard.ts). */
 export function useRepliesReady(chatKey: Hex | undefined): boolean {
   return useHeardReady(chatKey ? threadOf(chatKey) : undefined);
 }
@@ -184,8 +184,8 @@ export function useThreadSent(chatKey: Hex | undefined): OutboxEntry[] {
 }
 
 /**
- * Every note this device wrote to `to` about this Hand: the asker's own side of the conversation
- * under one answer (`to` is that helper's chat key), in the order it was written. Opens the
+ * Every note this device wrote to `to` about this Hand: the raiser's own side of the conversation
+ * under one answer (`to` is that giver's chat key), in the order it was written. Opens the
  * outbox, which also retries what is undelivered while the page is open.
  */
 export function useNotesTo(to: Hex | undefined, hand: HandRef): OutboxEntry[] {
@@ -201,7 +201,7 @@ export function useNotesTo(to: Hex | undefined, hand: HandRef): OutboxEntry[] {
 /**
  * Sends one envelope through the outbox; resolves after its first try. The entry is on screen as
  * soon as it is written down, before that try. With `keepKey: false` the key signs the wrap and
- * is not stored (the asker's replies, signed by the Hand's inbox key).
+ * is not stored (the raiser's replies, signed by the Hand's inbox key).
  */
 export async function sendToInbox(inbox: Hex, envelope: Omit<Envelope, "replyTo">, chatKey?: Hex, options: { keepKey?: boolean; answerSalt?: Hex } = {}): Promise<OutboxEntry> {
   const box = await giverOutbox();
@@ -217,7 +217,7 @@ export async function retryNow(): Promise<void> {
 }
 
 const pubs = new Map<string, string>();
-/** The conversation's id on the helper's device: the chat key's public half (store/db.ts `HeardRecord.thread`). */
+/** The conversation's id on the giver's device: the chat key's public half (store/db.ts `HeardRecord.thread`). */
 function threadOf(chatKey: Hex): string {
   let pub = pubs.get(chatKey);
   if (!pub) {
@@ -234,13 +234,13 @@ const hearing = new Map<string, { readers: number; stop: () => void }>();
  * Listens on a Give's chat key while anything on screen reads its conversation: one subscription
  * per conversation, however many places show it. No `since`: the key was made for this Give, so
  * nothing older can be addressed to it, and a floor on the sender's time would drop the replies of
- * an asker whose clock runs behind.
+ * an raiser whose clock runs behind.
  */
 function listenFor(thread: string, chatKey: Hex, inbox: Hex, hand: HandRef): () => void {
   let entry = hearing.get(thread);
   if (!entry) {
     const stop = transportOf().listen(chatKey, (envelope, from, meta) => {
-      // Only the Hand's own inbox key is the asker; anything else addressed to the key is a stranger's.
+      // Only the Hand's own inbox key is the raiser; anything else addressed to the key is a stranger's.
       if (!fromInbox(from, inbox) || envelope.kind !== "note" || !envelope.text || !sameHand(envelope.hand, hand)) return;
       void hear(thread, { id: meta.id, text: envelope.text, at: meta.at, live: meta.live }, true);
     });
@@ -257,7 +257,7 @@ function listenFor(thread: string, chatKey: Hex, inbox: Hex, hand: HandRef): () 
 }
 
 /**
- * The asker's replies to this give: gift wraps to the giver's chat key whose sender is the Hand's
+ * The raiser's replies to this give: gift wraps to the giver's chat key whose sender is the Hand's
  * own inbox key and whose envelope names this Hand. Each is kept on the device when it first
  * arrives (heard.ts), so the conversation is there after a reload whether or not a relay still
  * has it; while this is on screen the relays are listened to for more.

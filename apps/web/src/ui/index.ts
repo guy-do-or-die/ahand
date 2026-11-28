@@ -16,7 +16,7 @@ export { ChipRow, type ChipOption, type ChipRowProps } from "./ChipRow";
 export { useSideSwipe } from "./sideSwipe";
 export { CopyRow, type CopyRowProps } from "./CopyRow";
 export { CostLine, type CostLineProps } from "./CostLine";
-export { AskerText, HandCard, HandPicture, handDescriptionOf, type HandCardProps, type HandDescription } from "./HandCard";
+export { RaiserText, HandCard, HandPicture, handDescriptionOf, type HandCardProps, type HandDescription } from "./HandCard";
 export { Disclose, type DiscloseProps } from "./Disclose";
 export { Figure, Source, type SourceProps } from "./Source";
 export { Addr, addrsIn } from "./Addr";
@@ -40,7 +40,7 @@ export { SwipeButton, type Gesture, type SwipeButtonProps } from "./SwipeButton"
 export { ThemeToggle } from "./ThemeToggle";
 export { TxRail, type TxRailProps, type TxReached } from "./TxRail";
 
-export { amountsIn, payeeOf, readAddress, readAskerWords, readMoney, type AddressReading, type MentionedAmount, type MoneyReading, type PayeeContext, type WordsPiece, type WordsReading } from "./judge";
+export { amountsIn, payeeOf, readAddress, readRaiserWords, readMoney, type AddressReading, type MentionedAmount, type MoneyReading, type PayeeContext, type WordsPiece, type WordsReading } from "./judge";
 export type { GiveSigning, PayeeChoice, Picked } from "./payee";
 export { QR_MAX_VERSION, QR_MIN_PIXELS_PER_MODULE, QR_QUIET_MODULES, qrOf, qrSegments, type QrCode } from "./qr-code";
 export { lineLanded, receiptAmounts, receiptLines, type ReceiptAmounts, type ReceiptLine, type ReceiptLines } from "./receipt";

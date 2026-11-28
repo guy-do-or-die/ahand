@@ -9,7 +9,7 @@ import { t } from "../../i18n";
 import { TID } from "../../testids";
 import { ccipReadIsHere } from "../../chain/ccip";
 import { addressOf, openedLink } from "../../store/memory";
-import { addrsIn, ProofPage, AskerText, ErrorBand, Mark, QuietButton, count, day, minute, percent, shortAddress, useLang, type Lang } from "../../ui";
+import { addrsIn, ProofPage, RaiserText, ErrorBand, Mark, QuietButton, count, day, minute, percent, shortAddress, useLang, type Lang } from "../../ui";
 import { agree, answerName, canStillThank, coreSentences, handNow, hereAnswer, standingOf, stepKey, type CoreAnswer, type HandNow, type HereAnswer, type Standing } from "./model";
 import { readOffline, type OfflineReading, type OfflineWords } from "./offline";
 import { outsideLength, rulerOf, splitPasted, type Ruler } from "./ruler";
@@ -183,14 +183,14 @@ function StepsView({ here, shown }: { here: Extract<Here, { state: "done" }>; sh
 
 /* ───────────────────────────────────────────────── with no network ── */
 
-/** The asker's words read from a pasted link: isolated, with hidden and direction characters drawn as tokens, as the Hand card draws them. */
+/** The raiser's words read from a pasted link: isolated, with hidden and direction characters drawn as tokens, as the Hand card draws them. */
 function WordsView({ label, words }: { label: string; words: OfflineWords }) {
   return (
     <div className="flex flex-col gap-1">
       <span className="ah-label ah-label--dim">{label}</span>
       {words.texts.map((text, index) => (
         <p key={index} className="check-words m-0">
-          <AskerText text={text} block />
+          <RaiserText text={text} block />
         </p>
       ))}
       {words.names.length > 0 ? <span className="ah-meta ah-meta--exact break-all">{words.names.join(" · ")}</span> : null}
@@ -198,7 +198,7 @@ function WordsView({ label, words }: { label: string; words: OfflineWords }) {
   );
 }
 
-/** What the bytes alone say (offline.ts): shares, payees, the answer's helper, the words. Nothing is called checked. */
+/** What the bytes alone say (offline.ts): shares, payees, the answer's giver, the words. Nothing is called checked. */
 function OfflineView({ reading, lang }: { reading: OfflineReading; lang: Lang }) {
   const { passes, give, inside, outside } = reading;
   return (

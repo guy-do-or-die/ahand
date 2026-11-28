@@ -17,7 +17,7 @@ export { drawable, type CardModel } from "@ahand/card";
  * files read once, satori and resvg.
  *
  * Faces: the app's own, in its order: Schibsted Grotesk for Latin, Onest for Cyrillic, Noto Sans
- * for any other script (`FAMILY`). The receiver's screen sets the asker's words in the reader's
+ * for any other script (`FAMILY`). The receiver's screen sets the raiser's words in the reader's
  * device font; a picture made on a server cannot know the reader's device, so it carries the
  * app's display faces instead. No emoji: aHand draws emoji in the reader's own set and an image
  * cannot, so they are left out of the picture (`drawable`) and kept in the title the messenger

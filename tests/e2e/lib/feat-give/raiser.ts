@@ -1,12 +1,12 @@
 /**
- * The asker's side of a give, for the give smoke (a child process: spec files import no workspace
+ * The raiser's side of a give, for the give smoke (a child process: spec files import no workspace
  * package). It plays the raiser's device with the seed's test book, and reads a give link the way
  * the thank screen and the CLI will.
  *
- *   bun tests/e2e/lib/feat-give/asker.ts give-of <give-address> --slot N
+ *   bun tests/e2e/lib/feat-give/raiser.ts give-of <give-address> --slot N
  *       the Give inside a give link: signer, payee, claim, dataHash, and the giver signature's form
- *   bun tests/e2e/lib/feat-give/asker.ts reply --n N --to KEY --hand <live-address> --text T --slot N
- *       the asker answers the giver from the Hand's own inbox key (the key the giver's thread trusts)
+ *   bun tests/e2e/lib/feat-give/raiser.ts reply --n N --to KEY --hand <live-address> --text T --slot N
+ *       the raiser answers the giver from the Hand's own inbox key (the key the giver's thread trusts)
  *
  * Prints one JSON object on stdout. Time is read from the chain only; nothing here prints a seed.
  */
@@ -64,7 +64,7 @@ const COMMANDS = { "give-of": giveOf, reply } as const;
 async function main(argv: string[]): Promise<number> {
   const name = argv[0] as keyof typeof COMMANDS | undefined;
   if (!name || !(name in COMMANDS)) {
-    console.error(`usage: asker.ts <${Object.keys(COMMANDS).join("|")}> … (--slot N | --stand FILE)`);
+    console.error(`usage: raiser.ts <${Object.keys(COMMANDS).join("|")}> … (--slot N | --stand FILE)`);
     return 2;
   }
   const world = new World(standFrom(argv), flagValue(argv, "--site"));
@@ -77,7 +77,7 @@ if (import.meta.main) {
   main(process.argv.slice(2)).then(
     (code) => process.exit(code),
     (error) => {
-      console.error(`asker: ${error instanceof Error ? error.message : String(error)}`);
+      console.error(`raiser: ${error instanceof Error ? error.message : String(error)}`);
       process.exit(1);
     },
   );

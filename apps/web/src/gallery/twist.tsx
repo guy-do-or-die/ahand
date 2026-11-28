@@ -36,7 +36,7 @@ const SAMPLE_HAND = 4_242_424_242n;
 /** Sample keys from fixed words: a key is `keccak256` of its word, never a secret. */
 const keyOf = (word: string): Hex => keccak256(stringToHex(`aHand gallery sample key: ${word}`));
 
-const KEYS = { root: keyOf("root"), first: keyOf("first shaker"), second: keyOf("second shaker"), giver: keyOf("helper") };
+const KEYS = { root: keyOf("root"), first: keyOf("first shaker"), second: keyOf("second shaker"), giver: keyOf("giver") };
 
 interface Sample {
   route: RailRoute;
@@ -74,10 +74,10 @@ async function sampleRoute(breakAt?: number): Promise<Sample> {
   return {
     route: { chainId, core: CORE, hand, signedShakes, signedGive, reward: dollars(40), decimals: DECIMALS },
     hands: [
-      { role: "asker", address: ASKER },
+      { role: "raiser", address: ASKER },
       { role: "shaker", address: HOLDER_A },
       { role: "shaker" },
-      { role: "helper", address: HELPER },
+      { role: "giver", address: HELPER },
     ],
   };
 }
@@ -195,7 +195,7 @@ export function TwistGallery() {
           {broken ? <RouteProofs hands={broken.hands.slice(0, 3)} route={withoutGive(broken.route)} /> : null}
         </Case>
         <Case id="twist-plain" name="no route given: the rail does not turn">
-          <RouteProofs hands={[{ role: "asker", address: ASKER }, { role: "shaker", address: HOLDER_A }]} />
+          <RouteProofs hands={[{ role: "raiser", address: ASKER }, { role: "shaker", address: HOLDER_A }]} />
         </Case>
       </Section>
 

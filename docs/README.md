@@ -7,8 +7,8 @@ repository: the contracts in `contracts/`, the web client in `apps/web`, the vie
 
 > **The current SDK and link format.** Core was rewritten (`contracts/src/AHandCore.sol` is the
 > only contract), and the SDK with it. Two pages describe them as they are now:
-> [the SDK](sdk.md) and [links](links.md). [Delivery](delivery.md) describes how a helper's answer
-> reaches the asker over Nostr relays (`packages/deliver`, and `infra/relay` for local tests).
+> [the SDK](sdk.md) and [links](links.md). [Delivery](delivery.md) describes how a giver's answer
+> reaches the raiser over Nostr relays (`packages/deliver`, and `infra/relay` for local tests).
 > [The view server](view.md) describes the preview server for messengers' link previews (`apps/view`).
 > [The web app](app.md) describes `apps/web`, the static app on the current Core, and
 > [the public test deployment](public-test-deployment.md) how it is served on Base Sepolia.
