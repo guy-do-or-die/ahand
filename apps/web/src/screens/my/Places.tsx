@@ -16,8 +16,9 @@ const PATH: Record<MyPlace, string> = { raised: "/my/raised", passed: "/my/shake
  * left there is nowhere to go, so the row is not drawn. It is drawn as the quiet row that says
  * what is shown (design/components.css, `.ah-chip--quiet`): the list in view stands on a tone.
  * The row stands where a screen in sections has its strip (design/components.css, `.ah-wordband`):
- * right under the header, on a line of its own, with the gesture's word behind it. With no row
- * that place is kept empty, so every list begins at the same height.
+ * right under the header, on a line of its own. The lists carry no gesture's word: the row
+ * names them in the gestures' own words. With no row that place is kept empty, so every list
+ * begins at the same height.
  */
 export function MyPlaces({ at }: { at: MyPlace }) {
   const raised = useMyHands();

@@ -1,6 +1,5 @@
 import type { ScreenProps } from "../../routes";
 import { clsx } from "../../lib/clsx";
-import { GestureWord, type GestureKind } from "../../ui";
 import { AnswerPage, MyAnswers } from "../give/Mine";
 import { ThanksOnWay } from "./Answer";
 import HandPage from "./HandPage";
@@ -9,7 +8,6 @@ import { MyPlaces, type MyPlace } from "./Places";
 import MyPassed from "./Passed";
 
 /** The gesture each list is of: what was raised, what was passed on, what was given. */
-const GESTURE: Record<MyPlace, GestureKind> = { raised: "raise", passed: "shake", answers: "cheer" };
 
 /**
  * My hands, one list on a screen, by what this device did: `/my/raised`, the Hands raised on it, with
@@ -32,9 +30,8 @@ export default function MyScreen({ params }: ScreenProps) {
         <HandPage chainId={Number(chain)} handId={BigInt(hand)} />
       ) : (
         <div className="flex flex-col gap-8">
-          {/* The row first and the word right after it: the word's rules read which of the two stands before it. */}
+          {/* A list carries no gesture's word: the row of places names it in the gestures' own words. */}
           <MyPlaces at={place} />
-          <GestureWord kind={GESTURE[place]} className="ah-gesture-word--page" />
           {place === "passed" ? (
             <MyPassed />
           ) : place === "answers" ? (

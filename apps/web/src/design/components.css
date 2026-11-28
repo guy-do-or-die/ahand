@@ -205,12 +205,13 @@
     --word-line: calc(1px + var(--strip-h, 60px));
   }
 }
-/* A screen with a gesture's word and no sections (thank, a list of My hands) is headed as a
-   screen in sections is: under the header stands a band as tall as the strip, with the word
-   behind it standing on its lower edge, and the screen's own content begins under it. A list's
-   row of places stands in the band as a strip's items stand in the strip, over a line. With
-   nothing to hold, the band is empty and has no line: the word stands over the title.
-   On a wide screen the word rises through the header instead, so an empty band is not kept there. */
+/* A screen with no sections (thank, a list of My hands) is headed as a screen in sections is:
+   under the header stands a band as tall as the strip, and the screen's own content begins under
+   it. On /thank the gesture's word stands behind the band on its lower edge. A list of My hands
+   carries no word: its row of places stands in the band as a strip's items stand in the strip,
+   over a line, and names the list in the gestures' own words. With nothing to hold, the band is
+   empty and has no line. On a wide screen /thank's word rises through the header instead, so an
+   empty band is not kept there. */
 .ah-worded {
   --band-pad: 24px;
 }
@@ -271,8 +272,7 @@
     transform: translateX(-50%);
     font-size: min(calc(var(--word-band) / (0.735 + var(--word-drop, 0))), calc(var(--word-measure) / var(--word-em)));
   }
-  .ah-sided-page > .ah-gesture-word--page,
-  .ah-wordband--row + .ah-gesture-word--page {
+  .ah-sided-page > .ah-gesture-word--page {
     --word-line: calc(41px + var(--strip-h, 60px));
     --word-room: 52px;
     top: calc(var(--word-line) - 0.755em);
