@@ -23,8 +23,9 @@ import {AHandCore, Give, HAND_TYPEHASH, GIVE_TYPEHASH} from "./AHandCore.sol";
 ///         order Core hashes them.
 ///         Signals has the ERC-1155 interface, so that wallets and explorers can read it. A
 ///         Signal cannot be moved: both transfers and the approval are always refused. A mint
-///         calls no receiver hook, though ERC-1155 requires one for a contract: no account can
-///         refuse a Signal that states a fact about it.
+///         calls no receiver hook, though ERC-1155 requires a mint to another contract to call
+///         that contract's hook and to revert if the contract refuses: no account can refuse a
+///         Signal that states a fact about it.
 contract AHandSignals is IERC1155 {
     /// @notice The id of 🙌: the account signed the Give the raiser thanked.
     uint256 public constant SIGNAL_GIVE = 3;
@@ -69,9 +70,7 @@ contract AHandSignals is IERC1155 {
     ///         Give's hash in `thanks`. Nothing is minted for the Give's payee, and no account is
     ///         called: neither the raiser nor the giver can stop the other's Signal.
     ///         Each Signal is announced as ERC-1155 announces a mint: `TransferSingle` from the
-    ///         zero address to its account, with the caller as the operator. ERC-1155 also
-    ///         requires a mint to another contract to call that contract's receiver hook and
-    ///         to revert if the contract refuses. This mint calls no account.
+    ///         zero address to its account, with the caller as the operator.
     function mintThank(uint256 handId, Give calldata give) external {
         if (thankMinted[handId]) revert AlreadyMinted();
 
@@ -90,8 +89,8 @@ contract AHandSignals is IERC1155 {
         emit TransferSingle(msg.sender, address(0), give.signer, SIGNAL_GIVE, 1);
     }
 
-    /// @notice How many Signals each account holds of the id at the same place in `ids`, in
-    ///         the order asked: many balances in one call, as ERC-1155 reads them.
+    /// @notice How many Signals each of `accounts` holds of the id at the same place in `ids`, in
+    ///         the order asked: many balances in one call, as ERC-1155 names it.
     function balanceOfBatch(
         address[] calldata accounts,
         uint256[] calldata ids
@@ -104,8 +103,7 @@ contract AHandSignals is IERC1155 {
         }
     }
 
-    /// @notice Always refused: nobody can be let to move another's Signals. It stands here so
-    ///         that what ERC-1155 names answers, as the two transfers below do.
+    /// @notice Always refused: nobody can be let to move another's Signals.
     function setApprovalForAll(address, bool) external pure {
         revert Soulbound();
     }
