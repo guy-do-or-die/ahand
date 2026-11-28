@@ -44,6 +44,10 @@ contract AHandSignals {
     ///         was never raised has none.
     error InvalidGive();
 
+    // balanceOfBatch
+    /// @notice The two lists are of different lengths.
+    error LengthMismatch();
+
     constructor(AHandCore core_) {
         core = core_;
     }
@@ -74,6 +78,20 @@ contract AHandSignals {
 
         emit IERC1155.TransferSingle(msg.sender, address(0), raiser, SIGNAL_THANK, 1);
         emit IERC1155.TransferSingle(msg.sender, address(0), give.signer, SIGNAL_GIVE, 1);
+    }
+
+    /// @notice How many Signals each account holds of the id at the same place in `ids`, in
+    ///         the order asked: many balances in one call, as ERC-1155 reads them.
+    function balanceOfBatch(
+        address[] calldata accounts,
+        uint256[] calldata ids
+    ) external view returns (uint256[] memory balances) {
+        if (accounts.length != ids.length) revert LengthMismatch();
+
+        balances = new uint256[](accounts.length);
+        for (uint256 position; position < accounts.length; ++position) {
+            balances[position] = balanceOf[accounts[position]][ids[position]];
+        }
     }
 
     /// @dev What a Give names its Hand by, hashed as Core hashes it, and the Hand's raiser, both

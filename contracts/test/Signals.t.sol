@@ -218,4 +218,40 @@ contract SignalsTest is Test {
         core.refund(id);
         _mintThankReverts(id, give);
     }
+
+    /// Many balances are read in one call: the balance of each account for the id at the same
+    /// place in `ids`, in the order asked. An account may be asked about more than once.
+    function test_balanceOfBatch_answersEachPairInOrder() public {
+        uint256 id = _raise();
+        signals.mintThank(id, _thankAlongTwoShakes(id));
+        uint256 thankId = signals.SIGNAL_THANK();
+        uint256 giveId = signals.SIGNAL_GIVE();
+
+        address[] memory accounts = new address[](5);
+        uint256[] memory ids = new uint256[](5);
+        (accounts[0], ids[0]) = (carol, giveId);
+        (accounts[1], ids[1]) = (alice, giveId);
+        (accounts[2], ids[2]) = (alice, thankId);
+        (accounts[3], ids[3]) = (bob, thankId);
+        (accounts[4], ids[4]) = (alice, thankId);
+
+        uint256[] memory balances = signals.balanceOfBatch(accounts, ids);
+
+        assertEq(balances.length, 5);
+        assertEq(balances[0], 1);
+        assertEq(balances[1], 0);
+        assertEq(balances[2], 1);
+        assertEq(balances[3], 0);
+        assertEq(balances[4], 1);
+        assertEq(signals.balanceOfBatch(new address[](0), new uint256[](0)).length, 0);
+    }
+
+    /// Lists of different lengths are refused, whichever is the longer.
+    function test_balanceOfBatch_refusesListsOfDifferentLengths() public {
+        vm.expectRevert(AHandSignals.LengthMismatch.selector);
+        signals.balanceOfBatch(new address[](2), new uint256[](1));
+
+        vm.expectRevert(AHandSignals.LengthMismatch.selector);
+        signals.balanceOfBatch(new address[](0), new uint256[](1));
+    }
 }
