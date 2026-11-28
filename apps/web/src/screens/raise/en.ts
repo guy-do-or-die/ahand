@@ -76,6 +76,11 @@ const en = {
   "raise.steps.keys": "Making the link",
   "raise.steps.aside": "Setting the {amount} reward aside",
   "raise.steps.up": "Raising the hand",
+  "raise.why.keys": "The “aHand keys” confirmation makes your link and the inbox for answers.",
+  "raise.why.keysAgain": "A second time, to check this device gets the same keys.",
+  "raise.why.aside": "Core will take exactly {amount}, only for this hand.",
+  "raise.why.up": "The hand goes up on {network} with the {amount} reward. Nothing more is taken.",
+  "raise.why.upFree": "The hand goes up on {network}. Nothing is taken.",
   "raise.steps.tried": "Before anything is sent, we check that it will go through.",
 
   // 8. States

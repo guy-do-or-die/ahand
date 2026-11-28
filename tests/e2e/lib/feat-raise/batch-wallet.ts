@@ -29,6 +29,11 @@ export interface BatchWallet {
   batches(): { id: string; hashes: Hex[] }[];
   /** How often each method was asked. */
   asked(method: string): number;
+  /**
+   * Holds the next answer to `method` not yet held until the returned function is called: the
+   * window a person has not answered yet, so the test can read the page while it is open.
+   */
+  hold(method: string): () => void;
 }
 
 interface Answer {
@@ -45,12 +50,15 @@ export async function injectBatchWallet(context: BrowserContext, rpcUrl: string,
   const sent = new Map<string, Hex[]>();
   const asked = new Map<string, number>();
   let reporting: BatchReport = "pending";
+  const held = new Map<string, Promise<void>[]>();
 
   const forward = (method: string, params: unknown[]) =>
     (reader.request as (args: { method: string; params: unknown[] }) => Promise<unknown>)({ method, params });
 
   const answer = async (method: string, params: unknown[]): Promise<unknown> => {
     asked.set(method, (asked.get(method) ?? 0) + 1);
+    const gate = held.get(method)?.shift();
+    if (gate) await gate;
     switch (method) {
       case "eth_requestAccounts":
       case "eth_accounts":
@@ -150,5 +158,10 @@ export async function injectBatchWallet(context: BrowserContext, rpcUrl: string,
     },
     batches: () => [...sent].map(([id, hashes]) => ({ id, hashes })),
     asked: (method) => asked.get(method) ?? 0,
+    hold: (method) => {
+      let release!: () => void;
+      held.set(method, [...(held.get(method) ?? []), new Promise<void>((done) => (release = done))]);
+      return () => release();
+    },
   };
 }

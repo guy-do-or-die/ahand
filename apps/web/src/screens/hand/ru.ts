@@ -47,6 +47,8 @@ const ru: Record<keyof typeof en, string> = {
   "hand.refund.doneNoReward": "Эта рука закрыта.",
   "hand.refund.working": "Возвращаем награду",
   "hand.refund.working.noReward": "Закрываем руку",
+  "hand.refund.why": "Core возвращает тебе награду и закрывает руку.",
+  "hand.refund.why.noReward": "Core закрывает руку. Ничего не берётся.",
 
   "hand.evidence": "Что доказывает эта ссылка",
   "hand.lens.link": "Ссылка · {kind} · {shakes, plural, one {# передача} few {# передачи} many {# передач} other {# передачи}} · форма {shape}",

@@ -10,8 +10,8 @@ import type { ScreenProps } from "../../routes";
 import { handKey } from "../../store/db";
 import { useMyHand } from "../my/hooks";
 import { TID } from "../../testids";
-import { RaiserText, Carried, CopyRow, CostLine, StepList, TermPick, HandCard, handDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, TxRail, day, money, type HandDescription, type MoneyReading, type TxReached } from "../../ui";
-import { approvalProbe, LogInButton, extendedProbe, fundedProbe, pressedNow, useKeptSend, useWallet, type KeptSend, type SendResult } from "../../wallet";
+import { RaiserText, Carried, CopyRow, CostLine, StepList, TermPick, WindowWhy, HandCard, handDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, TxRail, day, money, type HandDescription, type MoneyReading, type TxReached } from "../../ui";
+import { approvalProbe, LogInButton, extendedProbe, fundedProbe, ownWindow, pressedNow, useKeptSend, useWallet, type KeptSend, type SendResult } from "../../wallet";
 import { exactMoney } from "../raise/exact";
 import { UnlockBar } from "../my/parts";
 import { reminderIcs, reminderName, alarmLead } from "./calendar";
@@ -316,7 +316,15 @@ function Fund({ view, decimals, raiser, handId }: { view: CoreHand; decimals: nu
             kept={kept}
             action="fund"
             label={t("care.fund.working")}
-            {...(amount !== undefined ? { steps: [t("care.fund.step.aside", { amount: exactMoney(amount, decimals, lang) }), t("care.fund.step.add")] } : {})}
+            {...(amount !== undefined
+              ? {
+                  steps: [
+                    { label: t("care.fund.step.aside", { amount: exactMoney(amount, decimals, lang) }), why: t("care.why.aside", { amount: exactMoney(amount, decimals, lang) }) },
+                    { label: t("care.fund.step.add"), why: t("care.why.add", { amount: exactMoney(amount, decimals, lang) }) },
+                  ],
+                  why: t("care.why.add", { amount: exactMoney(amount, decimals, lang) }),
+                }
+              : {})}
           />
           {done !== undefined ? (
             <p className="m-0 font-semibold" role="status" data-testid={`${TID.care.txRail}-fund-done`} data-reward={done.toString()}>
@@ -449,7 +457,7 @@ function Extend({ view, now, cap, raiser, handId }: { view: CoreHand; now: Now |
               {usable ? t("care.extend.swipe", { date: day(usable.target, lang) }) : t("care.extend.swipeEmpty")}
             </ActButton>
           ) : null}
-          <Sent kept={kept} action="extend" label={t("care.extend.working")} />
+          <Sent kept={kept} action="extend" label={t("care.extend.working")} why={t("care.why.extend")} />
           {landed !== undefined ? (
             <p className="m-0 font-semibold" role="status" data-testid={`${TID.care.txRail}-extend-done`} data-expiry={landed}>
               {t("care.extend.done", { date: day(landed, lang) })}
@@ -515,9 +523,15 @@ function Priced({ cost }: { cost: CostRead }) {
   return null;
 }
 
-function Sent({ kept, action, label, steps }: { kept: KeptSend; action: "fund" | "extend"; label: string; steps?: readonly string[] }) {
+/**
+ * A send pressed here on its way. `steps`: what each of its two asks does, with why the account's
+ * own window asks for it; `why`: the same for a send that asks once (ui/WindowWhy.tsx).
+ */
+function Sent({ kept, action, label, steps, why }: { kept: KeptSend; action: "fund" | "extend"; label: string; steps?: readonly { label: string; why: string }[]; why?: string }) {
   const { offline, stale } = useChainStatus();
+  const wallet = useWallet();
   const tx = kept.tx.state;
+  const asking = ownWindow(wallet) && tx.phase === "asking";
   if (tx.phase === "idle") return null;
   const reached = (tx.reached ?? "sent") as TxReached;
   // A send that asks twice says both things it does, by name, and which one it is at.
@@ -525,7 +539,11 @@ function Sent({ kept, action, label, steps }: { kept: KeptSend; action: "fund" |
   return (
     // Over the page while a send pressed here is carried out, in the page once it has ended.
     <Carried busy={pressedNow(kept)} label={label} testId={TID.care.busy}>
-      {listed ? <StepList items={listed.map((step, i) => ({ key: String(i), label: step }))} at={tx.phase === "done" ? listed.length : tx.step} /> : null}
+      {listed ? (
+        <StepList items={listed.map((step, i) => ({ key: String(i), label: step.label, why: step.why }))} at={tx.phase === "done" ? listed.length : tx.step} asking={asking} />
+      ) : asking && why ? (
+        <WindowWhy>{why}</WindowWhy>
+      ) : null}
       {tx.phase === "checking" ? null : (
         <div data-testid={TID.care.txRail} data-action={action} data-value={reached} data-phase={tx.phase}>
           <TxRail reached={reached} local={!config.chain.hasL1} offline={(offline || stale) && tx.phase !== "done" && tx.phase !== "failed"} />

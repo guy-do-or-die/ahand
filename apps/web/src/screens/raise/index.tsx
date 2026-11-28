@@ -13,7 +13,7 @@ import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
 import { Busy, ChipRow, CostLine, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
-import { ConnectSheet, connectedWallet, useSend, useTypedSigner, useWallet } from "../../wallet";
+import { ConnectSheet, connectedWallet, ownWindow, useSend, useTypedSigner, useWallet } from "../../wallet";
 import { exactMoney } from "./exact";
 import { dropKeptRaise, keepRaise, takeKeptRaise, type RaiseForm } from "./kept";
 import {
@@ -125,6 +125,9 @@ export default function RaiseScreen() {
   const wallet = useWallet();
   const tx = useSend();
   const signer = useTypedSigner();
+  // How many times this press has asked for the keys confirmation: the second is the check.
+  const keysAsked = useRef(0);
+  const [keysAgain, setKeysAgain] = useState(false);
   const { facts, failed } = useFacts();
   const chain = useChainStatus();
   const unreachable = chain.offline || chain.stale;
@@ -374,11 +377,17 @@ export default function RaiseScreen() {
         return;
       }
       setPhase({ kind: "working", step: "keys", of: 1 });
+      keysAsked.current = 0;
+      setKeysAgain(false);
       const draft: Draft = { title, content, reward, days, mode, minClaimBps, payoutGasK };
       const outcome = await raise(draft, { ...ctx, maxExpiryPeriod: facts.cap }, {
         raiser,
         account: async () => (await connectedWallet())?.account.address,
-        signKeys: (typed) => signer.sign(typed),
+        signKeys: (typed) => {
+          keysAsked.current += 1;
+          setKeysAgain(keysAsked.current > 1);
+          return signer.sign(typed);
+        },
         send: (calls, options) => tx.send(calls, options),
         onStep: (step, of) => setPhase({ kind: "working", step, of }),
         onSent: () => setRaiseSent(true),
@@ -583,7 +592,13 @@ export default function RaiseScreen() {
           nothing under it can be changed, and the steps are where the eye is. */}
       {working ? (
         <Busy label={t("raise.working")} testId={TID.raise.busy}>
-          <Steps phase={phase} needsConnect={wallet.status !== "connected"} amount={reward !== undefined && reward > 0n ? exactMoney(reward, decimals, lang) : undefined} />
+          <Steps
+            phase={phase}
+            needsConnect={wallet.status !== "connected"}
+            amount={reward !== undefined && reward > 0n ? exactMoney(reward, decimals, lang) : undefined}
+            asking={ownWindow(wallet) && (signer.asking || tx.state.phase === "asking")}
+            keysAgain={keysAgain}
+          />
           {raiseSent ? (
             <div data-testid={TID.raise.txRail} data-value={reached} data-offline={unreachable ? "true" : "false"}>
               <TxRail reached={reached} local={!config.chain.hasL1} offline={unreachable} />
@@ -888,17 +903,35 @@ function StepName({ say, call }: { say: string; call: string }) {
   );
 }
 
-function Steps({ phase, needsConnect, amount }: { phase: Extract<Phase, { kind: "working" }>; needsConnect: boolean; amount: string | undefined }) {
-  const items: { key: Step | "connect"; label: ReactNode }[] = [
+/**
+ * The raise's steps. `asking`: the account's own window is open for the step now, and the line
+ * under it says why (ui/WindowWhy.tsx); `keysAgain`: the keys confirmation is asked the second
+ * time, the check that it comes back the same on this device (store/keys.ts).
+ */
+function Steps({
+  phase,
+  needsConnect,
+  amount,
+  asking,
+  keysAgain,
+}: {
+  phase: Extract<Phase, { kind: "working" }>;
+  needsConnect: boolean;
+  amount: string | undefined;
+  asking: boolean;
+  keysAgain: boolean;
+}) {
+  const network = chainName(config.chain);
+  const items: { key: Step | "connect"; label: ReactNode; why?: ReactNode }[] = [
     ...(needsConnect || phase.step === "connect" ? [{ key: "connect" as const, label: t("raise.steps.logIn") }] : []),
-    { key: "keys", label: t("raise.steps.keys") },
+    { key: "keys", label: t("raise.steps.keys"), why: t(keysAgain ? "raise.why.keysAgain" : "raise.why.keys") },
     // With a reward there is a line for putting it aside: its own confirmation where the account
     // asks for one, and done together with the raise where it does not.
-    ...(amount ? [{ key: "allow" as const, label: <StepName say={t("raise.steps.aside", { amount })} call="approve" /> }] : []),
-    { key: "raise", label: <StepName say={t("raise.steps.up")} call="raise" /> },
+    ...(amount ? [{ key: "allow" as const, label: <StepName say={t("raise.steps.aside", { amount })} call="approve" />, why: t("raise.why.aside", { amount }) }] : []),
+    { key: "raise", label: <StepName say={t("raise.steps.up")} call="raise" />, why: amount ? t("raise.why.up", { network, amount }) : t("raise.why.upFree", { network }) },
   ];
   const index = items.findIndex((item) => item.key === phase.step);
-  return <StepList items={items} at={index} label={t("raise.steps.label")} data-testid={TID.raise.steps} data-step={phase.step} />;
+  return <StepList items={items} at={index} asking={asking} label={t("raise.steps.label")} data-testid={TID.raise.steps} data-step={phase.step} />;
 }
 
 function Connect({ ask, onDone }: { ask: { answer: (address: Address | undefined) => void }; onDone: () => void }) {

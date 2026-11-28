@@ -31,6 +31,7 @@ import {
   shortAddress,
   Addr,
   addrsIn,
+  StepList,
   SwipeButton,
   type HandDescription,
   type PayeeChoice,
@@ -40,7 +41,7 @@ import {
 } from "../../ui";
 import { Compose, ComposeText } from "../../ui/Compose";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
-import { ConnectSheet, LinkAgain, switchToAppChain, useTypedSigner, useWallet } from "../../wallet";
+import { ConnectSheet, LinkAgain, ownWindow, switchToAppChain, useTypedSigner, useWallet } from "../../wallet";
 import { answerLink, confirmWithKey, confirmWithWallet, type AnswerOutcome, type AnswerStep, type Confirm } from "./answer";
 import { relayCount, retryNow, sendToInbox, useEntry, useMyAnswers } from "./deliver";
 import { keepGiven, useGiven } from "./given";
@@ -417,7 +418,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
         {/* While the answer is checked and confirmed the page is covered, with the steps in the middle. */}
         {busy ? (
           <Busy label={t("give.working")} testId={TID.give.busy}>
-            <Progress step={phase.step} />
+            <Progress step={phase.step} asking={ownWindow(wallet) && typed.asking} />
           </Busy>
         ) : null}
         {phase.kind === "failed" ? <Failure outcome={phase.outcome} /> : null}
@@ -604,19 +605,17 @@ function AgreeCard({
 const STEPS: AnswerStep[] = ["confirm", "here", "core", "write"];
 const STEP_WORDS: Record<AnswerStep, string> = { confirm: "give.check.confirm", here: "give.check.here", core: "give.check.core", write: "give.check.write" };
 
-function Progress({ step }: { step: AnswerStep }) {
-  const at = STEPS.indexOf(step);
+/** The answer's steps, in the kit's one list; `asking`: the account's own window is open to confirm it. */
+function Progress({ step, asking }: { step: AnswerStep; asking: boolean }) {
   return (
-    <ol className="m-0 flex list-none flex-col gap-2 p-0" data-testid={TID.give.checking} data-value={step} aria-live="polite">
-      {STEPS.map((name, index) => (
-        <li key={name} className={index > at ? "ah-label ah-label--dim" : "ah-label"}>
-          <span aria-hidden="true" className="ah-meta mr-2 inline-block w-4">
-            {index < at ? "✓" : index === at ? "…" : "·"}
-          </span>
-          {t(STEP_WORDS[name])}
-        </li>
-      ))}
-    </ol>
+    <StepList
+      items={STEPS.map((name) => ({ key: name, label: t(STEP_WORDS[name]), ...(name === "confirm" ? { why: t("give.why.confirm") } : {}) }))}
+      at={STEPS.indexOf(step)}
+      asking={asking}
+      label={t("give.working")}
+      data-testid={TID.give.checking}
+      data-value={step}
+    />
   );
 }
 

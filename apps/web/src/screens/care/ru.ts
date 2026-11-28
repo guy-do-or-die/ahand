@@ -27,6 +27,9 @@ const ru: Record<keyof typeof en, string> = {
   "care.fund.working": "Добавляем к награде",
   "care.fund.step.aside": "Откладываем {amount}",
   "care.fund.step.add": "Добавляем к награде",
+  "care.why.aside": "Core возьмёт ровно {amount} и только для этой руки.",
+  "care.why.add": "Добавляет {amount} к награде этой руки. Больше ничего не берётся.",
+  "care.why.extend": "Рука будет открыта дольше. Ничего не берётся.",
 
   "care.extend.title": "Продлить",
   "care.extend.chips": "На сколько продлить",

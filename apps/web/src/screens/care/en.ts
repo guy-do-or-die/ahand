@@ -25,6 +25,9 @@ const en = {
   "care.fund.working": "Adding to the reward",
   "care.fund.step.aside": "Setting {amount} aside",
   "care.fund.step.add": "Adding it to the reward",
+  "care.why.aside": "Core will take exactly {amount}, only for this hand.",
+  "care.why.add": "Adds {amount} to this hand's reward. Nothing more is taken.",
+  "care.why.extend": "Keeps this hand open longer. Nothing is taken.",
 
   "care.extend.title": "Keep it open longer",
   "care.extend.chips": "How much longer",

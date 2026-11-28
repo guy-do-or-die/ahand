@@ -37,6 +37,7 @@ export {
   type WalletOption,
   type WalletState,
 } from "./state";
+export { ownWindow } from "./own-window";
 export type { PasskeyOutcome } from "./passkeys";
 export { useSend, type SendState, type UseSend } from "./useSend";
 export { signTypedWith, type TypedAnswer } from "./typed";

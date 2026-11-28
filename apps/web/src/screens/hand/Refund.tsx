@@ -9,8 +9,8 @@ import { t } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { handKey } from "../../store/db";
 import { TID } from "../../testids";
-import { Carried, CostLine, Disclose, ErrorBand, Mark, Proof, ActButton, TxRail } from "../../ui";
-import { ConnectSheet, pressedNow, refundedProbe, useKeptSend, useWallet, type SendResult } from "../../wallet";
+import { Carried, CostLine, Disclose, ErrorBand, Mark, Proof, ActButton, TxRail, WindowWhy } from "../../ui";
+import { ConnectSheet, ownWindow, pressedNow, refundedProbe, useKeptSend, useWallet, type SendResult } from "../../wallet";
 import { OnExplorer } from "../../shell/OnExplorer";
 
 /**
@@ -86,6 +86,7 @@ export function Refund({ core, handId, funded }: { core: Address; handId: bigint
       {/* Over the page while a send pressed here is carried out, in the page once it has ended. */}
       {tx.state.reached || pressedNow(kept) ? (
         <Carried busy={pressedNow(kept)} label={t(funded ? "hand.refund.working" : "hand.refund.working.noReward")} testId={TID.hand.refundBusy}>
+          {ownWindow(wallet) && tx.state.phase === "asking" ? <WindowWhy>{t(funded ? "hand.refund.why" : "hand.refund.why.noReward")}</WindowWhy> : null}
           {tx.state.reached ? (
             <div data-testid={TID.hand.refundRail} data-value={tx.state.reached} data-phase={tx.state.phase}>
               <div data-testid={TID.kit.txRail} data-value={tx.state.reached}>

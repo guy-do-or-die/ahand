@@ -35,6 +35,7 @@ const en = {
   "waiting.withdraw.only": "Only this address can send its money somewhere else.",
   "waiting.withdrawToPayee": "Deliver",
   "waiting.working": "Sending the money",
+  "waiting.why": "Core sends out the money that waits here. Nothing is taken.",
   "waiting.withdrawToPayee.note": "Whoever presses, it lands only at this address.",
   // Nobody logged in: Deliver is still on the row, and its press opens the way in
   "waiting.withdrawToPayee.visitor": "Anyone can deliver it. You'll be asked to Log in first. Whoever presses, the money lands only at this address.",

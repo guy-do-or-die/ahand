@@ -324,6 +324,44 @@ test("a public hand with its words at the caps: what stands before # stays under
   await context.close();
 });
 
+test("an account with a window of its own: while each window is open, one line under the step says why it asks", async ({ browser }) => {
+  // Account 4 has never let Core spend for it here, so the raise is two calls and goes as a batch.
+  let wallet!: Awaited<ReturnType<typeof injectBatchWallet>>;
+  const { context, page } = await fresh(browser, async (ctx) => {
+    wallet = await injectBatchWallet(ctx, stand.rpc, account(4).privateKey);
+  });
+  const usd = tokenOf(stand, "usd").address;
+  const reset = createWalletClient({ account: privateKeyToAccount(account(4).privateKey), chain: foundry, transport: http(stand.rpc) });
+  await chain.client.waitForTransactionReceipt({ hash: await reset.writeContract({ address: usd, abi: erc20Abi, functionName: "approve", args: [stand.core, 0n] }) });
+
+  await compose(page, { title: `Why the window ${Date.now() % 100000}`, details: "Each window says what it asks for.", reward: "5" });
+  // Every window held open until the test answers it: the two keys confirmations, then the batch.
+  const firstKeys = wallet.hold("eth_signTypedData_v4");
+  const secondKeys = wallet.hold("eth_signTypedData_v4");
+  const batch = wallet.hold("wallet_sendCalls");
+  await swipeWith(page, BATCH_WALLET_NAME);
+
+  const steps = page.getByTestId("raise-steps");
+  const why = steps.getByTestId("kit-window-why");
+  await expect(steps).toHaveAttribute("data-step", "keys");
+  await expect(why).toHaveText("The “aHand keys” confirmation makes your link and the inbox for answers.");
+  await shot(page, "smoke-why-keys");
+  firstKeys();
+  // The first time on this device the confirmation is asked again, and the line says what for.
+  await expect(why).toHaveText("A second time, to check this device gets the same keys.");
+  secondKeys();
+  await expect(steps).toHaveAttribute("data-step", "allow");
+  await expect(why).toHaveText(/^Core will take exactly \S+, only for this hand\.$/);
+  await expect(why).toContainText("5");
+  await shot(page, "smoke-why-allow");
+  batch();
+  // The batch is in the account's hands: no window is open, so no line.
+  await expect.poll(() => wallet.batches().length, { timeout: 20_000 }).toBe(1);
+  await expect(page.getByTestId("kit-window-why")).toHaveCount(0);
+  wallet.report("landed");
+  await context.close();
+});
+
 test("a wallet that takes approve and raise as one batch: a reload before the batch's hash is known keeps the record and the locked seed, and the account that sent it finds the hand", async ({ browser }) => {
   // Account 3 has never let Core spend for it here, so the raise is two calls and goes as a batch.
   let wallet!: Awaited<ReturnType<typeof injectBatchWallet>>;

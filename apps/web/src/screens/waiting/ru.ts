@@ -33,6 +33,7 @@ const ru: Record<keyof typeof en, string> = {
   "waiting.withdraw.only": "Отправить эти деньги в другое место может только сам этот адрес.",
   "waiting.withdrawToPayee": "Доставить",
   "waiting.working": "Отправляем деньги",
+  "waiting.why": "Core отправляет деньги, которые здесь ждут. Ничего не берётся.",
   "waiting.withdrawToPayee.note": "Кто бы ни нажал, деньги придут только на этот адрес.",
   "waiting.withdrawToPayee.visitor": "Доставить может кто угодно. Сначала попросим «Войти». Кто бы ни нажал, деньги придут только на этот адрес.",
   "waiting.cost.checking": "Считаем, сколько это стоит…",

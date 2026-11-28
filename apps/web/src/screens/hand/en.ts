@@ -47,6 +47,8 @@ const en = {
   "hand.refund.doneNoReward": "This hand is closed.",
   "hand.refund.working": "Sending the reward back",
   "hand.refund.working.noReward": "Closing the hand",
+  "hand.refund.why": "Core sends the reward back to you and closes the hand.",
+  "hand.refund.why.noReward": "Core closes the hand. Nothing is taken.",
 
   "hand.evidence": "What this link proves",
   "hand.lens.link": "Link · {kind} · {shakes, plural, one {# pass} other {# passes}} · shape {shape}",

@@ -78,6 +78,8 @@ const en = {
   "thank.step": "Step {step} of {of}",
   "thank.step.setup": "Setting up the helper's account",
   "thank.step.thanks": "Saying thanks",
+  "thank.why.setup": "Creates the helper's account, so the thanks can reach it. Nothing is taken.",
+  "thank.why.thanks": "Core pays out this hand's reward as it was set. Nothing more is taken.",
   "thank.working": "Thanking the helper",
 
   // After

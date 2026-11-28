@@ -70,6 +70,11 @@ const ru: Record<keyof typeof en, string> = {
   "raise.steps.keys": "Делаем ссылку",
   "raise.steps.aside": "Откладываем награду {amount}",
   "raise.steps.up": "Поднимаем руку",
+  "raise.why.keys": "Подтверждение «aHand keys» делает твою ссылку и ящик для ответов.",
+  "raise.why.keysAgain": "Второй раз, чтобы проверить, что на этом устройстве ключи те же.",
+  "raise.why.aside": "Core возьмёт ровно {amount} и только для этой руки.",
+  "raise.why.up": "Рука поднимается в сети {network} с наградой {amount}. Больше ничего не берётся.",
+  "raise.why.upFree": "Рука поднимается в сети {network}. Ничего не берётся.",
   "raise.steps.tried": "Перед отправкой проверим, что всё пройдёт.",
 
   "raise.up": "Рука поднята",

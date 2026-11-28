@@ -499,6 +499,7 @@ export const TID = {
     receiptRow: "kit-receipt-row", // data-index
     txRail: "kit-tx-rail",
     txStep: "kit-tx-step", // data-value: sent | in-block | recorded | final
+    windowWhy: "kit-window-why", // why the account's own window is open, under the step it asks for
     costLine: "kit-cost-line",
     copyRow: "kit-copy-row",
     copyButton: "kit-copy-button",

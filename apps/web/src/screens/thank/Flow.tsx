@@ -7,8 +7,8 @@ import { clientOf, useChainStatus, useCost, useHand, useNow } from "../../chain"
 import { t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
-import { addrsIn, Chat, Carried, CostLine, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, TxRail, minute, percent, shortAddress } from "../../ui";
-import { canBatch, ConnectSheet, connectedWallet, thankedProbe, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
+import { addrsIn, Chat, Carried, CostLine, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, TxRail, WindowWhy, minute, percent, shortAddress } from "../../ui";
+import { canBatch, ConnectSheet, connectedWallet, ownWindow, thankedProbe, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
 import { Predicted } from "./Predicted";
@@ -125,6 +125,8 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   // Duty 11: a payee at the raiser's address is already among `findings`; a link handed to a key at
   // the raiser's address pays nothing by itself, so it is named here once per Shake.
   const keyShakes = useMemo(() => raiserShakes(hand.raiser, signedShakes).filter((shake) => shake.as !== "payee"), [hand.raiser, signedShakes]);
+  // The account's own window is open for the thanks: the line under the steps says why.
+  const windowOpen = ownWindow(wallet) && send.state.phase === "asking";
   const isRaiser = wallet.status === "connected" && wallet.address !== undefined && isAddressEqual(wallet.address, hand.raiser);
   const resigned = checked.verdict === "re-signed";
 
@@ -400,11 +402,14 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
             {send.state.of > 1 && !send.state.atomic ? (
               <StepList
                 items={[
-                  { key: "setup", label: t("thank.step.setup") },
-                  { key: "thanks", label: t("thank.step.thanks") },
+                  { key: "setup", label: t("thank.step.setup"), why: t("thank.why.setup") },
+                  { key: "thanks", label: t("thank.step.thanks"), why: t("thank.why.thanks") },
                 ]}
                 at={send.state.phase === "done" ? 2 : send.state.step}
+                asking={windowOpen}
               />
+            ) : windowOpen ? (
+              <WindowWhy>{t("thank.why.thanks")}</WindowWhy>
             ) : null}
             <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={offline && send.state.phase === "watching"} />
             {unknown ? (

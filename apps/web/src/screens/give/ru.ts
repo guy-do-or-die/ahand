@@ -49,6 +49,7 @@ const ru: Record<keyof typeof en, string> = {
   "give.check.here": "Проверяем здесь, в порядке Core",
   "give.check.core": "Спрашиваем сам контракт",
   "give.check.write": "Записываем твой ответ",
+  "give.why.confirm": "Подтверждает, что ответ твой. Деньги не двигаются.",
 
   "give.setup": "Твой аккаунт в этой сети ещё не настроен. Это не страшно: его настроит спасибо автора.",
   "give.noForwarder":

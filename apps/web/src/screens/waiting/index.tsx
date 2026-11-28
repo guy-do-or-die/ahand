@@ -24,6 +24,7 @@ import { addrsIn,
   QuietButton,
   ActButton,
   TxRail,
+  WindowWhy,
   count,
   money,
   payeeOf,
@@ -33,7 +34,7 @@ import { addrsIn,
   type AddressReading,
   type Lang,
 } from "../../ui";
-import { LogInButton, ConnectSheet, pressedNow, useKeptSend, useWallet, withdrawnProbe, type KeptSend, type SendResult } from "../../wallet";
+import { LogInButton, ConnectSheet, ownWindow, pressedNow, useKeptSend, useWallet, withdrawnProbe, type KeptSend, type SendResult } from "../../wallet";
 import {
   addressFromSearch,
   failureOf,
@@ -387,6 +388,7 @@ function TokenRow({
   });
   const reached = kept.tx.state.reached;
   const { offline, stale } = useChainStatus();
+  const wallet = useWallet();
   const phase = kept.tx.state.phase;
   const inFlight = kept.holding || kept.unknown || phase === "asking" || phase === "watching" || phase === "between" || phase === "checking";
   // Nothing waits and nothing of ours is on its way: no row (the screen says "nothing").
@@ -397,6 +399,7 @@ function TokenRow({
       {/* Over the page while a send pressed here is carried out, in the row once it has ended. */}
       {reached || pressedNow(kept) ? (
         <Carried busy={pressedNow(kept)} label={t("waiting.working")} testId={TID.waiting.busy}>
+          {ownWindow(wallet) && phase === "asking" ? <WindowWhy>{t("waiting.why")}</WindowWhy> : null}
           {reached ? (
             <div data-testid={TID.waiting.txRail} data-value={reached} data-phase={kept.tx.state.phase}>
               <TxRail reached={reached} local={!config.chain.hasL1} offline={(offline || stale) && kept.tx.state.phase === "watching"} />
