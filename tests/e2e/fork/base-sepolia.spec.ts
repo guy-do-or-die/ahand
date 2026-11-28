@@ -197,7 +197,6 @@ test.describe("the life on the fork", () => {
       await expect(page.getByTestId("hand-deal-card")).toContainText(title);
       await expect(page.getByTestId("hand-deal-card")).toHaveAttribute("data-state", "open");
       await page.getByTestId("hand-pass").click();
-      await page.getByTestId("pass-tune").click();
       await expect(page).toHaveURL(/\/pass$/);
       await page.getByTestId("pass-swipe").click();
       await expect(page.getByTestId("pass-read-back")).toHaveAttribute("data-bps", "0");

@@ -113,7 +113,6 @@ test("the view server off, static.ts on: a holder opens a dark link and passes i
   expect(holder.page.url()).not.toContain("#");
   await shot(holder.page, "1-static-dark-hand-390-en");
   await holder.page.getByTestId("hand-pass").click();
-  await holder.page.getByTestId("pass-tune").click();
   await expect(holder.page).toHaveURL(/\/pass$/);
   await holder.page.getByTestId("pass-swipe").click();
   await expect(holder.page.getByTestId("pass-read-back")).toHaveAttribute("data-bps", "0", { timeout: 20_000 });

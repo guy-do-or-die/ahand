@@ -90,8 +90,7 @@ function cards(s: Seeded): Card[] {
     go: async (page) => {
       await visit(page, f("unlisted").address);
       await page.getByTestId(screen === "pass" ? "hand-pass" : "hand-help").click();
-      // "Pass it on" makes the link at once: the screen is the ready link.
-      await expect(page.getByTestId(screen === "pass" ? "pass-copy" : "give-words")).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId(screen === "pass" ? "pass-swipe" : "give-words")).toBeVisible({ timeout: 20_000 });
     },
   });
   return [

@@ -284,8 +284,6 @@ export const TID = {
     qr: "pass-qr",
     qrTooLong: "pass-qr-too-long",
     readBack: "pass-read-back",
-    tune: "pass-tune", // on the ready link: opens the form with the share and the name
-    tuneBack: "pass-tune-back", // on the form: back to the link already made
     error: "pass-error",
   },
 

@@ -77,7 +77,6 @@ const SCREENS: Shot[] = [
     go: async (page) => {
       await visit(page, fixtureOf(run, "unlisted").address);
       await page.getByTestId("hand-pass").click();
-      await page.getByTestId("pass-tune").click();
       await expect(page.getByTestId("pass-swipe")).toBeEnabled({ timeout: 20_000 });
     },
   },

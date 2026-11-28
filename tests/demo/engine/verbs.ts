@@ -235,10 +235,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await expect(page).toHaveURL(/\/pass$/);
       const bps = action.keepBps ?? 0;
       let payee: Address | null = null;
-      // The press was the pass: the link is ready, keeping nothing. A share is a setting from there.
-      await expect(page.getByTestId(TID.pass.copy)).toBeVisible({ timeout: 30_000 });
       if (bps > 0) {
-        await press(ctx, page.getByTestId(TID.pass.tune));
         // A ready share is a chip; any other is "Your call", which opens the slider.
         const ready = page.locator(`[data-testid="${TID.pass.keepChip}"][data-value="${bps}"]`);
         if ((await ready.count()) > 0) {
@@ -254,9 +251,9 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
         payee = payeeAddress(ctx, actor, choice);
         if (!payee) throw new Error(`pass: ${actor.persona.name} has no wallet address to paste`);
         await landAt(ctx, actor, payee!);
-        await ctx.form();
-        await press(ctx, page.getByTestId(TID.pass.swipe));
       }
+      await ctx.form();
+      await press(ctx, page.getByTestId(TID.pass.swipe));
       const readBack = page.getByTestId(TID.pass.readBack);
       await expect(readBack).toHaveAttribute("data-bps", String(bps));
       if (payee) await expect(readBack).toHaveAttribute("data-payee", payee);

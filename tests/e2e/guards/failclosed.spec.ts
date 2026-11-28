@@ -182,7 +182,6 @@ test("9. a hand past its end: Time's up; passing and helping are off, on the Han
 test("10a. Core's own address as the payee on /pass is refused, and the link is not made", async ({ page }) => {
   await visit(page, fixtureOf(run, "dark").address);
   await page.getByTestId("hand-pass").click();
-  await page.getByTestId("pass-tune").click();
   await page.locator('[data-testid="pass-keep-chip"][data-value="custom"]').click();
   await page.getByTestId("pass-slider").fill("1000");
   await page.getByRole("radio", { name: "Someone else" }).click();
