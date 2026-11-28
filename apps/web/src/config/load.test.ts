@@ -143,7 +143,8 @@ describe("Handy, the reference agent", () => {
   const sepolia = JSON.parse(readFileSync(new URL("./base-sepolia.json", import.meta.url), "utf8"));
 
   test("absent means none; an origin is kept as an origin, https or this machine's http", () => {
-    expect(parseConfig(sepolia).handy).toBeUndefined();
+    expect(parseConfig(sepolia).handy).toEqual({ origin: "https://handy-one-sandy.vercel.app" });
+    expect(parseConfig({ ...sepolia, handy: undefined }).handy).toBeUndefined();
     expect(parseConfig({ ...sepolia, handy: null }).handy).toBeUndefined();
     expect(parseConfig({ ...sepolia, handy: { origin: "https://handy.ahand.in/any/path" } }).handy).toEqual({ origin: "https://handy.ahand.in" });
     expect(parseConfig({ ...sepolia, handy: { origin: "http://localhost:3460" } }).handy).toEqual({ origin: "http://localhost:3460" });

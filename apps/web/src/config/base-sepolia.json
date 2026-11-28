@@ -38,5 +38,6 @@
     "ethereum": { "gwei": 0.3 },
     "source": "aHand fee study of 2026-11-10"
   },
-  "defaults": { "minClaimBps": 7000, "payoutGasK": 250, "expiryDays": 30 }
+  "defaults": { "minClaimBps": 7000, "payoutGasK": 250, "expiryDays": 30 },
+  "handy": { "origin": "https://handy-one-sandy.vercel.app" }
 }

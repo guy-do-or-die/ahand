@@ -359,11 +359,20 @@ describe("link previews: a Hand's address and its card reach the view server's V
 
   test("a static-only host (previews false) has no function and no rewrite to it", () => {
     const exit = readFileSync(join(dist, "exit.html"), "utf8");
-    const off = vercelJson({ ...config, previews: false }, exit);
+    const off = vercelJson({ ...config, previews: false, handy: null }, exit);
     expect(off.rewrites).toEqual([{ source: APP_PATHS, destination: "/index.html" }]);
     expect("functions" in off).toBe(false);
-    const on = vercelJson({ ...config, previews: undefined }, exit);
+    const on = vercelJson({ ...config, previews: undefined, handy: null }, exit);
     expect(on.rewrites.map((rule) => rule.destination)).toEqual([FUNCTION_URL, FUNCTION_URL, "/index.html"]);
+  });
+
+  test("with Handy, the site passes /api/handy/* on to Handy's /api/*, before the app's own paths", () => {
+    const exit = readFileSync(join(dist, "exit.html"), "utf8");
+    const rules = vercelJson({ ...config, previews: false, handy: { origin: "https://handy.example/any" } }, exit).rewrites;
+    expect(rules).toEqual([
+      { source: "/api/handy/:path*", destination: "https://handy.example/api/:path*" },
+      { source: APP_PATHS, destination: "/index.html" },
+    ]);
   });
 });
 

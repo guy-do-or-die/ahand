@@ -20,6 +20,10 @@
       "destination": "/api/view"
     },
     {
+      "source": "/api/handy/:path*",
+      "destination": "https://handy-one-sandy.vercel.app/api/:path*"
+    },
+    {
       "source": "/((?:[^/]*/)*[^/.]*)",
       "destination": "/index.html"
     }
@@ -60,7 +64,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-ytKPgMGXmG1faeMStf6J/f+IAzGuQV9mT/N2B+sztGQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://sepolia.base.org wss://relay.primal.net wss://nos.lol wss://relay.nos.social wss://relay.ditto.pub wss://relay.coinos.io https: http://127.0.0.1:* http://localhost:*; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-kyiQ4rBncozzEUgZXu6RoXjdOH6mVl5Pc9ymA9p+6KU='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://sepolia.base.org wss://relay.primal.net wss://nos.lol wss://relay.nos.social wss://relay.ditto.pub wss://relay.coinos.io https: http://127.0.0.1:* http://localhost:*; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         }
       ]
     },
