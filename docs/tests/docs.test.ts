@@ -25,6 +25,11 @@ const PAGES = ["README.md", ...readdirSync(join(ROOT, "docs")).filter((name) => 
 /** The pages that name every path from the repository's root. */
 const FROM_ROOT = ["README.md", "docs/limits.md", "docs/defaults.md", "docs/runbook.md", "docs/deploy.md", "docs/core.md", "docs/glossary.md", "docs/how-it-works.md", "docs/app-duties.md", "docs/without-the-site.md", "docs/evidence.md"];
 
+/** Whether git ignores a path: a build's output (contracts/out, a dist folder) exists only after a build. */
+function ignored(path: string): boolean {
+  return Bun.spawnSync(["git", "check-ignore", "--no-index", path, `${path}/`], { cwd: ROOT }).exitCode === 0;
+}
+
 /** A Hand with only the terms the gas count reads. */
 const handOf = (payoutGasK: number): Hand => ({ handId: 0n, raiser: zeroAddress, token: zeroAddress, rootKey: zeroAddress, payoutGasK, minClaimBps: 0, dataHash: zeroHash });
 
@@ -123,7 +128,8 @@ describe("pages", () => {
         const paths = [...line.matchAll(/`((?:apps|packages|tests|contracts|infra|tools|docs|\.github)\/[^`\s]*)`/g)].map((m) => m[1]!);
         for (const path of paths) {
           if (/[<*{]/.test(path)) continue;
-          if (!existsSync(join(ROOT, path.replace(/[:#].*$/, "")))) missing.push(`${page}: ${path}`);
+          const file = path.replace(/[:#].*$/, "");
+          if (!existsSync(join(ROOT, file)) && !ignored(file)) missing.push(`${page}: ${path}`);
         }
         // In a table row, each cell's quoted titles must be found in a test file named in that cell.
         if (!line.startsWith("|")) continue;
@@ -196,6 +202,12 @@ describe("defaults", () => {
       expect(page, file).toContain(`| \`expiryDays\` | ${expiryDays} | the Hand is open for ${expiryDays} days`);
       expect(page, file).toContain(`| \`payoutGasK\` | ${payoutGasK} | each payout may use ${payoutGasK} thousand gas`);
     }
+  });
+
+  test("each of the three says whether the project has decided it: the share and the days are decided, the payout gas is not yet", () => {
+    const rows = read("docs/defaults.md").split("\n").filter((line) => /^\| `(minClaimBps|expiryDays|payoutGasK)` \|/.test(line));
+    const decided = Object.fromEntries(rows.map((row) => [/`(\w+)`/.exec(row)![1], row.split("|").at(-2)!.trim()]));
+    expect(decided).toEqual({ minClaimBps: "yes, by the project", expiryDays: "yes, by the project", payoutGasK: "not yet, a working value" });
   });
 });
 
