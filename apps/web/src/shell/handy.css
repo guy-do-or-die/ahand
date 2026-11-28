@@ -22,6 +22,9 @@
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
+/* Seated before its name in the open chat: smaller, above the chat. */
+.ah-handy[data-seated="true"] { z-index: 46; transform: scale(0.55); cursor: pointer; }
+.ah-handy-seat { display: inline-block; width: 22px; height: 22px; flex: none; }
 .ah-handy:focus-visible { outline: var(--bw-focus, 2px) solid var(--ink); outline-offset: 2px; border-radius: var(--r-pill); }
 .ah-handy[data-carried="true"] { cursor: grabbing; }
 
@@ -70,6 +73,8 @@
 .ah-handy[data-still="true"] .ah-handy__eyes { transform: scaleX(var(--flip, 1)); }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* It runs between its place and its seat; while carried it follows the pointer at once. */
+  .ah-handy:not([data-carried="true"]) { transition: left 560ms var(--ease-gesture), top 560ms var(--ease-gesture), transform 560ms var(--ease-gesture); }
   .ah-handy__eyes { transition: transform 140ms var(--ease-gesture); }
   .ah-handy[data-pose="stand"] .ah-handy__body { animation: ah-handy-walk var(--dur-gesture) var(--ease-gesture) infinite; }
   .ah-handy[data-pose="stand"] .ah-handy__glyph--apart { animation: ah-handy-apart var(--dur-gesture) step-end infinite; }
@@ -78,6 +83,9 @@
   .ah-handy[data-carried="true"] .ah-handy__body { animation: ah-handy-paddle 260ms linear infinite; }
   .ah-handy[data-carried="true"] .ah-handy__glyph--apart { animation: ah-handy-apart-fast 260ms step-end infinite; }
   .ah-handy[data-carried="true"] .ah-handy__glyph--crossed { animation: ah-handy-crossed-fast 260ms step-end infinite; }
+  .ah-handy[data-travel="true"] .ah-handy__body { animation: ah-handy-paddle 260ms linear infinite; }
+  .ah-handy[data-travel="true"] .ah-handy__glyph--apart { animation: ah-handy-apart-fast 260ms step-end infinite; }
+  .ah-handy[data-travel="true"] .ah-handy__glyph--crossed { animation: ah-handy-crossed-fast 260ms step-end infinite; }
   .ah-handy[data-pose="think"] .ah-handy__body { animation: ah-handy-tap 900ms ease-in-out infinite; }
   .ah-handy[data-pose="sleep"] .ah-handy__body { animation: ah-handy-breathe 3.2s ease-in-out infinite; }
   .ah-handy__lids { animation: ah-handy-blink 4.7s linear infinite; }

@@ -206,6 +206,10 @@ function HandyFigure({ path }: { path: string }) {
   // While the page's footer is on the screen, the figure and its chat rise above it, so the lens,
   // the theme and the language stay within reach.
   const [lift, setLift] = useState(0);
+  // While the chat is open the figure sits before its own name in the chat's top line.
+  const seatRef = useRef<HTMLSpanElement>(null);
+  const [seat, setSeat] = useState<Spot | null>(null);
+  const [travel, setTravel] = useState(false);
   useEffect(() => {
     const root = document.documentElement;
     const measure = () => {
@@ -214,18 +218,34 @@ function HandyFigure({ path }: { path: string }) {
       const next = Math.max(0, Math.round(innerHeight - top));
       setLift(next);
       root.style.setProperty("--ah-corner-lift", `${next}px`);
+      const chair = seatRef.current?.getBoundingClientRect();
+      setSeat(chair ? { x: Math.round(chair.left + chair.width / 2 - SIZE / 2), y: Math.round(chair.top + chair.height / 2 - SIZE / 2) } : null);
     };
     measure();
+    // The chat moves when it opens, grows or rises over the footer: find the seat again then.
+    const frame = requestAnimationFrame(measure);
     addEventListener("scroll", measure, { passive: true });
     addEventListener("resize", measure);
     return () => {
+      cancelAnimationFrame(frame);
       removeEventListener("scroll", measure);
       removeEventListener("resize", measure);
       root.style.removeProperty("--ah-corner-lift");
     };
-  }, []);
+  }, [open, large]);
+
+  // Running to the seat and back takes about half a second; the legs paddle on the way.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!opened.current && !open) return; // not on the page's first draw
+    opened.current = true;
+    setTravel(true);
+    const done = setTimeout(() => setTravel(false), 600);
+    return () => clearTimeout(done);
+  }, [open]);
   // Where it is drawn: where it was put, but never over the footer.
-  const shown = { x: spot.x, y: lift ? Math.min(spot.y, innerHeight - lift - SIZE - 8) : spot.y };
+  const seated = open && seat !== null;
+  const shown = seated ? seat : { x: spot.x, y: lift ? Math.min(spot.y, innerHeight - lift - SIZE - 8) : spot.y };
 
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return;
@@ -235,7 +255,8 @@ function HandyFigure({ path }: { path: string }) {
   };
   const onPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
     const g = grip.current;
-    if (!g) return;
+    // Seated in its chat it stays put: a press there closes the chat.
+    if (!g || seated) return;
     g.x = event.clientX;
     const next = clamp({ x: event.clientX - g.dx, y: event.clientY - g.dy });
     if (!g.moved && Math.hypot(next.x - shown.x, next.y - shown.y) < 5) return;
@@ -305,6 +326,8 @@ function HandyFigure({ path }: { path: string }) {
           data-pose={pose}
           data-carried={carried}
           data-open={open}
+          data-seated={seated}
+          data-travel={travel && !still}
           data-still={still}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -321,6 +344,7 @@ function HandyFigure({ path }: { path: string }) {
             <span className="ah-handy__lids">👀</span>
           </span>
         </button>
+        {open ? null : (
         <button
           type="button"
           className="ah-handy__hide"
@@ -334,10 +358,12 @@ function HandyFigure({ path }: { path: string }) {
             <path d="M2 2l6 6M8 2 2 8" />
           </svg>
         </button>
+        )}
       </div>
       {open ? (
         <Sheet
           label={t("common.handy.label")}
+          labelLead={<span ref={seatRef} className="ah-handy-seat" aria-hidden="true" />}
           corner={{ side, large }}
           testId={TID.shell.handyDialog}
           onClose={() => setOpen(false)}
