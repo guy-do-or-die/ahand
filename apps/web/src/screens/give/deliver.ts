@@ -16,8 +16,9 @@ import { hear, useHeard, useHeardReady } from "./heard";
  * refused (some private windows) the outbox lives in this tab's memory: delivery still works, the
  * retry stops when the tab closes. The relays are the configuration's; none is built in.
  *
- * What is stored: the give link (no secret by format), the giver's words and replies, the status
- * and the per-Give chat key (a chat key only: it can sign no Shake and no Give).
+ * What is stored: the give link (no secret by format), the giver's words and replies, the salt the
+ * words were hashed under (kept, never sent: only the giver can prove the words), the status and
+ * the per-Give chat key (a chat key only: it can sign no Shake and no Give).
  *
  * The asker's replies to an answer go through the same outbox (my/inbox.ts `reply`), written down
  * with their wrap and without a key: the Hand's inbox key is not the device's to store.
@@ -202,7 +203,7 @@ export function useNotesTo(to: Hex | undefined, hand: HandRef): OutboxEntry[] {
  * soon as it is written down, before that try. With `keepKey: false` the key signs the wrap and
  * is not stored (the asker's replies, signed by the Hand's inbox key).
  */
-export async function sendToInbox(inbox: Hex, envelope: Omit<Envelope, "replyTo">, chatKey?: Hex, options: { keepKey?: boolean } = {}): Promise<OutboxEntry> {
+export async function sendToInbox(inbox: Hex, envelope: Omit<Envelope, "replyTo">, chatKey?: Hex, options: { keepKey?: boolean; answerSalt?: Hex } = {}): Promise<OutboxEntry> {
   const box = await giverOutbox();
   const entry = await box.send(inbox, envelope, chatKey, { ...options, onWritten: changed });
   changed(entry);

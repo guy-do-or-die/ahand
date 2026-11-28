@@ -24,6 +24,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { isAnswerOf } from "@ahand/sdk";
 import { bytesToHex, getAddress, zeroHash, type Address, type Hex } from "viem";
 
 import { account, NOT_SET_UP, pickDevAccount } from "../lib/accounts";
@@ -230,6 +231,12 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
   await expect(own).toHaveAttribute("data-value", address);
   // This test reads with the lens on, where the answer's link stands as its proof.
   await expect(own.getByRole("button", { name: "Copy link" })).toBeVisible();
+  // And the salt of the words, kept on this device only: with the words it opens the Give's
+  // dataHash, and the asker's inbox never received it.
+  const salt = (await own.getByTestId("my-answer-salt").getAttribute("data-value")) as Hex;
+  expect(salt).toMatch(/^0x[0-9a-f]{64}$/);
+  expect(isAnswerOf(give.dataHash, words, salt)).toBe(true);
+  expect(JSON.stringify(arrived).toLowerCase()).not.toContain(salt.slice(2));
   const kept = own.getByTestId("my-answer-thread");
   await expect(kept.locator('[data-from="asker"]')).toContainText(answer, { timeout: 20_000 });
   await expect(kept.locator('[data-from="you"]').filter({ hasText: back })).toBeVisible();

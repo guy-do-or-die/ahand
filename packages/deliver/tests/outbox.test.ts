@@ -17,6 +17,7 @@ import {
   type OutboxEntry,
   type OutboxStore,
   type RelayAnswer,
+  unwrapEnvelope,
 } from "../src/index.ts";
 import { fixtureRelay, freePort, HAND, longGiveLink, spawnRelay, until } from "./helpers.ts";
 
@@ -422,6 +423,28 @@ describe("races and failures", () => {
     const key = newChatKey();
     await expect(box.send(newChatKey().pub, { ...give(), replyTo: newChatKey().pub }, key.secret)).rejects.toThrow(/replyTo/);
     expect(store.size).toBe(0);
+    box.close();
+  });
+
+  test("an answer's salt is kept in the sender's entry and never wrapped: the recipient opens the words and no salt", async () => {
+    const answered = scripted(["ws://127.0.0.1:1"], async (_wrap, targets) => targets.map((url) => ({ url, ok: true, reason: "" })));
+    const store = new Map<string, OutboxEntry>();
+    const box = openOutbox(answered, store, { retryMs: 60_000 });
+    const recipient = newChatKey();
+    const salt = `0x${"AB".repeat(32)}` as const;
+    const entry = await box.send(recipient.pub, { ...give(), text: "Ask for Rosa at the bakery" }, undefined, { answerSalt: salt });
+    const lower = salt.toLowerCase() as `0x${string}`;
+    expect(entry.answerSalt).toBe(lower);
+    expect(store.get(entry.key)!.answerSalt).toBe(lower);
+    const opened = unwrapEnvelope(entry.wrap!, recipient.secret);
+    expect(opened.envelope.text).toBe("Ask for Rosa at the bakery");
+    expect(JSON.stringify(opened)).not.toContain("ab".repeat(32));
+    expect(JSON.stringify(entry.wrap)).not.toContain("ab".repeat(32));
+    // Only on a give, and only 32 bytes: nothing is written otherwise.
+    const note: Omit<Envelope, "replyTo"> = { v: 1, kind: "note", hand: { ...HAND }, text: "hi" };
+    await expect(box.send(recipient.pub, note, undefined, { answerSalt: salt })).rejects.toThrow(/salt/);
+    await expect(box.send(recipient.pub, give(), undefined, { answerSalt: "0x1234" as `0x${string}` })).rejects.toThrow(/salt/);
+    expect(store.size).toBe(1);
     box.close();
   });
 

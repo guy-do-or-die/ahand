@@ -278,7 +278,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
         hand: { chainId: opened.domain.chainId, core, handId: handId.toString() },
         giveLink: outcome.address,
         ...(words ? { text: words } : {}),
-      });
+      }, undefined, { answerSalt: outcome.answer.salt });
       keepSent({ kind: "done", result: outcome, words, payee, keyFile, entryKey: entry.key, chatKey: entry.chatKey });
     } catch {
       // Not even written down (storage refused and memory failed): the fallback below still holds the link.
@@ -628,6 +628,7 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
     result.setup ? t("give.lens.coreSetup", { forwarder: result.setup.forwarder, block: result.block.toString() }) : t("give.lens.core", { block: result.block.toString() }),
     t("give.lens.giveHash", { hash: result.giveHash }),
     t("give.lens.dataHash", { hash: give.dataHash }),
+    t("give.lens.salt", { salt: result.answer.salt }),
     t("give.lens.signer", { address: give.signer }),
     t("give.lens.payee", { address: give.payee }),
     t("give.lens.claim", { bps: String(give.claimBps), hash: give.routeHash }),

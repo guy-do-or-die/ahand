@@ -3,7 +3,7 @@ import type { OutboxEntry } from "@ahand/deliver";
 import { config } from "../../config";
 import { t } from "../../i18n";
 import { TID } from "../../testids";
-import { LinkOut, Proof, QuietButton, Row, Rows, minute, useLang } from "../../ui";
+import { CopyRow, LinkOut, Proof, QuietButton, Row, Rows, minute, useLang } from "../../ui";
 import { Line, Section, Title } from "../my/parts";
 import { relayCount, retryNow, useMyAnswers, useReplies } from "./deliver";
 import { deliveryState } from "./flow";
@@ -110,6 +110,16 @@ export function AnswerPage({ entryKey }: { entryKey: string }) {
         </Proof>
         {envelope.text ? null : <Line dim>{t("my.mine.noWords")}</Line>}
       </div>
+
+      {/* The salt the words were hashed under: the helper's alone, so only they can prove the answer. */}
+      {entry.answerSalt ? (
+        <Proof>
+          <div className="flex flex-col gap-2" data-testid={TID.my.answerSalt} data-value={entry.answerSalt}>
+            <span className="ah-label">{t("my.mine.salt")}</span>
+            <CopyRow value={entry.answerSalt} link={false} />
+          </div>
+        </Proof>
+      ) : null}
 
       {/* The answer is the conversation's first message below, and its mark says it is on its way.
           Only an answer that has not got through says so here, with the way to try again. */}

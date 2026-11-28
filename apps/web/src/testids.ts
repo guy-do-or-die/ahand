@@ -169,6 +169,7 @@ export const TID = {
     answerMine: "my-answer-mine",
     answerThread: "my-answer-thread",
     answerPage: "my-answer-page", // one answer this device sent, on its own page; data-value: its give link
+    answerSalt: "my-answer-salt", // under the lens on that page: the salt of its words; data-value: the salt
     answerReplies: "my-answer-replies", // in the list: how many messages came back; data-value: the number
     thankOnWay: "my-thank-on-way",
     raiseDropped: "my-raise-dropped",

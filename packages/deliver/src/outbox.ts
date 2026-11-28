@@ -24,6 +24,8 @@ import { checkEnvelope, newChatKey, prefixed, publicKeyOf, type Envelope, type H
 import { DELIVERED_ACKS, acksNeeded } from "./relays.ts";
 import { isFinalRefusal, type GiveTransport } from "./transport.ts";
 
+const HEX32_PREFIXED = /^0x[0-9a-fA-F]{64}$/;
+
 /** The small key-value store the outbox lives in: a Map in tests, IndexedDB in the app. */
 export interface OutboxStore {
   get(key: string): OutboxEntry | undefined | Promise<OutboxEntry | undefined>;
@@ -74,6 +76,12 @@ export interface OutboxEntry {
   deliveredAt?: number;
   /** Why the last attempt could not be made, or why no relay is left to try. */
   error?: string;
+  /**
+   * A "give" envelope's salt: the 32 bytes under which its words were hashed into the Give's
+   * dataHash (@ahand/sdk `answerData`). Kept here for the sender, beside the words, and never
+   * wrapped: the recipient gets the words and not the salt, so only the sender can prove them.
+   */
+  answerSalt?: Hex;
 }
 
 export interface OutboxOptions {
@@ -100,6 +108,8 @@ export interface SendOptions {
   keepKey?: boolean;
   /** Called with the entry as soon as it is written down, before it is tried. */
   onWritten?: (entry: OutboxEntry) => void;
+  /** Kept in the entry and never sent (`OutboxEntry.answerSalt`); 32 bytes. */
+  answerSalt?: Hex;
 }
 
 export interface Outbox {
@@ -273,6 +283,9 @@ export function openOutbox(transport: GiveTransport, store: OutboxStore, options
       // Refuse what could never be sent before writing it down, so the outbox holds only real messages.
       const full = checkEnvelope({ ...envelope, replyTo: (envelope as Envelope).replyTo ?? pub });
       if (full.replyTo !== pub) throw new Error("envelope: replyTo must be the sender's own chat key");
+      if (sendOptions.answerSalt !== undefined && (full.kind !== "give" || !HEX32_PREFIXED.test(sendOptions.answerSalt))) {
+        throw new Error("send: an answer's salt is 32 bytes of 0x-prefixed hex, on a give envelope");
+      }
       await known.catch(() => undefined);
       const before = latest.get(pub.toLowerCase());
       const ms = Math.max(now(), (before?.ms ?? 0) + 1);
@@ -287,6 +300,7 @@ export function openOutbox(transport: GiveTransport, store: OutboxStore, options
         acks: 0,
         of: transport.relays.length,
         tries: 0,
+        ...(sendOptions.answerSalt !== undefined ? { answerSalt: sendOptions.answerSalt.toLowerCase() as Hex } : {}),
       };
       if (sendOptions.keepKey === false) {
         const made = transport.wrap(entry.to, full, key, entry.at);
