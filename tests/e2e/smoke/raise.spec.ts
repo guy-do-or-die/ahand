@@ -249,7 +249,7 @@ test("the compose state: one level-one heading bound to its field, the asker in 
   await page.locator("#raise-preview").getByRole("radio", { name: "On the page" }).click();
   const preview = page.getByTestId("raise-preview");
   // The card's own "Asked by" row says the address comes once an account is connected.
-  await expect(preview.locator('.ah-deal__foot[data-raiser="later"]')).toHaveText(/Asked by\s*your address, once you connect/);
+  await expect(preview.locator('.ah-deal__foot[data-raiser="later"]')).toHaveText(/Asked by\s*your address, once you log in/);
   await expect(preview).toHaveAttribute("data-raiser", "none");
   expect(await preview.innerText()).not.toMatch(/0x[0-9a-fA-F]/);
   await shot(page, "smoke-compose-no-account");

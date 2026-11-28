@@ -568,7 +568,7 @@ export default function RaiseScreen() {
                 claimBps={10_000}
                 heading="h2"
                 {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
-                {...(wallet.address ? { raiser: wallet.address } : { raiserByLogIn: LOG_IN })}
+                {...(wallet.address ? { raiser: wallet.address } : {})}
               />
             ) : (
               <p className="ah-note m-0">{t("common.time.offline")}</p>

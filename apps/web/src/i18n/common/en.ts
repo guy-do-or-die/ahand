@@ -119,7 +119,7 @@ const en = {
   "common.error.nothingLeft": "Nothing left your account.",
   "common.error.unknown": "Something went wrong. Nothing was sent.",
   "common.error.wrongNetwork": "Your account is on another network. Switch it to {network} and try again. Nothing was sent.",
-  "common.error.unknownNetwork": "The app you chose doesn't know the network {network}. Add the network in it, then connect again. Nothing was connected.",
+  "common.error.unknownNetwork": "The app you chose doesn't know the network {network}. Add the network in it, then log in again. You are not logged in.",
 
   // ── A send whose fate is not known yet (wallet/send.ts: "unknown", "dropped") ──
   "common.send.unknown": "It isn't known yet whether this went out. Don't press again: this screen is checking and will say when it knows.",

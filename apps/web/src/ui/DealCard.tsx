@@ -79,8 +79,6 @@ export interface DealCardProps {
    * then says the address comes once one is, never a zero address.
    */
   raiser?: Address;
-  /** Without `raiser`: the account comes by "Log in" (a build that logs in through Privy), not by connecting a wallet. */
-  raiserByLogIn?: boolean;
   /** A name proved for the raiser's address (ENS both ways); the card still says "Someone". */
   raiserName?: string;
   /** Opens the asker as a person (the shell's person sheet); the line over the words is then a button. */
@@ -183,7 +181,7 @@ export function DealPicture({ title, content, reward, decimals, shares, classNam
   );
 }
 
-function Card({ state, description, reward, decimals, expiry, closedAt, claimBps, viewer = "holder", short = false, helperNote, raiser, raiserByLogIn, raiserName, onRaiser, handId, block, timeZone, offlineSaid, spine, heading = "h2", children, className, picture = false }: DealCardProps & { picture?: boolean }) {
+function Card({ state, description, reward, decimals, expiry, closedAt, claimBps, viewer = "holder", short = false, helperNote, raiser, raiserName, onRaiser, handId, block, timeZone, offlineSaid, spine, heading = "h2", children, className, picture = false }: DealCardProps & { picture?: boolean }) {
   const lang = useLang();
   const lens = useLens() && !picture;
   const kit = useWords();
@@ -275,7 +273,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
     raiser && !(raiserName && !own) ? null : (
       <div className="ah-deal__foot" data-raiser={raiser ? "known" : "later"}>
         <span className="ah-label">{own ? own.askedBy : words.askedBy}</span>
-        {raiser ? <Identity address={raiser} name={raiserName} /> : <span className="ah-label">{raiserByLogIn ? words.askedByLaterLogIn : words.askedByLater}</span>}
+        {raiser ? <Identity address={raiser} name={raiserName} /> : <span className="ah-label">{words.askedByLater}</span>}
       </div>
     );
 
