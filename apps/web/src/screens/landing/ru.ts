@@ -48,7 +48,7 @@ const ru: Record<keyof typeof en, string> = {
   "landing.example.photos.details": "До пожара 1987 года. Там жила моя семья, у нас не осталось ни одной.",
 
   "landing.how": "Четыре жеста",
-  "landing.why": "Ничего нового здесь нет",
+  "landing.why": "Люди всегда так находили друг друга",
   "landing.why.mouth": "Сарафанное радио",
   "landing.why.mouth.more": "Лучшее доходит до нас через знакомых. Рука идёт тем же путём.",
   "landing.why.six": "Шесть рукопожатий",

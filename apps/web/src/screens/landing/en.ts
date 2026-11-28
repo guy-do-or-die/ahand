@@ -49,7 +49,7 @@ const en = {
   "landing.example.photos.details": "From before the 1987 fire. My family lived there and we have none left.",
 
   "landing.how": "Four gestures",
-  "landing.why": "Nothing here is new",
+  "landing.why": "People have always found each other this way",
   "landing.why.mouth": "Word of mouth",
   "landing.why.mouth.more": "The best things reach us through people we know. A hand travels the same way.",
   "landing.why.six": "Six handshakes",
