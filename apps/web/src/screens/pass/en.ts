@@ -26,7 +26,7 @@ const en = {
   "pass.noLink": "To pass it on, open the link you were sent.",
   "pass.toStart": "To the start",
   "pass.closed": "This hand is closed. There is nothing to pass on.",
-  "pass.timeUp": "Time's up. There is nothing to pass on now.",
+  "pass.expired": "Time's up. There is nothing to pass on now.",
   "pass.waiting": "Waiting for the network's clock before anything is made.",
   "pass.answer": "This is an answer, not a link to pass on. Pass the answer back the way it came.",
   "pass.cannot": "This route can't go further. You can still help.",

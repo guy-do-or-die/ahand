@@ -19,12 +19,12 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | uc:any-token Any ERC-20 token | — not built |  |  |
 | uc:long-route Long routes | ✅ | [long-chain-3-dark](#long-chain-3-dark), [long-chain-2-public](#long-chain-2-public), [hiring](#hiring), [route-full](#route-full) |  |
 | uc:one-give Exactly one Give: several winners means several Hands | ✅ | [branching](#branching) |  |
-| uc:no-disputes No disputes: the raiser decides; anyone refunds after expiry | ✅ | [life](#life), [times-up-send-back](#times-up-send-back) |  |
+| uc:no-disputes No disputes: the raiser decides; anyone refunds after expiry | ✅ | [life](#life), [expired-send-back](#expired-send-back) |  |
 | uc:dark Private / dark asks, anonymous hops | ✅ | [long-chain-3-dark](#long-chain-3-dark), [reload-forgets](#reload-forgets), [lost-and-found-tag](#lost-and-found-tag) |  |
 | uc:boards Public boards and catalogues | — not built |  |  |
 | uc:smart-wallets Smart-contract wallets (Safe, Privy, 7702) | ✅ | [not-set-up-helper](#not-set-up-helper), [entropy-signer](#entropy-signer), [privy-email](#privy-email) | give-words-survive-social-login, privy-passkey |
 | uc:blocking-token Hostile or pausing tokens: a blocked payee waits | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [take-out](#take-out) |  |
-| uc:permissionless Permissionless finalization: strangers refund and deliver | ✅ | [life](#life), [times-up-send-back](#times-up-send-back), [blocked-payee-waits](#blocked-payee-waits) |  |
+| uc:permissionless Permissionless finalization: strangers refund and deliver | ✅ | [life](#life), [expired-send-back](#expired-send-back), [blocked-payee-waits](#blocked-payee-waits) |  |
 | uc:exit Exit / recovery with the site, relay or indexer down | ✅ | [relay-down](#relay-down), [site-down-exit](#site-down-exit) |  |
 | uc:signals Signals, badges, voting interpreters | — not built |  |  |
 | uc:negative Down / negative statement | — not built |  |  |
@@ -40,7 +40,7 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | flow:my-hands My hands: unlock, answers, rebuild on another device | ✅ | [first-loop](#first-loop), [life](#life), [branching](#branching), [rebuild-other-device](#rebuild-other-device) | answers-on-a-new-device |
 | flow:care Care: add to the reward, extend | ✅ | [care-fund-extend](#care-fund-extend) |  |
 | flow:thank Thank: verdict, re-signed route, predicted receipt | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [relay-down](#relay-down), [zero-reward](#zero-reward), [resigned-route](#resigned-route), [not-set-up-helper](#not-set-up-helper) |  |
-| flow:hand-view Hand view: time's up, send back | ✅ | [life](#life), [times-up-send-back](#times-up-send-back), [reload-forgets](#reload-forgets), [offline-rpc](#offline-rpc) |  |
+| flow:hand-view Hand view: time's up, send back | ✅ | [life](#life), [expired-send-back](#expired-send-back), [reload-forgets](#reload-forgets), [offline-rpc](#offline-rpc) |  |
 | flow:pass-on Pass on: share, payee | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [privy-email](#privy-email) | give-words-survive-social-login |
 | flow:give Give: payee choices, delivery, thread | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [relay-down](#relay-down) |  |
 | flow:waiting Waiting: take out, deliver for someone else | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [take-out](#take-out) |  |
@@ -62,7 +62,7 @@ stateDiagram-v2
   open --> open: FUND [canFund]
   open --> open: EXTEND [canExtend]
   open --> thanked: THANK [answered]
-  open --> expired: TIME_UP
+  open --> expired: EXPIRE
   expired --> refunded: SEND_BACK
   thanked --> [*]
   refunded --> [*]
@@ -72,42 +72,42 @@ Ends of a Hand (state, passes, answers, top-ups, extensions): **4 of 36** reache
 
 | End | | Reached by | Shortest path (generated scenario) |
 |---|---|---|---|
-| refunded p0 g0 f0 e0 | ✅ | [life (tent)](#life), [times-up-send-back](#times-up-send-back) | raise → time's up → send back (`model-time-up-send-back`) |
+| refunded p0 g0 f0 e0 | ✅ | [life (tent)](#life), [expired-send-back](#expired-send-back) | raise → time's up → send back (`model-expire-send-back`) |
 | thanked p0 g1 f0 e0 | ✅ | [lost-and-found-tag](#lost-and-found-tag), [privy-email](#privy-email) | raise → answer → thank (`model-give-thank`) |
-| refunded p0 g0 f0 e1 | ⬜ |  | raise → extend → time's up → send back (`model-extend-time-up-send-back`) |
-| refunded p0 g0 f1 e0 | ⬜ |  | raise → top up → time's up → send back (`model-fund-time-up-send-back`) |
-| refunded p0 g1 f0 e0 | ⬜ |  | raise → answer → time's up → send back (`model-give-time-up-send-back`) |
-| refunded p1 g0 f0 e0 | ⬜ |  | raise → pass → time's up → send back (`model-pass-time-up-send-back`) |
+| refunded p0 g0 f0 e1 | ⬜ |  | raise → extend → time's up → send back (`model-extend-expire-send-back`) |
+| refunded p0 g0 f1 e0 | ⬜ |  | raise → top up → time's up → send back (`model-fund-expire-send-back`) |
+| refunded p0 g1 f0 e0 | ⬜ |  | raise → answer → time's up → send back (`model-give-expire-send-back`) |
+| refunded p1 g0 f0 e0 | ⬜ |  | raise → pass → time's up → send back (`model-pass-expire-send-back`) |
 | thanked p0 g1 f0 e1 | ⬜ |  | raise → answer → extend → thank (`model-give-extend-thank`) |
 | thanked p0 g1 f1 e0 | ⬜ |  | raise → answer → top up → thank (`model-give-fund-thank`) |
 | thanked p1 g1 f0 e0 | ✅ | [first-loop](#first-loop), [life (bike)](#life), [life (book)](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [relay-down](#relay-down), [zero-reward](#zero-reward), [app-hop-margin](#app-hop-margin), [blocked-payee-waits](#blocked-payee-waits), [take-out](#take-out), [not-set-up-helper](#not-set-up-helper), [proof-and-check](#proof-and-check), [site-down-exit](#site-down-exit) | raise → pass → answer → thank (`model-pass-give-thank`) |
-| refunded p0 g0 f1 e1 | ⬜ |  | raise → top up → extend → time's up → send back (`model-fund-extend-time-up-send-back`) |
-| refunded p0 g1 f0 e1 | ⬜ |  | raise → answer → extend → time's up → send back (`model-give-extend-time-up-send-back`) |
-| refunded p0 g1 f1 e0 | ⬜ |  | raise → answer → top up → time's up → send back (`model-give-fund-time-up-send-back`) |
-| refunded p1 g0 f0 e1 | ⬜ |  | raise → pass → extend → time's up → send back (`model-pass-extend-time-up-send-back`) |
-| refunded p1 g0 f1 e0 | ⬜ |  | raise → pass → top up → time's up → send back (`model-pass-fund-time-up-send-back`) |
-| refunded p1 g1 f0 e0 | ⬜ |  | raise → pass → answer → time's up → send back (`model-pass-give-time-up-send-back`) |
-| refunded p2 g0 f0 e0 | ⬜ |  | raise → pass → pass → time's up → send back (`model-pass-pass-time-up-send-back`) |
+| refunded p0 g0 f1 e1 | ⬜ |  | raise → top up → extend → time's up → send back (`model-fund-extend-expire-send-back`) |
+| refunded p0 g1 f0 e1 | ⬜ |  | raise → answer → extend → time's up → send back (`model-give-extend-expire-send-back`) |
+| refunded p0 g1 f1 e0 | ⬜ |  | raise → answer → top up → time's up → send back (`model-give-fund-expire-send-back`) |
+| refunded p1 g0 f0 e1 | ⬜ |  | raise → pass → extend → time's up → send back (`model-pass-extend-expire-send-back`) |
+| refunded p1 g0 f1 e0 | ⬜ |  | raise → pass → top up → time's up → send back (`model-pass-fund-expire-send-back`) |
+| refunded p1 g1 f0 e0 | ⬜ |  | raise → pass → answer → time's up → send back (`model-pass-give-expire-send-back`) |
+| refunded p2 g0 f0 e0 | ⬜ |  | raise → pass → pass → time's up → send back (`model-pass-pass-expire-send-back`) |
 | thanked p0 g1 f1 e1 | ⬜ |  | raise → answer → top up → extend → thank (`model-give-fund-extend-thank`) |
 | thanked p1 g1 f0 e1 | ⬜ |  | raise → pass → answer → extend → thank (`model-pass-give-extend-thank`) |
 | thanked p1 g1 f1 e0 | ⬜ |  | raise → pass → answer → top up → thank (`model-pass-give-fund-thank`) |
 | thanked p2 g1 f0 e0 | ✅ | [life (ladder)](#life), [long-chain-3-dark](#long-chain-3-dark), [long-chain-2-public](#long-chain-2-public), [branching](#branching), [hiring](#hiring), [route-full](#route-full) | raise → pass → pass → answer → thank (`model-pass-pass-give-thank`) |
-| refunded p0 g1 f1 e1 | ⬜ |  | raise → answer → top up → extend → time's up → send back (`model-give-fund-extend-time-up-send-back`) |
-| refunded p1 g0 f1 e1 | ⬜ |  | raise → pass → top up → extend → time's up → send back (`model-pass-fund-extend-time-up-send-back`) |
-| refunded p1 g1 f0 e1 | ⬜ |  | raise → pass → answer → extend → time's up → send back (`model-pass-give-extend-time-up-send-back`) |
-| refunded p1 g1 f1 e0 | ⬜ |  | raise → pass → answer → top up → time's up → send back (`model-pass-give-fund-time-up-send-back`) |
-| refunded p2 g0 f0 e1 | ⬜ |  | raise → pass → pass → extend → time's up → send back (`model-pass-pass-extend-time-up-send-back`) |
-| refunded p2 g0 f1 e0 | ⬜ |  | raise → pass → pass → top up → time's up → send back (`model-pass-pass-fund-time-up-send-back`) |
-| refunded p2 g1 f0 e0 | ⬜ |  | raise → pass → pass → answer → time's up → send back (`model-pass-pass-give-time-up-send-back`) |
+| refunded p0 g1 f1 e1 | ⬜ |  | raise → answer → top up → extend → time's up → send back (`model-give-fund-extend-expire-send-back`) |
+| refunded p1 g0 f1 e1 | ⬜ |  | raise → pass → top up → extend → time's up → send back (`model-pass-fund-extend-expire-send-back`) |
+| refunded p1 g1 f0 e1 | ⬜ |  | raise → pass → answer → extend → time's up → send back (`model-pass-give-extend-expire-send-back`) |
+| refunded p1 g1 f1 e0 | ⬜ |  | raise → pass → answer → top up → time's up → send back (`model-pass-give-fund-expire-send-back`) |
+| refunded p2 g0 f0 e1 | ⬜ |  | raise → pass → pass → extend → time's up → send back (`model-pass-pass-extend-expire-send-back`) |
+| refunded p2 g0 f1 e0 | ⬜ |  | raise → pass → pass → top up → time's up → send back (`model-pass-pass-fund-expire-send-back`) |
+| refunded p2 g1 f0 e0 | ⬜ |  | raise → pass → pass → answer → time's up → send back (`model-pass-pass-give-expire-send-back`) |
 | thanked p1 g1 f1 e1 | ⬜ |  | raise → pass → answer → top up → extend → thank (`model-pass-give-fund-extend-thank`) |
 | thanked p2 g1 f0 e1 | ⬜ |  | raise → pass → pass → answer → extend → thank (`model-pass-pass-give-extend-thank`) |
 | thanked p2 g1 f1 e0 | ⬜ |  | raise → pass → pass → answer → top up → thank (`model-pass-pass-give-fund-thank`) |
-| refunded p1 g1 f1 e1 | ⬜ |  | raise → pass → answer → top up → extend → time's up → send back (`model-pass-give-fund-extend-time-up-send-back`) |
-| refunded p2 g0 f1 e1 | ⬜ |  | raise → pass → pass → top up → extend → time's up → send back (`model-pass-pass-fund-extend-time-up-send-back`) |
-| refunded p2 g1 f0 e1 | ⬜ |  | raise → pass → pass → answer → extend → time's up → send back (`model-pass-pass-give-extend-time-up-send-back`) |
-| refunded p2 g1 f1 e0 | ⬜ |  | raise → pass → pass → answer → top up → time's up → send back (`model-pass-pass-give-fund-time-up-send-back`) |
+| refunded p1 g1 f1 e1 | ⬜ |  | raise → pass → answer → top up → extend → time's up → send back (`model-pass-give-fund-extend-expire-send-back`) |
+| refunded p2 g0 f1 e1 | ⬜ |  | raise → pass → pass → top up → extend → time's up → send back (`model-pass-pass-fund-extend-expire-send-back`) |
+| refunded p2 g1 f0 e1 | ⬜ |  | raise → pass → pass → answer → extend → time's up → send back (`model-pass-pass-give-extend-expire-send-back`) |
+| refunded p2 g1 f1 e0 | ⬜ |  | raise → pass → pass → answer → top up → time's up → send back (`model-pass-pass-give-fund-expire-send-back`) |
 | thanked p2 g1 f1 e1 | ⬜ |  | raise → pass → pass → answer → top up → extend → thank (`model-pass-pass-give-fund-extend-thank`) |
-| refunded p2 g1 f1 e1 | ⬜ |  | raise → pass → pass → answer → top up → extend → time's up → send back (`model-pass-pass-give-fund-extend-time-up-send-back`) |
+| refunded p2 g1 f1 e1 | ⬜ |  | raise → pass → pass → answer → top up → extend → time's up → send back (`model-pass-pass-give-fund-extend-expire-send-back`) |
 
 ## Scenarios
 
@@ -248,15 +248,15 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
    - balance of @nina: changes by -5
 22. Vic opens the link
    - screen: `hand.dealCard` shows, data-state=open
-   - screen: 0 × `hand.timesUp`
+   - screen: 0 × `hand.expired`
 23. The network's clock moves 8 days ahead
    - screen of vic: `hand.dealCard` shows, data-state=expired
    - Core: Hand "tent" state expired
    - the SDK reads tent as expired
 24. Vic's page says Time's up: anyone can send the reward back
-   - screen: `hand.dealCard` shows, says kit.deal.timeUp
+   - screen: `hand.dealCard` shows, says kit.deal.expired
    - screen: `hand.dealCard` shows, says kit.deal.sendBack
-   - screen: `hand.timesUp` shows, says hand.sendBack.title, not kit.deal.timeUp
+   - screen: `hand.expired` shows, says hand.sendBack.title, not kit.deal.expired
    - screen: 0 × `hand.pass`
 25. Vic sends the reward back to the asker
    - screen: `hand.closed` shows, data-value=refunded
@@ -354,7 +354,7 @@ Checked on the chain at the end:
 - Alex received 2 test dollars
 - Gina received 18 test dollars
 
-### times-up-send-back
+### expired-send-back
 
 **Time's up: a stranger sends the reward back**
 

@@ -386,7 +386,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const card = page.getByTestId(TID.hand.dealCard);
       // The view follows the chain's next block, no reload.
       await expect(card).toHaveAttribute("data-state", "expired", { timeout: 20_000 });
-      await ctx.director.point(page.getByTestId(TID.hand.timesUp));
+      await ctx.director.point(page.getByTestId(TID.hand.expired));
       if ((await page.getByTestId(TID.shell.personOpen).count()) === 0) await choose(actor);
       await ctx.form();
       await press(ctx, page.getByTestId(TID.hand.sendBack));

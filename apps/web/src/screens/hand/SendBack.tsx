@@ -49,7 +49,7 @@ export function SendBack({ core, handId, funded }: { core: Address; handId: bigi
   }
 
   return (
-    <div className="flex flex-col gap-4" data-testid={TID.hand.timesUp}>
+    <div className="flex flex-col gap-4" data-testid={TID.hand.expired}>
       {result?.ok ? (
         <p className="m-0 flex flex-wrap items-center gap-2 font-bold" data-testid={TID.hand.wentBack}>
           {t(funded ? "hand.sendBack.done" : "hand.sendBack.doneNoReward")}

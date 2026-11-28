@@ -155,7 +155,7 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   let stop: string | undefined;
   if (opened.head.kind !== "live") stop = t("pass.answer");
   else if (closed) stop = t("pass.closed");
-  else if (state === "expired") stop = t("pass.timeUp");
+  else if (state === "expired") stop = t("pass.expired");
   else if (state === undefined) stop = t("pass.waiting");
   else if (left === 0) stop = t("pass.cannot");
 

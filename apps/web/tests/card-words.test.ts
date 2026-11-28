@@ -20,7 +20,7 @@ describe("the preview card and the receiver's card say the same sentences", () =
       expect(card.noReward).toBe(app.deal.noReward);
       expect(card.openUntil(date)).toBe(app.deal.openUntil(date));
       expect(card.wasOpenUntil(date)).toBe(app.deal.wasOpenUntil(date));
-      expect(card.timeUp).toBe(app.deal.timeUp);
+      expect(card.expired).toBe(app.deal.expired);
       expect(card.thanked(date)).toBe(app.deal.thanked(date));
       expect(card.refunded(date)).toBe(app.deal.refunded(date));
       expect(card.closed(date)).toBe(app.deal.closed(date));

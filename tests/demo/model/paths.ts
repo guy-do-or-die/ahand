@@ -140,8 +140,8 @@ export function traceOf(s: Scenario): Trace[] {
       case "clock":
         clock += step.days;
         for (const [hand, t] of traces) {
-          const before = t.events.includes("TIME_UP");
-          if (!before && clock - raisedAt.get(hand)! >= t.days && !t.events.some((e) => e === "THANK" || e === "SEND_BACK")) t.events.push("TIME_UP");
+          const before = t.events.includes("EXPIRE");
+          if (!before && clock - raisedAt.get(hand)! >= t.days && !t.events.some((e) => e === "THANK" || e === "SEND_BACK")) t.events.push("EXPIRE");
         }
         break;
       case "send-back":
@@ -190,6 +190,6 @@ export function coverage(scenarios: Scenario[], paths: ModelPath[]): Coverage {
 
 /** A path in words, for the catalogue and the console. */
 export function wordsOf(events: EventName[]): string {
-  const say: Record<EventName, string> = { RAISE: "raise", PASS: "pass", GIVE: "answer", FUND: "top up", EXTEND: "extend", TIME_UP: "time's up", THANK: "thank", SEND_BACK: "send back" };
+  const say: Record<EventName, string> = { RAISE: "raise", PASS: "pass", GIVE: "answer", FUND: "top up", EXTEND: "extend", EXPIRE: "time's up", THANK: "thank", SEND_BACK: "send back" };
   return events.map((e) => say[e]).join(" → ");
 }

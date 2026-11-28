@@ -319,8 +319,8 @@ test("past its end by the network's clock (the browser's two years behind) it re
   await expect(page.getByTestId("hand-deal-card")).toHaveAttribute("data-state", "expired");
   // The sentence stands in the card; the column under it is where it is sent back.
   await expect(page.getByTestId("hand-deal-card")).toContainText("Time's up.");
-  await expect(page.getByTestId("hand-times-up")).toContainText("Send the reward back");
-  await expect(page.getByTestId("hand-times-up")).not.toContainText("Time's up.");
+  await expect(page.getByTestId("hand-expired")).toContainText("Send the reward back");
+  await expect(page.getByTestId("hand-expired")).not.toContainText("Time's up.");
   await expect(page.getByTestId("hand-pass")).toHaveCount(0);
 
   await pickDevAccount(page, 3);

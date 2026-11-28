@@ -287,7 +287,7 @@ read_hand() {
     H_GIVEHASH=${H_GIVEHASH%%$'\n'*}
     if [[ $H_GIVEHASH =~ ^0x0+$ ]]; then STATE="refunded"; else STATE="thanked"; fi
   elif ((NOW >= H_EXPIRY)); then
-    STATE="times-up"
+    STATE="expired"
   else
     STATE="open"
   fi
@@ -312,7 +312,7 @@ cmd_status() {
   if [[ $STATE == not-raised ]]; then echo "Hand $id: not raised on this chain (by the latest block)"; exit 3; fi
   case $STATE in
     open) echo "Hand $id: OPEN, $(span $((H_EXPIRY - NOW))) left" ;;
-    times-up) echo "Hand $id: TIME'S UP since $(when "$H_EXPIRY"). Anyone can refund it: ahand.sh refund $id" ;;
+    expired) echo "Hand $id: TIME'S UP since $(when "$H_EXPIRY"). Anyone can refund it: ahand.sh refund $id" ;;
     thanked) echo "Hand $id: CLOSED, thanked at $(when "$H_CLOSED")" ;;
     refunded) echo "Hand $id: CLOSED, refunded at $(when "$H_CLOSED")" ;;
   esac

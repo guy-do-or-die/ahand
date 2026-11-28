@@ -104,7 +104,7 @@ export interface CardWords {
   unknownToken: string;
   openUntil(date: string): string;
   wasOpenUntil(date: string): string;
-  timeUp: string;
+  expired: string;
   thanked(date: string): string;
   refunded(date: string): string;
   closed(date: string): string;
@@ -126,7 +126,7 @@ export const WORDS: Record<Lang, CardWords> = {
     unknownToken: "A reward in a token aHand does not list",
     openUntil: (date) => `open until ${date}`,
     wasOpenUntil: (date) => `was open until ${date}`,
-    timeUp: "Time's up.",
+    expired: "Time's up.",
     thanked: (date) => `Thanked on ${date}.`,
     refunded: (date) => `The reward went back on ${date}.`,
     closed: (date) => `This hand closed on ${date}.`,
@@ -144,7 +144,7 @@ export const WORDS: Record<Lang, CardWords> = {
     unknownToken: "Награда в токене, которого aHand не знает",
     openUntil: (date) => `рука открыта до ${date}`,
     wasOpenUntil: (date) => `рука была открыта до ${date}`,
-    timeUp: "Срок вышел.",
+    expired: "Срок вышел.",
     thanked: (date) => `Спасибо сказано ${date}.`,
     refunded: (date) => `Награда вернулась ${date}.`,
     closed: (date) => `Рука закрылась ${date}.`,
@@ -180,7 +180,7 @@ export function endLine({ state, amount, unknownToken, date }: Terms, lang: Lang
     case "open":
       return undefined;
     case "expired":
-      return w.timeUp;
+      return w.expired;
     case "thanked":
       return w.thanked(d);
     case "refunded":

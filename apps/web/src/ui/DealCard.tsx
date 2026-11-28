@@ -450,7 +450,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
             <div className="ah-spine__body ah-spine__end">
               {state === "expired" ? (
                 <>
-                  <p className="ah-deal__state">{words.timeUp}</p>
+                  <p className="ah-deal__state">{words.expired}</p>
                   <p className="ah-label">{funded ? (own ? own.sendBack : words.sendBack) : words.closeNow}</p>
                 </>
               ) : closedSentence ? (

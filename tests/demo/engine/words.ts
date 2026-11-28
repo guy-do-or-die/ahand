@@ -41,7 +41,7 @@ type StringPaths<T, P extends string = ""> = {
   [K in keyof T & string]: T[K] extends string ? `${P}${K}` : T[K] extends (...args: never[]) => string ? `${P}${K}` : T[K] extends object ? StringPaths<T[K], `${P}${K}.`> : never;
 }[keyof T & string];
 
-/** A sentence's key: a screen or common key ("raise.up"), or a kit path ("kit.hand.timeUp"). */
+/** A sentence's key: a screen or common key ("raise.up"), or a kit path ("kit.hand.expired"). */
 export type WordKey = keyof typeof SCREENS | `kit.${StringPaths<KitWords>}`;
 
 /**

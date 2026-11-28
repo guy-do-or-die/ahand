@@ -192,7 +192,7 @@ test("from disk, with a wallet that can see a file, it sends back an expired Han
   await page.getByTestId("landing-open-input").fill(expired.address);
   await page.getByTestId("landing-open-submit").click();
   // A file has no address of its own: it stands in for the site it was built from, so the site's link opens as its own.
-  await expect(page.getByTestId("hand-times-up")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("hand-expired")).toBeVisible({ timeout: 20_000 });
   expect(page.url().startsWith(`${onDisk}?at=`)).toBe(true);
   await connect(page);
   await page.getByTestId("hand-send-back").click();

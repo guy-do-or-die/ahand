@@ -61,7 +61,7 @@ const SCREENS: Shot[] = [
   { slug: "landing", go: at("/") },
   { slug: "hand-open", go: (page) => visit(page, fixtureOf(run, "unlisted").address) },
   { slug: "hand-thanked", go: (page) => visit(page, fixtureOf(run, "thanked").address) },
-  { slug: "hand-times-up", go: (page) => visit(page, fixtureOf(run, "expired").address) },
+  { slug: "hand-expired", go: (page) => visit(page, fixtureOf(run, "expired").address) },
   { slug: "hand-give-link", go: (page) => visit(page, fixtureOf(run, "give").giveAddress!) },
   { slug: "hand-public-no-link", go: (page) => at(`/${run.chainId}/${fixtureOf(run, "thanked").handId}`)(page) },
   {

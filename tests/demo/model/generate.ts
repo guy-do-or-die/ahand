@@ -8,7 +8,7 @@
  *   GIVE      Gina opens the latest link and answers with her wallet
  *   FUND      Nina adds 5 on Care
  *   EXTEND    Nina keeps it open 30 days longer on Care
- *   TIME_UP   the chain's clock moves a day past the end
+ *   EXPIRE   the chain's clock moves a day past the end
  *   THANK     Nina thanks from My hands
  *   SEND_BACK Vic, a stranger, opens Nina's link and sends the reward back
  */
@@ -61,7 +61,7 @@ export function scenarioOf(path: ModelPath): Scenario {
         extended += 30;
         steps.push({ who: "nina", do: "extend", hand: "h", by: 30, expect: [{ assert: "expiry-moved", arg: "30" }, { hand: "h", state: "open" }] });
         break;
-      case "TIME_UP":
+      case "EXPIRE":
         steps.push({ do: "clock", days: DAYS + extended + 1, expect: [{ hand: "h", state: "expired" }] });
         break;
       case "THANK":
@@ -87,7 +87,7 @@ export function scenarioOf(path: ModelPath): Scenario {
     title: wordsOf(path.events),
     story: `Generated from the Hand model (tests/demo/model): ${wordsOf(path.events)}. Ends ${path.key}.`,
     covers: [],
-    targets: path.events.includes("TIME_UP") ? ["stand", "fork"] : ["stand", "fork", "site"],
+    targets: path.events.includes("EXPIRE") ? ["stand", "fork"] : ["stand", "fork", "site"],
     tags: ["generated", "model"],
     personas,
     steps,

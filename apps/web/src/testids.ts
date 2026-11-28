@@ -263,7 +263,7 @@ export const TID = {
     askSender: "hand-ask-sender",
     giveLink: "hand-give-link",
     toThank: "hand-to-thank",
-    timesUp: "hand-times-up",
+    expired: "hand-expired",
     sendBack: "hand-send-back",
     wentBack: "hand-went-back",
     statements: "hand-statements",

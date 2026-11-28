@@ -6,11 +6,11 @@
  */
 import { chromium } from "@playwright/test";
 
-import timesUp from "../scenarios/times-up";
+import expired from "../scenarios/expired";
 import { Director } from "./director";
 
 const browser = await chromium.launch();
-const director = new Director(timesUp, { on: true, speed: 1, paused: true });
+const director = new Director(expired, { on: true, speed: 1, paused: true });
 await director.stage(browser, [], ["one", "two", "three"]);
 const panel = browser.contexts()[0]!.pages()[0]!;
 const settled = (p: Promise<void>) => Promise.race([p.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 400))]);

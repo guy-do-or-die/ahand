@@ -2,7 +2,7 @@ import { defineScenario } from "../engine/scenario";
 
 /** Nobody answered in time: anyone may send the reward back, and the asker is whole. */
 export default defineScenario({
-  id: "times-up-send-back",
+  id: "expired-send-back",
   title: "Time's up: a stranger sends the reward back",
   story:
     "Nina raises a hand for 7 days with 5 test dollars. Nobody helps. A week and a day later Vic, a stranger with a wallet, opens the link, sees Time's up and sends the reward back. Nina has all of it again, and Vic paid only gas.",

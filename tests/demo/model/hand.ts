@@ -28,11 +28,11 @@ export type HandEvent =
   | { type: "FUND" }
   | { type: "EXTEND" }
   /** The chain's clock moves past the Hand's end. */
-  | { type: "TIME_UP" }
+  | { type: "EXPIRE" }
   | { type: "THANK" }
   | { type: "SEND_BACK" };
 
-export const EVENTS: HandEvent[] = ["RAISE", "PASS", "GIVE", "FUND", "EXTEND", "TIME_UP", "THANK", "SEND_BACK"].map((type) => ({ type }) as HandEvent);
+export const EVENTS: HandEvent[] = ["RAISE", "PASS", "GIVE", "FUND", "EXTEND", "EXPIRE", "THANK", "SEND_BACK"].map((type) => ({ type }) as HandEvent);
 
 export const handModel = setup({
   types: { context: {} as HandContext, events: {} as HandEvent },
@@ -56,7 +56,7 @@ export const handModel = setup({
         FUND: { guard: "canFund", actions: assign({ funds: ({ context }) => context.funds + 1 }) },
         EXTEND: { guard: "canExtend", actions: assign({ extends: ({ context }) => context.extends + 1 }) },
         THANK: { guard: "answered", target: "thanked" },
-        TIME_UP: "expired",
+        EXPIRE: "expired",
       },
     },
     // Core: thank, fund and extend revert with Expired; refund needs it.

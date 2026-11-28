@@ -170,7 +170,7 @@ export default defineScenario({
     },
     // 8. A third hand: the chain jumps past its end; the view reads Time's up by the chain's clock; Vic sends it back.
     { who: "nina", do: "raise", title: "Who has a spare tent for one night?", reward: "5", days: 7, as: "tent", expect: [{ balance: "@nina", change: "-5" }] },
-    { who: "vic", do: "open", link: "tent", expect: [{ see: "hand.dealCard", attr: { "data-state": "open" } }, { see: "hand.timesUp", count: 0 }] },
+    { who: "vic", do: "open", link: "tent", expect: [{ see: "hand.dealCard", attr: { "data-state": "open" } }, { see: "hand.expired", count: 0 }] },
     // The browsers keep this machine's clock (40 days behind the chain); only the chain moves, and the view follows it without a reload.
     { do: "clock", days: 8, expect: [{ see: "hand.dealCard", on: "vic", attr: { "data-state": "expired" } }, { hand: "tent", state: "expired" }, { sdk: "tent", state: "expired" }] },
     {
@@ -178,9 +178,9 @@ export default defineScenario({
       do: "look",
       caption: "Vic's page says Time's up: anyone can send the reward back",
       expect: [
-        { see: "hand.dealCard", says: "kit.deal.timeUp" },
+        { see: "hand.dealCard", says: "kit.deal.expired" },
         { see: "hand.dealCard", says: "kit.deal.sendBack" },
-        { see: "hand.timesUp", says: "hand.sendBack.title", notSays: "kit.deal.timeUp" },
+        { see: "hand.expired", says: "hand.sendBack.title", notSays: "kit.deal.expired" },
         { see: "hand.pass", count: 0 },
       ],
     },
