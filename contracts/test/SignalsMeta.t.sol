@@ -60,7 +60,7 @@ contract SignalsMetaTest is Test {
             string.concat(
                 '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 350" width="350" height="350">',
                 '<rect width="100%" height="100%" fill="#101014"/>',
-                '<text x="50%" y="54%" font-size="160" text-anchor="middle">',
+                '<text x="50%" y="54%" font-size="160" fill="#eeeeee" text-anchor="middle">',
                 emoji,
                 "</text>",
                 '<text x="50%" y="88%" font-size="22" fill="#eeeeee" text-anchor="middle" ',

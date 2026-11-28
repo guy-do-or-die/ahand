@@ -10,8 +10,9 @@ import {IAHandSignalsMeta} from "./AHandSignals.sol";
 ///         for each Signal a name, a description and a picture. A Signal is drawn as its hand
 ///         and the word for what happened to that hand, as Core's events have it: a hand given,
 ///         a hand thanked. The hand is an emoji drawn as text with no font named: whatever
-///         draws the picture picks the font, and where there is no colour emoji font the hand
-///         comes out as a black shape, a box or nothing.
+///         draws the picture picks the font. A colour emoji font draws the hand in its own
+///         colours; with no such font it comes out as a light shape, as the word does, or as a
+///         box or nothing.
 /// @dev    Nothing is kept here and nothing is asked of any other contract: no answer depends
 ///         on anything but the id, so each is the same for every caller and at any time.
 ///         AHandSignals, while this is the metadata contract it asks, passes these answers on;
@@ -32,7 +33,7 @@ contract AHandSignalsMeta is IAHandSignalsMeta {
         string memory svg = string.concat(
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 350" width="350" height="350">',
             '<rect width="100%" height="100%" fill="#101014"/>',
-            '<text x="50%" y="54%" font-size="160" text-anchor="middle">',
+            '<text x="50%" y="54%" font-size="160" fill="#eeeeee" text-anchor="middle">',
             emoji,
             "</text>",
             '<text x="50%" y="88%" font-size="22" fill="#eeeeee" text-anchor="middle" ',
