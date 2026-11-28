@@ -32,6 +32,7 @@ const en = {
   "common.home": "aHand: back to the start",
   "common.skip": "Skip to the content",
   "common.handy.title": "Handy",
+  "common.handy.label": "Handy · guide to aHand",
   "common.handy.ask": "Ask Handy about aHand",
   "common.handy.hide": "Hide Handy",
   "common.handy.show": "Show Handy",

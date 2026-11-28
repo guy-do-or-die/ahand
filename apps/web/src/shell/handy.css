@@ -173,24 +173,23 @@
   .ah-handy-peek:hover { right: -2px; }
 }
 
-/* The corner's two words beside its ×: quiet, as the sheet's label. */
-.ah-handy-word {
+/* The corner's two signs beside its ×: as the sheet's close, quiet and round, named by a tooltip. */
+.ah-handy-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 44px;
   border: 0;
-  padding: 6px 8px;
+  border-radius: 50%;
   background: none;
-  font-family: var(--font-display);
-  font-size: 13.5px;
-  font-weight: var(--fw-medium);
-  line-height: 1.4;
   color: var(--ink-quiet);
-  text-decoration: none;
   cursor: pointer;
-  border-radius: var(--r-chip);
   transition: color var(--dur-hover);
 }
-.ah-handy-word:hover { color: var(--ink); }
-.ah-handy-word:focus-visible { outline: var(--bw-focus) solid var(--ink); outline-offset: 0; color: var(--ink); }
-@media (max-width: 767px) { .ah-handy-word--larger { display: none; } }
+.ah-handy-icon:hover { color: var(--ink); }
+.ah-handy-icon:focus-visible { outline: var(--bw-focus) solid var(--ink); outline-offset: -2px; color: var(--ink); }
+@media (max-width: 767px) { .ah-handy-icon--larger { display: none; } }
 
 /* The corner rises above the page's footer while the footer is on the screen, so the lens, the
    theme and the language stay within reach (Handy.tsx sets --ah-corner-lift). */

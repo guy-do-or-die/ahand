@@ -332,17 +332,38 @@ function HandyFigure({ path }: { path: string }) {
       </div>
       {open ? (
         <Sheet
-          label={t("common.handy.title")}
+          label={t("common.handy.label")}
           corner={{ side, large }}
           testId={TID.shell.handyDialog}
           onClose={() => setOpen(false)}
           actions={
             <>
-              <button type="button" className="ah-handy-word ah-handy-word--larger" onClick={() => setLarge(!large)} data-testid={TID.shell.handyLarger}>
-                {t(large ? "common.handy.smaller" : "common.handy.larger")}
+              {/* Signs everyone reads, each named in words for a pointer and a screen reader. */}
+              <button
+                type="button"
+                className="ah-handy-icon ah-handy-icon--larger"
+                aria-label={t(large ? "common.handy.smaller" : "common.handy.larger")}
+                title={t(large ? "common.handy.smaller" : "common.handy.larger")}
+                onClick={() => setLarge(!large)}
+                data-testid={TID.shell.handyLarger}
+              >
+                <svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                  {large ? <path d="M7 3v4H3M11 15v-4h4M7 7 3 3M11 11l4 4" /> : <path d="M11 3h4v4M7 15H3v-4M15 3l-5 5M3 15l5-5" />}
+                </svg>
               </button>
-              <a href="/handy" target="_blank" rel="noopener noreferrer" className="ah-handy-word" onClick={() => setOpen(false)} data-testid={TID.shell.handyWindow}>
-                {t("common.handy.window")}
+              <a
+                href="/handy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ah-handy-icon"
+                aria-label={t("common.handy.window")}
+                title={t("common.handy.window")}
+                onClick={() => setOpen(false)}
+                data-testid={TID.shell.handyWindow}
+              >
+                <svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M10 3h5v5M15 3 8.5 9.5M13 11v3.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5H7" />
+                </svg>
               </a>
             </>
           }
