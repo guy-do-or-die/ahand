@@ -55,7 +55,9 @@ contract AHandSignals {
     ///         Give's hash in `thanks`. Nothing is minted for the Give's payee, and no account is
     ///         called: neither the raiser nor the giver can stop the other's Signal.
     ///         Each Signal is announced as ERC-1155 announces a mint: `TransferSingle` from the
-    ///         zero address to its account, with the caller as the operator.
+    ///         zero address to its account, with the caller as the operator. ERC-1155 also
+    ///         requires a mint to another contract to call that contract's receiver hook and
+    ///         to revert if the contract refuses. This mint calls no account.
     function mintThank(uint256 handId, Give calldata give) external {
         if (thankMinted[handId]) revert AlreadyMinted();
 
