@@ -1,8 +1,5 @@
 # aHand
 
-> This README is interim. It will be rewritten together with the documentation; until then it says
-> only how to build, test and run what is in this tree.
-
 aHand lets someone ask for help and put a reward behind the request. The request travels as a link
 from person to person; each person who passes it on can keep a share of the reward, and whoever
 helps sends an answer back along the route. When the asker says thanks, one call to the contract pays
@@ -10,6 +7,15 @@ the helper and everyone on the route at once; without thanks, the whole reward g
 after the end date. The contract (`contracts/src/AHandCore.sol`, "Core") holds the rewards and does
 the arithmetic; the web app, the SDK and the command-line tool are ways to talk to it, and none of
 them is needed to get money out.
+
+## State
+
+- Core is on Base Sepolia, a test network: its address and block are in
+  [`contracts/deployments/84532.json`](contracts/deployments/84532.json), and anyone can check that
+  the code there is the Core this tree builds ([deploy](docs/deploy.md)). It is on no main network.
+- Core is unaudited. What it can't promise, by design: [limits](docs/limits.md).
+- The app is served against Base Sepolia as a test site ([public test deployment](docs/public-test-deployment.md)).
+  Its rewards are in test USDC, which is worth nothing.
 
 ## What you need
 
@@ -127,6 +133,10 @@ live show (`bun run show <scenario>`, `--ru` in Russian) and an entry of `tests/
 - [docs/delivery.md](docs/delivery.md): how an answer reaches the asker over Nostr relays.
 - [docs/view.md](docs/view.md): the view server for link previews, `apps/view`.
 - [docs/public-test-deployment.md](docs/public-test-deployment.md): the build served on Base Sepolia.
+- [docs/limits.md](docs/limits.md): what Core, the token and this site can't promise.
+- [docs/defaults.md](docs/defaults.md): the choices the app makes that Core leaves open.
+- [docs/deploy.md](docs/deploy.md): how Core gets its address, and checking that it is this Core.
+- [docs/runbook.md](docs/runbook.md): what still works when a part is down.
 - [contracts/exit/README.md](contracts/exit/README.md): getting money out with nothing but `cast`.
 
 ## Licences

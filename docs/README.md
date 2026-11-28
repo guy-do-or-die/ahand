@@ -12,6 +12,9 @@ repository: the contracts in `contracts/`, the web client in `apps/web`, the vie
 > [The view server](view.md) describes the preview server for messengers' link previews (`apps/view`).
 > [The web app](app.md) describes `apps/web`, the static app on the current Core, and
 > [the public test deployment](public-test-deployment.md) how it is served on Base Sepolia.
+> [Limits](limits.md) says what Core, the token and the site can't promise, [defaults](defaults.md)
+> the choices the app makes that Core leaves open, [deploy](deploy.md) how anyone checks that Core is
+> the Core this tree builds, and the [runbook](runbook.md) what still works when a part is down.
 > The numbered folders below were written for the earlier Core (with `AHandSignals`,
 > `AHandWitness`, a subgraph and the earlier link codec) and have not been brought up to date yet;
 > `30-architecture` and `40-applications` still describe the earlier web app (TanStack Start, server

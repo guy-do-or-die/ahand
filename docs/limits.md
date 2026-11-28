@@ -1,0 +1,90 @@
+# What it can't promise
+
+Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and no switch, so every limit below holds for every Hand, and nobody can lift one for a single Hand. The first twelve are Core's own, the twelve that `/core` lists. Then two risks of the token, and five of this site.
+
+## Core
+
+### 1. Thanking is voluntary
+
+Only the raiser can call `thank`. An asker can get help and let the Hand run out, and from the expiry on anyone can `refund` the whole reward to the raiser. Nothing in Core makes anyone pay.
+
+### 2. Whoever passes it on relies on the asker and the helper
+
+A Give is signed by the last key of a route and by the giver. Anyone who held an earlier key, the asker included (the asker holds the root key), can sign a shorter route that leaves later people out, and the giver can accept it. Core only makes this visible: the thanked route is in the `Shaken` and `Given` events.
+
+### 3. A second address is invisible
+
+`thank` refuses a Give whose signer is the raiser's own address (`GiverIsRaiser`). It compares addresses and nothing more: an asker who answers from a second address looks like any other helper.
+
+### 4. A very long route can't be thanked
+
+Core bounds neither the length of a route nor the gas a payee spends. One transaction carries at most 131 072 bytes and 16 777 216 gas (EIP-7825), so:
+
+- by size, a route of more than 369 Shakes can never be thanked.
+- by gas, with a token that runs the payee's code on every payment, each paid Shake may burn the Hand's whole payout gas. At 200 thousand gas per payout that is at most 66 paid Shakes, at this site's default of 250 thousand at most 55.
+
+Only that branch is stuck: anyone holding the link can pad a branch with empty Shakes, and a helper reached by a shorter branch can still be thanked. The SDK counts this before a thank is sent (`worstThankGas`, `LONGEST_ROUTE` and `passesLeft` in `packages/sdk/src/gas.ts`, from figures Core's own test measures).
+
+### 5. Tokens that change balances by themselves don't fit
+
+Core takes in exactly the reward or refuses the raise (`InexactTransfer`), and a payout counts as `Paid` only when Core's balance dropped by exactly that amount. With a token that grows, shrinks or takes a cut on its own, the last payees can be left `Pending` until transfers come out exact again, and a payee can receive less than `Paid` says. Any surplus, and any token sent to Core directly, stays in Core forever.
+
+### 6. Money for a blocked address waits
+
+A payout that fails for any reason stays in `pending` for that payee, and the rest of the route is paid. Anyone may `withdraw` it to the payee, and only the payee may send it to another address.
+
+### 7. A pass or an answer can't be taken back
+
+Shakes and Gives have no deadline of their own and cannot be revoked. They count for as long as the Hand is open, after `extend` and `fund` too.
+
+### 8. At most 180 days at a time
+
+`raise` and `extend` reach at most `MAX_EXPIRY_PERIOD`, 180 days, ahead. If the asker misses an extension, the reward goes back and every route collected so far is dead: a closed Hand can't be thanked.
+
+### 9. Lose the root key and only the way back remains
+
+Every route starts with a signature of the Hand's root key. Without it nobody can be thanked, and after the expiry the reward goes back.
+
+### 10. Nobody can fix it or rescue anything
+
+Core has no owner, no admin, no fee and no rescue function. A mistake in it is permanent.
+
+### 11. A send-back can be pushed into waiting
+
+Anyone can `refund` after the expiry. Someone who sends it with too little gas can leave the reward `Pending` instead of delivered. Then one `withdraw`, which anyone may send to the raiser, delivers it.
+
+### 12. Unaudited
+
+No professional audit of Core has been done.
+
+## The token
+
+### 13. A token can stop moving
+
+If a token stops moving or changes its rules after a reward is locked, everything Core holds in it is stuck: rewards, waiting money and the way back to the asker. Nobody can rescue it.
+
+### 14. USDC has an issuer
+
+USDC's issuer can freeze any address, Core's own included, or the whole token. A frozen payee's money waits in `pending`. If Core itself is frozen, every Hand in USDC is stuck, the way back included. With the lens on, `/raise` says so under the reward.
+
+## This site
+
+### 15. This site's code reads your link
+
+A server never receives what follows `#` in an address, but the code this site serves reads it in your browser: that is how a link opens. A dishonest or look-alike site could keep a copy of a link, or write another payee into a pass. Check the address bar. Money moves with no site at all: `/without-us` lists the three ways, and [`contracts/exit/README.md`](../contracts/exit/README.md) the one with `cast`.
+
+### 16. Another site can ask for the same keys confirmation
+
+An asker's link keys and inbox key come from one signature of a fixed message (`keysTypedData` in `packages/sdk/src/keys.ts`). The message names the chain, Core and the asker's address, not the site. A site that gets the same confirmation can rebuild that asker's links and read the answers sent to them. It can never take a reward: only the asker's account thanks or gets it back.
+
+### 17. A login account depends on Privy
+
+Someone who logs in with email, a social account or a passkey gets a wallet that Privy keeps ([app](app.md#logging-in-through-privy)). Using it needs Privy's service. Money already in Core waits for that account as for any other.
+
+### 18. Answers travel through public relays
+
+An answer goes sealed to five public Nostr relays of different operators. They can't read it, but they see which inbox it is for, when it was sent and fetched, and the IP addresses of the devices that send and fetch it ([delivery](delivery.md#what-a-relay-sees)). When none of them can be reached, the answer travels as a link instead.
+
+### 19. The preview server sees what stands before `#`
+
+For a link preview the view server reads the address before `#`: the chain, the Hand's number and `d`, which for an unlisted Hand is its title and for a public Hand its title and details. Its host sees that too, with the robot's or visitor's IP address ([view server](view.md#what-it-keeps-and-logs)). A dark Hand's address carries nothing before `#`.

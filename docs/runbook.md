@@ -1,0 +1,54 @@
+# Runbook
+
+What to do when a part is down. Core has no owner, no pause and no rescue function, so nothing on this page can stop, undo or move money other than by Core's own rules. Each entry says what still works, what to tell people, and what shows it.
+
+```sh
+bun infra/stand/drill.ts --slot 3 --reuse    # on a stand that is up: each server off in turn, and money still moves
+```
+
+`drill.ts` switches the stand's servers off one at a time and checks Core's state after every step with plain RPC reads. `tests/e2e/drill.spec.ts` does the same through the browser.
+
+## The relays are down
+
+Answers are not delivered in the app. Raise, open, pass, give, thank from a pasted link, refund and withdraw still work.
+
+- The helper's screen says "We couldn't reach them directly. Send this back to whoever sent you the link". The answer then travels as a link, which holds no secret: anyone can carry it back along the route. The asker pastes it into `/thank`, and Core's `checkGive` is the judge.
+- The helper's outbox keeps the answer on the device and tries again, waiting longer each time, while the page is open (`packages/deliver/src/outbox.ts`).
+- Shown by `drill.ts` stage 2: the relay off, the answer turned into calldata by `tools/ahand.ts thank-calldata` and thanked with `contracts/exit/ahand.sh thank`.
+- On a stand: `bun run stand start --slot N relay`.
+
+## The view server is down
+
+Everything works except link previews. Any static host with an "every path → `index.html`" rule serves the app. On a stand `bun run stand start --slot N static` serves the same folder with the same headers (`infra/stand/static.ts`). Shown by `drill.ts` stage 1.
+
+## The whole site is down
+
+Money moves without it: with `exit.html` from any copy, with `contracts/exit/ahand.sh` and Foundry's `cast` ([its README](../contracts/exit/README.md)), or with a block explorer's Write Contract tab. `/without-us` explains all three. A link can be passed on with `bun tools/ahand.ts pass`. Shown by `drill.ts` stage 3: `ahand.sh refund`, `withdraw`, `status` and `pending` with nothing serving the app.
+
+## The RPC is down
+
+Every chain read and write stops. Reading a link's route and words still works, and `/check` runs its offline half. Screens say "Can't reach the network right now" and claim nothing that depends on now. Fix: put another RPC in the build's configuration (`rpcUrls`, `apps/web/src/config/`). `exit.html` and `ahand.sh` take any RPC address.
+
+A money action already sent is never sent a second time. The device keeps each one before the wallet is asked (`/raise` in its Hand record, `/thank` in its inbox record, the rest in the `sends` store), and a screen opened again follows it until it lands, reverts or is dropped (`apps/web/src/wallet/useKeptSend.ts`, [what the device stores](app.md#what-the-device-stores)).
+
+## The sequencer stops near an expiry
+
+On Base a sequencer outage can stop blocks. A thank sent in the last minutes may then land after the expiry, where Core refuses it (`Expired`), and only a refund remains. Core has no grace period.
+
+- Prevention is the only remedy: extend well before the end. `extend` works until the expiry second and keeps every route. `/care` warns in the last ten minutes, by the chain's clock, and offers a calendar reminder.
+- If a thank was missed, anyone can `refund` after the expiry. The asker can raise a new Hand, but every link of the old one opens as closed.
+
+## A token turns hostile
+
+See [limits](limits.md#the-token).
+
+- A frozen or refusing **payee**: that payout becomes `Pending`, and the rest of the route is paid. The payee takes it out later, to another address if need be, with `withdraw`: on `/waiting`, or with `ahand.sh pending` and `ahand.sh withdraw`.
+- A frozen **Core** or a token that stopped: nothing can move it. Say so, and promise no date.
+- A token that takes a cut: `Paid` means the amount left Core, not that the payee received it all.
+
+## A lost link
+
+- **The asker, on the same device**: `/my` rebuilds the link after one keys confirmation. From a clone: `bun tools/ahand.ts recover --book <16 hex> --rpc <rpc> <handId>`, with the keys signature on standard input. The description does not come back: it is never on chain.
+- **The asker, on another device**: needs the first device's 16-character code (not a secret), under the lens on `/my`.
+- **Nobody can rebuild it**: nobody can be thanked. After the expiry anyone can `refund`, and the reward goes back to the asker.
+- **Someone who passed it on** asks whoever sent it for it again. The passes already made still count.

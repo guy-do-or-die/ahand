@@ -1,0 +1,40 @@
+# Defaults
+
+Core leaves these choices to the app. Each row is what the app does now, and where the code says so. Anything here can be changed without touching Core.
+
+## A new Hand
+
+The build's configuration sets three of them, under `defaults` (`apps/web/src/config/base-sepolia.json`, and `config.example.json` for a stand). `/raise` starts from them, and the asker can change each before raising.
+
+| Setting | Default | What it means |
+|---|---|---|
+| `minClaimBps` | 7000 | the helper keeps at least 70% of the reward, whatever the route |
+| `expiryDays` | 30 | the Hand is open for 30 days, counted from the chain's time |
+| `payoutGasK` | 250 | each payout may use 250 thousand gas. Less leaves some tokens' payouts pending, more makes a long route cost more (see [limits](limits.md#4-a-very-long-route-cant-be-thanked)) |
+
+Also on `/raise`:
+
+- **Visibility** starts as unlisted: the title shows in previews, the rest stays inside the link ([links](links.md#three-modes-and-who-sees-what)).
+- **The token** is the chain's dollar token, USDC on Base and test dollars on a stand (`TOKEN` in `apps/web/src/screens/raise/index.tsx`). Core and the SDK take any ERC-20.
+- **The cost** of every transaction is paid in ETH by whoever sends it. Nothing sponsors gas.
+
+## Passing on and thanking
+
+- **A pass keeps 0%** unless the person passing it chooses a share (`/pass`).
+- **A thank is sent with the gas it can need at worst** (`worstThankGas` in `packages/sdk/src/gas.ts`), so no payout gets less than its limit. The gas that is not used is not paid for.
+- **Extending is allowed until the expiry second**, as Core allows. In the last ten minutes `/care` warns, by the chain's clock, and the warning is the app's own (`LAST_MINUTES` in `apps/web/src/screens/care/extend.ts`).
+
+## Time
+
+The chain's clock is "now": the latest block's timestamp, in the SDK, the app, `exit.html`, the tools and the tests. An expiry is the chain's time plus the days chosen, and never further than Core's cap less ten minutes ([sdk](sdk.md#the-clock-rule)).
+
+## Links and answers
+
+- **A link is read once and taken out of the address bar** (`apps/web/src/link-intake.ts`). A reload forgets it, with one exception: a login with Google, Apple or X leaves the page and comes back, and an opened link, with an answer typed on `/give`, is carried across that one trip in the tab's `sessionStorage` for at most ten minutes (`apps/web/src/link-carry.ts`).
+- **Answers go to the five relays `@ahand/deliver` recommends**, then, when none can be reached, back along the route as a link ([delivery](delivery.md)).
+
+## Logging in and the look
+
+- **Logging in** is Privy's one window on a public build: email, Google, Apple, X, Farcaster, a passkey or a crypto wallet. A stand offers the browser's wallets and a dev wallet with the chain's public test accounts ([app](app.md#logging-in-through-privy)).
+- **Privy's own confirmation windows** show only with the lens on. With the lens off the app's own review step is the confirmation (`showWalletUIs` in `apps/web/src/wallet/privy-host.tsx`).
+- **The theme** follows the device. A switch keeps an override on the device.

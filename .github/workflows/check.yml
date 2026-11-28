@@ -121,6 +121,11 @@ jobs:
       - name: Gate runner tests
         run: bun run test:gate
 
+      # The pages against the tree: the README's recipe and ports, links, and the figures of the
+      # limits, defaults and deploy pages.
+      - name: Docs tests
+        run: bun run test:docs
+
       - name: Core is still unchanged
         run: |
           echo "$CORE_SHA256  contracts/src/AHandCore.sol" | sha256sum --check --strict
