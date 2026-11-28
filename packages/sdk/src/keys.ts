@@ -1,4 +1,4 @@
-import { bytesToHex, concatBytes, hexToBytes, isAddressEqual, recoverTypedDataAddress, size, stringToBytes, type Address, type Hex } from "viem";
+import { bytesToHex, concatBytes, getAddress, hexToBytes, isAddress, isAddressEqual, numberToBytes, recoverTypedDataAddress, sha256, size, slice, stringToBytes, type Address, type Hex } from "viem";
 import { privateKeyToAddress } from "viem/accounts";
 
 import { keyOfSeed } from "./link.js";
@@ -29,7 +29,18 @@ import { toCoreSignature } from "./sign.js";
  * account's, a passkey's) is refused, because it is not always a secret: a multisig's service may
  * store its off-chain signatures where anyone can read them, some accounts answer with a fixed or
  * predictable value, and whoever had those bytes would rebuild every root key and inbox secret.
- * A raiser that is a contract account needs another way to keep its keys.
+ *
+ * An account's own secret. A raiser whose confirmation gives no master (a contract account, a
+ * signer that never answers the same way twice) can have 32 secret bytes of its own instead, and
+ * the same keys follow from them:
+ *
+ *   master = HKDF-Extract(salt = "aHand.keys.own/1" ‖ chainId (32) ‖ core (20) ‖ raiser (20), secret)
+ *
+ * The salt binds the secret to the three things the keys message names, so one secret never gives
+ * two accounts, chains or Cores the same keys, and it is not the extract over a signature. The
+ * secret comes from a passkey of the site (its PRF output for `passkeySaltOf`, which the site's
+ * origin alone can ask for), or is made at random and kept by the person in a key file
+ * (`keyFileLine`). Either way the same secret is the same master on every device.
  */
 
 export const KEYS_DOMAIN_NAME = "aHand keys";
@@ -48,6 +59,13 @@ const ROOT_INFO = "aHand.root/1";
 const INBOX_INFO = "aHand.inbox/1";
 const STORE_INFO = "aHand.store/1";
 const MARK_INFO = "aHand.mark/1";
+const OWN_SALT = "aHand.keys.own/1";
+const PASSKEY_SALT = "aHand.passkey/1";
+const PASSKEY_USER = "aHand.passkey.user/1";
+/** The first word of a key file's key line, and its version. */
+export const KEY_FILE_TAG = "aHand-key/1";
+/** How many bytes an account's own secret is: a PRF output's size, and a random secret's. */
+export const OWN_SECRET_BYTES = 32;
 export const BOOK_BYTES = 8;
 /** How far `matchRoot` looks by default: Hand numbers 0 to 1 000 of one book. */
 export const MATCH_ROOT_MAX_N = 1_000;
@@ -153,6 +171,76 @@ export async function storeKeyOf(master: Hex): Promise<Hex> {
  */
 export async function keysMarkOf(master: Hex): Promise<Hex> {
   return expand(master, stringToBytes(MARK_INFO), 16);
+}
+
+/** The keys message's coordinates as bytes: chainId (32), core (20), raiser (20). */
+function coordinates(signed: KeysMessage): Uint8Array {
+  return concatBytes([numberToBytes(signed.chainId, { size: 32 }), hexToBytes(getAddress(signed.core)), hexToBytes(getAddress(signed.raiser))]);
+}
+
+function ownSecretBytes(secret: Hex): Uint8Array {
+  if (!/^0x[0-9a-fA-F]*$/.test(secret) || size(secret) !== OWN_SECRET_BYTES) throw new Error(`an account's own secret is ${OWN_SECRET_BYTES} bytes`);
+  return hexToBytes(secret);
+}
+
+/** The master an account's own secret gives on a chain and Core: 32 bytes, as `masterOf` gives. */
+export async function masterOfOwnSecret(secret: Hex, signed: KeysMessage): Promise<Hex> {
+  return bytesToHex(await hmac(concatBytes([stringToBytes(OWN_SALT), coordinates(signed)]), ownSecretBytes(secret)));
+}
+
+/** 32 random bytes: an account's own secret, for a key file made without a passkey. */
+export function newOwnSecret(): Hex {
+  return bytesToHex(globalThis.crypto.getRandomValues(new Uint8Array(OWN_SECRET_BYTES)));
+}
+
+/**
+ * The input a passkey's PRF is evaluated with (`extensions.prf.eval.first`) for an account on a
+ * chain and Core: 32 bytes, one per account, so a passkey's answer for one account tells nothing
+ * of its answer for another.
+ */
+export function passkeySaltOf(signed: KeysMessage): Hex {
+  return sha256(concatBytes([stringToBytes(PASSKEY_SALT), coordinates(signed)]));
+}
+
+/**
+ * The first 16 bytes of the user handle a passkey for this account is made with. The other 16 are
+ * random, so a second passkey for the same account never takes the first one's place in a
+ * credential manager (they replace a passkey with the same handle); these 16 tell, when a passkey
+ * answers, whether it was made for this account. Not a secret.
+ */
+export function passkeyUserOf(signed: KeysMessage): Hex {
+  return slice(sha256(concatBytes([stringToBytes(PASSKEY_USER), coordinates(signed)])), 0, 16);
+}
+
+/** Whether a passkey's user handle names this account (`passkeyUserOf` as its first 16 bytes). */
+export function passkeyIsFor(userHandle: Hex, signed: KeysMessage): boolean {
+  return /^0x[0-9a-fA-F]*$/.test(userHandle) && size(userHandle) >= 16 && slice(userHandle, 0, 16).toLowerCase() === passkeyUserOf(signed).toLowerCase();
+}
+
+function keyLineCheck(secret: Hex, signed: KeysMessage): Hex {
+  return slice(sha256(concatBytes([stringToBytes(KEY_FILE_TAG), coordinates(signed), ownSecretBytes(secret)])), 0, 4);
+}
+
+/**
+ * A key file's key line: the tag, the chain, Core, the raiser, the secret and 4 check bytes, in
+ * one line of plain text. Whoever has the line has the account's keys on that chain and Core.
+ */
+export function keyFileLine(secret: Hex, signed: KeysMessage): string {
+  return [KEY_FILE_TAG, String(signed.chainId), getAddress(signed.core), getAddress(signed.raiser), secret.toLowerCase(), keyLineCheck(secret, signed).slice(2)].join(" ");
+}
+
+/** The secret and what it is for, from the key line anywhere in a file's text; undefined when there is none or it does not check. */
+export function readKeyFile(text: string): { secret: Hex; signed: KeysMessage } | undefined {
+  for (const line of text.split(/\r?\n/)) {
+    const parts = line.trim().split(/\s+/);
+    if (parts.length !== 6 || parts[0] !== KEY_FILE_TAG) continue;
+    const [, chain, core, raiser, secret, check] = parts as [string, string, string, string, string, string];
+    if (!/^\d{1,15}$/.test(chain) || !isAddress(core, { strict: false }) || !isAddress(raiser, { strict: false }) || !/^0x[0-9a-fA-F]{64}$/.test(secret) || !/^[0-9a-fA-F]{8}$/.test(check)) continue;
+    const signed = { chainId: Number(chain), core: getAddress(core), raiser: getAddress(raiser) };
+    if (keyLineCheck(secret as Hex, signed).slice(2) !== check.toLowerCase()) continue;
+    return { secret: secret.toLowerCase() as Hex, signed };
+  }
+  return undefined;
 }
 
 /** 8 random bytes, one per device and raiser. */

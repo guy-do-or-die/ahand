@@ -1,11 +1,12 @@
-import { keysMarkOf, keysTypedData, masterOf, NotAKeySignatureError, storeKeyOf } from "@ahand/sdk";
+import { keyFileLine, keysMarkOf, keysTypedData, masterOf, masterOfOwnSecret, newOwnSecret, NotAKeySignatureError, readKeyFile, storeKeyOf, type KeysMessage } from "@ahand/sdk";
 import { useSyncExternalStore } from "react";
 import type { Address, Hex } from "viem";
 
 import type { TypedOutcome } from "../wallet/useTypedSigner";
 import { onWhoChange, whoNow } from "../wallet/who";
 import { dropHeld, dropHeldFor, heldKey, holdKey, keepStoreKeysOf } from "./key-carry";
-import { bookOf, deviceStoreKey, dropStoreKeysOf, importStoreKey, keepMark, keptMark, ownerKey, sealKept, setRepeats, setStoreKey, takeDeviceStoreKey } from "./db";
+import { bookOf, deviceStoreKey, dropStoreKeysOf, importStoreKey, keepMark, keepOwnKey, keepOwnSecret, keptMark, openOwnSecret, ownerKey, ownKeyOf, sealKept, setRepeats, setStoreKey, takeDeviceStoreKey, type OwnKey } from "./db";
+import { browserPasskeys, type PasskeyPort, type PasskeyProblem } from "./passkey";
 
 /**
  * The keys confirmation: the one module /raise and /my ask it through.
@@ -34,6 +35,15 @@ import { bookOf, deviceStoreKey, dropStoreKeysOf, importStoreKey, keepMark, kept
  * from the master and handed to the store for as long as the account is in (`openStore`), and let
  * go of when it leaves (`forgetAccount`).
  *
+ * An account whose confirmation gives no master can have keys of its own (`BookRecord.own`): a
+ * passkey of this site, or a key file the person keeps, gives its own secret (@ahand/sdk
+ * `masterOfOwnSecret`). Once this device knows which, unlocking asks that and not the account: a
+ * passkey's answer, or the secret this device keeps for a key file. The master is then as any
+ * other, in this tab's memory only, and so is the secret, for as long as the account is in, so a
+ * key file can be saved without asking again. What the device kept for the account before (Hands
+ * raised with keys of the device's own, records sealed with the device's key) stays as it was and
+ * opens beside it.
+ *
  * Storage is optional here, the same way for both screens: a device that cannot read `books`
  * (a private window) asks twice, as for a new account; one that cannot write the verdict keeps it
  * for this tab only.
@@ -47,6 +57,8 @@ export interface Unlocked {
   notKey?: true;
   /** This confirmation is not the one this device first saw from the account: no master is made from it. */
   changed?: true;
+  /** The master is the account's own secret's, from a passkey of this site or a key file. */
+  own?: OwnKey["way"];
 }
 
 /** The mark kept for an account whose confirmation repeats and gives no master. */
@@ -56,6 +68,8 @@ export type KeysTyped = ReturnType<typeof keysTypedData>;
 export type UnlockOutcome = { ok: true; unlocked: Unlocked } | { ok: false; reason: "rejected" | "no-wallet" | "wrong-network" | "failed"; message?: string };
 
 const unlocked = new Map<string, Unlocked>();
+/** The own secret of each account unlocked by one, in this tab's memory only, as its master is. */
+const ownSecrets = new Map<string, Hex>();
 /** Accounts whose last confirmation was refused or failed: the lock does not open by itself for them. */
 const refused = new Set<string>();
 const listeners = new Set<() => void>();
@@ -156,6 +170,7 @@ export function forgetAccount(raiser: string): void {
   let changed = false;
   for (const key of [...unlocked.keys()]) if (key.endsWith(tail)) changed = unlocked.delete(key) || changed;
   for (const key of [...refused]) if (key.endsWith(tail)) changed = refused.delete(key) || changed;
+  for (const key of [...ownSecrets.keys()]) if (key.endsWith(tail)) ownSecrets.delete(key);
   // What the device keeps for the account is ciphertext again from here on, in this tab and after a reload of it.
   dropStoreKeysOf(raiser);
   dropHeld(raiser);
@@ -177,11 +192,12 @@ export async function repeatsOnDevice(raiser: Address): Promise<boolean | undefi
  * Asks the account for the keys confirmation, twice until this device holds something to compare
  * the answer with, and keeps the result for this tab.
  */
-export async function unlock(chainId: number, core: Address, raiser: Address, sign: (typed: KeysTyped) => Promise<TypedOutcome>): Promise<UnlockOutcome> {
+export async function unlock(chainId: number, core: Address, raiser: Address, sign: (typed: KeysTyped) => Promise<TypedOutcome>, passkeys: PasskeyPort = browserPasskeys): Promise<UnlockOutcome> {
   const key = sessionKey(chainId, core, raiser);
   refused.delete(key);
   const asker = inNow();
-  const outcome = await ask(chainId, core, raiser, sign, asker);
+  const own = await ownKeyOf(raiser, key).catch(() => undefined);
+  const outcome = (own ? await openOwn({ chainId, core, raiser }, own, passkeys, asker) : undefined) ?? (await ask(chainId, core, raiser, sign, asker));
   // An account that left meanwhile is not remembered as refused: back in, its lock opens as usual.
   if (!outcome.ok && inNow() === asker) {
     refused.add(key);
@@ -231,4 +247,129 @@ async function ask(chainId: number, core: Address, raiser: Address, sign: (typed
   unlocked.set(by, result);
   emit();
   return { ok: true, unlocked: result };
+}
+
+/* ──────────────────────────────────────────────── an account's own keys ── */
+
+/** Why an account's own keys were not opened or made. */
+export type OwnProblem = PasskeyProblem | "other-key" | "bad-file" | "keyed" | "storage" | "left";
+export type OwnOutcome = { ok: true; unlocked: Unlocked } | { ok: false; reason: OwnProblem };
+
+/** What opens the account's keys on this device, if anything does (`BookRecord.own`). */
+export function ownKeyHere(chainId: number, core: string, raiser: string): Promise<OwnKey | undefined> {
+  return ownKeyOf(raiser, sessionKey(chainId, core, raiser)).catch(() => undefined);
+}
+
+/**
+ * Unlocks with what this device knows opens the account's keys. Undefined when that is a key file
+ * whose secret this device no longer keeps: the account is asked as before, and the file opens it.
+ */
+async function openOwn(signed: KeysMessage, own: OwnKey, passkeys: PasskeyPort, asker: string | undefined): Promise<UnlockOutcome | undefined> {
+  const by = sessionKey(signed.chainId, signed.core, signed.raiser);
+  let secret: Hex;
+  if (own.way === "passkey") {
+    const asked = await passkeys.ask(signed, own.id);
+    // A browser without passkeys (another one on this device's storage): the account is asked as before.
+    if (!asked.ok && asked.reason === "unsupported") return undefined;
+    if (!asked.ok) return asked.reason === "rejected" ? { ok: false, reason: "rejected" } : { ok: false, reason: "failed", message: asked.reason };
+    secret = asked.secret;
+  } else {
+    const kept = await openOwnSecret(by).catch(() => undefined);
+    if (!kept) return undefined;
+    secret = kept;
+  }
+  const outcome = await adopt(signed, secret, own.way, own.way === "passkey" ? own.id : undefined, asker);
+  return outcome.ok ? outcome : { ok: false, reason: "failed", message: outcome.reason };
+}
+
+/**
+ * Makes the master of an account's own secret this tab's, and what this device opens the
+ * account with from now on, unless it already knows another: a secret whose master is not the
+ * one kept is refused ("other-key"). A passkey's credential id is kept; a key file's secret is kept
+ * only when a key file is what opens the account here, never in place of a passkey.
+ */
+async function adopt(signed: KeysMessage, secret: Hex, way: OwnKey["way"], id: Hex | undefined, asker: string | undefined): Promise<OwnOutcome> {
+  const { chainId, core, raiser } = signed;
+  const by = sessionKey(chainId, core, raiser);
+  const master = await masterOfOwnSecret(secret, signed);
+  const mark = await keysMarkOf(master);
+  const kept = await ownKeyOf(raiser, by).catch(() => undefined);
+  if (kept && kept.mark !== mark) return { ok: false, reason: "other-key" };
+  const opensWith = kept?.way ?? way;
+  try {
+    if (!kept) await keepOwnKey(raiser, by, way === "passkey" && id ? { way, id, mark } : { way: "file", mark });
+    if (opensWith === "file") await keepOwnSecret(by, secret);
+  } catch {
+    return { ok: false, reason: "storage" };
+  }
+  const result: Unlocked = { master, repeats: (await repeatsOnDevice(raiser)) === true, own: opensWith };
+  // The same way in as a confirmation: kept open only if whoever began this is still in.
+  if (!(await openWhileIn(raiser, by, result, asker))) return { ok: false, reason: "left" };
+  ownSecrets.set(by, secret);
+  unlocked.set(by, result);
+  refused.delete(by);
+  emit();
+  return { ok: true, unlocked: result };
+}
+
+/**
+ * Whether the account may take keys of its own here: it is unlocked in this tab, and either keys
+ * of its own opened it, or its confirmation gives no master and not because it changed (what it
+ * raised before waits for its earlier answer, which keys of its own would never ask for again).
+ * Never an account that is not unlocked yet: a key file someone else made and handed over would
+ * otherwise put keys that person knows in place of the ones an account's own confirmation makes.
+ */
+function mayTakeOwn(by: string): boolean {
+  const session = unlocked.get(by);
+  return session !== undefined && (session.own !== undefined || (session.master === undefined && session.changed !== true));
+}
+
+const OWN_PROBLEMS: readonly string[] = ["rejected", "no-prf", "unsupported", "other-account", "failed", "other-key", "bad-file", "keyed", "storage", "left"];
+
+/** Whether an unlock's failure message is one of keys of an account's own, to be said in their words. */
+export function isOwnProblem(message: string | undefined): message is OwnProblem {
+  return message !== undefined && OWN_PROBLEMS.includes(message);
+}
+
+/** Makes a passkey of this site for the account and opens its keys with it. `label` names it in the credential manager. */
+export async function makePasskey(chainId: number, core: Address, raiser: Address, label: string, passkeys: PasskeyPort = browserPasskeys): Promise<OwnOutcome> {
+  const by = sessionKey(chainId, core, raiser);
+  const session = unlocked.get(by);
+  if (!session || session.master !== undefined || session.changed || (await ownKeyOf(raiser, by).catch(() => undefined))) return { ok: false, reason: "keyed" };
+  const asker = inNow();
+  const made = await passkeys.make({ chainId, core, raiser }, label);
+  if (!made.ok) return { ok: false, reason: made.reason };
+  return adopt({ chainId, core, raiser }, made.secret, "passkey", made.id, asker);
+}
+
+/** Opens the account's keys with a passkey of this site made on another device (one the person picks). */
+export async function openWithPasskey(chainId: number, core: Address, raiser: Address, passkeys: PasskeyPort = browserPasskeys): Promise<OwnOutcome> {
+  if (!mayTakeOwn(sessionKey(chainId, core, raiser))) return { ok: false, reason: "keyed" };
+  const asker = inNow();
+  const asked = await passkeys.ask({ chainId, core, raiser });
+  if (!asked.ok) return { ok: false, reason: asked.reason };
+  return adopt({ chainId, core, raiser }, asked.secret, "passkey", asked.id, asker);
+}
+
+/** Makes a key file's secret for the account and opens its keys with it: for a browser without passkeys that answer. */
+export async function makeKeyFile(chainId: number, core: Address, raiser: Address): Promise<OwnOutcome> {
+  const by = sessionKey(chainId, core, raiser);
+  const session = unlocked.get(by);
+  if (!session || session.master !== undefined || session.changed || (await ownKeyOf(raiser, by).catch(() => undefined))) return { ok: false, reason: "keyed" };
+  return adopt({ chainId, core, raiser }, newOwnSecret(), "file", undefined, inNow());
+}
+
+/** Opens the account's keys with the text of a key file, if the file is this account's on this chain and Core. */
+export async function openWithKeyFile(chainId: number, core: Address, raiser: Address, text: string): Promise<OwnOutcome> {
+  const read = readKeyFile(text);
+  if (!read) return { ok: false, reason: "bad-file" };
+  if (read.signed.chainId !== chainId || read.signed.core.toLowerCase() !== core.toLowerCase() || read.signed.raiser.toLowerCase() !== raiser.toLowerCase()) return { ok: false, reason: "other-account" };
+  if (!mayTakeOwn(sessionKey(chainId, core, raiser))) return { ok: false, reason: "keyed" };
+  return adopt(read.signed, read.secret, "file", undefined, inNow());
+}
+
+/** The key line of the account's key file, while its own secret is in this tab; undefined otherwise. */
+export function keyFileLineFor(chainId: number, core: Address, raiser: Address): string | undefined {
+  const secret = ownSecrets.get(sessionKey(chainId, core, raiser));
+  return secret ? keyFileLine(secret, { chainId, core, raiser }) : undefined;
 }

@@ -58,7 +58,18 @@ export interface BookRecord {
    * master. Not a secret. Every later confirmation is compared with it (store/keys.ts).
    */
   marks?: Record<string, string>;
+  /**
+   * What opens the account's keys on this device instead of its confirmation, per chain and Core
+   * (`ownerKey`), for an account whose confirmation gives no master: its own secret (@ahand/sdk
+   * `masterOfOwnSecret`), from a passkey of this site or from a key file. `mark` is the mark of the
+   * master that secret gives (`keysMarkOf`), so another passkey or another file is told apart
+   * before anything is made from it. Not a secret.
+   */
+  own?: Record<string, OwnKey>;
 }
+
+/** A passkey (its credential id) or a key file opens the account's keys here. */
+export type OwnKey = { way: "passkey"; id: Hex; mark: string } | { way: "file"; mark: string };
 
 export interface HandRecord {
   /** The raise intent: made before anything is signed, the record's key. */
@@ -909,6 +920,55 @@ export async function keepMark(raiser: string, by: string, mark: string): Promis
     if (record.marks?.[by] === undefined) store.put({ ...record, marks: { ...record.marks, [by]: mark } });
   };
   await settled(tx);
+}
+
+/** What opens the account's keys on this device on a chain and Core (`BookRecord.own`), if anything does. */
+export async function ownKeyOf(raiser: string, by: string): Promise<OwnKey | undefined> {
+  return (await bookOf(raiser))?.own?.[by];
+}
+
+/** Keeps what opens the account's keys here from now on; one already kept is replaced only by the same master's. */
+export async function keepOwnKey(raiser: string, by: string, own: OwnKey): Promise<void> {
+  const key = raiser.toLowerCase();
+  const db = await openDb();
+  const tx = db.transaction("books", "readwrite");
+  const store = tx.objectStore("books");
+  const read = store.get(key);
+  read.onsuccess = () => {
+    const record: BookRecord = (read.result as BookRecord | undefined) ?? { raiser: key, book: newBook(), next: 0 };
+    const was = record.own?.[by];
+    if (was && was.mark !== own.mark) return;
+    store.put({ ...record, own: { ...record.own, [by]: own } });
+  };
+  await settled(tx);
+}
+
+const ownName = (by: string) => `own:${by}`;
+const ownBound = (by: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode(`aHand.own/1:${by}`);
+
+/**
+ * Keeps an account's own secret on this device, for an account whose keys a key file opens: only
+ * ciphertext reaches storage, AES-GCM under the device's vault key, bound to the account. Like a
+ * locked copy, it opens for whoever uses this browser's storage with this site's code; the file
+ * is what carries the keys to another device.
+ */
+export async function keepOwnSecret(by: string, secret: Hex): Promise<void> {
+  const key = await vaultKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: ownBound(by) }, key, new Uint8Array(hexToBytes(secret))));
+  await single("vault", "readwrite", (s) => s.put({ iv, ciphertext }, ownName(by)));
+}
+
+/** The own secret this device keeps for an account, or undefined. */
+export async function openOwnSecret(by: string): Promise<Hex | undefined> {
+  const kept = await single("vault", "readonly", (s) => s.get(ownName(by)) as IDBRequest<{ iv: Uint8Array; ciphertext: Uint8Array } | undefined>);
+  if (!kept || !(kept.iv instanceof Uint8Array)) return undefined;
+  try {
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(kept.iv), additionalData: ownBound(by) }, await vaultKey(), new Uint8Array(kept.ciphertext));
+    return bytesToHex(new Uint8Array(plain));
+  } catch {
+    return undefined;
+  }
 }
 
 /* ────────────────────────────────────────────── the locked copy ── */

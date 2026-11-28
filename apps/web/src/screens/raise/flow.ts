@@ -4,7 +4,7 @@ import { erc20Abi, getAddress, isAddressEqual, type Address, type Hex, type Publ
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 
 import { all, dropSeed, get, handKey, lockSeed, openSeed, ownerKey, put, remove, reserveNumber, stampSeed, takeDeviceStoreKey, type HandRecord, type Mode } from "../../store/db";
-import { openKeptStore, repeatsOnDevice, unlock, unlockedFor, type KeysTyped, type UnlockOutcome } from "../../store/keys";
+import { openKeptStore, ownKeyHere, repeatsOnDevice, unlock, unlockedFor, type KeysTyped, type UnlockOutcome } from "../../store/keys";
 import { approvalProbe, raisedProbe } from "../../wallet/effects";
 import type { Intent, Probe, SendResult, StepInfo, TypedOutcome } from "../../wallet";
 import { assertNewRoot, expiryFor, inboxKeyOf, MAX_DETAILS, MAX_TITLE, raisedIn, weigh, writeLinks, type Raised, type Weighed, type Written } from "./link";
@@ -130,7 +130,8 @@ function typedProblem(outcome: Extract<TypedOutcome | UnlockOutcome, { ok: false
  * The keys confirmation, through `store/keys.ts` (the one module /my uses too). Already given in
  * this tab: its master, without asking. An account this device knows answers differently each
  * time: no master and no question, its seeds are made fresh and its words sealed with the key the
- * device keeps for it. Otherwise the account is asked,
+ * device keeps for it, unless keys of its own open here (a passkey of this site or a key file,
+ * store/keys.ts): then those are asked. Otherwise the account is asked,
  * twice the first time on this device. The screen asks nothing of its own before that: the press
  * that raises is the person's yes, and an account with a window of its own shows the message there.
  */
@@ -139,7 +140,8 @@ async function keysOf(ctx: RaiseContext, ports: Pick<Ports, "raiser" | "signKeys
   const known = unlockedFor(ctx.chainId, ctx.core, raiser);
   if (known) return { ok: true, ...(known.master ? { master: known.master } : {}) };
   const repeats = await repeatsOnDevice(raiser);
-  if (repeats === false) {
+  // An account whose answers differ is not asked, unless keys of its own open here (a passkey's answer).
+  if (repeats === false && !(await ownKeyHere(ctx.chainId, ctx.core, raiser))) {
     // Nothing to derive, so nothing is asked; its words are sealed with the key this device keeps for it.
     await openKeptStore(ctx.chainId, ctx.core, raiser);
     return { ok: true };

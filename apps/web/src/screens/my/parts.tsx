@@ -8,6 +8,8 @@ import { TID } from "../../testids";
 import { Proof, QuietButton, useLens } from "../../ui";
 import { useTypedSigner, useWallet } from "../../wallet";
 import { useComingBack } from "../../wallet/who";
+import { isOwnProblem, makePasskey, openWithPasskey, type OwnProblem } from "../../store/keys";
+import { passkeysHere } from "../../store/passkey";
 import { unlock, unlockRefusedFor, unlockedFor, useSessionVersion } from "./session";
 
 /** A section of the screen: a mono heading over a 1.5px ink rule. */
@@ -77,6 +79,8 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
   const comingBack = useComingBack();
   const { sign, asking } = useTypedSigner();
   const [problem, setProblem] = useState<string | undefined>(undefined);
+  // A passkey made on this screen just now: its "done" stays until the screen is left.
+  const [madeNow, setMadeNow] = useState(false);
   const place = keysPlace();
   const unlocked = place && account ? unlockedFor(place.chainId, place.core, account) : undefined;
   const quiet = wallet.devRole !== undefined || (wallet.email === true && !lens);
@@ -90,7 +94,9 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
           ? t("my.unlock.refused")
           : outcome.reason === "wrong-network"
             ? t("common.error.wrongNetwork", { network: chainName(config.chain) })
-            : t("my.unlock.failed", { reason: outcome.message ?? outcome.reason }),
+            : isOwnProblem(outcome.message)
+              ? ownProblem(outcome.message)
+              : t("my.unlock.failed", { reason: outcome.message ?? outcome.reason }),
       );
   };
   // Asked once for an account, by itself: a refusal or a failure leaves the button, never a loop.
@@ -115,13 +121,17 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
   }
   if (!account) return <Line>{t("my.unlock.logIn")}</Line>;
   if (unlocked) {
+    // An account whose confirmation gives no master may take keys of its own: a passkey of this site.
+    const keyless = !unlocked.master && !unlocked.changed;
     return (
       // Unlocked is how the page simply is: the calm view says nothing of it, the lens says so.
       <div className="flex flex-col gap-2 empty:hidden" data-testid={TID.my.unlock} data-value="unlocked">
         <Proof>
           <Line>{t("my.unlock.done")}</Line>
+          {unlocked.own ? <Line dim>{t("my.unlock.own")}</Line> : null}
         </Proof>
-        {unlocked.notKey ? <Line dim>{t("my.unlock.notKey")}</Line> : unlocked.changed ? <Line dim>{t("my.unlock.changed")}</Line> : !unlocked.repeats ? <Line dim>{t("my.unlock.differs")}</Line> : null}
+        {unlocked.notKey ? <Line dim>{t("my.unlock.notKey")}</Line> : unlocked.changed ? <Line dim>{t("my.unlock.changed")}</Line> : !unlocked.repeats && !unlocked.master ? <Line dim>{t("my.unlock.differs")}</Line> : null}
+        {(keyless && passkeysHere()) || madeNow ? <OwnPasskey account={account} made={madeNow} onMade={() => setMadeNow(true)} /> : null}
       </div>
     );
   }
@@ -142,6 +152,71 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
       {problem ? (
         <p className="ah-label m-0" role="status">
           {problem}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The words for why an account's own keys were not opened or made. */
+export function ownProblem(reason: OwnProblem): string {
+  switch (reason) {
+    case "rejected":
+      return t("my.own.rejected");
+    case "no-prf":
+    case "unsupported":
+      return t("my.own.noPrf");
+    case "other-account":
+      return t("my.own.otherAccount");
+    case "other-key":
+      return t("my.own.otherKey");
+    default:
+      return t("my.own.failed", { reason });
+  }
+}
+
+/** How a passkey of this site names the account in the person's credential manager. */
+export function passkeyLabel(account: Address): string {
+  return `aHand ${account.slice(0, 6)}…${account.slice(-4)}`;
+}
+
+/**
+ * For an account whose confirmation gives no master: a passkey of this site, made here or brought
+ * from another device, opens the links and replies of its new hands from now on (store/keys.ts
+ * "own keys"). The line under it says, before anything is made, what deleting the passkey does.
+ */
+function OwnPasskey({ account, made, onMade }: { account: Address; made: boolean; onMade: () => void }) {
+  const [state, setState] = useState<"idle" | "asking" | OwnProblem>("idle");
+  const place = keysPlace();
+  if (!place) return null;
+  if (made) {
+    return (
+      <p className="ah-label m-0" role="status" data-testid={TID.my.ownState} data-value="done">
+        {t("my.own.done")}
+      </p>
+    );
+  }
+  const run = async (how: "make" | "have") => {
+    setState("asking");
+    const outcome = how === "make" ? await makePasskey(place.chainId, place.core, account, passkeyLabel(account)) : await openWithPasskey(place.chainId, place.core, account);
+    if (outcome.ok) onMade();
+    else setState(outcome.reason);
+  };
+  const asking = state === "asking";
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
+        <QuietButton data-testid={TID.my.ownMake} disabled={asking} onClick={() => void run("make")}>
+          {asking ? t("my.own.asking") : t("my.own.make")}
+        </QuietButton>
+        <QuietButton data-testid={TID.my.ownHave} disabled={asking} onClick={() => void run("have")}>
+          {t("my.own.have")}
+        </QuietButton>
+      </div>
+      <Line dim>{t("my.own.why")}</Line>
+      {state !== "idle" && state !== "asking" ? (
+        <p className="ah-label m-0" role="status" data-testid={TID.my.ownState} data-value={state}>
+          {ownProblem(state)}
         </p>
       ) : null}
     </div>

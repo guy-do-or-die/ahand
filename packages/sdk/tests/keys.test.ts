@@ -3,7 +3,15 @@ import { privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 import { describe, expect, it } from "vitest";
 
 import {
+  KEY_FILE_TAG,
   KEYS_PURPOSE,
+  keyFileLine,
+  masterOfOwnSecret,
+  newOwnSecret,
+  passkeyIsFor,
+  passkeySaltOf,
+  passkeyUserOf,
+  readKeyFile,
   NotAKeySignatureError,
   inboxSecretOf,
   keysMarkOf,
@@ -173,5 +181,63 @@ describe("newBook and matchRoot", () => {
     expect(await matchRoot(master, book, rootKey)).toBe(42);
     expect(await matchRoot(master, book, rootKey, 41)).toBeUndefined();
     expect(await matchRoot(master, newBook(), rootKey, 100)).toBeUndefined();
+  });
+});
+
+describe("an account's own secret", () => {
+  const account = getAddress("0x00000000000000000000000000000000000a11ce");
+  const forAccount = { chainId: 84532, core, raiser: account };
+  const secret: Hex = `0x${"5e".repeat(32)}`;
+
+  it("gives a master bound to chain, Core and raiser, and not the master of any signature", async () => {
+    const master = await masterOfOwnSecret(secret, forAccount);
+    expect(master).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(await masterOfOwnSecret(secret, forAccount)).toBe(master);
+    expect(await masterOfOwnSecret(secret, { ...forAccount, chainId: 8453 })).not.toBe(master);
+    expect(await masterOfOwnSecret(secret, { ...forAccount, core: other.address })).not.toBe(master);
+    expect(await masterOfOwnSecret(secret, { ...forAccount, raiser: other.address })).not.toBe(master);
+    // HKDF-Extract is HMAC-SHA256 keyed by the salt: "aHand.keys.own/1", chainId as 32 bytes, Core, raiser.
+    const salt = concatBytes([stringToBytes("aHand.keys.own/1"), hexToBytes(`0x${(84532).toString(16).padStart(64, "0")}`), hexToBytes(core), hexToBytes(account)]);
+    const hmacKey = await crypto.subtle.importKey("raw", new Uint8Array(salt), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    expect(bytesToHex(new Uint8Array(await crypto.subtle.sign("HMAC", hmacKey, new Uint8Array(hexToBytes(secret)))))).toBe(master);
+    // The whole key schedule runs on it.
+    expect(await rootSeedOf(master, book, 0)).toMatch(/^0x[0-9a-f]{32}$/);
+    expect(await inboxSecretOf(master, book, 0)).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(await storeKeyOf(master)).toMatch(/^0x[0-9a-f]{64}$/);
+    await expect(masterOfOwnSecret("0x1234", forAccount)).rejects.toThrow(/32 bytes/);
+  });
+
+  it("a new secret is 32 random bytes", () => {
+    const one = newOwnSecret();
+    expect(one).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(newOwnSecret()).not.toBe(one);
+  });
+
+  it("the passkey salt and user handle are one per account, chain and Core", () => {
+    const salts = new Set([forAccount, { ...forAccount, chainId: 8453 }, { ...forAccount, core: other.address }, { ...forAccount, raiser: other.address }].map(passkeySaltOf));
+    expect(salts.size).toBe(4);
+    expect(passkeySaltOf(forAccount)).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(passkeyUserOf(forAccount)).toMatch(/^0x[0-9a-f]{32}$/);
+    expect(passkeyUserOf(forAccount)).not.toBe(passkeySaltOf(forAccount).slice(0, 34));
+    // A handle made of the account's 16 bytes and 16 random ones names the account; another account's does not.
+    const handle = `${passkeyUserOf(forAccount)}${"ab".repeat(16)}` as Hex;
+    expect(passkeyIsFor(handle, forAccount)).toBe(true);
+    expect(passkeyIsFor(handle, { ...forAccount, raiser: other.address })).toBe(false);
+    expect(passkeyIsFor("0x12", forAccount)).toBe(false);
+  });
+
+  it("a key file's line reads back, from anywhere in the file, and a changed byte does not", async () => {
+    const line = keyFileLine(secret, forAccount);
+    expect(line.startsWith(`${KEY_FILE_TAG} 84532 `)).toBe(true);
+    const file = `aHand\nSome words in any language.\n\n${line}\n`;
+    expect(readKeyFile(file)).toEqual({ secret, signed: forAccount });
+    expect(readKeyFile(file.replace(/\n/g, "\r\n"))).toEqual({ secret, signed: forAccount });
+    // One hex digit of the secret changed: the check fails.
+    const changed = line.replace("5e5e", "5e5f");
+    expect(readKeyFile(changed)).toBeUndefined();
+    expect(readKeyFile("nothing here")).toBeUndefined();
+    expect(readKeyFile(line.replace("84532", "8453"))).toBeUndefined();
+    // Addresses are written checksummed and read in any case.
+    expect(readKeyFile(line.toLowerCase().replace(KEY_FILE_TAG.toLowerCase(), KEY_FILE_TAG))).toEqual({ secret, signed: forAccount });
   });
 });

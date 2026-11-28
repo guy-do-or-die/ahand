@@ -16,8 +16,9 @@ import { handsFor, listChanged, useAnswers, useInboxSight, useMyHands, useSecret
 import { countLine, daysLeft, formatCode, parseCode, parseHandNumber, secondsLeft } from "./logic";
 import { GET_HAND, OPTIONS, SITE, coreOn, domainOn } from "./place";
 import { rebuildBare } from "./rebuild";
-import { hasBook, unlock, unlockedFor } from "./session";
-import { Line, Section, Title, UnlockBar, keysPlace, useOpensItself } from "./parts";
+import { hasBook, unlock, unlockedFor, useSessionVersion } from "./session";
+import { keyFileLineFor, makeKeyFile, openWithKeyFile, type OwnProblem } from "../../store/keys";
+import { Line, Section, Title, UnlockBar, keysPlace, ownProblem, useOpensItself } from "./parts";
 import { useTypedSigner } from "../../wallet";
 
 /** /my: the Hands raised on this device. The one source of the list is the device's store. The Hands it passed on are /my/shaken (Passed.tsx). */
@@ -74,6 +75,7 @@ export default function MyList() {
           {/* A hand this device does not list is a matter of numbers and codes: the lens's. */}
           <AddByNumber account={account} />
           <DeviceCode account={account} />
+          <KeyFile account={account} />
           <RebuildFromCode account={account} />
         </Section>
       ) : null}
@@ -259,6 +261,103 @@ function AddByNumber({ account }: { account: Address | undefined }) {
         </p>
       ) : null}
     </Section>
+  );
+}
+
+const FILE_PROBLEM: Partial<Record<OwnProblem, string>> = {
+  keyed: "my.lens.fileKeyed",
+  "bad-file": "my.lens.fileBad",
+  "other-account": "my.lens.fileOtherAccount",
+  "other-key": "my.lens.fileOtherKey",
+  storage: "my.lens.fileStorage",
+};
+
+/** A key file's text: two lines for whoever finds it, in the page's language, and the key line. */
+function keyFileText(account: Address, line: string): string {
+  return [t("my.file.head", { account, network: chainName(config.chain) }), t("my.lens.fileWhy"), t("my.file.last"), "", line, ""].join("\n");
+}
+
+function saveText(name: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = name;
+  anchor.rel = "noopener";
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+/**
+ * Under the lens: the key file of an account whose confirmation gives no master (store/keys.ts
+ * "own keys"). While the account's own secret is in this tab its file can be saved; an account
+ * with none yet can make one (for a browser whose passkeys cannot hold keys); and a key file made
+ * elsewhere opens the account's keys here. Never for an account whose own confirmation makes them.
+ */
+function KeyFile({ account }: { account: Address | undefined }) {
+  useSessionVersion();
+  const { sign } = useTypedSigner();
+  const [state, setState] = useState<"idle" | "opened" | "made" | OwnProblem>("idle");
+  const place = keysPlace();
+  if (!account || !place) return null;
+  const session = unlockedFor(place.chainId, place.core, account);
+  const line = keyFileLineFor(place.chainId, place.core, account);
+  // An account whose confirmation makes its keys, or one that changed, has no key file.
+  if (session && !session.own && (session.master || session.changed)) return null;
+  const save = (text: string) => saveText(`ahand-key-${account.slice(2, 8).toLowerCase()}.txt`, keyFileText(account, text));
+  const make = async () => {
+    const outcome = await makeKeyFile(place.chainId, place.core, account);
+    if (!outcome.ok) return setState(outcome.reason);
+    const made = keyFileLineFor(place.chainId, place.core, account);
+    if (made) save(made);
+    setState("made");
+  };
+  const open = async (file: File | undefined) => {
+    if (!file) return;
+    // The account is asked first where this device has not heard it yet: a key file opens only an
+    // account whose own confirmation gives no master (store/keys.ts), never one that makes its keys.
+    if (!unlockedFor(place.chainId, place.core, account)) {
+      const asked = await unlock(place.chainId, place.core, account, sign);
+      if (!asked.ok) return setState(asked.reason === "rejected" ? "rejected" : "failed");
+      if (asked.unlocked.master) return setState("keyed");
+    }
+    const outcome = await openWithKeyFile(place.chainId, place.core, account, await file.text());
+    setState(outcome.ok ? "opened" : outcome.reason);
+  };
+  const problem = state !== "idle" && state !== "opened" && state !== "made" ? (FILE_PROBLEM[state] ? t(FILE_PROBLEM[state]!) : ownProblem(state)) : undefined;
+  return (
+    <div className="flex flex-col gap-2" data-testid={TID.my.fileState} data-value={state}>
+      <p className="ah-meta m-0">{t("my.lens.file")}</p>
+      {line ? (
+        <>
+          <QuietButton data-testid={TID.my.fileSave} onClick={() => save(line)} className="self-start">
+            {t("my.lens.fileSave")}
+          </QuietButton>
+          <Line dim>{t("my.lens.fileWhy")}</Line>
+        </>
+      ) : null}
+      {!line && session && !session.master ? (
+        <>
+          <QuietButton data-testid={TID.my.fileMake} onClick={() => void make()} className="self-start">
+            {t("my.lens.fileMake")}
+          </QuietButton>
+          <Line dim>{t("my.lens.fileMakeWhy")}</Line>
+        </>
+      ) : null}
+      {!session?.master ? (
+        <label className="ah-field">
+          <span className="ah-field__label">{t("my.lens.fileOpen")}</span>
+          <input type="file" accept=".txt,text/plain" data-testid={TID.my.fileOpen} onChange={(event) => void open(event.target.files?.[0])} />
+        </label>
+      ) : null}
+      {state === "opened" ? <Line>{t("my.lens.fileOpened")}</Line> : null}
+      {problem ? (
+        <p className="ah-label m-0" role="status">
+          {problem}
+        </p>
+      ) : null}
+    </div>
   );
 }
 

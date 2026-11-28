@@ -1,13 +1,15 @@
 import "fake-indexeddb/auto";
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { getAddress, type Hex } from "viem";
+import { keyFileLine, newOwnSecret, passkeySaltOf } from "@ahand/sdk";
+import { bytesToHex, getAddress, hexToBytes, type Hex } from "viem";
 import { privateKeyToAccount, setSignEntropy } from "viem/accounts";
 
 import type { TypedOutcome } from "../wallet/useTypedSigner";
 import { bookOf, closeDb, configureDb, get, handKey, ownerKey, put, setRepeats, storeKeyOwners } from "./db";
 import { setWho } from "../wallet/who";
-import { forgetAccount, openKeptStore, repeatsOnDevice, unlock, unlockRefusedFor, unlockedFor, type KeysTyped } from "./keys";
+import { forgetAccount, keyFileLineFor, makeKeyFile, makePasskey, openKeptStore, openWithKeyFile, ownKeyHere, repeatsOnDevice, unlock, unlockRefusedFor, unlockedFor, type KeysTyped } from "./keys";
+import type { PasskeyPort } from "./passkey";
 
 // anvil's first public test key: never a real key.
 const raiser = privateKeyToAccount("0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80");
@@ -291,5 +293,255 @@ describe("the account leaving while its keys are made", () => {
     const closed = await get("hands", "raise-10");
     expect(closed?.title).toBe("");
     expect(closed?.sealed).toBeDefined();
+  });
+});
+
+describe("keys of an account's own: a passkey of this site, or a key file", () => {
+  // A passkey as the browser would give it: one PRF answer per passkey and input, and the person may say no.
+  function fakePasskeys() {
+    const made = new Map<Hex, Uint8Array>();
+    let no = false;
+    let asks = 0;
+    const answerOf = async (id: Hex, salt: Hex): Promise<Hex> => {
+      const key = await crypto.subtle.importKey("raw", new Uint8Array(made.get(id)!), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      return bytesToHex(new Uint8Array(await crypto.subtle.sign("HMAC", key, new Uint8Array(hexToBytes(salt)))));
+    };
+    const port: PasskeyPort = {
+      async make(signed) {
+        if (no) return { ok: false, reason: "rejected" };
+        const id = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
+        made.set(id, crypto.getRandomValues(new Uint8Array(32)));
+        return { ok: true, id, secret: await answerOf(id, passkeySaltOf(signed)) };
+      },
+      async ask(signed, id) {
+        asks++;
+        if (no) return { ok: false, reason: "rejected" };
+        const which = id ?? [...made.keys()][0];
+        if (!which || !made.has(which)) return { ok: false, reason: "failed" };
+        return { ok: true, id: which, secret: await answerOf(which, passkeySaltOf(signed)) };
+      },
+    };
+    return { port, sayNo: (on: boolean) => (no = on), asks: () => asks };
+  }
+
+  let n = 0;
+  const differs = async () => answer(`0x${(++n).toString(16).padStart(2, "0").repeat(65)}` as Hex);
+  const fixed = `0x${raiser.address.slice(2).toLowerCase().padStart(64, "0")}${"00".repeat(32)}01` as Hex;
+  const notKey = async () => answer(fixed);
+
+  test("an account whose answers differ makes a passkey: a master from it, the same on the next visit, and the account is not asked again", async () => {
+    fresh();
+    const chain = 31351;
+    const passkeys = fakePasskeys();
+    let walletAsked = 0;
+    const wallet = async () => {
+      walletAsked++;
+      return differs();
+    };
+    expect(await unlock(chain, core, raiser.address, wallet, passkeys.port)).toEqual({ ok: true, unlocked: { repeats: false } });
+    expect(walletAsked).toBe(2);
+    const made = await makePasskey(chain, core, raiser.address, "aHand 0xf39F…2266", passkeys.port);
+    expect(made.ok && made.unlocked.own).toBe("passkey");
+    const master = made.ok ? made.unlocked.master : undefined;
+    expect(master).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(unlockedFor(chain, core, raiser.address)?.master).toBe(master);
+    expect((await ownKeyHere(chain, core, raiser.address))?.way).toBe("passkey");
+
+    // The tab closes; next visit the passkey is asked, not the account.
+    forgetAccount(raiser.address);
+    const again = await unlock(chain, core, raiser.address, wallet, passkeys.port);
+    expect(again.ok && again.unlocked.master).toBe(master);
+    expect(walletAsked).toBe(2);
+    expect(passkeys.asks()).toBe(1);
+    // Nothing of the secret is kept: the device holds the credential's id and a mark.
+    const book = await bookOf(raiser.address);
+    expect(JSON.stringify(book)).not.toContain(master!.slice(2, 20));
+  });
+
+  test("a passkey's no leaves the lock, and the account is not asked in its place", async () => {
+    fresh();
+    const chain = 31352;
+    const passkeys = fakePasskeys();
+    let walletAsked = 0;
+    const wallet = async () => {
+      walletAsked++;
+      return differs();
+    };
+    await unlock(chain, core, raiser.address, wallet, passkeys.port);
+    expect((await makePasskey(chain, core, raiser.address, "label", passkeys.port)).ok).toBe(true);
+    forgetAccount(raiser.address);
+    passkeys.sayNo(true);
+    expect(await unlock(chain, core, raiser.address, wallet, passkeys.port)).toEqual({ ok: false, reason: "rejected" });
+    expect(walletAsked).toBe(2);
+    expect(unlockRefusedFor(chain, core, raiser.address)).toBe(true);
+  });
+
+  test("only an account with no master of its own may make one, and only once", async () => {
+    fresh();
+    const chain = 31353;
+    const passkeys = fakePasskeys();
+    // Not unlocked yet: nothing is made.
+    expect(await makePasskey(chain, core, raiser.address, "label", passkeys.port)).toEqual({ ok: false, reason: "keyed" });
+    // A plain key's account: its keys come from its confirmation.
+    await unlock(chain, core, raiser.address, async (typed: KeysTyped) => ({ ...answer(await raiser.signTypedData(typed)), kind: "key" }), passkeys.port);
+    expect(await makePasskey(chain, core, raiser.address, "label", passkeys.port)).toEqual({ ok: false, reason: "keyed" });
+    expect(await makeKeyFile(chain, core, raiser.address)).toEqual({ ok: false, reason: "keyed" });
+    // A smart account's fixed answer: it may, once.
+    const other = privateKeyToAccount("0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d").address;
+    await unlock(chain, core, other, notKey, passkeys.port);
+    expect((await makePasskey(chain, core, other, "label", passkeys.port)).ok).toBe(true);
+    expect(await makePasskey(chain, core, other, "label", passkeys.port)).toEqual({ ok: false, reason: "keyed" });
+  });
+
+  test("a key file made on one device opens the same keys on another, and the other device then opens them by itself", async () => {
+    fresh();
+    const chain = 31354;
+    await unlock(chain, core, raiser.address, notKey);
+    const made = await makeKeyFile(chain, core, raiser.address);
+    expect(made.ok && made.unlocked.own).toBe("file");
+    const master = made.ok ? made.unlocked.master : undefined;
+    const line = keyFileLineFor(chain, core, raiser.address)!;
+    expect(line).toMatch(/^aHand-key\/1 31354 /);
+
+    // Another device: a store of its own, nothing known about the account.
+    fresh();
+    forgetAccount(raiser.address);
+    expect(keyFileLineFor(chain, core, raiser.address)).toBeUndefined();
+    // Not before the account is heard on this device: it might be one that makes its own keys.
+    expect(await openWithKeyFile(chain, core, raiser.address, line)).toEqual({ ok: false, reason: "keyed" });
+    await unlock(chain, core, raiser.address, notKey);
+    const opened = await openWithKeyFile(chain, core, raiser.address, `aHand\nwords\n${line}\n`);
+    expect(opened.ok && opened.unlocked.master).toBe(master);
+    // Next visit on that device: the device keeps the file's secret, so the account is not asked.
+    forgetAccount(raiser.address);
+    let walletAsked = 0;
+    const again = await unlock(chain, core, raiser.address, async () => {
+      walletAsked++;
+      return notKey();
+    });
+    expect(again.ok && again.unlocked.master).toBe(master);
+    expect(walletAsked).toBe(0);
+  });
+
+  test("a key file of another account, chain or key is refused, and a damaged one is not a key file", async () => {
+    fresh();
+    const chain = 31355;
+    await unlock(chain, core, raiser.address, notKey);
+    const made = await makeKeyFile(chain, core, raiser.address);
+    expect(made.ok).toBe(true);
+    const line = keyFileLineFor(chain, core, raiser.address)!;
+    const other = privateKeyToAccount("0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d").address;
+    expect(await openWithKeyFile(chain, core, other, line)).toEqual({ ok: false, reason: "other-account" });
+    expect(await openWithKeyFile(chain + 1, core, raiser.address, line)).toEqual({ ok: false, reason: "other-account" });
+    expect(await openWithKeyFile(chain, core, raiser.address, line.slice(0, -1) + (line.endsWith("0") ? "1" : "0"))).toEqual({ ok: false, reason: "bad-file" });
+    // Another key file for the same account (made elsewhere): not the one this device opens with.
+    const elsewhere = keyFileLine(newOwnSecret(), { chainId: chain, core, raiser: raiser.address });
+    expect(await openWithKeyFile(chain, core, raiser.address, elsewhere)).toEqual({ ok: false, reason: "other-key" });
+  });
+
+  test("a key file opens an account a passkey opens here, without taking the passkey's place or leaving its secret on the device", async () => {
+    fresh();
+    const chain = 31356;
+    const passkeys = fakePasskeys();
+    await unlock(chain, core, raiser.address, notKey, passkeys.port);
+    const made = await makePasskey(chain, core, raiser.address, "label", passkeys.port);
+    const line = keyFileLineFor(chain, core, raiser.address)!;
+    forgetAccount(raiser.address);
+    // The passkey says no this time; the key file opens the same keys.
+    passkeys.sayNo(true);
+    expect((await unlock(chain, core, raiser.address, notKey, passkeys.port)).ok).toBe(false);
+    passkeys.sayNo(false);
+    await unlock(chain, core, raiser.address, notKey, passkeys.port);
+    forgetAccount(raiser.address);
+    expect(await openWithKeyFile(chain, core, raiser.address, line)).toEqual({ ok: false, reason: "keyed" });
+    const opened = await (async () => {
+      // Unlocked by the passkey: a key file of the same master may open it too.
+      await unlock(chain, core, raiser.address, notKey, passkeys.port);
+      return openWithKeyFile(chain, core, raiser.address, line);
+    })();
+    const master = made.ok ? made.unlocked.master : undefined;
+    expect(master).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(opened.ok && opened.unlocked.master).toBe(master);
+    expect(opened.ok && opened.unlocked.own).toBe("passkey");
+    expect((await ownKeyHere(chain, core, raiser.address))?.way).toBe("passkey");
+    forgetAccount(raiser.address);
+    passkeys.sayNo(true);
+    // Nothing opens by itself: the passkey is asked, and said no.
+    expect((await unlock(chain, core, raiser.address, notKey, passkeys.port)).ok).toBe(false);
+  });
+
+  test("what the device sealed with its own key before opens beside the passkey's, and what is written after is sealed with the passkey's", async () => {
+    fresh();
+    const chain = 31357;
+    const passkeys = fakePasskeys();
+    const hand = handKey(chain, core, 9n);
+    await unlock(chain, core, raiser.address, notKey, passkeys.port);
+    await put("hands", { intent: "raise-9", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "dark", title: "Before the passkey", hand, handId: "9" });
+    expect((await makePasskey(chain, core, raiser.address, "label", passkeys.port)).ok).toBe(true);
+    await put("hands", { intent: "raise-10", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 1, mode: "dark", title: "After the passkey", hand: handKey(chain, core, 10n), handId: "10" });
+    setWho(raiser.address);
+    setWho(undefined);
+    expect((await get("hands", "raise-9"))?.title).toBe("");
+    expect((await get("hands", "raise-10"))?.title).toBe("");
+    expect((await unlock(chain, core, raiser.address, notKey, passkeys.port)).ok).toBe(true);
+    expect((await get("hands", "raise-9"))?.title).toBe("Before the passkey");
+    expect((await get("hands", "raise-10"))?.title).toBe("After the passkey");
+  });
+});
+
+describe("a key file someone else made", () => {
+  test("never takes the place of the keys an account's own confirmation makes", async () => {
+    fresh();
+    const chain = 31358;
+    const plain = async (typed: KeysTyped) => ({ ...answer(await raiser.signTypedData(typed)), kind: "key" as const });
+    const crafted = keyFileLine(newOwnSecret(), { chainId: chain, core, raiser: raiser.address });
+    // Not heard yet on this device: refused.
+    expect(await openWithKeyFile(chain, core, raiser.address, crafted)).toEqual({ ok: false, reason: "keyed" });
+    // Heard: its confirmation makes its keys, so the file is refused, and nothing is kept.
+    const own = await unlock(chain, core, raiser.address, plain);
+    expect(await openWithKeyFile(chain, core, raiser.address, crafted)).toEqual({ ok: false, reason: "keyed" });
+    expect(await ownKeyHere(chain, core, raiser.address)).toBeUndefined();
+    forgetAccount(raiser.address);
+    const again = await unlock(chain, core, raiser.address, plain);
+    const master = own.ok ? own.unlocked.master : undefined;
+    expect(master).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(again.ok && again.unlocked.master).toBe(master);
+  });
+});
+
+describe("keys of its own, and the account leaving", () => {
+  afterEach(() => setWho(undefined));
+
+  test("a logout that lands while the passkey answers puts nothing back, and the account comes back to its passkey", async () => {
+    fresh();
+    const chain = 31359;
+    const secret = newOwnSecret();
+    let leave = false;
+    const passkeys: PasskeyPort = {
+      make: async () => ({ ok: true, id: "0x01", secret }),
+      ask: async () => {
+        if (leave) setWho(undefined);
+        return { ok: true, id: "0x01", secret };
+      },
+    };
+    const fixed = `0x${raiser.address.slice(2).toLowerCase().padStart(64, "0")}${"00".repeat(32)}01` as Hex;
+    setWho(raiser.address);
+    await unlock(chain, core, raiser.address, async () => answer(fixed), passkeys);
+    expect((await makePasskey(chain, core, raiser.address, "label", passkeys)).ok).toBe(true);
+    await put("hands", { intent: "raise-11", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "dark", title: "Who has a ladder?", hand: handKey(chain, core, 11n), handId: "11" });
+    forgetAccount(raiser.address);
+
+    leave = true;
+    expect((await unlock(chain, core, raiser.address, async () => answer(fixed), passkeys)).ok).toBe(false);
+    expect(unlockedFor(chain, core, raiser.address)).toBeUndefined();
+    expect(storeKeyOwners()).not.toContain(ownerKey(chain, core, raiser.address));
+    expect(keyFileLineFor(chain, core, raiser.address)).toBeUndefined();
+    expect((await get("hands", "raise-11"))?.title).toBe("");
+
+    leave = false;
+    setWho(raiser.address);
+    const back = await unlock(chain, core, raiser.address, async () => answer(fixed), passkeys);
+    expect(back.ok && back.unlocked.own).toBe("passkey");
+    expect((await get("hands", "raise-11"))?.title).toBe("Who has a ladder?");
   });
 });
