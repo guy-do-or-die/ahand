@@ -1,8 +1,10 @@
 /*
- * Handy, the reference agent's figure: the system ✌️ upside down, a palm on two legs.
- * It walks in aHand's gesture rhythm (--dur-gesture: about a second of steps, then rest),
- * hops a little under the pointer and paddles while carried. No shadow under the emoji,
- * no frame around it: the figure is the device's own emoji. With reduced motion it stands still.
+ * Handy, the reference agent's figure: the device's own emoji, a hand upside down on two fingers
+ * with 👀 on top. It walks in aHand's gesture rhythm (--dur-gesture: about a second of steps, then
+ * rest) by swapping ✌️ (legs apart) and 🤞 (legs crossed), hops under the pointer, paddles while
+ * carried, crosses its fingers while Handy writes, curls into ✊ asleep. No shadow under the emoji
+ * and no frame around it. With reduced motion every move stops and the tone stays: the poses still
+ * change and the blink is a fade.
  */
 .ah-handy {
   position: fixed;
@@ -20,32 +22,84 @@
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-.ah-handy:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: var(--r-pill); }
+.ah-handy:focus-visible { outline: var(--bw-focus, 2px) solid var(--ink); outline-offset: 2px; border-radius: var(--r-pill); }
 .ah-handy[data-carried="true"] { cursor: grabbing; }
 
+/* The body: three glyphs on one spot, one shown at a time; turned over, two fingers become legs. */
 .ah-handy__body {
-  display: block;
-  font-size: 36px;
-  line-height: 1;
-  /* Upside down: the two fingers become legs. */
+  position: relative;
+  width: 40px;
+  height: 40px;
   transform: rotate(180deg);
   transform-origin: 50% 55%;
+}
+.ah-handy__glyph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 36px;
+  line-height: 1;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  opacity: 0;
+}
+.ah-handy[data-pose="stand"] .ah-handy__glyph--apart,
+.ah-handy[data-pose="think"] .ah-handy__glyph--crossed,
+.ah-handy[data-pose="sleep"] .ah-handy__glyph--curled { opacity: 1; }
+
+/* The eyes sit on the palm, which is at the top once the hand is turned over. They travel a few
+   pixels toward what they look at (--ex, --ey, set by the component) and face its side (--flip). */
+.ah-handy__eyes {
+  position: absolute;
+  left: 50%;
+  top: 9px;
+  width: 22px;
+  margin-left: -11px;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1;
+  pointer-events: none;
+  transform: translate(var(--ex, 0px), var(--ey, 0px)) scaleX(var(--flip, 1));
+}
+.ah-handy__lids {
+  display: inline-block;
   font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
 }
+.ah-handy[data-pose="sleep"] .ah-handy__eyes { top: 15px; }
+.ah-handy[data-pose="think"] .ah-handy__eyes { --ey: -2px; }
+.ah-handy[data-still="true"] .ah-handy__eyes { transform: scaleX(var(--flip, 1)); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ah-handy__body { animation: ah-handy-walk var(--dur-gesture) var(--ease-gesture) infinite; }
-  .ah-handy:hover .ah-handy__body { animation: ah-handy-hop 600ms var(--ease-gesture) 1; }
+  .ah-handy__eyes { transition: transform 140ms var(--ease-gesture); }
+  .ah-handy[data-pose="stand"] .ah-handy__body { animation: ah-handy-walk var(--dur-gesture) var(--ease-gesture) infinite; }
+  .ah-handy[data-pose="stand"] .ah-handy__glyph--apart { animation: ah-handy-apart var(--dur-gesture) step-end infinite; }
+  .ah-handy[data-pose="stand"] .ah-handy__glyph--crossed { animation: ah-handy-crossed var(--dur-gesture) step-end infinite; }
+  .ah-handy[data-pose="stand"]:hover .ah-handy__body { animation: ah-handy-hop 600ms var(--ease-gesture) 1; }
   .ah-handy[data-carried="true"] .ah-handy__body { animation: ah-handy-paddle 260ms linear infinite; }
+  .ah-handy[data-carried="true"] .ah-handy__glyph--apart { animation: ah-handy-apart-fast 260ms step-end infinite; }
+  .ah-handy[data-carried="true"] .ah-handy__glyph--crossed { animation: ah-handy-crossed-fast 260ms step-end infinite; }
+  .ah-handy[data-pose="think"] .ah-handy__body { animation: ah-handy-tap 900ms ease-in-out infinite; }
+  .ah-handy[data-pose="sleep"] .ah-handy__body { animation: ah-handy-breathe 3.2s ease-in-out infinite; }
+  .ah-handy__lids { animation: ah-handy-blink 4.7s linear infinite; }
+  .ah-handy[data-pose="sleep"] .ah-handy__lids { animation: none; transform: scaleY(0.14); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ah-handy__lids { animation: ah-handy-blink-fade 4.7s step-end infinite; }
+  .ah-handy[data-pose="sleep"] .ah-handy__lids { animation: none; opacity: 0.35; }
 }
 
-/* Two steps, then rest: the first fifth of the round moves, four fifths stay. */
+/* Two steps, then rest: the first fifth of the round moves, four fifths stay. The legs cross on
+   each step (🤞) and stand apart again (✌️). */
 @keyframes ah-handy-walk {
   0%, 20%, 100% { transform: rotate(180deg) translateY(0); }
   5% { transform: rotate(172deg) translateY(2px); }
   10% { transform: rotate(180deg) translateY(0); }
   15% { transform: rotate(188deg) translateY(2px); }
 }
+@keyframes ah-handy-apart { 0% { opacity: 1; } 3% { opacity: 0; } 8% { opacity: 1; } 13% { opacity: 0; } 18% { opacity: 1; } }
+@keyframes ah-handy-crossed { 0% { opacity: 0; } 3% { opacity: 1; } 8% { opacity: 0; } 13% { opacity: 1; } 18% { opacity: 0; } }
+@keyframes ah-handy-apart-fast { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes ah-handy-crossed-fast { 0% { opacity: 0; } 50% { opacity: 1; } }
 @keyframes ah-handy-hop {
   0%, 100% { transform: rotate(180deg) translateY(0); }
   40% { transform: rotate(180deg) translateY(6px); }
@@ -54,6 +108,24 @@
   0%, 100% { transform: rotate(172deg); }
   50% { transform: rotate(188deg); }
 }
+/* Fingers crossed while Handy writes: a small impatient tap. */
+@keyframes ah-handy-tap {
+  0%, 100% { transform: rotate(180deg) translateY(0); }
+  50% { transform: rotate(180deg) translateY(1.5px); }
+}
+@keyframes ah-handy-breathe {
+  0%, 100% { transform: rotate(180deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.04); }
+}
+@keyframes ah-handy-blink {
+  0%, 95%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.1); }
+}
+@keyframes ah-handy-blink-fade {
+  0% { opacity: 1; }
+  96% { opacity: 0.25; }
+  98% { opacity: 1; }
+}
 
 /* The quiet × beside the figure, shown on hover or keyboard focus. */
 .ah-handy__hide {
@@ -61,12 +133,12 @@
   z-index: 41;
   width: 22px;
   height: 22px;
+  display: grid;
+  place-items: center;
   border: 0;
   border-radius: var(--r-pill);
-  background: var(--card);
-  color: var(--ink-a60);
-  font-size: 13px;
-  line-height: 22px;
+  background: var(--sunken-hi);
+  color: var(--ink-quiet);
   cursor: pointer;
   opacity: 0;
   transition: opacity var(--dur-hover);
@@ -74,34 +146,45 @@
 .ah-handy-wrap:hover .ah-handy__hide,
 .ah-handy-wrap:focus-within .ah-handy__hide { opacity: 1; }
 .ah-handy__hide:hover { color: var(--ink); }
+@media (hover: none) { .ah-handy__hide { display: none; } }
 
-/* Hidden: a sliver of amber at the screen's edge brings it back. */
-.ah-handy__tab {
+/* Hidden: only the eyes peek in from the screen's right edge; a press brings Handy back. */
+.ah-handy-peek {
   position: fixed;
   z-index: 40;
-  right: 0;
-  width: 8px;
-  height: 40px;
+  right: -9px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
   border: 0;
   padding: 0;
-  border-radius: 6px 0 0 6px;
-  background: var(--amber);
+  background: none;
+  font-size: 20px;
+  line-height: 1;
   cursor: pointer;
-  opacity: 0.7;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  -webkit-tap-highlight-color: transparent;
 }
-.ah-handy__tab:hover, .ah-handy__tab:focus-visible { opacity: 1; width: 12px; }
+.ah-handy-peek span { display: inline-block; }
+.ah-handy-peek:focus-visible { outline: var(--bw-focus, 2px) solid var(--ink); outline-offset: -2px; border-radius: var(--r-pill); right: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .ah-handy-peek { transition: right var(--dur-tone) var(--ease-tone); }
+  .ah-handy-peek:hover { right: -2px; }
+}
 
-/* The chat, in a corner; larger on request; nearly the whole screen on a phone. */
+/* The chat, in a corner: the app's paper with one hairline round it; larger on request; nearly
+   the whole screen on a phone. */
 .ah-handy__dialog {
   position: fixed;
   z-index: 45;
   bottom: 16px;
-  width: min(380px, calc(100vw - 32px));
-  height: min(560px, calc(100dvh - 32px));
+  width: min(392px, calc(100vw - 32px));
+  height: min(580px, calc(100dvh - 32px));
   display: flex;
   flex-direction: column;
   background: var(--paper);
-  border: 1px solid var(--ink-a10);
+  border: 1px solid var(--ink-a12);
   border-radius: var(--r-card);
   overflow: hidden;
 }
@@ -109,30 +192,39 @@
 .ah-handy__dialog[data-side="left"] { left: 16px; }
 .ah-handy__dialog[data-large="true"] { width: min(760px, calc(100vw - 32px)); height: calc(100dvh - 32px); }
 @media (max-width: 480px) {
-  .ah-handy__dialog, .ah-handy__dialog[data-large="true"] { left: 8px; right: 8px; bottom: 8px; width: auto; height: min(80dvh, calc(100dvh - 16px)); }
+  .ah-handy__dialog, .ah-handy__dialog[data-large="true"] { left: 8px; right: 8px; bottom: 8px; width: auto; height: min(82dvh, calc(100dvh - 16px)); }
   .ah-handy__dialog[data-large="true"] { height: calc(100dvh - 16px); }
 }
 .ah-handy__bar {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 6px 6px 6px 14px;
-  border-bottom: 1px solid var(--ink-a10);
-  font-size: var(--fs-body-sm);
+  padding: 8px 8px 8px 16px;
 }
-.ah-handy__title { flex: 1; font-weight: 600; }
-.ah-handy__bar button, .ah-handy__bar a {
-  min-width: 36px;
+.ah-handy__title {
+  flex: 1;
+  font-family: var(--font-display);
+  font-size: var(--fs-body-lg);
+  font-weight: var(--fw-heavy, 800);
+  letter-spacing: -0.01em;
+}
+.ah-handy__bar button,
+.ah-handy__bar a {
+  width: 36px;
   height: 36px;
+  display: grid;
+  place-items: center;
   border: 0;
   border-radius: var(--r-control);
   background: none;
-  color: var(--ink-a60);
+  color: var(--ink-quiet);
   cursor: pointer;
-  display: grid;
-  place-items: center;
+  transition: color var(--dur-hover), background-color var(--dur-hover);
 }
-.ah-handy__bar button:hover, .ah-handy__bar button:focus-visible, .ah-handy__bar a:hover, .ah-handy__bar a:focus-visible { color: var(--ink); background: var(--ink-a08); }
-.ah-handy__silent { margin: 0; padding: 20px 16px; color: var(--ink-a60); font-size: var(--fs-body-sm); }
+.ah-handy__bar button:hover,
+.ah-handy__bar a:hover { color: var(--ink); background: var(--sunken); }
+.ah-handy__bar button:focus-visible,
+.ah-handy__bar a:focus-visible { outline: var(--bw-focus, 2px) solid var(--ink); outline-offset: -2px; color: var(--ink); }
+.ah-handy__silent { margin: 0; padding: 20px 16px; color: var(--ink-quiet); font-size: var(--fs-body-sm); }
 .ah-handy__frame[hidden] { display: none; }
 .ah-handy__frame { flex: 1; width: 100%; border: 0; background: var(--paper); }
