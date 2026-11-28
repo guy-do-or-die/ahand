@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.35;
 
-import {Test} from "forge-std/Test.sol";
+import {Test, Vm} from "forge-std/Test.sol";
 import {AHandCore, Shake, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
 import {AHandSignals} from "../src/AHandSignals.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
@@ -92,6 +92,34 @@ contract SignalsTest is Test {
         assertEq(signals.balanceOf(bob, signals.SIGNAL_GIVE()), 0);
         assertEq(signals.balanceOf(carol, signals.SIGNAL_THANK()), 0);
         assertEq(signals.balanceOf(alice, signals.SIGNAL_GIVE()), 0);
+    }
+
+    /// Each of the two Signals is announced as ERC-1155 announces a mint: `TransferSingle` from the
+    /// zero address to the account, one Signal, with the one who brought the Give as the operator.
+    /// The raiser's comes first, and the mint logs nothing else.
+    function test_mintThank_announcesEachSignalAsAnERC1155Mint() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
+
+        vm.recordLogs();
+        vm.prank(bob);
+        signals.mintThank(id, give);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertEq(logs.length, 2);
+        _assertMintLog(logs[0], bob, alice, signals.SIGNAL_THANK());
+        _assertMintLog(logs[1], bob, carol, signals.SIGNAL_GIVE());
+    }
+
+    /// `log` is Signals' `TransferSingle` of one Signal of `id` from the zero address to `to`.
+    function _assertMintLog(Vm.Log memory log, address operator, address to, uint256 id) internal view {
+        assertEq(log.emitter, address(signals));
+        assertEq(log.topics.length, 4);
+        assertEq(log.topics[0], keccak256("TransferSingle(address,address,address,uint256,uint256)"));
+        assertEq(log.topics[1], bytes32(uint256(uint160(operator))));
+        assertEq(log.topics[2], bytes32(0));
+        assertEq(log.topics[3], bytes32(uint256(uint160(to))));
+        assertEq(log.data, abi.encode(id, uint256(1)));
     }
 
     /// The two Signals of one Hand's thank are minted once; a second Hand adds to them.

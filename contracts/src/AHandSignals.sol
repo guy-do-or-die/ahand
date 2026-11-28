@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.35;
 
+import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
+
 import {AHandCore, Give, HAND_TYPEHASH, GIVE_TYPEHASH} from "./AHandCore.sol";
 
 /// @title  AHandSignals
@@ -52,6 +54,8 @@ contract AHandSignals {
     ///         without its signatures or its route: Core checked both at the thank and keeps the
     ///         Give's hash in `thanks`. Nothing is minted for the Give's payee, and no account is
     ///         called: neither the raiser nor the giver can stop the other's Signal.
+    ///         Each Signal is announced as ERC-1155 announces a mint: `TransferSingle` from the
+    ///         zero address to its account, with the caller as the operator.
     function mintThank(uint256 handId, Give calldata give) external {
         if (thankMinted[handId]) revert AlreadyMinted();
 
@@ -65,6 +69,9 @@ contract AHandSignals {
         thankMinted[handId] = true;
         ++balanceOf[raiser][SIGNAL_THANK];
         ++balanceOf[give.signer][SIGNAL_GIVE];
+
+        emit IERC1155.TransferSingle(msg.sender, address(0), raiser, SIGNAL_THANK, 1);
+        emit IERC1155.TransferSingle(msg.sender, address(0), give.signer, SIGNAL_GIVE, 1);
     }
 
     /// @dev What a Give names its Hand by, hashed as Core hashes it, and the Hand's raiser, both
