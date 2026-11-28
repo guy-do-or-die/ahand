@@ -348,6 +348,7 @@ contract SignalsTest is Test {
         assertFalse(signals.supportsInterface(0x00000000));
         assertFalse(signals.supportsInterface(0x4e2312e0));
         assertFalse(signals.supportsInterface(0x80ac58cd)); // ERC-721
+        assertFalse(signals.supportsInterface(0x7f5828d0)); // ERC-173: Signals has an owner and does not say so here
         assertFalse(signals.supportsInterface(0x6b61a747)); // ERC-6982: only its part for a whole collection is here
     }
 
@@ -395,6 +396,7 @@ contract SignalsTest is Test {
         assertEq(deployed.owner(), owner);
         assertEq(address(deployed.meta()), address(meta));
         assertTrue(deployed.defaultLocked());
+        assertEq(address(new AHandSignals(anyCore, owner, IAHandSignalsMeta(address(0))).meta()), address(0));
 
         uint256 id = _raise();
         signals.mintThank(id, _thankAlongTwoShakes(id));
@@ -457,7 +459,10 @@ contract SignalsTest is Test {
     function test_uriAndName_areTheMetadataContractsAnswers() public {
         assertEq(signals.uri(3), "first uri 3");
         assertEq(signals.uri(4), "first uri 4");
-        assertEq(signals.uri(77), "first uri 77");
+        assertEq(
+            signals.uri(type(uint256).max),
+            "first uri 115792089237316195423570985008687907853269984665640564039457584007913129639935"
+        );
         assertEq(signals.name(), "first name");
 
         EchoMeta next = new EchoMeta("next");
@@ -468,8 +473,9 @@ contract SignalsTest is Test {
         assertEq(signals.name(), "next name");
     }
 
-    /// Whatever the metadata contract is, a mint goes as before: `mintThank` does not ask it.
-    /// Here it is an address with no code, and then code that refuses every call.
+    /// Whatever the metadata contract is, a mint goes as before: `mintThank` does not ask it and
+    /// does not even read which one it is. Here it is an address with no code, and then code that
+    /// refuses every call; `uri` and `name` are refused with both.
     function test_mintThank_doesNotAskTheMetadataContract() public {
         address broken = makeAddr("broken metadata contract");
         vm.prank(owner);
@@ -477,10 +483,22 @@ contract SignalsTest is Test {
 
         uint256 first = _raise();
         signals.mintThank(first, _thankAlongTwoShakes(first));
+        vm.expectRevert();
+        signals.uri(3);
+        vm.expectRevert();
+        signals.name();
 
         vm.etch(broken, hex"fe");
         uint256 second = _raise();
-        signals.mintThank(second, _thankAlongTwoShakes(second));
+        Give memory give = _thankAlongTwoShakes(second);
+        bytes32 metaSlot = bytes32(uint256(4)); // where `meta` is kept: checked here, so it cannot go stale
+        assertEq(vm.load(address(signals), metaSlot), bytes32(uint256(uint160(broken))));
+        vm.record();
+        signals.mintThank(second, give);
+        (bytes32[] memory reads,) = vm.accesses(address(signals));
+        for (uint256 position; position < reads.length; ++position) {
+            assertTrue(reads[position] != metaSlot);
+        }
 
         assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 2);
         assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 2);
@@ -488,5 +506,30 @@ contract SignalsTest is Test {
         signals.uri(3);
         vm.expectRevert();
         signals.name();
+    }
+
+    /// The owner gives Signals up for good: after that it has no owner, nobody names another
+    /// metadata contract, neither the one who gave it up nor one named before and not yet
+    /// accepted, and Signals goes on asking the last one named.
+    function test_owner_givesSignalsUpForGood() public {
+        EchoMeta next = new EchoMeta("next");
+
+        vm.startPrank(owner);
+        signals.transferOwnership(bob);
+        signals.renounceOwnership();
+        vm.stopPrank();
+        assertEq(signals.owner(), address(0));
+        assertEq(signals.pendingOwner(), address(0));
+
+        vm.prank(owner);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, owner));
+        signals.setMeta(next);
+
+        vm.prank(bob);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, bob));
+        signals.acceptOwnership();
+
+        assertEq(address(signals.meta()), address(meta));
+        assertEq(signals.name(), "first name");
     }
 }

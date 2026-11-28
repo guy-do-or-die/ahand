@@ -32,19 +32,29 @@ contract SignalsMetaTest is Test {
         return string(restBytes);
     }
 
-    /// The answer for a Signal is a JSON document carried in the address itself, with exactly a
-    /// name, a description and a picture, and the picture is an SVG carried the same way: both
-    /// begin with `data:` and their media type, or a wallet shows nothing. The picture is
-    /// written out here letter for letter.
+    /// The answer for a Signal is a JSON document carried in the URI itself, with exactly a name,
+    /// a description and a picture, and the picture is an SVG carried the same way: both begin
+    /// with `data:` and their media type, or a wallet shows nothing. Each Base64 text is the
+    /// padded one in the standard alphabet: encoded again, what was decoded gives the same
+    /// letters. The JSON and the picture are written out here letter for letter.
     function _assertSignal(uint256 id, string memory emoji, string memory title) internal view {
-        string memory json = string(Base64.decode(_after(meta.uri(id), "data:application/json;base64,")));
+        string memory whole = meta.uri(id);
+        string memory json = string(Base64.decode(_after(whole, "data:application/json;base64,")));
+        assertEq(whole, string.concat("data:application/json;base64,", Base64.encode(bytes(json))));
 
         assertEq(vm.parseJsonKeys(json, "$").length, 3);
         assertEq(vm.parseJsonString(json, ".name"), string.concat(emoji, " ", title));
         assertEq(vm.parseJsonString(json, ".description"), "aHand soulbound signal");
 
-        string memory svg =
-            string(Base64.decode(_after(vm.parseJsonString(json, ".image"), "data:image/svg+xml;base64,")));
+        string memory image = vm.parseJsonString(json, ".image");
+        assertEq(
+            json,
+            string.concat(
+                '{"name":"', emoji, " ", title, '","description":"aHand soulbound signal","image":"', image, '"}'
+            )
+        );
+        string memory svg = string(Base64.decode(_after(image, "data:image/svg+xml;base64,")));
+        assertEq(image, string.concat("data:image/svg+xml;base64,", Base64.encode(bytes(svg))));
         assertEq(
             svg,
             string.concat(
@@ -73,6 +83,19 @@ contract SignalsMetaTest is Test {
         vm.assume(id != signals.SIGNAL_GIVE() && id != signals.SIGNAL_THANK());
 
         assertEq(meta.uri(id), "");
+    }
+
+    /// The answers are the same whoever asks and at any time.
+    function testFuzz_answers_sameWhoeverAsksAndWhenever(address caller, uint256 time) public {
+        string memory give = meta.uri(3);
+        string memory thank = meta.uri(4);
+
+        vm.warp(time);
+        vm.startPrank(caller);
+        assertEq(meta.uri(3), give);
+        assertEq(meta.uri(4), thank);
+        assertEq(meta.name(), "aHand Signals");
+        vm.stopPrank();
     }
 
     /// All the Signals together are named.
