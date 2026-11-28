@@ -375,7 +375,7 @@ describe("a giver's account not deployed yet: [setupCall, thankCall]", () => {
     const result = await sendCalls(env(), double.wallet, calls, {
       between: async () => {
         // The account exists now: Core's checkGive accepts the inner signature.
-        await checkGiveOnChain(client, chain.core, raised.handId, [], { ...signedGive, giverSig: (await import("@ahand/sdk")).innerGiverSig(signedGive.giverSig) });
+        await checkGiveOnChain(client, chain.core, raised.handId, [], { ...signedGive, giverSig: (await import("@ahand/sdk")).unwrapErc6492(signedGive.giverSig)?.signature ?? signedGive.giverSig });
         checks.push("checkGive ok");
         return true;
       },

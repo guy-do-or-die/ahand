@@ -64,7 +64,6 @@ import {
   getHandFor,
   handLogs,
   inboxSecretOf,
-  innerGiverSig,
   isErc6492,
   judgeGive,
   keyOfSeed,
@@ -626,7 +625,7 @@ export class World {
         setupSent = true;
       }
     }
-    await checkGiveOnChain(this.client, this.core, handId, opened.signedShakes, { ...signedGive, giverSig: innerGiverSig(signedGive.giverSig) });
+    await checkGiveOnChain(this.client, this.core, handId, opened.signedShakes, { ...signedGive, giverSig: wrapped?.signature ?? signedGive.giverSig });
     const receipt = await this.send(ROLE.raiser, thankCall(this.core, handId, opened.signedShakes, signedGive));
     const rows = receiptOf(await handLogs(this.client, this.core, handId, { fromBlock: receipt.blockNumber, toBlock: receipt.blockNumber }));
     check(rows.closedBy === "thank", `Hand ${handId}: the receipt is not a thank`);

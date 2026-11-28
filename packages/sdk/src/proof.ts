@@ -22,7 +22,8 @@ import { LONGEST_ROUTE, TX_BYTES_LIMIT } from "./gas.js";
 import { CoreRefused } from "./errors.js";
 import { digest, domainSeparator, giveHash, routeHash, shakeHash } from "./hash.js";
 import { mayCarrySecret, openLink, type OpenedLink } from "./link.js";
-import { CORE_ABI, innerGiverSig } from "./tx.js";
+import { CORE_ABI } from "./tx.js";
+import { unwrapErc6492 } from "./wallet.js";
 import { BPS, domain, type Give, type Hand, type Shake, type SignedGive, type SignedShake } from "./types.js";
 import { isKeySignature, signedBy } from "./verify.js";
 
@@ -426,7 +427,7 @@ async function signaturesOf(
         opened.signedGive &&
         giveHash(hand, opened.signedGive.give).toLowerCase() === record.thank.giveHash.toLowerCase()
       ) {
-        const signedGive = { ...opened.signedGive, giverSig: innerGiverSig(opened.signedGive.giverSig) };
+        const signedGive = { ...opened.signedGive, giverSig: unwrapErc6492(opened.signedGive.giverSig)?.signature ?? opened.signedGive.giverSig };
         return { from: "give link", signedShakes: opened.signedShakes, signedGive };
       }
     } catch {

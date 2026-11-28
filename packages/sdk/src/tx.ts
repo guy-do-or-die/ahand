@@ -1,8 +1,6 @@
 import {
   encodeFunctionData,
-  isErc6492Signature,
   parseAbi,
-  parseErc6492Signature,
   type Address,
   type Hex,
   type PublicClient,
@@ -13,6 +11,7 @@ import { aHandCoreAbi } from "@ahand/abi";
 import { decodeCoreError, type CoreRefusal } from "./errors.js";
 import { thankCalldata } from "./gas.js";
 import { toCoreSignature } from "./sign.js";
+import { unwrapErc6492 } from "./wallet.js";
 import type { SignedGive, SignedShake } from "./types.js";
 
 /**
@@ -91,15 +90,6 @@ export function extendCall(core: Address, handId: bigint, expiry: number): Call 
 }
 
 /**
- * The giver's signature as Core must receive it: an ERC-6492 wrapper (an account that is not
- * deployed yet) is opened with viem's parser and only the account's own signature is kept. Core
- * has no ERC-6492; the account must exist by the time `thank` runs (`setupCall` first).
- */
-export function innerGiverSig(giverSig: Hex): Hex {
-  return isErc6492Signature(giverSig) ? parseErc6492Signature(giverSig).signature : giverSig;
-}
-
-/**
  * A link key's signature in the one form Core takes (65 bytes, v 27 or 28, low s), when it is a
  * key's signature written another way (ERC-2098's 64 bytes, v 0 or 1, the higher s): the signer
  * stays the same. Bytes that are no key's signature in any form are returned as they came, so
@@ -126,7 +116,7 @@ export function forCore(
 ): { signedShakes: SignedShake[]; signedGive: SignedGive } {
   return {
     signedShakes: signedShakes.map(({ shake, keySig }) => ({ shake, keySig: keySigForCore(keySig) })),
-    signedGive: { ...signedGive, keySig: keySigForCore(signedGive.keySig), giverSig: innerGiverSig(signedGive.giverSig) },
+    signedGive: { ...signedGive, keySig: keySigForCore(signedGive.keySig), giverSig: unwrapErc6492(signedGive.giverSig)?.signature ?? signedGive.giverSig },
   };
 }
 

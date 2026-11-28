@@ -1,7 +1,7 @@
 import "../src/design/tokens.css";
 import "./exit.css";
 
-import { CORE_ABI, FORWARDER_ABI, LinkError, checkGiveOnChain, costOf, decodeCoreError, digest, domainSeparator, fromText, giveHash, isKeySignature, openAddress, openLink, readHand, readPending, readThank, refundCall, setupCall, simulate, thankCall, innerGiverSig, unwrapErc6492, withdrawCall, worstThankGas, type AccountSetup, type Call, type Hand, type HandState, type CoreHand, type LinkHead, type OpenedLink, type SignedGive } from "@ahand/sdk";
+import { CORE_ABI, FORWARDER_ABI, LinkError, checkGiveOnChain, costOf, decodeCoreError, digest, domainSeparator, fromText, giveHash, isKeySignature, openAddress, openLink, readHand, readPending, readThank, refundCall, setupCall, simulate, thankCall, unwrapErc6492, withdrawCall, worstThankGas, type AccountSetup, type Call, type Hand, type HandState, type CoreHand, type LinkHead, type OpenedLink, type SignedGive } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
 import raw from "virtual:ahand-config";
 import {
@@ -315,7 +315,7 @@ async function openGive(): Promise<void> {
 async function judgeThank(opened: OpenedLink, hand: HandRead, signedGive: SignedGive, setup: AccountSetup | undefined, deployed: boolean): Promise<ThankRead> {
   const { client, block } = needNet();
   const core = coreAddress();
-  const inner: SignedGive = { ...signedGive, giverSig: innerGiverSig(signedGive.giverSig) };
+  const inner: SignedGive = { ...signedGive, giverSig: unwrapErc6492(signedGive.giverSig)?.signature ?? signedGive.giverSig };
   const throughForwarder = !deployed && setup !== undefined;
   await checkGiveOnChain(client, core, hand.id, opened.signedShakes, throughForwarder ? signedGive : inner, throughForwarder ? setup : undefined);
 
@@ -838,7 +838,7 @@ function thankCard(): HTMLElement {
     }
     const ready = !thank.setup || thank.deployed;
     const call = thankCall(coreAddress(), hand.id, opened.signedShakes, signedGive);
-    const inner = innerGiverSig(signedGive.giverSig);
+    const inner = unwrapErc6492(signedGive.giverSig)?.signature ?? signedGive.giverSig;
     body.push(
       actionBlock({
         key: "thank",

@@ -1,4 +1,4 @@
-import { checkGiveOnChain, innerGiverSig, unwrapErc6492, type AccountSetup, type SignedGive, type SignedShake } from "@ahand/sdk";
+import { checkGiveOnChain, unwrapErc6492, type AccountSetup, type SignedGive, type SignedShake } from "@ahand/sdk";
 import type { Address, Hex, PublicClient } from "viem";
 
 /**
@@ -44,7 +44,7 @@ export interface GiveOnChainInput {
 export async function giveOnChain(input: GiveOnChainInput): Promise<GiveOnChain> {
   const { client, core, handId, signedShakes, signedGive, forwarder } = input;
   const check = input.check ?? checkGiveOnChain;
-  const coreGive: SignedGive = { ...signedGive, giverSig: innerGiverSig(signedGive.giverSig) };
+  const coreGive: SignedGive = { ...signedGive, giverSig: unwrapErc6492(signedGive.giverSig)?.signature ?? signedGive.giverSig };
   const block = await client.getBlockNumber();
   const unwrapped = unwrapErc6492(signedGive.giverSig);
   if (!unwrapped) {

@@ -32,7 +32,7 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
-import { LinkError, UntrustedCore, carryFor, checkGiveOnChain, encodeGive, fromText, giveHash, innerGiverSig, isErc6492, passesLeft, readDescription, readHand, toAddress, toDigits, toText, unwrapErc6492, type OpenedAddress } from "@ahand/sdk";
+import { LinkError, UntrustedCore, carryFor, checkGiveOnChain, encodeGive, fromText, giveHash, isErc6492, passesLeft, readDescription, readHand, toAddress, toDigits, toText, unwrapErc6492, type OpenedAddress } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
 import { nostrTransport, publicKeyOf, type Envelope } from "@ahand/deliver";
 
@@ -276,7 +276,7 @@ async function tamper(world: World, argv: string[]) {
       const opened = await world.open(address);
       if (!opened.signedGive) throw new Usage("giver-sig takes a give link");
       const original = opened.signedGive.giverSig;
-      const inner = innerGiverSig(original);
+      const inner = unwrapErc6492(original)?.signature ?? original;
       // One bit of `r` changed: still a signature's form, no longer the giver's.
       const altered = `${inner.slice(0, 64)}${(Number.parseInt(inner.slice(64, 66), 16) ^ 0x01).toString(16).padStart(2, "0")}${inner.slice(66)}` as Hex;
       let giverSig = altered;

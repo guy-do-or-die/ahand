@@ -17,7 +17,7 @@ import { join, resolve } from "node:path";
 import { parseUnits, zeroHash, type Hex } from "viem";
 import { privateKeyToAddress } from "viem/accounts";
 
-import { innerGiverSig, keyOfSeed, newSeed, signShake, toText, type Shake } from "@ahand/sdk";
+import { keyOfSeed, unwrapErc6492, newSeed, signShake, toText, type Shake } from "@ahand/sdk";
 
 import { pack } from "../../../../packages/sdk/src/link.ts";
 import { ROLE, World, standFrom, toJson, withChainLock } from "../../../../infra/stand/seed.ts";
@@ -60,7 +60,7 @@ async function sigs(world: World, argv: string[]) {
   if (!address || address.startsWith("--")) throw new Error("sigs takes an address");
   const opened = await world.open(address);
   const out: Hex[] = opened.signedShakes.map(({ keySig }) => keySig);
-  if (opened.signedGive) out.push(opened.signedGive.keySig, opened.signedGive.giverSig, innerGiverSig(opened.signedGive.giverSig));
+  if (opened.signedGive) out.push(opened.signedGive.keySig, opened.signedGive.giverSig, (unwrapErc6492(opened.signedGive.giverSig)?.signature ?? opened.signedGive.giverSig));
   return { ok: true, sigs: [...new Set(out.map((sig) => sig.slice(2).toLowerCase()))] };
 }
 
