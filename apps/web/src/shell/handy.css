@@ -1,0 +1,138 @@
+/*
+ * Handy, the reference agent's figure: the system ✌️ upside down, a palm on two legs.
+ * It walks in aHand's gesture rhythm (--dur-gesture: about a second of steps, then rest),
+ * hops a little under the pointer and paddles while carried. No shadow under the emoji,
+ * no frame around it: the figure is the device's own emoji. With reduced motion it stands still.
+ */
+.ah-handy {
+  position: fixed;
+  z-index: 40;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ah-handy:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: var(--r-pill); }
+.ah-handy[data-carried="true"] { cursor: grabbing; }
+
+.ah-handy__body {
+  display: block;
+  font-size: 36px;
+  line-height: 1;
+  /* Upside down: the two fingers become legs. */
+  transform: rotate(180deg);
+  transform-origin: 50% 55%;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ah-handy__body { animation: ah-handy-walk var(--dur-gesture) var(--ease-gesture) infinite; }
+  .ah-handy:hover .ah-handy__body { animation: ah-handy-hop 600ms var(--ease-gesture) 1; }
+  .ah-handy[data-carried="true"] .ah-handy__body { animation: ah-handy-paddle 260ms linear infinite; }
+}
+
+/* Two steps, then rest: the first fifth of the round moves, four fifths stay. */
+@keyframes ah-handy-walk {
+  0%, 20%, 100% { transform: rotate(180deg) translateY(0); }
+  5% { transform: rotate(172deg) translateY(2px); }
+  10% { transform: rotate(180deg) translateY(0); }
+  15% { transform: rotate(188deg) translateY(2px); }
+}
+@keyframes ah-handy-hop {
+  0%, 100% { transform: rotate(180deg) translateY(0); }
+  40% { transform: rotate(180deg) translateY(6px); }
+}
+@keyframes ah-handy-paddle {
+  0%, 100% { transform: rotate(172deg); }
+  50% { transform: rotate(188deg); }
+}
+
+/* The quiet × beside the figure, shown on hover or keyboard focus. */
+.ah-handy__hide {
+  position: fixed;
+  z-index: 41;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--card);
+  color: var(--ink-a60);
+  font-size: 13px;
+  line-height: 22px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur-hover);
+}
+.ah-handy-wrap:hover .ah-handy__hide,
+.ah-handy-wrap:focus-within .ah-handy__hide { opacity: 1; }
+.ah-handy__hide:hover { color: var(--ink); }
+
+/* Hidden: a sliver of amber at the screen's edge brings it back. */
+.ah-handy__tab {
+  position: fixed;
+  z-index: 40;
+  right: 0;
+  width: 8px;
+  height: 40px;
+  border: 0;
+  padding: 0;
+  border-radius: 6px 0 0 6px;
+  background: var(--amber);
+  cursor: pointer;
+  opacity: 0.7;
+}
+.ah-handy__tab:hover, .ah-handy__tab:focus-visible { opacity: 1; width: 12px; }
+
+/* The chat, in a corner; larger on request; nearly the whole screen on a phone. */
+.ah-handy__dialog {
+  position: fixed;
+  z-index: 45;
+  bottom: 16px;
+  width: min(380px, calc(100vw - 32px));
+  height: min(560px, calc(100dvh - 32px));
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  border: 1px solid var(--ink-a10);
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+.ah-handy__dialog[data-side="right"] { right: 16px; }
+.ah-handy__dialog[data-side="left"] { left: 16px; }
+.ah-handy__dialog[data-large="true"] { width: min(760px, calc(100vw - 32px)); height: calc(100dvh - 32px); }
+@media (max-width: 480px) {
+  .ah-handy__dialog, .ah-handy__dialog[data-large="true"] { left: 8px; right: 8px; bottom: 8px; width: auto; height: min(80dvh, calc(100dvh - 16px)); }
+  .ah-handy__dialog[data-large="true"] { height: calc(100dvh - 16px); }
+}
+.ah-handy__bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 6px 6px 14px;
+  border-bottom: 1px solid var(--ink-a10);
+  font-size: var(--fs-body-sm);
+}
+.ah-handy__title { flex: 1; font-weight: 600; }
+.ah-handy__bar button, .ah-handy__bar a {
+  min-width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: none;
+  color: var(--ink-a60);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.ah-handy__bar button:hover, .ah-handy__bar button:focus-visible, .ah-handy__bar a:hover, .ah-handy__bar a:focus-visible { color: var(--ink); background: var(--ink-a08); }
+.ah-handy__silent { margin: 0; padding: 20px 16px; color: var(--ink-a60); font-size: var(--fs-body-sm); }
+.ah-handy__frame[hidden] { display: none; }
+.ah-handy__frame { flex: 1; width: 100%; border: 0; background: var(--paper); }

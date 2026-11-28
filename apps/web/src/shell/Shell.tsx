@@ -12,6 +12,7 @@ import { PersonDisc } from "../ui/PersonDisc";
 import { ThemeToggle } from "../ui/ThemeToggle";
 import { useComingBack, useWho } from "../wallet/who";
 import { useLens } from "./lens";
+import { Handy } from "./Handy";
 import { LensToggle } from "./LensToggle";
 import { askToEnter, showMe, useEntering, usePersonShown } from "./person";
 
@@ -344,6 +345,7 @@ export function Shell({ path, children }: { path: string; children: ReactNode })
       </main>
       <Footer />
       <PersonHost />
+      <Handy path={path} />
     </div>
   );
 }

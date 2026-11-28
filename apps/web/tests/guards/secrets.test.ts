@@ -14,7 +14,8 @@ import { code, filesUnder, hits } from "./files";
  *   theme override (the literal key "ahand-theme"), the mark that a Privy session may be here
  *   (the literal key "ahand-privy", wallet/privy-mark.ts) and the network address typed into a
  *   kept copy (the literal key "ahand-rpc", config/own-rpc.ts) and a person's no to this browser
- *   keeping the site (the literal key "ahand-keep", keep.ts), none of them a secret;
+ *   keeping the site (the literal key "ahand-keep", keep.ts) and where Handy's figure stands and
+ *   whether it is hidden (the literal key "ahand-handy", shell/Handy.tsx), none of them a secret;
  * - `sessionStorage` in link-carry.ts only, under the literal keys "ahand-link-carry" and
  *   "ahand-give-draft": the one exception, since 2026-11-21, to a reload forgetting an opened link, and widened to
  *   the answer typed on /give on 2026-11-22, the opened link and that
@@ -89,10 +90,10 @@ describe("secrets: the fragment and the link's text have nowhere to go", () => {
     expect(code("store/key-carry.ts")).toMatch(/window\.name/);
   });
 
-  test("localStorage holds only the theme override, the Privy session mark, a kept copy's network address and a no to keeping the site", () => {
+  test("localStorage holds only the theme override, the Privy session mark, a kept copy's network address, a no to keeping the site and where Handy stands", () => {
     // The one unit test that stands a Map in for localStorage (the mark's own tests) writes nothing anywhere.
     const uses = scan(/\blocalStorage\b/, (f) => f === "wallet/privy.test.ts");
-    const other = uses.filter((line) => !/localStorage\.(setItem|getItem|removeItem)\(\s*(THEME_KEY|"ahand-theme"|"ahand-privy"|"ahand-rpc"|"ahand-keep")/.test(line.split(": ").slice(1).join(": ")));
+    const other = uses.filter((line) => !/localStorage\.(setItem|getItem|removeItem)\(\s*(THEME_KEY|"ahand-theme"|"ahand-privy"|"ahand-rpc"|"ahand-keep"|"ahand-handy")/.test(line.split(": ").slice(1).join(": ")));
     // A line that only names localStorage in a type or a guard is still a use: list them all.
     expect(other).toEqual([]);
   });

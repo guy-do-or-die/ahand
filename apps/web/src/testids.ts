@@ -21,6 +21,13 @@ export const TID = {
     footerCore: "shell-footer-core",
     footerWithoutUs: "shell-footer-without-us",
     theme: "shell-theme",
+    handy: "shell-handy", // the reference agent's figure; a press opens its chat
+    handyHide: "shell-handy-hide",
+    handyShow: "shell-handy-show", // the sliver at the edge while Handy is hidden
+    handyDialog: "shell-handy-dialog",
+    handyLarger: "shell-handy-larger",
+    handyWindow: "shell-handy-window",
+    handyClose: "shell-handy-close",
     notFound: "shell-not-found",
     notFoundHome: "shell-not-found-home",
     crash: "shell-crash",
