@@ -4,7 +4,7 @@ import { t, useLang } from "../../i18n";
 import { navigate } from "../../router";
 import { remember } from "../../store/memory";
 import { TID } from "../../testids";
-import { ErrorBand, GestureEmoji, GestureWord, SwipeButton, useLens, type GestureKind } from "../../ui";
+import { ErrorBand, GestureEmoji, GestureWord, SwipeButton, useLens, useOpenOne, type GestureKind } from "../../ui";
 import { readPaste, type Paste } from "./paste";
 import { Sample } from "./Sample";
 import "./landing.css";
@@ -30,6 +30,29 @@ const KIND: Record<Gesture, GestureKind> = { raise: "raise", pass: "shake", help
 
 /** The three old habits the product stands on: a friend's word, a short chain of people, help that goes on. */
 const WHY = ["mouth", "six", "forward"] as const;
+
+/**
+ * One habit of the statement: its line opens two sentences that tie it to a hand. One stands
+ * open at a time (ui/open-one.ts).
+ */
+function Habit({ idea }: { idea: (typeof WHY)[number] }) {
+  const { id, open, toggle } = useOpenOne("landing-why");
+  return (
+    <li data-value={idea} data-open={open}>
+      <button type="button" className="lp-why__line lp-why__habit" aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}>
+        {t(`landing.why.${idea}`)}
+        <span aria-hidden="true" className="lp-why__caret">
+          {open ? "▴" : "▾"}
+        </span>
+      </button>
+      {open ? (
+        <div id={id} className="lp-why__more">
+          <p className="lp-flip__more m-0">{t(`landing.why.${idea}.more`)}</p>
+        </div>
+      ) : null}
+    </li>
+  );
+}
 
 /** When each card's gesture moves in the five-second round: after the raise button's hand, one after another. */
 const TURN: Record<Gesture, number> = { raise: 2.2, pass: 2.8, help: 3.4, thank: 4 };
@@ -244,20 +267,19 @@ export default function LandingScreen() {
         </ol>
       </section>
 
-      {/* What the product stands on, in three habits older than any network: said in plain words,
-          on the page's own ground, so the gesture cards above stay the only boxes here. */}
-      <section className="flex flex-col gap-6" aria-labelledby="landing-why" data-testid={TID.landing.why}>
-        <h2 id="landing-why" className="m-0 text-[length:var(--fs-card-title-lg)] font-extrabold leading-[1.1] tracking-[-0.02em]">
+      {/* What the product stands on, as one statement in a title's size: three habits older than any
+          network in a quiet tone, and what is new about them in full. The habits are sayings a
+          reader knows, so none is explained until it is pressed. */}
+      <section className="lp-why" aria-labelledby="landing-why" data-testid={TID.landing.why}>
+        <h2 id="landing-why" className="sr-only">
           {t("landing.why")}
         </h2>
-        <ul className="m-0 grid list-none grid-cols-1 gap-8 p-0 sm:grid-cols-3 sm:gap-10">
+        <ul className="lp-why__list">
           {WHY.map((idea) => (
-            <li key={idea} className="flex flex-col gap-2" data-value={idea}>
-              <h3 className="m-0 text-[length:var(--fs-card-title)] font-extrabold leading-[1.15] tracking-[-0.015em]">{t(`landing.why.${idea}`)}</h3>
-              <p className="lp-flip__more m-0">{t(`landing.why.${idea}.more`)}</p>
-            </li>
+            <Habit key={idea} idea={idea} />
           ))}
         </ul>
+        <p className="lp-why__line lp-why__now">{t("landing.why.now")}</p>
       </section>
 
       <div className="max-w-[720px]">

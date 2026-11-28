@@ -349,3 +349,61 @@
     transform: none;
   }
 }
+
+/* ── What the product stands on: one statement in a title's size ──────
+   Three old habits in a quiet tone and what is new in full ink: the difference is tone alone.
+   A habit's line is pressed to open what it means here; under the pointer and while open it
+   stands in full ink too. */
+.lp-why__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp-why__line {
+  display: block;
+  /* a phone's line of this size is shorter than a finger: the padding makes each a full touch target */
+  padding: 5px 0;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-title-m);
+  font-weight: var(--fw-heavy);
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  text-align: left;
+  text-wrap: balance;
+  color: var(--ink);
+}
+.lp-why__habit {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  /* large text: half ink is 3.6:1 on paper, over the 3:1 a title needs */
+  color: var(--ink-a50);
+  transition: color var(--dur-hover) ease;
+}
+.lp-why__habit[aria-expanded="true"] {
+  color: var(--ink);
+}
+.lp-why__caret {
+  /* in the line, after its last word, wherever the line breaks */
+  display: inline-block;
+  margin-left: 0.5em;
+  font-size: 0.3em;
+  letter-spacing: 0;
+  vertical-align: 0.9em;
+}
+.lp-why__more {
+  max-width: 34em;
+  padding: 2px 0 14px;
+}
+@media (hover: hover) {
+  .lp-why__habit:hover {
+    color: var(--ink);
+  }
+}
+@media (min-width: 640px) {
+  .lp-why__line {
+    padding: 0;
+    font-size: var(--fs-title-lg);
+  }
+}
