@@ -193,14 +193,14 @@ function Money({ address }: { address: Address }) {
 function Hands({ address }: { address: Address | undefined }) {
   const raised = useMyHands();
   const shaken = useShaken();
-  const answers = useMyAnswers().entries;
+  const sent = useMyAnswers().entries;
   const count = (loaded: { status: string; value?: unknown[] }) => (loaded.status === "ok" && loaded.value ? String(loaded.value.length) : undefined);
   return (
     <Section title={t("common.person.hands")}>
       <RowLink to="/my/raised" label={t("common.person.hands.raised")} value={raised.status === "ok" ? String(handsFor(raised.value, address).mine.length) : undefined} testId={TID.shell.personHands} />
       {shaken.status === "ok" && shaken.value.length > 0 ? <RowLink to="/my/shaken" label={t("common.person.hands.shaken")} value={count(shaken)} /> : null}
       {/* Like the row above: the answers this device sent stand here only when there are some. */}
-      {answers.length > 0 ? <RowLink to="/my/given" label={t("common.person.hands.answers")} value={String(answers.length)} /> : null}
+      {sent.length > 0 ? <RowLink to="/my/given" label={t("common.person.hands.given")} value={String(sent.length)} /> : null}
       <RowLink to="/raise" label={t("common.word.raise")} testId={TID.shell.personRaise} />
     </Section>
   );

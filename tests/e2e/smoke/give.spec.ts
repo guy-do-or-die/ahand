@@ -214,30 +214,30 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
   // answer is a row of the answers' own list, /my/given.
   await page.reload();
   await expect(page).toHaveURL(/\/my\/given\/[0-9a-f-]{36}$/, { timeout: 20_000 });
-  await expect(page.getByTestId("my-answer-page")).toHaveAttribute("data-value", address);
+  await expect(page.getByTestId("my-given-page")).toHaveAttribute("data-value", address);
   await page.goto("/my/given");
-  const mine = page.locator(`[data-testid="my-answer-mine"][data-value="${address}"]`);
-  await expect(page.getByTestId("my-answers-mine")).toBeVisible({ timeout: 20_000 });
+  const mine = page.locator(`[data-testid="my-given-item"][data-value="${address}"]`);
+  await expect(page.getByTestId("my-given-list")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your answers");
   // The list of raised Hands is another screen and does not repeat the answer.
   await expect(page.getByTestId("my-list")).toHaveCount(0);
   await expect(mine).toHaveAttribute("data-delivery", "delivered");
   await expect(mine).toContainText(words);
   // In the list an answer is one row, saying how many messages came back; the row opens its page.
-  await expect(mine.getByTestId("my-answer-replies")).toHaveAttribute("data-value", "1", { timeout: 20_000 });
+  await expect(mine.getByTestId("my-given-replies")).toHaveAttribute("data-value", "1", { timeout: 20_000 });
   await mine.getByRole("link").click();
   await expect(page).toHaveURL(/\/my\/given\/[0-9a-f-]{36}$/);
-  const own = page.getByTestId("my-answer-page");
+  const own = page.getByTestId("my-given-page");
   await expect(own).toHaveAttribute("data-value", address);
   // This test reads with the lens on, where the answer's link stands as its proof.
   await expect(own.getByRole("button", { name: "Copy link" })).toBeVisible();
   // And the salt of the words, kept on this device only: with the words it opens the Give's
   // dataHash, and the asker's inbox never received it.
-  const salt = (await own.getByTestId("my-answer-salt").getAttribute("data-value")) as Hex;
+  const salt = (await own.getByTestId("my-given-salt").getAttribute("data-value")) as Hex;
   expect(salt).toMatch(/^0x[0-9a-f]{64}$/);
   expect(isAnswerOf(give.dataHash, words, salt)).toBe(true);
   expect(JSON.stringify(arrived).toLowerCase()).not.toContain(salt.slice(2));
-  const kept = own.getByTestId("my-answer-thread");
+  const kept = own.getByTestId("my-given-thread");
   await expect(kept.locator('[data-from="asker"]')).toContainText(answer, { timeout: 20_000 });
   await expect(kept.locator('[data-from="you"]').filter({ hasText: back })).toBeVisible();
 
@@ -333,10 +333,10 @@ test("a Hand with no reward: said by the answer and by where the money would lan
   await expect(page.getByText(address)).toHaveCount(0);
   // The card of this answer among "Your answers" offers none either.
   await page.goto("/my/given");
-  const mine = page.locator(`[data-testid="my-answer-mine"][data-value="${address}"]`);
+  const mine = page.locator(`[data-testid="my-given-item"][data-value="${address}"]`);
   await expect(mine).toHaveAttribute("data-delivery", "delivered", { timeout: 20_000 });
   await mine.getByRole("link").click();
-  const own = page.getByTestId("my-answer-page");
+  const own = page.getByTestId("my-given-page");
   await expect(own).toHaveAttribute("data-delivery", "delivered");
   await expect(own.getByRole("button", { name: "Copy link" })).toHaveCount(0);
   await expect(own.getByText(address)).toHaveCount(0);
@@ -451,18 +451,18 @@ test("a link that names no inbox: the answer goes by hand, and the device still 
   await lensOn(page);
   await page.reload();
   await expect(page).toHaveURL(/\/my\/given\/[0-9a-f-]{36}$/, { timeout: 20_000 });
-  const own = page.getByTestId("my-answer-page");
+  const own = page.getByTestId("my-given-page");
   await expect(own).toHaveAttribute("data-value", address);
   await expect(own).toHaveAttribute("data-delivery", "by-hand");
   await expect(own).toContainText(words);
-  const salt = (await own.getByTestId("my-answer-salt").getAttribute("data-value")) as Hex;
+  const salt = (await own.getByTestId("my-given-salt").getAttribute("data-value")) as Hex;
   expect(salt).toMatch(/^0x[0-9a-f]{64}$/);
   expect(isAnswerOf(give.dataHash, words, salt)).toBe(true);
   await expect(own.getByRole("button", { name: "Copy link" })).toBeVisible();
 
   // And it is a row of the answers' own list.
   await page.goto("/my/given");
-  const row = page.locator(`[data-testid="my-answer-mine"][data-value="${address}"]`);
+  const row = page.locator(`[data-testid="my-given-item"][data-value="${address}"]`);
   await expect(row).toHaveAttribute("data-delivery", "by-hand", { timeout: 20_000 });
   await expect(row).toContainText(words);
   await expect(row).toContainText("By hand");

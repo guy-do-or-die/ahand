@@ -1,6 +1,6 @@
 import type { ScreenProps } from "../../routes";
 import { clsx } from "../../lib/clsx";
-import { AnswerPage, MyAnswers } from "../give/Mine";
+import { MyGiven, MyGivenPage } from "../give/Mine";
 import { ThanksOnWay } from "./Answer";
 import HandPage from "./HandPage";
 import MyList from "./List";
@@ -21,11 +21,11 @@ export default function MyScreen({ params }: ScreenProps) {
   const chain = params.chain;
   const hand = params.hand;
   const place: MyPlace = params.list === "shaken" || params.list === "given" ? params.list : "raised";
-  const one = params.answer || (chain && hand);
+  const one = params.given || (chain && hand);
   return (
     <section className={clsx("relative isolate mx-auto w-full max-w-[720px] px-6 py-10 md:px-10", !one && "ah-worded")} data-screen="my" data-list={one ? undefined : place}>
-      {params.answer ? (
-        <AnswerPage entryKey={params.answer} />
+      {params.given ? (
+        <MyGivenPage entryKey={params.given} />
       ) : chain && hand ? (
         <HandPage chainId={Number(chain)} handId={BigInt(hand)} />
       ) : (
@@ -35,7 +35,7 @@ export default function MyScreen({ params }: ScreenProps) {
           {place === "shaken" ? (
             <MyShaken />
           ) : place === "given" ? (
-            <MyAnswers />
+            <MyGiven />
           ) : (
             <>
               <MyList />

@@ -23,11 +23,11 @@ const PATH: Record<MyPlace, string> = { raised: "/my/raised", shaken: "/my/shake
 export function MyPlaces({ at }: { at: MyPlace }) {
   const raised = useMyHands();
   const shaken = useShaken();
-  const answers = useMyAnswers().entries;
+  const sent = useMyAnswers().entries;
   const holds: Record<MyPlace, boolean> = {
     raised: raised.status === "ok" && raised.value.length > 0,
     shaken: shaken.status === "ok" && shaken.value.length > 0,
-    given: answers.length > 0,
+    given: sent.length > 0,
   };
   const shown = (["raised", "shaken", "given"] as const).filter((place) => place === at || holds[place]);
   if (shown.length < 2) return <div aria-hidden="true" className="ah-wordband" />;

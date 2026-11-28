@@ -23,14 +23,14 @@ import { AnswerThread } from "./Thread";
  * not conversations stacked one under another, and a conversation has an address to come back to.
  * An answer no outbox entry holds (no inbox, no relay: given.ts) is a row too, with no conversation.
  */
-export function MyAnswers() {
+export function MyGiven() {
   const { loaded, entries } = useMyAnswers();
   const given = useGiven();
   const rows = [...entries.map((entry) => ({ at: entry.at, key: entry.key, row: <AnswerRow key={entry.key} entry={entry} /> })), ...given.records.map((record) => ({ at: record.at, key: record.id, row: <GivenRow key={record.id} record={record} /> }))].sort(
     (a, b) => b.at - a.at || a.key.localeCompare(b.key),
   );
   return (
-    <div className="flex flex-col gap-8" data-testid={TID.my.answersMine}>
+    <div className="flex flex-col gap-8" data-testid={TID.my.givenList}>
       <Title>{t("my.mine.title")}</Title>
       {rows.length > 0 ? (
         <ul className="ah-hand-rows">{rows.map(({ row }) => row)}</ul>
@@ -54,12 +54,12 @@ function AnswerRow({ entry }: { entry: OutboxEntry }) {
   // The asker's messages are read from the relays while the list is open: how many came says whether to look in.
   const replies = useReplies(entry.chatKey, entry.to, envelope.hand);
   return (
-    <li data-testid={TID.my.answerMine} data-value={envelope.giveLink} data-delivery={delivery} data-acks={`${entry.acks}/${entry.of}`}>
+    <li data-testid={TID.my.givenItem} data-value={envelope.giveLink} data-delivery={delivery} data-acks={`${entry.acks}/${entry.of}`}>
       <a href={`/my/given/${entry.key}`} className="ah-hand-row">
         <span className="ah-hand-row__title ah-hand-row__title--words">{envelope.text || t("my.mine.noWords")}</span>
         <span className="ah-hand-row__state">
           {replies.length > 0 ? (
-            <span data-new="" data-testid={TID.my.answerReplies} data-value={replies.length}>
+            <span data-new="" data-testid={TID.my.givenReplies} data-value={replies.length}>
               {t("my.mine.replies", { n: replies.length })}
             </span>
           ) : null}
@@ -78,7 +78,7 @@ function AnswerRow({ entry }: { entry: OutboxEntry }) {
 function GivenRow({ record }: { record: GivenRecord }) {
   const lang = useLang();
   return (
-    <li data-testid={TID.my.answerMine} data-value={record.giveLink} data-delivery="by-hand">
+    <li data-testid={TID.my.givenItem} data-value={record.giveLink} data-delivery="by-hand">
       <a href={`/my/given/${record.id}`} className="ah-hand-row">
         <span className="ah-hand-row__title ah-hand-row__title--words">{record.words || t("my.mine.noWords")}</span>
         <span className="ah-hand-row__state">
@@ -97,7 +97,7 @@ function GivenRow({ record }: { record: GivenRecord }) {
 function SaltLine({ salt }: { salt: Hex }) {
   return (
     <Proof>
-      <div className="flex flex-col gap-2" data-testid={TID.my.answerSalt} data-value={salt}>
+      <div className="flex flex-col gap-2" data-testid={TID.my.givenSalt} data-value={salt}>
         <span className="ah-label">{t("my.mine.salt")}</span>
         <CopyRow value={salt} link={false} />
       </div>
@@ -113,7 +113,7 @@ function GivenPage({ record }: { record: GivenRecord }) {
   const lang = useLang();
   const hand = record.hand;
   return (
-    <div className="flex flex-col gap-6" data-testid={TID.my.answerPage} data-value={record.giveLink} data-delivery="by-hand">
+    <div className="flex flex-col gap-6" data-testid={TID.my.givenPage} data-value={record.giveLink} data-delivery="by-hand">
       <div className="flex flex-col gap-2">
         <Title>{t("my.mine.one")}</Title>
         <span className="ah-label ah-label--dim">{t("my.mine.written", { time: minute(record.at, lang) })}</span>
@@ -143,7 +143,7 @@ function GivenPage({ record }: { record: GivenRecord }) {
  * answer is delivered or on its way, since a helper has nobody to send it to; under the sentence
  * that says where it goes when nothing could be reached; and always under the lens, as proof.
  */
-export function AnswerPage({ entryKey }: { entryKey: string }) {
+export function MyGivenPage({ entryKey }: { entryKey: string }) {
   const lang = useLang();
   const { loaded, entries } = useMyAnswers();
   const given = useGiven();
@@ -168,7 +168,7 @@ export function AnswerPage({ entryKey }: { entryKey: string }) {
   const delivery = deliveryState(entry.to, relayCount(), entry);
   const link = <LinkOut address={envelope.giveLink!} line={<Proof>{t("give.answer.label")}</Proof>} />;
   return (
-    <div className="flex flex-col gap-6" data-testid={TID.my.answerPage} data-value={envelope.giveLink} data-delivery={delivery} data-acks={`${entry.acks}/${entry.of}`}>
+    <div className="flex flex-col gap-6" data-testid={TID.my.givenPage} data-value={envelope.giveLink} data-delivery={delivery} data-acks={`${entry.acks}/${entry.of}`}>
       <div className="flex flex-col gap-2">
         <Title>{t("my.mine.one")}</Title>
         <span className="ah-label ah-label--dim">{t("my.mine.sent", { time: minute(entry.at, lang) })}</span>
@@ -203,7 +203,7 @@ export function AnswerPage({ entryKey }: { entryKey: string }) {
         chatKey={entry.chatKey}
         inbox={entry.to}
         hand={hand}
-        testId={TID.my.answerThread}
+        testId={TID.my.givenThread}
         {...(delivery === "delivered" ? { answerNote: <Proof>{t("my.mine.delivered", { acks: entry.acks, of: entry.of })}</Proof> } : {})}
       />
 

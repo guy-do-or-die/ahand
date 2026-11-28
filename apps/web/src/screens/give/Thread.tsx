@@ -21,7 +21,7 @@ export function AnswerThread(props: {
   /** The Hand's inbox key, the only sender whose messages are the asker's. */
   inbox: Hex | undefined;
   hand: HandRef;
-  /** The list's test id: `give-thread` on /give, `my-answer-thread` on /my. */
+  /** The list's test id: `give-thread` on /give, `my-given-thread` on /my. */
   testId: string;
   /** What stands under the answer itself once it is on its way, for what its mark cannot say. */
   answerNote?: ReactNode;

@@ -165,12 +165,12 @@ export const TID = {
     linkRefused: "my-link-refused",
     answerCount: "my-answer-count", // data-value: accepted answers
     proofLink: "my-proof-link",
-    answersMine: "my-answers-mine",
-    answerMine: "my-answer-mine",
-    answerThread: "my-answer-thread",
-    answerPage: "my-answer-page", // one answer this device sent, on its own page; data-value: its give link
-    answerSalt: "my-answer-salt", // under the lens on that page: the salt of its words; data-value: the salt
-    answerReplies: "my-answer-replies", // in the list: how many messages came back; data-value: the number
+    givenList: "my-given-list",
+    givenItem: "my-given-item",
+    givenThread: "my-given-thread",
+    givenPage: "my-given-page", // one answer this device sent, on its own page; data-value: its give link
+    givenSalt: "my-given-salt", // under the lens on that page: the salt of its words; data-value: the salt
+    givenReplies: "my-given-replies", // in the list: how many messages came back; data-value: the number
     thankOnWay: "my-thank-on-way",
     raiseDropped: "my-raise-dropped",
     ownMake: "my-own-make", // make a passkey of this site for an account with no keys of its own

@@ -117,7 +117,7 @@ async function helperAnswers(page: Page, address: string, words: string): Promis
 async function helperSays(page: Page, text: string): Promise<void> {
   await page.getByTestId("give-reply-input").fill(text);
   await page.getByTestId("give-reply-send").click();
-  await expect(page.locator('[data-testid="give-thread"], [data-testid="my-answer-thread"]').locator('[data-from="you"]').filter({ hasText: text })).toHaveCount(1);
+  await expect(page.locator('[data-testid="give-thread"], [data-testid="my-given-thread"]').locator('[data-from="you"]').filter({ hasText: text })).toHaveCount(1);
 }
 
 async function askerSays(page: Page, text: string): Promise<void> {
@@ -199,8 +199,8 @@ test("five messages stand in the order they were written on both sides, and afte
   // The helper reloads: the answer's own page, with the whole conversation.
   await helper.reload();
   await expect(helper).toHaveURL(/\/my\/given\//, { timeout: 20_000 });
-  await expect(helper.getByTestId("my-answer-thread").locator("li")).toHaveCount(5, { timeout: 20_000 });
-  expect(await linesOf(helper, "my-answer-thread")).toEqual(forHelper(askerSees));
+  await expect(helper.getByTestId("my-given-thread").locator("li")).toHaveCount(5, { timeout: 20_000 });
+  expect(await linesOf(helper, "my-given-thread")).toEqual(forHelper(askerSees));
 
   // The asker reloads and comes back in.
   await asker.reload();
@@ -238,8 +238,8 @@ test("the same words twice are two messages, words typed while one is on its way
   await expect(asker.getByTestId("my-thread").locator("li")).toHaveCount(8, { timeout: 20_000 });
   expect(await linesOf(asker, "my-thread")).toEqual(both);
   await helper.reload();
-  await expect(helper.getByTestId("my-answer-thread").locator("li")).toHaveCount(8, { timeout: 20_000 });
-  expect(await linesOf(helper, "my-answer-thread")).toEqual(forHelper(both));
+  await expect(helper.getByTestId("my-given-thread").locator("li")).toHaveCount(8, { timeout: 20_000 });
+  expect(await linesOf(helper, "my-given-thread")).toEqual(forHelper(both));
   await close(contexts);
 });
 
@@ -257,12 +257,12 @@ test("a relay that kept nothing: after both sides reload, each still has the oth
   const askerSees = [`helper: ${ANSWER}`, "you: Is it open before nine?", "helper: From eight on weekdays."];
   await helper.reload();
   await expect(helper).toHaveURL(/\/my\/given\//, { timeout: 20_000 });
-  await expect(helper.getByTestId("my-answer-thread").locator("li")).toHaveCount(3, { timeout: 20_000 });
-  expect(await linesOf(helper, "my-answer-thread")).toEqual(forHelper(askerSees));
+  await expect(helper.getByTestId("my-given-thread").locator("li")).toHaveCount(3, { timeout: 20_000 });
+  expect(await linesOf(helper, "my-given-thread")).toEqual(forHelper(askerSees));
   // The list's row counts the asker's messages from the device too. The answers this device sent
   // are a list of their own (/my/given), apart from the Hands raised on it.
   await helper.goto("/my/given");
-  await expect(helper.getByTestId("my-answer-replies")).toHaveAttribute("data-value", "1", { timeout: 20_000 });
+  await expect(helper.getByTestId("my-given-replies")).toHaveAttribute("data-value", "1", { timeout: 20_000 });
 
   await asker.reload();
   await pickDevAccount(asker, 1);
