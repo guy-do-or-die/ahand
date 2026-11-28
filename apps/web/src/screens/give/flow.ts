@@ -4,7 +4,7 @@ import { size, type Address, type Hex } from "viem";
 
 /**
  * The give screen's small rules, pure so they are tested without a browser (flow.test.ts).
- * The words travel by message and never into the Give; delivery is judged from the outbox's own
+ * The words travel by message, and into the Give only as their hash under a salt; delivery is judged from the outbox's own
  * entry; a reply in the thread counts only when it comes from the Hand's inbox key.
  */
 

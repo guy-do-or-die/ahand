@@ -91,7 +91,7 @@ const ru: Record<keyof typeof en, string> = {
   "give.lens.core": "checkGive · eth_call · блок {block} · OK",
   "give.lens.coreSetup": "aggregate3 [setup, checkGive] · eth_call через forwarder {forwarder} · блок {block} · OK",
   "give.lens.giveHash": "giveHash {hash}",
-  "give.lens.dataHash": "Give.dataHash 0x0 · слов в нём нет",
+  "give.lens.dataHash": "Give.dataHash {hash} · слова под солью, соль едет только с ними",
   "give.lens.keySig": "keySig · ключ ссылки {key}",
   "give.lens.sigKey": "giverSig · 65 байт · от ключа",
   "give.lens.sigWrapped": "giverSig · ERC-6492 · {bytes} байт · factory {factory}",

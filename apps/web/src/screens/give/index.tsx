@@ -50,7 +50,7 @@ import { chainName } from "../../i18n/common/chain";
 
 /**
  * /give: answer the link this tab holds. What you can do (words that travel by
- * message, never into the Give), where the money lands (the kit's three choices), a card
+ * message, sealed in the Give by their hash under a salt), where the money lands (the kit's three choices), a card
  * that repeats exactly what will be confirmed, then one swipe: the link key and the giver confirm
  * the Give, it is checked here and by Core, written as a bare give address, and delivered to the
  * Hand's inbox through the outbox, or handed back to the giver to pass along the route.
@@ -254,6 +254,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       opened,
       signer,
       payee: landing.payee,
+      words,
       confirm,
       client: clientOf(opened.domain.chainId),
       forwarder: config.forwarder,
@@ -626,7 +627,7 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
     t("give.lens.offline"),
     result.setup ? t("give.lens.coreSetup", { forwarder: result.setup.forwarder, block: result.block.toString() }) : t("give.lens.core", { block: result.block.toString() }),
     t("give.lens.giveHash", { hash: result.giveHash }),
-    t("give.lens.dataHash"),
+    t("give.lens.dataHash", { hash: give.dataHash }),
     t("give.lens.signer", { address: give.signer }),
     t("give.lens.payee", { address: give.payee }),
     t("give.lens.claim", { bps: String(give.claimBps), hash: give.routeHash }),

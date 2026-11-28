@@ -1,6 +1,6 @@
-import { askSigner, carryFor, checkGive, checkGiveOnChain, CoreRefused, encodeGive, giveTypedData, isErc6492, Refusal, signGive, signGiveWithKey, toAddress, toCoreSignature, unwrapErc6492, type AccountSetup, type Give, type GiveSigner, type WalletKind, type LinkOptions, type OpenedAddress, type SignedGive } from "@ahand/sdk";
+import { answerData, askSigner, carryFor, checkGive, checkGiveOnChain, CoreRefused, encodeGive, giveTypedData, isErc6492, Refusal, signGive, signGiveWithKey, toAddress, toCoreSignature, unwrapErc6492, type AccountSetup, type Give, type GiveSigner, type WalletKind, type LinkOptions, type OpenedAddress, type SignedGive, type AnswerData } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
-import { zeroHash, type Address, type Hex, type PublicClient } from "viem";
+import { type Address, type Hex, type PublicClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
 import { isNetworkError } from "../../chain/errors";
@@ -8,7 +8,8 @@ import { isNetworkError } from "../../chain/errors";
 /**
  * Answering a live link, in this order and no other:
  *
- *   1. the Give: {signer, payee, the claim the route left, its routeHash, dataHash 0};
+ *   1. the Give: {signer, payee, the claim the route left, its routeHash, the dataHash of the
+ *      helper's words under a fresh salt (`answerData`; empty words too, so the chain cannot tell);
  *   2. the link key confirms it (`signGiveWithKey`), then the giver's own confirmation;
  *   3. the SDK's offline `checkGive`, asking the account's code where there is code (`askSigner`);
  *   4. Core's own `checkGive` by `eth_call`; for an answer wrapped per ERC-6492 (an account not set
@@ -30,6 +31,10 @@ export interface AnswerInput {
   opened: OpenedAddress;
   signer: Address;
   payee: Address;
+  /** The helper's words as they travel (`wordsOf`); empty for none. */
+  words: string;
+  /** The salt; a fresh one unless a unit test fixes it. */
+  salt?: Hex;
   confirm: Confirm;
   client: PublicClient;
   /** The configuration's forwarder; null where the site has none. */
@@ -53,6 +58,8 @@ export type AnswerOutcome =
       digits: string;
       signedGive: SignedGive;
       giveHash: Hex;
+      /** The words, their salt and the statement the Give's dataHash stands for. */
+      answer: AnswerData;
       /** The setup Core was asked with: the account is not set up yet. */
       setup?: AccountSetup;
       /** The block Core answered at (or just after). */
@@ -105,21 +112,22 @@ export async function answerLink(input: AnswerInput): Promise<AnswerOutcome> {
   const { opened, client } = input;
   const checkOnChain = input.checkOnChain ?? checkGiveOnChain;
   if (!opened.linkKey) return { ok: false, reason: "failed", message: "only a live link can be answered" };
+  const answer = answerData(input.words, input.salt);
   const give: Give = {
     signer: input.signer,
     payee: input.payee,
     claimBps: opened.end.claimBps,
     routeHash: opened.end.routeHash,
-    dataHash: zeroHash,
+    dataHash: answer.dataHash,
   };
 
   input.onStep?.("confirm");
   let signedGive: SignedGive;
   try {
     const keySig = await signGiveWithKey(opened.linkKey, opened.domain, opened.hand, give);
-    const answer = await input.confirm(giveTypedData(opened.domain, opened.hand, give));
-    if (!answer.ok) return answer.reason === "rejected" ? { ok: false, reason: "rejected" } : { ok: false, reason: "failed", ...(answer.message ? { message: answer.message } : {}) };
-    signedGive = { give, keySig, giverSig: answer.signature };
+    const confirmed = await input.confirm(giveTypedData(opened.domain, opened.hand, give));
+    if (!confirmed.ok) return confirmed.reason === "rejected" ? { ok: false, reason: "rejected" } : { ok: false, reason: "failed", ...(confirmed.message ? { message: confirmed.message } : {}) };
+    signedGive = { give, keySig, giverSig: confirmed.signature };
   } catch (error) {
     return failureOf(error);
   }
@@ -159,6 +167,7 @@ export async function answerLink(input: AnswerInput): Promise<AnswerOutcome> {
       digits: toAddress({ site: input.site, link, shape: "bare", form: "digits" }, input.options),
       signedGive,
       giveHash,
+      answer,
       ...(setup ? { setup } : {}),
       block,
     };

@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
+  answerData,
+  isAnswerOf,
   domain as domainOf,
   giveTypedData,
   toCoreSignature,
@@ -22,6 +24,8 @@ import { awaitsDelivery, claimAmount, claimText, deliveryState, onAppChain, from
 import { stillDelivering } from "./waiting";
 
 const SITE = "https://ahand.test";
+const WORDS = "Ask for Rosa at the bakery on Calle 8, she fixes them";
+const SALT: Hex = `0x${"5a".repeat(32)}`;
 const CORE = getAddress("0x0f0555972388151d2c187f636a0855b6ee9b9685");
 const RAISER = getAddress("0x70997970c51812dc3a010c7d01b50e0d17dc79c8");
 const TOKEN = getAddress("0x6b867afa284ce84ee76424373420e1170da2ee7b");
@@ -180,7 +184,7 @@ describe("delivery state", () => {
 
 
 describe("answering a live link (offline half; Core's eth_call is the smoke's)", () => {
-  test("a one-time key confirms; the Give names the pasted payee, the route's claim and a zero dataHash; the link holds no secret", async () => {
+  test("a one-time key confirms; the Give names the pasted payee, the route's claim and the salted hash of the words; the link holds no secret", async () => {
     const opened = await liveLink();
     const key = newKey();
     const steps: AnswerStep[] = [];
@@ -188,6 +192,8 @@ describe("answering a live link (offline half; Core's eth_call is the smoke's)",
       opened,
       signer: key.address,
       payee: PAYEE,
+      words: WORDS,
+      salt: SALT,
       confirm: confirmWithKey(key.privateKey),
       client: noClient,
       forwarder: null,
@@ -205,13 +211,16 @@ describe("answering a live link (offline half; Core's eth_call is the smoke's)",
     expect(give.signer).toBe(key.address);
     expect(give.payee).toBe(PAYEE);
     expect(give.claimBps).toBe(opened.end.claimBps);
-    expect(give.dataHash).toBe(zeroHash);
+    expect(give.dataHash).toBe(answerData(WORDS, SALT).dataHash);
+    expect(give.dataHash).not.toBe(zeroHash);
+    expect(outcome.answer).toMatchObject({ words: WORDS, salt: SALT });
+    expect(isAnswerOf(give.dataHash, WORDS, SALT)).toBe(true);
     expect(outcome.address.startsWith(`${SITE}/#`)).toBe(true);
     expect(outcome.digits.startsWith(`${SITE}/#`)).toBe(true);
     const again = await openLink(fromText(outcome.address.split("#")[1]!), async () => opened.hand);
     expect(again.head.kind).toBe("give");
     expect(again.seed).toBeUndefined();
-    expect(again.signedGive?.give.dataHash).toBe(zeroHash);
+    expect(again.signedGive?.give.dataHash).toBe(give.dataHash);
     expect(outcome.address).not.toContain(opened.seed!.slice(2));
     expect(signatureKind(outcome.signedGive.giverSig).kind).toBe("key");
   });
@@ -223,6 +232,7 @@ describe("answering a live link (offline half; Core's eth_call is the smoke's)",
       opened,
       signer: key.address,
       payee: zeroAddress,
+      words: "",
       confirm: confirmWithKey(key.privateKey),
       client: noClient,
       forwarder: null,
@@ -241,6 +251,7 @@ describe("answering a live link (offline half; Core's eth_call is the smoke's)",
       opened,
       signer: RAISER,
       payee: PAYEE,
+      words: "",
       confirm: confirmWithKey(key.privateKey),
       client: noClient,
       forwarder: null,
@@ -266,6 +277,7 @@ describe("answering a live link (offline half; Core's eth_call is the smoke's)",
       opened,
       signer: account,
       payee: account,
+      words: "",
       confirm: wrapping,
       client: noClient,
       forwarder: null,
@@ -286,6 +298,7 @@ describe("answering a live link (offline half; Core's eth_call is the smoke's)",
       opened,
       signer: PAYEE,
       payee: PAYEE,
+      words: "",
       confirm: async () => ({ ok: false, reason: "rejected" }),
       client: noClient,
       forwarder: null,

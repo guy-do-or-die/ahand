@@ -91,7 +91,7 @@ const en = {
   "give.lens.core": "checkGive · eth_call · block {block} · OK",
   "give.lens.coreSetup": "aggregate3 [setup, checkGive] · eth_call through the forwarder {forwarder} · block {block} · OK",
   "give.lens.giveHash": "giveHash {hash}",
-  "give.lens.dataHash": "Give.dataHash 0x0 · the words are not in it",
+  "give.lens.dataHash": "Give.dataHash {hash} · the words under a salt, which travels only with them",
   "give.lens.keySig": "keySig · the link key {key}",
   "give.lens.sigKey": "giverSig · 65 bytes · a key's",
   "give.lens.sigWrapped": "giverSig · ERC-6492 · {bytes} bytes · factory {factory}",

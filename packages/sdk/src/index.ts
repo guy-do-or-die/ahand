@@ -4,6 +4,7 @@ export * from "./hash.js";
 export * from "./sign.js";
 export * from "./verify.js";
 export * from "./data.js";
+export * from "./answer.js";
 export {
   KEY_TAG,
   LINK_VERSION,

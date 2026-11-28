@@ -19,7 +19,8 @@
  * - the stand's relay stopped: the fallback sentence and a copyable give address; started again,
  *   the outbox delivers it by itself.
  *
- * Every Give's dataHash is zero (read back from the produced link).
+ * Every Give's dataHash is the helper's words under a salt: never zero, empty words included
+ * (read back from the produced link).
  */
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -102,11 +103,12 @@ async function produced(page: Page): Promise<string> {
   return address;
 }
 
-function expectZeroDataHash(give: GiveOf): void {
+function expectSealedDataHash(give: GiveOf): void {
   expect(give.ok).toBe(true);
   expect(give.kind).toBe("give");
   expect(give.shape).toBe("bare");
-  expect(give.dataHash).toBe(zeroHash);
+  expect(give.dataHash).toMatch(/^0x[0-9a-f]{64}$/);
+  expect(give.dataHash).not.toBe(zeroHash);
   expect(give.seedPresent).toBe(false);
 }
 
@@ -161,9 +163,9 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
   await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
   const address = await produced(page);
 
-  // The Give inside the link: the one-time key confirmed it, the pasted address receives, dataHash 0.
+  // The Give inside the link: the one-time key confirmed it, the pasted address receives, the words sealed.
   const give = asker<GiveOf>(["give-of", address]);
-  expectZeroDataHash(give);
+  expectSealedDataHash(give);
   expect(give.signer).toBe(getAddress(file.address));
   expect(give.payee).toBe(PASTED);
   expect(give.wrapped6492).toBe(false);
@@ -250,7 +252,7 @@ test("dev account 4 as the wallet: it confirms and receives", async ({ page }) =
   await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
   const address = await produced(page);
   const give = asker<GiveOf>(["give-of", address]);
-  expectZeroDataHash(give);
+  expectSealedDataHash(give);
   expect(give.signer).toBe(me);
   expect(give.payee).toBe(me);
   expect(give.wrapped6492).toBe(false);
@@ -272,7 +274,7 @@ test("an account not set up yet: the set-up sentence, a wrapped answer Core acce
   );
   const address = await produced(page);
   const give = asker<GiveOf>(["give-of", address]);
-  expectZeroDataHash(give);
+  expectSealedDataHash(give);
   expect(give.signer).toBe(payee);
   expect(give.payee).toBe(payee);
   const opened = craft<{ give: { wrapped6492: boolean; deployed: boolean; core: string; coreWithSetup: string } }>(["open", address]);
@@ -333,7 +335,7 @@ test("a Hand with no reward: said by the answer and by where the money would lan
   await expect(own.getByText(address)).toHaveCount(0);
 
   const give = asker<GiveOf>(["give-of", address]);
-  expectZeroDataHash(give);
+  expectSealedDataHash(give);
   expect(give.payee).toBe(PASTED);
   expect(craft<{ give: { core: string } }>(["open", address]).give.core).toBe("accepted");
 });
@@ -405,7 +407,7 @@ test("with the relay stopped: the fallback sentence and a copyable give address;
     await page.getByTestId("give-qr").click();
     await expect(page.locator("[data-qr-dense]")).toBeVisible();
     expect(craft<{ give: { core: string } }>(["open", address]).give.core).toBe("accepted");
-    expectZeroDataHash(asker<GiveOf>(["give-of", address]));
+    expectSealedDataHash(asker<GiveOf>(["give-of", address]));
 
     startService(slot, "relay");
     // No press: the outbox retries on its own while the page is open.
