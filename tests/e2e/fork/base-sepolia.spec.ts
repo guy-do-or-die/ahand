@@ -133,8 +133,16 @@ async function open(page: Page, address: string): Promise<void> {
 
 async function connectIfAsked(page: Page): Promise<void> {
   if ((await page.getByTestId("shell-person-open").count()) > 0) return;
-  await page.getByTestId("connect-wallet").first().click();
+  // The header's way in, which every screen has (a screen draws its own only where nothing else
+  // asks: /thank asks when its gesture is pressed). Once someone is in, the header opens their
+  // sheet over the page; it is closed again, and the page stands as it was.
+  await page.getByTestId("shell-log-in").click();
   await page.getByTestId("kit-connect-option").filter({ hasText: FORK_WALLET_NAME }).click();
+  await expect(page.getByTestId("shell-person-open").first()).toBeVisible({ timeout: 20_000 });
+  const sheet = page.getByTestId("shell-person");
+  await expect(sheet).toBeVisible({ timeout: 10_000 });
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
 }
 
 const balanceOf = (who: Address) => rpc(RPC).client.readContract({ address: USDC, abi: erc20Abi, functionName: "balanceOf", args: [who] });
@@ -165,10 +173,11 @@ test.describe("the life on the fork", () => {
       const { page } = raiser;
       await page.goto("/raise");
       await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 30_000 });
-      // Under the reward the calm view says one thing; where test money comes from is said when
-      // it runs short and in the reader's own sheet, and what holds it is the lens's.
+      // Under the reward the calm view says one thing; what holds the money is the lens's, and
+      // every person of the life keeps the lens on (lib/e2e-life/people.ts): so here it stands,
+      // and on this network it says the money is test money.
       await expect(page.getByTestId("raise-reward-later")).toHaveText("You can add to it later.");
-      await expect(page.getByTestId("raise-issuer-line")).toHaveCount(0);
+      await expect(page.getByTestId("raise-issuer-line")).toContainText("Base Sepolia (test network)");
       await compose(page, { title, reward: "5", days: 7, mode: "unlisted" });
       // The preview of a link names this chain and shows what the view server's function writes for it.
       const unfurl = page.getByTestId("raise-unfurl");
@@ -295,8 +304,9 @@ test.describe("the life on the fork", () => {
       };
     }, [address, `0x${CHAIN.toString(16)}`] as [string, string]);
     const { page } = phone;
-    await page.goto("/my");
-    await page.getByTestId("connect-wallet").first().click();
+    // The way in is the header's on every screen: a device with no hands has no other on /my.
+    await page.goto("/");
+    await page.getByTestId("shell-log-in").click();
     const option = page.getByTestId("kit-connect-option");
     await expect(option).toHaveCount(1);
     await expect(option).toContainText("The crypto app in this browser");
