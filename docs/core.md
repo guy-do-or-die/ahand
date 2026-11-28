@@ -24,6 +24,7 @@ cast call $CORE "hands(uint256)(address,uint40,uint40,uint40,address,uint16,uint
 | `hands(id)`, `thanks(id)`, `pending(token, payee)` | views | The Hand's ten fields, the `giveHash` and `dataHash` of a thank, waiting money |
 | `handsCount`, `thanksCount`, `refundsCount` | views | Counters. Not a reputation: anyone can raise them |
 | `MAX_EXPIRY_PERIOD`, `eip712Domain()` | views | 180 days; the signing domain `aHand`, `core` |
+| `handTypeHash()`, `shakeTypeHash()`, `giveTypeHash()` | anyone, pure | The EIP-712 type hashes of a Hand, a Shake and a Give. A type string written out elsewhere is Core's if it hashes to these. Solidity code can import `HAND_TYPEHASH`, `SHAKE_TYPEHASH` and `GIVE_TYPEHASH` from `AHandCore.sol` instead |
 | `transferOut` | Core itself only | Each payout runs in a frame of its own, so a failing one undoes only itself |
 
 Each payout gets `payoutGasK × 1000` gas. A payout that fails for any reason (a blocked payee, a broken token, too little gas) is not lost: it waits in `pending[token][payee]`.
