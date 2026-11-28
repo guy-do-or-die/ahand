@@ -508,6 +508,9 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
     await page.getByTestId(`shell-lang-${lang}`).click();
     const heading = page.getByTestId("hand-deal-card").getByRole("heading", { level: 1 });
     await expect(heading).toHaveText(title);
+    // The language is the footer's: choosing it may have scrolled the page to its foot. A reader
+    // who opens a Hand starts at its top, and that is where the first screen is measured.
+    await page.evaluate(() => window.scrollTo(0, 0));
     const lines = await heading.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
     expect(lines, `${lang}: the title's lines`).toBe(3);
 
