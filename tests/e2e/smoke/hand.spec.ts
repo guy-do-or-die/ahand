@@ -80,13 +80,13 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   await expect(page.getByTestId("shake-margin-money")).toHaveAttribute("data-value", "0");
   // Nothing is made by coming here: the link is signed by the gesture's button, with its terms in sight.
   await expect(page.getByTestId("shake-copy")).toHaveCount(0);
-  expect(await deviceAll(page, "passed")).toEqual([]);
+  expect(await deviceAll(page, "shaken")).toEqual([]);
   await page.getByTestId("shake-swipe").click();
   const readBack = page.getByTestId("shake-read-back");
   await expect(readBack).toHaveAttribute("data-bps", "0");
   await expect(readBack).toHaveAttribute("data-payee", "");
   // The device keeps that it passed this Hand on: one record, which My hands lists.
-  const kept = await deviceAll<{ handId: string; position: number }>(page, "passed");
+  const kept = await deviceAll<{ handId: string; position: number }>(page, "shaken");
   expect(kept.map((record) => [record.handId, record.position])).toEqual([[String(unlisted.handId), 0]]); // the first place on the route after the asker
   // The read-back is said in words; its "checked here" mark is the lens's.
   await expect(readBack).not.toContainText("checked here", { ignoreCase: true });

@@ -7,7 +7,7 @@ import { LANGS, setLang, t, useLang, type Lang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
 import { navigate } from "../router";
 import { useMyAnswers } from "../screens/give/deliver";
-import { handsFor, useMyHands, usePassed } from "../screens/my/hooks";
+import { handsFor, useMyHands, useShaken } from "../screens/my/hooks";
 import { TID } from "../testids";
 import { CopyRow, LogIn, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress } from "../ui";
 import { PersonDisc } from "../ui/PersonDisc";
@@ -192,13 +192,13 @@ function Money({ address }: { address: Address }) {
  */
 function Hands({ address }: { address: Address | undefined }) {
   const raised = useMyHands();
-  const passed = usePassed();
+  const shaken = useShaken();
   const answers = useMyAnswers().entries;
   const count = (loaded: { status: string; value?: unknown[] }) => (loaded.status === "ok" && loaded.value ? String(loaded.value.length) : undefined);
   return (
     <Section title={t("common.person.hands")}>
       <RowLink to="/my/raised" label={t("common.person.hands.raised")} value={raised.status === "ok" ? String(handsFor(raised.value, address).mine.length) : undefined} testId={TID.shell.personHands} />
-      {passed.status === "ok" && passed.value.length > 0 ? <RowLink to="/my/shaken" label={t("common.person.hands.passed")} value={count(passed)} /> : null}
+      {shaken.status === "ok" && shaken.value.length > 0 ? <RowLink to="/my/shaken" label={t("common.person.hands.shaken")} value={count(shaken)} /> : null}
       {/* Like the row above: the answers this device sent stand here only when there are some. */}
       {answers.length > 0 ? <RowLink to="/my/given" label={t("common.person.hands.answers")} value={String(answers.length)} /> : null}
       <RowLink to="/raise" label={t("common.word.raise")} testId={TID.shell.personRaise} />

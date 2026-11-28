@@ -469,7 +469,7 @@ test("Add a hand by its number refuses another account's hand and keeps one of i
 
   await page.goto("/my/raised");
   await devicePut(page, [
-    { store: "passed", value: { id: `smoke-passed-${mine.handId}`, hand: handKey(mine.chainId, mine.core, mine.handId), chainId: mine.chainId, core: mine.core, handId: mine.handId, position: 0 } },
+    { store: "shaken", value: { id: `smoke-shaken-${mine.handId}`, hand: handKey(mine.chainId, mine.core, mine.handId), chainId: mine.chainId, core: mine.core, handId: mine.handId, position: 0 } },
   ]);
   await page.reload();
   await pickDevAccount(page, 1);
@@ -496,14 +496,14 @@ test("Add a hand by its number refuses another account's hand and keeps one of i
   await expect(added.getByTestId("my-answer-count")).toHaveText("This device doesn't hold this hand's reply key, so it can't read its answers.");
 
   // What this device passed on is a list of its own, a link away from the raised Hands.
-  await expect(page.locator('[data-testid="my-passed-item"]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="my-shaken-item"]')).toHaveCount(0);
   const places = page.getByTestId("my-places");
   await expect(places.locator('a[aria-current="page"]')).toHaveText("Raised");
   await places.getByRole("link", { name: "Shaken" }).click();
   await expect(page).toHaveURL(/\/my\/shaken$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hands you passed on from this device");
   await expect(page.getByTestId("my-list")).toHaveCount(0);
-  await expect(page.locator(`[data-testid="my-passed-item"][data-value="${keyOf(mine)}"]`)).toHaveAttribute("data-state", "open");
+  await expect(page.locator(`[data-testid="my-shaken-item"][data-value="${keyOf(mine)}"]`)).toHaveAttribute("data-state", "open");
 
   expect(logs.unbounded).toEqual([]);
 });

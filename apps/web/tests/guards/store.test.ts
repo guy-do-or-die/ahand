@@ -106,7 +106,7 @@ describe("store: the app's stores", () => {
       const request = indexedDB.open(name, 1);
       request.onupgradeneeded = () => {
         const db = request.result;
-        const keyPaths: Record<string, string | undefined> = { books: "raiser", hands: "intent", inbox: "id", outbox: undefined, passed: "id", prefs: undefined, vault: undefined, escrow: "intent" };
+        const keyPaths: Record<string, string | undefined> = { books: "raiser", hands: "intent", inbox: "id", outbox: undefined, shaken: "id", prefs: undefined, vault: undefined, escrow: "intent" };
         for (const store of STORES.filter((s) => s !== "sends" && s !== "heard" && s !== "given")) db.createObjectStore(store, keyPaths[store] ? { keyPath: keyPaths[store] } : undefined);
       };
       request.onsuccess = () => {
@@ -129,7 +129,7 @@ describe("store: the app's stores", () => {
       const request = indexedDB.open(name, 2);
       request.onupgradeneeded = () => {
         const db = request.result;
-        const keyPaths: Record<string, string | undefined> = { books: "raiser", hands: "intent", inbox: "id", outbox: undefined, passed: "id", prefs: undefined, vault: undefined, escrow: "intent", sends: "id" };
+        const keyPaths: Record<string, string | undefined> = { books: "raiser", hands: "intent", inbox: "id", outbox: undefined, shaken: "id", prefs: undefined, vault: undefined, escrow: "intent", sends: "id" };
         for (const store of STORES.filter((s) => s !== "heard" && s !== "given")) db.createObjectStore(store, keyPaths[store] ? { keyPath: keyPaths[store] } : undefined);
         request.transaction!.objectStore("inbox").put({ id: "0xgive", hand: "31337:0xcore:1", giveLink: "https://x/#g", firstSeen: 1 });
       };
@@ -154,7 +154,7 @@ describe("store: the app's stores", () => {
       const request = indexedDB.open(name, 3);
       request.onupgradeneeded = () => {
         const db = request.result;
-        const keyPaths: Record<string, string | undefined> = { books: "raiser", hands: "intent", inbox: "id", outbox: undefined, passed: "id", prefs: undefined, vault: undefined, escrow: "intent", sends: "id", heard: "id" };
+        const keyPaths: Record<string, string | undefined> = { books: "raiser", hands: "intent", inbox: "id", outbox: undefined, shaken: "id", prefs: undefined, vault: undefined, escrow: "intent", sends: "id", heard: "id" };
         for (const store of STORES.filter((s) => s !== "given" && s !== "heard")) db.createObjectStore(store, keyPaths[store] ? { keyPath: keyPaths[store] } : undefined);
         db.createObjectStore("heard", { keyPath: "id" }).createIndex("thread", "thread");
         request.transaction!.objectStore("heard").put({ id: "t:m1", thread: "t", text: "From eight.", at: 10, pos: 10_500 });
@@ -187,9 +187,9 @@ describe("store: the app's stores", () => {
     fresh();
     const hand = handKey(31337, "0x0f0555972388151D2C187f636A0855b6eE9B9685", 7n);
     expect(hand).toBe("31337:0x0f0555972388151d2c187f636a0855b6ee9b9685:7");
-    await put("passed", { id: "a", hand, chainId: 31337, core: "0x0f0555972388151d2c187f636a0855b6ee9b9685", handId: "7", position: 1 });
-    await put("passed", { id: "b", hand: handKey(31337, "0x01", 8), chainId: 31337, core: "0x01", handId: "8", position: 0 });
-    expect((await forHand("passed", hand)).map((r) => r.id)).toEqual(["a"]);
+    await put("shaken", { id: "a", hand, chainId: 31337, core: "0x0f0555972388151d2c187f636a0855b6ee9b9685", handId: "7", position: 1 });
+    await put("shaken", { id: "b", hand: handKey(31337, "0x01", 8), chainId: 31337, core: "0x01", handId: "8", position: 0 });
+    expect((await forHand("shaken", hand)).map((r) => r.id)).toEqual(["a"]);
   });
 
   test("the outbox view has the shape packages/deliver takes", async () => {

@@ -112,7 +112,7 @@ test("a device that keeps a hand without an account gets one quiet link to its h
   // Without the link the lockup and the way in are one row, each centred on it.
   const middles = await page.evaluate(() => ["shell-logo", "shell-log-in"].map((id) => { const box = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect(); return Math.round((box.top + box.bottom) / 2); }));
   expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(8);
-  await devicePut(page, [{ store: "passed", value: { id: "smoke-nav-passed", hand: "smoke-nav-hand", chainId: 31337, core: "0x0000000000000000000000000000000000000001", handId: "1", position: 0 } }]);
+  await devicePut(page, [{ store: "shaken", value: { id: "smoke-nav-shaken", hand: "smoke-nav-hand", chainId: 31337, core: "0x0000000000000000000000000000000000000001", handId: "1", position: 0 } }]);
   await page.reload();
   const mine = page.getByTestId("shell-my-hands");
   await expect(mine).toHaveText("My hands");
@@ -139,13 +139,13 @@ test("a device that keeps a hand without an account gets one quiet link to its h
     expect(await page.getByTestId("shell-log-in").evaluate((node) => Math.round(node.getBoundingClientRect().right)), lang).toBeLessThanOrEqual(320 - 16);
   }
   // A hand raised on this device belongs to its account: with nobody logged in it brings no link.
-  await deviceDelete(page, "passed", "smoke-nav-passed");
+  await deviceDelete(page, "shaken", "smoke-nav-shaken");
   await devicePut(page, [{ store: "hands", value: { intent: "smoke-nav-raised", raiser: "0x0000000000000000000000000000000000000002", hand: "smoke-nav-hand" } }]);
   await page.reload();
   await expect(page.getByTestId("shell-log-in")).toBeVisible();
   await expect(mine).toHaveCount(0);
   await deviceDelete(page, "hands", "smoke-nav-raised");
-  await devicePut(page, [{ store: "passed", value: { id: "smoke-nav-passed", hand: "smoke-nav-hand", chainId: 31337, core: "0x0000000000000000000000000000000000000001", handId: "1", position: 0 } }]);
+  await devicePut(page, [{ store: "shaken", value: { id: "smoke-nav-shaken", hand: "smoke-nav-hand", chainId: 31337, core: "0x0000000000000000000000000000000000000001", handId: "1", position: 0 } }]);
   await page.reload();
   await mine.click();
   await expect(page).toHaveURL(/\/my\/shaken$/);

@@ -15,7 +15,7 @@ import type { Intent } from "../wallet/send";
  * | hands   | my Hands: chain, Core, n, the raise intent and hash, mode, own words   | intent         |
  * | inbox   | Gives received or pasted, as give links, with first-seen times         | id             |
  * | outbox  | the giver's envelopes on their way (packages/deliver's OutboxStore)    | any string     |
- * | passed  | Hands this device passed on: chain, handId, position, payee            | id             |
+ * | shaken  | Hands this device passed on: chain, handId, position, payee            | id             |
  * | prefs   | language, lens, theme; a raise form across a social login (≤ 30 min)   | name           |
  * | vault   | one AES-GCM key per device, made non-extractable                      | "device"       |
  * | escrow  | the locked copy of a new Hand's seed (signers that do not repeat)      | intent         |
@@ -37,8 +37,8 @@ import type { Intent } from "../wallet/send";
  */
 
 export const DB_NAME = "ahand";
-export const DB_VERSION = 4;
-export const STORES = ["books", "hands", "inbox", "outbox", "passed", "prefs", "vault", "escrow", "sends", "heard", "given"] as const;
+export const DB_VERSION = 5;
+export const STORES = ["books", "hands", "inbox", "outbox", "shaken", "prefs", "vault", "escrow", "sends", "heard", "given"] as const;
 export type StoreName = (typeof STORES)[number];
 
 export type Mode = "public" | "unlisted" | "dark";
@@ -207,7 +207,7 @@ export interface GivenRecord {
   at: number;
 }
 
-export interface PassedRecord {
+export interface ShakenRecord {
   id: string;
   hand: string;
   chainId: number;
@@ -310,7 +310,7 @@ function upgrade(db: IDBDatabase): void {
   }
   if (!has("inbox")) db.createObjectStore("inbox", { keyPath: "id" }).createIndex("hand", "hand");
   if (!has("outbox")) db.createObjectStore("outbox");
-  if (!has("passed")) db.createObjectStore("passed", { keyPath: "id" }).createIndex("hand", "hand");
+  if (!has("shaken")) db.createObjectStore("shaken", { keyPath: "id" }).createIndex("hand", "hand");
   if (!has("prefs")) db.createObjectStore("prefs");
   if (!has("vault")) db.createObjectStore("vault");
   if (!has("escrow")) db.createObjectStore("escrow", { keyPath: "intent" });
@@ -377,7 +377,7 @@ interface Records {
   books: BookRecord;
   hands: HandRecord;
   inbox: InboxRecord;
-  passed: PassedRecord;
+  shaken: ShakenRecord;
   sends: SendRecord;
   heard: HeardRecord;
   given: GivenRecord;
@@ -643,7 +643,7 @@ async function fromStored<S extends Keyed>(store: S, stored: Records[S] | undefi
 
 const fromStoredAll = <S extends Keyed>(store: S, stored: Records[S][]): Promise<Records[S][]> => Promise.all(stored.map((one) => fromStored(store, one)));
 
-/** Writes one record of a keyed store (books, hands, inbox, passed, sends, heard, given), sealing what is its account's. */
+/** Writes one record of a keyed store (books, hands, inbox, shaken, sends, heard, given), sealing what is its account's. */
 export async function put<S extends Keyed>(store: S, value: Records[S]): Promise<void> {
   const stored = await toStored(store, value);
   await single(store, "readwrite", (s) => s.put(stored));
@@ -690,8 +690,8 @@ export async function all<S extends Keyed>(store: S): Promise<Records[S][]> {
   return fromStoredAll(store, await single(store, "readonly", (s) => s.getAll() as IDBRequest<Records[S][]>));
 }
 
-/** The records of hands, inbox or passed that belong to one Hand (`handKey`). */
-export async function forHand<S extends "hands" | "inbox" | "passed">(store: S, hand: string): Promise<Records[S][]> {
+/** The records of hands, inbox or shaken that belong to one Hand (`handKey`). */
+export async function forHand<S extends "hands" | "inbox" | "shaken">(store: S, hand: string): Promise<Records[S][]> {
   return fromStoredAll(store, await single(store, "readonly", (s) => s.index("hand").getAll(hand) as IDBRequest<Records[S][]>));
 }
 

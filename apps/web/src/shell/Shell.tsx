@@ -147,7 +147,7 @@ function useDeviceHands(ask: boolean): boolean {
     if (!ask) return;
     let live = true;
     import("../store/db")
-      .then(({ all }) => all("passed"))
+      .then(({ all }) => all("shaken"))
       .then(
         (passed) => live && setHas(passed.length > 0),
         () => undefined, // storage refused (a private window): nothing is kept here, so nothing to lead to

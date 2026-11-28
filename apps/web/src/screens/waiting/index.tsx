@@ -430,7 +430,7 @@ function useKnownPending(payee: Address | undefined): { hands: number; seen: See
     if (!payee || !key) return;
     let live = true;
     (async () => {
-      const stores = await Promise.all([all("hands").catch(() => []), all("passed").catch(() => [])]);
+      const stores = await Promise.all([all("hands").catch(() => []), all("shaken").catch(() => [])]);
       const hands = knownHands(stores, config.chain.id, TRUSTED);
       const client = clientOf(config.chain.id);
       const seen: Seen[] = [];

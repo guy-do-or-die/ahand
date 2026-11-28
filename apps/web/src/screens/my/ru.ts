@@ -5,8 +5,8 @@ const ru: Record<keyof typeof en, string> = {
   "my.title": "Руки, поднятые на этом устройстве",
   "my.empty": "С этого устройства ещё не поднято ни одной руки.",
   "my.places.raised": "Raised",
-  "my.places.passed": "Shaken",
-  "my.places.answers": "Given",
+  "my.places.shaken": "Shaken",
+  "my.places.given": "Given",
   "my.raise": "Поднять руку",
   "my.deviceOnly": "Этот список хранится только на этом устройстве. Но твоя ссылка откроет твою руку где угодно.",
   "my.answers.count": "{n, plural, =0 {Ответов пока нет} one {# ответ} few {# ответа} many {# ответов} other {# ответа}}",
@@ -74,9 +74,9 @@ const ru: Record<keyof typeof en, string> = {
   "my.add.logIn": "Сначала войди в аккаунт, который её поднял.",
   "my.add.offline": "Сеть сейчас недоступна. Ничего не добавлено.",
 
-  "my.passed.title": "Руки, переданные тобой с этого устройства",
-  "my.passed.empty": "С этого устройства ещё не передано ни одной руки.",
-  "my.passed.item": "Рука {id} · на её пути ты — рука {place}",
+  "my.shaken.title": "Руки, переданные тобой с этого устройства",
+  "my.shaken.empty": "С этого устройства ещё не передано ни одной руки.",
+  "my.shaken.item": "Рука {id} · на её пути ты — рука {place}",
 
   "my.hand.notHere": "Этой руки нет в списке этого устройства.",
   "my.hand.notHereWhy": "Добавь её по номеру, если это твоя рука, или открой сохранённую ссылку.",

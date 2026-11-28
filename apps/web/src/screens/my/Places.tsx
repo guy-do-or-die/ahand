@@ -2,13 +2,13 @@ import { t } from "../../i18n";
 import { clsx } from "../../lib/clsx";
 import { TID } from "../../testids";
 import { useMyAnswers } from "../give/deliver";
-import { useMyHands, usePassed } from "./hooks";
+import { useMyHands, useShaken } from "./hooks";
 
 /** The three lists of My hands, by what this device did. */
-export type MyPlace = "raised" | "passed" | "answers";
+export type MyPlace = "raised" | "shaken" | "given";
 
 /** Each list's address, by the gesture's own word, as its tab is named. */
-const PATH: Record<MyPlace, string> = { raised: "/my/raised", passed: "/my/shaken", answers: "/my/given" };
+const PATH: Record<MyPlace, string> = { raised: "/my/raised", shaken: "/my/shaken", given: "/my/given" };
 
 /**
  * From one list of My hands to another: links, since each list is a screen with an address of its
@@ -22,14 +22,14 @@ const PATH: Record<MyPlace, string> = { raised: "/my/raised", passed: "/my/shake
  */
 export function MyPlaces({ at }: { at: MyPlace }) {
   const raised = useMyHands();
-  const passed = usePassed();
+  const shaken = useShaken();
   const answers = useMyAnswers().entries;
   const holds: Record<MyPlace, boolean> = {
     raised: raised.status === "ok" && raised.value.length > 0,
-    passed: passed.status === "ok" && passed.value.length > 0,
-    answers: answers.length > 0,
+    shaken: shaken.status === "ok" && shaken.value.length > 0,
+    given: answers.length > 0,
   };
-  const shown = (["raised", "passed", "answers"] as const).filter((place) => place === at || holds[place]);
+  const shown = (["raised", "shaken", "given"] as const).filter((place) => place === at || holds[place]);
   if (shown.length < 2) return <div aria-hidden="true" className="ah-wordband" />;
   return (
     <nav aria-label={t("common.word.myHands")} className="ah-wordband ah-wordband--row" data-testid={TID.my.places}>

@@ -4,8 +4,8 @@ const en = {
   "my.title": "Hands raised on this device",
   "my.empty": "No hands raised from this device yet.",
   "my.places.raised": "Raised",
-  "my.places.passed": "Shaken",
-  "my.places.answers": "Given",
+  "my.places.shaken": "Shaken",
+  "my.places.given": "Given",
   "my.raise": "Raise a hand",
   "my.deviceOnly": "This list lives on this device only. Your own link still opens your hand.",
   "my.answers.count": "{n, plural, =0 {No answers yet} one {# answer} other {# answers}}",
@@ -74,9 +74,9 @@ const en = {
   "my.add.logIn": "Log in with the account that raised it first.",
   "my.add.offline": "Can't reach the network right now. Nothing was added.",
 
-  "my.passed.title": "Hands you passed on from this device",
-  "my.passed.empty": "No hand has been passed on from this device yet.",
-  "my.passed.item": "Hand {id} · you were hand {place} on its route",
+  "my.shaken.title": "Hands you passed on from this device",
+  "my.shaken.empty": "No hand has been passed on from this device yet.",
+  "my.shaken.item": "Hand {id} · you were hand {place} on its route",
 
   "my.hand.notHere": "This hand is not in this device's list.",
   "my.hand.notHereWhy": "Add it by its number if you raised it, or open the link you saved.",

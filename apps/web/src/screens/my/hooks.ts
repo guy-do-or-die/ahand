@@ -3,7 +3,7 @@ import type { Address, Hex } from "viem";
 
 import { clientOf, useChainStatus } from "../../chain";
 import { config } from "../../config";
-import { all, forHand, markAccepted, onStoreKeys, storeKeysVersion, type HandRecord, type InboxRecord, type PassedRecord } from "../../store/db";
+import { all, forHand, markAccepted, onStoreKeys, storeKeysVersion, type HandRecord, type InboxRecord, type ShakenRecord } from "../../store/db";
 import { judgeGive, onePerGive, type HandPlace, type Judged } from "./answers";
 import { RELAYS, isProvisional, listenOn, readOf, rekey, useInboxVersion, useStoredVersion } from "./inbox";
 import { inboxSight, type InboxSight } from "./logic";
@@ -86,8 +86,8 @@ export function useMyHand(key: string): Loaded<HandRecord | undefined> {
   return useStore(async () => (await forHand("hands", key))[0], [key]);
 }
 
-export function usePassed(): Loaded<PassedRecord[]> {
-  return useStore(() => all("passed"), []);
+export function useShaken(): Loaded<ShakenRecord[]> {
+  return useStore(() => all("shaken"), []);
 }
 
 /** What /my reads of a thank's intent (A's `Intent`): only its kind, hash and chain. */

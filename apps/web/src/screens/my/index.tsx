@@ -5,7 +5,7 @@ import { ThanksOnWay } from "./Answer";
 import HandPage from "./HandPage";
 import MyList from "./List";
 import { MyPlaces, type MyPlace } from "./Places";
-import MyPassed from "./Passed";
+import MyShaken from "./Shaken";
 
 /** The gesture each list is of: what was raised, what was passed on, what was given. */
 
@@ -20,7 +20,7 @@ import MyPassed from "./Passed";
 export default function MyScreen({ params }: ScreenProps) {
   const chain = params.chain;
   const hand = params.hand;
-  const place: MyPlace = params.list === "shaken" ? "passed" : params.list === "given" ? "answers" : "raised";
+  const place: MyPlace = params.list === "shaken" || params.list === "given" ? params.list : "raised";
   const one = params.answer || (chain && hand);
   return (
     <section className={clsx("relative isolate mx-auto w-full max-w-[720px] px-6 py-10 md:px-10", !one && "ah-worded")} data-screen="my" data-list={one ? undefined : place}>
@@ -32,9 +32,9 @@ export default function MyScreen({ params }: ScreenProps) {
         <div className="flex flex-col gap-8">
           {/* A list carries no gesture's word: the row of places names it in the gestures' own words. */}
           <MyPlaces at={place} />
-          {place === "passed" ? (
-            <MyPassed />
-          ) : place === "answers" ? (
+          {place === "shaken" ? (
+            <MyShaken />
+          ) : place === "given" ? (
             <MyAnswers />
           ) : (
             <>

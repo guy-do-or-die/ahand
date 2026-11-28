@@ -76,7 +76,7 @@ function watchLogs(page: Page): void {
 }
 
 /** Tells this device it passed the `blocked` Hand on (the `passed` store), as /shake would. */
-async function rememberPassed(page: Page, handId: string): Promise<void> {
+async function rememberShaken(page: Page, handId: string): Promise<void> {
   await page.evaluate(
     async ({ core, handId, chainId }) => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -84,10 +84,10 @@ async function rememberPassed(page: Page, handId: string): Promise<void> {
         open.onsuccess = () => resolve(open.result);
         open.onerror = () => reject(open.error);
       });
-      if (!db.objectStoreNames.contains("passed")) throw new Error("the app has not made its stores yet");
+      if (!db.objectStoreNames.contains("shaken")) throw new Error("the app has not made its stores yet");
       await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction("passed", "readwrite");
-        tx.objectStore("passed").put({ id: `smoke:${handId}`, hand: `${chainId}:${core.toLowerCase()}:${handId}`, chainId, core, handId, position: 0 });
+        const tx = db.transaction("shaken", "readwrite");
+        tx.objectStore("shaken").put({ id: `smoke:${handId}`, hand: `${chainId}:${core.toLowerCase()}:${handId}`, chainId, core, handId, position: 0 });
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
       });
@@ -140,7 +140,7 @@ test("a pasted address shows what waits for it, read only, with the sentence for
 
   await page.goto("/waiting");
   await expect(page.locator('[data-screen="waiting"]')).toBeVisible();
-  await rememberPassed(page, blocked.handId);
+  await rememberShaken(page, blocked.handId);
   await page.reload();
 
   await page.getByTestId("waiting-address-input").fill(payee);
