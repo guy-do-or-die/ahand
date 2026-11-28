@@ -18,7 +18,7 @@ import { GET_HAND, OPTIONS, SITE, coreOn, domainOn } from "./place";
 import { rebuildBare } from "./rebuild";
 import { hasBook, unlock, unlockedFor, useSessionVersion } from "./session";
 import { keyFileLineFor, makeKeyFile, openWithKeyFile, type OwnProblem } from "../../store/keys";
-import { Line, Section, Title, UnlockBar, keysPlace, ownProblem, useOpensItself } from "./parts";
+import { Line, Section, Title, UnlockBar, keysPlace, ownProblem, saveKeyFile, useOpensItself } from "./parts";
 import { useTypedSigner } from "../../wallet";
 
 /** /my: the Hands raised on this device. The one source of the list is the device's store. The Hands it passed on are /my/shaken (Passed.tsx). */
@@ -272,23 +272,6 @@ const FILE_PROBLEM: Partial<Record<OwnProblem, string>> = {
   storage: "my.lens.fileStorage",
 };
 
-/** A key file's text: two lines for whoever finds it, in the page's language, and the key line. */
-function keyFileText(account: Address, line: string): string {
-  return [t("my.file.head", { account, network: chainName(config.chain) }), t("my.lens.fileWhy"), t("my.file.last"), "", line, ""].join("\n");
-}
-
-function saveText(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = name;
-  anchor.rel = "noopener";
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
-
 /**
  * Under the lens: the key file of an account whose confirmation gives no master (store/keys.ts
  * "own keys"). While the account's own secret is in this tab its file can be saved; an account
@@ -305,7 +288,7 @@ function KeyFile({ account }: { account: Address | undefined }) {
   const line = keyFileLineFor(place.chainId, place.core, account);
   // An account whose confirmation makes its keys, or one that changed, has no key file.
   if (session && !session.own && (session.master || session.changed)) return null;
-  const save = (text: string) => saveText(`ahand-key-${account.slice(2, 8).toLowerCase()}.txt`, keyFileText(account, text));
+  const save = (text: string) => saveKeyFile(account, text);
   const make = async () => {
     const outcome = await makeKeyFile(place.chainId, place.core, account);
     if (!outcome.ok) return setState(outcome.reason);

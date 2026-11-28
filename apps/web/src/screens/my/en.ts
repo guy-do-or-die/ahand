@@ -54,6 +54,8 @@ const en = {
   "my.own.have": "I have one already",
   "my.own.asking": "Waiting for your passkey…",
   "my.own.done": "Done. A passkey opens the links and replies of your new hands.",
+  "my.own.spare": "Save a spare key file",
+  "my.own.spareWhy": "If the passkey is ever deleted, this file opens them again. Whoever has it can read your replies, so keep it where only you can reach it.",
   "my.own.rejected": "No passkey was used.",
   "my.own.noPrf": "A passkey here can't hold aHand's keys. This device keeps them, as before.",
   "my.own.otherAccount": "That passkey belongs to another account.",

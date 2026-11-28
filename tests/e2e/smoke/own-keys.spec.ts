@@ -10,7 +10,8 @@
  *   `WebAuthn.addVirtualAuthenticator`, `hasPrf`). A Hand raised after it has no locked copy;
  *   after a reload the passkey, not the account, opens the keys, and "Show the link again"
  *   rebuilds a link that opens the same Hand;
- * - its key file, saved under the lens, opens the same keys in another browser context (another
+ * - a spare key file is offered right after the passkey, without the lens; the key file, saved
+ *   again under the lens (the same key), opens the same keys in another browser context (another
  *   device, with no passkey): "Rebuild a link from another device's code" finds the Hand there;
  * - an authenticator without PRF: the page says a passkey here cannot hold the keys, and the
  *   device keeps them as before.
@@ -61,6 +62,7 @@ let first: Page;
 let keyed: { handId: string; address: string };
 let book: string;
 let keyFile: string;
+let spare: string;
 
 test("a passkey made on /my/raised opens the keys of account 5's new hands: no locked copy, and after a reload the link is shown again", async ({ browser }) => {
   ({ context: firstContext, page: first } = await device(browser, true));
@@ -74,6 +76,11 @@ test("a passkey made on /my/raised opens the keys of account 5's new hands: no l
   await expect(first.getByTestId("my-unlock")).toContainText("answers differently each time");
   await first.getByTestId("my-own-make").click();
   await expect(first.getByTestId("my-own-state")).toHaveAttribute("data-value", "done", { timeout: 20_000 });
+  // The spare key file is offered at once, without the lens.
+  expect(await first.locator("html").getAttribute("data-lens")).not.toBe("on");
+  const [spareDownload] = await Promise.all([first.waitForEvent("download"), first.getByTestId("my-own-spare").click()]);
+  spare = await readFile((await spareDownload.path())!, "utf8");
+  expect(spare).toMatch(/^aHand-key\/1 31337 0x[0-9a-fA-F]{40} 0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc 0x[0-9a-f]{64} [0-9a-f]{8}$/m);
   const books = await deviceAll<{ raiser: string; book: string; own?: Record<string, { way: string }> }>(first, "books");
   const mine = books.find((record) => record.raiser === "0x9965507d1a55bcc2695c58ba16fb37d819b0a4dc")!;
   expect(Object.values(mine.own ?? {}).map((own) => own.way)).toEqual(["passkey"]);
@@ -108,6 +115,9 @@ test("the key file saved under the lens opens the same keys on another device, a
   keyFile = await readFile((await download.path())!, "utf8");
   expect(keyFile).toMatch(/^aHand-key\/1 31337 0x[0-9a-fA-F]{40} 0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc 0x[0-9a-f]{64} [0-9a-f]{8}$/m);
   expect(keyFile).toContain("Whoever has this file can open the links and replies");
+  // The same key as the spare saved right after the passkey was made.
+  const keyLine = (text: string) => text.split("\n").find((line) => line.startsWith("aHand-key/1"));
+  expect(keyLine(keyFile)).toBe(keyLine(spare));
 
   const { context, page } = await device(browser, undefined);
   await lensOn(page);

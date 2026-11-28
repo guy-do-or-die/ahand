@@ -8,7 +8,7 @@ import { TID } from "../../testids";
 import { Proof, QuietButton, useLens } from "../../ui";
 import { useTypedSigner, useWallet } from "../../wallet";
 import { useComingBack } from "../../wallet/who";
-import { isOwnProblem, makePasskey, openWithPasskey, type OwnProblem } from "../../store/keys";
+import { isOwnProblem, keyFileLineFor, makePasskey, openWithPasskey, type OwnProblem } from "../../store/keys";
 import { passkeysHere } from "../../store/passkey";
 import { unlock, unlockRefusedFor, unlockedFor, useSessionVersion } from "./session";
 
@@ -190,10 +190,22 @@ function OwnPasskey({ account, made, onMade }: { account: Address; made: boolean
   const place = keysPlace();
   if (!place) return null;
   if (made) {
+    // The spare at once, in the same place: without it, a deleted passkey closes the new Hands for good.
+    const line = keyFileLineFor(place.chainId, place.core, account);
     return (
-      <p className="ah-label m-0" role="status" data-testid={TID.my.ownState} data-value="done">
-        {t("my.own.done")}
-      </p>
+      <div className="flex flex-col gap-2">
+        <p className="ah-label m-0" role="status" data-testid={TID.my.ownState} data-value="done">
+          {t("my.own.done")}
+        </p>
+        {line ? (
+          <>
+            <QuietButton data-testid={TID.my.ownSpare} onClick={() => saveKeyFile(account, line)} className="self-start">
+              {t("my.own.spare")}
+            </QuietButton>
+            <Line dim>{t("my.own.spareWhy")}</Line>
+          </>
+        ) : null}
+      </div>
     );
   }
   const run = async (how: "make" | "have") => {
@@ -221,4 +233,22 @@ function OwnPasskey({ account, made, onMade }: { account: Address; made: boolean
       ) : null}
     </div>
   );
+}
+
+/** A key file's text: two lines for whoever finds it, in the page's language, and the key line. */
+function keyFileText(account: Address, line: string): string {
+  return [t("my.file.head", { account, network: chainName(config.chain) }), t("my.lens.fileWhy"), t("my.file.last"), "", line, ""].join("\n");
+}
+
+/** Hands the account's key file to the browser to save, named by the account's first letters. */
+export function saveKeyFile(account: Address, line: string): void {
+  const url = URL.createObjectURL(new Blob([keyFileText(account, line)], { type: "text/plain" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `ahand-key-${account.slice(2, 8).toLowerCase()}.txt`;
+  anchor.rel = "noopener";
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }

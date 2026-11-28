@@ -176,6 +176,7 @@ export const TID = {
     ownMake: "my-own-make", // make a passkey of this site for an account with no keys of its own
     ownHave: "my-own-have", // open with a passkey of this site made on another device
     ownState: "my-own-state", // data-value: idle | asking | done | the problem
+    ownSpare: "my-own-spare", // save the spare key file, offered right after a passkey
     fileSave: "my-file-save",
     fileMake: "my-file-make",
     fileOpen: "my-file-open", // the key file input
