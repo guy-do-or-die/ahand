@@ -171,11 +171,15 @@ export function fromKeyOf(hand: Hand, signedShakes: readonly SignedShake[], posi
 const TOP_BIT = 1n << 255n;
 
 /**
- * The proof's statements for `signature` by `account`, and the text to attach if the signature is
- * not a key's. A key's signature in any of the forms wallets give it is brought to the one form
- * (`toCoreSignature`); anything else travels as it is.
+ * The proof's statements for `signature` by `account` over `hash` (`passedOnDigest`), and the text
+ * to attach if the signature does not stand in the list. It stands there in a key's one form
+ * (`toCoreSignature`) when it already has that form, or when the account's own key made it in
+ * another spelling (v 0 or 1, the upper `s`, 64 bytes). Anything else travels exactly as it was
+ * made, because only the account's code can read it: a contract account may give 64 or 65 bytes a
+ * meaning of its own (Safe's approved hash is r = an owner, s = 0, v = 1), and its code must be
+ * asked about the very bytes it made.
  */
-export function proofStatements(account: Address, signature: Hex): { statements: Statement[]; text?: string } {
+export async function proofStatements(account: Address, signature: Hex, hash: Hex): Promise<{ statements: Statement[]; text?: string }> {
   if (isAddressEqual(account, zeroAddress)) throw new Error("a passer's proof names an account");
   const named: Statement = { name: PASSER, value: pad(account, { size: 32 }).toLowerCase() as Hex };
   let key: Hex | undefined;
@@ -185,6 +189,8 @@ export function proofStatements(account: Address, signature: Hex): { statements:
     } catch {
       // 64 or 65 bytes that are not a key's signature: a contract's format, carried as it is.
     }
+    // Reshaped, it is the key's only if the account's own key made it.
+    if (key && key.toLowerCase() !== signature.toLowerCase() && !(await signedBy(account, hash, key))) key = undefined;
   }
   if (key) {
     const s = hexToBigInt(slice(key, 32, 64));
@@ -338,7 +344,7 @@ export async function passOnAs(
     nextClaimBps: terms.nextClaimBps,
     dataHash: beside.length === 0 ? zeroHash : dataHashOf(beside),
   };
-  const proof = proofStatements(account.address, await account.signTypedData(passedOnTypedData(opened.domain, opened.hand, passed)));
+  const proof = await proofStatements(account.address, await account.signTypedData(passedOnTypedData(opened.domain, opened.hand, passed)), passedOnDigest(opened.domain, opened.hand, passed));
   const list = [...beside, ...proof.statements];
   const shake: Shake = { nextKey, payee: terms.payee, claimBps: passed.claimBps, nextClaimBps: terms.nextClaimBps, dataHash: dataHashOf(list) };
   const keySig = await signShake(opened.linkKey, opened.domain, opened.hand, shake);

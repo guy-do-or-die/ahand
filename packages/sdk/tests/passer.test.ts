@@ -1,4 +1,4 @@
-import { concatHex, encodeFunctionData, hashTypedData, hexToBigInt, hexToBytes, keccak256, numberToHex, pad, parseAbi, serializeErc6492Signature, stringToBytes, zeroAddress, zeroHash, type Address, type Hex } from "viem";
+import { concatHex, encodeFunctionData, hashTypedData, hexToBigInt, hexToBytes, keccak256, numberToHex, pad, parseAbi, parseSignature, serializeCompactSignature, serializeErc6492Signature, signatureToCompactSignature, slice, stringToBytes, zeroAddress, zeroHash, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -213,12 +213,12 @@ describe("a proof that is copied, moved or made up is never read as proved", () 
     const first = await firstLink();
     const seed = newSeed();
     const passed: PassedOn = { account: ana.address, fromKey: first.end.lastKey, nextKey: privateKeyToAccount(keyOfSeed(seed)).address, payee: ana.address, claimBps: 10_000, nextClaimBps: 9_900, dataHash: zeroHash };
-    const forged = proofStatements(ana.address, await mallory.signTypedData(passedOnTypedData(ownDomain, first.hand, passed)));
+    const forged = await proofStatements(ana.address, await mallory.signTypedData(passedOnTypedData(ownDomain, first.hand, passed)), passedOnDigest(ownDomain, first.hand, passed));
     const opened = await passedWith(first, forged.statements, { payee: ana.address, seed });
     expect(await readPassers(opened)).toEqual([{ status: "unchecked", account: ana.address }]);
     expect(await readPassers(opened, noCode)).toEqual([{ status: "refused", claimed: ana.address, reason: "not-its-signature" }]);
     // Signed truly by Mallory, it proves Mallory and nobody else.
-    const own = proofStatements(mallory.address, await mallory.signTypedData(passedOnTypedData(ownDomain, first.hand, { ...passed, account: mallory.address })));
+    const own = await proofStatements(mallory.address, await mallory.signTypedData(passedOnTypedData(ownDomain, first.hand, { ...passed, account: mallory.address })), passedOnDigest(ownDomain, first.hand, { ...passed, account: mallory.address }));
     expect(await readPassers(await passedWith(first, own.statements, { payee: ana.address, seed }))).toEqual([{ status: "proved", account: mallory.address, by: "key" }]);
   });
 
@@ -285,6 +285,46 @@ describe("what a proof costs in the link's length", () => {
     const fivePlain = await encodeLive({ domain: ownDomain, hand: first.hand, signedShakes: openedPlain.signedShakes, seed: openedPlain.seed! }, ownOptions);
     expect([fivePlain.length, five.length]).toEqual([base - 16 + 5 * 86, base - 16 + 5 * 86 + 1 + 5 * 157]);
     expect(await readPassers(opened)).toEqual(Array(5).fill({ status: "proved", account: ana.address, by: "key" }));
+  });
+});
+
+describe("a contract account's own signature format", () => {
+  // An account whose code gives 64 or 65 bytes a meaning of its own: Safe's approved hash
+  // (r = an owner, s = 0, v = 1), its contract signature (r = a verifier, s = an offset, v = 0),
+  // and 64 bytes that are no key's compact signature. Its code is asked about exactly the bytes it
+  // made, or it says no.
+  const contract = payeeAt(9);
+  const formats: readonly [string, Hex][] = [
+    ["an approved hash", concatHex([pad(ana.address, { size: 32 }), zeroHash, "0x01"])],
+    ["a contract signature", concatHex([pad(mallory.address, { size: 32 }), numberToHex(65, { size: 32 }), "0x00"])],
+    ["64 bytes of its own", concatHex([keccak256(stringToBytes("its own")), keccak256(stringToBytes("format"))])],
+  ];
+
+  for (const [what, signature] of formats) {
+    it(`${what} travels as it was made and is proved by asking the account's code`, async () => {
+      const first = await firstLink();
+      const signer: PasserSigner = { address: contract, signTypedData: async () => signature };
+      const { opened } = await passedAs(first, signer);
+      expect(listAt(opened, 0).map(({ name }) => name).sort()).toEqual([PASSER, PASSER_SIG]);
+      const asked: Hex[] = [];
+      const code = async (account: Address, _hash: Hex, bytes: Hex) => {
+        asked.push(bytes.toLowerCase() as Hex);
+        return account === contract && bytes.toLowerCase() === signature.toLowerCase();
+      };
+      expect(await readPassers(opened)).toEqual([{ status: "unchecked", account: contract }]);
+      expect(await readPassers(opened, code)).toEqual([{ status: "proved", account: contract, by: "code" }]);
+      expect(asked).toEqual([signature.toLowerCase() as Hex]);
+    });
+  }
+
+  it("a key's own signature in another spelling (v 0 or 1, or 64 bytes) still stands in the list and is proved by the key", async () => {
+    const first = await firstLink();
+    for (const spell of [(sig: Hex) => concatHex([slice(sig, 0, 64), numberToHex(Number(hexToBigInt(slice(sig, 64, 65))) - 27, { size: 1 })]), (sig: Hex) => serializeCompactSignature(signatureToCompactSignature(parseSignature(sig)))]) {
+      const signer: PasserSigner = { address: ana.address, signTypedData: async (typed) => spell(await ana.signTypedData(typed)) };
+      const { opened } = await passedAs(first, signer);
+      expect(listAt(opened, 0).map(({ name }) => name).sort()).toEqual([PASSER, PASSER_R, PASSER_VS]);
+      expect(await readPassers(opened)).toEqual([{ status: "proved", account: ana.address, by: "key" }]);
+    }
   });
 });
 
