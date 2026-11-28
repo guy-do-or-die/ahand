@@ -31,7 +31,7 @@ let passed: string;
 let given: string;
 
 test.beforeAll(async () => {
-  const made = craft<{ ok: boolean; handId: string; address: string }>(["make", "--title", "Who can lend a tent for the weekend?", "--reward", "20"]);
+  const made = craft<{ ok: boolean; handId: string; address: string }>(["raise", "--title", "Who can lend a tent for the weekend?", "--reward", "20"]);
   expect(made.ok).toBe(true);
   handId = made.handId;
   passed = craft<{ ok: boolean; address: string }>(["pass", made.address, "--keep", "500", "--payee-account", "1"]).address;

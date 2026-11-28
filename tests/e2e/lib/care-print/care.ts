@@ -76,8 +76,8 @@ export function standArgs(): string[] {
 }
 
 /** Raises a Hand as account 1 through the SDK (the craft tool), for a spec's own use. */
-export function make(...flags: string[]): Made {
-  return craft<Made>("make", ...flags);
+export function raise(...flags: string[]): Made {
+  return craft<Made>("raise", ...flags);
 }
 
 /** Passes an address on `times` times with nothing kept; returns the last address. */

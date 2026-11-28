@@ -42,7 +42,7 @@ interface Given {
 
 /** A Hand in the given token, passed once by a holder who keeps `keepBps` for `payeeAccount`, then answered by account 4. */
 export function passedAndGiven(options: { token?: "usd" | "blacklist"; reward?: string; keepBps?: number; payeeAccount?: number; title?: string }) {
-  const made = craft<Made>("make", "--token", options.token ?? "usd", "--reward", options.reward ?? "20", ...(options.title ? ["--title", options.title] : []));
+  const made = craft<Made>("raise", "--token", options.token ?? "usd", "--reward", options.reward ?? "20", ...(options.title ? ["--title", options.title] : []));
   const passed = craft<Passed>("pass", made.address, "--keep", String(options.keepBps ?? 1_000), "--payee-account", String(options.payeeAccount ?? 2));
   const given = craft<Given>("give", passed.address, "--giver", "4");
   return { handId: BigInt(made.handId), passed, given };

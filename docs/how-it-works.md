@@ -15,7 +15,7 @@ The asker writes a title and details, chooses a reward of 40, and keeps the [def
 - The link's first key, the root key, comes from one signature of the asker's account over a fixed message, with the asker's own Hand number on this device (`packages/sdk/src/keys.ts`, [links](links.md#the-root-key)).
 - `raise(token, 40000000, expiry, rootKey, 250, 7000, dataHash)` locks the 40 in Core. The expiry is the chain's latest block time plus 30 days.
 
-The app does this on `/raise`. A test does it with `bun tests/e2e/lib/craft.ts make --slot 2 --reward 40 --min-claim 7000 --gas-k 250 --title …`, through the same SDK.
+The app does this on `/raise`. A test does it with `bun tests/e2e/lib/craft.ts raise --slot 2 --reward 40 --min-claim 7000 --gas-k 250 --title …`, through the same SDK.
 
 ## 2. Share
 

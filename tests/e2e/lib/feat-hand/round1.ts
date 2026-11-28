@@ -111,8 +111,8 @@ const text = async (page: Page, testid: string) => ((await page.getByTestId(test
 const run = JSON.parse(runProgram("infra/stand/seed.ts", ["--json", "--stand", standFile, "--only", "unlisted,dark,twoPasses"]).stdout) as SeedRun;
 const fixture = (name: string) => run.fixtures[name]!;
 const threeLines: Record<Lang, { address: string; title: string }> = {
-  en: craft(["make", "--title", "Who can lend me a tent for one weekend?", "--content", "For two people, back on Monday.", "--reward", "40"]),
-  ru: craft(["make", "--title", "Кто одолжит палатку на одни выходные?", "--content", "На двоих, верну в понедельник.", "--reward", "40"]),
+  en: craft(["raise", "--title", "Who can lend me a tent for one weekend?", "--content", "For two people, back on Monday.", "--reward", "40"]),
+  ru: craft(["raise", "--title", "Кто одолжит палатку на одни выходные?", "--content", "На двоих, верну в понедельник.", "--reward", "40"]),
 };
 
 /* ------------------------------------------------------------ 2. the first screen on a phone */

@@ -12,7 +12,7 @@
 import { expect, test } from "@playwright/test";
 
 import { account } from "../lib/accounts";
-import { DAY, MARGIN, USD, capOf, connectAs, craft, downloaded, icsSeconds, keepOnDevice, make, myRaise, parseIcs, passTimes, phone, printAddress, shot } from "../lib/care-print/care";
+import { DAY, MARGIN, USD, capOf, connectAs, craft, downloaded, icsSeconds, keepOnDevice, myRaise, parseIcs, passTimes, phone, printAddress, raise, shot } from "../lib/care-print/care";
 import { chainNow, hands, rpc, type Rpc } from "../lib/rpc";
 import { readStand, seed, type StandInfo } from "../lib/stand";
 
@@ -32,7 +32,7 @@ const ASKER = account(1);
 const OTHER = account(2);
 
 test("add 10 test dollars: the reward grows by exactly that, and a link made before still opens and passes", async ({ browser }) => {
-  const made = make("--mode", "unlisted", "--reward", "25", "--title", "Who can fix a bicycle wheel today?");
+  const made = raise("--mode", "unlisted", "--reward", "25", "--title", "Who can fix a bicycle wheel today?");
   const id = BigInt(made.handId);
   const before = await hands(chain, stand.core, id);
 
@@ -79,7 +79,7 @@ test("add 10 test dollars: the reward grows by exactly that, and a link made bef
 });
 
 test("keep it open: +30 days from the end exactly, then 'up to 180 days from today' is the chain's time plus the cap less ten minutes", async ({ browser }) => {
-  const made = make("--mode", "dark", "--reward", "5", "--title", "A sitter for a cat, two weekends");
+  const made = raise("--mode", "dark", "--reward", "5", "--title", "A sitter for a cat, two weekends");
   const id = BigInt(made.handId);
   const before = await hands(chain, stand.core, id);
 
@@ -134,7 +134,7 @@ test("keep it open: +30 days from the end exactly, then 'up to 180 days from tod
 });
 
 test("the reminder is a calendar file made in the page: one VEVENT at the end, an alarm three days before", async ({ browser }) => {
-  const made = make("--mode", "unlisted", "--reward", "5");
+  const made = raise("--mode", "unlisted", "--reward", "5");
   const id = BigInt(made.handId);
   const row = await hands(chain, stand.core, id);
   const { context, page } = await phone(browser);
@@ -157,7 +157,7 @@ test("the reminder is a calendar file made in the page: one VEVENT at the end, a
 });
 
 test("a second account sees the NotRaiser sentence and no send button", async ({ browser }) => {
-  const made = make("--mode", "unlisted", "--reward", "5");
+  const made = raise("--mode", "unlisted", "--reward", "5");
   const { context, page } = await phone(browser);
   await page.goto(`/care/${stand.chainId}/${made.handId}`);
   // Nobody is in: one line on who may do this, the way in, and nothing to fill in.
@@ -214,7 +214,7 @@ test("the raiser's own device: /care shows the kept words framed as this device'
 });
 
 test("print: a short dark link prints as the tag; a link of ten passes is not offered small", async ({ browser }) => {
-  const short = make("--mode", "dark", "--reward", "5", "--title", "Lost: a grey cat", "--content", "");
+  const short = raise("--mode", "dark", "--reward", "5", "--title", "Lost: a grey cat", "--content", "");
   const { context, page } = await phone(browser);
   await printAddress(page, short.address);
   const tag = page.getByTestId("print-tag");
@@ -237,7 +237,7 @@ test("print: a short dark link prints as the tag; a link of ten passes is not of
   expect(paint).toEqual(["rgb(255, 255, 255)", "rgb(16, 16, 20)", "rgb(255, 255, 255)"]);
   await page.emulateMedia({ media: "screen", colorScheme: "light" });
 
-  const long = passTimes(make("--mode", "unlisted", "--reward", "5").address, 10);
+  const long = passTimes(raise("--mode", "unlisted", "--reward", "5").address, 10);
   await printAddress(page, long);
   await expect(page.getByTestId("print-too-dense")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("print-too-dense")).toContainText("Too dense to print small. Show it on a screen.");
@@ -264,7 +264,7 @@ test("print the receipt: the table from Core's events, a code to the passport an
 });
 
 test("in Russian at 390 px: /care and /print speak Russian and nothing runs past the column", async ({ browser }) => {
-  const made = make("--mode", "dark", "--reward", "5", "--title", "Кто одолжит палатку на выходные?", "--content", "");
+  const made = raise("--mode", "dark", "--reward", "5", "--title", "Кто одолжит палатку на выходные?", "--content", "");
   const { context, page } = await phone(browser, "ru");
   await page.goto(`/care/${stand.chainId}/${made.handId}`);
   await expect(page.getByText("Позаботиться о руке")).toBeVisible({ timeout: 20_000 });

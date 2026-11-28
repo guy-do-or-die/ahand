@@ -214,7 +214,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
     case "raise-sdk": {
       const flags = ["--token", action.token ?? "usd", "--reward", action.reward, "--title", action.title, "--mode", action.mode ?? "unlisted"];
       if (action.gasK !== undefined) flags.push("--gas-k", String(action.gasK));
-      const made = world.craft<{ handId: string; address: string }>("make", ...flags);
+      const made = world.craft<{ handId: string; address: string }>("raise", ...flags);
       world.handIds.set(action.as, BigInt(made.handId));
       world.links.set(action.as, made.address);
       world.raisers.set(action.as, who!.key);

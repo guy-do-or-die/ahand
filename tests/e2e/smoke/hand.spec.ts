@@ -516,7 +516,7 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
     { lang: "ru", title: "Кто одолжит палатку на двоих на одни длинные выходные в горах?", content: "Верну в понедельник." },
   ];
   for (const { lang, title, content } of hands) {
-    const made = craft<{ ok: boolean; address: string }>(["make", "--title", title, "--content", content, "--reward", "40"]);
+    const made = craft<{ ok: boolean; address: string }>(["raise", "--title", title, "--content", content, "--reward", "40"]);
     expect(made.ok).toBe(true);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("about:blank");
