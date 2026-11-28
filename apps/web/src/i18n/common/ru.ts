@@ -52,6 +52,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.hands": "Руки",
   "common.person.hands.raised": "Поднято на этом устройстве",
   "common.person.hands.passed": "Передано дальше с этого устройства",
+  "common.person.hands.answers": "Ответы, отправленные с этого устройства",
   "common.person.settings": "Это устройство",
   "common.person.settings.theme": "Тема",
   "common.person.settings.lens": "Подробности",

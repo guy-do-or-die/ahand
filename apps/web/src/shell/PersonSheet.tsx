@@ -6,6 +6,7 @@ import { config, TESTNET } from "../config";
 import { LANGS, setLang, t, useLang, type Lang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
 import { navigate } from "../router";
+import { useMyAnswers } from "../screens/give/deliver";
 import { useMyHands, usePassed } from "../screens/my/hooks";
 import { TID } from "../testids";
 import { CopyRow, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress } from "../ui";
@@ -191,11 +192,14 @@ function Money({ address }: { address: Address }) {
 function Hands() {
   const raised = useMyHands();
   const passed = usePassed();
+  const answers = useMyAnswers().entries;
   const count = (loaded: { status: string; value?: unknown[] }) => (loaded.status === "ok" && loaded.value ? String(loaded.value.length) : undefined);
   return (
     <Section title={t("common.person.hands")}>
       <RowLink to="/my" label={t("common.person.hands.raised")} value={count(raised)} testId={TID.shell.personHands} />
       {passed.status === "ok" && passed.value.length > 0 ? <RowLink to="/my/passed" label={t("common.person.hands.passed")} value={count(passed)} /> : null}
+      {/* Like the row above: the answers this device sent stand here only when there are some. */}
+      {answers.length > 0 ? <RowLink to="/my/answers" label={t("common.person.hands.answers")} value={String(answers.length)} /> : null}
       <RowLink to="/raise" label={t("common.word.raise")} testId={TID.shell.personRaise} />
     </Section>
   );

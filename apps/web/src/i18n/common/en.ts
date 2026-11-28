@@ -67,6 +67,7 @@ const en = {
   "common.person.hands": "Hands",
   "common.person.hands.raised": "Raised on this device",
   "common.person.hands.passed": "Passed on from this device",
+  "common.person.hands.answers": "Answers sent from this device",
   "common.person.settings": "This device",
   "common.person.settings.theme": "Theme",
   "common.person.settings.lens": "Details",
