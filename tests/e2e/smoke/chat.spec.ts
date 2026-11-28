@@ -259,8 +259,9 @@ test("a relay that kept nothing: after both sides reload, each still has the oth
   await expect(helper).toHaveURL(/\/my\/answers\//, { timeout: 20_000 });
   await expect(helper.getByTestId("my-answer-thread").locator("li")).toHaveCount(3, { timeout: 20_000 });
   expect(await linesOf(helper, "my-answer-thread")).toEqual(forHelper(askerSees));
-  // The list's row counts the asker's messages from the device too.
-  await helper.goto("/my");
+  // The list's row counts the asker's messages from the device too. The answers this device sent
+  // are a list of their own (/my/answers), apart from the Hands raised on it.
+  await helper.goto("/my/answers");
   await expect(helper.getByTestId("my-answer-replies")).toHaveAttribute("data-value", "1", { timeout: 20_000 });
 
   await asker.reload();
