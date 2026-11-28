@@ -384,24 +384,53 @@
 .lp-why__habit[aria-expanded="true"] {
   color: var(--ink);
 }
-.lp-why__caret {
-  /* in the line, after its last word, wherever the line breaks */
-  display: inline-block;
-  margin-left: 0.5em;
-  font-size: 0.3em;
-  letter-spacing: 0;
-  vertical-align: 0.9em;
+/* What a habit means here unfolds under its line: the row grows from nothing to its content's
+   height and the words come in a moment after, so the lines under it move once and smoothly.
+   Shut, it is hidden outright (the link in it takes no focus). A browser that cannot animate a
+   grid row opens it at once. */
+.lp-why__fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--dur-tone-out) var(--ease-tone),
+    visibility 0s linear var(--dur-tone-out);
+}
+li[data-open="true"] > .lp-why__fold {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--dur-tone-out) var(--ease-tone),
+    visibility 0s;
 }
 .lp-why__more {
-  max-width: 34em;
-  padding: 2px 0 14px;
+  min-height: 0;
+  overflow: hidden;
+  max-width: 30em;
+  opacity: 0;
+  transition: opacity var(--dur-tone) ease;
+}
+li[data-open="true"] > .lp-why__fold > .lp-why__more {
+  opacity: 1;
+  transition: opacity var(--dur-tone-out) ease 80ms;
+}
+/* A lead under its title, not a footnote: a step under the line's own size, in a tone between
+   the quiet lines and the full one. */
+.lp-why__lead {
+  margin: 0;
+  padding-top: 4px;
+  font-size: var(--fs-body-xl);
+  line-height: 1.45;
+  color: var(--ink-a70);
+  text-wrap: pretty;
 }
 .lp-why__out {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  margin-bottom: 12px;
   font-size: var(--fs-body-sm);
-  color: var(--ink-a70);
+  color: var(--ink-quiet);
   text-decoration: underline dashed var(--ink-a30) 1.5px;
   text-underline-offset: 5px;
 }
@@ -415,5 +444,17 @@
   .lp-why__line {
     padding: 0;
     font-size: var(--fs-title-lg);
+  }
+  .lp-why__lead {
+    font-size: var(--fs-card-title);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-why__habit,
+  .lp-why__fold,
+  .lp-why__more,
+  li[data-open="true"] > .lp-why__fold,
+  li[data-open="true"] > .lp-why__fold > .lp-why__more {
+    transition: none;
   }
 }

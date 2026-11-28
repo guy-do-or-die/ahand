@@ -39,22 +39,21 @@ function Habit({ idea }: { idea: (typeof WHY)[number] }) {
   const { id, open, toggle } = useOpenOne("landing-why");
   return (
     <li data-value={idea} data-open={open}>
-      <button type="button" className="lp-why__line lp-why__habit" aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}>
+      <button type="button" className="lp-why__line lp-why__habit" aria-expanded={open} aria-controls={id} onClick={toggle}>
         {t(`landing.why.${idea}`)}
-        <span aria-hidden="true" className="lp-why__caret">
-          {open ? "▴" : "▾"}
-        </span>
       </button>
-      {open ? (
-        <div id={id} className="lp-why__more">
-          <p className="lp-flip__more m-0">{t(`landing.why.${idea}.more`)}</p>
+      {/* Always in the page, so it can unfold: shut, it is hidden from sight, from the keyboard and
+          from a screen reader alike (`visibility`, in the landing's styles). */}
+      <div id={id} className="lp-why__fold">
+        <div className="lp-why__more">
+          <p className="lp-why__lead">{t(`landing.why.${idea}.more`)}</p>
           {/* The way out to read about the habit itself, named by where it leads. The build's audit
               lists the places such links may lead (tests/bundle/audit.ts, READING_LINKS). */}
           <a href={t(`landing.why.${idea}.href`)} target="_blank" rel="noopener noreferrer" className="lp-why__out">
             {t(`landing.why.${idea}.out`)}
           </a>
         </div>
-      ) : null}
+      </div>
     </li>
   );
 }
