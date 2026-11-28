@@ -10,8 +10,8 @@ const walletless = (name: string) => ({ name, role: "shaker", wallet: { kind: "n
 
 export const zeroReward = defineScenario({
   id: "zero-reward",
-  title: "A thank-you only: no reward, passed, answered, thanked; nothing is paid",
-  story: "Nina asks for a book tip with no reward: one transaction, no approve. Alex passes it on (there is no share to keep), Gina answers, and Nina's thank records the answer and pays nothing.",
+  title: "A thank-you only: no reward, shaken, answered, thanked; nothing is paid",
+  story: "Nina asks for a book tip with no reward: one transaction, no approve. Alex shakes it on (there is no margin to take), Gina answers, and Nina's thank records the answer and pays nothing.",
   covers: ["uc:zero-reward", "flow:raise", "flow:thank"],
   targets: ["stand", "fork", "site"],
   tags: ["zero-reward"],
@@ -41,9 +41,9 @@ export const zeroReward = defineScenario({
 
 export const branching = defineScenario({
   id: "branching",
-  title: "Two shakers pass the same link, two helpers answer, one is thanked",
+  title: "Two shakers shake the same link, two givers answer, one is thanked",
   story:
-    "Nina sends her link to Alex and to Bea. Each passes it on: Alex for nothing, Bea keeping 5%. Gina answers through Alex's branch, Hana through Bea's. Nina sees two answers and thanks Gina's: Gina gets everything, Bea's branch nothing, and the Hand is closed for Hana's answer.",
+    "Nina sends her link to Alex and to Bea. Each shakes it on: Alex for nothing, Bea with a 5% margin. Gina answers through Alex's branch, Hana through Bea's. Nina sees two answers and thanks Gina's: Gina gets everything, Bea's branch nothing, and the Hand is closed for Hana's answer.",
   covers: ["uc:one-give", "uc:branching", "flow:my-hands"],
   targets: ["stand", "fork", "site"],
   tags: ["branching", "one-give"],
@@ -84,12 +84,12 @@ export const branching = defineScenario({
 
 export const hiring = defineScenario({
   id: "hiring",
-  title: "A referral chain for a job: three shakers keep shares",
+  title: "A referral chain for a job: three shakers take margins",
   story:
-    "Nina looks for a senior engineer with 50 test dollars. Alex and Bea each keep 5% as they pass it on, Cem keeps 10%; Gina knows the candidate. Nina's thank pays all four in one transaction: 2.5, 2.5, 5 and 40.",
+    "Nina looks for a senior engineer with 50 test dollars. Alex and Bea each take a 5% margin as they shake it on, Cem takes 10%; Gina knows the candidate. Nina's thank pays all four in one transaction: 2.5, 2.5, 5 and 40.",
   covers: ["uc:hiring", "uc:long-route", "uc:walletless-shake"],
   targets: ["stand", "fork", "site"],
-  tags: ["shares", "route-length"],
+  tags: ["margins", "route-length"],
   personas: { nina, alex: walletless("Alex"), bea: walletless("Bea"), cem: walletless("Cem"), gina },
   steps: [
     { who: "nina", do: "raise", title: "Who knows a senior Rust engineer open to a move to Tbilisi?", reward: "50", as: "job" },
@@ -135,11 +135,11 @@ export const hiring = defineScenario({
 
 export const appShake = defineScenario({
   id: "app-shake-margin",
-  title: "An app shaker passes the link on keeping a disclosed 3%",
-  story: "A board app, Boardly, is a shaker like any person: it passes Nina's link on keeping 3%, which the next person sees on the rail. Gina answers; the thank pays Boardly 0.6 and Gina 19.4.",
+  title: "An app shaker shakes the link on with a disclosed 3% margin",
+  story: "A board app, Boardly, is a shaker like any person: it shakes Nina's link on with a 3% margin, which the next person sees on the rail. Gina answers; the thank pays Boardly 0.6 and Gina 19.4.",
   covers: ["uc:app-shaker"],
   targets: ["stand", "fork", "site"],
-  tags: ["shares", "app"],
+  tags: ["margins", "app"],
   personas: { nina, board: { name: "Boardly", role: "shaker", wallet: { kind: "none" } }, gina },
   steps: [
     { who: "nina", do: "raise", title: "Who can walk my dog on weekday mornings?", reward: "20", as: "dog" },
@@ -154,9 +154,9 @@ export const appShake = defineScenario({
 
 export const blockedPayee = defineScenario({
   id: "blocked-payee-waits",
-  title: "A blocked payee's share waits in Core; a stranger delivers it once unblocked",
+  title: "A blocked payee's margin waits in Core; a stranger delivers it once unblocked",
   story:
-    "A Hand in the test token that can block addresses. Alex keeps 10% for an address the token blocks before the thank. The thank does not fail: Alex's 2 wait in Core and Gina is paid. When the token unblocks the address, Dora, a stranger, delivers what waits, and it lands at Alex's address, never anywhere else.",
+    "A Hand in the test token that can block addresses. Alex takes a 10% margin for an address the token blocks before the thank. The thank does not fail: Alex's 2 wait in Core and Gina is paid. When the token unblocks the address, Dora, a stranger, delivers what waits, and it lands at Alex's address, never anywhere else.",
   covers: ["uc:blocking-token", "uc:permissionless", "flow:waiting"],
   targets: ["stand"],
   tags: ["blocked-payee", "pending", "permissionless"],

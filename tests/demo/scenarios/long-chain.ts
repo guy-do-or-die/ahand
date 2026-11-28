@@ -1,7 +1,7 @@
 import { defineScenario, type Persona, type Step, type Visibility } from "../engine/scenario";
 
 /**
- * A generated family: a chain of `shakers` walletless people passing at 0% before the giver,
+ * A generated family: a chain of `shakers` walletless people shaking at 0% before the giver,
  * in a given visibility. One function, many catalogue entries (length × visibility).
  */
 export function longChain(shakers: number, visibility: Visibility) {
@@ -22,8 +22,8 @@ export function longChain(shakers: number, visibility: Visibility) {
   );
   return defineScenario({
     id: `long-chain-${shakers}-${visibility}`,
-    title: `${shakers} walletless shakers pass a ${visibility} hand at 0%; the giver gets it all`,
-    story: `Generated: ${shakers} people pass the link on and keep nothing; the giver receives the whole reward.`,
+    title: `${shakers} walletless shakers shake a ${visibility} hand at 0%; the giver gets it all`,
+    story: `Generated: ${shakers} people shake the link on and take no margin; the giver receives the whole reward.`,
     covers: ["uc:chain", "uc:long-route", ...(visibility === "dark" ? ["uc:dark"] : [])],
     targets: ["stand", "fork", "site"],
     tags: ["generated", "route-length", visibility],

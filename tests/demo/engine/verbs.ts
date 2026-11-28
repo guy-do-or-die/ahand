@@ -238,7 +238,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const bps = action.marginBps ?? 0;
       let payee: Address | null = null;
       if (bps > 0) {
-        // A ready share is a chip; any other is "Your call", which opens the slider.
+        // A ready margin is a chip; any other is "Your call", which opens the slider.
         const ready = page.locator(`[data-testid="${TID.shake.marginChip}"][data-value="${bps}"]`);
         if ((await ready.count()) > 0) {
           await press(ctx, ready);
@@ -249,9 +249,9 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
         }
         await expect(page.getByTestId(TID.shake.marginMoney)).toHaveAttribute("data-value", String(bps));
         const choice: Payee = action.payee ?? "fresh-address";
-        // "wallet": the shaker pastes their own wallet's address (no connection is needed to pass).
+        // "wallet": the shaker pastes their own wallet's address (no connection is needed to shake).
         payee = payeeAddress(ctx, actor, choice);
-        if (!payee) throw new Error(`pass: ${actor.persona.name} has no wallet address to paste`);
+        if (!payee) throw new Error(`shake: ${actor.persona.name} has no wallet address to paste`);
         await payeeAt(ctx, actor, payee!);
       }
       await ctx.form();
@@ -260,8 +260,8 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await expect(readBack).toHaveAttribute("data-bps", String(bps));
       if (payee) await expect(readBack).toHaveAttribute("data-payee", payee);
       const text = ((await page.getByTestId(TID.shake.copy).locator(".ah-linkrow__value").textContent()) ?? "").trim();
-      expect(text, "a pass makes an address").toContain("#");
-      expect([...world.links.values()], "a pass makes a new address").not.toContain(text);
+      expect(text, "a shake makes an address").toContain("#");
+      expect([...world.links.values()], "a shake makes a new address").not.toContain(text);
       world.links.set(action.as, text);
       return ctx.director.beat(800);
     }
@@ -408,8 +408,8 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const times = action.times ?? (action.until === "full" ? 100 : 1);
       for (let i = 0; i < times; i++) {
         if (action.until === "full" && world.craft<{ shakesLeft: number }>("open", link).shakesLeft <= 0) break;
-        const keep = action.marginBps ? ["--margin", String(action.marginBps), "--payee-account", "2"] : [];
-        link = world.craft<{ address: string }>("shake", link, ...keep).address;
+        const margin = action.marginBps ? ["--margin", String(action.marginBps), "--payee-account", "2"] : [];
+        link = world.craft<{ address: string }>("shake", link, ...margin).address;
       }
       world.links.set(action.as, link);
       return ctx.director.beat(800);
@@ -613,7 +613,7 @@ export function captionOf(action: Action, name: string | undefined): string {
     case "open":
       return `${name} opens the link`;
     case "shake":
-      return action.marginBps ? `${name} passes it on, keeping ${action.marginBps / 100}%` : `${name} passes it on and keeps nothing`;
+      return action.marginBps ? `${name} shakes it on with a ${action.marginBps / 100}% margin` : `${name} shakes it on with no margin`;
     case "give":
       return `${name} can help and answers`;
     case "read-answers":
@@ -623,7 +623,7 @@ export function captionOf(action: Action, name: string | undefined): string {
     case "thank":
       return `${name} thanks the answer: one transaction pays everyone`;
     case "refund":
-      return `${name} sends the reward back to the asker`;
+      return `${name} refunds the reward to the raiser`;
     case "withdraw-to-payee":
       return `${name}, a stranger, delivers the money waiting for ${action.for.replace(/^@/, "")}`;
     case "look":
@@ -631,7 +631,7 @@ export function captionOf(action: Action, name: string | undefined): string {
     case "review-thank":
       return `${name} pastes an answer on Thank and reads what it would pay`;
     case "shake-sdk":
-      return action.until === "full" ? "The link is passed on until the route is full" : `The link is passed on ${action.times ?? 1} more time(s)`;
+      return action.until === "full" ? "The link is shaken on until the route is full" : `The link is shaken on ${action.times ?? 1} more time(s)`;
     case "give-sdk":
       return "A giver whose smart account is not set up yet answers";
     case "seed":

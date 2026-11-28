@@ -14,7 +14,7 @@ export const withdraw = defineScenario({
   id: "withdraw",
   title: "A blocked payee takes what waits for it out to another address",
   story:
-    "Alex keeps 10% for his own wallet as he passes Nina's link on, in the token that can block. The token blocks Alex before the thank, so his 2 wait in Core. Alex does not wait for the token: on Waiting he takes them out to another address of his, which the token does not block.",
+    "Alex takes a 10% margin for his own wallet as he shakes Nina's link on, in the token that can block. The token blocks Alex before the thank, so his 2 wait in Core. Alex does not wait for the token: on Waiting he takes them out to another address of his, which the token does not block.",
   covers: ["uc:blocking-token", "flow:waiting"],
   targets: ["stand"],
   tags: ["pending", "withdraw", "blocked-payee"],
@@ -22,7 +22,7 @@ export const withdraw = defineScenario({
   steps: [
     { who: "nina", do: "raise-sdk", token: "blacklist", reward: "20", title: "Who can repair a desk lamp from the sixties?", as: "lamp" },
     { who: "alex", do: "open", link: "lamp" },
-    { who: "alex", do: "shake", marginBps: 1000, payee: "wallet", as: "lamp-via-alex", caption: "Alex passes it on, keeping 10% for his own address" },
+    { who: "alex", do: "shake", marginBps: 1000, payee: "wallet", as: "lamp-via-alex", caption: "Alex shakes it on with a 10% margin for his own address" },
     { who: "gina", do: "open", link: "lamp-via-alex" },
     { who: "gina", do: "give", words: "I rewire old lamps; bring it on Friday.", payee: "wallet", as: "lamp-give" },
     { do: "block", address: "@alex", blocked: true },
@@ -66,7 +66,7 @@ export const resigned = defineScenario({
   id: "resigned-route",
   title: "A shorter route re-signed to leave a shaker out: the raiser must tick them before thanking",
   story:
-    "Nina's hand was passed by A (keeping 5%) and B (keeping 5%), and the helper answered. Then A signed a shorter route straight to the helper, leaving B out, and the helper answered again. Nina saw the first answer on this device, so Thank shows the second as re-signed and names B; nothing can be sent until Nina ticks that she knows B is left out. She thanks it anyway: A gets 4, the helper 76, B nothing.",
+    "Nina's hand was shaken by A (with a 5% margin) and B (with a 5% margin), and the giver answered. Then A signed a shorter route straight to the giver, leaving B out, and the giver answered again. Nina saw the first answer on this device, so Thank shows the second as re-signed and names B; nothing can be sent until Nina ticks that she knows B is left out. She thanks it anyway: A gets 4, the giver 76, B nothing.",
   covers: ["uc:branching", "flow:thank"],
   targets: ["stand", "fork"],
   tags: ["resigned", "branching"],
@@ -157,7 +157,7 @@ export const rebuild = defineScenario({
 export const reloadForgets = defineScenario({
   id: "reload-forgets",
   title: "A reload forgets the link: the tab said so",
-  story: "Alex opens Nina's link: the page says the link lives in this tab only. He reloads anyway. The unlisted Hand still shows its public face, but passing on and helping need the link again; a dark one shows nothing at all.",
+  story: "Alex opens Nina's link: the page says the link lives in this tab only. He reloads anyway. The unlisted Hand still shows its public face, but shaking and giving need the link again; a dark one shows nothing at all.",
   covers: ["flow:hand-view", "uc:dark"],
   targets: ["stand", "fork", "site"],
   tags: ["reload", "dark"],
@@ -176,7 +176,7 @@ export const reloadForgets = defineScenario({
 export const offline = defineScenario({
   id: "offline-rpc",
   title: "The network drops: the Hand claims nothing, offers nothing, and comes back by itself",
-  story: "Alex has Nina's Hand open when his network drops. The page says when it last read the chain and that things may have changed, and it greys out passing on and helping. When the network is back, the Hand is open again without a reload.",
+  story: "Alex has Nina's Hand open when his network drops. The page says when it last read the chain and that things may have changed, and it greys out shaking and giving. When the network is back, the Hand is open again without a reload.",
   covers: ["flow:hand-view"],
   targets: ["stand", "fork", "site"],
   tags: ["offline", "fail-closed"],
@@ -213,9 +213,9 @@ export const proofAndCheck = defineScenario({
 
 export const routeFull = defineScenario({
   id: "route-full",
-  title: "A route at its length limit: no more passes, but anyone on it can still help",
+  title: "A route at its length limit: no more shakes, but anyone on it can still give",
   story:
-    "Nina's Hand is raised with a high payout gas setting, so few passes fit one thank. The link travels until the route is full. Gina, at the end of it, reads that it can't go further; passing on is greyed out, helping is not. She helps, and Nina's thank fits.",
+    "Nina's Hand is raised with a high payout gas setting, so few shakes fit one thank. The link travels until the route is full. Gina, at the end of it, reads that it can't go further; shaking is greyed out, giving is not. She gives, and Nina's thank fits.",
   covers: ["uc:long-route"],
   targets: ["stand", "fork"],
   tags: ["route-length", "gas"],
@@ -250,7 +250,7 @@ export const lostAndFound = defineScenario({
 
 export const exitWithoutSite = defineScenario({
   id: "site-down-exit",
-  title: "The site is down: the asker thanks from the exit page opened as a file",
+  title: "The site is down: the raiser thanks from the exit page opened as a file",
   story: "Nina's Hand was answered. Then the site goes down. Nina opens exit.html, the one-file page she saved, straight from disk with her wallet; she pastes Gina's answer and thanks. Gina is paid without the site.",
   covers: ["uc:exit"],
   targets: ["stand"],

@@ -4,13 +4,13 @@ const TITLE = "Who can lend a ladder in Batumi this weekend?";
 const WORDS = "I have a three-metre ladder near the boulevard; text me and I'll bring it.";
 
 /**
- * The first run of the whole loop through the screens (was the e2e suite's first-loop spec): the raiser raises an unlisted hand of 50, a shaker with no wallet passes at 0%, a
+ * The first run of the whole loop through the screens (was the e2e suite's first-loop spec): the raiser raises an unlisted hand of 50, a shaker with no wallet shakes at 0%, a
  * giver answers with dev account 4, the raiser thanks from My hands; the money is read back.
  */
 export default defineScenario({
   id: "first-loop",
-  title: "The first loop: raise, pass at 0%, answer with a wallet, thank",
-  story: "Nina raises 50 test dollars. Alex, with no wallet, passes the link on for nothing. Gina answers with her wallet, and Nina thanks her from My hands: all 50 land at Gina's address.",
+  title: "The first loop: raise, shake at 0%, give with a wallet, thank",
+  story: "Nina raises 50 test dollars. Alex, with no wallet, shakes the link on for nothing. Gina answers with her wallet, and Nina thanks her from My hands: all 50 land at Gina's address.",
   covers: ["uc:chain", "flow:raise", "flow:my-hands", "flow:shake", "flow:give", "flow:thank"],
   targets: ["stand", "fork", "site"],
   tags: ["core-loop", "gate"],

@@ -1,8 +1,8 @@
 /**
  * A model of one Hand's life as people live it, in xstate (tests/demo/README.md, "The Hand model"). Its
  * guards are Core's own rules (contracts/src/AHandCore.sol): thank, fund and extend only before
- * the end, by the raiser; send back only after it, by anyone; a Hand closes once. What the screens
- * add: a link is passed on and answered only while the Hand is open and its time is not up.
+ * the end, by the raiser; refund only after it, by anyone; a Hand closes once. What the screens
+ * add: a link is shaken on and answered only while the Hand is open and its time is not up.
  *
  * The context is kept small on purpose (at most two shakes, one answer, one top-up, one
  * extension), so the graph of states is finite and every path through it can be played in a
@@ -13,7 +13,7 @@ import { assign, setup } from "xstate";
 export const LIMITS = { shakes: 2, gives: 1, funds: 1, extends: 1 } as const;
 
 export interface HandContext {
-  /** Shakers who passed the link on, each keeping a share. */
+  /** Shakers who shook the link on, each with a margin. */
   shakes: number;
   /** Answers given on the latest link. */
   gives: number;

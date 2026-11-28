@@ -101,7 +101,7 @@ export function describe(e: Expectation): string {
   if ("sdk" in e) return `the SDK reads ${e.sdk} as ${e.state}`;
   if ("open" in e) return `opens “${e.open}”`;
   if ("hand" in e) return `Core: Hand "${e.hand}" ${Object.entries(e).filter(([k]) => k !== "hand").map(([k, v]) => `${k} ${v}`).join(", ")}`;
-  if ("route" in e) return `Core's checkRoute on ${e.route}: ${e.is.length ? e.is.map((r) => `${r.payee ?? "nobody"} keeps ${r.marginBps / 100}%`).join(", then ") : "no Shakes"}`;
+  if ("route" in e) return `Core's checkRoute on ${e.route}: ${e.is.length ? e.is.map((r) => (r.payee ? `${r.payee} with a ${r.marginBps / 100}% margin` : `a Shake with no payee, ${r.marginBps / 100}%`)).join(", then ") : "no Shakes"}`;
   if ("give" in e) return `Core's checkGive on ${e.give}: ${e.core}${e.payee ? `, pays ${e.payee}` : ""}${e.claimBps !== undefined ? `, claims ${e.claimBps / 100}%` : ""}`;
   if ("balance" in e) return `balance of ${e.balance}${e.token === "blacklist" ? " (token that can block)" : ""}: ${e.is !== undefined ? `is ${e.is}` : `changes by ${e.change}`}`;
   if ("pending" in e) return `Core holds ${e.is} for ${e.pending}`;

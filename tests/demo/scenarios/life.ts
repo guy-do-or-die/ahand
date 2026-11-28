@@ -12,9 +12,9 @@ const BOOK = "Read 'The Dispossessed'; it is about exactly this.";
  */
 export default defineScenario({
   id: "life",
-  title: "The whole life: pass at 0% and 10%, help, reply, thank, waiting money delivered, time's up, no reward",
+  title: "The whole life: shake at 0% and 10%, give, reply, thank, waiting money delivered, time's up, no reward",
   story:
-    "Nina raises a ladder hand. Alice passes it for nothing, Bob keeps 10% for an address he pastes, Gina helps with a pasted address, and Nina replies and thanks: Bob gets 5, Gina 45. A second hand in the token that can block: Alice's share waits while her address is blocked, and Dora, a stranger, delivers it once it is unblocked. A third hand runs out of time and Vic sends it back. A fourth carries no reward and pays nothing. No browser reaches anything but this machine.",
+    "Nina raises a ladder hand. Alice shakes it for nothing, Bob takes a 10% margin for an address he pastes, Gina helps with a pasted address, and Nina replies and thanks: Bob gets 5, Gina 45. A second hand in the token that can block: Alice's margin waits while her address is blocked, and Dora, a stranger, delivers it once it is unblocked. A third hand runs out of time and Vic refunds it. A fourth carries no reward and pays nothing. No browser reaches anything but this machine.",
   covers: ["uc:chain", "uc:household", "uc:zero-reward", "uc:no-disputes", "uc:blocking-token", "uc:permissionless", "uc:walletless-shake", "flow:raise", "flow:my-hands", "flow:thank", "flow:hand-view", "flow:shake", "flow:give", "flow:waiting"],
   targets: ["stand"],
   tags: ["life", "core-loop", "refund", "blocked-payee", "zero-reward", "clock"],
@@ -52,7 +52,7 @@ export default defineScenario({
         { balance: "@nina", change: "-50" },
       ],
     },
-    // 2. Alice, no wallet, passes at 0%: no wallet prompt, nothing but the RPC and the site.
+    // 2. Alice, no wallet, shakes at 0%: no wallet prompt, nothing but the RPC and the site.
     {
       who: "alice",
       do: "open",
@@ -73,7 +73,7 @@ export default defineScenario({
         { hand: "ladder", state: "open" },
       ],
     },
-    // 3. Bob, no wallet, keeps 10% for an address he pastes.
+    // 3. Bob, no wallet, takes a 10% margin for an address he pastes.
     { who: "bob", do: "open", link: "ladder-via-alice", expect: [{ see: "hand.rail", attr: { "data-value": "2" } }] },
     {
       who: "bob",
@@ -133,7 +133,7 @@ export default defineScenario({
     },
     // 6. Gina's tab shows the reply.
     { who: "gina", do: "look", caption: "Gina's tab shows Nina's reply", expect: [{ assert: "reply-reached-giver", arg: REPLY }, { see: "give.thread", text: WORDS }, { see: "give.thanked", says: "give.thanked" }, { balance: "@gina-pay", is: "45" }] },
-    // 7. A hand in the token that can block: the blocked share waits; unblocked, a stranger delivers it.
+    // 7. A hand in the token that can block: the blocked margin waits; unblocked, a stranger delivers it.
     { who: "nina", do: "raise-sdk", token: "blacklist", reward: "20", title: "Who can find me a used cargo bike?", as: "bike" },
     { who: "alice", do: "open", link: "bike" },
     { who: "alice", do: "shake", marginBps: 1000, payee: { fresh: "blocked" }, as: "bike-via-alice" },
@@ -168,7 +168,7 @@ export default defineScenario({
         { withdrawn: "@blocked", token: "blacklist", count: 1 },
       ],
     },
-    // 8. A third hand: the chain jumps past its end; the view reads Time's up by the chain's clock; Vic sends it back.
+    // 8. A third hand: the chain jumps past its end; the view reads Time's up by the chain's clock; Vic refunds it.
     { who: "nina", do: "raise", title: "Who has a spare tent for one night?", reward: "5", days: 7, as: "tent", expect: [{ balance: "@nina", change: "-5" }] },
     { who: "vic", do: "open", link: "tent", expect: [{ see: "hand.card", attr: { "data-state": "open" } }, { see: "hand.expired", count: 0 }] },
     // The browsers keep this machine's clock (40 days behind the chain); only the chain moves, and the view follows it without a reload.
@@ -176,7 +176,7 @@ export default defineScenario({
     {
       who: "vic",
       do: "look",
-      caption: "Vic's page says Time's up: anyone can send the reward back",
+      caption: "Vic's page says Time's up: anyone can refund the reward",
       expect: [
         { see: "hand.card", says: "kit.hand.expired" },
         { see: "hand.card", says: "kit.hand.refund" },
@@ -194,7 +194,7 @@ export default defineScenario({
         { balance: "@nina", change: "5" },
       ],
     },
-    // 9. A fourth hand with no reward: one transaction (no approve), passed, answered, thanked; Thanked and Given, no payout.
+    // 9. A fourth hand with no reward: one transaction (no approve), shaken, answered, thanked; Thanked and Given, no payout.
     { who: "nina", do: "raise", title: "A thank-you for a good book tip", reward: { custom: "0" }, as: "book", expect: [{ assert: "raise-sent-one-transaction" }, { hand: "book", reward: "0" }] },
     { who: "alice", do: "open", link: "book", expect: [{ see: "hand.card", says: "kit.hand.noReward" }] },
     { who: "alice", do: "shake", as: "book-via-alice", form: [{ see: "shake.noReward" }, { see: "shake.slider", count: 0 }] },

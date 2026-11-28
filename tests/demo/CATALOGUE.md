@@ -35,13 +35,13 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | uc:replay Chain fork / cross-core replay | ⚙️ Core/SDK |  |  |
 | uc:branching Leaked capability key, truncated route: branching | ✅ | [branching](#branching), [resigned-route](#resigned-route) |  |
 | uc:cross-language Cross-language SDK signing | ⚙️ Core/SDK |  |  |
-| uc:walletless-shake Walletless paid pass | ✅ | [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [hiring](#hiring) |  |
+| uc:walletless-shake Walletless paid shake | ✅ | [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [hiring](#hiring) |  |
 | flow:raise Raise: compose, steps, share | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [zero-reward](#zero-reward), [entropy-signer](#entropy-signer) |  |
 | flow:my-hands My hands: unlock, answers, rebuild on another device | ✅ | [first-loop](#first-loop), [life](#life), [branching](#branching), [rebuild-other-device](#rebuild-other-device) | answers-on-a-new-device |
 | flow:care Care: add to the reward, extend | ✅ | [care-fund-extend](#care-fund-extend) |  |
 | flow:thank Thank: verdict, re-signed route, predicted receipt | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [relay-down](#relay-down), [zero-reward](#zero-reward), [resigned-route](#resigned-route), [not-set-up-giver](#not-set-up-giver) |  |
-| flow:hand-view Hand view: time's up, send back | ✅ | [life](#life), [expired-refund](#expired-refund), [reload-forgets](#reload-forgets), [offline-rpc](#offline-rpc) |  |
-| flow:shake Pass on: share, payee | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [privy-email](#privy-email) | give-words-survive-social-login |
+| flow:hand-view Hand view: expired, refund | ✅ | [life](#life), [expired-refund](#expired-refund), [reload-forgets](#reload-forgets), [offline-rpc](#offline-rpc) |  |
+| flow:shake Shake: margin, payee | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [privy-email](#privy-email) | give-words-survive-social-login |
 | flow:give Give: payee choices, delivery, thread | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [relay-down](#relay-down) |  |
 | flow:waiting Waiting: withdraw, or withdraw to the payee for someone else | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw) |  |
 | flow:proof Proof passport and check any link | ✅ | [proof-and-check](#proof-and-check), [public-pages](#public-pages) |  |
@@ -113,9 +113,9 @@ Ends of a Hand (state, Shakes, answers, top-ups, extensions): **4 of 36** reache
 
 ### first-loop
 
-**The first loop: raise, pass at 0%, answer with a wallet, thank**
+**The first loop: raise, shake at 0%, give with a wallet, thank**
 
-Nina raises 50 test dollars. Alex, with no wallet, passes the link on for nothing. Gina answers with her wallet, and Nina thanks her from My hands: all 50 land at Gina's address.
+Nina raises 50 test dollars. Alex, with no wallet, shakes the link on for nothing. Gina answers with her wallet, and Nina thanks her from My hands: all 50 land at Gina's address.
 
 Runs on: stand, fork, site · covers: uc:chain, flow:raise, flow:my-hands, flow:shake, flow:give, flow:thank · tags: core-loop, gate
 
@@ -130,7 +130,7 @@ Runs on: stand, fork, site · covers: uc:chain, flow:raise, flow:my-hands, flow:
 2. Alex opens the link
    - screen: `hand.card` shows, “Who can lend a ladder in Batumi this weekend?”
    - screen: `hand.rail` shows, data-value=1
-3. Alex passes it on and keeps nothing
+3. Alex shakes it on with no margin
 4. Gina opens the link
    - screen: `hand.card` shows, “Who can lend a ladder in Batumi this weekend?”
    - screen: `hand.rail` shows, data-value=2
@@ -156,9 +156,9 @@ Checked on the chain at the end:
 
 ### life
 
-**The whole life: pass at 0% and 10%, help, reply, thank, waiting money delivered, time's up, no reward**
+**The whole life: shake at 0% and 10%, give, reply, thank, waiting money delivered, time's up, no reward**
 
-Nina raises a ladder hand. Alice passes it for nothing, Bob keeps 10% for an address he pastes, Gina helps with a pasted address, and Nina replies and thanks: Bob gets 5, Gina 45. A second hand in the token that can block: Alice's share waits while her address is blocked, and Dora, a stranger, delivers it once it is unblocked. A third hand runs out of time and Vic sends it back. A fourth carries no reward and pays nothing. No browser reaches anything but this machine.
+Nina raises a ladder hand. Alice shakes it for nothing, Bob takes a 10% margin for an address he pastes, Gina helps with a pasted address, and Nina replies and thanks: Bob gets 5, Gina 45. A second hand in the token that can block: Alice's margin waits while her address is blocked, and Dora, a stranger, delivers it once it is unblocked. A third hand runs out of time and Vic refunds it. A fourth carries no reward and pays nothing. No browser reaches anything but this machine.
 
 Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes, uc:blocking-token, uc:permissionless, uc:walletless-shake, flow:raise, flow:my-hands, flow:thank, flow:hand-view, flow:shake, flow:give, flow:waiting · tags: life, core-loop, refund, blocked-payee, zero-reward, clock
 
@@ -184,16 +184,16 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
 2. Alice opens the link
    - screen: `hand.card` shows, “Who can lend a ladder in Batumi this weekend?”, data-state=open
    - screen: `hand.rail` shows, data-value=1
-3. Alice passes it on and keeps nothing
+3. Alice shakes it on with no margin
    - no-wallet-asked
    - the browser reached only: rpc, site
-   - Core's checkRoute on ladder-via-alice: nobody keeps 0%
+   - Core's checkRoute on ladder-via-alice: a Shake with no payee, 0%
    - Core: Hand "ladder" state open
 4. Bob opens the link
    - screen: `hand.rail` shows, data-value=2
-5. Bob passes it on, keeping 10%
+5. Bob shakes it on with a 10% margin
    - no-wallet-asked
-   - Core's checkRoute on ladder-via-bob: nobody keeps 0%, then @bob-margin keeps 10%
+   - Core's checkRoute on ladder-via-bob: a Shake with no payee, 0%, then @bob-margin with a 10% margin
    - balance of @bob-margin: is 0
 6. Gina opens the link
    - screen: `hand.rail` shows, data-value=3
@@ -201,7 +201,7 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
    - screen: `give.delivered` shows, says give.delivered.one (acks=1), data-value=1/1
    - no-wallet-asked
    - Core's checkGive on gina-give: accepted, pays @gina-pay, claims 90%
-   - Core's checkRoute on gina-give: nobody keeps 0%, then @bob-margin keeps 10%
+   - Core's checkRoute on gina-give: a Shake with no payee, 0%, then @bob-margin with a 10% margin
    - the browser reached only: rpc, site, relay
    - Core: Hand "ladder" state open
 8. Nina opens My hands on the device that raised it and reads the answer
@@ -223,7 +223,7 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
    - balance of @gina-pay: is 45
 12. Nina raises a hand in the token that can block through the SDK: “Who can find me a used cargo bike?”, 20 test dollars
 13. Alice opens the link
-14. Alice passes it on, keeping 10%
+14. Alice shakes it on with a 10% margin
 15. Bob opens the link
 16. Bob can help and answers
    - screen: `give.delivered` shows, says give.delivered.one (acks=1), data-value=1/1
@@ -253,12 +253,12 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
    - screen of vic: `hand.card` shows, data-state=expired
    - Core: Hand "tent" state expired
    - the SDK reads tent as expired
-24. Vic's page says Time's up: anyone can send the reward back
+24. Vic's page says Time's up: anyone can refund the reward
    - screen: `hand.card` shows, says kit.hand.expired
    - screen: `hand.card` shows, says kit.hand.refund
    - screen: `hand.expired` shows, says hand.refund.title, not kit.hand.expired
    - screen: 0 × `hand.shake`
-25. Vic sends the reward back to the asker
+25. Vic refunds the reward to the raiser
    - screen: `hand.closed` shows, data-value=refunded
    - screen: `hand.card` shows, says kit.hand.refunded
    - Core: Hand "tent" state refunded
@@ -268,7 +268,7 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
    - Core: Hand "book" reward 0
 27. Alice opens the link
    - screen: `hand.card` shows, says kit.hand.noReward
-28. Alice passes it on and keeps nothing
+28. Alice shakes it on with no margin
    - before the swipe: screen: `shake.noReward` shows
    - before the swipe: screen: 0 × `shake.slider`
 29. Gina opens the link
@@ -300,9 +300,9 @@ Every persona's browser: local-only, no-errors, no-fragment-after-load.
 
 ### first-thanks
 
-**Raise, pass on with a share, answer, thank**
+**Raise, shake with a margin, give, thank**
 
-Nina needs a ladder. She raises a hand with 20 test dollars and sends the link to Alex. Alex has no wallet; he passes it on and keeps 10% for himself, paid to an address he pastes. Gina opens Alex's link, answers with her wallet, and Nina thanks her: one transaction pays Gina and Alex.
+Nina needs a ladder. She raises a hand with 20 test dollars and sends the link to Alex. Alex has no wallet; he shakes it on with a 10% margin for himself, paid to an address he pastes. Gina opens Alex's link, answers with her wallet, and Nina thanks her: one transaction pays Gina and Alex.
 
 Runs on: stand, fork, site · covers: uc:chain, uc:household, uc:walletless-shake, flow:raise, flow:shake, flow:give, flow:thank · tags: core-loop, unlisted, walletless-shake
 
@@ -315,8 +315,8 @@ Runs on: stand, fork, site · covers: uc:chain, uc:household, uc:walletless-shak
 1. Three people, three phones. Nobody shares anything but a link.
 2. Nina raises a hand: “Who can lend a ladder in Batumi this weekend?”, 20 test dollars, unlisted
 3. Alex opens the link Nina sent him
-4. Alex passes it on, keeping 10%
-5. Gina opens the link Alex passed on: two hands on the rail
+4. Alex shakes it on with a 10% margin
+5. Gina opens the link Alex shook on: two hands on the rail
 6. Gina can help and answers
 7. Nina thanks the answer: one transaction pays everyone
 
@@ -343,8 +343,8 @@ Runs on: stand, fork · covers: uc:chain, uc:household, uc:walletless-shake, flo
 1. Three people, three phones. Nobody shares anything but a link.
 2. Nina raises a hand: “Who can lend a ladder in Batumi this weekend?”, 20 test dollars, unlisted
 3. Alex opens the link Nina sent him
-4. Alex passes it on, keeping 10%
-5. Gina opens the link Alex passed on: two hands on the rail
+4. Alex shakes it on with a 10% margin
+5. Gina opens the link Alex shook on: two hands on the rail
 6. Gina can help and answers
 7. Nina thanks the answer: one transaction pays everyone
 
@@ -356,9 +356,9 @@ Checked on the chain at the end:
 
 ### expired-refund
 
-**Time's up: a stranger sends the reward back**
+**Time's up: a stranger refunds the reward**
 
-Nina raises a hand for 7 days with 5 test dollars. Nobody helps. A week and a day later Vic, a stranger with a wallet, opens the link, sees Time's up and sends the reward back. Nina has all of it again, and Vic paid only gas.
+Nina raises a hand for 7 days with 5 test dollars. Nobody helps. A week and a day later Vic, a stranger with a wallet, opens the link, sees Time's up and refunds the reward. Nina has all of it again, and Vic paid only gas.
 
 Runs on: stand, fork · covers: uc:no-disputes, uc:permissionless, flow:hand-view · tags: expiry, refund, permissionless, clock
 
@@ -370,7 +370,7 @@ Runs on: stand, fork · covers: uc:no-disputes, uc:permissionless, flow:hand-vie
 1. Nina raises a hand: “Who has a spare tent for one night?”, 5 test dollars, unlisted
 2. Vic opens the link: the hand is open
 3. The network's clock moves 8 days ahead
-4. The page follows the network's clock: Time's up. Vic sends the reward back
+4. The page follows the network's clock: Time's up. Vic refunds the reward
 
 Checked on the chain at the end:
 
@@ -379,9 +379,9 @@ Checked on the chain at the end:
 
 ### long-chain-3-dark
 
-**3 walletless shakers pass a dark hand at 0%; the giver gets it all**
+**3 walletless shakers shake a dark hand at 0%; the giver gets it all**
 
-Generated: 3 people pass the link on and keep nothing; the giver receives the whole reward.
+Generated: 3 people shake the link on and take no margin; the giver receives the whole reward.
 
 Runs on: stand, fork, site · covers: uc:chain, uc:long-route, uc:dark · tags: generated, route-length, dark
 
@@ -395,11 +395,11 @@ Runs on: stand, fork, site · covers: uc:chain, uc:long-route, uc:dark · tags: 
 
 1. Nina raises a hand: “A long route, dark: who can fix an old radio?”, 50 test dollars, dark
 2. Alex opens the link
-3. Alex passes it on and keeps nothing
+3. Alex shakes it on with no margin
 4. Bea opens the link
-5. Bea passes it on and keeps nothing
+5. Bea shakes it on with no margin
 6. Cem opens the link
-7. Cem passes it on and keeps nothing
+7. Cem shakes it on with no margin
 8. Gina opens the link: 4 hands on the rail
 9. Gina can help and answers
 10. Nina thanks the answer: one transaction pays everyone
@@ -411,9 +411,9 @@ Checked on the chain at the end:
 
 ### long-chain-2-public
 
-**2 walletless shakers pass a public hand at 0%; the giver gets it all**
+**2 walletless shakers shake a public hand at 0%; the giver gets it all**
 
-Generated: 2 people pass the link on and keep nothing; the giver receives the whole reward.
+Generated: 2 people shake the link on and take no margin; the giver receives the whole reward.
 
 Runs on: stand, fork, site · covers: uc:chain, uc:long-route · tags: generated, route-length, public
 
@@ -426,9 +426,9 @@ Runs on: stand, fork, site · covers: uc:chain, uc:long-route · tags: generated
 
 1. Nina raises a hand: “A long route, public: who can fix an old radio?”, 50 test dollars, public
 2. Alex opens the link
-3. Alex passes it on and keeps nothing
+3. Alex shakes it on with no margin
 4. Bea opens the link
-5. Bea passes it on and keeps nothing
+5. Bea shakes it on with no margin
 6. Gina opens the link: 3 hands on the rail
 7. Gina can help and answers
 8. Nina thanks the answer: one transaction pays everyone
@@ -442,7 +442,7 @@ Checked on the chain at the end:
 
 **The relay is down: the answer goes back by hand, and the thank still pays**
 
-Nina raises a hand and Alex passes it on. Then the stand's relay goes down. Gina answers; her page says it could not reach the raiser and asks her to send the answer back to whoever sent her the link. The address travels back by hand, Nina pastes it on Thank, and Gina is paid. No server was needed for the money.
+Nina raises a hand and Alex shakes it on. Then the stand's relay goes down. Gina answers; her page says it could not reach the raiser and asks her to send the answer back to whoever sent her the link. The address travels back by hand, Nina pastes it on Thank, and Gina is paid. No server was needed for the money.
 
 Runs on: stand · covers: uc:exit, flow:give, flow:thank · tags: fault, relay, exit
 
@@ -454,7 +454,7 @@ Runs on: stand · covers: uc:exit, flow:give, flow:thank · tags: fault, relay, 
 
 1. Nina raises a hand: “Who can tune a piano in Kutaisi?”, 20 test dollars, unlisted
 2. Alex opens the link
-3. Alex passes it on and keeps nothing
+3. Alex shakes it on with no margin
 4. The stand's relay goes down
 5. Gina opens the link
 6. Gina answers; no relay takes it, so the page gives her the answer to send back by hand
@@ -475,9 +475,9 @@ Every persona's browser: no-fragment-after-load.
 
 ### zero-reward
 
-**A thank-you only: no reward, passed, answered, thanked; nothing is paid**
+**A thank-you only: no reward, shaken, answered, thanked; nothing is paid**
 
-Nina asks for a book tip with no reward: one transaction, no approve. Alex passes it on (there is no share to keep), Gina answers, and Nina's thank records the answer and pays nothing.
+Nina asks for a book tip with no reward: one transaction, no approve. Alex shakes it on (there is no margin to take), Gina answers, and Nina's thank records the answer and pays nothing.
 
 Runs on: stand, fork, site · covers: uc:zero-reward, flow:raise, flow:thank · tags: zero-reward
 
@@ -492,7 +492,7 @@ Runs on: stand, fork, site · covers: uc:zero-reward, flow:raise, flow:thank · 
    - Core: Hand "book" reward 0
 2. Alex opens the link
    - screen: `hand.card` shows, says kit.hand.noReward
-3. Alex passes it on and keeps nothing
+3. Alex shakes it on with no margin
    - before the swipe: screen: `shake.noReward` shows
    - before the swipe: screen: 0 × `shake.slider`
 4. Gina opens the link
@@ -512,9 +512,9 @@ Checked on the chain at the end:
 
 ### branching
 
-**Two shakers pass the same link, two helpers answer, one is thanked**
+**Two shakers shake the same link, two givers answer, one is thanked**
 
-Nina sends her link to Alex and to Bea. Each passes it on: Alex for nothing, Bea keeping 5%. Gina answers through Alex's branch, Hana through Bea's. Nina sees two answers and thanks Gina's: Gina gets everything, Bea's branch nothing, and the Hand is closed for Hana's answer.
+Nina sends her link to Alex and to Bea. Each shakes it on: Alex for nothing, Bea with a 5% margin. Gina answers through Alex's branch, Hana through Bea's. Nina sees two answers and thanks Gina's: Gina gets everything, Bea's branch nothing, and the Hand is closed for Hana's answer.
 
 Runs on: stand, fork, site · covers: uc:one-give, uc:branching, flow:my-hands · tags: branching, one-give
 
@@ -528,9 +528,9 @@ Runs on: stand, fork, site · covers: uc:one-give, uc:branching, flow:my-hands �
 
 1. Nina raises a hand: “Who can fix a fridge that hums all night?”, 20 test dollars, unlisted
 2. Alex opens the link
-3. Alex passes it on and keeps nothing
+3. Alex shakes it on with no margin
 4. Bea opens the same link Nina sent her
-5. Bea passes it on, keeping 5%
+5. Bea shakes it on with a 5% margin
 6. Gina opens the link
    - screen: `hand.rail` shows, data-value=2
 7. Gina can help and answers
@@ -554,11 +554,11 @@ Checked on the chain at the end:
 
 ### hiring
 
-**A referral chain for a job: three shakers keep shares**
+**A referral chain for a job: three shakers take margins**
 
-Nina looks for a senior engineer with 50 test dollars. Alex and Bea each keep 5% as they pass it on, Cem keeps 10%; Gina knows the candidate. Nina's thank pays all four in one transaction: 2.5, 2.5, 5 and 40.
+Nina looks for a senior engineer with 50 test dollars. Alex and Bea each take a 5% margin as they shake it on, Cem takes 10%; Gina knows the candidate. Nina's thank pays all four in one transaction: 2.5, 2.5, 5 and 40.
 
-Runs on: stand, fork, site · covers: uc:hiring, uc:long-route, uc:walletless-shake · tags: shares, route-length
+Runs on: stand, fork, site · covers: uc:hiring, uc:long-route, uc:walletless-shake · tags: margins, route-length
 
 | Persona | Role | Wallet |
 |---|---|---|
@@ -570,16 +570,16 @@ Runs on: stand, fork, site · covers: uc:hiring, uc:long-route, uc:walletless-sh
 
 1. Nina raises a hand: “Who knows a senior Rust engineer open to a move to Tbilisi?”, 50 test dollars, unlisted
 2. Alex opens the link
-3. Alex passes it on, keeping 5%
+3. Alex shakes it on with a 5% margin
 4. Bea opens the link
-5. Bea passes it on, keeping 5%
+5. Bea shakes it on with a 5% margin
 6. Cem opens the link
-7. Cem passes it on, keeping 10%
+7. Cem shakes it on with a 10% margin
 8. Gina opens the link
    - screen: `hand.rail` shows, data-value=4
 9. Gina can help and answers
    - Core's checkGive on job-give: accepted, pays @gina, claims 80%
-   - Core's checkRoute on job-give: @alex-margin keeps 5%, then @bea-margin keeps 5%, then @cem-margin keeps 10%
+   - Core's checkRoute on job-give: @alex-margin with a 5% margin, then @bea-margin with a 5% margin, then @cem-margin with a 10% margin
 10. Nina thanks the answer: one transaction pays everyone
    - receipt-is-prediction
    - the transaction: payouts 2.5 paid to @alex-margin, 2.5 paid to @bea-margin, 5 paid to @cem-margin, 40 paid to @gina
@@ -594,11 +594,11 @@ Checked on the chain at the end:
 
 ### app-shake-margin
 
-**An app shaker passes the link on keeping a disclosed 3%**
+**An app shaker shakes the link on with a disclosed 3% margin**
 
-A board app, Boardly, is a shaker like any person: it passes Nina's link on keeping 3%, which the next person sees on the rail. Gina answers; the thank pays Boardly 0.6 and Gina 19.4.
+A board app, Boardly, is a shaker like any person: it shakes Nina's link on with a 3% margin, which the next person sees on the rail. Gina answers; the thank pays Boardly 0.6 and Gina 19.4.
 
-Runs on: stand, fork, site · covers: uc:app-shaker · tags: shares, app
+Runs on: stand, fork, site · covers: uc:app-shaker · tags: margins, app
 
 | Persona | Role | Wallet |
 |---|---|---|
@@ -608,9 +608,9 @@ Runs on: stand, fork, site · covers: uc:app-shaker · tags: shares, app
 
 1. Nina raises a hand: “Who can walk my dog on weekday mornings?”, 20 test dollars, unlisted
 2. Boardly opens the link
-3. Boardly passes it on, keeping 3%
+3. Boardly shakes it on with a 3% margin
 4. Gina opens the link
-   - Core's checkRoute on dog-via-board: @board-margin keeps 3%
+   - Core's checkRoute on dog-via-board: @board-margin with a 3% margin
 5. Gina can help and answers
 6. Nina thanks the answer: one transaction pays everyone
    - the transaction: payouts 0.6 paid to @board-margin, 19.4 paid to @gina
@@ -623,9 +623,9 @@ Checked on the chain at the end:
 
 ### blocked-payee-waits
 
-**A blocked payee's share waits in Core; a stranger delivers it once unblocked**
+**A blocked payee's margin waits in Core; a stranger delivers it once unblocked**
 
-A Hand in the test token that can block addresses. Alex keeps 10% for an address the token blocks before the thank. The thank does not fail: Alex's 2 wait in Core and Gina is paid. When the token unblocks the address, Dora, a stranger, delivers what waits, and it lands at Alex's address, never anywhere else.
+A Hand in the test token that can block addresses. Alex takes a 10% margin for an address the token blocks before the thank. The thank does not fail: Alex's 2 wait in Core and Gina is paid. When the token unblocks the address, Dora, a stranger, delivers what waits, and it lands at Alex's address, never anywhere else.
 
 Runs on: stand · covers: uc:blocking-token, uc:permissionless, flow:waiting · tags: blocked-payee, pending, permissionless
 
@@ -638,7 +638,7 @@ Runs on: stand · covers: uc:blocking-token, uc:permissionless, flow:waiting · 
 
 1. Nina raises a hand in the token that can block through the SDK: “Who can find me a used cargo bike?”, 20 test dollars
 2. Alex opens the link
-3. Alex passes it on, keeping 10%
+3. Alex shakes it on with a 10% margin
 4. Gina opens the link
 5. Gina can help and answers
 6. The token blocks alex-margin
@@ -663,7 +663,7 @@ Checked on the chain at the end:
 
 **A blocked payee takes what waits for it out to another address**
 
-Alex keeps 10% for his own wallet as he passes Nina's link on, in the token that can block. The token blocks Alex before the thank, so his 2 wait in Core. Alex does not wait for the token: on Waiting he takes them out to another address of his, which the token does not block.
+Alex takes a 10% margin for his own wallet as he shakes Nina's link on, in the token that can block. The token blocks Alex before the thank, so his 2 wait in Core. Alex does not wait for the token: on Waiting he takes them out to another address of his, which the token does not block.
 
 Runs on: stand · covers: uc:blocking-token, flow:waiting · tags: pending, withdraw, blocked-payee
 
@@ -675,7 +675,7 @@ Runs on: stand · covers: uc:blocking-token, flow:waiting · tags: pending, with
 
 1. Nina raises a hand in the token that can block through the SDK: “Who can repair a desk lamp from the sixties?”, 20 test dollars
 2. Alex opens the link
-3. Alex passes it on, keeping 10% for his own address
+3. Alex shakes it on with a 10% margin for his own address
 4. Gina opens the link
 5. Gina can help and answers
 6. The token blocks alex
@@ -729,7 +729,7 @@ Checked on the chain at the end:
 
 **A shorter route re-signed to leave a shaker out: the raiser must tick them before thanking**
 
-Nina's hand was passed by A (keeping 5%) and B (keeping 5%), and the helper answered. Then A signed a shorter route straight to the helper, leaving B out, and the helper answered again. Nina saw the first answer on this device, so Thank shows the second as re-signed and names B; nothing can be sent until Nina ticks that she knows B is left out. She thanks it anyway: A gets 4, the helper 76, B nothing.
+Nina's hand was shaken by A (with a 5% margin) and B (with a 5% margin), and the giver answered. Then A signed a shorter route straight to the giver, leaving B out, and the giver answered again. Nina saw the first answer on this device, so Thank shows the second as re-signed and names B; nothing can be sent until Nina ticks that she knows B is left out. She thanks it anyway: A gets 4, the giver 76, B nothing.
 
 Runs on: stand, fork · covers: uc:branching, flow:thank · tags: resigned, branching
 
@@ -768,7 +768,7 @@ Runs on: stand · covers: uc:smart-wallets, flow:thank · tags: erc-6492, smart-
 
 1. Nina raises a hand: “Who can lend a projector for Friday night?”, 20 test dollars, unlisted
 2. Alex opens the link
-3. Alex passes it on and keeps nothing
+3. Alex shakes it on with no margin
 4. Gina answers from a smart account nobody has set up yet
    - no-code (@gina-account)
 5. Nina thanks the answer: one transaction pays everyone
@@ -834,7 +834,7 @@ Checked on the chain at the end:
 
 **A reload forgets the link: the tab said so**
 
-Alex opens Nina's link: the page says the link lives in this tab only. He reloads anyway. The unlisted Hand still shows its public face, but passing on and helping need the link again; a dark one shows nothing at all.
+Alex opens Nina's link: the page says the link lives in this tab only. He reloads anyway. The unlisted Hand still shows its public face, but shaking and giving need the link again; a dark one shows nothing at all.
 
 Runs on: stand, fork, site · covers: flow:hand-view, uc:dark · tags: reload, dark
 
@@ -865,7 +865,7 @@ Checked on the chain at the end:
 
 **The network drops: the Hand claims nothing, offers nothing, and comes back by itself**
 
-Alex has Nina's Hand open when his network drops. The page says when it last read the chain and that things may have changed, and it greys out passing on and helping. When the network is back, the Hand is open again without a reload.
+Alex has Nina's Hand open when his network drops. The page says when it last read the chain and that things may have changed, and it greys out shaking and giving. When the network is back, the Hand is open again without a reload.
 
 Runs on: stand, fork, site · covers: flow:hand-view · tags: offline, fail-closed
 
@@ -907,7 +907,7 @@ Runs on: stand, fork, site · covers: flow:proof · tags: proof, check, evidence
 
 1. Nina raises a hand: “Who can recommend a vet for a cat?”, 20 test dollars, unlisted
 2. Alex opens the link
-3. Alex passes it on, keeping 5%
+3. Alex shakes it on with a 5% margin
 4. Gina opens the link
 5. Gina can help and answers
 6. Nina thanks the answer: one transaction pays everyone
@@ -924,9 +924,9 @@ Checked on the chain at the end:
 
 ### route-full
 
-**A route at its length limit: no more passes, but anyone on it can still help**
+**A route at its length limit: no more shakes, but anyone on it can still give**
 
-Nina's Hand is raised with a high payout gas setting, so few passes fit one thank. The link travels until the route is full. Gina, at the end of it, reads that it can't go further; passing on is greyed out, helping is not. She helps, and Nina's thank fits.
+Nina's Hand is raised with a high payout gas setting, so few shakes fit one thank. The link travels until the route is full. Gina, at the end of it, reads that it can't go further; shaking is greyed out, giving is not. She gives, and Nina's thank fits.
 
 Runs on: stand, fork · covers: uc:long-route · tags: route-length, gas
 
@@ -936,7 +936,7 @@ Runs on: stand, fork · covers: uc:long-route · tags: route-length, gas
 | Gina | giver | dev account 4 |
 
 1. Nina raises a hand in the dollar token through the SDK: “Who can carry a sofa up four floors?”, 20 test dollars
-2. The link is passed on until the route is full
+2. The link is shaken on until the route is full
 3. Gina opens the link
    - screen: `hand.shakesLeft` shows, says hand.shakesNone, data-value=0
    - screen: `hand.shake` shows, disabled
@@ -979,7 +979,7 @@ Checked on the chain at the end:
 
 ### site-down-exit
 
-**The site is down: the asker thanks from the exit page opened as a file**
+**The site is down: the raiser thanks from the exit page opened as a file**
 
 Nina's Hand was answered. Then the site goes down. Nina opens exit.html, the one-file page she saved, straight from disk with her wallet; she pastes Gina's answer and thanks. Gina is paid without the site.
 
@@ -993,7 +993,7 @@ Runs on: stand · covers: uc:exit · tags: exit, fault, site
 
 1. Nina raises a hand: “Who can lend a drill for an hour?”, 20 test dollars, unlisted
 2. Alex opens the link
-3. Alex passes it on and keeps nothing
+3. Alex shakes it on with no margin
 4. Gina opens the link
 5. Gina can help and answers
 6. The site goes down

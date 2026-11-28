@@ -22,7 +22,7 @@ import type { WordKey } from "./words";
 
 /** How a persona signs, if at all. New kinds plug in through wallets.ts. */
 export type WalletSpec =
-  /** No wallet: opens links, passes at 0%, helps with a pasted address. */
+  /** No wallet: opens links, shakes at 0%, gives with a pasted address. */
   | { kind: "none" }
   /** The app's dev wallet (local builds only): anvil's public test account 1–5 or "not-set-up". */
   | { kind: "dev"; account: 1 | 2 | 3 | 4 | 5 | "not-set-up" }
@@ -51,7 +51,7 @@ export interface Persona {
 export type Visibility = "public" | "unlisted" | "dark";
 export type Token = "usd" | "blacklist";
 
-/** Where a shaker's share or a giver's money lands. */
+/** Where a shaker's margin or a giver's money lands. */
 export type Payee =
   /** The persona's connected wallet. */
   | "wallet"
@@ -98,7 +98,7 @@ export type Expectation =
   | { hand: string; state?: "open" | "thanked" | "refunded" | "expired"; reward?: string; minClaimBps?: number; token?: Token; raiser?: string; givenBy?: string }
   /** The SDK's own reading of a Hand's state through an address a step carried (its `open`, as an app reads it). */
   | { sdk: string; state: "open" | "thanked" | "refunded" | "expired" }
-  /** Core's own checkRoute on an address a step carried: each Shake's payee (`@name` or null) and kept share. */
+  /** Core's own checkRoute on an address a step carried: each Shake's payee (`@name` or null) and margin. */
   | { route: string; is: { payee: string | null; marginBps: number }[] }
   /** Core's own checkGive on a give address a step carried. */
   | { give: string; core: "accepted"; payee?: string; claimBps?: number }
@@ -177,8 +177,8 @@ export type Action =
    */
   | { do: "raise-sdk"; token?: Token; reward: string; title: string; mode?: Visibility; gasK?: number; as: string }
   /**
-   * Passes through the SDK, `times` times or until the route is full. Only a pass that keeps a
-   * share pays out and so weighs on the thank's gas: to fill a route, keep a share (`marginBps`, paid
+   * Shakes through the SDK, `times` times or until the route is full. Only a shake with a margin
+   * pays out and so weighs on the thank's gas: to fill a route, take a margin (`marginBps`, paid
    * to dev account 2).
    */
   | { do: "shake-sdk"; link: string; times?: number; until?: "full"; marginBps?: number; as: string }
@@ -186,7 +186,7 @@ export type Action =
   | { do: "give-sdk"; link: string; undeployed: true; as: string }
   /**
    * A fixture of the stand's seed (infra/stand/seed.ts). "resigned": a Hand of 80 raised by dev
-   * account 1, passed by A (keeps 5%) and B (keeps 5%), answered twice by the giver: once through
+   * account 1, shaken by A (a 5% margin) and B (a 5% margin), answered twice by the giver: once through
    * B (`<as>-first`) and once on a route A re-signed straight to the giver, leaving B out
    * (`<as>-second`); A's and B's addresses are named `<as>-a` and `<as>-b`.
    */

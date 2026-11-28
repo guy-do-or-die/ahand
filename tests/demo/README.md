@@ -58,7 +58,7 @@ and written captions in Russian (else the verb's Russian caption stands in); a r
 
 `bun tests/demo/atlas.ts` brings a fresh stand up, seeds every fixture of `infra/stand/seed.ts`
 (open by link, public, dark, a lost-and-found tag, two Shakes, an answer, a re-signed route, a
-giver not set up yet, no reward, thanked, time's up, sent back, a share waiting for a blocked
+giver not set up yet, no reward, thanked, time's up, refunded, a margin waiting for a blocked
 payee) and takes a picture of each screen in each of those states, in Russian and English, light
 and dark, the lens off and on, phone (390) and desktop (1280): 41 states, 656 pictures, about
 35 minutes. The page
@@ -186,16 +186,16 @@ only. `public-pages` needs no money and runs on a site as it is.
 ## The Hand model
 
 `model/hand.ts` is one Hand's life as an xstate machine whose guards are Core's rules: thank,
-top up and extend only before the end and only by the raiser, send back only after it, a Hand
-closes once; a link is passed on and answered while the Hand is open. Its context is kept small
+top up and extend only before the end and only by the raiser, refund only after it, a Hand
+closes once; a link is shaken on and answered while the Hand is open. Its context is kept small
 (two Shakes, one answer, one top-up, one extension), so `xstate/graph` can walk every path:
 
 - `model/paths.ts` lists the paths (one shortest path to each of the 36 ends, or all 153 simple
   paths), and reads every written scenario back as a path (a step the model forbids is an error,
   so the model and the scenarios cannot drift apart);
 - `model/generate.ts` turns a path into a scenario: Nina raises 5 for 7 days; Alex and Bea Shake
-  it on keeping 10%; Gina answers; Nina tops up 5 or extends 30 days; the clock runs a day past
-  the end; Nina thanks, or Vic sends it back. Its checks are the model's prediction: the Hand's
+  it on with a 10% margin; Gina answers; Nina tops up 5 or extends 30 days; the clock runs a day past
+  the end; Nina thanks, or Vic refunds it. Its checks are the model's prediction: the Hand's
   state after each step on the chain, and who received what;
 - CATALOGUE.md shows the machine as a diagram and which ends the written scenarios reach.
 
@@ -223,7 +223,7 @@ and its reading in `traceOf` (`paths.ts`).
 ```
 
 - **Verbs** (`do`):
-  - a person on the screens: `raise`, `open`, `pass`, `give` (by relay or by hand), `read-answers`,
+  - a person on the screens: `raise`, `open`, `shake`, `give` (by relay or by hand), `read-answers`,
     `reply`, `thank` (from My hands, by a pasted give address, or `anyway` for a re-signed route),
     `review-thank`, `refund`, `withdraw-to-payee`, `withdraw`, `fund`, `extend`, `device-code`,
     `rebuild`, `check-link`, `print`, `goto`, `connect`, `reload`, `look`, `exit-thank` (exit.html

@@ -2,8 +2,8 @@
  * The atlas: every screen of the app in every state the stand can be put in, to click through
  * without doing anything on a chain. A fresh stand on a free slot (about 3 s), every seed fixture
  * of infra/stand/seed.ts (about 2 s: open, public, dark, a lost-and-found tag, a route with two
- * passes, an answer, a re-signed route, a giver not set up yet, no reward, thanked, time's up,
- * sent back, a blocked payee's share waiting), then a picture of each screen in each state, in
+ * shakes, an answer, a re-signed route, a giver not set up yet, no reward, thanked, time's up,
+ * refunded, a blocked payee's margin waiting), then a picture of each screen in each state, in
  * English and Russian, light and dark, the lens off and on, and one page that shows them with the
  * switches and a link that opens the same screen live on the stand.
  *
@@ -100,16 +100,16 @@ function cards(s: Seeded): Card[] {
     hand("public", "open, public", "открыта, публичная"),
     hand("dark", "open, dark link", "открыта, тёмная ссылка"),
     hand("lost", "a lost-and-found tag", "бирка «потеряно-найдено»"),
-    hand("twoShakes", "passed twice, shares kept", "передана дважды, с долями"),
+    hand("twoShakes", "shaken twice, with margins", "передана дважды, с долями"),
     hand("noReward", "no reward", "без награды"),
     hand("give", "an answer's link", "ссылка ответа", "giveAddress"),
     hand("undeployed", "an answer from an account not set up yet", "ответ от неразвёрнутого аккаунта", "giveAddress"),
     hand("thanked", "thanked", "поблагодарили"),
     hand("expired", "time's up", "время вышло"),
-    hand("refunded", "sent back", "награда возвращена"),
-    hand("blocked", "thanked, a share waiting for a blocked payee", "поблагодарили, доля ждёт заблокированного"),
+    hand("refunded", "refunded", "награда возвращена"),
+    hand("blocked", "thanked, a margin waiting for a blocked payee", "поблагодарили, доля ждёт заблокированного"),
     { screen: "hand", state: { en: "by number, no link", ru: "по номеру, без ссылки" }, go: at(`/${s.chainId}/${f("thanked").handId}`), live: `/${s.chainId}/${f("thanked").handId}` },
-    form("shake", "passing it on", "передать дальше"),
+    form("shake", "shaking it on", "передать дальше"),
     form("give", "answering", "ответить"),
     plain("thank", "/thank", "empty", "пусто"),
     thank("give", "giveAddress", "an answer to thank", "ответ, за который благодарят"),
@@ -118,9 +118,9 @@ function cards(s: Seeded): Card[] {
     thank("noReward", "giveAddress", "no reward", "без награды"),
     thank("thanked", "giveAddress", "already thanked", "уже поблагодарили"),
     proof("thanked", "thanked", "поблагодарили"),
-    proof("refunded", "sent back", "награда возвращена"),
+    proof("refunded", "refunded", "награда возвращена"),
     proof("expired", "time's up", "время вышло"),
-    proof("blocked", "a share waiting", "доля ждёт"),
+    proof("blocked", "a margin waiting", "доля ждёт"),
     proof("unlisted", "open", "открыта"),
     plain("waiting", `/waiting?for=${(f("blocked") as unknown as { pending: { payee: string } }).pending.payee}`, "money waiting for a blocked payee", "деньги ждут заблокированного"),
     plain("waiting", `/waiting?for=${s.accounts.shakerA}`, "nothing waiting", "ничего не ждёт"),
@@ -220,7 +220,7 @@ const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 /** Each screen's name on the page, in the page's two languages. */
 const SCREEN_NAMES: Record<string, [string, string]> = {
-  landing: ["The start", "Главная"], raise: ["Raise a hand", "Поднять руку"], hand: ["A hand", "Рука"], pass: ["Pass it on", "Передать дальше"],
+  landing: ["The start", "Главная"], raise: ["Raise a hand", "Поднять руку"], hand: ["A hand", "Рука"], shake: ["Pass it on", "Передать дальше"],
   give: ["Answer", "Ответить"], thank: ["Thank", "Поблагодарить"], proof: ["The passport", "Паспорт"], waiting: ["Money waiting", "Ожидающие деньги"],
   care: ["Care", "Забота о руке"], my: ["My hands", "Мои руки"], print: ["Print", "Печать"], check: ["Check", "Проверка"], core: ["The contract", "Контракт"],
   "without-us": ["Without us", "Без нас"],
