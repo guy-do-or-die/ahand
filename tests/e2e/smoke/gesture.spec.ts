@@ -156,7 +156,9 @@ test("one button at any width: on a phone and on a wide screen the two actions a
     );
   const sizes: Record<string, unknown[]> = {};
   for (const [name, width, height] of [["phone", 390, 844], ["wide", 1280, 800]] as const) {
-    const context = await browser.newContext({ viewport: { width, height }, hasTouch: false, isMobile: false, reducedMotion: "reduce" });
+    // The phone is a phone: its scrollbar lies over the page. A desktop window of a phone's width
+    // would give 15px of it to the scrollbar's room (design/tokens.css) and measure a narrower screen.
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: name === "phone", isMobile: name === "phone", reducedMotion: "reduce" });
     if (stand.mode === "dev") await quietDevServer(context, stand.site!);
     const page = await context.newPage();
     await page.goto(run.fixtures.public!.address);
