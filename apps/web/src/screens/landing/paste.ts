@@ -1,6 +1,6 @@
 /**
  * What was pasted into the landing's "Open a link" box: an address, a bare link,
- * or a QR code's digits. Pure and offline (paste.test.ts); the screen keeps the result in tab
+ * a QR code's digits, or a message that carries one address. Pure and offline (paste.test.ts); the screen keeps the result in tab
  * memory (store/memory.ts) and goes to the Hand view, which judges the link itself and fails
  * closed. Nothing here decodes the link or writes it anywhere.
  *
@@ -25,15 +25,31 @@ export type Paste =
 const BARE = /^[A-Za-z0-9_-]+$/;
 /** The Hand's part of a path: /<chain>/<hand> or /<chain>/<core>/<hand>, at its end. */
 const HAND_PATH = /\/[0-9]+\/(?:0x[0-9a-fA-F]{40}\/)?[0-9]+$/;
+/** A bracket or a quote a sentence opens right before an address. */
+const LEADING = /^[(\[«"'“‘]+/u;
+/** Punctuation a sentence puts right after an address. */
+const TRAILING = /[.,;:!?)\]»"'”’]+$/u;
 /** An address as messengers show it, without its scheme: a host with a dot, then a slash. */
 const SCHEMELESS = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::[0-9]+)?\//i;
 
 export function readPaste(text: string, here: string): Paste {
   let value = text.trim();
   if (value === "") return { kind: "empty" };
+  // A whole message was pasted, a friend's words with the address in them: the address is taken
+  // out of it. With no address in the words, or with two, there is nothing to choose and nothing opens.
+  if (/\s/.test(value)) {
+    const found = value
+      .split(/\s+/)
+      .map((part) => part.replace(LEADING, ""))
+      .filter((part) => /^https?:\/\//i.test(part) || SCHEMELESS.test(part));
+    if (found.length !== 1) return { kind: "bad" };
+    value = found[0]!;
+  }
+  // What a sentence leaves behind an address: a full stop, a comma, a bracket or a quote. None of
+  // them can end a link, a path or a `d`.
+  value = value.replace(LEADING, "").replace(TRAILING, "");
   if (value.startsWith("#")) value = value.slice(1);
   if (BARE.test(value)) return { kind: "link", fragment: value };
-  if (/\s/.test(value)) return { kind: "bad" };
   if (SCHEMELESS.test(value)) value = `https://${value}`;
   if (!/^https?:\/\//i.test(value)) return { kind: "bad" };
 

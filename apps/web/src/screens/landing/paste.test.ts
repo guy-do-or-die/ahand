@@ -54,6 +54,19 @@ describe("readPaste: what the landing's box was given", () => {
     expect(readPaste(`${HERE}/31337/12`, HERE)).toEqual({ kind: "public", to: "/31337/12", host: "127.0.0.1:18361", foreign: false });
   });
 
+  test("a pasted message gives up the one address in it, and what a sentence leaves after an address is dropped", () => {
+    const address = `${HERE}/31337/7?d=abc#${LINK}`;
+    const read = readPaste(address, HERE);
+    expect(read.kind).toBe("address");
+    expect(readPaste(`Who can lend me a tent?\n${address}`, HERE)).toEqual(read);
+    expect(readPaste(`look: ${address} thanks`, HERE)).toEqual(read);
+    expect(readPaste(`${address}.`, HERE)).toEqual(read);
+    expect(readPaste(`(${address})`, HERE)).toEqual(read);
+    expect(readPaste(`see «${address}», please`, HERE)).toEqual(read);
+    // Two addresses: there is nothing to choose between them.
+    expect(readPaste(`${address} ${address}`, HERE)).toEqual({ kind: "bad" });
+  });
+
   test("anything else is not a link, and nothing is kept", () => {
     expect(readPaste("hello there", HERE)).toEqual({ kind: "bad" });
     expect(readPaste(`${HERE}/about#${LINK}`, HERE)).toEqual({ kind: "bad" });
