@@ -104,6 +104,23 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   expect(seen.some((item) => item.origin === new URL(stand.rpc).origin)).toBe(true);
 });
 
+test("a holder who is logged in passes on at 0% naming nobody, as one who is not: 'No one' is the choice until asked otherwise", async ({ page }) => {
+  const dark = fixture("dark");
+  await page.goto(dark.address);
+  await expect(page.getByTestId("hand-deal-card")).toContainText(dark.title);
+  await pickDevAccount(page, 3);
+  await expect(page.getByTestId("shell-person-open")).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId("hand-pass").click();
+  const land = page.locator("#pass-land");
+  await expect(land.getByRole("radio", { name: "No one" })).toBeChecked({ timeout: 15_000 });
+  await expect(land.getByRole("radio", { name: "Me", exact: true })).not.toBeChecked();
+  await page.getByTestId("pass-swipe").click();
+  const readBack = page.getByTestId("pass-read-back");
+  await expect(readBack).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
+  // The new link names no one: the account's address does not travel to strangers unless asked.
+  await expect(readBack).toHaveAttribute("data-payee", "");
+});
+
 test("a 10% share lands at a pasted address, read back from the new link; Core's own address is refused", async ({ page, browser }) => {
   const dark = fixture("dark");
   await page.goto(dark.address);

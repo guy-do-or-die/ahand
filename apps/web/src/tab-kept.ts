@@ -42,16 +42,24 @@ export function cameBack(): boolean {
  * A screen's result that stands on its history entry: read from the entry the tab is on, and put
  * on it by `keep`, which replaces the entry in place (the address does not change, nothing
  * scrolls). `to` names where the result is found once the tab's memory is gone, if anywhere.
+ *
+ * `keep` writes only while the tab is still on the screen's own address. A result that comes in
+ * after the person went elsewhere (a send's first try settling seconds later) never takes the
+ * entry they are on now, nor brings them back.
  */
 export function useKept<T>(path: string, to?: (value: T) => string | undefined): [T | undefined, (value: T) => void] {
   const place = usePlace();
   const value = keptInTab<T>(place.state?.kept);
-  const keep = useCallback(
-    (next: T) => {
-      const found = to?.(next);
-      navigate(path, { replace: true, state: { ...(placeNow().state ?? {}), kept: keepInTab(next), ...(found ? { to: found } : {}) } });
-    },
-    [path],
-  );
+  const keep = useCallback((next: T) => keepOn(path, next, to?.(next)), [path]);
   return [value, keep];
+}
+
+/**
+ * Puts `value` on the entry the tab is on, while that entry is still `path`'s; else does nothing.
+ * Returns whether it did (useKept's `keep`).
+ */
+export function keepOn(path: string, value: unknown, to?: string): boolean {
+  if (placeNow().path !== path) return false;
+  navigate(path, { replace: true, state: { ...(placeNow().state ?? {}), kept: keepInTab(value), ...(to ? { to } : {}) } });
+  return true;
 }

@@ -60,9 +60,10 @@ export interface PayeePickerProps {
  */
 export function PayeePicker({ purpose, allowNone = false, share = false, account, onConnect, ctx, labelledBy, initialAddress = "", onChange }: PayeePickerProps) {
   const words = useWords().payee;
-  // A picker restarted with an address to offer opens on it; else the person's own account when
-  // there is one; else nobody where that is allowed; else nothing is chosen yet.
-  const [choice, setChoice] = useState<Choice>(!account && initialAddress ? "address" : account ? "account" : allowNone ? "none" : undefined);
+  // A picker restarted with an address to offer opens on it; else nobody where that is allowed (a
+  // pass that keeps nothing names nobody unless asked, logged in or not); else the person's own
+  // account when there is one; else nothing is chosen yet.
+  const [choice, setChoice] = useState<Choice>(!account && initialAddress ? "address" : allowNone ? "none" : account ? "account" : undefined);
   // "Me" was pressed with no account: it is chosen as soon as the log-in brings one.
   const wantsMe = useRef(false);
   const [reading, setReading] = useState<AddressReading>(() => readAddress(initialAddress, ctx));
