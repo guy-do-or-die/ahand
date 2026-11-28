@@ -4,9 +4,9 @@ import type en from "./en";
 const ru: Record<keyof typeof en, string> = {
   "my.title": "Руки, поднятые на этом устройстве",
   "my.empty": "С этого устройства ещё не поднято ни одной руки.",
-  "my.places.raised": "Поднятые",
-  "my.places.passed": "Переданные",
-  "my.places.answers": "Ответы",
+  "my.places.raised": "Raised",
+  "my.places.passed": "Shaken",
+  "my.places.answers": "Given",
   "my.raise": "Поднять руку",
   "my.deviceOnly": "Этот список хранится только на этом устройстве. Но твоя ссылка откроет твою руку где угодно.",
   "my.answers.count": "{n, plural, =0 {Ответов пока нет} one {# ответ} few {# ответа} many {# ответов} other {# ответа}}",

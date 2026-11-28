@@ -135,7 +135,7 @@ test("the lens shows the evidence where it stood, stays on after a reload, and ?
     await expect(core).toHaveCount(0);
     const off = await look();
     expect(off, `the footer at ${width}px`).toEqual(on);
-    expect(on.over).toBe(0);
+    expect(on.over).toBeLessThanOrEqual(0);
     await page.keyboard.press("?");
     await expect(core).toBeVisible();
   }

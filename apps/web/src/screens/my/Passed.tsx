@@ -15,7 +15,7 @@ export default function MyPassed() {
     <div className="flex flex-col gap-8">
       <Title>{t("my.passed.title")}</Title>
       {passed.status === "ok" && passed.value.length > 0 ? (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid={TID.my.passedList}>
+        <ul className="ah-hand-rows" data-testid={TID.my.passedList}>
           {passed.value.map((record) => (
             <PassedItem key={record.id} record={record} />
           ))}
@@ -31,9 +31,15 @@ function PassedItem({ record }: { record: PassedRecord }) {
   const read = useHand(record.core as Address, BigInt(record.handId), record.chainId);
   const coreHand = read.data?.coreHand;
   return (
-    <li className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--ink-a10)] py-2" data-testid={TID.my.passedItem} data-value={record.hand} data-state={read.data?.state ?? "unknown"}>
-      <span className="text-[length:var(--fs-body-sm)] font-semibold">{t("my.passed.item", { id: record.handId, place: record.position + 1 })}</span>
-      <span className="ah-label">{coreHand ? <StateLine state={read.data?.state} expiry={coreHand.expiry} closedAt={coreHand.closedAt} funded={coreHand.reward > 0n} /> : null}</span>
+    // The same row the other two lists draw (design/talk.css, `.ah-hand-row`), standing still: the
+    // device keeps a passed Hand's number and place only, so there is no page of its own to open.
+    <li className="ah-hand-row ah-hand-row--still" data-testid={TID.my.passedItem} data-value={record.hand} data-state={read.data?.state ?? "unknown"}>
+      <span className="ah-hand-row__title ah-hand-row__title--words">{t("my.passed.item", { id: record.handId, place: record.position + 1 })}</span>
+      {coreHand ? (
+        <span className="ah-hand-row__state">
+          <StateLine state={read.data?.state} expiry={coreHand.expiry} closedAt={coreHand.closedAt} funded={coreHand.reward > 0n} />
+        </span>
+      ) : null}
     </li>
   );
 }

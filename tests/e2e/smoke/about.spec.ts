@@ -232,7 +232,7 @@ for (const [name, viewport] of [
         // The example fits its place, and no page is wider than its window.
         const box = (await shown.boundingBox())!;
         expect(box.y + box.height).toBeLessThanOrEqual(place.sample.y + place.sample.height);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
         // A screen reader is told the new example's words.
         await expect(sample.getByRole("status")).toHaveText(await shown.locator(".ah-deal__title").innerText());
       }
@@ -438,7 +438,7 @@ test("the landing's first screen: two sentences, the action with one line under 
   const narrow = { raise: (await raise.boundingBox())!, sample: (await sample.boundingBox())! };
   expect(narrow.raise.y + narrow.raise.height).toBeLessThan(844);
   expect(narrow.sample.y).toBeGreaterThan(narrow.raise.y + narrow.raise.height);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await toRussian(page);
   await expect(sample).toContainText("Что увидят твои люди");
   await expect(page.getByTestId("landing-sample-next")).toHaveText("Другой пример");

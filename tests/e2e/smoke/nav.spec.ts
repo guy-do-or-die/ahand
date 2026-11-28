@@ -123,7 +123,7 @@ test("a device that keeps a hand without an account gets one quiet link to its h
   await expect(mine).toHaveText("Мои руки");
   // With the link the header is still one row on a phone: the lockup, the link and the way in,
   // each centred on it, nothing off the side or into the page's margin.
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   const row = await page.evaluate(() => ["shell-logo", "shell-my-hands", "shell-log-in"].map((id) => { const box = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect(); return Math.round((box.top + box.bottom) / 2); }));
   expect(Math.max(...row) - Math.min(...row)).toBeLessThanOrEqual(8);
   expect(await page.getByTestId("shell-log-in").evaluate((node) => Math.round(node.getBoundingClientRect().right))).toBeLessThanOrEqual(360 - 16);
@@ -135,7 +135,7 @@ test("a device that keeps a hand without an account gets one quiet link to its h
       await page.getByTestId("shell-lang-en").click();
       await expect(mine).toHaveText("My hands");
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), lang).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), lang).toBeLessThanOrEqual(0);
     expect(await page.getByTestId("shell-log-in").evaluate((node) => Math.round(node.getBoundingClientRect().right)), lang).toBeLessThanOrEqual(320 - 16);
   }
   // A hand raised on this device belongs to its account: with nobody logged in it brings no link.
@@ -590,7 +590,8 @@ test("on a wide screen a gesture's word rises through the header between its sid
       // The word's baseline is 0.755em under its box's top (design/components.css).
       const base = word.top + parseFloat(getComputedStyle(mark).fontSize) * 0.755;
       const root = document.documentElement;
-      return { parts: parts.length, crossed, top: word.top, intoHeader: header.getBoundingClientRect().bottom - word.top, offCentre: (word.left + word.right) / 2 - root.clientWidth / 2, offLine: base - document.querySelector(".ah-strip")!.getBoundingClientRect().bottom, over: root.scrollWidth - root.clientWidth };
+      return { parts: parts.length, crossed, top: word.top, intoHeader: header.getBoundingClientRect().bottom - word.top, // Centred on the page, which is the header's width: the window less the scrollbar's room, kept on every page.
+        offCentre: (word.left + word.right) / 2 - (header.getBoundingClientRect().left + header.getBoundingClientRect().right) / 2, offLine: base - document.querySelector(".ah-strip")!.getBoundingClientRect().bottom, over: root.scrollWidth - root.clientWidth };
     });
     expect(seen.parts, `${width}px: the header's parts are found`).toBeGreaterThan(1);
     expect(seen.crossed, `${width}px: nothing of the header is crossed`).toBe(0);
@@ -598,7 +599,9 @@ test("on a wide screen a gesture's word rises through the header between its sid
     expect(seen.intoHeader, `${width}px: it rises into the header`).toBeGreaterThan(40);
     expect(Math.abs(seen.offCentre), `${width}px: centred`).toBeLessThanOrEqual(1);
     expect(Math.abs(seen.offLine), `${width}px: on the strip's line`).toBeLessThanOrEqual(2);
-    expect(seen.over, `${width}px: nothing off the side`).toBe(0);
+    // Not wider than the window. The page keeps the scrollbar's room (design/tokens.css), which a
+    // headless browser counts into the window's width while it draws no scrollbar: so "no more than".
+    expect(seen.over, `${width}px: nothing off the side`).toBeLessThanOrEqual(0);
     await context.close();
   }
 });

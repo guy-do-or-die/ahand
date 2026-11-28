@@ -73,6 +73,12 @@
 :root {
   color-scheme: light dark;
 }
+/* A page's place across the window does not depend on its length: the scrollbar's room is kept
+   on a short page too, so a list that grows past the window does not move sideways, nor does the
+   header's right end. A browser that does not know the property draws as before. */
+html {
+  scrollbar-gutter: stable;
+}
 
 /*
  * Everything derived from a theme slot is declared in every theme scope,
