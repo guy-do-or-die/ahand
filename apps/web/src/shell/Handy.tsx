@@ -3,9 +3,10 @@ import "./handy.css";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from "react";
 
 import { config } from "../config";
-import { currentTheme, subscribeTheme } from "../design/theme";
-import { t, useLang } from "../i18n";
+import { t } from "../i18n";
 import { TID } from "../testids";
+import { Sheet } from "../ui/Sheet";
+import { HandyChat } from "./HandyChat";
 
 /**
  * Handy, the reference agent, on every screen: a figure made of the device's own emoji. Its body
@@ -18,12 +19,10 @@ import { TID } from "../testids";
  * It can be carried anywhere on the screen and hidden; a press opens the chat in a corner, which
  * can be made larger or opened in a tab of its own.
  *
- * Handy is a server of its own (config.handy.origin), not part of the app, and it hears nothing
- * until it is pressed: the app makes no request to it on its own. The chat is Handy's page in a
- * frame (`/embed`); once that page says it is ready, the app tells it, by message, the screen's path,
- * the language and the theme, and nothing else. A link's `#` (a Hand's key) never leaves the device.
- * When Handy does not answer, the corner says so and the app is the same as without it.
- * Nothing opens by itself: Handy waits to be asked.
+ * The chat is the app's own (HandyChat, in a Sheet in the corner): Handy itself is a server of its
+ * own (config.handy.origin) that the site passes /api/handy/* on to, and it hears nothing until a
+ * question is sent. Without it the figure's chat says Handy is not answering, and the app is the
+ * same as without it. Nothing opens by itself: Handy waits to be asked.
  *
  * With reduced motion every move stops and the tone stays: no walking, hopping or eyes travelling;
  * the poses still change (one emoji for another) and the blink is a fade.
@@ -33,8 +32,6 @@ const SIZE = 52;
 /** Nobody has moved the pointer or pressed a key for this long: Handy curls up. */
 const SLEEP_MS = 45_000;
 const NAP_MS = 5_000;
-/** How long the corner waits for Handy's page to say it is ready before saying Handy is not answering. */
-const WAIT_MS = 8_000;
 
 type Spot = { x: number; y: number }; // the figure's top-left corner, in pixels
 type Saved = { fx: number; fy: number; hidden: boolean }; // the corner as fractions of the screen
@@ -104,19 +101,6 @@ function eyesLook(): 1 | -1 {
   return drawnLook;
 }
 
-/** A phone's width: the chat takes the whole screen there, as the app's own sheets do. */
-function useNarrow(): boolean {
-  const query = typeof matchMedia === "function" ? matchMedia("(max-width: 480px)") : null;
-  return useSyncExternalStore(
-    (on) => {
-      query?.addEventListener("change", on);
-      return () => query?.removeEventListener("change", on);
-    },
-    () => query?.matches ?? false,
-    () => false,
-  );
-}
-
 function useStill(): boolean {
   const query = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   return useSyncExternalStore(
@@ -130,18 +114,13 @@ function useStill(): boolean {
 }
 
 export function Handy({ path }: { path: string }) {
-  const origin = config.handy?.origin;
-  if (!origin) return null;
-  return <HandyFigure origin={origin} path={path} />;
+  // Not without Handy, and not on Handy's own page, which is the same chat at full size.
+  if (!config.handy || path.split(/[?#]/)[0] === "/handy") return null;
+  return <HandyFigure path={path} />;
 }
 
-function HandyFigure({ origin, path }: { origin: string; path: string }) {
-  const lang = useLang();
-  const theme = useSyncExternalStore(subscribeTheme, currentTheme, currentTheme);
+function HandyFigure({ path }: { path: string }) {
   const still = useStill();
-  const narrow = useNarrow();
-  // The chat's ground: the app's paper on a phone (a whole-screen sheet), its card elsewhere.
-  const surface = narrow ? "paper" : "card";
   const saved = useMemo(readSaved, []);
   const place = (): Spot => (saved && !(saved.fx === 0 && saved.fy === 0) ? clamp({ x: saved.fx * innerWidth, y: saved.fy * innerHeight }) : home());
   const [spot, setSpot] = useState<Spot>(place);
@@ -155,9 +134,6 @@ function HandyFigure({ origin, path }: { origin: string; path: string }) {
   // Carried by the person this visit: from then on a resize only keeps it on the screen.
   const moved = useRef(false);
   const eyes = useRef<HTMLSpanElement>(null);
-  const dialog = useRef<HTMLDivElement>(null);
-  const frame = useRef<HTMLIFrameElement>(null);
-  const [heard, setHeard] = useState<"waiting" | "ready" | "silent">("waiting");
   // The screen's path only: never the query or the `#` of a link.
   const from = path.split(/[?#]/)[0] || "/";
 
@@ -198,15 +174,16 @@ function HandyFigure({ origin, path }: { origin: string; path: string }) {
     const onMove = (event: globalThis.PointerEvent) => {
       quiet = 0;
       setAsleep(false);
-      if (open && dialog.current) return;
+      if (open && document.querySelector(".ah-sheet--corner")) return;
       aim(event.clientX, event.clientY);
     };
     const onKey = () => {
       quiet = 0;
       setAsleep(false);
     };
-    if (open && dialog.current) {
-      const box = dialog.current.getBoundingClientRect();
+    const corner = open ? document.querySelector(".ah-sheet--corner") : null;
+    if (corner) {
+      const box = corner.getBoundingClientRect();
       aim(box.left + box.width / 2, box.top + box.height / 2);
     }
     addEventListener("pointermove", onMove, { passive: true });
@@ -226,34 +203,25 @@ function HandyFigure({ origin, path }: { origin: string; path: string }) {
     };
   }, [open, large, hidden]);
 
-  // Handy's page says "ready" when it loads; the app answers with the screen, language and theme.
-  // While it writes an answer it says "busy", then "idle".
+  // While the chat is open and the page's footer is on the screen, the corner rises above it, so
+  // the lens, the theme and the language stay within reach.
   useEffect(() => {
     if (!open) return;
-    setHeard("waiting");
-    const tell = () => frame.current?.contentWindow?.postMessage({ handy: "context", from, lang, theme, surface }, origin);
-    const onMessage = (event: globalThis.MessageEvent) => {
-      if (event.origin !== origin || event.source !== frame.current?.contentWindow) return;
-      const what = (event.data as { handy?: unknown } | null)?.handy;
-      if (what === "ready") {
-        setHeard("ready");
-        tell();
-      } else if (what === "busy") setWriting(true);
-      else if (what === "idle") setWriting(false);
+    const root = document.documentElement;
+    const lift = () => {
+      const footer = document.querySelector(`[data-testid="${TID.shell.footer}"]`);
+      const top = footer?.getBoundingClientRect().top ?? innerHeight;
+      root.style.setProperty("--ah-corner-lift", `${Math.max(0, Math.round(innerHeight - top))}px`);
     };
-    addEventListener("message", onMessage);
-    const timer = setTimeout(() => setHeard((h) => (h === "ready" ? h : "silent")), WAIT_MS);
+    lift();
+    addEventListener("scroll", lift, { passive: true });
+    addEventListener("resize", lift);
     return () => {
-      removeEventListener("message", onMessage);
-      clearTimeout(timer);
-      setWriting(false);
+      removeEventListener("scroll", lift);
+      removeEventListener("resize", lift);
+      root.style.removeProperty("--ah-corner-lift");
     };
-  }, [open, origin]); // from, lang, theme and surface are sent again by the effect below, not by reopening the frame
-
-  // The screen, language or theme changed while the chat is open: tell the page again.
-  useEffect(() => {
-    if (open && heard === "ready") frame.current?.contentWindow?.postMessage({ handy: "context", from, lang, theme, surface }, origin);
-  }, [open, heard, from, lang, theme, surface, origin]);
+  }, [open]);
 
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return;
@@ -294,15 +262,6 @@ function HandyFigure({ origin, path }: { origin: string; path: string }) {
     setHidden(false);
     writeSaved(spot, false);
   }
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, [open]);
 
   if (hidden) {
     // Hidden: only the eyes peek from the screen's right edge, at the height it stood.
@@ -372,33 +331,24 @@ function HandyFigure({ origin, path }: { origin: string; path: string }) {
         </button>
       </div>
       {open ? (
-        <div ref={dialog} role="dialog" aria-label={t("common.handy.title")} className="ah-handy__dialog" data-side={side} data-large={large} data-surface={surface} data-testid={TID.shell.handyDialog}>
-          {/* As the app's own sheet: a quiet label, quiet words, and its ×. */}
-          <div className="ah-handy__bar">
-            <span className="ah-handy__label">{t("common.handy.title")}</span>
-            <span className="ah-handy__actions">
-              <button type="button" className="ah-handy__word ah-handy__word--larger" onClick={() => setLarge(!large)} data-testid={TID.shell.handyLarger}>
+        <Sheet
+          label={t("common.handy.title")}
+          corner={{ side, large }}
+          testId={TID.shell.handyDialog}
+          onClose={() => setOpen(false)}
+          actions={
+            <>
+              <button type="button" className="ah-handy-word ah-handy-word--larger" onClick={() => setLarge(!large)} data-testid={TID.shell.handyLarger}>
                 {t(large ? "common.handy.smaller" : "common.handy.larger")}
               </button>
-              <a href={`${origin}/`} target="_blank" rel="noopener noreferrer" className="ah-handy__word" onClick={() => setOpen(false)} data-testid={TID.shell.handyWindow}>
+              <a href="/handy" target="_blank" rel="noopener noreferrer" className="ah-handy-word" onClick={() => setOpen(false)} data-testid={TID.shell.handyWindow}>
                 {t("common.handy.window")}
               </a>
-              <button type="button" className="ah-handy__close" aria-label={t("common.handy.close")} onClick={() => setOpen(false)} data-testid={TID.shell.handyClose}>
-                ×
-              </button>
-            </span>
-          </div>
-          {heard === "silent" ? <p className="ah-handy__silent">{t("common.handy.silent")}</p> : null}
-          <iframe
-            ref={frame}
-            className="ah-handy__frame"
-            hidden={heard === "silent"}
-            title={t("common.handy.title")}
-            src={`${origin}/embed`}
-            referrerPolicy="no-referrer"
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
-          />
-        </div>
+            </>
+          }
+        >
+          <HandyChat page={from} onBusy={setWriting} />
+        </Sheet>
       ) : null}
     </>
   );

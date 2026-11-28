@@ -1204,6 +1204,45 @@ dialog.ah-sheet::backdrop {
   }
 }
 
+/* A sheet in a corner (Sheet `corner`, Handy's chat): not modal and with no scrim, so the page
+   stays in use. On a phone it is the same whole screen as any sheet; from 481px it is a card in the
+   corner beside what opened it, the card's tone with one hairline, as the app's other floating card
+   (the language list). Its panel fills it, so a conversation scrolls inside and its field stays at
+   the foot. */
+dialog.ah-sheet.ah-sheet--corner {
+  z-index: 45;
+}
+.ah-sheet--corner .ah-sheet__panel {
+  height: 100%;
+  min-height: 0;
+  padding: 8px 12px 12px 20px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+@media (min-width: 481px) {
+  dialog.ah-sheet.ah-sheet--corner {
+    inset: auto;
+    bottom: 16px;
+    width: min(400px, calc(100vw - 32px));
+    height: min(600px, calc(100dvh - 32px));
+    padding: 0;
+    align-items: stretch;
+    background: var(--card);
+    border: var(--bw-hair, 1px) solid var(--ink-a15);
+    border-radius: var(--r-card-lg);
+    overflow: hidden;
+  }
+  dialog.ah-sheet.ah-sheet--corner[data-side="right"] { right: 16px; }
+  dialog.ah-sheet.ah-sheet--corner[data-side="left"] { left: 16px; }
+  dialog.ah-sheet.ah-sheet--corner[data-large="true"] { width: min(var(--w-sheet), calc(100vw - 32px)); height: calc(100dvh - 32px); }
+  .ah-sheet--corner .ah-sheet__panel {
+    width: 100%;
+    margin: 0;
+    background: none;
+    border-radius: 0;
+    padding: 8px 8px 12px 20px;
+  }
+}
+
 /* ── Busy: the page while its one action is carried out (ui/Busy.tsx) ──
    The page goes into the same shade a sheet puts it in, and what is being done stands on a card
    in the middle: at the foot of a phone's screen, where the press was, in the middle of a wider

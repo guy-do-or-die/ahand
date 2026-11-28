@@ -13,6 +13,13 @@ export interface SheetProps {
   tall?: boolean;
   /** More controls in the top bar, before the close button. */
   actions?: ReactNode;
+  /**
+   * In a corner beside what it belongs to, not over the page: opened without a scrim and without
+   * holding the focus, so the page stays in use (Handy's chat). On a phone it is the same whole
+   * screen as any sheet. `large` makes it a sheet's width and the window's height.
+   */
+  corner?: { side: "left" | "right"; large: boolean };
+  testId?: string;
   onClose: () => void;
   children: ReactNode;
 }
@@ -22,7 +29,7 @@ export interface SheetProps {
  * It is a native <dialog> opened as a modal, so the browser keeps focus inside it, returns
  * focus to where it was, and closes it on Escape; a click on the scrim closes it too.
  */
-export function Sheet({ label, labelEmoji, tall = false, actions, onClose, children }: SheetProps) {
+export function Sheet({ label, labelEmoji, tall = false, actions, corner, testId, onClose, children }: SheetProps) {
   const words = useWords();
   const dialog = useRef<HTMLDialogElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -30,17 +37,31 @@ export function Sheet({ label, labelEmoji, tall = false, actions, onClose, child
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
-    if (!element.open) element.showModal();
+    if (!element.open) {
+      if (corner) element.show();
+      else element.showModal();
+    }
     // The browser gives the focus to the first control, the close button, and draws its ring at
     // once. The panel takes it instead: the next Tab reaches the close button as before.
     panel.current?.focus({ preventScroll: true });
-    return () => element.close();
-  }, []);
+    // A sheet in a corner is not modal, so the browser does not close it on Escape: it does.
+    const onKey = (event: KeyboardEvent) => {
+      if (corner && event.key === "Escape") onClose();
+    };
+    addEventListener("keydown", onKey);
+    return () => {
+      removeEventListener("keydown", onKey);
+      element.close();
+    };
+  }, []); // opened once; onClose is the same for the sheet's life
 
   return (
     <dialog
       ref={dialog}
-      className="ah-sheet"
+      className={clsx("ah-sheet", corner && "ah-sheet--corner")}
+      data-side={corner?.side}
+      data-large={corner?.large}
+      data-testid={testId}
       aria-label={label}
       onCancel={(event) => {
         event.preventDefault();

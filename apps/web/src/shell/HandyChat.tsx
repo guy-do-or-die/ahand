@@ -1,0 +1,225 @@
+import "./handy.css";
+
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+
+import { t } from "../i18n";
+import { TID } from "../testids";
+import { Chat, ChatBox, type ChatLine } from "../ui/Chat";
+import { readAnswer } from "./handy-answer";
+import { useLens } from "./lens";
+import { LensGlyph } from "./LensToggle";
+
+/**
+ * A conversation with Handy, the reference agent, drawn with the app's own chat: the person's
+ * questions on the right, Handy's answers on the left. Handy answers in two layers, as the app has:
+ * calm words by default, and under the lens the exact facts beneath them, marked with the lens. It
+ * picks the lens itself when a question is technical, and always when the app's lens is on.
+ *
+ * Handy is asked at this site's /api/handy/* (passed on to Handy's own server), with the screen's
+ * path, whether the lens is on, a random id for this conversation, and the questions so far: no
+ * address, account or device. A link's `#` part (a Hand's key) is cut out before anything is sent.
+ * The answer arrives in bursts and is let out at an even pace, faster when much is waiting; with
+ * reduced motion it shows as it comes.
+ */
+
+interface Line {
+  id: string;
+  mine: boolean;
+  /** The question, or the answer as it arrives, first line and all (handy-answer.ts reads it). */
+  raw: string;
+  /** How much of an answer is shown so far. */
+  shown: number;
+  done: boolean;
+  failed?: boolean;
+  rated?: "helped" | "not" | "asking";
+}
+
+const STARTERS = ["common.handy.s1", "common.handy.s2", "common.handy.s3", "common.handy.s4"] as const;
+
+/** A link's fragment is the key to a Hand: it never leaves this device. */
+export function stripKeys(text: string): string {
+  return text.replace(/(https?:\/\/[^\s#]*)#(?!\[key removed\])\S+/g, "$1#[key removed]");
+}
+
+function useStill(): boolean {
+  const query = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+  return useSyncExternalStore(
+    (on) => {
+      query?.addEventListener("change", on);
+      return () => query?.removeEventListener("change", on);
+    },
+    () => query?.matches ?? false,
+    () => false,
+  );
+}
+
+export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page: string; onBusy?: (busy: boolean) => void; testId?: string }) {
+  const lens = useLens();
+  const still = useStill();
+  const session = useMemo(() => crypto.randomUUID(), []);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [missing, setMissing] = useState("");
+  const scroller = useRef<HTMLDivElement>(null);
+
+  useEffect(() => onBusy?.(busy), [busy, onBusy]);
+
+  // Let an answer out at an even pace: about 60 characters a second, catching up within a second
+  // and a half when much is waiting.
+  const typing = lines.some((line) => !line.mine && line.shown < line.raw.length);
+  // A tab out of sight draws no frames: there the answer is shown whole, as with reduced motion.
+  const hidden = useSyncExternalStore(
+    (on) => {
+      document.addEventListener("visibilitychange", on);
+      return () => document.removeEventListener("visibilitychange", on);
+    },
+    () => document.visibilityState === "hidden",
+    () => false,
+  );
+  const instant = still || hidden;
+  useEffect(() => {
+    if (typing && instant) setLines((all) => all.map((line) => (line.mine || line.shown >= line.raw.length ? line : { ...line, shown: line.raw.length })));
+  }, [typing, instant, lines]);
+  useEffect(() => {
+    if (!typing || instant) return;
+    let frame = 0;
+    let last = 0;
+    const step = (now: number) => {
+      const dt = last ? Math.min(now - last, 64) : 16;
+      last = now;
+      setLines((all) => {
+        let moved = false;
+        const next = all.map((line) => {
+          if (line.mine || line.shown >= line.raw.length) return line;
+          moved = true;
+          const waiting = line.raw.length - line.shown;
+          const rate = Math.max(60, waiting / 1.5);
+          return { ...line, shown: Math.min(line.raw.length, line.shown + Math.max(1, Math.round((rate * dt) / 1000))) };
+        });
+        // Nothing new to show (the next burst has not come): the same list, so nothing redraws.
+        return moved ? next : all;
+      });
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [typing, instant]);
+
+  // Keep the newest words in view while they arrive, unless the reader has scrolled up to read.
+  useEffect(() => {
+    const box = scroller.current;
+    if (box && box.scrollHeight - box.scrollTop - box.clientHeight < 120) box.scrollTop = box.scrollHeight;
+  }, [lines]);
+
+  async function ask(text: string) {
+    const question = stripKeys(text.trim());
+    if (!question || busy) return;
+    const id = crypto.randomUUID();
+    const before = lines.filter((line) => !line.failed);
+    const messages = [...before.map((line) => ({ role: line.mine ? "user" : "assistant", content: line.raw })), { role: "user", content: question }];
+    setLines([...lines, { id: `${id}-q`, mine: true, raw: question, shown: question.length, done: true }, { id, mine: false, raw: "", shown: 0, done: false }]);
+    setValue("");
+    setBusy(true);
+    const update = (change: (line: Line) => Line) => setLines((all) => all.map((line) => (line.id === id ? change(line) : line)));
+    try {
+      const response = await fetch("/api/handy/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session, page, lens, messages }) });
+      if (!response.ok || !response.body) throw new Error(String(response.status));
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      for (;;) {
+        const { value: chunk, done } = await reader.read();
+        if (done) break;
+        const piece = decoder.decode(chunk, { stream: true });
+        update((line) => ({ ...line, raw: line.raw + piece }));
+      }
+      update((line) => ({ ...line, done: true }));
+    } catch {
+      update((line) => ({ ...line, raw: `CALM\n${t("common.handy.unavailable")}`, shown: Number.MAX_SAFE_INTEGER, done: true, failed: true }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function rate(id: string, index: number, rating: "helped" | "not", note?: string) {
+    void fetch("/api/handy/rate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session, turn: index, rating, ...(note ? { note: stripKeys(note).slice(0, 500) } : {}) }) }).catch(() => undefined);
+    setLines((all) => all.map((line) => (line.id === id ? { ...line, rated: rating === "not" && note === undefined ? "asking" : rating } : line)));
+  }
+
+  const chat: ChatLine[] = lines.map((line, index) => {
+    if (line.mine) return { id: line.id, mine: true, text: line.raw };
+    const answer = readAnswer(line.raw.slice(0, line.shown));
+    const complete = line.done && line.shown >= line.raw.length;
+    const note =
+      answer.exact.length || (complete && !line.failed) ? (
+        <>
+          {answer.exact.length ? (
+            <span className="ah-handy-exact" data-testid={TID.shell.handyExact}>
+              <span className="ah-handy-exact__mark" title={t("common.handy.exact")}>
+                <LensGlyph on size={13} />
+                <span className="sr-only">{t("common.handy.exact")}</span>
+              </span>
+              <span className="ah-handy-exact__lines">
+                {answer.exact.map((fact, i) => (
+                  <span key={i} className="ah-meta ah-meta--exact">
+                    {fact}
+                  </span>
+                ))}
+              </span>
+            </span>
+          ) : null}
+          {complete && !line.failed ? (
+            <span className="ah-handy-rate">
+              {line.rated === undefined ? (
+                <>
+                  <button type="button" onClick={() => rate(line.id, index, "helped")} data-testid={TID.shell.handyHelped}>
+                    {t("common.handy.helped")}
+                  </button>
+                  <button type="button" onClick={() => rate(line.id, index, "not")}>
+                    {t("common.handy.not")}
+                  </button>
+                </>
+              ) : line.rated === "asking" ? (
+                <form
+                  className="ah-handy-rate__ask"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (missing.trim()) rate(line.id, index, "not", missing.trim());
+                    else setLines((all) => all.map((l) => (l.id === line.id ? { ...l, rated: "not" } : l)));
+                    setMissing("");
+                  }}
+                >
+                  <input className="ah-input" autoFocus maxLength={500} value={missing} onChange={(event) => setMissing(event.target.value)} placeholder={t("common.handy.missing")} aria-label={t("common.handy.missing")} />
+                </form>
+              ) : (
+                <span>{t("common.handy.thanks")}</span>
+              )}
+            </span>
+          ) : null}
+        </>
+      ) : undefined;
+    return { id: line.id, mine: false, text: answer.words || "…", ...(note ? { note } : {}) };
+  });
+
+  return (
+    <div className="ah-handy-chat" data-testid={testId} data-busy={busy}>
+      <div ref={scroller} className="ah-handy-chat__scroll">
+        {lines.length === 0 ? (
+          <div className="ah-handy-chat__empty">
+            <div className="ah-handy-chat__starters">
+              {STARTERS.map((key) => (
+                <button key={key} type="button" className="ah-chip ah-chip--quiet ah-handy-chat__starter" onClick={() => void ask(t(key))}>
+                  {t(key)}
+                </button>
+              ))}
+            </div>
+            <p className="ah-label m-0">{t("common.handy.note")}</p>
+          </div>
+        ) : (
+          <Chat lines={chat} label={t("common.handy.conversation")} their={t("common.handy.title")} peer="handy" />
+        )}
+      </div>
+      <ChatBox value={value} onChange={setValue} onSend={() => void ask(value)} label={t("common.handy.placeholder")} maxLength={2000} busy={busy} />
+    </div>
+  );
+}

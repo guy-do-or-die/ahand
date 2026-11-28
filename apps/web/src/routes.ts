@@ -70,6 +70,8 @@ export const ROUTES: readonly Route[] = [
   { name: "check", pattern: "/check", screen: screen(() => import("./screens/check/index.tsx")) },
   { name: "core", pattern: "/core", screen: screen(() => import("./screens/core/index.tsx")) },
   { name: "without-us", pattern: "/without-us", screen: screen(() => import("./screens/without-us/index.tsx")) },
+  // Handy, the reference agent, at full size: where its corner's "Open in a window" leads.
+  { name: "handy", pattern: "/handy", screen: screen(() => import("./screens/handy/index.tsx")) },
   ...(LOCAL
     ? [
         { name: "gallery", pattern: "/gallery", screen: screen(() => import("./shell/GalleryRedirect.tsx")), local: true },

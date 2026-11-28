@@ -42,10 +42,17 @@ export function LensToggle({ testId = TID.shell.lens, className }: { testId?: st
         color: "var(--ink)",
       }}
     >
-      <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
-        <circle cx="8.5" cy="8.5" r="6" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" />
-        <path d="M13 13 L18 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      </svg>
+      <LensGlyph on={on} />
     </button>
+  );
+}
+
+/** The lens's own mark: a magnifier, its lens filled when the lens is on. Handy marks a lens answer with it too. */
+export function LensGlyph({ on, size = 16 }: { on: boolean; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="8.5" cy="8.5" r="6" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" />
+      <path d="M13 13 L18 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
   );
 }

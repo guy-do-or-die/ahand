@@ -27,7 +27,9 @@ export const TID = {
     handyDialog: "shell-handy-dialog",
     handyLarger: "shell-handy-larger",
     handyWindow: "shell-handy-window",
-    handyClose: "shell-handy-close",
+    handyChat: "shell-handy-chat", // the conversation, in the corner and on /handy; data-busy while an answer comes
+    handyExact: "shell-handy-exact", // an answer's exact facts, under the lens
+    handyHelped: "shell-handy-helped",
     notFound: "shell-not-found",
     notFoundHome: "shell-not-found-home",
     crash: "shell-crash",
