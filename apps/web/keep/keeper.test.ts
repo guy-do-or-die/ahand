@@ -136,6 +136,36 @@ describe("keeping a build", () => {
     expect([...sets.keys()].sort()).toEqual([setName(H2), setName(H3)]);
   });
 
+  test("a site rolled back to a build still kept: that build is the current one again, with nothing fetched but the record", async () => {
+    const { sets, caches } = store();
+    const one = site(BUILD_1, H1);
+    const two = site(BUILD_2, H2);
+    await keepBuild(deps(caches, one.serve, { now: () => 1_000 }));
+    await keepBuild(deps(caches, two.serve, { now: () => 2_000 }));
+    one.asked.length = 0;
+    expect(await keepBuild(deps(caches, one.serve, { now: () => 3_000 }))).toBe("already");
+    expect(one.asked).toEqual(["/build.json"]);
+    expect(await newestKept(caches)).toEqual({ hash: H1, files: 3, bytes: 19, at: 3_000 });
+    // With the server gone, the store answers with the build the site serves, not the one it left.
+    one.down();
+    const gone = deps(caches, one.serve, { now: () => 4_000 });
+    expect(await (await answer(gone, get("/thank"), { page: true })).text()).toBe("<p>one</p>");
+    expect(await (await answer(gone, get("/build.json"), { page: false })).json()).toEqual(one.record);
+    // The build it was rolled back from stays as the set before, and the next build drops that one.
+    expect([...sets.keys()].sort()).toEqual([setName(H1), setName(H2)]);
+    const H3 = "3".repeat(64);
+    await keepBuild(deps(caches, site({ ...BUILD_1, "index.html": "<p>three</p>" }, H3).serve, { now: () => 5_000 }));
+    expect([...sets.keys()].sort()).toEqual([setName(H1), setName(H3)]);
+  });
+
+  test("the current build seen again writes nothing", async () => {
+    const { sets, caches } = store();
+    await keepBuild(deps(caches, site(BUILD_1, H1).serve, { now: () => 1_000 }));
+    const before = await sets.get(setName(H1))!.get(MARK_PATH)!.clone().text();
+    expect(await keepBuild(deps(caches, site(BUILD_1, H1).serve, { now: () => 9_000 }))).toBe("already");
+    expect(await sets.get(setName(H1))!.get(MARK_PATH)!.clone().text()).toBe(before);
+  });
+
   test("nothing is fetched on a device that asks for less data, or from a server with no record", async () => {
     const { sets, caches } = store();
     const one = site(BUILD_1, H1);

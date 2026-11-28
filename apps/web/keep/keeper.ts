@@ -13,7 +13,9 @@
  * is the record's. One wrong file and the set stays unfinished: it answers no page. The record
  * is stored beside them as it was read. A file an
  * earlier set already holds under the same hash is taken from there, not fetched again. The set
- * before the newest stays too, so a tab that still runs the build before finds its files.
+ * before the newest stays too, so a tab that still runs the build before finds its files. A build
+ * held whole that the server serves again after a later one (a rollback) is the current set
+ * again: the store answers with it, and the later one is the set before.
  *
  * What the worker sees: same-site GET requests, their paths and query strings. A link's fragment
  * never leaves the page, so it never reaches the worker. It stores build files alone, under their
@@ -87,6 +89,13 @@ export async function fromKept(caches: CacheStorage, pathname: string, page: boo
   return undefined;
 }
 
+const markEntry = (mark: KeptMark): Response => new Response(JSON.stringify(mark), { headers: { "content-type": "application/json" } });
+
+/** The current set and the whole one before it stay; everything older, and anything unfinished, goes. */
+async function keepOnly(caches: CacheStorage, sets: KeptSet[], current: string, before: string | undefined): Promise<void> {
+  for (const old of sets) if (old.name !== current && old.name !== before) await caches.delete(old.name);
+}
+
 /** Stores the build the server serves now, each file checked against /build.json. */
 export async function keepBuild(deps: KeepDeps): Promise<KeepOutcome> {
   if (deps.savingData()) return "saving-data";
@@ -99,8 +108,17 @@ export async function keepBuild(deps: KeepDeps): Promise<KeepOutcome> {
 
     const name = setName(record.hash);
     const before = await keptSets(deps.caches);
-    if (before.some((set) => set.name === name && set.mark)) return "already";
     const whole = before.filter((set) => set.mark);
+    const held = whole.find((set) => set.name === name);
+    if (held) {
+      // The server went back to a build this device still holds (a rollback, or a revert that
+      // builds the same bytes): it is the current one again, and the store answers with it.
+      if (whole[0] !== held) {
+        await held.cache.put(MARK_PATH, markEntry({ ...held.mark!, at: deps.now() }));
+        await keepOnly(deps.caches, before, name, whole[0]!.name);
+      }
+      return "already";
+    }
     const set = await deps.caches.open(name);
 
     let bytes = 0;
@@ -129,11 +147,8 @@ export async function keepBuild(deps: KeepDeps): Promise<KeepOutcome> {
 
     // The record itself, as it was read: the one file no record can name. /core reads it from here when the server is gone.
     await set.put("/build.json", new Response(text, { status: 200, headers: keptHeaders(answer.headers, record.hash) }));
-    const mark: KeptMark = { hash: record.hash, files: record.files.length, bytes, at: deps.now() };
-    await set.put(MARK_PATH, new Response(JSON.stringify(mark), { headers: { "content-type": "application/json" } }));
-    // This set and the whole one before it stay; everything older, and anything unfinished, goes.
-    const stay = new Set([name, whole[0]?.name]);
-    for (const old of before) if (!stay.has(old.name)) await deps.caches.delete(old.name);
+    await set.put(MARK_PATH, markEntry({ hash: record.hash, files: record.files.length, bytes, at: deps.now() }));
+    await keepOnly(deps.caches, before, name, whole[0]?.name);
     return "kept";
   } catch {
     // No network, no room, a store that refuses: nothing is kept this time.
