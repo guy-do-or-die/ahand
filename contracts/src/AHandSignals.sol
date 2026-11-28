@@ -48,6 +48,11 @@ contract AHandSignals {
     /// @notice The two lists are of different lengths.
     error LengthMismatch();
 
+    // setApprovalForAll, safeTransferFrom and safeBatchTransferFrom
+    /// @notice A Signal stays with its account: it cannot be moved, and nobody can be let to
+    ///         move it.
+    error Soulbound();
+
     constructor(AHandCore core_) {
         core = core_;
     }
@@ -92,6 +97,33 @@ contract AHandSignals {
         for (uint256 position; position < accounts.length; ++position) {
             balances[position] = balanceOf[accounts[position]][ids[position]];
         }
+    }
+
+    /// @notice Always refused: nobody can be let to move another's Signals. It stands here so
+    ///         that what ERC-1155 names answers, as the two transfers below do.
+    function setApprovalForAll(address, bool) external pure {
+        revert Soulbound();
+    }
+
+    /// @notice Always false: nobody is let to move another's Signals.
+    function isApprovedForAll(address, address) external pure returns (bool) {
+        return false;
+    }
+
+    /// @notice Always refused: a Signal cannot be moved.
+    function safeTransferFrom(address, address, uint256, uint256, bytes calldata) external pure {
+        revert Soulbound();
+    }
+
+    /// @notice Always refused: Signals cannot be moved.
+    function safeBatchTransferFrom(
+        address,
+        address,
+        uint256[] calldata,
+        uint256[] calldata,
+        bytes calldata
+    ) external pure {
+        revert Soulbound();
     }
 
     /// @dev What a Give names its Hand by, hashed as Core hashes it, and the Hand's raiser, both

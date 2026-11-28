@@ -254,4 +254,46 @@ contract SignalsTest is Test {
         vm.expectRevert(AHandSignals.LengthMismatch.selector);
         signals.balanceOfBatch(new address[](0), new uint256[](1));
     }
+
+    /// A Signal cannot be moved: both ERC-1155 transfers are refused for its holder, for anyone
+    /// else, and for an amount of zero, and no balance changes.
+    function test_transfers_areRefused() public {
+        uint256 id = _raise();
+        signals.mintThank(id, _thankAlongTwoShakes(id));
+        uint256 thankId = signals.SIGNAL_THANK();
+        uint256[] memory ids = new uint256[](1);
+        uint256[] memory values = new uint256[](1);
+        (ids[0], values[0]) = (thankId, 1);
+
+        address[2] memory callers = [alice, bob];
+        for (uint256 position; position < callers.length; ++position) {
+            vm.startPrank(callers[position]);
+            vm.expectRevert(AHandSignals.Soulbound.selector);
+            signals.safeTransferFrom(alice, bob, thankId, 1, "");
+            vm.expectRevert(AHandSignals.Soulbound.selector);
+            signals.safeTransferFrom(alice, bob, thankId, 0, "");
+            vm.expectRevert(AHandSignals.Soulbound.selector);
+            signals.safeBatchTransferFrom(alice, bob, ids, values, "");
+            vm.expectRevert(AHandSignals.Soulbound.selector);
+            signals.safeBatchTransferFrom(alice, bob, new uint256[](0), new uint256[](0), "");
+            vm.stopPrank();
+        }
+
+        assertEq(signals.balanceOf(alice, thankId), 1);
+        assertEq(signals.balanceOf(bob, thankId), 0);
+    }
+
+    /// Nobody can be let to move another's Signals: giving and taking back the approval are both
+    /// refused, and nobody is ever approved, an account for itself included.
+    function test_approvals_areRefused() public {
+        vm.startPrank(alice);
+        vm.expectRevert(AHandSignals.Soulbound.selector);
+        signals.setApprovalForAll(bob, true);
+        vm.expectRevert(AHandSignals.Soulbound.selector);
+        signals.setApprovalForAll(bob, false);
+        vm.stopPrank();
+
+        assertFalse(signals.isApprovedForAll(alice, bob));
+        assertFalse(signals.isApprovedForAll(alice, alice));
+    }
 }
