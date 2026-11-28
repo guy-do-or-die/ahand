@@ -127,6 +127,8 @@ live show (`bun run show <scenario>`, `--ru` in Russian) and an entry of `tests/
 
 ## Where to read on
 
+- [docs/how-it-works.md](docs/how-it-works.md): one Hand from raise to thanks, step by step.
+- [docs/core.md](docs/core.md): the contract, its functions, events, errors and check order.
 - [docs/app.md](docs/app.md): the web app, `apps/web`.
 - [docs/sdk.md](docs/sdk.md): the SDK, `packages/sdk`.
 - [docs/links.md](docs/links.md): the link format, and the command-line tool `tools/ahand.ts`.
@@ -137,6 +139,10 @@ live show (`bun run show <scenario>`, `--ru` in Russian) and an entry of `tests/
 - [docs/defaults.md](docs/defaults.md): the choices the app makes that Core leaves open.
 - [docs/deploy.md](docs/deploy.md): how Core gets its address, and checking that it is this Core.
 - [docs/runbook.md](docs/runbook.md): what still works when a part is down.
+- [docs/app-duties.md](docs/app-duties.md): what Core leaves to any app, with the code and tests that meet it.
+- [docs/without-the-site.md](docs/without-the-site.md): moving money with `exit.html`, `ahand.sh` or a block explorer.
+- [docs/evidence.md](docs/evidence.md): which check shows each property, and what it does not show.
+- [docs/glossary.md](docs/glossary.md): one concept, one word, in English and Russian.
 - [contracts/exit/README.md](contracts/exit/README.md): getting money out with nothing but `cast`.
 
 ## Licences

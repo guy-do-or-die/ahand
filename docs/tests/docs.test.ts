@@ -1,14 +1,16 @@
 /**
  * The documentation against the tree it describes. Each test holds one promise a page makes that
  * the code can break without anyone touching the page: the recipe for contracts/lib, the test-port
- * variables, the links between pages, the figures of docs/limits.md and docs/defaults.md, and the
- * salt in docs/deploy.md. Run from the root: `bun run test:docs`.
+ * variables, the links between pages, the paths and test titles they name, Core's names on
+ * docs/core.md, the glossary's words, and the figures of the limits, defaults, deploy and
+ * how-it-works pages. Run from the root: `bun run test:docs`.
  */
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-import { LONGEST_ROUTE, TX_BYTES_LIMIT, TX_GAS_LIMIT, passesLeft, type Hand } from "@ahand/sdk";
+import { aHandCoreAbi } from "@ahand/abi";
+import { LONGEST_ROUTE, TX_BYTES_LIMIT, TX_GAS_LIMIT, passesLeft, type Hand, type SignedShake } from "@ahand/sdk";
 import { keccak256, stringToHex, zeroAddress, zeroHash } from "viem";
 
 import { LIMIT_COUNT } from "../../apps/web/src/screens/core/limits.ts";
@@ -19,6 +21,12 @@ const README = read("README.md");
 
 /** The current pages: the README and the pages at the top of docs/. The numbered folders describe the earlier Core. */
 const PAGES = ["README.md", ...readdirSync(join(ROOT, "docs")).filter((name) => name.endsWith(".md")).map((name) => `docs/${name}`)].sort();
+
+/** The pages that name every path from the repository's root. */
+const FROM_ROOT = ["README.md", "docs/limits.md", "docs/defaults.md", "docs/runbook.md", "docs/deploy.md", "docs/core.md", "docs/glossary.md", "docs/how-it-works.md", "docs/app-duties.md", "docs/without-the-site.md", "docs/evidence.md"];
+
+/** A Hand with only the terms the gas count reads. */
+const handOf = (payoutGasK: number): Hand => ({ handId: 0n, raiser: zeroAddress, token: zeroAddress, rootKey: zeroAddress, payoutGasK, minClaimBps: 0, dataHash: zeroHash });
 
 function walk(dir: string, keep: (path: string) => boolean): string[] {
   const out: string[] = [];
@@ -108,6 +116,33 @@ describe("pages", () => {
     expect(broken).toEqual([]);
   });
 
+  test("a path named from the root exists, and a quoted test title stands in the test file of its cell", () => {
+    const missing: string[] = [];
+    for (const page of FROM_ROOT) {
+      for (const line of read(page).split("\n")) {
+        const paths = [...line.matchAll(/`((?:apps|packages|tests|contracts|infra|tools|docs|\.github)\/[^`\s]*)`/g)].map((m) => m[1]!);
+        for (const path of paths) {
+          if (/[<*{]/.test(path)) continue;
+          if (!existsSync(join(ROOT, path.replace(/[:#].*$/, "")))) missing.push(`${page}: ${path}`);
+        }
+        // In a table row, each cell's quoted titles must be found in a test file named in that cell.
+        if (!line.startsWith("|")) continue;
+        for (const cell of line.split("|")) {
+          const files = [...cell.matchAll(/`((?:apps|packages|tests|contracts|infra|tools)\/[^`\s]*\.(?:test|spec)\.tsx?)`/g)].map((m) => read(m[1]!));
+          if (files.length === 0) continue;
+          for (const [, title] of cell.matchAll(/"([^"]{12,})"/g)) {
+            if (!files.some((body) => body.includes(title!.replace(/…$/, "")))) missing.push(`${page}: "${title}"`);
+          }
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  test("Cyrillic stands only in the glossary", () => {
+    for (const page of FROM_ROOT.filter((path) => path !== "docs/glossary.md")) expect(read(page), page).not.toMatch(/[\u0400-\u04ff]/);
+  });
+
   test("headings take no full stop", () => {
     const stops = PAGES.flatMap((page) =>
       read(page)
@@ -135,7 +170,7 @@ describe("limits", () => {
   });
 
   test("the route's figures are the SDK's: the longest route, the transaction's limits and the paid Shakes at 200 and at the default", () => {
-    const hand = (payoutGasK: number): Hand => ({ handId: 0n, raiser: zeroAddress, token: zeroAddress, rootKey: zeroAddress, payoutGasK, minClaimBps: 0, dataHash: zeroHash });
+    const hand = handOf;
     const route = section("Core");
     const own = JSON.parse(read("apps/web/src/config/base-sepolia.json")).defaults.payoutGasK as number;
     expect(route).toContain(`more than ${LONGEST_ROUTE} Shakes`);
@@ -178,5 +213,63 @@ describe("deploy", () => {
   test("the line that rebuilds the initcode hash is the one /core prints", async () => {
     const { reproduceLine } = await import("../../apps/web/src/screens/core/facts.ts");
     expect(codeLines(read("docs/deploy.md"))).toContain(reproduceLine());
+  });
+});
+
+describe("core", () => {
+  test("every function, event and error of Core's ABI is on the page", () => {
+    const page = read("docs/core.md");
+    const names = [...new Set(aHandCoreAbi.filter((item) => "name" in item).map((item) => (item as { name: string }).name))];
+    expect(names.length).toBeGreaterThan(40);
+    expect(names.filter((name) => !new RegExp("`" + name + "[(`]").test(page))).toEqual([]);
+  });
+});
+
+describe("glossary", () => {
+  const page = read("docs/glossary.md");
+  const catalogue = async (lang: "en" | "ru") => {
+    const out: Record<string, string> = { ...(await import(`../../apps/web/src/i18n/common/${lang}.ts`)).default };
+    for (const name of readdirSync(join(ROOT, "apps/web/src/screens"))) Object.assign(out, (await import(`../../apps/web/src/screens/${name}/${lang}.ts`)).default);
+    return out;
+  };
+
+  test("each row's words stand in its key's message, in English and in Russian", async () => {
+    const [en, ru] = [await catalogue("en"), await catalogue("ru")];
+    const kit = read("apps/web/src/ui/words.data.ts");
+    const rows = page.split("\n").filter((line) => /^\| [^-|]/.test(line) && !line.startsWith("| Concept"));
+    expect(rows.length).toBeGreaterThan(25);
+    const wrong: string[] = [];
+    for (const row of rows) {
+      const [, , english, russian, key] = row.split("|").map((cell) => cell.trim());
+      const id = key!.replace(/`/g, "");
+      if (!id.includes(".")) {
+        if (!kit.includes(`${id}: "${english}"`) || !kit.includes(`${id}: "${russian}"`)) wrong.push(row);
+        continue;
+      }
+      const has = (message: string | undefined, word: string) => message !== undefined && message.toLowerCase().includes(word.toLowerCase());
+      if (!has(en[id], english!) || !has(ru[id], russian!)) wrong.push(row);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  test("the banned words are the words guard's", () => {
+    const guard = read("apps/web/tests/guards/words.test.ts");
+    const listOf = (name: string) => [...guard.slice(guard.indexOf(`const ${name}`), guard.indexOf("];", guard.indexOf(`const ${name}`))).matchAll(/\["([^"]+)", /g)].map((m) => m[1]!);
+    const said = (lead: string) => page.split("\n").find((line) => line.startsWith(`- ${lead}: `))!.slice(lead.length + 4).replace(/\.$/, "").split(", ");
+    expect(said("English")).toEqual(listOf("BANNED_EN"));
+    expect(said("Russian")).toEqual(listOf("BANNED_RU"));
+  });
+});
+
+describe("how it works", () => {
+  test("the passes left after two paid passes, and the payouts of 10% and 5% of 40, are what the SDK and the arithmetic say", () => {
+    const page = read("docs/how-it-works.md");
+    const own = JSON.parse(read("apps/web/src/config/base-sepolia.json")).defaults.payoutGasK as number;
+    const shake = (claimBps: number, nextClaimBps: number) => ({ shake: { claimBps, nextClaimBps } }) as unknown as SignedShake;
+    expect(page).toContain(`each payout may use ${own} thousand gas`);
+    expect(page).toContain(`passes left: ${passesLeft(handOf(own), [shake(10_000, 9_000), shake(9_000, 8_500)])} more`);
+    expect(page).toContain("| the first to pass it on | 10% | 4 |");
+    expect(page).toContain("| the second | 5% | 2 |");
+    expect(page).toContain("| the helper | 85% | 34 |");
   });
 });
