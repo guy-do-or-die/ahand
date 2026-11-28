@@ -3,7 +3,7 @@ pragma solidity 0.8.35;
 
 import {Test} from "forge-std/Test.sol";
 import {AHandCore} from "../src/AHandCore.sol";
-import {AHandSignals} from "../src/AHandSignals.sol";
+import {AHandSignals, IAHandSignalsMeta} from "../src/AHandSignals.sol";
 
 /// Symbolic checks for Halmos; `forge test` skips them. Every argument of a `check_`
 /// function stands for all of its values at once. Run as the checks of Core are run:
@@ -12,7 +12,7 @@ contract SignalsSymbolic is Test {
     AHandSignals signals;
 
     function setUp() public {
-        signals = new AHandSignals(new AHandCore());
+        signals = new AHandSignals(new AHandCore(), address(0x0A11CE), IAHandSignalsMeta(address(0)));
     }
 
     /// Whoever asks, Signals says that no Signal can be moved.
@@ -21,9 +21,12 @@ contract SignalsSymbolic is Test {
         assertTrue(signals.defaultLocked());
     }
 
-    /// Signals says it has ERC-165's interface and ERC-1155's, and no other, whatever number
-    /// is asked.
-    function check_supportsInterface_theTwoAndNoOther(bytes4 interfaceId) public view {
-        assertEq(signals.supportsInterface(interfaceId), interfaceId == 0x01ffc9a7 || interfaceId == 0xd9b67a26);
+    /// Signals says it has ERC-165's interface, ERC-1155's and the one of ERC-1155's metadata,
+    /// and no other, whatever number is asked.
+    function check_supportsInterface_theThreeAndNoOther(bytes4 interfaceId) public view {
+        assertEq(
+            signals.supportsInterface(interfaceId),
+            interfaceId == 0x01ffc9a7 || interfaceId == 0xd9b67a26 || interfaceId == 0x0e89341c
+        );
     }
 }

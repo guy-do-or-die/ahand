@@ -5,7 +5,9 @@ import {Test, Vm} from "forge-std/Test.sol";
 import {AHandCore, Shake, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
 import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
-import {AHandSignals} from "../src/AHandSignals.sol";
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {AHandSignals, IAHandSignalsMeta} from "../src/AHandSignals.sol";
+import {EchoMeta} from "./mocks/EchoMeta.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
 import {shakeStructHash, giveStructHash, digestOf} from "./Helpers.sol";
 
@@ -20,6 +22,8 @@ contract SignalsTest is Test {
 
     AHandCore core;
     AHandSignals signals;
+    EchoMeta meta;
+    address owner; // the owner of Signals: it names the metadata contract
     MockUSD usd;
     address alice; // the raiser
     address bob; // takes no part in the Hand: only brings its Give
@@ -33,8 +37,10 @@ contract SignalsTest is Test {
         bob = makeAddr("bob");
         (carol, carolKey) = makeAddrAndKey("carol");
         payee = makeAddr("carol's payee");
+        owner = makeAddr("owner");
         core = new AHandCore();
-        signals = new AHandSignals(core);
+        meta = new EchoMeta("first");
+        signals = new AHandSignals(core, owner, meta);
         usd = new MockUSD();
         expiry = uint40(block.timestamp + 30 days);
         usd.mint(alice, 1_000_000e6);
@@ -328,18 +334,18 @@ contract SignalsTest is Test {
         vm.stopPrank();
     }
 
-    /// Signals says it has the ERC-165 and the ERC-1155 interfaces, by their numbers in the two
-    /// standards, and no other: not ERC-1155's metadata, not its receiver, and not the number
-    /// ERC-165 says nobody has.
-    function test_supportsInterface_saysERC165AndERC1155() public view {
+    /// Signals says it has the ERC-165 interface, the ERC-1155 one and the one of ERC-1155's
+    /// metadata, by their numbers in the standards, and no other: not ERC-1155's receiver, and
+    /// not the number ERC-165 says nobody has.
+    function test_supportsInterface_saysERC165ERC1155AndItsMetadata() public view {
         assertTrue(signals.supportsInterface(0x01ffc9a7));
         assertTrue(signals.supportsInterface(0xd9b67a26));
+        assertTrue(signals.supportsInterface(0x0e89341c));
         assertEq(type(IERC165).interfaceId, bytes4(0x01ffc9a7));
         assertEq(type(IERC1155).interfaceId, bytes4(0xd9b67a26));
 
         assertFalse(signals.supportsInterface(0xffffffff));
         assertFalse(signals.supportsInterface(0x00000000));
-        assertFalse(signals.supportsInterface(0x0e89341c));
         assertFalse(signals.supportsInterface(0x4e2312e0));
         assertFalse(signals.supportsInterface(0x80ac58cd)); // ERC-721
         assertFalse(signals.supportsInterface(0x6b61a747)); // ERC-6982: only its part for a whole collection is here
@@ -357,23 +363,130 @@ contract SignalsTest is Test {
         assertFalse(token.isApprovedForAll(alice, bob));
     }
 
-    /// At its deployment, whatever Core it is given, Signals says, as a marketplace reads it,
-    /// that none of its Signals can be moved: `DefaultLocked(true)`, the one thing the
-    /// deployment logs. `defaultLocked` answers the same at any time.
-    function testFuzz_defaultLocked_saidOnceAtDeploymentAndAnsweredAlways(AHandCore anyCore) public {
+    /// At its deployment, whatever Core it is given, Signals says three things and nothing else:
+    /// who its owner is, as OpenZeppelin's Ownable says it; that none of its Signals can be moved,
+    /// by `DefaultLocked(true)`, as a marketplace reads it; and which metadata contract it asks.
+    /// `defaultLocked` answers the same at any time.
+    function testFuzz_deployment_saysOwnerLockAndMetadataContract(AHandCore anyCore) public {
         vm.recordLogs();
-        AHandSignals deployed = new AHandSignals(anyCore);
+        AHandSignals deployed = new AHandSignals(anyCore, owner, meta);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
-        assertEq(logs.length, 1);
-        assertEq(logs[0].emitter, address(deployed));
-        assertEq(logs[0].topics.length, 1);
-        assertEq(logs[0].topics[0], keccak256("DefaultLocked(bool)"));
-        assertEq(logs[0].data, abi.encode(true));
+        assertEq(logs.length, 3);
+        for (uint256 position; position < logs.length; ++position) {
+            assertEq(logs[position].emitter, address(deployed));
+        }
+
+        assertEq(logs[0].topics.length, 3);
+        assertEq(logs[0].topics[0], keccak256("OwnershipTransferred(address,address)"));
+        assertEq(logs[0].topics[1], bytes32(0));
+        assertEq(logs[0].topics[2], bytes32(uint256(uint160(owner))));
+        assertEq(logs[0].data.length, 0);
+
+        assertEq(logs[1].topics.length, 1);
+        assertEq(logs[1].topics[0], keccak256("DefaultLocked(bool)"));
+        assertEq(logs[1].data, abi.encode(true));
+
+        assertEq(logs[2].topics.length, 2);
+        assertEq(logs[2].topics[0], keccak256("MetaSet(address)"));
+        assertEq(logs[2].topics[1], bytes32(uint256(uint160(address(meta)))));
+        assertEq(logs[2].data.length, 0);
+
+        assertEq(deployed.owner(), owner);
+        assertEq(address(deployed.meta()), address(meta));
         assertTrue(deployed.defaultLocked());
 
         uint256 id = _raise();
         signals.mintThank(id, _thankAlongTwoShakes(id));
         assertTrue(signals.defaultLocked());
+    }
+
+    /// The owner names another metadata contract, and Signals says so by `MetaSet`. Any address
+    /// is taken: one with no code, and the zero address too.
+    function testFuzz_setMeta_ownerNamesAnyAddress(IAHandSignalsMeta next) public {
+        vm.recordLogs();
+        vm.prank(owner);
+        signals.setMeta(next);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertEq(address(signals.meta()), address(next));
+        assertEq(logs.length, 1);
+        assertEq(logs[0].emitter, address(signals));
+        assertEq(logs[0].topics.length, 2);
+        assertEq(logs[0].topics[0], keccak256("MetaSet(address)"));
+        assertEq(logs[0].topics[1], bytes32(uint256(uint160(address(next)))));
+        assertEq(logs[0].data.length, 0);
+    }
+
+    /// Nobody but the owner names the metadata contract.
+    function testFuzz_setMeta_onlyTheOwner(address caller, IAHandSignalsMeta next) public {
+        vm.assume(caller != owner);
+
+        vm.prank(caller);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, caller));
+        signals.setMeta(next);
+
+        assertEq(address(signals.meta()), address(meta));
+    }
+
+    /// The owner hands Signals over in two steps: the one it names becomes the owner only by
+    /// accepting, and until then the first still names the metadata contract.
+    function test_owner_handsOverInTwoSteps() public {
+        EchoMeta next = new EchoMeta("next");
+
+        vm.prank(owner);
+        signals.transferOwnership(bob);
+        assertEq(signals.owner(), owner);
+        assertEq(signals.pendingOwner(), bob);
+
+        vm.prank(bob);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, bob));
+        signals.setMeta(next);
+
+        vm.prank(bob);
+        signals.acceptOwnership();
+        assertEq(signals.owner(), bob);
+
+        vm.prank(bob);
+        signals.setMeta(next);
+        assertEq(address(signals.meta()), address(next));
+    }
+
+    /// Signals answers `uri` and `name` with what its metadata contract answers, and after the
+    /// owner names another, with what that one answers.
+    function test_uriAndName_areTheMetadataContractsAnswers() public {
+        assertEq(signals.uri(3), "first uri 3");
+        assertEq(signals.uri(4), "first uri 4");
+        assertEq(signals.uri(77), "first uri 77");
+        assertEq(signals.name(), "first name");
+
+        EchoMeta next = new EchoMeta("next");
+        vm.prank(owner);
+        signals.setMeta(next);
+
+        assertEq(signals.uri(4), "next uri 4");
+        assertEq(signals.name(), "next name");
+    }
+
+    /// Whatever the metadata contract is, a mint goes as before: `mintThank` does not ask it.
+    /// Here it is an address with no code, and then code that refuses every call.
+    function test_mintThank_doesNotAskTheMetadataContract() public {
+        address broken = makeAddr("broken metadata contract");
+        vm.prank(owner);
+        signals.setMeta(IAHandSignalsMeta(broken));
+
+        uint256 first = _raise();
+        signals.mintThank(first, _thankAlongTwoShakes(first));
+
+        vm.etch(broken, hex"fe");
+        uint256 second = _raise();
+        signals.mintThank(second, _thankAlongTwoShakes(second));
+
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 2);
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 2);
+        vm.expectRevert();
+        signals.uri(3);
+        vm.expectRevert();
+        signals.name();
     }
 }

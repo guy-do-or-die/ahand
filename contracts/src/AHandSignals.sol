@@ -1,10 +1,24 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.35;
 
+import {Ownable, Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
+
 import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
+import {IERC1155MetadataURI} from "@openzeppelin/contracts/token/ERC1155/extensions/IERC1155MetadataURI.sol";
 import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 
 import {AHandCore, Give, HAND_TYPEHASH, GIVE_TYPEHASH} from "./AHandCore.sol";
+
+/// @notice What a metadata contract answers: how the Signals look to a wallet or a marketplace.
+///         Signals asks the one its owner names and passes the answers on.
+interface IAHandSignalsMeta {
+    /// @notice What ERC-1155 has for `uri`: the name, the description and the picture of the
+    ///         Signals of `id`.
+    function uri(uint256 id) external view returns (string memory);
+
+    /// @notice The name of all the Signals together, as a collection.
+    function name() external view returns (string memory);
+}
 
 /// @title  AHandSignals
 /// @notice An account holds Signals beside Core. `SIGNAL_THANK` and `SIGNAL_GIVE` say that it took
@@ -27,7 +41,12 @@ import {AHandCore, Give, HAND_TYPEHASH, GIVE_TYPEHASH} from "./AHandCore.sol";
 ///         receiver hook, though ERC-1155 requires a mint to another contract to call that
 ///         contract's hook and to revert if the contract refuses: no account can refuse a
 ///         Signal that states a fact about it.
-contract AHandSignals is IERC1155 {
+///         How the Signals look is not kept here: `uri` and `name` are answered by a metadata
+///         contract, and the owner of Signals can name another. That is all the owner can do,
+///         and no mint, balance or refusal depends on the metadata contract. The owner hands
+///         Signals over in two steps, or gives it up for good, as OpenZeppelin's Ownable2Step
+///         has it; after that the metadata contract stays as it is.
+contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     /// @notice The id of 🙌: the account signed the Give the raiser thanked.
     uint256 public constant SIGNAL_GIVE = 3;
     /// @notice The id of 🙏: the account raised a Hand and thanked a Give.
@@ -44,12 +63,20 @@ contract AHandSignals is IERC1155 {
     /// @notice Whether the `SIGNAL_THANK` and the `SIGNAL_GIVE` of each thanked Hand were minted.
     mapping(uint256 handId => bool) public thankMinted;
 
+    /// @notice The metadata contract Signals asks. Any address can stand here: with no contract
+    ///         at it, or one that refuses, `uri` and `name` are refused and nothing else is.
+    IAHandSignalsMeta public meta;
+
     /// @notice Said once, at deployment: no Signal can be moved. The event and `defaultLocked`
     ///         are the ones ERC-6982, written for ERC-721, has for a whole collection: a
     ///         marketplace that reads them knows that nothing in the collection is for trading.
     ///         Signals has no more of ERC-6982: neither the function `locked` nor the event
     ///         `Locked`, which are for a single id, and not its interface number.
     event DefaultLocked(bool locked);
+
+    /// @notice The metadata contract Signals asks from now on: said at deployment and each time
+    ///         the owner names another.
+    event MetaSet(IAHandSignalsMeta indexed meta);
 
     // mintThank
     /// @notice This Hand's `SIGNAL_THANK` and `SIGNAL_GIVE` were minted already.
@@ -67,10 +94,20 @@ contract AHandSignals is IERC1155 {
     ///         move it.
     error Soulbound();
 
-    constructor(AHandCore core_) {
+    constructor(AHandCore core_, address owner_, IAHandSignalsMeta meta_) Ownable(owner_) {
         core = core_;
+        meta = meta_;
 
         emit DefaultLocked(true);
+        emit MetaSet(meta_);
+    }
+
+    /// @notice Names the metadata contract Signals asks. Only the owner may call. The address is
+    ///         not checked in any way.
+    function setMeta(IAHandSignalsMeta meta_) external onlyOwner {
+        meta = meta_;
+
+        emit MetaSet(meta_);
     }
 
     /// @notice Mints the two Signals of a Hand's thank, once: one `SIGNAL_THANK` for the Hand's
@@ -85,9 +122,11 @@ contract AHandSignals is IERC1155 {
         if (thankMinted[handId]) revert AlreadyMinted();
 
         (bytes32 handHash, address raiser) = _hashHand(handId);
+
         bytes32 giveHash = keccak256(
             abi.encode(GIVE_TYPEHASH, handHash, give.signer, give.payee, give.claimBps, give.routeHash, give.dataHash)
         );
+
         (bytes32 thankedGiveHash,) = core.thanks(handId);
         if (giveHash != thankedGiveHash) revert InvalidGive();
 
@@ -144,10 +183,23 @@ contract AHandSignals is IERC1155 {
         return true;
     }
 
+    /// @notice The name, the description and the picture of the Signals of `id`, as ERC-1155
+    ///         has it: the answer of the metadata contract, passed on.
+    function uri(uint256 id) external view returns (string memory) {
+        return meta.uri(id);
+    }
+
+    /// @notice The name of all the Signals together, as a collection: the answer of the
+    ///         metadata contract, passed on.
+    function name() external view returns (string memory) {
+        return meta.name();
+    }
+
     /// @notice Whether Signals has the interface with this number, as ERC-165 asks: it has
-    ///         ERC-165's own and ERC-1155's, and no other.
+    ///         ERC-165's own, ERC-1155's and the one of ERC-1155's metadata, and no other.
     function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
-        return interfaceId == type(IERC165).interfaceId || interfaceId == type(IERC1155).interfaceId;
+        return interfaceId == type(IERC165).interfaceId || interfaceId == type(IERC1155).interfaceId
+            || interfaceId == type(IERC1155MetadataURI).interfaceId;
     }
 
     /// @dev What a Give names its Hand by, hashed as Core hashes it, and the Hand's raiser, both

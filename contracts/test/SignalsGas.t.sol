@@ -3,7 +3,7 @@ pragma solidity 0.8.35;
 
 import {Test} from "forge-std/Test.sol";
 import {AHandCore, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
-import {AHandSignals} from "../src/AHandSignals.sol";
+import {AHandSignals, IAHandSignalsMeta} from "../src/AHandSignals.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
 import {giveStructHash, digestOf} from "./Helpers.sol";
 
@@ -26,7 +26,7 @@ contract SignalsGasTest is Test {
 
     function setUp() public {
         core = new AHandCore();
-        signals = new AHandSignals(core);
+        signals = new AHandSignals(core, makeAddr("owner"), IAHandSignalsMeta(makeAddr("metadata contract")));
         usd = new MockUSD();
         raiser = makeAddr("raiser");
         expiry = uint40(block.timestamp + 30 days);
