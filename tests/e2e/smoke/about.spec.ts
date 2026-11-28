@@ -39,6 +39,9 @@ async function toRussian(page: Page): Promise<void> {
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-ru").click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  // The language is the footer's: the press scrolled the page to its foot. Back to the top, so
+  // what a test measures next is measured from where a reader starts.
+  await page.evaluate(() => window.scrollTo(0, 0));
 }
 
 async function paste(page: Page, text: string): Promise<void> {
