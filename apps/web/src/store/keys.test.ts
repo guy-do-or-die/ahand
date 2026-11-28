@@ -5,9 +5,9 @@ import { getAddress, type Hex } from "viem";
 import { privateKeyToAccount, setSignEntropy } from "viem/accounts";
 
 import type { TypedOutcome } from "../wallet/useTypedSigner";
-import { bookOf, closeDb, configureDb, get, handKey, put, setRepeats } from "./db";
+import { bookOf, closeDb, configureDb, get, handKey, ownerKey, put, setRepeats, storeKeyOwners } from "./db";
 import { setWho } from "../wallet/who";
-import { forgetAccount, repeatsOnDevice, unlock, unlockRefusedFor, unlockedFor, type KeysTyped } from "./keys";
+import { forgetAccount, openKeptStore, repeatsOnDevice, unlock, unlockRefusedFor, unlockedFor, type KeysTyped } from "./keys";
 
 // anvil's first public test key: never a real key.
 const raiser = privateKeyToAccount("0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80");
@@ -243,5 +243,53 @@ describe("the watch over an account that repeated", () => {
     forgetAccount(raiser.address);
     expect((await get("hands", "before"))?.title).toBe("");
     expect((await get("hands", "during"))?.title).toBe("");
+  });
+});
+
+describe("the account leaving while its keys are made", () => {
+  afterEach(() => setWho(undefined));
+
+  test("a logout that lands while the confirmation is answered puts nothing back: no master, no store key, the words stay sealed", async () => {
+    fresh();
+    const chain = 31342;
+    const signAs = async (typed: KeysTyped) => ({ ...answer(await raiser.signTypedData(typed)), kind: "key" as const });
+    expect((await unlock(chain, core, raiser.address, signAs)).ok).toBe(true);
+    await put("hands", { intent: "raise-9", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "dark", title: "Who has a bike pump?", hand: handKey(chain, core, 9n), handId: "9" });
+    forgetAccount(raiser.address);
+
+    setWho(raiser.address);
+    // The answer is in hand when Log out is pressed.
+    const outcome = await unlock(chain, core, raiser.address, async (typed) => {
+      const signed = await signAs(typed);
+      setWho(undefined);
+      return signed;
+    });
+    expect(outcome.ok).toBe(false);
+    expect(unlockedFor(chain, core, raiser.address)).toBeUndefined();
+    expect(storeKeyOwners()).not.toContain(ownerKey(chain, core, raiser.address));
+    expect((await get("hands", "raise-9"))?.title).toBe("");
+    // Not remembered as refused: back in, the lock opens by itself as usual.
+    expect(unlockRefusedFor(chain, core, raiser.address)).toBe(false);
+
+    setWho(raiser.address);
+    expect((await unlock(chain, core, raiser.address, signAs)).ok).toBe(true);
+    expect((await get("hands", "raise-9"))?.title).toBe("Who has a bike pump?");
+  });
+
+  test("an account known to answer differently is given the device's key without a question: its raise reads back open, and is sealed once it leaves", async () => {
+    fresh();
+    const chain = 31343;
+    await setRepeats(raiser.address, false);
+    setWho(raiser.address);
+    await openKeptStore(chain, core, raiser.address);
+    expect(storeKeyOwners()).toContain(ownerKey(chain, core, raiser.address));
+    expect(unlockedFor(chain, core, raiser.address)).toBeUndefined();
+    await put("hands", { intent: "raise-10", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "dark", title: "Who can fix a zip?", hand: handKey(chain, core, 10n), handId: "10" });
+    expect((await get("hands", "raise-10"))?.title).toBe("Who can fix a zip?");
+
+    setWho(undefined);
+    const closed = await get("hands", "raise-10");
+    expect(closed?.title).toBe("");
+    expect(closed?.sealed).toBeDefined();
   });
 });

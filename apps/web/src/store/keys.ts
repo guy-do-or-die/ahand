@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { Address, Hex } from "viem";
 
 import type { TypedOutcome } from "../wallet/useTypedSigner";
-import { onWhoChange } from "../wallet/who";
+import { onWhoChange, whoNow } from "../wallet/who";
 import { dropHeld, dropHeldFor, heldKey, holdKey, keepStoreKeysOf } from "./key-carry";
 import { bookOf, deviceStoreKey, dropStoreKeysOf, importStoreKey, keepMark, keptMark, ownerKey, sealKept, setRepeats, setStoreKey, takeDeviceStoreKey } from "./db";
 
@@ -97,6 +97,33 @@ async function openStore(by: string, session: Unlocked): Promise<void> {
   }
 }
 
+/** Who is in now, in one spelling: what an asking compares before and after its awaits. */
+const inNow = (): string | undefined => whoNow()?.toLowerCase();
+
+/**
+ * Opens the store for an account and keeps it open only if whoever was in when it began is still
+ * in: a logout (or another account) that lands while the keys are being made must not find them
+ * put back after it. False when the account left meanwhile; everything opened for it is let go of.
+ */
+async function openWhileIn(raiser: Address, by: string, session: Unlocked, asker: string | undefined): Promise<boolean> {
+  if (inNow() !== asker) return false;
+  await openStore(by, session);
+  if (inNow() === asker) return true;
+  dropStoreKeysOf(raiser);
+  dropHeld(raiser);
+  return false;
+}
+
+/**
+ * For an account this device knows answers differently each time (`repeatsOnDevice` false): the
+ * key the device keeps for it, without a question, since its confirmation would give nothing to
+ * derive. A raise by such an account then seals its words as it writes them and reads them back
+ * open, as it does for one that confirmed. The account is not said to be unlocked by it.
+ */
+export async function openKeptStore(chainId: number, core: Address, raiser: Address): Promise<void> {
+  await openWhileIn(raiser, sessionKey(chainId, core, raiser), { repeats: false }, inNow());
+}
+
 export function unlockedFor(chainId: number, core: string, raiser: string | undefined): Unlocked | undefined {
   return raiser ? unlocked.get(sessionKey(chainId, core, raiser)) : undefined;
 }
@@ -153,15 +180,17 @@ export async function repeatsOnDevice(raiser: Address): Promise<boolean | undefi
 export async function unlock(chainId: number, core: Address, raiser: Address, sign: (typed: KeysTyped) => Promise<TypedOutcome>): Promise<UnlockOutcome> {
   const key = sessionKey(chainId, core, raiser);
   refused.delete(key);
-  const outcome = await ask(chainId, core, raiser, sign);
-  if (!outcome.ok) {
+  const asker = inNow();
+  const outcome = await ask(chainId, core, raiser, sign, asker);
+  // An account that left meanwhile is not remembered as refused: back in, its lock opens as usual.
+  if (!outcome.ok && inNow() === asker) {
     refused.add(key);
     emit();
   }
   return outcome;
 }
 
-async function ask(chainId: number, core: Address, raiser: Address, sign: (typed: KeysTyped) => Promise<TypedOutcome>): Promise<UnlockOutcome> {
+async function ask(chainId: number, core: Address, raiser: Address, sign: (typed: KeysTyped) => Promise<TypedOutcome>, asker: string | undefined): Promise<UnlockOutcome> {
   const by = sessionKey(chainId, core, raiser);
   const typed = keysTypedData(chainId, core, raiser);
   const first = await sign(typed);
@@ -198,7 +227,7 @@ async function ask(chainId: number, core: Address, raiser: Address, sign: (typed
     else result = { repeats: false, changed: true };
   }
   // The store key first: whoever hears that the account is unlocked reads and writes sealed records at once.
-  await openStore(by, result);
+  if (!(await openWhileIn(raiser, by, result, asker))) return { ok: false, reason: "failed", message: "the account left before its keys were opened" };
   unlocked.set(by, result);
   emit();
   return { ok: true, unlocked: result };
