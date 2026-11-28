@@ -1,4 +1,5 @@
 import type { ScreenProps } from "../../routes";
+import { clsx } from "../../lib/clsx";
 import { GestureWord, type GestureKind } from "../../ui";
 import { AnswerPage, MyAnswers } from "../give/Mine";
 import { ThanksOnWay } from "./Answer";
@@ -24,15 +25,16 @@ export default function MyScreen({ params }: ScreenProps) {
   const place: MyPlace = params.list === "passed" ? "passed" : params.list === "answers" ? "answers" : "raised";
   const one = params.answer || (chain && hand);
   return (
-    <section className="relative isolate mx-auto w-full max-w-[720px] px-6 py-10 md:px-10" data-screen="my" data-list={one ? undefined : place}>
+    <section className={clsx("relative isolate mx-auto w-full max-w-[720px] px-6 py-10 md:px-10", !one && "ah-worded")} data-screen="my" data-list={one ? undefined : place}>
       {params.answer ? (
         <AnswerPage entryKey={params.answer} />
       ) : chain && hand ? (
         <HandPage chainId={Number(chain)} handId={BigInt(hand)} />
       ) : (
         <div className="flex flex-col gap-8">
-          <GestureWord kind={GESTURE[place]} className="ah-gesture-word--page" />
+          {/* The row first and the word right after it: the word's rules read which of the two stands before it. */}
           <MyPlaces at={place} />
+          <GestureWord kind={GESTURE[place]} className="ah-gesture-word--page" />
           {place === "passed" ? (
             <MyPassed />
           ) : place === "answers" ? (

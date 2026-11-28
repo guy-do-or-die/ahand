@@ -198,10 +198,55 @@
   font-size: min(calc(var(--word-band) / 0.735), calc(var(--word-measure) / var(--word-em)));
 }
 /* On a phone a screen with a strip has no room over it (design/sections.css): the line is the
-   strip's own, right under the header. */
+   strip's own, right under the header. A screen without sections is headed the same way. */
 @media (max-width: 639px) {
-  .ah-sided-page > .ah-gesture-word--page {
+  .ah-sided-page > .ah-gesture-word--page,
+  .ah-worded .ah-gesture-word--page {
     --word-line: calc(1px + var(--strip-h, 60px));
+  }
+}
+/* A screen with a gesture's word and no sections (thank, a list of My hands) is headed as a
+   screen in sections is: under the header stands a band as tall as the strip, with the word
+   behind it standing on its lower edge, and the screen's own content begins under it. A list's
+   row of places stands in the band as a strip's items stand in the strip, over a line. With
+   nothing to hold, the band is empty and has no line: the word stands over the title.
+   On a wide screen the word rises through the header instead, so an empty band is not kept there. */
+.ah-worded {
+  --band-pad: 24px;
+}
+.ah-wordband {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: calc(var(--strip-h, 60px) + 1px);
+  margin-inline: calc(var(--band-pad) * -1);
+  padding-inline: var(--band-pad);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ah-wordband::-webkit-scrollbar {
+  display: none;
+}
+.ah-wordband > * {
+  flex: none;
+}
+.ah-wordband--row {
+  border-bottom: var(--bw-hair) solid var(--ink-a10);
+}
+@media (max-width: 639px) {
+  .ah-worded {
+    padding-top: 0;
+  }
+}
+@media (min-width: 768px) {
+  .ah-worded {
+    --band-pad: 40px;
+  }
+}
+@media (min-width: 1100px) {
+  .ah-wordband:not(.ah-wordband--row) {
+    display: none;
   }
 }
 /* On a wide screen the header has room between the lockup and the viewer's part, and the word
@@ -226,7 +271,8 @@
     transform: translateX(-50%);
     font-size: min(calc(var(--word-band) / (0.735 + var(--word-drop, 0))), calc(var(--word-measure) / var(--word-em)));
   }
-  .ah-sided-page > .ah-gesture-word--page {
+  .ah-sided-page > .ah-gesture-word--page,
+  .ah-wordband--row + .ah-gesture-word--page {
     --word-line: calc(41px + var(--strip-h, 60px));
     --word-room: 52px;
     top: calc(var(--word-line) - 0.755em);
