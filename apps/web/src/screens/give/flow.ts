@@ -18,7 +18,7 @@ export function wordsOf(input: string): string {
 
 /**
  * The claim in money: the least Core pays the giver at this place on the route, ⌈reward ×
- * claimBps / 10 000⌉. Core rounds each passer's margin down (`Math.mulDiv`, AHandCore
+ * claimBps / 10 000⌉. Core rounds each shaker's margin down (`Math.mulDiv`, AHandCore
  * `_payShakers`) and pays the giver what is left, so the margins' dust goes to the giver: with one
  * pass the giver gets exactly this, with more never less.
  */

@@ -23,7 +23,7 @@ import { decodeEventLog, getAddress, isAddressEqual, zeroAddress, type Address, 
 
 /** One row of "who gets what", predicted from the route before anything is sent. */
 export interface Payout {
-  /** "passed": a holder's Shake; "helped": the Give's payee. */
+  /** "passed": a shaker's Shake; "helped": the Give's payee. */
   kind: "passed" | "helped";
   /** The Shake's position on the route; absent for the helper. */
   position?: number;
@@ -168,7 +168,7 @@ export function landedFlags(receipt: Receipt, read: readonly HandLog[]): boolean
   return receipt.rows.map((row) => seen.has(`${row.log.transactionHash.toLowerCase()}:${row.log.logIndex}`));
 }
 
-/** The holder a re-signed route dropped, with the share its Shake kept on the earlier route. */
+/** The shaker a re-signed route dropped, with the share its Shake kept on the earlier route. */
 export interface DroppedShare {
   position: number;
   key: Address;
@@ -176,16 +176,16 @@ export interface DroppedShare {
   bps: number;
 }
 
-/** Each dropped holder's share, read from the earlier route whose keys it held. */
+/** Each dropped shaker's share, read from the earlier route whose keys it held. */
 export function droppedShares(
   dropped: readonly { position: number; key: Address; payee?: Address }[],
   earlier: readonly { keys: readonly Address[]; signedShakes: readonly SignedShake[] }[],
 ): DroppedShare[] {
-  return dropped.map((holder) => {
-    const route = earlier.find((r) => r.keys[holder.position] !== undefined && isAddressEqual(r.keys[holder.position]!, holder.key));
-    const shake = route?.signedShakes[holder.position]?.shake;
+  return dropped.map((shaker) => {
+    const route = earlier.find((r) => r.keys[shaker.position] !== undefined && isAddressEqual(r.keys[shaker.position]!, shaker.key));
+    const shake = route?.signedShakes[shaker.position]?.shake;
     const bps = shake ? shake.claimBps - shake.nextClaimBps : 0;
-    return { ...holder, bps };
+    return { ...shaker, bps };
   });
 }
 

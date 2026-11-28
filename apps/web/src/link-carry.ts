@@ -98,16 +98,16 @@ export const DRAFT_MAX_UNITS = 2000;
 
 /* ────────────────────────────────────────────────── screens that hold a link ── */
 
-let holders = 0;
+let shakers = 0;
 
 /** A screen showing an opened link says so while it does; the returned function takes it back. */
 export function holdLink(): () => void {
-  holders++;
+  shakers++;
   let held = true;
   return () => {
     if (!held) return;
     held = false;
-    holders--;
+    shakers--;
   };
 }
 
@@ -197,7 +197,7 @@ function here(): { path: string; hand: boolean } | undefined {
 export function writeCarry(now: number = deviceClock()): boolean {
   const link = openedLink();
   const where = here();
-  if (holders === 0 || !link?.fragment || !where) return false;
+  if (shakers === 0 || !link?.fragment || !where) return false;
   const carried: Carried = { before: link.before, fragment: link.fragment, via: link.via, path: where.path, hand: where.hand, at: now };
   try {
     sessionStorage.setItem("ahand-link-carry", JSON.stringify(carried));

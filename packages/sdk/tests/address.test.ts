@@ -207,7 +207,7 @@ describe("every option", () => {
           { payee: payeeAt(position), nextClaimBps: opened.end.claimBps - 100 },
           { ...ownOptions, publicPart: opened.seen.publicPart },
         );
-        // The holder writes the same shape it was given, with the same public part.
+        // The shaker writes the same shape it was given, with the same public part.
         const publicPart = opened.seen.shape === "described" ? opened.publicPart : undefined;
         current = toAddress({ site: SITE, link, shape: opened.seen.shape, publicPart }, ownOptions);
       }

@@ -6,7 +6,7 @@ import { defineScenario } from "../engine/scenario";
 
 const nina = { name: "Nina", role: "asker", wallet: { kind: "dev", account: 1 } } as const;
 const gina = { name: "Gina", role: "helper", wallet: { kind: "dev", account: 4 } } as const;
-const walletless = (name: string) => ({ name, role: "holder", wallet: { kind: "none" } }) as const;
+const walletless = (name: string) => ({ name, role: "shaker", wallet: { kind: "none" } }) as const;
 
 export const zeroReward = defineScenario({
   id: "zero-reward",
@@ -41,7 +41,7 @@ export const zeroReward = defineScenario({
 
 export const branching = defineScenario({
   id: "branching",
-  title: "Two holders pass the same link, two helpers answer, one is thanked",
+  title: "Two shakers pass the same link, two helpers answer, one is thanked",
   story:
     "Nina sends her link to Alex and to Bea. Each passes it on: Alex for nothing, Bea keeping 5%. Gina answers through Alex's branch, Hana through Bea's. Nina sees two answers and thanks Gina's: Gina gets everything, Bea's branch nothing, and the Hand is closed for Hana's answer.",
   covers: ["uc:one-give", "uc:branching", "flow:my-hands"],
@@ -84,7 +84,7 @@ export const branching = defineScenario({
 
 export const hiring = defineScenario({
   id: "hiring",
-  title: "A referral chain for a job: three holders keep shares",
+  title: "A referral chain for a job: three shakers keep shares",
   story:
     "Nina looks for a senior engineer with 50 test dollars. Alex and Bea each keep 5% as they pass it on, Cem keeps 10%; Gina knows the candidate. Nina's thank pays all four in one transaction: 2.5, 2.5, 5 and 40.",
   covers: ["uc:hiring", "uc:long-route", "uc:walletless-shake"],
@@ -140,7 +140,7 @@ export const appHop = defineScenario({
   covers: ["uc:app-hop"],
   targets: ["stand", "fork", "site"],
   tags: ["shares", "app"],
-  personas: { nina, board: { name: "Boardly", role: "holder", wallet: { kind: "none" } }, gina },
+  personas: { nina, board: { name: "Boardly", role: "shaker", wallet: { kind: "none" } }, gina },
   steps: [
     { who: "nina", do: "raise", title: "Who can walk my dog on weekday mornings?", reward: "20", as: "dog" },
     { who: "board", do: "open", link: "dog" },

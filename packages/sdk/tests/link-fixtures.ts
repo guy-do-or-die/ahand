@@ -84,7 +84,7 @@ export interface Built {
 }
 
 /**
- * A live link after `count` Shakes, made the way holders make it: every Shake opens the link it
+ * A live link after `count` Shakes, made the way shakers make it: every Shake opens the link it
  * got and writes the next. `shape` says what each Shake is: paid (a payee and a margin of 1 %) or
  * anonymous, and with or without a dataHash.
  */

@@ -5,8 +5,8 @@
  *   STAND_FILE=<a helper chain's --write-stand file> STAND_BASE_URL=http://127.0.0.1:<port> bunx playwright test …
  *
  * Fixtures, made in beforeAll and used by this file only:
- *  - the seed's `blocked` Hand: its holder (account 7) is blocked by the BlacklistToken, so the
- *    holder's share waits in Core; the seed prints the command that unblocks the holder;
+ *  - the seed's `blocked` Hand: its shaker (account 7) is blocked by the BlacklistToken, so the
+ *    shaker's share waits in Core; the seed prints the command that unblocks the shaker;
  *  - this package's own (tests/e2e/lib/feat-waiting/pending.ts): money waiting for dev account 2,
  *    already unblocked, so the payee can connect and take it out.
  * Every amount is compared with Core's `pending(token, payee)` and the token's `balanceOf`, read

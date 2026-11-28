@@ -181,7 +181,7 @@ async function shake(world: World, argv: string[]) {
   if (shape !== undefined && shape !== "bare" && shape !== "same") throw new Usage("--shape is bare or same");
   const passed = await world.shake(positional(argv), {
     keepBps,
-    payee: payee ?? (keepBps > 0 ? world.address(ROLE.holderA) : undefined),
+    payee: payee ?? (keepBps > 0 ? world.address(ROLE.shakerA) : undefined),
     shape: shape === "bare" ? "bare" : undefined,
   });
   const last = passed.opened.signedShakes.at(-1)!.shake;

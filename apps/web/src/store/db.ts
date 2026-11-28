@@ -213,7 +213,7 @@ export interface PassedRecord {
   chainId: number;
   core: string;
   handId: string;
-  /** The holder's position on the route. */
+  /** The shaker's position on the route. */
   position: number;
   payee?: string;
 }

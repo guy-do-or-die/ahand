@@ -109,23 +109,23 @@ test("raise, open, pass on, help and thank in Russian: the design's sentences, a
   const raised = await copied(asker);
 
   // 2. Open.
-  const holder = await person(browser);
-  await visit(holder, raised);
-  await expect(holder.getByTestId("hand-card")).toContainText("Кто одолжит палатку на выходные?");
-  await expect(holder.getByTestId("hand-card")).toContainText("Кто-то поднял руку:");
-  await expect(holder.getByTestId("hand-shake")).toContainText("Передать дальше");
-  await expect(holder.getByTestId("hand-give")).toContainText("Могу помочь");
-  await expect(holder.getByTestId("hand-tab-only")).toContainText("Сохрани сообщение со ссылкой");
-  await noEnglish(holder, "the Hand view");
+  const shaker = await person(browser);
+  await visit(shaker, raised);
+  await expect(shaker.getByTestId("hand-card")).toContainText("Кто одолжит палатку на выходные?");
+  await expect(shaker.getByTestId("hand-card")).toContainText("Кто-то поднял руку:");
+  await expect(shaker.getByTestId("hand-shake")).toContainText("Передать дальше");
+  await expect(shaker.getByTestId("hand-give")).toContainText("Могу помочь");
+  await expect(shaker.getByTestId("hand-tab-only")).toContainText("Сохрани сообщение со ссылкой");
+  await noEnglish(shaker, "the Hand view");
 
   // 3. Pass on, at 0%.
-  await holder.getByTestId("hand-shake").click();
-  await expect(holder.getByTestId("shell-main")).toContainText("Сколько оставишь себе?");
-  await noEnglish(holder, "/shake");
-  await holder.getByTestId("shake-swipe").click();
-  await expect(holder.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "0");
-  await noEnglish(holder, "/shake, the link is made");
-  const passed = ((await holder.getByTestId("shake-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+  await shaker.getByTestId("hand-shake").click();
+  await expect(shaker.getByTestId("shell-main")).toContainText("Сколько оставишь себе?");
+  await noEnglish(shaker, "/shake");
+  await shaker.getByTestId("shake-swipe").click();
+  await expect(shaker.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "0");
+  await noEnglish(shaker, "/shake, the link is made");
+  const passed = ((await shaker.getByTestId("shake-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
 
   // 4. Help, as dev account 4.
   const helper = await person(browser);
@@ -161,5 +161,5 @@ test("raise, open, pass on, help and thank in Russian: the design's sentences, a
   await noEnglish(asker, "/thank, thanked");
   expect((await hands(chain, stand.core, handId)).closedAt).toBeGreaterThan(0);
 
-  for (const page of [asker, holder, helper]) await page.context().close();
+  for (const page of [asker, shaker, helper]) await page.context().close();
 });

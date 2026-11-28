@@ -70,11 +70,11 @@ test("add 10 test dollars: the reward grows by exactly that, and a link made bef
   const passed = craft<{ address: string }>("shake", made.address);
   expect(craft<{ ok: boolean; shakes: number }>("open", passed.address)).toMatchObject({ ok: true, shakes: 1 });
 
-  const holder = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  const view = await holder.newPage();
+  const shaker = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const view = await shaker.newPage();
   await view.goto(made.address);
   await expect(view.getByTestId("hand-card")).toContainText("$35", { timeout: 20_000 });
-  await holder.close();
+  await shaker.close();
   await context.close();
 });
 

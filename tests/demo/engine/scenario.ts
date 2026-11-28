@@ -36,8 +36,8 @@ export type WalletSpec =
 export interface Persona {
   /** Shown on the persona's window and in captions. */
   name: string;
-  /** What this persona is in the story: asker, holder, helper, visitor. */
-  role: "asker" | "holder" | "helper" | "visitor";
+  /** What this persona is in the story: asker, shaker, helper, visitor. */
+  role: "asker" | "shaker" | "helper" | "visitor";
   wallet: WalletSpec;
   /**
    * The lens (the footer's switch): on by default, so the proof the checks read is on screen
@@ -51,7 +51,7 @@ export interface Persona {
 export type Visibility = "public" | "unlisted" | "dark";
 export type Token = "usd" | "blacklist";
 
-/** Where a holder's share or a helper's money lands. */
+/** Where a shaker's share or a helper's money lands. */
 export type Payee =
   /** The persona's connected wallet. */
   | "wallet"
@@ -204,7 +204,7 @@ export type Action =
   | { do: "reply"; words: string }
   /**
    * The asker thanks: from the answer open on /my, else from /my of `hand`, else by pasting `link`
-   * on /thank. `anyway`: the route was re-signed shorter; tick every dropped holder and thank it anyway.
+   * on /thank. `anyway`: the route was re-signed shorter; tick every dropped shaker and thank it anyway.
    */
   | { do: "thank"; hand?: string; link?: string; anyway?: boolean }
   /** The asker pastes a give address on /thank and reads the prediction, without thanking. */

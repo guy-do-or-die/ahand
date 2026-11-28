@@ -4,7 +4,7 @@
  * step that touches the chain, and at the end who received what.
  *
  *   RAISE     Nina raises 5 test dollars for 7 days, unlisted
- *   SHAKE      the next holder (Alex, then Bea) opens the latest link and shakes it on keeping 10%
+ *   SHAKE      the next shaker (Alex, then Bea) opens the latest link and shakes it on keeping 10%
  *   GIVE      Gina opens the latest link and answers with her wallet
  *   FUND      Nina adds 5 on Care
  *   EXTEND    Nina keeps it open 30 days longer on Care
@@ -43,7 +43,7 @@ export function scenarioOf(path: ModelPath): Scenario {
         break;
       case "SHAKE": {
         const [key, name] = HOLDERS[shakes]!;
-        personas[key] = { name, role: "holder", wallet: { kind: "none" } };
+        personas[key] = { name, role: "shaker", wallet: { kind: "none" } };
         const next = `h-${++shakes}`;
         steps.push({ who: key, do: "open", link }, { who: key, do: "shake", keepBps: KEEP_BPS, payee: "fresh-address", as: next });
         link = next;

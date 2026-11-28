@@ -121,19 +121,19 @@ export const ROLE = {
   /** Sends what anyone may send: refund, withdraw, the token's block switch. */
   anyone: 0,
   raiser: 1,
-  /** The first holder: passes the link on, keeping a share. */
-  holderA: 2,
-  /** The second holder. */
-  holderB: 3,
+  /** The first shaker: passes the link on, keeping a share. */
+  shakerA: 2,
+  /** The second shaker. */
+  shakerB: 3,
   giver: 4,
   /** Owns the KeyAccount that is not deployed yet (ERC-6492). */
   undeployedOwner: 6,
   /**
-   * The holder whose payout waits in the `blocked` fixture: blocked in BlacklistToken by every
+   * The shaker whose payout waits in the `blocked` fixture: blocked in BlacklistToken by every
    * seed run, and by nothing else, so the loop's cycles in that token never meet a block.
    */
   blockedPayee: 7,
-  /** The holder `loop.ts` blocks for its own pending part, and unblocks again. */
+  /** The shaker `loop.ts` blocks for its own pending part, and unblocks again. */
   loopBlockedPayee: 8,
 } as const;
 
@@ -244,17 +244,17 @@ export async function withChainLock<T>(rpc: string, work: () => Promise<T>): Pro
       break;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      let holder = 0;
+      let shaker = 0;
       try {
-        holder = Number(readFileSync(owner, "utf8"));
+        shaker = Number(readFileSync(owner, "utf8"));
       } catch {
         // the owner has not written its id yet
       }
-      if (holder > 0 && !alive(holder)) {
+      if (shaker > 0 && !alive(shaker)) {
         rmSync(dir, { recursive: true, force: true });
         continue;
       }
-      if (attempt > 6_000) throw new Error(`the chain at ${rpc} stayed locked by process ${holder || "?"} for five minutes (${dir})`);
+      if (attempt > 6_000) throw new Error(`the chain at ${rpc} stayed locked by process ${shaker || "?"} for five minutes (${dir})`);
       await sleep(50);
     }
   }
@@ -305,7 +305,7 @@ export interface Raised {
 export interface Shaken {
   address: string;
   opened: OpenedAddress;
-  /** The new link's seed: the next holder's secret. Never printed outside `craft secrets`. */
+  /** The new link's seed: the next shaker's secret. Never printed outside `craft secrets`. */
   seed: Hex;
 }
 
@@ -771,8 +771,8 @@ export interface SeedRun {
 export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_NAMES): Promise<SeedRun> {
   const want = (name: FixtureName) => only.includes(name);
   const out: SeedRun["fixtures"] = {};
-  const A = world.address(ROLE.holderA);
-  const B = world.address(ROLE.holderB);
+  const A = world.address(ROLE.shakerA);
+  const B = world.address(ROLE.shakerB);
   const start = await world.now();
   const raise = (name: FixtureName, spec: Omit<RaiseSpec, "title" | "content">) => world.raise({ ...spec, ...TEXTS[name] });
 
@@ -883,7 +883,7 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
       firstGiveAddress: first.address,
       secondGiveAddress: second.address,
       verdict: judged.verdict,
-      dropped: judged.dropped.map((holder) => ({ position: holder.position, key: holder.key, payee: holder.payee ?? null })),
+      dropped: judged.dropped.map((shaker) => ({ position: shaker.position, key: shaker.key, payee: shaker.payee ?? null })),
     };
   }
 
@@ -924,16 +924,16 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
 
   if (want("blocked")) {
     const token = world.token("blacklist");
-    const holder = world.address(ROLE.blockedPayee);
+    const shaker = world.address(ROLE.blockedPayee);
     const raised = await raise("blocked", { mode: "unlisted", token: "blacklist", reward: USD(50) });
-    const passed = await world.shake(raised.address, { payee: holder, keepBps: 1_000 });
+    const passed = await world.shake(raised.address, { payee: shaker, keepBps: 1_000 });
     const given = await world.giveAs(passed.address, ROLE.giver);
-    await world.send(ROLE.anyone, world.blockCall(token.address, holder, true));
+    await world.send(ROLE.anyone, world.blockCall(token.address, shaker, true));
     const thanked = await world.thank(given.address);
     const waiting = thanked.rows.rows.find((row) => row.eventName === "Pending");
-    check(waiting && waiting.payee && isAddressEqual(waiting.payee, holder), "no Pending for the blocked payee");
-    const unblock = world.blockCall(token.address, holder, false);
-    const withdraw = withdrawCall(world.core, token.address, holder, holder);
+    check(waiting && waiting.payee && isAddressEqual(waiting.payee, shaker), "no Pending for the blocked payee");
+    const unblock = world.blockCall(token.address, shaker, false);
+    const withdraw = withdrawCall(world.core, token.address, shaker, shaker);
     out.blocked = {
       ...handJson(raised),
       address: raised.address,
@@ -941,7 +941,7 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
       thankTx: thanked.receipt.transactionHash,
       endedBlock: thanked.receipt.blockNumber,
       receipt: rowsJson(thanked.rows),
-      pending: { token: token.address, payee: holder, amount: waiting.amount },
+      pending: { token: token.address, payee: shaker, amount: waiting.amount },
       unblock: { ...unblock, cast: world.castFor(unblock, ROLE.anyone) },
       withdraw: { ...withdraw, cast: world.castFor(withdraw, ROLE.anyone) },
     };
@@ -966,8 +966,8 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
     raiser: { account: ROLE.raiser, address: world.address(ROLE.raiser) },
     accounts: {
       raiser: world.address(ROLE.raiser),
-      holderA: A,
-      holderB: B,
+      shakerA: A,
+      shakerB: B,
       giver: world.address(ROLE.giver),
       undeployedOwner: world.address(ROLE.undeployedOwner),
       blockedPayee: world.address(ROLE.blockedPayee),

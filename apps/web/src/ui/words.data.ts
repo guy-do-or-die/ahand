@@ -31,7 +31,7 @@ const EN = {
     count: (n: number) => (n === 1 ? "1 hand so far." : `${n} hands so far.`),
     someone: "someone",
     asker: "the asker",
-    passer: "passed it on",
+    shaker: "passed it on",
     helper: "helped",
     askerOwn: "the asker's own address",
     askerOwnWhy: "This pass named the asker's own address: its share goes back to the asker, or the link went to the asker's key. The contract allows it.",
@@ -131,7 +131,7 @@ const EN = {
     compat: "Digits or symbols in an unusual form",
     /**
      * The same card read by the asker on their own screens (/my, /care, /thank). Core refuses a
-     * Give from the asker (GiverIsRaiser), so the holder's rows "if you help", "if you pass it
+     * Give from the asker (GiverIsRaiser), so the shaker's rows "if you help", "if you pass it
      * on" can never apply to them; these rows speak about whoever helps, and the floor is called
      * the floor the asker set, never "what you get".
      */
@@ -243,7 +243,7 @@ const RU: Words = {
     },
     someone: "кто-то",
     asker: "автор",
-    passer: "передали дальше",
+    shaker: "передали дальше",
     helper: "помогли",
     askerOwn: "адрес самого автора",
     askerOwnWhy: "Эта передача назвала адрес самого автора: её доля вернётся автору, или ссылка ушла на ключ автора. Контракт это разрешает.",

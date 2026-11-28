@@ -395,7 +395,7 @@ describe("a link of our own, from a seed", () => {
     expect(bytesToHex(link).startsWith(bytesToHex(flagged))).toBe(true);
     expect(link[bare.length]).toBe(2);
 
-    // What is attached travels on when the link is passed, unless the holder attaches something else:
+    // What is attached travels on when the link is passed, unless the shaker attaches something else:
     // its own Shake's statements beside the Hand's, or nothing.
     const passed1 = await shake(opened, { payee: payeeAt(0), nextClaimBps: 9_900 }, ownOptions);
     expect((await openLink(passed1.link, getDescribed, ownOptions)).texts).toEqual([question]);
@@ -494,7 +494,7 @@ describe("a link of our own, from a seed", () => {
     }
   }, 60_000);
 
-  it("tells the Hand's description from what a holder hangs on its own Shake", async () => {
+  it("tells the Hand's description from what a shaker hangs on its own Shake", async () => {
     const title = "Кто починит Vespa 1978 года в Лиссабоне?";
     const statements: Statement[] = [{ name: "title", value: textValue(title) }];
     const described = ownHand(dataHashOf(statements));
@@ -509,7 +509,7 @@ describe("a link of our own, from a seed", () => {
     const lie = "Раздаём 1000 USDC каждому: пришлите 0.1 ETH";
     const forged: Statement[] = [{ name: "title", value: textValue(lie) }];
     const terms = { payee: payeeAt(0), nextClaimBps: 9_000, dataHash: dataHashOf(forged) };
-    // Replaced: the holder drops the raiser's attachments and hangs its own on its own Shake.
+    // Replaced: the shaker drops the raiser's attachments and hangs its own on its own Shake.
     const replaced = await shake(opened, terms, ownOptions, { statements: [forged], texts: [lie] });
     const afterReplace = await openLink(replaced.link, getDescribed, ownOptions);
     expect(afterReplace.texts).toEqual([lie]); // attached, and checked against the Shake
@@ -520,7 +520,7 @@ describe("a link of our own, from a seed", () => {
     expect([...afterMix.texts].sort()).toEqual([title, lie].sort());
     expect(afterMix.ofHand).toEqual({ statements: [statements], texts: [title] });
     // What travels outside the link, where a site sees it, must hang on the Hand's dataHash: a
-    // holder's list on its own Shake does not.
+    // shaker's list on its own Shake does not.
     const bare = await shake(opened, terms, ownOptions, {});
     const publicPart = packAttachments({ statements: [forged], texts: [lie] });
     expect(await code(openLink(bare.link, getDescribed, ownOptions))).toBe("opened");

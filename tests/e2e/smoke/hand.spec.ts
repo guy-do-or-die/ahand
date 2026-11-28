@@ -104,7 +104,7 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   expect(seen.some((item) => item.origin === new URL(stand.rpc).origin)).toBe(true);
 });
 
-test("a holder who is logged in passes on at 0% naming nobody, as one who is not: 'No one' is the choice until asked otherwise", async ({ page }) => {
+test("a shaker who is logged in passes on at 0% naming nobody, as one who is not: 'No one' is the choice until asked otherwise", async ({ page }) => {
   const dark = fixture("dark");
   await page.goto(dark.address);
   await expect(page.getByTestId("hand-card")).toContainText(dark.title);
@@ -224,7 +224,7 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await other.context().close();
 });
 
-test("a pass that keeps nothing can name its holder: the new link carries the address with no share", async ({ page }) => {
+test("a pass that keeps nothing can name its shaker: the new link carries the address with no share", async ({ page }) => {
   const dark = fixture("dark");
   await page.goto(dark.address);
   await page.getByTestId("hand-shake").click();
@@ -378,11 +378,11 @@ test("a refunded hand looks for a newer one by the same asker by hand numbers, w
   await expect(page.getByTestId("hand-give")).toHaveCount(0);
 });
 
-test("a give link opened by a holder says pass it back; opened by the asker it leads to thanks", async ({ page }) => {
+test("a give link opened by a shaker says pass it back; opened by the asker it leads to thanks", async ({ page }) => {
   const give = run.fixtures.give as unknown as { giveAddress: string; title: string };
   await page.goto(give.giveAddress);
   const band = page.getByTestId("hand-give-link");
-  await expect(band).toHaveAttribute("data-value", "holder");
+  await expect(band).toHaveAttribute("data-value", "shaker");
   await expect(band).toContainText("Someone answered this hand. Pass it back to whoever sent you the link.");
   // Core's own checkGive was asked, as the flip asks it, and it takes this answer.
   await expect(band).toHaveAttribute("data-check", "ok", { timeout: 10_000 });

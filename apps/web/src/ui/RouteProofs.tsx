@@ -40,7 +40,7 @@ export interface RouteProofsProps {
   className?: string;
 }
 
-const GESTURE = { asker: "raise", passer: "shake", helper: "give" } as const;
+const GESTURE = { asker: "raise", shaker: "shake", helper: "give" } as const;
 
 /** Whether the route stands behind exactly these hands, so each row can turn to its own part. */
 export function routeFits(hands: readonly RailHand[], route: RailRoute | undefined): route is RailRoute {
@@ -48,7 +48,7 @@ export function routeFits(hands: readonly RailHand[], route: RailRoute | undefin
   const signed = hands.filter((hand) => !hand.dropped);
   const expected = 1 + route.signedShakes.length + (route.signedGive ? 1 : 0);
   if (signed.length !== expected || signed[0]?.role !== "asker") return false;
-  return signed.every((hand, index) => (index === 0 ? hand.role === "asker" : index <= route.signedShakes.length ? hand.role === "passer" : hand.role === "helper"));
+  return signed.every((hand, index) => (index === 0 ? hand.role === "asker" : index <= route.signedShakes.length ? hand.role === "shaker" : hand.role === "helper"));
 }
 
 /** Each hand's place on the signed route (the asker 0, Shake i at i + 1), or undefined for a dropped one. */
@@ -69,7 +69,7 @@ function placesOf(hands: readonly RailHand[]): (number | undefined)[] {
  * ("the asker", "someone", or a proved name) and do not turn; one whose address is known opens its
  * person instead.
  *
- * A holder that a later, re-signed route left out stands crossed out at its place, with the share
+ * A shaker that a later, re-signed route left out stands crossed out at its place, with the share
  * it had kept: it never turns and is not counted.
  */
 export type { LeftOut, RailHand } from "./rail";

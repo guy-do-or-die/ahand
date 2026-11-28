@@ -43,7 +43,7 @@ export interface RaiserHop {
 /**
  * The Shakes whose payee or next key is the raiser's address. Core takes both;
  * a share paid back to the asker, or a link handed to the asker's own address, is rarely what the
- * holders meant, so the screen shows each one. A payee counts only where the Shake kept a share.
+ * shakers meant, so the screen shows each one. A payee counts only where the Shake kept a share.
  */
 export function raiserHops(raiser: Address, signedShakes: readonly { shake: { nextKey: Address; payee: Address; claimBps: number; nextClaimBps: number } }[]): RaiserHop[] {
   const at = raiser.toLowerCase();

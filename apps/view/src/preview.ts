@@ -221,7 +221,7 @@ function chainReaderFor(config: ViewConfig, client: PublicClient | undefined, de
 /**
  * The title (and public details) that hang on the Hand's dataHash, read with the SDK's own reader
  * of a description. An unlisted Hand's details stay hidden inside the link, so only its title is
- * here. Lists a holder hung on a Shake never travel in `d` and are never read.
+ * here. Lists a shaker hung on a Shake never travel in `d` and are never read.
  */
 function describedBy(hand: Hand, publicPart: MatchedData): { title?: string; content?: string } {
   const read = readDescriptionOf(hand, publicPart);

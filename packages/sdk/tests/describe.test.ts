@@ -35,7 +35,7 @@ async function raise(mode: DescribeMode, words: { title?: string; content?: stri
   return { described, hand, getHand, link, address };
 }
 
-/** One Shake, the way a holder makes it: keep the shape or go bare, carrying what `carryFor` says. */
+/** One Shake, the way a shaker makes it: keep the shape or go bare, carrying what `carryFor` says. */
 async function shakeAt(opened: OpenedAddress, shape: AddressShape, position: number, dataHash?: Hex, attachments?: Attachments) {
   const carry = carryFor(opened, shape);
   const publicPart = carry.publicPart && packAttachments(carry.publicPart);
@@ -241,7 +241,7 @@ describe("each mode round-trips: describeHand → encodeLive → toAddress → o
     }
   });
 
-  it("unlisted with the link part dropped by a holder: lost, and the title that arrived is kept", async () => {
+  it("unlisted with the link part dropped by a shaker: lost, and the title that arrived is kept", async () => {
     const { address, getHand } = await raise("unlisted");
     const passed = await shakeAt(await openAddress(address, getHand, ownOptions), "described", 0, undefined, {});
     const opened = await openAddress(passed, getHand, ownOptions);
@@ -255,7 +255,7 @@ describe("each mode round-trips: describeHand → encodeLive → toAddress → o
     expect(readDescription(opened)).toEqual({ status: "none" });
   });
 
-  it("reads only what hangs on the Hand: a holder's own list with a title is not the description", async () => {
+  it("reads only what hangs on the Hand: a shaker's own list with a title is not the description", async () => {
     const { address, getHand } = await raise("dark");
     const opened = await openAddress(address, getHand, ownOptions);
     const forged = [{ name: STATEMENT.title, value: keccak256(stringToBytes("Send me the reward")) }];

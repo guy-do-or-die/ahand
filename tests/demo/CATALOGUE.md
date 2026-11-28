@@ -122,7 +122,7 @@ Runs on: stand, fork, site · covers: uc:chain, flow:raise, flow:my-hands, flow:
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | asker | dev account 1 |
-| Alex | holder | none |
+| Alex | shaker | none |
 | Gina | helper | dev account 4 |
 
 1. Nina raises a hand: “Who can lend a ladder in Batumi this weekend?”, 50 test dollars, unlisted
@@ -165,8 +165,8 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | asker | dev account 1 |
-| Alice | holder | none |
-| Bob | holder | none |
+| Alice | shaker | none |
+| Bob | shaker | none |
 | Gina | helper | none |
 | Dora | visitor | dev account 3 |
 | Vic | visitor | dev account 5 |
@@ -309,7 +309,7 @@ Runs on: stand, fork, site · covers: uc:chain, uc:household, uc:walletless-shak
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | asker | dev account 1 |
-| Alex | holder | none |
+| Alex | shaker | none |
 | Gina | helper | dev account 4 |
 
 1. Three people, three phones. Nobody shares anything but a link.
@@ -337,7 +337,7 @@ Runs on: stand, fork · covers: uc:chain, uc:household, uc:walletless-shake, flo
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | asker | dev account 1 |
-| Alex | holder | none |
+| Alex | shaker | none |
 | Gina | helper | injected key 7 |
 
 1. Three people, three phones. Nobody shares anything but a link.
@@ -379,7 +379,7 @@ Checked on the chain at the end:
 
 ### long-chain-3-dark
 
-**3 walletless holders pass a dark hand at 0%; the helper gets it all**
+**3 walletless shakers pass a dark hand at 0%; the helper gets it all**
 
 Generated: 3 people pass the link on and keep nothing; the helper receives the whole reward.
 
@@ -388,9 +388,9 @@ Runs on: stand, fork, site · covers: uc:chain, uc:long-route, uc:dark · tags: 
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | asker | dev account 1 |
-| Alex | holder | none |
-| Bea | holder | none |
-| Cem | holder | none |
+| Alex | shaker | none |
+| Bea | shaker | none |
+| Cem | shaker | none |
 | Gina | helper | dev account 4 |
 
 1. Nina raises a hand: “A long route, dark: who can fix an old radio?”, 50 test dollars, dark
@@ -411,7 +411,7 @@ Checked on the chain at the end:
 
 ### long-chain-2-public
 
-**2 walletless holders pass a public hand at 0%; the helper gets it all**
+**2 walletless shakers pass a public hand at 0%; the helper gets it all**
 
 Generated: 2 people pass the link on and keep nothing; the helper receives the whole reward.
 
@@ -420,8 +420,8 @@ Runs on: stand, fork, site · covers: uc:chain, uc:long-route · tags: generated
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | asker | dev account 1 |
-| Alex | holder | none |
-| Bea | holder | none |
+| Alex | shaker | none |
+| Bea | shaker | none |
 | Gina | helper | dev account 4 |
 
 1. Nina raises a hand: “A long route, public: who can fix an old radio?”, 50 test dollars, public
@@ -449,7 +449,7 @@ Runs on: stand · covers: uc:exit, flow:give, flow:thank · tags: fault, relay, 
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | asker | dev account 1 |
-| Alex | holder | none |
+| Alex | shaker | none |
 | Gina | helper | dev account 4 |
 
 1. Nina raises a hand: “Who can tune a piano in Kutaisi?”, 20 test dollars, unlisted
@@ -484,7 +484,7 @@ Runs on: stand, fork, site · covers: uc:zero-reward, flow:raise, flow:thank · 
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | asker | dev account 1 |
-| Alex | holder | none |
+| Alex | shaker | none |
 | Gina | helper | dev account 4 |
 
 1. Nina raises a hand: “A good novel about how a commune might work?”, 0 test dollars, unlisted
@@ -512,7 +512,7 @@ Checked on the chain at the end:
 
 ### branching
 
-**Two holders pass the same link, two helpers answer, one is thanked**
+**Two shakers pass the same link, two helpers answer, one is thanked**
 
 Nina sends her link to Alex and to Bea. Each passes it on: Alex for nothing, Bea keeping 5%. Gina answers through Alex's branch, Hana through Bea's. Nina sees two answers and thanks Gina's: Gina gets everything, Bea's branch nothing, and the Hand is closed for Hana's answer.
 
@@ -521,8 +521,8 @@ Runs on: stand, fork, site · covers: uc:one-give, uc:branching, flow:my-hands �
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | asker | dev account 1 |
-| Alex | holder | none |
-| Bea | holder | none |
+| Alex | shaker | none |
+| Bea | shaker | none |
 | Gina | helper | dev account 4 |
 | Hana | helper | none |
 
@@ -554,7 +554,7 @@ Checked on the chain at the end:
 
 ### hiring
 
-**A referral chain for a job: three holders keep shares**
+**A referral chain for a job: three shakers keep shares**
 
 Nina looks for a senior engineer with 50 test dollars. Alex and Bea each keep 5% as they pass it on, Cem keeps 10%; Gina knows the candidate. Nina's thank pays all four in one transaction: 2.5, 2.5, 5 and 40.
 
@@ -563,9 +563,9 @@ Runs on: stand, fork, site · covers: uc:hiring, uc:long-route, uc:walletless-sh
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | asker | dev account 1 |
-| Alex | holder | none |
-| Bea | holder | none |
-| Cem | holder | none |
+| Alex | shaker | none |
+| Bea | shaker | none |
+| Cem | shaker | none |
 | Gina | helper | dev account 4 |
 
 1. Nina raises a hand: “Who knows a senior Rust engineer open to a move to Tbilisi?”, 50 test dollars, unlisted
@@ -603,7 +603,7 @@ Runs on: stand, fork, site · covers: uc:app-hop · tags: shares, app
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | asker | dev account 1 |
-| Boardly | holder | none |
+| Boardly | shaker | none |
 | Gina | helper | dev account 4 |
 
 1. Nina raises a hand: “Who can walk my dog on weekday mornings?”, 20 test dollars, unlisted
@@ -632,7 +632,7 @@ Runs on: stand · covers: uc:blocking-token, uc:permissionless, flow:waiting · 
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | asker | dev account 1 |
-| Alex | holder | none |
+| Alex | shaker | none |
 | Gina | helper | dev account 4 |
 | Dora | visitor | dev account 3 |
 
@@ -670,7 +670,7 @@ Runs on: stand · covers: uc:blocking-token, flow:waiting · tags: pending, with
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | asker | dev account 1 |
-| Alex | holder | dev account 2 |
+| Alex | shaker | dev account 2 |
 | Gina | helper | dev account 4 |
 
 1. Nina raises a hand in the token that can block through the SDK: “Who can repair a desk lamp from the sixties?”, 20 test dollars
@@ -727,7 +727,7 @@ Checked on the chain at the end:
 
 ### resigned-route
 
-**A shorter route re-signed to leave a holder out: the asker must tick them before thanking**
+**A shorter route re-signed to leave a shaker out: the asker must tick them before thanking**
 
 Nina's hand was passed by A (keeping 5%) and B (keeping 5%), and the helper answered. Then A signed a shorter route straight to the helper, leaving B out, and the helper answered again. Nina saw the first answer on this device, so Thank shows the second as re-signed and names B; nothing can be sent until Nina ticks that she knows B is left out. She thanks it anyway: A gets 4, the helper 76, B nothing.
 
@@ -737,7 +737,7 @@ Runs on: stand, fork · covers: uc:branching, flow:thank · tags: resigned, bran
 |---|---|---|
 | Nina | asker | dev account 1 |
 
-1. The stand prepares a Hand answered twice: once by a route, once by a shorter route re-signed to leave a holder out
+1. The stand prepares a Hand answered twice: once by a route, once by a shorter route re-signed to leave a shaker out
 2. Nina pastes the first answer: this device remembers it
    - screen: 0 × `thank.resigned`
 3. Nina pastes the second answer: a shorter route that leaves B out
@@ -764,7 +764,7 @@ Runs on: stand · covers: uc:smart-wallets, flow:thank · tags: erc-6492, smart-
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | asker | dev account 1 |
-| Alex | holder | none |
+| Alex | shaker | none |
 
 1. Nina raises a hand: “Who can lend a projector for Friday night?”, 20 test dollars, unlisted
 2. Alex opens the link
@@ -794,7 +794,7 @@ Runs on: stand · covers: flow:raise, uc:smart-wallets · tags: signer, locked-c
 | Persona | Role | Wallet |
 |---|---|---|
 | Vic | asker | dev account 5 |
-| Alex | holder | none |
+| Alex | shaker | none |
 
 1. Vic raises a hand: “Who can recommend a quiet café to work from?”, 5 test dollars, unlisted
    - screen: `raise.copyGone` shows
@@ -841,7 +841,7 @@ Runs on: stand, fork, site · covers: flow:hand-view, uc:dark · tags: reload, d
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | asker | dev account 1 |
-| Alex | holder | none |
+| Alex | shaker | none |
 
 1. Nina raises a hand: “Who can lend a bike pump today?”, 5 test dollars, unlisted
 2. Alex opens the link
@@ -872,7 +872,7 @@ Runs on: stand, fork, site · covers: flow:hand-view · tags: offline, fail-clos
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | asker | dev account 1 |
-| Alex | holder | none |
+| Alex | shaker | none |
 
 1. Nina raises a hand: “Who has a spare umbrella near the station?”, 5 test dollars, unlisted
 2. Alex opens the link
@@ -901,7 +901,7 @@ Runs on: stand, fork, site · covers: flow:proof · tags: proof, check, evidence
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | asker | dev account 1 |
-| Alex | holder | none |
+| Alex | shaker | none |
 | Gina | helper | dev account 4 |
 | Sam | visitor | none |
 
@@ -988,7 +988,7 @@ Runs on: stand · covers: uc:exit · tags: exit, fault, site
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | asker | injected key 1 |
-| Alex | holder | none |
+| Alex | shaker | none |
 | Gina | helper | dev account 4 |
 
 1. Nina raises a hand: “Who can lend a drill for an hour?”, 20 test dollars, unlisted

@@ -122,7 +122,7 @@ export function AnswerCard(props: {
             {rows.map((row, index) => (
               <div key={index} className="flex items-baseline justify-between gap-3 py-1">
                 <dt className="ah-meta min-w-0">
-                  {row.role === "helper" ? t("my.answer.helper") : t("my.answer.passer")}
+                  {row.role === "helper" ? t("my.answer.helper") : t("my.answer.shaker")}
                   {row.payee ? <Addr address={row.payee} className="ml-2" /> : null}
                 </dt>
                 <dd className="ah-meta ah-meta--exact m-0 shrink-0">

@@ -22,7 +22,7 @@ import { ContractFunctionExecutionError, ContractFunctionRevertedError, HttpRequ
 import { privateKeyToAddress } from "viem/accounts";
 
 import en from "./en";
-import { LINK_CODES, NETWORK, RETRY_MS, arrivalOf, canRetry, failureOf, holderStatements, keepMax, makeShake, openHeld, pathOf, proofPathOf, readBackOf, retryWhileVisible, routeHands, shareOf } from "./held";
+import { LINK_CODES, NETWORK, RETRY_MS, arrivalOf, canRetry, failureOf, shakerStatements, keepMax, makeShake, openHeld, pathOf, proofPathOf, readBackOf, retryWhileVisible, routeHands, shareOf } from "./held";
 import ru from "./ru";
 
 /**
@@ -362,7 +362,7 @@ describe("the share and the pass", () => {
     expect(pass.readBack).toEqual({ keptBps: 0, nextClaimBps: 10_000, shakes: 1 });
     const next = await openAddress(pass.address, hand.getHand, OPTIONS);
     expect(routeHands(next)).toHaveLength(2);
-    expect(routeHands(next)[1]).toEqual({ role: "passer" });
+    expect(routeHands(next)[1]).toEqual({ role: "shaker" });
     expect(next.seen.shape).toBe("described");
     expect(readDescription(next).status).toBe("attached");
     // The QR is the bare address, as digits, with everything inside.
@@ -383,7 +383,7 @@ describe("the share and the pass", () => {
     expect(readBackOf(next).payee).toBe(PAYEE);
   });
 
-  test("a pass that keeps nothing can name its holder: the address stands on the route with no share", async () => {
+  test("a pass that keeps nothing can name its shaker: the address stands on the route with no share", async () => {
     const hand = await made("unlisted");
     const opened = await openHeld(split(hand.address), hand.getHand, OPTIONS);
     const pass = await makeShake(opened, { keepBps: 0, payee: PAYEE }, SITE, OPTIONS);
@@ -400,10 +400,10 @@ describe("the share and the pass", () => {
     await expect(makeShake(opened, { keepBps: 500 }, SITE, OPTIONS)).rejects.toThrow();
   });
 
-  test("holders' own lists stay apart from the asker's words", async () => {
+  test("shakers' own lists stay apart from the asker's words", async () => {
     const hand = await made("dark");
     const opened = await openHeld(split(hand.address), hand.getHand, OPTIONS);
-    expect(holderStatements(opened)).toEqual([]);
+    expect(shakerStatements(opened)).toEqual([]);
     expect(routeHands(opened)).toEqual([{ role: "asker", address: RAISER }]);
     expect(zeroAddress).toBe("0x0000000000000000000000000000000000000000");
   });

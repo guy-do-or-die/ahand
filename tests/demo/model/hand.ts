@@ -13,7 +13,7 @@ import { assign, setup } from "xstate";
 export const LIMITS = { shakes: 2, gives: 1, funds: 1, extends: 1 } as const;
 
 export interface HandContext {
-  /** Holders who passed the link on, each keeping a share. */
+  /** Shakers who passed the link on, each keeping a share. */
   shakes: number;
   /** Answers given on the latest link. */
   gives: number;

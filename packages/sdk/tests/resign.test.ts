@@ -13,7 +13,7 @@ const r = at("root"), k1 = at("k1"), k2 = at("k2"), k3 = at("k3"), k4 = at("k4")
 const p0 = at("p0"), p1 = at("p1"), p2 = at("p2"), p3 = at("p3");
 const giver = at("giver"), helped = at("helped");
 
-/** The route seen first: root → k1 → k2 → k3 → k4, every holder kept a share; the giver at k4. */
+/** The route seen first: root → k1 → k2 → k3 → k4, every shaker kept a share; the giver at k4. */
 const BASE = 8453;
 const CORE = "0x0f0555972388151D2C187f636A0855b6eE9B9685" as Address;
 const earlier: SeenGive = {
@@ -48,17 +48,17 @@ describe("judgeGive", () => {
     expect(judgeGive([earlier], { ...earlier })).toEqual({ verdict: "same", dropped: [] });
   });
 
-  it("branch: a holder passed to two people; another line reached another giver (allowed)", () => {
+  it("branch: a shaker passed to two people; another line reached another giver (allowed)", () => {
     const n3 = at("n3");
     expect(judgeGive([earlier], later([r, k1, k2, n3], [p0, p1, at("p2'")]))).toEqual({ verdict: "branch", dropped: [] });
-    // A route that goes on past the earlier giver's key keeps every earlier holder.
+    // A route that goes on past the earlier giver's key keeps every earlier shaker.
     expect(judgeGive([earlier], later([r, k1, k2, k3, k4, at("n5")], [p0, p1, p2, p3, at("p4")]))).toEqual({ verdict: "branch", dropped: [] });
   });
 
-  it("re-signed: a middle cut that rejoins the earlier route after skipping a holder", () => {
+  it("re-signed: a middle cut that rejoins the earlier route after skipping a shaker", () => {
     const cut = later([r, k1, k3, k4], [p0, at("p1'"), p3]);
     expect(judgeGive([earlier], cut)).toEqual({ verdict: "re-signed", dropped: [{ position: 2, key: k2, payee: p2 }] });
-    // Inserting a stranger in place of the skipped holders does not hide the cut.
+    // Inserting a stranger in place of the skipped shakers does not hide the cut.
     const swapped = later([r, k1, at("stranger"), k4], [p0, at("p1'"), at("p-stranger")]);
     expect(judgeGive([earlier], swapped)).toEqual({
       verdict: "re-signed",
@@ -85,18 +85,18 @@ describe("judgeGive", () => {
     expect(judgeGive([earlier], later([r, k1, at("x")], [p0, p1], { signer: helped })).verdict).toBe("re-signed");
   });
 
-  it("branch: the same payee on a route that drops only holders who kept nothing", () => {
+  it("branch: the same payee on a route that drops only shakers who kept nothing", () => {
     const anonymousTail: SeenGive = { ...earlier, payees: [p0, p1, zeroAddress, zeroAddress] };
     const tail = later([r, k1, at("fresh")], [p0, p1], { payee: helped });
     expect(judgeGive([anonymousTail], tail)).toEqual({ verdict: "branch", dropped: [] });
   });
 
-  it("names a skipped holder who kept nothing without a payee", () => {
+  it("names a skipped shaker who kept nothing without a payee", () => {
     const anonymousMiddle: SeenGive = { ...earlier, payees: [p0, p1, zeroAddress, p3] };
     expect(judgeGive([anonymousMiddle], later([r, k1, k3, k4], [p0, p1, p3]))).toEqual({ verdict: "re-signed", dropped: [{ position: 2, key: k2 }] });
   });
 
-  it("judges against every Give seen, and names each dropped holder once", () => {
+  it("judges against every Give seen, and names each dropped shaker once", () => {
     const second = later([r, k1, k2, at("n3")], [p0, p1, p2], { signer: at("g2"), payee: at("h2") });
     const cut = later([r, k1, k3, k4], [p0, p1, p3]);
     expect(judgeGive([earlier, second], cut)).toEqual({ verdict: "re-signed", dropped: [{ position: 2, key: k2, payee: p2 }] });
@@ -121,7 +121,7 @@ describe("routeKeys and seenGiveOf, from a real link", () => {
     expect(seen.chainId).toBe(ownDomain.chainId);
     expect(seen.core).toBe(ownDomain.verifyingContract);
 
-    // The same giver again from a second line out of the root: it drops the first line's paid holders.
+    // The same giver again from a second line out of the root: it drops the first line's paid shakers.
     const other = await liveLink(hand, 1);
     const verdict = judgeGive([seen], seenGiveOf(ownDomain, hand, other.opened.signedShakes, await giveAt(other.opened)));
     expect(verdict.verdict).toBe("re-signed");

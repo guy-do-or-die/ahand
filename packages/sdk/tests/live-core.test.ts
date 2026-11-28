@@ -313,7 +313,7 @@ describe.skipIf(!anvilPath || !built)("a Hand's whole way on a running Core", ()
     );
   }, 60_000);
 
-  it("travels as links: each holder opens the text it got, and the raiser thanks from the Give link", async () => {
+  it("travels as links: each shaker opens the text it got, and the raiser thanks from the Give link", async () => {
     const chain = domain(foundry.id, core);
     const balanceOf = (who: Address) =>
       publicClient.readContract({ address: usd, abi: Usd.abi, functionName: "balanceOf", args: [who] });
@@ -343,7 +343,7 @@ describe.skipIf(!anvilPath || !built)("a Hand's whole way on a running Core", ()
       return readHand(head.handId);
     };
 
-    // The raiser's link carries the question; every holder opens the text it was sent and passes on.
+    // The raiser's link carries the question; every shaker opens the text it was sent and passes on.
     let text = toText(
       await encodeLive({
         domain: chain,
@@ -355,11 +355,11 @@ describe.skipIf(!anvilPath || !built)("a Hand's whole way on a running Core", ()
     );
     expect((await openLink(fromText(text), getHand)).texts).toEqual([question]);
 
-    const holders = ["first", "second", "third"].map((name) => privateKeyToAddress(keccak256(stringToBytes(`holder ${name}`))));
+    const shakers = ["first", "second", "third"].map((name) => privateKeyToAddress(keccak256(stringToBytes(`shaker ${name}`))));
     const passes = [
-      { payee: holders[0], nextClaimBps: 9_000 },
+      { payee: shakers[0], nextClaimBps: 9_000 },
       { payee: zeroAddress, nextClaimBps: 9_000 },
-      { payee: holders[2], nextClaimBps: 8_500, dataHash: keccak256(stringToBytes("a note of the third holder")) },
+      { payee: shakers[2], nextClaimBps: 8_500, dataHash: keccak256(stringToBytes("a note of the third shaker")) },
     ];
     for (const [position, terms] of passes.entries()) {
       const opened = await openLink(fromText(text), getHand);
@@ -408,8 +408,8 @@ describe.skipIf(!anvilPath || !built)("a Hand's whole way on a running Core", ()
 
     const receipt = await send(core, Core.abi, "thank", [handId, received.signedShakes, received.signedGive, zeroHash]);
     expect(receipt.status).toBe("success");
-    expect(await balanceOf(holders[0])).toBe(REWARD / 10n);
-    expect(await balanceOf(holders[2])).toBe((REWARD * 5n) / 100n);
+    expect(await balanceOf(shakers[0])).toBe(REWARD / 10n);
+    expect(await balanceOf(shakers[2])).toBe((REWARD * 5n) / 100n);
     expect(await balanceOf(smartWallet)).toBe((REWARD * 85n) / 100n);
     const thanked = (await publicClient.readContract({ address: core, abi: Core.abi, functionName: "thanks", args: [handId] })) as readonly [
       Hex,

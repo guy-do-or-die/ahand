@@ -188,7 +188,7 @@ test("the asker's own card speaks about whoever helps and calls the 70% the floo
   await expect(ru).not.toContainText("Передашь дальше");
 });
 
-test("the route flags a pass at the asker's own address and crosses out a holder a re-signed answer left out", async ({ page }) => {
+test("the route flags a pass at the asker's own address and crosses out a shaker a re-signed answer left out", async ({ page }) => {
   await open(page);
   const flagged = panel(page, "light").locator('[data-case="rail-asker"]');
   await expect(flagged.locator('[data-flag="asker"]')).toHaveCount(1);
@@ -199,7 +199,7 @@ test("the route flags a pass at the asker's own address and crosses out a holder
   await expect(out.locator("s")).toHaveCount(2);
   await expect(out).toContainText("5%");
   await expect(out).toContainText("left out of this route");
-  // The left-out holder is not counted among the hands.
+  // The left-out shaker is not counted among the hands.
   await expect(dropped.locator("ol")).toHaveAttribute("aria-label", "3 hands so far.");
 });
 

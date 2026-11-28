@@ -100,12 +100,12 @@ describe("a pass with its account's proof, and a pass without", () => {
   it("the proved pass reads as its account's, with no network; the plain pass reads as nobody's", async () => {
     const first = await firstLink();
     const { opened: second } = await shakenAs(first);
-    // A second holder passes it on the plain way, naming a payee and proving nothing.
+    // A second shaker passes it on the plain way, naming a payee and proving nothing.
     const { link } = await shake(second, { payee: payeeAt(1), nextClaimBps: second.end.claimBps - 100 }, ownOptions);
     const third = await openLink(link, getHand(first.hand), ownOptions);
 
     expect(await readShakers(third)).toEqual([{ status: "proved", account: ana.address, by: "key" }, { status: "none" }]);
-    // The proof travelled on with the link the second holder wrote, though that holder knew nothing of it.
+    // The proof travelled on with the link the second shaker wrote, though that shaker knew nothing of it.
     expect(listAt(third, 0).map(({ name }) => name).sort()).toEqual([SHAKER, SHAKER_R, SHAKER_VS]);
     // Core's own view of the route is untouched: it is a route Core takes.
     expect((await checkRoute(third.domain, third.hand, third.signedShakes)).claimBps).toBe(9_800);
@@ -269,7 +269,7 @@ describe("what a proof costs in the link's length", () => {
     // Without Shakes a link carries a 16-byte pin that the first Shake replaces.
     expect(plain.link.length - (base - 16)).toBe(86);
     // The Shake's dataHash (32), the DATA count (1), and one attached list: kind and length (2), its
-    // count (1), "passer" (1 + 6 + 32), "shaker.r" (1 + 8 + 32), "shaker.vs" (1 + 9 + 32).
+    // count (1), "shaker" (1 + 6 + 32), "shaker.r" (1 + 8 + 32), "shaker.vs" (1 + 9 + 32).
     expect(proved.link.length - plain.link.length).toBe(32 + 1 + 2 + 1 + 39 + 41 + 42);
     expect(toText(proved.link).length - toText(plain.link).length).toBe(210);
 

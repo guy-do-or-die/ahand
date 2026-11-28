@@ -143,7 +143,7 @@ describe("handLogsOf", () => {
 });
 
 describe("droppedShares", () => {
-  test("a dropped holder's share comes from the earlier route that holds its key", () => {
+  test("a dropped shaker's share comes from the earlier route that holds its key", () => {
     const earlier = [{ keys: [RAISER, KEY1, KEY2], signedShakes: [shake(A, 10_000, 9_500, KEY1), shake(B, 9_500, 9_000, KEY2)] }];
     expect(droppedShares([{ position: 1, key: KEY1, payee: B }], earlier)).toEqual([{ position: 1, key: KEY1, payee: B, bps: 500 }]);
   });

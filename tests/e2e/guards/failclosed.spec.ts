@@ -140,7 +140,7 @@ test("7. a give address whose giver signature was altered: Core's refusal as a s
   expect((await hands(chain, run.core, BigInt(give.handId))).closedAt).toBe(0);
 });
 
-test("8. a re-signed answer that drops a holder: the dropped holder is named and thanks stay off until each is ticked", async ({ page }) => {
+test("8. a re-signed answer that drops a shaker: the dropped shaker is named and thanks stay off until each is ticked", async ({ page }) => {
   const resigned = fixtureOf(run, "resigned");
   await pasteAnswer(page, resigned.firstGiveAddress!);
   await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });

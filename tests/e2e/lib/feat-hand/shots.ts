@@ -73,7 +73,7 @@ await shot("shake-made", f("dark").address, async (page) => {
 });
 await shot("lost", f("lost").address, undefined, [390]);
 await shot("no-reward", f("noReward").address, undefined, [390]);
-await shot("give-holder", (run.fixtures.give as unknown as { giveAddress: string }).giveAddress, undefined, [390]);
+await shot("give-shaker", (run.fixtures.give as unknown as { giveAddress: string }).giveAddress, undefined, [390]);
 await shot("expired", f("expired").address);
 await shot("refunded-newer", f("refunded").address, async (page) => {
   // The look for newer hands stands under the lens.

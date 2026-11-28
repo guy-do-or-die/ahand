@@ -378,10 +378,10 @@ export function Kit() {
           <RouteProofs hands={[...SHORT_ROUTE, { role: "helper", address: HELPER }]} />
         </Case>
         <Case name="a pass that named the asker's own address is flagged on the hand" id="rail-asker">
-          <RouteProofs hands={[{ role: "asker", address: ASKER }, { role: "passer", address: ASKER, flag: "asker" }, { role: "helper", address: HELPER }]} />
+          <RouteProofs hands={[{ role: "asker", address: ASKER }, { role: "shaker", address: ASKER, flag: "asker" }, { role: "helper", address: HELPER }]} />
         </Case>
-        <Case name="a re-signed answer: the holder it left out is crossed out with its share" id="rail-dropped">
-          <RouteProofs hands={[{ role: "asker", address: ASKER }, { role: "passer", address: HOLDER_A }, { role: "passer", address: HOLDER_B, dropped: { share: "5%" } }, { role: "helper", address: HELPER }]} />
+        <Case name="a re-signed answer: the shaker it left out is crossed out with its share" id="rail-dropped">
+          <RouteProofs hands={[{ role: "asker", address: ASKER }, { role: "shaker", address: HOLDER_A }, { role: "shaker", address: HOLDER_B, dropped: { share: "5%" } }, { role: "helper", address: HELPER }]} />
         </Case>
       </Section>
 

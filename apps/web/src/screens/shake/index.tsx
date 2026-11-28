@@ -25,7 +25,7 @@ import { handKey, put, type Mode } from "../../store/db";
  * minimum for the helper leaves; and "Who gets the thanks?" (the kit's PayeePicker): who this Shake
  * names on the route, which is where a share kept lands. A pass that keeps nothing may name
  * nobody, and that is how it starts; a share needs someone. Who can see the words is the asker's
- * choice, not a holder's: the new address keeps the shape it came in. The Hand and the one
+ * choice, not a shaker's: the new address keeps the shape it came in. The Hand and the one
  * action stand beside the sections. What the screen then says about the new link is read back
  * from the written link itself.
  *

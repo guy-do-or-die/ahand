@@ -153,7 +153,7 @@ async function raise(opts: { reward: bigint; token?: Address; by?: Hex; account?
   return { hand, seed, linkPart: described?.linkPart, publicPart: described?.publicPart ? packAttachments(described.publicPart) : undefined };
 }
 
-/** Passes the link on once per entry, each holder keeping `keep` basis points for `payee`. */
+/** Passes the link on once per entry, each shaker keeping `keep` basis points for `payee`. */
 async function route(raised: Raised, passes: { payee: Address; keep: number }[]): Promise<OpenedLink> {
   const options = raised.publicPart ? { publicPart: raised.publicPart } : {};
   const getHand = async () => raised.hand;

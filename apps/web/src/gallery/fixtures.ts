@@ -52,11 +52,11 @@ export const HAND_NOUN: Record<Lang, string> = {
   ru: "Квартира в Ереване на июнь.",
 };
 
-export const SHORT_ROUTE: RailHand[] = [{ role: "asker", address: ASKER }, { role: "passer", address: HOLDER_A }, { role: "passer" }];
+export const SHORT_ROUTE: RailHand[] = [{ role: "asker", address: ASKER }, { role: "shaker", address: HOLDER_A }, { role: "shaker" }];
 
 export const LONG_ROUTE: RailHand[] = [
   { role: "asker", address: ASKER },
-  ...Array.from({ length: 9 }, (_, index): RailHand => (index % 3 === 1 ? { role: "passer" } : { role: "passer", address: index % 2 ? HOLDER_A : HOLDER_B })),
+  ...Array.from({ length: 9 }, (_, index): RailHand => (index % 3 === 1 ? { role: "shaker" } : { role: "shaker", address: index % 2 ? HOLDER_A : HOLDER_B })),
 ];
 
 function row(eventName: HandEventName, logIndex: number, more: Partial<ReceiptRow> = {}): ReceiptRow {

@@ -261,19 +261,19 @@ export function routeHands(opened: Pick<OpenedAddress, "hand" | "signedShakes" |
   return railHandsOf(opened);
 }
 
-/** One list of statements a holder hung on its own Shake (or a giver on its Give), for the lens only. */
-export interface HolderStatements {
+/** One list of statements a shaker hung on its own Shake (or a giver on its Give), for the lens only. */
+export interface ShakerStatements {
   /** The Shake's position on the route, or "give". */
   at: number | "give";
   statements: Statement[];
 }
 
 /**
- * Lists that hang on a Shake's or the Give's own dataHash: holders' words, not the asker's. They
- * are shown only in the lens, under "added by a holder, not the asker".
+ * Lists that hang on a Shake's or the Give's own dataHash: shakers' words, not the asker's. They
+ * are shown only in the lens, under "added by a shaker, not the asker".
  */
-export function holderStatements(opened: Pick<OpenedAddress, "signedShakes" | "signedGive" | "statements">): HolderStatements[] {
-  const found: HolderStatements[] = [];
+export function shakerStatements(opened: Pick<OpenedAddress, "signedShakes" | "signedGive" | "statements">): ShakerStatements[] {
+  const found: ShakerStatements[] = [];
   const zero = /^0x0+$/;
   opened.signedShakes.forEach(({ shake }, at) => {
     if (zero.test(shake.dataHash)) return;
@@ -292,7 +292,7 @@ export function holderStatements(opened: Pick<OpenedAddress, "signedShakes" | "s
 export const KEEP_STEP = 100;
 
 /**
- * The most a holder can keep: the claim that reached it, less the asker's minimum for the
+ * The most a shaker can keep: the claim that reached it, less the asker's minimum for the
  * helper (Core refuses a route that leaves less). Rounded down to the slider's step, so the
  * slider's last stop is a share Core takes.
  */
@@ -342,7 +342,7 @@ export interface Made {
 /**
  * Passes the opened link on: a new Shake signed by the link key, in
  * this page, with no account. The address keeps the shape it came in, with its public part as it
- * came: who can see the words is the asker's choice, not a holder's. The written address is then
+ * came: who can see the words is the asker's choice, not a shaker's. The written address is then
  * opened again from its own bytes, against the same Hand, and what it says is returned: the
  * screen shows that, not what was asked for.
  */
@@ -355,7 +355,7 @@ export async function makeShake(
   const { keepBps, payee } = terms;
   if (!Number.isInteger(keepBps) || keepBps < 0) throw new RangeError("a share is a whole number of basis points");
   if (keepBps > 0 && !payee) throw new Error("a share needs an address to land at");
-  // A pass that keeps nothing may still name its holder: Core records the address with a margin of zero.
+  // A pass that keeps nothing may still name its shaker: Core records the address with a margin of zero.
   const claim = opened.end.claimBps;
   if (claim - keepBps < opened.hand.minClaimBps) throw new LinkError("invalid", "the route leaves the giver less than the Hand's minimum");
 

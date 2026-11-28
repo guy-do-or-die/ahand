@@ -18,7 +18,7 @@ import { toCoreSignature } from "./sign.js";
  * results are the same). `book` is 8 random bytes made once per device and raiser and `n` the
  * raiser's own Hand number in that book, written as 4 bytes, big-endian. The two infos differ, so
  * neither key tells anything about the other, and the inbox key is never derived from a link seed,
- * which every holder has. The store key is one per account (on a chain and Core): a device seals
+ * which every shaker has. The store key is one per account (on a chain and Core): a device seals
  * with it what it keeps for that account, the raiser's own words and the conversations under their
  * Hands, so that without the account what the device holds is ciphertext; it signs nothing and
  * opens nothing on any network.

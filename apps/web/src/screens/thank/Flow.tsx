@@ -312,15 +312,15 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
         <div className="ah-card flex flex-col gap-3 p-4" data-testid={TID.thank.resigned}>
           <p className="m-0 font-semibold leading-snug">
             {addrsIn(
-              t("thank.resigned", { holders: checked.dropped.map((d) => (d.payee ? shortAddress(d.payee) : shortAddress(d.key))).join(", ") }),
+              t("thank.resigned", { shakers: checked.dropped.map((d) => (d.payee ? shortAddress(d.payee) : shortAddress(d.key))).join(", ") }),
               checked.dropped.map((d) => d.payee ?? d.key),
             )}
           </p>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {checked.dropped.map((holder, index) => (
-              <li key={holder.key} className="flex flex-col gap-1" data-testid={TID.thank.dropped} data-index={index} data-payee={holder.payee ?? ""} data-bps={holder.bps}>
+            {checked.dropped.map((shaker, index) => (
+              <li key={shaker.key} className="flex flex-col gap-1" data-testid={TID.thank.dropped} data-index={index} data-payee={shaker.payee ?? ""} data-bps={shaker.bps}>
                 <s className="ah-meta ah-meta--exact break-all">
-                  {holder.payee ?? holder.key} · {holder.bps > 0 ? t("thank.resigned.share", { share: percent(holder.bps, lang) }) : t("thank.resigned.noShare")}
+                  {shaker.payee ?? shaker.key} · {shaker.bps > 0 ? t("thank.resigned.share", { share: percent(shaker.bps, lang) }) : t("thank.resigned.noShare")}
                 </s>
                 <label className="flex min-h-[44px] items-center gap-3">
                   <input

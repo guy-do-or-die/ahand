@@ -87,7 +87,7 @@ export function GestureEmoji({
 
 /**
  * A gesture's name as a quiet figure behind what stands on it: large, in the lockup's own face,
- * and barely darker than its ground. Its holder gives it its size, and the size is one for all four
+ * and barely darker than its ground. Its shaker gives it its size, and the size is one for all four
  * wherever they stand: the four are equal words of one vocabulary, so none is set larger for
  * having fewer letters. It takes no room and no press, so nothing on the page moves
  * for it. It is a picture of a word and not text to be read: drawn by the style sheet from

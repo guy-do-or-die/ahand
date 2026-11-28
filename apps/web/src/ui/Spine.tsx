@@ -31,7 +31,7 @@ const NEAREST = 40;
  * The lens adds the address a Shake named beside its "someone" (a link to the chain's explorer),
  * and, given the signed route, a word that turns the row over to the Shake's own Shake (ui/Flip.tsx).
  */
-export function SpinePassers({
+export function SpineShakers({
   hands,
   kept,
   shares,
@@ -58,7 +58,7 @@ export function SpinePassers({
   const flagged = hands.some((hand) => hand.flag === "asker");
   const from = Math.max(0, hands.length - NEAREST);
   return (
-    <li className="ah-spine__row" data-role="passers">
+    <li className="ah-spine__row" data-role="shakers">
       <span className="ah-spine__node">
         <GestureEmoji kind="shake" still className="ah-spine__gesture" />
       </span>
@@ -78,7 +78,7 @@ export function SpinePassers({
           </p>
         ) : null}
         {flagged ? (
-          <p className="ah-spine__quiet" data-role="passer" data-flag="asker">
+          <p className="ah-spine__quiet" data-role="shaker" data-flag="asker">
             {words.spine.flagged}{" "}
             <span className="ah-rail__flag" data-testid={TID.kit.railFlag}>
               {words.rail.askerOwn}

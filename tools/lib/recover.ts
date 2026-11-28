@@ -101,7 +101,7 @@ export async function recoverCommand(args: Args): Promise<number> {
   const written = site ? toAddress({ site, link, shape: "bare" }, { canonicalCore: trusted.core }) : toText(link);
   console.log(out.join("\n"));
   console.error("");
-  console.error("WARNING: the next line is this Hand's live link. Whoever has it can pass the Hand on and sign as its first holder.");
+  console.error("WARNING: the next line is this Hand's live link. Whoever has it can pass the Hand on and sign as its first shaker.");
   console.error("Share it only as you would the original. Its words did not come back: they were never on chain; the saved link has them.");
   if (!site) console.error("It is the link alone; any aHand site opens it as <site>/#<link>.");
   console.log(written);

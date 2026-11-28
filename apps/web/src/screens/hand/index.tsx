@@ -15,7 +15,7 @@ import { TID } from "../../testids";
 import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, ActButton, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RailHand, type RailRoute } from "../../ui";
 import { LogInButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
-import { arrivalOf, canRetry, failureOf, holderStatements, proofPathOf, routeHands, type Failure, type Held } from "./held";
+import { arrivalOf, canRetry, failureOf, shakerStatements, proofPathOf, routeHands, type Failure, type Held } from "./held";
 import { showPerson } from "../../shell/person";
 import { Refund } from "./Refund";
 import { Unreachable } from "./Unreachable";
@@ -478,13 +478,13 @@ function routeOf(opened: OpenedAddress, reward: bigint, decimals: number): RailR
 /**
  * The evidence under the card, which only the lens draws: two quiet rows. The first opens in place
  * to what the link proved here (the description's hash against Core's, how far the route can still
- * go, and holders' own lists, which are never the asker's words and stand only here) and ends
+ * go, and shakers' own lists, which are never the asker's words and stand only here) and ends
  * with the way to /check for the whole link: /check reads the link from this tab's memory, so
  * nothing of it enters the address. The second leads to the Hand's passport.
  */
 function Evidence({ opened, left, proof, check }: { opened: OpenedAddress; left: number; proof: string; check: boolean }) {
   const one = useOpenOne();
-  const extra = holderStatements(opened);
+  const extra = shakerStatements(opened);
   const rows: ReactNode[] = [
     t("hand.lens.link", { kind: opened.head.kind, shakes: opened.signedShakes.length, shape: opened.seen.shape }),
     t("hand.lens.claim", { claim: opened.end.claimBps, min: opened.hand.minClaimBps, key: shortAddress(opened.end.lastKey) }),
@@ -527,7 +527,7 @@ function Evidence({ opened, left, proof, check }: { opened: OpenedAddress; left:
 }
 
 /**
- * A give link opened here: a holder passes it back the way it came; the asker
+ * A give link opened here: a shaker passes it back the way it came; the asker
  * goes on to thank. The address copied is the one this tab holds, from memory. Core's own
  * `checkGive` is asked first, as the helper's flip asks it: when Core refuses the answer, the
  * front says Core's sentence instead, with nothing to copy and nothing to open.
@@ -536,7 +536,7 @@ function GiveArrived({ raiser, check }: { raiser: boolean; check: GiveCheck }) {
   const address = addressOf();
   if (check.status === "refused") {
     return (
-      <div className="flex flex-col gap-4 pt-6" data-testid={TID.hand.giveLink} data-value={raiser ? "raiser" : "holder"} data-check="refused">
+      <div className="flex flex-col gap-4 pt-6" data-testid={TID.hand.giveLink} data-value={raiser ? "raiser" : "shaker"} data-check="refused">
         <div data-testid={TID.hand.giveRefused} data-value={check.refusal.name}>
           <ErrorBand what={t(messageIdOf(check.refusal))} code={`CORE · ${check.refusal.name}`} />
         </div>
@@ -555,8 +555,8 @@ function GiveArrived({ raiser, check }: { raiser: boolean; check: GiveCheck }) {
     );
   }
   return (
-    <div className="flex flex-col gap-4" data-testid={TID.hand.giveLink} data-value="holder" data-check={check.status}>
-      <p className="m-0 text-[length:var(--fs-card-title)] font-extrabold leading-tight tracking-[-0.02em]">{t("hand.give.holder")}</p>
+    <div className="flex flex-col gap-4" data-testid={TID.hand.giveLink} data-value="shaker" data-check={check.status}>
+      <p className="m-0 text-[length:var(--fs-card-title)] font-extrabold leading-tight tracking-[-0.02em]">{t("hand.give.shaker")}</p>
       {address ? (
         <div data-testid={TID.hand.copy}>
           <CopyRow value={address} />

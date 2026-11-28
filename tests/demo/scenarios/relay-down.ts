@@ -12,7 +12,7 @@ export default defineScenario({
   watch: ["no-fragment-after-load"],
   personas: {
     nina: { name: "Nina", role: "asker", wallet: { kind: "dev", account: 1 } },
-    alex: { name: "Alex", role: "holder", wallet: { kind: "none" } },
+    alex: { name: "Alex", role: "shaker", wallet: { kind: "none" } },
     gina: { name: "Gina", role: "helper", wallet: { kind: "dev", account: 4 } },
   },
   steps: [

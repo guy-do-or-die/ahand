@@ -745,7 +745,7 @@ async function shakeCommand(args: Args): Promise<void> {
     written = toText(link);
   }
 
-  // Read the new link back, as a holder's browser will, and say what it says.
+  // Read the new link back, as a shaker's browser will, and say what it says.
   const back = await openOn(chain, trusted, readInput(written, options));
   const last = back.opened.signedShakes.at(-1)!.shake;
   const landing = isAddressEqual(last.payee, zeroAddress) ? "keeps no share" : `pays ${last.payee} ${pct(last.claimBps - last.nextClaimBps)} if its route is thanked`;

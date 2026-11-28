@@ -209,7 +209,7 @@ export const TID = {
     open: "thank-open",
     checking: "thank-checking",
     resigned: "thank-resigned",
-    droppedTick: "thank-dropped-tick", // data-index: the dropped holder
+    droppedTick: "thank-dropped-tick", // data-index: the dropped shaker
     anyway: "thank-anyway",
     firstSeen: "thank-first-seen",
     payeeRefused: "thank-payee-refused",
@@ -229,7 +229,7 @@ export const TID = {
     proof: "thank-proof",
     withoutUs: "thank-without-us",
     error: "thank-error",
-    dropped: "thank-dropped", // data-index, data-payee, data-bps: a holder the re-signed route drops
+    dropped: "thank-dropped", // data-index, data-payee, data-bps: a shaker the re-signed route drops
     predictedRow: "thank-predicted-row", // data-kind, data-payee, data-amount
     noReward: "thank-no-reward",
     payout: "thank-payout", // data-kind: paid | waiting; data-payee, data-amount, data-landed

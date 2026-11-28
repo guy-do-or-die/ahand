@@ -249,7 +249,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
         }
         await expect(page.getByTestId(TID.shake.shareMoney)).toHaveAttribute("data-value", String(bps));
         const choice: Payee = action.payee ?? "fresh-address";
-        // "wallet": the holder pastes their own wallet's address (no connection is needed to pass).
+        // "wallet": the shaker pastes their own wallet's address (no connection is needed to pass).
         payee = payeeAddress(ctx, actor, choice);
         if (!payee) throw new Error(`pass: ${actor.persona.name} has no wallet address to paste`);
         await payeeAt(ctx, actor, payee!);
@@ -359,7 +359,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await connected(actor);
       ctx.notes.predicted = (await rows(page, TID.thank.predictedRow)).map(({ kind, payee, amount }) => ({ kind, payee, amount }));
       if (action.anyway) {
-        // A route re-signed shorter: nothing is sent until every holder it drops is ticked and "anyway" pressed.
+        // A route re-signed shorter: nothing is sent until every shaker it drops is ticked and "anyway" pressed.
         await expect(page.getByTestId(TID.thank.resigned)).toBeVisible();
         await expect(page.getByTestId(TID.thank.swipe), "no thank before the dropped are ticked").toBeDisabled();
         for (const tick of await page.getByTestId(TID.thank.droppedTick).all()) {
@@ -635,7 +635,7 @@ export function captionOf(action: Action, name: string | undefined): string {
     case "give-sdk":
       return "A helper whose smart account is not set up yet answers";
     case "seed":
-      return "The stand prepares a Hand answered twice: once by a route, once by a shorter route re-signed to leave a holder out";
+      return "The stand prepares a Hand answered twice: once by a route, once by a shorter route re-signed to leave a shaker out";
     case "fund":
       return `${name} adds ${action.amount} test dollars to the reward`;
     case "extend":

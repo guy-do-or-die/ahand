@@ -6,7 +6,7 @@
  * Fixtures, made in beforeAll and used by this file only: the seed's `give`, `resigned`,
  * `undeployed` and `noReward` Hands (dev account 1 raised them all), and this file's own made
  * with the craft tool (tests/e2e/lib/feat-thank/fixtures.ts): a Hand in the BlacklistToken whose
- * holder is blocked before the thank, a fresh Give for the not-the-raiser test, and a Give whose
+ * shaker is blocked before the thank, a fresh Give for the not-the-raiser test, and a Give whose
  * giver signature was altered. Every amount the screen shows after a thank is compared with what
  * the chain says: token balances before and after, Core's `pending`, `hands` and `thanks`, code;
  * what the thanks cost is compared with the transaction's own receipt and with the ETH that left
@@ -176,8 +176,8 @@ async function expectRowsMatchReceipts(rows: SpentRow[]): Promise<bigint> {
 test("the give fixture: Core's check, the predicted table, the thanks, and a receipt equal to the balances", async ({ page }) => {
   const { give } = run.fixtures;
   const handId = BigInt(give.handId);
-  const holder = run.accounts.holderA!;
-  const before = { holder: await balanceOf(chain, usd, holder), giver: await balanceOf(chain, usd, give.giver) };
+  const shaker = run.accounts.shakerA!;
+  const before = { shaker: await balanceOf(chain, usd, shaker), giver: await balanceOf(chain, usd, give.giver) };
 
   await paste(page, give.giveAddress);
   await expect(page.getByTestId("thank-checking")).toBeHidden({ timeout: 20_000 });
@@ -187,7 +187,7 @@ test("the give fixture: Core's check, the predicted table, the thanks, and a rec
 
   const predicted = await page.getByTestId("thank-predicted-row").evaluateAll((rows) => rows.map((row) => [row.getAttribute("data-kind"), row.getAttribute("data-payee"), row.getAttribute("data-amount")]));
   expect(predicted).toEqual([
-    ["passed", getAddress(holder), "1500000"],
+    ["passed", getAddress(shaker), "1500000"],
     ["helped", getAddress(give.giver), "28500000"],
   ]);
   // Who gets what stands in the table: no second sentence repeats it over the action.
@@ -204,12 +204,12 @@ test("the give fixture: Core's check, the predicted table, the thanks, and a rec
 
   const rows = await payouts(page);
   expect(rows).toHaveLength(2);
-  const after = { holder: await balanceOf(chain, usd, holder), giver: await balanceOf(chain, usd, give.giver) };
+  const after = { shaker: await balanceOf(chain, usd, shaker), giver: await balanceOf(chain, usd, give.giver) };
   for (const row of rows) {
     expect(row.kind).toBe("paid");
     expect(row.text).toContain("left the contract for");
     expect(row.text).not.toMatch(/received/i);
-    const delta = isAddressEqual(row.payee, holder) ? after.holder - before.holder : after.giver - before.giver;
+    const delta = isAddressEqual(row.payee, shaker) ? after.shaker - before.shaker : after.giver - before.giver;
     expect(row.amount).toBe(delta);
   }
   const closed = await hands(chain, stand.core, handId);
@@ -305,7 +305,7 @@ test("a hand with no reward: Thanked and Given land, no money row is paid, and n
   expect((await hands(chain, stand.core, BigInt(noReward.handId))).closedAt).toBeGreaterThan(0);
 });
 
-test("the re-signed pair: the second shows the dropped holder and its share, and only ticking it unlocks the thanks", async ({ page }) => {
+test("the re-signed pair: the second shows the dropped shaker and its share, and only ticking it unlocks the thanks", async ({ page }) => {
   const { resigned } = run.fixtures;
   const dropped = resigned.dropped[0]!;
   expect(dropped.payee).not.toBeNull();

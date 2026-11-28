@@ -41,7 +41,7 @@ function text(markup: string): string {
 
 const route = (passes: number, flagged = false): RailHand[] => [
   { role: "asker", address: fx.ASKER },
-  ...Array.from({ length: passes }, (_, index): RailHand => (index % 2 === 0 ? { role: "passer", address: fx.HOLDER_A, ...(flagged && index === 0 ? { flag: "asker" as const } : {}) } : { role: "passer" })),
+  ...Array.from({ length: passes }, (_, index): RailHand => (index % 2 === 0 ? { role: "shaker", address: fx.HOLDER_A, ...(flagged && index === 0 ? { flag: "asker" as const } : {}) } : { role: "shaker" })),
 ];
 
 const card = (hands: RailHand[], over: { reward?: number; claimBps?: number; state?: "open" | undefined } = {}) => (
@@ -100,7 +100,7 @@ describe("the receiver's card as the route's spine", () => {
   test("a pass that named the asker's own address is said without opening anything", () => {
     const markup = draw(false, card(route(2, true)));
     expect(markup.match(/data-flag="asker"/g)?.length).toBe(1);
-    expect(markup).toMatch(/data-role="passer" data-flag="asker"/);
+    expect(markup).toMatch(/data-role="shaker" data-flag="asker"/);
     expect(text(markup)).toContain("A pass here named the asker's own address");
     expect(draw(false, card(route(2)))).not.toContain("data-flag");
   });
@@ -152,7 +152,7 @@ describe("the receiver's card as the route's spine", () => {
     const hands: RailHand[] = [...route(1), { role: "helper", address: fx.HELPER }];
     const base = { description: { status: "attached" as const, title: fx.HAND_WORDS.en.title }, reward: fx.dollars(40), decimals: fx.DECIMALS, expiry: fx.EXPIRY, claimBps: 9_000, raiser: fx.ASKER, handId: 12n, timeZone: "UTC", spine: { hands } };
     const thanked = draw(false, <HandCard {...base} state="thanked" closedAt={fx.THANKED_AT} />);
-    expect([...thanked.matchAll(/class="ah-spine__row" data-role="([a-z]+)"/g)].map((found) => found[1])).toEqual(["asker", "passers", "helper", "end"]);
+    expect([...thanked.matchAll(/class="ah-spine__row" data-role="([a-z]+)"/g)].map((found) => found[1])).toEqual(["asker", "shakers", "helper", "end"]);
     expect(text(thanked)).toContain("Someone answered");
     expect(text(thanked)).toContain("Thanked on 3 Dec.");
     expect(thanked).not.toContain("ah-hand__sum");

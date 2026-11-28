@@ -112,7 +112,7 @@ const en = {
   "my.answer.words": "Their words",
   "my.answer.quoted": "“{words}”",
   "my.answer.noWords": "They added no words.",
-  "my.answer.passer": "Passed it on",
+  "my.answer.shaker": "Passed it on",
   "my.answer.helper": "Helped",
   "my.answer.thank": "Thank",
   "my.answer.gets.all": "The helper gets the whole {amount}.",

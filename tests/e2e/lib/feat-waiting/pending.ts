@@ -6,7 +6,7 @@
  *   bun tests/e2e/lib/feat-waiting/pending.ts --payee-account N (--slot S | --stand FILE)
  *
  * The same path as the seed's `blocked` fixture, through the SDK alone: account 1 raises in the
- * BlacklistToken, a holder passes it on naming account N as the payee of a 10% share, account 4
+ * BlacklistToken, a shaker passes it on naming account N as the payee of a 10% share, account 4
  * helps, the token blocks N, account 1 thanks (N's share goes to `pending`), and the token lets N
  * through again. Prints one JSON object: { token, payee, amount, handId, pendingAfter }.
  */

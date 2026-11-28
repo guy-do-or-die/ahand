@@ -88,8 +88,8 @@ describe("my: who would get what, by Core's arithmetic", () => {
     // reward 25.000001: 10% of it is 2.5000001 → 2_500_000 units (rounded down)
     const rows = predictSplit(25_000_001n, [shake(10_000, 9_000, A), shake(9_000, 9_000)], { payee: HELPER, claimBps: 9_000 });
     expect(rows).toEqual([
-      { role: "passer", position: 0, payee: A, amount: 2_500_000n, bps: 1_000 },
-      { role: "passer", position: 1, amount: 0n, bps: 0 },
+      { role: "shaker", position: 0, payee: A, amount: 2_500_000n, bps: 1_000 },
+      { role: "shaker", position: 1, amount: 0n, bps: 0 },
       { role: "helper", payee: HELPER, amount: 22_500_001n, bps: 9_000 },
     ]);
     expect(rows.reduce((sum, row) => sum + row.amount, 0n)).toBe(25_000_001n);

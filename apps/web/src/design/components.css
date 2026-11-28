@@ -161,7 +161,7 @@
   animation: ah-thank var(--dur-gesture) ease var(--gesture-turn, 0s) infinite;
   transform-origin: 50% 100%;
 }
-/* A gesture's name behind what stands on it (ui/Gesture.tsx, `GestureWord`). Its holder stands in
+/* A gesture's name behind what stands on it (ui/Gesture.tsx, `GestureWord`). Its shaker stands in
    front of it: a box of its own layer (`isolation: isolate`) that it is placed in and cut by. */
 .ah-gesture-word {
   position: absolute;

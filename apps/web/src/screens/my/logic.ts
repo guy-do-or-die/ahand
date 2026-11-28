@@ -55,7 +55,7 @@ export function wantsCare(state: string | undefined, seconds: number | undefined
 }
 
 export interface SplitRow {
-  role: "passer" | "helper";
+  role: "shaker" | "helper";
   /** A Shake's position on the route; none for the helper. */
   position?: number;
   /** Where the money would land; undefined for a Shake that named no payee (it keeps nothing). */
@@ -78,7 +78,7 @@ export function predictSplit(reward: bigint, signedShakes: readonly SignedShake[
     const bps = shake.claimBps - shake.nextClaimBps;
     const amount = (reward * BigInt(bps)) / BigInt(BPS);
     rest -= amount;
-    rows.push({ role: "passer", position, ...(shake.payee === zeroAddress ? {} : { payee: shake.payee }), amount, bps });
+    rows.push({ role: "shaker", position, ...(shake.payee === zeroAddress ? {} : { payee: shake.payee }), amount, bps });
   });
   rows.push({ role: "helper", payee: give.payee, amount: rest, bps: give.claimBps });
   return rows;

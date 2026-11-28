@@ -37,10 +37,10 @@ import { isKeySignature, signedBy, type AskSignerCode } from "./verify.js";
  *   a pass an account stood behind   that account's signature covers this pass on this Hand
  *   a pass that only names a payee   somebody wrote an address in as where the share goes
  *
- * Core is not changed and never sees any of it. The proof rides where holders' statements already
+ * Core is not changed and never sees any of it. The proof rides where shakers' statements already
  * ride: in the list behind the Shake's own `dataHash` (data.ts), carried as an attachment of the
  * link (link.ts). Core's rules, the link's format and old readers are as they were; an old reader
- * sees a holder's statements it does not know and skips them.
+ * sees a shaker's statements it does not know and skips them.
  *
  * What the account signs, as EIP-712 typed data:
  *
@@ -180,7 +180,7 @@ const TOP_BIT = 1n << 255n;
  * asked about the very bytes it made.
  */
 export async function proofStatements(account: Address, signature: Hex, hash: Hex): Promise<{ statements: Statement[]; text?: string }> {
-  if (isAddressEqual(account, zeroAddress)) throw new Error("a passer's proof names an account");
+  if (isAddressEqual(account, zeroAddress)) throw new Error("a shaker's proof names an account");
   const named: Statement = { name: SHAKER, value: pad(account, { size: 32 }).toLowerCase() as Hex };
   let key: Hex | undefined;
   if (size(signature) === 64 || size(signature) === 65) {
@@ -199,7 +199,7 @@ export async function proofStatements(account: Address, signature: Hex, hash: He
       statements: [named, { name: SHAKER_R, value: slice(key, 0, 32) }, { name: SHAKER_VS, value: numberToHex(v === 28 ? s | TOP_BIT : s, { size: 32 }) }],
     };
   }
-  if (size(signature) === 0) throw new Error("a passer's proof carries a signature");
+  if (size(signature) === 0) throw new Error("a shaker's proof carries a signature");
   const text = toText(hexToBytes(signature));
   return { statements: [named, { name: SHAKER_SIG, value: textValue(text) }], text };
 }

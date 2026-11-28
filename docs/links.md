@@ -15,7 +15,7 @@ From a clone, with no site: `pbpaste | bun tools/ahand.ts inspect - --rpc $RPC` 
 |---|---|---|
 | live | the route so far and the **one secret**: a 16-byte seed whose key signs the next Shake | `encodeLive`, `shake` |
 | give | the route and a Give signed by the last key and by the giver; **no secret** | `encodeGive` |
-| addressed | a route whose next holder is a personal key, no seed | `encodeAddressed` |
+| addressed | a route whose next shaker is a personal key, no seed | `encodeAddressed` |
 
 A live link with no Shakes carries a 16-byte pin: the first bytes of the EIP-712 hash of the Hand's terms, so after a reorg it is refused on a Hand with other terms instead of misused (`pinOf`; test "the pin" in `packages/sdk/tests/link.test.ts`). Each Shake adds 86 bytes; the first adds 70, because the pin goes. The giver's signature travels as it is, so an ERC-6492 wrapper of an undeployed account travels unchanged.
 
@@ -29,7 +29,7 @@ A live link with no Shakes carries a 16-byte pin: the first bytes of the EIP-712
 
 In the SDK the attachments in `d` are the public part (`publicPart`) and those after `#` the link part (`linkPart`): `describeHand` returns both, `toAddress` and `LinkOptions` take the public part, `openLink` returns both, and `viewOf` returns the public part matched.
 
-A link or an address that leaves Core's address out names the canonical Core, `0x0f0555972388151D2C187f636A0855b6eE9B9685`, the same on every chain (`CANONICAL_CORE`; see [the SDK](sdk.md)). With another Core, its address stands in the link and in the path: `<site>/<chainId>/<core>/<handId>`, in lower case. `d` is checked against the `dataHash` Core keeps before a word of it is shown. A holder may keep the shape or make it darker, never lighter (`canReshape` in `packages/sdk/src/describe.ts`, test "allows the same shape or bare, never lighter"). A QR code always carries the bare address with everything inside, as decimal digits.
+A link or an address that leaves Core's address out names the canonical Core, `0x0f0555972388151D2C187f636A0855b6eE9B9685`, the same on every chain (`CANONICAL_CORE`; see [the SDK](sdk.md)). With another Core, its address stands in the link and in the path: `<site>/<chainId>/<core>/<handId>`, in lower case. `d` is checked against the `dataHash` Core keeps before a word of it is shown. A shaker may keep the shape or make it darker, never lighter (`canReshape` in `packages/sdk/src/describe.ts`, test "allows the same shape or bare, never lighter"). A QR code always carries the bare address with everything inside, as decimal digits.
 
 ## Three modes, and who sees what
 

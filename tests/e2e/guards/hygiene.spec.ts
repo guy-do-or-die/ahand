@@ -7,7 +7,7 @@
  * 1. The search finds what it should: a seed planted in localStorage (and one printed to the
  *    console) is caught in each of its three forms.
  * 2. One whole life through the screens, three people in three browser contexts, every one of
- *    them recorded: the asker raises on /raise (dev account 1), a holder with no wallet passes it
+ *    them recorded: the asker raises on /raise (dev account 1), a shaker with no wallet passes it
  *    on keeping 10% for a pasted address, a helper with no wallet answers to a pasted address, and
  *    the asker thanks on /thank. Then every recording and every storage is searched.
  * 3. Dev account 5, whose confirmations differ each time: between sending the raise and "I saved
@@ -104,17 +104,17 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   const raised = await copied(asker.page);
   expect(raised).toContain("#");
 
-  // 2. A holder with no wallet keeps 10% for a pasted address and passes it on.
-  const holder = await person(browser, recorder, "holder");
-  await visit(holder.page, raised);
-  await holder.page.getByTestId("hand-shake").click();
-  await holder.page.locator('[data-testid="shake-keep-chip"][data-value="custom"]').click();
-  await holder.page.getByTestId("shake-slider").fill("1000");
-  await holder.page.getByRole("radio", { name: "Someone else" }).click();
-  await holder.page.getByRole("textbox", { name: "The address", exact: true }).fill(account(7).address);
-  await holder.page.getByTestId("shake-swipe").click();
-  await expect(holder.page.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "1000");
-  const passed = ((await holder.page.getByTestId("shake-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+  // 2. A shaker with no wallet keeps 10% for a pasted address and passes it on.
+  const shaker = await person(browser, recorder, "shaker");
+  await visit(shaker.page, raised);
+  await shaker.page.getByTestId("hand-shake").click();
+  await shaker.page.locator('[data-testid="shake-keep-chip"][data-value="custom"]').click();
+  await shaker.page.getByTestId("shake-slider").fill("1000");
+  await shaker.page.getByRole("radio", { name: "Someone else" }).click();
+  await shaker.page.getByRole("textbox", { name: "The address", exact: true }).fill(account(7).address);
+  await shaker.page.getByTestId("shake-swipe").click();
+  await expect(shaker.page.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "1000");
+  const passed = ((await shaker.page.getByTestId("shake-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
   expect(passed).toContain("#");
 
   // 3. A helper with no wallet answers to a pasted address.
@@ -143,7 +143,7 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   expect((await hands(chain, stand.core, handId)).closedAt).toBeGreaterThan(0);
 
   // Everything each person's browser keeps, as of the end.
-  for (const [who, p] of [["asker", asker.page], ["holder", holder.page], ["helper", helper.page]] as const) await recorder.storage(p, who);
+  for (const [who, p] of [["asker", asker.page], ["shaker", shaker.page], ["helper", helper.page]] as const) await recorder.storage(p, who);
 
   const needles: Needle[] = [
     ...linkNeedles("the raised link", raised, secretsOf(raised)),
@@ -161,7 +161,7 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   // The signatures did travel, to the chain: the search for them is not empty-handed.
   expect(recorder.hays.some((hay) => hay.rpc && sigs.some((sig) => hay.text.toLowerCase().includes(sig)))).toBe(true);
 
-  for (const p of [asker, holder, helper]) await p.context.close();
+  for (const p of [asker, shaker, helper]) await p.context.close();
 });
 
 /** Lets account `index` spend `amount` for Core from the test side, so a paused chain holds only the raise. */

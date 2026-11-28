@@ -50,9 +50,9 @@ describe("thank-calldata", () => {
   test("its calldata, sent with ahand.sh thank, closes the Hand as thanked and pays the route", async () => {
     const raised = await raise(chain, { raiser: 1 });
     const live = await liveAddress(chain, raised, "described");
-    // One holder keeps 10% for account 3, then the giver (account 2) answers.
-    const holder = privateKeyToAddress(ANVIL_KEYS[3]!);
-    const passed = cli("shake", live, "--rpc", chain.rpc, "--share-bps", "1000", "--payee", holder);
+    // One shaker keeps 10% for account 3, then the giver (account 2) answers.
+    const shaker = privateKeyToAddress(ANVIL_KEYS[3]!);
+    const passed = cli("shake", live, "--rpc", chain.rpc, "--share-bps", "1000", "--payee", shaker);
     expect(passed.status).toBe(0);
     const give = await giveAddress(chain, passed.stdout.trim(), raised.hand, keyGiver(ANVIL_KEYS[2]!)(chain, raised.hand));
 
@@ -66,7 +66,7 @@ describe("thank-calldata", () => {
     expect(run.stdout).toContain(`thank ${calldata}`);
 
     const giver = privateKeyToAddress(ANVIL_KEYS[2]!);
-    const [giverBefore, holderBefore] = [await balanceOf(chain, giver), await balanceOf(chain, holder)];
+    const [giverBefore, shakerBefore] = [await balanceOf(chain, giver), await balanceOf(chain, shaker)];
     const sent = thankWithExitKit(run.stdout, file, raised.raiserKey);
     expect(sent.stderr).toBe("");
     expect(sent.status).toBe(0);
@@ -74,7 +74,7 @@ describe("thank-calldata", () => {
     const after = await handOnChain(chain, raised.hand.handId);
     expect(after.closedAt).toBeGreaterThan(0);
     expect(after.giveHash).toBe(/give hash (0x[0-9a-f]{64})/.exec(run.stdout)![1]! as `0x${string}`);
-    expect((await balanceOf(chain, holder)) - holderBefore).toBe(raised.reward / 10n);
+    expect((await balanceOf(chain, shaker)) - shakerBefore).toBe(raised.reward / 10n);
     expect((await balanceOf(chain, giver)) - giverBefore).toBe((raised.reward * 9n) / 10n);
 
     // Asked again, the Hand is closed: a plain refusal.

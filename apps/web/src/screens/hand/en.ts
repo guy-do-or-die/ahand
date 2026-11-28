@@ -34,7 +34,7 @@ const en = {
   "hand.newer.none": "None of them was raised by this asker.",
   "hand.askSender": "Ask whoever sent you the link whether there is a newer one.",
 
-  "hand.give.holder": "Someone answered this hand. Pass it back to whoever sent you the link.",
+  "hand.give.shaker": "Someone answered this hand. Pass it back to whoever sent you the link.",
   "hand.give.raiser": "This is an answer to your hand.",
   "hand.give.toThank": "Open the answer",
   "hand.give.mine": "Did you raise this hand? Log in with the account that raised it to read the answer.",

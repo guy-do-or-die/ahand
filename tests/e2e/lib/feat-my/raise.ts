@@ -51,7 +51,7 @@ async function main(argv: string[]): Promise<void> {
   });
   const { coreHand, hand } = await readHand(world.client, world.core, raised.handId);
   check(coreHand.rootKey === rootKey && coreHand.dataHash === described.dataHash, "Core keeps other terms than were sent");
-  // The first live link, as the raise screen hands it out: for a spec that plays a holder or helper.
+  // The first live link, as the raise screen hands it out: for a spec that plays a shaker or helper.
   const publicPart = described.publicPart && packAttachments(described.publicPart);
   const link = await encodeLive({ domain: world.domain, hand, signedShakes: [], seed, attachments: described.linkPart }, { ...world.options, publicPart });
   const address = toAddress({ site: world.site, link, shape: described.shape, publicPart: described.publicPart }, world.options);

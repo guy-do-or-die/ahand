@@ -198,7 +198,7 @@ test("the passport shows how the thanks was sent, the token's own Transfer under
   const transfers = parseEventLogs({ abi: erc20Abi, eventName: "Transfer", logs: receipt.logs }).filter(
     (log) => isAddressEqual(log.address, hand.token) && isAddressEqual(log.args.from, stand.core),
   );
-  expect(transfers.length).toBeGreaterThanOrEqual(2); // the holder's share and the helper's amount
+  expect(transfers.length).toBeGreaterThanOrEqual(2); // the shaker's share and the helper's amount
   const moves = await page.getByTestId("proof-move").evaluateAll((nodes) =>
     nodes.map((node) => ({ found: node.getAttribute("data-found"), log: node.getAttribute("data-log"), to: node.getAttribute("data-to"), amount: node.getAttribute("data-amount") })),
   );

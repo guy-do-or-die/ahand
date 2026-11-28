@@ -297,19 +297,19 @@ async function drill(slot: number, ports: SlotPorts): Promise<void> {
     expectThat(prepared.stdout.includes(`give hash ${give.giveHash}`), "thank-calldata's Core answer names another give hash");
     step(2, `tools/ahand.ts thank-calldata: Core's checkGive accepts the give address (give hash ${give.giveHash.slice(0, 10)}…), worst gas ${gasLimit}`);
 
-    const holder = world.address(ROLE.holderA);
-    const before = { holder: await reads.balance(usd, holder), giver: await reads.balance(usd, give.giver), core: await reads.balance(usd, facts.core) };
+    const shaker = world.address(ROLE.shakerA);
+    const before = { shaker: await reads.balance(usd, shaker), giver: await reads.balance(usd, give.giver), core: await reads.balance(usd, facts.core) };
     const thanked = exitScript(facts.rpc, facts.core, ["thank", file, "--", "--gas-limit", String(gasLimit), "--private-key", ANVIL_KEYS[ROLE.raiser]!]);
     expectThat(thanked.code === 0, `ahand.sh thank exited ${thanked.code}: ${(thanked.stderr || thanked.stdout).trim()}`);
     const row = await reads.hand(give.handId);
-    const after = { holder: await reads.balance(usd, holder), giver: await reads.balance(usd, give.giver), core: await reads.balance(usd, facts.core) };
-    const holderShare = (give.reward * BigInt(10_000 - give.claimBps)) / 10_000n;
+    const after = { shaker: await reads.balance(usd, shaker), giver: await reads.balance(usd, give.giver), core: await reads.balance(usd, facts.core) };
+    const shakerShare = (give.reward * BigInt(10_000 - give.claimBps)) / 10_000n;
     expectThat(row.closedAt > 0, `Hand ${give.handId}: closedAt is 0 after ahand.sh thank`);
     expectThat((await reads.giveHash(give.handId)) === give.giveHash, `Hand ${give.handId}: thanks() keeps another give hash`);
-    expectThat(after.holder - before.holder === holderShare, `the holder got ${after.holder - before.holder}, not ${holderShare}`);
-    expectThat(after.giver - before.giver === give.reward - holderShare, `the giver got ${after.giver - before.giver}, not ${give.reward - holderShare}`);
+    expectThat(after.shaker - before.shaker === shakerShare, `the shaker got ${after.shaker - before.shaker}, not ${shakerShare}`);
+    expectThat(after.giver - before.giver === give.reward - shakerShare, `the giver got ${after.giver - before.giver}, not ${give.reward - shakerShare}`);
     expectThat(before.core - after.core === give.reward, `Core paid out ${before.core - after.core}, not the reward ${give.reward}`);
-    step(2, `ahand.sh thank (sent by the raiser with cast): Hand ${give.handId} closedAt ${row.closedAt}, thanks() = the give hash; holder +${holderShare}, giver +${give.reward - holderShare}, Core -${give.reward} units`);
+    step(2, `ahand.sh thank (sent by the raiser with cast): Hand ${give.handId} closedAt ${row.closedAt}, thanks() = the give hash; shaker +${shakerShare}, giver +${give.reward - shakerShare}, Core -${give.reward} units`);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

@@ -29,7 +29,7 @@ import { day } from "../../ui/format";
 /**
  * The pure half of /raise: the expiry by the network's
  * clock, the Hand's terms from the `Raised` log of the raise's own receipt, the first link in the
- * mode's shape and the QR's bare digits, read back here as a holder will open them.
+ * mode's shape and the QR's bare digits, read back here as a shaker will open them.
  */
 
 const DAY = 86_400;
@@ -201,13 +201,13 @@ export interface Written {
   qr: string;
   linkBytes: number;
   qrBytes: number;
-  /** The words as a holder reads them from `address`. */
+  /** The words as a shaker reads them from `address`. */
   description: ReadDescription;
 }
 
 /**
  * Writes the first link (no Shakes, with the pin that binds it to these terms) in the shape the
- * description asks for, reads it back as a holder will, and writes the bare QR form from what was
+ * description asks for, reads it back as a shaker will, and writes the bare QR form from what was
  * read. Throws if the link does not open as this Hand with its words: nothing unopenable is shown.
  */
 export async function writeLinks(input: WriteInput): Promise<Written> {

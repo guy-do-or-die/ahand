@@ -218,7 +218,7 @@ describe("the picture: each example is the receiver's real card, drawn by the ca
             handId={12n}
             block={fx.BLOCK}
             timeZone="UTC"
-            spine={{ hands: [{ role: "asker", address: fx.ASKER }, ...one.route.map(() => ({ role: "passer" as const }))], shares: one.route }}
+            spine={{ hands: [{ role: "asker", address: fx.ASKER }, ...one.route.map(() => ({ role: "shaker" as const }))], shares: one.route }}
           />
         </Ambient>,
       ),

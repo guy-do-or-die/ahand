@@ -1,5 +1,5 @@
 /**
- * /give in a real browser against a stand (feat-give): a holder of a live link helps
+ * /give in a real browser against a stand (feat-give): a shaker of a live link helps
  * in each of its three ways, and the result is checked on the chain and at the
  * Hand's inbox, never on the page's word alone.
  *

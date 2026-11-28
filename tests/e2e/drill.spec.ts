@@ -6,7 +6,7 @@
  *   bun infra/stand/stand.ts up --slot 7          # built, not --dev: the drill needs real files
  *   STAND_SLOT=7 bunx playwright test tests/e2e/drill.spec.ts
  *
- * 1. The view server off, static.ts on: a holder with no wallet opens a dark link and passes it on at 0%.
+ * 1. The view server off, static.ts on: a shaker with no wallet opens a dark link and passes it on at 0%.
  * 2. The relay off too: the helper answers that passed link and sees the fallback sentence; the
  *    asker pastes the give address on /thank and thanks. The money is read back from the chain.
  * 3. The site off too, nothing listens on the site or relay port: dist/exit.html, opened from
@@ -58,7 +58,7 @@ let chain: Rpc;
 let run: Run;
 let ports: { site: number; relay: number; chain: number };
 let siteServer: "view" | "static";
-/** The address the holder writes in step 1, answered in step 2. */
+/** The address the shaker writes in step 1, answered in step 2. */
 let passed: string | undefined;
 
 function record(): { server: "view" | "static" | null; ports: { site: number; relay: number; chain: number } } {
@@ -95,7 +95,7 @@ test.afterAll(async () => {
   if (!(await listening(ports.site))) startService(slot, siteServer);
 });
 
-test("the view server off, static.ts on: a holder opens a dark link and passes it on at 0%", async ({ browser }) => {
+test("the view server off, static.ts on: a shaker opens a dark link and passes it on at 0%", async ({ browser }) => {
   test.setTimeout(120_000);
   stopService(slot, "site");
   expect(await listening(ports.site)).toBe(false);
@@ -105,23 +105,23 @@ test("the view server off, static.ts on: a holder opens a dark link and passes i
   const dark = run.fixtures.dark;
   const handId = BigInt(dark.handId);
   const before = await hands(chain, stand.core, handId);
-  const holder = await person(browser);
-  await holder.page.goto(dark.address);
-  await expect(holder.page.getByTestId("hand-card")).toContainText(dark.title, { timeout: 20_000 });
-  await expect(holder.page.getByTestId("hand-rail")).toHaveAttribute("data-value", "1");
+  const shaker = await person(browser);
+  await shaker.page.goto(dark.address);
+  await expect(shaker.page.getByTestId("hand-card")).toContainText(dark.title, { timeout: 20_000 });
+  await expect(shaker.page.getByTestId("hand-rail")).toHaveAttribute("data-value", "1");
   // The secret left the address bar as soon as the app read it.
-  expect(holder.page.url()).not.toContain("#");
-  await shot(holder.page, "1-static-dark-hand-390-en");
-  await holder.page.getByTestId("hand-shake").click();
-  await expect(holder.page).toHaveURL(/\/shake$/);
-  await holder.page.getByTestId("shake-swipe").click();
-  await expect(holder.page.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
-  passed = ((await holder.page.getByTestId("shake-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+  expect(shaker.page.url()).not.toContain("#");
+  await shot(shaker.page, "1-static-dark-hand-390-en");
+  await shaker.page.getByTestId("hand-shake").click();
+  await expect(shaker.page).toHaveURL(/\/shake$/);
+  await shaker.page.getByTestId("shake-swipe").click();
+  await expect(shaker.page.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
+  passed = ((await shaker.page.getByTestId("shake-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
   expect(passed.startsWith(`${stand.site}/`)).toBe(true);
   expect(passed).toContain("#");
   expect(passed).not.toBe(dark.address);
-  await shot(holder.page, "1-static-passed-390-en");
-  await holder.context.close();
+  await shot(shaker.page, "1-static-passed-390-en");
+  await shaker.context.close();
 
   // Passing writes nothing on chain: the Hand is as it was.
   const after = await hands(chain, stand.core, handId);

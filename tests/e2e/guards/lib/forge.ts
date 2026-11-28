@@ -39,7 +39,7 @@ async function belowMin(world: World) {
   const seed = newSeed();
   const shake: Shake = {
     nextKey: privateKeyToAddress(keyOfSeed(seed)),
-    payee: world.address(ROLE.holderA),
+    payee: world.address(ROLE.shakerA),
     claimBps: 10_000,
     nextClaimBps: 8_000,
     dataHash: zeroHash,

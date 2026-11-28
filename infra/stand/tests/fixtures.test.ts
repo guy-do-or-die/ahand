@@ -146,14 +146,14 @@ describe("seed", () => {
     await checkGiveOnChain(world.client, world.core, link.hand.handId, link.signedShakes, link.signedGive!, setup);
   });
 
-  test("the re-signed pair: both pass Core, judged re-signed, the second holder dropped", async () => {
+  test("the re-signed pair: both pass Core, judged re-signed, the second shaker dropped", async () => {
     const fixture = runs[0]!.run.fixtures.resigned!;
     for (const field of ["firstGiveAddress", "secondGiveAddress"]) {
       const link = await world.open(fixture[field] as string);
       await checkGiveOnChain(world.client, world.core, link.hand.handId, link.signedShakes, link.signedGive!);
     }
     expect(fixture.verdict).toBe("re-signed");
-    expect(fixture.dropped).toEqual([expect.objectContaining({ position: 1, payee: runs[0]!.run.accounts.holderB })]);
+    expect(fixture.dropped).toEqual([expect.objectContaining({ position: 1, payee: runs[0]!.run.accounts.shakerB })]);
   });
 
   test("the refunded Hand's raiser has later Hands, found by the numbers after its own", async () => {

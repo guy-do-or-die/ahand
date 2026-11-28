@@ -182,7 +182,7 @@ function valueIn(lists: readonly Statement[][], name: string): Hex | undefined {
 
 /**
  * The Hand's description, from `opened.ofHand` only: what hangs on the dataHash Core keeps for
- * the Hand. Lists a holder hung on its own Shake are never read here (they are not the raiser's
+ * the Hand. Lists a shaker hung on its own Shake are never read here (they are not the raiser's
  * words). Reads the root list and, if it names one, the hidden list behind `private`.
  */
 export function readDescription(opened: OpenedLink): ReadDescription {
@@ -226,7 +226,7 @@ function readOfHand(dataHash: Hex, ofHand: MatchedData): ReadDescription {
 }
 
 /**
- * Whether a holder may write a link received in one shape in another: the same shape, or bare.
+ * Whether a shaker may write a link received in one shape in another: the same shape, or bare.
  * Never lighter, which would publish what the raiser hid; bare is the one darker shape, and the
  * one a QR code always takes.
  */
@@ -235,7 +235,7 @@ export function canReshape(from: AddressShape, to: AddressShape): boolean {
 }
 
 /**
- * What a holder passes on with the next link, in `shape`: the same attachments in the same places,
+ * What a shaker passes on with the next link, in `shape`: the same attachments in the same places,
  * or for a bare address everything inside. Use it as
  *
  *   const carry = carryFor(opened, shape);

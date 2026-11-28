@@ -212,7 +212,7 @@ for (const [name, viewport] of [
         const shown = sample.locator('[data-testid="landing-example"][data-current="true"]');
         await expect(shown).toBeVisible();
         const kept = keptOf(example);
-        const passes = shown.locator('[data-role="passers"]');
+        const passes = shown.locator('[data-role="shakers"]');
         await expect(passes).toHaveCount(example.route.length > 0 ? 1 : 0);
         if (example.route.length > 1) await expect(passes).toContainText(String(example.route.length));
         // The whole reward stands at the asker only where passes kept some of it, and then the three amounts add up.

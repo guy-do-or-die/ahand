@@ -14,7 +14,7 @@ import { useOpenOne } from "./open-one";
 import type { RailHand } from "./rail";
 import { RouteBack, routeFits, type RailRoute } from "./RouteProofs";
 import { Figure, Source } from "./Source";
-import { SpinePassers } from "./Spine";
+import { SpineShakers } from "./Spine";
 import { useWords } from "./words";
 
 /** The Hand's own words, as the SDK's `readDescription` found them. */
@@ -58,12 +58,12 @@ export interface HandCardProps {
    */
   claimBps?: number;
   /**
-   * Who reads the card. "holder" (the default) is anyone who holds or sees the link: the rows say
+   * Who reads the card. "shaker" (the default) is anyone who holds or sees the link: the rows say
    * what *you* get if you help or pass it on. "asker" is the raiser on their own screens: Core
    * refuses their Give, so the rows speak about whoever helps, and `claimBps` (then the Hand's
    * `minClaimBps`) is labelled as the floor they set.
    */
-  viewer?: "holder" | "asker" | "helper";
+  viewer?: "shaker" | "asker" | "helper";
   /**
    * The Hand without its rows of terms: who asked, the words, the reward and the date. For a
    * screen where the terms no longer decide anything (thanking an answer).
@@ -175,13 +175,13 @@ export function HandPicture({ title, content, reward, decimals, shares, classNam
       decimals={decimals}
       expiry={0}
       claimBps={reward > 0n ? Number(((reward - kept) * 10_000n) / reward) : 10_000}
-      spine={{ hands: [{ role: "asker" }, ...shares.map((): RailHand => ({ role: "passer" }))], shares }}
+      spine={{ hands: [{ role: "asker" }, ...shares.map((): RailHand => ({ role: "shaker" }))], shares }}
       {...(className ? { className } : {})}
     />
   );
 }
 
-function Card({ state, description, reward, decimals, expiry, closedAt, claimBps, viewer = "holder", short = false, helperNote, raiser, raiserName, onRaiser, handId, block, timeZone, offlineSaid, spine, heading = "h2", children, className, picture = false }: HandCardProps & { picture?: boolean }) {
+function Card({ state, description, reward, decimals, expiry, closedAt, claimBps, viewer = "shaker", short = false, helperNote, raiser, raiserName, onRaiser, handId, block, timeZone, offlineSaid, spine, heading = "h2", children, className, picture = false }: HandCardProps & { picture?: boolean }) {
   const lang = useLang();
   const lens = useLens() && !picture;
   const kit = useWords();
@@ -278,7 +278,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
     );
 
   const hands = spine?.hands ?? [];
-  const passers = hands.filter((hand) => hand.role === "passer" && !hand.dropped);
+  const shakers = hands.filter((hand) => hand.role === "shaker" && !hand.dropped);
   const helper = hands.find((hand) => hand.role === "helper" && !hand.dropped);
   // The signed route stands behind exactly these hands: under the lens each address turns over to its record.
   const route = lens && routeFits(hands, spine?.route) ? spine?.route : undefined;
@@ -393,7 +393,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
             {figures && when && expirySource.open ? <DateSource id={expirySource.id} field="expiry" handId={handId} seconds={expiry} timeZone={timeZone} block={block?.number} /> : null}
           </div>
         </li>
-        {passers.length > 0 ? <SpinePassers hands={passers} kept={kept} shares={shares} onPerson={spine?.onPerson} fixed={picture} route={route} /> : null}
+        {shakers.length > 0 ? <SpineShakers hands={shakers} kept={kept} shares={shares} onPerson={spine?.onPerson} fixed={picture} route={route} /> : null}
         {helper ? (
           <li className="ah-spine__row" data-role="helper">
             <span className="ah-spine__node">
@@ -409,7 +409,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
                   <p className="ah-spine__answered">{answered ? kit.spine.yourAnswer : kit.spine.answered}</p>
                 )}
                 {lens && helper.address ? <Addr address={helper.address} /> : null}
-                {lens && helper.address && route ? <Flip className="ah-spine__turn" front={twist.record} backLabel={twist.backOfGive} back={() => <RouteBack route={route} hand={helper} place={passers.length + 1} />} /> : null}
+                {lens && helper.address && route ? <Flip className="ah-spine__turn" front={twist.record} backLabel={twist.backOfGive} back={() => <RouteBack route={route} hand={helper} place={shakers.length + 1} />} /> : null}
               </div>
               {/* The helper's own view: what reaches them, on amber, and on what condition. */}
               {answered && claimBps !== undefined ? plate(funded ? (state === "thanked" ? kit.spine.thankedYou : kit.spine.ifThanked) : words.noReward) : null}
@@ -429,7 +429,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
               {plate(
                 funded ? (state === "open" ? ifHelp : words.rewardWord) : words.noReward,
                 // With no row for those who passed it on, what they kept is said here.
-                reaches && passers.length === 0 ? (
+                reaches && shakers.length === 0 ? (
                   <>
                     <span className="sr-only"> · </span>
                     <span className="ah-hand__of" data-testid={TID.kit.handOfWhole}>
@@ -596,7 +596,7 @@ function AskerWords({
   reading: { title: WordsReading; content?: WordsReading | undefined };
   titleId: string;
   heading: "h1" | "h2";
-  /** The line over the words: the holder's, or the asker's own on their screens. */
+  /** The line over the words: the shaker's, or the asker's own on their screens. */
   intro: string;
   /** What the lens sets beside that line: the asker's address. */
   beside: ReactNode;

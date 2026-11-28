@@ -110,8 +110,8 @@ async function deliver(world: World, raised: Raised, giveAddress: string): Promi
 
 async function usd(world: World): Promise<string> {
   const token = world.token("usd");
-  const A = world.address(ROLE.holderA);
-  const B = world.address(ROLE.holderB);
+  const A = world.address(ROLE.shakerA);
+  const B = world.address(ROLE.shakerB);
   const giver = world.address(ROLE.giver);
   const coreBefore = await world.balance(token.address, world.core);
   const raised = await world.raise({ mode: "unlisted", title: "Who can tune a 1920s upright piano?", content: "In Vake, any weekday morning.", reward: 100n * UNITS });
@@ -152,37 +152,37 @@ async function usd(world: World): Promise<string> {
 
 async function pending(world: World): Promise<string> {
   const token = world.token("blacklist");
-  const holder = world.address(ROLE.loopBlockedPayee);
+  const shaker = world.address(ROLE.loopBlockedPayee);
   const raised = await world.raise({ mode: "dark", title: "Who can lend me a ladder for an afternoon?", token: "blacklist", reward: 50n * UNITS });
-  const passed = await world.shake(raised.address, { payee: holder, keepBps: 1_000 });
+  const passed = await world.shake(raised.address, { payee: shaker, keepBps: 1_000 });
   const given = await world.giveAs(passed.address, ROLE.giver);
-  await world.send(ROLE.anyone, world.blockCall(token.address, holder, true));
-  const waitingBefore = await readPending(world.client, world.core, token.address, holder);
+  await world.send(ROLE.anyone, world.blockCall(token.address, shaker, true));
+  const waitingBefore = await readPending(world.client, world.core, token.address, shaker);
   const thanked = await world.thank(given.address);
   await assertHand(world, raised, "thanked");
-  const row = payoutTo(thanked.rows.rows, holder);
+  const row = payoutTo(thanked.rows.rows, shaker);
   check(row?.eventName === "Pending" && row.amount === 5n * UNITS, "the blocked payee's share is not Pending");
-  const waiting = await readPending(world.client, world.core, token.address, holder);
+  const waiting = await readPending(world.client, world.core, token.address, shaker);
   check(waiting - waitingBefore === 5n * UNITS, `pending() grew by ${waiting - waitingBefore}`);
 
   // While blocked, the token refuses the delivery: Core keeps the amount waiting.
   let refused = false;
   try {
-    await world.send(ROLE.anyone, withdrawCall(world.core, token.address, holder, holder));
+    await world.send(ROLE.anyone, withdrawCall(world.core, token.address, shaker, shaker));
   } catch {
     refused = true;
   }
   check(refused, "withdraw to a blocked payee went through");
-  check((await readPending(world.client, world.core, token.address, holder)) === waiting, "a refused withdraw changed pending()");
+  check((await readPending(world.client, world.core, token.address, shaker)) === waiting, "a refused withdraw changed pending()");
 
-  await world.send(ROLE.anyone, world.blockCall(token.address, holder, false));
-  const balanceBefore = await world.balance(token.address, holder);
-  const receipt = await world.send(ROLE.anyone, withdrawCall(world.core, token.address, holder, holder));
+  await world.send(ROLE.anyone, world.blockCall(token.address, shaker, false));
+  const balanceBefore = await world.balance(token.address, shaker);
+  const receipt = await world.send(ROLE.anyone, withdrawCall(world.core, token.address, shaker, shaker));
   check(eventsIn(receipt, world).includes("Withdrawn"), "no Withdrawn event");
-  check((await readPending(world.client, world.core, token.address, holder)) === 0n, "pending() is not zero after withdraw");
-  check((await world.balance(token.address, holder)) - balanceBefore === waiting, "the payee did not receive what waited");
+  check((await readPending(world.client, world.core, token.address, shaker)) === 0n, "pending() is not zero after withdraw");
+  check((await world.balance(token.address, shaker)) - balanceBefore === waiting, "the payee did not receive what waited");
   return (
-    `hand ${raised.handId} in BlacklistToken: ${short(holder)} blocked → thanked with Pending ${money(5n * UNITS, token)} ` +
+    `hand ${raised.handId} in BlacklistToken: ${short(shaker)} blocked → thanked with Pending ${money(5n * UNITS, token)} ` +
     `(pending() ${formatUnits(waiting, token.decimals)}); withdraw refused while blocked; unblocked → withdraw by ${short(world.address(ROLE.anyone))} ` +
     `delivered ${formatUnits(waiting, token.decimals)}, pending() 0, Withdrawn emitted`
   );
@@ -217,7 +217,7 @@ async function refund(world: World): Promise<string> {
 
 async function zeroReward(world: World): Promise<string> {
   const token = world.token("usd");
-  const A = world.address(ROLE.holderA);
+  const A = world.address(ROLE.shakerA);
   const allowanceBefore = await world.client.readContract({ address: token.address, abi: erc20Abi, functionName: "allowance", args: [world.address(ROLE.raiser), world.core] });
   const raised = await world.raise({ mode: "unlisted", title: "Who wants to join a Sunday morning run?", reward: 0n });
   await assertHand(world, raised, "open");
@@ -238,8 +238,8 @@ async function zeroReward(world: World): Promise<string> {
 
 async function secondToken(world: World): Promise<string> {
   const token = world.token("blacklist");
-  const A = world.address(ROLE.holderA);
-  const B = world.address(ROLE.holderB);
+  const A = world.address(ROLE.shakerA);
+  const B = world.address(ROLE.shakerB);
   const giver = world.address(ROLE.giver);
   const blocked = await Promise.all(
     [A, B, giver].map((who) =>
@@ -259,7 +259,7 @@ async function secondToken(world: World): Promise<string> {
   const state = await assertHand(world, raised, "thanked");
   const after = await balances(world, token.address, [A, giver]);
   const rows = thanked.rows.rows;
-  check(payoutTo(rows, A)?.eventName === "Paid" && after[0]! - before[0]! === 2n * UNITS, "holder A was not paid 2");
+  check(payoutTo(rows, A)?.eventName === "Paid" && after[0]! - before[0]! === 2n * UNITS, "shaker A was not paid 2");
   check(payoutTo(rows, giver)?.eventName === "Paid" && after[1]! - before[1]! === 38n * UNITS, "the giver was not paid 38");
   check(!rows.some((row) => row.eventName === "Pending"), "a Pending with nobody blocked");
   return (

@@ -48,7 +48,7 @@ test("the Hand view's rail flags the pass that kept a share for the asker's own 
   await expect(rail).toBeVisible({ timeout: 20_000 });
   const flagged = rail.locator('[data-flag="asker"]');
   await expect(flagged).toHaveCount(1);
-  await expect(flagged).toHaveAttribute("data-role", "passer");
+  await expect(flagged).toHaveAttribute("data-role", "shaker");
   await expect(flagged.getByTestId("kit-rail-flag")).toHaveText("the asker's own address");
   // The asker's own hand is not flagged; only the Shake is.
   await expect(rail.locator('[data-role="asker"][data-flag]')).toHaveCount(0);

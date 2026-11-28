@@ -8,7 +8,7 @@ import { defineScenario } from "../engine/scenario";
 
 const nina = { name: "Nina", role: "asker", wallet: { kind: "dev", account: 1 } } as const;
 const gina = { name: "Gina", role: "helper", wallet: { kind: "dev", account: 4 } } as const;
-const walletless = (name: string, role: "holder" | "helper" | "visitor" = "holder") => ({ name, role, wallet: { kind: "none" } }) as const;
+const walletless = (name: string, role: "shaker" | "helper" | "visitor" = "shaker") => ({ name, role, wallet: { kind: "none" } }) as const;
 
 export const withdraw = defineScenario({
   id: "withdraw",
@@ -18,7 +18,7 @@ export const withdraw = defineScenario({
   covers: ["uc:blocking-token", "flow:waiting"],
   targets: ["stand"],
   tags: ["pending", "withdraw", "blocked-payee"],
-  personas: { nina, alex: { name: "Alex", role: "holder", wallet: { kind: "dev", account: 2 } }, gina },
+  personas: { nina, alex: { name: "Alex", role: "shaker", wallet: { kind: "dev", account: 2 } }, gina },
   steps: [
     { who: "nina", do: "raise-sdk", token: "blacklist", reward: "20", title: "Who can repair a desk lamp from the sixties?", as: "lamp" },
     { who: "alex", do: "open", link: "lamp" },
@@ -64,7 +64,7 @@ export const care = defineScenario({
 
 export const resigned = defineScenario({
   id: "resigned-route",
-  title: "A shorter route re-signed to leave a holder out: the asker must tick them before thanking",
+  title: "A shorter route re-signed to leave a shaker out: the asker must tick them before thanking",
   story:
     "Nina's hand was passed by A (keeping 5%) and B (keeping 5%), and the helper answered. Then A signed a shorter route straight to the helper, leaving B out, and the helper answered again. Nina saw the first answer on this device, so Thank shows the second as re-signed and names B; nothing can be sent until Nina ticks that she knows B is left out. She thanks it anyway: A gets 4, the helper 76, B nothing.",
   covers: ["uc:branching", "flow:thank"],

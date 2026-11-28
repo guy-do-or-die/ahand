@@ -98,7 +98,7 @@ export async function liveAddress(chain: Chain, raised: Raised, shape: AddressSh
   return toAddress({ site: SITE, link, shape }, options);
 }
 
-/** Opens an address with the Hand given directly (what a holder's browser does after reading Core). */
+/** Opens an address with the Hand given directly (what a shaker's browser does after reading Core). */
 export async function openWith(chain: Chain, address: string, hand: Hand): Promise<OpenedLink> {
   const { openAddress } = await import("../../packages/sdk/src/address.ts");
   return openAddress(address, async () => hand, { canonicalCore: chain.core });

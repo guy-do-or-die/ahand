@@ -450,7 +450,7 @@ function readAttachments(reader: Reader): Attached[] {
  * dataHash is a root or a value of a list already taken; a text when the hash of its bytes, as
  * they are, is a value of a list taken. With `all`, anything left over is refused: no byte
  * travels that no hash stands for. Without it, what does not hang on the roots is left out: this
- * is how what describes the Hand is told from what a holder hung on its own Shake.
+ * is how what describes the Hand is told from what a shaker hung on its own Shake.
  */
 function matchAttachments(attached: readonly Attached[], roots: readonly Hex[], all = true): MatchedData {
   // Each list is hashed once and found by its hash: the work grows with the bytes, not their square.
@@ -890,7 +890,7 @@ export interface OpenedLink {
   signedGive?: SignedGive;
   /**
    * Everything attached, in the link and outside it, each checked against a hash: the Hand's, a
-   * Shake's or the Give's. A holder signs its own Shake and can hang any list on it, so this is
+   * Shake's or the Give's. A shaker signs its own Shake and can hang any list on it, so this is
    * NOT what describes the Hand: that is `ofHand`.
    */
   statements: Statement[][];
@@ -899,7 +899,7 @@ export interface OpenedLink {
   ofHand: MatchedData;
   /** The public part: what travelled outside the link, where a site and a preview could see it. */
   publicPart: MatchedData;
-  /** The link part: what travelled in the link, what a holder carries on when passing the link. */
+  /** The link part: what travelled in the link, what a shaker carries on when passing the link. */
   linkPart: MatchedData;
 }
 
@@ -1129,7 +1129,7 @@ async function written(wire: WireLink, route: LinkRoute, options: LinkOptions): 
 }
 
 /**
- * The link a holder passes on: the route so far and the one secret, the seed of its last key.
+ * The link a shaker passes on: the route so far and the one secret, the seed of its last key.
  * There is no way to give it a second secret.
  */
 export async function encodeLive(route: LinkRoute & { seed: Hex }, options: LinkOptions = {}): Promise<Uint8Array> {
@@ -1143,7 +1143,7 @@ export async function encodeLive(route: LinkRoute & { seed: Hex }, options: Link
 }
 
 /**
- * A link without a secret: the route ends at an address whose holder signs for itself, or the
+ * A link without a secret: the route ends at an address whose shaker signs for itself, or the
  * route is only shown. It takes no seed and no key.
  */
 export async function encodeAddressed(route: LinkRoute, options: LinkOptions = {}): Promise<Uint8Array> {
