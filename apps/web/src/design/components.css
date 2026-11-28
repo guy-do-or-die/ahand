@@ -197,6 +197,13 @@
   right: 0;
   font-size: min(calc(var(--word-band) / 0.735), calc(var(--word-measure) / var(--word-em)));
 }
+/* On a phone a screen with a strip has no room over it (design/sections.css): the line is the
+   strip's own, right under the header. */
+@media (max-width: 639px) {
+  .ah-sided-page > .ah-gesture-word--page {
+    --word-line: calc(1px + var(--strip-h, 60px));
+  }
+}
 /* On a wide screen the header has room between the lockup and the viewer's part, and the word
    takes it: centred on the screen, it rises from its line through the whole header (144px there,
    less a margin under the window's edge), no wider than the golden part of the content and never

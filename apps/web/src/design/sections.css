@@ -218,6 +218,14 @@ html:has(.ah-strip) {
   max-width: 720px;
   padding: 40px var(--pad-screen);
 }
+/* On a phone the strip stands right under the header: the two read as one head of the screen,
+   the gesture's word behind the strip reaches from the strip's line to the header's edge, and
+   the first section starts higher. */
+@media (max-width: 639px) {
+  .ah-sided-page {
+    padding-top: 0;
+  }
+}
 
 /* A screen with sections and a side: one column on a phone, where the side's parts simply follow
    the sections (the side has no box of its own, so the pinned action is held by the whole screen);
