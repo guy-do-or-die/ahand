@@ -71,10 +71,13 @@ test("after a 40-day jump: raise for 30 and for 180 days, extend the first to 18
   expect(two.expiry).toBeGreaterThanOrEqual(two.openedAt + cap - MARGIN - 60);
 
   // Extend the first on /care with "up to 180 days from today".
+  // The ways to care for a Hand are drawn for its raiser only (docs/app.md, "/care says who may act
+  // once"): the page is read first, then the raiser comes in, then the chips are there.
   await page.goto(`/care/${stand.chainId}/${first}`);
+  await expect(page.getByTestId("kit-deal-card")).toBeVisible({ timeout: 20_000 });
+  await connectAs(page, 1, asker.address);
   const max = page.locator('[data-testid="care-extend-chip"][data-value="max"]');
   await expect(max).toBeVisible({ timeout: 20_000 });
-  await connectAs(page, 1, asker.address);
   await max.click();
   await expect(page.getByTestId("kit-cost-line").first()).toBeVisible({ timeout: 15_000 });
   const from = await chainNow(chain);
