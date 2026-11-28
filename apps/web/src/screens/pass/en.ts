@@ -19,6 +19,7 @@ const en = {
   "pass.working": "Making your link",
   "pass.made": "Your link is ready",
   "pass.tune": "Keep a share",
+  "pass.tune.change": "Change your share",
   "pass.tune.back": "Back to the ready link",
   "pass.readBack.share": "If the asker thanks someone further down this link, you get {pct}.",
   "pass.readBack.none": "This link keeps no share for you: everything travels on.",

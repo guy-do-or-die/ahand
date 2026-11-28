@@ -463,7 +463,8 @@ function MadeView({ made, decimals, reward, message, onTune }: { made: Made; dec
           />
         </span>
         <QuietButton compact variant="text" className="self-start" data-testid={TID.pass.tune} onClick={onTune}>
-          {t("pass.tune")}
+          {/* The word says what the press will do now: with a share already kept it changes it. */}
+          {readBack.keptBps > 0 ? t("pass.tune.change") : t("pass.tune")}
         </QuietButton>
       </div>
       {/* One note, about this link: it lives on this page only. */}

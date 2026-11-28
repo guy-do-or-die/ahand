@@ -19,6 +19,7 @@ const ru: Record<keyof typeof en, string> = {
   "pass.working": "Делаем твою ссылку",
   "pass.made": "Твоя ссылка готова",
   "pass.tune": "Оставить себе долю",
+  "pass.tune.change": "Изменить долю",
   "pass.tune.back": "Вернуться к готовой ссылке",
   "pass.readBack.share": "Если автор поблагодарит кого-то дальше по этой ссылке, ты получишь {pct}.",
   "pass.readBack.none": "Эта ссылка не оставляет тебе доли: всё идёт дальше.",
