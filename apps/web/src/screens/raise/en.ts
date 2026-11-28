@@ -67,7 +67,7 @@ const en = {
   "raise.preview.page": "On the page",
 
   // 7. The swipe and its steps
-  "raise.swipe": "Raise your hand",
+  "raise.swipe": "Raise a hand",
   "raise.swipe.needTitle": "Write what you're looking for first.",
   "raise.swipe.noClock": "Can't reach the network right now.",
   "raise.steps.label": "Steps",
@@ -128,7 +128,7 @@ const en = {
   "raise.error.accountChangedAllow": "The account changed from {was} to {now} after the permission step, so the raise stopped. The permission step went out from {was} and its cost was paid. No reward moved.",
   "raise.error.tooLarge": "A public hand's words must fit in {max} characters of its address. These take {bytes}. Shorten them, or choose Unlisted or Hidden, where the details travel inside the link. Nothing was sent.",
   "raise.size": "In the address before #: {bytes} of at most {max} characters.",
-  "raise.swipe.amount": "Raise your hand · {amount}",
+  "raise.swipe.amount": "Raise a hand · {amount}",
   "raise.pending.unknown": "Is your raise on its way?",
   "raise.pending.offline": "The screen keeps checking once the network answers.",
   "raise.my.checking": "Checking whether this raise went out…",
