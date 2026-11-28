@@ -203,37 +203,42 @@ function HandyFigure({ path }: { path: string }) {
     };
   }, [open, large, hidden]);
 
-  // While the chat is open and the page's footer is on the screen, the corner rises above it, so
-  // the lens, the theme and the language stay within reach.
+  // While the page's footer is on the screen, the figure and its chat rise above it, so the lens,
+  // the theme and the language stay within reach.
+  const [lift, setLift] = useState(0);
   useEffect(() => {
-    if (!open) return;
     const root = document.documentElement;
-    const lift = () => {
+    const measure = () => {
       const footer = document.querySelector(`[data-testid="${TID.shell.footer}"]`);
       const top = footer?.getBoundingClientRect().top ?? innerHeight;
-      root.style.setProperty("--ah-corner-lift", `${Math.max(0, Math.round(innerHeight - top))}px`);
+      const next = Math.max(0, Math.round(innerHeight - top));
+      setLift(next);
+      root.style.setProperty("--ah-corner-lift", `${next}px`);
     };
-    lift();
-    addEventListener("scroll", lift, { passive: true });
-    addEventListener("resize", lift);
+    measure();
+    addEventListener("scroll", measure, { passive: true });
+    addEventListener("resize", measure);
     return () => {
-      removeEventListener("scroll", lift);
-      removeEventListener("resize", lift);
+      removeEventListener("scroll", measure);
+      removeEventListener("resize", measure);
       root.style.removeProperty("--ah-corner-lift");
     };
-  }, [open]);
+  }, []);
+  // Where it is drawn: where it was put, but never over the footer.
+  const shown = { x: spot.x, y: lift ? Math.min(spot.y, innerHeight - lift - SIZE - 8) : spot.y };
 
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    grip.current = { dx: event.clientX - spot.x, dy: event.clientY - spot.y, moved: false, x: event.clientX };
+    // Held where it is drawn (risen above the footer, perhaps), so it does not jump under the pointer.
+    grip.current = { dx: event.clientX - shown.x, dy: event.clientY - shown.y, moved: false, x: event.clientX };
   };
   const onPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
     const g = grip.current;
     if (!g) return;
     g.x = event.clientX;
     const next = clamp({ x: event.clientX - g.dx, y: event.clientY - g.dy });
-    if (!g.moved && Math.hypot(next.x - spot.x, next.y - spot.y) < 5) return;
+    if (!g.moved && Math.hypot(next.x - shown.x, next.y - shown.y) < 5) return;
     g.moved = true;
     moved.current = true;
     setCarried(true);
@@ -269,7 +274,7 @@ function HandyFigure({ path }: { path: string }) {
       <button
         type="button"
         className="ah-handy-peek"
-        style={{ top: spot.y + 8 }}
+        style={{ top: shown.y + 8 }}
         aria-label={t("common.handy.show")}
         title={t("common.handy.show")}
         data-testid={TID.shell.handyShow}
@@ -292,7 +297,7 @@ function HandyFigure({ path }: { path: string }) {
         <button
           type="button"
           className="ah-handy"
-          style={{ left: spot.x, top: spot.y }}
+          style={{ left: shown.x, top: shown.y }}
           aria-label={t("common.handy.ask")}
           aria-expanded={open}
           title={t("common.handy.ask")}
@@ -319,7 +324,7 @@ function HandyFigure({ path }: { path: string }) {
         <button
           type="button"
           className="ah-handy__hide"
-          style={{ left: spot.x + SIZE - 10, top: spot.y - 6 }}
+          style={{ left: shown.x + SIZE - 10, top: shown.y - 6 }}
           aria-label={t("common.handy.hide")}
           title={t("common.handy.hide")}
           data-testid={TID.shell.handyHide}

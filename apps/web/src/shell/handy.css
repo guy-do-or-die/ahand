@@ -239,7 +239,6 @@ dialog.ah-sheet.ah-sheet--corner { bottom: calc(16px + var(--ah-corner-lift, 0px
 }
 .ah-handy-ghost:hover { background: var(--ink-a15); color: var(--ink); }
 .ah-handy-ghost:focus-visible { outline: var(--bw-focus) solid var(--ink); outline-offset: 2px; color: var(--ink); }
-.ah-handy-chat__about { display: flex; flex-direction: column; gap: 2px; }
 
 /* Under the lens: the exact facts under the calm words, in the lens's exact type, after its mark. */
 .ah-handy-exact { display: flex; gap: 8px; align-items: flex-start; padding: 4px 6px 2px; color: var(--ink-quiet); }

@@ -3,8 +3,9 @@ import { resolve } from "../routes";
 /**
  * What Handy offers to be asked, by the screen it is asked from: at most three, in the person's
  * own voice (they stand on the asker's side of the chat, faint until pressed). Under the lens the
- * offers are the technical ones. The screen is all Handy is told about where it was asked from;
- * the line "Handy sees…" over the offers says so.
+ * offers are the technical ones. The screen is told by its address, which is the same before and
+ * after its gesture (/raise asks and then shows the raised hand), so each screen's offers hold in
+ * both states, and nothing claims to know more of the screen than its address.
  */
 export type HandyScreen = "landing" | "raise" | "hand" | "give" | "shake" | "thank" | "my" | "other";
 

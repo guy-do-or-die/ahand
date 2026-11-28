@@ -216,10 +216,7 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
                 </button>
               ))}
             </div>
-            <div className="ah-handy-chat__about">
-              {screen !== "other" && screen !== "landing" ? <p className="ah-label m-0">{t("common.handy.sees", { screen: t(`common.handy.screen.${screen}`) })}</p> : null}
-              <p className="ah-label m-0">{t("common.handy.note")}</p>
-            </div>
+            <p className="ah-label m-0">{t("common.handy.note")}</p>
           </div>
         ) : (
           <Chat lines={chat} label={t("common.handy.conversation")} their={t("common.handy.title")} peer="handy" />
