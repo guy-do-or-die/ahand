@@ -36,3 +36,25 @@ blocks. The record is kept as it was written.
 
 Check a file against its chain: `bash script/check-deployment.sh <file> <rpc-url>`, e.g.
 `bash script/check-deployment.sh deployments/84532.json https://sepolia.base.org`.
+
+## `<chainId>-signals.json`: AHandSignals
+
+`script/DeploySignals.s.sol` (run by `script/deploy-signals.sh`) deploys AHandSignalsMeta and then
+AHandSignals beside the Core recorded for the chain, and writes this file. AHandSignals is not
+finished: it is deployed on a test network only, and each later build sits at another address.
+
+| Field | What it holds |
+|---|---|
+| `chainId` | the chain |
+| `core` | the Core that Signals reads, set for good at its deployment |
+| `owner` | the first owner of Signals: the sender of the deployment, or `SIGNALS_OWNER` |
+| `factory` | the deterministic deployer both contracts were deployed through |
+| `meta`, `metaSalt`, `metaInitcodeHash`, `metaRuntimeHash` | the first metadata contract: `meta` = create2(factory, metaSalt, metaInitcodeHash) |
+| `signals`, `signalsSalt`, `signalsInitcodeHash`, `signalsRuntimeHash` | AHandSignals: `signals` = create2(factory, signalsSalt, signalsInitcodeHash), where the initcode is the creation code followed by the three constructor arguments `core`, `owner`, `meta` |
+| `deployBlock` | a block at or before the creation of Signals |
+| `commit`, `dirty` | the commit the two contracts were built from, and whether `src/` or `foundry.toml` differed from it |
+| `solc`, `optimizerRuns`, `evmVersion`, `oz` | the build settings |
+
+`script/check-signals-deployment.sh <file> <rpc-url>` checks the file against the chain and this
+tree. `owner` and `meta` are what the constructor was given: the owner can hand Signals over and
+name another metadata contract, so the check only warns when the chain says otherwise today.
