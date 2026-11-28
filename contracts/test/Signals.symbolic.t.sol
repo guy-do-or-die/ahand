@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.35;
+
+import {Test} from "forge-std/Test.sol";
+import {AHandCore} from "../src/AHandCore.sol";
+import {AHandSignals} from "../src/AHandSignals.sol";
+
+/// Symbolic checks for Halmos; `forge test` skips them. Every argument of a `check_`
+/// function stands for all of its values at once. Run as the checks of Core are run:
+///     FOUNDRY_DYNAMIC_TEST_LINKING=false halmos --contract SignalsSymbolic
+contract SignalsSymbolic is Test {
+    AHandSignals signals;
+
+    function setUp() public {
+        signals = new AHandSignals(new AHandCore());
+    }
+
+    /// Signals says it has ERC-165's interface and ERC-1155's, and no other, whatever number
+    /// is asked.
+    function check_supportsInterface_theTwoAndNoOther(bytes4 interfaceId) public view {
+        assertEq(signals.supportsInterface(interfaceId), interfaceId == 0x01ffc9a7 || interfaceId == 0xd9b67a26);
+    }
+}

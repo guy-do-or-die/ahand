@@ -222,29 +222,32 @@ contract SignalsTest is Test {
     }
 
     /// Many balances are read in one call: the balance of each account for the id at the same
-    /// place in `ids`, in the order asked. An account may be asked about more than once.
+    /// place in `ids`, in the order asked. An account may be asked about more than once. Two
+    /// Hands are thanked, so that the answers differ from place to place and exceed one.
     function test_balanceOfBatch_answersEachPairInOrder() public {
-        uint256 id = _raise();
-        signals.mintThank(id, _thankAlongTwoShakes(id));
+        for (uint256 hand; hand < 2; ++hand) {
+            uint256 id = _raise();
+            signals.mintThank(id, _thankAlongTwoShakes(id));
+        }
         uint256 thankId = signals.SIGNAL_THANK();
         uint256 giveId = signals.SIGNAL_GIVE();
 
         address[] memory accounts = new address[](5);
         uint256[] memory ids = new uint256[](5);
         (accounts[0], ids[0]) = (carol, giveId);
-        (accounts[1], ids[1]) = (alice, giveId);
-        (accounts[2], ids[2]) = (alice, thankId);
+        (accounts[1], ids[1]) = (alice, thankId);
+        (accounts[2], ids[2]) = (alice, giveId);
         (accounts[3], ids[3]) = (bob, thankId);
         (accounts[4], ids[4]) = (alice, thankId);
 
         uint256[] memory balances = signals.balanceOfBatch(accounts, ids);
 
         assertEq(balances.length, 5);
-        assertEq(balances[0], 1);
-        assertEq(balances[1], 0);
-        assertEq(balances[2], 1);
+        assertEq(balances[0], 2);
+        assertEq(balances[1], 2);
+        assertEq(balances[2], 0);
         assertEq(balances[3], 0);
-        assertEq(balances[4], 1);
+        assertEq(balances[4], 2);
         assertEq(signals.balanceOfBatch(new address[](0), new uint256[](0)).length, 0);
     }
 
@@ -257,7 +260,7 @@ contract SignalsTest is Test {
         signals.balanceOfBatch(new address[](0), new uint256[](1));
     }
 
-    /// A Signal cannot be moved: both ERC-1155 transfers are refused for its holder, for anyone
+    /// A Signal cannot be moved: both ERC-1155 transfers are refused for its account, for anyone
     /// else, and for an amount of zero, and no balance changes.
     function test_transfers_areRefused() public {
         uint256 id = _raise();
@@ -299,6 +302,32 @@ contract SignalsTest is Test {
         assertFalse(signals.isApprovedForAll(alice, alice));
     }
 
+    /// Whoever asks and whatever is asked, both transfers and the approval are refused.
+    function testFuzz_transfersAndApprovals_areRefusedWhateverIsAsked(
+        address caller,
+        address from,
+        address to,
+        uint256 id,
+        uint256 value,
+        bytes calldata data,
+        bool approved
+    ) public {
+        uint256[] memory ids = new uint256[](1);
+        uint256[] memory values = new uint256[](1);
+        (ids[0], values[0]) = (id, value);
+
+        vm.startPrank(caller);
+        vm.expectRevert(AHandSignals.Soulbound.selector);
+        signals.safeTransferFrom(from, to, id, value, data);
+        vm.expectRevert(AHandSignals.Soulbound.selector);
+        signals.safeBatchTransferFrom(from, to, ids, values, data);
+        vm.expectRevert(AHandSignals.Soulbound.selector);
+        signals.setApprovalForAll(to, approved);
+        vm.expectRevert(AHandSignals.Soulbound.selector);
+        signals.setApprovalForAll(caller, approved);
+        vm.stopPrank();
+    }
+
     /// Signals says it has the ERC-165 and the ERC-1155 interfaces, by their numbers in the two
     /// standards, and no other: not ERC-1155's metadata, not its receiver, and not the number
     /// ERC-165 says nobody has.
@@ -312,6 +341,7 @@ contract SignalsTest is Test {
         assertFalse(signals.supportsInterface(0x00000000));
         assertFalse(signals.supportsInterface(0x0e89341c));
         assertFalse(signals.supportsInterface(0x4e2312e0));
+        assertFalse(signals.supportsInterface(0x80ac58cd)); // ERC-721
     }
 
     /// Signals is read through the ERC-1155 interface itself: every function the interface
