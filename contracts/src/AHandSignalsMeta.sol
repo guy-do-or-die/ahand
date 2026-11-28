@@ -23,6 +23,19 @@ contract AHandSignalsMeta is IAHandSignalsMeta {
     uint256 private constant SIGNAL_GIVE = 3;
     uint256 private constant SIGNAL_THANK = 4;
 
+    // The picture of a Signal: a dark square of 350 by 350, the hand large a little above the
+    // middle, the word small near the bottom. Both are light, so that a hand drawn in one
+    // colour still shows on the dark.
+    string private constant OPENING =
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 350" width="350" height="350">';
+    string private constant BACKGROUND = '<rect width="100%" height="100%" fill="#101014"/>';
+    string private constant HAND = '<text x="50%" y="54%" font-size="160" fill="#eeeeee" text-anchor="middle">';
+    string private constant WORD =
+        '<text x="50%" y="88%" font-size="22" fill="#eeeeee" text-anchor="middle" font-family="monospace">';
+
+    /// @dev The same for every Signal.
+    string private constant DESCRIPTION = "aHand soulbound signal";
+
     /// @notice The name, the description and the picture of the Signals of `id`: a JSON document
     ///         carried in the URI itself, a `data:` URI, with the picture, an SVG, carried in it
     ///         the same way. For an id AHandSignals does not mint the answer is empty.
@@ -30,26 +43,11 @@ contract AHandSignalsMeta is IAHandSignalsMeta {
         (string memory emoji, string memory title) = _meta(id);
         if (bytes(emoji).length == 0) return "";
 
-        string memory svg = string.concat(
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 350" width="350" height="350">',
-            '<rect width="100%" height="100%" fill="#101014"/>',
-            '<text x="50%" y="54%" font-size="160" fill="#eeeeee" text-anchor="middle">',
-            emoji,
-            "</text>",
-            '<text x="50%" y="88%" font-size="22" fill="#eeeeee" text-anchor="middle" ',
-            'font-family="monospace">',
-            title,
-            "</text></svg>"
-        );
-        string memory json = string.concat(
-            '{"name":"',
-            emoji,
-            " ",
-            title,
-            '","description":"aHand soulbound signal","image":"data:image/svg+xml;base64,',
-            Base64.encode(bytes(svg)),
-            '"}'
-        );
+        string memory svg = string.concat(OPENING, BACKGROUND, HAND, emoji, "</text>", WORD, title, "</text></svg>");
+        string memory picture = string.concat("data:image/svg+xml;base64,", Base64.encode(bytes(svg)));
+        string memory name_ = string.concat(emoji, " ", title);
+        string memory json =
+            string.concat('{"name":"', name_, '","description":"', DESCRIPTION, '","image":"', picture, '"}');
 
         return string.concat("data:application/json;base64,", Base64.encode(bytes(json)));
     }
