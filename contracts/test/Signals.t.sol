@@ -96,22 +96,26 @@ contract SignalsTest is Test {
 
     /// Each of the two Signals is announced as ERC-1155 announces a mint: `TransferSingle` from the
     /// zero address to the account, one Signal, with the one who brought the Give as the operator.
-    /// The raiser's comes first, and the mint logs nothing else.
+    /// The raiser's comes first, and the mint logs nothing else. A second Hand's mint is announced
+    /// the same way: one Signal each, whatever the two accounts hold already.
     function test_mintThank_announcesEachSignalAsAnERC1155Mint() public {
-        uint256 id = _raise();
-        Give memory give = _thankAlongTwoShakes(id);
+        for (uint256 hand; hand < 2; ++hand) {
+            uint256 id = _raise();
+            Give memory give = _thankAlongTwoShakes(id);
 
-        vm.recordLogs();
-        vm.prank(bob);
-        signals.mintThank(id, give);
-        Vm.Log[] memory logs = vm.getRecordedLogs();
+            vm.recordLogs();
+            vm.prank(bob);
+            signals.mintThank(id, give);
+            Vm.Log[] memory logs = vm.getRecordedLogs();
 
-        assertEq(logs.length, 2);
-        _assertMintLog(logs[0], bob, alice, signals.SIGNAL_THANK());
-        _assertMintLog(logs[1], bob, carol, signals.SIGNAL_GIVE());
+            assertEq(logs.length, 2);
+            _assertMintLog(logs[0], bob, alice, signals.SIGNAL_THANK());
+            _assertMintLog(logs[1], bob, carol, signals.SIGNAL_GIVE());
+        }
     }
 
-    /// `log` is Signals' `TransferSingle` of one Signal of `id` from the zero address to `to`.
+    /// `log` is Signals' `TransferSingle` of one Signal of `id` from the zero address to `to`,
+    /// with `operator` as the operator.
     function _assertMintLog(Vm.Log memory log, address operator, address to, uint256 id) internal view {
         assertEq(log.emitter, address(signals));
         assertEq(log.topics.length, 4);
