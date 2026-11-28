@@ -70,7 +70,7 @@ export function captionRu(action: Action, name: string | undefined): string {
       return `${name} благодарит за ответ: одна транзакция платит всем`;
     case "refund":
       return `${name} возвращает награду автору`;
-    case "deliver":
+    case "withdraw-to-payee":
       return `${name}, посторонний человек, доставляет деньги, которые ждут ${action.for.replace(/^@/, "")}`;
     case "look":
       return `${name} смотрит`;
@@ -86,7 +86,7 @@ export function captionRu(action: Action, name: string | undefined): string {
       return `${name} добавляет к награде ${ru(action.amount)}`;
     case "extend":
       return action.by === "max" ? `${name} продлевает руку на сколько можно` : `${name} продлевает руку на ${action.by} дней`;
-    case "take-out":
+    case "withdraw":
       return `${name} забирает ожидающие деньги на другой адрес`;
     case "goto":
       return `${name} открывает ${action.path}`;

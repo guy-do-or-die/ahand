@@ -225,7 +225,7 @@ and its reading in `traceOf` (`paths.ts`).
 - **Verbs** (`do`):
   - a person on the screens: `raise`, `open`, `pass`, `give` (by relay or by hand), `read-answers`,
     `reply`, `thank` (from My hands, by a pasted give address, or `anyway` for a re-signed route),
-    `review-thank`, `refund`, `deliver`, `take-out`, `fund`, `extend`, `device-code`,
+    `review-thank`, `refund`, `withdraw-to-payee`, `withdraw`, `fund`, `extend`, `device-code`,
     `rebuild`, `check-link`, `print`, `goto`, `connect`, `reload`, `look`, `exit-thank` (exit.html
     from disk);
   - the world around them: `raise-sdk`, `pass-sdk`, `give-sdk` (a smart account not set up yet),

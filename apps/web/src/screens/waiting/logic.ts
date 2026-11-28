@@ -39,9 +39,9 @@ export function payeeOfPage(fromLink: Address | undefined, connected: Address | 
 /** Who may do what with the money waiting for `payee`, as Core's `withdraw` allows it: what the row offers. */
 export interface Offer {
   /** "Take it out": only the payee may send it somewhere else (NotPayee otherwise). */
-  takeOut: boolean;
-  /** "Deliver": anyone may push it to the payee's own address; the payee uses "Take it out" instead. */
-  deliver: boolean;
+  withdraw: boolean;
+  /** "withdraw to the payee": anyone may push it to the payee's own address; the payee uses "Take it out" instead. */
+  withdrawToPayee: boolean;
   /**
    * No account here can send yet (nobody connected, or one that can't send). Deliver is offered
    * all the same, because anyone may press it; the press first opens "Connect a wallet".
@@ -56,7 +56,7 @@ export function offerOf(payee: Address, account: { address?: Address; canSend: b
   const isPayee = connected && isAddressEqual(account.address!, payee);
   // A balance not read yet is not "nothing to pay with".
   const broke = connected && account.balance === 0n;
-  return { takeOut: isPayee && !broke, deliver: !isPayee && !broke, connectFirst: !connected, cannotPay: !connected || broke };
+  return { withdraw: isPayee && !broke, withdrawToPayee: !isPayee && !broke, connectFirst: !connected, cannotPay: !connected || broke };
 }
 
 /** A Hand this device knows, from the `hands` (raised here) and `passed` (passed on here) stores. */

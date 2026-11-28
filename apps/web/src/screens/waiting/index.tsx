@@ -229,7 +229,7 @@ function Actions({ token, payee, offer, from, kept, onDone }: { token: TokenConf
   const tx = kept.tx;
   const busy = kept.holding || (tx.state.phase !== "idle" && tx.state.phase !== "done" && tx.state.phase !== "failed");
 
-  const to: Address | undefined = offer.takeOut ? (where === "here" ? payee : payeeOf(reading)) : payee;
+  const to: Address | undefined = offer.withdraw ? (where === "here" ? payee : payeeOf(reading)) : payee;
   const call = useMemo(() => (to ? withdrawCall(CORE, token.address, payee, to) : undefined), [to, token.address, payee]);
   // Nothing is priced for a visitor (there is no account yet to ask the chain as), nor while a send is on its way.
   const cost = useCost(call && !visitor && !busy ? [call] : undefined, from);
@@ -244,33 +244,33 @@ function Actions({ token, payee, offer, from, kept, onDone }: { token: TokenConf
     else if (result.reason !== "stopped") setFailure({ failure: failureOf(result), ...("message" in result && result.reason === "failed-check" ? { said: result.message } : {}) });
   }
 
-  if (!offer.takeOut && !offer.deliver) return null;
-  const takeOut = offer.takeOut;
-  const action = t(takeOut ? "waiting.takeOut" : "waiting.deliver");
+  if (!offer.withdraw && !offer.withdrawToPayee) return null;
+  const withdraw = offer.withdraw;
+  const action = t(withdraw ? "waiting.withdraw" : "waiting.withdrawToPayee");
   return (
     <div ref={group} tabIndex={-1} role="group" aria-label={`${action} · ${tokenName(token)}`} className="flex flex-col gap-3 rounded-[var(--r-control)]">
-      {takeOut ? (
+      {withdraw ? (
         <>
-          <span className="ah-meta">{t("waiting.takeOut.where")}</span>
+          <span className="ah-meta">{t("waiting.withdraw.where")}</span>
           <ChipRow
-            label={t("waiting.takeOut.where")}
+            label={t("waiting.withdraw.where")}
             options={[
-              { key: "here", label: t("waiting.takeOut.here") },
-              { key: "elsewhere", label: t("waiting.takeOut.elsewhere"), dashed: true },
+              { key: "here", label: t("waiting.withdraw.here") },
+              { key: "elsewhere", label: t("waiting.withdraw.elsewhere"), dashed: true },
             ]}
             selectedKey={where}
             onSelect={(key) => setWhere(key as "here" | "elsewhere")}
           />
           {where === "elsewhere" ? (
-            <div data-testid={TID.waiting.takeOutTo}>
-              <AddressInput label={t("waiting.takeOut.toLabel")} ctx={{ core: CORE, raiser: zeroAddress, token: token.address }} onReading={setReading} />
+            <div data-testid={TID.waiting.withdrawTo}>
+              <AddressInput label={t("waiting.withdraw.toLabel")} ctx={{ core: CORE, raiser: zeroAddress, token: token.address }} onReading={setReading} />
             </div>
           ) : null}
         </>
       ) : (
         // Who may deliver and where the money goes is said once, under the title; the exact terms are the lens's.
         <Proof>
-          <p className="ah-label m-0">{t(visitor ? "waiting.deliver.visitor" : "waiting.deliver.note")}</p>
+          <p className="ah-label m-0">{t(visitor ? "waiting.withdrawToPayee.visitor" : "waiting.withdrawToPayee.note")}</p>
         </Proof>
       )}
       {visitor ? null : ahead && !busy ? (
@@ -283,8 +283,8 @@ function Actions({ token, payee, offer, from, kept, onDone }: { token: TokenConf
         <p className="ah-label ah-label--dim m-0">{t("waiting.cost.checking")}</p>
       ) : null}
       <ActButton
-        variant={takeOut ? "amber" : "ink"}
-        data-testid={takeOut ? TID.waiting.takeOut : TID.waiting.deliver}
+        variant={withdraw ? "amber" : "ink"}
+        data-testid={withdraw ? TID.waiting.withdraw : TID.waiting.withdrawToPayee}
         data-token={token.address}
         // A send kept from before a reload holds the button for a visitor too, until it lands or is dropped.
         disabled={busy || (!visitor && (!call || cost.status !== "ok"))}
@@ -407,9 +407,9 @@ function TokenRow({
       {resumedFailure ? <FailureBand failure={resumedFailure} /> : null}
       {/* A visitor's Deliver is on the row too: its press opens "Connect a wallet" first. */}
       {offer ? <Actions token={token} payee={payee} offer={offer} from={connected} kept={kept} onDone={onDone} /> : null}
-      {offer?.deliver && !offer.connectFirst ? (
+      {offer?.withdrawToPayee && !offer.connectFirst ? (
         <Proof>
-          <p className="ah-label ah-label--dim m-0">{t("waiting.takeOut.only")}</p>
+          <p className="ah-label ah-label--dim m-0">{t("waiting.withdraw.only")}</p>
         </Proof>
       ) : null}
     </Row>

@@ -23,8 +23,8 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Payout | every payout | все выплаты | `thank.done` | `Paid`, `Pending` |
 | Paid | left the contract | ушло из контракта | `thank.left` | `Paid` |
 | Waiting money | Waiting for you | Ждёт тебя | `common.word.waitingForYou` | `pending` |
-| Take out | Take it out | Забрать | `waiting.takeOut` | `withdraw` |
-| Deliver | Deliver | Доставить | `waiting.deliver` | `withdraw` to the payee |
+| Take out | Take it out | Забрать | `waiting.withdraw` | `withdraw` |
+| Deliver | Deliver | Доставить | `waiting.withdrawToPayee` | `withdraw` to the payee |
 | Asker | asker | автор | `check.now.thanked-other` | `raiser` |
 | Helper | helper | помощник | `thank.answer.them` | `giver`, `signer` |
 | Anyone else | Someone | Кто-то | `common.person.other` | an address |

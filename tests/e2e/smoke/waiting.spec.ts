@@ -106,11 +106,11 @@ function row(page: Page, token: Address) {
  * picks dev account `which` there. The sheet closes, the focus is back in the row, and the page
  * goes on with that account.
  */
-async function deliverAsVisitor(page: Page, token: Address, which: number): Promise<void> {
+async function withdrawToPayeeAsVisitor(page: Page, token: Address, which: number): Promise<void> {
   await expect(page.getByTestId("shell-person-open")).toHaveCount(0);
-  const deliver = row(page, token).getByTestId("waiting-deliver");
-  await expect(deliver).toBeEnabled();
-  await deliver.click();
+  const withdrawToPayee = row(page, token).getByTestId("waiting-withdraw-to-payee");
+  await expect(withdrawToPayee).toBeEnabled();
+  await withdrawToPayee.click();
   const sheet = page.getByTestId("kit-connect-sheet");
   await expect(sheet).toBeVisible();
   await sheet.getByTestId(`dev-account-${which}`).click();
@@ -156,17 +156,17 @@ test("a pasted address shows what waits for it, read only, with the sentence for
   await expect(page.locator("h1")).toHaveText(/ waits for someone$/);
   await expect(page.getByTestId("waiting-head")).toHaveAttribute("data-mine", "false");
   await expect(page.getByTestId("waiting-head")).toContainText("Anyone can deliver it: the money goes only to the one it is owed to.");
-  await expect(row(page, token).getByTestId("waiting-deliver")).toBeEnabled();
+  await expect(row(page, token).getByTestId("waiting-withdraw-to-payee")).toBeEnabled();
   await expect(row(page, token)).toContainText("You'll be asked to Log in first");
   await expect(row(page, token).getByTestId("kit-without-us")).toBeVisible();
-  await expect(page.getByTestId("waiting-take-out")).toHaveCount(0);
+  await expect(page.getByTestId("waiting-withdraw")).toHaveCount(0);
   // Pressed and then left with Escape: nothing is connected, nothing was sent, and the focus is back on Deliver.
-  await row(page, token).getByTestId("waiting-deliver").click();
+  await row(page, token).getByTestId("waiting-withdraw-to-payee").click();
   await expect(page.getByTestId("kit-connect-sheet")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("kit-connect-sheet")).toHaveCount(0);
   await expect(page.getByTestId("shell-person-open")).toHaveCount(0);
-  await expect(row(page, token).getByTestId("waiting-deliver")).toBeFocused();
+  await expect(row(page, token).getByTestId("waiting-withdraw-to-payee")).toBeFocused();
   expect(await pending(chain, stand.core, token, payee)).toBe(onChain);
   // A visitor is already the someone who can deliver: the page does not ask them to send it on.
   await expect(page.getByTestId("waiting-safe")).toHaveCount(0);
@@ -184,11 +184,11 @@ test("another account may Deliver but not take it out; while the payee is blocke
 
   await page.goto(`/waiting?for=${payee}`);
   // A visitor's press on Deliver sends nothing: it asks for an account and goes on from there.
-  await deliverAsVisitor(page, token, 5);
+  await withdrawToPayeeAsVisitor(page, token, 5);
 
-  const deliver = page.getByTestId("waiting-deliver");
-  await expect(deliver).toBeVisible();
-  await expect(page.getByTestId("waiting-take-out")).toHaveCount(0);
+  const withdrawToPayee = page.getByTestId("waiting-withdraw-to-payee");
+  await expect(withdrawToPayee).toBeVisible();
+  await expect(page.getByTestId("waiting-withdraw")).toHaveCount(0);
   // The simulation already says no: the plain sentence, the money still waits, the button stays off.
   const error = row(page, token).getByTestId("waiting-error");
   await expect(error).toHaveAttribute("data-value", "token");
@@ -196,7 +196,7 @@ test("another account may Deliver but not take it out; while the payee is blocke
   await expect(error).toContainText("The money stays waiting. Nothing was lost.");
   // Why a token can refuse (its issuer's power) is for those who check: under the lens.
   await expect(row(page, token).getByTestId("waiting-issuer")).toHaveCount(0);
-  await expect(deliver).toBeDisabled();
+  await expect(withdrawToPayee).toBeDisabled();
   // The token's own answer is exact data: not in the calm view at all, and one press away under the lens.
   await expect(error).not.toContainText(/BLACKLISTED|reverted/i);
   await expect(error.getByRole("button", { name: "What the token said" })).toHaveCount(0);
@@ -225,13 +225,13 @@ test("after the unblock command, account 5 presses Deliver, the reloaded tab hol
 
   await page.goto(`/waiting?for=${payee}`);
   // A visitor again: the first press asks for an account and stops at the cost, with nothing sent.
-  await deliverAsVisitor(page, token, 5);
+  await withdrawToPayeeAsVisitor(page, token, 5);
   await expect(row(page, token).getByTestId("kit-cost-line")).toContainText("costs about");
   await expect(row(page, token).getByTestId("kit-without-us")).toBeVisible();
   await expect(row(page, token).getByTestId("waiting-error")).toHaveCount(0);
   expect(await pending(chain, stand.core, token, payee)).toBe(amount);
-  const deliver = page.getByTestId("waiting-deliver");
-  await expect(deliver).toBeEnabled();
+  const withdrawToPayee = page.getByTestId("waiting-withdraw-to-payee");
+  await expect(withdrawToPayee).toBeEnabled();
   // The send leaves with blocks paused, then the tab reloads: no wallet now, so a visitor again. The
   // row says the send is on its way and holds Deliver until it lands, and nothing is sent twice.
   let sends = 0;
@@ -242,14 +242,14 @@ test("after the unblock command, account 5 presses Deliver, the reloaded tab hol
   });
   await pauseBlocks(chain);
   try {
-    await deliver.click();
+    await withdrawToPayee.click();
     // A send pressed here covers the page, with its line on the layer.
     await expect(page.getByTestId("waiting-busy").getByTestId("waiting-tx-rail")).toBeVisible();
     await page.reload();
     await expect(page.getByTestId("shell-person-open")).toHaveCount(0);
     await expect(row(page, token).getByTestId("waiting-in-flight")).toContainText("Nothing is sent a second time.");
-    await expect(row(page, token).getByTestId("waiting-deliver")).toHaveAttribute("data-held", "true");
-    await expect(row(page, token).getByTestId("waiting-deliver")).toBeDisabled();
+    await expect(row(page, token).getByTestId("waiting-withdraw-to-payee")).toHaveAttribute("data-held", "true");
+    await expect(row(page, token).getByTestId("waiting-withdraw-to-payee")).toBeDisabled();
   } finally {
     await resumeBlocks(chain);
   }
@@ -271,9 +271,9 @@ test("a visitor who turns out to be the payee is offered Take it out after conne
   expect(amount).toBeGreaterThan(0n);
 
   await page.goto(`/waiting?for=${payee}`);
-  await deliverAsVisitor(page, token, 2);
-  await expect(row(page, token).getByTestId("waiting-take-out")).toBeEnabled();
-  await expect(page.getByTestId("waiting-deliver")).toHaveCount(0);
+  await withdrawToPayeeAsVisitor(page, token, 2);
+  await expect(row(page, token).getByTestId("waiting-withdraw")).toBeEnabled();
+  await expect(page.getByTestId("waiting-withdraw-to-payee")).toHaveCount(0);
   await expect(row(page, token).getByTestId("kit-cost-line")).toContainText("costs about");
   expect(await pending(chain, stand.core, token, payee)).toBe(amount);
 });
@@ -293,22 +293,22 @@ test("the payee connected takes it out to another address; the money lands there
   await pickDevAccount(page, 2);
   await expect(page.getByTestId("shell-person-open")).toHaveAttribute("data-value", payee);
   await expect(row(page, token)).toHaveAttribute("data-amount", amount.toString());
-  await expect(page.getByTestId("waiting-deliver")).toHaveCount(0);
+  await expect(page.getByTestId("waiting-withdraw-to-payee")).toHaveCount(0);
 
   await page.getByRole("radio", { name: "Somewhere else" }).click();
-  const to = page.getByTestId("waiting-take-out-to").locator("textarea");
+  const to = page.getByTestId("waiting-withdraw-to").locator("textarea");
   await to.fill("0x0000000000000000000000000000000000000000");
-  await expect(page.getByTestId("waiting-take-out")).toBeDisabled(); // the zero address is refused
+  await expect(page.getByTestId("waiting-withdraw")).toBeDisabled(); // the zero address is refused
   await to.fill(elsewhere);
-  const takeOut = page.getByTestId("waiting-take-out");
+  const withdraw = page.getByTestId("waiting-withdraw");
   await expect(row(page, token).getByTestId("kit-cost-line")).toContainText("costs about");
-  await expect(takeOut).toBeEnabled();
+  await expect(withdraw).toBeEnabled();
   // Under the lens the cast line is one press away under "Do it without us" and never pushes the phone page sideways.
   await row(page, token).getByTestId("kit-without-us").getByRole("button", { name: "Do it without us" }).click();
   await expect(row(page, token).getByTestId("kit-without-us").getByRole("button", { name: "Do it without us" })).toHaveAttribute("aria-expanded", "true");
   await expect(row(page, token).getByTestId("kit-without-us")).toContainText("cast send");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await takeOut.click();
+  await withdraw.click();
 
   const withdrawn = page.getByTestId("waiting-withdrawn");
   await expect(withdrawn).toHaveAttribute("data-amount", amount.toString(), { timeout: 20_000 });

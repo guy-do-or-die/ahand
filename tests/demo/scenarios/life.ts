@@ -157,10 +157,10 @@ export default defineScenario({
     { do: "block", address: "@blocked", blocked: false },
     {
       who: "dora",
-      do: "deliver",
+      do: "withdraw-to-payee",
       for: "@blocked",
       token: "blacklist",
-      form: [{ see: "waiting.row", attr: { "data-amount": "2000000" } }, { see: "waiting.takeOut", count: 0 }],
+      form: [{ see: "waiting.row", attr: { "data-amount": "2000000" } }, { see: "waiting.withdraw", count: 0 }],
       expect: [
         { see: "waiting.withdrawn", attr: { "data-amount": "2000000", "data-to": "@blocked" } },
         { pending: "@blocked", token: "blacklist", is: "0" },

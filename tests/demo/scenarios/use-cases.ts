@@ -28,7 +28,7 @@ export const USE_CASES: UseCase[] = [
   { id: "uc:boards", name: "Public boards and catalogues", reach: "not-built" },
   { id: "uc:smart-wallets", name: "Smart-contract wallets (Safe, Privy, 7702)", reach: "browser" },
   { id: "uc:blocking-token", name: "Hostile or pausing tokens: a blocked payee waits", reach: "browser" },
-  { id: "uc:permissionless", name: "Permissionless finalization: strangers refund and deliver", reach: "browser" },
+  { id: "uc:permissionless", name: "Permissionless finalization: strangers refund and withdraw to the payee", reach: "browser" },
   { id: "uc:exit", name: "Exit / recovery with the site, relay or indexer down", reach: "browser" },
   { id: "uc:signals", name: "Signals, badges, voting interpreters", reach: "not-built" },
   { id: "uc:negative", name: "Down / negative statement", reach: "not-built" },
@@ -47,7 +47,7 @@ export const USE_CASES: UseCase[] = [
   { id: "flow:hand-view", name: "Hand view: time's up, send back", reach: "browser" },
   { id: "flow:pass-on", name: "Pass on: share, payee", reach: "browser" },
   { id: "flow:give", name: "Give: payee choices, delivery, thread", reach: "browser" },
-  { id: "flow:waiting", name: "Waiting: take out, deliver for someone else", reach: "browser" },
+  { id: "flow:waiting", name: "Waiting: withdraw, or withdraw to the payee for someone else", reach: "browser" },
   { id: "flow:proof", name: "Proof passport and check any link", reach: "browser" },
   { id: "flow:about-pages", name: "Print, defaults, without us", reach: "browser" },
 ];

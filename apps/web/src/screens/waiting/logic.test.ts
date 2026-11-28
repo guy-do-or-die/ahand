@@ -35,22 +35,22 @@ describe("whose money the page shows", () => {
 
 describe("who may do what (Core's withdraw rules)", () => {
   test("the payee takes it out; nobody else is offered that", () => {
-    expect(offerOf(PAYEE, { address: PAYEE, canSend: true, balance: 10n })).toEqual({ takeOut: true, deliver: false, connectFirst: false, cannotPay: false });
-    expect(offerOf(PAYEE, { address: OTHER, canSend: true, balance: 10n })).toEqual({ takeOut: false, deliver: true, connectFirst: false, cannotPay: false });
+    expect(offerOf(PAYEE, { address: PAYEE, canSend: true, balance: 10n })).toEqual({ withdraw: true, withdrawToPayee: false, connectFirst: false, cannotPay: false });
+    expect(offerOf(PAYEE, { address: OTHER, canSend: true, balance: 10n })).toEqual({ withdraw: false, withdrawToPayee: true, connectFirst: false, cannotPay: false });
   });
 
   test("a visitor is offered Deliver too: anyone may press it, and the press first asks for an account", () => {
-    expect(offerOf(PAYEE, { canSend: false })).toEqual({ takeOut: false, deliver: true, connectFirst: true, cannotPay: true });
+    expect(offerOf(PAYEE, { canSend: false })).toEqual({ withdraw: false, withdrawToPayee: true, connectFirst: true, cannotPay: true });
     // An account that can't send (not set up yet) is in the visitor's place, even when it is the payee's own.
-    expect(offerOf(PAYEE, { address: PAYEE, canSend: false })).toEqual({ takeOut: false, deliver: true, connectFirst: true, cannotPay: true });
-    expect(offerOf(PAYEE, { address: OTHER, canSend: false })).toEqual({ takeOut: false, deliver: true, connectFirst: true, cannotPay: true });
+    expect(offerOf(PAYEE, { address: PAYEE, canSend: false })).toEqual({ withdraw: false, withdrawToPayee: true, connectFirst: true, cannotPay: true });
+    expect(offerOf(PAYEE, { address: OTHER, canSend: false })).toEqual({ withdraw: false, withdrawToPayee: true, connectFirst: true, cannotPay: true });
   });
 
   test("connected with nothing to pay with: the money stays where it is, and no press is offered", () => {
-    expect(offerOf(PAYEE, { address: OTHER, canSend: true, balance: 0n })).toEqual({ takeOut: false, deliver: false, connectFirst: false, cannotPay: true });
-    expect(offerOf(PAYEE, { address: PAYEE, canSend: true, balance: 0n })).toEqual({ takeOut: false, deliver: false, connectFirst: false, cannotPay: true });
+    expect(offerOf(PAYEE, { address: OTHER, canSend: true, balance: 0n })).toEqual({ withdraw: false, withdrawToPayee: false, connectFirst: false, cannotPay: true });
+    expect(offerOf(PAYEE, { address: PAYEE, canSend: true, balance: 0n })).toEqual({ withdraw: false, withdrawToPayee: false, connectFirst: false, cannotPay: true });
     // An unknown balance (not read yet) is not called "nothing to pay with".
-    expect(offerOf(PAYEE, { address: OTHER, canSend: true })).toEqual({ takeOut: false, deliver: true, connectFirst: false, cannotPay: false });
+    expect(offerOf(PAYEE, { address: OTHER, canSend: true })).toEqual({ withdraw: false, withdrawToPayee: true, connectFirst: false, cannotPay: false });
   });
 });
 

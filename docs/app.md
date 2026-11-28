@@ -19,7 +19,7 @@
 | `/raise` | `raise` | words, mode, reward (zero allowed), days; keys confirmation; simulate, then send; the first link at "In a block" |
 | `/my/raised`, `/my/shaken`, `/my/given`, `/my/raised/<chain>/<hand>`, `/my/given/<key>` | `my` | this device's Hands, one list on a screen: those it raised (with the answers received and the replies; rebuilds a link after one confirmation), those it passed on, the answers it sent |
 | `/thank` | `thank` | paste or receive a give link; Core's `checkGive`; re-signed routes refused by default; payee warnings; worst gas; the account setup first when needed; the receipt from events |
-| `/waiting` | `waiting` | money waiting for a payee: take it out, or deliver it to the payee |
+| `/waiting` | `waiting` | money waiting for a payee: withdraw it, or withdraw it to the payee for them |
 | `/care/<chain>/<hand>` | `care` | add to the reward, extend (warning under ten minutes, by the network's clock), a calendar reminder |
 | `/print` | `print` | an A6 card or a tag, only when the real QR version stays readable; a receipt |
 | `/<chain>/<hand>/proof` | `proof` | the passport: every fact rebuilt from events and views, a bundle to download, the command to check it without the site |

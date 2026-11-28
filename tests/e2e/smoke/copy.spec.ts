@@ -253,10 +253,10 @@ test("the copy delivers waiting money, and goes back to the build's own addresse
   const before = await balanceOf(chain, token, payee);
   const { context, page } = await person(browser);
   await page.goto(at(served, `/waiting?for=${payee}`));
-  const deliver = page.getByTestId("waiting-deliver").first();
-  await expect(deliver).toBeVisible({ timeout: 25_000 });
+  const withdrawToPayee = page.getByTestId("waiting-withdraw-to-payee").first();
+  await expect(withdrawToPayee).toBeVisible({ timeout: 25_000 });
   await connect(page);
-  await deliver.click();
+  await withdrawToPayee.click();
   await expect(page.getByTestId("waiting-withdrawn").first()).toBeVisible({ timeout: 45_000 });
   expect(await pending(chain, stand.core, token, payee)).toBe(0n);
   expect((await balanceOf(chain, token, payee)) - before).toBe(waiting);

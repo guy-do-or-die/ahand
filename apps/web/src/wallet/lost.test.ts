@@ -92,7 +92,7 @@ describe("a lost answer after the broadcast", () => {
   }
 });
 
-describe("the take-out's answer is lost", () => {
+describe("the withdraw's answer is lost", () => {
   test("first unknown, then found landed: never 'error' followed by NothingPending", async () => {
     const chain = testChain();
     const state = { pending: 5_000_000n };

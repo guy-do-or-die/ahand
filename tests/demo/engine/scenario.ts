@@ -214,7 +214,7 @@ export type Action =
   /** The raiser keeps the Hand open longer on Care. */
   | { do: "extend"; hand: string; by: 30 | 90 | "max" }
   /** The payee (the persona's connected wallet) takes what waits for it out to another address. */
-  | { do: "take-out"; token: Token; to: string }
+  | { do: "withdraw"; token: Token; to: string }
   /** Opens a path of the app: `{chain}` and `#name` (a Hand's number) are filled in. */
   | { do: "goto"; path: string }
   /** Connects the persona's wallet on the page it is on. */
@@ -235,7 +235,7 @@ export type Action =
   | { do: "exit-thank"; link: string }
   | { do: "refund" }
   /** A stranger opens /waiting for an address and delivers what waits there. */
-  | { do: "deliver"; for: string; token: Token }
+  | { do: "withdraw-to-payee"; for: string; token: Token }
   /** Nothing is pressed: the persona looks (the step's `expect` says at what). */
   | { do: "look" }
   /** Moves the chain's clock (anvil) forward; the browsers keep their own clock. */

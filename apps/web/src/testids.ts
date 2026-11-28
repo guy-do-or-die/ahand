@@ -332,9 +332,9 @@ export const TID = {
     connect: "waiting-connect",
     row: "waiting-row", // data-value: token address
     nothing: "waiting-nothing",
-    takeOut: "waiting-take-out",
-    takeOutTo: "waiting-take-out-to",
-    deliver: "waiting-deliver",
+    withdraw: "waiting-withdraw",
+    withdrawTo: "waiting-withdraw-to",
+    withdrawToPayee: "waiting-withdraw-to-payee",
     safe: "waiting-safe",
     friendLink: "waiting-friend-link",
     issuer: "waiting-issuer",

@@ -76,12 +76,12 @@ async function main(argv: string[]): Promise<void> {
       // A visitor: Deliver is on the row, with the line that says what its press asks for.
       await page.goto(`${site}/waiting?for=${payee}`);
       await page.getByTestId("waiting-safe").waitFor();
-      await page.getByTestId("waiting-deliver").waitFor();
+      await page.getByTestId("waiting-withdraw-to-payee").waitFor();
       await shot("2-visitor");
       // The press sends nothing: it opens "Connect a wallet".
-      await page.getByTestId("waiting-deliver").click();
+      await page.getByTestId("waiting-withdraw-to-payee").click();
       await page.getByTestId("kit-connect-sheet").waitFor();
-      await shot("3-visitor-pressed-deliver", { fullPage: false });
+      await shot("3-visitor-pressed-withdraw-to-payee", { fullPage: false });
       await page.getByTestId("kit-connect-sheet").getByTestId("dev-account-5").click();
       await page.getByTestId("kit-connect-sheet").waitFor({ state: "detached" });
       const focused = await page.evaluate(() => {
@@ -102,11 +102,11 @@ async function main(argv: string[]): Promise<void> {
 
       await page.goto(`${site}/waiting`);
       await connect(page, 2);
-      await page.getByTestId("waiting-take-out").waitFor();
+      await page.getByTestId("waiting-withdraw").waitFor();
       await page.getByRole("radio").nth(1).click();
-      await page.getByTestId("waiting-take-out-to").locator("textarea").fill("0xa0Ee7A142d267C1f36714E4a8F75612F20a79720");
+      await page.getByTestId("waiting-withdraw-to").locator("textarea").fill("0xa0Ee7A142d267C1f36714E4a8F75612F20a79720");
       await page.getByTestId("kit-cost-line").waitFor();
-      await shot("7-payee-take-out-elsewhere");
+      await shot("7-payee-withdraw-elsewhere");
       await page.locator("h1").click(); // out of the field, so "?" opens the lens instead of being typed
       await page.keyboard.press("?");
       await shot("8-payee-lens");

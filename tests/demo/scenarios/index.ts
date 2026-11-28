@@ -4,7 +4,7 @@ import firstLoop from "./first-loop";
 import firstThanks from "./first-thanks";
 import life from "./life";
 import relayDown from "./relay-down";
-import { care, entropySigner, exitWithoutSite, lostAndFound, notSetUp, offline, proofAndCheck, rebuild, reloadForgets, resigned, routeFull, takeOut } from "./more";
+import { care, entropySigner, exitWithoutSite, lostAndFound, notSetUp, offline, proofAndCheck, rebuild, reloadForgets, resigned, routeFull, withdraw } from "./more";
 import { appHop, blockedPayee, branching, hiring, publicPages, zeroReward } from "./simple";
 import { longChain } from "./long-chain";
 import { privyEmail } from "./privy";
@@ -24,4 +24,4 @@ const injectedHelper: Scenario = variantOf(firstThanks, {
 });
 
 export const SCENARIOS: Scenario[] = [firstLoop, life, firstThanks, injectedHelper, expired, longChain(3, "dark"), longChain(2, "public"), relayDown, zeroReward, branching, hiring, appHop, blockedPayee,
-  takeOut, care, resigned, notSetUp, entropySigner, rebuild, reloadForgets, offline, proofAndCheck, routeFull, lostAndFound, exitWithoutSite, publicPages, privyEmail].map(withRussian);
+  withdraw, care, resigned, notSetUp, entropySigner, rebuild, reloadForgets, offline, proofAndCheck, routeFull, lostAndFound, exitWithoutSite, publicPages, privyEmail].map(withRussian);

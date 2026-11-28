@@ -181,10 +181,10 @@ export const blockedPayee = defineScenario({
     { do: "block", address: "@alex-share", blocked: false },
     {
       who: "dora",
-      do: "deliver",
+      do: "withdraw-to-payee",
       for: "@alex-share",
       token: "blacklist",
-      form: [{ see: "waiting.takeOut", count: 0 }],
+      form: [{ see: "waiting.withdraw", count: 0 }],
       expect: [{ pending: "@alex-share", token: "blacklist", is: "0" }, { balance: "@alex-share", token: "blacklist", is: "2" }, { withdrawn: "@alex-share", token: "blacklist", count: 1 }],
     },
   ],

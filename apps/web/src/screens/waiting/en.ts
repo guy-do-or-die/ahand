@@ -27,17 +27,17 @@ const en = {
   "waiting.offline": "Can't reach the network right now. Nothing was sent, and the money is where it was.",
 
   // The two actions
-  "waiting.takeOut": "Take it out",
-  "waiting.takeOut.where": "Where the money lands",
-  "waiting.takeOut.here": "To my account",
-  "waiting.takeOut.elsewhere": "Somewhere else",
-  "waiting.takeOut.toLabel": "Paste the address it should land at",
-  "waiting.takeOut.only": "Only this address can send its money somewhere else.",
-  "waiting.deliver": "Deliver",
+  "waiting.withdraw": "Take it out",
+  "waiting.withdraw.where": "Where the money lands",
+  "waiting.withdraw.here": "To my account",
+  "waiting.withdraw.elsewhere": "Somewhere else",
+  "waiting.withdraw.toLabel": "Paste the address it should land at",
+  "waiting.withdraw.only": "Only this address can send its money somewhere else.",
+  "waiting.withdrawToPayee": "Deliver",
   "waiting.working": "Sending the money",
-  "waiting.deliver.note": "Whoever presses, it lands only at this address.",
+  "waiting.withdrawToPayee.note": "Whoever presses, it lands only at this address.",
   // Nobody logged in: Deliver is still on the row, and its press opens the way in
-  "waiting.deliver.visitor": "Anyone can deliver it. You'll be asked to Log in first. Whoever presses, the money lands only at this address.",
+  "waiting.withdrawToPayee.visitor": "Anyone can deliver it. You'll be asked to Log in first. Whoever presses, the money lands only at this address.",
   "waiting.cost.checking": "Working out what it costs…",
 
   // When nobody here can pay the cost

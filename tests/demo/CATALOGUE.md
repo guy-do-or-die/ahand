@@ -23,8 +23,8 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | uc:dark Private / dark asks, anonymous hops | ✅ | [long-chain-3-dark](#long-chain-3-dark), [reload-forgets](#reload-forgets), [lost-and-found-tag](#lost-and-found-tag) |  |
 | uc:boards Public boards and catalogues | — not built |  |  |
 | uc:smart-wallets Smart-contract wallets (Safe, Privy, 7702) | ✅ | [not-set-up-helper](#not-set-up-helper), [entropy-signer](#entropy-signer), [privy-email](#privy-email) | give-words-survive-social-login, privy-passkey |
-| uc:blocking-token Hostile or pausing tokens: a blocked payee waits | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [take-out](#take-out) |  |
-| uc:permissionless Permissionless finalization: strangers refund and deliver | ✅ | [life](#life), [expired-refund](#expired-refund), [blocked-payee-waits](#blocked-payee-waits) |  |
+| uc:blocking-token Hostile or pausing tokens: a blocked payee waits | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw) |  |
+| uc:permissionless Permissionless finalization: strangers refund and withdraw to the payee | ✅ | [life](#life), [expired-refund](#expired-refund), [blocked-payee-waits](#blocked-payee-waits) |  |
 | uc:exit Exit / recovery with the site, relay or indexer down | ✅ | [relay-down](#relay-down), [site-down-exit](#site-down-exit) |  |
 | uc:signals Signals, badges, voting interpreters | — not built |  |  |
 | uc:negative Down / negative statement | — not built |  |  |
@@ -43,7 +43,7 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | flow:hand-view Hand view: time's up, send back | ✅ | [life](#life), [expired-refund](#expired-refund), [reload-forgets](#reload-forgets), [offline-rpc](#offline-rpc) |  |
 | flow:pass-on Pass on: share, payee | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [privy-email](#privy-email) | give-words-survive-social-login |
 | flow:give Give: payee choices, delivery, thread | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [relay-down](#relay-down) |  |
-| flow:waiting Waiting: take out, deliver for someone else | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [take-out](#take-out) |  |
+| flow:waiting Waiting: withdraw, or withdraw to the payee for someone else | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw) |  |
 | flow:proof Proof passport and check any link | ✅ | [proof-and-check](#proof-and-check), [public-pages](#public-pages) |  |
 | flow:about-pages Print, defaults, without us | ✅ | [lost-and-found-tag](#lost-and-found-tag), [public-pages](#public-pages) |  |
 
@@ -80,7 +80,7 @@ Ends of a Hand (state, passes, answers, top-ups, extensions): **4 of 36** reache
 | refunded p1 g0 f0 e0 | ⬜ |  | raise → pass → expire → refund (`model-pass-expire-refund`) |
 | thanked p0 g1 f0 e1 | ⬜ |  | raise → answer → extend → thank (`model-give-extend-thank`) |
 | thanked p0 g1 f1 e0 | ⬜ |  | raise → answer → top up → thank (`model-give-fund-thank`) |
-| thanked p1 g1 f0 e0 | ✅ | [first-loop](#first-loop), [life (bike)](#life), [life (book)](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [relay-down](#relay-down), [zero-reward](#zero-reward), [app-hop-margin](#app-hop-margin), [blocked-payee-waits](#blocked-payee-waits), [take-out](#take-out), [not-set-up-helper](#not-set-up-helper), [proof-and-check](#proof-and-check), [site-down-exit](#site-down-exit) | raise → pass → answer → thank (`model-pass-give-thank`) |
+| thanked p1 g1 f0 e0 | ✅ | [first-loop](#first-loop), [life (bike)](#life), [life (book)](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [relay-down](#relay-down), [zero-reward](#zero-reward), [app-hop-margin](#app-hop-margin), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw), [not-set-up-helper](#not-set-up-helper), [proof-and-check](#proof-and-check), [site-down-exit](#site-down-exit) | raise → pass → answer → thank (`model-pass-give-thank`) |
 | refunded p0 g0 f1 e1 | ⬜ |  | raise → top up → extend → expire → refund (`model-fund-extend-expire-refund`) |
 | refunded p0 g1 f0 e1 | ⬜ |  | raise → answer → extend → expire → refund (`model-give-extend-expire-refund`) |
 | refunded p0 g1 f1 e0 | ⬜ |  | raise → answer → top up → expire → refund (`model-give-fund-expire-refund`) |
@@ -239,7 +239,7 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
 19. The token unblocks blocked
 20. Dora, a stranger, delivers the money waiting for blocked
    - before the swipe: screen: `waiting.row` shows, data-amount=2000000
-   - before the swipe: screen: 0 × `waiting.takeOut`
+   - before the swipe: screen: 0 × `waiting.withdraw`
    - screen: `waiting.withdrawn` shows, data-amount=2000000, data-to=@blocked
    - Core holds 0 for @blocked
    - balance of @blocked (token that can block): is 2
@@ -648,7 +648,7 @@ Runs on: stand · covers: uc:blocking-token, uc:permissionless, flow:waiting · 
    - Core holds 2 for @alex-share
 8. The token unblocks alex-share
 9. Dora, a stranger, delivers the money waiting for alex-share
-   - before the swipe: screen: 0 × `waiting.takeOut`
+   - before the swipe: screen: 0 × `waiting.withdraw`
    - Core holds 0 for @alex-share
    - balance of @alex-share (token that can block): is 2
    - Core emitted Withdrawn for @alex-share 1 time(s)
@@ -659,13 +659,13 @@ Checked on the chain at the end:
 - the address “alex-share” received 2 test dollars that can block
 - Gina received 18 test dollars that can block
 
-### take-out
+### withdraw
 
 **A blocked payee takes what waits for it out to another address**
 
 Alex keeps 10% for his own wallet as he passes Nina's link on, in the token that can block. The token blocks Alex before the thank, so his 2 wait in Core. Alex does not wait for the token: on Waiting he takes them out to another address of his, which the token does not block.
 
-Runs on: stand · covers: uc:blocking-token, flow:waiting · tags: pending, take-out, blocked-payee
+Runs on: stand · covers: uc:blocking-token, flow:waiting · tags: pending, withdraw, blocked-payee
 
 | Persona | Role | Wallet |
 |---|---|---|
@@ -683,7 +683,7 @@ Runs on: stand · covers: uc:blocking-token, flow:waiting · tags: pending, take
    - Core holds 2 for @alex
    - the transaction: payouts 2 waiting to @alex, 18 paid to @gina
 8. Alex takes what waits out to another address
-   - before the swipe: screen: 0 × `waiting.deliver`
+   - before the swipe: screen: 0 × `waiting.withdrawToPayee`
    - screen: `waiting.withdrawn` shows, data-amount=2000000, data-to=@alex-other
    - Core holds 0 for @alex
    - balance of @alex-other (token that can block): is 2

@@ -29,7 +29,7 @@ stateAt(now.timestamp);                                               // "open" 
 
 **Helper (giver)**: `answerData(words)` → the Give's `dataHash` and the salt that stays with the helper ([below](#the-answer-under-the-gives-datahash)), `signGive` (a key's answer brought to Core's 65-byte form by `toCoreSignature`; a contract's or a wrapped one returned as it came), offline `checkGive` with `askSigner` (`wallet.ts`; ERC-1271 for a deployed account, ERC-6492 for one not deployed yet), then `checkGiveOnChain`, then `encodeGive`. Delivering the give link to the raiser is not the SDK's: the Hand's description names the key answers are wrapped to (`inbox.n1`), and `@ahand/deliver` carries them ([delivery](delivery.md)).
 
-**Payee**: `readPending`, `withdrawCall`; anyone may deliver to the payee.
+**Payee**: `readPending`, `withdrawCall`; anyone may withdraw it to the payee.
 
 **Anyone**: `refundCall` from the expiry; `costOf` and `l1FeeOf` (`money.ts`, with a dated price snapshot such as `PRICES` from `@ahand/sdk/app`); `decodeCoreError` (`errors.ts`), `messageIdOf` (`@ahand/sdk/app`).
 

@@ -10,14 +10,14 @@ const nina = { name: "Nina", role: "asker", wallet: { kind: "dev", account: 1 } 
 const gina = { name: "Gina", role: "helper", wallet: { kind: "dev", account: 4 } } as const;
 const walletless = (name: string, role: "holder" | "helper" | "visitor" = "holder") => ({ name, role, wallet: { kind: "none" } }) as const;
 
-export const takeOut = defineScenario({
-  id: "take-out",
+export const withdraw = defineScenario({
+  id: "withdraw",
   title: "A blocked payee takes what waits for it out to another address",
   story:
     "Alex keeps 10% for his own wallet as he passes Nina's link on, in the token that can block. The token blocks Alex before the thank, so his 2 wait in Core. Alex does not wait for the token: on Waiting he takes them out to another address of his, which the token does not block.",
   covers: ["uc:blocking-token", "flow:waiting"],
   targets: ["stand"],
-  tags: ["pending", "take-out", "blocked-payee"],
+  tags: ["pending", "withdraw", "blocked-payee"],
   personas: { nina, alex: { name: "Alex", role: "holder", wallet: { kind: "dev", account: 2 } }, gina },
   steps: [
     { who: "nina", do: "raise-sdk", token: "blacklist", reward: "20", title: "Who can repair a desk lamp from the sixties?", as: "lamp" },
@@ -29,10 +29,10 @@ export const takeOut = defineScenario({
     { who: "nina", do: "thank", link: "lamp-give", expect: [{ pending: "@alex", token: "blacklist", is: "2" }, { tx: { payouts: [{ kind: "waiting", payee: "@alex", amount: "2" }, { kind: "paid", payee: "@gina", amount: "18" }] } }] },
     {
       who: "alex",
-      do: "take-out",
+      do: "withdraw",
       token: "blacklist",
       to: "@alex-other",
-      form: [{ see: "waiting.deliver", count: 0 }],
+      form: [{ see: "waiting.withdrawToPayee", count: 0 }],
       expect: [
         { see: "waiting.withdrawn", attr: { "data-amount": "2000000", "data-to": "@alex-other" } },
         { pending: "@alex", token: "blacklist", is: "0" },

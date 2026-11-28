@@ -463,7 +463,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       return ctx.director.beat(1_200);
     }
 
-    case "take-out": {
+    case "withdraw": {
       const actor = who!;
       const { page } = actor;
       await page.goto("/waiting");
@@ -471,12 +471,12 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const row = page.getByTestId(TID.waiting.row).and(page.locator(`[data-value="${world.token(action.token)}"]`));
       await expect(row).toBeVisible({ timeout: 20_000 });
       await ctx.director.point(row);
-      await press(ctx, page.getByRole("radio", { name: phrase("waiting.takeOut.elsewhere") }));
+      await press(ctx, page.getByRole("radio", { name: phrase("waiting.withdraw.elsewhere") }));
       const to = world.fresh.has(action.to.replace(/^@/, "")) || action.to.replace(/^@/, "") in world.scenario.personas ? world.addr(action.to) : world.freshAddress(action.to.replace(/^@/, ""));
-      await type(ctx, page.getByTestId(TID.waiting.takeOutTo).locator("textarea"), to);
-      await expect(page.getByTestId(TID.waiting.takeOut)).toBeEnabled({ timeout: 20_000 });
+      await type(ctx, page.getByTestId(TID.waiting.withdrawTo).locator("textarea"), to);
+      await expect(page.getByTestId(TID.waiting.withdraw)).toBeEnabled({ timeout: 20_000 });
       await ctx.form();
-      await press(ctx, page.getByTestId(TID.waiting.takeOut));
+      await press(ctx, page.getByTestId(TID.waiting.withdraw));
       await expect(page.getByTestId(TID.waiting.withdrawn)).toHaveAttribute("data-to", to, { timeout: 30_000 });
       return ctx.director.beat(1_200);
     }
@@ -582,7 +582,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       return ctx.director.beat(1_500);
     }
 
-    case "deliver": {
+    case "withdraw-to-payee": {
       const actor = who!;
       const { page } = actor;
       const forAddress = world.addr(action.for);
@@ -591,10 +591,10 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const row = page.getByTestId(TID.waiting.row).and(page.locator(`[data-value="${world.token(action.token)}"]`));
       await expect(row).toBeVisible({ timeout: 20_000 });
       await ctx.director.point(row);
-      const deliver = page.getByTestId(TID.waiting.deliver);
-      await expect(deliver).toBeEnabled({ timeout: 20_000 });
+      const withdrawToPayee = page.getByTestId(TID.waiting.withdrawToPayee);
+      await expect(withdrawToPayee).toBeEnabled({ timeout: 20_000 });
       await ctx.form();
-      await press(ctx, deliver);
+      await press(ctx, withdrawToPayee);
       const withdrawn = page.getByTestId(TID.waiting.withdrawn);
       await expect(withdrawn).toBeVisible({ timeout: 30_000 });
       await expect(withdrawn).toHaveAttribute("data-to", forAddress);
@@ -624,7 +624,7 @@ export function captionOf(action: Action, name: string | undefined): string {
       return `${name} thanks the answer: one transaction pays everyone`;
     case "refund":
       return `${name} sends the reward back to the asker`;
-    case "deliver":
+    case "withdraw-to-payee":
       return `${name}, a stranger, delivers the money waiting for ${action.for.replace(/^@/, "")}`;
     case "look":
       return `${name} looks`;
@@ -640,7 +640,7 @@ export function captionOf(action: Action, name: string | undefined): string {
       return `${name} adds ${action.amount} test dollars to the reward`;
     case "extend":
       return action.by === "max" ? `${name} keeps it open as long as allowed` : `${name} keeps it open ${action.by} days longer`;
-    case "take-out":
+    case "withdraw":
       return `${name} takes what waits out to another address`;
     case "goto":
       return `${name} opens ${action.path}`;
