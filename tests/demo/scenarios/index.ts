@@ -5,7 +5,7 @@ import firstThanks from "./first-thanks";
 import life from "./life";
 import relayDown from "./relay-down";
 import { care, entropySigner, exitWithoutSite, lostAndFound, notSetUp, offline, proofAndCheck, rebuild, reloadForgets, resigned, routeFull, withdraw } from "./more";
-import { appHop, blockedPayee, branching, hiring, publicPages, zeroReward } from "./simple";
+import { appShake, blockedPayee, branching, hiring, publicPages, zeroReward } from "./simple";
 import { longChain } from "./long-chain";
 import { privyEmail } from "./privy";
 import expired from "./expired";
@@ -23,5 +23,5 @@ const injectedHelper: Scenario = variantOf(firstThanks, {
   personas: { gina: { name: "Gina", role: "helper", wallet: { kind: "injected", account: 7 } } },
 });
 
-export const SCENARIOS: Scenario[] = [firstLoop, life, firstThanks, injectedHelper, expired, longChain(3, "dark"), longChain(2, "public"), relayDown, zeroReward, branching, hiring, appHop, blockedPayee,
+export const SCENARIOS: Scenario[] = [firstLoop, life, firstThanks, injectedHelper, expired, longChain(3, "dark"), longChain(2, "public"), relayDown, zeroReward, branching, hiring, appShake, blockedPayee,
   withdraw, care, resigned, notSetUp, entropySigner, rebuild, reloadForgets, offline, proofAndCheck, routeFull, lostAndFound, exitWithoutSite, publicPages, privyEmail].map(withRussian);

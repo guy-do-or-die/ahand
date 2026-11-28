@@ -1,4 +1,4 @@
-import { marginOf, newKey, raiserHops, readDescription, readThank, walletKind, type OpenedAddress } from "@ahand/sdk";
+import { marginOf, newKey, raiserShakes, readDescription, readThank, walletKind, type OpenedAddress } from "@ahand/sdk";
 import type { Hex } from "@ahand/deliver";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { isAddressEqual, type Address, type TypedDataDefinition } from "viem";
@@ -400,7 +400,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
 
   // Duty 23: a pass on the route that paid or handed the link to the asker's own address is said
   // before the helper answers, as on the Hand view's rail.
-  const askerHops = raiserHops(opened.hand.raiser, opened.signedShakes);
+  const atRaiser = raiserShakes(opened.hand.raiser, opened.signedShakes);
 
   const typedCount = Array.from(text).length;
   // Why the swipe is off, said at the swipe: the money has no place to land yet.
@@ -463,9 +463,9 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       >
         {/* 1. The answer. Its heading is the screen's: a screen in sections has no title above them. */}
         <Section id="give-answer" heading="h1" label={<label htmlFor="give-words">{t("give.words.title")}</label>}>
-          {askerHops.length ? (
-            <p className="ah-note m-0" data-testid={TID.give.askerHop} data-value={askerHops.map((hop) => hop.position + 1).join(",")}>
-              {t("give.askerHop", { passes: askerHops.map((hop) => hop.position + 1).join(", "), n: askerHops.length })}
+          {atRaiser.length ? (
+            <p className="ah-note m-0" data-testid={TID.give.raiserShake} data-value={atRaiser.map((shake) => shake.position + 1).join(",")}>
+              {t("give.raiserShake", { passes: atRaiser.map((shake) => shake.position + 1).join(", "), n: atRaiser.length })}
             </p>
           ) : null}
           {answeredBefore ? (

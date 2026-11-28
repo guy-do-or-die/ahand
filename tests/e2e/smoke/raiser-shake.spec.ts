@@ -8,7 +8,7 @@
  *   /give says it before the helper answers;
  *   the passport notes it under the route line and the share line.
  *
- *   STAND_SLOT=0 bunx playwright test tests/e2e/smoke/asker-hop.spec.ts
+ *   STAND_SLOT=0 bunx playwright test tests/e2e/smoke/raiser-shake.spec.ts
  */
 import { expect, test } from "@playwright/test";
 import { createWalletClient, http, type Address, type Hex } from "viem";
@@ -63,7 +63,7 @@ test("the Hand view's rail flags the pass that kept a share for the asker's own 
 test("/give says it before the helper answers", async ({ page }) => {
   await page.goto(passed);
   await page.getByTestId("hand-give").click();
-  const note = page.getByTestId("give-asker-hop");
+  const note = page.getByTestId("give-raiser-shake");
   await expect(note).toBeVisible({ timeout: 20_000 });
   await expect(note).toHaveAttribute("data-value", "1");
   await expect(note).toContainText("Pass 1 on this route named the asker's own address");
@@ -81,7 +81,7 @@ test("thanked: the passport notes the route line and the share line that name th
 
   await page.goto(`/${stand.chainId}/${handId}/proof`);
   await expect(page.getByTestId("proof-tally")).toHaveAttribute("data-done", "true", { timeout: 30_000 });
-  const notes = page.getByTestId("proof-asker-hop");
+  const notes = page.getByTestId("proof-raiser-shake");
   await expect(notes).toHaveCount(2);
   expect(await notes.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-value")))).toEqual(["route.0", "share.0"]);
   await expect(notes.nth(0)).toHaveText("This pass named the asker's own address for its share: that share goes back to the asker.");

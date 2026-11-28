@@ -12,7 +12,7 @@ import { ProofPage, CopyRow, Disclose, ErrorBand, QuietButton, Source, addrsIn, 
 import { reproduceLine } from "../core/facts";
 import {
   amountOfCheck,
-  askerHopKeyOf,
+  raiserShakeKeyOf,
   bundleLine,
   bundleName,
   markOf,
@@ -253,7 +253,7 @@ function Line({ check, record, facts, section, shown, lang, exact }: { check: Ch
   const mark = markOf(check);
   const paid = check.id.startsWith("payout.") && check.actual.startsWith("Paid");
   const move = paid ? moveFor(check, record, facts?.sent) : undefined;
-  const askerHop = askerHopKeyOf(check, record.coreHand.raiser);
+  const raiserShake = raiserShakeKeyOf(check, record.coreHand.raiser);
   return (
     <li
       className={`proof-line proof-line--${shown ? verdict : "pending"}`}
@@ -265,9 +265,9 @@ function Line({ check, record, facts, section, shown, lang, exact }: { check: Ch
       aria-busy={!shown}
     >
       <p className="proof-line__sentence">{addrsIn(sentenceOf(check, record, lang, exact), [payeeOfCheck(check)])}</p>
-      {askerHop ? (
-        <p className="ah-note m-0" data-testid={TID.proof.askerHop} data-value={check.id}>
-          {t(askerHop)}
+      {raiserShake ? (
+        <p className="ah-note m-0" data-testid={TID.proof.raiserShake} data-value={check.id}>
+          {t(raiserShake)}
         </p>
       ) : null}
       {shown && check.id === "core" && verdict !== "not-checkable" ? (

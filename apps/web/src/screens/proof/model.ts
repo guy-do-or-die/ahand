@@ -138,19 +138,19 @@ export function sentenceKeyOf(check: Check): string {
 
 /**
  * A Shake line that names the asker's own address (the SDK's
- * `raiserHops` read from the line's own inputs): on `route.i` the next key or a kept share's payee,
+ * `raiserShakes` read from the line's own inputs): on `route.i` the next key or a kept share's payee,
  * on `share.i` a share above zero paid to it. The catalogue key of the note under the line.
  */
-export function askerHopKeyOf(check: Check, raiser: string): string | undefined {
+export function raiserShakeKeyOf(check: Check, raiser: string): string | undefined {
   const at = raiser.toLowerCase();
   const { payee, nextKey, claimBps, nextClaimBps } = check.inputs;
   const keeps = claimBps !== undefined && nextClaimBps !== undefined && Number(nextClaimBps) < Number(claimBps);
   const pays = keeps && payee?.toLowerCase() === at;
   if (check.id.startsWith("route.")) {
     const holds = nextKey?.toLowerCase() === at;
-    return pays && holds ? "proof.askerHop.both" : pays ? "proof.askerHop.payee" : holds ? "proof.askerHop.key" : undefined;
+    return pays && holds ? "proof.raiserShake.both" : pays ? "proof.raiserShake.payee" : holds ? "proof.raiserShake.key" : undefined;
   }
-  if (check.id.startsWith("share.") && pays) return "proof.askerHop.share";
+  if (check.id.startsWith("share.") && pays) return "proof.raiserShake.share";
   return undefined;
 }
 

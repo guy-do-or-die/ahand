@@ -321,7 +321,7 @@ export const TID = {
     replySend: "give-reply-send",
     toWaiting: "give-to-waiting",
     error: "give-error",
-    askerHop: "give-asker-hop", // data-value: the Shakes (1-based) at the asker's own address
+    raiserShake: "give-raiser-shake", // data-value: the Shakes (1-based) at the asker's own address
     wrongNetwork: "give-wrong-network",
   },
 
@@ -367,7 +367,7 @@ export const TID = {
     coreCaveat: "proof-core-caveat",
     coreCommand: "proof-core-command",
     codeHashes: "proof-code-hashes",
-    askerHop: "proof-asker-hop", // data-value: the line's id (route.i or share.i) that names the asker's own address
+    raiserShake: "proof-raiser-shake", // data-value: the line's id (route.i or share.i) that names the asker's own address
   },
 
   /** Check any link `/check`. */

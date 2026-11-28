@@ -153,23 +153,23 @@ async function raise(
   return { handId, hand, rootKey, seed, block: receipt.blockNumber };
 }
 
-/** Signs a route of Shakes from the root key; each hop keeps `keep` basis points for `payee`. */
-async function route(hand: Hand, rootKey: Hex, hops: { payee: Address; keep: number }[]) {
+/** Signs a route of Shakes from the root key; each Shake keeps `keep` basis points for `payee`. */
+async function route(hand: Hand, rootKey: Hex, shakers: { payee: Address; keep: number }[]) {
   const signedShakes: SignedShake[] = [];
   let key = rootKey;
   let claim = 10_000;
-  for (const hop of hops) {
+  for (const shaker of shakers) {
     const next = generatePrivateKey();
     const shake: Shake = {
       nextKey: privateKeyToAddress(next),
-      payee: hop.payee,
+      payee: shaker.payee,
       claimBps: claim,
-      nextClaimBps: claim - hop.keep,
+      nextClaimBps: claim - shaker.keep,
       dataHash: zeroHash,
     };
     signedShakes.push({ shake, keySig: await signShake(key, dom, hand, shake) });
     key = next;
-    claim -= hop.keep;
+    claim -= shaker.keep;
   }
   return { signedShakes, lastKey: key, claim };
 }

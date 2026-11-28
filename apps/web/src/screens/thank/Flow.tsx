@@ -1,4 +1,4 @@
-import { handLogs, handLogsAt, raiserHops, readDescription, readThank, setupCall, thankCall, type Call, type Receipt } from "@ahand/sdk";
+import { handLogs, handLogsAt, raiserShakes, readDescription, readThank, setupCall, thankCall, type Call, type Receipt } from "@ahand/sdk";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isAddressEqual, parseAbi, type Address, type Hex, type TransactionReceipt } from "viem";
 
@@ -124,7 +124,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   const findings = useMemo(() => (payouts && view ? payeeFindings(payouts, { core, raiser: view.raiser, token: view.token }) : []), [payouts, view, core]);
   // Duty 11: a payee at the raiser's address is already among `findings`; a link handed to a key at
   // the raiser's address pays nothing by itself, so it is named here once per Shake.
-  const keyHops = useMemo(() => raiserHops(hand.raiser, signedShakes).filter((hop) => hop.as !== "payee"), [hand.raiser, signedShakes]);
+  const keyShakes = useMemo(() => raiserShakes(hand.raiser, signedShakes).filter((shake) => shake.as !== "payee"), [hand.raiser, signedShakes]);
   const isRaiser = wallet.status === "connected" && wallet.address !== undefined && isAddressEqual(wallet.address, hand.raiser);
   const resigned = checked.verdict === "re-signed";
 
@@ -363,9 +363,9 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
           {t(`thank.payee.${finding.problem}`)} <span className="ah-exact break-all">{finding.payee}</span>
         </p>
       ))}
-      {keyHops.map((hop) => (
-        <p key={`key-${hop.position}`} className="ah-note m-0" data-testid={TID.thank.keyFlag} data-value={hop.position}>
-          {t("thank.key.raiser", { n: hop.position + 1 })}
+      {keyShakes.map((shake) => (
+        <p key={`key-${shake.position}`} className="ah-note m-0" data-testid={TID.thank.keyFlag} data-value={shake.position}>
+          {t("thank.key.raiser", { n: shake.position + 1 })}
         </p>
       ))}
 

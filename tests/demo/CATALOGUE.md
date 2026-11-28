@@ -12,15 +12,15 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | uc:hiring Hiring / recruiting | ✅ | [hiring](#hiring) |  |
 | uc:lost-and-found Lost-and-found: a QR tag as a bearer link, dark, zero reward | ✅ | [lost-and-found-tag](#lost-and-found-tag) |  |
 | uc:household Household services: $8–150, short expiry | ✅ | [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper) |  |
-| uc:agents Agents as hops, raisers, givers (ERC-1271) | ⚙️ Core/SDK |  |  |
-| uc:app-hop Apps as hops with a disclosed margin | ✅ | [app-hop-margin](#app-hop-margin) |  |
+| uc:agents Agents as shakers, raisers, givers (ERC-1271) | ⚙️ Core/SDK |  |  |
+| uc:app-shaker Apps as shakers with a disclosed margin | ✅ | [app-shake-margin](#app-shake-margin) |  |
 | uc:contract-raisers Contract raisers, pools, DAOs | ⚙️ Core/SDK |  |  |
 | uc:zero-reward Zero-reward asks | ✅ | [life](#life), [zero-reward](#zero-reward), [lost-and-found-tag](#lost-and-found-tag) |  |
 | uc:any-token Any ERC-20 token | — not built |  |  |
 | uc:long-route Long routes | ✅ | [long-chain-3-dark](#long-chain-3-dark), [long-chain-2-public](#long-chain-2-public), [hiring](#hiring), [route-full](#route-full) |  |
 | uc:one-give Exactly one Give: several winners means several Hands | ✅ | [branching](#branching) |  |
 | uc:no-disputes No disputes: the raiser decides; anyone refunds after expiry | ✅ | [life](#life), [expired-refund](#expired-refund) |  |
-| uc:dark Private / dark asks, anonymous hops | ✅ | [long-chain-3-dark](#long-chain-3-dark), [reload-forgets](#reload-forgets), [lost-and-found-tag](#lost-and-found-tag) |  |
+| uc:dark Private / dark asks, anonymous shakers | ✅ | [long-chain-3-dark](#long-chain-3-dark), [reload-forgets](#reload-forgets), [lost-and-found-tag](#lost-and-found-tag) |  |
 | uc:boards Public boards and catalogues | — not built |  |  |
 | uc:smart-wallets Smart-contract wallets (Safe, Privy, 7702) | ✅ | [not-set-up-helper](#not-set-up-helper), [entropy-signer](#entropy-signer), [privy-email](#privy-email) | give-words-survive-social-login, privy-passkey |
 | uc:blocking-token Hostile or pausing tokens: a blocked payee waits | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw) |  |
@@ -80,7 +80,7 @@ Ends of a Hand (state, Shakes, answers, top-ups, extensions): **4 of 36** reache
 | refunded p1 g0 f0 e0 | ⬜ |  | raise → shake → expire → refund (`model-shake-expire-refund`) |
 | thanked p0 g1 f0 e1 | ⬜ |  | raise → answer → extend → thank (`model-give-extend-thank`) |
 | thanked p0 g1 f1 e0 | ⬜ |  | raise → answer → top up → thank (`model-give-fund-thank`) |
-| thanked p1 g1 f0 e0 | ✅ | [first-loop](#first-loop), [life (bike)](#life), [life (book)](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [relay-down](#relay-down), [zero-reward](#zero-reward), [app-hop-margin](#app-hop-margin), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw), [not-set-up-helper](#not-set-up-helper), [proof-and-check](#proof-and-check), [site-down-exit](#site-down-exit) | raise → shake → answer → thank (`model-shake-give-thank`) |
+| thanked p1 g1 f0 e0 | ✅ | [first-loop](#first-loop), [life (bike)](#life), [life (book)](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [relay-down](#relay-down), [zero-reward](#zero-reward), [app-shake-margin](#app-shake-margin), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw), [not-set-up-helper](#not-set-up-helper), [proof-and-check](#proof-and-check), [site-down-exit](#site-down-exit) | raise → shake → answer → thank (`model-shake-give-thank`) |
 | refunded p0 g0 f1 e1 | ⬜ |  | raise → top up → extend → expire → refund (`model-fund-extend-expire-refund`) |
 | refunded p0 g1 f0 e1 | ⬜ |  | raise → answer → extend → expire → refund (`model-give-extend-expire-refund`) |
 | refunded p0 g1 f1 e0 | ⬜ |  | raise → answer → top up → expire → refund (`model-give-fund-expire-refund`) |
@@ -592,13 +592,13 @@ Checked on the chain at the end:
 - the address “cem-share” received 5 test dollars
 - Gina received 40 test dollars
 
-### app-hop-margin
+### app-shake-margin
 
-**An app hop passes the link on keeping a disclosed 3%**
+**An app shaker passes the link on keeping a disclosed 3%**
 
-A board app, Boardly, is a hop like any person: it passes Nina's link on keeping 3%, which the next person sees on the rail. Gina answers; the thank pays Boardly 0.6 and Gina 19.4.
+A board app, Boardly, is a shaker like any person: it passes Nina's link on keeping 3%, which the next person sees on the rail. Gina answers; the thank pays Boardly 0.6 and Gina 19.4.
 
-Runs on: stand, fork, site · covers: uc:app-hop · tags: shares, app
+Runs on: stand, fork, site · covers: uc:app-shaker · tags: shares, app
 
 | Persona | Role | Wallet |
 |---|---|---|

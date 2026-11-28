@@ -26,7 +26,7 @@ const NEAREST = 40;
  * counts the earlier ones.
  *
  * A pass that named the asker's own address is said without opening anything (the SDK's
- * `raiserHops`).
+ * `raiserShakes`).
  *
  * The lens adds the address a Shake named beside its "someone" (a link to the chain's explorer),
  * and, given the signed route, a word that turns the row over to the Shake's own Shake (ui/Flip.tsx).

@@ -4,7 +4,7 @@
  *
  * A headless mirror of useRaiseFlow: same buildMetadata, same pinning, same
  * link assembly — byte-identical commitments by construction. Scenario texts
- * are lifted from the v0 seed engine's catalog; the full engine (hops, gives,
+ * are lifted from the v0 seed engine's catalog; the full engine (Shakes, gives,
  * settles, reputation) targets the previous protocol and ports separately.
  *
  * Run: bun run seed  (from infra/seed; loads ../../.env for PINATA_JWT)

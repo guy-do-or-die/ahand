@@ -33,7 +33,7 @@ export function payeeRefused(problem: PayeeProblem): boolean {
 }
 
 /** A Shake on the route that names the raiser's own address (Core allows it; the app flags it). */
-export interface RaiserHop {
+export interface RaiserShake {
   /** The Shake's position on the route. */
   position: number;
   /** Whether the Shake pays the raiser, hands the link to a key at the raiser's address, or both. */
@@ -45,13 +45,13 @@ export interface RaiserHop {
  * a share paid back to the asker, or a link handed to the asker's own address, is rarely what the
  * shakers meant, so the screen shows each one. A payee counts only where the Shake kept a share.
  */
-export function raiserHops(raiser: Address, signedShakes: readonly { shake: { nextKey: Address; payee: Address; claimBps: number; nextClaimBps: number } }[]): RaiserHop[] {
+export function raiserShakes(raiser: Address, signedShakes: readonly { shake: { nextKey: Address; payee: Address; claimBps: number; nextClaimBps: number } }[]): RaiserShake[] {
   const at = raiser.toLowerCase();
-  const hops: RaiserHop[] = [];
+  const shakes: RaiserShake[] = [];
   signedShakes.forEach(({ shake }, position) => {
     const pays = shake.nextClaimBps < shake.claimBps && shake.payee.toLowerCase() === at;
     const holds = shake.nextKey.toLowerCase() === at;
-    if (pays || holds) hops.push({ position, as: pays && holds ? "payee and key" : pays ? "payee" : "key" });
+    if (pays || holds) shakes.push({ position, as: pays && holds ? "payee and key" : pays ? "payee" : "key" });
   });
-  return hops;
+  return shakes;
 }

@@ -133,11 +133,11 @@ export const hiring = defineScenario({
   checks: [{ hand: "job", state: "thanked" }, { received: "@alex-share", amount: "2.5" }, { received: "@bea-share", amount: "2.5" }, { received: "@cem-share", amount: "5" }, { received: "gina", amount: "40" }],
 });
 
-export const appHop = defineScenario({
-  id: "app-hop-margin",
-  title: "An app hop passes the link on keeping a disclosed 3%",
-  story: "A board app, Boardly, is a hop like any person: it passes Nina's link on keeping 3%, which the next person sees on the rail. Gina answers; the thank pays Boardly 0.6 and Gina 19.4.",
-  covers: ["uc:app-hop"],
+export const appShake = defineScenario({
+  id: "app-shake-margin",
+  title: "An app shaker passes the link on keeping a disclosed 3%",
+  story: "A board app, Boardly, is a shaker like any person: it passes Nina's link on keeping 3%, which the next person sees on the rail. Gina answers; the thank pays Boardly 0.6 and Gina 19.4.",
+  covers: ["uc:app-shaker"],
   targets: ["stand", "fork", "site"],
   tags: ["shares", "app"],
   personas: { nina, board: { name: "Boardly", role: "shaker", wallet: { kind: "none" } }, gina },

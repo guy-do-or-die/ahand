@@ -39,7 +39,7 @@ const en = {
   "give.agree.byOneTime": "A one-time key, on this page. Then it is thrown away",
   "give.agree.flagged.raiser": "This is the asker's own address. The money would go back to them.",
   "give.agree.flagged.token": "This is the token's own address. Money sent there is usually lost.",
-  "give.askerHop": "{n, plural, one {Pass {passes} on this route named} other {Passes {passes} on this route named}} the asker's own address: that share goes back to the asker, or the link went through the asker's key. The contract allows it. Your part is unchanged.",
+  "give.raiserShake": "{n, plural, one {Pass {passes} on this route named} other {Passes {passes} on this route named}} the asker's own address: that share goes back to the asker, or the link went through the asker's key. The contract allows it. Your part is unchanged.",
 
   "give.swipe": "Send my answer",
   "give.swipe.busy": "Checking…",

@@ -1,4 +1,4 @@
-import { raiserHops, type Hand, type SignedGive, type SignedShake } from "@ahand/sdk";
+import { raiserShakes, type Hand, type SignedGive, type SignedShake } from "@ahand/sdk";
 import { isAddressEqual, zeroAddress, type Address } from "viem";
 
 /*
@@ -15,7 +15,7 @@ export interface RailHand {
   name?: string;
   /**
    * "asker": this Shake paid its share to, or handed the link to, the asker's own address (the
-   * SDK's `raiserHops`). Core allows it; the rail says so on the hand
+   * SDK's `raiserShakes`). Core allows it; the rail says so on the hand
    * and on its back.
    */
   flag?: "asker";
@@ -41,14 +41,14 @@ export interface LeftOut {
  * The hands of a signed route, as every screen draws them: the asker, one hand per Shake (named by
  * the payee it wrote, "someone" where it wrote none), and the helper of a Give (named by
  * its payee, or by its signer where the screen speaks about who answered). A Shake whose payee or
- * next key is the asker's own address carries the "asker" flag (`raiserHops`). Shakers a
+ * next key is the asker's own address carries the "asker" flag (`raiserShakes`). Shakers a
  * re-signed route left out are put back at their places, crossed out.
  */
 export function railHandsOf(
   route: { hand: Pick<Hand, "raiser">; signedShakes: readonly SignedShake[]; signedGive?: SignedGive },
   options: { helper?: "payee" | "signer"; leftOut?: readonly LeftOut[] } = {},
 ): RailHand[] {
-  const flagged = new Set(raiserHops(route.hand.raiser, route.signedShakes).map((hop) => hop.position));
+  const flagged = new Set(raiserShakes(route.hand.raiser, route.signedShakes).map((shake) => shake.position));
   const passes: RailHand[] = route.signedShakes.map(({ shake }, position) => ({
     role: "shaker",
     ...(isAddressEqual(shake.payee, zeroAddress) ? {} : { address: shake.payee }),
