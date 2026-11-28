@@ -93,6 +93,7 @@ const en = {
   "give.lens.giveHash": "giveHash {hash}",
   "give.lens.dataHash": "Give.dataHash {hash} · the words under a salt",
   "give.lens.salt": "salt {salt} · on this device only, never sent: with the words it proves them",
+  "give.lens.saltTab": "salt {salt} · in this tab only, never sent: copy it to prove the words later",
   "give.lens.keySig": "keySig · the link key {key}",
   "give.lens.sigKey": "giverSig · 65 bytes · a key's",
   "give.lens.sigWrapped": "giverSig · ERC-6492 · {bytes} bytes · factory {factory}",

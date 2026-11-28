@@ -43,6 +43,7 @@ import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, switchToAppChain, useTypedSigner, useWallet } from "../../wallet";
 import { answerLink, confirmWithKey, confirmWithWallet, type AnswerOutcome, type AnswerStep, type Confirm } from "./answer";
 import { relayCount, retryNow, sendToInbox, useEntry, useMyAnswers } from "./deliver";
+import { keepGiven, useGiven } from "./given";
 import { claimAmount, claimText, deliveryState, keyFileOf, MAX_WORDS, onAppChain, shareText, signatureKind, wordsOf } from "./flow";
 import { LINK_OPTIONS, isOffline, useOpening } from "./open";
 import { AnswerThread } from "./Thread";
@@ -65,7 +66,17 @@ type Phase =
   | { kind: "failed"; outcome: Exclude<AnswerOutcome, { ok: true }> }
   | { kind: "no-forwarder" }
   | { kind: "wrong-network" }
-  | { kind: "done"; result: Extract<AnswerOutcome, { ok: true }>; words: string; payee: Address; entryKey?: string; chatKey?: Hex; keyFile: boolean };
+  | {
+      kind: "done";
+      result: Extract<AnswerOutcome, { ok: true }>;
+      words: string;
+      payee: Address;
+      entryKey?: string;
+      chatKey?: Hex;
+      /** The helper's own record of an answer no outbox entry holds (given.ts): its words and salt. */
+      givenKey?: string;
+      keyFile: boolean;
+    };
 
 function Frame({ children }: { children: ReactNode }) {
   return (
@@ -195,7 +206,10 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   // An answer that was sent stands on its history entry: Back to this screen finds the answer and
   // its conversation, not the form again. Once the tab's memory is gone the entry leads to the
   // answer's own page (/my/given/<key>).
-  const [sent, keepSent] = useKept<Extract<Phase, { kind: "done" }>>("/give", (done) => (done.entryKey ? `/my/given/${done.entryKey}` : undefined));
+  const [sent, keepSent] = useKept<Extract<Phase, { kind: "done" }>>("/give", (done) => {
+    const key = done.entryKey ?? done.givenKey;
+    return key ? `/my/given/${key}` : undefined;
+  });
   const phase: Phase = sent ?? own;
 
   // "Log in to get paid" through Google, Apple or X reloads the page: what is typed goes with the
@@ -213,7 +227,9 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   // An answer this device already sent to this Hand (a reload loses the tab's link, not the outbox):
   // say so before a second one is made, and point to where it and its thread are.
   const mine = useMyAnswers().entries;
-  const answeredBefore = mine.some((entry) => entry.envelope.hand.chainId === opened.domain.chainId && entry.envelope.hand.core.toLowerCase() === core.toLowerCase() && entry.envelope.hand.handId === handId.toString());
+  const byHand = useGiven().records;
+  const isThis = (ref: { chainId: number; core: string; handId: string }) => ref.chainId === opened.domain.chainId && ref.core.toLowerCase() === core.toLowerCase() && ref.handId === handId.toString();
+  const answeredBefore = mine.some((entry) => isThis(entry.envelope.hand)) || byHand.some((record) => isThis(record.hand));
   const ctx = { core, raiser: opened.hand.raiser, token: opened.hand.token };
   const busy = phase.kind === "busy";
   const canSwipe = landing !== undefined && state === "open" && !busy;
@@ -270,18 +286,23 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     // The answer is written: the choice is let go.
     setLanding(undefined);
     keepSent({ kind: "done", result: outcome, words, payee, keyFile });
-    if (!inbox || relayCount() === 0) return;
+    const ref = { chainId: opened.domain.chainId, core, handId: handId.toString() };
+    // The salt stays with the helper whatever happens to delivery: where no outbox entry holds the
+    // answer, the helper's own record does (given.ts), or, with storage refused, this tab only.
+    const keepByHand = async () => {
+      const givenKey = await keepGiven({ hand: ref, giveLink: outcome.address, words, salt: outcome.answer.salt });
+      if (givenKey) keepSent({ kind: "done", result: outcome, words, payee, keyFile, givenKey });
+    };
+    if (!inbox || relayCount() === 0) {
+      await keepByHand();
+      return;
+    }
     try {
-      const entry = await sendToInbox(inbox, {
-        v: 1,
-        kind: "give",
-        hand: { chainId: opened.domain.chainId, core, handId: handId.toString() },
-        giveLink: outcome.address,
-        ...(words ? { text: words } : {}),
-      }, undefined, { answerSalt: outcome.answer.salt });
+      const entry = await sendToInbox(inbox, { v: 1, kind: "give", hand: ref, giveLink: outcome.address, ...(words ? { text: words } : {}) }, undefined, { answerSalt: outcome.answer.salt });
       keepSent({ kind: "done", result: outcome, words, payee, keyFile, entryKey: entry.key, chatKey: entry.chatKey });
     } catch {
-      // Not even written down (storage refused and memory failed): the fallback below still holds the link.
+      // Not written down by the outbox: the fallback below still holds the link, and the helper's record the salt.
+      await keepByHand();
     }
   }
 
@@ -628,7 +649,7 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
     result.setup ? t("give.lens.coreSetup", { forwarder: result.setup.forwarder, block: result.block.toString() }) : t("give.lens.core", { block: result.block.toString() }),
     t("give.lens.giveHash", { hash: result.giveHash }),
     t("give.lens.dataHash", { hash: give.dataHash }),
-    t("give.lens.salt", { salt: result.answer.salt }),
+    t(phase.entryKey || phase.givenKey ? "give.lens.salt" : "give.lens.saltTab", { salt: result.answer.salt }),
     t("give.lens.signer", { address: give.signer }),
     t("give.lens.payee", { address: give.payee }),
     t("give.lens.claim", { bps: String(give.claimBps), hash: give.routeHash }),

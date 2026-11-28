@@ -42,7 +42,7 @@ interface Fixture {
   inbox?: Hex;
   reward: string;
 }
-type Seeded = { fixtures: Record<"unlisted" | "dark" | "public" | "twoPasses" | "noReward", Fixture> };
+type Seeded = { fixtures: Record<"unlisted" | "dark" | "public" | "twoPasses" | "noReward" | "lost", Fixture> };
 
 const slot = standSlot();
 const stand = readStand(slot);
@@ -114,7 +114,7 @@ function expectSealedDataHash(give: GiveOf): void {
 }
 
 test.beforeAll(() => {
-  fixtures = seed<Seeded>(slot, ["unlisted", "dark", "public", "twoPasses", "noReward"]).fixtures;
+  fixtures = seed<Seeded>(slot, ["unlisted", "dark", "public", "twoPasses", "noReward", "lost"]).fixtures;
 });
 
 test.afterAll(() => {
@@ -429,6 +429,43 @@ test("with the relay stopped: the fallback sentence and a copyable give address;
       // already running
     }
   }
+});
+
+test("a link that names no inbox: the answer goes by hand, and the device still keeps its words and salt on the answer's own page", async ({ page }) => {
+  // The link was written without the Hand's description, so it names no inbox: nothing is sent and
+  // no outbox entry is made. The helper's own record keeps what proves the words.
+  const hand = fixtures.lost;
+  await openGive(page, hand.address);
+  const words = "Dr Ana Kapanadze, two streets from Rustaveli; she speaks English.";
+  await page.getByTestId("give-words").fill(words);
+  await page.getByRole("radio", { name: "Someone else" }).click();
+  await page.getByLabel("The address", { exact: true }).fill(PASTED);
+  await page.getByTestId("give-swipe").click();
+  await expect(page.getByTestId("give-fallback")).toBeVisible({ timeout: 20_000 });
+  const address = await produced(page);
+  const give = asker<GiveOf>(["give-of", address]);
+  expectSealedDataHash(give);
+
+  // After a reload the tab forgets the answer; the device does not: its own page, with the salt
+  // under the lens, opens the Give's dataHash with the words.
+  await lensOn(page);
+  await page.reload();
+  await expect(page).toHaveURL(/\/my\/given\/[0-9a-f-]{36}$/, { timeout: 20_000 });
+  const own = page.getByTestId("my-answer-page");
+  await expect(own).toHaveAttribute("data-value", address);
+  await expect(own).toHaveAttribute("data-delivery", "by-hand");
+  await expect(own).toContainText(words);
+  const salt = (await own.getByTestId("my-answer-salt").getAttribute("data-value")) as Hex;
+  expect(salt).toMatch(/^0x[0-9a-f]{64}$/);
+  expect(isAnswerOf(give.dataHash, words, salt)).toBe(true);
+  await expect(own.getByRole("button", { name: "Copy link" })).toBeVisible();
+
+  // And it is a row of the answers' own list.
+  await page.goto("/my/given");
+  const row = page.locator(`[data-testid="my-answer-mine"][data-value="${address}"]`);
+  await expect(row).toHaveAttribute("data-delivery", "by-hand", { timeout: 20_000 });
+  await expect(row).toContainText(words);
+  await expect(row).toContainText("By hand");
 });
 
 test("the answer in sections: one level-one heading bound to its field, the money's question asked once, the strip says where the money lands and moves, and the Hand stands beside on a wide screen", async ({ page }) => {

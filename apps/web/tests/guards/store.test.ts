@@ -88,7 +88,7 @@ function holdsSeed(value: unknown, seed: Hex, seen = new Set<unknown>()): boolea
 }
 
 describe("store: the app's stores", () => {
-  test("the database has exactly the ten stores", async () => {
+  test("the database has exactly the eleven stores", async () => {
     const name = fresh();
     await loadPrefs();
     const db: IDBDatabase = await new Promise((resolve) => {
@@ -107,7 +107,7 @@ describe("store: the app's stores", () => {
       request.onupgradeneeded = () => {
         const db = request.result;
         const keyPaths: Record<string, string | undefined> = { books: "raiser", hands: "intent", inbox: "id", outbox: undefined, passed: "id", prefs: undefined, vault: undefined, escrow: "intent" };
-        for (const store of STORES.filter((s) => s !== "sends" && s !== "heard")) db.createObjectStore(store, keyPaths[store] ? { keyPath: keyPaths[store] } : undefined);
+        for (const store of STORES.filter((s) => s !== "sends" && s !== "heard" && s !== "given")) db.createObjectStore(store, keyPaths[store] ? { keyPath: keyPaths[store] } : undefined);
       };
       request.onsuccess = () => {
         request.result.close();
@@ -130,7 +130,7 @@ describe("store: the app's stores", () => {
       request.onupgradeneeded = () => {
         const db = request.result;
         const keyPaths: Record<string, string | undefined> = { books: "raiser", hands: "intent", inbox: "id", outbox: undefined, passed: "id", prefs: undefined, vault: undefined, escrow: "intent", sends: "id" };
-        for (const store of STORES.filter((s) => s !== "heard")) db.createObjectStore(store, keyPaths[store] ? { keyPath: keyPaths[store] } : undefined);
+        for (const store of STORES.filter((s) => s !== "heard" && s !== "given")) db.createObjectStore(store, keyPaths[store] ? { keyPath: keyPaths[store] } : undefined);
         request.transaction!.objectStore("inbox").put({ id: "0xgive", hand: "31337:0xcore:1", giveLink: "https://x/#g", firstSeen: 1 });
       };
       request.onsuccess = () => {
@@ -145,6 +145,31 @@ describe("store: the app's stores", () => {
     await putIfAbsent("heard", { id: "u:m1", thread: "u", text: "Another conversation.", at: 11, pos: 11_000 });
     expect(await heardIn("t")).toEqual([{ id: "t:m1", thread: "t", text: "From eight.", at: 10, pos: 10_500 }]);
     expect(await all("inbox")).toHaveLength(1);
+  });
+
+  test("a database made by the third version gains the given store when it opens, and keeps what it held", async () => {
+    const name = fresh();
+    closeDb();
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open(name, 3);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        const keyPaths: Record<string, string | undefined> = { books: "raiser", hands: "intent", inbox: "id", outbox: undefined, passed: "id", prefs: undefined, vault: undefined, escrow: "intent", sends: "id", heard: "id" };
+        for (const store of STORES.filter((s) => s !== "given" && s !== "heard")) db.createObjectStore(store, keyPaths[store] ? { keyPath: keyPaths[store] } : undefined);
+        db.createObjectStore("heard", { keyPath: "id" }).createIndex("thread", "thread");
+        request.transaction!.objectStore("heard").put({ id: "t:m1", thread: "t", text: "From eight.", at: 10, pos: 10_500 });
+      };
+      request.onsuccess = () => {
+        request.result.close();
+        resolve();
+      };
+      request.onerror = () => reject(request.error);
+    });
+    configureDb({ name });
+    const salt = `0x${"5a".repeat(32)}` as const;
+    await put("given", { id: "g1", hand: { chainId: 31337, core: "0xcore", handId: "1" }, giveLink: "https://x/#g", words: "Ask for Rosa.", answerSalt: salt, at: 20 });
+    expect(await all("given")).toEqual([{ id: "g1", hand: { chainId: 31337, core: "0xcore", handId: "1" }, giveLink: "https://x/#g", words: "Ask for Rosa.", answerSalt: salt, at: 20 }]);
+    expect(await heardIn("t")).toHaveLength(1);
   });
 
   test("prefs keep language, lens and theme", async () => {

@@ -1,12 +1,15 @@
 import type { OutboxEntry } from "@ahand/deliver";
+import type { Hex } from "viem";
 
 import { config } from "../../config";
+import type { GivenRecord } from "../../store/db";
 import { t } from "../../i18n";
 import { TID } from "../../testids";
 import { CopyRow, LinkOut, Proof, QuietButton, Row, Rows, minute, useLang } from "../../ui";
 import { Line, Section, Title } from "../my/parts";
 import { relayCount, retryNow, useMyAnswers, useReplies } from "./deliver";
 import { deliveryState } from "./flow";
+import { useGiven } from "./given";
 import { AnswerThread } from "./Thread";
 
 /**
@@ -18,20 +21,21 @@ import { AnswerThread } from "./Thread";
  * stands (when it was sent, whether it has got through, how many messages came back). Its
  * conversation stands on a page of its own (`/my/given/<key>`), so several answers are a list,
  * not conversations stacked one under another, and a conversation has an address to come back to.
+ * An answer no outbox entry holds (no inbox, no relay: given.ts) is a row too, with no conversation.
  */
 export function MyAnswers() {
   const { loaded, entries } = useMyAnswers();
+  const given = useGiven();
+  const rows = [...entries.map((entry) => ({ at: entry.at, key: entry.key, row: <AnswerRow key={entry.key} entry={entry} /> })), ...given.records.map((record) => ({ at: record.at, key: record.id, row: <GivenRow key={record.id} record={record} /> }))].sort(
+    (a, b) => b.at - a.at || a.key.localeCompare(b.key),
+  );
   return (
     <div className="flex flex-col gap-8" data-testid={TID.my.answersMine}>
       <Title>{t("my.mine.title")}</Title>
-      {entries.length > 0 ? (
-        <ul className="ah-hand-rows">
-          {entries.map((entry) => (
-            <AnswerRow key={entry.key} entry={entry} />
-          ))}
-        </ul>
+      {rows.length > 0 ? (
+        <ul className="ah-hand-rows">{rows.map(({ row }) => row)}</ul>
       ) : (
-        <Line>{loaded ? t("my.mine.empty") : t("common.loading")}</Line>
+        <Line>{loaded && given.loaded ? t("my.mine.empty") : t("common.loading")}</Line>
       )}
     </div>
   );
@@ -70,6 +74,66 @@ function AnswerRow({ entry }: { entry: OutboxEntry }) {
   );
 }
 
+/** An answer the helper passes on by hand: its words, and when it was written. */
+function GivenRow({ record }: { record: GivenRecord }) {
+  const lang = useLang();
+  return (
+    <li data-testid={TID.my.answerMine} data-value={record.giveLink} data-delivery="by-hand">
+      <a href={`/my/given/${record.id}`} className="ah-hand-row">
+        <span className="ah-hand-row__title ah-hand-row__title--words">{record.words || t("my.mine.noWords")}</span>
+        <span className="ah-hand-row__state">
+          <span>{t("my.mine.byHand")}</span>
+          <span>{minute(record.at, lang)}</span>
+        </span>
+        <svg className="ah-hand-row__go" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" focusable="false">
+          <path d="M1 1 L7 7 L1 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </a>
+    </li>
+  );
+}
+
+/** The salt the words were hashed under: the helper's alone, so only they can prove the answer. */
+function SaltLine({ salt }: { salt: Hex }) {
+  return (
+    <Proof>
+      <div className="flex flex-col gap-2" data-testid={TID.my.answerSalt} data-value={salt}>
+        <span className="ah-label">{t("my.mine.salt")}</span>
+        <CopyRow value={salt} link={false} />
+      </div>
+    </Proof>
+  );
+}
+
+/**
+ * An answer no outbox entry holds, on its own page: its words, the link to pass on by hand, the
+ * salt under the lens, and the way to the Hand. There is no conversation: nothing was delivered.
+ */
+function GivenPage({ record }: { record: GivenRecord }) {
+  const lang = useLang();
+  const hand = record.hand;
+  return (
+    <div className="flex flex-col gap-6" data-testid={TID.my.answerPage} data-value={record.giveLink} data-delivery="by-hand">
+      <div className="flex flex-col gap-2">
+        <Title>{t("my.mine.one")}</Title>
+        <span className="ah-label ah-label--dim">{t("my.mine.written", { time: minute(record.at, lang) })}</span>
+        <Proof>
+          <span className="ah-meta ah-exact">{t("my.mine.hand", { id: hand.handId })}</span>
+        </Proof>
+        {record.words ? <p className="ah-note m-0 whitespace-pre-wrap">{record.words}</p> : <Line dim>{t("my.mine.noWords")}</Line>}
+      </div>
+      <SaltLine salt={record.answerSalt} />
+      <div className="flex flex-col gap-3">
+        <Line>{t("give.fallback")}</Line>
+        <LinkOut address={record.giveLink} line={<Proof>{t("give.answer.label")}</Proof>} />
+      </div>
+      <Rows label={t("my.mine.one")}>
+        <Row href={handPath(hand.chainId, hand.core, hand.handId)} label={t("my.openHand")} />
+      </Rows>
+    </div>
+  );
+}
+
 /**
  * One answer this device sent, on its own page: the conversation, whose first message is the
  * answer, and under it the way to the Hand it answered. The device keeps the Hand's number and not
@@ -82,13 +146,16 @@ function AnswerRow({ entry }: { entry: OutboxEntry }) {
 export function AnswerPage({ entryKey }: { entryKey: string }) {
   const lang = useLang();
   const { loaded, entries } = useMyAnswers();
+  const given = useGiven();
   const entry = entries.find((one) => one.key === entryKey);
+  const record = entry ? undefined : given.records.find((one) => one.id === entryKey);
+  if (record) return <GivenPage record={record} />;
   if (!entry) {
     return (
       <div className="flex flex-col gap-4">
         <Title>{t("my.mine.one")}</Title>
-        <Line>{loaded ? t("my.mine.notHere") : t("common.loading")}</Line>
-        {loaded ? (
+        <Line>{loaded && given.loaded ? t("my.mine.notHere") : t("common.loading")}</Line>
+        {loaded && given.loaded ? (
           <Rows label={t("my.mine.one")}>
             <Row href="/my/given" label={t("my.mine.title")} />
           </Rows>
@@ -111,15 +178,7 @@ export function AnswerPage({ entryKey }: { entryKey: string }) {
         {envelope.text ? null : <Line dim>{t("my.mine.noWords")}</Line>}
       </div>
 
-      {/* The salt the words were hashed under: the helper's alone, so only they can prove the answer. */}
-      {entry.answerSalt ? (
-        <Proof>
-          <div className="flex flex-col gap-2" data-testid={TID.my.answerSalt} data-value={entry.answerSalt}>
-            <span className="ah-label">{t("my.mine.salt")}</span>
-            <CopyRow value={entry.answerSalt} link={false} />
-          </div>
-        </Proof>
-      ) : null}
+      {entry.answerSalt ? <SaltLine salt={entry.answerSalt} /> : null}
 
       {/* The answer is the conversation's first message below, and its mark says it is on its way.
           Only an answer that has not got through says so here, with the way to try again. */}

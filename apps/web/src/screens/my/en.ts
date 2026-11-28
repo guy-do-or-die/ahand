@@ -33,6 +33,8 @@ const en = {
   "my.mine.noWords": "Sent without words.",
   "my.mine.salt": "The salt of your words. With them it proves your answer. The asker does not have it.",
   "my.mine.sent": "Sent from this device {time}",
+  "my.mine.written": "Written on this device {time}",
+  "my.mine.byHand": "By hand",
   "my.mine.delivered": "Delivered to {acks} of {of, plural, one {# relay} other {# relays}}.",
   "my.mine.waiting": "Not delivered yet. While any page of this site is open, this device tries again.",
 

@@ -21,6 +21,7 @@ import type { Intent } from "../wallet/send";
  * | escrow  | the locked copy of a new Hand's seed (signers that do not repeat)      | intent         |
  * | sends   | a money action on its way from this device (care, /waiting, send-back) | action + place |
  * | heard   | the other person's messages in a conversation, as they reached here    | thread + message |
+ * | given   | an answer this device wrote that no outbox entry holds: words and salt | id             |
  *
  * A conversation's own side is in `outbox` (each message written down before it is sent); the
  * other person's side is in `heard`.
@@ -36,8 +37,8 @@ import type { Intent } from "../wallet/send";
  */
 
 export const DB_NAME = "ahand";
-export const DB_VERSION = 3;
-export const STORES = ["books", "hands", "inbox", "outbox", "passed", "prefs", "vault", "escrow", "sends", "heard"] as const;
+export const DB_VERSION = 4;
+export const STORES = ["books", "hands", "inbox", "outbox", "passed", "prefs", "vault", "escrow", "sends", "heard", "given"] as const;
 export type StoreName = (typeof STORES)[number];
 
 export type Mode = "public" | "unlisted" | "dark";
@@ -176,6 +177,25 @@ export interface HeardRecord {
   sealed?: Sealed;
 }
 
+/**
+ * An answer this device wrote that no outbox entry holds: the Hand named no inbox, the build has no
+ * relay, or the entry could not be written. It is the helper's own record, as an outbox entry is
+ * for an answer that was sent: the words and the salt they were hashed under into the Give's
+ * dataHash (@ahand/sdk `answerData`), so the helper can prove them later. Never sent anywhere. A
+ * helper has no account, so it is plain, as the rest of a helper's side is.
+ */
+export interface GivenRecord {
+  /** A random id, never an outbox entry's key: the answer's page is `/my/given/<id>`. */
+  id: string;
+  hand: { chainId: number; core: string; handId: string };
+  /** A give link holds no secret by its format. */
+  giveLink: string;
+  words?: string;
+  answerSalt: Hex;
+  /** When it was written (seconds, this device's clock). */
+  at: number;
+}
+
 export interface PassedRecord {
   id: string;
   hand: string;
@@ -285,6 +305,7 @@ function upgrade(db: IDBDatabase): void {
   if (!has("escrow")) db.createObjectStore("escrow", { keyPath: "intent" });
   if (!has("sends")) db.createObjectStore("sends", { keyPath: "id" });
   if (!has("heard")) db.createObjectStore("heard", { keyPath: "id" }).createIndex("thread", "thread");
+  if (!has("given")) db.createObjectStore("given", { keyPath: "id" });
 }
 
 /** The open database. Rejects where storage is refused (some private windows): callers carry on without it. */
@@ -348,6 +369,7 @@ interface Records {
   passed: PassedRecord;
   sends: SendRecord;
   heard: HeardRecord;
+  given: GivenRecord;
 }
 type Keyed = keyof Records;
 
@@ -590,7 +612,7 @@ async function fromStored<S extends Keyed>(store: S, stored: Records[S] | undefi
 
 const fromStoredAll = <S extends Keyed>(store: S, stored: Records[S][]): Promise<Records[S][]> => Promise.all(stored.map((one) => fromStored(store, one)));
 
-/** Writes one record of a keyed store (books, hands, inbox, passed, sends, heard), sealing what is its account's. */
+/** Writes one record of a keyed store (books, hands, inbox, passed, sends, heard, given), sealing what is its account's. */
 export async function put<S extends Keyed>(store: S, value: Records[S]): Promise<void> {
   const stored = await toStored(store, value);
   await single(store, "readwrite", (s) => s.put(stored));
