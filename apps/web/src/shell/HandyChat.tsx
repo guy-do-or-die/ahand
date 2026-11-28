@@ -109,9 +109,14 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
   }, [typing, instant]);
 
   // Keep the newest words in view while they arrive, unless the reader has scrolled up to read.
+  // A question just sent always goes to the foot, with the line where the answer is being written:
+  // the two together are taller than the "near the foot" allowance.
+  const sent = useRef(false);
   useEffect(() => {
     const box = scroller.current;
-    if (box && box.scrollHeight - box.scrollTop - box.clientHeight < 120) box.scrollTop = box.scrollHeight;
+    if (!box) return;
+    if (sent.current || box.scrollHeight - box.scrollTop - box.clientHeight < 120) box.scrollTop = box.scrollHeight;
+    sent.current = false;
   }, [lines]);
 
   async function ask(text: string) {
@@ -120,6 +125,7 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
     const id = crypto.randomUUID();
     const before = lines.filter((line) => !line.failed);
     const messages = [...before.map((line) => ({ role: line.mine ? "user" : "assistant", content: line.raw })), { role: "user", content: question }];
+    sent.current = true;
     setLines([...lines, { id: `${id}-q`, mine: true, raw: question, shown: question.length, done: true }, { id, mine: false, raw: "", shown: 0, done: false }]);
     setValue("");
     setBusy(true);
