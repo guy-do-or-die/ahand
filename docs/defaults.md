@@ -4,13 +4,13 @@ Core leaves these choices to the app. Each row is what the app does now, and whe
 
 ## A new Hand
 
-The build's configuration sets three of them, under `defaults` (`apps/web/src/config/base-sepolia.json`, and `config.example.json` for a stand). `/raise` starts from them, and the asker can change each before raising.
+The build's configuration sets three of them, under `defaults` (`apps/web/src/config/base-sepolia.json`, and `config.example.json` for a stand). `/raise` starts from them, and the asker can change each before raising. The project has decided the first two. The third is a working value, not decided yet.
 
-| Setting | Default | What it means |
-|---|---|---|
-| `minClaimBps` | 7000 | the helper keeps at least 70% of the reward, whatever the route |
-| `expiryDays` | 30 | the Hand is open for 30 days, counted from the chain's time |
-| `payoutGasK` | 250 | each payout may use 250 thousand gas. Less leaves some tokens' payouts pending, more makes a long route cost more (see [limits](limits.md#4-a-very-long-route-cant-be-thanked)) |
+| Setting | Default | What it means | Decided |
+|---|---|---|---|
+| `minClaimBps` | 7000 | the helper keeps at least 70% of the reward, whatever the route | yes, by the project |
+| `expiryDays` | 30 | the Hand is open for 30 days, counted from the chain's time | yes, by the project |
+| `payoutGasK` | 250 | each payout may use 250 thousand gas. Less leaves some tokens' payouts pending, more makes a long route cost more (see [limits](limits.md#4-a-very-long-route-cant-be-thanked)) | not yet, a working value |
 
 Also on `/raise`:
 
