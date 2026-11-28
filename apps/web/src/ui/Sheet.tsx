@@ -11,6 +11,8 @@ export interface SheetProps {
   labelEmoji?: string;
   /** Something that stands before the label instead of an emoji (Handy's seat, where its figure sits while its chat is open). */
   labelLead?: ReactNode;
+  /** How the top line shows the label when it is more than plain words (a name set apart); `label` stays the dialog's name. */
+  labelShown?: ReactNode;
   /** A fixed-height panel on desktop, for content that scrolls inside (a thread). */
   tall?: boolean;
   /** More controls in the top bar, before the close button. */
@@ -31,7 +33,7 @@ export interface SheetProps {
  * It is a native <dialog> opened as a modal, so the browser keeps focus inside it, returns
  * focus to where it was, and closes it on Escape; a click on the scrim closes it too.
  */
-export function Sheet({ label, labelEmoji, labelLead, tall = false, actions, corner, testId, onClose, children }: SheetProps) {
+export function Sheet({ label, labelEmoji, labelLead, labelShown, tall = false, actions, corner, testId, onClose, children }: SheetProps) {
   const words = useWords();
   const dialog = useRef<HTMLDialogElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -78,7 +80,7 @@ export function Sheet({ label, labelEmoji, labelLead, tall = false, actions, cor
           <span className="ah-label flex items-center gap-2">
             {labelEmoji ? <Emoji size={16}>{labelEmoji}</Emoji> : null}
             {labelLead}
-            {label}
+            {labelShown ?? label}
           </span>
           <span className="flex items-center gap-0.5">
             {actions}

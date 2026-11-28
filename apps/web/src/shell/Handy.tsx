@@ -364,6 +364,11 @@ function HandyFigure({ path }: { path: string }) {
         <Sheet
           label={t("common.handy.label")}
           labelLead={<span ref={seatRef} className="ah-handy-seat" aria-hidden="true" />}
+          labelShown={
+            <span className="ah-handy-title">
+              <span className="ah-handy-title__name">{t("common.handy.title")}</span> — {t("common.handy.role")}
+            </span>
+          }
           corner={{ side, large }}
           testId={TID.shell.handyDialog}
           onClose={() => setOpen(false)}
