@@ -161,6 +161,14 @@ export function parseConfig(input: unknown): AppConfig {
           });
           return { privy: { appId, origins } };
         })()),
+    ...(root.handy === undefined || root.handy === null
+      ? {}
+      : (() => {
+          const h = object(root.handy, "handy");
+          const origin = new URL(url(h.origin, "handy.origin", ["https:", "http:"])).origin;
+          if (origin.startsWith("http:") && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) throw new ConfigError("handy.origin must be https, or http on this machine");
+          return { handy: { origin } };
+        })()),
   };
 
   const localProblem = localChainProblem(config.chain);

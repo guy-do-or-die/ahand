@@ -155,6 +155,18 @@ export interface AppConfig {
    * means no: a stand's build changes too often to be worth storing on every device that looks at it.
    */
   keep?: boolean;
+  /** Handy, the reference agent: a small figure on every screen that opens a chat with it in a corner. Absent means none. */
+  handy?: HandyConfig;
+}
+
+/**
+ * Handy, the reference agent (a server of its own, not part of the app): its origin serves the chat
+ * page the app frames in a corner and `/api/health`. The app sends it nothing but the screen's
+ * path; a link's `#` never leaves the device. When the origin does not answer, the figure is not shown.
+ */
+export interface HandyConfig {
+  /** The Handy server's origin, for example https://handy.ahand.in. */
+  origin: string;
 }
 
 /** How often the app polls a chain: its `pollMs`, else its block time but at least a second. */

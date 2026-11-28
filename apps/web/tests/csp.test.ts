@@ -54,6 +54,20 @@ describe("the app's CSP", () => {
     expect(appCsp(privy)).toContain("script-src 'self';");
   });
 
+  test("with Handy, the app and the view server add its one origin to frames and connections, and nothing else", () => {
+    const handy = { ...sources, handy: "https://handy.ahand.in" };
+    expect(appCsp(handy)).toBe(
+      appCsp(sources).replace("ws://127.0.0.1:18557;", "ws://127.0.0.1:18557 https://handy.ahand.in; frame-src https://handy.ahand.in; child-src https://handy.ahand.in;"),
+    );
+    expect(cspFor({ rpc: sources.rpcUrls[0]!, relays: [...sources.relays], handy: "https://handy.ahand.in/any/path" })).toBe(appCsp(handy, "header"));
+    // Beside Privy, Handy's origin joins Privy's frames.
+    expect(appCsp({ ...handy, privy: true })).toContain("frame-src https://auth.privy.io https://verify.walletconnect.com https://verify.walletconnect.org https://handy.ahand.in;");
+    // exit.html never frames Handy.
+    expect(cspFor({ rpc: sources.rpcUrls[0]!, relays: [], handy: "https://handy.ahand.in" }, { anyRpc: true })).not.toContain("handy");
+    expect(cspSourcesOf({ chain: { rpcUrls: sources.rpcUrls }, relays: sources.relays, handy: { origin: "https://handy.ahand.in/" } })).toEqual(handy);
+    expect(cspSourcesOf({ chain: { rpcUrls: sources.rpcUrls }, relays: sources.relays })).toEqual(sources);
+  });
+
   test("the meta form leaves out frame-ancestors, which only works as a header", () => {
     expect(appCsp(sources, "meta")).not.toContain("frame-ancestors");
     expect(cspMetaTag(sources)).toStartWith('<meta http-equiv="Content-Security-Policy" content="default-src');

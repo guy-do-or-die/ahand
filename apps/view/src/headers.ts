@@ -45,10 +45,13 @@ export function inlineScriptHashes(html: string): string[] {
   return hashes;
 }
 
-export function cspFor(config: Pick<ViewConfig, "rpc" | "relays" | "privy" | "keep">, page: { inline?: string[]; anyRpc?: boolean } = {}): string {
+export function cspFor(config: Pick<ViewConfig, "rpc" | "relays" | "privy" | "keep"> & { handy?: string }, page: { inline?: string[]; anyRpc?: boolean } = {}): string {
   const privy = config.privy === true && !page.anyRpc;
   const keep = config.keep === true && !page.anyRpc;
-  const connect = ["'self'", sourceOf(config.rpc), ...config.relays.map(sourceOf), ...(privy ? PRIVY_SOURCES.connect : [])];
+  // Handy, the reference agent: its origin is framed in a corner of the app and asked whether it answers.
+  const handy = page.anyRpc || !config.handy ? undefined : sourceOf(config.handy);
+  const connect = ["'self'", sourceOf(config.rpc), ...config.relays.map(sourceOf), ...(privy ? PRIVY_SOURCES.connect : []), ...(handy ? [handy] : [])];
+  const frames = [...(privy ? PRIVY_SOURCES.frame : []), ...(handy ? [handy] : [])];
   if (page.anyRpc) connect.push("https:", "http://127.0.0.1:*", "http://localhost:*");
   const script = ["'self'", ...(page.inline ?? [])];
   return [
@@ -58,7 +61,7 @@ export function cspFor(config: Pick<ViewConfig, "rpc" | "relays" | "privy" | "ke
     `img-src ${["'self'", "data:", ...(privy ? PRIVY_SOURCES.img : [])].join(" ")}`,
     page.anyRpc ? "font-src 'self' data:" : "font-src 'self'",
     `connect-src ${[...new Set(connect)].join(" ")}`,
-    ...(privy ? [`frame-src ${PRIVY_SOURCES.frame.join(" ")}`, `child-src ${PRIVY_SOURCES.frame.join(" ")}`] : []),
+    ...(frames.length ? [`frame-src ${frames.join(" ")}`, `child-src ${frames.join(" ")}`] : []),
     `worker-src ${keep ? "'self'" : "'none'"}`,
     "object-src 'none'",
     "base-uri 'none'",
