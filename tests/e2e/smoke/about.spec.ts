@@ -56,7 +56,7 @@ test("the landing says what this is, turns each of the four gestures over to Cor
   await expect(page.getByTestId("landing-hero")).toHaveText(/Raise a hand\.\s*Your people take it from there\./);
   const gestures = page.getByTestId("landing-gesture");
   await expect(gestures).toHaveCount(4);
-  expect(await gestures.evaluateAll((cards) => cards.map((card) => card.getAttribute("data-value")))).toEqual(["raise", "pass", "help", "thank"]);
+  expect(await gestures.evaluateAll((cards) => cards.map((card) => card.getAttribute("data-value")))).toEqual(["raise", "shake", "give", "thank"]);
   await expect(page.getByRole("heading", { name: "Four gestures" })).toBeVisible();
   // Each card says first whose moment it is: the page is for anyone, and a reader finds their own.
   await expect(gestures.locator(".lp-flip__when")).toHaveText(["You need help", "You know who can help", "You can help", "Someone helped you"]);
@@ -91,7 +91,7 @@ test("the landing says what this is, turns each of the four gestures over to Cor
   await expect(raise).toHaveAttribute("data-open", "false");
 
   // The honest sentence stays, as the second sentence of the gesture it is about; it leads to no limits screen.
-  await expect(page.locator('[data-testid="landing-gesture"][data-value="help"]')).toContainText("The asker decides whether to thank.");
+  await expect(page.locator('[data-testid="landing-gesture"][data-value="give"]')).toContainText("The asker decides whether to thank.");
   await expect(page.locator('a[href="/limits"]')).toHaveCount(0);
   // One's own hands are behind the header's button and "Do it without us" is in the footer, on
   // every screen: the landing repeats neither.

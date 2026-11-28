@@ -38,7 +38,7 @@ test("a Hand opens calm: plain words and the actions, none of the chain's machin
   await visit(page, fixtureOf(run, "unlisted").address);
   await expect(page.locator("html")).not.toHaveAttribute("data-lens", "on");
   await expect(page.getByTestId("hand-pass")).toBeVisible();
-  await expect(page.getByTestId("hand-help")).toBeVisible();
+  await expect(page.getByTestId("hand-give")).toBeVisible();
   // Safety stays: the test-money ribbon. The asker's words are the first beat of the route's spine,
   // under the line that says someone asked; the line that nobody checked them is drawn for words
   // that give a reason for care, and under the lens.

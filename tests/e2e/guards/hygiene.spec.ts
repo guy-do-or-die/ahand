@@ -120,7 +120,7 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   // 3. A helper with no wallet answers to a pasted address.
   const helper = await person(browser, recorder, "helper");
   await visit(helper.page, passed);
-  await helper.page.getByTestId("hand-help").click();
+  await helper.page.getByTestId("hand-give").click();
   await expect(helper.page.getByTestId("give-words")).toBeVisible({ timeout: 20_000 });
   await helper.page.getByTestId("give-words").fill("I run a film club myself; you can borrow ours on Friday.");
   await helper.page.getByRole("radio", { name: "Someone else" }).click();

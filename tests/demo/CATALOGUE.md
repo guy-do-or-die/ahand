@@ -850,7 +850,7 @@ Runs on: stand, fork, site · covers: flow:hand-view, uc:dark · tags: reload, d
 3. Alex reloads the page
    - screen: `hand.noLink` shows, says hand.noLink
    - screen: 0 × `hand.pass`
-   - screen: 0 × `hand.help`
+   - screen: 0 × `hand.give`
 4. Nina raises a hand: “Who can lend a ladder, quietly?”, 5 test dollars, dark
 5. Alex opens the link
 6. Alex reloads the page
@@ -880,7 +880,7 @@ Runs on: stand, fork, site · covers: flow:hand-view · tags: offline, fail-clos
 3. Alex loses the network
    - screen: `hand.offline` shows, says hand.offline
    - screen: `hand.pass` shows, disabled
-   - screen: `hand.help` shows, disabled
+   - screen: `hand.give` shows, disabled
 4. Alex's network is back
    - screen: `hand.card` shows, data-state=open
    - screen: `hand.pass` shows, enabled
@@ -940,7 +940,7 @@ Runs on: stand, fork · covers: uc:long-route · tags: route-length, gas
 3. Gina opens the link
    - screen: `hand.passesLeft` shows, says hand.passesNone, data-value=0
    - screen: `hand.pass` shows, disabled
-   - screen: `hand.help` shows, enabled
+   - screen: `hand.give` shows, enabled
 4. Gina can help and answers
 5. Nina thanks the answer: one transaction pays everyone
    - Core: Hand "sofa" state thanked

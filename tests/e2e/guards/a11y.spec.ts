@@ -57,7 +57,7 @@ const ROUTES: Route[] = [
     name: "/give",
     go: async (page) => {
       await visit(page, fixtureOf(run, "unlisted").address);
-      await page.getByTestId("hand-help").click();
+      await page.getByTestId("hand-give").click();
       await expect(page.getByTestId("give-words")).toBeVisible({ timeout: 20_000 });
     },
   },
@@ -226,7 +226,7 @@ test.describe("keyboard only", () => {
   test("I can help: Tab to it, write, choose 'Someone else' with the arrows, type it, swipe with Enter", async ({ page }) => {
     await visit(page, fixtureOf(run, "unlisted").address);
     await page.locator("body").focus();
-    await tabTo(page, byTestId("hand-help"), "I can help");
+    await tabTo(page, byTestId("hand-give"), "I can help");
     await expectRing(page, "I can help");
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("give-words")).toBeVisible({ timeout: 20_000 });

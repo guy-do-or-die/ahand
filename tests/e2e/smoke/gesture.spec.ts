@@ -23,7 +23,7 @@ import { readStand, seed, standSlot } from "../lib/stand";
 
 test.describe.configure({ mode: "serial" });
 
-const KEYFRAMES = { raise: "ah-raise", shake: "ah-shake", cheer: "ah-cheer", bow: "ah-bow" } as const;
+const KEYFRAMES = { raise: "ah-raise", shake: "ah-shake", give: "ah-give", thank: "ah-thank" } as const;
 type Kind = keyof typeof KEYFRAMES;
 
 interface SeedRun {
@@ -112,9 +112,9 @@ test("landing: the raise button and each gesture card move their own way, and no
   await expectMoving(page, hero, "raise", "landing-swipe-raise");
   const cards: [string, Kind][] = [
     ["raise", "raise"],
-    ["pass", "shake"],
-    ["help", "cheer"],
-    ["thank", "bow"],
+    ["shake", "shake"],
+    ["give", "give"],
+    ["thank", "thank"],
   ];
   for (const [card, kind] of cards) {
     await expectMoving(page, page.locator(`[data-testid="landing-gesture"][data-value="${card}"] [data-gesture]`), kind, `landing-card-${kind}`);
@@ -163,8 +163,8 @@ test("one button at any width: on a phone and on a wide screen the two actions a
     const page = await context.newPage();
     await page.goto(run.fixtures.public!.address);
     await expect(page.getByTestId("hand-pass").first()).toBeVisible({ timeout: 20_000 });
-    const hand = (await look(page)).filter((button) => button.id === "hand-pass" || button.id === "hand-help");
-    expect(hand.map((button) => button.id)).toEqual(["hand-pass", "hand-help"]);
+    const hand = (await look(page)).filter((button) => button.id === "hand-pass" || button.id === "hand-give");
+    expect(hand.map((button) => button.id)).toEqual(["hand-pass", "hand-give"]);
     // One over the other at both of these widths (side by side only on a phone held sideways, hand.spec.ts); no variant by size.
     expect(hand[1]!.top).toBeGreaterThan(hand[0]!.top + hand[0]!.height);
     expect(hand.map((button) => button.classes)).toEqual(["ah-swipe ah-swipe--ink", "ah-swipe ah-swipe--amber"]);
@@ -197,9 +197,9 @@ test("an open Hand: the Hand card's hand greets once, pass on shakes and help ch
   const hand = page.getByTestId("hand-card").locator("[data-gesture]").first();
   await expectGreetsOnce(hand);
   const pass = page.getByTestId("hand-pass").first().locator("[data-gesture]");
-  const help = page.getByTestId("hand-help").first().locator("[data-gesture]");
+  const help = page.getByTestId("hand-give").first().locator("[data-gesture]");
   await expectMoving(page, pass, "shake", "hand-pass-shake");
-  await expectMoving(page, help, "cheer", "hand-help-cheer");
+  await expectMoving(page, help, "give", "hand-give-give");
   await expectTurns(pass, help);
   await expectStillWhenAsked(page, hand);
 
@@ -216,7 +216,7 @@ test("the swipe button answers with its tone: a step under the pointer, deeper a
   if (stand.mode === "dev") await quietDevServer(context, stand.site!);
   const page = await context.newPage();
   await page.goto(run.fixtures.public!.address);
-  const help = page.getByTestId("hand-help").first();
+  const help = page.getByTestId("hand-give").first();
   await expect(help).toBeVisible({ timeout: 30_000 });
   const fill = () => help.evaluate((button) => getComputedStyle(button, "::before").backgroundColor);
   // The fill is a layer under a mask (the fade), not a gradient on the button itself.
@@ -271,11 +271,11 @@ test("thank: the thank button bows, and so does the receipt's hand", async ({ br
   await pickDevAccount(page, 1);
   await expect(page.getByTestId("shell-person-open")).toHaveAttribute("data-value", account(1).address);
   await expect(page.getByTestId("thank-swipe")).toBeEnabled({ timeout: 20_000 });
-  await expectMoving(page, page.getByTestId("thank-swipe").locator("[data-gesture]"), "bow", "thank-swipe-bow");
+  await expectMoving(page, page.getByTestId("thank-swipe").locator("[data-gesture]"), "thank", "thank-swipe-thank");
   await page.getByTestId("thank-swipe").click();
   const done = page.getByTestId("thank-done");
   await expect(done).toBeVisible({ timeout: 45_000 });
-  await expectMoving(page, done.locator("[data-gesture]").first(), "bow", "thank-done-bow");
+  await expectMoving(page, done.locator("[data-gesture]").first(), "thank", "thank-done-thank");
   await expectStillWhenAsked(page, done.locator("[data-gesture]").first());
   await page.context().close();
 });

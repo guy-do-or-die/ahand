@@ -218,7 +218,7 @@ test.describe("the life on the fork", () => {
       const { page } = bob;
       await open(page, passed);
       await expect(page.getByTestId("hand-rail")).toHaveAttribute("data-value", "2");
-      await page.getByTestId("hand-help").click();
+      await page.getByTestId("hand-give").click();
       await expect(page).toHaveURL(/\/give$/);
       await page.getByTestId("give-words").fill("I have a three-metre ladder near the boulevard.");
       await page.getByRole("radio", { name: "Someone else" }).click();

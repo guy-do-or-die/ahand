@@ -114,7 +114,7 @@ test("raise, open, pass on, help and thank in Russian: the design's sentences, a
   await expect(holder.getByTestId("hand-card")).toContainText("Кто одолжит палатку на выходные?");
   await expect(holder.getByTestId("hand-card")).toContainText("Кто-то поднял руку:");
   await expect(holder.getByTestId("hand-pass")).toContainText("Передать дальше");
-  await expect(holder.getByTestId("hand-help")).toContainText("Могу помочь");
+  await expect(holder.getByTestId("hand-give")).toContainText("Могу помочь");
   await expect(holder.getByTestId("hand-tab-only")).toContainText("Сохрани сообщение со ссылкой");
   await noEnglish(holder, "the Hand view");
 
@@ -130,7 +130,7 @@ test("raise, open, pass on, help and thank in Russian: the design's sentences, a
   // 4. Help, as dev account 4.
   const helper = await person(browser);
   await visit(helper, passed);
-  await helper.getByTestId("hand-help").click();
+  await helper.getByTestId("hand-give").click();
   await expect(helper.getByTestId("give-words")).toBeVisible({ timeout: 20_000 });
   await expect(helper.getByTestId("shell-main")).toContainText("Благодарить или нет, решает автор. Твои слова увидит только он.");
   await expect(helper.getByTestId("shell-main")).toContainText("Кого благодарить?");

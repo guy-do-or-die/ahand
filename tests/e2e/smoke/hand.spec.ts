@@ -375,7 +375,7 @@ test("a refunded hand looks for a newer one by the same asker by hand numbers, w
   await expect(page.locator('[data-screen="hand"]')).toHaveAttribute("data-arrival", "public");
   await expect(page.getByTestId("hand-card")).toBeVisible();
   await expect(page.getByTestId("hand-pass")).toHaveCount(0);
-  await expect(page.getByTestId("hand-help")).toHaveCount(0);
+  await expect(page.getByTestId("hand-give")).toHaveCount(0);
 });
 
 test("a give link opened by a holder says pass it back; opened by the asker it leads to thanks", async ({ page }) => {
@@ -408,7 +408,7 @@ test("a described address with no link is the public view: the title matched aga
   await expect(page.getByTestId("hand-card")).toContainText(open.title);
   await expect(page.getByTestId("hand-no-link")).toHaveText("To pass it on or help, open the link you were sent.");
   await expect(page.getByTestId("hand-pass")).toHaveCount(0);
-  await expect(page.getByTestId("hand-help")).toHaveCount(0);
+  await expect(page.getByTestId("hand-give")).toHaveCount(0);
   await expect(page.getByTestId("hand-tab-only")).toHaveCount(0);
 });
 
@@ -533,7 +533,7 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
 
     // Before any scroll, both buttons lie whole inside the 844 px screen, each a full target.
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    for (const id of ["hand-pass", "hand-help"]) {
+    for (const id of ["hand-pass", "hand-give"]) {
       const button = page.getByTestId(id);
       await expect(button).toHaveCount(1);
       await expect(button).toBeInViewport({ ratio: 1 });
@@ -568,7 +568,7 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
     });
     await expect(page.getByTestId("hand-action-bar")).toHaveCount(0);
     await expect(page.getByTestId("hand-pass")).toHaveCount(1);
-    await expect(page.getByTestId("hand-help")).toHaveCount(1);
+    await expect(page.getByTestId("hand-give")).toHaveCount(1);
     await page.evaluate(() => document.getElementById("probe-field")!.remove());
     await expect(page.getByTestId("hand-action-bar")).toBeVisible();
 
@@ -605,7 +605,7 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
     // in one row, so it takes about a quarter of the screen and not half.
     await page.setViewportSize({ width: 667, height: 375 });
     await expect(page.getByTestId("hand-action-bar")).toBeVisible();
-    const row = { bar: (await page.getByTestId("hand-action-bar").boundingBox())!, pass: (await page.getByTestId("hand-pass").boundingBox())!, help: (await page.getByTestId("hand-help").boundingBox())! };
+    const row = { bar: (await page.getByTestId("hand-action-bar").boundingBox())!, pass: (await page.getByTestId("hand-pass").boundingBox())!, help: (await page.getByTestId("hand-give").boundingBox())! };
     expect(Math.round(row.help.y), `${lang}: side by side when held sideways`).toBe(Math.round(row.pass.y));
     expect(row.help.x).toBeGreaterThan(row.pass.x + row.pass.width);
     expect([Math.round(row.pass.height), Math.round(row.help.height)]).toEqual([56, 56]);
@@ -628,11 +628,11 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
     await page.setViewportSize({ width: 390, height: 500 });
     await expect(page.getByTestId("hand-action-bar")).toHaveCount(0);
     await expect(page.getByTestId("hand-pass")).toHaveCount(1);
-    await expect(page.getByTestId("hand-help")).toHaveCount(1);
+    await expect(page.getByTestId("hand-give")).toHaveCount(1);
     // Narrow and just tall enough: the bar is back, one button over the other, under a third of the screen.
     await page.setViewportSize({ width: 390, height: 560 });
     await expect(page.getByTestId("hand-action-bar")).toBeVisible();
-    const column = { bar: (await page.getByTestId("hand-action-bar").boundingBox())!, pass: (await page.getByTestId("hand-pass").boundingBox())!, help: (await page.getByTestId("hand-help").boundingBox())! };
+    const column = { bar: (await page.getByTestId("hand-action-bar").boundingBox())!, pass: (await page.getByTestId("hand-pass").boundingBox())!, help: (await page.getByTestId("hand-give").boundingBox())! };
     expect(column.help.y).toBeGreaterThan(column.pass.y + column.pass.height);
     expect(column.bar.height / 560, `${lang}: the bar's share of a 560px screen`).toBeLessThan(1 / 3);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -641,7 +641,7 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(page.getByTestId("hand-action-bar")).toHaveCount(0);
     await expect(page.getByTestId("hand-pass")).toHaveCount(1);
-    await expect(page.getByTestId("hand-help")).toBeVisible();
+    await expect(page.getByTestId("hand-give")).toBeVisible();
     await page.getByTestId("shell-lang").click();
     await page.getByTestId("shell-lang-en").click();
   }
@@ -670,13 +670,13 @@ test("while the network can't be reached the card claims nothing, says the block
   await expect(card).not.toHaveAttribute("data-state", "open");
   await expect(card).not.toContainText("open until");
   await expect(page.getByTestId("hand-pass")).toBeDisabled();
-  await expect(page.getByTestId("hand-help")).toBeDisabled();
+  await expect(page.getByTestId("hand-give")).toBeDisabled();
 
   await restore();
   await expect(card).toHaveAttribute("data-state", "open", { timeout: 20_000 });
   await expect(page.getByTestId("hand-offline")).toHaveCount(0);
   await expect(page.getByTestId("hand-pass")).toBeEnabled();
-  await expect(page.getByTestId("hand-help")).toBeEnabled();
+  await expect(page.getByTestId("hand-give")).toBeEnabled();
 });
 
 test("a link opened while the network is down says NETWORK and that the link is still in this tab; Try again opens it once the network is back", async ({ page }) => {
@@ -738,7 +738,7 @@ test("a screen whose code cannot arrive draws the offline band, not the crash sc
   await page.route(giveChunk, (route) => route.abort("internetdisconnected"));
   await page.goto(unlisted.address);
   await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "open");
-  await page.getByTestId("hand-help").click();
+  await page.getByTestId("hand-give").click();
   const band = page.getByTestId("shell-offline");
   await expect(band).toBeVisible({ timeout: 20_000 });
   await expect(band).toContainText("Can't reach the network right now.");
@@ -767,7 +767,7 @@ test("a screen whose code is gone because the site was updated says so and offer
   );
   await page.goto(unlisted.address);
   await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "open");
-  await page.getByTestId("hand-help").click();
+  await page.getByTestId("hand-give").click();
   const band = page.getByTestId("shell-offline");
   await expect(band).toHaveAttribute("data-value", "common.updated", { timeout: 20_000 });
   await expect(band).toContainText("This site was updated while this tab was open.");

@@ -327,7 +327,7 @@
   line-height: 1;
   vertical-align: middle;
   transform-origin: 50% 90%;
-  animation: ah-bow 1.2s ease-in-out 2;
+  animation: ah-thank 1.2s ease-in-out 2;
 }
 
 @media (prefers-reduced-motion: reduce) {

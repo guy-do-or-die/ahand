@@ -59,7 +59,7 @@ export function ThankReceipt({
           calm view adds no second headline. A thanks just said is the moment itself. */}
       {before ? null : (
         <p className="m-0 flex items-start gap-3 text-[length:var(--fs-title-m)] font-extrabold leading-[1.08] tracking-[-0.03em]">
-          <GestureEmoji kind="bow" className="shrink-0" />
+          <GestureEmoji kind="thank" className="shrink-0" />
           <span>{t("thank.done")}</span>
         </p>
       )}

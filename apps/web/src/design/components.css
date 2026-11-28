@@ -153,12 +153,12 @@
   animation: ah-shake var(--dur-gesture) ease var(--gesture-turn, 0s) infinite;
   transform-origin: 50% 60%;
 }
-.ah-gesture--cheer {
-  animation: ah-cheer var(--dur-gesture) ease var(--gesture-turn, 0s) infinite;
+.ah-gesture--give {
+  animation: ah-give var(--dur-gesture) ease var(--gesture-turn, 0s) infinite;
   transform-origin: 50% 100%;
 }
-.ah-gesture--bow {
-  animation: ah-bow var(--dur-gesture) ease var(--gesture-turn, 0s) infinite;
+.ah-gesture--thank {
+  animation: ah-thank var(--dur-gesture) ease var(--gesture-turn, 0s) infinite;
   transform-origin: 50% 100%;
 }
 /* A gesture's name behind what stands on it (ui/Gesture.tsx, `GestureWord`). Its holder stands in

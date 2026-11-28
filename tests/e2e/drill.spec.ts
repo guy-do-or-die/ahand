@@ -150,7 +150,7 @@ test("relay off: the helper sees the fallback sentence, and the asker thanks fro
   await helper.page.goto(passed!);
   await expect(helper.page.getByTestId("hand-card")).toContainText(dark.title, { timeout: 20_000 });
   await expect(helper.page.getByTestId("hand-rail")).toHaveAttribute("data-value", "2");
-  await helper.page.getByTestId("hand-help").click();
+  await helper.page.getByTestId("hand-give").click();
   await expect(helper.page).toHaveURL(/\/give$/);
   await helper.page.getByTestId("give-words").fill("I renewed exactly this permit in March; one call and I'll walk you through it.");
   await helper.page.getByRole("radio", { name: "Me", exact: true }).click();

@@ -165,7 +165,7 @@ export const reloadForgets = defineScenario({
   steps: [
     { who: "nina", do: "raise", title: "Who can lend a bike pump today?", reward: "5", as: "pump" },
     { who: "alex", do: "open", link: "pump", expect: [{ see: "hand.tabOnly" }, { see: "hand.pass", enabled: true }] },
-    { who: "alex", do: "reload", expect: [{ see: "hand.noLink", says: "hand.noLink" }, { see: "hand.pass", count: 0 }, { see: "hand.help", count: 0 }] },
+    { who: "alex", do: "reload", expect: [{ see: "hand.noLink", says: "hand.noLink" }, { see: "hand.pass", count: 0 }, { see: "hand.give", count: 0 }] },
     { who: "nina", do: "raise", title: "Who can lend a ladder, quietly?", reward: "5", visibility: "dark", as: "dark-ladder" },
     { who: "alex", do: "open", link: "dark-ladder" },
     { who: "alex", do: "reload", expect: [{ see: "shell.main", says: "hand.nothing.title" }, { see: "hand.card", count: 0 }] },
@@ -184,7 +184,7 @@ export const offline = defineScenario({
   steps: [
     { who: "nina", do: "raise", title: "Who has a spare umbrella near the station?", reward: "5", as: "umbrella" },
     { who: "alex", do: "open", link: "umbrella", expect: [{ see: "hand.card", attr: { "data-state": "open" } }] },
-    { who: "alex", do: "network", on: false, expect: [{ see: "hand.offline", says: "hand.offline" }, { see: "hand.pass", enabled: false }, { see: "hand.help", enabled: false }] },
+    { who: "alex", do: "network", on: false, expect: [{ see: "hand.offline", says: "hand.offline" }, { see: "hand.pass", enabled: false }, { see: "hand.give", enabled: false }] },
     { who: "alex", do: "network", on: true, expect: [{ see: "hand.card", attr: { "data-state": "open" } }, { see: "hand.pass", enabled: true }, { see: "hand.offline", count: 0 }] },
   ],
   checks: [{ hand: "umbrella", state: "open" }],
@@ -223,7 +223,7 @@ export const routeFull = defineScenario({
   steps: [
     { who: "nina", do: "raise-sdk", reward: "20", title: "Who can carry a sofa up four floors?", gasK: 5000, as: "sofa" },
     { do: "pass-sdk", link: "sofa", until: "full", keepBps: 100, as: "sofa-full" },
-    { who: "gina", do: "open", link: "sofa-full", expect: [{ see: "hand.passesLeft", attr: { "data-value": "0" }, says: "hand.passesNone" }, { see: "hand.pass", enabled: false }, { see: "hand.help", enabled: true }] },
+    { who: "gina", do: "open", link: "sofa-full", expect: [{ see: "hand.passesLeft", attr: { "data-value": "0" }, says: "hand.passesNone" }, { see: "hand.pass", enabled: false }, { see: "hand.give", enabled: true }] },
     { who: "gina", do: "give", words: "Two of us can do it on Saturday morning.", payee: "wallet", as: "sofa-give" },
     { who: "nina", do: "thank", link: "sofa-give", expect: [{ hand: "sofa", state: "thanked" }, { assert: "receipt-is-prediction" }] },
   ],

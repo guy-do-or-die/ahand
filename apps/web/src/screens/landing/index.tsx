@@ -23,11 +23,8 @@ import "./landing.css";
  * Hand view.
  */
 
-type Gesture = "raise" | "pass" | "help" | "thank";
-const GESTURES: readonly Gesture[] = ["raise", "pass", "help", "thank"];
-
-/** Each card's emoji and its motion: ✋ waves, 🤝 shakes, 🙌 cheers, 🙏 bows. */
-const KIND: Record<Gesture, GestureKind> = { raise: "raise", pass: "shake", help: "cheer", thank: "bow" };
+type Gesture = GestureKind;
+const GESTURES: readonly Gesture[] = ["raise", "shake", "give", "thank"];
 
 /** The three old habits the product stands on: a friend's word, a short chain of people, help that goes on. */
 const WHY = ["mouth", "six", "forward"] as const;
@@ -71,13 +68,13 @@ function Habit({ idea }: { idea: (typeof WHY)[number] }) {
 }
 
 /** When each card's gesture moves in the five-second round: after the raise button's hand, one after another. */
-const TURN: Record<Gesture, number> = { raise: 2.2, pass: 2.8, help: 3.4, thank: 4 };
+const TURN: Record<Gesture, number> = { raise: 2.2, shake: 2.8, give: 3.4, thank: 4 };
 
 /** Core's own names, never translated: the call each gesture ends in. */
 const CORE_WORDS: Record<Gesture, string[]> = {
   raise: ["raise(token, reward, expiry, rootKey, payoutGasK, minClaimBps, dataHash)", "  → handId"],
-  pass: ["Shake { nextKey, payee, claimBps, nextClaimBps, dataHash }", "checkRoute(handId, signedShakes)", "  → (lastKey, claimBps, routeHash)"],
-  help: ["Give { signer, payee, claimBps, routeHash, dataHash }", "checkGive(handId, signedShakes, signedGive)", "  → giveHash"],
+  shake: ["Shake { nextKey, payee, claimBps, nextClaimBps, dataHash }", "checkRoute(handId, signedShakes)", "  → (lastKey, claimBps, routeHash)"],
+  give: ["Give { signer, payee, claimBps, routeHash, dataHash }", "checkGive(handId, signedShakes, signedGive)", "  → giveHash"],
   thank: ["thank(handId, signedShakes, signedGive, dataHash)", "refund(handId)"],
 };
 
@@ -102,8 +99,8 @@ function GestureCard({ gesture }: { gesture: Gesture }) {
         {/* The press is a pointer's small pleasure and nothing more: the card says the same to a keyboard and a screen reader without it. */}
         <div className="lp-flip__face lp-flip__front" onClick={() => setPlayed((n) => n + 1)}>
           {/* A new element each time, so the motion starts from its first frame; once pressed it moves at the start of its round. */}
-          <GestureWord kind={KIND[gesture]} />
-          <GestureEmoji key={played} kind={KIND[gesture]} turn={played > 0 ? 0 : TURN[gesture]} className="lp-flip__emoji" />
+          <GestureWord kind={gesture} />
+          <GestureEmoji key={played} kind={gesture} turn={played > 0 ? 0 : TURN[gesture]} className="lp-flip__emoji" />
           {/* When a reader makes this gesture: a visitor in any role finds their own card by it. */}
           <span className="lp-flip__when">{t(`landing.${gesture}.when`)}</span>
           <span className="text-[length:var(--fs-card-title)] font-extrabold leading-[1.15] tracking-[-0.015em]">{t(`landing.${gesture}.say`)}</span>
@@ -115,8 +112,8 @@ function GestureCard({ gesture }: { gesture: Gesture }) {
   return (
     <li className="lp-flip" data-open={open} data-testid={TID.landing.gesture} data-value={gesture}>
       <button ref={front} type="button" className="lp-flip__face lp-flip__front" aria-expanded={open} aria-controls={backId} onClick={() => turn(!open)}>
-        <GestureWord kind={KIND[gesture]} />
-        <GestureEmoji kind={KIND[gesture]} turn={TURN[gesture]} className="lp-flip__emoji" />
+        <GestureWord kind={gesture} />
+        <GestureEmoji kind={gesture} turn={TURN[gesture]} className="lp-flip__emoji" />
         {/* When a reader makes this gesture: a visitor in any role finds their own card by it. */}
           <span className="lp-flip__when">{t(`landing.${gesture}.when`)}</span>
           <span className="text-[length:var(--fs-card-title)] font-extrabold leading-[1.15] tracking-[-0.015em]">{t(`landing.${gesture}.say`)}</span>

@@ -2,13 +2,13 @@ import type { CSSProperties } from "react";
 import { clsx } from "../lib/clsx";
 
 /** The four gestures of a Hand: raise ✋, pass on 🤝, help 🙌, thank 🙏. */
-export type GestureKind = "raise" | "shake" | "cheer" | "bow";
+export type GestureKind = "raise" | "shake" | "give" | "thank";
 
 export const GESTURE_EMOJI: Record<GestureKind, string> = {
   raise: "✋",
   shake: "🤝",
-  cheer: "🙌",
-  bow: "🙏",
+  give: "🙌",
+  thank: "🙏",
 };
 
 /**
@@ -18,8 +18,8 @@ export const GESTURE_EMOJI: Record<GestureKind, string> = {
 export const GESTURE_WORD: Record<GestureKind, string> = {
   raise: "raise",
   shake: "shake",
-  cheer: "give",
-  bow: "thank",
+  give: "give",
+  thank: "thank",
 };
 
 /**
@@ -29,16 +29,16 @@ export const GESTURE_WORD: Record<GestureKind, string> = {
 const GESTURE_WORD_DROP: Record<GestureKind, number> = {
   raise: 0,
   shake: 0,
-  cheer: 0.205,
-  bow: 0,
+  give: 0.205,
+  thank: 0,
 };
 
 /** The keyframes each gesture idles with (design/tokens.css); tests read the same table. */
 export const GESTURE_KEYFRAMES: Record<GestureKind, string> = {
   raise: "ah-raise",
   shake: "ah-shake",
-  cheer: "ah-cheer",
-  bow: "ah-bow",
+  give: "ah-give",
+  thank: "ah-thank",
 };
 
 /**

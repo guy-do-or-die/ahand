@@ -10,10 +10,10 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Raise | Raise a hand | Поднять руку | `common.word.raise` | `raise`, `Raised` |
 | Reward | Reward | Награда | `raise.reward.label` | `reward` |
 | Pass on | Pass it on | Передать дальше | `common.word.passOn` | `Shake` |
-| A share kept | keep a share | взять долю | `landing.pass.say` | `claimBps − nextClaimBps`, margin |
+| A share kept | keep a share | взять долю | `landing.shake.say` | `claimBps − nextClaimBps`, margin |
 | A position on a route | Pass {n} | Передача {n} | `check.ruler.shake` | `position` |
 | Route | route | путь | `check.offline.left` | `signedShakes`, `routeHash` |
-| Help | I can help | Могу помочь | `common.word.canHelp` | `Give` |
+| Help | I can help | Могу помочь | `common.word.give` | `Give` |
 | Answer | answer | ответ | `give.done.title` | `SignedGive` |
 | Thank | Say thanks | Сказать спасибо | `thank.swipe` | `thank`, `Thanked` |
 | Send back | Send the reward back | Вернуть награду | `hand.refund.title` | `refund`, `Refunded` |

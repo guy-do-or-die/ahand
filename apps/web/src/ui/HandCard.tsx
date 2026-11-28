@@ -397,7 +397,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
         {helper ? (
           <li className="ah-spine__row" data-role="helper">
             <span className="ah-spine__node">
-              <GestureEmoji kind="cheer" still className="ah-spine__gesture" />
+              <GestureEmoji kind="give" still className="ah-spine__gesture" />
             </span>
             <div className="ah-spine__body">
               <div className="ah-spine__who-line">

@@ -123,7 +123,7 @@ for (const lang of ["en", "ru"] as const) {
     const { context, page } = await open(390, lang, scheme);
     await page.goto(threeLines[lang].address);
     await page.getByTestId("hand-card").waitFor();
-    for (const id of ["hand-pass", "hand-help"]) {
+    for (const id of ["hand-pass", "hand-give"]) {
       const box = (await page.getByTestId(id).boundingBox())!;
       if (box.y < 0 || box.y + box.height > 844) throw new Error(`${lang} ${id}: ${box.y}–${box.y + box.height} is outside the 844 px screen`);
       console.log(`  ${lang} ${scheme} ${id}: y ${Math.round(box.y)}–${Math.round(box.y + box.height)} of 844, ${Math.round(box.width)}×${Math.round(box.height)}`);

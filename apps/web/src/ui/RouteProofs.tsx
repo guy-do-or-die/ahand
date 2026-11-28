@@ -40,7 +40,7 @@ export interface RouteProofsProps {
   className?: string;
 }
 
-const GESTURE = { asker: "raise", passer: "shake", helper: "cheer" } as const;
+const GESTURE = { asker: "raise", passer: "shake", helper: "give" } as const;
 
 /** Whether the route stands behind exactly these hands, so each row can turn to its own part. */
 export function routeFits(hands: readonly RailHand[], route: RailRoute | undefined): route is RailRoute {

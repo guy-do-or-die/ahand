@@ -49,7 +49,7 @@ async function refused(page: Page, id: string, sentence: string): Promise<void> 
   await expect(error).toContainText(sentence);
   await expect(page.getByTestId("hand-card")).toHaveCount(0);
   await expect(page.getByTestId("hand-pass")).toHaveCount(0);
-  await expect(page.getByTestId("hand-help")).toHaveCount(0);
+  await expect(page.getByTestId("hand-give")).toHaveCount(0);
   await expectNoWayOn(page);
 }
 
@@ -165,7 +165,7 @@ test("9. a hand past its end: Time's up; passing and helping are off, on the Han
   await expect(page.getByTestId("hand-card")).toContainText(SENTENCE.expired.replace("Time's up. ", ""));
   await expect(page.getByTestId("hand-expired")).toContainText(SENTENCE.refund);
   await expect(page.getByTestId("hand-pass")).toHaveCount(0);
-  await expect(page.getByTestId("hand-help")).toHaveCount(0);
+  await expect(page.getByTestId("hand-give")).toHaveCount(0);
   await pickDevAccount(page, 3);
   await expect(page.getByTestId("hand-refund")).toBeEnabled();
 
@@ -194,7 +194,7 @@ test("10a. Core's own address as the payee on /pass is refused, and the link is 
 
 test("10b. Core's own address as the payee on /give is refused, and no answer is made", async ({ page }) => {
   await visit(page, fixtureOf(run, "unlisted").address);
-  await page.getByTestId("hand-help").click();
+  await page.getByTestId("hand-give").click();
   await expect(page.getByTestId("give-words")).toBeVisible({ timeout: 20_000 });
   await page.getByTestId("give-words").fill("I know someone with exactly such a room.");
   await page.getByRole("radio", { name: "Someone else" }).click();

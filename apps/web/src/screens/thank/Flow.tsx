@@ -464,7 +464,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
             </div>
           ) : null}
           <SwipeButton
-            gesture="bow"
+            gesture="thank"
             variant="amber"
             className="w-full"
             data-testid={TID.thank.swipe}

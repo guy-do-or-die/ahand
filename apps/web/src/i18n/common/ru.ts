@@ -64,7 +64,7 @@ const ru: Record<keyof typeof en, string> = {
   // ── Словарь ──────────────────────────────────────────────
   "common.word.raise": "Поднять руку",
   "common.word.passOn": "Передать дальше",
-  "common.word.canHelp": "Могу помочь",
+  "common.word.give": "Могу помочь",
   "common.word.waitingForYou": "Ждёт тебя",
   "common.word.public": "Открытая",
   "common.word.unlisted": "По ссылке",

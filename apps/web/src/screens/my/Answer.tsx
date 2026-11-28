@@ -103,7 +103,7 @@ export function AnswerCard(props: {
 
       {open ? (
         <div className="flex flex-col gap-3">
-          <SwipeButton gesture="bow" variant="amber" className="w-full" data-testid={TID.my.answerThank} onClick={thank}>
+          <SwipeButton gesture="thank" variant="amber" className="w-full" data-testid={TID.my.answerThank} onClick={thank}>
             {t("my.answer.thank")}
           </SwipeButton>
           {/* Who gets what, in one quiet sentence under the action: the whole split stands on /thank, where the button leads. */}

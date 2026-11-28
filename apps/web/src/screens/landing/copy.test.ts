@@ -11,7 +11,7 @@ describe("landing: a newcomer meets the gestures before the paste box", () => {
     const screen = source("./index.tsx");
     const body = screen.slice(screen.indexOf("export default function LandingScreen"));
     expect(body.indexOf("<OpenLink />")).toBeGreaterThan(body.indexOf("GESTURES.map("));
-    expect(screen).toContain('const GESTURES: readonly Gesture[] = ["raise", "pass", "help", "thank"];');
+    expect(screen).toContain('const GESTURES: readonly Gesture[] = ["raise", "shake", "give", "thank"];');
     expect(en["landing.open.ask"]).toBe("Got a link?");
     expect(ru["landing.open.ask"]).toBe("Есть ссылка?");
     expect(en["landing.open.title"]).toBe("Got a link? Paste it");
@@ -27,7 +27,7 @@ describe("landing: a newcomer meets the gestures before the paste box", () => {
 
   test("over each gesture one short line says when a reader makes it, with no full stop", () => {
     for (const words of [en, ru]) {
-      const whens = (["raise", "pass", "help", "thank"] as const).map((gesture) => words[`landing.${gesture}.when`]);
+      const whens = (["raise", "shake", "give", "thank"] as const).map((gesture) => words[`landing.${gesture}.when`]);
       for (const when of whens) {
         expect(when).toMatch(/^[^.;—]+$/);
         expect(when.length).toBeLessThanOrEqual(24);
@@ -43,7 +43,7 @@ describe("landing: a newcomer meets the gestures before the paste box", () => {
 
   test("four gestures, one short title each, of a like length, with no dash, no semicolon and no full stop (a title over a description takes none)", () => {
     for (const words of [en, ru]) {
-      const says = (["raise", "pass", "help", "thank"] as const).map((gesture) => words[`landing.${gesture}.say`]);
+      const says = (["raise", "shake", "give", "thank"] as const).map((gesture) => words[`landing.${gesture}.say`]);
       for (const say of says) {
         expect(say).toMatch(/^[^.;—]+$/);
         expect(say.length).toBeLessThanOrEqual(36);
@@ -56,7 +56,7 @@ describe("landing: a newcomer meets the gestures before the paste box", () => {
 
   test("under each gesture one quiet line of two short sentences, of a like length, with no dash and no semicolon", () => {
     for (const words of [en, ru]) {
-      const more = (["raise", "pass", "help", "thank"] as const).map((gesture) => words[`landing.${gesture}.more`]);
+      const more = (["raise", "shake", "give", "thank"] as const).map((gesture) => words[`landing.${gesture}.more`]);
       for (const line of more) {
         expect(line).toMatch(/^[^.;—]+\. [^.;—]+\.$/);
         expect(line.length).toBeLessThanOrEqual(84);

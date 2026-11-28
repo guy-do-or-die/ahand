@@ -291,7 +291,7 @@ html {
   }
 }
 /* a cheer: it crouches, jumps, lands with a small squash and hops once more */
-@keyframes ah-cheer {
+@keyframes ah-give {
   0%,
   18.5%,
   100% {
@@ -318,7 +318,7 @@ html {
   }
 }
 /* a bow: it dips slowly, stays a moment and comes back up, a touch past upright */
-@keyframes ah-bow {
+@keyframes ah-thank {
   0%,
   23%,
   100% {

@@ -329,17 +329,17 @@ export function Kit() {
       <Section name="SwipeButton">
         <SwipeButton gesture="raise">{say.raise}</SwipeButton>
         <SwipeButton gesture="shake">{say.pass}</SwipeButton>
-        <SwipeButton gesture="cheer" variant="amber">
+        <SwipeButton gesture="give" variant="amber">
           {say.help}
         </SwipeButton>
-        <SwipeButton gesture="bow" variant="amber">
+        <SwipeButton gesture="thank" variant="amber">
           {say.thank}
         </SwipeButton>
         <div className="g-row">
           <SwipeButton gesture="shake">
             {say.compact}
           </SwipeButton>
-          <SwipeButton gesture="cheer" variant="amber" disabled>
+          <SwipeButton gesture="give" variant="amber" disabled>
             {say.off}
           </SwipeButton>
         </div>

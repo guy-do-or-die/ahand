@@ -89,7 +89,7 @@ function cards(s: Seeded): Card[] {
     state: { en, ru },
     go: async (page) => {
       await visit(page, f("unlisted").address);
-      await page.getByTestId(screen === "pass" ? "hand-pass" : "hand-help").click();
+      await page.getByTestId(screen === "pass" ? "hand-pass" : "hand-give").click();
       await expect(page.getByTestId(screen === "pass" ? "pass-swipe" : "give-words")).toBeVisible({ timeout: 20_000 });
     },
   });

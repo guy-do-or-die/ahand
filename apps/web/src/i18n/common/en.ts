@@ -78,7 +78,7 @@ const en = {
   // ── Vocabulary: one concept, one word ────────────────────
   "common.word.raise": "Raise a hand",
   "common.word.passOn": "Pass it on",
-  "common.word.canHelp": "I can help",
+  "common.word.give": "I can help",
   "common.word.waitingForYou": "Waiting for you",
   "common.word.public": "Public",
   "common.word.unlisted": "Unlisted",

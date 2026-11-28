@@ -249,7 +249,7 @@ export const TID = {
     rail: "hand-rail",
     railHand: "hand-rail-hand", // data-index: position
     pass: "hand-pass",
-    help: "hand-help",
+    give: "hand-give",
     passesLeft: "hand-passes-left",
     tabOnly: "hand-tab-only",
     lost: "hand-lost",

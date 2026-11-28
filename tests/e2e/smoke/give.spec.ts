@@ -243,7 +243,7 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
 
   // The same link opened again: /give says this device already answered it.
   await page.goto(hand.address);
-  await page.getByTestId("hand-help").click();
+  await page.getByTestId("hand-give").click();
   await expect(page.locator('[data-value="answered-before"]')).toBeVisible({ timeout: 20_000 });
 });
 

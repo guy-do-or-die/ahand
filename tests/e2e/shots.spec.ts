@@ -76,7 +76,7 @@ const SCREENS: Shot[] = [
     slug: "give",
     go: async (page) => {
       await visit(page, fixtureOf(run, "unlisted").address);
-      await page.getByTestId("hand-help").click();
+      await page.getByTestId("hand-give").click();
       await expect(page.getByTestId("give-words")).toBeVisible({ timeout: 20_000 });
     },
   },

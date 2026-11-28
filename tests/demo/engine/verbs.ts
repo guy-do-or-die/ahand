@@ -270,7 +270,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const actor = who!;
       const { page } = actor;
       ctx.notes.gave[actor.key] = action.words;
-      await press(ctx, page.getByTestId(TID.hand.help));
+      await press(ctx, page.getByTestId(TID.hand.give));
       await expect(page).toHaveURL(/\/give$/);
       await type(ctx, page.getByTestId(TID.give.words), action.words);
       const choice = action.payee ?? "wallet";

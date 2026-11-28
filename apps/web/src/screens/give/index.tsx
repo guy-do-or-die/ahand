@@ -434,7 +434,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
             {waitingFor}
           </p>
         ) : null}
-        <SwipeButton gesture="cheer" variant="amber" className="w-full" data-testid={TID.give.swipe} disabled={!canSwipe} aria-busy={busy} {...(waitingFor ? { "aria-describedby": "give-swipe-note" } : {})} onClick={() => void send()}>
+        <SwipeButton gesture="give" variant="amber" className="w-full" data-testid={TID.give.swipe} disabled={!canSwipe} aria-busy={busy} {...(waitingFor ? { "aria-describedby": "give-swipe-note" } : {})} onClick={() => void send()}>
           {busy ? t("give.swipe.busy") : t("give.swipe")}
         </SwipeButton>
       </Go>
@@ -447,7 +447,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   );
 
   return (
-    <SectionedScreen name="give" gesture="cheer">
+    <SectionedScreen name="give" gesture="give">
       {/* The screen in sections (ui/Sectioned.tsx): the answer and where the money lands; the Hand
           being answered and the one action stand beside them from 1100 px. The lens adds no section. */}
       <Sectioned
@@ -719,7 +719,7 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
 
       {thanked ? (
         <p className="ah-note m-0 flex items-center gap-3 text-[length:var(--fs-body-lg)] font-bold" data-testid={TID.give.thanked} role="status">
-          <GestureEmoji kind="bow" size={40} />
+          <GestureEmoji kind="thank" size={40} />
           {t("give.thanked")}
         </p>
       ) : null}

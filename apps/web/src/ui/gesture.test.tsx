@@ -52,15 +52,15 @@ describe("gesture emoji", () => {
   });
 
   test("GestureEmoji: decorative, named by its gesture, still on request", () => {
-    const html = renderToStaticMarkup(<GestureEmoji kind="cheer" size={64} />);
+    const html = renderToStaticMarkup(<GestureEmoji kind="give" size={64} />);
     expect(html).toContain('aria-hidden="true"');
-    expect(html).toContain('data-gesture="cheer"');
-    expect(html).toContain("ah-gesture ah-gesture--cheer");
+    expect(html).toContain('data-gesture="give"');
+    expect(html).toContain("ah-gesture ah-gesture--give");
     expect(html).toContain("🙌");
     expect(html).toContain("font-size:64px");
     expect(html).not.toContain("ah-gesture--still");
     expect(renderToStaticMarkup(<GestureEmoji kind="raise" still />)).toContain("ah-gesture--still");
-    expect(renderToStaticMarkup(<GestureEmoji kind="cheer" emoji="🫴" />)).toContain("🫴");
+    expect(renderToStaticMarkup(<GestureEmoji kind="give" emoji="🫴" />)).toContain("🫴");
   });
 
   test.each(KINDS)("the %s swipe button carries the moving gesture", (kind) => {
@@ -193,7 +193,7 @@ describe("the swipe button's fill", () => {
   });
 
   test("a press is held on the button itself, and a disabled button never shows one", () => {
-    expect(renderToStaticMarkup(<SwipeButton gesture="cheer">Go</SwipeButton>)).not.toContain("data-pressed");
-    expect(renderToStaticMarkup(<SwipeButton gesture="cheer" disabled>Go</SwipeButton>)).not.toContain("data-pressed");
+    expect(renderToStaticMarkup(<SwipeButton gesture="give">Go</SwipeButton>)).not.toContain("data-pressed");
+    expect(renderToStaticMarkup(<SwipeButton gesture="give" disabled>Go</SwipeButton>)).not.toContain("data-pressed");
   });
 });

@@ -415,8 +415,8 @@ function ActionBar({ left, off }: { left: number; off: boolean }) {
         <SwipeButton gesture="shake" data-testid={TID.hand.pass} disabled={left === 0 || off} onClick={() => navigate("/pass")} className="w-full">
           {t("common.word.passOn")}
         </SwipeButton>
-        <SwipeButton gesture="cheer" variant="amber" data-testid={TID.hand.help} disabled={off} onClick={() => navigate("/give")} className="w-full">
-          {t("common.word.canHelp")}
+        <SwipeButton gesture="give" variant="amber" data-testid={TID.hand.give} disabled={off} onClick={() => navigate("/give")} className="w-full">
+          {t("common.word.give")}
         </SwipeButton>
       </div>
     </div>
@@ -453,8 +453,8 @@ function Actions({ left, until, funded, inBar, off }: { left: number; until: str
       ) : null}
       {inBar ? null : (
         <div className="pt-8">
-          <SwipeButton gesture="cheer" variant="amber" data-testid={TID.hand.help} disabled={off} onClick={() => navigate("/give")} className="w-full">
-            {t("common.word.canHelp")}
+          <SwipeButton gesture="give" variant="amber" data-testid={TID.hand.give} disabled={off} onClick={() => navigate("/give")} className="w-full">
+            {t("common.word.give")}
           </SwipeButton>
         </div>
       )}
@@ -548,7 +548,7 @@ function GiveArrived({ raiser, check }: { raiser: boolean; check: GiveCheck }) {
     return (
       <div className="flex flex-col gap-4 pt-6" data-testid={TID.hand.giveLink} data-value="raiser" data-check={check.status}>
         <p className="m-0 text-[length:var(--fs-card-title)] font-extrabold leading-tight tracking-[-0.02em]">{t("hand.give.raiser")}</p>
-        <SwipeButton gesture="bow" variant="amber" data-testid={TID.hand.toThank} onClick={() => navigate("/thank")} className="w-full">
+        <SwipeButton gesture="thank" variant="amber" data-testid={TID.hand.toThank} onClick={() => navigate("/thank")} className="w-full">
           {t("hand.give.toThank")}
         </SwipeButton>
       </div>

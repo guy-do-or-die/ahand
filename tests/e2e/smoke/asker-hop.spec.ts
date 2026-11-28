@@ -62,7 +62,7 @@ test("the Hand view's rail flags the pass that kept a share for the asker's own 
 
 test("/give says it before the helper answers", async ({ page }) => {
   await page.goto(passed);
-  await page.getByTestId("hand-help").click();
+  await page.getByTestId("hand-give").click();
   const note = page.getByTestId("give-asker-hop");
   await expect(note).toBeVisible({ timeout: 20_000 });
   await expect(note).toHaveAttribute("data-value", "1");
