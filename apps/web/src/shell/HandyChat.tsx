@@ -200,7 +200,9 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
           ) : null}
         </>
       ) : undefined;
-    return { id: line.id, mine: false, text: answer.words || "…", ...(note ? { note } : {}) };
+    // Until the first words arrive, the messenger's three dots.
+    const writing = !answer.words && !complete;
+    return { id: line.id, mine: false, text: answer.words, ...(writing ? { writing: true } : {}), ...(note ? { note } : {}) };
   });
 
   return (

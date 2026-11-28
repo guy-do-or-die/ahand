@@ -21,6 +21,8 @@ export interface ChatLine {
   state?: "waiting" | "sent" | "seen";
   /** A line under the message for what a mark cannot say. */
   note?: ReactNode;
+  /** The other side is writing it: three dots stand in the message until its words come, as in any messenger. */
+  writing?: boolean;
 }
 
 /**
@@ -53,7 +55,15 @@ export function Chat({ lines, label, their, peer, testId, replies }: { lines: re
             {newDay ? <span className="ah-chat__day">{date}</span> : null}
             <p className="ah-chat__bubble">
               <span className="sr-only">{line.mine ? words.you : their}: </span>
-              {line.text}
+              {line.writing ? (
+                <span className="ah-chat__writing" role="img" aria-label={words.writing}>
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              ) : (
+                line.text
+              )}
               {line.at !== undefined || line.state ? (
                 <span className="ah-chat__meta">
                   {line.at !== undefined ? (
