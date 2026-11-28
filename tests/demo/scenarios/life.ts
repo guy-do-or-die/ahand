@@ -69,7 +69,7 @@ export default defineScenario({
       expect: [
         { assert: "no-wallet-asked" },
         { origins: ["rpc", "site"] },
-        { route: "ladder-via-alice", is: [{ payee: null, keptBps: 0 }] },
+        { route: "ladder-via-alice", is: [{ payee: null, marginBps: 0 }] },
         { hand: "ladder", state: "open" },
       ],
     },
@@ -78,13 +78,13 @@ export default defineScenario({
     {
       who: "bob",
       do: "shake",
-      keepBps: 1000,
-      payee: { fresh: "bob-share" },
+      marginBps: 1000,
+      payee: { fresh: "bob-margin" },
       as: "ladder-via-bob",
       expect: [
         { assert: "no-wallet-asked" },
-        { route: "ladder-via-bob", is: [{ payee: null, keptBps: 0 }, { payee: "@bob-share", keptBps: 1000 }] },
-        { balance: "@bob-share", is: "0" },
+        { route: "ladder-via-bob", is: [{ payee: null, marginBps: 0 }, { payee: "@bob-margin", marginBps: 1000 }] },
+        { balance: "@bob-margin", is: "0" },
       ],
     },
     // 4. Gina, no wallet, helps with a pasted address: delivered to 1 of 1 relay; Core accepts the give.
@@ -99,7 +99,7 @@ export default defineScenario({
         { see: "give.delivered", says: ["give.delivered.one", { acks: "1" }], attr: { "data-value": "1/1" } },
         { assert: "no-wallet-asked" },
         { give: "gina-give", core: "accepted", payee: "@gina-pay", claimBps: 9000 },
-        { route: "gina-give", is: [{ payee: null, keptBps: 0 }, { payee: "@bob-share", keptBps: 1000 }] },
+        { route: "gina-give", is: [{ payee: null, marginBps: 0 }, { payee: "@bob-margin", marginBps: 1000 }] },
         { origins: ["rpc", "site", "relay"] },
         { hand: "ladder", state: "open" },
       ],
@@ -119,12 +119,12 @@ export default defineScenario({
             // Core's order: Thanked, each Shake with its payout, then the Give with its payout; Alice's 0% pays nothing.
             events: ["Thanked", "Shaken", "Shaken", "Paid", "Given", "Paid"],
             payouts: [
-              { kind: "paid", payee: "@bob-share", amount: "5" },
+              { kind: "paid", payee: "@bob-margin", amount: "5" },
               { kind: "paid", payee: "@gina-pay", amount: "45" },
             ],
           },
         },
-        { balance: "@bob-share", is: "5" },
+        { balance: "@bob-margin", is: "5" },
         { balance: "@gina-pay", is: "45" },
         { balance: "@nina", change: "0" },
         { hand: "ladder", state: "thanked", givenBy: "gina-give" },
@@ -136,7 +136,7 @@ export default defineScenario({
     // 7. A hand in the token that can block: the blocked share waits; unblocked, a stranger delivers it.
     { who: "nina", do: "raise-sdk", token: "blacklist", reward: "20", title: "Who can find me a used cargo bike?", as: "bike" },
     { who: "alice", do: "open", link: "bike" },
-    { who: "alice", do: "shake", keepBps: 1000, payee: { fresh: "blocked" }, as: "bike-via-alice" },
+    { who: "alice", do: "shake", marginBps: 1000, payee: { fresh: "blocked" }, as: "bike-via-alice" },
     { who: "bob", do: "open", link: "bike-via-alice" },
     { who: "bob", do: "give", words: "My neighbour sells one, nearly new.", payee: { fresh: "helper2" }, as: "bike-give", expect: [{ see: "give.delivered", says: ["give.delivered.one", { acks: "1" }], exact: true, attr: { "data-value": "1/1" } }] },
     { do: "block", address: "@blocked", blocked: true },
@@ -221,7 +221,7 @@ export default defineScenario({
     { hand: "bike", state: "thanked" },
     { hand: "tent", state: "refunded" },
     { hand: "book", state: "thanked" },
-    { received: "@bob-share", amount: "5" },
+    { received: "@bob-margin", amount: "5" },
     { received: "@gina-pay", amount: "45" },
     { received: "@blocked", amount: "2", token: "blacklist" },
     { received: "@helper2", amount: "18", token: "blacklist" },

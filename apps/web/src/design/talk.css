@@ -780,7 +780,7 @@ button.ah-spine__who::after {
   position: absolute;
   inset: -6px -8px;
 }
-.ah-spine__share {
+.ah-spine__margin {
   color: var(--ink-quiet);
 }
 .ah-spine__fold:focus-visible,
@@ -877,7 +877,7 @@ button.ah-spine__answered {
 .ah-route__dropped {
   color: var(--ink-quiet);
 }
-.ah-route__share {
+.ah-route__margin {
   font-weight: var(--fw-regular);
 }
 .ah-route__flag {

@@ -353,7 +353,7 @@ test("a giver signature that was altered: the refusal's sentence, and never the 
 });
 
 test("the BlacklistToken fixture: the blocked payee's row reads waiting for, equal to pending on chain", async ({ page }) => {
-  const fixture = shakenAndGiven({ token: "blacklist", reward: "50", keepBps: 1_000, payeeAccount: 7, title: "Who can find me a used cargo bike?" });
+  const fixture = shakenAndGiven({ token: "blacklist", reward: "50", marginBps: 1_000, payeeAccount: 7, title: "Who can find me a used cargo bike?" });
   await setBlocked(chain, blacklist, BLOCKED, true);
   const before = await pending(chain, stand.core, blacklist, BLOCKED);
 

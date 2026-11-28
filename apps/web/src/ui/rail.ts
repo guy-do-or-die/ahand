@@ -24,7 +24,7 @@ export interface RailHand {
    * share it had kept, and said to screen readers as left out. It is not part of the signed route,
    * so it never turns over and is not counted among the hands.
    */
-  dropped?: { share?: string };
+  dropped?: { margin?: string };
 }
 
 /** A shaker a later route left out, at its place on the earlier route (the SDK's `judgeGive`). */
@@ -33,8 +33,8 @@ export interface LeftOut {
   position: number;
   key: Address;
   payee?: Address;
-  /** The share it had kept, already written for the page ("10%"); absent where it kept nothing. */
-  share?: string;
+  /** The margin it had kept, already written for the page ("10%"); absent where it kept nothing. */
+  margin?: string;
 }
 
 /**
@@ -61,7 +61,7 @@ export function railHandsOf(
   let next = 0;
   for (let place = 0; next < passes.length || left.some((shaker) => shaker.position >= place); place++) {
     const out = left.find((shaker) => shaker.position === place);
-    if (out) merged.push({ role: "shaker", address: out.payee ?? out.key, dropped: out.share ? { share: out.share } : {} });
+    if (out) merged.push({ role: "shaker", address: out.payee ?? out.key, dropped: out.margin ? { margin: out.margin } : {} });
     else if (next < passes.length) merged.push(passes[next++]!);
   }
   const hands: RailHand[] = [{ role: "asker", address: route.hand.raiser }, ...merged];

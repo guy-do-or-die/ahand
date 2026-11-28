@@ -45,7 +45,7 @@ export function scenarioOf(path: ModelPath): Scenario {
         const [key, name] = HOLDERS[shakes]!;
         personas[key] = { name, role: "shaker", wallet: { kind: "none" } };
         const next = `h-${++shakes}`;
-        steps.push({ who: key, do: "open", link }, { who: key, do: "shake", keepBps: KEEP_BPS, payee: "fresh-address", as: next });
+        steps.push({ who: key, do: "open", link }, { who: key, do: "shake", marginBps: KEEP_BPS, payee: "fresh-address", as: next });
         link = next;
         break;
       }

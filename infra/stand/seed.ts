@@ -520,22 +520,22 @@ export class World {
   }
 
   /**
-   * Passes a live link on, keeping `keepBps` for `payee` (nothing and no payee at 0), in the same
+   * Passes a live link on, keeping `marginBps` for `payee` (nothing and no payee at 0), in the same
    * shape or a darker one; then reads the payee and share back from the written link.
    */
-  async shake(address: string, terms: { payee?: Address; keepBps: number; shape?: AddressShape }): Promise<Shaken> {
+  async shake(address: string, terms: { payee?: Address; marginBps: number; shape?: AddressShape }): Promise<Shaken> {
     const opened = await this.open(address);
     const shape = terms.shape ?? opened.seen.shape;
     const carry = carryFor(opened, shape);
     const publicPart = carry.publicPart && packAttachments(carry.publicPart);
-    const payee = terms.keepBps > 0 ? terms.payee : zeroAddress;
+    const payee = terms.marginBps > 0 ? terms.payee : zeroAddress;
     if (!payee) throw new Error("a pass that keeps a share names its payee");
-    const nextClaimBps = opened.end.claimBps - terms.keepBps;
+    const nextClaimBps = opened.end.claimBps - terms.marginBps;
     const { link, seed } = await shake(opened, { payee, nextClaimBps }, { ...this.options, publicPart }, carry.linkPart);
     const next = toAddress({ site: this.site, link, shape, publicPart: carry.publicPart }, this.options);
     const reread = await this.open(next);
     const last = reread.signedShakes.at(-1)!.shake;
-    check(isAddressEqual(last.payee, payee) && last.claimBps - last.nextClaimBps === terms.keepBps, "the written link does not read back as passed");
+    check(isAddressEqual(last.payee, payee) && last.claimBps - last.nextClaimBps === terms.marginBps, "the written link does not read back as passed");
     return { address: next, opened: reread, seed };
   }
 
@@ -790,7 +790,7 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
 
   if (want("thanked")) {
     const raised = await raise("thanked", { mode: "unlisted", reward: USD(40) });
-    const passed = await world.shake(raised.address, { payee: A, keepBps: 500 });
+    const passed = await world.shake(raised.address, { payee: A, marginBps: 500 });
     const given = await world.giveAs(passed.address, ROLE.giver);
     const thanked = await world.thank(given.address);
     out.thanked = {
@@ -813,16 +813,16 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
 
   if (want("twoShakes")) {
     const raised = await raise("twoShakes", { mode: "unlisted", reward: USD(60) });
-    const first = await world.shake(raised.address, { payee: A, keepBps: 500 });
-    const second = await world.shake(first.address, { keepBps: 0 });
+    const first = await world.shake(raised.address, { payee: A, marginBps: 500 });
+    const second = await world.shake(first.address, { marginBps: 0 });
     out.twoShakes = {
       ...handJson(raised),
       firstAddress: raised.address,
       address: second.address,
       shakes: 2,
       passes: [
-        { payee: A, keptBps: 500 },
-        { payee: null, keptBps: 0 },
+        { payee: A, marginBps: 500 },
+        { payee: null, marginBps: 0 },
       ],
       claimBps: second.opened.end.claimBps,
     };
@@ -835,7 +835,7 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
 
   if (want("give")) {
     const raised = await raise("give", { mode: "unlisted", reward: USD(30) });
-    const passed = await world.shake(raised.address, { payee: A, keepBps: 500 });
+    const passed = await world.shake(raised.address, { payee: A, marginBps: 500 });
     const given = await world.giveAs(passed.address, ROLE.giver);
     out.give = {
       ...handJson(raised),
@@ -853,8 +853,8 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
     // Route two: A (who still holds the first link) signs straight to the giver's key, leaving B
     // out; the giver signs again with the same key. Core takes both; judgeGive calls it re-signed.
     const raised = await raise("resigned", { mode: "unlisted", reward: USD(80) });
-    const toB = await world.shake(raised.address, { payee: A, keepBps: 500 });
-    const toGiver = await world.shake(toB.address, { payee: B, keepBps: 500 });
+    const toB = await world.shake(raised.address, { payee: A, marginBps: 500 });
+    const toGiver = await world.shake(toB.address, { payee: B, marginBps: 500 });
     const first = await world.giveAs(toGiver.address, ROLE.giver);
     const rootOpened = await world.open(raised.address);
     const cut: Shake = {
@@ -926,7 +926,7 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
     const token = world.token("blacklist");
     const shaker = world.address(ROLE.blockedPayee);
     const raised = await raise("blocked", { mode: "unlisted", token: "blacklist", reward: USD(50) });
-    const passed = await world.shake(raised.address, { payee: shaker, keepBps: 1_000 });
+    const passed = await world.shake(raised.address, { payee: shaker, marginBps: 1_000 });
     const given = await world.giveAs(passed.address, ROLE.giver);
     await world.send(ROLE.anyone, world.blockCall(token.address, shaker, true));
     const thanked = await world.thank(given.address);

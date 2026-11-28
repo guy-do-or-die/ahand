@@ -60,7 +60,7 @@ export function ShakeBack({ route, position }: ShakeBackProps) {
   return (
     <div className="ah-back" lang={lang}>
       <dl className="ah-back__facts">
-        <Fact label={words.share} testId={TID.twist.share} value={String(margin)}>
+        <Fact label={words.share} testId={TID.twist.margin} value={String(margin)}>
           {margin === 0 ? words.noShare : shareText(margin, route.reward, route.decimals, lang, words)}
         </Fact>
         <Fact label={words.payee} testId={TID.twist.payee} value={shake.payee}>

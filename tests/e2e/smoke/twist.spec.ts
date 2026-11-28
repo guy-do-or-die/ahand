@@ -24,7 +24,7 @@ interface Fixture {
   giveAddress?: string;
   giveHash?: string;
   thankTx?: string;
-  passes?: { payee: Address | null; keptBps: number }[];
+  passes?: { payee: Address | null; marginBps: number }[];
 }
 
 const stand = readStand();
@@ -75,8 +75,8 @@ test("gallery: a pass turns over to its share, payee and key, three checks tick 
   const back = await answered(card);
   const after = await chain.client.getBlockNumber({ cacheTime: 0 });
 
-  await expect(back.getByTestId("twist-share")).toHaveAttribute("data-value", "200");
-  await expect(back.getByTestId("twist-share")).toContainText("2% · $0.80 at today's reward");
+  await expect(back.getByTestId("twist-margin")).toHaveAttribute("data-value", "200");
+  await expect(back.getByTestId("twist-margin")).toContainText("2% · $0.80 at today's reward");
   await expect(back.getByTestId("twist-payee")).toHaveAttribute("data-value", "0x70997970C51812dc3A010C7d01b50e0d17dc79C8");
   await expect(back.getByTestId("twist-key")).toContainText("0x");
 
@@ -124,7 +124,7 @@ test("gallery: a pass made by the wrong key fails where Core would fail it, with
   const giveBack = await answered(helper);
   await expect(giveBack.getByTestId("twist-step")).toHaveCount(7);
   expect(await giveBack.getByTestId("twist-step").evaluateAll((items) => items.every((item) => item.getAttribute("data-status") === "pass"))).toBe(true);
-  await expect(giveBack.getByTestId("twist-share")).toContainText("98% · $39.20 at today's reward");
+  await expect(giveBack.getByTestId("twist-margin")).toContainText("98% · $39.20 at today's reward");
   await expect(giveBack.getByTestId("twist-signer")).toContainText("0x");
   await expect(giveBack.getByTestId("twist-core")).toContainText(/checkGive/i);
   await expect(giveBack.getByTestId("twist-givehash")).toHaveAttribute("data-value", /^0x[0-9a-f]{64}$/);
@@ -287,8 +287,8 @@ test("Hand view: a seeded two-pass link turns over; Core answers checkRoute ok a
   const back = await answered(cards.nth(1));
   const after = await chain.client.getBlockNumber({ cacheTime: 0 });
   // 5% of a $60 reward.
-  await expect(back.getByTestId("twist-share")).toHaveAttribute("data-value", "500");
-  await expect(back.getByTestId("twist-share")).toContainText("5% · $3.00 at today's reward");
+  await expect(back.getByTestId("twist-margin")).toHaveAttribute("data-value", "500");
+  await expect(back.getByTestId("twist-margin")).toContainText("5% · $3.00 at today's reward");
   const payee = (await back.getByTestId("twist-payee").getAttribute("data-value")) as Address;
   expect(isAddressEqual(payee, two.passes![0]!.payee!)).toBe(true);
   expect(await back.getByTestId("twist-step").evaluateAll((items) => items.map((item) => item.getAttribute("data-status")))).toEqual(["pass", "pass", "pass"]);
@@ -301,7 +301,7 @@ test("Hand view: a seeded two-pass link turns over; Core answers checkRoute ok a
   // The second pass kept nothing: no money line, and it needs no one to pay.
   await cards.nth(2).getByTestId("twist-flip-front").click();
   const second = await answered(cards.nth(2));
-  await expect(second.getByTestId("twist-share")).toHaveAttribute("data-value", "0");
+  await expect(second.getByTestId("twist-margin")).toHaveAttribute("data-value", "0");
   await expect(second).toContainText("keeps no share, so needs no one to pay");
   await expect(second.getByTestId("twist-core")).toHaveAttribute("data-status", "ok");
 

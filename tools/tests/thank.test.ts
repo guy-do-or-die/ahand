@@ -52,7 +52,7 @@ describe("thank-calldata", () => {
     const live = await liveAddress(chain, raised, "described");
     // One shaker keeps 10% for account 3, then the giver (account 2) answers.
     const shaker = privateKeyToAddress(ANVIL_KEYS[3]!);
-    const passed = cli("shake", live, "--rpc", chain.rpc, "--share-bps", "1000", "--payee", shaker);
+    const passed = cli("shake", live, "--rpc", chain.rpc, "--margin-bps", "1000", "--payee", shaker);
     expect(passed.status).toBe(0);
     const give = await giveAddress(chain, passed.stdout.trim(), raised.hand, keyGiver(ANVIL_KEYS[2]!)(chain, raised.hand));
 

@@ -8,7 +8,7 @@
  *   raise [--mode unlisted|dark|public] [--title T] [--content C] [--reward 25] [--token usd|blacklist]
  *        [--expiry SECONDS] [--min-claim BPS] [--gas-k K]       raise a Hand as account 1 (test book, next n)
  *   open <address>                                               the Hand as JSON; exit 1 with {code} when it does not open
- *   pass <address> [--keep BPS] [--payee ADDRESS | --payee-account N] [--shape bare]
+ *   pass <address> [--margin BPS] [--payee ADDRESS | --payee-account N] [--shape bare]
  *   give <address> [--giver N | --key HEX] [--payee ADDRESS]     a give address Core accepts
  *   wrap-6492 <address> [--owner N] [--salt S]                   a Give by the KeyAccount of account N (default 6), not deployed
  *   tamper <address> --how flip|cut-d|giver-sig|other-core|version|other-number [--at BYTE] [--core ADDRESS]
@@ -153,7 +153,7 @@ async function open(world: World, argv: string[]) {
     route: opened.signedShakes.map(({ shake }, position) => ({
       position,
       payee: shake.payee === zeroAddress ? null : shake.payee,
-      keptBps: shake.claimBps - shake.nextClaimBps,
+      marginBps: shake.claimBps - shake.nextClaimBps,
       claimBps: shake.claimBps,
       nextClaimBps: shake.nextClaimBps,
     })),
@@ -174,14 +174,14 @@ async function open(world: World, argv: string[]) {
 }
 
 async function shake(world: World, argv: string[]) {
-  const keepBps = numberFlag(argv, "--keep") ?? 0;
+  const marginBps = numberFlag(argv, "--margin") ?? 0;
   const payeeAccount = numberFlag(argv, "--payee-account");
   const payee = addressFlag(argv, "--payee") ?? (payeeAccount === undefined ? undefined : world.address(payeeAccount));
   const shape = flagValue(argv, "--shape");
   if (shape !== undefined && shape !== "bare" && shape !== "same") throw new Usage("--shape is bare or same");
   const passed = await world.shake(positional(argv), {
-    keepBps,
-    payee: payee ?? (keepBps > 0 ? world.address(ROLE.shakerA) : undefined),
+    marginBps,
+    payee: payee ?? (marginBps > 0 ? world.address(ROLE.shakerA) : undefined),
     shape: shape === "bare" ? "bare" : undefined,
   });
   const last = passed.opened.signedShakes.at(-1)!.shake;
@@ -191,7 +191,7 @@ async function shake(world: World, argv: string[]) {
     shape: passed.opened.seen.shape,
     shakes: passed.opened.signedShakes.length,
     payee: last.payee === zeroAddress ? null : last.payee,
-    keptBps: last.claimBps - last.nextClaimBps,
+    marginBps: last.claimBps - last.nextClaimBps,
     claimBps: last.nextClaimBps,
   };
 }

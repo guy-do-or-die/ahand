@@ -431,7 +431,7 @@ test("who gets the thanks: a row of chips, Me names the account or is the way to
 
   // A pass that keeps nothing: nobody is named at first, and that is a complete choice. The
   // asker's own address is let through, with a question.
-  const share = panel(page, "light").locator('[data-case="payee-share"]');
+  const share = panel(page, "light").locator('[data-case="payee-margin"]');
   await expect(share.getByRole("radio")).toHaveText(["No one", "Me", "Someone else"]);
   await expect(share.getByRole("radio", { name: "No one" })).toBeChecked();
   await expect(share.getByTestId("payee-read")).toHaveText("no one is named");

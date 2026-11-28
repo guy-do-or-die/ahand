@@ -77,7 +77,7 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
 
   await page.getByTestId("hand-shake").click();
   await expect(page).toHaveURL(/\/shake$/);
-  await expect(page.getByTestId("shake-share-money")).toHaveAttribute("data-value", "0");
+  await expect(page.getByTestId("shake-margin-money")).toHaveAttribute("data-value", "0");
   // Nothing is made by coming here: the link is signed by the gesture's button, with its terms in sight.
   await expect(page.getByTestId("shake-copy")).toHaveCount(0);
   expect(await deviceAll(page, "passed")).toEqual([]);
@@ -128,11 +128,11 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await page.getByTestId("hand-shake").click();
 
   // Ready shares as chips, as every choice is offered; any other share is "Other", which opens the slider.
-  const keep = (bps: number | "custom") => page.locator(`[data-testid="shake-keep-chip"][data-value="${bps}"]`);
+  const keep = (bps: number | "custom") => page.locator(`[data-testid="shake-margin-chip"][data-value="${bps}"]`);
   const slider = page.getByTestId("shake-slider");
-  await expect(page.getByTestId("shake-keep-chip")).toHaveText(["0%", "1%", "3%", "5%", "Other"]);
+  await expect(page.getByTestId("shake-margin-chip")).toHaveText(["0%", "1%", "3%", "5%", "Other"]);
   // The chips stand on one line on a phone.
-  expect(new Set(await page.getByTestId("shake-keep-chip").evaluateAll((chips) => chips.map((chip) => Math.round(chip.getBoundingClientRect().top)))).size).toBe(1);
+  expect(new Set(await page.getByTestId("shake-margin-chip").evaluateAll((chips) => chips.map((chip) => Math.round(chip.getBoundingClientRect().top)))).size).toBe(1);
   // Ten percent is not a ready share: it is set on the slider.
   const tenPercent = async () => {
     await keep("custom").click();
@@ -143,17 +143,17 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await keep("custom").click();
   await expect(slider).toHaveAttribute("data-max", "3000");
   await slider.fill("1700");
-  await expect(page.getByTestId("shake-share-money")).toHaveAttribute("data-value", "1700");
+  await expect(page.getByTestId("shake-margin-money")).toHaveAttribute("data-value", "1700");
   await keep(300).click();
   await expect(slider).toHaveCount(0);
-  await expect(page.getByTestId("shake-share-money")).toHaveAttribute("data-value", "300");
+  await expect(page.getByTestId("shake-margin-money")).toHaveAttribute("data-value", "300");
   await tenPercent();
-  await expect(page.getByTestId("shake-share-money")).toHaveAttribute("data-value", "1000");
-  await expect(page.getByTestId("shake-share-money")).toContainText("10% — about $5 if this route is thanked");
+  await expect(page.getByTestId("shake-margin-money")).toHaveAttribute("data-value", "1000");
+  await expect(page.getByTestId("shake-margin-money")).toContainText("10% — about $5 if this route is thanked");
   // A running sentence: with tabular figures this typeface sets "." and "," as wide as a digit ("$2 . 50").
   await keep(500).click();
-  await expect(page.getByTestId("shake-share-money")).toContainText("5% — about $2.50 if this route is thanked");
-  expect(await page.getByTestId("shake-share-money").evaluate((el) => getComputedStyle(el).fontVariantNumeric)).not.toContain("tabular-nums");
+  await expect(page.getByTestId("shake-margin-money")).toContainText("5% — about $2.50 if this route is thanked");
+  expect(await page.getByTestId("shake-margin-money").evaluate((el) => getComputedStyle(el).fontVariantNumeric)).not.toContain("tabular-nums");
   // Who gets the thanks is asked at 0% too, where nobody is named at first, and the swipe is on.
   const strip = page.getByTestId("shake-nav");
   const payeeSection = page.locator("#shake-payee");
@@ -164,7 +164,7 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await expect(page.getByTestId("shake-swipe")).toBeEnabled();
   // A share needs someone: nobody is no longer a choice, and with no account nothing is chosen. "Me" is the way to log in, with no second button under it.
   await tenPercent();
-  await expect(strip.locator('[data-section="shake-share"]')).toContainText("10%");
+  await expect(strip.locator('[data-section="shake-margin"]')).toContainText("10%");
   await expect(strip.locator('[data-section="shake-payee"]')).toContainText("not chosen");
   await expect(payeeSection.getByRole("radio")).toHaveText(["Me", "Someone else"]);
   await expect(payeeSection.getByRole("radio", { checked: true })).toHaveCount(0);
@@ -209,10 +209,10 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   expect(next.startsWith(`${stand.site}/#`)).toBe(true);
 
   // The SDK, run outside the browser, reads the same pass out of the new link.
-  const opened = craft<{ ok: boolean; shape: string; route: { payee: Address | null; keptBps: number }[] }>(["open", next]);
+  const opened = craft<{ ok: boolean; shape: string; route: { payee: Address | null; marginBps: number }[] }>(["open", next]);
   expect(opened.ok).toBe(true);
   expect(opened.shape).toBe("bare");
-  expect(opened.route).toEqual([expect.objectContaining({ payee: payee, keptBps: 1000 })]);
+  expect(opened.route).toEqual([expect.objectContaining({ payee: payee, marginBps: 1000 })]);
   const other = await openElsewhere(browser, next);
   await expect(other.getByTestId("hand-rail")).toHaveAttribute("data-value", "2");
   // The calm view says only that someone passed it on; the lens shows the address the Shake named.
@@ -244,9 +244,9 @@ test("a pass that keeps nothing can name its shaker: the new link carries the ad
   await expect(readBack).toHaveAttribute("data-bps", "0");
   await expect(readBack).toContainText("You are named on this link's route. It keeps no share: everything travels on.");
   const next = await newAddress(page);
-  const opened = craft<{ ok: boolean; route: { payee: Address | null; keptBps: number }[] }>(["open", next]);
+  const opened = craft<{ ok: boolean; route: { payee: Address | null; marginBps: number }[] }>(["open", next]);
   expect(opened.ok).toBe(true);
-  expect(opened.route).toEqual([expect.objectContaining({ payee, keptBps: 0 })]);
+  expect(opened.route).toEqual([expect.objectContaining({ payee, marginBps: 0 })]);
 });
 
 test("a lost description still passes; a damaged link, another Core and a newer version each have their own sentence", async ({ page }) => {

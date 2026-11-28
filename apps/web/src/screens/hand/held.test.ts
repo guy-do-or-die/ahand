@@ -22,7 +22,7 @@ import { ContractFunctionExecutionError, ContractFunctionRevertedError, HttpRequ
 import { privateKeyToAddress } from "viem/accounts";
 
 import en from "./en";
-import { LINK_CODES, NETWORK, RETRY_MS, arrivalOf, canRetry, failureOf, shakerStatements, keepMax, makeShake, openHeld, pathOf, proofPathOf, readBackOf, retryWhileVisible, routeHands, shareOf } from "./held";
+import { LINK_CODES, NETWORK, RETRY_MS, arrivalOf, canRetry, failureOf, shakerStatements, marginMax, makeShake, openHeld, pathOf, proofPathOf, readBackOf, retryWhileVisible, routeHands, shareOf } from "./held";
 import ru from "./ru";
 
 /**
@@ -348,18 +348,18 @@ describe("retryWhileVisible: the next try comes on its own, and only while someo
 
 describe("the share and the pass", () => {
   test("the slider stops where the helper's minimum begins, on a whole step", () => {
-    expect(keepMax(10_000, 7_000)).toBe(3_000);
-    expect(keepMax(9_525, 7_000)).toBe(2_500);
-    expect(keepMax(7_000, 7_000)).toBe(0);
-    expect(keepMax(6_000, 7_000)).toBe(0);
+    expect(marginMax(10_000, 7_000)).toBe(3_000);
+    expect(marginMax(9_525, 7_000)).toBe(2_500);
+    expect(marginMax(7_000, 7_000)).toBe(0);
+    expect(marginMax(6_000, 7_000)).toBe(0);
     expect(shareOf(40_000_000n, 200)).toBe(800_000n);
   });
 
   test("a pass at 0% names nobody and keeps the shape; the new link opens with one more hand", async () => {
     const hand = await made("unlisted");
     const opened = await openHeld(split(hand.address), hand.getHand, OPTIONS);
-    const pass = await makeShake(opened, { keepBps: 0 }, SITE, OPTIONS);
-    expect(pass.readBack).toEqual({ keptBps: 0, nextClaimBps: 10_000, shakes: 1 });
+    const pass = await makeShake(opened, { marginBps: 0 }, SITE, OPTIONS);
+    expect(pass.readBack).toEqual({ marginBps: 0, nextClaimBps: 10_000, shakes: 1 });
     const next = await openAddress(pass.address, hand.getHand, OPTIONS);
     expect(routeHands(next)).toHaveLength(2);
     expect(routeHands(next)[1]).toEqual({ role: "shaker" });
@@ -375,8 +375,8 @@ describe("the share and the pass", () => {
   test("a pass at 10% to an address reads back that address and that share, in the shape the link came in", async () => {
     const hand = await made("public");
     const opened = await openHeld(split(hand.address), hand.getHand, OPTIONS);
-    const pass = await makeShake(opened, { keepBps: 1_000, payee: PAYEE }, SITE, OPTIONS);
-    expect(pass.readBack).toEqual({ payee: PAYEE, keptBps: 1_000, nextClaimBps: 9_000, shakes: 1 });
+    const pass = await makeShake(opened, { marginBps: 1_000, payee: PAYEE }, SITE, OPTIONS);
+    expect(pass.readBack).toEqual({ payee: PAYEE, marginBps: 1_000, nextClaimBps: 9_000, shakes: 1 });
     expect(pass.shape).toBe(opened.seen.shape);
     const next = await openHeld(split(pass.address), hand.getHand, OPTIONS);
     expect(readDescription(next).status).toBe("attached");
@@ -386,18 +386,18 @@ describe("the share and the pass", () => {
   test("a pass that keeps nothing can name its shaker: the address stands on the route with no share", async () => {
     const hand = await made("unlisted");
     const opened = await openHeld(split(hand.address), hand.getHand, OPTIONS);
-    const pass = await makeShake(opened, { keepBps: 0, payee: PAYEE }, SITE, OPTIONS);
-    expect(pass.readBack).toEqual({ payee: PAYEE, keptBps: 0, nextClaimBps: 10_000, shakes: 1 });
+    const pass = await makeShake(opened, { marginBps: 0, payee: PAYEE }, SITE, OPTIONS);
+    expect(pass.readBack).toEqual({ payee: PAYEE, marginBps: 0, nextClaimBps: 10_000, shakes: 1 });
     const next = await openHeld(split(pass.address), hand.getHand, OPTIONS);
-    expect(readBackOf(next)).toEqual({ payee: PAYEE, keptBps: 0, nextClaimBps: 10_000, shakes: 1 });
+    expect(readBackOf(next)).toEqual({ payee: PAYEE, marginBps: 0, nextClaimBps: 10_000, shakes: 1 });
   });
 
   test("a dark link stays dark, never below the minimum, never a share with nowhere to land", async () => {
     const hand = await made("dark");
     const opened = await openHeld(split(hand.address), hand.getHand, OPTIONS);
-    expect((await makeShake(opened, { keepBps: 0 }, SITE, OPTIONS)).shape).toBe("bare");
-    await expect(makeShake(opened, { keepBps: 3_500, payee: PAYEE }, SITE, OPTIONS)).rejects.toThrow(LinkError);
-    await expect(makeShake(opened, { keepBps: 500 }, SITE, OPTIONS)).rejects.toThrow();
+    expect((await makeShake(opened, { marginBps: 0 }, SITE, OPTIONS)).shape).toBe("bare");
+    await expect(makeShake(opened, { marginBps: 3_500, payee: PAYEE }, SITE, OPTIONS)).rejects.toThrow(LinkError);
+    await expect(makeShake(opened, { marginBps: 500 }, SITE, OPTIONS)).rejects.toThrow();
   });
 
   test("shakers' own lists stay apart from the asker's words", async () => {

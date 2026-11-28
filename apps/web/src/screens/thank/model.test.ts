@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { CORE_ABI, type Give, type HandLog, type SignedShake } from "@ahand/sdk";
 import { encodeAbiParameters, encodeEventTopics, zeroAddress, zeroHash, type Address, type Hex } from "viem";
 
-import { droppedShares, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, spentOf, totalSpent, usdOfWei, verifyThanked, type RawLog } from "./model";
+import { droppedMargins, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, spentOf, totalSpent, usdOfWei, verifyThanked, type RawLog } from "./model";
 
 const CORE: Address = "0x0f0555972388151D2C187f636A0855b6eE9B9685";
 const TOKEN: Address = "0x6B867aFa284Ce84eE76424373420E1170da2eE7b";
@@ -142,10 +142,10 @@ describe("handLogsOf", () => {
   });
 });
 
-describe("droppedShares", () => {
+describe("droppedMargins", () => {
   test("a dropped shaker's share comes from the earlier route that holds its key", () => {
     const earlier = [{ keys: [RAISER, KEY1, KEY2], signedShakes: [shake(A, 10_000, 9_500, KEY1), shake(B, 9_500, 9_000, KEY2)] }];
-    expect(droppedShares([{ position: 1, key: KEY1, payee: B }], earlier)).toEqual([{ position: 1, key: KEY1, payee: B, bps: 500 }]);
+    expect(droppedMargins([{ position: 1, key: KEY1, payee: B }], earlier)).toEqual([{ position: 1, key: KEY1, payee: B, bps: 500 }]);
   });
 });
 

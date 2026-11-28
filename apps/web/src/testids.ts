@@ -289,8 +289,8 @@ export const TID = {
     nav: "shake-nav", // the sections strip
     payee: "shake-payee-choice", // data-value: the address the share lands at, empty until one is chosen
     slider: "shake-slider", // under "Your call" only
-    keepChip: "shake-keep-chip", // data-value: 0 | 100 | 300 | 500 (basis points) | custom
-    shareMoney: "shake-share-money",
+    marginChip: "shake-margin-chip", // data-value: 0 | 100 | 300 | 500 (basis points) | custom
+    marginMoney: "shake-margin-money",
     noReward: "shake-no-reward",
     swipe: "shake-swipe",
     copy: "shake-copy",
@@ -367,7 +367,7 @@ export const TID = {
     coreCaveat: "proof-core-caveat",
     coreCommand: "proof-core-command",
     codeHashes: "proof-code-hashes",
-    raiserShake: "proof-raiser-shake", // data-value: the line's id (route.i or share.i) that names the asker's own address
+    raiserShake: "proof-raiser-shake", // data-value: the line's id (route.i or margin.i) that names the asker's own address
   },
 
   /** Check any link `/check`. */
@@ -449,7 +449,7 @@ export const TID = {
     back: "twist-back",
     step: "twist-step",
     core: "twist-core",
-    share: "twist-share",
+    margin: "twist-margin",
     payee: "twist-payee",
     key: "twist-key",
     signer: "twist-signer",
@@ -519,7 +519,7 @@ export const TID = {
     handRaiser: "kit-hand-raiser", // the line over the asker's words, where it opens the asker as a person
     spine: "kit-spine", // the receiver's card drawn as the route's spine (calm view); data-value: hands on the route
     spineFold: "kit-spine-fold", // the line that counts who passed it on and opens them; data-value: how many
-    spineKept: "kit-spine-kept", // what those passes kept
+    spineMargin: "kit-spine-margin", // what those passes kept
     spineWhole: "kit-spine-whole", // the whole reward, at the asker (left out where the viewer's own beat shows that amount)
     spineFar: "kit-spine-far", // after the date: how far off it is by the chain's clock
     handClock: "kit-hand-clock", // under the lens: the block the card was read at and its time

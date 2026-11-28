@@ -22,7 +22,7 @@ export const withdraw = defineScenario({
   steps: [
     { who: "nina", do: "raise-sdk", token: "blacklist", reward: "20", title: "Who can repair a desk lamp from the sixties?", as: "lamp" },
     { who: "alex", do: "open", link: "lamp" },
-    { who: "alex", do: "shake", keepBps: 1000, payee: "wallet", as: "lamp-via-alex", caption: "Alex passes it on, keeping 10% for his own address" },
+    { who: "alex", do: "shake", marginBps: 1000, payee: "wallet", as: "lamp-via-alex", caption: "Alex passes it on, keeping 10% for his own address" },
     { who: "gina", do: "open", link: "lamp-via-alex" },
     { who: "gina", do: "give", words: "I rewire old lamps; bring it on Friday.", payee: "wallet", as: "lamp-give" },
     { do: "block", address: "@alex", blocked: true },
@@ -201,7 +201,7 @@ export const proofAndCheck = defineScenario({
   steps: [
     { who: "nina", do: "raise", title: "Who can recommend a vet for a cat?", reward: "20", as: "cat" },
     { who: "alex", do: "open", link: "cat" },
-    { who: "alex", do: "shake", keepBps: 500, payee: "fresh-address", as: "cat-via-alex" },
+    { who: "alex", do: "shake", marginBps: 500, payee: "fresh-address", as: "cat-via-alex" },
     { who: "gina", do: "open", link: "cat-via-alex" },
     { who: "gina", do: "give", words: "Dr. Beridze on Pekini street is gentle with cats.", payee: "wallet", as: "cat-give" },
     { who: "nina", do: "thank", hand: "cat" },
@@ -222,7 +222,7 @@ export const routeFull = defineScenario({
   personas: { nina, gina },
   steps: [
     { who: "nina", do: "raise-sdk", reward: "20", title: "Who can carry a sofa up four floors?", gasK: 5000, as: "sofa" },
-    { do: "shake-sdk", link: "sofa", until: "full", keepBps: 100, as: "sofa-full" },
+    { do: "shake-sdk", link: "sofa", until: "full", marginBps: 100, as: "sofa-full" },
     { who: "gina", do: "open", link: "sofa-full", expect: [{ see: "hand.shakesLeft", attr: { "data-value": "0" }, says: "hand.shakesNone" }, { see: "hand.shake", enabled: false }, { see: "hand.give", enabled: true }] },
     { who: "gina", do: "give", words: "Two of us can do it on Saturday morning.", payee: "wallet", as: "sofa-give" },
     { who: "nina", do: "thank", link: "sofa-give", expect: [{ hand: "sofa", state: "thanked" }, { assert: "receipt-is-prediction" }] },

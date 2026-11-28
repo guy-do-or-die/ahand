@@ -31,7 +31,7 @@ interface Made {
 interface Shaken {
   address: string;
   payee: Address | null;
-  keptBps: number;
+  marginBps: number;
 }
 interface Given {
   address: string;
@@ -40,10 +40,10 @@ interface Given {
   giveHash: Hex;
 }
 
-/** A Hand in the given token, passed once by a shaker who keeps `keepBps` for `payeeAccount`, then answered by account 4. */
-export function shakenAndGiven(options: { token?: "usd" | "blacklist"; reward?: string; keepBps?: number; payeeAccount?: number; title?: string }) {
+/** A Hand in the given token, passed once by a shaker who keeps `marginBps` for `payeeAccount`, then answered by account 4. */
+export function shakenAndGiven(options: { token?: "usd" | "blacklist"; reward?: string; marginBps?: number; payeeAccount?: number; title?: string }) {
   const made = craft<Made>("raise", "--token", options.token ?? "usd", "--reward", options.reward ?? "20", ...(options.title ? ["--title", options.title] : []));
-  const passed = craft<Shaken>("shake", made.address, "--keep", String(options.keepBps ?? 1_000), "--payee-account", String(options.payeeAccount ?? 2));
+  const passed = craft<Shaken>("shake", made.address, "--margin", String(options.marginBps ?? 1_000), "--payee-account", String(options.payeeAccount ?? 2));
   const given = craft<Given>("give", passed.address, "--giver", "4");
   return { handId: BigInt(made.handId), passed, given };
 }

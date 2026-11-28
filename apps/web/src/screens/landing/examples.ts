@@ -87,10 +87,10 @@ export const EXAMPLES: readonly Example[] = [
 ];
 
 /** What the Shakes kept together. */
-export const keptOf = (example: Example): bigint => example.route.reduce((sum, share) => sum + share, 0n);
+export const marginOf = (example: Example): bigint => example.route.reduce((sum, share) => sum + share, 0n);
 
 /** What reaches whoever helps from the end of the route: the reward less what the Shakes kept. */
-export const reachesOf = (example: Example): bigint => example.reward - keptOf(example);
+export const reachesOf = (example: Example): bigint => example.reward - marginOf(example);
 
 /** The catalogue keys of an example's words. */
 export const titleKey = (example: Example): string => `landing.example.${example.id}.title`;

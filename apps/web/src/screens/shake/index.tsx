@@ -12,7 +12,7 @@ import { Addr, addrsIn, Busy, ChipRow, HandCard, ErrorBand, LinkOut, Mark, Payee
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
 import { useKept } from "../../tab-kept";
-import { failureOf, keepMax, makeShake, shareOf, KEEP_STEP, type Failure, type Held, type Made } from "../hand/held";
+import { failureOf, marginMax, makeShake, shareOf, KEEP_STEP, type Failure, type Held, type Made } from "../hand/held";
 import { Unreachable } from "../hand/Unreachable";
 import { LINK_OPTIONS, cardDescription, knownToken, pollNow, useDecimals, useOpening, useReread } from "../hand/useHeld";
 import { Unfurl } from "../raise/parts";
@@ -148,7 +148,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
   /** The address this Shake names, once one is chosen. */
   const named = typeof picked === "object" ? picked.payee : undefined;
   const claim = opened.end.claimBps;
-  const max = keepMax(claim, opened.hand.minClaimBps);
+  const max = marginMax(claim, opened.hand.minClaimBps);
   const ctx = { core: opened.head.core, raiser: view.raiser, token: view.token };
   const closed = state === "thanked" || state === "refunded";
 
@@ -163,7 +163,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
     setFailure(undefined);
     setMaking(true);
     try {
-      const pass = await makeShake(opened, { keepBps: keep, ...(named ? { payee: named } : {}) }, config.site, LINK_OPTIONS);
+      const pass = await makeShake(opened, { marginBps: keep, ...(named ? { payee: named } : {}) }, config.site, LINK_OPTIONS);
       // The new link is what this tab now holds: Copy and Share read it from memory's copy here.
       const mark = pass.address.indexOf("#");
       remember({ before: pass.address.slice(0, mark), fragment: pass.address.slice(mark + 1), via: "handover" });
@@ -275,7 +275,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
         label={t("shake.nav.label")}
         testId={TID.shake.nav}
         sections={[
-          { id: "shake-share", label: t("shake.slider"), value: funded ? percent(keep, lang) : t("shake.nav.none") },
+          { id: "shake-margin", label: t("shake.slider"), value: funded ? percent(keep, lang) : t("shake.nav.none") },
           { id: "shake-payee", label: payeeWords.nav, value: payeeSummary(picked, payeeWords) },
           { id: "shake-hand", label: t("shake.nav.hand"), beside: true },
         ]}
@@ -283,15 +283,15 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
         locked={making}
       >
         {/* 1. The share. Its heading is the screen's: a screen in sections has no title above them. */}
-        <Section id="shake-share" heading="h1" label={t("shake.share.title")}>
+        <Section id="shake-margin" heading="h1" label={t("shake.margin.title")}>
           {funded ? (
             <>
               {/* Ready shares first, as every choice on these screens is offered. Any other share is
                   "Your call", which opens the slider. */}
               <ChipRow
-                label={t("shake.share.title")}
-                testId={TID.shake.keepChip}
-                options={[...READY_KEEPS.filter((bps) => bps <= max).map((bps) => ({ key: String(bps), label: percent(bps, lang) })), ...(max > 0 ? [{ key: "custom", label: t("shake.share.custom"), dashed: true }] : [])]}
+                label={t("shake.margin.title")}
+                testId={TID.shake.marginChip}
+                options={[...READY_KEEPS.filter((bps) => bps <= max).map((bps) => ({ key: String(bps), label: percent(bps, lang) })), ...(max > 0 ? [{ key: "custom", label: t("shake.margin.custom"), dashed: true }] : [])]}
                 selectedKey={own ? "custom" : String(keep)}
                 onSelect={(key) => {
                   setOwn(key === "custom");
@@ -310,18 +310,18 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
                   style={{ "--slider-fill": fill } as CSSProperties}
                   aria-label={t("shake.slider")}
                   aria-valuetext={percent(keep, lang)}
-                  aria-describedby="shake-share-max"
+                  aria-describedby="shake-margin-max"
                   data-testid={TID.shake.slider}
                   data-max={max}
                   onChange={(event) => setKeep(Number(event.target.value))}
                 />
               ) : null}
               {/* A running sentence, not a table: tabular figures would make "." and "," digit-wide in this face ("$2 . 50"). */}
-              <p className="m-0 text-[length:var(--fs-body-lg)] font-bold" data-testid={TID.shake.shareMoney} data-value={keep} aria-live="polite">
-                {keep === 0 ? t("shake.shareNone") : t("shake.share", { pct: percent(keep, lang), amount: money(shareOf(view.reward, keep), decimals, lang) })}
+              <p className="m-0 text-[length:var(--fs-body-lg)] font-bold" data-testid={TID.shake.marginMoney} data-value={keep} aria-live="polite">
+                {keep === 0 ? t("shake.marginNone") : t("shake.margin", { pct: percent(keep, lang), amount: money(shareOf(view.reward, keep), decimals, lang) })}
               </p>
-              <p id="shake-share-max" className="ah-label m-0">
-                {t("shake.shareMax", { pct: percent(max, lang) })}
+              <p id="shake-margin-max" className="ah-label m-0">
+                {t("shake.marginMax", { pct: percent(max, lang) })}
               </p>
             </>
           ) : (
@@ -370,18 +370,18 @@ function seenAs(opened: OpenedAddress): Mode {
 function MadeView({ made, decimals, reward, message }: { made: Made; decimals: number; reward: bigint; message?: ReactNode }) {
   const lang = useLang();
   const { readBack } = made;
-  const sharePct = `${percent(readBack.keptBps, lang)}${reward > 0n ? ` (${money(shareOf(reward, readBack.keptBps), decimals, lang)})` : ""}`;
+  const sharePct = `${percent(readBack.marginBps, lang)}${reward > 0n ? ` (${money(shareOf(reward, readBack.marginBps), decimals, lang)})` : ""}`;
   return (
     <div className="mx-auto flex w-full max-w-[620px] flex-col gap-6">
       <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("shake.made")}</h1>
-      <div className="flex flex-col gap-2" data-testid={TID.shake.readBack} data-payee={readBack.payee ?? ""} data-bps={readBack.keptBps} data-shakes={readBack.shakes}>
+      <div className="flex flex-col gap-2" data-testid={TID.shake.readBack} data-payee={readBack.payee ?? ""} data-bps={readBack.marginBps} data-shakes={readBack.shakes}>
         <p className="m-0 text-[length:var(--fs-body-lg)] font-bold leading-snug">
-          {readBack.payee && readBack.keptBps === 0 ? (
+          {readBack.payee && readBack.marginBps === 0 ? (
             // Named with no share: said in words.
             t("shake.readBack.named")
           ) : readBack.payee ? (
             // Whose share it is, in words.
-            t("shake.readBack.share", { pct: sharePct })
+            t("shake.readBack.margin", { pct: sharePct })
           ) : (
             t("shake.readBack.none")
           )}
@@ -400,7 +400,7 @@ function MadeView({ made, decimals, reward, message }: { made: Made; decimals: n
               <>
                 <span className="ah-meta ah-meta--exact break-all">{t("shake.lens.read", { shakes: readBack.shakes, shape: made.shape })}</span>
                 <span className="ah-meta ah-meta--exact break-all">
-                  {addrsIn(t("shake.lens.terms", { payee: readBack.payee ?? "0x0", claim: readBack.keptBps + readBack.nextClaimBps, next: readBack.nextClaimBps }), [readBack.payee])}
+                  {addrsIn(t("shake.lens.terms", { payee: readBack.payee ?? "0x0", claim: readBack.marginBps + readBack.nextClaimBps, next: readBack.nextClaimBps }), [readBack.payee])}
                 </span>
               </>
             }

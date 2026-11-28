@@ -58,7 +58,7 @@ const DYNAMIC: readonly { family: RegExp; file: string; template: string }[] = [
   { family: /^core\.lens\.limit\.\d+\.body$/, file: "screens/core/index.tsx", template: "`core.lens.limit.${n}.body`" },
   { family: /^proof\.bad\.\w+$/, file: "screens/proof/index.tsx", template: "`proof.bad.${load.what}`" },
   { family: /^proof\.section\.[\w-]+$/, file: "screens/proof/index.tsx", template: "`proof.section.${section.key}`" },
-  { family: /^proof\.(route|share)\.to$/, file: "screens/proof/model.ts", template: "`${check.messageId}.to`" },
+  { family: /^proof\.(route|margin)\.to$/, file: "screens/proof/model.ts", template: "`${check.messageId}.to`" },
   { family: /^dev-wallet\.connect\.role\.\w+$/, file: "screens/dev-wallet/index.tsx", template: "`dev-wallet.connect.role.${role}`" },
   { family: /^raise\.who\.\w+\.site$/, file: "screens/raise/parts.tsx", template: "`raise.who.${each}.site`" },
   { family: /^give\.agree\.flagged\.\w+$/, file: "screens/give/index.tsx", template: "`give.agree.flagged.${payeeChoice.flagged}`" },

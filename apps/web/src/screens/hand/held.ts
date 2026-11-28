@@ -296,21 +296,21 @@ export const KEEP_STEP = 100;
  * helper (Core refuses a route that leaves less). Rounded down to the slider's step, so the
  * slider's last stop is a share Core takes.
  */
-export function keepMax(claimBps: number, minClaimBps: number): number {
+export function marginMax(claimBps: number, minClaimBps: number): number {
   const room = Math.max(0, claimBps - minClaimBps);
   return room - (room % KEEP_STEP);
 }
 
-/** The share of the reward a keep of `keepBps` would be if the route is thanked: reward × keep / 10 000. */
-export function shareOf(reward: bigint, keepBps: number): bigint {
-  return (reward * BigInt(keepBps)) / BigInt(BPS);
+/** The share of the reward a keep of `marginBps` would be if the route is thanked: reward × keep / 10 000. */
+export function shareOf(reward: bigint, marginBps: number): bigint {
+  return (reward * BigInt(marginBps)) / BigInt(BPS);
 }
 
 /** What the written link says about the Shake just made, read back from its own bytes. */
 export interface ReadBack {
   /** Where the share lands; undefined when the Shake keeps nothing. */
   payee?: Address;
-  keptBps: number;
+  marginBps: number;
   /** The claim the new link passes on. */
   nextClaimBps: number;
   /** How many passes the new link carries. */
@@ -324,7 +324,7 @@ export function readBackOf(opened: Pick<OpenedAddress, "signedShakes">): ReadBac
   const { payee, claimBps, nextClaimBps } = last.shake;
   return {
     ...(isAddressEqual(payee, zeroAddress) ? {} : { payee }),
-    keptBps: claimBps - nextClaimBps,
+    marginBps: claimBps - nextClaimBps,
     nextClaimBps,
     shakes: opened.signedShakes.length,
   };
@@ -348,21 +348,21 @@ export interface Made {
  */
 export async function makeShake(
   opened: OpenedAddress,
-  terms: { keepBps: number; payee?: Address },
+  terms: { marginBps: number; payee?: Address },
   site: string,
   options: LinkOptions,
 ): Promise<Made> {
-  const { keepBps, payee } = terms;
-  if (!Number.isInteger(keepBps) || keepBps < 0) throw new RangeError("a share is a whole number of basis points");
-  if (keepBps > 0 && !payee) throw new Error("a share needs an address to land at");
+  const { marginBps, payee } = terms;
+  if (!Number.isInteger(marginBps) || marginBps < 0) throw new RangeError("a share is a whole number of basis points");
+  if (marginBps > 0 && !payee) throw new Error("a share needs an address to land at");
   // A pass that keeps nothing may still name its shaker: Core records the address with a margin of zero.
   const claim = opened.end.claimBps;
-  if (claim - keepBps < opened.hand.minClaimBps) throw new LinkError("invalid", "the route leaves the giver less than the Hand's minimum");
+  if (claim - marginBps < opened.hand.minClaimBps) throw new LinkError("invalid", "the route leaves the giver less than the Hand's minimum");
 
   const shape = opened.seen.shape;
   const carry = carryFor(opened, shape);
   const publicPart = carry.publicPart && packAttachments(carry.publicPart);
-  const shakeTerms = { payee: payee ?? zeroAddress, nextClaimBps: claim - keepBps };
+  const shakeTerms = { payee: payee ?? zeroAddress, nextClaimBps: claim - marginBps };
   const { link } = await shake(opened, shakeTerms, { ...options, ...(publicPart ? { publicPart } : {}) }, carry.linkPart);
   const address = toAddress({ site, link, shape, ...(carry.publicPart ? { publicPart: carry.publicPart } : {}) }, options);
 

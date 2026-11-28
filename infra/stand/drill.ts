@@ -303,13 +303,13 @@ async function drill(slot: number, ports: SlotPorts): Promise<void> {
     expectThat(thanked.code === 0, `ahand.sh thank exited ${thanked.code}: ${(thanked.stderr || thanked.stdout).trim()}`);
     const row = await reads.hand(give.handId);
     const after = { shaker: await reads.balance(usd, shaker), giver: await reads.balance(usd, give.giver), core: await reads.balance(usd, facts.core) };
-    const shakerShare = (give.reward * BigInt(10_000 - give.claimBps)) / 10_000n;
+    const shakerMargin = (give.reward * BigInt(10_000 - give.claimBps)) / 10_000n;
     expectThat(row.closedAt > 0, `Hand ${give.handId}: closedAt is 0 after ahand.sh thank`);
     expectThat((await reads.giveHash(give.handId)) === give.giveHash, `Hand ${give.handId}: thanks() keeps another give hash`);
-    expectThat(after.shaker - before.shaker === shakerShare, `the shaker got ${after.shaker - before.shaker}, not ${shakerShare}`);
-    expectThat(after.giver - before.giver === give.reward - shakerShare, `the giver got ${after.giver - before.giver}, not ${give.reward - shakerShare}`);
+    expectThat(after.shaker - before.shaker === shakerMargin, `the shaker got ${after.shaker - before.shaker}, not ${shakerMargin}`);
+    expectThat(after.giver - before.giver === give.reward - shakerMargin, `the giver got ${after.giver - before.giver}, not ${give.reward - shakerMargin}`);
     expectThat(before.core - after.core === give.reward, `Core paid out ${before.core - after.core}, not the reward ${give.reward}`);
-    step(2, `ahand.sh thank (sent by the raiser with cast): Hand ${give.handId} closedAt ${row.closedAt}, thanks() = the give hash; shaker +${shakerShare}, giver +${give.reward - shakerShare}, Core -${give.reward} units`);
+    step(2, `ahand.sh thank (sent by the raiser with cast): Hand ${give.handId} closedAt ${row.closedAt}, thanks() = the give hash; shaker +${shakerMargin}, giver +${give.reward - shakerMargin}, Core -${give.reward} units`);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

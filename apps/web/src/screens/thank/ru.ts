@@ -30,8 +30,8 @@ const ru: Record<keyof typeof en, string> = {
   "thank.resigned":
     "Этот ответ пришёл более коротким путём, чем тот, что ты уже видел. Из него выпали: {holders}. Поблагодаришь — они ничего не получат.",
   "thank.resigned.tick": "Знаю, что они выпали",
-  "thank.resigned.share": "себе {share}",
-  "thank.resigned.noShare": "себе ничего",
+  "thank.resigned.margin": "себе {share}",
+  "thank.resigned.noMargin": "себе ничего",
   "thank.resigned.anyway": "Всё равно поблагодарить за этот путь",
   "thank.resigned.overridden": "Решено: благодарить за этот путь всё равно.",
   "thank.branch": "На эту руку пришёл ещё один ответ, другим путём. Оба пути честные. За какой благодарить — решаешь ты.",

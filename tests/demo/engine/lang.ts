@@ -59,7 +59,7 @@ export function captionRu(action: Action, name: string | undefined): string {
     case "open":
       return `${name} открывает ссылку`;
     case "shake":
-      return action.keepBps ? `${name} передаёт дальше и оставляет себе ${action.keepBps / 100}%` : `${name} передаёт дальше и ничего себе не оставляет`;
+      return action.marginBps ? `${name} передаёт дальше и оставляет себе ${action.marginBps / 100}%` : `${name} передаёт дальше и ничего себе не оставляет`;
     case "give":
       return `${name} может помочь и отвечает`;
     case "read-answers":

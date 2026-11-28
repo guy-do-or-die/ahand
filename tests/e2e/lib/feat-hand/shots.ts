@@ -52,18 +52,18 @@ await shot("open", f("unlisted").address);
 await shot("two-shakes", f("twoShakes").address, undefined, [390]);
 await shot("shake-0", f("unlisted").address, async (page) => {
   await page.getByTestId("hand-shake").click();
-  await page.locator('[data-testid="shake-keep-chip"]').first().waitFor();
+  await page.locator('[data-testid="shake-margin-chip"]').first().waitFor();
 });
 await shot("shake-10-payee", f("dark").address, async (page) => {
   await page.getByTestId("hand-shake").click();
-  await page.locator('[data-testid="shake-keep-chip"][data-value="custom"]').click();
+  await page.locator('[data-testid="shake-margin-chip"][data-value="custom"]').click();
   await page.getByTestId("shake-slider").fill("1000");
   await page.locator('#shake-payee [role="radio"][data-value="address"]').click();
   await page.locator("#shake-payee textarea").fill(run.core);
 }, [390]);
 await shot("shake-made", f("dark").address, async (page) => {
   await page.getByTestId("hand-shake").click();
-  await page.locator('[data-testid="shake-keep-chip"][data-value="custom"]').click();
+  await page.locator('[data-testid="shake-margin-chip"][data-value="custom"]').click();
   await page.getByTestId("shake-slider").fill("1000");
   await page.locator('#shake-payee [role="radio"][data-value="address"]').click();
   await page.locator("#shake-payee textarea").fill("0x14dC79964da2C08b23698B3D3cc7Ca32193d9955");

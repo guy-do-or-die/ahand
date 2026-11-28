@@ -112,8 +112,8 @@ async function check(ctx: Ctx, actor: Actor | undefined, e: Expectation, base: M
   if ("route" in e) {
     const opened = world.opened(e.route);
     expect(opened.ok, `Core opens ${e.route}`).toBe(true);
-    const want = e.is.map((r) => ({ payee: r.payee === null ? null : world.addr(r.payee), keptBps: r.keptBps }));
-    expect(opened.route.map((r) => ({ payee: r.payee === null ? null : getAddress(r.payee), keptBps: r.keptBps })), `route of ${e.route}`).toEqual(want);
+    const want = e.is.map((r) => ({ payee: r.payee === null ? null : world.addr(r.payee), marginBps: r.marginBps }));
+    expect(opened.route.map((r) => ({ payee: r.payee === null ? null : getAddress(r.payee), marginBps: r.marginBps })), `route of ${e.route}`).toEqual(want);
     return;
   }
   if ("give" in e) {

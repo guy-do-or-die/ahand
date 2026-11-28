@@ -108,7 +108,7 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   const shaker = await person(browser, recorder, "shaker");
   await visit(shaker.page, raised);
   await shaker.page.getByTestId("hand-shake").click();
-  await shaker.page.locator('[data-testid="shake-keep-chip"][data-value="custom"]').click();
+  await shaker.page.locator('[data-testid="shake-margin-chip"][data-value="custom"]').click();
   await shaker.page.getByTestId("shake-slider").fill("1000");
   await shaker.page.getByRole("radio", { name: "Someone else" }).click();
   await shaker.page.getByRole("textbox", { name: "The address", exact: true }).fill(account(7).address);

@@ -34,7 +34,7 @@ test.beforeAll(async () => {
   const made = craft<{ ok: boolean; handId: string; address: string }>(["raise", "--title", "Who can lend a tent for the weekend?", "--reward", "20"]);
   expect(made.ok).toBe(true);
   handId = made.handId;
-  passed = craft<{ ok: boolean; address: string }>(["shake", made.address, "--keep", "500", "--payee-account", "1"]).address;
+  passed = craft<{ ok: boolean; address: string }>(["shake", made.address, "--margin", "500", "--payee-account", "1"]).address;
   given = craft<{ ok: boolean; address: string }>(["give", passed, "--giver", "4"]).address;
 });
 
@@ -83,9 +83,9 @@ test("thanked: the passport notes the route line and the share line that name th
   await expect(page.getByTestId("proof-tally")).toHaveAttribute("data-done", "true", { timeout: 30_000 });
   const notes = page.getByTestId("proof-raiser-shake");
   await expect(notes).toHaveCount(2);
-  expect(await notes.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-value")))).toEqual(["route.0", "share.0"]);
+  expect(await notes.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-value")))).toEqual(["route.0", "margin.0"]);
   await expect(notes.nth(0)).toHaveText("This pass named the asker's own address for its share: that share goes back to the asker.");
   await expect(notes.nth(1)).toHaveText("This share went to the asker's own address.");
   // The lines still hold: Core allows it.
-  for (const id of ["route.0", "share.0"]) await expect(page.locator(`[data-testid="proof-check"][data-value="${id}"]`)).toHaveAttribute("data-verdict", "ok");
+  for (const id of ["route.0", "margin.0"]) await expect(page.locator(`[data-testid="proof-check"][data-value="${id}"]`)).toHaveAttribute("data-verdict", "ok");
 });

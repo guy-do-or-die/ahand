@@ -97,7 +97,7 @@ export function RouteProofs({ hands, route, you = false, onPerson, className }: 
             {hand.dropped ? <s className="ah-route__dropped">{named}</s> : named}
             {hand.dropped ? (
               <>
-                {hand.dropped.share ? <s className="ah-route__dropped ah-route__share">{hand.dropped.share}</s> : null}
+                {hand.dropped.margin ? <s className="ah-route__dropped ah-route__margin">{hand.dropped.margin}</s> : null}
                 <span className="sr-only">, {words.rail.dropped}</span>
               </>
             ) : null}

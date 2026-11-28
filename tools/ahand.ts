@@ -88,9 +88,9 @@ export const USAGE = `aHand from a clone: bun tools/ahand.ts <command> ... (no s
       that sets it up through the forwarder, then the thank calldata with the inner signature.
       e.g. bun tools/ahand.ts thank-calldata 'https://site/31337/7#BQ...' --rpc $RPC --out thank.hex
 
-  shake <live-address | -> --rpc URL [--share-bps N --payee 0x...] [--core 0x...]
+  shake <live-address | -> --rpc URL [--margin-bps N --payee 0x...] [--core 0x...]
       Passes a live link on without any site and prints the new address (and only it) on stdout.
-      e.g. pbpaste | bun tools/ahand.ts shake - --rpc $RPC --share-bps 1000 --payee 0xYou
+      e.g. pbpaste | bun tools/ahand.ts shake - --rpc $RPC --margin-bps 1000 --payee 0xYou
 
   manifest <chainId> [--deployment FILE] [--app DIR] [--out FILE]
       Writes contracts/deployments/<chainId>.manifest.json: the deployment, the commit, the dirty
@@ -711,8 +711,8 @@ async function shakeCommand(args: Args): Promise<void> {
   const now = await chainNow(chain);
   if (stateAt(view, now.timestamp) !== "open") throw new Fail(`Hand ${hand.handId} cannot be passed on: ${stateLine(view, now.timestamp)}`);
 
-  const shareText = args.flags.get("--share-bps") ?? "0";
-  if (!/^(0|[1-9][0-9]*)$/.test(shareText)) throw new Fail(`--share-bps is a whole number of basis points (100 = 1%), not ${clean(shareText)}`, 2);
+  const shareText = args.flags.get("--margin-bps") ?? "0";
+  if (!/^(0|[1-9][0-9]*)$/.test(shareText)) throw new Fail(`--margin-bps is a whole number of basis points (100 = 1%), not ${clean(shareText)}`, 2);
   const share = Number(shareText);
   const payee = addressFlag(args, "--payee") ?? zeroAddress;
   const claim = opened.end.claimBps;

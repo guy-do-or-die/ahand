@@ -320,7 +320,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
             {checked.dropped.map((shaker, index) => (
               <li key={shaker.key} className="flex flex-col gap-1" data-testid={TID.thank.dropped} data-index={index} data-payee={shaker.payee ?? ""} data-bps={shaker.bps}>
                 <s className="ah-meta ah-meta--exact break-all">
-                  {shaker.payee ?? shaker.key} · {shaker.bps > 0 ? t("thank.resigned.share", { share: percent(shaker.bps, lang) }) : t("thank.resigned.noShare")}
+                  {shaker.payee ?? shaker.key} · {shaker.bps > 0 ? t("thank.resigned.margin", { share: percent(shaker.bps, lang) }) : t("thank.resigned.noMargin")}
                 </s>
                 <label className="flex min-h-[44px] items-center gap-3">
                   <input

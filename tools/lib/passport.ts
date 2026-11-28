@@ -33,14 +33,14 @@ export const SENTENCES: Record<string, (check: Check) => string> = {
   "proof.closing": () => "Closing: a Thanked or Refunded event stands in the block where the Hand closed.",
   "proof.route": (check) => `The route, pass ${positionOf(check)}: it continues the claim that reached it, and a kept share names someone to pay.`,
   "proof.keys": (check) => `The route, pass ${positionOf(check)}: signed by the key that held the link.`,
-  "proof.share": (check) => `Share of pass ${positionOf(check)}: reward × (claim − next) / 10 000, rounded down.`,
+  "proof.margin": (check) => `Share of pass ${positionOf(check)}: reward × (claim − next) / 10 000, rounded down.`,
   "proof.routeHash": () => "Route hash: rebuilt here from the Shaken events, it equals the one in Given.",
   "proof.giveClaim": () => "The helper's claim: what the route left, and at least the minimum the raiser promised.",
   "proof.giveHash": () => "The Give: rebuilt here, it equals the giveHash Core kept (GIVEHASH MATCHES CORE).",
   "proof.giveKey": () => "The Give was signed by the key that held the link last.",
   "proof.giver.key": () => "The helper signed the Give with their own key.",
   "proof.giver.account": () => "The helper's account judged its own signature when Core accepted the thank.",
-  "proof.giverAmount": () => "The helper's amount: the reward minus the shares.",
+  "proof.giverAmount": () => "The helper's amount: the reward minus the margins.",
   "proof.payout": (check) =>
     `Payout to ${payeeOf(check)}: one Paid or Pending for its amount${check.id === "payout.raiser" ? " (the way back to the raiser)" : ""}.`,
   "proof.payouts": () =>

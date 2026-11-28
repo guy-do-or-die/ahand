@@ -73,8 +73,8 @@ export function SpineShakers({
           </button>
         )}
         {kept ? (
-          <p className="ah-spine__quiet" data-testid={TID.kit.spineKept}>
-            {words.spine.kept(kept, hands.length)}
+          <p className="ah-spine__quiet" data-testid={TID.kit.spineMargin}>
+            {words.spine.margin(kept, hands.length)}
           </p>
         ) : null}
         {flagged ? (
@@ -101,7 +101,7 @@ export function SpineShakers({
                   ) : (
                     <span className="ah-spine__who">{who}</span>
                   )}
-                  {share ? <span className="ah-spine__share">{words.spine.kept(share, 1)}</span> : null}
+                  {share ? <span className="ah-spine__margin">{words.spine.margin(share, 1)}</span> : null}
                   {lens && hand.address ? <Addr address={hand.address} /> : null}
                   {lens && route ? <Flip className="ah-spine__turn" front={twist.record} backLabel={twist.backOfShake} back={() => <RouteBack route={route} hand={hand} place={index + 1} />} /> : null}
                 </li>

@@ -169,7 +169,7 @@ export function landedFlags(receipt: Receipt, read: readonly HandLog[]): boolean
 }
 
 /** The shaker a re-signed route dropped, with the share its Shake kept on the earlier route. */
-export interface DroppedShare {
+export interface DroppedMargin {
   position: number;
   key: Address;
   payee?: Address;
@@ -177,10 +177,10 @@ export interface DroppedShare {
 }
 
 /** Each dropped shaker's share, read from the earlier route whose keys it held. */
-export function droppedShares(
+export function droppedMargins(
   dropped: readonly { position: number; key: Address; payee?: Address }[],
   earlier: readonly { keys: readonly Address[]; signedShakes: readonly SignedShake[] }[],
-): DroppedShare[] {
+): DroppedMargin[] {
   return dropped.map((shaker) => {
     const route = earlier.find((r) => r.keys[shaker.position] !== undefined && isAddressEqual(r.keys[shaker.position]!, shaker.key));
     const shake = route?.signedShakes[shaker.position]?.shake;

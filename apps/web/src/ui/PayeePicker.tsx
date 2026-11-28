@@ -145,7 +145,7 @@ export function PayeePicker({ purpose, allowNone = false, share = false, account
           <Proof>
             <Identity address={account} full />
           </Proof>
-          <p className="ah-label m-0">{purpose === "give" ? words.accountGive : share ? words.accountShare : words.accountName}</p>
+          <p className="ah-label m-0">{purpose === "give" ? words.accountGive : share ? words.accountMargin : words.accountName}</p>
         </div>
       ) : null}
 

@@ -37,7 +37,7 @@ const thanked: Check[] = [
   chain("description", { verdict: "not-checkable" }),
   chain("route.0"),
   chain("keys.0", { source: "computed here" }),
-  chain("share.0", { actual: "1500000" }),
+  chain("margin.0", { actual: "1500000" }),
   chain("route-hash"),
   chain("give-claim"),
   chain("give-hash"),
@@ -59,7 +59,7 @@ describe("proof: the timeline's arrangement", () => {
       ["reward-time", 3],
       ["description", 4],
       ["route", 5],
-      ["shares", 6],
+      ["margins", 6],
       ["route-hash", 7],
       ["give", 8],
       ["giver-amount", 9],
@@ -121,7 +121,7 @@ describe("proof: the timeline's arrangement", () => {
   });
 
   test("a position on the route is a pass, the word /check uses, never a hand", () => {
-    for (const key of ["proof.route", "proof.keys", "proof.share", "proof.share.none"]) {
+    for (const key of ["proof.route", "proof.keys", "proof.margin", "proof.margin.none"]) {
       expect((en as Record<string, string>)[key], key).toStartWith("Pass {n} ");
       expect((ru as Record<string, string>)[key], key).toStartWith("Передача {n} ");
     }
@@ -133,11 +133,11 @@ describe("proof: the timeline's arrangement", () => {
   });
 
   test("a pass that kept nothing is said in words, as the receipt says it, not as $0", () => {
-    const zero = chain("share.0", { actual: "0", expected: "0" });
-    expect(sentenceKeyOf(zero)).toBe("proof.share.none");
-    expect(en["proof.share.none"]).not.toContain("{amount}");
-    expect(ru["proof.share.none"]).not.toContain("{amount}");
-    expect(sentenceKeyOf(thanked[6]!)).toBe("proof.share");
+    const zero = chain("margin.0", { actual: "0", expected: "0" });
+    expect(sentenceKeyOf(zero)).toBe("proof.margin.none");
+    expect(en["proof.margin.none"]).not.toContain("{amount}");
+    expect(ru["proof.margin.none"]).not.toContain("{amount}");
+    expect(sentenceKeyOf(thanked[6]!)).toBe("proof.margin");
   });
 
   test("the line that says what was read is the catalogue's, in Russian too", () => {

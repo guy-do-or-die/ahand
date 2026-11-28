@@ -75,7 +75,7 @@ describe("inspect", () => {
 describe("shake", () => {
   test("produces an address that opens with one more pass and the chosen share, in the same shape", async () => {
     const payee = privateKeyToAddress(ANVIL_KEYS[3]!);
-    const first = cli("shake", described, "--rpc", chain.rpc, "--share-bps", "1000", "--payee", payee);
+    const first = cli("shake", described, "--rpc", chain.rpc, "--margin-bps", "1000", "--payee", payee);
     expect(first.status).toBe(0);
     const next = first.stdout.trim();
     expect(next.split("\n")).toHaveLength(1);
@@ -115,13 +115,13 @@ describe("shake", () => {
 
   test("refuses a share that leaves the giver less than the minimum, and a share with nowhere to land", () => {
     const payee = privateKeyToAddress(ANVIL_KEYS[3]!);
-    const greedy = cli("shake", described, "--rpc", chain.rpc, "--share-bps", "3500", "--payee", payee);
+    const greedy = cli("shake", described, "--rpc", chain.rpc, "--margin-bps", "3500", "--payee", payee);
     expect(greedy.status).toBe(1);
     expect(greedy.stderr).toContain("the giver must keep at least 70%, so at most 30% can be kept");
-    const nowhere = cli("shake", described, "--rpc", chain.rpc, "--share-bps", "100");
+    const nowhere = cli("shake", described, "--rpc", chain.rpc, "--margin-bps", "100");
     expect(nowhere.status).toBe(2);
     expect(nowhere.stderr).toContain("a share needs somewhere to land");
-    const core = cli("shake", described, "--rpc", chain.rpc, "--share-bps", "100", "--payee", chain.core);
+    const core = cli("shake", described, "--rpc", chain.rpc, "--margin-bps", "100", "--payee", chain.core);
     expect(core.status).toBe(1);
     expect(core.stderr).toContain("that address is the contract itself");
   });

@@ -233,8 +233,8 @@ describe("a thanked Hand with two passes, one keeping nothing", () => {
       "keys.0",
       "route.1",
       "keys.1",
-      "share.0",
-      "share.1",
+      "margin.0",
+      "margin.1",
       "route-hash",
       "give-claim",
       "give-hash",
@@ -248,10 +248,10 @@ describe("a thanked Hand with two passes, one keeping nothing", () => {
     ]);
   });
 
-  it("the zero-share pass has its share at 0 and no payout expected; the others are paid", () => {
-    expect(byId(checks, "share.1").actual).toBe("0");
+  it("the zero-margin pass has its share at 0 and no payout expected; the others are paid", () => {
+    expect(byId(checks, "margin.1").actual).toBe("0");
     expect(checks.some((check) => check.id === "payout.shake.1")).toBe(false);
-    expect(byId(checks, "share.0").actual).toBe("50000");
+    expect(byId(checks, "margin.0").actual).toBe("50000");
     expect(byId(checks, "payout.shake.0").actual).toBe(`Paid · 50000 · ${first}`);
     expect(byId(checks, "giver-amount").actual).toBe("950000");
     expect(byId(checks, "payouts").actual).toBe("1000000");
@@ -264,7 +264,7 @@ describe("a thanked Hand with two passes, one keeping nothing", () => {
     expect(byId(checks, "core").actual).toBe(chain.core);
     expect(byId(checks, "give-hash").expected).toBe(record.thank.giveHash);
     // Sources: events carry block, transaction and log index; views their block.
-    expect(byId(checks, "share.0").source).toMatchObject({ event: "Shaken", tx: record.closingTx });
+    expect(byId(checks, "margin.0").source).toMatchObject({ event: "Shaken", tx: record.closingTx });
     expect(byId(checks, "give-hash").source).toEqual({ view: "thanks(id)", block: record.block });
     expect(record.between).toBeUndefined();
   });
@@ -287,9 +287,9 @@ describe("a thanked Hand with two passes, one keeping nothing", () => {
     expect(giver).toBe(byId(checks, "giver").expected);
     expect(payouts).toHaveLength(3);
     for (const [position, payout] of payouts.slice(0, 2).entries()) {
-      const share = byId(checks, `share.${position}`);
-      expect(payout.payee).toBe(share.inputs.payee);
-      expect(String(payout.amount)).toBe(share.actual);
+      const margin = byId(checks, `margin.${position}`);
+      expect(payout.payee).toBe(margin.inputs.payee);
+      expect(String(payout.amount)).toBe(margin.actual);
     }
     expect(payouts[2]!.payee).toBe(byId(checks, "give-hash").inputs.payee);
     expect(String(payouts[2]!.amount)).toBe(byId(checks, "giver-amount").actual);
@@ -326,7 +326,7 @@ describe("a thanked Hand with two passes, one keeping nothing", () => {
     const forged = JSON.stringify(bundle);
     const offline = await verifyBundle(forged);
     expect(failed(offline)).toEqual([]);
-    for (const id of ["raised", "reward-time", "share.0", "giver-amount", "payout.shake.0", "payout.giver", "payouts"]) {
+    for (const id of ["raised", "reward-time", "margin.0", "giver-amount", "payout.shake.0", "payout.giver", "payouts"]) {
       expect(byId(offline, id).verdict, id).toBe("recorded");
     }
     const onChain = await verifyBundleOnChain(client, forged);
@@ -355,7 +355,7 @@ describe("a thanked Hand with two passes, one keeping nothing", () => {
     const shaken = (bundle: { logs: { eventName: string; args: Record<string, string | number> }[] }) => bundle.logs.find((log) => log.eventName === "Shaken")!;
     const given = (bundle: { logs: { eventName: string; args: Record<string, string | number> }[] }) => bundle.logs.find((log) => log.eventName === "Given")!;
 
-    expect(await tampered((b) => (shaken(b).args.margin = String(BigInt(shaken(b).args.margin!) + 1n)))).toBe("share.0");
+    expect(await tampered((b) => (shaken(b).args.margin = String(BigInt(shaken(b).args.margin!) + 1n)))).toBe("margin.0");
     expect(await tampered((b) => (given(b).args.amount = String(BigInt(given(b).args.amount!) - 1n)))).toBe("giver-amount");
     expect(await tampered((b) => (b.thank.giveHash = keccak256(stringToBytes("another Give"))))).toBe("give-hash");
     // A Give rebuilt with another payee no longer hashes to what Core kept.
@@ -458,7 +458,7 @@ describe("a thanked Hand with no reward", () => {
     const checks = await passportOf(await collectRecord(client, chain.core, raised.hand.handId, { build: build() }));
     expect(failed(checks)).toEqual([]);
     expect(checks.filter((check) => check.id.startsWith("payout."))).toEqual([]);
-    expect(byId(checks, "share.0").actual).toBe("0");
+    expect(byId(checks, "margin.0").actual).toBe("0");
     expect(byId(checks, "giver-amount").actual).toBe("0");
     expect(byId(checks, "payouts")).toMatchObject({ expected: "0", actual: "0", verdict: true });
     expect(byId(checks, "description")).toMatchObject({ actual: "none: the Hand has no description", verdict: true });

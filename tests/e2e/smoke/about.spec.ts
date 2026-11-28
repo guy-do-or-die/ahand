@@ -14,7 +14,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { digitsOf, quietDevServer, type SeedRun } from "../lib/about-pages/helpers";
 import { lensOn } from "../lib/lens";
 import { readStand, seed } from "../lib/stand";
-import { EXAMPLES, keptOf, reachesOf } from "../../../apps/web/src/screens/landing/examples";
+import { EXAMPLES, marginOf, reachesOf } from "../../../apps/web/src/screens/landing/examples";
 
 test.describe.configure({ mode: "serial" });
 
@@ -211,7 +211,7 @@ for (const [name, viewport] of [
         await expect(all.filter({ visible: true })).toHaveCount(1);
         const shown = sample.locator('[data-testid="landing-example"][data-current="true"]');
         await expect(shown).toBeVisible();
-        const kept = keptOf(example);
+        const kept = marginOf(example);
         const passes = shown.locator('[data-role="shakers"]');
         await expect(passes).toHaveCount(example.route.length > 0 ? 1 : 0);
         if (example.route.length > 1) await expect(passes).toContainText(String(example.route.length));

@@ -52,7 +52,7 @@ async function belowMin(world: World) {
     seed,
     attachments: opened.linkPart as never,
   });
-  return { ok: true, handId: raised.handId, minClaimBps: 9_000, keptBps: 2_000, address: `${world.site}/#${toText(bytes)}`, firstAddress: raised.address };
+  return { ok: true, handId: raised.handId, minClaimBps: 9_000, marginBps: 2_000, address: `${world.site}/#${toText(bytes)}`, firstAddress: raised.address };
 }
 
 async function sigs(world: World, argv: string[]) {

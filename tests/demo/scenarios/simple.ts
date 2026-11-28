@@ -53,7 +53,7 @@ export const branching = defineScenario({
     { who: "alex", do: "open", link: "fridge" },
     { who: "alex", do: "shake", as: "via-alex" },
     { who: "bea", do: "open", link: "fridge", caption: "Bea opens the same link Nina sent her" },
-    { who: "bea", do: "shake", keepBps: 500, payee: { fresh: "bea-share" }, as: "via-bea" },
+    { who: "bea", do: "shake", marginBps: 500, payee: { fresh: "bea-margin" }, as: "via-bea" },
     { who: "gina", do: "open", link: "via-alex", expect: [{ see: "hand.rail", attr: { "data-value": "2" } }] },
     { who: "gina", do: "give", words: "I repair fridges; it is the fan. Tomorrow at nine?", payee: "wallet", as: "gina-give" },
     { who: "hana", do: "open", link: "via-bea", expect: [{ see: "hand.rail", attr: { "data-value": "2" } }] },
@@ -74,7 +74,7 @@ export const branching = defineScenario({
       expect: [
         { tx: { payouts: [{ kind: "paid", payee: "@gina", amount: "20" }] } },
         { hand: "fridge", state: "thanked", givenBy: "gina-give" },
-        { balance: "@bea-share", is: "0" },
+        { balance: "@bea-margin", is: "0" },
         { balance: "@hana-pay", is: "0" },
       ],
     },
@@ -94,11 +94,11 @@ export const hiring = defineScenario({
   steps: [
     { who: "nina", do: "raise", title: "Who knows a senior Rust engineer open to a move to Tbilisi?", reward: "50", as: "job" },
     { who: "alex", do: "open", link: "job" },
-    { who: "alex", do: "shake", keepBps: 500, payee: { fresh: "alex-share" }, as: "job-1" },
+    { who: "alex", do: "shake", marginBps: 500, payee: { fresh: "alex-margin" }, as: "job-1" },
     { who: "bea", do: "open", link: "job-1" },
-    { who: "bea", do: "shake", keepBps: 500, payee: { fresh: "bea-share" }, as: "job-2" },
+    { who: "bea", do: "shake", marginBps: 500, payee: { fresh: "bea-margin" }, as: "job-2" },
     { who: "cem", do: "open", link: "job-2" },
-    { who: "cem", do: "shake", keepBps: 1000, payee: { fresh: "cem-share" }, as: "job-3" },
+    { who: "cem", do: "shake", marginBps: 1000, payee: { fresh: "cem-margin" }, as: "job-3" },
     { who: "gina", do: "open", link: "job-3", expect: [{ see: "hand.rail", attr: { "data-value": "4" } }] },
     {
       who: "gina",
@@ -108,7 +108,7 @@ export const hiring = defineScenario({
       as: "job-give",
       expect: [
         { give: "job-give", core: "accepted", payee: "@gina", claimBps: 8000 },
-        { route: "job-give", is: [{ payee: "@alex-share", keptBps: 500 }, { payee: "@bea-share", keptBps: 500 }, { payee: "@cem-share", keptBps: 1000 }] },
+        { route: "job-give", is: [{ payee: "@alex-margin", marginBps: 500 }, { payee: "@bea-margin", marginBps: 500 }, { payee: "@cem-margin", marginBps: 1000 }] },
       ],
     },
     {
@@ -120,9 +120,9 @@ export const hiring = defineScenario({
         {
           tx: {
             payouts: [
-              { kind: "paid", payee: "@alex-share", amount: "2.5" },
-              { kind: "paid", payee: "@bea-share", amount: "2.5" },
-              { kind: "paid", payee: "@cem-share", amount: "5" },
+              { kind: "paid", payee: "@alex-margin", amount: "2.5" },
+              { kind: "paid", payee: "@bea-margin", amount: "2.5" },
+              { kind: "paid", payee: "@cem-margin", amount: "5" },
               { kind: "paid", payee: "@gina", amount: "40" },
             ],
           },
@@ -130,7 +130,7 @@ export const hiring = defineScenario({
       ],
     },
   ],
-  checks: [{ hand: "job", state: "thanked" }, { received: "@alex-share", amount: "2.5" }, { received: "@bea-share", amount: "2.5" }, { received: "@cem-share", amount: "5" }, { received: "gina", amount: "40" }],
+  checks: [{ hand: "job", state: "thanked" }, { received: "@alex-margin", amount: "2.5" }, { received: "@bea-margin", amount: "2.5" }, { received: "@cem-margin", amount: "5" }, { received: "gina", amount: "40" }],
 });
 
 export const appShake = defineScenario({
@@ -144,8 +144,8 @@ export const appShake = defineScenario({
   steps: [
     { who: "nina", do: "raise", title: "Who can walk my dog on weekday mornings?", reward: "20", as: "dog" },
     { who: "board", do: "open", link: "dog" },
-    { who: "board", do: "shake", keepBps: 300, payee: { fresh: "board-margin" }, as: "dog-via-board" },
-    { who: "gina", do: "open", link: "dog-via-board", expect: [{ route: "dog-via-board", is: [{ payee: "@board-margin", keptBps: 300 }] }] },
+    { who: "board", do: "shake", marginBps: 300, payee: { fresh: "board-margin" }, as: "dog-via-board" },
+    { who: "gina", do: "open", link: "dog-via-board", expect: [{ route: "dog-via-board", is: [{ payee: "@board-margin", marginBps: 300 }] }] },
     { who: "gina", do: "give", words: "I live next door and walk mine at eight.", payee: "wallet" },
     { who: "nina", do: "thank", hand: "dog", expect: [{ tx: { payouts: [{ kind: "paid", payee: "@board-margin", amount: "0.6" }, { kind: "paid", payee: "@gina", amount: "19.4" }] } }] },
   ],
@@ -164,31 +164,31 @@ export const blockedPayee = defineScenario({
   steps: [
     { who: "nina", do: "raise-sdk", token: "blacklist", reward: "20", title: "Who can find me a used cargo bike?", as: "bike" },
     { who: "alex", do: "open", link: "bike" },
-    { who: "alex", do: "shake", keepBps: 1000, payee: { fresh: "alex-share" }, as: "bike-via-alex" },
+    { who: "alex", do: "shake", marginBps: 1000, payee: { fresh: "alex-margin" }, as: "bike-via-alex" },
     { who: "gina", do: "open", link: "bike-via-alex" },
     { who: "gina", do: "give", words: "My neighbour sells one, nearly new.", payee: "wallet", as: "bike-give" },
-    { do: "block", address: "@alex-share", blocked: true },
+    { do: "block", address: "@alex-margin", blocked: true },
     {
       who: "nina",
       do: "thank",
       link: "bike-give",
       expect: [
         { see: "thank.payout", says: "thank.waiting", count: 1 },
-        { tx: { payouts: [{ kind: "waiting", payee: "@alex-share", amount: "2" }, { kind: "paid", payee: "@gina", amount: "18" }] } },
-        { pending: "@alex-share", token: "blacklist", is: "2" },
+        { tx: { payouts: [{ kind: "waiting", payee: "@alex-margin", amount: "2" }, { kind: "paid", payee: "@gina", amount: "18" }] } },
+        { pending: "@alex-margin", token: "blacklist", is: "2" },
       ],
     },
-    { do: "block", address: "@alex-share", blocked: false },
+    { do: "block", address: "@alex-margin", blocked: false },
     {
       who: "dora",
       do: "withdraw-to-payee",
-      for: "@alex-share",
+      for: "@alex-margin",
       token: "blacklist",
       form: [{ see: "waiting.withdraw", count: 0 }],
-      expect: [{ pending: "@alex-share", token: "blacklist", is: "0" }, { balance: "@alex-share", token: "blacklist", is: "2" }, { withdrawn: "@alex-share", token: "blacklist", count: 1 }],
+      expect: [{ pending: "@alex-margin", token: "blacklist", is: "0" }, { balance: "@alex-margin", token: "blacklist", is: "2" }, { withdrawn: "@alex-margin", token: "blacklist", count: 1 }],
     },
   ],
-  checks: [{ hand: "bike", state: "thanked" }, { received: "@alex-share", amount: "2", token: "blacklist" }, { received: "gina", amount: "18", token: "blacklist" }],
+  checks: [{ hand: "bike", state: "thanked" }, { received: "@alex-margin", amount: "2", token: "blacklist" }, { received: "gina", amount: "18", token: "blacklist" }],
 });
 
 export const publicPages = defineScenario({

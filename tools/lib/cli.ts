@@ -33,7 +33,7 @@ export const VALUE_FLAGS = [
   "--rpc",
   "--core",
   "--forwarder",
-  "--share-bps",
+  "--margin-bps",
   "--payee",
   "--deployment",
   "--app",

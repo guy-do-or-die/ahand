@@ -243,7 +243,7 @@ test("a hand that came through passes reads in three beats, each amount with who
   await expect(spine.locator('[data-role="asker"]')).toContainText("Someone raised a hand:");
   await expect(spine.getByTestId("kit-spine-whole")).toHaveText("Reward $60");
   await expect(spine.getByTestId("kit-spine-fold")).toHaveText("2 people passed it on");
-  await expect(spine.getByTestId("kit-spine-kept")).toHaveText("kept $3");
+  await expect(spine.getByTestId("kit-spine-margin")).toHaveText("kept $3");
   const you = spine.locator('[data-role="you"]');
   await expect(you.locator(".ah-hand__money")).toHaveAttribute("data-plate", "reaches");
   await expect(you.locator(".ah-hand__sum")).toHaveText("$57");

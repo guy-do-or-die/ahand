@@ -28,7 +28,7 @@ export interface Opened {
   ok: boolean;
   handId: string;
   state: string;
-  route: { position: number; payee: Address | null; keptBps: number }[];
+  route: { position: number; payee: Address | null; marginBps: number }[];
   give?: { signer: Address; payee: Address; claimBps: number; giveHash: Hex; core: string };
 }
 

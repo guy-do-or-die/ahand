@@ -129,9 +129,9 @@ test("the view server off, static.ts on: a shaker opens a dark link and passes i
   expect(after.reward).toBe(before.reward);
   // The new address reads back through the SDK as one pass that keeps nothing.
   const { stdout } = runProgram("tests/e2e/lib/craft.ts", ["open", passed, "--slot", String(slot)]);
-  const opened = JSON.parse(stdout) as { handId: string; route: { payee: Address | null; keptBps: number }[] };
+  const opened = JSON.parse(stdout) as { handId: string; route: { payee: Address | null; marginBps: number }[] };
   expect(String(opened.handId)).toBe(dark.handId);
-  expect(opened.route).toEqual([expect.objectContaining({ payee: null, keptBps: 0 })]);
+  expect(opened.route).toEqual([expect.objectContaining({ payee: null, marginBps: 0 })]);
 });
 
 test("relay off: the helper sees the fallback sentence, and the asker thanks from the pasted give address", async ({ browser }) => {

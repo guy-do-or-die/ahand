@@ -75,7 +75,7 @@ export function GiveBack({ route }: GiveBackProps) {
   return (
     <div className="ah-back" lang={lang}>
       <dl className="ah-back__facts">
-        <Fact label={words.claimLeft} testId={TID.twist.share} value={String(give.claimBps)}>
+        <Fact label={words.claimLeft} testId={TID.twist.margin} value={String(give.claimBps)}>
           {claim}
         </Fact>
         <Fact label={words.confirmedBy} testId={TID.twist.signer} value={give.signer}>

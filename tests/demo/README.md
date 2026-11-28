@@ -212,12 +212,12 @@ and its reading in `traceOf` (`paths.ts`).
 
 ```ts
 {
-  who: "bob", do: "shake", keepBps: 1000, payee: { fresh: "bob-share" }, as: "ladder-via-bob",
-  form:   [{ see: "shake.shareMoney", attr: { "data-value": "1000" } }],          // before the swipe
+  who: "bob", do: "shake", marginBps: 1000, payee: { fresh: "bob-margin" }, as: "ladder-via-bob",
+  form:   [{ see: "shake.marginMoney", attr: { "data-value": "1000" } }],          // before the swipe
   expect: [
     { assert: "no-wallet-asked" },                                                 // named check (expect.ts)
-    { route: "ladder-via-bob", is: [{ payee: null, keptBps: 0 }, { payee: "@bob-share", keptBps: 1000 }] },
-    { balance: "@bob-share", is: "0" },
+    { route: "ladder-via-bob", is: [{ payee: null, marginBps: 0 }, { payee: "@bob-margin", marginBps: 1000 }] },
+    { balance: "@bob-margin", is: "0" },
   ],
 }
 ```

@@ -30,7 +30,7 @@ import { deviceClock, forHand, get, handKey, put, type InboxRecord } from "../..
 import type { Intent } from "../../wallet";
 import { failureOf, type CheckFailure } from "./failure";
 import { keepCopy } from "../my/inbox";
-import { droppedShares, type DroppedShare } from "./model";
+import { droppedMargins, type DroppedMargin } from "./model";
 
 /**
  * Steps 1 to 3 and 5 of the thank, in this order and
@@ -77,7 +77,7 @@ export interface Checked {
   /** The block Core's answer was read at. */
   checkedAt: bigint;
   verdict: GiveVerdict;
-  dropped: DroppedShare[];
+  dropped: DroppedMargin[];
   /** When this device first saw this Give (the device's clock, labelled so). */
   firstSeen: number;
   /** When this device first saw the earlier Give(s) the verdict compares with. */
@@ -239,7 +239,7 @@ export async function checkThank(text: string, origin: string, client: PublicCli
     earlier.map((e) => e.seen),
     incoming,
   );
-  const dropped = droppedShares(judged.dropped, earlier);
+  const dropped = droppedMargins(judged.dropped, earlier);
   const earlierSeen = earlier.length ? Math.min(...earlier.map((e) => e.firstSeen)) : undefined;
   // The Give's own first sight on this device: the earliest of its copies.
   const firstSeen = Math.min(record.firstSeen, ...self);

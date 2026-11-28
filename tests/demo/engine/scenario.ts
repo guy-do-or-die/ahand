@@ -99,7 +99,7 @@ export type Expectation =
   /** The SDK's own reading of a Hand's state through an address a step carried (its `open`, as an app reads it). */
   | { sdk: string; state: "open" | "thanked" | "refunded" | "expired" }
   /** Core's own checkRoute on an address a step carried: each Shake's payee (`@name` or null) and kept share. */
-  | { route: string; is: { payee: string | null; keptBps: number }[] }
+  | { route: string; is: { payee: string | null; marginBps: number }[] }
   /** Core's own checkGive on a give address a step carried. */
   | { give: string; core: "accepted"; payee?: string; claimBps?: number }
   /** A token balance now, or its change since the step began. */
@@ -178,10 +178,10 @@ export type Action =
   | { do: "raise-sdk"; token?: Token; reward: string; title: string; mode?: Visibility; gasK?: number; as: string }
   /**
    * Passes through the SDK, `times` times or until the route is full. Only a pass that keeps a
-   * share pays out and so weighs on the thank's gas: to fill a route, keep a share (`keepBps`, paid
+   * share pays out and so weighs on the thank's gas: to fill a route, keep a share (`marginBps`, paid
    * to dev account 2).
    */
-  | { do: "shake-sdk"; link: string; times?: number; until?: "full"; keepBps?: number; as: string }
+  | { do: "shake-sdk"; link: string; times?: number; until?: "full"; marginBps?: number; as: string }
   /** A give through the SDK by a smart account nobody has set up yet (ERC-6492, a fresh salt); its account is named `as`. */
   | { do: "give-sdk"; link: string; undeployed: true; as: string }
   /**
@@ -192,7 +192,7 @@ export type Action =
    */
   | { do: "seed"; fixture: "resigned"; as: string }
   | { do: "open"; link: string }
-  | { do: "shake"; keepBps?: number; payee?: Payee; as: string }
+  | { do: "shake"; marginBps?: number; payee?: Payee; as: string }
   /**
    * `delivery: "by-hand"` when no relay can take the answer: the page says to send it back to
    * whoever sent the link, and the give address travels by hand under `as`.

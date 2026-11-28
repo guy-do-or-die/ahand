@@ -32,8 +32,8 @@ const en = {
   "thank.resigned":
     "This answer came by a shorter route than one you already saw. It drops: {holders}. Thanking it pays them nothing.",
   "thank.resigned.tick": "I know they're left out",
-  "thank.resigned.share": "kept {share}",
-  "thank.resigned.noShare": "kept nothing",
+  "thank.resigned.margin": "kept {share}",
+  "thank.resigned.noMargin": "kept nothing",
   "thank.resigned.anyway": "Thank this route anyway",
   "thank.resigned.overridden": "You chose to thank this route anyway.",
   "thank.branch": "Another answer came for this hand by a different route. Both routes are fair. You choose which one to thank.",

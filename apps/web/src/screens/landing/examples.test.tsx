@@ -12,7 +12,7 @@ import commonEn from "../../i18n/common/en";
 import commonRu from "../../i18n/common/ru";
 import { bannedIn } from "../../../tests/guards/words.test";
 import en from "./en";
-import { DECIMALS, EXAMPLES, detailsKey, keptOf, reachesOf, titleKey, type Example, type Kind } from "./examples";
+import { DECIMALS, EXAMPLES, detailsKey, marginOf, reachesOf, titleKey, type Example, type Kind } from "./examples";
 import ru from "./ru";
 
 /**
@@ -64,14 +64,14 @@ describe("the set: many examples that differ in kind, in reward and in the route
   test("the route runs from no pass through one that kept nothing and a few with different shares to a dozen and more", () => {
     const shares = (one: Example) => one.route.filter((share) => share > 0n);
     expect(EXAMPLES.filter((one) => one.route.length === 0).length).toBeGreaterThanOrEqual(2);
-    expect(EXAMPLES.filter((one) => one.reward > 0n && one.route.length === 1 && keptOf(one) === 0n).length).toBeGreaterThanOrEqual(1);
-    expect(EXAMPLES.filter((one) => one.route.length === 1 && keptOf(one) > 0n).length).toBeGreaterThanOrEqual(1);
+    expect(EXAMPLES.filter((one) => one.reward > 0n && one.route.length === 1 && marginOf(one) === 0n).length).toBeGreaterThanOrEqual(1);
+    expect(EXAMPLES.filter((one) => one.route.length === 1 && marginOf(one) > 0n).length).toBeGreaterThanOrEqual(1);
     expect(EXAMPLES.filter((one) => [2, 3].includes(one.route.length) && shares(one).length >= 2 && new Set(shares(one)).size === shares(one).length).length).toBeGreaterThanOrEqual(2);
     const long = EXAMPLES.filter((one) => one.route.length >= 12);
     expect(long.length).toBeGreaterThanOrEqual(2);
     // A long route where nobody kept anything, and one where some did.
-    expect(long.some((one) => keptOf(one) === 0n)).toBe(true);
-    expect(long.some((one) => keptOf(one) > 0n)).toBe(true);
+    expect(long.some((one) => marginOf(one) === 0n)).toBe(true);
+    expect(long.some((one) => marginOf(one) > 0n)).toBe(true);
     expect(EXAMPLES.some((one) => one.reward === 0n && one.route.length >= 12)).toBe(true);
   });
 
@@ -93,8 +93,8 @@ describe("the amounts: ones a real Hand could show", () => {
     for (const one of EXAMPLES) {
       expect(one.reward % dollar, one.id).toBe(0n);
       for (const share of one.route) expect(share % dollar, one.id).toBe(0n);
-      expect(keptOf(one) + reachesOf(one), one.id).toBe(one.reward);
-      if (one.reward === 0n) expect(keptOf(one), one.id).toBe(0n);
+      expect(marginOf(one) + reachesOf(one), one.id).toBe(one.reward);
+      if (one.reward === 0n) expect(marginOf(one), one.id).toBe(0n);
       else expect(reachesOf(one) * 2n, one.id).toBeGreaterThan(one.reward);
     }
   });

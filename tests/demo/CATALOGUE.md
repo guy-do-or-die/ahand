@@ -193,15 +193,15 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
    - screen: `hand.rail` shows, data-value=2
 5. Bob passes it on, keeping 10%
    - no-wallet-asked
-   - Core's checkRoute on ladder-via-bob: nobody keeps 0%, then @bob-share keeps 10%
-   - balance of @bob-share: is 0
+   - Core's checkRoute on ladder-via-bob: nobody keeps 0%, then @bob-margin keeps 10%
+   - balance of @bob-margin: is 0
 6. Gina opens the link
    - screen: `hand.rail` shows, data-value=3
 7. Gina can help and answers
    - screen: `give.delivered` shows, says give.delivered.one (acks=1), data-value=1/1
    - no-wallet-asked
    - Core's checkGive on gina-give: accepted, pays @gina-pay, claims 90%
-   - Core's checkRoute on gina-give: nobody keeps 0%, then @bob-share keeps 10%
+   - Core's checkRoute on gina-give: nobody keeps 0%, then @bob-margin keeps 10%
    - the browser reached only: rpc, site, relay
    - Core: Hand "ladder" state open
 8. Nina opens My hands on the device that raised it and reads the answer
@@ -210,8 +210,8 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
 10. Nina thanks the answer: one transaction pays everyone
    - screen: `thank.done` shows, says thank.done
    - receipt-is-prediction
-   - the transaction: events Thanked → Shaken → Shaken → Paid → Given → Paid; payouts 5 paid to @bob-share, 45 paid to @gina-pay
-   - balance of @bob-share: is 5
+   - the transaction: events Thanked → Shaken → Shaken → Paid → Given → Paid; payouts 5 paid to @bob-margin, 45 paid to @gina-pay
+   - balance of @bob-margin: is 5
    - balance of @gina-pay: is 45
    - balance of @nina: changes by 0
    - Core: Hand "ladder" state thanked, givenBy gina-give
@@ -291,7 +291,7 @@ Checked on the chain at the end:
 - Hand "bike" is thanked
 - Hand "tent" is refunded
 - Hand "book" is thanked
-- the address “bob-share” received 5 test dollars
+- the address “bob-margin” received 5 test dollars
 - the address “gina-pay” received 45 test dollars
 - the address “blocked” received 2 test dollars that can block
 - the address “helper2” received 18 test dollars that can block
@@ -544,7 +544,7 @@ Runs on: stand, fork, site · covers: uc:one-give, uc:branching, flow:my-hands �
 11. Nina thanks Gina's answer: one Give per Hand
    - the transaction: payouts 20 paid to @gina
    - Core: Hand "fridge" state thanked, givenBy gina-give
-   - balance of @bea-share: is 0
+   - balance of @bea-margin: is 0
    - balance of @hana-pay: is 0
 
 Checked on the chain at the end:
@@ -579,17 +579,17 @@ Runs on: stand, fork, site · covers: uc:hiring, uc:long-route, uc:walletless-sh
    - screen: `hand.rail` shows, data-value=4
 9. Gina can help and answers
    - Core's checkGive on job-give: accepted, pays @gina, claims 80%
-   - Core's checkRoute on job-give: @alex-share keeps 5%, then @bea-share keeps 5%, then @cem-share keeps 10%
+   - Core's checkRoute on job-give: @alex-margin keeps 5%, then @bea-margin keeps 5%, then @cem-margin keeps 10%
 10. Nina thanks the answer: one transaction pays everyone
    - receipt-is-prediction
-   - the transaction: payouts 2.5 paid to @alex-share, 2.5 paid to @bea-share, 5 paid to @cem-share, 40 paid to @gina
+   - the transaction: payouts 2.5 paid to @alex-margin, 2.5 paid to @bea-margin, 5 paid to @cem-margin, 40 paid to @gina
 
 Checked on the chain at the end:
 
 - Hand "job" is thanked
-- the address “alex-share” received 2.5 test dollars
-- the address “bea-share” received 2.5 test dollars
-- the address “cem-share” received 5 test dollars
+- the address “alex-margin” received 2.5 test dollars
+- the address “bea-margin” received 2.5 test dollars
+- the address “cem-margin” received 5 test dollars
 - Gina received 40 test dollars
 
 ### app-shake-margin
@@ -641,22 +641,22 @@ Runs on: stand · covers: uc:blocking-token, uc:permissionless, flow:waiting · 
 3. Alex passes it on, keeping 10%
 4. Gina opens the link
 5. Gina can help and answers
-6. The token blocks alex-share
+6. The token blocks alex-margin
 7. Nina thanks the answer: one transaction pays everyone
    - screen: 1 × `thank.payout`, says thank.waiting
-   - the transaction: payouts 2 waiting to @alex-share, 18 paid to @gina
-   - Core holds 2 for @alex-share
-8. The token unblocks alex-share
-9. Dora, a stranger, delivers the money waiting for alex-share
+   - the transaction: payouts 2 waiting to @alex-margin, 18 paid to @gina
+   - Core holds 2 for @alex-margin
+8. The token unblocks alex-margin
+9. Dora, a stranger, delivers the money waiting for alex-margin
    - before the swipe: screen: 0 × `waiting.withdraw`
-   - Core holds 0 for @alex-share
-   - balance of @alex-share (token that can block): is 2
-   - Core emitted Withdrawn for @alex-share 1 time(s)
+   - Core holds 0 for @alex-margin
+   - balance of @alex-margin (token that can block): is 2
+   - Core emitted Withdrawn for @alex-margin 1 time(s)
 
 Checked on the chain at the end:
 
 - Hand "bike" is thanked
-- the address “alex-share” received 2 test dollars that can block
+- the address “alex-margin” received 2 test dollars that can block
 - Gina received 18 test dollars that can block
 
 ### withdraw

@@ -381,7 +381,7 @@ export function Kit() {
           <RouteProofs hands={[{ role: "asker", address: ASKER }, { role: "shaker", address: ASKER, flag: "asker" }, { role: "helper", address: HELPER }]} />
         </Case>
         <Case name="a re-signed answer: the shaker it left out is crossed out with its share" id="rail-dropped">
-          <RouteProofs hands={[{ role: "asker", address: ASKER }, { role: "shaker", address: HOLDER_A }, { role: "shaker", address: HOLDER_B, dropped: { share: "5%" } }, { role: "helper", address: HELPER }]} />
+          <RouteProofs hands={[{ role: "asker", address: ASKER }, { role: "shaker", address: HOLDER_A }, { role: "shaker", address: HOLDER_B, dropped: { margin: "5%" } }, { role: "helper", address: HELPER }]} />
         </Case>
       </Section>
 
@@ -454,7 +454,7 @@ export function Kit() {
         <Case name="no account, logging in takes an email: Me holds the button that logs in, and nothing is chosen" id="payee-bare">
           <PayeeCase connected={false} />
         </Case>
-        <Case name="a pass that keeps nothing: nobody is named at first" id="payee-share">
+        <Case name="a pass that keeps nothing: nobody is named at first" id="payee-margin">
           <PayeeCase connected={false} purpose="shake" allowNone />
         </Case>
       </Section>

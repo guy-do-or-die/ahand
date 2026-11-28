@@ -69,7 +69,7 @@ describe("words: review round 1", () => {
   });
 
   test("a position on a route is a pass, never a hand", () => {
-    for (const key of ["proof.route", "proof.route.to", "proof.keys", "proof.share", "proof.share.to"]) {
+    for (const key of ["proof.route", "proof.route.to", "proof.keys", "proof.margin", "proof.margin.to"]) {
       expect(en[key]).toStartWith("Pass {n} ");
       expect(ru[key]).toStartWith("Передача {n} ");
     }

@@ -442,7 +442,7 @@ async function signaturesOf(
  *
  * For a thanked Hand, in order:
  *   core · raised · reward-time · description ·
- *   route.<i> and keys.<i> for each Shake · share.<i> for each Shake ·
+ *   route.<i> and keys.<i> for each Shake · margin.<i> for each Shake ·
  *   route-hash · give-claim · give-hash · give-key · giver · giver-amount ·
  *   payout.shake.<i> and payout.giver for each amount above zero (none for zero) · payouts ·
  *   now.<payee> for each payee.
@@ -718,15 +718,15 @@ async function thankChecks(record: HandRecord, hand: Hand, thanked: HandLog): Pr
     key = shake.nextKey;
   }
 
-  // 6. Shares: each margin is reward × (claim − next) / 10 000, rounded down.
+  // 6. Margins: each margin is reward × (claim − next) / 10 000, rounded down.
   let margins = 0n;
   for (const [position, owed] of closing.shakes.entries()) {
     const shake = shakes[position]!;
     const due = marginOf(reward, shake.claimBps, shake.nextClaimBps);
     margins += owed.amount;
     checks.push({
-      id: `share.${position}`,
-      messageId: "proof.share",
+      id: `margin.${position}`,
+      messageId: "proof.margin",
       formula: "reward × (claimBps − nextClaimBps) / 10 000, rounded down",
       inputs: { reward: String(reward), claimBps: String(shake.claimBps), nextClaimBps: String(shake.nextClaimBps), payee: text(shake.payee) },
       expected: String(due),
@@ -812,12 +812,12 @@ async function thankChecks(record: HandRecord, hand: Hand, thanked: HandLog): Pr
     checks.push({ id: "giver", messageId: "proof.giver.key", inputs: {}, expected: text(give.signer), actual: notCheckable, verdict: "not-checkable", source: "computed here" });
   }
 
-  // 9. The helper's amount: the reward minus the shares.
+  // 9. The helper's amount: the reward minus the margins.
   checks.push({
     id: "giver-amount",
     messageId: "proof.giverAmount",
-    formula: "reward − Σ shares",
-    inputs: { reward: String(reward), shares: String(margins) },
+    formula: "reward − Σ margins",
+    inputs: { reward: String(reward), margins: String(margins) },
     expected: String(reward - margins),
     actual: String(given.amount),
     verdict: given.amount === reward - margins,

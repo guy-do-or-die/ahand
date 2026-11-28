@@ -14,7 +14,7 @@ export type SectionKey =
   | "reward-time"
   | "description"
   | "route"
-  | "shares"
+  | "margins"
   | "route-hash"
   | "give"
   | "giver-amount"
@@ -34,7 +34,7 @@ export function sectionOf(id: string, refunded: boolean): SectionKey {
   if (id === "time.closed") return refunded ? "back" : "payouts";
   if (refunded && (id === "refunded" || id.startsWith("payout.") || id.startsWith("now."))) return "back";
   if (id.startsWith("route.") || id.startsWith("keys.")) return "route";
-  if (id.startsWith("share.")) return "shares";
+  if (id.startsWith("margin.")) return "margins";
   if (id === "route-hash") return "route-hash";
   if (id === "give-claim" || id === "give-hash" || id === "give-key" || id === "giver") return "give";
   if (id === "giver-amount") return "giver-amount";
@@ -56,7 +56,7 @@ const NUMBER: Record<SectionKey, number> = {
   "reward-time": 3,
   description: 4,
   route: 5,
-  shares: 6,
+  margins: 6,
   "route-hash": 7,
   give: 8,
   "giver-amount": 9,
@@ -130,16 +130,16 @@ export function sentenceKeyOf(check: Check): string {
   if (check.messageId === "proof.now" && check.actual === "0") return "proof.now.none";
   if (check.messageId === "proof.time.closed") return check.inputs.event === "Refunded" ? "proof.time.closed.refund" : "proof.time.closed.thank";
   // A pass that kept nothing is said in words, as the receipt says it, never as "$0".
-  if (check.messageId === "proof.share" && check.actual === "0") return "proof.share.none";
+  if (check.messageId === "proof.margin" && check.actual === "0") return "proof.margin.none";
   // A pass that keeps a share names where it lands; one that keeps nothing has the zero address.
-  if ((check.messageId === "proof.share" || check.messageId === "proof.route") && check.inputs.payee && !/^0x0{40}$/i.test(check.inputs.payee)) return `${check.messageId}.to`;
+  if ((check.messageId === "proof.margin" || check.messageId === "proof.route") && check.inputs.payee && !/^0x0{40}$/i.test(check.inputs.payee)) return `${check.messageId}.to`;
   return check.messageId;
 }
 
 /**
  * A Shake line that names the asker's own address (the SDK's
  * `raiserShakes` read from the line's own inputs): on `route.i` the next key or a kept share's payee,
- * on `share.i` a share above zero paid to it. The catalogue key of the note under the line.
+ * on `margin.i` a share above zero paid to it. The catalogue key of the note under the line.
  */
 export function raiserShakeKeyOf(check: Check, raiser: string): string | undefined {
   const at = raiser.toLowerCase();
@@ -150,7 +150,7 @@ export function raiserShakeKeyOf(check: Check, raiser: string): string | undefin
     const holds = nextKey?.toLowerCase() === at;
     return pays && holds ? "proof.raiserShake.both" : pays ? "proof.raiserShake.payee" : holds ? "proof.raiserShake.key" : undefined;
   }
-  if (check.id.startsWith("share.") && pays) return "proof.raiserShake.share";
+  if (check.id.startsWith("margin.") && pays) return "proof.raiserShake.margin";
   return undefined;
 }
 
@@ -175,7 +175,7 @@ export function payeeOfCheck(check: Check): string | undefined {
 export function amountOfCheck(check: Check): bigint | undefined {
   const digits = (text: string | undefined) => (text !== undefined && /^\d+$/.test(text) ? BigInt(text) : undefined);
   if (check.id.startsWith("payout.")) return digits(check.inputs.amount);
-  if (check.id.startsWith("share.") || check.id === "giver-amount" || check.id === "payouts" || check.id === "refunded" || check.id.startsWith("now.")) {
+  if (check.id.startsWith("margin.") || check.id === "giver-amount" || check.id === "payouts" || check.id === "refunded" || check.id.startsWith("now.")) {
     return digits(check.actual);
   }
   return undefined;

@@ -235,19 +235,19 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const { page } = actor;
       await press(ctx, page.getByTestId(TID.hand.shake));
       await expect(page).toHaveURL(/\/shake$/);
-      const bps = action.keepBps ?? 0;
+      const bps = action.marginBps ?? 0;
       let payee: Address | null = null;
       if (bps > 0) {
         // A ready share is a chip; any other is "Your call", which opens the slider.
-        const ready = page.locator(`[data-testid="${TID.shake.keepChip}"][data-value="${bps}"]`);
+        const ready = page.locator(`[data-testid="${TID.shake.marginChip}"][data-value="${bps}"]`);
         if ((await ready.count()) > 0) {
           await press(ctx, ready);
         } else {
-          await press(ctx, page.locator(`[data-testid="${TID.shake.keepChip}"][data-value="custom"]`));
+          await press(ctx, page.locator(`[data-testid="${TID.shake.marginChip}"][data-value="custom"]`));
           await ctx.director.point(page.getByTestId(TID.shake.slider));
           await page.getByTestId(TID.shake.slider).fill(String(bps));
         }
-        await expect(page.getByTestId(TID.shake.shareMoney)).toHaveAttribute("data-value", String(bps));
+        await expect(page.getByTestId(TID.shake.marginMoney)).toHaveAttribute("data-value", String(bps));
         const choice: Payee = action.payee ?? "fresh-address";
         // "wallet": the shaker pastes their own wallet's address (no connection is needed to pass).
         payee = payeeAddress(ctx, actor, choice);
@@ -408,7 +408,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const times = action.times ?? (action.until === "full" ? 100 : 1);
       for (let i = 0; i < times; i++) {
         if (action.until === "full" && world.craft<{ shakesLeft: number }>("open", link).shakesLeft <= 0) break;
-        const keep = action.keepBps ? ["--keep", String(action.keepBps), "--payee-account", "2"] : [];
+        const keep = action.marginBps ? ["--margin", String(action.marginBps), "--payee-account", "2"] : [];
         link = world.craft<{ address: string }>("shake", link, ...keep).address;
       }
       world.links.set(action.as, link);
@@ -613,7 +613,7 @@ export function captionOf(action: Action, name: string | undefined): string {
     case "open":
       return `${name} opens the link`;
     case "shake":
-      return action.keepBps ? `${name} passes it on, keeping ${action.keepBps / 100}%` : `${name} passes it on and keeps nothing`;
+      return action.marginBps ? `${name} passes it on, keeping ${action.marginBps / 100}%` : `${name} passes it on and keeps nothing`;
     case "give":
       return `${name} can help and answers`;
     case "read-answers":

@@ -33,7 +33,7 @@ beforeAll(async () => {
   // A Hand passed once with a 10% share to account 3, answered by account 2, thanked by account 1.
   thanked = await raise(chain, { raiser: 1, content: "Two lessons a week." });
   const live = await liveAddress(chain, thanked, "described");
-  const passed = cli("shake", live, "--rpc", chain.rpc, "--share-bps", "1000", "--payee", privateKeyToAddress(ANVIL_KEYS[3]!));
+  const passed = cli("shake", live, "--rpc", chain.rpc, "--margin-bps", "1000", "--payee", privateKeyToAddress(ANVIL_KEYS[3]!));
   if (passed.status !== 0) throw new Error(passed.stderr);
   give = await giveAddress(chain, passed.stdout.trim(), thanked.hand, keyGiver(ANVIL_KEYS[2]!)(chain, thanked.hand));
   await thank(chain, thanked, give);
@@ -161,11 +161,11 @@ describe("verify --bundle", () => {
     const offline = cli("verify", "--bundle", file);
     expect(offline.status).toBe(0);
     const rows = linesOf(offline.stdout);
-    for (const id of ["raised", "reward-time", "share.0", "giver-amount", "payouts"]) expect(rows.find((row) => row.id === id)?.verdict, id).toBe("recorded");
+    for (const id of ["raised", "reward-time", "margin.0", "giver-amount", "payouts"]) expect(rows.find((row) => row.id === id)?.verdict, id).toBe("recorded");
     const rechecked = cli("verify", "--bundle", file, "--rpc", chain.rpc);
     expect(rechecked.status).toBe(1);
     expect(linesOf(rechecked.stdout)[0]).toEqual({ id: "chain", verdict: "FAIL" });
-    expect(linesOf(rechecked.stdout).some((row) => row.verdict === "ok" && ["raised", "share.0", "payouts"].includes(row.id))).toBe(false);
+    expect(linesOf(rechecked.stdout).some((row) => row.verdict === "ok" && ["raised", "margin.0", "payouts"].includes(row.id))).toBe(false);
     expect(rechecked.stdout).toMatch(/hands\(\d+\)\.reward is \d+, the file says \d+/);
   });
 

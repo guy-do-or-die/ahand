@@ -64,7 +64,7 @@ const EN = {
   spine: {
     reward: (amount: string) => `Reward ${amount}`,
     shaken: (n: number) => (n === 1 ? "Someone passed it on" : `${n} people passed it on`),
-    kept: (amount: string, _n: number) => `kept ${amount}`,
+    margin: (amount: string, _n: number) => `kept ${amount}`,
     flagged: "A pass here named",
     /** The viewer's own beat: the hand has come to them. */
     you: "It reached you",
@@ -186,7 +186,7 @@ const EN = {
     me: "Me",
     address: "Someone else",
     accountGive: "If they thank you, the money lands in your account.",
-    accountShare: "Your share lands in your account.",
+    accountMargin: "Your share lands in your account.",
     accountName: "You stand on this hand's route.",
     addressLabel: "The address",
     addressHint: "Any address will do. An exchange deposit address is fine.",
@@ -277,7 +277,7 @@ const RU: Words = {
       const form = ruHands.select(n);
       return form === "one" ? `${n} человек передал дальше` : form === "few" ? `${n} человека передали дальше` : `${n} человек передали дальше`;
     },
-    kept: (amount: string, n: number) => (ruHands.select(n) === "one" ? `оставил себе ${amount}` : `оставили себе ${amount}`),
+    margin: (amount: string, n: number) => (ruHands.select(n) === "one" ? `оставил себе ${amount}` : `оставили себе ${amount}`),
     flagged: "Одна из передач назвала",
     you: "Дошло до тебя",
     answered: "Кто-то ответил",
@@ -376,7 +376,7 @@ const RU: Words = {
     me: "Меня",
     address: "Другого",
     accountGive: "Если поблагодарят, деньги придут на твой аккаунт.",
-    accountShare: "Твоя доля придёт на твой аккаунт.",
+    accountMargin: "Твоя доля придёт на твой аккаунт.",
     accountName: "Ты встанешь в путь этой руки.",
     addressLabel: "Адрес",
     addressHint: "Подойдёт любой адрес. Адрес пополнения на бирже тоже.",

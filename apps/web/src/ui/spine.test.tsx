@@ -181,8 +181,8 @@ describe("the receiver's card as the route's spine", () => {
     expect(ru.shaken(5)).toBe("5 человек передали дальше");
     expect(ru.shaken(21)).toBe("21 человек передал дальше");
     expect(ru.shaken(33)).toBe("33 человека передали дальше");
-    expect(ru.kept("$3", 1)).toBe("оставил себе $3");
-    expect(ru.kept("$3", 33)).toBe("оставили себе $3");
+    expect(ru.margin("$3", 1)).toBe("оставил себе $3");
+    expect(ru.margin("$3", 33)).toBe("оставили себе $3");
     expect(ru.you).toBe("Дошло до тебя");
   });
 });
