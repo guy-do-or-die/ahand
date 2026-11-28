@@ -16,9 +16,11 @@ import { dataHashOf, isDataOf, normalizeText, type Statement } from "./data.js";
  * not a statement beside them, so a reader shown the list (a plugin's contract, say) learns nothing
  * of the words: it sees one 32-byte value and no salt.
  *
- * The salt travels with the words and only with them: whoever can check the words already has
- * them. A missing or swapped salt only makes the check fail; to open the signed hash to other words
- * would take a keccak256 preimage.
+ * The salt stays with the helper: keep it beside the words in the helper's own record, and send
+ * the words without it. Whoever holds the salt can prove the helper's words to anyone, so it is the
+ * helper's to show: when an answer names a third person, the asker should not be able to prove it.
+ * A missing or swapped salt only makes the check fail; to open the signed hash to other words would
+ * take a keccak256 preimage.
  *
  * Every Give an app writes takes this form, empty words included (`answerData("")`): a `dataHash`
  * of zero would tell the chain that the helper wrote nothing.
@@ -52,15 +54,15 @@ export function answerValue(words: string, salt: Hex): Hex {
   return keccak256(concat([checkedSalt(salt), stringToHex(normalizeText(words))]));
 }
 
-/** What a giver puts in the Give, and what travels beside it. */
+/** What a giver puts in the Give, and what the giver keeps. */
 export interface AnswerData {
   /** The Give's `dataHash`. */
   dataHash: Hex;
   /** The one statement behind it. */
   statements: Statement[];
-  /** The words as hashed: the bytes that must travel, normalised. */
+  /** The words as hashed, normalised: the bytes the asker is sent and a check is given. */
   words: string;
-  /** The salt, to travel with the words. */
+  /** The salt: the giver keeps it and does not send it; shown with the words, it proves them. */
   salt: Hex;
 }
 
