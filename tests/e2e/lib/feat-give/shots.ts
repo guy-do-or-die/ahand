@@ -75,7 +75,7 @@ try {
     await openGive(p, fx.unlisted!.address);
     await lang(p, which);
     await p.getByTestId("give-words").fill(which === "en" ? "I know a quiet room in Vake; I can send you the owner's number tonight." : "Знаю тихую комнату в Ваке, могу сегодня прислать номер хозяйки.");
-    await p.locator('#give-land [role="radio"][data-value="address"]').click();
+    await p.locator('#give-payee [role="radio"][data-value="address"]').click();
     await p.locator("textarea.ah-input--exact").fill("0x14dC79964da2C08b23698B3D3cc7Ca32193d9955");
     await shot(p, `give-form-${which}-390`);
     // 2. The done screen, delivered, with a reply from the asker.
@@ -104,7 +104,7 @@ try {
     await openGive(p, fx.public!.address);
     await p.getByRole("radio", { name: "Me", exact: true }).click();
     await p.getByTestId("dev-account-not-set-up").click();
-    await p.locator('[data-testid="give-land-choice"]:not([data-value=""])').waitFor();
+    await p.locator('[data-testid="give-payee-choice"]:not([data-value=""])').waitFor();
     await shot(p, "give-account-en-390");
     await p.getByTestId("give-swipe").click();
     await p.getByTestId("give-setup-band").waitFor({ timeout: 20_000 });
@@ -128,7 +128,7 @@ try {
         const p = await page(browser, 390);
         await openGive(p, fx.twoPasses!.address);
         await lang(p, which);
-        await p.locator('#give-land [role="radio"][data-value="address"]').click();
+        await p.locator('#give-payee [role="radio"][data-value="address"]').click();
         await p.locator("textarea.ah-input--exact").fill("0x14dC79964da2C08b23698B3D3cc7Ca32193d9955");
         await p.getByTestId("give-swipe").click();
         await p.getByTestId("give-fallback").waitFor({ timeout: 20_000 });

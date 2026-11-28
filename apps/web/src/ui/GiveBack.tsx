@@ -81,7 +81,7 @@ export function GiveBack({ route }: GiveBackProps) {
         <Fact label={words.confirmedBy} testId={TID.twist.signer} value={give.signer}>
           <Exact>{give.signer}</Exact>
         </Fact>
-        <Fact label={words.lands} testId={TID.twist.payee} value={give.payee}>
+        <Fact label={words.payee} testId={TID.twist.payee} value={give.payee}>
           <Exact>{give.payee}</Exact>
         </Fact>
         <Fact label={words.heldBy} testId={TID.twist.key} value={lastKey}>

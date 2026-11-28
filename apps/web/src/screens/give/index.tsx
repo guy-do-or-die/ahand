@@ -455,7 +455,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
         testId={TID.give.nav}
         sections={[
           { id: "give-answer", label: t("give.nav.words") },
-          { id: "give-land", label: payeeWords.nav, value: payeeSummary(landing, payeeWords) },
+          { id: "give-payee", label: payeeWords.nav, value: payeeSummary(landing, payeeWords) },
           { id: "give-hand", label: t("give.nav.hand"), beside: true },
         ]}
         side={side}
@@ -503,13 +503,13 @@ function Answer({ opened }: { opened: OpenedAddress }) {
 
         {/* 2. Who gets the thanks: who the answer names, which is where the money lands. An answer
             always names someone (Core refuses one that does not). The picker's question is the section's heading. */}
-        <Section id="give-land" label={<span id="give-land-title">{payeeWords.ask}</span>}>
-          {noReward ? <p className="ah-note m-0">{t("give.land.noReward")}</p> : null}
-          <div data-testid={TID.give.land} data-value={landing?.payee ?? ""}>
+        <Section id="give-payee" label={<span id="give-payee-title">{payeeWords.ask}</span>}>
+          {noReward ? <p className="ah-note m-0">{t("give.payee.noReward")}</p> : null}
+          <div data-testid={TID.give.payee} data-value={landing?.payee ?? ""}>
             <PayeePicker
               key={picker.key}
               purpose="give"
-              labelledBy="give-land-title"
+              labelledBy="give-payee-title"
               {...(account ? { account } : {})}
               onConnect={() => setConnecting(true)}
               ctx={ctx}
@@ -593,7 +593,7 @@ function AgreeCard({
         </Row>
         <Row label={t("give.agree.hand")}>{t("give.agree.handNumber", { n: opened.hand.handId.toString() })}</Row>
         <Row label={t("give.agree.claim")}>{claimLine}</Row>
-        <Row label={t("give.agree.lands")}>{landing ? <Identity address={landing.payee} full /> : <span className="ah-label ah-label--dim font-normal">{waitingFor}</span>}</Row>
+        <Row label={t("give.agree.payee")}>{landing ? <Identity address={landing.payee} full /> : <span className="ah-label ah-label--dim font-normal">{waitingFor}</span>}</Row>
         {landing ? <Row label={t("give.agree.confirms")}>{t(by)}</Row> : null}
       </dl>
       {landing?.flagged ? <p className="ah-note m-0 mb-2">{t(`give.agree.flagged.${landing.flagged}`)}</p> : null}

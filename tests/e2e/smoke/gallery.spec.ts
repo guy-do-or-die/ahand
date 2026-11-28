@@ -389,8 +389,8 @@ test("a 428-byte link gets a code and its version; a link past version 25 is cal
 
 test("who gets the thanks: a row of chips, Me names the account or is the way to log in, an address typed on the page", async ({ page }) => {
   await open(page);
-  const bare = panel(page, "light").locator('[data-case="land-bare"]');
-  const readout = bare.getByTestId("land-read");
+  const bare = panel(page, "light").locator('[data-case="payee-bare"]');
+  const readout = bare.getByTestId("payee-read");
   await expect(readout).toHaveText("not chosen yet");
 
   // No account: nothing is chosen, and "Me" is the way to log in. Pressing it asks, and nothing
@@ -399,26 +399,26 @@ test("who gets the thanks: a row of chips, Me names the account or is the way to
   await expect(bare.getByRole("radio", { checked: true })).toHaveCount(0);
   await expect(bare.getByRole("button")).toHaveCount(0);
   await bare.getByRole("radio", { name: "Me", exact: true }).click();
-  await expect(bare.getByTestId("land-connect-asked")).toContainText("(1)");
+  await expect(bare.getByTestId("payee-connect-asked")).toContainText("(1)");
   await expect(bare.getByRole("radio", { checked: true })).toHaveCount(0);
   await expect(readout).toHaveText("not chosen yet");
 
   // With a connected account "Me" names it, and the choice is complete.
-  const connected = panel(page, "light").locator('[data-case="land-connected"]');
+  const connected = panel(page, "light").locator('[data-case="payee-connected"]');
   await expect(connected.locator(".ah-payee")).toHaveAttribute("data-choice", "account");
-  await expect(connected.getByTestId("land-read")).toContainText("confirmed by account");
+  await expect(connected.getByTestId("payee-read")).toContainText("confirmed by account");
 
   // "Someone else": an address typed on the page with no frame. The contract's address is refused, another
   // one is taken, and "Me" is one press back.
   await connected.getByRole("radio", { name: "Someone else" }).click();
-  await expect(connected.getByTestId("land-read")).toHaveText("not chosen yet");
+  await expect(connected.getByTestId("payee-read")).toHaveText("not chosen yet");
   const field = connected.locator("textarea");
   await expect(field).toHaveAttribute("placeholder", "Paste an address");
   expect(await field.evaluate((el) => [getComputedStyle(el).borderTopWidth, getComputedStyle(el).backgroundColor])).toEqual(["0px", "rgba(0, 0, 0, 0)"]);
   await field.fill(EXAMPLE_CORE);
-  await expect(connected.getByTestId("land-read")).toHaveText("not chosen yet");
+  await expect(connected.getByTestId("payee-read")).toHaveText("not chosen yet");
   await field.fill(SOMEONE_ELSE);
-  await expect(connected.getByTestId("land-read")).toContainText(`address · payee ${SOMEONE_ELSE} · confirmed by one-time`);
+  await expect(connected.getByTestId("payee-read")).toContainText(`address · payee ${SOMEONE_ELSE} · confirmed by one-time`);
   // The whole address stands on one line of the field, however narrow the panel.
   expect(
     await field.evaluate((el) => {
@@ -427,18 +427,18 @@ test("who gets the thanks: a row of chips, Me names the account or is the way to
     }),
   ).toBeLessThan(1.5);
   await connected.getByRole("radio", { name: "Me", exact: true }).click();
-  await expect(connected.getByTestId("land-read")).toContainText("confirmed by account");
+  await expect(connected.getByTestId("payee-read")).toContainText("confirmed by account");
 
   // A pass that keeps nothing: nobody is named at first, and that is a complete choice. The
   // asker's own address is let through, with a question.
-  const share = panel(page, "light").locator('[data-case="land-share"]');
+  const share = panel(page, "light").locator('[data-case="payee-share"]');
   await expect(share.getByRole("radio")).toHaveText(["No one", "Me", "Someone else"]);
   await expect(share.getByRole("radio", { name: "No one" })).toBeChecked();
-  await expect(share.getByTestId("land-read")).toHaveText("no one is named");
+  await expect(share.getByTestId("payee-read")).toHaveText("no one is named");
   await share.getByRole("radio", { name: "Someone else" }).click();
   await share.locator("textarea").fill(ASKER);
   await expect(share).toContainText("That is the asker's own address.");
-  await expect(share.getByTestId("land-read")).toContainText(`payee ${ASKER} · confirmed by one-time · flagged raiser`);
+  await expect(share.getByTestId("payee-read")).toContainText(`payee ${ASKER} · confirmed by one-time · flagged raiser`);
 });
 
 test("a sheet opens as a dialog in both themes, and closes", async ({ page }) => {
@@ -470,7 +470,7 @@ for (const query of ["", "?lang=ru", "?lens=on"]) {
     await open(page, query);
     // Open what is closed by default, so its content is checked too.
     const side = panel(page, "light");
-    await side.locator('[data-case="land-bare"]').getByRole("radio", { name: /Someone else|Другого/ }).click();
+    await side.locator('[data-case="payee-bare"]').getByRole("radio", { name: /Someone else|Другого/ }).click();
     await side.locator('[data-kit="AddressInput"] textarea').fill(ZERO);
 
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();

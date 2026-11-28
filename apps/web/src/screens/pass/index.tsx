@@ -276,7 +276,7 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
         testId={TID.pass.nav}
         sections={[
           { id: "pass-share", label: t("pass.slider"), value: funded ? percent(keep, lang) : t("pass.nav.none") },
-          { id: "pass-land", label: payeeWords.nav, value: payeeSummary(picked, payeeWords) },
+          { id: "pass-payee", label: payeeWords.nav, value: payeeSummary(picked, payeeWords) },
           { id: "pass-hand", label: t("pass.nav.hand"), beside: true },
         ]}
         side={side}
@@ -333,13 +333,13 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
 
         {/* 2. Who gets the thanks: who this pass names on the route, and where a share kept lands.
             Asked at 0% too, where nobody may be named. The picker's question is the section's heading. */}
-        <Section id="pass-land" label={<span id="pass-land-title">{payeeWords.ask}</span>}>
-          <div data-testid={TID.pass.land} data-value={named ?? ""} data-none={picked === "none" ? "true" : undefined}>
+        <Section id="pass-payee" label={<span id="pass-payee-title">{payeeWords.ask}</span>}>
+          <div data-testid={TID.pass.payee} data-value={named ?? ""} data-none={picked === "none" ? "true" : undefined}>
             <PayeePicker
               purpose="pass"
               allowNone={keep === 0}
               share={keep > 0}
-              labelledBy="pass-land-title"
+              labelledBy="pass-payee-title"
               {...(wallet.address ? { account: wallet.address } : {})}
               onConnect={() => setConnecting(true)}
               ctx={ctx}

@@ -63,8 +63,8 @@ export function ShakeBack({ route, position }: ShakeBackProps) {
         <Fact label={words.share} testId={TID.twist.share} value={String(margin)}>
           {margin === 0 ? words.noShare : shareText(margin, route.reward, route.decimals, lang, words)}
         </Fact>
-        <Fact label={words.lands} testId={TID.twist.payee} value={shake.payee}>
-          {shake.payee === zeroAddress ? words.landsNowhere : <Exact>{shake.payee}</Exact>}
+        <Fact label={words.payee} testId={TID.twist.payee} value={shake.payee}>
+          {shake.payee === zeroAddress ? words.noPayee : <Exact>{shake.payee}</Exact>}
         </Fact>
         <Fact label={words.heldBy} testId={TID.twist.key} value={heldBy}>
           <Exact>{heldBy}</Exact>

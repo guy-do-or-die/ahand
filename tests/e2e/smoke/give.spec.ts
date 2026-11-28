@@ -136,13 +136,13 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
 
   await page.getByRole("radio", { name: "Someone else" }).click();
   await page.getByLabel("The address", { exact: true }).fill(PASTED);
-  await expect(page.getByTestId("give-land-choice")).toHaveAttribute("data-value", PASTED);
+  await expect(page.getByTestId("give-payee-choice")).toHaveAttribute("data-value", PASTED);
   // What the answer says field by field (the network, the claim, the contract, the hand's number,
   // who confirms) is exact data: the lens's. The calm view has no such section, and one line
   // under the field: what the address reads as.
   await expect(page.getByTestId("give-agree")).toHaveCount(0);
   await expect(page.getByTestId("give-nav").locator('[data-section="give-agree"]')).toHaveCount(0);
-  await expect(page.locator("#give-land .ah-payee p")).toHaveText(["We can't check who owns an address. Read it twice."]);
+  await expect(page.locator("#give-payee .ah-payee p")).toHaveText(["We can't check who owns an address. Read it twice."]);
   await expect(page.getByRole("checkbox", { name: /Keep this answer's key/ })).toHaveCount(0);
   // Keeping the one-time key is for those who check: the lens shows the choice, and a shut row
   // that opens what the answer says field by field. It adds no section to the form.
@@ -254,7 +254,7 @@ test("dev account 4 as the wallet: it confirms and receives", async ({ page }) =
   await page.getByRole("radio", { name: "Me", exact: true }).click();
   await pickDevAccount(page, 4);
   const me = account(4).address;
-  await expect(page.getByTestId("give-land-choice")).toHaveAttribute("data-value", me);
+  await expect(page.getByTestId("give-payee-choice")).toHaveAttribute("data-value", me);
   await page.getByTestId("give-swipe").click();
   await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
   const address = await produced(page);
@@ -272,8 +272,8 @@ test("an account not set up yet: the set-up sentence, a wrapped answer Core acce
   await page.getByRole("radio", { name: "Me", exact: true }).click();
   await pickDevAccount(page, NOT_SET_UP);
   // The attribute is empty until the account is chosen: wait for it before reading.
-  await expect(page.getByTestId("give-land-choice")).not.toHaveAttribute("data-value", "");
-  const payee = (await page.getByTestId("give-land-choice").getAttribute("data-value")) as Address;
+  await expect(page.getByTestId("give-payee-choice")).not.toHaveAttribute("data-value", "");
+  const payee = (await page.getByTestId("give-payee-choice").getAttribute("data-value")) as Address;
   await page.getByTestId("give-swipe").click();
   await expect(page.getByTestId("give-setup-band")).toHaveText(
     "Your account isn't set up on this network yet. That's fine: it gets set up when the asker thanks you.",
@@ -300,20 +300,20 @@ test("a Hand with no reward: said by the answer and by where the money would lan
   await page.getByTestId("give-words").fill("Count me in for Thursday, I play at that level.");
 
   // An answer always names someone: "Me" or an address, and no key is made for the money.
-  const land = page.locator("#give-land");
-  await expect(land.getByRole("radio")).toHaveText(["Me", "Someone else"]);
+  const payeeSection = page.locator("#give-payee");
+  await expect(payeeSection.getByRole("radio")).toHaveText(["Me", "Someone else"]);
   // With no account nothing is chosen: "Me" is the way to log in, with no second button under it.
-  await expect(land.getByRole("radio", { checked: true })).toHaveCount(0);
-  await expect(land.getByRole("button")).toHaveCount(0);
+  await expect(payeeSection.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(payeeSection.getByRole("button")).toHaveCount(0);
   await expect(page.getByTestId("give-swipe")).toBeDisabled();
-  await land.getByRole("radio", { name: "Someone else" }).click();
+  await payeeSection.getByRole("radio", { name: "Someone else" }).click();
   await page.getByLabel("The address", { exact: true }).fill(PASTED);
-  await expect(page.getByTestId("give-land-choice")).toHaveAttribute("data-value", PASTED);
+  await expect(page.getByTestId("give-payee-choice")).toHaveAttribute("data-value", PASTED);
   // The arrow keys reach "Me" without pressing it: no window to log in opens, and the address
   // stays the choice.
-  await land.getByRole("radio", { name: "Someone else" }).press("ArrowLeft");
-  await expect(land.getByRole("radio", { name: "Me", exact: true })).toBeFocused();
-  await expect(land.getByRole("radio", { name: "Someone else" })).toBeChecked();
+  await payeeSection.getByRole("radio", { name: "Someone else" }).press("ArrowLeft");
+  await expect(payeeSection.getByRole("radio", { name: "Me", exact: true })).toBeFocused();
+  await expect(payeeSection.getByRole("radio", { name: "Someone else" })).toBeChecked();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByTestId("give-swipe")).toBeEnabled();
   await page.getByTestId("give-swipe").click();
@@ -482,38 +482,38 @@ test("the answer in sections: one level-one heading bound to its field, the mone
 
   // The strip says what is chosen, from any place on the screen.
   const strip = page.getByTestId("give-nav");
-  const land = strip.locator('[data-section="give-land"]');
-  await expect(land).toHaveText(/Thanks go to\s*not chosen/);
+  const payeeSection = strip.locator('[data-section="give-payee"]');
+  await expect(payeeSection).toHaveText(/Thanks go to\s*not chosen/);
   await expect(page.locator("#give-swipe-note")).toHaveText("Choose who gets the thanks first.");
   await page.getByRole("radio", { name: "Someone else" }).click();
   await page.getByLabel("The address", { exact: true }).fill(PASTED);
-  await expect(land).toContainText(`${PASTED.slice(0, 6)}…${PASTED.slice(-4)}`);
+  await expect(payeeSection).toContainText(`${PASTED.slice(0, 6)}…${PASTED.slice(-4)}`);
   await expect(page.locator("#give-swipe-note")).toHaveCount(0);
 
   // Pressing an item moves there and gives it the focus, and writes nothing to the address.
-  await land.click();
-  await expect(page.locator("#give-land")).toBeFocused();
-  await expect(land).toHaveAttribute("aria-current", "true");
+  await payeeSection.click();
+  await expect(page.locator("#give-payee")).toBeFocused();
+  await expect(payeeSection).toHaveAttribute("aria-current", "true");
   expect(new URL(page.url()).hash).toBe("");
 
   // On a phone the Hand follows the sections and the strip leads to it.
   const hand = strip.locator('[data-section="give-hand"]');
   await expect(hand).toBeVisible();
-  const narrow = await page.evaluate(() => [document.getElementById("give-land")!.getBoundingClientRect().left, document.getElementById("give-hand")!.getBoundingClientRect().left]);
+  const narrow = await page.evaluate(() => [document.getElementById("give-payee")!.getBoundingClientRect().left, document.getElementById("give-hand")!.getBoundingClientRect().left]);
   expect(narrow[1]).toBe(narrow[0]);
 
   // From 1100 px it stands beside them and the strip has no item for it. With the last section
   // at the window's top, a short one in a short window, the side still stands whole under the strip.
   await page.setViewportSize({ width: 1280, height: 620 });
   await expect(hand).toBeHidden();
-  await land.click();
-  await expect(page.locator("#give-land")).toBeFocused();
-  await expect.poll(() => page.evaluate(() => Math.round(document.getElementById("give-land")!.getBoundingClientRect().top))).toBeLessThan(90);
+  await payeeSection.click();
+  await expect(page.locator("#give-payee")).toBeFocused();
+  await expect.poll(() => page.evaluate(() => Math.round(document.getElementById("give-payee")!.getBoundingClientRect().top))).toBeLessThan(90);
   const wide = await page.evaluate(() => {
     const box = (id: string) => document.getElementById(id)!.getBoundingClientRect();
     const strip = document.querySelector('[data-testid="give-nav"]')!.getBoundingClientRect();
-    return { landRight: box("give-land").right, handLeft: box("give-hand").left, handTop: box("give-hand").top, stripBottom: strip.bottom };
+    return { payeeRight: box("give-payee").right, handLeft: box("give-hand").left, handTop: box("give-hand").top, stripBottom: strip.bottom };
   });
-  expect(wide.handLeft).toBeGreaterThan(wide.landRight);
+  expect(wide.handLeft).toBeGreaterThan(wide.payeeRight);
   expect(wide.handTop).toBeGreaterThanOrEqual(wide.stripBottom);
 });

@@ -210,7 +210,7 @@ function AddressCase() {
 
 function PickedReadout({ picked }: { picked: Picked }) {
   return (
-    <span className="ah-meta ah-meta--exact" data-testid="land-read">
+    <span className="ah-meta ah-meta--exact" data-testid="payee-read">
       {picked === undefined
         ? "not chosen yet"
         : picked === "none"
@@ -229,7 +229,7 @@ function PayeeCase({ connected, purpose = "give", allowNone = false }: { connect
       <PayeePicker purpose={purpose} allowNone={allowNone} account={connected ? HOLDER_A : undefined} onConnect={() => setAsked(asked + 1)} ctx={PAYEE_CTX} onChange={setPicked} />
       <PickedReadout picked={picked} />
       {asked > 0 ? (
-        <span className="ah-label" data-testid="land-connect-asked">
+        <span className="ah-label" data-testid="payee-connect-asked">
           {say.connectAsked} ({asked})
         </span>
       ) : null}
@@ -448,13 +448,13 @@ export function Kit() {
       </Section>
 
       <Section name="PayeePicker">
-        <Case name="an account is connected: Me names it, and the choice is complete" id="land-connected">
+        <Case name="an account is connected: Me names it, and the choice is complete" id="payee-connected">
           <PayeeCase connected />
         </Case>
-        <Case name="no account, logging in takes an email: Me holds the button that logs in, and nothing is chosen" id="land-bare">
+        <Case name="no account, logging in takes an email: Me holds the button that logs in, and nothing is chosen" id="payee-bare">
           <PayeeCase connected={false} />
         </Case>
-        <Case name="a pass that keeps nothing: nobody is named at first" id="land-share">
+        <Case name="a pass that keeps nothing: nobody is named at first" id="payee-share">
           <PayeeCase connected={false} purpose="pass" allowNone />
         </Case>
       </Section>

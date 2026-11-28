@@ -223,7 +223,7 @@ test.describe("the life on the fork", () => {
       await page.getByTestId("give-words").fill("I have a three-metre ladder near the boulevard.");
       await page.getByRole("radio", { name: "Someone else" }).click();
       await page.getByRole("textbox", { name: "The address", exact: true }).fill(helperPayee);
-      await expect(page.getByTestId("give-land-choice")).toHaveAttribute("data-value", helperPayee);
+      await expect(page.getByTestId("give-payee-choice")).toHaveAttribute("data-value", helperPayee);
       await page.getByTestId("give-swipe").click();
       const copy = page.getByTestId("give-copy");
       await expect(copy).toHaveAttribute("data-value", /#/, { timeout: 60_000 });

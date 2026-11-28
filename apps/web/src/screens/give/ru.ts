@@ -23,7 +23,7 @@ const ru: Record<keyof typeof en, string> = {
   "give.words.line.noReward": "У этой руки нет награды: только спасибо. Твои слова увидит только автор.",
   "give.words.placeholder": "Например: кого знаешь, что можешь сделать и когда.",
   "give.words.count": "{n} из {max} знаков",
-  "give.land.noReward": "Сейчас награды нет. Если автор добавит награду до того, как скажет спасибо, она придёт сюда.",
+  "give.payee.noReward": "Сейчас награды нет. Если автор добавит награду до того, как скажет спасибо, она придёт сюда.",
 
   "give.agree.intro": "Ровно это и говорит твой ответ. Больше с ним ничего не уходит. Благодарить или нет — решает автор.",
   "give.agree.network": "Сеть",
@@ -33,7 +33,7 @@ const ru: Record<keyof typeof en, string> = {
   "give.agree.claim": "Твоя часть",
   "give.agree.claimMoney": "{percent} награды — сегодня это {amount}",
   "give.agree.claimNoReward": "{percent} награды — сейчас награды нет",
-  "give.agree.lands": "Куда придут деньги",
+  "give.agree.payee": "Куда придут деньги",
   "give.agree.confirms": "Подтверждает",
   "give.agree.byAccount": "Этот аккаунт, на своём экране, с теми же числами",
   "give.agree.byOneTime": "Одноразовый ключ, прямо на этой странице. Потом он стирается",

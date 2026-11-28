@@ -23,7 +23,7 @@ const en = {
   "give.words.line.noReward": "This hand carries no reward: a thank-you only. Only the asker sees your words.",
   "give.words.placeholder": "For example: who you know, what you can do, and when.",
   "give.words.count": "{n} of {max} characters",
-  "give.land.noReward": "There is no reward now. If the asker adds one before thanking, it lands here.",
+  "give.payee.noReward": "There is no reward now. If the asker adds one before thanking, it lands here.",
 
   "give.agree.intro": "This is exactly what your answer says. Nothing else goes with it. The asker decides whether to thank.",
   "give.agree.network": "Network",
@@ -33,7 +33,7 @@ const en = {
   "give.agree.claim": "Your claim",
   "give.agree.claimMoney": "{percent} of the reward — {amount} today",
   "give.agree.claimNoReward": "{percent} of the reward — there is no reward now",
-  "give.agree.lands": "Where it lands",
+  "give.agree.payee": "Where it lands",
   "give.agree.confirms": "Who confirms it",
   "give.agree.byAccount": "This account, on its own screen, with the same numbers",
   "give.agree.byOneTime": "A one-time key, on this page. Then it is thrown away",

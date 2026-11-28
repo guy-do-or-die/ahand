@@ -111,9 +111,9 @@ test("a holder who is logged in passes on at 0% naming nobody, as one who is not
   await pickDevAccount(page, 3);
   await expect(page.getByTestId("shell-person-open")).toBeVisible({ timeout: 15_000 });
   await page.getByTestId("hand-pass").click();
-  const land = page.locator("#pass-land");
-  await expect(land.getByRole("radio", { name: "No one" })).toBeChecked({ timeout: 15_000 });
-  await expect(land.getByRole("radio", { name: "Me", exact: true })).not.toBeChecked();
+  const payeeSection = page.locator("#pass-payee");
+  await expect(payeeSection.getByRole("radio", { name: "No one" })).toBeChecked({ timeout: 15_000 });
+  await expect(payeeSection.getByRole("radio", { name: "Me", exact: true })).not.toBeChecked();
   await page.getByTestId("pass-swipe").click();
   const readBack = page.getByTestId("pass-read-back");
   await expect(readBack).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
@@ -156,23 +156,23 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   expect(await page.getByTestId("pass-share-money").evaluate((el) => getComputedStyle(el).fontVariantNumeric)).not.toContain("tabular-nums");
   // Who gets the thanks is asked at 0% too, where nobody is named at first, and the swipe is on.
   const strip = page.getByTestId("pass-nav");
-  const land = page.locator("#pass-land");
+  const payeeSection = page.locator("#pass-payee");
   await keep(0).click();
-  await expect(strip.locator('[data-section="pass-land"]')).toHaveText(/Thanks go to\s*no one/);
-  await expect(land.getByRole("radio")).toHaveText(["No one", "Me", "Someone else"]);
-  await expect(land.getByRole("radio", { name: "No one" })).toBeChecked();
+  await expect(strip.locator('[data-section="pass-payee"]')).toHaveText(/Thanks go to\s*no one/);
+  await expect(payeeSection.getByRole("radio")).toHaveText(["No one", "Me", "Someone else"]);
+  await expect(payeeSection.getByRole("radio", { name: "No one" })).toBeChecked();
   await expect(page.getByTestId("pass-swipe")).toBeEnabled();
   // A share needs someone: nobody is no longer a choice, and with no account nothing is chosen. "Me" is the way to log in, with no second button under it.
   await tenPercent();
   await expect(strip.locator('[data-section="pass-share"]')).toContainText("10%");
-  await expect(strip.locator('[data-section="pass-land"]')).toContainText("not chosen");
-  await expect(land.getByRole("radio")).toHaveText(["Me", "Someone else"]);
-  await expect(land.getByRole("radio", { checked: true })).toHaveCount(0);
-  await expect(land.getByRole("button")).toHaveCount(0);
+  await expect(strip.locator('[data-section="pass-payee"]')).toContainText("not chosen");
+  await expect(payeeSection.getByRole("radio")).toHaveText(["Me", "Someone else"]);
+  await expect(payeeSection.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(payeeSection.getByRole("button")).toHaveCount(0);
   await expect(page.getByTestId("pass-swipe")).toBeDisabled();
   await expect(page.locator("#pass-swipe-note")).toHaveText("Choose who gets the thanks first.");
 
-  await land.getByRole("radio", { name: "Someone else" }).click();
+  await payeeSection.getByRole("radio", { name: "Someone else" }).click();
   const field = page.getByLabel("The address", { exact: true });
   await field.fill(run.core);
   await expect(page.locator('[data-reading="refused"][data-problem="core"]')).toBeVisible();
@@ -182,7 +182,7 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   const payee = account(7).address;
   await field.fill(payee);
   await expect(page.locator('[data-reading="ok"]')).toBeVisible();
-  await expect(page.getByTestId("pass-land-choice")).toHaveAttribute("data-value", payee);
+  await expect(page.getByTestId("pass-payee-choice")).toHaveAttribute("data-value", payee);
   // The whole address stands on one line of the field: on a narrow screen the letters get smaller.
   expect(
     await field.evaluate((el) => {
@@ -190,14 +190,14 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
       return (el.scrollHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / parseFloat(style.lineHeight);
     }),
   ).toBeLessThan(1.5);
-  await expect(strip.locator('[data-section="pass-land"]')).toContainText(`${payee.slice(0, 6)}`);
+  await expect(strip.locator('[data-section="pass-payee"]')).toContainText(`${payee.slice(0, 6)}`);
   // The share back at 0% and up again: the address is still named, with or without a share.
   await keep(0).click();
-  await expect(land.getByRole("radio", { name: "Someone else" })).toBeChecked();
+  await expect(payeeSection.getByRole("radio", { name: "Someone else" })).toBeChecked();
   await expect(page.getByTestId("pass-swipe")).toBeEnabled();
   await tenPercent();
   await expect(field).toHaveValue(payee);
-  await expect(page.getByTestId("pass-land-choice")).toHaveAttribute("data-value", payee);
+  await expect(page.getByTestId("pass-payee-choice")).toHaveAttribute("data-value", payee);
   await expect(page.getByTestId("pass-swipe")).toBeEnabled();
   await page.getByTestId("pass-swipe").click();
 
@@ -228,14 +228,14 @@ test("a pass that keeps nothing can name its holder: the new link carries the ad
   const dark = fixture("dark");
   await page.goto(dark.address);
   await page.getByTestId("hand-pass").click();
-  const land = page.locator("#pass-land");
-  await expect(land.getByRole("radio", { name: "No one" })).toBeChecked();
-  await expect(page.getByTestId("pass-land-choice")).toHaveAttribute("data-none", "true");
+  const payeeSection = page.locator("#pass-payee");
+  await expect(payeeSection.getByRole("radio", { name: "No one" })).toBeChecked();
+  await expect(page.getByTestId("pass-payee-choice")).toHaveAttribute("data-none", "true");
 
   const payee = account(8).address;
-  await land.getByRole("radio", { name: "Someone else" }).click();
+  await payeeSection.getByRole("radio", { name: "Someone else" }).click();
   await page.getByLabel("The address", { exact: true }).fill(payee);
-  await expect(page.getByTestId("pass-nav").locator('[data-section="pass-land"]')).toContainText(`${payee.slice(0, 6)}`);
+  await expect(page.getByTestId("pass-nav").locator('[data-section="pass-payee"]')).toContainText(`${payee.slice(0, 6)}`);
   await expect(page.getByTestId("pass-swipe")).toBeEnabled();
   await page.getByTestId("pass-swipe").click();
 

@@ -114,7 +114,7 @@ function payeeAddress(ctx: Ctx, actor: Actor, payee: Payee): Address | null {
 }
 
 /** "Who gets the thanks?", in the screen's own section: an address pasted under "Someone else". */
-async function landAt(ctx: Ctx, actor: Actor, address: Address): Promise<void> {
+async function payeeAt(ctx: Ctx, actor: Actor, address: Address): Promise<void> {
   const { page } = actor;
   await press(ctx, page.getByRole("radio", { name: phrase("kit.payee.address"), exact: true }));
   await type(ctx, page.getByRole("textbox", { name: phrase("kit.payee.addressLabel"), exact: true }), address);
@@ -252,7 +252,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
         // "wallet": the holder pastes their own wallet's address (no connection is needed to pass).
         payee = payeeAddress(ctx, actor, choice);
         if (!payee) throw new Error(`pass: ${actor.persona.name} has no wallet address to paste`);
-        await landAt(ctx, actor, payee!);
+        await payeeAt(ctx, actor, payee!);
       }
       await ctx.form();
       await press(ctx, page.getByTestId(TID.pass.swipe));
@@ -280,11 +280,11 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
         await press(ctx, page.getByRole("radio", { name: phrase("kit.payee.me"), exact: true }));
         await choose(actor);
       } else {
-        await landAt(ctx, actor, payee!);
+        await payeeAt(ctx, actor, payee!);
       }
       if (payee) {
         await world.remember("usd", payee);
-        await expect(page.getByTestId(TID.give.land)).toHaveAttribute("data-value", payee);
+        await expect(page.getByTestId(TID.give.payee)).toHaveAttribute("data-value", payee);
       }
       await ctx.form();
       await press(ctx, page.getByTestId(TID.give.swipe));

@@ -287,7 +287,7 @@ export const TID = {
   pass: {
     busy: "pass-busy", // the layer over the page while the link is made
     nav: "pass-nav", // the sections strip
-    land: "pass-land-choice", // data-value: the address the share lands at, empty until one is chosen
+    payee: "pass-payee-choice", // data-value: the address the share lands at, empty until one is chosen
     slider: "pass-slider", // under "Your call" only
     keepChip: "pass-keep-chip", // data-value: 0 | 100 | 300 | 500 (basis points) | custom
     shareMoney: "pass-share-money",
@@ -304,7 +304,7 @@ export const TID = {
   give: {
     nav: "give-nav", // the strip of sections; each item carries data-section
     words: "give-words",
-    land: "give-land-choice", // data-value: the address the money lands at, empty until one is chosen
+    payee: "give-payee-choice", // data-value: the address the money lands at, empty until one is chosen
     agree: "give-agree", // the card of what the answer says, shown with the lens on
     swipe: "give-swipe",
     setupBand: "give-setup-band",
