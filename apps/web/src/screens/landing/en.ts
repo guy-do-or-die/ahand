@@ -67,7 +67,7 @@ const en = {
   "landing.raise.more": "It waits for as long as you choose. You can add time or money later.",
   "landing.pass.when": "You know who can help",
   "landing.pass.say": "Pass it on, maybe keep a share",
-  "landing.pass.more": "Send the link to someone who might know. No account needed.",
+  "landing.pass.more": "Send the link to someone who might know. No account required.",
   "landing.help.when": "You can help",
   "landing.help.say": "Help, and wait for thanks",
   "landing.help.more": "Only the asker reads your answer. The asker decides whether to thank.",
