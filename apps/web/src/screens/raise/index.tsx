@@ -498,7 +498,7 @@ export default function RaiseScreen() {
                 ? {
                     action: (
                       <QuietButton compact data-testid={TID.raise.pendingConnect} onClick={() => setConnectAsk({ answer: () => undefined })}>
-                        {t(LOG_IN ? "raise.steps.logIn" : "raise.steps.connect")}
+                        {t("raise.steps.logIn")}
                       </QuietButton>
                     ),
                   }
@@ -890,7 +890,7 @@ function StepName({ say, call }: { say: string; call: string }) {
 
 function Steps({ phase, needsConnect, amount }: { phase: Extract<Phase, { kind: "working" }>; needsConnect: boolean; amount: string | undefined }) {
   const items: { key: Step | "connect"; label: ReactNode }[] = [
-    ...(needsConnect || phase.step === "connect" ? [{ key: "connect" as const, label: t(LOG_IN ? "raise.steps.logIn" : "raise.steps.connect") }] : []),
+    ...(needsConnect || phase.step === "connect" ? [{ key: "connect" as const, label: t("raise.steps.logIn") }] : []),
     { key: "keys", label: t("raise.steps.keys") },
     // With a reward there is a line for putting it aside: its own confirmation where the account
     // asks for one, and done together with the raise where it does not.

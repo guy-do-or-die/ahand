@@ -82,7 +82,7 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
   }, [account, unlocked, quiet]);
 
   if (!place) return null;
-  if (!account) return <Line>{t(config.privy ? "my.unlock.logIn" : "my.unlock.connect")}</Line>;
+  if (!account) return <Line>{t("my.unlock.logIn")}</Line>;
   if (unlocked) {
     return (
       // Unlocked is how the page simply is: the calm view says nothing of it, the lens says so.

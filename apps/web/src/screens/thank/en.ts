@@ -73,7 +73,7 @@ const en = {
 
   // The action
   "thank.swipe": "Say thanks",
-  "thank.connect": "To say thanks, connect the account that raised this hand.",
+  "thank.connect": "To say thanks, log in with the account that raised this hand.",
   "thank.costChecking": "Working out what it costs…",
   "thank.step": "Step {step} of {of}",
   "thank.step.setup": "Setting up the helper's account",

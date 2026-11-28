@@ -12,7 +12,7 @@ import type { ScreenProps } from "../../routes";
 import { addressOf, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import { CopyRow, DealCard, dealDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, ActButton, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type DealDescription, type RailHand, type RailRoute } from "../../ui";
-import { ConnectButton, LinkAgain, useWallet } from "../../wallet";
+import { LogInButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
 import { arrivalOf, canRetry, failureOf, holderStatements, proofPathOf, routeHands, type Failure, type Held } from "./held";
 import { showPerson } from "../../shell/person";
@@ -539,7 +539,7 @@ function GiveArrived({ raiser, check }: { raiser: boolean; check: GiveCheck }) {
         <div data-testid={TID.hand.giveRefused} data-value={check.refusal.name}>
           <ErrorBand what={t(messageIdOf(check.refusal))} code={`CORE · ${check.refusal.name}`} />
         </div>
-        {raiser ? null : <ConnectButton />}
+        {raiser ? null : <LogInButton />}
       </div>
     );
   }
@@ -561,8 +561,8 @@ function GiveArrived({ raiser, check }: { raiser: boolean; check: GiveCheck }) {
           <CopyRow value={address} />
         </div>
       ) : null}
-      <p className="ah-label m-0">{t(config.privy ? "hand.give.mineLogIn" : "hand.give.mine")}</p>
-      <ConnectButton />
+      <p className="ah-label m-0">{t("hand.give.mine")}</p>
+      <LogInButton />
     </div>
   );
 }

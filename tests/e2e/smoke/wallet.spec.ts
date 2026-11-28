@@ -107,18 +107,18 @@ test("account 1 gives the same answer twice; account 5 two different ones", asyn
 test("once connected, the screen offers no way in and says nothing of the account: both are the header's", async ({ page }) => {
   await open(page);
   const connect = page.getByTestId("connect-wallet");
-  await expect(connect).toHaveText("Connect a wallet");
+  await expect(connect).toHaveText("Log in");
   const first = await connectAs(page, 1);
   await expect(page.getByTestId("shell-person-open")).toHaveAttribute("data-value", first);
   // No screen says who is in a second time, nor offers a second way in or out.
   await expect(connect).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Log out" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Connect a wallet" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Log in" })).toHaveCount(0);
   // The person's own account stands in their sheet, with the way out. Another account is out, then in.
   await page.getByTestId("shell-person-open").click();
   await expect(page.getByTestId("shell-person-address")).toContainText(first.slice(0, 6));
   await page.getByTestId("shell-person-log-out").click();
-  await expect(connect).toHaveText("Connect a wallet");
+  await expect(connect).toHaveText("Log in");
   await connectAs(page, 2);
   await expect(page.getByTestId("shell-person-open")).toHaveAttribute("data-value", account(2).address);
 });

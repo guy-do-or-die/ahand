@@ -11,7 +11,7 @@ import { handKey } from "../../store/db";
 import { useMyHand } from "../my/hooks";
 import { TID } from "../../testids";
 import { AskerText, Carried, CopyRow, CostLine, StepList, TermPick, DealCard, dealDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, TxRail, day, money, type DealDescription, type MoneyReading, type TxReached } from "../../ui";
-import { approvalProbe, ConnectButton, extendedProbe, fundedProbe, pressedNow, useKeptSend, useWallet, type KeptSend, type SendResult } from "../../wallet";
+import { approvalProbe, LogInButton, extendedProbe, fundedProbe, pressedNow, useKeptSend, useWallet, type KeptSend, type SendResult } from "../../wallet";
 import { exactMoney } from "../raise/exact";
 import { UnlockBar } from "../my/parts";
 import { reminderIcs, reminderName, alarmLead } from "./calendar";
@@ -176,7 +176,7 @@ export default function CareScreen({ params }: ScreenProps) {
           ) : (
             <div className="flex flex-col gap-3">
               <p className="ah-label m-0">{t("care.who")}</p>
-              <ConnectButton />
+              <LogInButton />
             </div>
           )}
           <Fund view={view} decimals={decimals} raiser={isRaiser ? raiser : undefined} handId={handId} />

@@ -31,7 +31,6 @@ const ru: Record<keyof typeof en, string> = {
   "common.updated.kept": "Перезагрузи страницу, чтобы продолжить. Ничего не отправлено. Ссылку, открытую в этой вкладке, придётся открыть заново.",
   "common.updated.reload": "Перезагрузить",
   "common.tabOnly": "Сохрани сообщение со ссылкой: после обновления страницы она здесь не откроется.",
-  "common.logIn": "Войти",
   "common.person.open": "Ты: аккаунт, деньги, твои руки, настройки",
   "common.person.sheet.me": "Аккаунт и это устройство",
   "common.person.sheet.other": "Человек",

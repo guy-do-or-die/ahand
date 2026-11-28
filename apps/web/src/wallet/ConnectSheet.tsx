@@ -5,7 +5,7 @@ import { config as app } from "../config";
 import { t } from "../i18n";
 import { chainName } from "../i18n/common/chain";
 import { TID } from "../testids";
-import { ErrorBand, Identity, QuietButton, Sheet } from "../ui";
+import { ErrorBand, Identity, LogIn, QuietButton, Sheet, useWords } from "../ui";
 import { clsx } from "../lib/clsx";
 import { PRIVY } from "./config";
 import { privyPhase, watchPrivyPhase } from "./privy";
@@ -23,7 +23,7 @@ import { useWalletWords } from "./words";
  * Privy's window is open the app shows nothing. If Privy cannot be reached, the app's own sheet
  * comes instead, saying so, with the wallets this browser announced.
  *
- * Without `privy` (the local stand) the app's own sheet is the way in: "Connect a wallet" lists the
+ * Without `privy` (the local stand) the app's own sheet is the way in: "Log in" lists the
  * wallets this browser announced (EIP-6963), each with the name and icon it gave itself, or, when
  * none announced, the page's own `window.ethereum` as "The crypto app in this browser" (a phone
  * app's built-in browser): an icon only as a `data:` image shown through <img>, and nothing ever
@@ -184,6 +184,7 @@ type Problem = "refused" | "failed" | "unknown-network" | "unavailable";
 /** The app's own sheet: the browser's wallets, and in a local build the dev accounts. Never Privy: it is reached directly. */
 function WalletSheet({ onClose, onConnected, problem: initial }: ConnectSheetProps & { problem?: Problem }) {
   const words = useWalletWords();
+  const kit = useWords();
   const options = useWalletOptions();
   const wallet = useWallet();
   const [busy, setBusy] = useState<WalletOption | undefined>();
@@ -205,9 +206,9 @@ function WalletSheet({ onClose, onConnected, problem: initial }: ConnectSheetPro
   }
 
   return (
-    <Sheet label={words.title} onClose={onClose}>
+    <Sheet label={kit.logIn} onClose={onClose}>
       <div data-testid={TID.kit.connectSheet} className="flex flex-col gap-5 pt-4">
-        <h2 className="m-0 text-[length:var(--fs-title-m-sm)] font-extrabold leading-[1.06] tracking-[-0.03em]">{words.title}</h2>
+        <h2 className="m-0 text-[length:var(--fs-title-m-sm)] font-extrabold leading-[1.06] tracking-[-0.03em]">{kit.logIn}</h2>
 
         <section className="flex flex-col gap-3" aria-labelledby="connect-found">
           <span id="connect-found" className="ah-label">
@@ -285,23 +286,21 @@ function DevOption({ option, busy, onPick }: { option: WalletOption; busy: boole
 }
 
 /**
- * The way in, on a screen that needs an account and has none: "Log in" (Privy's window, opened
- * directly) or "Connect a wallet" (the app's own sheet). It opens the way in itself.
+ * The way in, on a screen that needs an account and has none: the kit's one "Log in" control
+ * (ui/LogIn.tsx), which here opens the way in itself (Privy's window, or the app's own sheet in a
+ * build without Privy).
  *
  * With an account connected it draws nothing. Who is in, logging out and changing the account
  * belong to the header's person sheet (shell/PersonSheet.tsx), which every screen has, so no
  * screen says them a second time.
  */
-export function ConnectButton({ className, onConnected }: { className?: string; onConnected?: (address: Address) => void }) {
-  const words = useWalletWords();
+export function LogInButton({ className, onConnected }: { className?: string; onConnected?: (address: Address) => void }) {
   const wallet = useWallet();
   const [open, setOpen] = useState(false);
   if (wallet.status === "connected" && wallet.address) return null;
   return (
     <div className={clsx("flex flex-wrap items-center gap-3", className)}>
-      <QuietButton compact data-testid={CONNECT_TID} disabled={open && VIA_PRIVY} onClick={() => setOpen(true)} aria-label={VIA_PRIVY ? words.logIn : words.title}>
-        {VIA_PRIVY ? words.logIn : words.title}
-      </QuietButton>
+      <LogIn testId={CONNECT_TID} disabled={open && VIA_PRIVY} onPress={() => setOpen(true)} />
       {open ? <ConnectSheet onClose={() => setOpen(false)} {...(onConnected ? { onConnected } : {})} /> : null}
     </div>
   );

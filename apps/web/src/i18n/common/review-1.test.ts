@@ -78,8 +78,8 @@ describe("words: review round 1", () => {
   });
 
   test("the unlock line reads right on a page with one hand and on the list", () => {
-    expect(en["my.unlock.connect"]).not.toMatch(/these hands/);
-    expect(ru["my.unlock.connect"]).not.toMatch(/эти руки/);
+    expect(en["my.unlock.logIn"]).not.toMatch(/these hands/);
+    expect(ru["my.unlock.logIn"]).not.toMatch(/эти руки/);
   });
 
   test("the Russian sentences a reader stumbled on are gone", () => {

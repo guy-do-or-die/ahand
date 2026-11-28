@@ -13,6 +13,8 @@ const ruHands = new Intl.PluralRules("ru-RU");
 
 const EN = {
   close: "Close",
+  /** The way in, under one name wherever it stands and however this build lets a person in (ui/LogIn.tsx). */
+  logIn: "Log in",
   /** An amount above zero and under one cent (`money` in format.ts). */
   underCent: "under $0.01",
   theme: { switch: "Switch between light and dark", light: "light", dark: "dark" },
@@ -224,6 +226,7 @@ export type Words = typeof EN;
 
 const RU: Words = {
   close: "Закрыть",
+  logIn: "Войти",
   underCent: "меньше $0,01",
   theme: { switch: "Переключить светлую и тёмную тему", light: "светлая", dark: "тёмная" },
   copy: {

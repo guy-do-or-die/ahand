@@ -64,7 +64,7 @@ const ru: Record<keyof typeof en, string> = {
   "thank.lens.giveFormula": "{reward} − {paid} = {amount} · claim {bps} bps",
 
   "thank.swipe": "Сказать спасибо",
-  "thank.connect": "Чтобы сказать спасибо, подключи аккаунт, который поднял эту руку.",
+  "thank.connect": "Чтобы сказать спасибо, войди в аккаунт, который поднял эту руку.",
   "thank.costChecking": "Считаем, сколько это стоит…",
   "thank.step": "Шаг {step} из {of}",
   "thank.step.setup": "Настраиваем аккаунт помощника",

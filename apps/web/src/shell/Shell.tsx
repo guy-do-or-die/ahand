@@ -6,6 +6,7 @@ import { chainName } from "../i18n/common/chain";
 import { shortAddress } from "../ui/format";
 import { usePlace } from "../router";
 import { TID } from "../testids";
+import { LogIn } from "../ui/LogIn";
 import { Logo } from "../ui/Logo";
 import { PersonDisc } from "../ui/PersonDisc";
 import { ThemeToggle } from "../ui/ThemeToggle";
@@ -181,9 +182,8 @@ function Viewer() {
             {t("common.word.myHands")}
           </a>
         ) : null}
-        <button type="button" className="ah-head-login" aria-haspopup="dialog" data-testid={TID.shell.logIn} onClick={askToEnter}>
-          {t("common.logIn")}
-        </button>
+        {/* The same control every screen asks to log in with (ui/LogIn.tsx), at the header's height. */}
+        <LogIn place="header" onPress={askToEnter} testId={TID.shell.logIn} />
       </>
     );
   }

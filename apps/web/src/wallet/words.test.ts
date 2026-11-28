@@ -16,13 +16,13 @@ const human = (lang: "en" | "ru") => {
   return sentences(rest);
 };
 
-test("no banned word on the human layer; 'wallet' only in 'Connect a wallet'", () => {
+test("no banned word on the human layer, 'wallet' among them", () => {
   const banned = /\b(gas|transactions?|sign(s|ed|ing|ature|atures|er|ers)?|escrow|custody|donations?|bounty|fees?|safe)\b/i;
   expect(human("en").filter((s) => banned.test(s))).toEqual([]);
-  expect(human("en").filter((s) => /wallet/i.test(s))).toEqual(["Connect a wallet"]);
+  expect(human("en").filter((s) => /wallet/i.test(s))).toEqual([]);
   const bannedRu = /газ(?!\p{L})|транзакци|подпи[сш]|эскроу|комисси|безопасн/iu;
   expect(human("ru").filter((s) => bannedRu.test(s))).toEqual([]);
-  expect(human("ru").filter((s) => /кошел/i.test(s))).toEqual(["Подключить кошелёк"]);
+  expect(human("ru").filter((s) => /кошел/i.test(s))).toEqual([]);
 });
 
 test("Russian has every sentence, in Russian, speaking as «ты»", () => {

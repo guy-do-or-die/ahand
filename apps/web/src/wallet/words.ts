@@ -3,14 +3,11 @@ import { useLang, type Lang } from "../ui/ambient";
 /**
  * The wallet layer's own words, in English and Russian, kept like the kit's (`ui/words.data.ts`): RU is
  * typed by EN, so a sentence missing in one language does not compile, and words.test.ts checks
- * the banned words on the human layer. "Wallet" appears only in "Connect a wallet".
+ * the banned words on the human layer, and the word "wallet" is one of them: the way in is "Log in".
  * `dev` is the local-only test accounts' section: a specialist's layer that names what it is.
  */
 
 const EN = {
-  title: "Connect a wallet",
-  /** The same control's name where Privy is the way in: someone with no crypto app would not press "Connect a wallet". */
-  logIn: "Log in",
   found: "Found in this browser",
   none: "Nothing to connect was found in this browser. On a computer, add a crypto app's browser extension, then reload this page. On a phone, open this page in the browser inside your crypto app (MetaMask, Rabby, Trust and others have one).",
   browser: "The crypto app in this browser",
@@ -47,8 +44,6 @@ const EN = {
 export type WalletWords = typeof EN;
 
 const RU: WalletWords = {
-  title: "Подключить кошелёк",
-  logIn: "Войти",
   found: "Найдено в этом браузере",
   none: "В этом браузере нечего подключить. На компьютере добавь расширение криптоприложения для браузера и перезагрузи страницу. На телефоне открой эту страницу в браузере внутри своего криптоприложения (он есть в MetaMask, Rabby, Trust и других).",
   browser: "Криптоприложение в этом браузере",

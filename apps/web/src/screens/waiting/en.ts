@@ -8,8 +8,7 @@ const en = {
   "waiting.title.mineMany": "Money waits for you",
   "waiting.title.someone": "{amount} waits for someone",
   "waiting.title.someoneMany": "Money waits for someone",
-  "waiting.lead.guest": "Money that could not be delivered at once waits here. Connect your account to see yours.",
-  "waiting.lead.guest.logIn": "Money that could not be delivered at once waits here. Log in to see yours.",
+  "waiting.lead.guest": "Money that could not be delivered at once waits here. Log in to see yours.",
   "waiting.lead.nothing": "If a payment cannot be delivered at once, it waits here.",
   "waiting.lead.mine": "This money could not reach you at once.",
   "waiting.lead.someone": "Anyone can deliver it: the money goes only to the one it is owed to.",
@@ -37,9 +36,8 @@ const en = {
   "waiting.deliver": "Deliver",
   "waiting.working": "Sending the money",
   "waiting.deliver.note": "Whoever presses, it lands only at this address.",
-  // Nobody connected: Deliver is still on the row, and its press opens "Connect a wallet"
-  "waiting.deliver.visitor": "Anyone can deliver it. You'll be asked to Connect a wallet first. Whoever presses, the money lands only at this address.",
-  "waiting.deliver.visitorLogIn": "Anyone can deliver it. You'll be asked to Log in first. Whoever presses, the money lands only at this address.",
+  // Nobody logged in: Deliver is still on the row, and its press opens the way in
+  "waiting.deliver.visitor": "Anyone can deliver it. You'll be asked to Log in first. Whoever presses, the money lands only at this address.",
   "waiting.cost.checking": "Working out what it costs…",
 
   // When nobody here can pay the cost

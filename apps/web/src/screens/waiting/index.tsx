@@ -32,7 +32,7 @@ import { addrsIn,
   type AddressReading,
   type Lang,
 } from "../../ui";
-import { ConnectButton, ConnectSheet, pressedNow, useKeptSend, useWallet, withdrawnProbe, type KeptSend, type SendResult } from "../../wallet";
+import { LogInButton, ConnectSheet, pressedNow, useKeptSend, useWallet, withdrawnProbe, type KeptSend, type SendResult } from "../../wallet";
 import {
   addressFromSearch,
   failureOf,
@@ -269,7 +269,7 @@ function Actions({ token, payee, offer, from, kept, onDone }: { token: TokenConf
       ) : (
         // Who may deliver and where the money goes is said once, under the title; the exact terms are the lens's.
         <Proof>
-          <p className="ah-label m-0">{t(visitor ? (config.privy ? "waiting.deliver.visitorLogIn" : "waiting.deliver.visitor") : "waiting.deliver.note")}</p>
+          <p className="ah-label m-0">{t(visitor ? "waiting.deliver.visitor" : "waiting.deliver.note")}</p>
         </Proof>
       )}
       {visitor ? null : ahead && !busy ? (
@@ -550,7 +550,7 @@ export default function WaitingScreen() {
         : t("waiting.title");
   const lead =
     status === "guest"
-      ? t(config.privy ? "waiting.lead.guest.logIn" : "waiting.lead.guest")
+      ? t("waiting.lead.guest")
       : status === "nothing"
         ? t("waiting.lead.nothing")
         : status === "waits"
@@ -576,7 +576,7 @@ export default function WaitingScreen() {
         {/* The way in stands here only for someone with nothing to look at yet; an action asks for it by itself. */}
         {!payee ? (
           <div className="empty:hidden" data-testid={TID.waiting.connect}>
-            <ConnectButton />
+            <LogInButton />
           </div>
         ) : null}
         {/* Looking at any address is a tool for whoever checks. With nothing to show yet it stands here. */}

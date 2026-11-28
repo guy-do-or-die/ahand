@@ -9,7 +9,7 @@ import { chainName } from "../../i18n/common/chain";
 import { deviceClock } from "../../store/db";
 import { TID } from "../../testids";
 import { ErrorBand, Identity, QuietButton, TxRail, type TxReached } from "../../ui";
-import { ConnectButton, useSend, useTypedSigner, useWallet, type SendResult, type TypedAnswer } from "../../wallet";
+import { LogInButton, useSend, useTypedSigner, useWallet, type SendResult, type TypedAnswer } from "../../wallet";
 import { sayNoNext, willSayNo } from "../../wallet/dev";
 
 /**
@@ -214,7 +214,7 @@ function Account() {
   const role = wallet.devRole ?? "found";
   return (
     <Section title={t("dev-wallet.connect.heading")}>
-      <ConnectButton />
+      <LogInButton />
       {wallet.status === "connected" && wallet.address ? (
         <div className="flex flex-col gap-1" data-testid={TID.devWallet.account} data-value={wallet.address} data-role={role}>
           <Identity address={wallet.address} full />

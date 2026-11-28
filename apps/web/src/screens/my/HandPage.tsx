@@ -11,7 +11,7 @@ import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { proofPathOf } from "../hand/held";
 import { Addr, DealCard, dealDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type DealDescription } from "../../ui";
-import { ConnectButton, useWallet } from "../../wallet";
+import { LogInButton, useWallet } from "../../wallet";
 import { AnswerCard } from "./Answer";
 import { useAnswers, useInboxSight, useMyHand, useSecrets } from "./hooks";
 import { readOf } from "./inbox";
@@ -108,7 +108,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
           </div>
         ) : (
           <>
-            <ConnectButton />
+            <LogInButton />
             {record ? <UnlockBar account={account} /> : null}
           </>
         )}

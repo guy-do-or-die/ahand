@@ -10,7 +10,7 @@ import { navigate } from "../../router";
 import { bookOf, forHand, handKey, put, type HandRecord } from "../../store/db";
 import { TID } from "../../testids";
 import { CopyRow, Mark, Proof, QuietButton, SwipeButton, day, useLang, useLens } from "../../ui";
-import { ConnectButton, resume, useWallet } from "../../wallet";
+import { LogInButton, resume, useWallet } from "../../wallet";
 import { onItsWay, resumeRaise, type RaiseContext } from "../raise/flow";
 import { listChanged, useAnswers, useInboxSight, useMyHands, useSecrets } from "./hooks";
 import { countLine, daysLeft, formatCode, parseCode, parseHandNumber, secondsLeft } from "./logic";
@@ -35,7 +35,7 @@ export default function MyList() {
       {/* The way in, only while it is needed: with hands here and nobody in, or with them still locked. */}
       {some ? (
         <div className="flex flex-col gap-4 empty:hidden">
-          <ConnectButton />
+          <LogInButton />
           <UnlockBar account={account} />
         </div>
       ) : null}
@@ -199,7 +199,7 @@ function AddByNumber({ account }: { account: Address | undefined }) {
     setMessage(undefined);
     const handId = parseHandNumber(text);
     if (handId === undefined) return setMessage({ id: "my.add.bad", error: true });
-    if (!account) return setMessage({ id: config.privy ? "my.add.logIn" : "my.add.connect", error: true });
+    if (!account) return setMessage({ id: "my.add.logIn", error: true });
     const place = keysPlace();
     const core = coreOn(place?.chainId ?? 0);
     if (!place || !core) return;
@@ -304,7 +304,7 @@ function RebuildFromCode({ account }: { account: Address | undefined }) {
     const handId = parseHandNumber(number);
     if (handId === undefined) return setState({ status: "error", id: "my.add.bad" });
     const place = keysPlace();
-    if (!account || !place) return setState({ status: "error", id: config.privy ? "my.add.logIn" : "my.add.connect" });
+    if (!account || !place) return setState({ status: "error", id: "my.add.logIn" });
     const core = place.core;
     let session = unlockedFor(place.chainId, core, account);
     if (!session) {

@@ -102,7 +102,7 @@ function row(page: Page, token: Address) {
 }
 
 /**
- * With nobody connected, presses the row's Deliver: it sends nothing and opens "Connect a wallet";
+ * With nobody connected, presses the row's Deliver: it sends nothing and opens the way in;
  * picks dev account `which` there. The sheet closes, the focus is back in the row, and the page
  * goes on with that account.
  */
@@ -157,7 +157,7 @@ test("a pasted address shows what waits for it, read only, with the sentence for
   await expect(page.getByTestId("waiting-head")).toHaveAttribute("data-mine", "false");
   await expect(page.getByTestId("waiting-head")).toContainText("Anyone can deliver it: the money goes only to the one it is owed to.");
   await expect(row(page, token).getByTestId("waiting-deliver")).toBeEnabled();
-  await expect(row(page, token)).toContainText("You'll be asked to Connect a wallet first");
+  await expect(row(page, token)).toContainText("You'll be asked to Log in first");
   await expect(row(page, token).getByTestId("kit-without-us")).toBeVisible();
   await expect(page.getByTestId("waiting-take-out")).toHaveCount(0);
   // Pressed and then left with Escape: nothing is connected, nothing was sent, and the focus is back on Deliver.

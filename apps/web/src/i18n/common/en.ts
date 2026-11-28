@@ -46,7 +46,6 @@ const en = {
   "common.gallery": "Opening the component gallery…",
 
   // ── A person: the header's button and the sheet it opens (shell/PersonSheet.tsx) ──
-  "common.logIn": "Log in",
   "common.person.open": "You: account, money, your hands, settings",
   "common.person.sheet.me": "Account and this device",
   "common.person.sheet.other": "A person",

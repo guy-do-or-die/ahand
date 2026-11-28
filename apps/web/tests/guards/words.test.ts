@@ -15,8 +15,9 @@ import { SRC } from "./files";
  *
  * The specialist layer is exempt from the banned words: keys with a `lens` segment
  * (`common.lens.cap`, `proof.lens.gas`), where Core's own names stand in mono, and the local-only
- * dev wallet page. Allowed phrases: "Connect a wallet" / «Подключить кошелёк» anywhere; "safe" /
- * «в безопасности» only on /waiting. The footer's "No fee" / «Без комиссии»
+ * dev wallet page. Allowed phrases: "safe" / «в безопасности» only on /waiting. "Connect a wallet"
+ * was allowed anywhere until the way in got one name, "Log in", and its allowance went with it:
+ * it stays only where /without-us quotes a block explorer's own button. The footer's "No fee" / «Без комиссии»
  * was allowed too until the footer's line was removed (since 2026-11-21); with
  * it went its allowance, so "fee" is banned on the whole human layer.
  */
@@ -70,9 +71,11 @@ const BANNED_RU: [string, RegExp][] = [
   ["безопасность", ru("безопасн")],
 ];
 
-const ALWAYS_ALLOWED = [/connect a wallet/gi, /подключить кошел[её]к/gi];
+const ALWAYS_ALLOWED: RegExp[] = [];
 const ALLOWED_BY_KEY: [RegExp, RegExp[]][] = [
   [/^waiting\./, [/\bsafe\b/gi, /в безопасности/gi]],
+  // The block explorer's own button, quoted in the steps that are done on its page.
+  [/^without-us\.explorer\.body$/, [/connect a wallet/gi, /подключить кошел[её]к/gi]],
 ];
 
 function specialist(key: string, place: string): boolean {
@@ -160,7 +163,7 @@ describe("words: two languages, one key set, no banned word", () => {
     expect(bannedIn("raise.x", "Sign here", "en")).toEqual(["sign"]);
     expect(bannedIn("raise.x", "The gas fee", "en")).toEqual(["gas", "fee"]);
     expect(bannedIn("raise.x", "Design a signal", "en")).toEqual([]);
-    expect(bannedIn("raise.x", "Connect a wallet", "en")).toEqual([]);
+    expect(bannedIn("raise.x", "Connect a wallet", "en")).toEqual(["wallet"]);
     expect(bannedIn("raise.x", "your wallet", "en")).toEqual(["wallet"]);
     // The footer's line is gone (2026-11-21), and its "No fee" allowance with it.
     expect(bannedIn("common.footer", "Unaudited · No fee", "en")).toEqual(["fee"]);
@@ -168,7 +171,7 @@ describe("words: two languages, one key set, no banned word", () => {
     expect(bannedIn("raise.x", "It is safe", "en")).toEqual(["safe"]);
     expect(bannedIn("waiting.safe", "Your money is safe where it is.", "en")).toEqual([]);
     expect(bannedIn("raise.x", "Подпиши транзакцию", "ru")).toEqual(["транзакция", "подпись"]);
-    expect(bannedIn("raise.x", "Подключить кошелёк", "ru")).toEqual([]);
+    expect(bannedIn("raise.x", "Подключить кошелёк", "ru")).toEqual(["кошелёк"]);
     expect(bannedIn("raise.x", "в кошельке", "ru")).toEqual(["кошелёк"]);
     expect(bannedIn("raise.x", "Газета и газон", "ru")).toEqual([]);
     expect(bannedIn("raise.x", "за газ", "ru")).toEqual(["газ"]);

@@ -9,7 +9,7 @@ import { navigate } from "../router";
 import { useMyAnswers } from "../screens/give/deliver";
 import { useMyHands, usePassed } from "../screens/my/hooks";
 import { TID } from "../testids";
-import { CopyRow, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress } from "../ui";
+import { CopyRow, LogIn, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress } from "../ui";
 import { PersonDisc } from "../ui/PersonDisc";
 import { addPasskey, ConnectSheet, disconnectWallet, useWallet, useWalletWords } from "../wallet";
 import { askToEnter, doneEntering } from "./person";
@@ -104,7 +104,6 @@ function Me({ address }: { address: Address | undefined }) {
   const wallet = useWallet();
   const words = useWalletWords();
   const note = usePasskeyNote();
-  const viaPrivy = config.privy !== undefined;
   return (
     <>
       <Head
@@ -115,9 +114,7 @@ function Me({ address }: { address: Address | undefined }) {
       />
       {address ? null : (
         // The way in opens over the page, not over this sheet (shell/person.ts `askToEnter`).
-        <QuietButton data-testid={TID.shell.personLogIn} onClick={askToEnter} className="self-start">
-          {viaPrivy ? words.logIn : words.title}
-        </QuietButton>
+        <LogIn testId={TID.shell.personLogIn} onPress={askToEnter} className="self-start" />
       )}
 
       {/* Only an account whose wallet Privy keeps has a count (wallet/state.ts `passkeys`). */}
@@ -261,7 +258,7 @@ function Other({ address, name, role }: { address: Address; name?: string | unde
 
 /**
  * The way in asked for from the viewer's sheet, drawn by the shell over the page itself: Privy's
- * window in a build that logs in through Privy, the app's own "Connect a wallet" otherwise. Once
+ * window in a build that logs in through Privy, the app's own sheet otherwise. Once
  * someone is in, the viewer's sheet opens again, now with the account.
  */
 export function PersonEnter() {
