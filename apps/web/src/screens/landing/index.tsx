@@ -32,8 +32,8 @@ const KIND: Record<Gesture, GestureKind> = { raise: "raise", pass: "shake", help
 const WHY = ["mouth", "six", "forward"] as const;
 
 /**
- * One habit of the statement: its line opens two sentences that tie it to a hand. One stands
- * open at a time (ui/open-one.ts).
+ * One habit of the statement, under the name its article has: its line opens two sentences that
+ * tie it to a hand and a link to that article. One stands open at a time (ui/open-one.ts).
  */
 function Habit({ idea }: { idea: (typeof WHY)[number] }) {
   const { id, open, toggle } = useOpenOne("landing-why");
@@ -48,6 +48,11 @@ function Habit({ idea }: { idea: (typeof WHY)[number] }) {
       {open ? (
         <div id={id} className="lp-why__more">
           <p className="lp-flip__more m-0">{t(`landing.why.${idea}.more`)}</p>
+          {/* The way out to read about the habit itself, named by where it leads. The build's audit
+              lists the places such links may lead (tests/bundle/audit.ts, READING_LINKS). */}
+          <a href={t(`landing.why.${idea}.href`)} target="_blank" rel="noopener noreferrer" className="lp-why__out">
+            {t(`landing.why.${idea}.out`)}
+          </a>
         </div>
       ) : null}
     </li>

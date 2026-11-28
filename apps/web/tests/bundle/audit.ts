@@ -1,7 +1,8 @@
 /**
  * The bundle audit (harden-app): reads a built app folder and fails on
  *  - any http(s)/ws(s) address that is not the configured RPC, relay or site, a markup namespace,
- *    or one of the library texts listed below (strings that are never fetched);
+ *    one of the library texts listed below (strings that are never fetched), or a page the app's
+ *    own words link a reader to (`READING_LINKS`);
  *  - a source map, or a `sourceMappingURL` comment, that would ship;
  *  - anvil's public test mnemonic or any of its ten keys, when the configuration is not local;
  *  - the gallery (gallery.html, assets/gallery-*) or the dev wallet's chunk (assets/dev-*), when
@@ -75,6 +76,16 @@ export const CHAIN_TEXT: Readonly<Record<string, string>> = Object.freeze(
     }),
   ),
 );
+
+/**
+ * Origins the app's own words lead a reader to: a link on a page that the reader presses to read
+ * more, opened in a tab of its own. The app never requests them, and the CSP's connect-src would
+ * refuse it if it did. Each entry says which words carry the link; a new one is added here by hand.
+ */
+export const READING_LINKS: Readonly<Record<string, string>> = {
+  "https://en.wikipedia.org": "the landing's three habits (landing.why.*.href): the article on each",
+  "https://ru.wikipedia.org": "the landing's three habits in Russian (landing.why.*.href): the article on each",
+};
 
 /** exit.html's own text: the one-line local web server command it prints for a page opened from disk. */
 const EXIT_LOCAL_HINT = "http://127.0.0.1:";
@@ -168,7 +179,7 @@ export function audit(folder: string, config: AuditConfig): { findings: Finding[
       const origin = match[0].replace(/\/+$/, "");
       if (!seen.has(origin)) seen.set(origin, new Set());
       seen.get(origin)!.add(file);
-      if (allowed.has(origin) || origin in LIBRARY_TEXT || origin in CHAIN_TEXT) continue;
+      if (allowed.has(origin) || origin in LIBRARY_TEXT || origin in CHAIN_TEXT || origin in READING_LINKS) continue;
       if (config.privy && privySdk.has(file)) continue;
       if (file === "exit.html" && `${origin}:`.startsWith(EXIT_LOCAL_HINT)) continue;
       findings.push({ file, what: `an address that is not the configured RPC, relay or site: ${origin}` });

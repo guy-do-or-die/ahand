@@ -396,8 +396,18 @@
   max-width: 34em;
   padding: 2px 0 14px;
 }
+.lp-why__out {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--fs-body-sm);
+  color: var(--ink-a70);
+  text-decoration: underline dashed var(--ink-a30) 1.5px;
+  text-underline-offset: 5px;
+}
 @media (hover: hover) {
-  .lp-why__habit:hover {
+  .lp-why__habit:hover,
+  .lp-why__out:hover {
     color: var(--ink);
   }
 }
