@@ -388,7 +388,14 @@ type Keyed = keyof Records;
  * In memory. `setStoreKey` is called when the account confirms its keys, `dropStoreKey` when it
  * leaves; in between this module seals on every write and opens on every read. A read without the
  * key returns the record with `sealed` on it and the sealed fields empty or absent; writing such a
- * record back keeps the ciphertext as it was.
+ * record back keeps the ciphertext as it was, and words a writer put beside that ciphertext are
+ * not written (they cannot be merged into it unseen; whoever reads with the key gets them again).
+ *
+ * Nothing of an account's is written in the clear. A write that finds no key in memory for the
+ * record's account (it began before the account left, or runs with nobody in) is sealed with the
+ * key this device keeps for the account, made then if there is none (`deviceStoreKey`). That key
+ * opens nothing by itself: it is taken only when the account confirms its keys again, beside the
+ * derived one (`takeDeviceStoreKey`). Only a device that refuses to keep a key writes plain.
  *
  * What is sealed: `hands` title, content, salt; `inbox` words, sent; `heard` text; `outbox` the
  * text of a reply written from a Hand's inbox key (an entry with a wrap and no chat key). Whose it
@@ -578,7 +585,16 @@ function withoutFields(store: keyof typeof SEALED_FIELDS, record: Record<string,
   return out;
 }
 
-/** A record as it is written: its private fields sealed when its account's key is here. */
+/**
+ * The key a write for an account seals with: its store key while it is in, else the key this
+ * device keeps for it (made now if there is none), so a writer that outlives the account's
+ * presence writes no words in the clear. Undefined only where the device refuses to keep a key.
+ */
+async function sealingKey(by: string): Promise<CryptoKey | undefined> {
+  return storeKeys.get(by) ?? (await deviceStoreKey(by).catch(() => undefined));
+}
+
+/** A record as it is written: its private fields sealed for its account. */
 async function toStored<S extends Keyed>(store: S, value: Records[S]): Promise<Records[S]> {
   if (!(store in SEALED_FIELDS)) return value;
   const name = store as keyof typeof SEALED_FIELDS;
@@ -586,11 +602,15 @@ async function toStored<S extends Keyed>(store: S, value: Records[S]): Promise<R
   const clear = clearFields(name, record);
   // Nothing in the clear: a record read without its key goes back with its ciphertext untouched.
   if (Object.keys(clear).length === 0) return value;
-  const { sealed: _stale, ...rest } = record;
+  const { sealed: unopened, ...rest } = record;
+  // Read without its key, and given words beside it: the ciphertext stays, the words are not written.
+  if (unopened) return { ...withoutFields(name, rest), sealed: unopened } as unknown as Records[S];
   const by = await ownerOf(name, record).catch(() => undefined);
-  const key = by ? storeKeys.get(by) : undefined;
-  // Nobody to seal for now: written plain, and sealed when its account next confirms its keys (`sealKept`).
-  if (!by || !key) return rest as unknown as Records[S];
+  // Nobody's (a helper's side, a Hand this device does not hold): plain.
+  if (!by) return rest as unknown as Records[S];
+  const key = await sealingKey(by);
+  // A device that refuses to keep a key: plain, and sealed when its account next confirms its keys (`sealKept`).
+  if (!key) return rest as unknown as Records[S];
   const sealed = await seal(name, record[ID_FIELD[name]] as string, by, key, clear);
   return { ...withoutFields(name, rest), sealed } as unknown as Records[S];
 }
@@ -711,11 +731,12 @@ async function outboxToStored<V>(key: string, value: V): Promise<V> {
   const hand = replyHand(entry);
   // Without its words (read without the key) it goes back with its ciphertext untouched.
   if (!hand || typeof entry.envelope!.text !== "string") return value;
-  const { sealed: _stale, ...rest } = entry;
-  const by = await ownerOfHand(hand).catch(() => undefined);
-  const storeKey = by ? storeKeys.get(by) : undefined;
-  if (!by || !storeKey) return rest as V;
+  const { sealed: unopened, ...rest } = entry;
   const { text, ...envelope } = entry.envelope!;
+  if (unopened) return { ...rest, envelope, sealed: unopened } as V;
+  const by = await ownerOfHand(hand).catch(() => undefined);
+  const storeKey = by ? await sealingKey(by) : undefined;
+  if (!by || !storeKey) return rest as V;
   return { ...rest, envelope, sealed: await seal("outbox", key, by, storeKey, { text }) } as V;
 }
 
@@ -749,7 +770,7 @@ export function outboxStore<V>() {
 
 /**
  * Seals what the device already keeps in the clear for an account, once its store key is here:
- * records written by an earlier build, and any written while nobody was in to seal for. Each
+ * records written by an earlier build, or on a device that refused to keep a key. Each
  * record is written back only if its words are still the ones that were sealed, in one
  * transaction, so a writer that changed it meanwhile is not undone; it is sealed the next time.
  */

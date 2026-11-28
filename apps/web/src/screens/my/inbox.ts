@@ -141,7 +141,8 @@ export async function keepOnce(record: InboxRecord): Promise<InboxRecord> {
   const before = await get("inbox", record.id);
   if (!before) return record; // removed meanwhile (moved to its giveHash by another tab): nothing to fill
   const fill: Partial<InboxRecord> = {};
-  if (!before.words && record.words) fill.words = record.words;
+  // A record read without its key holds its words sealed: they are not missing.
+  if (!before.words && !before.sealed && record.words) fill.words = record.words;
   if (!before.replyTo && record.replyTo) fill.replyTo = record.replyTo;
   if (Object.keys(fill).length === 0) return before;
   const filled = { ...before, ...fill };

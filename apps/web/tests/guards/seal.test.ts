@@ -20,6 +20,7 @@ import {
   putIfAbsent,
   sealKept,
   setStoreKey,
+  takeDeviceStoreKey,
   type HandRecord,
   type HeardRecord,
   type InboxRecord,
@@ -81,6 +82,20 @@ async function rawText(): Promise<string> {
   return values.map(text).join(" ");
 }
 
+/** Writes a value straight into the raw database, past this module: what an earlier build left there. */
+async function rawPut(store: string, value: unknown, key?: string): Promise<void> {
+  const db: IDBDatabase = await new Promise((resolve, reject) => {
+    const request = indexedDB.open(name);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  const tx = db.transaction(store, "readwrite");
+  if (key === undefined) tx.objectStore(store).put(value);
+  else tx.objectStore(store).put(value, key);
+  await new Promise((resolve) => (tx.oncomplete = resolve));
+  db.close();
+}
+
 async function writeAll(): Promise<void> {
   await put("hands", hand());
   await put("inbox", answer());
@@ -135,6 +150,57 @@ describe("what the device keeps for an account", () => {
     expect(await outboxStore().get("entry-1")).toEqual(reply({ acks: 1 }));
   });
 
+  test("a write that finishes after the account left writes no words: sealed with the device's key, open when the account is back", async () => {
+    fresh();
+    setStoreKey(BY, await keyOf(1));
+    await writeAll();
+    // Writers that read while the account was in, and write when it has gone (a raise's receipt, an outbox retry, a queued answer).
+    const opened = (await forHand("hands", HAND))[0]!;
+    const openedAnswer = (await get("inbox", "0xgive"))!;
+    const openedReply = (await outboxStore<ReturnType<typeof reply>>().get("entry-1"))!;
+    dropStoreKeysOf(ASKER);
+    await put("hands", { ...opened, status: "dropped" });
+    await put("inbox", { ...openedAnswer, routeKeys: ["0xa"] });
+    await outboxStore().set("entry-1", { ...openedReply, acks: 1 });
+    await putIfAbsent("heard", { ...heard(`${HAND}|${PEER}`), id: `${HAND}|${PEER}:m2` });
+    await put("inbox", { ...answer(), id: "0xnew", words: WORDS[4]! });
+
+    const raw = await rawText();
+    for (const words of WORDS) expect(raw).not.toContain(words);
+    expect((await forHand("hands", HAND))[0]!.title).toBe("");
+
+    // Back in: its derived key, and beside it the device's, which opens what was written meanwhile.
+    setStoreKey(BY, await keyOf(1));
+    expect(await takeDeviceStoreKey(BY)).toBe(true);
+    expect((await forHand("hands", HAND))[0]).toEqual({ ...hand(), status: "dropped" });
+    expect(await get("inbox", "0xgive")).toEqual({ ...answer(), routeKeys: ["0xa"] });
+    expect((await get("inbox", "0xnew"))!.words).toBe(WORDS[4]!);
+    expect(await outboxStore().get("entry-1")).toEqual(reply({ acks: 1 }));
+    expect((await heardIn(`${HAND}|${PEER}`)).map((one) => one.text)).toEqual([WORDS[4]!, WORDS[4]!]);
+  });
+
+  test("words put beside ciphertext a tab could not open are not written, and the ciphertext stays as it was", async () => {
+    fresh();
+    setStoreKey(BY, await keyOf(1));
+    await put("hands", hand());
+    await put("inbox", { ...answer(), sent: [{ text: WORDS[3]!, at: 9 }] });
+    await outboxStore().set("entry-1", reply());
+    dropStoreKeysOf(ASKER);
+    const locked = (await get("inbox", "0xgive"))!;
+    expect(locked.sealed).toBeDefined();
+    // A delivered copy of the same answer, its words filled in by a writer that did not see them.
+    await put("inbox", { ...locked, words: "words that came again" });
+    const lockedReply = (await outboxStore<ReturnType<typeof reply> & { sealed?: unknown }>().get("entry-1"))!;
+    await outboxStore().set("entry-1", { ...lockedReply, envelope: { ...lockedReply.envelope, text: "another text" } });
+    const raw = await rawText();
+    expect(raw).not.toContain("words that came again");
+    expect(raw).not.toContain("another text");
+
+    setStoreKey(BY, await keyOf(1));
+    expect(await get("inbox", "0xgive")).toEqual({ ...answer(), sent: [{ text: WORDS[3]!, at: 9 }] });
+    expect(await outboxStore().get("entry-1")).toEqual(reply());
+  });
+
   test("another account's key opens nothing, and a blob moved to another record does not open", async () => {
     fresh();
     setStoreKey(BY, await keyOf(1));
@@ -177,8 +243,12 @@ describe("what the device keeps for an account", () => {
 
   test("what an earlier build kept in the clear is sealed once the account's key is here; a record changed meanwhile is left for the next time", async () => {
     fresh();
-    await writeAll(); // nobody in: written plain
-    await put("inbox", { ...answer(), id: "0xlegacy", sent: [{ text: WORDS[3]!, at: 9 }] });
+    await all("hands"); // the stores are made
+    await rawPut("hands", hand());
+    await rawPut("inbox", answer());
+    await rawPut("heard", heard(`${HAND}|${PEER}`));
+    await rawPut("outbox", reply(), "entry-1");
+    await rawPut("inbox", { ...answer(), id: "0xlegacy", sent: [{ text: WORDS[3]!, at: 9 }] });
     expect(await rawText()).toContain(WORDS[0]!);
 
     setStoreKey(BY, await keyOf(1));
