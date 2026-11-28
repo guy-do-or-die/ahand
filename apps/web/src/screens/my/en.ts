@@ -15,7 +15,7 @@ const en = {
   "my.reverted": "This raise didn't go through. Nothing was locked.",
   "my.added": "Hand {id}",
   "my.addedWhy": "Added by its number: its words are not on this device.",
-  "my.otherAccount": "Raised by another account on this device.",
+  "my.others": "{n, plural, one {# more hand was raised here by another account} other {# more hands were raised here by other accounts}}.",
 
   "my.openHand": "Open the hand",
 

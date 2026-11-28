@@ -346,14 +346,17 @@ test("locked, the screen says the answers are locked and never that there are no
   await expect(countOf(page, answered)).toHaveText("1 answer here — unlock to check for more.");
   await expect(countOf(page, quiet)).toHaveText("Answers are locked — unlock to check.");
 
-  // Another account comes in: nothing of this hand can be unlocked by it, so the screen does not
-  // say "unlock". The list names the matter, and the hand's page says it once with what to do.
+  // Another account comes in. The list under an account is that account's: these two Hands are
+  // not in it, and one line says that others raised Hands in this browser. Nothing of them can be
+  // unlocked by it, so the screen does not say "unlock"; a Hand's own page, reached by its
+  // address, says whose it is once, with what to do.
   await pickDevAccount(page, 2);
-  await expect(countOf(page, quiet)).toHaveAttribute("data-state", "other", { timeout: 15_000 });
-  await expect(countOf(page, quiet)).toHaveText("Raised with another account.");
-  // Its words are sealed for the account that raised it: to another account the row is a number.
-  await expect(page.getByTestId("my-list")).not.toContainText(quiet.title);
-  await page.locator(`[data-testid="my-item"][data-value="${keyOf(quiet)}"] a`).first().click();
+  await expect(page.getByTestId("my-others")).toHaveText("2 more hands were raised here by other accounts.", { timeout: 15_000 });
+  await expect(page.locator(`[data-testid="my-item"][data-value="${keyOf(quiet)}"]`)).toHaveCount(0);
+  await expect(page.locator(`[data-testid="my-item"][data-value="${keyOf(answered)}"]`)).toHaveCount(0);
+  // Opening an address loads the page afresh, and on the stand nobody is in after that: in again.
+  await page.goto(`/my/${quiet.chainId}/${quiet.handId}`);
+  await pickDevAccount(page, 2);
   await expect(page.getByTestId("my-other-account")).toContainText("This hand was raised with another account.", { timeout: 15_000 });
   await expect(section).toHaveAttribute("data-state", "other");
   await expect(page.getByTestId("shell-main")).not.toContainText("unlock");

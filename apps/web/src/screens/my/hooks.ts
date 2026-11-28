@@ -69,6 +69,18 @@ export function useMyHands(): Loaded<HandRecord[]> {
   }, []);
 }
 
+/**
+ * Whose the raised Hands of this device are, for whoever is in. With an account in, its own are
+ * `mine` and the rest are only counted: a list under an account is that account's, and what other
+ * accounts raised in this browser is one line. With nobody in there is no "mine" to tell, so all
+ * of them are listed, each under its lock.
+ */
+export function handsFor(records: readonly HandRecord[], account: string | undefined): { mine: HandRecord[]; others: number } {
+  if (!account) return { mine: [...records], others: 0 };
+  const mine = records.filter((record) => record.raiser.toLowerCase() === account.toLowerCase());
+  return { mine, others: records.length - mine.length };
+}
+
 /** The device's record of one Hand (`handKey`), if it keeps one. */
 export function useMyHand(key: string): Loaded<HandRecord | undefined> {
   return useStore(async () => (await forHand("hands", key))[0], [key]);

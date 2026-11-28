@@ -7,7 +7,7 @@ import { LANGS, setLang, t, useLang, type Lang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
 import { navigate } from "../router";
 import { useMyAnswers } from "../screens/give/deliver";
-import { useMyHands, usePassed } from "../screens/my/hooks";
+import { handsFor, useMyHands, usePassed } from "../screens/my/hooks";
 import { TID } from "../testids";
 import { CopyRow, LogIn, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress } from "../ui";
 import { PersonDisc } from "../ui/PersonDisc";
@@ -121,7 +121,7 @@ function Me({ address }: { address: Address | undefined }) {
       {address && wallet.passkeys !== undefined ? <PasskeyRow passkeys={wallet.passkeys} note={note} onAdd={() => void addPasskeyAside(addPasskey)} /> : null}
 
       {address ? <Money address={address} /> : null}
-      <Hands />
+      <Hands address={address} />
       <Settings />
 
       {address ? (
@@ -185,15 +185,19 @@ function Money({ address }: { address: Address }) {
   );
 }
 
-/** What this device knows of the viewer's hands: it is the device's list, with or without an account. */
-function Hands() {
+/**
+ * What this device knows of the viewer's hands. The raised ones are counted as their list shows
+ * them (screens/my/hooks.ts `handsFor`): the account's own when one is in, all of the device's
+ * when nobody is. What was passed on and answered here belongs to no account.
+ */
+function Hands({ address }: { address: Address | undefined }) {
   const raised = useMyHands();
   const passed = usePassed();
   const answers = useMyAnswers().entries;
   const count = (loaded: { status: string; value?: unknown[] }) => (loaded.status === "ok" && loaded.value ? String(loaded.value.length) : undefined);
   return (
     <Section title={t("common.person.hands")}>
-      <RowLink to="/my" label={t("common.person.hands.raised")} value={count(raised)} testId={TID.shell.personHands} />
+      <RowLink to="/my" label={t("common.person.hands.raised")} value={raised.status === "ok" ? String(handsFor(raised.value, address).mine.length) : undefined} testId={TID.shell.personHands} />
       {passed.status === "ok" && passed.value.length > 0 ? <RowLink to="/my/passed" label={t("common.person.hands.passed")} value={count(passed)} /> : null}
       {/* Like the row above: the answers this device sent stand here only when there are some. */}
       {answers.length > 0 ? <RowLink to="/my/answers" label={t("common.person.hands.answers")} value={String(answers.length)} /> : null}

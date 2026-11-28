@@ -12,7 +12,7 @@ import { TID } from "../../testids";
 import { CopyRow, Mark, Proof, QuietButton, SwipeButton, day, useLang, useLens } from "../../ui";
 import { LogInButton, resume, useWallet } from "../../wallet";
 import { onItsWay, resumeRaise, type RaiseContext } from "../raise/flow";
-import { listChanged, useAnswers, useInboxSight, useMyHands, useSecrets } from "./hooks";
+import { handsFor, listChanged, useAnswers, useInboxSight, useMyHands, useSecrets } from "./hooks";
 import { countLine, daysLeft, formatCode, parseCode, parseHandNumber, secondsLeft } from "./logic";
 import { GET_HAND, OPTIONS, SITE, coreOn, domainOn } from "./place";
 import { rebuildBare } from "./rebuild";
@@ -26,8 +26,10 @@ export default function MyList() {
   const account = wallet.status === "connected" ? wallet.address : undefined;
   const hands = useMyHands();
   const lens = useLens();
+  // Under an account the list is that account's; what others raised in this browser is one line under it.
+  const { mine, others } = handsFor(hands.status === "ok" ? hands.value : [], account);
   // With no hand in the list there is nothing to unlock and nothing to explain: one phrase, one action.
-  const some = hands.status === "ok" && hands.value.length > 0;
+  const some = mine.length > 0;
 
   return (
     <div className="flex flex-col gap-8">
@@ -42,7 +44,7 @@ export default function MyList() {
 
       {some ? (
         <ul className="ah-hand-rows" data-testid={TID.my.list}>
-          {hands.value.map((record) => (
+          {mine.map((record) => (
             <ListItem key={record.intent} record={record} account={account} />
           ))}
         </ul>
@@ -56,6 +58,11 @@ export default function MyList() {
           </SwipeButton>
         </div>
       )}
+      {others > 0 ? (
+        <Line testId={TID.my.others} dim>
+          {t("my.others", { n: others })}
+        </Line>
+      ) : null}
       {some ? (
         <Line testId={TID.my.deviceOnly} dim>
           {t("my.deviceOnly")}
@@ -157,7 +164,6 @@ function ListItem({ record, account }: { record: HandRecord; account: Address | 
   const coreHand = read.data?.coreHand;
   const state = read.data?.state;
   const href = `/my/${record.chainId}/${handId}`;
-  const other = account && record.raiser.toLowerCase() !== account.toLowerCase();
   // A closed Hand has nothing left to do: its row says only how it ended.
   const closed = state === "thanked" || state === "refunded";
 
@@ -181,7 +187,6 @@ function ListItem({ record, account }: { record: HandRecord; account: Address | 
         </svg>
       </a>
       {!record.title ? <Line dim>{t("my.addedWhy")}</Line> : null}
-      {other ? <Line dim>{t("my.otherAccount")}</Line> : null}
     </li>
   );
 }
