@@ -210,6 +210,11 @@ function HandyFigure({ path }: { path: string }) {
   const seatRef = useRef<HTMLSpanElement>(null);
   const [seat, setSeat] = useState<Spot | null>(null);
   const [travel, setTravel] = useState(false);
+  // Opening and closing the chat move the figure to its seat and back: it runs, in the same draw.
+  const openChat = (next: boolean | ((was: boolean) => boolean)) => {
+    setTravel(true);
+    setOpen(next);
+  };
   useEffect(() => {
     const root = document.documentElement;
     const measure = () => {
@@ -235,14 +240,11 @@ function HandyFigure({ path }: { path: string }) {
   }, [open, large]);
 
   // Running to the seat and back takes about half a second; the legs paddle on the way.
-  const opened = useRef(false);
   useEffect(() => {
-    if (!opened.current && !open) return; // not on the page's first draw
-    opened.current = true;
-    setTravel(true);
+    if (!travel) return;
     const done = setTimeout(() => setTravel(false), 600);
     return () => clearTimeout(done);
-  }, [open]);
+  }, [travel]);
   // Where it is drawn: where it was put, but never over the footer.
   const seated = open && seat !== null;
   const shown = seated ? seat : { x: spot.x, y: lift ? Math.min(spot.y, innerHeight - lift - SIZE - 8) : spot.y };
@@ -273,14 +275,14 @@ function HandyFigure({ path }: { path: string }) {
     // Carried off the right edge: put away, as on a phone there is no × to press.
     if (g.moved && g.x >= innerWidth - 12) hide();
     else if (g.moved) writeSaved(spot, false);
-    else setOpen((o) => !o);
+    else openChat((o) => !o);
   };
   // A press from the keyboard (Enter, Space) arrives as a click with no pointer behind it.
   const onClick = (event: MouseEvent<HTMLButtonElement>) => {
-    if (event.detail === 0) setOpen((o) => !o);
+    if (event.detail === 0) openChat((o) => !o);
   };
   function hide() {
-    setOpen(false);
+    openChat(false);
     setHidden(true);
     writeSaved(spot, true);
   }
@@ -371,7 +373,7 @@ function HandyFigure({ path }: { path: string }) {
           }
           corner={{ side, large }}
           testId={TID.shell.handyDialog}
-          onClose={() => setOpen(false)}
+          onClose={() => openChat(false)}
           actions={
             <>
               {/* Signs everyone reads, each named in words for a pointer and a screen reader. */}
@@ -394,7 +396,7 @@ function HandyFigure({ path }: { path: string }) {
                 className="ah-handy-icon"
                 aria-label={t("common.handy.window")}
                 title={t("common.handy.window")}
-                onClick={() => setOpen(false)}
+                onClick={() => openChat(false)}
                 data-testid={TID.shell.handyWindow}
               >
                 <svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">

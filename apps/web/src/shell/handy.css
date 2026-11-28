@@ -75,8 +75,9 @@
 .ah-handy[data-still="true"] .ah-handy__eyes { transform: scaleX(var(--flip, 1)); }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* It runs between its place and its seat; while carried it follows the pointer at once. */
-  .ah-handy:not([data-carried="true"]) { transition: left 560ms var(--ease-gesture), top 560ms var(--ease-gesture), transform 560ms var(--ease-gesture); }
+  /* It runs only between its place and its seat. Anything else (the footer rising, a phone's bar
+     hiding, the pointer carrying it) moves it at once, so it never trails the page. */
+  .ah-handy[data-travel="true"] { transition: left 560ms var(--ease-gesture), top 560ms var(--ease-gesture), transform 560ms var(--ease-gesture); }
   .ah-handy__eyes { transition: transform 140ms var(--ease-gesture); }
   .ah-handy[data-pose="stand"] .ah-handy__body { animation: ah-handy-walk var(--dur-gesture) var(--ease-gesture) infinite; }
   .ah-handy[data-pose="stand"] .ah-handy__glyph--apart { animation: ah-handy-apart var(--dur-gesture) step-end infinite; }
