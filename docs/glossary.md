@@ -1,0 +1,48 @@
+# Glossary
+
+One concept, one word. Each row is a word the app shows, in English and in Russian, the catalogue key where it stands, and Core's name for the same thing. Core's names appear on screen only with the lens on (the details), set in mono. The catalogues are `apps/web/src/i18n/common/` and `apps/web/src/screens/*/` (`en.ts`, `ru.ts`), and the kit's `apps/web/src/ui/words.data.ts`. Russian speaks as «ты».
+
+The protocol's own terms, as Core defines them, are in [core](core.md) and in Core's comments. `00-project/glossary.md` is the earlier Core's.
+
+| Concept | English | Russian | Key | Core's name |
+|---|---|---|---|---|
+| Hand | hand | рука | `common.state.closed` | `Hand`, `handId` |
+| Raise | Raise a hand | Поднять руку | `common.word.raise` | `raise`, `Raised` |
+| Reward | Reward | Награда | `raise.reward.label` | `reward` |
+| Pass on | Pass it on | Передать дальше | `common.word.passOn` | `Shake` |
+| A share kept | keep a share | взять долю | `landing.pass.say` | `claimBps − nextClaimBps`, margin |
+| A position on a route | Pass {n} | Передача {n} | `check.ruler.shake` | `position` |
+| Route | route | путь | `check.offline.left` | `signedShakes`, `routeHash` |
+| Help | I can help | Могу помочь | `common.word.canHelp` | `Give` |
+| Answer | answer | ответ | `give.done.title` | `SignedGive` |
+| Thank | Say thanks | Сказать спасибо | `thank.swipe` | `thank`, `Thanked` |
+| Send back | Send the reward back | Вернуть награду | `hand.sendBack.title` | `refund`, `Refunded` |
+| Time's up | Time's up | Срок вышел | `common.state.expired` | `expiry` |
+| Extend | Keep it open longer | Продлить | `care.extend.title` | `extend`, `Extended` |
+| Fund | Add to the reward | Добавить к награде | `care.fund.title` | `fund`, `Funded` |
+| Payout | every payout | все выплаты | `thank.done` | `Paid`, `Pending` |
+| Paid | left the contract | ушло из контракта | `thank.left` | `Paid` |
+| Waiting money | Waiting for you | Ждёт тебя | `common.word.waitingForYou` | `pending` |
+| Take out | Take it out | Забрать | `waiting.takeOut` | `withdraw` |
+| Deliver | Deliver | Доставить | `waiting.deliver` | `withdraw` to the payee |
+| Asker | asker | автор | `check.now.thanked-other` | `raiser` |
+| Helper | helper | помощник | `thank.answer.them` | `giver`, `signer` |
+| Anyone else | Someone | Кто-то | `common.person.other` | an address |
+| Public | Public | Открытая | `common.word.public` | `d` with title and details |
+| Unlisted | Unlisted | По ссылке | `common.word.unlisted` | `d` with the title |
+| Dark | Hidden | Скрытая | `common.word.dark` | a bare address |
+| Cost | cost about | стоило около | `thank.spent` | gas |
+| Keys confirmation | Unlock links and replies | Открыть ссылки и ответы | `my.unlock` | the `Keys` message |
+| Log in | Log in | Войти | `logIn` | an account |
+| Relay | relay | реле | `give.relay.what` | a NIP-17 relay |
+| Passport | passport | паспорт | `proof.title` | `verify` |
+| The lens | Show details | Показать подробности | `common.lensToggle` | the specialist layer |
+
+## Words the screens never use
+
+The words guard (`apps/web/tests/guards/words.test.ts`) fails on these anywhere on the human layer:
+
+- English: wallet, gas, transaction, sign, escrow, custody, donation, bounty, fee, pot, pocket, hop, recipient, safe.
+- Russian: кошелёк, газ, транзакция, подпись, эскроу, кастоди, донат, баунти, комиссия, безопасность.
+
+Not on the human layer: keys with a `lens` segment and the local dev wallet page, where Core's own names stand. Two phrases are allowed by key: "safe" («в безопасности») on `/waiting`, and "Connect a wallet" where `/without-us` quotes a block explorer's own button.
