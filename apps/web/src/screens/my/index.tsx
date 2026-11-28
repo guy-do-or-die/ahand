@@ -12,10 +12,10 @@ import MyPassed from "./Passed";
 const GESTURE: Record<MyPlace, GestureKind> = { raised: "raise", passed: "shake", answers: "cheer" };
 
 /**
- * My hands, one list on a screen, by what this device did: `/my`, the Hands raised on it, with
+ * My hands, one list on a screen, by what this device did: `/my/raised`, the Hands raised on it, with
  * the thanks it sent that are still on their way; `/my/shaken`, the Hands it passed on;
  * `/my/given`, the answers it sent (the tabs' own words, Raised, Shaken, Given). A row of links at the top leads from one list to another and
- * names only the lists that hold something. `/my/<chain>/<hand>` is one raised Hand with its link
+ * names only the lists that hold something. `/my/raised/<chain>/<hand>` is one raised Hand with its link
  * again and its answers; `/my/given/<key>` is one answer this device sent, with its
  * conversation. The device's store is every list's one source; no log is read to find a raiser's Hands.
  */

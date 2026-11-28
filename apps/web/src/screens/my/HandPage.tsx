@@ -27,7 +27,7 @@ type Shown =
   | { status: "ok"; address: string; qr?: string; words: "attached" | "mismatch" | "none" }
   | { status: "no"; id: string };
 
-/** /my/<chain>/<hand>: one Hand of this device, its link again, and its answers. */
+/** /my/raised/<chain>/<hand>: one Hand of this device, its link again, and its answers. */
 export default function HandPage({ chainId, handId }: { chainId: number; handId: bigint }) {
   const wallet = useWallet();
   const account = wallet.status === "connected" ? wallet.address : undefined;

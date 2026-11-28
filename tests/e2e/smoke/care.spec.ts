@@ -183,7 +183,7 @@ test("the raiser's own device: /care shows the kept words framed as this device'
   const content = "Three metres is enough; I can pick it up.";
   const raised = myRaise("--mode", "unlisted", "--reward", "5", "--title", title, "--content", content);
   const { context, page } = await phone(browser);
-  await page.goto("/my");
+  await page.goto("/my/raised");
   await keepOnDevice(page, raised);
   await page.goto(`/care/${stand.chainId}/${raised.handId}`);
 

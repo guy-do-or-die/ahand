@@ -163,7 +163,7 @@ function ListItem({ record, account }: { record: HandRecord; account: Address | 
 
   const coreHand = read.data?.coreHand;
   const state = read.data?.state;
-  const href = `/my/${record.chainId}/${handId}`;
+  const href = `/my/raised/${record.chainId}/${handId}`;
   // A closed Hand has nothing left to do: its row says only how it ended.
   const closed = state === "thanked" || state === "refunded";
 

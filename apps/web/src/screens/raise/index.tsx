@@ -269,7 +269,7 @@ export default function RaiseScreen() {
     placed.current.add(phase.up);
     const id = keepInTab(phase.up);
     upKey.current = id;
-    navigate("/raise", { replace: true, state: { kept: id, to: `/my/${config.chain.id}/${phase.up.raised.hand.handId}` } });
+    navigate("/raise", { replace: true, state: { kept: id, to: `/my/raised/${config.chain.id}/${phase.up.raised.hand.handId}` } });
     // Runs when a hand goes up, or when the entry it stands on changes.
   }, [phase, keptId]);
   useEffect(() => {

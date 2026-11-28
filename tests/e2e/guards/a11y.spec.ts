@@ -62,8 +62,8 @@ const ROUTES: Route[] = [
     },
   },
   { name: "/raise", go: at("/raise") },
-  { name: "/my", go: at("/my") },
-  { name: "/my/<chain>/<hand>", go: (page) => at(`/my/${run.chainId}/${fixtureOf(run, "unlisted").handId}`)(page) },
+  { name: "/my/raised", go: at("/my/raised") },
+  { name: "/my/raised/<chain>/<hand>", go: (page) => at(`/my/raised/${run.chainId}/${fixtureOf(run, "unlisted").handId}`)(page) },
   { name: "/thank", go: at("/thank") },
   {
     name: "/thank with an answer",

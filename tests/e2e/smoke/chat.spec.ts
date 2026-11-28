@@ -58,7 +58,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile:
 
 /** The asker's device: the Hand in its store, account 1 in, its page open and unlocked. */
 async function askerOpens(page: Page, raised: MyRaise): Promise<void> {
-  await page.goto("/my");
+  await page.goto("/my/raised");
   await devicePut(page, [
     { store: "books", value: { raiser: raised.raiser.toLowerCase(), book: raised.book, next: raised.n + 1, repeats: true } },
     {
@@ -85,7 +85,7 @@ async function askerOpens(page: Page, raised: MyRaise): Promise<void> {
 
 /** The Hand's page with account 1 in: the lock opens by itself for the stand's accounts. */
 async function askerIn(page: Page, raised: MyRaise): Promise<void> {
-  await page.goto(`/my/${raised.chainId}/${raised.handId}`);
+  await page.goto(`/my/raised/${raised.chainId}/${raised.handId}`);
   await pickDevAccount(page, 1);
   await expect(page.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked", { timeout: 20_000 });
 }

@@ -81,8 +81,8 @@ const SCREENS: Shot[] = [
     },
   },
   { slug: "raise", go: at("/raise") },
-  { slug: "my", go: at("/my") },
-  { slug: "my-hand", go: (page) => at(`/my/${run.chainId}/${fixtureOf(run, "unlisted").handId}`)(page) },
+  { slug: "my", go: at("/my/raised") },
+  { slug: "my-hand", go: (page) => at(`/my/raised/${run.chainId}/${fixtureOf(run, "unlisted").handId}`)(page) },
   { slug: "thank-empty", go: at("/thank") },
   {
     slug: "thank-answer",

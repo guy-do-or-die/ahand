@@ -186,7 +186,7 @@ export default function CareScreen({ params }: ScreenProps) {
 
       {!closed && now ? <Reminder view={view} now={now} chainId={chainId} handId={handId} lang={lang} /> : null}
 
-      <a href={`/my/${chainId}/${handId}`} className="ah-quiet ah-quiet--compact self-start">
+      <a href={`/my/raised/${chainId}/${handId}`} className="ah-quiet ah-quiet--compact self-start">
         {t("care.back")}
       </a>
     </Frame>

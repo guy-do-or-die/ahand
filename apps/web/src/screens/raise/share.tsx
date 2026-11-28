@@ -160,7 +160,7 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
         <QuietButton compact variant="text" disabled={mustSave} onClick={onAgain}>
           {t("raise.share.again")}
         </QuietButton>
-        <QuietButton compact variant="text" disabled={mustSave} onClick={() => navigate("/my")}>
+        <QuietButton compact variant="text" disabled={mustSave} onClick={() => navigate("/my/raised")}>
           {t("common.word.myHands")}
         </QuietButton>
       </div>

@@ -307,7 +307,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
     case "read-answers": {
       const actor = who!;
       const { page } = actor;
-      await page.goto(`/my/${world.chainId}/${world.handId(action.hand)}`);
+      await page.goto(`/my/raised/${world.chainId}/${world.handId(action.hand)}`);
       const unlock = page.getByTestId(TID.my.unlock);
       const way = page.getByTestId(TID.wallet.connect).first();
       // The page asks for the account first, unless this tab is still connected. The lock then
@@ -509,7 +509,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
     case "device-code": {
       const actor = who!;
       const { page } = actor;
-      await page.goto("/my");
+      await page.goto("/my/raised");
       await expect(page.getByTestId(TID.my.list).or(page.getByTestId(TID.wallet.connect)).first()).toBeVisible({ timeout: 20_000 });
       await connected(actor);
       // The code stands under the lens: turn it on if this persona keeps the calm view.
@@ -523,7 +523,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
     case "rebuild": {
       const actor = who!;
       const { page } = actor;
-      await page.goto("/my");
+      await page.goto("/my/raised");
       await expect(page.getByTestId(TID.my.list).or(page.getByTestId(TID.my.empty)).or(page.getByTestId(TID.wallet.connect)).first()).toBeVisible({ timeout: 20_000 });
       await connected(actor);
       if ((await page.locator("html").getAttribute("data-lens")) !== "on") await press(ctx, page.getByTestId(TID.shell.lens));

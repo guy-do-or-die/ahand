@@ -57,11 +57,10 @@ export const ROUTES: readonly Route[] = [
   { name: "pass", pattern: "/pass", screen: screen(() => import("./screens/pass/index.tsx")) },
   { name: "give", pattern: "/give", screen: screen(() => import("./screens/give/index.tsx")) },
   { name: "raise", pattern: "/raise", screen: screen(() => import("./screens/raise/index.tsx")) },
-  { name: "my", pattern: "/my", screen: my },
   // The hands this device passed on, and the answers it sent: each list on a screen of its own,
-  // named by the gesture's own word, as its tab is (Raised is /my itself).
-  { name: "my", pattern: "/my/:list", rules: { list: /^(?:shaken|given)$/ }, screen: my },
-  { name: "my", pattern: "/my/:chain/:hand", rules: HAND_RULES, screen: my },
+  // named by the gesture's own word, as its tab is; a raised Hand's own page stands under its list.
+  { name: "my", pattern: "/my/:list", rules: { list: /^(?:raised|shaken|given)$/ }, screen: my },
+  { name: "my", pattern: "/my/raised/:chain/:hand", rules: HAND_RULES, screen: my },
   // One answer this device sent, by the outbox's own id for it (not secret, and not the message's).
   { name: "my", pattern: "/my/given/:answer", rules: { answer: /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/ }, screen: my },
   { name: "thank", pattern: "/thank", screen: screen(() => import("./screens/thank/index.tsx")) },

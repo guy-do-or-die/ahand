@@ -95,7 +95,7 @@ test("the landing says what this is, turns each of the four gestures over to Cor
   await expect(page.locator('a[href="/limits"]')).toHaveCount(0);
   // One's own hands are behind the header's button and "Do it without us" is in the footer, on
   // every screen: the landing repeats neither.
-  await expect(page.locator('[data-screen="landing"] a[href="/my"], [data-screen="landing"] a[href="/without-us"]')).toHaveCount(0);
+  await expect(page.locator('[data-screen="landing"] a[href="/my/raised"], [data-screen="landing"] a[href="/without-us"]')).toHaveCount(0);
   await expect(page.locator('footer a[href="/without-us"]')).toHaveCount(1);
   await page.getByTestId("landing-raise").click();
   await expect(page).toHaveURL(/\/raise$/);

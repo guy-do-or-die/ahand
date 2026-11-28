@@ -444,7 +444,7 @@ test("the hand that is up stays on its history entry: Back from the card and the
 
   // A reload empties the tab's memory: the entry leads to the hand's own page, where it is found again.
   await page.reload();
-  await expect(page).toHaveURL(new RegExp(`/my/${stand.chainId}/${handId}$`));
+  await expect(page).toHaveURL(new RegExp(`/my/raised/${stand.chainId}/${handId}$`));
   await context.close();
 });
 

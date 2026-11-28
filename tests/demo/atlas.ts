@@ -126,7 +126,7 @@ function cards(s: Seeded): Card[] {
     plain("waiting", `/waiting?for=${s.accounts.holderA}`, "nothing waiting", "ничего не ждёт"),
     plain("care", `/care/${s.chainId}/${f("unlisted").handId}`, "open: top up, extend", "открыта: пополнить, продлить"),
     plain("care", `/care/${s.chainId}/${f("expired").handId}`, "time's up", "время вышло"),
-    plain("my", "/my", "no wallet", "без кошелька"),
+    plain("my", "/my/raised", "no wallet", "без кошелька"),
     plain("print", "/print", "empty", "пусто"),
     plain("check", "/check", "empty", "пусто"),
     plain("core", "/core", "the contract", "контракт"),

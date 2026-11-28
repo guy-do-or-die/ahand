@@ -119,7 +119,7 @@ export const TID = {
     allowSent: "raise-allow-sent",
   },
 
-  /** My hands `/my`, `/my/<chain>/<hand>`. */
+  /** My hands `/my/raised`, `/my/raised/<chain>/<hand>`. */
   my: {
     list: "my-list",
     item: "my-item", // data-value: handKey

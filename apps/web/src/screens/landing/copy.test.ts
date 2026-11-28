@@ -109,7 +109,7 @@ describe("landing: a newcomer meets the gestures before the paste box", () => {
 
   test("the landing repeats neither the header's own button nor the footer's link", () => {
     const screen = source("./index.tsx");
-    expect(screen).not.toContain('href="/my"');
+    expect(screen).not.toContain('href="/my/raised"');
     expect(screen).not.toContain('href="/without-us"');
   });
 });

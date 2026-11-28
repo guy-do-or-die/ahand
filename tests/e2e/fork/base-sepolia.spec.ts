@@ -55,7 +55,7 @@ function onlyRelaysOffHost(one: Person): void {
   for (const origin of off) expect(RELAYS, `${one.name} reached ${origin}`).toContain(origin);
 }
 
-const GATED = ["/raise", `/${CHAIN}/1`, `/${CHAIN}/1/proof`, "/check", "/waiting", "/thank", "/my", "/pass", "/give", `/care/${CHAIN}/1`];
+const GATED = ["/raise", `/${CHAIN}/1`, `/${CHAIN}/1/proof`, "/check", "/waiting", "/thank", "/my/raised", "/pass", "/give", `/care/${CHAIN}/1`];
 
 test.describe("before Core is on the fork", () => {
   test.skip(PHASE !== "absent");

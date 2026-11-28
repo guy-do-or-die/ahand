@@ -1,5 +1,5 @@
 /**
- * Screenshots of /my and /my/<chain>/<hand> for the build note: phone (390 px) in English and
+ * Screenshots of /my and /my/raised/<chain>/<hand> for the build note: phone (390 px) in English and
  * Russian, and one desk view, with a real Hand, a real answer and a refused one on the stand.
  * Each view is taken locked first (the answer already on the relay, unread), then unlocked, and
  * the list once more with the relay out of reach.
@@ -78,7 +78,7 @@ for (const [name, viewport, lang] of [
 ] as const) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   const page = await context.newPage();
-  await page.goto(`${site}/my`);
+  await page.goto(`${site}/my/raised`);
   await page.getByTestId("shell-lang").click();
   await page.getByTestId(`shell-lang-${lang}`).click();
   await page.screenshot({ path: join(out, `${name}-empty.png`), fullPage: true });
@@ -92,17 +92,17 @@ for (const [name, viewport, lang] of [
   await page.locator('[data-testid="my-answer-count"][data-state="read"][data-value="1"]').waitFor({ timeout: 20_000 });
   await page.locator('[data-testid="my-answer-count"][data-state="read"][data-value="0"]').waitFor();
   await page.screenshot({ path: join(out, `${name}-list.png`), fullPage: true });
-  await page.goto(`${site}/my/${quiet.chainId}/${quiet.handId}`);
+  await page.goto(`${site}/my/raised/${quiet.chainId}/${quiet.handId}`);
   await page.locator('[data-testid="my-answers"][data-state="locked"]').waitFor();
   await page.screenshot({ path: join(out, `${name}-hand-locked.png`), fullPage: true });
-  await page.goto(`${site}/my/${raised.chainId}/${raised.handId}`);
+  await page.goto(`${site}/my/raised/${raised.chainId}/${raised.handId}`);
   await connect(page);
   await page.getByTestId("my-answer").first().waitFor({ timeout: 20_000 });
   await page.getByTestId("my-answer-refused").first().waitFor();
   await page.getByTestId("my-show-link").click();
   await page.getByTestId("my-link-row").waitFor();
   await page.screenshot({ path: join(out, `${name}-hand.png`), fullPage: true });
-  await page.goto(`${site}/my`);
+  await page.goto(`${site}/my/raised`);
   await connect(page);
   await page.getByTestId("shell-lens").click();
   await page.getByTestId("my-rebuild-input").fill(String(raised.book));
@@ -116,7 +116,7 @@ for (const [name, viewport, lang] of [
   const cut = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   const lone = await cut.newPage();
   await lone.routeWebSocket(/^wss?:/, (socket) => void socket.close());
-  await lone.goto(`${site}/my`);
+  await lone.goto(`${site}/my/raised`);
   await lone.getByTestId("shell-lang").click();
   await lone.getByTestId(`shell-lang-${lang}`).click();
   await keep(lone);

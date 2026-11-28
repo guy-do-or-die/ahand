@@ -7,8 +7,8 @@ import { useMyHands, usePassed } from "./hooks";
 /** The three lists of My hands, by what this device did. */
 export type MyPlace = "raised" | "passed" | "answers";
 
-/** Each list's address, by the gesture's own word, as its tab is named: Raised is /my itself. */
-const PATH: Record<MyPlace, string> = { raised: "/my", passed: "/my/shaken", answers: "/my/given" };
+/** Each list's address, by the gesture's own word, as its tab is named. */
+const PATH: Record<MyPlace, string> = { raised: "/my/raised", passed: "/my/shaken", answers: "/my/given" };
 
 /**
  * From one list of My hands to another: links, since each list is a screen with an address of its

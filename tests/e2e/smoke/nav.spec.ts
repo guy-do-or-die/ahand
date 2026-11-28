@@ -211,7 +211,7 @@ test("a row of the person sheet adds one history entry: one Back returns to wher
   await page.getByTestId("shell-person-open").click();
   const before = await page.evaluate(() => history.length);
   await page.getByTestId("shell-person-hands").click();
-  await expect(page).toHaveURL(/\/my$/);
+  await expect(page).toHaveURL(/\/my\/raised$/);
   // The link is followed once, though both the row's own handler and the page's link handler see the press.
   expect(await page.evaluate(() => history.length)).toBe(before + 1);
   await page.goBack();
