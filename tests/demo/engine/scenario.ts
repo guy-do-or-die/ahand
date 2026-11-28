@@ -106,7 +106,7 @@ export type Expectation =
   | { balance: string; token?: Token; is?: string; change?: string }
   /** What Core holds for a payee (`pending`). */
   | { pending: string; token?: Token; is: string }
-  /** The step's own transaction (a thank, a send-back, a delivery): Core's events in order and its payouts. */
+  /** The step's own transaction (a thank, a refund, a delivery): Core's events in order and its payouts. */
   | { tx: { events?: string[]; payouts?: Payout[] } }
   /** The origins a persona's browser reached so far, exactly: this stand's RPC, site and relay. */
   | { origins: ("rpc" | "site" | "relay")[]; on?: string }
@@ -233,7 +233,7 @@ export type Action =
   | { do: "print"; link: string }
   /** exit.html opened from disk, as with the site down: the persona's injected wallet thanks a give address. */
   | { do: "exit-thank"; link: string }
-  | { do: "send-back" }
+  | { do: "refund" }
   /** A stranger opens /waiting for an address and delivers what waits there. */
   | { do: "deliver"; for: string; token: Token }
   /** Nothing is pressed: the persona looks (the step's `expect` says at what). */

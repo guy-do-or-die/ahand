@@ -195,7 +195,7 @@ test("from disk, with a wallet that can see a file, it sends back an expired Han
   await expect(page.getByTestId("hand-expired")).toBeVisible({ timeout: 20_000 });
   expect(page.url().startsWith(`${onDisk}?at=`)).toBe(true);
   await connect(page);
-  await page.getByTestId("hand-send-back").click();
+  await page.getByTestId("hand-refund").click();
   await expect(page.getByTestId("hand-closed")).toHaveAttribute("data-value", "refunded", { timeout: 30_000 });
   expect((await hands(chain, stand.core, BigInt(expired.handId))).closedAt).toBeGreaterThan(0);
   expect((await balanceOf(chain, usd, RAISER.address)) - before).toBe(BigInt(expired.reward));

@@ -68,7 +68,7 @@ export function captionRu(action: Action, name: string | undefined): string {
       return `${name} отвечает: «${action.words}»`;
     case "thank":
       return `${name} благодарит за ответ: одна транзакция платит всем`;
-    case "send-back":
+    case "refund":
       return `${name} возвращает награду автору`;
     case "deliver":
       return `${name}, посторонний человек, доставляет деньги, которые ждут ${action.for.replace(/^@/, "")}`;

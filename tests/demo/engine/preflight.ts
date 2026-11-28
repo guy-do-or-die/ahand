@@ -19,7 +19,7 @@ const ETH_FLOOR = parseEther("0.0005");
 const FAUCETS = "test USDC: https://faucet.circle.com (Base Sepolia); ETH: https://docs.base.org/base-chain/tools/network-faucets";
 
 /** Verbs whose persona sends a transaction and so pays gas; the rest only read or sign. */
-const SENDS = new Set(["raise", "thank", "send-back", "deliver", "take-out", "fund", "extend", "exit-thank"]);
+const SENDS = new Set(["raise", "thank", "refund", "deliver", "take-out", "fund", "extend", "exit-thank"]);
 
 /** Per persona: the test dollars its steps put in (rewards raised, amounts added on Care) and whether it pays gas. */
 export function spendOf(scenario: Scenario): Map<string, { usd: bigint; gas: boolean }> {

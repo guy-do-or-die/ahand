@@ -324,7 +324,7 @@ test("past its end by the network's clock (the browser's two years behind) it re
   await expect(page.getByTestId("hand-pass")).toHaveCount(0);
 
   await pickDevAccount(page, 3);
-  await page.getByTestId("hand-send-back").click();
+  await page.getByTestId("hand-refund").click();
   // The send lands; the next block's read of hands(id) turns the view to the closed one, whose
   // receipt comes from the Refunded and Paid events.
   await expect(page.getByTestId("hand-closed")).toHaveAttribute("data-value", "refunded", { timeout: 20_000 });

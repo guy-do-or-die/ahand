@@ -264,8 +264,8 @@ export const TID = {
     giveLink: "hand-give-link",
     toThank: "hand-to-thank",
     expired: "hand-expired",
-    sendBack: "hand-send-back",
-    wentBack: "hand-went-back",
+    refund: "hand-refund",
+    refunded: "hand-refunded",
     statements: "hand-statements",
     evidence: "hand-evidence", // under the lens: the row that opens what the link proved here
     copy: "hand-copy",
@@ -278,9 +278,9 @@ export const TID = {
     checkLink: "hand-check-link",
     offline: "hand-offline",
     giveRefused: "hand-give-refused",
-    sendBackInFlight: "hand-send-back-in-flight",
-    sendBackRail: "hand-send-back-rail",
-    sendBackBusy: "hand-send-back-busy", // the layer over the page while the reward goes back
+    refundInFlight: "hand-refund-in-flight",
+    refundRail: "hand-refund-rail",
+    refundBusy: "hand-refund-busy", // the layer over the page while the reward goes back
   },
 
   /** Pass on `/pass`. */

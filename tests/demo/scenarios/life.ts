@@ -179,14 +179,14 @@ export default defineScenario({
       caption: "Vic's page says Time's up: anyone can send the reward back",
       expect: [
         { see: "hand.dealCard", says: "kit.deal.expired" },
-        { see: "hand.dealCard", says: "kit.deal.sendBack" },
-        { see: "hand.expired", says: "hand.sendBack.title", notSays: "kit.deal.expired" },
+        { see: "hand.dealCard", says: "kit.deal.refund" },
+        { see: "hand.expired", says: "hand.refund.title", notSays: "kit.deal.expired" },
         { see: "hand.pass", count: 0 },
       ],
     },
     {
       who: "vic",
-      do: "send-back",
+      do: "refund",
       expect: [
         { see: "hand.closed", attr: { "data-value": "refunded" } },
         { see: "hand.dealCard", says: "kit.deal.refunded" },

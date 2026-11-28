@@ -16,7 +16,7 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Help | I can help | Могу помочь | `common.word.canHelp` | `Give` |
 | Answer | answer | ответ | `give.done.title` | `SignedGive` |
 | Thank | Say thanks | Сказать спасибо | `thank.swipe` | `thank`, `Thanked` |
-| Send back | Send the reward back | Вернуть награду | `hand.sendBack.title` | `refund`, `Refunded` |
+| Send back | Send the reward back | Вернуть награду | `hand.refund.title` | `refund`, `Refunded` |
 | Time's up | Time's up | Срок вышел | `common.state.expired` | `expiry` |
 | Extend | Keep it open longer | Продлить | `care.extend.title` | `extend`, `Extended` |
 | Fund | Add to the reward | Добавить к награде | `care.fund.title` | `fund`, `Funded` |

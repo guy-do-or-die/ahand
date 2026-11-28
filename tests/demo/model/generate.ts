@@ -10,7 +10,7 @@
  *   EXTEND    Nina keeps it open 30 days longer on Care
  *   EXPIRE   the chain's clock moves a day past the end
  *   THANK     Nina thanks from My hands
- *   SEND_BACK Vic, a stranger, opens Nina's link and sends the reward back
+ *   REFUND Vic, a stranger, opens Nina's link and sends the reward back
  */
 import { defineScenario, type Persona, type Scenario, type Step } from "../engine/scenario";
 import type { ModelPath } from "./paths";
@@ -67,9 +67,9 @@ export function scenarioOf(path: ModelPath): Scenario {
       case "THANK":
         steps.push({ who: "nina", do: "thank", hand: "h", expect: [{ hand: "h", state: "thanked" }] });
         break;
-      case "SEND_BACK":
+      case "REFUND":
         personas.vic = { name: "Vic", role: "visitor", wallet: { kind: "dev", account: 5 } };
-        steps.push({ who: "vic", do: "open", link: "h" }, { who: "vic", do: "send-back", expect: [{ hand: "h", state: "refunded" }] });
+        steps.push({ who: "vic", do: "open", link: "h" }, { who: "vic", do: "refund", expect: [{ hand: "h", state: "refunded" }] });
         break;
     }
   }

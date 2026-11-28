@@ -49,7 +49,7 @@ Every route starts with a signature of the Hand's root key. Without it nobody ca
 
 Core has no owner, no admin, no fee and no rescue function. A mistake in it is permanent.
 
-### 11. A send-back can be pushed into waiting
+### 11. A refund can be pushed into waiting
 
 Anyone can `refund` after the expiry. Someone who sends it with too little gas can leave the reward `Pending` instead of delivered. Then one `withdraw`, which anyone may send to the raiser, delivers it.
 

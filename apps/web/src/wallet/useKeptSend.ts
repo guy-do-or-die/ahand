@@ -8,7 +8,7 @@ import { useSend, type UseSend } from "./useSend";
 
 /**
  * One send intent per money action and place, kept on the device: /care's
- * add and extend, /waiting's take-out and deliver, and the send-back. The intent is stored before
+ * add and extend, /waiting's take-out and deliver, and the refund. The intent is stored before
  * the wallet is asked and with every answer, so a reload finds it; on load the screen follows it
  * again (the TxRail shows the send in flight) and holds its button until it lands, reverts or is
  * dropped. A send whose wallet answer was "unknown" is settled the same way, by the account's

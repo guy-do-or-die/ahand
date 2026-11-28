@@ -19,7 +19,7 @@ import type { Intent } from "../wallet/send";
  * | prefs   | language, lens, theme; a raise form across a social login (≤ 30 min)   | name           |
  * | vault   | one AES-GCM key per device, made non-extractable                      | "device"       |
  * | escrow  | the locked copy of a new Hand's seed (signers that do not repeat)      | intent         |
- * | sends   | a money action on its way from this device (care, /waiting, send-back) | action + place |
+ * | sends   | a money action on its way from this device (care, /waiting, refund) | action + place |
  * | heard   | the other person's messages in a conversation, as they reached here    | thread + message |
  * | given   | an answer this device wrote that no outbox entry holds: words and salt | id             |
  *

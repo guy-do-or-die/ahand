@@ -17,7 +17,7 @@ import { LogInButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
 import { arrivalOf, canRetry, failureOf, holderStatements, proofPathOf, routeHands, type Failure, type Held } from "./held";
 import { showPerson } from "../../shell/person";
-import { SendBack } from "./SendBack";
+import { Refund } from "./Refund";
 import { Unreachable } from "./Unreachable";
 import { LINK_OPTIONS, cardDescription, getHand, peekHeld, pollNow, useDecimals, useGiveCheck, useOpening, useReread, type GiveCheck } from "./useHeld";
 
@@ -291,7 +291,7 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
         ) : null}
         {kind === "addressed" && state === "open" ? <p className="ah-note m-0">{t("hand.addressed")}</p> : null}
         {kind === "give" && !closed ? <GiveArrived raiser={isRaiser} check={giveCheck} /> : null}
-        {state === "expired" ? <SendBack core={core} handId={view.handId} funded={funded} /> : null}
+        {state === "expired" ? <Refund core={core} handId={view.handId} funded={funded} /> : null}
         {closed ? <Closed core={core} handId={view.handId} raiser={view.raiser} closedAt={view.closedAt} state={state} decimals={decimals} sent={opened !== undefined} /> : null}
         {/* Said while the link can still do something: on a Hand whose time is up or that is closed it opens nothing more. */}
         {opened && state === "open" ? (

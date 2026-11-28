@@ -33,7 +33,7 @@ export const USE_CASES: UseCase[] = [
   { id: "uc:signals", name: "Signals, badges, voting interpreters", reach: "not-built" },
   { id: "uc:negative", name: "Down / negative statement", reach: "not-built" },
   { id: "uc:eas", name: "EAS-timestamped Give", reach: "not-built" },
-  { id: "uc:relayed-thank", name: "Relayed thank / auto-reclaim", reach: "not-built" },
+  { id: "uc:relayed-thank", name: "Relayed thank / auto-refund", reach: "not-built" },
   { id: "uc:paymaster", name: "Paymaster / self-paid gas", reach: "not-built" },
   { id: "uc:charity", name: "Curated charity allowlist", reach: "not-built" },
   { id: "uc:replay", name: "Chain fork / cross-core replay", reach: "core" },

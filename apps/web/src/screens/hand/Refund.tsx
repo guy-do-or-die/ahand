@@ -25,7 +25,7 @@ import { OnExplorer } from "../../shell/OnExplorer";
  * held, and a lost answer is settled by the account's nonce and the Hand's `Refunded`; it is never
  * offered a second time while the first may still land.
  */
-export function SendBack({ core, handId, funded }: { core: Address; handId: bigint; funded: boolean }) {
+export function Refund({ core, handId, funded }: { core: Address; handId: bigint; funded: boolean }) {
   const wallet = useWallet();
   const { offline, stale } = useChainStatus();
   const [result, setResult] = useState<SendResult>();
@@ -51,8 +51,8 @@ export function SendBack({ core, handId, funded }: { core: Address; handId: bigi
   return (
     <div className="flex flex-col gap-4" data-testid={TID.hand.expired}>
       {result?.ok ? (
-        <p className="m-0 flex flex-wrap items-center gap-2 font-bold" data-testid={TID.hand.wentBack}>
-          {t(funded ? "hand.sendBack.done" : "hand.sendBack.doneNoReward")}
+        <p className="m-0 flex flex-wrap items-center gap-2 font-bold" data-testid={TID.hand.refunded}>
+          {t(funded ? "hand.refund.done" : "hand.refund.doneNoReward")}
           <Mark kind="chain" source={<span className="ah-meta ah-meta--exact">{`block ${result.receipt.blockNumber} · tx ${result.receipt.transactionHash}`}</span>} />
           <Proof>
             <OnExplorer tx={result.receipt.transactionHash} />
@@ -61,23 +61,23 @@ export function SendBack({ core, handId, funded }: { core: Address; handId: bigi
       ) : (
         <>
           {kept.unknown ? (
-            <p className="ah-note m-0" role="status" data-testid={TID.hand.sendBackInFlight} data-value="unknown">
+            <p className="ah-note m-0" role="status" data-testid={TID.hand.refundInFlight} data-value="unknown">
               {t("common.send.unknown")}
             </p>
           ) : kept.resumed && busy ? (
-            <p className="ah-note m-0" role="status" data-testid={TID.hand.sendBackInFlight} data-value="resumed">
+            <p className="ah-note m-0" role="status" data-testid={TID.hand.refundInFlight} data-value="resumed">
               {t("common.send.inFlight")}
             </p>
           ) : null}
-          {wallet.status === "connected" && !wallet.canSend ? <p className="ah-label m-0">{t("hand.sendBack.cannot")}</p> : null}
+          {wallet.status === "connected" && !wallet.canSend ? <p className="ah-label m-0">{t("hand.refund.cannot")}</p> : null}
           {/* One button, named by what it does. With nobody in, its press opens the way in and
               sends nothing; the card above already says that anyone may do this and where the
               reward goes. */}
-          <ActButton data-testid={TID.hand.sendBack} disabled={busy || (wallet.status === "connected" && !ready)} onClick={() => (wallet.status === "connected" ? void go() : setAsking(true))}>
-            {t(funded ? "hand.sendBack.title" : "hand.sendBack.title.noReward")}
+          <ActButton data-testid={TID.hand.refund} disabled={busy || (wallet.status === "connected" && !ready)} onClick={() => (wallet.status === "connected" ? void go() : setAsking(true))}>
+            {t(funded ? "hand.refund.title" : "hand.refund.title.noReward")}
           </ActButton>
           {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
-          {ready && cost.status === "checking" ? <p className="ah-meta m-0">{t("hand.sendBack.checking")}</p> : null}
+          {ready && cost.status === "checking" ? <p className="ah-meta m-0">{t("hand.refund.checking")}</p> : null}
           {ready && cost.status === "ok" ? <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} /> : null}
           {ready && cost.status === "refused" ? <ErrorBand what={t(messageIdOf(cost.refusal))} code={`CORE · ${cost.refusal.name}`} /> : null}
           {ready && cost.status === "offline" ? <ErrorBand what={t("common.error.offline")} /> : null}
@@ -85,9 +85,9 @@ export function SendBack({ core, handId, funded }: { core: Address; handId: bigi
       )}
       {/* Over the page while a send pressed here is carried out, in the page once it has ended. */}
       {tx.state.reached || pressedNow(kept) ? (
-        <Carried busy={pressedNow(kept)} label={t(funded ? "hand.sendBack.working" : "hand.sendBack.working.noReward")} testId={TID.hand.sendBackBusy}>
+        <Carried busy={pressedNow(kept)} label={t(funded ? "hand.refund.working" : "hand.refund.working.noReward")} testId={TID.hand.refundBusy}>
           {tx.state.reached ? (
-            <div data-testid={TID.hand.sendBackRail} data-value={tx.state.reached} data-phase={tx.state.phase}>
+            <div data-testid={TID.hand.refundRail} data-value={tx.state.reached} data-phase={tx.state.phase}>
               <div data-testid={TID.kit.txRail} data-value={tx.state.reached}>
                 <TxRail reached={tx.state.reached} local={!config.chain.hasL1} offline={(offline || stale) && tx.state.phase === "watching"} />
               </div>
@@ -116,7 +116,7 @@ function failureSentence(result: Exclude<SendResult, { ok: true }>): string {
     case "offline":
       return t("common.error.offline");
     case "cannot-send":
-      return t("hand.sendBack.cannot");
+      return t("hand.refund.cannot");
     case "dropped":
       return t("common.send.dropped");
     case "unknown":

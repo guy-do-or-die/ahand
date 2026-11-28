@@ -87,7 +87,7 @@ export function traceOf(s: Scenario): Trace[] {
     const limit = { PASS: LIMITS.passes, GIVE: LIMITS.gives, FUND: LIMITS.funds, EXTEND: LIMITS.extends }[type as "PASS"];
     // After an answer the model keeps the route as it is: later passes are another story.
     const pastLimit = (limit !== undefined && count(hand, type) >= limit) || (type === "PASS" && count(hand, "GIVE") > 0);
-    const closed = t.events.some((e) => e === "THANK" || e === "SEND_BACK");
+    const closed = t.events.some((e) => e === "THANK" || e === "REFUND");
     if (pastLimit || closed) return void t.capped.push(`step ${step + 1} ${type}`);
     t.events.push(type);
   };
@@ -141,11 +141,11 @@ export function traceOf(s: Scenario): Trace[] {
         clock += step.days;
         for (const [hand, t] of traces) {
           const before = t.events.includes("EXPIRE");
-          if (!before && clock - raisedAt.get(hand)! >= t.days && !t.events.some((e) => e === "THANK" || e === "SEND_BACK")) t.events.push("EXPIRE");
+          if (!before && clock - raisedAt.get(hand)! >= t.days && !t.events.some((e) => e === "THANK" || e === "REFUND")) t.events.push("EXPIRE");
         }
         break;
-      case "send-back":
-        add(opened.get(who), "SEND_BACK", i);
+      case "refund":
+        add(opened.get(who), "REFUND", i);
         break;
     }
   }
@@ -190,6 +190,6 @@ export function coverage(scenarios: Scenario[], paths: ModelPath[]): Coverage {
 
 /** A path in words, for the catalogue and the console. */
 export function wordsOf(events: EventName[]): string {
-  const say: Record<EventName, string> = { RAISE: "raise", PASS: "pass", GIVE: "answer", FUND: "top up", EXTEND: "extend", EXPIRE: "time's up", THANK: "thank", SEND_BACK: "send back" };
+  const say: Record<EventName, string> = { RAISE: "raise", PASS: "pass", GIVE: "answer", FUND: "top up", EXTEND: "extend", EXPIRE: "expire", THANK: "thank", REFUND: "refund" };
   return events.map((e) => say[e]).join(" → ");
 }

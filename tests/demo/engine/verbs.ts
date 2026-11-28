@@ -380,7 +380,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       return ctx.director.beat(1_500);
     }
 
-    case "send-back": {
+    case "refund": {
       const actor = who!;
       const { page } = actor;
       const card = page.getByTestId(TID.hand.dealCard);
@@ -389,7 +389,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await ctx.director.point(page.getByTestId(TID.hand.expired));
       if ((await page.getByTestId(TID.shell.personOpen).count()) === 0) await choose(actor);
       await ctx.form();
-      await press(ctx, page.getByTestId(TID.hand.sendBack));
+      await press(ctx, page.getByTestId(TID.hand.refund));
       await expect(page.getByTestId(TID.hand.closed)).toHaveAttribute("data-value", "refunded", { timeout: 30_000 });
       return ctx.director.beat(1_200);
     }
@@ -622,7 +622,7 @@ export function captionOf(action: Action, name: string | undefined): string {
       return `${name} replies: “${action.words}”`;
     case "thank":
       return `${name} thanks the answer: one transaction pays everyone`;
-    case "send-back":
+    case "refund":
       return `${name} sends the reward back to the asker`;
     case "deliver":
       return `${name}, a stranger, delivers the money waiting for ${action.for.replace(/^@/, "")}`;
