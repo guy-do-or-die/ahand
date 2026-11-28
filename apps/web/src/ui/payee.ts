@@ -12,7 +12,7 @@ export type GiveSigning =
   | { kind: "account"; address: Address }
   | { kind: "one-time"; keep: boolean };
 
-export interface Landing {
+export interface PayeeChoice {
   choice: "account" | "address";
   payee: Address;
   signing: GiveSigning;
@@ -20,5 +20,5 @@ export interface Landing {
   flagged?: "raiser" | "token";
 }
 
-/** What the picker reports: a landing, "none" where nobody may be named, or undefined while the choice is not complete. */
-export type Picked = Landing | "none" | undefined;
+/** What the picker reports: a payeeChoice, "none" where nobody may be named, or undefined while the choice is not complete. */
+export type Picked = PayeeChoice | "none" | undefined;

@@ -33,7 +33,7 @@ import {
   addrsIn,
   SwipeButton,
   type HandDescription,
-  type Landing,
+  type PayeeChoice,
   railHandsOf,
   useLens,
   useWords,
@@ -199,7 +199,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const wallet = useWallet();
   const typed = useTypedSigner();
   const [text, setText] = useState("");
-  const [landing, setLanding] = useState<Landing>();
+  const [payeeChoice, setPayeeChoice] = useState<PayeeChoice>();
   const [picker, setPicker] = useState({ key: 0, initial: "", hideAccount: false });
   const [connecting, setConnecting] = useState(false);
   const [own, setPhase] = useState<Phase>({ kind: "idle" });
@@ -232,22 +232,22 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const answeredBefore = mine.some((entry) => isThis(entry.envelope.hand)) || byHand.some((record) => isThis(record.hand));
   const ctx = { core, raiser: opened.hand.raiser, token: opened.hand.token };
   const busy = phase.kind === "busy";
-  const canSwipe = landing !== undefined && state === "open" && !busy;
+  const canSwipe = payeeChoice !== undefined && state === "open" && !busy;
 
   async function send() {
-    if (!landing || !canSwipe) return;
+    if (!payeeChoice || !canSwipe) return;
     const words = wordsOf(text);
     let confirm: Confirm;
     let signer: Address;
     let keyFile = false;
-    if (landing.signing.kind === "account") {
+    if (payeeChoice.signing.kind === "account") {
       // The wallet confirms on the app's network or not at all: a switch it refuses stops here.
       setPhase({ kind: "busy", step: "confirm" });
       if (!(await onAppChain(wallet.chainId, config.chain.id, switchToAppChain))) {
         setPhase({ kind: "wrong-network" });
         return;
       }
-      signer = landing.signing.address;
+      signer = payeeChoice.signing.address;
       const account = signer;
       // The network was switched before this (onAppChain above), so the wallet is only asked to sign.
       confirm = confirmWithWallet(
@@ -259,7 +259,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       const key = newKey();
       signer = key.address;
       confirm = confirmWithKey(key.privateKey);
-      if (landing.signing.keep) {
+      if (payeeChoice.signing.keep) {
         download(`ahand-answer-key-${handId}.json`, keyFileOf({ address: key.address, privateKey: key.privateKey, chainId: opened.domain.chainId, core, handId }));
         keyFile = true;
       }
@@ -269,7 +269,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     const outcome = await answerLink({
       opened,
       signer,
-      payee: landing.payee,
+      payee: payeeChoice.payee,
       words,
       confirm,
       client: clientOf(opened.domain.chainId),
@@ -282,9 +282,9 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       setPhase(outcome.reason === "no-forwarder" ? { kind: "no-forwarder" } : { kind: "failed", outcome });
       return;
     }
-    const payee = landing.payee;
+    const payee = payeeChoice.payee;
     // The answer is written: the choice is let go.
-    setLanding(undefined);
+    setPayeeChoice(undefined);
     keepSent({ kind: "done", result: outcome, words, payee, keyFile });
     const ref = { chainId: opened.domain.chainId, core, handId: handId.toString() };
     // The salt stays with the helper whatever happens to delivery: where no outbox entry holds the
@@ -404,7 +404,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
 
   const typedCount = Array.from(text).length;
   // Why the swipe is off, said at the swipe: the money has no place to land yet.
-  const waitingFor = landing ? undefined : payeeWords.pick;
+  const waitingFor = payeeChoice ? undefined : payeeWords.pick;
 
   // What stands beside the sections from 1100 px and follows them on a narrower screen: the Hand
   // being answered, then the swipe with what it is doing above it and why it is off under it.
@@ -455,7 +455,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
         testId={TID.give.nav}
         sections={[
           { id: "give-answer", label: t("give.nav.words") },
-          { id: "give-payee", label: payeeWords.nav, value: payeeSummary(landing, payeeWords) },
+          { id: "give-payee", label: payeeWords.nav, value: payeeSummary(payeeChoice, payeeWords) },
           { id: "give-hand", label: t("give.nav.hand"), beside: true },
         ]}
         side={side}
@@ -505,7 +505,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
             always names someone (Core refuses one that does not). The picker's question is the section's heading. */}
         <Section id="give-payee" label={<span id="give-payee-title">{payeeWords.ask}</span>}>
           {noReward ? <p className="ah-note m-0">{t("give.payee.noReward")}</p> : null}
-          <div data-testid={TID.give.payee} data-value={landing?.payee ?? ""}>
+          <div data-testid={TID.give.payee} data-value={payeeChoice?.payee ?? ""}>
             <PayeePicker
               key={picker.key}
               purpose="give"
@@ -514,7 +514,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               onConnect={() => setConnecting(true)}
               ctx={ctx}
               initialAddress={picker.initial}
-              onChange={(picked) => setLanding(typeof picked === "object" ? picked : undefined)}
+              onChange={(picked) => setPayeeChoice(typeof picked === "object" ? picked : undefined)}
             />
           </div>
           {phase.kind === "no-forwarder" ? (
@@ -537,7 +537,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               already: what they stand to get, under their words, and where it lands, above. */}
           <Disclose label={t("give.agree.title")}>
             <div className="w-full" data-testid={TID.give.agree}>
-              <AgreeCard opened={opened} landing={landing} waitingFor={waitingFor} claim={claim} decimals={decimals} noReward={noReward} lang={lang} />
+              <AgreeCard opened={opened} payeeChoice={payeeChoice} waitingFor={waitingFor} claim={claim} decimals={decimals} noReward={noReward} lang={lang} />
             </div>
           </Disclose>
         </Section>
@@ -559,7 +559,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 function AgreeCard({
   opened,
-  landing,
+  payeeChoice,
   waitingFor,
   claim,
   decimals,
@@ -568,7 +568,7 @@ function AgreeCard({
 }: {
   opened: OpenedAddress;
   /** Where the money lands and who confirms, once chosen. */
-  landing: Landing | undefined;
+  payeeChoice: PayeeChoice | undefined;
   /** What is still to be chosen, in words: stands in the place of the address until it is. */
   waitingFor: string | undefined;
   claim: bigint;
@@ -580,9 +580,9 @@ function AgreeCard({
   const claimLine = noReward
     ? t("give.agree.claimNoReward", { percent: percent(opened.end.claimBps, lang) })
     : t("give.agree.claimMoney", { percent: percent(opened.end.claimBps, lang), amount: claimText(claim, decimals, lang, money) });
-  const by = landing?.signing.kind === "account" ? "give.agree.byAccount" : "give.agree.byOneTime";
+  const by = payeeChoice?.signing.kind === "account" ? "give.agree.byAccount" : "give.agree.byOneTime";
   return (
-    <div className="flex flex-col gap-1" data-payee={landing?.payee} data-claim={String(opened.end.claimBps)}>
+    <div className="flex flex-col gap-1" data-payee={payeeChoice?.payee} data-claim={String(opened.end.claimBps)}>
       <p className="ah-label m-0 py-2">{t("give.agree.intro")}</p>
       <dl className="m-0">
         <Row label={t("give.agree.network")}>
@@ -593,10 +593,10 @@ function AgreeCard({
         </Row>
         <Row label={t("give.agree.hand")}>{t("give.agree.handNumber", { n: opened.hand.handId.toString() })}</Row>
         <Row label={t("give.agree.claim")}>{claimLine}</Row>
-        <Row label={t("give.agree.payee")}>{landing ? <Identity address={landing.payee} full /> : <span className="ah-label ah-label--dim font-normal">{waitingFor}</span>}</Row>
-        {landing ? <Row label={t("give.agree.confirms")}>{t(by)}</Row> : null}
+        <Row label={t("give.agree.payee")}>{payeeChoice ? <Identity address={payeeChoice.payee} full /> : <span className="ah-label ah-label--dim font-normal">{waitingFor}</span>}</Row>
+        {payeeChoice ? <Row label={t("give.agree.confirms")}>{t(by)}</Row> : null}
       </dl>
-      {landing?.flagged ? <p className="ah-note m-0 mb-2">{t(`give.agree.flagged.${landing.flagged}`)}</p> : null}
+      {payeeChoice?.flagged ? <p className="ah-note m-0 mb-2">{t(`give.agree.flagged.${payeeChoice.flagged}`)}</p> : null}
     </div>
   );
 }

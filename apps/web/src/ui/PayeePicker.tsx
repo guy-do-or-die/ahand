@@ -6,12 +6,12 @@ import { ChipRow, type ChipOption } from "./ChipRow";
 import { shortAddress } from "./format";
 import { Identity } from "./Identity";
 import { payeeOf, readAddress, type AddressReading, type PayeeContext } from "./judge";
-import type { Landing, Picked } from "./land";
+import type { PayeeChoice, Picked } from "./payee";
 import { Proof } from "./Proof";
 import { useWords, type Words } from "./words";
 
 /** What is chosen; nothing while the person has no account and has not said who else. */
-type Choice = "none" | Landing["choice"] | undefined;
+type Choice = "none" | PayeeChoice["choice"] | undefined;
 
 export interface PayeePickerProps {
   /**
@@ -36,7 +36,7 @@ export interface PayeePickerProps {
   labelledBy?: string;
   /** An address to start the field of "Someone else" with. */
   initialAddress?: string;
-  /** The choice as it stands: a landing, "none", or undefined while it is not complete. */
+  /** The choice as it stands: a payeeChoice, "none", or undefined while it is not complete. */
   onChange: (picked: Picked) => void;
 }
 
