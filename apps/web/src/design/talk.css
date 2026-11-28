@@ -212,11 +212,12 @@ dialog.ah-sheet .ah-sheet__panel {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 36px;
+  /* in the footer, as its neighbours are: a bare word in a box a finger fits, with no fill until it is under the pointer or open */
+  height: 44px;
   border: 0;
   border-radius: var(--r-btn);
-  padding: 0 10px 0 12px;
-  background: var(--sunken);
+  padding: 0 10px;
+  background: none;
   color: var(--ink);
   font-family: var(--font-meta);
   font-size: var(--fs-mono-lg);
@@ -227,31 +228,28 @@ dialog.ah-sheet .ah-sheet__panel {
   cursor: pointer;
   transition: background-color var(--dur-tone-out) var(--ease-tone);
 }
-.ah-lang__btn::after {
-  content: "";
-  position: absolute;
-  inset: -4px 0;
-}
+/* The list opens upward, so the mark points up and turns down while it is open. */
 .ah-lang__btn svg {
   color: var(--ink-a60);
+  transform: rotate(180deg);
   transition: transform var(--dur-tone) var(--ease-tone);
 }
 .ah-lang__btn[aria-expanded="true"] svg {
-  transform: rotate(180deg);
+  transform: none;
 }
 @media (hover: hover) {
   .ah-lang__btn:hover {
-    background: var(--ink-a15);
+    background: var(--sunken);
     transition-duration: var(--dur-tone);
   }
 }
 .ah-lang__btn[aria-expanded="true"] {
-  background: var(--ink-a15);
+  background: var(--sunken);
 }
 .ah-lang__menu {
   position: absolute;
   z-index: 40;
-  top: calc(100% + 8px);
+  bottom: calc(100% + 8px);
   right: 0;
   display: flex;
   flex-direction: column;

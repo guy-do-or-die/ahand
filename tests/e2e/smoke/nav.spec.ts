@@ -55,10 +55,13 @@ test("with no account the header says Log in, and the word opens the way in at o
   await expect(logIn).toHaveText("Войти");
 });
 
-test("the language is one bubble that opens the app's own list: each language under its own name, the one in use marked, walked with the arrows, closed by a choice, by Escape and by a press elsewhere", async ({ page }) => {
+test("the language is one word in the footer that opens the app's own list upward: each language under its own name, the one in use marked, walked with the arrows, closed by a choice, by Escape and by a press elsewhere", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("landing-hero")).toBeVisible();
   const bubble = page.getByTestId("shell-lang");
+  // It is the footer's, with the proof and the theme, and no part of the header.
+  await expect(page.getByTestId("shell-footer").getByTestId("shell-lang")).toHaveCount(1);
+  await expect(page.getByTestId("shell-header").getByTestId("shell-lang")).toHaveCount(0);
   const menu = page.getByRole("menu", { name: "Language" });
   await expect(bubble).toHaveAttribute("data-value", "en");
   await expect(bubble).toHaveAttribute("aria-expanded", "false");
@@ -71,10 +74,12 @@ test("the language is one bubble that opens the app's own list: each language un
   await expect(items.nth(0)).toHaveAttribute("aria-checked", "true");
   await expect(items.nth(0)).toBeFocused();
   expect(await items.nth(1).evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
-  // The list stays on the screen, under its bubble.
+  // The list stays on the screen, over its word: the page ends under the footer.
   const box = (await menu.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual((await bubble.boundingBox())!.y);
   expect(await serious(page)).toEqual([]);
   await page.keyboard.press("ArrowDown");
   await expect(items.nth(1)).toBeFocused();
@@ -85,7 +90,7 @@ test("the language is one bubble that opens the app's own list: each language un
   await expect(bubble).toBeFocused();
   // A press anywhere else closes it and changes nothing.
   await bubble.click();
-  await page.mouse.click(8, 520); // the page's own margin: under no control, clear of the list
+  await page.mouse.click(8, 300); // the page's own margin: under no control, clear of the list
   await expect(menu).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   // A choice changes the language and closes the list.
@@ -104,8 +109,8 @@ test("a device that keeps a hand without an account gets one quiet link to its h
   await page.goto("/");
   await expect(page.getByTestId("shell-log-in")).toBeVisible();
   await expect(page.getByTestId("shell-my-hands")).toHaveCount(0);
-  // Without the link the lockup, the language and the way in are one row, each centred on it.
-  const middles = await page.evaluate(() => ["shell-logo", "shell-lang", "shell-log-in"].map((id) => { const box = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect(); return Math.round((box.top + box.bottom) / 2); }));
+  // Without the link the lockup and the way in are one row, each centred on it.
+  const middles = await page.evaluate(() => ["shell-logo", "shell-log-in"].map((id) => { const box = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect(); return Math.round((box.top + box.bottom) / 2); }));
   expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(8);
   await devicePut(page, [{ store: "passed", value: { id: "smoke-nav-passed", hand: "smoke-nav-hand", chainId: 31337, core: "0x0000000000000000000000000000000000000001", handId: "1", position: 0 } }]);
   await page.reload();
@@ -116,13 +121,11 @@ test("a device that keeps a hand without an account gets one quiet link to its h
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-ru").click();
   await expect(mine).toHaveText("Мои руки");
-  // With the link the row is too long for a phone beside the lockup at its size: the link, the
-  // language and the way in stand in one row under the lockup, nothing off the side or into the page's margin.
+  // With the link the header is still one row on a phone: the lockup, the link and the way in,
+  // each centred on it, nothing off the side or into the page's margin.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
-  const boxes = await page.evaluate(() => ["shell-logo", "shell-my-hands", "shell-lang", "shell-log-in"].map((id) => { const box = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect(); return { top: Math.round(box.top), bottom: Math.round(box.bottom) }; }));
-  const [lockup, ...viewer] = boxes as [(typeof boxes)[number], ...typeof boxes];
-  expect(Math.max(...viewer.map((box) => box.bottom)) - Math.min(...viewer.map((box) => box.bottom))).toBeLessThanOrEqual(8);
-  expect(Math.min(...viewer.map((box) => box.top))).toBeGreaterThanOrEqual(lockup.bottom - 8);
+  const row = await page.evaluate(() => ["shell-logo", "shell-my-hands", "shell-log-in"].map((id) => { const box = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect(); return Math.round((box.top + box.bottom) / 2); }));
+  expect(Math.max(...row) - Math.min(...row)).toBeLessThanOrEqual(8);
   expect(await page.getByTestId("shell-log-in").evaluate((node) => Math.round(node.getBoundingClientRect().right))).toBeLessThanOrEqual(360 - 16);
   // At 320px the row does not fit: it wraps, the way in under the lockup, and nothing runs off the side in either language.
   await page.setViewportSize({ width: 320, height: 700 });

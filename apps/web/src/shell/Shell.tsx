@@ -41,11 +41,14 @@ export function Ribbon() {
 }
 
 /**
- * The language, in the header of every screen: one bubble with the language in use, which opens
- * the list of all of them, each under its own name. Two languages stood side by side as two
- * words; a third and a fourth would not fit a phone's header, and a list takes any number. The
- * list is the app's own (no browser draws it), closes on a choice, on Escape and on a press
- * anywhere else, and is walked with the arrows.
+ * The language, in the footer of every screen, beside the proof and the theme: the three things
+ * this device is set to. It is one quiet word, the language in use, which opens the list of all
+ * of them, each under its own name; a list takes any number. The list is the app's own (no
+ * browser draws it), opens upward from the page's foot, closes on a choice, on Escape and on a
+ * press anywhere else, and is walked with the arrows.
+ * It stood in the header until the header's row no longer fitted a phone with the lockup, the
+ * link to this device's hands and the way in: the header is the product and the viewer, and what
+ * a device is set to is the footer's.
  */
 function LangSwitch() {
   const lang = useLang();
@@ -162,9 +165,9 @@ function useDeviceHands(ask: boolean): boolean {
  *
  * With no account there is nobody to draw a mark for, and a head that opened a sheet of settings
  * told someone who came back to log in nothing. So the header says the way in in a word, and the
- * word opens it at once (shell/person.ts `askToEnter`), over the page it stands on. Language is
- * beside it in the header and the theme and the proof are in the footer, as on every screen. A
- * device that passed a hand on without an account gets one quiet link to its hands.
+ * word opens it at once (shell/person.ts `askToEnter`), over the page it stands on. The language,
+ * the theme and the proof are in the footer, as on every screen. A device that passed a hand on
+ * without an account gets one quiet link to its hands.
  */
 function Viewer() {
   // The frame's own copy of who is connected: reading it starts no wallet code (wallet/who.ts).
@@ -178,7 +181,6 @@ function Viewer() {
             {t("common.word.myHands")}
           </a>
         ) : null}
-        <LangSwitch />
         <button type="button" className="ah-head-login" aria-haspopup="dialog" data-testid={TID.shell.logIn} onClick={askToEnter}>
           {t("common.logIn")}
         </button>
@@ -187,7 +189,6 @@ function Viewer() {
   }
   return (
     <>
-      <LangSwitch />
       <button type="button" className="ah-person-btn" aria-label={t("common.person.open")} aria-haspopup="dialog" data-testid={TID.shell.personOpen} data-value={address} onClick={showMe}>
         <PersonDisc address={address} size={28} />
       </button>
@@ -204,15 +205,15 @@ function PersonHost() {
 }
 
 /**
- * The banner landmark: the test-money ribbon (test networks only) above the row of lockup and
- * EN · RU. The ribbon stands inside the banner so that no content sits outside a landmark.
+ * The banner landmark: the test-money ribbon (test networks only) above the row of the lockup and
+ * the viewer. The ribbon stands inside the banner so that no content sits outside a landmark.
  */
 export function Header() {
   return (
     <header data-testid={TID.shell.header}>
       <Ribbon />
-      {/* On a phone the lockup, "My hands", the language and Log in do not fit one row: the row
-          wraps, and the viewer's part stands under the lockup on the right, with nothing off the side. */}
+      {/* The lockup, "My hands" and Log in fit one row on a phone of 360px. On a narrower one the
+          row wraps, and the viewer's part stands under the lockup on the right, with nothing off the side. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 sm:px-6 md:px-10">
         {/* Named by its text, not by aria-label: the lockup's letters sit in separate boxes around the
             hands, so the drawn word is hidden from assistive technology and the name is given whole. */}
@@ -259,7 +260,7 @@ function CoreLine({ core }: { core: string }) {
 export function Footer() {
   const core = config.cores.canonical ?? config.cores.trusted.find((c) => c.chainId === config.chain.id)!.core;
   const link = "inline-flex min-h-11 items-center text-[color:var(--ink-a70)] underline decoration-[color:var(--ink-a30)] decoration-dashed decoration-[1.5px] underline-offset-[5px] hover:text-ink";
-  // Core's line is the lens's alone: off the lens the footer is the two links and the two switches.
+  // Core's line is the lens's alone: off the lens the footer is the link and the three switches.
   // It stands beside the switches, in room the footer already has, so turning the lens on and off
   // moves nothing: in one row with them on a wide screen, and under them on a narrow one, where
   // its place is kept while the lens is off.
@@ -274,6 +275,7 @@ export function Footer() {
         </nav>
         <span className="flex shrink-0 flex-col items-end lg:flex-row lg:items-center lg:gap-x-4">
           <span className="flex items-center gap-1 lg:order-2">
+            <LangSwitch />
             <LensToggle />
             <span data-testid={TID.shell.theme}>
               <ThemeToggle />
