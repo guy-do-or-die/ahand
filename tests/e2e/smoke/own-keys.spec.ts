@@ -3,6 +3,10 @@
  *
  *   STAND_SLOT=1 bunx playwright test tests/e2e/smoke/own-keys.spec.ts
  *
+ * The stand is opened by the name `localhost` whatever the run's base address (`byName`):
+ * WebAuthn refuses a page opened by an IP address. Chromium only: the virtual authenticator with
+ * PRF is DevTools'.
+ *
  * Account 5 in the dev wallet confirms with added entropy, so its confirmation gives no master
  * and the device keeps its keys. Here it takes keys of its own:
  *
@@ -27,9 +31,27 @@ import { deviceAll } from "../lib/feat-my/store";
 import { lensOn } from "../lib/lens";
 
 test.describe.configure({ mode: "serial", timeout: 180_000 });
+// The virtual authenticator is Chromium's (DevTools); the WebKit and Firefox test builds have none with PRF.
+test.skip(({ browserName }) => browserName !== "chromium", "a virtual passkey with PRF exists in Chromium only");
+
+/**
+ * The stand's site by a name. WebAuthn refuses a page opened by an IP address (a relying party is a
+ * domain), and a stand is served on 127.0.0.1: the same server is opened as `localhost`, which a
+ * browser always resolves to this machine. A site that already has a name is opened as it is.
+ */
+function byName(site: string): string {
+  const url = new URL(site);
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(url.hostname) || url.hostname === "[::1]") url.hostname = "localhost";
+  return url.origin;
+}
+
+let site: string;
+test.beforeAll(({ baseURL }) => {
+  site = byName(baseURL!);
+});
 
 async function device(browser: Browser, prf: boolean | undefined): Promise<{ context: BrowserContext; page: Page }> {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
+  const context = await browser.newContext({ baseURL: site, viewport: { width: 390, height: 844 }, acceptDownloads: true });
   await allowClipboard(context);
   const page = await context.newPage();
   if (prf !== undefined) {
@@ -44,6 +66,10 @@ async function device(browser: Browser, prf: boolean | undefined): Promise<{ con
 
 async function raise(page: Page, title: string): Promise<{ handId: string; address: string }> {
   await page.goto("/raise");
+  // A hand raised before still on the screen: the person starts another, as they would.
+  const another = page.getByRole("button", { name: /Raise another hand/ });
+  await expect(page.getByTestId("raise-what").or(another).first()).toBeVisible({ timeout: 20_000 });
+  if (await another.isVisible()) await another.click();
   await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
   await compose(page, { title, reward: "5" });
   await swipe(page, 5);
