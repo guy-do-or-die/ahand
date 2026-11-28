@@ -3,6 +3,8 @@ pragma solidity 0.8.35;
 
 import {Test, Vm} from "forge-std/Test.sol";
 import {AHandCore, Shake, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
+import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
+import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import {AHandSignals} from "../src/AHandSignals.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
 import {shakeStructHash, giveStructHash, digestOf} from "./Helpers.sol";
@@ -295,5 +297,32 @@ contract SignalsTest is Test {
 
         assertFalse(signals.isApprovedForAll(alice, bob));
         assertFalse(signals.isApprovedForAll(alice, alice));
+    }
+
+    /// Signals says it has the ERC-165 and the ERC-1155 interfaces, by their numbers in the two
+    /// standards, and no other: not ERC-1155's metadata, not its receiver, and not the number
+    /// ERC-165 says nobody has.
+    function test_supportsInterface_saysERC165AndERC1155() public view {
+        assertTrue(signals.supportsInterface(0x01ffc9a7));
+        assertTrue(signals.supportsInterface(0xd9b67a26));
+        assertEq(type(IERC165).interfaceId, bytes4(0x01ffc9a7));
+        assertEq(type(IERC1155).interfaceId, bytes4(0xd9b67a26));
+
+        assertFalse(signals.supportsInterface(0xffffffff));
+        assertFalse(signals.supportsInterface(0x00000000));
+        assertFalse(signals.supportsInterface(0x0e89341c));
+        assertFalse(signals.supportsInterface(0x4e2312e0));
+    }
+
+    /// Signals is read through the ERC-1155 interface itself: every function the interface
+    /// names is there, or this would not build.
+    function test_interface_signalsIsReadAsERC1155() public {
+        uint256 id = _raise();
+        signals.mintThank(id, _thankAlongTwoShakes(id));
+
+        IERC1155 token = signals;
+
+        assertEq(token.balanceOf(alice, signals.SIGNAL_THANK()), 1);
+        assertFalse(token.isApprovedForAll(alice, bob));
     }
 }

@@ -2,6 +2,7 @@
 pragma solidity 0.8.35;
 
 import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
+import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 
 import {AHandCore, Give, HAND_TYPEHASH, GIVE_TYPEHASH} from "./AHandCore.sol";
 
@@ -20,7 +21,11 @@ import {AHandCore, Give, HAND_TYPEHASH, GIVE_TYPEHASH} from "./AHandCore.sol";
 ///         imported from its file: their type strings are not written out here. The fields
 ///         hashed after each are still written out, in `mintThank` and in `_hashHand`, in the
 ///         order Core hashes them.
-contract AHandSignals {
+///         Signals has the ERC-1155 interface, so that wallets and explorers can read it. A
+///         Signal cannot be moved: both transfers and the approval are always refused. A mint
+///         calls no receiver hook, though ERC-1155 requires one for a contract: no account can
+///         refuse a Signal that states a fact about it.
+contract AHandSignals is IERC1155 {
     /// @notice The id of 🙌: the account signed the Give the raiser thanked.
     uint256 public constant SIGNAL_GIVE = 3;
     /// @notice The id of 🙏: the account raised a Hand and thanked a Give.
@@ -81,8 +86,8 @@ contract AHandSignals {
         ++balanceOf[raiser][SIGNAL_THANK];
         ++balanceOf[give.signer][SIGNAL_GIVE];
 
-        emit IERC1155.TransferSingle(msg.sender, address(0), raiser, SIGNAL_THANK, 1);
-        emit IERC1155.TransferSingle(msg.sender, address(0), give.signer, SIGNAL_GIVE, 1);
+        emit TransferSingle(msg.sender, address(0), raiser, SIGNAL_THANK, 1);
+        emit TransferSingle(msg.sender, address(0), give.signer, SIGNAL_GIVE, 1);
     }
 
     /// @notice How many Signals each account holds of the id at the same place in `ids`, in
@@ -124,6 +129,12 @@ contract AHandSignals {
         bytes calldata
     ) external pure {
         revert Soulbound();
+    }
+
+    /// @notice Whether Signals has the interface with this number, as ERC-165 asks: it has
+    ///         ERC-165's own and ERC-1155's, and no other.
+    function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
+        return interfaceId == type(IERC165).interfaceId || interfaceId == type(IERC1155).interfaceId;
     }
 
     /// @dev What a Give names its Hand by, hashed as Core hashes it, and the Hand's raiser, both
