@@ -47,6 +47,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.handy.q.lens.1": "Как проверяется ответ перед благодарностью?",
   "common.handy.q.lens.2": "Где лежат деньги до благодарности?",
   "common.handy.q.lens.3": "Что нельзя изменить, когда рука уже в сети?",
+  "common.handy.hello": "Привет, я Handy. Спрашивай что угодно про aHand.",
   "common.handy.note": "Вопросы читаем, чтобы улучшать aHand. Не знаем, кто спросил, если сам не скажешь.",
   "common.handy.placeholder": "Спроси на любом языке",
   "common.handy.conversation": "Разговор с Handy",

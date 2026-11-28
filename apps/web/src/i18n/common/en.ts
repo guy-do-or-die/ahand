@@ -59,6 +59,7 @@ const en = {
   "common.handy.q.lens.1": "How is an answer checked before thanks?",
   "common.handy.q.lens.2": "Where is the money until thanks?",
   "common.handy.q.lens.3": "What can't be changed once it's on the network?",
+  "common.handy.hello": "Hi, I'm Handy. Ask me anything about aHand.",
   "common.handy.note": "We read questions to make aHand better. We don't know who asked unless you tell us.",
   "common.handy.placeholder": "Ask in any language",
   "common.handy.conversation": "Conversation with Handy",

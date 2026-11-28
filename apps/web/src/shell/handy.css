@@ -230,7 +230,7 @@ dialog.ah-sheet.ah-sheet--corner { bottom: calc(16px + var(--ah-corner-lift, 0px
 .ah-handy-chat__scroll::-webkit-scrollbar-track { background: transparent; }
 .ah-handy-chat__scroll::-webkit-scrollbar-thumb { background: var(--ink-a20); border-radius: var(--r-pill); }
 .ah-handy-chat__scroll::-webkit-scrollbar-button { display: none; height: 0; }
-.ah-handy-chat__empty { display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; min-height: 100%; padding-bottom: 4px; }
+.ah-handy-chat__flow { display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; min-height: 100%; padding-bottom: 4px; }
 /* The offers stand where the person's own messages will: on the right, the shape of a sent reply,
    but faint, as words not yet said. A press says them. */
 .ah-handy-chat__starters { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }

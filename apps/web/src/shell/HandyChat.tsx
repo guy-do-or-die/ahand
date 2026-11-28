@@ -214,21 +214,23 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
   return (
     <div className="ah-handy-chat" data-testid={testId} data-busy={busy}>
       <div ref={scroller} className="ah-handy-chat__scroll">
-        {lines.length === 0 ? (
-          <div className="ah-handy-chat__empty">
-            {/* What one might ask here, in one's own voice: faint replies on the asker's side, sent by a press. */}
-            <div className="ah-handy-chat__starters">
-              {starters.map((key) => (
-                <button key={key} type="button" className="ah-handy-ghost" onClick={() => void ask(t(key))} data-testid={TID.shell.handyStarter}>
-                  {t(key)}
-                </button>
-              ))}
-            </div>
-            <p className="ah-label m-0">{t("common.handy.note")}</p>
-          </div>
-        ) : (
-          <Chat lines={chat} label={t("common.handy.conversation")} their={t("common.handy.title")} peer="handy" />
-        )}
+        {/* Handy speaks first; the conversation stands at the field's side, as in a messenger. */}
+        <div className="ah-handy-chat__flow">
+          <Chat lines={[{ id: "hello", mine: false, text: t("common.handy.hello") }, ...chat]} label={t("common.handy.conversation")} their={t("common.handy.title")} peer="handy" />
+          {lines.length === 0 ? (
+            <>
+              {/* What one might ask here, in one's own voice: faint replies on the asker's side, sent by a press. */}
+              <div className="ah-handy-chat__starters">
+                {starters.map((key) => (
+                  <button key={key} type="button" className="ah-handy-ghost" onClick={() => void ask(t(key))} data-testid={TID.shell.handyStarter}>
+                    {t(key)}
+                  </button>
+                ))}
+              </div>
+              <p className="ah-label m-0">{t("common.handy.note")}</p>
+            </>
+          ) : null}
+        </div>
       </div>
       <ChatBox value={value} onChange={setValue} onSend={() => void ask(value)} label={t("common.handy.placeholder")} maxLength={2000} busy={busy} />
     </div>
