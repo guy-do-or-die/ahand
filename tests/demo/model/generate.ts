@@ -4,7 +4,7 @@
  * step that touches the chain, and at the end who received what.
  *
  *   RAISE     Nina raises 5 test dollars for 7 days, unlisted
- *   PASS      the next holder (Alex, then Bea) opens the latest link and passes it on keeping 10%
+ *   SHAKE      the next holder (Alex, then Bea) opens the latest link and shakes it on keeping 10%
  *   GIVE      Gina opens the latest link and answers with her wallet
  *   FUND      Nina adds 5 on Care
  *   EXTEND    Nina keeps it open 30 days longer on Care
@@ -33,7 +33,7 @@ export function scenarioOf(path: ModelPath): Scenario {
   const personas: Record<string, Persona> = { nina: { name: "Nina", role: "asker", wallet: { kind: "dev", account: 1 } } };
   const steps: Step[] = [];
   let link = "h";
-  let passes = 0;
+  let shakes = 0;
   let funded = 0;
   let extended = 0;
   for (const event of path.events) {
@@ -41,11 +41,11 @@ export function scenarioOf(path: ModelPath): Scenario {
       case "RAISE":
         steps.push({ who: "nina", do: "raise", title: `Model path: ${wordsOf(path.events)}`, reward: "5", days: DAYS, visibility: "unlisted", as: "h", expect: [{ hand: "h", state: "open", reward: dollars(REWARD) }] });
         break;
-      case "PASS": {
-        const [key, name] = HOLDERS[passes]!;
+      case "SHAKE": {
+        const [key, name] = HOLDERS[shakes]!;
         personas[key] = { name, role: "holder", wallet: { kind: "none" } };
-        const next = `h-${++passes}`;
-        steps.push({ who: key, do: "open", link }, { who: key, do: "pass", keepBps: KEEP_BPS, payee: "fresh-address", as: next });
+        const next = `h-${++shakes}`;
+        steps.push({ who: key, do: "open", link }, { who: key, do: "shake", keepBps: KEEP_BPS, payee: "fresh-address", as: next });
         link = next;
         break;
       }
@@ -78,8 +78,8 @@ export function scenarioOf(path: ModelPath): Scenario {
     path.end === "thanked"
       ? [
           { hand: "h", state: "thanked" },
-          ...HOLDERS.slice(0, passes).map(([key]) => ({ received: key, amount: dollars((total * KEEP_BPS) / 10_000) })),
-          { received: "gina", amount: dollars((total * (10_000 - KEEP_BPS * passes)) / 10_000) },
+          ...HOLDERS.slice(0, shakes).map(([key]) => ({ received: key, amount: dollars((total * KEEP_BPS) / 10_000) })),
+          { received: "gina", amount: dollars((total * (10_000 - KEEP_BPS * shakes)) / 10_000) },
         ]
       : [{ hand: "h", state: "refunded" }, { askerWhole: "h" }];
   return defineScenario({

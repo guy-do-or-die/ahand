@@ -4,7 +4,7 @@
  * account 1, passed once keeping 5% for account 1 itself, answered by account 4 and thanked by
  * account 1 from outside the browser (the CLI's calldata, sent with viem). Then:
  *
- *   the Hand view's rail flags that pass, on the hand and on its back;
+ *   the Hand view's rail flags that Shake, on the hand and on its back;
  *   /give says it before the helper answers;
  *   the passport notes it under the route line and the share line.
  *
@@ -34,7 +34,7 @@ test.beforeAll(async () => {
   const made = craft<{ ok: boolean; handId: string; address: string }>(["raise", "--title", "Who can lend a tent for the weekend?", "--reward", "20"]);
   expect(made.ok).toBe(true);
   handId = made.handId;
-  passed = craft<{ ok: boolean; address: string }>(["pass", made.address, "--keep", "500", "--payee-account", "1"]).address;
+  passed = craft<{ ok: boolean; address: string }>(["shake", made.address, "--keep", "500", "--payee-account", "1"]).address;
   given = craft<{ ok: boolean; address: string }>(["give", passed, "--giver", "4"]).address;
 });
 
@@ -50,13 +50,13 @@ test("the Hand view's rail flags the pass that kept a share for the asker's own 
   await expect(flagged).toHaveCount(1);
   await expect(flagged).toHaveAttribute("data-role", "passer");
   await expect(flagged.getByTestId("kit-rail-flag")).toHaveText("the asker's own address");
-  // The asker's own hand is not flagged; only the pass is.
+  // The asker's own hand is not flagged; only the Shake is.
   await expect(rail.locator('[data-role="asker"][data-flag]')).toHaveCount(0);
-  // The flag stands in the calm view; the pass turns over only under the lens, from the word
+  // The flag stands in the calm view; the Shake turns over only under the lens, from the word
   // beside its address in the opened line, and its back says why, before its proof.
   await lensOn(page);
   await rail.getByTestId("kit-spine-fold").click();
-  await rail.getByTestId("kit-spine-pass").getByTestId("twist-flip-front").last().click();
+  await rail.getByTestId("kit-spine-shake").getByTestId("twist-flip-front").last().click();
   await expect(rail.locator(".ah-back__flag")).toContainText("This pass named the asker's own address");
 });
 

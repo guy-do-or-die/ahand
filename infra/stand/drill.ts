@@ -11,7 +11,7 @@
  * it was, and the relay).
  *
  *   stage 1  site off, static.ts on: the same built files with no view server. A dark link still opens
- *            (its page fetched; the SDK opens the address), and tools/ahand.ts pass passes it on.
+ *            (its page fetched; the SDK opens the address), and tools/ahand.ts shake passes it on.
  *   stage 2  relay off: tools/ahand.ts thank-calldata on a give address, then
  *            contracts/exit/ahand.sh thank, closes the Hand as thanked.
  *   stage 3  site off too, so nothing serves the app: ahand.sh refund sends an expired Hand back
@@ -269,9 +269,9 @@ async function drill(slot: number, ports: SlotPorts): Promise<void> {
   expectThat(opened.hand.handId === dark.handId && opened.linkKey !== undefined && opened.signedShakes.length === 0, `the SDK opened the dark link as Hand ${opened.hand.handId} with ${opened.signedShakes.length} passes`);
   step(1, `the SDK opens the dark address: Hand ${dark.handId}, a live link, 0 passes, Core's terms match the link`);
 
-  const passed = must("tools/ahand.ts pass", run(BUN, ["tools/ahand.ts", "pass", dark.address, "--rpc", facts.rpc, "--core", facts.core]));
+  const passed = must("tools/ahand.ts shake", run(BUN, ["tools/ahand.ts", "shake", dark.address, "--rpc", facts.rpc, "--core", facts.core]));
   const next = passed.stdout.trim();
-  expectThat(next.split("\n").length === 1 && next.startsWith(`${facts.site ?? record.site}/`) && next !== dark.address, `tools/ahand.ts pass printed something else than one new address: ${next.slice(0, 80)}`);
+  expectThat(next.split("\n").length === 1 && next.startsWith(`${facts.site ?? record.site}/`) && next !== dark.address, `tools/ahand.ts shake printed something else than one new address: ${next.slice(0, 80)}`);
   const reopened = await world.open(next);
   const last = reopened.signedShakes.at(-1)?.shake;
   expectThat(reopened.signedShakes.length === 1 && last && isAddressEqual(last.payee, zeroAddress) && last.nextClaimBps === last.claimBps, "the passed link does not read back as one pass at 0%");
@@ -281,7 +281,7 @@ async function drill(slot: number, ports: SlotPorts): Promise<void> {
   const coreUsdAfter = await reads.balance(usd, facts.core);
   expectThat(darkAfter.closedAt === 0 && darkAfter.reward === darkBefore.reward && darkAfter.dataHash === darkBefore.dataHash, `Hand ${dark.handId} changed on Core while it was only passed`);
   expectThat(coreUsdAfter === coreUsdBefore, "Core's balance changed while a link was only passed");
-  step(1, `tools/ahand.ts pass: a new address with 1 pass at 0%, its page served; Core: Hand ${dark.handId} closedAt 0, reward ${darkAfter.reward} unchanged, Core holds ${coreUsdAfter} units as before (passing writes nothing)`);
+  step(1, `tools/ahand.ts shake: a new address with 1 pass at 0%, its page served; Core: Hand ${dark.handId} closedAt 0, reward ${darkAfter.reward} unchanged, Core holds ${coreUsdAfter} units as before (passing writes nothing)`);
 
   /* ---------------------------------------------------------- stage 2 */
   say(`stage 2: relay off`);

@@ -2,10 +2,10 @@
  * Paths through the Hand model (hand.ts) and what the catalogue already plays of them.
  *
  *   - `modelPaths("shortest")`: one shortest path to every distinct end (a closed Hand with its
- *     passes, answer, top-up and extension): the nightly set;
+ *     shakes, answer, top-up and extension): the nightly set;
  *   - `modelPaths("simple", k)`: every path to an end with at most k events, in every order.
  *   - `traceOf(scenario)`: each Hand a written scenario raises, read back as model events (its
- *     steps abstracted: a pass, an answer, a thank, a clock past the end…), run through the model.
+ *     steps abstracted: a shake, an answer, a thank, a clock past the end…), run through the model.
  *     A step the model does not allow fails loudly: the scenario and the model disagree.
  *   - `coverage(scenarios, paths)`: which ends and which exact paths the catalogue reaches.
  */
@@ -28,7 +28,7 @@ export interface ModelPath {
 type Snap = ReturnType<typeof getInitialSnapshot<typeof handModel>>;
 
 export function keyOf(state: HandStateName, c: HandContext): string {
-  return `${state} p${c.passes} g${c.gives} f${c.funds} e${c.extends}`;
+  return `${state} p${c.shakes} g${c.gives} f${c.funds} e${c.extends}`;
 }
 
 function toPath(events: EventName[], snap: Snap): ModelPath {
@@ -64,14 +64,14 @@ export interface Trace {
   hand: string;
   events: EventName[];
   path: ModelPath;
-  /** Steps the model counts once (a third pass, a second answer…): read past its limits. */
+  /** Steps the model counts once (a third shake, a second answer…): read past its limits. */
   capped: string[];
 }
 
 /**
  * Each Hand a scenario raises, as model events. Links are followed the way a person carries them:
  * a link opened by a persona belongs to the Hand it was made for, and so does what that persona
- * passes on or answers from it. Hands a seed fixture makes are not traced (their story happens
+ * shakes on or answers from it. Hands a seed fixture makes are not traced (their story happens
  * in the stand's seed, not in the scenario's steps).
  */
 export function traceOf(s: Scenario): Trace[] {
@@ -84,9 +84,9 @@ export function traceOf(s: Scenario): Trace[] {
   const add = (hand: string | undefined, type: EventName, step: number) => {
     if (!hand || !traces.has(hand)) return;
     const t = traces.get(hand)!;
-    const limit = { PASS: LIMITS.passes, GIVE: LIMITS.gives, FUND: LIMITS.funds, EXTEND: LIMITS.extends }[type as "PASS"];
-    // After an answer the model keeps the route as it is: later passes are another story.
-    const pastLimit = (limit !== undefined && count(hand, type) >= limit) || (type === "PASS" && count(hand, "GIVE") > 0);
+    const limit = { SHAKE: LIMITS.shakes, GIVE: LIMITS.gives, FUND: LIMITS.funds, EXTEND: LIMITS.extends }[type as "SHAKE"];
+    // After an answer the model keeps the route as it is: later shakes are another story.
+    const pastLimit = (limit !== undefined && count(hand, type) >= limit) || (type === "SHAKE" && count(hand, "GIVE") > 0);
     const closed = t.events.some((e) => e === "THANK" || e === "REFUND");
     if (pastLimit || closed) return void t.capped.push(`step ${step + 1} ${type}`);
     t.events.push(type);
@@ -106,14 +106,14 @@ export function traceOf(s: Scenario): Trace[] {
       case "rebuild":
         handOfLink.set(step.as, step.hand);
         break;
-      case "pass":
+      case "shake":
         handOfLink.set(step.as, opened.get(who) ?? "");
-        add(opened.get(who), "PASS", i);
+        add(opened.get(who), "SHAKE", i);
         break;
-      case "pass-sdk": {
+      case "shake-sdk": {
         const hand = handOfLink.get(step.link);
         handOfLink.set(step.as, hand ?? "");
-        for (let n = 0; n < (step.until === "full" ? LIMITS.passes + 1 : (step.times ?? 1)); n++) add(hand, "PASS", i);
+        for (let n = 0; n < (step.until === "full" ? LIMITS.shakes + 1 : (step.times ?? 1)); n++) add(hand, "SHAKE", i);
         break;
       }
       case "give":
@@ -156,7 +156,7 @@ export interface Coverage {
   traces: Trace[];
   /** Each path with the written scenarios that reach its end, and those that play it exactly. */
   paths: { path: ModelPath; sameEnd: string[]; samePath: string[] }[];
-  /** Model transitions ("open p0 g0 f0 e0 --PASS-->") no written scenario takes. */
+  /** Model transitions ("open p0 g0 f0 e0 --SHAKE-->") no written scenario takes. */
   untakenTransitions: string[];
   allTransitions: number;
 }
@@ -190,6 +190,6 @@ export function coverage(scenarios: Scenario[], paths: ModelPath[]): Coverage {
 
 /** A path in words, for the catalogue and the console. */
 export function wordsOf(events: EventName[]): string {
-  const say: Record<EventName, string> = { RAISE: "raise", PASS: "pass", GIVE: "answer", FUND: "top up", EXTEND: "extend", EXPIRE: "expire", THANK: "thank", REFUND: "refund" };
+  const say: Record<EventName, string> = { RAISE: "raise", SHAKE: "shake", GIVE: "answer", FUND: "top up", EXTEND: "extend", EXPIRE: "expire", THANK: "thank", REFUND: "refund" };
   return events.map((e) => say[e]).join(" → ");
 }

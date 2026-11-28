@@ -5,7 +5,7 @@ import { encodeAbiParameters, encodeEventTopics, keccak256, stringToBytes, zeroH
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 
 import { CORE_ABI } from "@ahand/sdk";
-import { assertNewRoot, expiryFor, inboxKeyOf, lengthOf, MAX_BEFORE_HASH, MAX_DETAILS, MAX_TITLE, passesAt, raisedIn, weigh, writeLinks } from "./link";
+import { assertNewRoot, expiryFor, inboxKeyOf, lengthOf, MAX_BEFORE_HASH, MAX_DETAILS, MAX_TITLE, shakesAt, raisedIn, weigh, writeLinks } from "./link";
 
 const CORE = "0x0f0555972388151D2C187f636A0855b6eE9B9685" as Address;
 const RAISER = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8" as Address;
@@ -158,8 +158,8 @@ describe("raise: the expiry by the network's clock", () => {
 
 describe("raise: room for passes", () => {
   test("250 leaves 55 worst-case passes, 200 leaves 66", () => {
-    expect(passesAt(250)).toBe(55);
-    expect(passesAt(200)).toBe(66);
+    expect(shakesAt(250)).toBe(55);
+    expect(shakesAt(200)).toBe(66);
   });
 });
 

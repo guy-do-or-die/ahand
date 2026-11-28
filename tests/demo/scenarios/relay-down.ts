@@ -18,7 +18,7 @@ export default defineScenario({
   steps: [
     { who: "nina", do: "raise", title: "Who can tune a piano in Kutaisi?", reward: "20", as: "piano" },
     { who: "alex", do: "open", link: "piano" },
-    { who: "alex", do: "pass", as: "piano-via-alex" },
+    { who: "alex", do: "shake", as: "piano-via-alex" },
     { do: "service", service: "relay", on: false, caption: "The stand's relay goes down" },
     { who: "gina", do: "open", link: "piano-via-alex" },
     {

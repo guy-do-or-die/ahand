@@ -23,7 +23,7 @@ Core bounds neither the length of a route nor the gas a payee spends. One transa
 - by size, a route of more than 369 Shakes can never be thanked.
 - by gas, with a token that runs the payee's code on every payment, each paid Shake may burn the Hand's whole payout gas. At 200 thousand gas per payout that is at most 66 paid Shakes, at this site's default of 250 thousand at most 55.
 
-Only that branch is stuck: anyone holding the link can pad a branch with empty Shakes, and a helper reached by a shorter branch can still be thanked. The SDK counts this before a thank is sent (`worstThankGas`, `LONGEST_ROUTE` and `passesLeft` in `packages/sdk/src/gas.ts`, from figures Core's own test measures).
+Only that branch is stuck: anyone holding the link can pad a branch with empty Shakes, and a helper reached by a shorter branch can still be thanked. The SDK counts this before a thank is sent (`worstThankGas`, `LONGEST_ROUTE` and `shakesLeft` in `packages/sdk/src/gas.ts`, from figures Core's own test measures).
 
 ### 5. Tokens that change balances by themselves don't fit
 
@@ -33,7 +33,7 @@ Core takes in exactly the reward or refuses the raise (`InexactTransfer`), and a
 
 A payout that fails for any reason stays in `pending` for that payee, and the rest of the route is paid. Anyone may `withdraw` it to the payee, and only the payee may send it to another address.
 
-### 7. A pass or an answer can't be taken back
+### 7. A Shake or an answer can't be taken back
 
 Shakes and Gives have no deadline of their own and cannot be revoked. They count for as long as the Hand is open, after `extend` and `fund` too.
 
@@ -71,7 +71,7 @@ USDC's issuer can freeze any address, Core's own included, or the whole token. A
 
 ### 15. This site's code reads your link
 
-A server never receives what follows `#` in an address, but the code this site serves reads it in your browser: that is how a link opens. A dishonest or look-alike site could keep a copy of a link, or write another payee into a pass. Check the address bar. Money moves with no site at all: `/without-us` lists the three ways, and [`contracts/exit/README.md`](../contracts/exit/README.md) the one with `cast`.
+A server never receives what follows `#` in an address, but the code this site serves reads it in your browser: that is how a link opens. A dishonest or look-alike site could keep a copy of a link, or write another payee into a Shake. Check the address bar. Money moves with no site at all: `/without-us` lists the three ways, and [`contracts/exit/README.md`](../contracts/exit/README.md) the one with `cast`.
 
 ### 16. Another site can ask for the same keys confirmation
 

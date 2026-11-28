@@ -9,9 +9,9 @@ export default defineScenario({
   titleRu: "Поднять руку, передать с долей, ответить, поблагодарить",
   storyRu:
     "Нине нужна лестница. Она поднимает руку с наградой 20 тестовых долларов и отправляет ссылку Алексу. У Алекса нет кошелька: он передаёт ссылку дальше и оставляет себе 10% на адрес, который вставляет. Гина открывает ссылку Алекса и отвечает со своим кошельком, Нина благодарит её: одна транзакция платит и Гине, и Алексу.",
-  covers: ["uc:chain", "uc:household", "uc:walletless-pass", "flow:raise", "flow:pass-on", "flow:give", "flow:thank"],
+  covers: ["uc:chain", "uc:household", "uc:walletless-shake", "flow:raise", "flow:shake", "flow:give", "flow:thank"],
   targets: ["stand", "fork", "site"],
-  tags: ["core-loop", "unlisted", "walletless-pass"],
+  tags: ["core-loop", "unlisted", "walletless-shake"],
   personas: {
     nina: { name: "Nina", role: "asker", wallet: { kind: "dev", account: 1 } },
     alex: { name: "Alex", role: "holder", wallet: { kind: "none" } },
@@ -21,7 +21,7 @@ export default defineScenario({
     { do: "say", caption: "Three people, three phones. Nobody shares anything but a link.", captionRu: "Три человека, три телефона. Друг другу они передают только ссылку." },
     { who: "nina", do: "raise", title: "Who can lend a ladder in Batumi this weekend?", details: "Three metres is enough. I can pick it up.", titleRu: "Кто одолжит лестницу в Батуми на выходные?", detailsRu: "Хватит трёх метров. Заберу сама.", reward: "20", visibility: "unlisted", as: "ladder" },
     { who: "alex", do: "open", link: "ladder", caption: "Alex opens the link Nina sent him", captionRu: "Алекс открывает ссылку, которую прислала Нина" },
-    { who: "alex", do: "pass", keepBps: 1000, payee: "fresh-address", as: "ladder-via-alex" },
+    { who: "alex", do: "shake", keepBps: 1000, payee: "fresh-address", as: "ladder-via-alex" },
     { who: "gina", do: "open", link: "ladder-via-alex", caption: "Gina opens the link Alex passed on: two hands on the rail", captionRu: "Гина открывает ссылку от Алекса: на пути две руки" },
     { who: "gina", do: "give", words: "I have a three-metre ladder near the boulevard; text me and I'll bring it.", payee: "wallet" },
     { who: "nina", do: "thank", hand: "ladder" },

@@ -10,7 +10,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import { aHandCoreAbi } from "@ahand/abi";
-import { LONGEST_ROUTE, TX_BYTES_LIMIT, TX_GAS_LIMIT, passesLeft, type Hand, type SignedShake } from "@ahand/sdk";
+import { LONGEST_ROUTE, TX_BYTES_LIMIT, TX_GAS_LIMIT, shakesLeft, type Hand, type SignedShake } from "@ahand/sdk";
 import { keccak256, stringToHex, zeroAddress, zeroHash } from "viem";
 
 import { LIMIT_COUNT } from "../../apps/web/src/screens/core/limits.ts";
@@ -181,8 +181,8 @@ describe("limits", () => {
     const own = JSON.parse(read("apps/web/src/config/base-sepolia.json")).defaults.payoutGasK as number;
     expect(route).toContain(`more than ${LONGEST_ROUTE} Shakes`);
     expect(route).toContain(`${spaced(TX_BYTES_LIMIT)} bytes and ${spaced(TX_GAS_LIMIT)} gas`);
-    expect(route).toContain(`At 200 thousand gas per payout that is at most ${passesLeft(hand(200), [])} paid Shakes`);
-    expect(route).toContain(`at this site's default of ${own} thousand at most ${passesLeft(hand(own), [])}`);
+    expect(route).toContain(`At 200 thousand gas per payout that is at most ${shakesLeft(hand(200), [])} paid Shakes`);
+    expect(route).toContain(`at this site's default of ${own} thousand at most ${shakesLeft(hand(own), [])}`);
   });
 
   test("the expiry cap is Core's", () => {
@@ -279,7 +279,7 @@ describe("how it works", () => {
     const own = JSON.parse(read("apps/web/src/config/base-sepolia.json")).defaults.payoutGasK as number;
     const shake = (claimBps: number, nextClaimBps: number) => ({ shake: { claimBps, nextClaimBps } }) as unknown as SignedShake;
     expect(page).toContain(`each payout may use ${own} thousand gas`);
-    expect(page).toContain(`passes left: ${passesLeft(handOf(own), [shake(10_000, 9_000), shake(9_000, 8_500)])} more`);
+    expect(page).toContain(`passes left: ${shakesLeft(handOf(own), [shake(10_000, 9_000), shake(9_000, 8_500)])} more`);
     expect(page).toContain("| the first to pass it on | 10% | 4 |");
     expect(page).toContain("| the second | 5% | 2 |");
     expect(page).toContain("| the helper | 85% | 34 |");

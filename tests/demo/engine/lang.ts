@@ -58,7 +58,7 @@ export function captionRu(action: Action, name: string | undefined): string {
       return `${name} поднимает руку через SDK: «${action.title}», ${ru(action.reward)}`;
     case "open":
       return `${name} открывает ссылку`;
-    case "pass":
+    case "shake":
       return action.keepBps ? `${name} передаёт дальше и оставляет себе ${action.keepBps / 100}%` : `${name} передаёт дальше и ничего себе не оставляет`;
     case "give":
       return `${name} может помочь и отвечает`;
@@ -76,7 +76,7 @@ export function captionRu(action: Action, name: string | undefined): string {
       return `${name} смотрит`;
     case "review-thank":
       return `${name} вставляет ответ на странице благодарности и смотрит, что он заплатит`;
-    case "pass-sdk":
+    case "shake-sdk":
       return action.until === "full" ? "Ссылку передают, пока путь не заполнится" : `Ссылку передают ещё ${action.times ?? 1} раз(а)`;
     case "give-sdk":
       return "Отвечает помощник, чей смарт-аккаунт ещё не развёрнут";

@@ -35,13 +35,13 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | uc:replay Chain fork / cross-core replay | ⚙️ Core/SDK |  |  |
 | uc:branching Leaked capability key, truncated route: branching | ✅ | [branching](#branching), [resigned-route](#resigned-route) |  |
 | uc:cross-language Cross-language SDK signing | ⚙️ Core/SDK |  |  |
-| uc:walletless-pass Walletless paid pass | ✅ | [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [hiring](#hiring) |  |
+| uc:walletless-shake Walletless paid pass | ✅ | [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [hiring](#hiring) |  |
 | flow:raise Raise: compose, steps, share | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [zero-reward](#zero-reward), [entropy-signer](#entropy-signer) |  |
 | flow:my-hands My hands: unlock, answers, rebuild on another device | ✅ | [first-loop](#first-loop), [life](#life), [branching](#branching), [rebuild-other-device](#rebuild-other-device) | answers-on-a-new-device |
 | flow:care Care: add to the reward, extend | ✅ | [care-fund-extend](#care-fund-extend) |  |
 | flow:thank Thank: verdict, re-signed route, predicted receipt | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [relay-down](#relay-down), [zero-reward](#zero-reward), [resigned-route](#resigned-route), [not-set-up-helper](#not-set-up-helper) |  |
 | flow:hand-view Hand view: time's up, send back | ✅ | [life](#life), [expired-refund](#expired-refund), [reload-forgets](#reload-forgets), [offline-rpc](#offline-rpc) |  |
-| flow:pass-on Pass on: share, payee | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [privy-email](#privy-email) | give-words-survive-social-login |
+| flow:shake Pass on: share, payee | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [privy-email](#privy-email) | give-words-survive-social-login |
 | flow:give Give: payee choices, delivery, thread | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [relay-down](#relay-down) |  |
 | flow:waiting Waiting: withdraw, or withdraw to the payee for someone else | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw) |  |
 | flow:proof Proof passport and check any link | ✅ | [proof-and-check](#proof-and-check), [public-pages](#public-pages) |  |
@@ -51,13 +51,13 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 
 ## The Hand model
 
-`tests/demo/model/hand.ts` is one Hand's life with Core's rules as guards, kept small (at most two passes, one answer, one top-up, one extension). Every scenario's Hands are read back as paths through it (`model/paths.ts`); a step the model forbids fails this file's generation.
+`tests/demo/model/hand.ts` is one Hand's life with Core's rules as guards, kept small (at most two Shakes, one answer, one top-up, one extension). Every scenario's Hands are read back as paths through it (`model/paths.ts`); a step the model forbids fails this file's generation.
 
 ```mermaid
 stateDiagram-v2
   [*] --> idea
   idea --> open: RAISE
-  open --> open: PASS [canPass]
+  open --> open: SHAKE [canShake]
   open --> open: GIVE [canGive]
   open --> open: FUND [canFund]
   open --> open: EXTEND [canExtend]
@@ -68,7 +68,7 @@ stateDiagram-v2
   refunded --> [*]
 ```
 
-Ends of a Hand (state, passes, answers, top-ups, extensions): **4 of 36** reached by a scenario above; transitions taken: 13 of 105. Every end has a generated scenario (`DEMO_MODEL=gaps` plays the ones marked ⬜).
+Ends of a Hand (state, Shakes, answers, top-ups, extensions): **4 of 36** reached by a scenario above; transitions taken: 13 of 105. Every end has a generated scenario (`DEMO_MODEL=gaps` plays the ones marked ⬜).
 
 | End | | Reached by | Shortest path (generated scenario) |
 |---|---|---|---|
@@ -77,37 +77,37 @@ Ends of a Hand (state, passes, answers, top-ups, extensions): **4 of 36** reache
 | refunded p0 g0 f0 e1 | ⬜ |  | raise → extend → expire → refund (`model-extend-expire-refund`) |
 | refunded p0 g0 f1 e0 | ⬜ |  | raise → top up → expire → refund (`model-fund-expire-refund`) |
 | refunded p0 g1 f0 e0 | ⬜ |  | raise → answer → expire → refund (`model-give-expire-refund`) |
-| refunded p1 g0 f0 e0 | ⬜ |  | raise → pass → expire → refund (`model-pass-expire-refund`) |
+| refunded p1 g0 f0 e0 | ⬜ |  | raise → shake → expire → refund (`model-shake-expire-refund`) |
 | thanked p0 g1 f0 e1 | ⬜ |  | raise → answer → extend → thank (`model-give-extend-thank`) |
 | thanked p0 g1 f1 e0 | ⬜ |  | raise → answer → top up → thank (`model-give-fund-thank`) |
-| thanked p1 g1 f0 e0 | ✅ | [first-loop](#first-loop), [life (bike)](#life), [life (book)](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [relay-down](#relay-down), [zero-reward](#zero-reward), [app-hop-margin](#app-hop-margin), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw), [not-set-up-helper](#not-set-up-helper), [proof-and-check](#proof-and-check), [site-down-exit](#site-down-exit) | raise → pass → answer → thank (`model-pass-give-thank`) |
+| thanked p1 g1 f0 e0 | ✅ | [first-loop](#first-loop), [life (bike)](#life), [life (book)](#life), [first-thanks](#first-thanks), [first-thanks-injected-helper](#first-thanks-injected-helper), [relay-down](#relay-down), [zero-reward](#zero-reward), [app-hop-margin](#app-hop-margin), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw), [not-set-up-helper](#not-set-up-helper), [proof-and-check](#proof-and-check), [site-down-exit](#site-down-exit) | raise → shake → answer → thank (`model-shake-give-thank`) |
 | refunded p0 g0 f1 e1 | ⬜ |  | raise → top up → extend → expire → refund (`model-fund-extend-expire-refund`) |
 | refunded p0 g1 f0 e1 | ⬜ |  | raise → answer → extend → expire → refund (`model-give-extend-expire-refund`) |
 | refunded p0 g1 f1 e0 | ⬜ |  | raise → answer → top up → expire → refund (`model-give-fund-expire-refund`) |
-| refunded p1 g0 f0 e1 | ⬜ |  | raise → pass → extend → expire → refund (`model-pass-extend-expire-refund`) |
-| refunded p1 g0 f1 e0 | ⬜ |  | raise → pass → top up → expire → refund (`model-pass-fund-expire-refund`) |
-| refunded p1 g1 f0 e0 | ⬜ |  | raise → pass → answer → expire → refund (`model-pass-give-expire-refund`) |
-| refunded p2 g0 f0 e0 | ⬜ |  | raise → pass → pass → expire → refund (`model-pass-pass-expire-refund`) |
+| refunded p1 g0 f0 e1 | ⬜ |  | raise → shake → extend → expire → refund (`model-shake-extend-expire-refund`) |
+| refunded p1 g0 f1 e0 | ⬜ |  | raise → shake → top up → expire → refund (`model-shake-fund-expire-refund`) |
+| refunded p1 g1 f0 e0 | ⬜ |  | raise → shake → answer → expire → refund (`model-shake-give-expire-refund`) |
+| refunded p2 g0 f0 e0 | ⬜ |  | raise → shake → shake → expire → refund (`model-shake-shake-expire-refund`) |
 | thanked p0 g1 f1 e1 | ⬜ |  | raise → answer → top up → extend → thank (`model-give-fund-extend-thank`) |
-| thanked p1 g1 f0 e1 | ⬜ |  | raise → pass → answer → extend → thank (`model-pass-give-extend-thank`) |
-| thanked p1 g1 f1 e0 | ⬜ |  | raise → pass → answer → top up → thank (`model-pass-give-fund-thank`) |
-| thanked p2 g1 f0 e0 | ✅ | [life (ladder)](#life), [long-chain-3-dark](#long-chain-3-dark), [long-chain-2-public](#long-chain-2-public), [branching](#branching), [hiring](#hiring), [route-full](#route-full) | raise → pass → pass → answer → thank (`model-pass-pass-give-thank`) |
+| thanked p1 g1 f0 e1 | ⬜ |  | raise → shake → answer → extend → thank (`model-shake-give-extend-thank`) |
+| thanked p1 g1 f1 e0 | ⬜ |  | raise → shake → answer → top up → thank (`model-shake-give-fund-thank`) |
+| thanked p2 g1 f0 e0 | ✅ | [life (ladder)](#life), [long-chain-3-dark](#long-chain-3-dark), [long-chain-2-public](#long-chain-2-public), [branching](#branching), [hiring](#hiring), [route-full](#route-full) | raise → shake → shake → answer → thank (`model-shake-shake-give-thank`) |
 | refunded p0 g1 f1 e1 | ⬜ |  | raise → answer → top up → extend → expire → refund (`model-give-fund-extend-expire-refund`) |
-| refunded p1 g0 f1 e1 | ⬜ |  | raise → pass → top up → extend → expire → refund (`model-pass-fund-extend-expire-refund`) |
-| refunded p1 g1 f0 e1 | ⬜ |  | raise → pass → answer → extend → expire → refund (`model-pass-give-extend-expire-refund`) |
-| refunded p1 g1 f1 e0 | ⬜ |  | raise → pass → answer → top up → expire → refund (`model-pass-give-fund-expire-refund`) |
-| refunded p2 g0 f0 e1 | ⬜ |  | raise → pass → pass → extend → expire → refund (`model-pass-pass-extend-expire-refund`) |
-| refunded p2 g0 f1 e0 | ⬜ |  | raise → pass → pass → top up → expire → refund (`model-pass-pass-fund-expire-refund`) |
-| refunded p2 g1 f0 e0 | ⬜ |  | raise → pass → pass → answer → expire → refund (`model-pass-pass-give-expire-refund`) |
-| thanked p1 g1 f1 e1 | ⬜ |  | raise → pass → answer → top up → extend → thank (`model-pass-give-fund-extend-thank`) |
-| thanked p2 g1 f0 e1 | ⬜ |  | raise → pass → pass → answer → extend → thank (`model-pass-pass-give-extend-thank`) |
-| thanked p2 g1 f1 e0 | ⬜ |  | raise → pass → pass → answer → top up → thank (`model-pass-pass-give-fund-thank`) |
-| refunded p1 g1 f1 e1 | ⬜ |  | raise → pass → answer → top up → extend → expire → refund (`model-pass-give-fund-extend-expire-refund`) |
-| refunded p2 g0 f1 e1 | ⬜ |  | raise → pass → pass → top up → extend → expire → refund (`model-pass-pass-fund-extend-expire-refund`) |
-| refunded p2 g1 f0 e1 | ⬜ |  | raise → pass → pass → answer → extend → expire → refund (`model-pass-pass-give-extend-expire-refund`) |
-| refunded p2 g1 f1 e0 | ⬜ |  | raise → pass → pass → answer → top up → expire → refund (`model-pass-pass-give-fund-expire-refund`) |
-| thanked p2 g1 f1 e1 | ⬜ |  | raise → pass → pass → answer → top up → extend → thank (`model-pass-pass-give-fund-extend-thank`) |
-| refunded p2 g1 f1 e1 | ⬜ |  | raise → pass → pass → answer → top up → extend → expire → refund (`model-pass-pass-give-fund-extend-expire-refund`) |
+| refunded p1 g0 f1 e1 | ⬜ |  | raise → shake → top up → extend → expire → refund (`model-shake-fund-extend-expire-refund`) |
+| refunded p1 g1 f0 e1 | ⬜ |  | raise → shake → answer → extend → expire → refund (`model-shake-give-extend-expire-refund`) |
+| refunded p1 g1 f1 e0 | ⬜ |  | raise → shake → answer → top up → expire → refund (`model-shake-give-fund-expire-refund`) |
+| refunded p2 g0 f0 e1 | ⬜ |  | raise → shake → shake → extend → expire → refund (`model-shake-shake-extend-expire-refund`) |
+| refunded p2 g0 f1 e0 | ⬜ |  | raise → shake → shake → top up → expire → refund (`model-shake-shake-fund-expire-refund`) |
+| refunded p2 g1 f0 e0 | ⬜ |  | raise → shake → shake → answer → expire → refund (`model-shake-shake-give-expire-refund`) |
+| thanked p1 g1 f1 e1 | ⬜ |  | raise → shake → answer → top up → extend → thank (`model-shake-give-fund-extend-thank`) |
+| thanked p2 g1 f0 e1 | ⬜ |  | raise → shake → shake → answer → extend → thank (`model-shake-shake-give-extend-thank`) |
+| thanked p2 g1 f1 e0 | ⬜ |  | raise → shake → shake → answer → top up → thank (`model-shake-shake-give-fund-thank`) |
+| refunded p1 g1 f1 e1 | ⬜ |  | raise → shake → answer → top up → extend → expire → refund (`model-shake-give-fund-extend-expire-refund`) |
+| refunded p2 g0 f1 e1 | ⬜ |  | raise → shake → shake → top up → extend → expire → refund (`model-shake-shake-fund-extend-expire-refund`) |
+| refunded p2 g1 f0 e1 | ⬜ |  | raise → shake → shake → answer → extend → expire → refund (`model-shake-shake-give-extend-expire-refund`) |
+| refunded p2 g1 f1 e0 | ⬜ |  | raise → shake → shake → answer → top up → expire → refund (`model-shake-shake-give-fund-expire-refund`) |
+| thanked p2 g1 f1 e1 | ⬜ |  | raise → shake → shake → answer → top up → extend → thank (`model-shake-shake-give-fund-extend-thank`) |
+| refunded p2 g1 f1 e1 | ⬜ |  | raise → shake → shake → answer → top up → extend → expire → refund (`model-shake-shake-give-fund-extend-expire-refund`) |
 
 ## Scenarios
 
@@ -117,7 +117,7 @@ Ends of a Hand (state, passes, answers, top-ups, extensions): **4 of 36** reache
 
 Nina raises 50 test dollars. Alex, with no wallet, passes the link on for nothing. Gina answers with her wallet, and Nina thanks her from My hands: all 50 land at Gina's address.
 
-Runs on: stand, fork, site · covers: uc:chain, flow:raise, flow:my-hands, flow:pass-on, flow:give, flow:thank · tags: core-loop, gate
+Runs on: stand, fork, site · covers: uc:chain, flow:raise, flow:my-hands, flow:shake, flow:give, flow:thank · tags: core-loop, gate
 
 | Persona | Role | Wallet |
 |---|---|---|
@@ -160,7 +160,7 @@ Checked on the chain at the end:
 
 Nina raises a ladder hand. Alice passes it for nothing, Bob keeps 10% for an address he pastes, Gina helps with a pasted address, and Nina replies and thanks: Bob gets 5, Gina 45. A second hand in the token that can block: Alice's share waits while her address is blocked, and Dora, a stranger, delivers it once it is unblocked. A third hand runs out of time and Vic sends it back. A fourth carries no reward and pays nothing. No browser reaches anything but this machine.
 
-Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes, uc:blocking-token, uc:permissionless, uc:walletless-pass, flow:raise, flow:my-hands, flow:thank, flow:hand-view, flow:pass-on, flow:give, flow:waiting · tags: life, core-loop, refund, blocked-payee, zero-reward, clock
+Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes, uc:blocking-token, uc:permissionless, uc:walletless-shake, flow:raise, flow:my-hands, flow:thank, flow:hand-view, flow:shake, flow:give, flow:waiting · tags: life, core-loop, refund, blocked-payee, zero-reward, clock
 
 | Persona | Role | Wallet |
 |---|---|---|
@@ -177,7 +177,7 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
    - raise-rail-four-states
    - the SDK reads ladder as open
    - the address of ladder has the unlisted shape
-   - Core's checkRoute on ladder: no passes
+   - Core's checkRoute on ladder: no Shakes
    - Core: Hand "ladder" state open, reward 50, minClaimBps 7000, token usd, raiser @nina
    - raise-terms-on-chain
    - balance of @nina: changes by -50
@@ -257,7 +257,7 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
    - screen: `hand.card` shows, says kit.hand.expired
    - screen: `hand.card` shows, says kit.hand.refund
    - screen: `hand.expired` shows, says hand.refund.title, not kit.hand.expired
-   - screen: 0 × `hand.pass`
+   - screen: 0 × `hand.shake`
 25. Vic sends the reward back to the asker
    - screen: `hand.closed` shows, data-value=refunded
    - screen: `hand.card` shows, says kit.hand.refunded
@@ -269,8 +269,8 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
 27. Alice opens the link
    - screen: `hand.card` shows, says kit.hand.noReward
 28. Alice passes it on and keeps nothing
-   - before the swipe: screen: `pass.noReward` shows
-   - before the swipe: screen: 0 × `pass.slider`
+   - before the swipe: screen: `shake.noReward` shows
+   - before the swipe: screen: 0 × `shake.slider`
 29. Gina opens the link
 30. Gina can help and answers
    - Core's checkGive on book-give: accepted
@@ -304,7 +304,7 @@ Every persona's browser: local-only, no-errors, no-fragment-after-load.
 
 Nina needs a ladder. She raises a hand with 20 test dollars and sends the link to Alex. Alex has no wallet; he passes it on and keeps 10% for himself, paid to an address he pastes. Gina opens Alex's link, answers with her wallet, and Nina thanks her: one transaction pays Gina and Alex.
 
-Runs on: stand, fork, site · covers: uc:chain, uc:household, uc:walletless-pass, flow:raise, flow:pass-on, flow:give, flow:thank · tags: core-loop, unlisted, walletless-pass
+Runs on: stand, fork, site · covers: uc:chain, uc:household, uc:walletless-shake, flow:raise, flow:shake, flow:give, flow:thank · tags: core-loop, unlisted, walletless-shake
 
 | Persona | Role | Wallet |
 |---|---|---|
@@ -332,7 +332,7 @@ Checked on the chain at the end:
 
 As first-thanks, but Gina's wallet is announced to the page through EIP-6963 and signs in the test process, as on a fork or a branch site.
 
-Runs on: stand, fork · covers: uc:chain, uc:household, uc:walletless-pass, flow:raise, flow:pass-on, flow:give, flow:thank · tags: core-loop, wallet-kind
+Runs on: stand, fork · covers: uc:chain, uc:household, uc:walletless-shake, flow:raise, flow:shake, flow:give, flow:thank · tags: core-loop, wallet-kind
 
 | Persona | Role | Wallet |
 |---|---|---|
@@ -493,8 +493,8 @@ Runs on: stand, fork, site · covers: uc:zero-reward, flow:raise, flow:thank · 
 2. Alex opens the link
    - screen: `hand.card` shows, says kit.hand.noReward
 3. Alex passes it on and keeps nothing
-   - before the swipe: screen: `pass.noReward` shows
-   - before the swipe: screen: 0 × `pass.slider`
+   - before the swipe: screen: `shake.noReward` shows
+   - before the swipe: screen: 0 × `shake.slider`
 4. Gina opens the link
 5. Gina can help and answers
 6. Nina thanks the answer: one transaction pays everyone
@@ -558,7 +558,7 @@ Checked on the chain at the end:
 
 Nina looks for a senior engineer with 50 test dollars. Alex and Bea each keep 5% as they pass it on, Cem keeps 10%; Gina knows the candidate. Nina's thank pays all four in one transaction: 2.5, 2.5, 5 and 40.
 
-Runs on: stand, fork, site · covers: uc:hiring, uc:long-route, uc:walletless-pass · tags: shares, route-length
+Runs on: stand, fork, site · covers: uc:hiring, uc:long-route, uc:walletless-shake · tags: shares, route-length
 
 | Persona | Role | Wallet |
 |---|---|---|
@@ -824,7 +824,7 @@ Runs on: stand, fork, site · covers: flow:my-hands · tags: devices, my-hands
 3. Nina's phone, on another device, rebuilds the link from the code
    - screen: `my.rebuildResult` shows, says my.lens.rebuildWhy
 4. Nina's phone opens the link
-   - Core's checkRoute on tent-rebuilt: no passes
+   - Core's checkRoute on tent-rebuilt: no Shakes
 
 Checked on the chain at the end:
 
@@ -846,10 +846,10 @@ Runs on: stand, fork, site · covers: flow:hand-view, uc:dark · tags: reload, d
 1. Nina raises a hand: “Who can lend a bike pump today?”, 5 test dollars, unlisted
 2. Alex opens the link
    - screen: `hand.tabOnly` shows
-   - screen: `hand.pass` shows, enabled
+   - screen: `hand.shake` shows, enabled
 3. Alex reloads the page
    - screen: `hand.noLink` shows, says hand.noLink
-   - screen: 0 × `hand.pass`
+   - screen: 0 × `hand.shake`
    - screen: 0 × `hand.give`
 4. Nina raises a hand: “Who can lend a ladder, quietly?”, 5 test dollars, dark
 5. Alex opens the link
@@ -879,11 +879,11 @@ Runs on: stand, fork, site · covers: flow:hand-view · tags: offline, fail-clos
    - screen: `hand.card` shows, data-state=open
 3. Alex loses the network
    - screen: `hand.offline` shows, says hand.offline
-   - screen: `hand.pass` shows, disabled
+   - screen: `hand.shake` shows, disabled
    - screen: `hand.give` shows, disabled
 4. Alex's network is back
    - screen: `hand.card` shows, data-state=open
-   - screen: `hand.pass` shows, enabled
+   - screen: `hand.shake` shows, enabled
    - screen: 0 × `hand.offline`
 
 Checked on the chain at the end:
@@ -938,8 +938,8 @@ Runs on: stand, fork · covers: uc:long-route · tags: route-length, gas
 1. Nina raises a hand in the dollar token through the SDK: “Who can carry a sofa up four floors?”, 20 test dollars
 2. The link is passed on until the route is full
 3. Gina opens the link
-   - screen: `hand.passesLeft` shows, says hand.passesNone, data-value=0
-   - screen: `hand.pass` shows, disabled
+   - screen: `hand.shakesLeft` shows, says hand.shakesNone, data-value=0
+   - screen: `hand.shake` shows, disabled
    - screen: `hand.give` shows, enabled
 4. Gina can help and answers
 5. Nina thanks the answer: one transaction pays everyone
@@ -1034,7 +1034,7 @@ Checked on the chain at the end:
 
 Nina raises 20 test dollars for a lost cat and sends the link to Gina. Gina has no crypto app: on Give she presses Log in, types her email in Privy's window and the code it sends, and Privy makes her a wallet. Her answer is signed by it without a window of its own. Nina thanks it, and the 20 land in Gina's Privy wallet.
 
-Runs on: fork · covers: uc:smart-wallets, flow:pass-on · tags: privy, email, walletless-helper
+Runs on: fork · covers: uc:smart-wallets, flow:shake · tags: privy, email, walletless-helper
 
 | Persona | Role | Wallet |
 |---|---|---|
@@ -1055,5 +1055,5 @@ Checked on the chain at the end:
 ## Planned
 
 - **answers-on-a-new-device**: On a fresh browser the asker adds her Hand by number: the page says this device holds no reply key, and the device code brings the answers back (flow:my-hands). Waits for a verb for My hands' add-by-number. The reply key comes from the raiser's master with this device's book (IndexedDB, screens/my/session.ts), so a Hand added by number on a fresh browser cannot read its answers and says so; rebuild-other-device shows the way back through the device code.
-- **give-words-survive-social-login**: A helper types the answer, then logs in with a social account from Give; back on Give, the words are still there (uc:smart-wallets, flow:pass-on). Waits for a social login the engine can drive (Privy's test accounts sign in by email only; a social account needs a real one).
+- **give-words-survive-social-login**: A helper types the answer, then logs in with a social account from Give; back on Give, the words are still there (uc:smart-wallets, flow:shake). Waits for a social login the engine can drive (Privy's test accounts sign in by email only; a social account needs a real one).
 - **privy-passkey**: A helper signs in to Privy with a passkey from a virtual authenticator (CDP WebAuthn) on Base Sepolia (uc:smart-wallets). Waits for privy-email's wallet kind (privy-test) with a passkey instead of the email, and whether Privy's window accepts a CDP virtual authenticator.

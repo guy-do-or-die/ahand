@@ -14,7 +14,7 @@ import { chromium, type Page } from "@playwright/test";
 
 import { devAccountTestId } from "../accounts";
 import { readStand, seed, standSlot } from "../stand";
-import { craft, passedAndGiven } from "./fixtures";
+import { craft, shakenAndGiven } from "./fixtures";
 
 interface SeedRun {
   fixtures: {
@@ -111,7 +111,7 @@ try {
     await page.getByTestId("thank-done").waitFor({ timeout: 45_000 });
     await shot(page, `${lang}-06-no-reward-thanked`);
 
-    const fresh = passedAndGiven({ reward: "12" });
+    const fresh = shakenAndGiven({ reward: "12" });
     const tampered = craft<{ address: string }>("tamper", fresh.given.address, "--how", "giver-sig");
     await paste(page, lang, tampered.address);
     await page.getByTestId("thank-error").waitFor({ timeout: 20_000 });
@@ -129,7 +129,7 @@ try {
   // The done state at desk width, with the lens on: every disclosure stands open in place.
   const desk = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await desk.newPage();
-  const fresh = passedAndGiven({ reward: "40", title: "Who can lend a ladder in Batumi this weekend?" });
+  const fresh = shakenAndGiven({ reward: "40", title: "Who can lend a ladder in Batumi this weekend?" });
   await paste(page, "en", fresh.given.address);
   await page.getByTestId("thank-predicted").waitFor({ timeout: 20_000 });
   await connect(page, 1);

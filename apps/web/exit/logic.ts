@@ -10,7 +10,7 @@ import { formatUnits, type Address } from "viem";
 const BPS = 10_000n;
 
 export interface ShareRow {
-  role: "pass" | "give";
+  role: "shake" | "give";
   /** The Shake's place on the route; absent for the Give. */
   position?: number;
   payee: Address;
@@ -19,7 +19,7 @@ export interface ShareRow {
 }
 
 /**
- * What a thank pays, as Core computes it in `_payShakers` and `_payGiver`: each pass keeps
+ * What a thank pays, as Core computes it in `_payShakers` and `_payGiver`: each Shake keeps
  * mulDiv(reward, claimBps − nextClaimBps, BPS), rounded down; the Give's payee gets the rest.
  */
 export function shareOf(reward: bigint, signedShakes: readonly SignedShake[], give: Give): ShareRow[] {
@@ -28,7 +28,7 @@ export function shareOf(reward: bigint, signedShakes: readonly SignedShake[], gi
     const bps = shake.claimBps - shake.nextClaimBps;
     const amount = (reward * BigInt(bps)) / BPS;
     rest -= amount;
-    return { role: "pass", position, payee: shake.payee, bps, amount };
+    return { role: "shake", position, payee: shake.payee, bps, amount };
   });
   rows.push({ role: "give", payee: give.payee, bps: give.claimBps, amount: rest });
   return rows;

@@ -91,7 +91,7 @@ describe("help", () => {
   test("lists every command with an example", () => {
     const run = cli("help");
     expect(run.status).toBe(0);
-    for (const command of ["inspect", "thank-calldata", "pass", "manifest", "core-check", "verify", "find", "recover"]) {
+    for (const command of ["inspect", "thank-calldata", "shake", "manifest", "core-check", "verify", "find", "recover"]) {
       expect(run.stdout).toMatch(new RegExp(`^  ${command} `, "m"));
       expect(run.stdout).toMatch(new RegExp(`e\\.g\\. .*bun tools/ahand\\.ts ${command} `));
     }

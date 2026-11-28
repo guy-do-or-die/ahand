@@ -12,7 +12,7 @@
 import { expect, test } from "@playwright/test";
 
 import { account } from "../lib/accounts";
-import { DAY, MARGIN, USD, capOf, connectAs, craft, downloaded, icsSeconds, keepOnDevice, myRaise, parseIcs, passTimes, phone, printAddress, raise, shot } from "../lib/care-print/care";
+import { DAY, MARGIN, USD, capOf, connectAs, craft, downloaded, icsSeconds, keepOnDevice, myRaise, parseIcs, shakeTimes, phone, printAddress, raise, shot } from "../lib/care-print/care";
 import { chainNow, hands, rpc, type Rpc } from "../lib/rpc";
 import { readStand, seed, type StandInfo } from "../lib/stand";
 
@@ -67,7 +67,7 @@ test("add 10 test dollars: the reward grows by exactly that, and a link made bef
   expect(opened.ok).toBe(true);
   expect(opened.state).toBe("open");
   expect(BigInt(opened.coreHand.reward)).toBe(35n * USD);
-  const passed = craft<{ address: string }>("pass", made.address);
+  const passed = craft<{ address: string }>("shake", made.address);
   expect(craft<{ ok: boolean; shakes: number }>("open", passed.address)).toMatchObject({ ok: true, shakes: 1 });
 
   const holder = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -237,13 +237,13 @@ test("print: a short dark link prints as the tag; a link of ten passes is not of
   expect(paint).toEqual(["rgb(255, 255, 255)", "rgb(16, 16, 20)", "rgb(255, 255, 255)"]);
   await page.emulateMedia({ media: "screen", colorScheme: "light" });
 
-  const long = passTimes(raise("--mode", "unlisted", "--reward", "5").address, 10);
+  const long = shakeTimes(raise("--mode", "unlisted", "--reward", "5").address, 10);
   await printAddress(page, long);
   await expect(page.getByTestId("print-too-dense")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("print-too-dense")).toContainText("Too dense to print small. Show it on a screen.");
   await expect(page.getByTestId("print-tag")).toHaveCount(0);
   expect(Number(await page.getByTestId("print-too-dense").getAttribute("data-version"))).toBeGreaterThan(13);
-  await shot(page, "print-ten-passes-390-en");
+  await shot(page, "print-ten-shakes-390-en");
   await page.emulateMedia({ media: "print" });
   await expect(page.getByTestId("print-tag")).toHaveCount(0);
   await page.emulateMedia({ media: "screen" });

@@ -142,12 +142,12 @@ export function worstThankGas(
 /**
  * How many more times a route can be passed on and still be thanked in one transaction, counting
  * each further Shake at its worst: it keeps a margin, and its payee burns the payout's limit.
- * Every byte of the calldata is counted at its highest price, so the answer never promises a pass
+ * Every byte of the calldata is counted at its highest price, so the answer never promises a Shake
  * that the worst gas would then refuse. The Give is counted as signed by a key, unless the
  * application names what a contract giver needs: the gas of its check and the size of its
  * signature. Zero when the route is already at the limit, or past it.
  */
-export function passesLeft(
+export function shakesLeft(
   hand: Hand,
   signedShakes: readonly SignedShake[],
   options: { rules?: ThankGasRules; giverCodeGas?: number; giverSigBytes?: number } = {},
@@ -160,9 +160,9 @@ export function passesLeft(
     NONZERO_BYTE_GAS * bytes +
     worstExecution(hand, rules, signedShakes.length, payoutsOf(signedShakes), true) +
     Math.ceil(((options.giverCodeGas ?? 0) * 64) / 63);
-  const perPass = NONZERO_BYTE_GAS * SHAKE_BYTES + rules.shake + payoutGas(hand, rules);
+  const perShake = NONZERO_BYTE_GAS * SHAKE_BYTES + rules.shake + payoutGas(hand, rules);
 
-  const byGas = Math.floor((TX_GAS_LIMIT - gas) / perPass);
+  const byGas = Math.floor((TX_GAS_LIMIT - gas) / perShake);
   const bySize = Math.floor((TX_BYTES_LIMIT - TX_ENVELOPE_BYTES - bytes) / SHAKE_BYTES);
   return Math.max(0, Math.min(byGas, bySize));
 }

@@ -1,4 +1,4 @@
-import { marginOf, passesLeft, readDescriptionOf, viewOf, type Hand, type OpenedAddress } from "@ahand/sdk";
+import { marginOf, shakesLeft, readDescriptionOf, viewOf, type Hand, type OpenedAddress } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { isAddressEqual, type Address } from "viem";
@@ -195,7 +195,7 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
   const lens = useLens();
   const wallet = useWallet();
   const decimals = useDecimals(read.data?.coreHand.token);
-  const left = useMemo(() => (opened ? passesLeft(opened.hand, opened.signedShakes) : undefined), [opened]);
+  const left = useMemo(() => (opened ? shakesLeft(opened.hand, opened.signedShakes) : undefined), [opened]);
   const giveCheck = useGiveCheck(core, opened?.head.kind === "give" ? opened : undefined);
 
   if (!read.data || decimals === undefined) {
@@ -412,8 +412,8 @@ function ActionBar({ left, off }: { left: number; off: boolean }) {
           above its own button. Side by side from 600px, where each has the width for its label
           and its fade (a phone held sideways). */}
       <div className="flex flex-col gap-7 min-[600px]:grid min-[600px]:grid-cols-2 min-[600px]:gap-3">
-        <SwipeButton gesture="shake" data-testid={TID.hand.pass} disabled={left === 0 || off} onClick={() => navigate("/pass")} className="w-full">
-          {t("common.word.passOn")}
+        <SwipeButton gesture="shake" data-testid={TID.hand.shake} disabled={left === 0 || off} onClick={() => navigate("/shake")} className="w-full">
+          {t("common.word.shake")}
         </SwipeButton>
         <SwipeButton gesture="give" variant="amber" data-testid={TID.hand.give} disabled={off} onClick={() => navigate("/give")} className="w-full">
           {t("common.word.give")}
@@ -430,25 +430,25 @@ function ActionBar({ left, off }: { left: number; off: boolean }) {
  */
 function Actions({ left, until, funded, inBar, off }: { left: number; until: string; funded: boolean; inBar: boolean; off: boolean }) {
   // Fetch the two screens these buttons open while the network is still here, so a press just
-  // as it drops draws /give's or /pass's own offline band, not a screen that never loaded.
+  // as it drops draws /give's or /shake's own offline band, not a screen that never loaded.
   useEffect(() => {
     void import("../give/index.tsx").catch(() => undefined);
-    void import("../pass/index.tsx").catch(() => undefined);
+    void import("../shake/index.tsx").catch(() => undefined);
   }, []);
   return (
     <div className={inBar ? "flex flex-col gap-4" : "flex flex-col gap-4 md:pt-6"}>
       {inBar ? null : (
-        <SwipeButton gesture="shake" data-testid={TID.hand.pass} disabled={left === 0 || off} onClick={() => navigate("/pass")} className="w-full">
-          {t("common.word.passOn")}
+        <SwipeButton gesture="shake" data-testid={TID.hand.shake} disabled={left === 0 || off} onClick={() => navigate("/shake")} className="w-full">
+          {t("common.word.shake")}
         </SwipeButton>
       )}
       {left === 0 ? (
-        <p className="ah-label m-0" data-testid={TID.hand.passesLeft} data-value={left}>
-          {t("hand.passesNone")}
+        <p className="ah-label m-0" data-testid={TID.hand.shakesLeft} data-value={left}>
+          {t("hand.shakesNone")}
         </p>
       ) : left < 3 ? (
-        <p className="ah-label m-0" data-testid={TID.hand.passesLeft} data-value={left}>
-          {t("hand.passesLeft", { n: left })}
+        <p className="ah-label m-0" data-testid={TID.hand.shakesLeft} data-value={left}>
+          {t("hand.shakesLeft", { n: left })}
         </p>
       ) : null}
       {inBar ? null : (
@@ -489,7 +489,7 @@ function Evidence({ opened, left, proof, check }: { opened: OpenedAddress; left:
     t("hand.lens.link", { kind: opened.head.kind, shakes: opened.signedShakes.length, shape: opened.seen.shape }),
     t("hand.lens.claim", { claim: opened.end.claimBps, min: opened.hand.minClaimBps, key: shortAddress(opened.end.lastKey) }),
     t("hand.lens.data", { id: opened.hand.handId.toString(), hash: opened.hand.dataHash }),
-    t("hand.lens.passes", { n: left, k: opened.hand.payoutGasK }),
+    t("hand.lens.shakes", { n: left, k: opened.hand.payoutGasK }),
     t("hand.lens.terms", { raiser: shortAddress(opened.hand.raiser), token: shortAddress(opened.hand.token), root: shortAddress(opened.hand.rootKey) }),
   ];
   return (

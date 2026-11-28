@@ -119,10 +119,10 @@ describe("seed", () => {
     expect(fixtures.thanked!.state).toBe("thanked");
     expect(fixtures.expired!.state).toBe("expired");
     expect(fixtures.blocked!.state).toBe("thanked");
-    for (const name of ["unlisted", "dark", "public", "twoPasses", "lost", "give", "resigned", "undeployed", "noReward"] as const) {
+    for (const name of ["unlisted", "dark", "public", "twoShakes", "lost", "give", "resigned", "undeployed", "noReward"] as const) {
       expect(fixtures[name]!.state).toBe("open");
     }
-    expect(fixtures.twoPasses!.claimBps).toBe(9_500);
+    expect(fixtures.twoShakes!.claimBps).toBe(9_500);
     expect(fixtures.noReward!.reward).toBe("0");
   });
 

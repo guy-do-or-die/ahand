@@ -81,9 +81,9 @@ export function raise(...flags: string[]): Made {
 }
 
 /** Passes an address on `times` times with nothing kept; returns the last address. */
-export function passTimes(address: string, times: number): string {
+export function shakeTimes(address: string, times: number): string {
   let current = address;
-  for (let i = 0; i < times; i++) current = craft<{ address: string }>("pass", current).address;
+  for (let i = 0; i < times; i++) current = craft<{ address: string }>("shake", current).address;
   return current;
 }
 

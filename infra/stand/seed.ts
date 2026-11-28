@@ -71,7 +71,7 @@ import {
   masterOf,
   openAddress,
   packAttachments,
-  passOn,
+  shake,
   raiseCall,
   readDescription,
   readHand,
@@ -302,7 +302,7 @@ export interface Raised {
   block: bigint;
 }
 
-export interface Passed {
+export interface Shaken {
   address: string;
   opened: OpenedAddress;
   /** The new link's seed: the next holder's secret. Never printed outside `craft secrets`. */
@@ -523,7 +523,7 @@ export class World {
    * Passes a live link on, keeping `keepBps` for `payee` (nothing and no payee at 0), in the same
    * shape or a darker one; then reads the payee and share back from the written link.
    */
-  async pass(address: string, terms: { payee?: Address; keepBps: number; shape?: AddressShape }): Promise<Passed> {
+  async shake(address: string, terms: { payee?: Address; keepBps: number; shape?: AddressShape }): Promise<Shaken> {
     const opened = await this.open(address);
     const shape = terms.shape ?? opened.seen.shape;
     const carry = carryFor(opened, shape);
@@ -531,7 +531,7 @@ export class World {
     const payee = terms.keepBps > 0 ? terms.payee : zeroAddress;
     if (!payee) throw new Error("a pass that keeps a share names its payee");
     const nextClaimBps = opened.end.claimBps - terms.keepBps;
-    const { link, seed } = await passOn(opened, { payee, nextClaimBps }, { ...this.options, publicPart }, carry.linkPart);
+    const { link, seed } = await shake(opened, { payee, nextClaimBps }, { ...this.options, publicPart }, carry.linkPart);
     const next = toAddress({ site: this.site, link, shape, publicPart: carry.publicPart }, this.options);
     const reread = await this.open(next);
     const last = reread.signedShakes.at(-1)!.shake;
@@ -708,7 +708,7 @@ export const FIXTURE_NAMES = [
   "unlisted",
   "dark",
   "public",
-  "twoPasses",
+  "twoShakes",
   "lost",
   "give",
   "resigned",
@@ -728,7 +728,7 @@ const TEXTS: Record<FixtureName, { title: string; content: string }> = {
   unlisted: { title: "Who can recommend a quiet room in Tbilisi for a week?", content: "Old town or Vake, from the 3rd, for one person who works from home." },
   dark: { title: "I need a lawyer who knows residence permits", content: "Georgian residence permit for a freelancer; one consultation is enough." },
   public: { title: "Who has a spare ticket to the Saturday chess open?", content: "One ticket, any section. I will pay the face value." },
-  twoPasses: { title: "Who can repair an old Leica rangefinder?", content: "An M3 with a sticky shutter at slow speeds." },
+  twoShakes: { title: "Who can repair an old Leica rangefinder?", content: "An M3 with a sticky shutter at slow speeds." },
   lost: { title: "Who knows a good dentist near Rustaveli?", content: "English-speaking, for a filling this week." },
   give: { title: "Who can translate a lease from Georgian?", content: "Four pages, plain English is enough, by Friday." },
   resigned: { title: "Who can help me move a piano on Sunday?", content: "Third floor, no lift, a short way across the street." },
@@ -790,7 +790,7 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
 
   if (want("thanked")) {
     const raised = await raise("thanked", { mode: "unlisted", reward: USD(40) });
-    const passed = await world.pass(raised.address, { payee: A, keepBps: 500 });
+    const passed = await world.shake(raised.address, { payee: A, keepBps: 500 });
     const given = await world.giveAs(passed.address, ROLE.giver);
     const thanked = await world.thank(given.address);
     out.thanked = {
@@ -811,11 +811,11 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
     out[mode] = { ...handJson(raised), address: raised.address, shakes: 0 };
   }
 
-  if (want("twoPasses")) {
-    const raised = await raise("twoPasses", { mode: "unlisted", reward: USD(60) });
-    const first = await world.pass(raised.address, { payee: A, keepBps: 500 });
-    const second = await world.pass(first.address, { keepBps: 0 });
-    out.twoPasses = {
+  if (want("twoShakes")) {
+    const raised = await raise("twoShakes", { mode: "unlisted", reward: USD(60) });
+    const first = await world.shake(raised.address, { payee: A, keepBps: 500 });
+    const second = await world.shake(first.address, { keepBps: 0 });
+    out.twoShakes = {
       ...handJson(raised),
       firstAddress: raised.address,
       address: second.address,
@@ -835,7 +835,7 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
 
   if (want("give")) {
     const raised = await raise("give", { mode: "unlisted", reward: USD(30) });
-    const passed = await world.pass(raised.address, { payee: A, keepBps: 500 });
+    const passed = await world.shake(raised.address, { payee: A, keepBps: 500 });
     const given = await world.giveAs(passed.address, ROLE.giver);
     out.give = {
       ...handJson(raised),
@@ -853,8 +853,8 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
     // Route two: A (who still holds the first link) signs straight to the giver's key, leaving B
     // out; the giver signs again with the same key. Core takes both; judgeGive calls it re-signed.
     const raised = await raise("resigned", { mode: "unlisted", reward: USD(80) });
-    const toB = await world.pass(raised.address, { payee: A, keepBps: 500 });
-    const toGiver = await world.pass(toB.address, { payee: B, keepBps: 500 });
+    const toB = await world.shake(raised.address, { payee: A, keepBps: 500 });
+    const toGiver = await world.shake(toB.address, { payee: B, keepBps: 500 });
     const first = await world.giveAs(toGiver.address, ROLE.giver);
     const rootOpened = await world.open(raised.address);
     const cut: Shake = {
@@ -926,7 +926,7 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
     const token = world.token("blacklist");
     const holder = world.address(ROLE.blockedPayee);
     const raised = await raise("blocked", { mode: "unlisted", token: "blacklist", reward: USD(50) });
-    const passed = await world.pass(raised.address, { payee: holder, keepBps: 1_000 });
+    const passed = await world.shake(raised.address, { payee: holder, keepBps: 1_000 });
     const given = await world.giveAs(passed.address, ROLE.giver);
     await world.send(ROLE.anyone, world.blockCall(token.address, holder, true));
     const thanked = await world.thank(given.address);
@@ -985,7 +985,7 @@ const EXPECTED_STATE: Record<FixtureName, HandState> = {
   unlisted: "open",
   dark: "open",
   public: "open",
-  twoPasses: "open",
+  twoShakes: "open",
   lost: "open",
   give: "open",
   resigned: "open",

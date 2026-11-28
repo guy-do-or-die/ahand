@@ -7,13 +7,13 @@ http://127.0.0.1:18330/31337/14?d=AgFP…#AQ…
 
 The format is `packages/sdk/src/link.ts` (its header comment is the byte layout) and `packages/sdk/src/address.ts`. `packages/sdk/tests/link-vectors.json` holds 27 links that readers written apart from each other, in TypeScript, Python and Go, open with the same answer; the SDK is checked against them.
 
-From a clone, with no site: `pbpaste | bun tools/ahand.ts inspect - --rpc $RPC` prints any address's head, each pass, where it ends, its sizes and the Hand's state, and never prints the secret (a live link's seed shows only as present). Give the address as `-`, or pipe it in with no argument, so a live link stays out of shell history; as an argument it works, with a warning.
+From a clone, with no site: `pbpaste | bun tools/ahand.ts inspect - --rpc $RPC` prints any address's head, each Shake, where it ends, its sizes and the Hand's state, and never prints the secret (a live link's seed shows only as present). Give the address as `-`, or pipe it in with no argument, so a live link stays out of shell history; as an argument it works, with a warning.
 
 ## Kinds
 
 | Kind | Carries | Made by |
 |---|---|---|
-| live | the route so far and the **one secret**: a 16-byte seed whose key signs the next Shake | `encodeLive`, `passOn` |
+| live | the route so far and the **one secret**: a 16-byte seed whose key signs the next Shake | `encodeLive`, `shake` |
 | give | the route and a Give signed by the last key and by the giver; **no secret** | `encodeGive` |
 | addressed | a route whose next holder is a personal key, no seed | `encodeAddressed` |
 
@@ -39,7 +39,7 @@ A link or an address that leaves Core's address out names the canonical Core, `0
 | **unlisted** (default) | described; the title in `d`; details, salt and inbox key inside the link | Hand number, title | everything, and the link's secret | the same |
 | dark | bare; everything inside | nothing | everything, and the link's secret | the same |
 
-The server never receives what stands after `#`; **the code the site serves reads it in your browser, because that is how a link opens.** A dishonest or look-alike site could copy a link or write another payee into a pass. Dark is not encryption. On screen the modes are called Public, Unlisted and Hidden (with their own words in each language): "dark" stays the mode's name in the code, the SDK and this document, and "Hidden" is the interface's word for it, since "dark" there already names the theme. Built by `describeHand` (`packages/sdk/src/describe.ts`, tests "public: …", "unlisted: …", "dark: …" in `describe.test.ts`). A public Hand carries its whole description in `d`, because there is no public index of Hands to read it from. How long `d` may be is the site's limit, not the format's (`PUBLIC_PART_MAX_CHARS`, 8,192 base64url characters, in `@ahand/sdk/app`).
+The server never receives what stands after `#`; **the code the site serves reads it in your browser, because that is how a link opens.** A dishonest or look-alike site could copy a link or write another payee into a Shake. Dark is not encryption. On screen the modes are called Public, Unlisted and Hidden (with their own words in each language): "dark" stays the mode's name in the code, the SDK and this document, and "Hidden" is the interface's word for it, since "dark" there already names the theme. Built by `describeHand` (`packages/sdk/src/describe.ts`, tests "public: …", "unlisted: …", "dark: …" in `describe.test.ts`). A public Hand carries its whole description in `d`, because there is no public index of Hands to read it from. How long `d` may be is the site's limit, not the format's (`PUBLIC_PART_MAX_CHARS`, 8,192 base64url characters, in `@ahand/sdk/app`).
 
 A preview server sees only the part before `#`: it should show a title only after `d` matched the `dataHash` Core keeps (`viewOf` does both), and a generic card for a bare address, a mismatch or a Core it does not trust. [The view server](view.md) is that server.
 
@@ -93,4 +93,4 @@ From `packages/sdk/tests/sizes.test.ts`: canonical Core, Hand 1, a 68-byte title
 
 The test asserts the link bytes at 0 Shakes (37, 319, 428) and the dark QR digits (1 030); address lengths depend on the site and the Hand number and are printed, not asserted.
 
-How far a link can go: `passesLeft` counts the passes that still fit one thank at the worst gas: 66 at `payoutGasK` 200, 55 at 250 (`packages/sdk/tests/gas.test.ts`); reading stops past 369 Shakes (`LONGEST_ROUTE` in `packages/sdk/src/gas.ts`) and past 128 KiB (`MAX_LINK_BYTES` in `packages/sdk/src/link.ts`).
+How far a link can go: `shakesLeft` counts the passes that still fit one thank at the worst gas: 66 at `payoutGasK` 200, 55 at 250 (`packages/sdk/tests/gas.test.ts`); reading stops past 369 Shakes (`LONGEST_ROUTE` in `packages/sdk/src/gas.ts`) and past 128 KiB (`MAX_LINK_BYTES` in `packages/sdk/src/link.ts`).

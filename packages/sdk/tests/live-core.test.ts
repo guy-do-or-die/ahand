@@ -39,7 +39,7 @@ import {
   newKey,
   newSeed,
   openLink,
-  passOn,
+  shake,
   routeHash,
   signGiveWithKey,
   signGiveWithWallet,
@@ -368,7 +368,7 @@ describe.skipIf(!anvilPath || !built)("a Hand's whole way on a running Core", ()
       expect(
         await publicClient.readContract({ address: core, abi: Core.abi, functionName: "checkRoute", args: [handId, opened.signedShakes] }),
       ).toEqual([opened.end.lastKey, opened.end.claimBps, opened.end.routeHash]);
-      const { link } = await passOn(opened, terms);
+      const { link } = await shake(opened, terms);
       text = position % 2 ? toDigits(link) : toText(link);
     }
 

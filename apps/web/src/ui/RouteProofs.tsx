@@ -64,7 +64,7 @@ function placesOf(hands: readonly RailHand[]): (number | undefined)[] {
  *
  * Under the lens each hand is named by its address, a link to the chain's explorer (ui/Addr.tsx),
  * and, given the signed route, a word beside it turns the row over (ui/Flip.tsx): the asker's back
- * holds the Hand's terms, a pass's back its Shake, the helper's back its Give, each checked when
+ * holds the Hand's terms, a Shake's back its Shake, the helper's back its Give, each checked when
  * it turns. The turning and the addresses are proof: in the calm view the hands are named in words
  * ("the asker", "someone", or a proved name) and do not turn; one whose address is known opens its
  * person instead.
@@ -118,7 +118,7 @@ export function RouteProofs({ hands, route, you = false, onPerson, className }: 
               {flips && place !== undefined ? (
                 <div className="ah-spine__who-line">
                   {face}
-                  <Flip className="ah-spine__turn" front={twist.record} backLabel={hand.role === "asker" ? twist.backOfAsker : hand.role === "helper" ? twist.backOfGive : twist.backOfPass} back={() => <RouteBack route={route} hand={hand} place={place} />} />
+                  <Flip className="ah-spine__turn" front={twist.record} backLabel={hand.role === "asker" ? twist.backOfAsker : hand.role === "helper" ? twist.backOfGive : twist.backOfShake} back={() => <RouteBack route={route} hand={hand} place={place} />} />
                 </div>
               ) : onPerson && hand.address && !hand.dropped && !lens ? (
                 // In the calm view a hand does not turn; one whose address is known opens its person.
@@ -148,7 +148,7 @@ export function RouteProofs({ hands, route, you = false, onPerson, className }: 
 }
 
 /**
- * What a hand on the signed route turns over to: the asker's the Hand's terms, a pass's its Shake,
+ * What a hand on the signed route turns over to: the asker's the Hand's terms, a Shake's its Shake,
  * the helper's its Give. `place` is the hand's place on the signed route (the asker 0, Shake i at i + 1).
  */
 export function RouteBack({ route, hand, place }: { route: RailRoute; hand: RailHand; place: number }) {

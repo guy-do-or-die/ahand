@@ -262,7 +262,7 @@ test("the landing's examples by the keyboard: the control keeps the focus, each 
   await page.keyboard.press("Space");
   await expect(sample).toHaveAttribute("data-value", EXAMPLES[2]!.id);
   await expect(next).toBeFocused();
-  // It arrives down its route: who asked, then the reader's own place (this one has no pass).
+  // It arrives down its route: who asked, then the reader's own place (this one has no Shake).
   expect(EXAMPLES[2]!.route.length).toBe(0);
   expect(await arrival()).toEqual(["lp-arrive 0s", "lp-arrive 0.22s"]);
   await page.keyboard.press("Enter");

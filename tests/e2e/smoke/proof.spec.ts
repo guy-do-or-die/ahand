@@ -5,7 +5,7 @@
  *   STAND_FILE=<a helper chain's stand.json> STAND_BASE_URL=<its site> bunx playwright test tests/e2e/smoke/proof.spec.ts
  *
  * Fixtures, made in beforeAll and used by this file only: the seed's `thanked`, `refunded`,
- * `expired` and `unlisted` Hands, its `twoPasses` live address and its open `give`. The passport's
+ * `expired` and `unlisted` Hands, its `twoShakes` live address and its open `give`. The passport's
  * verdicts are compared with the SDK's own `verifyBundle` run in a child process over the bundle
  * the page downloaded, and its transaction line and token moves with the receipt read here by
  * viem; /core's derived address with the Core in stand.json; /check's DOM is searched for the live
@@ -41,7 +41,7 @@ interface SeedRun {
     refunded: HandFixture & { refundTx: Hex };
     expired: HandFixture;
     unlisted: HandFixture;
-    twoPasses: HandFixture;
+    twoShakes: HandFixture;
     give: HandFixture & { giveAddress: string };
   };
 }
@@ -67,7 +67,7 @@ const craft = <T>(args: string[]): T => JSON.parse(runProgram("tests/e2e/lib/cra
 
 test.beforeAll(() => {
   stand = readStand();
-  fixtures = seed<SeedRun>(standSlot(), ["refunded", "expired", "thanked", "unlisted", "twoPasses", "give"]).fixtures;
+  fixtures = seed<SeedRun>(standSlot(), ["refunded", "expired", "thanked", "unlisted", "twoShakes", "give"]).fixtures;
 });
 
 /** Pastes a link into /check and waits for the contract's column to settle. */
@@ -282,9 +282,9 @@ test("the refunded Hand's passport is the short list, ending in the refund", asy
 });
 
 test("/check ticks every step of a live address, agrees with Core, and never holds the seed", async ({ page }) => {
-  const secrets = craft<{ hex: string; base64url: string; digits: string }>(["secrets", fixtures.twoPasses.address]);
+  const secrets = craft<{ hex: string; base64url: string; digits: string }>(["secrets", fixtures.twoShakes.address]);
   await page.goto("/check");
-  await page.getByTestId("check-input").fill(fixtures.twoPasses.address);
+  await page.getByTestId("check-input").fill(fixtures.twoShakes.address);
   await page.getByTestId("check-run").click();
   await expect(page.getByTestId("check-input")).toHaveValue("");
 
@@ -295,7 +295,7 @@ test("/check ticks every step of a live address, agrees with Core, and never hol
   await expect(page.getByTestId("check-agree")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("check-finding")).toHaveCount(0);
   const statuses = await page.getByTestId("check-step").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-status")));
-  expect(statuses).toEqual(Array(6).fill("pass")); // two passes × three of Core's checks each
+  expect(statuses).toEqual(Array(6).fill("pass")); // two Shakes × three of Core's checks each
 
   const dom = await page.content();
   const values = await page.locator("input, textarea").evaluateAll((nodes) => nodes.map((node) => (node as HTMLInputElement).value).join("\n"));
@@ -305,7 +305,7 @@ test("/check ticks every step of a live address, agrees with Core, and never hol
   expect(text.includes(secrets.base64url), "seed as base64url").toBe(false);
   expect(text.includes(secrets.digits), "seed as digits").toBe(false);
   // Nor the link itself: the box was emptied and nothing renders it.
-  expect(text.includes(fixtures.twoPasses.address.split("#")[1]!)).toBe(false);
+  expect(text.includes(fixtures.twoShakes.address.split("#")[1]!)).toBe(false);
 });
 
 test("/check: an answer whose helper confirmation was altered fails at the same step here and in Core", async ({ page }) => {
@@ -374,20 +374,20 @@ test("/check says what the Hand itself is: Core accepting an answer never reads 
   await expect(now).toHaveAttribute("data-state", "open");
   await expect(now).toContainText("The asker can thank this answer.");
   // And an open route keeps its promise of a share, with the date it holds until.
-  await checkLink(page, fixtures.twoPasses.address);
+  await checkLink(page, fixtures.twoShakes.address);
   await expect(now).toHaveAttribute("data-state", "open");
   await expect(now).toContainText(/If the asker thanks whoever answers this route, they get 95% of the reward\./);
 });
 
 test("/check with the browser offline: the contract's column says it was not asked, the bytes are read, nothing hangs", async ({ page, context }) => {
-  const secrets = craft<{ hex: string; base64url: string; digits: string }>(["secrets", fixtures.twoPasses.address]);
+  const secrets = craft<{ hex: string; base64url: string; digits: string }>(["secrets", fixtures.twoShakes.address]);
   await page.goto("/check");
   await expect(page.getByTestId("check-input")).toBeVisible();
   const failed: string[] = [];
   page.on("requestfailed", (request) => failed.push(request.url()));
   await context.setOffline(true);
 
-  await checkLink(page, fixtures.twoPasses.address, "offline");
+  await checkLink(page, fixtures.twoShakes.address, "offline");
   const core = page.getByTestId("check-core-answer");
   await expect(core).toContainText("Not asked");
   await expect(core).not.toContainText(/asking the contract/i);
@@ -399,8 +399,8 @@ test("/check with the browser offline: the contract's column says it was not ask
   expect(text.match(/Nothing was sent\./g) ?? []).toHaveLength(1);
   expect(text.match(/Can't reach the network right now\./g) ?? []).toHaveLength(1);
   expect(text).not.toMatch(/common\.error|link\.[a-z-]+\b(?!\S)/);
-  // What the bytes alone say: each pass's share and payee, nothing called checked.
-  const passes = await page.getByTestId("check-offline-pass").evaluateAll((nodes) => nodes.map((node) => [node.getAttribute("data-kept"), node.getAttribute("data-next")]));
+  // What the bytes alone say: each Shake's share and payee, nothing called checked.
+  const passes = await page.getByTestId("check-offline-shake").evaluateAll((nodes) => nodes.map((node) => [node.getAttribute("data-kept"), node.getAttribute("data-next")]));
   expect(passes).toEqual([
     ["500", "9500"],
     ["0", "9500"],
@@ -518,7 +518,7 @@ test("/check says a thanked, refunded or ended Hand's state before Core's senten
 });
 
 test("/check reached with a link in this tab's memory checks it without a paste, and never prints it", async ({ page }) => {
-  await page.goto(fixtures.twoPasses.address);
+  await page.goto(fixtures.twoShakes.address);
   await expect(page.getByTestId("hand-card")).toBeVisible({ timeout: 20_000 });
   await inApp(page, "/check");
   await expect(page.getByTestId("check-ruler")).toBeVisible();
@@ -527,7 +527,7 @@ test("/check reached with a link in this tab's memory checks it without a paste,
   await expect(page.getByTestId("check-input")).toHaveValue("");
   expect(new URL(page.url()).pathname).toBe("/check");
   expect(page.url()).not.toContain("#");
-  expect(await page.content()).not.toContain(fixtures.twoPasses.address.split("#")[1]!);
+  expect(await page.content()).not.toContain(fixtures.twoShakes.address.split("#")[1]!);
 });
 
 test("the passport names a route position as a pass and says the words are the asker's, unchecked", async ({ page }) => {

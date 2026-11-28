@@ -16,9 +16,9 @@ type Choice = "none" | Landing["choice"] | undefined;
 export interface PayeePickerProps {
   /**
    * give: the answer is thanked at this address, and the choice also says how the Give is confirmed.
-   * pass: the pass names this address on the route, and a share kept lands there.
+   * pass: the Shake names this address on the route, and a share kept lands there.
    */
-  purpose: "give" | "pass";
+  purpose: "give" | "shake";
   /** Nobody may be named: a pass that keeps nothing. Core refuses a share, or an answer, with nobody to pay. */
   allowNone?: boolean;
   /** pass: a share is kept, so the line under the account says where it lands. */
@@ -41,9 +41,9 @@ export interface PayeePickerProps {
 }
 
 /**
- * "Who gets the thanks?": who a pass or an answer names on the Hand's route. The address named is
+ * "Who gets the thanks?": who a Shake or an answer names on the Hand's route. The address named is
  * also where money lands when there is any, so the question is asked of a pass that keeps nothing
- * too. It stands in the screen's own section (/give, /pass) and has no action of its own: the
+ * too. It stands in the screen's own section (/give, /shake) and has no action of its own: the
  * screen's one action waits for the choice.
  *
  * The choices are a row of chips, the kit's own way of choosing one of a few (ui/ChipRow.tsx):

@@ -22,7 +22,7 @@ export {
   openLink,
   openPublicPart,
   packAttachments,
-  passOn,
+  shake,
   peekLink,
   pinOf,
   toDigits,
@@ -50,4 +50,4 @@ export * from "./resign.js";
 export * from "./money.js";
 export * from "./proof.js";
 export * from "./steps.js";
-export * from "./passer.js";
+export * from "./shaker.js";

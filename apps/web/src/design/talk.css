@@ -728,16 +728,16 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-spine__fold--fixed::after {
   content: none;
 }
-/* Opened, the line goes on down the spine: one small row for each pass, its mark a ring on the
-   hairline, then who and what that pass kept. */
-.ah-spine__passes {
+/* Opened, the line goes on down the spine: one small row for each Shake, its mark a ring on the
+   hairline, then who and what that Shake kept. */
+.ah-spine__shakes {
   display: flex;
   flex-direction: column;
   margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
-.ah-spine__pass,
+.ah-spine__shake,
 .ah-spine__earlier {
   position: relative;
   display: flex;
@@ -749,7 +749,7 @@ dialog.ah-sheet .ah-sheet__panel {
   font-size: var(--fs-body-sm);
   line-height: 22px;
 }
-.ah-spine__pass::before {
+.ah-spine__shake::before {
   content: "";
   position: absolute;
   /* on the spine's hairline: the row's text starts 42px from the row's edge, the line stands at 13.5px */

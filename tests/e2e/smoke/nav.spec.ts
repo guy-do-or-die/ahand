@@ -17,7 +17,7 @@ const stand = readStand();
 let run: SeedRun;
 
 test.beforeAll(() => {
-  run = seedFixtures(["unlisted", "twoPasses"]);
+  run = seedFixtures(["unlisted", "twoShakes"]);
 });
 
 test.beforeEach(async ({ context }) => {
@@ -31,7 +31,7 @@ async function serious(page: Page): Promise<string[]> {
 
 test("with no account the header says Log in, and the word opens the way in at once over the page it stands on: no head, no sheet of settings, and the link held in the tab stays", async ({ page }) => {
   await visit(page, fixtureOf(run, "unlisted").address);
-  await expect(page.getByTestId("hand-pass")).toBeVisible();
+  await expect(page.getByTestId("hand-shake")).toBeVisible();
   const before = page.url();
   const logIn = page.getByTestId("shell-log-in");
   await expect(logIn).toHaveText("Log in");
@@ -49,7 +49,7 @@ test("with no account the header says Log in, and the word opens the way in at o
   await expect(page.getByTestId("dev-account-1")).toHaveCount(0);
   await expect(page.getByTestId("shell-person")).toHaveCount(0);
   expect(page.url()).toBe(before);
-  await expect(page.getByTestId("hand-pass")).toBeVisible();
+  await expect(page.getByTestId("hand-shake")).toBeVisible();
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-ru").click();
   await expect(logIn).toHaveText("Войти");
@@ -232,7 +232,7 @@ test("the line over the asker's words opens the asker as a person: the same shee
 });
 
 test("a hand that came through passes reads in three beats, each amount with whose it is: the whole reward at the asker, what was kept at those who passed it on, on amber what reaches the viewer; the line of those who passed opens them, and one opens its person", async ({ page }) => {
-  await visit(page, fixtureOf(run, "twoPasses").address);
+  await visit(page, fixtureOf(run, "twoShakes").address);
   const card = page.getByTestId("hand-card");
   await expect(card).toHaveAttribute("data-state", "open");
   // Core's own figure stays the card's data; the amber amount is what is left at this place.
@@ -255,20 +255,20 @@ test("a hand that came through passes reads in three beats, each amount with who
   expect(await spine.locator(".ah-spine__gesture").first().evaluate((mark) => getComputedStyle(mark).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
 
   // Those who passed it on stay folded until asked for. Opened, the line goes on down the spine,
-  // one row for each pass in the route's order with what that pass kept; a pass that named an
+  // one row for each Shake in the route's order with what that Shake kept; a pass that named an
   // address opens that person (the same sheet as from the line over the words), and one that
   // named none is "someone" and opens nothing.
   const fold = spine.getByTestId("kit-spine-fold");
   await expect(fold).toHaveAttribute("aria-expanded", "false");
-  await expect(spine.getByTestId("kit-spine-pass")).toHaveCount(0);
+  await expect(spine.getByTestId("kit-spine-shake")).toHaveCount(0);
   await fold.click();
   await expect(fold).toHaveAttribute("aria-expanded", "true");
-  const passes = spine.getByTestId("kit-spine-pass");
+  const passes = spine.getByTestId("kit-spine-shake");
   await expect(passes).toHaveCount(2);
   await expect(passes.nth(0)).toHaveText("someonekept $3");
   await expect(passes.nth(1)).toHaveText("someone");
   await expect(passes.nth(1).getByRole("button")).toHaveCount(0);
-  // The beats are still three: the passes are rows inside the second one.
+  // The beats are still three: the Shakes are rows inside the second one.
   await expect(spine.locator("> li")).toHaveCount(3);
   const people = spine.getByTestId("kit-spine-person");
   await expect(people).toHaveCount(1);

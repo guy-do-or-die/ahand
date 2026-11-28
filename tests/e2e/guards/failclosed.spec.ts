@@ -20,7 +20,7 @@ const chain = rpc(stand.rpc);
 let run: SeedRun;
 
 test.beforeAll(() => {
-  run = seedFixtures(["unlisted", "dark", "give", "resigned", "expired", "twoPasses"]);
+  run = seedFixtures(["unlisted", "dark", "give", "resigned", "expired", "twoShakes"]);
 });
 
 test.beforeEach(async ({ context }) => {
@@ -48,7 +48,7 @@ async function refused(page: Page, id: string, sentence: string): Promise<void> 
   await expect(error).toHaveAttribute("data-value", id);
   await expect(error).toContainText(sentence);
   await expect(page.getByTestId("hand-card")).toHaveCount(0);
-  await expect(page.getByTestId("hand-pass")).toHaveCount(0);
+  await expect(page.getByTestId("hand-shake")).toHaveCount(0);
   await expect(page.getByTestId("hand-give")).toHaveCount(0);
   await expectNoWayOn(page);
 }
@@ -80,15 +80,15 @@ test("3. the address names another hand's number than its link", async ({ page }
 
 test("3b. the part before # is another Hand's own, or names a chain this site does not read", async ({ page }) => {
   const unlisted = fixtureOf(run, "unlisted");
-  const twoPasses = fixtureOf(run, "twoPasses");
-  expect(twoPasses.handId).not.toBe(unlisted.handId);
+  const twoShakes = fixtureOf(run, "twoShakes");
+  expect(twoShakes.handId).not.toBe(unlisted.handId);
   const [before, link] = unlisted.address.split("#") as [string, string];
   const numbered = before.slice(0, before.indexOf("?d="));
   // Another Hand's address with that Hand's own ?d=, carrying this link.
-  await visit(page, `${twoPasses.address.split("#")[0]}#${link}`);
+  await visit(page, `${twoShakes.address.split("#")[0]}#${link}`);
   await refused(page, "link.another-hand", SENTENCE.anotherHand);
   // A numbered path with another number and no ?d=.
-  await visit(page, `${numbered.slice(0, numbered.lastIndexOf("/"))}/${twoPasses.handId}#${link}`);
+  await visit(page, `${numbered.slice(0, numbered.lastIndexOf("/"))}/${twoShakes.handId}#${link}`);
   await refused(page, "link.another-hand", SENTENCE.anotherHand);
   // The path's chain replaced by Base (8453), which this build does not read.
   await visit(page, `${before.replace(`/${run.chainId}/`, "/8453/")}#${link}`);
@@ -156,7 +156,7 @@ test("8. a re-signed answer that drops a holder: the dropped holder is named and
   expect((await hands(chain, run.core, BigInt(resigned.handId))).closedAt).toBe(0);
 });
 
-test("9. a hand past its end: Time's up; passing and helping are off, on the Hand view and by going to /pass or /give; Send it back is on", async ({ page }) => {
+test("9. a hand past its end: Time's up; passing and helping are off, on the Hand view and by going to /shake or /give; Send it back is on", async ({ page }) => {
   const expired = fixtureOf(run, "expired");
   expect(expired.state).toBe("expired");
   await visit(page, expired.address);
@@ -164,13 +164,13 @@ test("9. a hand past its end: Time's up; passing and helping are off, on the Han
   await expect(page.getByTestId("hand-card")).toContainText("Time's up.");
   await expect(page.getByTestId("hand-card")).toContainText(SENTENCE.expired.replace("Time's up. ", ""));
   await expect(page.getByTestId("hand-expired")).toContainText(SENTENCE.refund);
-  await expect(page.getByTestId("hand-pass")).toHaveCount(0);
+  await expect(page.getByTestId("hand-shake")).toHaveCount(0);
   await expect(page.getByTestId("hand-give")).toHaveCount(0);
   await pickDevAccount(page, 3);
   await expect(page.getByTestId("hand-refund")).toBeEnabled();
 
   // The same tab, straight to the screens that go on: neither may make a link or an answer.
-  for (const path of ["/pass", "/give"]) {
+  for (const path of ["/shake", "/give"]) {
     await within(page, path);
     await expect(page.locator(`[data-screen="${path.slice(1)}"]`)).toBeVisible();
     // The screen says why, and its swipe is either gone or cannot be pressed.
@@ -179,17 +179,17 @@ test("9. a hand past its end: Time's up; passing and helping are off, on the Han
   }
 });
 
-test("10a. Core's own address as the payee on /pass is refused, and the link is not made", async ({ page }) => {
+test("10a. Core's own address as the payee on /shake is refused, and the link is not made", async ({ page }) => {
   await visit(page, fixtureOf(run, "dark").address);
-  await page.getByTestId("hand-pass").click();
-  await page.locator('[data-testid="pass-keep-chip"][data-value="custom"]').click();
-  await page.getByTestId("pass-slider").fill("1000");
+  await page.getByTestId("hand-shake").click();
+  await page.locator('[data-testid="shake-keep-chip"][data-value="custom"]').click();
+  await page.getByTestId("shake-slider").fill("1000");
   await page.getByRole("radio", { name: "Someone else" }).click();
   await page.getByRole("textbox", { name: "The address", exact: true }).fill(run.core);
   await expect(page.locator('[data-reading="refused"][data-problem="core"]')).toBeVisible();
   await expect(page.getByText(SENTENCE.payeeCore)).toBeVisible();
-  await expect(page.getByTestId("pass-swipe")).toBeDisabled();
-  await expect(page.getByTestId("pass-copy")).toHaveCount(0);
+  await expect(page.getByTestId("shake-swipe")).toBeDisabled();
+  await expect(page.getByTestId("shake-copy")).toHaveCount(0);
 });
 
 test("10b. Core's own address as the payee on /give is refused, and no answer is made", async ({ page }) => {

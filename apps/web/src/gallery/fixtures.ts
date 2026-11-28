@@ -64,7 +64,7 @@ function row(eventName: HandEventName, logIndex: number, more: Partial<ReceiptRo
   return { eventName, ...more, log: { eventName, args: {}, blockNumber: BLOCK.number, blockHash: zero, transactionHash: zero, logIndex } };
 }
 
-/** A thank of $40 over three passes, in Core's event order: one pass kept nothing, one payout waits. */
+/** A thank of $40 over three Shakes, in Core's event order: one Shake kept nothing, one payout waits. */
 export const THANK_ROWS: ReceiptRow[] = [
   row("Thanked", 0, { amount: dollars(40) }),
   row("Shaken", 1, { position: 0, payee: HOLDER_A, amount: dollars(0.8) }),

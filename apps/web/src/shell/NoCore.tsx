@@ -46,7 +46,7 @@ export function NoCore({ heading = true }: { heading?: boolean }) {
 }
 
 /** Routes whose screens read Core. A Hand address naming another Core is that Core's business. */
-const READS_CORE = new Set(["hand", "proof", "pass", "give", "raise", "my", "thank", "waiting", "care", "print", "check"]);
+const READS_CORE = new Set(["hand", "proof", "shake", "give", "raise", "my", "thank", "waiting", "care", "print", "check"]);
 
 /**
  * Draws `children`, or `NoCore` once `eth_getCode` has said the build's Core is not on its chain.

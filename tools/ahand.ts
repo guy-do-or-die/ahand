@@ -6,7 +6,7 @@
  *
  * It uses the SDK, viem and the ABIs, and it reads time from the chain's latest block, never from
  * this machine's clock. It never prints a secret unless a command's own explicit option asks for
- * it: a live link's seed shows only as "secret: present (16 bytes)". `pass` prints the new link
+ * it: a live link's seed shows only as "secret: present (16 bytes)". `shake` prints the new link
  * (its output is the link itself), once, on standard output; `recover` prints a rebuilt link only
  * with --print-link. Everything the site proves, `verify` proves from here.
  */
@@ -34,14 +34,14 @@ import {
 } from "viem";
 
 import { openAddress, seenIn, toAddress, type AddressShape, type SeenAddress } from "../packages/sdk/src/address.ts";
-import { passesLeft, thankCalldata, worstThankGas } from "../packages/sdk/src/gas.ts";
+import { shakesLeft, thankCalldata, worstThankGas } from "../packages/sdk/src/gas.ts";
 import { digest, domainSeparator, giveHash } from "../packages/sdk/src/hash.ts";
 import {
   LinkError,
   SEED_BYTES,
   fromText,
   openLink,
-  passOn,
+  shake,
   peekLink,
   toDigits,
   toText,
@@ -88,9 +88,9 @@ export const USAGE = `aHand from a clone: bun tools/ahand.ts <command> ... (no s
       that sets it up through the forwarder, then the thank calldata with the inner signature.
       e.g. bun tools/ahand.ts thank-calldata 'https://site/31337/7#BQ...' --rpc $RPC --out thank.hex
 
-  pass <live-address | -> --rpc URL [--share-bps N --payee 0x...] [--core 0x...]
+  shake <live-address | -> --rpc URL [--share-bps N --payee 0x...] [--core 0x...]
       Passes a live link on without any site and prints the new address (and only it) on stdout.
-      e.g. pbpaste | bun tools/ahand.ts pass - --rpc $RPC --share-bps 1000 --payee 0xYou
+      e.g. pbpaste | bun tools/ahand.ts shake - --rpc $RPC --share-bps 1000 --payee 0xYou
 
   manifest <chainId> [--deployment FILE] [--app DIR] [--out FILE]
       Writes contracts/deployments/<chainId>.manifest.json: the deployment, the commit, the dirty
@@ -476,7 +476,7 @@ async function inspect(args: Args): Promise<void> {
     row("ends at", `${opened.end.lastKey}, an address that signs for itself`);
     row("giver gets", `${pct(opened.end.claimBps)} of the reward`);
   }
-  row("passes left", `${passesLeft(hand, opened.signedShakes)} more, by the worst gas of one thank`);
+  row("passes left", `${shakesLeft(hand, opened.signedShakes)} more, by the worst gas of one thank`);
   row("attached", `in the link: ${attachedLine(opened.linkPart)} · outside it: ${attachedLine(opened.publicPart)}`);
   for (const line of describe(opened.ofHand)) out.push(`  ${line}`);
 
@@ -688,7 +688,7 @@ function forwarderOf(args: Args, chainId: number): { address: Address; from: str
   return forwarder ? { address: getAddress(forwarder), from: `${shown(found.file)} (${found.why})` } : undefined;
 }
 
-/* --------------------------------------------------------------------- pass */
+/* --------------------------------------------------------------------- shake */
 
 /** The site an address was written on: what stands before the Hand's number, or before `/#`. */
 function siteOf(address: string, shape: AddressShape): string {
@@ -698,7 +698,7 @@ function siteOf(address: string, shape: AddressShape): string {
   return path.replace(/\/[0-9]+\/(?:0x[0-9a-fA-F]{40}\/)?[0-9]+$/, "");
 }
 
-async function pass(args: Args): Promise<void> {
+async function shakeCommand(args: Args): Promise<void> {
   const chain = (await connect(args, true))!;
   const trusted = trustedCore(args, chain.chainId);
   const options: LinkOptions = { canonicalCore: trusted.core };
@@ -726,10 +726,10 @@ async function pass(args: Args): Promise<void> {
   if (!isAddressEqual(payee, zeroAddress) && isAddressEqual(payee, hand.token)) console.error("note: this share lands at the token's own address, where it may be lost.");
 
   const seen = input.seen;
-  const passOptions: LinkOptions = { ...options, publicPart: seen?.publicPart };
+  const shakeOptions: LinkOptions = { ...options, publicPart: seen?.publicPart };
   let link: Uint8Array;
   try {
-    ({ link } = await passOn(opened, { payee, nextClaimBps: claim - share }, passOptions));
+    ({ link } = await shake(opened, { payee, nextClaimBps: claim - share }, shakeOptions));
   } catch (error) {
     throw linkFailure(error);
   }
@@ -880,8 +880,8 @@ export async function main(argv: string[]): Promise<number> {
       case "thank-calldata":
         await thankCalldataCommand(args);
         break;
-      case "pass":
-        await pass(args);
+      case "shake":
+        await shakeCommand(args);
         break;
       case "manifest":
         manifestCommand(args);

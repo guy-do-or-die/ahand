@@ -16,7 +16,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { formatEther, getAddress, isAddressEqual, zeroHash, type Address, type Hex } from "viem";
 
 import { account, pickDevAccount } from "../lib/accounts";
-import { craft, passedAndGiven, setBlocked } from "../lib/feat-thank/fixtures";
+import { craft, shakenAndGiven, setBlocked } from "../lib/feat-thank/fixtures";
 import { lensOn } from "../lib/lens";
 import { balanceOf, code, hands, pending, rpc, thanks, type Rpc } from "../lib/rpc";
 import { readStand, seed, standSlot, tokenOf, type StandInfo } from "../lib/stand";
@@ -341,7 +341,7 @@ test("the re-signed pair: the second shows the dropped holder and its share, and
 });
 
 test("a giver signature that was altered: the refusal's sentence, and never the word answer", async ({ page }) => {
-  const fresh = passedAndGiven({ reward: "12" });
+  const fresh = shakenAndGiven({ reward: "12" });
   const tampered = craft<{ address: string }>("tamper", fresh.given.address, "--how", "giver-sig");
   await paste(page, tampered.address);
   const error = page.getByTestId("thank-error");
@@ -353,7 +353,7 @@ test("a giver signature that was altered: the refusal's sentence, and never the 
 });
 
 test("the BlacklistToken fixture: the blocked payee's row reads waiting for, equal to pending on chain", async ({ page }) => {
-  const fixture = passedAndGiven({ token: "blacklist", reward: "50", keepBps: 1_000, payeeAccount: 7, title: "Who can find me a used cargo bike?" });
+  const fixture = shakenAndGiven({ token: "blacklist", reward: "50", keepBps: 1_000, payeeAccount: 7, title: "Who can find me a used cargo bike?" });
   await setBlocked(chain, blacklist, BLOCKED, true);
   const before = await pending(chain, stand.core, blacklist, BLOCKED);
 
@@ -372,7 +372,7 @@ test("the BlacklistToken fixture: the blocked payee's row reads waiting for, equ
 });
 
 test("a second account connected, not the raiser: stopped before sending with the NotRaiser sentence", async ({ page }) => {
-  const fresh = passedAndGiven({ reward: "9" });
+  const fresh = shakenAndGiven({ reward: "9" });
   await paste(page, fresh.given.address);
   await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });
   await pickDevAccount(page, 2);
@@ -385,7 +385,7 @@ test("a second account connected, not the raiser: stopped before sending with th
 });
 
 test("in Russian: the fine print names no owner in the human voice, and the done state says what was spent", async ({ page }) => {
-  const fresh = passedAndGiven({ reward: "15" });
+  const fresh = shakenAndGiven({ reward: "15" });
   await page.goto("/thank");
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-ru").click();

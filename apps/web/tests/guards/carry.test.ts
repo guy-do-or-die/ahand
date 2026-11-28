@@ -110,7 +110,7 @@ describe("writing: only as the page leaves, only with a link on screen", () => {
   });
 
   test("back from the back-forward cache with memory intact: erased; a plain pageshow keeps it", () => {
-    const release = onScreen("/pass");
+    const release = onScreen("/shake");
     const target = new EventTarget();
     const disarm = carry.armLinkCarry(target);
     leave(target);
@@ -240,7 +240,7 @@ describe("restoring on load", () => {
     carry.writeCarry(T0);
     release();
     memory.forget();
-    window.history.replaceState(null, "", `/pass${RETURN}`);
+    window.history.replaceState(null, "", `/shake${RETURN}`);
     expect(carry.restoreCarriedLink(true, T0 + 1)).toBe(false);
     expect(memory.openedLink()).toBeUndefined();
     expect(stored()).toBeNull();
@@ -401,7 +401,7 @@ describe("the answer draft on /give: with the link, for its own Hand, once", () 
     expect(carry.takeCarriedDraft(HAND)).toBeUndefined();
 
     leaveAndReturn(DRAFT);
-    window.history.replaceState(null, "", `/pass${RETURN}`);
+    window.history.replaceState(null, "", `/shake${RETURN}`);
     expect(carry.restoreCarriedLink(true, T0 + 1)).toBe(false);
     expect(draftStored()).toBeNull();
     expect(carry.takeCarriedDraft(HAND)).toBeUndefined();

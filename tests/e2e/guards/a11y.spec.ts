@@ -46,11 +46,11 @@ const ROUTES: Route[] = [
   { name: "hand view, a give link", go: (page) => visit(page, fixtureOf(run, "give").giveAddress!) },
   { name: "hand view, public (no link)", go: (page) => at(`/${run.chainId}/${fixtureOf(run, "thanked").handId}`)(page) },
   {
-    name: "/pass",
+    name: "/shake",
     go: async (page) => {
       await visit(page, fixtureOf(run, "unlisted").address);
-      await page.getByTestId("hand-pass").click();
-      await expect(page.getByTestId("pass-swipe")).toBeVisible({ timeout: 20_000 });
+      await page.getByTestId("hand-shake").click();
+      await expect(page.getByTestId("shake-swipe")).toBeVisible({ timeout: 20_000 });
     },
   },
   {
@@ -211,16 +211,16 @@ test.describe("keyboard only", () => {
   test("pass it on: Tab to 'Pass it on', Enter, Tab to the swipe, Enter, the new link is made", async ({ page }) => {
     await visit(page, fixtureOf(run, "unlisted").address);
     await page.locator("body").focus();
-    await tabTo(page, byTestId("hand-pass"), "Pass it on");
+    await tabTo(page, byTestId("hand-shake"), "Pass it on");
     await expectRing(page, "Pass it on");
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/pass$/);
-    // The swipe is disabled (so not focusable) until /pass has read the Hand from the chain.
-    await expect(page.getByTestId("pass-swipe")).toBeEnabled({ timeout: 20_000 });
-    await tabTo(page, byTestId("pass-swipe"), "the swipe 'Make my link'");
+    await expect(page).toHaveURL(/\/shake$/);
+    // The swipe is disabled (so not focusable) until /shake has read the Hand from the chain.
+    await expect(page.getByTestId("shake-swipe")).toBeEnabled({ timeout: 20_000 });
+    await tabTo(page, byTestId("shake-swipe"), "the swipe 'Make my link'");
     await expectRing(page, "Make my link");
     await page.keyboard.press("Enter");
-    await expect(page.getByTestId("pass-read-back")).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
+    await expect(page.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
   });
 
   test("I can help: Tab to it, write, choose 'Someone else' with the arrows, type it, swipe with Enter", async ({ page }) => {

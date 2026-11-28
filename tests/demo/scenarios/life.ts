@@ -15,7 +15,7 @@ export default defineScenario({
   title: "The whole life: pass at 0% and 10%, help, reply, thank, waiting money delivered, time's up, no reward",
   story:
     "Nina raises a ladder hand. Alice passes it for nothing, Bob keeps 10% for an address he pastes, Gina helps with a pasted address, and Nina replies and thanks: Bob gets 5, Gina 45. A second hand in the token that can block: Alice's share waits while her address is blocked, and Dora, a stranger, delivers it once it is unblocked. A third hand runs out of time and Vic sends it back. A fourth carries no reward and pays nothing. No browser reaches anything but this machine.",
-  covers: ["uc:chain", "uc:household", "uc:zero-reward", "uc:no-disputes", "uc:blocking-token", "uc:permissionless", "uc:walletless-pass", "flow:raise", "flow:my-hands", "flow:thank", "flow:hand-view", "flow:pass-on", "flow:give", "flow:waiting"],
+  covers: ["uc:chain", "uc:household", "uc:zero-reward", "uc:no-disputes", "uc:blocking-token", "uc:permissionless", "uc:walletless-shake", "flow:raise", "flow:my-hands", "flow:thank", "flow:hand-view", "flow:shake", "flow:give", "flow:waiting"],
   targets: ["stand"],
   tags: ["life", "core-loop", "refund", "blocked-payee", "zero-reward", "clock"],
   watch: ["local-only", "no-errors", "no-fragment-after-load"],
@@ -64,7 +64,7 @@ export default defineScenario({
     },
     {
       who: "alice",
-      do: "pass",
+      do: "shake",
       as: "ladder-via-alice",
       expect: [
         { assert: "no-wallet-asked" },
@@ -77,7 +77,7 @@ export default defineScenario({
     { who: "bob", do: "open", link: "ladder-via-alice", expect: [{ see: "hand.rail", attr: { "data-value": "2" } }] },
     {
       who: "bob",
-      do: "pass",
+      do: "shake",
       keepBps: 1000,
       payee: { fresh: "bob-share" },
       as: "ladder-via-bob",
@@ -136,7 +136,7 @@ export default defineScenario({
     // 7. A hand in the token that can block: the blocked share waits; unblocked, a stranger delivers it.
     { who: "nina", do: "raise-sdk", token: "blacklist", reward: "20", title: "Who can find me a used cargo bike?", as: "bike" },
     { who: "alice", do: "open", link: "bike" },
-    { who: "alice", do: "pass", keepBps: 1000, payee: { fresh: "blocked" }, as: "bike-via-alice" },
+    { who: "alice", do: "shake", keepBps: 1000, payee: { fresh: "blocked" }, as: "bike-via-alice" },
     { who: "bob", do: "open", link: "bike-via-alice" },
     { who: "bob", do: "give", words: "My neighbour sells one, nearly new.", payee: { fresh: "helper2" }, as: "bike-give", expect: [{ see: "give.delivered", says: ["give.delivered.one", { acks: "1" }], exact: true, attr: { "data-value": "1/1" } }] },
     { do: "block", address: "@blocked", blocked: true },
@@ -181,7 +181,7 @@ export default defineScenario({
         { see: "hand.card", says: "kit.hand.expired" },
         { see: "hand.card", says: "kit.hand.refund" },
         { see: "hand.expired", says: "hand.refund.title", notSays: "kit.hand.expired" },
-        { see: "hand.pass", count: 0 },
+        { see: "hand.shake", count: 0 },
       ],
     },
     {
@@ -197,7 +197,7 @@ export default defineScenario({
     // 9. A fourth hand with no reward: one transaction (no approve), passed, answered, thanked; Thanked and Given, no payout.
     { who: "nina", do: "raise", title: "A thank-you for a good book tip", reward: { custom: "0" }, as: "book", expect: [{ assert: "raise-sent-one-transaction" }, { hand: "book", reward: "0" }] },
     { who: "alice", do: "open", link: "book", expect: [{ see: "hand.card", says: "kit.hand.noReward" }] },
-    { who: "alice", do: "pass", as: "book-via-alice", form: [{ see: "pass.noReward" }, { see: "pass.slider", count: 0 }] },
+    { who: "alice", do: "shake", as: "book-via-alice", form: [{ see: "shake.noReward" }, { see: "shake.slider", count: 0 }] },
     { who: "gina", do: "open", link: "book-via-alice" },
     { who: "gina", do: "give", words: BOOK, payee: { fresh: "gina-book" }, as: "book-give", expect: [{ give: "book-give", core: "accepted" }, { see: "give.delivered", says: ["give.delivered.one", { acks: "1" }], exact: true, attr: { "data-value": "1/1" } }] },
     { who: "nina", do: "read-answers", hand: "book", words: BOOK, total: 1 },

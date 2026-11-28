@@ -9,7 +9,7 @@ import { useWords } from "./words";
 
 /**
  * A ready link and the ways to hand it on: the one drawing of it, whichever screen made the link
- * (a Hand just raised, a link shown again, a pass, an answer that has to go by hand). First the
+ * (a Hand just raised, a link shown again, a Shake, an answer that has to go by hand). First the
  * link's own action ("Copy link", and "Share" where the system can), then a short list of quiet
  * rows: the code to scan, and whatever else the screen adds (`children`: rows of ui/Rows.tsx).
  *

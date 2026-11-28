@@ -36,7 +36,7 @@ let run: SeedRun;
 
 test.beforeAll(() => {
   if (!OUT) return;
-  run = seedFixtures(["unlisted", "thanked", "expired", "give", "twoPasses"]);
+  run = seedFixtures(["unlisted", "thanked", "expired", "give", "twoShakes"]);
 });
 
 interface Shot {
@@ -68,16 +68,16 @@ const SCREENS: Shot[] = [
   { slug: "landing", ru: true, go: at("/") },
   { slug: "raise", ru: true, go: at("/raise") },
   { slug: "hand-open", ru: true, go: (page) => visit(page, fixtureOf(run, "unlisted").address) },
-  { slug: "hand-two-passes", go: (page) => visit(page, fixtureOf(run, "twoPasses").address) },
+  { slug: "hand-two-shakes", go: (page) => visit(page, fixtureOf(run, "twoShakes").address) },
   { slug: "hand-closed", ru: true, go: (page) => visit(page, fixtureOf(run, "thanked").address) },
   { slug: "hand-expired", go: (page) => visit(page, fixtureOf(run, "expired").address) },
   { slug: "hand-give-link", go: (page) => visit(page, fixtureOf(run, "give").giveAddress!) },
   {
-    slug: "pass",
+    slug: "shake",
     go: async (page) => {
       await visit(page, fixtureOf(run, "unlisted").address);
-      await page.getByTestId("hand-pass").click();
-      await expect(page.getByTestId("pass-swipe")).toBeEnabled({ timeout: 20_000 });
+      await page.getByTestId("hand-shake").click();
+      await expect(page.getByTestId("shake-swipe")).toBeEnabled({ timeout: 20_000 });
     },
   },
   {

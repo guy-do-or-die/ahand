@@ -24,7 +24,7 @@ async function main(argv: string[]): Promise<number> {
     const token = world.token("blacklist");
     const payee = world.address(payeeIndex);
     const raised = await world.raise({ mode: "unlisted", title: "Who can lend a ladder for an afternoon?", token: "blacklist", reward: USD(20) });
-    const passed = await world.pass(raised.address, { payee, keepBps: 1_000 });
+    const passed = await world.shake(raised.address, { payee, keepBps: 1_000 });
     const given = await world.giveAs(passed.address, ROLE.giver);
     await world.send(ROLE.anyone, world.blockCall(token.address, payee, true));
     let thanked;

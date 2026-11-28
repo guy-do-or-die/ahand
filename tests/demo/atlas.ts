@@ -84,13 +84,13 @@ function cards(s: Seeded): Card[] {
   });
   const proof = (name: string, en: string, ru: string): Card => ({ screen: "proof", state: { en, ru }, go: at(`/${s.chainId}/${f(name).handId}/proof`), live: `/${s.chainId}/${f(name).handId}/proof` });
   const plain = (screen: string, path: string, en: string, ru: string, ready?: Card["ready"]): Card => ({ screen, state: { en, ru }, go: at(path), live: path, ...(ready ? { ready } : {}) });
-  const form = (screen: "pass" | "give", en: string, ru: string): Card => ({
+  const form = (screen: "shake" | "give", en: string, ru: string): Card => ({
     screen,
     state: { en, ru },
     go: async (page) => {
       await visit(page, f("unlisted").address);
-      await page.getByTestId(screen === "pass" ? "hand-pass" : "hand-give").click();
-      await expect(page.getByTestId(screen === "pass" ? "pass-swipe" : "give-words")).toBeVisible({ timeout: 20_000 });
+      await page.getByTestId(screen === "shake" ? "hand-shake" : "hand-give").click();
+      await expect(page.getByTestId(screen === "shake" ? "shake-swipe" : "give-words")).toBeVisible({ timeout: 20_000 });
     },
   });
   return [
@@ -100,7 +100,7 @@ function cards(s: Seeded): Card[] {
     hand("public", "open, public", "открыта, публичная"),
     hand("dark", "open, dark link", "открыта, тёмная ссылка"),
     hand("lost", "a lost-and-found tag", "бирка «потеряно-найдено»"),
-    hand("twoPasses", "passed twice, shares kept", "передана дважды, с долями"),
+    hand("twoShakes", "passed twice, shares kept", "передана дважды, с долями"),
     hand("noReward", "no reward", "без награды"),
     hand("give", "an answer's link", "ссылка ответа", "giveAddress"),
     hand("undeployed", "an answer from an account not set up yet", "ответ от неразвёрнутого аккаунта", "giveAddress"),
@@ -109,7 +109,7 @@ function cards(s: Seeded): Card[] {
     hand("refunded", "sent back", "награда возвращена"),
     hand("blocked", "thanked, a share waiting for a blocked payee", "поблагодарили, доля ждёт заблокированного"),
     { screen: "hand", state: { en: "by number, no link", ru: "по номеру, без ссылки" }, go: at(`/${s.chainId}/${f("thanked").handId}`), live: `/${s.chainId}/${f("thanked").handId}` },
-    form("pass", "passing it on", "передать дальше"),
+    form("shake", "passing it on", "передать дальше"),
     form("give", "answering", "ответить"),
     plain("thank", "/thank", "empty", "пусто"),
     thank("give", "giveAddress", "an answer to thank", "ответ, за который благодарят"),

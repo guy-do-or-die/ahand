@@ -36,7 +36,7 @@ const en = {
   "proof.description": "These are the asker's own words, unchanged since the hand was raised. Nobody checked whether they are true.",
   "proof.description.none": "This hand has no description to match.",
   "proof.closing": "The hand is closed, but no thanks and no return were found where its closing should be.",
-  // A position on the route is a pass, as on /check and in the command-line check; "hand" is the
+  // A position on the route is a Shake, as on /check and in the command-line check; "hand" is the
   // whole request. The `.to` sentences are for a pass that named where its part lands.
   "proof.route": "Pass {n} continued the share that reached it and said where its own part lands.",
   "proof.route.to": "Pass {n} continued the share that reached it and said where its own part lands: {who}.",

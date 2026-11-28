@@ -4,7 +4,7 @@ import { atLeast, money, moneyExact } from "./format";
 import { receiptAmounts } from "./receipt";
 import { WORDS } from "./words";
 
-// Core pays each pass mulDiv(reward, margin, 10 000) rounded down and the helper the rest,
+// Core pays each Shake mulDiv(reward, margin, 10 000) rounded down and the helper the rest,
 // so the helper's least is the ceiling. Hand B of the early review: reward 1 unit, claim 1 bp.
 test("the helper's 'at least' is the ceiling: reward 1, claim 1 is 1, not 0", () => {
   expect(atLeast(1n, 1)).toBe(1n);

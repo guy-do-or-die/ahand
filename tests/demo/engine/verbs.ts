@@ -3,7 +3,7 @@
  * (apps/web/src/testids.ts) and, where a control has no id, the app's own words (words.ts). A
  * renamed id or a removed sentence breaks the typecheck; a reworded one is followed.
  *
- * A verb checks what is part of doing it at all (the pass made a new address, the give was
+ * A verb checks what is part of doing it at all (the Shake made a new address, the give was
  * delivered, the thank's receipt came); everything a scenario wants to prove beyond that goes in
  * the step's `expect`, and checks on a form before its last press go in the step's `form`, which
  * the verb runs through `ctx.form()` right before that press.
@@ -230,24 +230,24 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       return ctx.director.beat(1_200);
     }
 
-    case "pass": {
+    case "shake": {
       const actor = who!;
       const { page } = actor;
-      await press(ctx, page.getByTestId(TID.hand.pass));
-      await expect(page).toHaveURL(/\/pass$/);
+      await press(ctx, page.getByTestId(TID.hand.shake));
+      await expect(page).toHaveURL(/\/shake$/);
       const bps = action.keepBps ?? 0;
       let payee: Address | null = null;
       if (bps > 0) {
         // A ready share is a chip; any other is "Your call", which opens the slider.
-        const ready = page.locator(`[data-testid="${TID.pass.keepChip}"][data-value="${bps}"]`);
+        const ready = page.locator(`[data-testid="${TID.shake.keepChip}"][data-value="${bps}"]`);
         if ((await ready.count()) > 0) {
           await press(ctx, ready);
         } else {
-          await press(ctx, page.locator(`[data-testid="${TID.pass.keepChip}"][data-value="custom"]`));
-          await ctx.director.point(page.getByTestId(TID.pass.slider));
-          await page.getByTestId(TID.pass.slider).fill(String(bps));
+          await press(ctx, page.locator(`[data-testid="${TID.shake.keepChip}"][data-value="custom"]`));
+          await ctx.director.point(page.getByTestId(TID.shake.slider));
+          await page.getByTestId(TID.shake.slider).fill(String(bps));
         }
-        await expect(page.getByTestId(TID.pass.shareMoney)).toHaveAttribute("data-value", String(bps));
+        await expect(page.getByTestId(TID.shake.shareMoney)).toHaveAttribute("data-value", String(bps));
         const choice: Payee = action.payee ?? "fresh-address";
         // "wallet": the holder pastes their own wallet's address (no connection is needed to pass).
         payee = payeeAddress(ctx, actor, choice);
@@ -255,11 +255,11 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
         await payeeAt(ctx, actor, payee!);
       }
       await ctx.form();
-      await press(ctx, page.getByTestId(TID.pass.swipe));
-      const readBack = page.getByTestId(TID.pass.readBack);
+      await press(ctx, page.getByTestId(TID.shake.swipe));
+      const readBack = page.getByTestId(TID.shake.readBack);
       await expect(readBack).toHaveAttribute("data-bps", String(bps));
       if (payee) await expect(readBack).toHaveAttribute("data-payee", payee);
-      const text = ((await page.getByTestId(TID.pass.copy).locator(".ah-linkrow__value").textContent()) ?? "").trim();
+      const text = ((await page.getByTestId(TID.shake.copy).locator(".ah-linkrow__value").textContent()) ?? "").trim();
       expect(text, "a pass makes an address").toContain("#");
       expect([...world.links.values()], "a pass makes a new address").not.toContain(text);
       world.links.set(action.as, text);
@@ -403,13 +403,13 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       return ctx.director.beat(1_500);
     }
 
-    case "pass-sdk": {
+    case "shake-sdk": {
       let link = world.link(action.link);
       const times = action.times ?? (action.until === "full" ? 100 : 1);
       for (let i = 0; i < times; i++) {
-        if (action.until === "full" && world.craft<{ passesLeft: number }>("open", link).passesLeft <= 0) break;
+        if (action.until === "full" && world.craft<{ shakesLeft: number }>("open", link).shakesLeft <= 0) break;
         const keep = action.keepBps ? ["--keep", String(action.keepBps), "--payee-account", "2"] : [];
-        link = world.craft<{ address: string }>("pass", link, ...keep).address;
+        link = world.craft<{ address: string }>("shake", link, ...keep).address;
       }
       world.links.set(action.as, link);
       return ctx.director.beat(800);
@@ -612,7 +612,7 @@ export function captionOf(action: Action, name: string | undefined): string {
       return `${name} raises a hand in the ${action.token === "blacklist" ? "token that can block" : "dollar token"} through the SDK: “${action.title}”, ${action.reward} test dollars`;
     case "open":
       return `${name} opens the link`;
-    case "pass":
+    case "shake":
       return action.keepBps ? `${name} passes it on, keeping ${action.keepBps / 100}%` : `${name} passes it on and keeps nothing`;
     case "give":
       return `${name} can help and answers`;
@@ -630,7 +630,7 @@ export function captionOf(action: Action, name: string | undefined): string {
       return `${name} looks`;
     case "review-thank":
       return `${name} pastes an answer on Thank and reads what it would pay`;
-    case "pass-sdk":
+    case "shake-sdk":
       return action.until === "full" ? "The link is passed on until the route is full" : `The link is passed on ${action.times ?? 1} more time(s)`;
     case "give-sdk":
       return "A helper whose smart account is not set up yet answers";

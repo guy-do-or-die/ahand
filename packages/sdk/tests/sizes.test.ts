@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { openAddress, toAddress, type OpenedAddress } from "../src/address.js";
 import { carryFor, describeHand, readDescription, type DescribeMode } from "../src/describe.js";
-import { encodeLive, packAttachments, passOn, toDigits } from "../src/link.js";
+import { encodeLive, packAttachments, shake, toDigits } from "../src/link.js";
 import { ownDomain, ownHand, ownOptions, payeeAt, rootSeed as seed } from "./link-fixtures.js";
 
 /**
@@ -67,7 +67,7 @@ async function measure(mode: DescribeMode): Promise<Row[]> {
     }
     if (shakes === COUNTS[COUNTS.length - 1]) break;
     const carry = carryFor(opened, opened.seen.shape);
-    ({ link } = await passOn(
+    ({ link } = await shake(
       opened,
       { payee: payeeAt(shakes), nextClaimBps: opened.end.claimBps - 100 },
       { ...ownOptions, publicPart: carry.publicPart && packAttachments(carry.publicPart) },
@@ -92,7 +92,7 @@ describe("sizes of links and addresses", () => {
     expect([at0("public").link, at0("unlisted").link, at0("dark").link]).toEqual([37, 319, 428]);
     // Address lengths depend on the site's own address and the Hand's number as well; the first measurement had 550, 658 and 589.
     expect(at0("dark").qrDigits).toBe(1030);
-    // Every Shake adds the same bytes in every mode: what a pass adds does not depend on the description.
+    // Every Shake adds the same bytes in every mode: what a Shake adds does not depend on the description.
     for (const mode of ["public", "unlisted", "dark"] as const) {
       const grown = rows.filter((r) => r.mode === mode).map((r) => r.link - at0(mode).link);
       expect(grown).toEqual(rows.filter((r) => r.mode === "public").map((r) => r.link - at0("public").link));

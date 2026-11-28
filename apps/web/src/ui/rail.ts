@@ -14,7 +14,7 @@ export interface RailHand {
   /** A name the caller has proved for the address (an ENS name that resolves both ways). */
   name?: string;
   /**
-   * "asker": this pass paid its share to, or handed the link to, the asker's own address (the
+   * "asker": this Shake paid its share to, or handed the link to, the asker's own address (the
    * SDK's `raiserHops`). Core allows it; the rail says so on the hand
    * and on its back.
    */
@@ -40,7 +40,7 @@ export interface LeftOut {
 /**
  * The hands of a signed route, as every screen draws them: the asker, one hand per Shake (named by
  * the payee it wrote, "someone" where it wrote none), and the helper of a Give (named by
- * its payee, or by its signer where the screen speaks about who answered). A pass whose payee or
+ * its payee, or by its signer where the screen speaks about who answered). A Shake whose payee or
  * next key is the asker's own address carries the "asker" flag (`raiserHops`). Holders a
  * re-signed route left out are put back at their places, crossed out.
  */

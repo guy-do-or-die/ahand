@@ -8,7 +8,7 @@ import {
   TX_BYTES_LIMIT,
   TX_ENVELOPE_BYTES,
   TX_GAS_LIMIT,
-  passesLeft,
+  shakesLeft,
   thankCalldata,
   worstThankGas,
   type Hand,
@@ -159,7 +159,7 @@ describe("how many more times a route can be passed on", () => {
       [1, 0, 0],
       [1, 300, 0],
     ]) {
-      const left = passesLeft(handOf(payoutGasK), routeOf(shakes, paid).signedShakes);
+      const left = shakesLeft(handOf(payoutGasK), routeOf(shakes, paid).signedShakes);
       const tried = byTrying(payoutGasK, shakes, paid);
       expect(left).toBeLessThanOrEqual(tried);
       // What is held back comes from counting every byte of the calldata at its highest price.
@@ -168,27 +168,27 @@ describe("how many more times a route can be passed on", () => {
   });
 
   it("is 66 for payouts of 200 thousand gas, 55 for 250 thousand, 369 by size alone, and zero past the limit", () => {
-    expect(passesLeft(handOf(200), [])).toBe(66);
-    expect(passesLeft(handOf(250), [])).toBe(55);
-    expect(passesLeft(handOf(200), routeOf(60, 60).signedShakes)).toBe(6);
-    expect(passesLeft(handOf(1), [])).toBe(369);
-    expect(passesLeft(handOf(1), routeOf(369, 0).signedShakes)).toBe(0);
-    expect(passesLeft(handOf(200), routeOf(80, 80).signedShakes)).toBe(0);
-    expect(passesLeft(handOf(65_535), [])).toBe(0);
+    expect(shakesLeft(handOf(200), [])).toBe(66);
+    expect(shakesLeft(handOf(250), [])).toBe(55);
+    expect(shakesLeft(handOf(200), routeOf(60, 60).signedShakes)).toBe(6);
+    expect(shakesLeft(handOf(1), [])).toBe(369);
+    expect(shakesLeft(handOf(1), routeOf(369, 0).signedShakes)).toBe(0);
+    expect(shakesLeft(handOf(200), routeOf(80, 80).signedShakes)).toBe(0);
+    expect(shakesLeft(handOf(65_535), [])).toBe(0);
   });
 
   it("keeps room for a contract giver when the application names its gas and the size of its signature", () => {
     // What a contract giver needs comes out of the same transaction: fewer passes are left.
-    const byGas = passesLeft(handOf(200), [], { giverCodeGas: 350_000 });
-    expect(byGas).toBeLessThan(passesLeft(handOf(200), []));
+    const byGas = shakesLeft(handOf(200), [], { giverCodeGas: 350_000 });
+    expect(byGas).toBeLessThan(shakesLeft(handOf(200), []));
     const most = routeOf(byGas, byGas);
     expect(worstThankGas(handOf(200), most.signedShakes, most.signedGive, { dataHash: STATED, giverCodeGas: 350_000 }).fits).toBe(true);
 
     const long = routeOf(300, 0);
-    const bySize = passesLeft(handOf(1), long.signedShakes, { giverSigBytes: 700 });
-    expect(bySize).toBe(passesLeft(handOf(1), long.signedShakes) - 1);
-    const onePassMore = routeOf(301 + bySize, bySize + 1);
-    expect(worstThankGas(handOf(1), onePassMore.signedShakes, { ...onePassMore.signedGive, giverSig: `0x${"ab".repeat(700)}` }, { dataHash: STATED }).fits).toBe(false);
+    const bySize = shakesLeft(handOf(1), long.signedShakes, { giverSigBytes: 700 });
+    expect(bySize).toBe(shakesLeft(handOf(1), long.signedShakes) - 1);
+    const oneShakeMore = routeOf(301 + bySize, bySize + 1);
+    expect(worstThankGas(handOf(1), oneShakeMore.signedShakes, { ...oneShakeMore.signedGive, giverSig: `0x${"ab".repeat(700)}` }, { dataHash: STATED }).fits).toBe(false);
     const longest = routeOf(300 + bySize, bySize);
     const walletGive: SignedGive = { ...longest.signedGive, giverSig: `0x${"ab".repeat(700)}` };
     expect(worstThankGas(handOf(1), longest.signedShakes, walletGive, { dataHash: STATED }).fits).toBe(true);

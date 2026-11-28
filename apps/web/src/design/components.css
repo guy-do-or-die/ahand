@@ -1309,7 +1309,7 @@ dialog.ah-sheet::backdrop {
   }
 }
 
-/* Disabled "soon" block (scope-fenced mock features, e.g. pass-on note) */
+/* Disabled "soon" block (scope-fenced mock features, e.g. shake-on note) */
 .ah-soon {
   border: var(--bw-emph) dashed var(--ink-a15);
   border-radius: var(--r-btn);

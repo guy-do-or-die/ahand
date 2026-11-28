@@ -65,13 +65,13 @@ for (const [direction, shift] of [
       await visit(page, fixtureOf(run, "unlisted").address);
       await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
       await expect(page.getByTestId("hand-expired")).toHaveCount(0);
-      await expect(page.getByTestId("hand-pass")).toBeVisible();
+      await expect(page.getByTestId("hand-shake")).toBeVisible();
 
       await visit(page, fixtureOf(run, "expired").address);
       await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "expired", { timeout: 20_000 });
       await expect(page.getByTestId("hand-card")).toContainText("Time's up.");
       await expect(page.getByTestId("hand-expired")).toContainText("Send the reward back");
-      await expect(page.getByTestId("hand-pass")).toHaveCount(0);
+      await expect(page.getByTestId("hand-shake")).toHaveCount(0);
     });
 
     test("the 7-day and 180-day chips lead to raises that land, counted from the chain's clock", async ({ page }) => {

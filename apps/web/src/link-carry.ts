@@ -17,7 +17,7 @@ import { privyReturning } from "./wallet/privy-mark";
  *
  *   - Written only at the moment the page leaves (`pagehide`) while Privy's login window is open
  *     (`armLinkCarry`, called by wallet/privy-host.tsx `openLogin`) on a screen that holds an opened
- *     link (`useHoldsLink`: the Hand view showing a link, /give, /pass) and while memory holds one.
+ *     link (`useHoldsLink`: the Hand view showing a link, /give, /shake) and while memory holds one.
  *     Privy navigates by itself from inside its own window, so the app never sees the press on
  *     Google; the page leaving while that window is open is the narrowest moment the app can see,
  *     and an email, passkey or wallet login, which never leaves the page, writes nothing.

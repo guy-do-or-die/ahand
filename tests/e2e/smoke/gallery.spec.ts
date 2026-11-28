@@ -220,7 +220,7 @@ test("a figure is plain words in the calm view; under the lens it opens its sour
   await expect(lensed).toContainText("of $40: $12 was kept along the way");
   await expect(page.locator(".ah-hand .ah-evidence")).toHaveCount(0);
   await expect(lensed.locator(".ah-mark")).toHaveCount(0);
-  // The amber amount is what reaches the reader: it opens to its sum. Core rounds each pass's
+  // The amber amount is what reaches the reader: it opens to its sum. Core rounds each Shake's
   // share down, so the helper's least is the ceiling.
   await lensed.getByRole("button", { name: "$28" }).click();
   await expect(lensed.locator('[data-source="floor"]')).toContainText("Worked out here, in this browser");

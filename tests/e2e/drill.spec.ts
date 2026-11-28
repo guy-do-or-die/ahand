@@ -112,11 +112,11 @@ test("the view server off, static.ts on: a holder opens a dark link and passes i
   // The secret left the address bar as soon as the app read it.
   expect(holder.page.url()).not.toContain("#");
   await shot(holder.page, "1-static-dark-hand-390-en");
-  await holder.page.getByTestId("hand-pass").click();
-  await expect(holder.page).toHaveURL(/\/pass$/);
-  await holder.page.getByTestId("pass-swipe").click();
-  await expect(holder.page.getByTestId("pass-read-back")).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
-  passed = ((await holder.page.getByTestId("pass-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+  await holder.page.getByTestId("hand-shake").click();
+  await expect(holder.page).toHaveURL(/\/shake$/);
+  await holder.page.getByTestId("shake-swipe").click();
+  await expect(holder.page.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
+  passed = ((await holder.page.getByTestId("shake-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
   expect(passed.startsWith(`${stand.site}/`)).toBe(true);
   expect(passed).toContain("#");
   expect(passed).not.toBe(dark.address);
@@ -185,7 +185,7 @@ test("relay off: the helper sees the fallback sentence, and the asker thanks fro
   await shot(asker.page, "2-relay-off-thanked-390-en");
   await asker.context.close();
 
-  // Core: closed as thanked, and the whole reward reached the helper (the one pass kept 0%).
+  // Core: closed as thanked, and the whole reward reached the helper (the one Shake kept 0%).
   const closed = await hands(chain, stand.core, handId);
   expect(closed.closedAt).toBeGreaterThan(0);
   expect((await thanks(chain, stand.core, handId)).giveHash).not.toBe(zeroHash);

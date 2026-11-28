@@ -80,7 +80,7 @@ describe("the receiver's card as the route's spine", () => {
     // No bubble around the words, no plate under a mark, and the people stay folded until asked for.
     expect(markup).not.toContain("ah-asker__bubble");
     expect(markup).not.toContain("ah-hand__gesture");
-    expect(markup).not.toContain("kit-spine-pass");
+    expect(markup).not.toContain("kit-spine-shake");
     expect(markup).toContain('aria-expanded="false"');
   });
 
@@ -176,11 +176,11 @@ describe("the receiver's card as the route's spine", () => {
 
   test("Russian counts people as Russian does", () => {
     const ru = wordsOf("ru").spine;
-    expect(ru.passed(1)).toBe("Кто-то передал дальше");
-    expect(ru.passed(2)).toBe("2 человека передали дальше");
-    expect(ru.passed(5)).toBe("5 человек передали дальше");
-    expect(ru.passed(21)).toBe("21 человек передал дальше");
-    expect(ru.passed(33)).toBe("33 человека передали дальше");
+    expect(ru.shaken(1)).toBe("Кто-то передал дальше");
+    expect(ru.shaken(2)).toBe("2 человека передали дальше");
+    expect(ru.shaken(5)).toBe("5 человек передали дальше");
+    expect(ru.shaken(21)).toBe("21 человек передал дальше");
+    expect(ru.shaken(33)).toBe("33 человека передали дальше");
     expect(ru.kept("$3", 1)).toBe("оставил себе $3");
     expect(ru.kept("$3", 33)).toBe("оставили себе $3");
     expect(ru.you).toBe("Дошло до тебя");

@@ -52,7 +52,7 @@ function stop(server: Server): Promise<void> {
 }
 
 /** The stand's site, passed on. */
-const passOn: Parameters<typeof createServer>[1] = (request, response) => {
+const shake: Parameters<typeof createServer>[1] = (request, response) => {
   asked.push(request.url ?? "/");
   fetch(`${stand.site}${request.url}`, { redirect: "manual" }).then(
     async (answer) => {
@@ -82,7 +82,7 @@ test.beforeAll(async ({ browser }) => {
   test.skip(!page.includes("worker-src 'self'"), `the stand in slot ${standSlot()} keeps nothing: bun infra/stand/stand.ts up --slot ${standSlot()} --keep`);
   chain = rpc(stand.rpc);
   run = seed<Run>(standSlot(), ["give"]);
-  front = await listen(passOn);
+  front = await listen(shake);
   port = (front.address() as AddressInfo).port;
   site = `http://localhost:${port}`;
   expect(new URL(site).origin).not.toBe(new URL(stand.site!).origin);
@@ -150,7 +150,7 @@ test("a parked host in its place changes nothing, and the server back is asked f
   await expect(page.locator('[data-screen="waiting"]')).toBeVisible({ timeout: 20_000 });
   await stop(parked);
 
-  front = await listen(passOn, port);
+  front = await listen(shake, port);
   asked.length = 0;
   await page.goto(`${site}/thank`);
   await expect(page.getByTestId("thank-input")).toBeVisible();

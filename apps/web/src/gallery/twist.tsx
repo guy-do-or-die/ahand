@@ -43,7 +43,7 @@ interface Sample {
   hands: RailHand[];
 }
 
-/** Builds and signs a route of two passes and a Give for the sample Hand. `breakAt` signs one pass with the wrong key. */
+/** Builds and signs a route of two Shakes and a Give for the sample Hand. `breakAt` signs one Shake with the wrong key. */
 async function sampleRoute(breakAt?: number): Promise<Sample> {
   const chainId = config.chain.id;
   const signing = domain(chainId, CORE);
@@ -110,7 +110,7 @@ function row(eventName: HandEventName, logIndex: number, more: Partial<ReceiptRo
   };
 }
 
-/** A thank of $40 over three passes, as Core logs it, with the fields its events carry. */
+/** A thank of $40 over three Shakes, as Core logs it, with the fields its events carry. */
 const ROWS: ReceiptRow[] = [
   row("Thanked", 0, { amount: dollars(40) }, { reward: dollars(40) }),
   row("Shaken", 1, { position: 0, payee: HOLDER_A, amount: dollars(0.8) }, { position: 0n, margin: dollars(0.8), claimBps: 10_000, nextClaimBps: 9_800 }),

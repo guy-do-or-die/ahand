@@ -75,7 +75,7 @@ function watchLogs(page: Page): void {
   });
 }
 
-/** Tells this device it passed the `blocked` Hand on (the `passed` store), as /pass would. */
+/** Tells this device it passed the `blocked` Hand on (the `passed` store), as /shake would. */
 async function rememberPassed(page: Page, handId: string): Promise<void> {
   await page.evaluate(
     async ({ core, handId, chainId }) => {

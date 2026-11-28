@@ -811,7 +811,7 @@ function unpack(bytes: Uint8Array, options: LinkOptions): { head: LinkHead; wire
   const addressed = (flags & FLAG_ADDRESSED) !== 0;
   const hasGive = (flags & FLAG_GIVE) !== 0;
 
-  // Claims run forwards, so each Shake's claim is known here, before any key is. One that passes
+  // Claims run forwards, so each Shake's claim is known here, before any key is. One that Shakes
   // on more than reached it is read as written: Core judges it in its own order, which `openLink`
   // keeps, after the Give's own fields and with each Shake's signature after its claim.
   const shakes: WireShake[] = [];
@@ -1182,7 +1182,7 @@ export async function encodeGive(
  * the new link, which carries the new seed and not the old one. What was attached inside the link
  * travels on with it, unless other `attachments` are given.
  */
-export async function passOn(
+export async function shake(
   opened: OpenedLink,
   terms: { payee: Address; nextClaimBps: number; dataHash?: Hex },
   options: LinkOptions = {},

@@ -72,10 +72,10 @@ describe("inspect", () => {
   });
 });
 
-describe("pass", () => {
+describe("shake", () => {
   test("produces an address that opens with one more pass and the chosen share, in the same shape", async () => {
     const payee = privateKeyToAddress(ANVIL_KEYS[3]!);
-    const first = cli("pass", described, "--rpc", chain.rpc, "--share-bps", "1000", "--payee", payee);
+    const first = cli("shake", described, "--rpc", chain.rpc, "--share-bps", "1000", "--payee", payee);
     expect(first.status).toBe(0);
     const next = first.stdout.trim();
     expect(next.split("\n")).toHaveLength(1);
@@ -90,8 +90,8 @@ describe("pass", () => {
     expect(shake.claimBps - shake.nextClaimBps).toBe(1000);
     expect(opened.ofHand.texts).toContain("Looking for a violin teacher in Tbilisi");
 
-    // And once more, at 0%, with no payee: two passes now, the second keeping nothing.
-    const second = cli("pass", next, "--rpc", chain.rpc);
+    // And once more, at 0%, with no payee: two Shakes now, the second keeping nothing.
+    const second = cli("shake", next, "--rpc", chain.rpc);
     expect(second.status).toBe(0);
     const again = await openWith(chain, second.stdout.trim(), raised.hand);
     expect(again.signedShakes).toHaveLength(2);
@@ -106,7 +106,7 @@ describe("pass", () => {
   test("a bare address stays bare and carries its words inside", async () => {
     const other = await raise(chain, { title: "Dark one" });
     const bare = await liveAddress(chain, other, "bare");
-    const run = cli("pass", bare, "--rpc", chain.rpc);
+    const run = cli("shake", bare, "--rpc", chain.rpc);
     expect(run.status).toBe(0);
     expect(run.stdout.trim()).toMatch(/^http:\/\/127\.0\.0\.1:15299\/#[A-Za-z0-9_-]+$/);
     const opened = await openWith(chain, run.stdout.trim(), other.hand);
@@ -115,13 +115,13 @@ describe("pass", () => {
 
   test("refuses a share that leaves the giver less than the minimum, and a share with nowhere to land", () => {
     const payee = privateKeyToAddress(ANVIL_KEYS[3]!);
-    const greedy = cli("pass", described, "--rpc", chain.rpc, "--share-bps", "3500", "--payee", payee);
+    const greedy = cli("shake", described, "--rpc", chain.rpc, "--share-bps", "3500", "--payee", payee);
     expect(greedy.status).toBe(1);
     expect(greedy.stderr).toContain("the giver must keep at least 70%, so at most 30% can be kept");
-    const nowhere = cli("pass", described, "--rpc", chain.rpc, "--share-bps", "100");
+    const nowhere = cli("shake", described, "--rpc", chain.rpc, "--share-bps", "100");
     expect(nowhere.status).toBe(2);
     expect(nowhere.stderr).toContain("a share needs somewhere to land");
-    const core = cli("pass", described, "--rpc", chain.rpc, "--share-bps", "100", "--payee", chain.core);
+    const core = cli("shake", described, "--rpc", chain.rpc, "--share-bps", "100", "--payee", chain.core);
     expect(core.status).toBe(1);
     expect(core.stderr).toContain("that address is the contract itself");
   });

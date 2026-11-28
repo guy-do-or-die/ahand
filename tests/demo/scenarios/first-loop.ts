@@ -11,7 +11,7 @@ export default defineScenario({
   id: "first-loop",
   title: "The first loop: raise, pass at 0%, answer with a wallet, thank",
   story: "Nina raises 50 test dollars. Alex, with no wallet, passes the link on for nothing. Gina answers with her wallet, and Nina thanks her from My hands: all 50 land at Gina's address.",
-  covers: ["uc:chain", "flow:raise", "flow:my-hands", "flow:pass-on", "flow:give", "flow:thank"],
+  covers: ["uc:chain", "flow:raise", "flow:my-hands", "flow:shake", "flow:give", "flow:thank"],
   targets: ["stand", "fork", "site"],
   tags: ["core-loop", "gate"],
   personas: {
@@ -22,7 +22,7 @@ export default defineScenario({
   steps: [
     { who: "nina", do: "raise", title: TITLE, details: "Three metres is enough. I can pick it up.", reward: "50", visibility: "unlisted", as: "ladder", expect: [{ link: "ladder", shape: "unlisted" }] },
     { who: "alex", do: "open", link: "ladder", expect: [{ see: "hand.card", text: TITLE }, { see: "hand.rail", attr: { "data-value": "1" } }] },
-    { who: "alex", do: "pass", as: "ladder-via-alex" },
+    { who: "alex", do: "shake", as: "ladder-via-alex" },
     { who: "gina", do: "open", link: "ladder-via-alex", expect: [{ see: "hand.card", text: TITLE }, { see: "hand.rail", attr: { "data-value": "2" } }] },
     { who: "gina", do: "give", words: WORDS, payee: "wallet", expect: [{ see: "give.delivered", says: ["give.delivered.one", { acks: "1" }], exact: true }] },
     { who: "nina", do: "read-answers", hand: "ladder", words: WORDS, total: 1 },

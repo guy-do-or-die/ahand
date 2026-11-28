@@ -1,7 +1,7 @@
 /**
  * What can be printed small. The decision is made from the real code the Qr
  * component's reading (`qrOf`) gives for this address, never from a capacity quoted anywhere: the
- * same Hand's code grows with every pass and with its description.
+ * same Hand's code grows with every Shake and with its description.
  *
  * The rule: a printed module is at least the size a version 13 code has on the 31 mm tag, quiet
  * zone included: 69 modules and 4 quiet modules on each side, 31 / 77 = 0.40 mm, three dots of a

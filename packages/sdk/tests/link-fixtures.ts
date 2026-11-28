@@ -18,7 +18,7 @@ import {
   encodeLive,
   keyOfSeed,
   openLink,
-  passOn,
+  shake,
   type Attachments,
   type LinkErrorCode,
   type LinkHead,
@@ -84,7 +84,7 @@ export interface Built {
 }
 
 /**
- * A live link after `count` Shakes, made the way holders make it: every pass opens the link it
+ * A live link after `count` Shakes, made the way holders make it: every Shake opens the link it
  * got and writes the next. `shape` says what each Shake is: paid (a payee and a margin of 1 %) or
  * anonymous, and with or without a dataHash.
  */
@@ -98,7 +98,7 @@ export async function liveLink(
   let opened = await openLink(link, getHand, ownOptions);
   for (let position = 0; position < count; ++position) {
     const { paid, data } = shape(position);
-    ({ link } = await passOn(
+    ({ link } = await shake(
       opened,
       {
         payee: paid ? payeeAt(position) : zeroAddress,

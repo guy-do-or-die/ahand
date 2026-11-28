@@ -45,7 +45,7 @@ import {
   newSeed,
   openLink,
   packAttachments,
-  passOn,
+  shake,
   passportOf,
   raiseCall,
   readBetween,
@@ -160,7 +160,7 @@ async function route(raised: Raised, passes: { payee: Address; keep: number }[])
   let link = await encodeLive({ domain: dom, hand: raised.hand, signedShakes: [], seed: raised.seed, attachments: raised.linkPart }, options);
   let opened = await openLink(link, getHand, options);
   for (const { payee, keep } of passes) {
-    ({ link } = await passOn(opened, { payee, nextClaimBps: opened.end.claimBps - keep }, options));
+    ({ link } = await shake(opened, { payee, nextClaimBps: opened.end.claimBps - keep }, options));
     opened = await openLink(link, getHand, options);
   }
   return opened;

@@ -30,7 +30,7 @@ export interface ReceiptTableProps {
 }
 
 function label(line: ReceiptLine, words: Words): string {
-  if (line.kind === "passed") return words.receipt.passed;
+  if (line.kind === "passed") return words.receipt.shaken;
   if (line.kind === "helped") return words.receipt.helped;
   if (line.kind === "back") return words.receipt.back;
   return "";

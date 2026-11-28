@@ -107,14 +107,14 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   // 2. A holder with no wallet keeps 10% for a pasted address and passes it on.
   const holder = await person(browser, recorder, "holder");
   await visit(holder.page, raised);
-  await holder.page.getByTestId("hand-pass").click();
-  await holder.page.locator('[data-testid="pass-keep-chip"][data-value="custom"]').click();
-  await holder.page.getByTestId("pass-slider").fill("1000");
+  await holder.page.getByTestId("hand-shake").click();
+  await holder.page.locator('[data-testid="shake-keep-chip"][data-value="custom"]').click();
+  await holder.page.getByTestId("shake-slider").fill("1000");
   await holder.page.getByRole("radio", { name: "Someone else" }).click();
   await holder.page.getByRole("textbox", { name: "The address", exact: true }).fill(account(7).address);
-  await holder.page.getByTestId("pass-swipe").click();
-  await expect(holder.page.getByTestId("pass-read-back")).toHaveAttribute("data-bps", "1000");
-  const passed = ((await holder.page.getByTestId("pass-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+  await holder.page.getByTestId("shake-swipe").click();
+  await expect(holder.page.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "1000");
+  const passed = ((await holder.page.getByTestId("shake-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
   expect(passed).toContain("#");
 
   // 3. A helper with no wallet answers to a pasted address.

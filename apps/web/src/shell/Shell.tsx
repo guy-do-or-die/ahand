@@ -134,7 +134,7 @@ function LangSwitch() {
 }
 
 /**
- * Whether this device keeps a hand passed on from it. A pass needs no account, so these are the
+ * Whether this device keeps a hand passed on from it. A Shake needs no account, so these are the
  * only hands that are someone's own with nobody logged in; a hand raised here belongs to the
  * account that raised it and is reached after logging in. Read from the device's store when the
  * place changes; the store's code is fetched only with no account connected, after the page is

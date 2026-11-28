@@ -11,11 +11,11 @@
  * 1. The network fails as a link opens. The chain's state is saved (`anvil_dumpState`), anvil is
  *    killed, a dark link is opened in a fresh browser: the band, in English and Russian. anvil is
  *    started again on the same port from the saved state (`--load-state`): the Hand appears in
- *    the same document, with no reload. The same on /pass.
+ *    the same document, with no reload. The same on /shake.
  * 2. The first screen of an open Hand at 390×844 with a three-line title, both languages, both
  *    themes; the foot of the page; 1280 px.
  * 3. A link under another Hand's address, under another number, and under another chain.
- * 4. The share sentence on /pass, as it is and with the tabular figures it had (the class is put
+ * 4. The share sentence on /shake, as it is and with the tabular figures it had (the class is put
  *    back on the element in the page, for the picture only).
  *
  * Every step prints what it saw; a step that does not see what it should throws.
@@ -108,7 +108,7 @@ const text = async (page: Page, testid: string) => ((await page.getByTestId(test
 
 /* ------------------------------------------------------------ fixtures */
 
-const run = JSON.parse(runProgram("infra/stand/seed.ts", ["--json", "--stand", standFile, "--only", "unlisted,dark,twoPasses"]).stdout) as SeedRun;
+const run = JSON.parse(runProgram("infra/stand/seed.ts", ["--json", "--stand", standFile, "--only", "unlisted,dark,twoShakes"]).stdout) as SeedRun;
 const fixture = (name: string) => run.fixtures[name]!;
 const threeLines: Record<Lang, { address: string; title: string }> = {
   en: craft(["raise", "--title", "Who can lend me a tent for one weekend?", "--content", "For two people, back on Monday.", "--reward", "40"]),
@@ -123,7 +123,7 @@ for (const lang of ["en", "ru"] as const) {
     const { context, page } = await open(390, lang, scheme);
     await page.goto(threeLines[lang].address);
     await page.getByTestId("hand-card").waitFor();
-    for (const id of ["hand-pass", "hand-give"]) {
+    for (const id of ["hand-shake", "hand-give"]) {
       const box = (await page.getByTestId(id).boundingBox())!;
       if (box.y < 0 || box.y + box.height > 844) throw new Error(`${lang} ${id}: ${box.y}–${box.y + box.height} is outside the 844 px screen`);
       console.log(`  ${lang} ${scheme} ${id}: y ${Math.round(box.y)}–${Math.round(box.y + box.height)} of 844, ${Math.round(box.width)}×${Math.round(box.height)}`);
@@ -152,7 +152,7 @@ for (const lang of ["en", "ru"] as const) {
 console.log("3. a link under an address that is not its own");
 {
   const [before, link] = fixture("unlisted").address.split("#") as [string, string];
-  const other = fixture("twoPasses");
+  const other = fixture("twoShakes");
   const numbered = before.slice(0, before.indexOf("?d="));
   const cases: [string, Lang, string, string][] = [
     ["another-hand", "en", `${other.address.split("#")[0]}#${link}`, "link.another-hand"],
@@ -175,19 +175,19 @@ console.log("3. a link under an address that is not its own");
 
 /* ------------------------------------------------------------ 4. the share sentence */
 
-console.log("4. the share sentence on /pass");
+console.log("4. the share sentence on /shake");
 for (const lang of ["en", "ru"] as const) {
   const { context, page } = await open(390, lang);
   await page.goto(fixture("dark").address);
-  await page.getByTestId("hand-pass").click();
-  await page.locator('[data-testid="pass-keep-chip"][data-value="500"]').click();
-  const sentence = page.getByTestId("pass-share-money");
-  console.log(`  ${lang}: "${await text(page, "pass-share-money")}" · font-variant-numeric ${await sentence.evaluate((el) => getComputedStyle(el).fontVariantNumeric)}`);
+  await page.getByTestId("hand-shake").click();
+  await page.locator('[data-testid="shake-keep-chip"][data-value="500"]').click();
+  const sentence = page.getByTestId("shake-share-money");
+  console.log(`  ${lang}: "${await text(page, "shake-share-money")}" · font-variant-numeric ${await sentence.evaluate((el) => getComputedStyle(el).fontVariantNumeric)}`);
   await sentence.screenshot({ path: join(out, `4-after-share-sentence-${lang}.png`) });
-  await page.locator('[data-testid="pass-keep-chip"][data-value="0"]').click();
+  await page.locator('[data-testid="shake-keep-chip"][data-value="0"]').click();
   await sentence.screenshot({ path: join(out, `4-after-share-sentence-zero-${lang}.png`) });
   // What the reviewers saw: the same element with the tabular figures it had.
-  await page.locator('[data-testid="pass-keep-chip"][data-value="500"]').click();
+  await page.locator('[data-testid="shake-keep-chip"][data-value="500"]').click();
   await sentence.evaluate((el) => el.classList.add("tabular-nums"));
   await sentence.screenshot({ path: join(out, `4-before-share-sentence-${lang}.png`) });
   await sentence.evaluate((el) => el.classList.remove("tabular-nums"));
@@ -233,10 +233,10 @@ console.log("1. the chain stops as a link opens, and comes back");
     await shot(page, `1-after-chain-stopped-${lang}-${width}`);
     views.push({ lang, width, context, page });
   }
-  // The person who already had the Hand open goes to pass it on: /pass opens the link again.
-  await held.page.getByTestId("hand-pass").click();
+  // The person who already had the Hand open goes to pass it on: /shake opens the link again.
+  await held.page.getByTestId("hand-shake").click();
   await held.page.getByTestId("hand-unreachable").waitFor({ timeout: 20_000 });
-  console.log(`  /pass: ${await text(held.page, "hand-unreachable")}`);
+  console.log(`  /shake: ${await text(held.page, "hand-unreachable")}`);
   await held.page.evaluate(() => {
     (window as unknown as { stillHere?: boolean }).stillHere = true;
   });
@@ -270,11 +270,11 @@ console.log("1. the chain stops as a link opens, and comes back");
     await shot(page, `1-after-chain-back-${lang}-${width}`);
     await context.close();
   }
-  await held.page.locator('[data-testid="pass-keep-chip"]').first().waitFor({ timeout: 30_000 });
+  await held.page.locator('[data-testid="shake-keep-chip"]').first().waitFor({ timeout: 30_000 });
   if (!(await held.page.evaluate(() => (window as unknown as { stillHere?: boolean }).stillHere))) throw new Error("the pass page was reloaded");
-  await held.page.getByTestId("pass-swipe").click();
-  await held.page.getByTestId("pass-read-back").waitFor();
-  console.log(`  /pass: the slider came without a reload, and the link passes: ${await text(held.page, "pass-read-back")}`);
+  await held.page.getByTestId("shake-swipe").click();
+  await held.page.getByTestId("shake-read-back").waitFor();
+  console.log(`  /shake: the slider came without a reload, and the link passes: ${await text(held.page, "shake-read-back")}`);
   await shot(held.page, "1-after-pass-chain-back-en-390");
   await held.context.close();
 }

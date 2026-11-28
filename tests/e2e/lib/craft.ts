@@ -32,7 +32,7 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
-import { LinkError, UntrustedCore, carryFor, checkGiveOnChain, encodeGive, fromText, giveHash, isErc6492, passesLeft, readDescription, readHand, toAddress, toDigits, toText, unwrapErc6492, type OpenedAddress } from "@ahand/sdk";
+import { LinkError, UntrustedCore, carryFor, checkGiveOnChain, encodeGive, fromText, giveHash, isErc6492, shakesLeft, readDescription, readHand, toAddress, toDigits, toText, unwrapErc6492, type OpenedAddress } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
 import { nostrTransport, publicKeyOf, type Envelope } from "@ahand/deliver";
 
@@ -158,7 +158,7 @@ async function open(world: World, argv: string[]) {
       nextClaimBps: shake.nextClaimBps,
     })),
     end: opened.end,
-    passesLeft: passesLeft(opened.hand, opened.signedShakes),
+    shakesLeft: shakesLeft(opened.hand, opened.signedShakes),
   };
   if (opened.signedGive) {
     const { give } = opened.signedGive;
@@ -173,13 +173,13 @@ async function open(world: World, argv: string[]) {
   return json;
 }
 
-async function pass(world: World, argv: string[]) {
+async function shake(world: World, argv: string[]) {
   const keepBps = numberFlag(argv, "--keep") ?? 0;
   const payeeAccount = numberFlag(argv, "--payee-account");
   const payee = addressFlag(argv, "--payee") ?? (payeeAccount === undefined ? undefined : world.address(payeeAccount));
   const shape = flagValue(argv, "--shape");
   if (shape !== undefined && shape !== "bare" && shape !== "same") throw new Usage("--shape is bare or same");
-  const passed = await world.pass(positional(argv), {
+  const passed = await world.shake(positional(argv), {
     keepBps,
     payee: payee ?? (keepBps > 0 ? world.address(ROLE.holderA) : undefined),
     shape: shape === "bare" ? "bare" : undefined,
@@ -376,7 +376,7 @@ async function secrets(world: World, argv: string[]) {
 const COMMANDS = {
   raise,
   open,
-  pass,
+  shake,
   give,
   "wrap-6492": wrap6492,
   tamper,

@@ -202,22 +202,22 @@ function WordsView({ label, words }: { label: string; words: OfflineWords }) {
 function OfflineView({ reading, lang }: { reading: OfflineReading; lang: Lang }) {
   const { passes, give, inside, outside } = reading;
   return (
-    <div className="flex flex-col gap-3" data-testid={TID.check.offline} data-passes={passes.length} data-left={reading.leftBps}>
+    <div className="flex flex-col gap-3" data-testid={TID.check.offline} data-shakes={passes.length} data-left={reading.leftBps}>
       {passes.length === 0 ? <p className="m-0">{t("check.offline.none")}</p> : null}
       {passes.length > 0 ? (
         <ol className="check-steps">
           {passes.map((pass) => {
             const kept = pass.claimBps - pass.nextClaimBps;
             return (
-              <li key={pass.position} className="check-step check-step--unchecked" data-testid={TID.check.offlinePass} data-index={pass.position} data-kept={kept} data-next={pass.nextClaimBps}>
+              <li key={pass.position} className="check-step check-step--unchecked" data-testid={TID.check.offlineShake} data-index={pass.position} data-kept={kept} data-next={pass.nextClaimBps}>
                 <span className="check-step__mark" aria-hidden="true">
                   ?
                 </span>
                 <span className="flex min-w-0 flex-col gap-1">
                   <span>
                     {pass.payee
-                      ? addrsIn(t("check.offline.pass.keeps", { n: pass.position + 1, kept: percent(kept, lang), who: shortAddress(pass.payee), next: percent(pass.nextClaimBps, lang) }), [pass.payee])
-                      : t("check.offline.pass.free", { n: pass.position + 1, next: percent(pass.nextClaimBps, lang) })}
+                      ? addrsIn(t("check.offline.shake.keeps", { n: pass.position + 1, kept: percent(kept, lang), who: shortAddress(pass.payee), next: percent(pass.nextClaimBps, lang) }), [pass.payee])
+                      : t("check.offline.shake.free", { n: pass.position + 1, next: percent(pass.nextClaimBps, lang) })}
                     {pass.ownWords ? ` ${t("check.offline.ownWords")}` : ""}
                   </span>
                   <span className="ah-meta ah-meta--exact break-all">

@@ -1,5 +1,5 @@
 /**
- * The ruler of a link's bytes: where the head, each pass, the end of the route,
+ * The ruler of a link's bytes: where the head, each Shake, the end of the route,
  * the Give and the attachments lie, measured with no network and no key. It returns offsets and
  * lengths only, never a byte's value, so the screen cannot print the secret part even by mistake.
  *

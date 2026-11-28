@@ -23,15 +23,15 @@ The asker sends the address. Unlisted is the default: the title stands before `#
 
 ## 3. Two passes
 
-Someone opens the link and passes it on, keeping 10% for an address of theirs. The next person passes it on and keeps 5%. Each pass is a Shake signed in the page by the link's key: no account, no transaction, nothing on chain.
+Someone opens the link and passes it on, keeping 10% for an address of theirs. The next person passes it on and keeps 5%. Each Shake is a Shake signed in the page by the link's key: no account, no transaction, nothing on chain.
 
 ```sh
-bun tools/ahand.ts pass - --rpc $RPC --share-bps 1000 --payee <first address>  < link.txt  > link2.txt
-bun tools/ahand.ts pass - --rpc $RPC --share-bps 500  --payee <second address> < link2.txt > link3.txt
+bun tools/ahand.ts shake - --rpc $RPC --share-bps 1000 --payee <first address>  < link.txt  > link2.txt
+bun tools/ahand.ts shake - --rpc $RPC --share-bps 500  --payee <second address> < link2.txt > link3.txt
 bun tools/ahand.ts inspect - --rpc $RPC < link3.txt
 ```
 
-A link goes in on standard input, so it stays out of shell history. After the two passes `inspect` reads the route 100% → 90% → 85%, "the giver gets 85% of the reward", and "passes left: 53 more, by the worst gas of one thank".
+A link goes in on standard input, so it stays out of shell history. After the two Shakes `inspect` reads the route 100% → 90% → 85%, "the giver gets 85% of the reward", and "passes left: 53 more, by the worst gas of one thank".
 
 ## 4. The answer
 

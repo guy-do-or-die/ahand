@@ -62,7 +62,7 @@ const en = {
   // Who gets what
   "thank.predicted.title": "Who gets what",
   "thank.predicted.note": "Worked out here from who passed it on and the reward held now.",
-  "thank.predicted.passed": "Passed it on",
+  "thank.predicted.shaken": "Passed it on",
   "thank.predicted.helper": "Helped",
   "thank.predicted.total": "The whole reward",
   "thank.predicted.waitsIfBlocked":

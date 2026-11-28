@@ -2,7 +2,7 @@
  * The landing's example Hands: what people ask their people for, as the person each one reaches
  * would see it. The set is there to show the range, so its members differ on three things at
  * once: the kind of need, the size of the reward (none, a few dollars, tens, hundreds, thousands)
- * and the shape of the route (no pass, one pass that kept nothing, a few passes with different
+ * and the shape of the route (no Shake, one pass that kept nothing, a few passes with different
  * shares, a dozen and more).
  *
  * An example is here only if it really travels from person to person and paying on thanks suits
@@ -44,8 +44,8 @@ export interface Example {
   /** The reward in the stand-in dollar's smallest units. Zero is a Hand with no reward. */
   reward: bigint;
   /**
-   * What each pass kept, in the route's order and the same units. Zero is a pass that kept nothing.
-   * Core counts a pass's share in basis points of the reward, so each is a whole number of them:
+   * What each Shake kept, in the route's order and the same units. Zero is a pass that kept nothing.
+   * Core counts a Shake's share in basis points of the reward, so each is a whole number of them:
    * an example shows only amounts a real Hand could show.
    */
   route: readonly bigint[];
@@ -61,7 +61,7 @@ const usd = (dollars: number): bigint => BigInt(dollars) * 10n ** BigInt(DECIMAL
 const chain = (passes: number, kept: Record<number, number> = {}): bigint[] => Array.from({ length: passes }, (_, place) => usd(kept[place] ?? 0));
 
 /**
- * In the order a visitor meets them. The first is the plain case (a reward in the tens, two passes
+ * In the order a visitor meets them. The first is the plain case (a reward in the tens, two Shakes
  * that each kept a share), and each next one differs from the one before it in kind, in reward
  * and in the shape of its route.
  */
@@ -86,10 +86,10 @@ export const EXAMPLES: readonly Example[] = [
   { id: "photos", kind: "memory", reward: usd(25), route: [0n, 0n, usd(5)], details: true },
 ];
 
-/** What the passes kept together. */
+/** What the Shakes kept together. */
 export const keptOf = (example: Example): bigint => example.route.reduce((sum, share) => sum + share, 0n);
 
-/** What reaches whoever helps from the end of the route: the reward less what the passes kept. */
+/** What reaches whoever helps from the end of the route: the reward less what the Shakes kept. */
 export const reachesOf = (example: Example): bigint => example.reward - keptOf(example);
 
 /** The catalogue keys of an example's words. */

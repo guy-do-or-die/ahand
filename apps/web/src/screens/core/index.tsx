@@ -9,7 +9,7 @@ import { t } from "../../i18n";
 import { KEEPS, readKept, resumeKeeping, stopKeeping, type Kept } from "../../keep";
 import { TID } from "../../testids";
 import { ProofPage, CopyRow, ErrorBand, Mark, QuietButton, count, useLang } from "../../ui";
-import { capDays, derive, paidPassesAtWorst, readServedBuild, reproduceLine, type ServedBuild } from "./facts";
+import { capDays, derive, paidShakesAtWorst, readServedBuild, reproduceLine, type ServedBuild } from "./facts";
 import { LIMIT_NUMBERS } from "./limits";
 import "./core.css";
 import { chainName } from "../../i18n/common/chain";
@@ -175,7 +175,7 @@ function CoreScreenBody() {
   const read = chain.state === "done" ? chain.value : undefined;
   const absent = read && "absent" in read ? read : undefined;
   const onChain = read && !("absent" in read) ? read : undefined;
-  const paidPasses = paidPassesAtWorst(config.defaults.payoutGasK);
+  const paidShakes = paidShakesAtWorst(config.defaults.payoutGasK);
   const blockSource = onChain ? `block ${count(onChain.block)}` : undefined;
 
   return (
@@ -321,8 +321,8 @@ function CoreScreenBody() {
                 {body}
                 {n === ROUTE_LENGTH_LIMIT ? (
                   // The record's sentence stays word for word; this build's own figure stands under it, computed now.
-                  <span className="core-limits__here" data-testid={TID.core.limitHere} data-value={paidPasses} data-gas-k={config.defaults.payoutGasK}>
-                    {t("core.lens.limit.4.here", { k: config.defaults.payoutGasK, n: paidPasses })}
+                  <span className="core-limits__here" data-testid={TID.core.limitHere} data-value={paidShakes} data-gas-k={config.defaults.payoutGasK}>
+                    {t("core.lens.limit.4.here", { k: config.defaults.payoutGasK, n: paidShakes })}
                   </span>
                 ) : null}
               </li>

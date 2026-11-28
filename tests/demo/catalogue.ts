@@ -61,7 +61,7 @@ function render(): string {
 /** The Hand model (tests/demo/model): its graph, and which of its ends the scenarios above reach. */
 function model(): string[] {
   const lines = ["## The Hand model", ""];
-  lines.push("`tests/demo/model/hand.ts` is one Hand's life with Core's rules as guards, kept small (at most two passes, one answer, one top-up, one extension). Every scenario's Hands are read back as paths through it (`model/paths.ts`); a step the model forbids fails this file's generation.", "");
+  lines.push("`tests/demo/model/hand.ts` is one Hand's life with Core's rules as guards, kept small (at most two Shakes, one answer, one top-up, one extension). Every scenario's Hands are read back as paths through it (`model/paths.ts`); a step the model forbids fails this file's generation.", "");
   lines.push("```mermaid", "stateDiagram-v2", "  [*] --> idea");
   const states = handModel.config.states as Record<string, { on?: Record<string, string | { target?: string; guard?: string }>; type?: string }>;
   for (const [from, node] of Object.entries(states)) {
@@ -75,7 +75,7 @@ function model(): string[] {
   lines.push("```", "");
   const cov = coverage(SCENARIOS, modelPaths("shortest"));
   const reached = cov.paths.filter((p) => p.sameEnd.length).length;
-  lines.push(`Ends of a Hand (state, passes, answers, top-ups, extensions): **${reached} of ${cov.paths.length}** reached by a scenario above; transitions taken: ${cov.allTransitions - cov.untakenTransitions.length} of ${cov.allTransitions}. Every end has a generated scenario (\`DEMO_MODEL=gaps\` plays the ones marked ⬜).`, "");
+  lines.push(`Ends of a Hand (state, Shakes, answers, top-ups, extensions): **${reached} of ${cov.paths.length}** reached by a scenario above; transitions taken: ${cov.allTransitions - cov.untakenTransitions.length} of ${cov.allTransitions}. Every end has a generated scenario (\`DEMO_MODEL=gaps\` plays the ones marked ⬜).`, "");
   lines.push("| End | | Reached by | Shortest path (generated scenario) |", "|---|---|---|---|");
   for (const p of cov.paths) lines.push(`| ${p.path.key} | ${p.sameEnd.length ? "✅" : "⬜"} | ${p.sameEnd.map((id) => `[${id}](#${id.split(" ")[0]})`).join(", ")} | ${wordsOf(p.path.events)} (\`${scenarioOf(p.path).id}\`) |`);
   lines.push("");
@@ -101,7 +101,7 @@ export function describe(e: Expectation): string {
   if ("sdk" in e) return `the SDK reads ${e.sdk} as ${e.state}`;
   if ("open" in e) return `opens “${e.open}”`;
   if ("hand" in e) return `Core: Hand "${e.hand}" ${Object.entries(e).filter(([k]) => k !== "hand").map(([k, v]) => `${k} ${v}`).join(", ")}`;
-  if ("route" in e) return `Core's checkRoute on ${e.route}: ${e.is.length ? e.is.map((r) => `${r.payee ?? "nobody"} keeps ${r.keptBps / 100}%`).join(", then ") : "no passes"}`;
+  if ("route" in e) return `Core's checkRoute on ${e.route}: ${e.is.length ? e.is.map((r) => `${r.payee ?? "nobody"} keeps ${r.keptBps / 100}%`).join(", then ") : "no Shakes"}`;
   if ("give" in e) return `Core's checkGive on ${e.give}: ${e.core}${e.payee ? `, pays ${e.payee}` : ""}${e.claimBps !== undefined ? `, claims ${e.claimBps / 100}%` : ""}`;
   if ("balance" in e) return `balance of ${e.balance}${e.token === "blacklist" ? " (token that can block)" : ""}: ${e.is !== undefined ? `is ${e.is}` : `changes by ${e.change}`}`;
   if ("pending" in e) return `Core holds ${e.is} for ${e.pending}`;

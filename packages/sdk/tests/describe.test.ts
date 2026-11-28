@@ -16,7 +16,7 @@ import {
   readDescriptionOf,
   type DescribeMode,
 } from "../src/describe.js";
-import { LinkError, encodeLive, fromText, packAttachments, passOn, toText, type Attachments } from "../src/link.js";
+import { LinkError, encodeLive, fromText, packAttachments, shake, toText, type Attachments } from "../src/link.js";
 import { ownDomain, ownHand, ownOptions, payeeAt, rootSeed as seed } from "./link-fixtures.js";
 
 const SITE = "https://ahand.app";
@@ -35,11 +35,11 @@ async function raise(mode: DescribeMode, words: { title?: string; content?: stri
   return { described, hand, getHand, link, address };
 }
 
-/** One pass, the way a holder makes it: keep the shape or go bare, carrying what `carryFor` says. */
-async function passAs(opened: OpenedAddress, shape: AddressShape, position: number, dataHash?: Hex, attachments?: Attachments) {
+/** One Shake, the way a holder makes it: keep the shape or go bare, carrying what `carryFor` says. */
+async function shakeAt(opened: OpenedAddress, shape: AddressShape, position: number, dataHash?: Hex, attachments?: Attachments) {
   const carry = carryFor(opened, shape);
   const publicPart = carry.publicPart && packAttachments(carry.publicPart);
-  const { link } = await passOn(
+  const { link } = await shake(
     opened,
     { payee: payeeAt(position), nextClaimBps: opened.end.claimBps - 100, dataHash },
     { ...ownOptions, publicPart },
@@ -199,7 +199,7 @@ describe("each mode round-trips: describeHand → encodeLive → toAddress → o
       let current = address;
       for (let position = 0; position < 3; ++position) {
         const opened = await openAddress(current, getHand, ownOptions);
-        current = await passAs(opened, opened.seen.shape, position);
+        current = await shakeAt(opened, opened.seen.shape, position);
       }
       const last = await openAddress(current, getHand, ownOptions);
       expect(last.signedShakes.length).toBe(3);
@@ -209,7 +209,7 @@ describe("each mode round-trips: describeHand → encodeLive → toAddress → o
 
     it(`${mode}: going bare carries everything in the link part, also as QR digits`, async () => {
       const { address, getHand } = await raise(mode);
-      const bare = await passAs(await openAddress(address, getHand, ownOptions), "bare", 0);
+      const bare = await shakeAt(await openAddress(address, getHand, ownOptions), "bare", 0);
       expect(bare.startsWith(`${SITE}/#`)).toBe(true);
       const opened = await openAddress(bare, getHand, ownOptions);
       expect(readDescription(opened)).toEqual({ status: "attached", title, content: normalizeText(content), inbox });
@@ -243,7 +243,7 @@ describe("each mode round-trips: describeHand → encodeLive → toAddress → o
 
   it("unlisted with the link part dropped by a holder: lost, and the title that arrived is kept", async () => {
     const { address, getHand } = await raise("unlisted");
-    const passed = await passAs(await openAddress(address, getHand, ownOptions), "described", 0, undefined, {});
+    const passed = await shakeAt(await openAddress(address, getHand, ownOptions), "described", 0, undefined, {});
     const opened = await openAddress(passed, getHand, ownOptions);
     expect(readDescription(opened)).toEqual({ status: "lost", title });
   });
@@ -261,7 +261,7 @@ describe("each mode round-trips: describeHand → encodeLive → toAddress → o
     const forged = [{ name: STATEMENT.title, value: keccak256(stringToBytes("Send me the reward")) }];
     const carry = carryFor(opened, "bare");
     const attachments = { statements: [...carry.linkPart.statements!, forged], texts: [...carry.linkPart.texts!, "Send me the reward"] };
-    const passed = await passAs(opened, "bare", 0, dataHashOf(forged), attachments);
+    const passed = await shakeAt(opened, "bare", 0, dataHashOf(forged), attachments);
     const next = await openAddress(passed, getHand, ownOptions);
     expect(next.texts).toContain("Send me the reward");
     expect(readDescription(next).title).toBe(title);

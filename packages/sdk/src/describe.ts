@@ -240,7 +240,7 @@ export function canReshape(from: AddressShape, to: AddressShape): boolean {
  *
  *   const carry = carryFor(opened, shape);
  *   const publicPart = carry.publicPart && packAttachments(carry.publicPart);
- *   const { link } = await passOn(opened, terms, { ...options, publicPart }, carry.linkPart);
+ *   const { link } = await shake(opened, terms, { ...options, publicPart }, carry.linkPart);
  *   const address = toAddress({ site, link, shape, publicPart: carry.publicPart }, options);
  */
 export function carryFor(opened: OpenedAddress, shape: AddressShape): { linkPart: Attachments; publicPart?: Attachments } {

@@ -118,9 +118,9 @@ async function usd(world: World): Promise<string> {
   await assertHand(world, raised, "open");
   check((await world.balance(token.address, world.core)) - coreBefore === raised.reward, "Core does not hold the reward");
 
-  const first = await world.pass(raised.address, { payee: A, keepBps: 500 });
+  const first = await world.shake(raised.address, { payee: A, keepBps: 500 });
   check((await checkRouteOnChain(world.client, world.core, raised.handId, first.opened.signedShakes)).claimBps === 9_500, "Core's checkRoute after pass 1");
-  const second = await world.pass(first.address, { payee: B, keepBps: 1_000 });
+  const second = await world.shake(first.address, { payee: B, keepBps: 1_000 });
   const end = await checkRouteOnChain(world.client, world.core, raised.handId, second.opened.signedShakes);
   check(end.claimBps === 8_500 && end.routeHash === second.opened.end.routeHash, "Core's checkRoute after pass 2 differs from the link's");
   await assertHand(world, raised, "open");
@@ -154,7 +154,7 @@ async function pending(world: World): Promise<string> {
   const token = world.token("blacklist");
   const holder = world.address(ROLE.loopBlockedPayee);
   const raised = await world.raise({ mode: "dark", title: "Who can lend me a ladder for an afternoon?", token: "blacklist", reward: 50n * UNITS });
-  const passed = await world.pass(raised.address, { payee: holder, keepBps: 1_000 });
+  const passed = await world.shake(raised.address, { payee: holder, keepBps: 1_000 });
   const given = await world.giveAs(passed.address, ROLE.giver);
   await world.send(ROLE.anyone, world.blockCall(token.address, holder, true));
   const waitingBefore = await readPending(world.client, world.core, token.address, holder);
@@ -221,7 +221,7 @@ async function zeroReward(world: World): Promise<string> {
   const allowanceBefore = await world.client.readContract({ address: token.address, abi: erc20Abi, functionName: "allowance", args: [world.address(ROLE.raiser), world.core] });
   const raised = await world.raise({ mode: "unlisted", title: "Who wants to join a Sunday morning run?", reward: 0n });
   await assertHand(world, raised, "open");
-  const passed = await world.pass(raised.address, { payee: A, keepBps: 500 });
+  const passed = await world.shake(raised.address, { payee: A, keepBps: 500 });
   const given = await world.giveAs(passed.address, ROLE.giver);
   const before = await balances(world, token.address, [A, world.address(ROLE.giver), world.core]);
   const thanked = await world.thank(given.address);
@@ -251,8 +251,8 @@ async function secondToken(world: World): Promise<string> {
   for (const who of lifted) await world.send(ROLE.anyone, world.blockCall(token.address, who, false));
   const raised = await world.raise({ mode: "unlisted", title: "Who can recommend a bike mechanic?", token: "blacklist", reward: 40n * UNITS });
   await assertHand(world, raised, "open");
-  const first = await world.pass(raised.address, { payee: A, keepBps: 500 });
-  const second = await world.pass(first.address, { keepBps: 0 });
+  const first = await world.shake(raised.address, { payee: A, keepBps: 500 });
+  const second = await world.shake(first.address, { keepBps: 0 });
   const given = await world.giveAs(second.address, ROLE.giver);
   const before = await balances(world, token.address, [A, giver]);
   const thanked = await world.thank(given.address);

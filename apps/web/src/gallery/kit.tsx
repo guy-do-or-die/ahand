@@ -220,7 +220,7 @@ function PickedReadout({ picked }: { picked: Picked }) {
   );
 }
 
-function PayeeCase({ connected, purpose = "give", allowNone = false }: { connected: boolean; purpose?: "give" | "pass"; allowNone?: boolean }) {
+function PayeeCase({ connected, purpose = "give", allowNone = false }: { connected: boolean; purpose?: "give" | "shake"; allowNone?: boolean }) {
   const say = SAY[useLang()];
   const [picked, setPicked] = useState<Picked>();
   const [asked, setAsked] = useState(0);
@@ -455,7 +455,7 @@ export function Kit() {
           <PayeeCase connected={false} />
         </Case>
         <Case name="a pass that keeps nothing: nobody is named at first" id="payee-share">
-          <PayeeCase connected={false} purpose="pass" allowNone />
+          <PayeeCase connected={false} purpose="shake" allowNone />
         </Case>
       </Section>
 

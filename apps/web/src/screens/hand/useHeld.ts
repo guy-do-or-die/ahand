@@ -22,7 +22,7 @@ import { handDescriptionOf, type HandDescription } from "../../ui";
 import { failureOf, openHeld, type Failure, type Held, type Trusts } from "./held";
 
 /**
- * The build's side of opening a link, shared by the Hand view and the pass (both of this
+ * The build's side of opening a link, shared by the Hand view and the Shake (both of this
  * package): the SDK's options for this build, `getHandFor` over the build's own trusted list (it
  * fails closed on any other chain or Core), and a hook that opens the link this tab holds.
  */

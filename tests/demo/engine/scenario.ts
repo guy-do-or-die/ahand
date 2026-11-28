@@ -98,7 +98,7 @@ export type Expectation =
   | { hand: string; state?: "open" | "thanked" | "refunded" | "expired"; reward?: string; minClaimBps?: number; token?: Token; raiser?: string; givenBy?: string }
   /** The SDK's own reading of a Hand's state through an address a step carried (its `open`, as an app reads it). */
   | { sdk: string; state: "open" | "thanked" | "refunded" | "expired" }
-  /** Core's own checkRoute on an address a step carried: each pass's payee (`@name` or null) and kept share. */
+  /** Core's own checkRoute on an address a step carried: each Shake's payee (`@name` or null) and kept share. */
   | { route: string; is: { payee: string | null; keptBps: number }[] }
   /** Core's own checkGive on a give address a step carried. */
   | { give: string; core: "accepted"; payee?: string; claimBps?: number }
@@ -181,7 +181,7 @@ export type Action =
    * share pays out and so weighs on the thank's gas: to fill a route, keep a share (`keepBps`, paid
    * to dev account 2).
    */
-  | { do: "pass-sdk"; link: string; times?: number; until?: "full"; keepBps?: number; as: string }
+  | { do: "shake-sdk"; link: string; times?: number; until?: "full"; keepBps?: number; as: string }
   /** A give through the SDK by a smart account nobody has set up yet (ERC-6492, a fresh salt); its account is named `as`. */
   | { do: "give-sdk"; link: string; undeployed: true; as: string }
   /**
@@ -192,7 +192,7 @@ export type Action =
    */
   | { do: "seed"; fixture: "resigned"; as: string }
   | { do: "open"; link: string }
-  | { do: "pass"; keepBps?: number; payee?: Payee; as: string }
+  | { do: "shake"; keepBps?: number; payee?: Payee; as: string }
   /**
    * `delivery: "by-hand"` when no relay can take the answer: the page says to send it back to
    * whoever sent the link, and the give address travels by hand under `as`.
@@ -289,9 +289,9 @@ export interface Scenario {
   watch?: Watch[];
 }
 
-const NO_ACTOR = new Set(["clock", "say", "block", "service", "pass-sdk", "give-sdk", "seed"]);
+const NO_ACTOR = new Set(["clock", "say", "block", "service", "shake-sdk", "give-sdk", "seed"]);
 const STAND_ONLY = new Set(["block", "service", "give-sdk"]);
-const LOCAL_ONLY = new Set(["clock", "block", "service", "raise-sdk", "pass-sdk", "give-sdk", "seed", "exit-thank"]);
+const LOCAL_ONLY = new Set(["clock", "block", "service", "raise-sdk", "shake-sdk", "give-sdk", "seed", "exit-thank"]);
 
 export function defineScenario(s: Scenario): Scenario {
   for (const step of s.steps) {

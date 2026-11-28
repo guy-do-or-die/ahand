@@ -1,11 +1,11 @@
-import { BPS, LinkError, UntrustedCore, carryFor, encodeLive, fromText, isCoreRefusal, isDataOf, openAddress, openLink, packAttachments, passOn, peekLink, seenIn, toAddress, type AddressShape, type Hand, type LinkHead, type LinkOptions, type OpenedAddress, type Statement } from "@ahand/sdk";
+import { BPS, LinkError, UntrustedCore, carryFor, encodeLive, fromText, isCoreRefusal, isDataOf, openAddress, openLink, packAttachments, shake, peekLink, seenIn, toAddress, type AddressShape, type Hand, type LinkHead, type LinkOptions, type OpenedAddress, type Statement } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
 import { BaseError, ContractFunctionRevertedError, isAddressEqual, zeroAddress, type Address } from "viem";
 
 import { railHandsOf, type RailHand } from "../../ui/rail";
 
 /**
- * The logic of the Hand view and the pass, kept free of React, of the configuration and of the
+ * The logic of the Hand view and the Shake, kept free of React, of the configuration and of the
  * network, so it is tested offline (held.test.ts). Both screens of this package import it; no
  * other screen does.
  *
@@ -252,7 +252,7 @@ export function retryWhileVisible(retry: () => void, page: VisiblePage, ms: numb
 export type RouteHand = RailHand;
 
 /**
- * The route as people: the asker, each pass, and the helper of a give link, from the kit's
+ * The route as people: the asker, each Shake, and the helper of a give link, from the kit's
  * `railHandsOf`. A pass that named where its share lands shows that address; one that kept
  * nothing is "someone"; one that named the asker's own address carries the "asker" flag.
  * Positions and facts, never relationships.
@@ -261,15 +261,15 @@ export function routeHands(opened: Pick<OpenedAddress, "hand" | "signedShakes" |
   return railHandsOf(opened);
 }
 
-/** One list of statements a holder hung on its own pass (or a giver on its Give), for the lens only. */
+/** One list of statements a holder hung on its own Shake (or a giver on its Give), for the lens only. */
 export interface HolderStatements {
-  /** The pass's position on the route, or "give". */
+  /** The Shake's position on the route, or "give". */
   at: number | "give";
   statements: Statement[];
 }
 
 /**
- * Lists that hang on a pass's or the Give's own dataHash: holders' words, not the asker's. They
+ * Lists that hang on a Shake's or the Give's own dataHash: holders' words, not the asker's. They
  * are shown only in the lens, under "added by a holder, not the asker".
  */
 export function holderStatements(opened: Pick<OpenedAddress, "signedShakes" | "signedGive" | "statements">): HolderStatements[] {
@@ -306,9 +306,9 @@ export function shareOf(reward: bigint, keepBps: number): bigint {
   return (reward * BigInt(keepBps)) / BigInt(BPS);
 }
 
-/** What the written link says about the pass just made, read back from its own bytes. */
+/** What the written link says about the Shake just made, read back from its own bytes. */
 export interface ReadBack {
-  /** Where the share lands; undefined when the pass keeps nothing. */
+  /** Where the share lands; undefined when the Shake keeps nothing. */
   payee?: Address;
   keptBps: number;
   /** The claim the new link passes on. */
@@ -317,7 +317,7 @@ export interface ReadBack {
   shakes: number;
 }
 
-/** Reads the last pass back out of an opened link. */
+/** Reads the last Shake back out of an opened link. */
 export function readBackOf(opened: Pick<OpenedAddress, "signedShakes">): ReadBack {
   const last = opened.signedShakes.at(-1);
   if (!last) throw new Error("the link carries no pass to read back");
@@ -330,7 +330,7 @@ export function readBackOf(opened: Pick<OpenedAddress, "signedShakes">): ReadBac
   };
 }
 
-/** A pass made: the new address in its shape, the bare digits for a QR, and what it says. */
+/** A Shake made: the new address in its shape, the bare digits for a QR, and what it says. */
 export interface Made {
   address: string;
   /** The bare address with everything inside, as digits: what a QR carries. */
@@ -346,7 +346,7 @@ export interface Made {
  * opened again from its own bytes, against the same Hand, and what it says is returned: the
  * screen shows that, not what was asked for.
  */
-export async function makePass(
+export async function makeShake(
   opened: OpenedAddress,
   terms: { keepBps: number; payee?: Address },
   site: string,
@@ -362,8 +362,8 @@ export async function makePass(
   const shape = opened.seen.shape;
   const carry = carryFor(opened, shape);
   const publicPart = carry.publicPart && packAttachments(carry.publicPart);
-  const passTerms = { payee: payee ?? zeroAddress, nextClaimBps: claim - keepBps };
-  const { link } = await passOn(opened, passTerms, { ...options, ...(publicPart ? { publicPart } : {}) }, carry.linkPart);
+  const shakeTerms = { payee: payee ?? zeroAddress, nextClaimBps: claim - keepBps };
+  const { link } = await shake(opened, shakeTerms, { ...options, ...(publicPart ? { publicPart } : {}) }, carry.linkPart);
   const address = toAddress({ site, link, shape, ...(carry.publicPart ? { publicPart: carry.publicPart } : {}) }, options);
 
   // Read back from what was written, with no network: the Hand is the one just proven.

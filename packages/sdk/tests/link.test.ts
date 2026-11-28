@@ -30,7 +30,7 @@ import {
   openPublicPart,
   pack,
   packAttachments,
-  passOn,
+  shake,
   peekLink,
   pinOf,
   toDigits,
@@ -213,7 +213,7 @@ describe("a link of our own, from a seed", () => {
 
   it("carries one secret: the new seed only, and a Give link none", async () => {
     const before = await liveLink(hand, 2);
-    const { link, seed } = await passOn(before.opened, { payee: payeeAt(2), nextClaimBps: 9_700 }, ownOptions);
+    const { link, seed } = await shake(before.opened, { payee: payeeAt(2), nextClaimBps: 9_700 }, ownOptions);
     const hex = bytesToHex(link).slice(2);
     expect(hex.endsWith(seed.slice(2))).toBe(true);
     expect(hex.includes(before.opened.seed!.slice(2))).toBe(false);
@@ -397,10 +397,10 @@ describe("a link of our own, from a seed", () => {
 
     // What is attached travels on when the link is passed, unless the holder attaches something else:
     // its own Shake's statements beside the Hand's, or nothing.
-    const passed1 = await passOn(opened, { payee: payeeAt(0), nextClaimBps: 9_900 }, ownOptions);
+    const passed1 = await shake(opened, { payee: payeeAt(0), nextClaimBps: 9_900 }, ownOptions);
     expect((await openLink(passed1.link, getDescribed, ownOptions)).texts).toEqual([question]);
     const note: Statement[] = [{ name: "note", value: textValue("from a friend") }];
-    const passed2 = await passOn(
+    const passed2 = await shake(
       opened,
       { payee: payeeAt(0), nextClaimBps: 9_900, dataHash: dataHashOf(note) },
       ownOptions,
@@ -409,7 +409,7 @@ describe("a link of our own, from a seed", () => {
     const reopened = await openLink(passed2.link, getDescribed, ownOptions);
     expect(reopened.statements.length).toBe(2);
     expect([...reopened.texts].sort()).toEqual([question, "from a friend"].sort());
-    const passed3 = await passOn(opened, { payee: payeeAt(0), nextClaimBps: 9_900 }, ownOptions, {});
+    const passed3 = await shake(opened, { payee: payeeAt(0), nextClaimBps: 9_900 }, ownOptions, {});
     expect((await openLink(passed3.link, getDescribed, ownOptions)).statements).toEqual([]);
 
     // A list behind no dataHash of the link, a text behind no statement: refused when written and when read.
@@ -510,18 +510,18 @@ describe("a link of our own, from a seed", () => {
     const forged: Statement[] = [{ name: "title", value: textValue(lie) }];
     const terms = { payee: payeeAt(0), nextClaimBps: 9_000, dataHash: dataHashOf(forged) };
     // Replaced: the holder drops the raiser's attachments and hangs its own on its own Shake.
-    const replaced = await passOn(opened, terms, ownOptions, { statements: [forged], texts: [lie] });
+    const replaced = await shake(opened, terms, ownOptions, { statements: [forged], texts: [lie] });
     const afterReplace = await openLink(replaced.link, getDescribed, ownOptions);
     expect(afterReplace.texts).toEqual([lie]); // attached, and checked against the Shake
     expect(afterReplace.ofHand).toEqual({ statements: [], texts: [] }); // and not the Hand's
     // Mixed: both travel; the Hand's description is still only the raiser's.
-    const mixed = await passOn(opened, terms, ownOptions, { statements: [statements, forged], texts: [title, lie] });
+    const mixed = await shake(opened, terms, ownOptions, { statements: [statements, forged], texts: [title, lie] });
     const afterMix = await openLink(mixed.link, getDescribed, ownOptions);
     expect([...afterMix.texts].sort()).toEqual([title, lie].sort());
     expect(afterMix.ofHand).toEqual({ statements: [statements], texts: [title] });
     // What travels outside the link, where a site sees it, must hang on the Hand's dataHash: a
     // holder's list on its own Shake does not.
-    const bare = await passOn(opened, terms, ownOptions, {});
+    const bare = await shake(opened, terms, ownOptions, {});
     const publicPart = packAttachments({ statements: [forged], texts: [lie] });
     expect(await code(openLink(bare.link, getDescribed, ownOptions))).toBe("opened");
     expect(await code(openLink(bare.link, getDescribed, { ...ownOptions, publicPart }))).toBe("unmatched-data");
@@ -545,7 +545,7 @@ describe("a link of our own, from a seed", () => {
     const silent = { ...giveRoute, signedGive: await giveAt(opened) };
     expect(await code(encodeGive({ ...silent, attachments: { statements: [answered], texts: [answer] } }, ownOptions))).toBe("unmatched-data");
     // A Shake may repeat the Hand's own dataHash: what hangs on it is the Hand's all the same.
-    const echoed = await passOn(opened, { ...terms, dataHash: described.dataHash }, ownOptions);
+    const echoed = await shake(opened, { ...terms, dataHash: described.dataHash }, ownOptions);
     expect((await openLink(echoed.link, getDescribed, ownOptions)).ofHand).toEqual({ statements: [statements], texts: [title] });
   }, 60_000);
 
@@ -682,7 +682,7 @@ describe("a link of our own, from a seed", () => {
     expect(await code(encodeAddressed({ ...route, signedShakes: swapped }, ownOptions))).toBe("invalid");
     // Only a live link can be passed on with its key.
     const addressed = await openLink(await encodeAddressed(route, ownOptions), getHand, ownOptions);
-    expect(await code(passOn(addressed, { payee: payeeAt(2), nextClaimBps: 9_700 }, ownOptions))).toBe("invalid");
+    expect(await code(shake(addressed, { payee: payeeAt(2), nextClaimBps: 9_700 }, ownOptions))).toBe("invalid");
   }, 60_000);
 
   it("keeps the name of Core's error when Core would refuse what it was given", async () => {
@@ -710,7 +710,7 @@ describe("a link of our own, from a seed", () => {
       refusal: { name: "InvalidClaim", position: 0 },
     });
     // Below the Hand's minimum for the giver: Core refuses every Give at its end.
-    expect(await refusalOf(passOn(opened, { payee: payeeAt(2), nextClaimBps: 4_000 }, ownOptions))).toEqual({
+    expect(await refusalOf(shake(opened, { payee: payeeAt(2), nextClaimBps: 4_000 }, ownOptions))).toEqual({
       code: "invalid",
       refusal: { name: "BelowMinClaim" },
     });
@@ -949,8 +949,8 @@ describe("a link of our own, from a seed", () => {
   it("is never passed on for less than the Hand's minimum for the giver: no Give could end such a route", async () => {
     // The Hand of these tests leaves the giver at least 5 000 of 10 000.
     const { opened } = await liveLink(hand, 1);
-    expect(await code(passOn(opened, { payee: payeeAt(1), nextClaimBps: 5_000 }, ownOptions))).toBe("opened");
-    expect(await code(passOn(opened, { payee: payeeAt(1), nextClaimBps: 4_999 }, ownOptions))).toBe("invalid");
+    expect(await code(shake(opened, { payee: payeeAt(1), nextClaimBps: 5_000 }, ownOptions))).toBe("opened");
+    expect(await code(shake(opened, { payee: payeeAt(1), nextClaimBps: 4_999 }, ownOptions))).toBe("invalid");
     // Signed and written past the encoder, such a route does not open either.
     const greedy: Shake = { nextKey: payeeAt(7), payee: payeeAt(1), claimBps: 9_900, nextClaimBps: 4_999, dataHash: zeroHash };
     const keySig = await signShake(opened.linkKey!, ownDomain, hand, greedy);

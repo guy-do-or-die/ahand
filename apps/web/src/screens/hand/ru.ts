@@ -3,8 +3,8 @@ import type en from "./en";
 // The hand screen's words in Russian: the same keys as en.ts, checked by the type.
 const ru: Record<keyof typeof en, string> = {
   "hand.title": "Рука",
-  "hand.passesLeft": "{n, plural, one {Можно передать ещё # раз} few {Можно передать ещё # раза} many {Можно передать ещё # раз} other {Можно передать ещё # раза}}.",
-  "hand.passesNone": "Дальше этот путь не пойдёт. Помочь всё ещё можно.",
+  "hand.shakesLeft": "{n, plural, one {Можно передать ещё # раз} few {Можно передать ещё # раза} many {Можно передать ещё # раз} other {Можно передать ещё # раза}}.",
+  "hand.shakesNone": "Дальше этот путь не пойдёт. Помочь всё ещё можно.",
   "hand.noLink": "Чтобы передать дальше или помочь, открой ссылку, которую тебе прислали.",
   "hand.nothing.title": "Ссылки здесь нет",
   "hand.nothing.body": "Рука открывается по ссылке, которую тебе прислали. Вставь её на главной или открой сообщение, в котором она пришла.",
@@ -52,7 +52,7 @@ const ru: Record<keyof typeof en, string> = {
   "hand.lens.link": "Ссылка · {kind} · {shakes, plural, one {# передача} few {# передачи} many {# передач} other {# передачи}} · форма {shape}",
   "hand.lens.claim": "checkRoute здесь · claimBps осталось {claim} · minClaimBps {min} · последний ключ {key}",
   "hand.lens.data": "hands({id}).dataHash = {hash}",
-  "hand.lens.passes": "passesLeft = {n} · payoutGasK {k}",
+  "hand.lens.shakes": "passesLeft = {n} · payoutGasK {k}",
   "hand.lens.terms": "raiser {raiser} · token {token} · rootKey {root}",
   "hand.lens.statements": "Добавлено держателем, а не автором",
   "hand.lens.statementAt": "Передача {n}",

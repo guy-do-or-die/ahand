@@ -23,7 +23,7 @@ Everything works except link previews. Any static host with an "every path → `
 
 ## The whole site is down
 
-Money moves without it: with `exit.html` from any copy, with `contracts/exit/ahand.sh` and Foundry's `cast` ([its README](../contracts/exit/README.md)), or with a block explorer's Write Contract tab. `/without-us` explains all three. A link can be passed on with `bun tools/ahand.ts pass`. Shown by `drill.ts` stage 3: `ahand.sh refund`, `withdraw`, `status` and `pending` with nothing serving the app.
+Money moves without it: with `exit.html` from any copy, with `contracts/exit/ahand.sh` and Foundry's `cast` ([its README](../contracts/exit/README.md)), or with a block explorer's Write Contract tab. `/without-us` explains all three. A link can be passed on with `bun tools/ahand.ts shake`. Shown by `drill.ts` stage 3: `ahand.sh refund`, `withdraw`, `status` and `pending` with nothing serving the app.
 
 ## The RPC is down
 
@@ -51,4 +51,4 @@ See [limits](limits.md#the-token).
 - **The asker, on the same device**: `/my/raised` rebuilds the link after one keys confirmation. From a clone: `bun tools/ahand.ts recover --book <16 hex> --rpc <rpc> <handId>`, with the keys signature on standard input. The description does not come back: it is never on chain.
 - **The asker, on another device**: needs the first device's 16-character code (not a secret), under the lens on `/my/raised`.
 - **Nobody can rebuild it**: nobody can be thanked. After the expiry anyone can `refund`, and the reward goes back to the asker.
-- **Someone who passed it on** asks whoever sent it for it again. The passes already made still count.
+- **Someone who passed it on** asks whoever sent it for it again. The Shakes already made still count.

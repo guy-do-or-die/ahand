@@ -20,7 +20,7 @@ Also on `/raise`:
 
 ## Passing on and thanking
 
-- **A pass keeps 0%** unless the person passing it chooses a share (`/pass`).
+- **A Shake keeps 0%** unless the person passing it chooses a share (`/shake`).
 - **A thank is sent with the gas it can need at worst** (`worstThankGas` in `packages/sdk/src/gas.ts`), so no payout gets less than its limit. The gas that is not used is not paid for.
 - **Extending is allowed until the expiry second**, as Core allows. In the last ten minutes `/care` warns, by the chain's clock, and the warning is the app's own (`LAST_MINUTES` in `apps/web/src/screens/care/extend.ts`).
 

@@ -20,7 +20,7 @@ describe("shareOf: who gets what, by Core's arithmetic", () => {
   test("each pass keeps reward × margin / 10 000, rounded down; the giver gets the rest", () => {
     const rows = shareOf(30_000_000n, [shake(A, 10_000, 9_500)], give(9_500));
     expect(rows).toEqual([
-      { role: "pass", position: 0, payee: A, bps: 500, amount: 1_500_000n },
+      { role: "shake", position: 0, payee: A, bps: 500, amount: 1_500_000n },
       { role: "give", payee: G, bps: 9_500, amount: 28_500_000n },
     ]);
   });
@@ -35,7 +35,7 @@ describe("shareOf: who gets what, by Core's arithmetic", () => {
 
   test("a pass that keeps nothing is listed as passing on, with no payee", () => {
     const rows = shareOf(60_000_000n, [shake(A, 10_000, 9_500), shake(ZERO, 9_500, 9_500)], give(9_500));
-    expect(rows[1]).toEqual({ role: "pass", position: 1, payee: ZERO, bps: 0, amount: 0n });
+    expect(rows[1]).toEqual({ role: "shake", position: 1, payee: ZERO, bps: 0, amount: 0n });
     expect(rows[2]!.amount).toBe(57_000_000n);
   });
 

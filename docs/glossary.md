@@ -9,7 +9,7 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Hand | hand | рука | `common.state.closed` | `Hand`, `handId` |
 | Raise | Raise a hand | Поднять руку | `common.word.raise` | `raise`, `Raised` |
 | Reward | Reward | Награда | `raise.reward.label` | `reward` |
-| Pass on | Pass it on | Передать дальше | `common.word.passOn` | `Shake` |
+| Shake | Pass it on | Передать дальше | `common.word.shake` | `Shake` |
 | A share kept | keep a share | взять долю | `landing.shake.say` | `claimBps − nextClaimBps`, margin |
 | A position on a route | Pass {n} | Передача {n} | `check.ruler.shake` | `position` |
 | Route | route | путь | `check.offline.left` | `signedShakes`, `routeHash` |

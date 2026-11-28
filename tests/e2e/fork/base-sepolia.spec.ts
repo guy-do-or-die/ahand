@@ -55,7 +55,7 @@ function onlyRelaysOffHost(one: Person): void {
   for (const origin of off) expect(RELAYS, `${one.name} reached ${origin}`).toContain(origin);
 }
 
-const GATED = ["/raise", `/${CHAIN}/1`, `/${CHAIN}/1/proof`, "/check", "/waiting", "/thank", "/my/raised", "/pass", "/give", `/care/${CHAIN}/1`];
+const GATED = ["/raise", `/${CHAIN}/1`, `/${CHAIN}/1/proof`, "/check", "/waiting", "/thank", "/my/raised", "/shake", "/give", `/care/${CHAIN}/1`];
 
 test.describe("before Core is on the fork", () => {
   test.skip(PHASE !== "absent");
@@ -205,11 +205,11 @@ test.describe("the life on the fork", () => {
       await open(page, raised);
       await expect(page.getByTestId("hand-card")).toContainText(title);
       await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "open");
-      await page.getByTestId("hand-pass").click();
-      await expect(page).toHaveURL(/\/pass$/);
-      await page.getByTestId("pass-swipe").click();
-      await expect(page.getByTestId("pass-read-back")).toHaveAttribute("data-bps", "0");
-      passed = ((await page.getByTestId("pass-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+      await page.getByTestId("hand-shake").click();
+      await expect(page).toHaveURL(/\/shake$/);
+      await page.getByTestId("shake-swipe").click();
+      await expect(page.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "0");
+      passed = ((await page.getByTestId("shake-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
       expect(passed).toContain("#");
       expect(alice.watch.prompt).toBe(false);
     });

@@ -12,7 +12,7 @@ export function longChain(holders: number, visibility: Visibility) {
   for (let i = 0; i < holders; i++) {
     const key = names[i]!.toLowerCase();
     personas[key] = { name: names[i]!, role: "holder", wallet: { kind: "none" } };
-    steps.push({ who: key, do: "open", link: `radio-${i}` }, { who: key, do: "pass", as: `radio-${i + 1}` });
+    steps.push({ who: key, do: "open", link: `radio-${i}` }, { who: key, do: "shake", as: `radio-${i + 1}` });
   }
   personas.gina = { name: "Gina", role: "helper", wallet: { kind: "dev", account: 4 } };
   steps.push(

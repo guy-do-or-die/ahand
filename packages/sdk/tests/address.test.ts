@@ -10,7 +10,7 @@ import {
   openLink,
   openPublicPart,
   packAttachments,
-  passOn,
+  shake,
   seenIn,
   textValue,
   toAddress,
@@ -190,7 +190,7 @@ describe("public: the number is seen, the description is published", () => {
   it("is open: the board's entry is the first live link, and anyone may take it on", async () => {
     const { address, getHand } = await raise("public");
     const opened = await openAddress(address, getHand, ownOptions);
-    const { link } = await passOn(opened, { payee: payeeAt(0), nextClaimBps: 9_000 }, ownOptions);
+    const { link } = await shake(opened, { payee: payeeAt(0), nextClaimBps: 9_000 }, ownOptions);
     expect((await openLink(link, getHand, ownOptions)).signedShakes.length).toBe(1);
   });
 });
@@ -202,7 +202,7 @@ describe("every option", () => {
       let current = address;
       for (let position = 0; position < 3; ++position) {
         const opened = await openAddress(current, getHand, ownOptions);
-        const { link } = await passOn(
+        const { link } = await shake(
           opened,
           { payee: payeeAt(position), nextClaimBps: opened.end.claimBps - 100 },
           { ...ownOptions, publicPart: opened.seen.publicPart },

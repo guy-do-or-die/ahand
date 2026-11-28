@@ -57,7 +57,7 @@ and written captions in Russian (else the verb's Russian caption stands in); a r
 ## The atlas: every screen in every state
 
 `bun tests/demo/atlas.ts` brings a fresh stand up, seeds every fixture of `infra/stand/seed.ts`
-(open by link, public, dark, a lost-and-found tag, two passes, an answer, a re-signed route, a
+(open by link, public, dark, a lost-and-found tag, two Shakes, an answer, a re-signed route, a
 helper not set up yet, no reward, thanked, time's up, sent back, a share waiting for a blocked
 payee) and takes a picture of each screen in each of those states, in Russian and English, light
 and dark, the lens off and on, phone (390) and desktop (1280): 41 states, 656 pictures, about
@@ -188,12 +188,12 @@ only. `public-pages` needs no money and runs on a site as it is.
 `model/hand.ts` is one Hand's life as an xstate machine whose guards are Core's rules: thank,
 top up and extend only before the end and only by the raiser, send back only after it, a Hand
 closes once; a link is passed on and answered while the Hand is open. Its context is kept small
-(two passes, one answer, one top-up, one extension), so `xstate/graph` can walk every path:
+(two Shakes, one answer, one top-up, one extension), so `xstate/graph` can walk every path:
 
 - `model/paths.ts` lists the paths (one shortest path to each of the 36 ends, or all 153 simple
   paths), and reads every written scenario back as a path (a step the model forbids is an error,
   so the model and the scenarios cannot drift apart);
-- `model/generate.ts` turns a path into a scenario: Nina raises 5 for 7 days; Alex and Bea pass
+- `model/generate.ts` turns a path into a scenario: Nina raises 5 for 7 days; Alex and Bea Shake
   it on keeping 10%; Gina answers; Nina tops up 5 or extends 30 days; the clock runs a day past
   the end; Nina thanks, or Vic sends it back. Its checks are the model's prediction: the Hand's
   state after each step on the chain, and who received what;
@@ -212,8 +212,8 @@ and its reading in `traceOf` (`paths.ts`).
 
 ```ts
 {
-  who: "bob", do: "pass", keepBps: 1000, payee: { fresh: "bob-share" }, as: "ladder-via-bob",
-  form:   [{ see: "pass.shareMoney", attr: { "data-value": "1000" } }],          // before the swipe
+  who: "bob", do: "shake", keepBps: 1000, payee: { fresh: "bob-share" }, as: "ladder-via-bob",
+  form:   [{ see: "shake.shareMoney", attr: { "data-value": "1000" } }],          // before the swipe
   expect: [
     { assert: "no-wallet-asked" },                                                 // named check (expect.ts)
     { route: "ladder-via-bob", is: [{ payee: null, keptBps: 0 }, { payee: "@bob-share", keptBps: 1000 }] },
@@ -228,7 +228,7 @@ and its reading in `traceOf` (`paths.ts`).
     `review-thank`, `refund`, `withdraw-to-payee`, `withdraw`, `fund`, `extend`, `device-code`,
     `rebuild`, `check-link`, `print`, `goto`, `connect`, `reload`, `look`, `exit-thank` (exit.html
     from disk);
-  - the world around them: `raise-sdk`, `pass-sdk`, `give-sdk` (a smart account not set up yet),
+  - the world around them: `raise-sdk`, `shake-sdk`, `give-sdk` (a smart account not set up yet),
     `seed` (a stand fixture), `clock`, and the faults `block`, `service` (relay or site),
     `network` (one persona's RPC cut);
   - `say` only narrates.

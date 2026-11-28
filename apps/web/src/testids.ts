@@ -248,9 +248,9 @@ export const TID = {
     card: "hand-card",
     rail: "hand-rail",
     railHand: "hand-rail-hand", // data-index: position
-    pass: "hand-pass",
+    shake: "hand-shake",
     give: "hand-give",
-    passesLeft: "hand-passes-left",
+    shakesLeft: "hand-shakes-left",
     tabOnly: "hand-tab-only",
     lost: "hand-lost",
     noLink: "hand-no-link",
@@ -283,21 +283,21 @@ export const TID = {
     refundBusy: "hand-refund-busy", // the layer over the page while the reward goes back
   },
 
-  /** Pass on `/pass`. */
-  pass: {
-    busy: "pass-busy", // the layer over the page while the link is made
-    nav: "pass-nav", // the sections strip
-    payee: "pass-payee-choice", // data-value: the address the share lands at, empty until one is chosen
-    slider: "pass-slider", // under "Your call" only
-    keepChip: "pass-keep-chip", // data-value: 0 | 100 | 300 | 500 (basis points) | custom
-    shareMoney: "pass-share-money",
-    noReward: "pass-no-reward",
-    swipe: "pass-swipe",
-    copy: "pass-copy",
-    qr: "pass-qr",
-    qrTooLong: "pass-qr-too-long",
-    readBack: "pass-read-back",
-    error: "pass-error",
+  /** Pass on `/shake`. */
+  shake: {
+    busy: "shake-busy", // the layer over the page while the link is made
+    nav: "shake-nav", // the sections strip
+    payee: "shake-payee-choice", // data-value: the address the share lands at, empty until one is chosen
+    slider: "shake-slider", // under "Your call" only
+    keepChip: "shake-keep-chip", // data-value: 0 | 100 | 300 | 500 (basis points) | custom
+    shareMoney: "shake-share-money",
+    noReward: "shake-no-reward",
+    swipe: "shake-swipe",
+    copy: "shake-copy",
+    qr: "shake-qr",
+    qrTooLong: "shake-qr-too-long",
+    readBack: "shake-read-back",
+    error: "shake-error",
   },
 
   /** Give `/give`. */
@@ -321,7 +321,7 @@ export const TID = {
     replySend: "give-reply-send",
     toWaiting: "give-to-waiting",
     error: "give-error",
-    askerHop: "give-asker-hop", // data-value: the passes (1-based) at the asker's own address
+    askerHop: "give-asker-hop", // data-value: the Shakes (1-based) at the asker's own address
     wrongNetwork: "give-wrong-network",
   },
 
@@ -382,9 +382,9 @@ export const TID = {
     handNow: "check-hand-now", // data-state, data-block
     handState: "check-hand-state", // data-value: open | thanked | refunded | expired
     passport: "check-passport",
-    offline: "check-offline", // data-passes, data-left
+    offline: "check-offline", // data-shakes, data-left
     offlineBand: "check-offline-band",
-    offlinePass: "check-offline-pass", // data-index, data-kept, data-next
+    offlineShake: "check-offline-shake", // data-index, data-kept, data-next
     retry: "check-retry",
   },
 
@@ -523,8 +523,8 @@ export const TID = {
     spineWhole: "kit-spine-whole", // the whole reward, at the asker (left out where the viewer's own beat shows that amount)
     spineFar: "kit-spine-far", // after the date: how far off it is by the chain's clock
     handClock: "kit-hand-clock", // under the lens: the block the card was read at and its time
-    spinePass: "kit-spine-pass", // one pass, once the line is open; data-index: its place among the passes
-    spinePerson: "kit-spine-person", // a pass's name where its address is known: it opens that person
+    spineShake: "kit-spine-shake", // one Shake, once the line is open; data-index: its place among the Shakes
+    spinePerson: "kit-spine-person", // a Shake's name where its address is known: it opens that person
     handAmountFlag: "kit-hand-amount-flag",
     handHiddenChars: "kit-hand-hidden-chars",
     txOffline: "kit-tx-offline",

@@ -14,7 +14,7 @@ export function verdictOf(check: Check): Verdict {
 }
 
 /** The number after the last dot of an id such as `route.2`, as a person counts: pass 3. */
-function passOf(check: Check): string {
+function positionOf(check: Check): string {
   const last = check.id.split(".").at(-1);
   return last !== undefined && /^\d+$/.test(last) ? String(Number(last) + 1) : "?";
 }
@@ -31,9 +31,9 @@ export const SENTENCES: Record<string, (check: Check) => string> = {
   "proof.rewardTime": () => "Reward and time: Raised plus every Funded equals the reward; the last Extended equals the end date.",
   "proof.description": () => "Description: attached and matching its hash, or none, or it did not arrive.",
   "proof.closing": () => "Closing: a Thanked or Refunded event stands in the block where the Hand closed.",
-  "proof.route": (check) => `The route, pass ${passOf(check)}: it continues the claim that reached it, and a kept share names someone to pay.`,
-  "proof.keys": (check) => `The route, pass ${passOf(check)}: signed by the key that held the link.`,
-  "proof.share": (check) => `Share of pass ${passOf(check)}: reward × (claim − next) / 10 000, rounded down.`,
+  "proof.route": (check) => `The route, pass ${positionOf(check)}: it continues the claim that reached it, and a kept share names someone to pay.`,
+  "proof.keys": (check) => `The route, pass ${positionOf(check)}: signed by the key that held the link.`,
+  "proof.share": (check) => `Share of pass ${positionOf(check)}: reward × (claim − next) / 10 000, rounded down.`,
   "proof.routeHash": () => "Route hash: rebuilt here from the Shaken events, it equals the one in Given.",
   "proof.giveClaim": () => "The helper's claim: what the route left, and at least the minimum the raiser promised.",
   "proof.giveHash": () => "The Give: rebuilt here, it equals the giveHash Core kept (GIVEHASH MATCHES CORE).",

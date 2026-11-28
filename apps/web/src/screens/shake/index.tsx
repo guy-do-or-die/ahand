@@ -1,4 +1,4 @@
-import { marginOf, passesLeft, readDescription, type OpenedAddress } from "@ahand/sdk";
+import { marginOf, shakesLeft, readDescription, type OpenedAddress } from "@ahand/sdk";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
 import { useChainStatus, useHand, useNow } from "../../chain";
@@ -12,7 +12,7 @@ import { Addr, addrsIn, Busy, ChipRow, HandCard, ErrorBand, LinkOut, Mark, Payee
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
 import { useKept } from "../../tab-kept";
-import { failureOf, keepMax, makePass, shareOf, KEEP_STEP, type Failure, type Held, type Made } from "../hand/held";
+import { failureOf, keepMax, makeShake, shareOf, KEEP_STEP, type Failure, type Held, type Made } from "../hand/held";
 import { Unreachable } from "../hand/Unreachable";
 import { LINK_OPTIONS, cardDescription, knownToken, pollNow, useDecimals, useOpening, useReread } from "../hand/useHeld";
 import { Unfurl } from "../raise/parts";
@@ -22,7 +22,7 @@ import { handKey, put, type Mode } from "../../store/db";
  * Pass it on. The link this tab holds is opened again and passed on in this page:
  * the link key signs the next step, so no account is asked for. The screen stands in the
  * sections frame (ui/Sectioned.tsx): the share, a slider from 0% (chosen) to what the asker's
- * minimum for the helper leaves; and "Who gets the thanks?" (the kit's PayeePicker): who this pass
+ * minimum for the helper leaves; and "Who gets the thanks?" (the kit's PayeePicker): who this Shake
  * names on the route, which is where a share kept lands. A pass that keeps nothing may name
  * nobody, and that is how it starts; a share needs someone. Who can see the words is the asker's
  * choice, not a holder's: the new address keeps the shape it came in. The Hand and the one
@@ -35,10 +35,10 @@ import { handKey, put, type Mode } from "../../store/db";
 /** The shares offered ready, in basis points: nothing and three small ones, few and short enough to stand in one row on a phone with the chip for any other share. Those above what can be kept here are left out. */
 const READY_KEEPS = [0, 100, 300, 500];
 
-export default function PassScreen() {
+export default function ShakeScreen() {
   const opened = useOpened();
   useLang();
-  // The link this screen passes on is the one held when it opened: after the pass, memory holds
+  // The link this screen passes on is the one held when it opened: after the Shake, memory holds
   // the new link, and the screen must not start over on it.
   const [source] = useState<Held | undefined>(() => (opened ? { before: opened.before, fragment: opened.fragment } : undefined));
   const opening = useOpening(source);
@@ -63,7 +63,7 @@ export default function PassScreen() {
   if (opening.status === "unreachable") {
     return (
       <Frame>
-        <Unreachable retry={opening.retry} held heading={t("pass.title")} />
+        <Unreachable retry={opening.retry} held heading={t("shake.title")} />
       </Frame>
     );
   }
@@ -74,13 +74,13 @@ export default function PassScreen() {
       </Frame>
     );
   }
-  return <Pass key={again} opened={opening.opened} onRetry={reread} />;
+  return <Shake key={again} opened={opening.opened} onRetry={reread} />;
 }
 
 /** The box of every state of this screen that asks for nothing: no link, reading, a refusal, the new link. */
 function Frame({ children }: { children: ReactNode }) {
   return (
-    <section className="mx-auto w-full max-w-[1040px] px-6 pb-14 pt-8 md:px-10 md:pt-12" data-screen="pass">
+    <section className="mx-auto w-full max-w-[1040px] px-6 pb-14 pt-8 md:px-10 md:pt-12" data-screen="shake">
       {children}
     </section>
   );
@@ -97,11 +97,11 @@ function Checking() {
 function NoLink() {
   return (
     <div className="mx-auto flex max-w-[620px] flex-col gap-4">
-      <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("pass.title")}</h1>
-      <p className="ah-note m-0">{t("pass.noLink")}</p>
+      <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("shake.title")}</h1>
+      <p className="ah-note m-0">{t("shake.noLink")}</p>
       <LinkAgain />
       <QuietButton onClick={() => navigate("/")} className="self-start">
-        {t("pass.toStart")}
+        {t("shake.toStart")}
       </QuietButton>
     </div>
   );
@@ -109,14 +109,14 @@ function NoLink() {
 
 function Failed({ failure }: { failure: Failure }) {
   return (
-    <div className="mx-auto flex max-w-[620px] flex-col gap-4" data-testid={TID.pass.error} data-value={failure.id}>
-      <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em]">{t("pass.title")}</h1>
+    <div className="mx-auto flex max-w-[620px] flex-col gap-4" data-testid={TID.shake.error} data-value={failure.id}>
+      <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em]">{t("shake.title")}</h1>
       <ErrorBand what={t(failure.id)} code={failure.label ? t(failure.label.id, failure.label.values) : failure.code} />
     </div>
   );
 }
 
-function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void }) {
+function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void }) {
   const read = useHand(opened.head.core, opened.hand.handId);
   const now = useNow();
   const chain = useChainStatus();
@@ -124,7 +124,7 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   const wallet = useWallet();
   const payeeWords = useWords().payee;
   const decimals = useDecimals(read.data?.coreHand.token);
-  const left = useMemo(() => passesLeft(opened.hand, opened.signedShakes), [opened]);
+  const left = useMemo(() => shakesLeft(opened.hand, opened.signedShakes), [opened]);
 
   const [keep, setKeep] = useState(0);
   // "Your call": the share is set on the slider, not by a ready chip.
@@ -133,19 +133,19 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   const [connecting, setConnecting] = useState(false);
   const [making, setMaking] = useState(false);
   // The link that was made stands on its history entry: Back to this screen finds it, not the form again.
-  const [made, setMade] = useKept<Made>("/pass");
+  const [made, setMade] = useKept<Made>("/shake");
   const [failure, setFailure] = useState<Failure>();
 
   if (!read.data || decimals === undefined) {
     const failure = read.error && !read.data ? failureOf(read.error) : undefined;
     let body = <Checking />;
     if (failure && !failure.network) body = <Failed failure={failure} />;
-    else if (failure || (!read.data && chain.offline)) body = <Unreachable retry={onRetry} auto={pollNow} held heading={t("pass.title")} />;
+    else if (failure || (!read.data && chain.offline)) body = <Unreachable retry={onRetry} auto={pollNow} held heading={t("shake.title")} />;
     return <Frame>{body}</Frame>;
   }
   const { coreHand: view, state } = read.data;
   const funded = view.reward > 0n;
-  /** The address this pass names, once one is chosen. */
+  /** The address this Shake names, once one is chosen. */
   const named = typeof picked === "object" ? picked.payee : undefined;
   const claim = opened.end.claimBps;
   const max = keepMax(claim, opened.hand.minClaimBps);
@@ -153,17 +153,17 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   const closed = state === "thanked" || state === "refunded";
 
   let stop: string | undefined;
-  if (opened.head.kind !== "live") stop = t("pass.answer");
-  else if (closed) stop = t("pass.closed");
-  else if (state === "expired") stop = t("pass.expired");
-  else if (state === undefined) stop = t("pass.waiting");
-  else if (left === 0) stop = t("pass.cannot");
+  if (opened.head.kind !== "live") stop = t("shake.answer");
+  else if (closed) stop = t("shake.closed");
+  else if (state === "expired") stop = t("shake.expired");
+  else if (state === undefined) stop = t("shake.waiting");
+  else if (left === 0) stop = t("shake.cannot");
 
   async function make() {
     setFailure(undefined);
     setMaking(true);
     try {
-      const pass = await makePass(opened, { keepBps: keep, ...(named ? { payee: named } : {}) }, config.site, LINK_OPTIONS);
+      const pass = await makeShake(opened, { keepBps: keep, ...(named ? { payee: named } : {}) }, config.site, LINK_OPTIONS);
       // The new link is what this tab now holds: Copy and Share read it from memory's copy here.
       const mark = pass.address.indexOf("#");
       remember({ before: pass.address.slice(0, mark), fragment: pass.address.slice(mark + 1), via: "handover" });
@@ -221,7 +221,7 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
         <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_420px] md:items-start md:gap-10">
           <div className="order-2 min-w-0 md:order-1">{card}</div>
           <div className="order-1 flex min-w-0 flex-col gap-6 md:order-2">
-            <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("pass.title")}</h1>
+            <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("shake.title")}</h1>
             <p className="ah-note m-0">{stop}</p>
             <p className="ah-label ah-label--dim m-0">{t("common.tabOnly")}</p>
           </div>
@@ -240,29 +240,29 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   // being passed on, then the swipe with what went wrong above it and one line under it.
   const side = (
     <>
-      <Section id="pass-hand" label={t("pass.hand.label")} beside>
+      <Section id="shake-hand" label={t("shake.hand.label")} beside>
         {card}
       </Section>
       {failure ? (
-        <section data-testid={TID.pass.error} data-value={failure.id}>
+        <section data-testid={TID.shake.error} data-value={failure.id}>
           <ErrorBand what={t(failure.id)} code={failure.label ? t(failure.label.id, failure.label.values) : failure.code} />
         </section>
       ) : null}
       <Go>
-        <SwipeButton gesture="shake" className="w-full" data-testid={TID.pass.swipe} disabled={making || !ready} aria-busy={making} aria-describedby="pass-swipe-note" onClick={() => void make()}>
-          {t("pass.make")}
+        <SwipeButton gesture="shake" className="w-full" data-testid={TID.shake.swipe} disabled={making || !ready} aria-busy={making} aria-describedby="shake-swipe-note" onClick={() => void make()}>
+          {t("shake.make")}
         </SwipeButton>
       </Go>
-      {/* While the link is made the page is covered: the pass kept and the name on it are what was pressed. */}
+      {/* While the link is made the page is covered: the Shake kept and the name on it are what was pressed. */}
       {making ? (
-        <Busy label={t("pass.working")} testId={TID.pass.busy}>
+        <Busy label={t("shake.working")} testId={TID.shake.busy}>
           <p className="ah-label m-0" role="status">
-            {t("pass.making")}
+            {t("shake.making")}
           </p>
         </Busy>
       ) : null}
       <section>
-        <p id="pass-swipe-note" className="ah-label m-0">
+        <p id="shake-swipe-note" className="ah-label m-0">
           {waitingFor ?? t("common.tabOnly")}
         </p>
       </section>
@@ -270,28 +270,28 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   );
 
   return (
-    <SectionedScreen name="pass" gesture="shake">
+    <SectionedScreen name="shake" gesture="shake">
       <Sectioned
-        label={t("pass.nav.label")}
-        testId={TID.pass.nav}
+        label={t("shake.nav.label")}
+        testId={TID.shake.nav}
         sections={[
-          { id: "pass-share", label: t("pass.slider"), value: funded ? percent(keep, lang) : t("pass.nav.none") },
-          { id: "pass-payee", label: payeeWords.nav, value: payeeSummary(picked, payeeWords) },
-          { id: "pass-hand", label: t("pass.nav.hand"), beside: true },
+          { id: "shake-share", label: t("shake.slider"), value: funded ? percent(keep, lang) : t("shake.nav.none") },
+          { id: "shake-payee", label: payeeWords.nav, value: payeeSummary(picked, payeeWords) },
+          { id: "shake-hand", label: t("shake.nav.hand"), beside: true },
         ]}
         side={side}
         locked={making}
       >
         {/* 1. The share. Its heading is the screen's: a screen in sections has no title above them. */}
-        <Section id="pass-share" heading="h1" label={t("pass.share.title")}>
+        <Section id="shake-share" heading="h1" label={t("shake.share.title")}>
           {funded ? (
             <>
               {/* Ready shares first, as every choice on these screens is offered. Any other share is
                   "Your call", which opens the slider. */}
               <ChipRow
-                label={t("pass.share.title")}
-                testId={TID.pass.keepChip}
-                options={[...READY_KEEPS.filter((bps) => bps <= max).map((bps) => ({ key: String(bps), label: percent(bps, lang) })), ...(max > 0 ? [{ key: "custom", label: t("pass.share.custom"), dashed: true }] : [])]}
+                label={t("shake.share.title")}
+                testId={TID.shake.keepChip}
+                options={[...READY_KEEPS.filter((bps) => bps <= max).map((bps) => ({ key: String(bps), label: percent(bps, lang) })), ...(max > 0 ? [{ key: "custom", label: t("shake.share.custom"), dashed: true }] : [])]}
                 selectedKey={own ? "custom" : String(keep)}
                 onSelect={(key) => {
                   setOwn(key === "custom");
@@ -300,7 +300,7 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
               />
               {own ? (
                 <input
-                  id="pass-keep"
+                  id="shake-keep"
                   type="range"
                   className="ah-slider"
                   min={0}
@@ -308,38 +308,38 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
                   step={KEEP_STEP}
                   value={keep}
                   style={{ "--slider-fill": fill } as CSSProperties}
-                  aria-label={t("pass.slider")}
+                  aria-label={t("shake.slider")}
                   aria-valuetext={percent(keep, lang)}
-                  aria-describedby="pass-share-max"
-                  data-testid={TID.pass.slider}
+                  aria-describedby="shake-share-max"
+                  data-testid={TID.shake.slider}
                   data-max={max}
                   onChange={(event) => setKeep(Number(event.target.value))}
                 />
               ) : null}
               {/* A running sentence, not a table: tabular figures would make "." and "," digit-wide in this face ("$2 . 50"). */}
-              <p className="m-0 text-[length:var(--fs-body-lg)] font-bold" data-testid={TID.pass.shareMoney} data-value={keep} aria-live="polite">
-                {keep === 0 ? t("pass.shareNone") : t("pass.share", { pct: percent(keep, lang), amount: money(shareOf(view.reward, keep), decimals, lang) })}
+              <p className="m-0 text-[length:var(--fs-body-lg)] font-bold" data-testid={TID.shake.shareMoney} data-value={keep} aria-live="polite">
+                {keep === 0 ? t("shake.shareNone") : t("shake.share", { pct: percent(keep, lang), amount: money(shareOf(view.reward, keep), decimals, lang) })}
               </p>
-              <p id="pass-share-max" className="ah-label m-0">
-                {t("pass.shareMax", { pct: percent(max, lang) })}
+              <p id="shake-share-max" className="ah-label m-0">
+                {t("shake.shareMax", { pct: percent(max, lang) })}
               </p>
             </>
           ) : (
-            <p className="ah-note m-0" data-testid={TID.pass.noReward}>
-              {t("pass.noReward")}
+            <p className="ah-note m-0" data-testid={TID.shake.noReward}>
+              {t("shake.noReward")}
             </p>
           )}
         </Section>
 
-        {/* 2. Who gets the thanks: who this pass names on the route, and where a share kept lands.
+        {/* 2. Who gets the thanks: who this Shake names on the route, and where a share kept lands.
             Asked at 0% too, where nobody may be named. The picker's question is the section's heading. */}
-        <Section id="pass-payee" label={<span id="pass-payee-title">{payeeWords.ask}</span>}>
-          <div data-testid={TID.pass.payee} data-value={named ?? ""} data-none={picked === "none" ? "true" : undefined}>
+        <Section id="shake-payee" label={<span id="shake-payee-title">{payeeWords.ask}</span>}>
+          <div data-testid={TID.shake.payee} data-value={named ?? ""} data-none={picked === "none" ? "true" : undefined}>
             <PayeePicker
-              purpose="pass"
+              purpose="shake"
               allowNone={keep === 0}
               share={keep > 0}
-              labelledBy="pass-payee-title"
+              labelledBy="shake-payee-title"
               {...(wallet.address ? { account: wallet.address } : {})}
               onConnect={() => setConnecting(true)}
               ctx={ctx}
@@ -373,17 +373,17 @@ function MadeView({ made, decimals, reward, message }: { made: Made; decimals: n
   const sharePct = `${percent(readBack.keptBps, lang)}${reward > 0n ? ` (${money(shareOf(reward, readBack.keptBps), decimals, lang)})` : ""}`;
   return (
     <div className="mx-auto flex w-full max-w-[620px] flex-col gap-6">
-      <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("pass.made")}</h1>
-      <div className="flex flex-col gap-2" data-testid={TID.pass.readBack} data-payee={readBack.payee ?? ""} data-bps={readBack.keptBps} data-shakes={readBack.shakes}>
+      <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("shake.made")}</h1>
+      <div className="flex flex-col gap-2" data-testid={TID.shake.readBack} data-payee={readBack.payee ?? ""} data-bps={readBack.keptBps} data-shakes={readBack.shakes}>
         <p className="m-0 text-[length:var(--fs-body-lg)] font-bold leading-snug">
           {readBack.payee && readBack.keptBps === 0 ? (
             // Named with no share: said in words.
-            t("pass.readBack.named")
+            t("shake.readBack.named")
           ) : readBack.payee ? (
             // Whose share it is, in words.
-            t("pass.readBack.share", { pct: sharePct })
+            t("shake.readBack.share", { pct: sharePct })
           ) : (
-            t("pass.readBack.none")
+            t("shake.readBack.none")
           )}
           {/* The address the link names is the lens's, set after the same sentence. */}
           {readBack.payee ? (
@@ -398,9 +398,9 @@ function MadeView({ made, decimals, reward, message }: { made: Made; decimals: n
             kind="checked"
             source={
               <>
-                <span className="ah-meta ah-meta--exact break-all">{t("pass.lens.read", { shakes: readBack.shakes, shape: made.shape })}</span>
+                <span className="ah-meta ah-meta--exact break-all">{t("shake.lens.read", { shakes: readBack.shakes, shape: made.shape })}</span>
                 <span className="ah-meta ah-meta--exact break-all">
-                  {addrsIn(t("pass.lens.terms", { payee: readBack.payee ?? "0x0", claim: readBack.keptBps + readBack.nextClaimBps, next: readBack.nextClaimBps }), [readBack.payee])}
+                  {addrsIn(t("shake.lens.terms", { payee: readBack.payee ?? "0x0", claim: readBack.keptBps + readBack.nextClaimBps, next: readBack.nextClaimBps }), [readBack.payee])}
                 </span>
               </>
             }
@@ -410,9 +410,9 @@ function MadeView({ made, decimals, reward, message }: { made: Made; decimals: n
       {/* The link and the ways to hand it on: the one block every screen with a ready link uses. */}
       {/* What was made, as whoever gets it will see it. */}
       {message}
-      <LinkOut address={made.address} qr={made.qr} line={t("pass.sendIt")} copyTestId={TID.pass.copy} qrTestId={TID.pass.qr} />
+      <LinkOut address={made.address} qr={made.qr} line={t("shake.sendIt")} copyTestId={TID.shake.copy} qrTestId={TID.shake.qr} />
       {/* One note, about this link: it lives on this page only. */}
-      <p className="ah-label ah-label--dim m-0">{t("pass.copyNow")}</p>
+      <p className="ah-label ah-label--dim m-0">{t("shake.copyNow")}</p>
     </div>
   );
 }

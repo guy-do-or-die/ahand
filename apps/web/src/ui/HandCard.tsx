@@ -113,7 +113,7 @@ export interface HandCardProps {
    */
   spine?: {
     hands: readonly RailHand[];
-    /** What each pass kept, in the token's smallest units and in the passes' order (Core's own sum for each, rounded down). */
+    /** What each Shake kept, in the token's smallest units and in the Shakes' order (Core's own sum for each, rounded down). */
     shares?: readonly bigint[];
     onPerson?: (hand: RailHand) => void;
     /** The signed route behind the hands: under the lens each hand turns over to its part of it. */
@@ -157,11 +157,11 @@ export function HandCard(props: HandCardProps) {
  * The receiver's card as a picture: an open Hand that is on no chain, as the person it reached
  * would see it (the landing's examples). It is this card and no copy of it, so what is changed on
  * the receiver's screen is changed in the picture. A picture has no clock and nothing to press:
- * no date and no row that points at one, the line that counts the passes does not open, the words
+ * no date and no row that points at one, the line that counts the Shakes does not open, the words
  * stand whole with no "Read all", the title is not a heading of the page it illustrates, and the
  * lens does not turn it, since there is no chain behind it to show.
  *
- * `shares` is what each pass kept, in the route's order (zero for a pass that kept nothing). Each
+ * `shares` is what each Shake kept, in the route's order (zero for a pass that kept nothing). Each
  * must be a whole number of Core's basis points of the reward, as on a real Hand.
  */
 export function HandPicture({ title, content, reward, decimals, shares, className }: { title: string; content?: string | undefined; reward: bigint; decimals: number; shares: readonly bigint[]; className?: string }) {
@@ -212,7 +212,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
   // "29 Jan" stays on one line: a date cut from its month reads as two facts.
   const until = day(expiry, lang, timeZone).replace(" ", " ");
   const closedOn = closedAt ? day(closedAt, lang, timeZone) : until;
-  // Core rounds every pass's share down and leaves the dust to the helper: the least is the ceiling.
+  // Core rounds every Shake's share down and leaves the dust to the helper: the least is the ceiling.
   const floor = claimBps !== undefined ? atLeast(reward, claimBps) : undefined;
   // Only a Hand with a number was read from the chain; a preview has no source to open. In the
   // calm view no figure opens: the amounts and dates are plain words there.
@@ -480,11 +480,11 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
               </dd>
             </div>
           ) : null}
-          {/* With a reward, what passing on means is the pass screen's to say. With none, the card
+          {/* With a reward, what passing on means is the Shake screen's to say. With none, the card
               has no row about a share: there is none to speak of. */}
           {brief || !funded ? null : (
             <div className="ah-hand__row">
-              <dt>{own ? own.ifPass : words.ifPass}</dt>
+              <dt>{own ? own.ifShake : words.ifShake}</dt>
               <dd>{own ? own.keepShare : words.keepShare}</dd>
             </div>
           )}

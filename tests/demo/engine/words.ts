@@ -16,8 +16,8 @@ import hand from "../../../apps/web/src/screens/hand/en";
 import handRu from "../../../apps/web/src/screens/hand/ru";
 import my from "../../../apps/web/src/screens/my/en";
 import myRu from "../../../apps/web/src/screens/my/ru";
-import pass from "../../../apps/web/src/screens/pass/en";
-import passRu from "../../../apps/web/src/screens/pass/ru";
+import pass from "../../../apps/web/src/screens/shake/en";
+import shakeRu from "../../../apps/web/src/screens/shake/ru";
 import print from "../../../apps/web/src/screens/print/en";
 import printRu from "../../../apps/web/src/screens/print/ru";
 import proof from "../../../apps/web/src/screens/proof/en";
@@ -33,7 +33,7 @@ import { LANG } from "./lang";
 
 const SCREENS = { ...common, ...care, ...check, ...give, ...hand, ...my, ...pass, ...print, ...proof, ...raise, ...thank, ...waiting };
 /** The same keys in Russian, for a show with DEMO_LANG=ru (the app opens in Russian then). */
-const SCREENS_RU = { ...commonRu, ...careRu, ...checkRu, ...giveRu, ...handRu, ...myRu, ...passRu, ...printRu, ...proofRu, ...raiseRu, ...thankRu, ...waitingRu } as Record<string, unknown>;
+const SCREENS_RU = { ...commonRu, ...careRu, ...checkRu, ...giveRu, ...handRu, ...myRu, ...shakeRu, ...printRu, ...proofRu, ...raiseRu, ...thankRu, ...waitingRu } as Record<string, unknown>;
 const screen = (key: string): unknown => (LANG === "ru" ? SCREENS_RU[key] : (SCREENS as Record<string, unknown>)[key]);
 
 type KitWords = typeof WORDS.en;

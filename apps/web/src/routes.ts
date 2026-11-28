@@ -54,7 +54,7 @@ export const ROUTES: readonly Route[] = [
   { name: "hand", pattern: "/:chain/:core/:hand", rules: CORE_RULES, screen: hand },
   { name: "proof", pattern: "/:chain/:hand/proof", rules: HAND_RULES, screen: proof },
   { name: "proof", pattern: "/:chain/:core/:hand/proof", rules: CORE_RULES, screen: proof },
-  { name: "pass", pattern: "/pass", screen: screen(() => import("./screens/pass/index.tsx")) },
+  { name: "shake", pattern: "/shake", screen: screen(() => import("./screens/shake/index.tsx")) },
   { name: "give", pattern: "/give", screen: screen(() => import("./screens/give/index.tsx")) },
   { name: "raise", pattern: "/raise", screen: screen(() => import("./screens/raise/index.tsx")) },
   // The hands this device passed on, and the answers it sent: each list on a screen of its own,

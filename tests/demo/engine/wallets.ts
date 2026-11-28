@@ -160,7 +160,7 @@ export function walletOf<S extends WalletSpec>(spec: S): WalletKind<S> {
  * a Hand they raise is not the burner persona's to thank; an injected key outside 1–5 has no burner.
  */
 export function burnerUnfit(scenario: Scenario): string | undefined {
-  const sdk = scenario.steps.find((step) => step.do === "raise-sdk" || step.do === "pass-sdk" || step.do === "give-sdk" || step.do === "seed");
+  const sdk = scenario.steps.find((step) => step.do === "raise-sdk" || step.do === "shake-sdk" || step.do === "give-sdk" || step.do === "seed");
   if (sdk) return `its "${sdk.do}" step acts as anvil's account 1, not as a burner`;
   const odd = Object.values(scenario.personas).find((p) => p.wallet.kind === "injected" && (p.wallet.account < 1 || p.wallet.account > 5));
   if (odd) return `${odd.name}'s injected key ${odd.wallet.kind === "injected" ? odd.wallet.account : ""} has no burner`;

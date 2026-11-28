@@ -171,7 +171,7 @@ async function warmDevServer(browser: Browser, world: World): Promise<void> {
   if (world.stand.mode !== "dev") return;
   const context = await browser.newContext();
   const page = await context.newPage();
-  for (const path of ["/", "/raise", "/my/raised", "/thank", "/waiting", "/pass", "/give", `/${world.chainId}/1`]) {
+  for (const path of ["/", "/raise", "/my/raised", "/thank", "/waiting", "/shake", "/give", `/${world.chainId}/1`]) {
     await page.goto(path, { waitUntil: "networkidle" }).catch(() => undefined);
   }
   await context.close();

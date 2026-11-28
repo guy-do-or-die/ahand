@@ -23,7 +23,7 @@ import { TID } from "../testids";
 /**
  * The back of a pass on the route (ui/RouteProofs.tsx): in mono, the share it kept as a percentage
  * and as money at today's reward, where that share lands, the key that held the link, then
- * the checks of the SDK's `runSteps` for this pass ticking one by one in Core's order, and last
+ * the checks of the SDK's `runSteps` for this Shake ticking one by one in Core's order, and last
  * Core's own answer from `checkRouteOnChain`, read at a named block.
  *
  * Everything here is computed when the card turns: the steps from the signatures the link
@@ -32,7 +32,7 @@ import { TID } from "../testids";
 
 export interface ShakeBackProps {
   route: RailRoute;
-  /** The pass's position on the route, from 0. */
+  /** The Shake's position on the route, from 0. */
   position: number;
 }
 

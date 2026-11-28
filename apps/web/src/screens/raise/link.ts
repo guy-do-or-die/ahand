@@ -10,7 +10,7 @@ import {
   normalizeText,
   openAddress,
   packAttachments,
-  passesLeft,
+  shakesLeft,
   readDescription,
   toAddress,
   toText,
@@ -72,9 +72,9 @@ export function previewDayApart(expiry: number, lang: Lang, timeZone?: string): 
 }
 
 /** How many paid passes a fresh route still has room for at worst, with this room per payout. */
-export function passesAt(payoutGasK: number): number {
+export function shakesAt(payoutGasK: number): number {
   const hand: Hand = { handId: 1n, raiser: zeroAddress, token: zeroAddress, rootKey: zeroAddress, payoutGasK, minClaimBps: 7000, dataHash: zeroHash };
-  return passesLeft(hand, []);
+  return shakesLeft(hand, []);
 }
 
 /* ───────────────────────────── how much a hand's words may weigh ── */

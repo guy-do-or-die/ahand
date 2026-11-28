@@ -42,7 +42,7 @@ interface Fixture {
   inbox?: Hex;
   reward: string;
 }
-type Seeded = { fixtures: Record<"unlisted" | "dark" | "public" | "twoPasses" | "noReward" | "lost", Fixture> };
+type Seeded = { fixtures: Record<"unlisted" | "dark" | "public" | "twoShakes" | "noReward" | "lost", Fixture> };
 
 const slot = standSlot();
 const stand = readStand(slot);
@@ -114,7 +114,7 @@ function expectSealedDataHash(give: GiveOf): void {
 }
 
 test.beforeAll(() => {
-  fixtures = seed<Seeded>(slot, ["unlisted", "dark", "public", "twoPasses", "noReward", "lost"]).fixtures;
+  fixtures = seed<Seeded>(slot, ["unlisted", "dark", "public", "twoShakes", "noReward", "lost"]).fixtures;
 });
 
 test.afterAll(() => {
@@ -353,7 +353,7 @@ test("back from a social login: the answer typed before it is in the field again
   // open) does not run here; apps/web/tests/guards/carry.test.ts covers that write. Here the two
   // keys are put in the tab's session storage in the shape it writes, and the page comes back as
   // the provider sends it: a fresh load of /give with Privy's code and state in the query.
-  const hand = fixtures.twoPasses;
+  const hand = fixtures.twoShakes;
   await openGive(page, hand.address);
   const words = "Typed before logging in: I can introduce you to the clinic's head nurse.\nShe answers by Friday.";
   await page.getByTestId("give-words").fill(words);
@@ -396,7 +396,7 @@ test("back from a social login: the answer typed before it is in the field again
 });
 
 test("with the relay stopped: the fallback sentence and a copyable give address; started again, the outbox delivers it", async ({ page, context }) => {
-  const hand = fixtures.twoPasses;
+  const hand = fixtures.twoShakes;
   await allowClipboard(context);
   stopService(slot, "relay");
   try {
@@ -469,7 +469,7 @@ test("a link that names no inbox: the answer goes by hand, and the device still 
 });
 
 test("the answer in sections: one level-one heading bound to its field, the money's question asked once, the strip says where the money lands and moves, and the Hand stands beside on a wide screen", async ({ page }) => {
-  await openGive(page, fixtures.twoPasses.address);
+  await openGive(page, fixtures.twoShakes.address);
 
   // The page's question is its heading, and still the field's label.
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("How can you help?");

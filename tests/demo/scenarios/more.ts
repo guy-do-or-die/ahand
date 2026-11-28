@@ -22,7 +22,7 @@ export const withdraw = defineScenario({
   steps: [
     { who: "nina", do: "raise-sdk", token: "blacklist", reward: "20", title: "Who can repair a desk lamp from the sixties?", as: "lamp" },
     { who: "alex", do: "open", link: "lamp" },
-    { who: "alex", do: "pass", keepBps: 1000, payee: "wallet", as: "lamp-via-alex", caption: "Alex passes it on, keeping 10% for his own address" },
+    { who: "alex", do: "shake", keepBps: 1000, payee: "wallet", as: "lamp-via-alex", caption: "Alex passes it on, keeping 10% for his own address" },
     { who: "gina", do: "open", link: "lamp-via-alex" },
     { who: "gina", do: "give", words: "I rewire old lamps; bring it on Friday.", payee: "wallet", as: "lamp-give" },
     { do: "block", address: "@alex", blocked: true },
@@ -108,7 +108,7 @@ export const notSetUp = defineScenario({
   steps: [
     { who: "nina", do: "raise", title: "Who can lend a projector for Friday night?", reward: "20", as: "tv" },
     { who: "alex", do: "open", link: "tv" },
-    { who: "alex", do: "pass", as: "tv-via-alex" },
+    { who: "alex", do: "shake", as: "tv-via-alex" },
     { do: "give-sdk", link: "tv-via-alex", undeployed: true, as: "gina-account", caption: "Gina answers from a smart account nobody has set up yet", expect: [{ assert: "no-code", arg: "@gina-account", on: "nina" }] },
     {
       who: "nina",
@@ -164,8 +164,8 @@ export const reloadForgets = defineScenario({
   personas: { nina, alex: walletless("Alex") },
   steps: [
     { who: "nina", do: "raise", title: "Who can lend a bike pump today?", reward: "5", as: "pump" },
-    { who: "alex", do: "open", link: "pump", expect: [{ see: "hand.tabOnly" }, { see: "hand.pass", enabled: true }] },
-    { who: "alex", do: "reload", expect: [{ see: "hand.noLink", says: "hand.noLink" }, { see: "hand.pass", count: 0 }, { see: "hand.give", count: 0 }] },
+    { who: "alex", do: "open", link: "pump", expect: [{ see: "hand.tabOnly" }, { see: "hand.shake", enabled: true }] },
+    { who: "alex", do: "reload", expect: [{ see: "hand.noLink", says: "hand.noLink" }, { see: "hand.shake", count: 0 }, { see: "hand.give", count: 0 }] },
     { who: "nina", do: "raise", title: "Who can lend a ladder, quietly?", reward: "5", visibility: "dark", as: "dark-ladder" },
     { who: "alex", do: "open", link: "dark-ladder" },
     { who: "alex", do: "reload", expect: [{ see: "shell.main", says: "hand.nothing.title" }, { see: "hand.card", count: 0 }] },
@@ -184,8 +184,8 @@ export const offline = defineScenario({
   steps: [
     { who: "nina", do: "raise", title: "Who has a spare umbrella near the station?", reward: "5", as: "umbrella" },
     { who: "alex", do: "open", link: "umbrella", expect: [{ see: "hand.card", attr: { "data-state": "open" } }] },
-    { who: "alex", do: "network", on: false, expect: [{ see: "hand.offline", says: "hand.offline" }, { see: "hand.pass", enabled: false }, { see: "hand.give", enabled: false }] },
-    { who: "alex", do: "network", on: true, expect: [{ see: "hand.card", attr: { "data-state": "open" } }, { see: "hand.pass", enabled: true }, { see: "hand.offline", count: 0 }] },
+    { who: "alex", do: "network", on: false, expect: [{ see: "hand.offline", says: "hand.offline" }, { see: "hand.shake", enabled: false }, { see: "hand.give", enabled: false }] },
+    { who: "alex", do: "network", on: true, expect: [{ see: "hand.card", attr: { "data-state": "open" } }, { see: "hand.shake", enabled: true }, { see: "hand.offline", count: 0 }] },
   ],
   checks: [{ hand: "umbrella", state: "open" }],
 });
@@ -201,7 +201,7 @@ export const proofAndCheck = defineScenario({
   steps: [
     { who: "nina", do: "raise", title: "Who can recommend a vet for a cat?", reward: "20", as: "cat" },
     { who: "alex", do: "open", link: "cat" },
-    { who: "alex", do: "pass", keepBps: 500, payee: "fresh-address", as: "cat-via-alex" },
+    { who: "alex", do: "shake", keepBps: 500, payee: "fresh-address", as: "cat-via-alex" },
     { who: "gina", do: "open", link: "cat-via-alex" },
     { who: "gina", do: "give", words: "Dr. Beridze on Pekini street is gentle with cats.", payee: "wallet", as: "cat-give" },
     { who: "nina", do: "thank", hand: "cat" },
@@ -222,8 +222,8 @@ export const routeFull = defineScenario({
   personas: { nina, gina },
   steps: [
     { who: "nina", do: "raise-sdk", reward: "20", title: "Who can carry a sofa up four floors?", gasK: 5000, as: "sofa" },
-    { do: "pass-sdk", link: "sofa", until: "full", keepBps: 100, as: "sofa-full" },
-    { who: "gina", do: "open", link: "sofa-full", expect: [{ see: "hand.passesLeft", attr: { "data-value": "0" }, says: "hand.passesNone" }, { see: "hand.pass", enabled: false }, { see: "hand.give", enabled: true }] },
+    { do: "shake-sdk", link: "sofa", until: "full", keepBps: 100, as: "sofa-full" },
+    { who: "gina", do: "open", link: "sofa-full", expect: [{ see: "hand.shakesLeft", attr: { "data-value": "0" }, says: "hand.shakesNone" }, { see: "hand.shake", enabled: false }, { see: "hand.give", enabled: true }] },
     { who: "gina", do: "give", words: "Two of us can do it on Saturday morning.", payee: "wallet", as: "sofa-give" },
     { who: "nina", do: "thank", link: "sofa-give", expect: [{ hand: "sofa", state: "thanked" }, { assert: "receipt-is-prediction" }] },
   ],
@@ -259,7 +259,7 @@ export const exitWithoutSite = defineScenario({
   steps: [
     { who: "nina", do: "raise", title: "Who can lend a drill for an hour?", reward: "20", as: "drill" },
     { who: "alex", do: "open", link: "drill" },
-    { who: "alex", do: "pass", as: "drill-via-alex" },
+    { who: "alex", do: "shake", as: "drill-via-alex" },
     { who: "gina", do: "open", link: "drill-via-alex" },
     { who: "gina", do: "give", words: "I have one; come by at six.", payee: "wallet", as: "drill-give" },
     { do: "service", service: "site", on: false, caption: "The site goes down" },

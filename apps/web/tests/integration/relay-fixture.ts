@@ -12,7 +12,7 @@ import {
   newSeed,
   openAddress,
   openLink,
-  passOn,
+  shake,
   signGiveWithKey,
   toAddress,
   toCoreSignature,
@@ -97,9 +97,9 @@ export const client = {
   },
 } as unknown as PublicClient;
 
-async function pass(link: Uint8Array, payee: Address): Promise<Uint8Array> {
+async function shakeOn(link: Uint8Array, payee: Address): Promise<Uint8Array> {
   const opened = await openLink(link, getHand, options);
-  return (await passOn(opened, { payee, nextClaimBps: opened.end.claimBps - 500 }, options)).link as Uint8Array;
+  return (await shake(opened, { payee, nextClaimBps: opened.end.claimBps - 500 }, options)).link as Uint8Array;
 }
 
 /** A give address on `link`, confirmed by `signerKey`; `confirmKey`, when given, signs in its place (a broken confirmation). */
@@ -114,16 +114,16 @@ async function give(link: Uint8Array, signerKey: Hex, payee: Address, confirmKey
 }
 
 const L0 = await encodeLive({ domain: dom, hand, signedShakes: [], seed }, options);
-const L1 = await pass(L0, at("P0"));
-const L2 = await pass(L1, at("P1"));
-const L3 = await pass(L2, at("P2"));
+const L1 = await shakeOn(L0, at("P0"));
+const L2 = await shakeOn(L1, at("P1"));
+const L3 = await shakeOn(L2, at("P2"));
 const helperKey = generatePrivateKey();
 /** The honest answer. */
 export const A = await give(L3, helperKey, at("H"));
 /** A's Give, same terms and so the same giveHash, with a giver confirmation from another key: Core refuses it. */
 export const Abroken = await give(L3, helperKey, at("H"), generatePrivateKey());
 /** The tail cut: P1 passes again to a fresh key, and a one-time key answers paying the same H. */
-export const B = await give(await pass(L1, at("P1")), generatePrivateKey(), at("H"));
+export const B = await give(await shakeOn(L1, at("P1")), generatePrivateKey(), at("H"));
 
 /** A Give's hash, as /thank and the inbox key it. */
 export async function hashOf(address: string): Promise<Hex> {

@@ -63,7 +63,7 @@ const EN = {
   /** The route as the spine of the receiver's screen: who asked, who passed it on, you (ui/Spine.tsx). */
   spine: {
     reward: (amount: string) => `Reward ${amount}`,
-    passed: (n: number) => (n === 1 ? "Someone passed it on" : `${n} people passed it on`),
+    shaken: (n: number) => (n === 1 ? "Someone passed it on" : `${n} people passed it on`),
     kept: (amount: string, _n: number) => `kept ${amount}`,
     flagged: "A pass here named",
     /** The viewer's own beat: the hand has come to them. */
@@ -98,7 +98,7 @@ const EN = {
     wasOpenUntil: (date: string) => `was open until ${date}`,
     ifHelp: "If you help and they thank you",
     atLeast: (amount: string) => `at least ${amount}`,
-    ifPass: "If you pass it on",
+    ifShake: "If you pass it on",
     keepShare: "keep a share you choose",
     ifNobody: (date: string) => `If nobody is thanked by ${date}`,
     /** In the card's calm form the date stands once, at the asker; this row points back at it. */
@@ -141,7 +141,7 @@ const EN = {
       wordsLabel: "In your own words — nobody checked them",
       ifHelp: "Whoever helps and is thanked",
       floor: (amount: string, pct: string) => `at least ${amount} (the floor you set: ${pct})`,
-      ifPass: "Whoever passes it on",
+      ifShake: "Whoever passes it on",
       keepShare: "keeps a share they choose",
       ifNobody: (date: string) => `If you thank nobody by ${date}`,
       ifNobodyThen: "If you thank nobody by then",
@@ -154,7 +154,7 @@ const EN = {
   receipt: {
     /** What left the contract for whom. Never "got" or "received": Paid is not an arrival. */
     caption: "What was sent to whom, from the chain's own records",
-    passed: "passed it on",
+    shaken: "passed it on",
     helped: "helped",
     back: "back to the asker",
     total: "the whole reward",
@@ -180,7 +180,7 @@ const EN = {
     flagged: "Check",
   },
   payee: {
-    /** The section's question on /pass and /give: who is named on the route, and paid if there is money. */
+    /** The section's question on /shake and /give: who is named on the route, and paid if there is money. */
     ask: "Who gets the thanks?",
     none: "No one",
     me: "Me",
@@ -272,7 +272,7 @@ const RU: Words = {
   disclose: { show: "показать", hide: "скрыть" },
   spine: {
     reward: (amount: string) => `Награда ${amount}`,
-    passed: (n: number) => {
+    shaken: (n: number) => {
       if (n === 1) return "Кто-то передал дальше";
       const form = ruHands.select(n);
       return form === "one" ? `${n} человек передал дальше` : form === "few" ? `${n} человека передали дальше` : `${n} человек передали дальше`;
@@ -298,7 +298,7 @@ const RU: Words = {
     wasOpenUntil: (date: string) => `рука была открыта до ${date}`,
     ifHelp: "Если поможешь и тебя поблагодарят",
     atLeast: (amount: string) => `минимум ${amount}`,
-    ifPass: "Передашь дальше",
+    ifShake: "Передашь дальше",
     keepShare: "оставь себе долю, сколько решишь",
     ifNobody: (date: string) => `Никого не поблагодарят до ${date}`,
     ifNobodyThen: "Если до тех пор никого не поблагодарят",
@@ -333,7 +333,7 @@ const RU: Words = {
       wordsLabel: "Твоими словами — их никто не проверял",
       ifHelp: "Кто поможет и кого поблагодарят",
       floor: (amount: string, pct: string) => `минимум ${amount} (нижняя граница, которую ты задал: ${pct})`,
-      ifPass: "Кто передаст дальше",
+      ifShake: "Кто передаст дальше",
       keepShare: "оставит себе долю, сколько решит",
       ifNobody: (date: string) => `Если никого не поблагодаришь до ${date}`,
       ifNobodyThen: "Если до тех пор никого не поблагодаришь",
@@ -345,7 +345,7 @@ const RU: Words = {
   },
   receipt: {
     caption: "Кому сколько отправлено — по записям самой сети",
-    passed: "передали дальше",
+    shaken: "передали дальше",
     helped: "помогли",
     back: "вернулось автору",
     total: "вся награда",

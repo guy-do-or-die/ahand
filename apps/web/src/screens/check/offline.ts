@@ -5,11 +5,11 @@ import type { Ruler } from "./ruler";
 
 /**
  * What a link's bytes say by themselves, with no network (also with the RPC
- * off): each pass's share and payee, the answer's helper and payee, and the words that travel
- * with the link. Nothing here is proof. A pass's confirmation is made over the Hand's terms
+ * off): each Shake's share and payee, the answer's helper and payee, and the words that travel
+ * with the link. Nothing here is proof. A Shake's confirmation is made over the Hand's terms
  * (EIP-712: `shakeHash(hand, shake)`), and the link does not carry the terms: they are read from
  * Core. So without the network no confirmation can be checked, and the keys cannot be shown to
- * follow one another either, because a pass's next key is not written in the link: it is
+ * follow one another either, because a Shake's next key is not written in the link: it is
  * recovered from the next confirmation. The screen says exactly that.
  *
  * It starts from the ruler's offsets and reads only the segments that hold no secret (`shake`,
@@ -28,16 +28,16 @@ const GIVE_KEY = 0x20;
 const ATTACHED_STATEMENTS = 1;
 const ATTACHED_TEXT = 2;
 
-export interface OfflinePass {
+export interface OfflineShake {
   /** Its place on the route, from 0. */
   position: number;
-  /** The share that reached it, in basis points: the whole at the start, then what the pass before left. */
+  /** The share that reached it, in basis points: the whole at the start, then what the Shake before left. */
   claimBps: number;
   /** The share it passes on. The difference is what it keeps. */
   nextClaimBps: number;
   /** Where its own part would land; absent when it keeps nothing. */
   payee?: Address;
-  /** Whether it hangs a list of its own on its pass (a `dataHash`). */
+  /** Whether it hangs a list of its own on its Shake (a `dataHash`). */
   ownWords: boolean;
 }
 
@@ -60,7 +60,7 @@ export interface OfflineWords {
 }
 
 export interface OfflineReading {
-  passes: OfflinePass[];
+  passes: OfflineShake[];
   /** What the route leaves for whoever answers it. */
   leftBps: number;
   give?: OfflineGive;
@@ -150,7 +150,7 @@ export function outsideWords(before: string): OfflineWords | undefined {
  * text. Throws only for bytes the ruler itself could not have measured.
  */
 export function readOffline(bytes: Uint8Array, ruler: Ruler, before = ""): OfflineReading {
-  const passes: OfflinePass[] = [];
+  const passes: OfflineShake[] = [];
   let claim = BPS;
   let give: OfflineGive | undefined;
   let inside: OfflineWords | undefined;
@@ -162,7 +162,7 @@ export function readOffline(bytes: Uint8Array, ruler: Ruler, before = ""): Offli
     const cursor = new Cursor(part);
     if (segment.kind === "shake") {
       const first = cursor.byte();
-      const pass: OfflinePass = { position: segment.position ?? passes.length, claimBps: claim, nextClaimBps: claim, ownWords: (first & SHAKE_DATA) !== 0 };
+      const pass: OfflineShake = { position: segment.position ?? passes.length, claimBps: claim, nextClaimBps: claim, ownWords: (first & SHAKE_DATA) !== 0 };
       if (first & SHAKE_PAYEE) {
         pass.nextClaimBps = ((first & SHAKE_CLAIM) << 8) | cursor.byte();
         pass.payee = cursor.address();

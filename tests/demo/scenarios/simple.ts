@@ -19,7 +19,7 @@ export const zeroReward = defineScenario({
   steps: [
     { who: "nina", do: "raise", title: "A good novel about how a commune might work?", reward: { custom: "0" }, as: "book", expect: [{ assert: "raise-sent-one-transaction" }, { hand: "book", reward: "0" }] },
     { who: "alex", do: "open", link: "book", expect: [{ see: "hand.card", says: "kit.hand.noReward" }] },
-    { who: "alex", do: "pass", as: "book-via-alex", form: [{ see: "pass.noReward" }, { see: "pass.slider", count: 0 }] },
+    { who: "alex", do: "shake", as: "book-via-alex", form: [{ see: "shake.noReward" }, { see: "shake.slider", count: 0 }] },
     { who: "gina", do: "open", link: "book-via-alex" },
     { who: "gina", do: "give", words: "Read 'The Dispossessed'; it is about exactly this.", payee: "wallet" },
     {
@@ -51,9 +51,9 @@ export const branching = defineScenario({
   steps: [
     { who: "nina", do: "raise", title: "Who can fix a fridge that hums all night?", reward: "20", as: "fridge" },
     { who: "alex", do: "open", link: "fridge" },
-    { who: "alex", do: "pass", as: "via-alex" },
+    { who: "alex", do: "shake", as: "via-alex" },
     { who: "bea", do: "open", link: "fridge", caption: "Bea opens the same link Nina sent her" },
-    { who: "bea", do: "pass", keepBps: 500, payee: { fresh: "bea-share" }, as: "via-bea" },
+    { who: "bea", do: "shake", keepBps: 500, payee: { fresh: "bea-share" }, as: "via-bea" },
     { who: "gina", do: "open", link: "via-alex", expect: [{ see: "hand.rail", attr: { "data-value": "2" } }] },
     { who: "gina", do: "give", words: "I repair fridges; it is the fan. Tomorrow at nine?", payee: "wallet", as: "gina-give" },
     { who: "hana", do: "open", link: "via-bea", expect: [{ see: "hand.rail", attr: { "data-value": "2" } }] },
@@ -87,18 +87,18 @@ export const hiring = defineScenario({
   title: "A referral chain for a job: three holders keep shares",
   story:
     "Nina looks for a senior engineer with 50 test dollars. Alex and Bea each keep 5% as they pass it on, Cem keeps 10%; Gina knows the candidate. Nina's thank pays all four in one transaction: 2.5, 2.5, 5 and 40.",
-  covers: ["uc:hiring", "uc:long-route", "uc:walletless-pass"],
+  covers: ["uc:hiring", "uc:long-route", "uc:walletless-shake"],
   targets: ["stand", "fork", "site"],
   tags: ["shares", "route-length"],
   personas: { nina, alex: walletless("Alex"), bea: walletless("Bea"), cem: walletless("Cem"), gina },
   steps: [
     { who: "nina", do: "raise", title: "Who knows a senior Rust engineer open to a move to Tbilisi?", reward: "50", as: "job" },
     { who: "alex", do: "open", link: "job" },
-    { who: "alex", do: "pass", keepBps: 500, payee: { fresh: "alex-share" }, as: "job-1" },
+    { who: "alex", do: "shake", keepBps: 500, payee: { fresh: "alex-share" }, as: "job-1" },
     { who: "bea", do: "open", link: "job-1" },
-    { who: "bea", do: "pass", keepBps: 500, payee: { fresh: "bea-share" }, as: "job-2" },
+    { who: "bea", do: "shake", keepBps: 500, payee: { fresh: "bea-share" }, as: "job-2" },
     { who: "cem", do: "open", link: "job-2" },
-    { who: "cem", do: "pass", keepBps: 1000, payee: { fresh: "cem-share" }, as: "job-3" },
+    { who: "cem", do: "shake", keepBps: 1000, payee: { fresh: "cem-share" }, as: "job-3" },
     { who: "gina", do: "open", link: "job-3", expect: [{ see: "hand.rail", attr: { "data-value": "4" } }] },
     {
       who: "gina",
@@ -144,7 +144,7 @@ export const appHop = defineScenario({
   steps: [
     { who: "nina", do: "raise", title: "Who can walk my dog on weekday mornings?", reward: "20", as: "dog" },
     { who: "board", do: "open", link: "dog" },
-    { who: "board", do: "pass", keepBps: 300, payee: { fresh: "board-margin" }, as: "dog-via-board" },
+    { who: "board", do: "shake", keepBps: 300, payee: { fresh: "board-margin" }, as: "dog-via-board" },
     { who: "gina", do: "open", link: "dog-via-board", expect: [{ route: "dog-via-board", is: [{ payee: "@board-margin", keptBps: 300 }] }] },
     { who: "gina", do: "give", words: "I live next door and walk mine at eight.", payee: "wallet" },
     { who: "nina", do: "thank", hand: "dog", expect: [{ tx: { payouts: [{ kind: "paid", payee: "@board-margin", amount: "0.6" }, { kind: "paid", payee: "@gina", amount: "19.4" }] } }] },
@@ -164,7 +164,7 @@ export const blockedPayee = defineScenario({
   steps: [
     { who: "nina", do: "raise-sdk", token: "blacklist", reward: "20", title: "Who can find me a used cargo bike?", as: "bike" },
     { who: "alex", do: "open", link: "bike" },
-    { who: "alex", do: "pass", keepBps: 1000, payee: { fresh: "alex-share" }, as: "bike-via-alex" },
+    { who: "alex", do: "shake", keepBps: 1000, payee: { fresh: "alex-share" }, as: "bike-via-alex" },
     { who: "gina", do: "open", link: "bike-via-alex" },
     { who: "gina", do: "give", words: "My neighbour sells one, nearly new.", payee: "wallet", as: "bike-give" },
     { do: "block", address: "@alex-share", blocked: true },

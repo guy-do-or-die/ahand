@@ -786,11 +786,11 @@ function thankCard(): HTMLElement {
       h(
         "tr",
         { class: row.role === "give" ? "x-you" : undefined, "data-testid": "exit-thank-share", "data-role": row.role, "data-amount": String(row.amount) },
-        h("th", { scope: "row" }, row.role === "give" ? T("thank.giver") : T("thank.pass", { n: (row.position ?? 0) + 1 })),
+        h("th", { scope: "row" }, row.role === "give" ? T("thank.giver") : T("thank.shake", { n: (row.position ?? 0) + 1 })),
         h(
           "td",
           {},
-          h("span", { class: "x-exact" }, row.role === "pass" && isAddressEqual(row.payee, zeroAddress) ? T("thank.passNone") : row.payee),
+          h("span", { class: "x-exact" }, row.role === "shake" && isAddressEqual(row.payee, zeroAddress) ? T("thank.shakeNone") : row.payee),
           h("span", { class: "x-mean" }, bpsText(row.bps)),
         ),
         h("td", { class: "x-amount" }, amountText(row.amount, hand.token)),

@@ -33,7 +33,7 @@ let fixtures: Record<string, Fixture>;
 
 test.beforeAll(() => {
   chain = rpc(stand.rpc);
-  fixtures = seed<{ fixtures: Record<string, Fixture> }>(undefined, ["twoPasses", "thanked", "unlisted"]).fixtures;
+  fixtures = seed<{ fixtures: Record<string, Fixture> }>(undefined, ["twoShakes", "thanked", "unlisted"]).fixtures;
 });
 
 // The twist is proof: hands and receipt rows turn over only under the lens.
@@ -272,10 +272,10 @@ for (const query of ["?theme=light", "?theme=dark&lang=ru"]) {
 }
 
 test("Hand view: a seeded two-pass link turns over; Core answers checkRoute ok at a block, and the asker's terms match Core", async ({ page }) => {
-  const two = fixture("twoPasses");
+  const two = fixture("twoShakes");
   await page.goto(two.address);
   const rail = page.getByTestId("hand-rail");
-  // The rail is the card's own spine: under the lens the asker's row and each pass in the opened
+  // The rail is the card's own spine: under the lens the asker's row and each Shake in the opened
   // line carry a word that turns the row over.
   await expect(rail).toHaveAttribute("data-flippable", "true", { timeout: 15_000 });
   await rail.getByTestId("kit-spine-fold").click();
@@ -341,7 +341,7 @@ test("Hand view: the route stands hand by hand, one under another, and a row tur
 
 test("Hand view, a 320 px phone and a route of three hands: each row turns by itself, and nothing is wider than the screen", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto(fixture("twoPasses").address);
+  await page.goto(fixture("twoShakes").address);
   const rail = page.getByTestId("hand-rail");
   await expect(rail).toHaveAttribute("data-flippable", "true", { timeout: 15_000 });
   await rail.getByTestId("kit-spine-fold").click();

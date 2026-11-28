@@ -31,7 +31,7 @@ const RAISER = getAddress("0x70997970c51812dc3a010c7d01b50e0d17dc79c8");
 const TOKEN = getAddress("0x6b867afa284ce84ee76424373420e1170da2ee7b");
 const PAYEE = getAddress("0x14dc79964da2c08b23698b3d3cc7ca32193d9955");
 
-/** A live link with no passes yet, opened as the screen opens it. No network: the Hand is given. */
+/** A live link with no Shakes yet, opened as the screen opens it. No network: the Hand is given. */
 async function liveLink(): Promise<OpenedAddress> {
   const seed = newSeed();
   const hand: Hand = {
@@ -106,7 +106,7 @@ describe("money and claim", () => {
       [999_999n, [10_000, 7001]],
       [2_000_003n, [10_000, 7000]],
       [10n ** 18n + 7n, [10_000, 1234]],
-      [40_000_000n, [10_000]], // no pass: the giver answers the root link and gets it all
+      [40_000_000n, [10_000]], // no Shake: the giver answers the root link and gets it all
       [1n, [10_000, 9999, 9998, 1]],
       [101n, [10_000, 9000, 8000, 7000]],
       [2_000_003n, [10_000, 9500, 9000, 8500, 7000]],

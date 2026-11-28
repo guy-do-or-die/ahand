@@ -33,7 +33,7 @@ beforeAll(async () => {
   // A Hand passed once with a 10% share to account 3, answered by account 2, thanked by account 1.
   thanked = await raise(chain, { raiser: 1, content: "Two lessons a week." });
   const live = await liveAddress(chain, thanked, "described");
-  const passed = cli("pass", live, "--rpc", chain.rpc, "--share-bps", "1000", "--payee", privateKeyToAddress(ANVIL_KEYS[3]!));
+  const passed = cli("shake", live, "--rpc", chain.rpc, "--share-bps", "1000", "--payee", privateKeyToAddress(ANVIL_KEYS[3]!));
   if (passed.status !== 0) throw new Error(passed.stderr);
   give = await giveAddress(chain, passed.stdout.trim(), thanked.hand, keyGiver(ANVIL_KEYS[2]!)(chain, thanked.hand));
   await thank(chain, thanked, give);

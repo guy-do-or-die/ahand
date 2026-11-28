@@ -3,8 +3,8 @@
 // live in i18n/common and are used from there.
 const en = {
   "hand.title": "A hand",
-  "hand.passesLeft": "Room for {n, plural, one {# more pass} other {# more passes}}.",
-  "hand.passesNone": "This route can't go further. You can still help.",
+  "hand.shakesLeft": "Room for {n, plural, one {# more pass} other {# more passes}}.",
+  "hand.shakesNone": "This route can't go further. You can still help.",
   "hand.noLink": "To pass it on or help, open the link you were sent.",
   "hand.nothing.title": "No link here",
   "hand.nothing.body": "A hand opens from the link you were sent. Paste it on the start page, or open the message it came in.",
@@ -52,7 +52,7 @@ const en = {
   "hand.lens.link": "Link · {kind} · {shakes, plural, one {# pass} other {# passes}} · shape {shape}",
   "hand.lens.claim": "checkRoute here · claimBps left {claim} · minClaimBps {min} · last key {key}",
   "hand.lens.data": "hands({id}).dataHash = {hash}",
-  "hand.lens.passes": "passesLeft = {n} · payoutGasK {k}",
+  "hand.lens.shakes": "passesLeft = {n} · payoutGasK {k}",
   "hand.lens.terms": "raiser {raiser} · token {token} · rootKey {root}",
   "hand.lens.statements": "Added by a holder, not the asker",
   "hand.lens.statementAt": "Pass {n}",

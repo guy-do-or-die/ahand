@@ -18,7 +18,7 @@ import { expect, test, type Browser, type Locator, type Page } from "@playwright
 import { account, pickDevAccount } from "../lib/accounts";
 import { answerPrompts, compose } from "../lib/feat-raise/raise";
 import { quietDevServer } from "../lib/feat-hand/helpers";
-import { passedAndGiven } from "../lib/feat-thank/fixtures";
+import { shakenAndGiven } from "../lib/feat-thank/fixtures";
 import { readStand, seed, standSlot } from "../lib/stand";
 
 test.describe.configure({ mode: "serial" });
@@ -162,9 +162,9 @@ test("one button at any width: on a phone and on a wide screen the two actions a
     if (stand.mode === "dev") await quietDevServer(context, stand.site!);
     const page = await context.newPage();
     await page.goto(run.fixtures.public!.address);
-    await expect(page.getByTestId("hand-pass").first()).toBeVisible({ timeout: 20_000 });
-    const hand = (await look(page)).filter((button) => button.id === "hand-pass" || button.id === "hand-give");
-    expect(hand.map((button) => button.id)).toEqual(["hand-pass", "hand-give"]);
+    await expect(page.getByTestId("hand-shake").first()).toBeVisible({ timeout: 20_000 });
+    const hand = (await look(page)).filter((button) => button.id === "hand-shake" || button.id === "hand-give");
+    expect(hand.map((button) => button.id)).toEqual(["hand-shake", "hand-give"]);
     // One over the other at both of these widths (side by side only on a phone held sideways, hand.spec.ts); no variant by size.
     expect(hand[1]!.top).toBeGreaterThan(hand[0]!.top + hand[0]!.height);
     expect(hand.map((button) => button.classes)).toEqual(["ah-swipe ah-swipe--ink", "ah-swipe ah-swipe--amber"]);
@@ -196,9 +196,9 @@ test("an open Hand: the Hand card's hand greets once, pass on shakes and help ch
   const page = await fresh(browser, run.fixtures.public!.address);
   const hand = page.getByTestId("hand-card").locator("[data-gesture]").first();
   await expectGreetsOnce(hand);
-  const pass = page.getByTestId("hand-pass").first().locator("[data-gesture]");
+  const pass = page.getByTestId("hand-shake").first().locator("[data-gesture]");
   const help = page.getByTestId("hand-give").first().locator("[data-gesture]");
-  await expectMoving(page, pass, "shake", "hand-pass-shake");
+  await expectMoving(page, pass, "shake", "hand-shake-shake");
   await expectMoving(page, help, "give", "hand-give-give");
   await expectTurns(pass, help);
   await expectStillWhenAsked(page, hand);
@@ -263,7 +263,7 @@ test("raise: the swipe's hand rises, and so does the one on 'Your hand is up'", 
 });
 
 test("thank: the thank button bows, and so does the receipt's hand", async ({ browser }) => {
-  const fixture = passedAndGiven({ reward: "6" });
+  const fixture = shakenAndGiven({ reward: "6" });
   const page = await fresh(browser, "/thank");
   await page.getByTestId("thank-input").fill(fixture.given.address);
   await page.getByTestId("thank-open").click();

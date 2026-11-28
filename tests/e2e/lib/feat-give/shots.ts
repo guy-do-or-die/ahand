@@ -22,7 +22,7 @@ const slot = Number(flag("--slot") ?? "3");
 const out = flag("--out")!;
 mkdirSync(out, { recursive: true });
 const stand = readStand(slot);
-const seeded = JSON.parse(runProgram("infra/stand/seed.ts", ["--slot", String(slot), "--json", "--only", "unlisted,dark,public,twoPasses,noReward"]).stdout) as {
+const seeded = JSON.parse(runProgram("infra/stand/seed.ts", ["--slot", String(slot), "--json", "--only", "unlisted,dark,public,twoShakes,noReward"]).stdout) as {
   fixtures: Record<string, { address: string; n: number }>;
 };
 const fx = seeded.fixtures;
@@ -126,7 +126,7 @@ try {
     try {
       for (const which of ["en", "ru"] as const) {
         const p = await page(browser, 390);
-        await openGive(p, fx.twoPasses!.address);
+        await openGive(p, fx.twoShakes!.address);
         await lang(p, which);
         await p.locator('#give-payee [role="radio"][data-value="address"]').click();
         await p.locator("textarea.ah-input--exact").fill("0x14dC79964da2C08b23698B3D3cc7Ca32193d9955");

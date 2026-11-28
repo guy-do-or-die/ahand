@@ -100,8 +100,8 @@ describe("router", () => {
     expect(router.matchPath("/:chain/:hand", "/31337/12/", rules)).toEqual({ chain: "31337", hand: "12" });
     expect(router.matchPath("/:chain/:hand", "/my/12", rules)).toBeUndefined();
     expect(router.matchPath("/:chain/:hand/proof", "/1/2/proof", rules)).toEqual({ chain: "1", hand: "2" });
-    expect(router.matchPath("/pass", "/pass")).toEqual({});
-    expect(router.matchPath("/pass", "/passes")).toBeUndefined();
+    expect(router.matchPath("/shake", "/shake")).toEqual({});
+    expect(router.matchPath("/shake", "/passes")).toBeUndefined();
     expect(router.matchPath("/", "/")).toEqual({});
     expect(router.matchPath("/:x", "/%E0%A4%A")).toBeUndefined();
   });

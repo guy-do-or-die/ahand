@@ -1,6 +1,6 @@
 /**
  * Screenshots of feat-hand's screens for a person to look at (not a test): every state of the
- * Hand view and the pass, in English and Russian, at phone width (390) and desktop (1280).
+ * Hand view and the Shake, in English and Russian, at phone width (390) and desktop (1280).
  *
  *   bun tests/e2e/lib/feat-hand/shots.ts --slot 2 --out <folder>
  *
@@ -49,27 +49,27 @@ async function shot(name: string, address: string, act?: (page: Page) => Promise
 }
 
 await shot("open", f("unlisted").address);
-await shot("two-passes", f("twoPasses").address, undefined, [390]);
-await shot("pass-0", f("unlisted").address, async (page) => {
-  await page.getByTestId("hand-pass").click();
-  await page.locator('[data-testid="pass-keep-chip"]').first().waitFor();
+await shot("two-shakes", f("twoShakes").address, undefined, [390]);
+await shot("shake-0", f("unlisted").address, async (page) => {
+  await page.getByTestId("hand-shake").click();
+  await page.locator('[data-testid="shake-keep-chip"]').first().waitFor();
 });
-await shot("pass-10-payee", f("dark").address, async (page) => {
-  await page.getByTestId("hand-pass").click();
-  await page.locator('[data-testid="pass-keep-chip"][data-value="custom"]').click();
-  await page.getByTestId("pass-slider").fill("1000");
-  await page.locator('#pass-payee [role="radio"][data-value="address"]').click();
-  await page.locator("#pass-payee textarea").fill(run.core);
+await shot("shake-10-payee", f("dark").address, async (page) => {
+  await page.getByTestId("hand-shake").click();
+  await page.locator('[data-testid="shake-keep-chip"][data-value="custom"]').click();
+  await page.getByTestId("shake-slider").fill("1000");
+  await page.locator('#shake-payee [role="radio"][data-value="address"]').click();
+  await page.locator("#shake-payee textarea").fill(run.core);
 }, [390]);
-await shot("pass-made", f("dark").address, async (page) => {
-  await page.getByTestId("hand-pass").click();
-  await page.locator('[data-testid="pass-keep-chip"][data-value="custom"]').click();
-  await page.getByTestId("pass-slider").fill("1000");
-  await page.locator('#pass-payee [role="radio"][data-value="address"]').click();
-  await page.locator("#pass-payee textarea").fill("0x14dC79964da2C08b23698B3D3cc7Ca32193d9955");
-  await page.getByTestId("pass-swipe").click();
-  await page.getByTestId("pass-read-back").waitFor();
-  await page.getByTestId("pass-qr").click();
+await shot("shake-made", f("dark").address, async (page) => {
+  await page.getByTestId("hand-shake").click();
+  await page.locator('[data-testid="shake-keep-chip"][data-value="custom"]').click();
+  await page.getByTestId("shake-slider").fill("1000");
+  await page.locator('#shake-payee [role="radio"][data-value="address"]').click();
+  await page.locator("#shake-payee textarea").fill("0x14dC79964da2C08b23698B3D3cc7Ca32193d9955");
+  await page.getByTestId("shake-swipe").click();
+  await page.getByTestId("shake-read-back").waitFor();
+  await page.getByTestId("shake-qr").click();
 });
 await shot("lost", f("lost").address, undefined, [390]);
 await shot("no-reward", f("noReward").address, undefined, [390]);
@@ -86,6 +86,6 @@ await shot("public", `${stand.site}/${run.chainId}/${f("public").handId}`, undef
 await shot("public-described", f("public").address.slice(0, f("public").address.indexOf("#")), undefined, [390]);
 const { address: other } = craft<{ address: string }>(["tamper", f("unlisted").address, "--how", "other-core"]);
 await shot("error-untrusted", other, undefined, [390]);
-await shot("lens", f("twoPasses").address, async (page) => page.keyboard.press("?"), [390, 1280]);
+await shot("lens", f("twoShakes").address, async (page) => page.keyboard.press("?"), [390, 1280]);
 
 await browser.close();

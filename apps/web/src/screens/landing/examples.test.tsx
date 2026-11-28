@@ -201,7 +201,7 @@ describe("the picture: each example is the receiver's real card, drawn by the ca
     );
   }
 
-  /** The same Hand on the Hand view: open, the reader at the end of the route, every pass with its share. */
+  /** The same Hand on the Hand view: open, the reader at the end of the route, every Shake with its share. */
   function real(one: Example, lang: Lang): Document {
     const details = detailsOf(one, lang);
     return parse(

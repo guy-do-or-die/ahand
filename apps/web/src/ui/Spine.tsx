@@ -15,21 +15,21 @@ const NEAREST = 40;
 /**
  * Those who passed a hand on, as one row of the receiver's screen (the Hand card drawn as the
  * route's spine: who asked, who passed it on, you). Folded, the row is one line whatever their
- * number: Core accepts a route of hundreds of passes, and a count with what they kept together
+ * number: Core accepts a route of hundreds of Shakes, and a count with what they kept together
  * says what a person needs before acting. So the reward at the asker, less this, is the amount at
  * the viewer's place.
  *
- * Opened, the line goes on down the spine as one small row for each pass, in the route's order:
- * who (a proved name, or "someone"; where the pass named an address, the word opens that person)
- * and what that pass kept. A pass names where its share lands and nothing more, so a row is never
- * a claim about who held the link. A very long route lists the passes nearest to the viewer and
+ * Opened, the line goes on down the spine as one small row for each Shake, in the route's order:
+ * who (a proved name, or "someone"; where the Shake named an address, the word opens that person)
+ * and what that Shake kept. A Shake names where its share lands and nothing more, so a row is never
+ * a claim about who held the link. A very long route lists the Shakes nearest to the viewer and
  * counts the earlier ones.
  *
  * A pass that named the asker's own address is said without opening anything (the SDK's
  * `raiserHops`).
  *
- * The lens adds the address a pass named beside its "someone" (a link to the chain's explorer),
- * and, given the signed route, a word that turns the row over to the pass's own Shake (ui/Flip.tsx).
+ * The lens adds the address a Shake named beside its "someone" (a link to the chain's explorer),
+ * and, given the signed route, a word that turns the row over to the Shake's own Shake (ui/Flip.tsx).
  */
 export function SpinePassers({
   hands,
@@ -65,11 +65,11 @@ export function SpinePassers({
       <div className="ah-spine__body">
         {fixed ? (
           <p className="ah-spine__fold ah-spine__fold--fixed" data-testid={TID.kit.spineFold} data-value={hands.length}>
-            {words.spine.passed(hands.length)}
+            {words.spine.shaken(hands.length)}
           </p>
         ) : (
           <button type="button" className="ah-spine__fold" aria-expanded={open} aria-controls={open ? id : undefined} data-testid={TID.kit.spineFold} data-value={hands.length} onClick={() => setOpen(!open)}>
-            {words.spine.passed(hands.length)}
+            {words.spine.shaken(hands.length)}
           </button>
         )}
         {kept ? (
@@ -86,14 +86,14 @@ export function SpinePassers({
           </p>
         ) : null}
         {open ? (
-          <ol id={id} className="ah-spine__passes">
+          <ol id={id} className="ah-spine__shakes">
             {from > 0 ? <li className="ah-spine__earlier">{words.spine.earlier(from)}</li> : null}
             {hands.slice(from).map((hand, offset) => {
               const index = from + offset;
               const who = hand.name ?? words.rail.someone;
               const share = shares?.[index];
               return (
-                <li key={index} className="ah-spine__pass" data-testid={TID.kit.spinePass} data-index={index}>
+                <li key={index} className="ah-spine__shake" data-testid={TID.kit.spineShake} data-index={index}>
                   {onPerson && hand.address ? (
                     <button type="button" className="ah-person-link ah-spine__who" data-testid={TID.kit.spinePerson} onClick={() => onPerson(hand)}>
                       {who}
@@ -103,7 +103,7 @@ export function SpinePassers({
                   )}
                   {share ? <span className="ah-spine__share">{words.spine.kept(share, 1)}</span> : null}
                   {lens && hand.address ? <Addr address={hand.address} /> : null}
-                  {lens && route ? <Flip className="ah-spine__turn" front={twist.record} backLabel={twist.backOfPass} back={() => <RouteBack route={route} hand={hand} place={index + 1} />} /> : null}
+                  {lens && route ? <Flip className="ah-spine__turn" front={twist.record} backLabel={twist.backOfShake} back={() => <RouteBack route={route} hand={hand} place={index + 1} />} /> : null}
                 </li>
               );
             })}

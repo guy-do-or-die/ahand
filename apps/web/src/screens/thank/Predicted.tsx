@@ -84,7 +84,7 @@ function PayoutRow({ payout, written, kept, nobody, units, lang }: { payout: Pay
     >
       <div className="flex items-baseline justify-between gap-3">
         <span className="min-w-0">
-          <span className="font-semibold">{t(helper ? "thank.predicted.helper" : "thank.predicted.passed")}</span>
+          <span className="font-semibold">{t(helper ? "thank.predicted.helper" : "thank.predicted.shaken")}</span>
           <Proof>
             {nobody ? null : <Addr address={payout.payee} className="ml-2" />}
             {payout.bps > 0 ? <span className="ah-meta ml-2">{percent(payout.bps, lang)}</span> : null}

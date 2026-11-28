@@ -39,13 +39,13 @@ export const USE_CASES: UseCase[] = [
   { id: "uc:replay", name: "Chain fork / cross-core replay", reach: "core" },
   { id: "uc:branching", name: "Leaked capability key, truncated route: branching", reach: "browser" },
   { id: "uc:cross-language", name: "Cross-language SDK signing", reach: "core" },
-  { id: "uc:walletless-pass", name: "Walletless paid pass", reach: "browser" },
+  { id: "uc:walletless-shake", name: "Walletless paid pass", reach: "browser" },
   { id: "flow:raise", name: "Raise: compose, steps, share", reach: "browser" },
   { id: "flow:my-hands", name: "My hands: unlock, answers, rebuild on another device", reach: "browser" },
   { id: "flow:care", name: "Care: add to the reward, extend", reach: "browser" },
   { id: "flow:thank", name: "Thank: verdict, re-signed route, predicted receipt", reach: "browser" },
   { id: "flow:hand-view", name: "Hand view: time's up, send back", reach: "browser" },
-  { id: "flow:pass-on", name: "Pass on: share, payee", reach: "browser" },
+  { id: "flow:shake", name: "Pass on: share, payee", reach: "browser" },
   { id: "flow:give", name: "Give: payee choices, delivery, thread", reach: "browser" },
   { id: "flow:waiting", name: "Waiting: withdraw, or withdraw to the payee for someone else", reach: "browser" },
   { id: "flow:proof", name: "Proof passport and check any link", reach: "browser" },
@@ -55,6 +55,6 @@ export const USE_CASES: UseCase[] = [
 /** Scenarios to write next: the catalogue lists them as planned, so the gap is visible. */
 export const PLANNED: { id: string; title: string; covers: string[]; waitsFor?: string }[] = [
   { id: "answers-on-a-new-device", title: "On a fresh browser the asker adds her Hand by number: the page says this device holds no reply key, and the device code brings the answers back", covers: ["flow:my-hands"], waitsFor: "a verb for My hands' add-by-number. The reply key comes from the raiser's master with this device's book (IndexedDB, screens/my/session.ts), so a Hand added by number on a fresh browser cannot read its answers and says so; rebuild-other-device shows the way back through the device code" },
-  { id: "give-words-survive-social-login", title: "A helper types the answer, then logs in with a social account from Give; back on Give, the words are still there", covers: ["uc:smart-wallets", "flow:pass-on"], waitsFor: "a social login the engine can drive (Privy's test accounts sign in by email only; a social account needs a real one)" },
+  { id: "give-words-survive-social-login", title: "A helper types the answer, then logs in with a social account from Give; back on Give, the words are still there", covers: ["uc:smart-wallets", "flow:shake"], waitsFor: "a social login the engine can drive (Privy's test accounts sign in by email only; a social account needs a real one)" },
   { id: "privy-passkey", title: "A helper signs in to Privy with a passkey from a virtual authenticator (CDP WebAuthn) on Base Sepolia", covers: ["uc:smart-wallets"], waitsFor: "privy-email's wallet kind (privy-test) with a passkey instead of the email, and whether Privy's window accepts a CDP virtual authenticator" },
 ];

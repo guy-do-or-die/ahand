@@ -33,7 +33,7 @@ import {
   type Step,
   type Up,
 } from "./flow";
-import { daysForDate, expiryFor, fieldDate, MAX_BEFORE_HASH, MAX_DETAILS, MAX_TITLE, passesAt, previewDayApart, weigh } from "./link";
+import { daysForDate, expiryFor, fieldDate, MAX_BEFORE_HASH, MAX_DETAILS, MAX_TITLE, shakesAt, previewDayApart, weigh } from "./link";
 import { MODE_WORD, Opens, Poster, Unfurl, Visibility } from "./parts";
 import { Share } from "./share";
 import { Faucets, OnExplorer } from "../../shell/OnExplorer";
@@ -732,8 +732,8 @@ export default function RaiseScreen() {
                 onSelect={(key) => setPayoutGasK(Number(key))}
                 options={ROOMS.map((k) => ({ key: String(k), label: String(k) }))}
               />
-              <span className="ah-label">{t("raise.fine.roomWhy", { passes: String(passesAt(250)), more: String(passesAt(200)) })}</span>
-              {payoutGasK !== 250 ? <span className="ah-label">{t("raise.fine.roomNow", { k: String(payoutGasK), passes: String(passesAt(payoutGasK)) })}</span> : null}
+              <span className="ah-label">{t("raise.fine.roomWhy", { passes: String(shakesAt(250)), more: String(shakesAt(200)) })}</span>
+              {payoutGasK !== 250 ? <span className="ah-label">{t("raise.fine.roomNow", { k: String(payoutGasK), passes: String(shakesAt(payoutGasK)) })}</span> : null}
             </div>
             <span className="ah-meta ah-meta--exact">{t("raise.fine.lens.terms", { bps: String(minClaimBps), k: String(payoutGasK) })}</span>
             </Proof>

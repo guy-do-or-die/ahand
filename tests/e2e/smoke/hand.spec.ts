@@ -1,5 +1,5 @@
 /**
- * The Hand view, the pass, and sending a Hand back after its end, in a real browser against a
+ * The Hand view, the Shake, and sending a Hand back after its end, in a real browser against a
  * real local chain. Every Hand comes from this file's own seed run.
  *
  *   STAND_SLOT=2 bunx playwright test tests/e2e/smoke/hand.spec.ts
@@ -44,9 +44,9 @@ async function axe(page: Page): Promise<string[]> {
   return result.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`);
 }
 
-/** The text of the new address in the pass screen's copy row (the row shows it whole). */
+/** The text of the new address in the Shake screen's copy row (the row shows it whole). */
 async function newAddress(page: Page): Promise<string> {
-  const text = (await page.getByTestId("pass-copy").locator(".ah-linkrow__value").textContent()) ?? "";
+  const text = (await page.getByTestId("shake-copy").locator(".ah-linkrow__value").textContent()) ?? "";
   expect(text).toContain("#");
   return text.trim();
 }
@@ -75,14 +75,14 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   await expect(page.getByTestId("hand-tab-only")).toBeVisible();
   expect(page.url()).not.toContain("#");
 
-  await page.getByTestId("hand-pass").click();
-  await expect(page).toHaveURL(/\/pass$/);
-  await expect(page.getByTestId("pass-share-money")).toHaveAttribute("data-value", "0");
+  await page.getByTestId("hand-shake").click();
+  await expect(page).toHaveURL(/\/shake$/);
+  await expect(page.getByTestId("shake-share-money")).toHaveAttribute("data-value", "0");
   // Nothing is made by coming here: the link is signed by the gesture's button, with its terms in sight.
-  await expect(page.getByTestId("pass-copy")).toHaveCount(0);
+  await expect(page.getByTestId("shake-copy")).toHaveCount(0);
   expect(await deviceAll(page, "passed")).toEqual([]);
-  await page.getByTestId("pass-swipe").click();
-  const readBack = page.getByTestId("pass-read-back");
+  await page.getByTestId("shake-swipe").click();
+  const readBack = page.getByTestId("shake-read-back");
   await expect(readBack).toHaveAttribute("data-bps", "0");
   await expect(readBack).toHaveAttribute("data-payee", "");
   // The device keeps that it passed this Hand on: one record, which My hands lists.
@@ -110,12 +110,12 @@ test("a holder who is logged in passes on at 0% naming nobody, as one who is not
   await expect(page.getByTestId("hand-card")).toContainText(dark.title);
   await pickDevAccount(page, 3);
   await expect(page.getByTestId("shell-person-open")).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId("hand-pass").click();
-  const payeeSection = page.locator("#pass-payee");
+  await page.getByTestId("hand-shake").click();
+  const payeeSection = page.locator("#shake-payee");
   await expect(payeeSection.getByRole("radio", { name: "No one" })).toBeChecked({ timeout: 15_000 });
   await expect(payeeSection.getByRole("radio", { name: "Me", exact: true })).not.toBeChecked();
-  await page.getByTestId("pass-swipe").click();
-  const readBack = page.getByTestId("pass-read-back");
+  await page.getByTestId("shake-swipe").click();
+  const readBack = page.getByTestId("shake-read-back");
   await expect(readBack).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
   // The new link names no one: the account's address does not travel to strangers unless asked.
   await expect(readBack).toHaveAttribute("data-payee", "");
@@ -125,14 +125,14 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   const dark = fixture("dark");
   await page.goto(dark.address);
   await expect(page.getByTestId("hand-card")).toContainText(dark.title);
-  await page.getByTestId("hand-pass").click();
+  await page.getByTestId("hand-shake").click();
 
   // Ready shares as chips, as every choice is offered; any other share is "Other", which opens the slider.
-  const keep = (bps: number | "custom") => page.locator(`[data-testid="pass-keep-chip"][data-value="${bps}"]`);
-  const slider = page.getByTestId("pass-slider");
-  await expect(page.getByTestId("pass-keep-chip")).toHaveText(["0%", "1%", "3%", "5%", "Other"]);
+  const keep = (bps: number | "custom") => page.locator(`[data-testid="shake-keep-chip"][data-value="${bps}"]`);
+  const slider = page.getByTestId("shake-slider");
+  await expect(page.getByTestId("shake-keep-chip")).toHaveText(["0%", "1%", "3%", "5%", "Other"]);
   // The chips stand on one line on a phone.
-  expect(new Set(await page.getByTestId("pass-keep-chip").evaluateAll((chips) => chips.map((chip) => Math.round(chip.getBoundingClientRect().top)))).size).toBe(1);
+  expect(new Set(await page.getByTestId("shake-keep-chip").evaluateAll((chips) => chips.map((chip) => Math.round(chip.getBoundingClientRect().top)))).size).toBe(1);
   // Ten percent is not a ready share: it is set on the slider.
   const tenPercent = async () => {
     await keep("custom").click();
@@ -143,46 +143,46 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await keep("custom").click();
   await expect(slider).toHaveAttribute("data-max", "3000");
   await slider.fill("1700");
-  await expect(page.getByTestId("pass-share-money")).toHaveAttribute("data-value", "1700");
+  await expect(page.getByTestId("shake-share-money")).toHaveAttribute("data-value", "1700");
   await keep(300).click();
   await expect(slider).toHaveCount(0);
-  await expect(page.getByTestId("pass-share-money")).toHaveAttribute("data-value", "300");
+  await expect(page.getByTestId("shake-share-money")).toHaveAttribute("data-value", "300");
   await tenPercent();
-  await expect(page.getByTestId("pass-share-money")).toHaveAttribute("data-value", "1000");
-  await expect(page.getByTestId("pass-share-money")).toContainText("10% — about $5 if this route is thanked");
+  await expect(page.getByTestId("shake-share-money")).toHaveAttribute("data-value", "1000");
+  await expect(page.getByTestId("shake-share-money")).toContainText("10% — about $5 if this route is thanked");
   // A running sentence: with tabular figures this typeface sets "." and "," as wide as a digit ("$2 . 50").
   await keep(500).click();
-  await expect(page.getByTestId("pass-share-money")).toContainText("5% — about $2.50 if this route is thanked");
-  expect(await page.getByTestId("pass-share-money").evaluate((el) => getComputedStyle(el).fontVariantNumeric)).not.toContain("tabular-nums");
+  await expect(page.getByTestId("shake-share-money")).toContainText("5% — about $2.50 if this route is thanked");
+  expect(await page.getByTestId("shake-share-money").evaluate((el) => getComputedStyle(el).fontVariantNumeric)).not.toContain("tabular-nums");
   // Who gets the thanks is asked at 0% too, where nobody is named at first, and the swipe is on.
-  const strip = page.getByTestId("pass-nav");
-  const payeeSection = page.locator("#pass-payee");
+  const strip = page.getByTestId("shake-nav");
+  const payeeSection = page.locator("#shake-payee");
   await keep(0).click();
-  await expect(strip.locator('[data-section="pass-payee"]')).toHaveText(/Thanks go to\s*no one/);
+  await expect(strip.locator('[data-section="shake-payee"]')).toHaveText(/Thanks go to\s*no one/);
   await expect(payeeSection.getByRole("radio")).toHaveText(["No one", "Me", "Someone else"]);
   await expect(payeeSection.getByRole("radio", { name: "No one" })).toBeChecked();
-  await expect(page.getByTestId("pass-swipe")).toBeEnabled();
+  await expect(page.getByTestId("shake-swipe")).toBeEnabled();
   // A share needs someone: nobody is no longer a choice, and with no account nothing is chosen. "Me" is the way to log in, with no second button under it.
   await tenPercent();
-  await expect(strip.locator('[data-section="pass-share"]')).toContainText("10%");
-  await expect(strip.locator('[data-section="pass-payee"]')).toContainText("not chosen");
+  await expect(strip.locator('[data-section="shake-share"]')).toContainText("10%");
+  await expect(strip.locator('[data-section="shake-payee"]')).toContainText("not chosen");
   await expect(payeeSection.getByRole("radio")).toHaveText(["Me", "Someone else"]);
   await expect(payeeSection.getByRole("radio", { checked: true })).toHaveCount(0);
   await expect(payeeSection.getByRole("button")).toHaveCount(0);
-  await expect(page.getByTestId("pass-swipe")).toBeDisabled();
-  await expect(page.locator("#pass-swipe-note")).toHaveText("Choose who gets the thanks first.");
+  await expect(page.getByTestId("shake-swipe")).toBeDisabled();
+  await expect(page.locator("#shake-swipe-note")).toHaveText("Choose who gets the thanks first.");
 
   await payeeSection.getByRole("radio", { name: "Someone else" }).click();
   const field = page.getByLabel("The address", { exact: true });
   await field.fill(run.core);
   await expect(page.locator('[data-reading="refused"][data-problem="core"]')).toBeVisible();
   await expect(page.getByText("That is the contract's own address.")).toBeVisible();
-  await expect(page.getByTestId("pass-swipe")).toBeDisabled();
+  await expect(page.getByTestId("shake-swipe")).toBeDisabled();
 
   const payee = account(7).address;
   await field.fill(payee);
   await expect(page.locator('[data-reading="ok"]')).toBeVisible();
-  await expect(page.getByTestId("pass-payee-choice")).toHaveAttribute("data-value", payee);
+  await expect(page.getByTestId("shake-payee-choice")).toHaveAttribute("data-value", payee);
   // The whole address stands on one line of the field: on a narrow screen the letters get smaller.
   expect(
     await field.evaluate((el) => {
@@ -190,18 +190,18 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
       return (el.scrollHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / parseFloat(style.lineHeight);
     }),
   ).toBeLessThan(1.5);
-  await expect(strip.locator('[data-section="pass-payee"]')).toContainText(`${payee.slice(0, 6)}`);
+  await expect(strip.locator('[data-section="shake-payee"]')).toContainText(`${payee.slice(0, 6)}`);
   // The share back at 0% and up again: the address is still named, with or without a share.
   await keep(0).click();
   await expect(payeeSection.getByRole("radio", { name: "Someone else" })).toBeChecked();
-  await expect(page.getByTestId("pass-swipe")).toBeEnabled();
+  await expect(page.getByTestId("shake-swipe")).toBeEnabled();
   await tenPercent();
   await expect(field).toHaveValue(payee);
-  await expect(page.getByTestId("pass-payee-choice")).toHaveAttribute("data-value", payee);
-  await expect(page.getByTestId("pass-swipe")).toBeEnabled();
-  await page.getByTestId("pass-swipe").click();
+  await expect(page.getByTestId("shake-payee-choice")).toHaveAttribute("data-value", payee);
+  await expect(page.getByTestId("shake-swipe")).toBeEnabled();
+  await page.getByTestId("shake-swipe").click();
 
-  const readBack = page.getByTestId("pass-read-back");
+  const readBack = page.getByTestId("shake-read-back");
   await expect(readBack).toHaveAttribute("data-payee", payee);
   await expect(readBack).toHaveAttribute("data-bps", "1000");
   await expect(readBack).toContainText("10%");
@@ -215,9 +215,9 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   expect(opened.route).toEqual([expect.objectContaining({ payee: payee, keptBps: 1000 })]);
   const other = await openElsewhere(browser, next);
   await expect(other.getByTestId("hand-rail")).toHaveAttribute("data-value", "2");
-  // The calm view says only that someone passed it on; the lens shows the address the pass named.
+  // The calm view says only that someone passed it on; the lens shows the address the Shake named.
   await expect(other.getByTestId("hand-rail")).toContainText("Someone passed it on");
-  // Under the lens the address stands beside the pass, in the line that opens.
+  // Under the lens the address stands beside the Shake, in the line that opens.
   await lensOn(other);
   await other.getByTestId("hand-rail").getByTestId("kit-spine-fold").click();
   await expect(other.getByTestId("hand-rail")).toContainText(`${payee.slice(0, 6)}…${payee.slice(-4)}`);
@@ -227,19 +227,19 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
 test("a pass that keeps nothing can name its holder: the new link carries the address with no share", async ({ page }) => {
   const dark = fixture("dark");
   await page.goto(dark.address);
-  await page.getByTestId("hand-pass").click();
-  const payeeSection = page.locator("#pass-payee");
+  await page.getByTestId("hand-shake").click();
+  const payeeSection = page.locator("#shake-payee");
   await expect(payeeSection.getByRole("radio", { name: "No one" })).toBeChecked();
-  await expect(page.getByTestId("pass-payee-choice")).toHaveAttribute("data-none", "true");
+  await expect(page.getByTestId("shake-payee-choice")).toHaveAttribute("data-none", "true");
 
   const payee = account(8).address;
   await payeeSection.getByRole("radio", { name: "Someone else" }).click();
   await page.getByLabel("The address", { exact: true }).fill(payee);
-  await expect(page.getByTestId("pass-nav").locator('[data-section="pass-payee"]')).toContainText(`${payee.slice(0, 6)}`);
-  await expect(page.getByTestId("pass-swipe")).toBeEnabled();
-  await page.getByTestId("pass-swipe").click();
+  await expect(page.getByTestId("shake-nav").locator('[data-section="shake-payee"]')).toContainText(`${payee.slice(0, 6)}`);
+  await expect(page.getByTestId("shake-swipe")).toBeEnabled();
+  await page.getByTestId("shake-swipe").click();
 
-  const readBack = page.getByTestId("pass-read-back");
+  const readBack = page.getByTestId("shake-read-back");
   await expect(readBack).toHaveAttribute("data-payee", payee);
   await expect(readBack).toHaveAttribute("data-bps", "0");
   await expect(readBack).toContainText("You are named on this link's route. It keeps no share: everything travels on.");
@@ -255,9 +255,9 @@ test("a lost description still passes; a damaged link, another Core and a newer 
   await expect(page.getByTestId("hand-lost")).toBeVisible();
   await expect(page.getByTestId("hand-card")).toHaveAttribute("data-description", "lost");
   await expect(page.getByText("The description didn't arrive with this link. Ask whoever sent it.")).toBeVisible();
-  await page.getByTestId("hand-pass").click();
-  await page.getByTestId("pass-swipe").click();
-  await expect(page.getByTestId("pass-read-back")).toHaveAttribute("data-shakes", "1");
+  await page.getByTestId("hand-shake").click();
+  await page.getByTestId("shake-swipe").click();
+  await expect(page.getByTestId("shake-read-back")).toHaveAttribute("data-shakes", "1");
 
   const unlisted = fixture("unlisted");
   const cases: [string, string, string][] = [
@@ -281,13 +281,13 @@ test("a lost description still passes; a damaged link, another Core and a newer 
   // what it is, before the public part is weighed: another Hand's address with that Hand's own
   // public part, another number with no public part, and a chain this site does not read.
   const [before, link] = unlisted.address.split("#") as [string, string];
-  const twoPasses = fixture("twoPasses");
-  expect(twoPasses.handId).not.toBe(unlisted.handId);
+  const twoShakes = fixture("twoShakes");
+  expect(twoShakes.handId).not.toBe(unlisted.handId);
   const numbered = before.slice(0, before.indexOf("?d="));
   expect(numbered.endsWith(`/${run.chainId}/${unlisted.handId}`)).toBe(true);
   const misplaced: [string, string, string, string][] = [
-    ["another Hand's address", `${twoPasses.address.split("#")[0]}#${link}`, "link.another-hand", "The address shows one hand and the link is for another."],
-    ["another number", `${numbered.slice(0, numbered.lastIndexOf("/"))}/${twoPasses.handId}#${link}`, "link.another-hand", "The address shows one hand and the link is for another."],
+    ["another Hand's address", `${twoShakes.address.split("#")[0]}#${link}`, "link.another-hand", "The address shows one hand and the link is for another."],
+    ["another number", `${numbered.slice(0, numbered.lastIndexOf("/"))}/${twoShakes.handId}#${link}`, "link.another-hand", "The address shows one hand and the link is for another."],
     ["another chain", `${before.replace(`/${run.chainId}/`, "/8453/")}#${link}`, "link.untrusted", "This link names a contract this site doesn't read. Nothing was opened."],
   ];
   for (const [what, address, id, sentence] of misplaced) {
@@ -298,10 +298,10 @@ test("a lost description still passes; a damaged link, another Core and a newer 
     await expect(error, what).toContainText(sentence);
     await expect(error, what).not.toContainText("Part of this address doesn't match its link");
     await expect(page.getByTestId("hand-card"), what).toHaveCount(0);
-    await expect(page.getByTestId("hand-pass"), what).toHaveCount(0);
+    await expect(page.getByTestId("hand-shake"), what).toHaveCount(0);
   }
   // The right Hand with a public part that is not its own keeps its own sentence.
-  const otherD = (twoPasses.address.split("#")[0] as string).split("?d=")[1];
+  const otherD = (twoShakes.address.split("#")[0] as string).split("?d=")[1];
   await page.goto("about:blank");
   await page.goto(`${numbered}?d=${otherD}#${link}`);
   await expect(page.getByTestId("hand-error")).toHaveAttribute("data-value", "link.unmatched-data");
@@ -321,7 +321,7 @@ test("past its end by the network's clock (the browser's two years behind) it re
   await expect(page.getByTestId("hand-card")).toContainText("Time's up.");
   await expect(page.getByTestId("hand-expired")).toContainText("Send the reward back");
   await expect(page.getByTestId("hand-expired")).not.toContainText("Time's up.");
-  await expect(page.getByTestId("hand-pass")).toHaveCount(0);
+  await expect(page.getByTestId("hand-shake")).toHaveCount(0);
 
   await pickDevAccount(page, 3);
   await page.getByTestId("hand-refund").click();
@@ -374,7 +374,7 @@ test("a refunded hand looks for a newer one by the same asker by hand numbers, w
   await expect(page).toHaveURL(new RegExp(`/${run.chainId}/${later}$`));
   await expect(page.locator('[data-screen="hand"]')).toHaveAttribute("data-arrival", "public");
   await expect(page.getByTestId("hand-card")).toBeVisible();
-  await expect(page.getByTestId("hand-pass")).toHaveCount(0);
+  await expect(page.getByTestId("hand-shake")).toHaveCount(0);
   await expect(page.getByTestId("hand-give")).toHaveCount(0);
 });
 
@@ -389,7 +389,7 @@ test("a give link opened by a holder says pass it back; opened by the asker it l
   await expect(page.getByTestId("hand-give-refused")).toHaveCount(0);
   await expect(page.getByTestId("hand-copy")).toBeVisible();
   await expect(page.getByTestId("hand-rail")).toHaveAttribute("data-value", "3");
-  await expect(page.getByTestId("hand-pass")).toHaveCount(0);
+  await expect(page.getByTestId("hand-shake")).toHaveCount(0);
 
   // The asker connects here: the same link is now an answer to their own hand.
   await pickDevAccount(page, 1);
@@ -407,7 +407,7 @@ test("a described address with no link is the public view: the title matched aga
   await expect(page.locator('[data-screen="hand"]')).toHaveAttribute("data-arrival", "public");
   await expect(page.getByTestId("hand-card")).toContainText(open.title);
   await expect(page.getByTestId("hand-no-link")).toHaveText("To pass it on or help, open the link you were sent.");
-  await expect(page.getByTestId("hand-pass")).toHaveCount(0);
+  await expect(page.getByTestId("hand-shake")).toHaveCount(0);
   await expect(page.getByTestId("hand-give")).toHaveCount(0);
   await expect(page.getByTestId("hand-tab-only")).toHaveCount(0);
 });
@@ -422,9 +422,9 @@ test("a hand with no reward says so and never shows $0; the address bar keeps no
   await expect(card).not.toContainText("If you pass it on");
   expect(await page.evaluate(() => location.href)).not.toContain("#");
   expect(await page.locator("body").innerText()).not.toMatch(/\$0(?![.,]?\d*[1-9])/);
-  await page.getByTestId("hand-pass").click();
-  await expect(page.getByTestId("pass-no-reward")).toBeVisible();
-  await expect(page.getByTestId("pass-slider")).toHaveCount(0);
+  await page.getByTestId("hand-shake").click();
+  await expect(page.getByTestId("shake-no-reward")).toBeVisible();
+  await expect(page.getByTestId("shake-slider")).toHaveCount(0);
   expect(await page.locator("body").innerText()).not.toMatch(/\$0(?![.,]?\d*[1-9])/);
 });
 
@@ -489,9 +489,9 @@ test("the network fails as a dark link opens: the link is kept and said so, the 
   await expect(band).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { stillHere?: boolean }).stillHere)).toBe(true);
   // The link is the one that came: it still passes on.
-  await page.getByTestId("hand-pass").click();
-  await page.getByTestId("pass-swipe").click();
-  await expect(page.getByTestId("pass-read-back")).toHaveAttribute("data-shakes", "1");
+  await page.getByTestId("hand-shake").click();
+  await page.getByTestId("shake-swipe").click();
+  await expect(page.getByTestId("shake-read-back")).toHaveAttribute("data-shakes", "1");
 });
 
 test("the link opens and then the network's clock can't be read: the same band, and the Hand comes when blocks do", async ({ page }) => {
@@ -503,7 +503,7 @@ test("the link opens and then the network's clock can't be read: the same band, 
   await expect(band).toBeVisible();
   await expect(band).toContainText("Nothing was sent.");
   await expect(page.getByTestId("hand-error")).toHaveCount(0);
-  await expect(page.getByTestId("hand-pass")).toHaveCount(0);
+  await expect(page.getByTestId("hand-shake")).toHaveCount(0);
   expect(cut.failed()).toBeGreaterThan(0);
   await cut.restore();
   await expect(page.getByTestId("hand-card")).toContainText(unlisted.title, { timeout: 20_000 });
@@ -533,7 +533,7 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
 
     // Before any scroll, both buttons lie whole inside the 844 px screen, each a full target.
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    for (const id of ["hand-pass", "hand-give"]) {
+    for (const id of ["hand-shake", "hand-give"]) {
       const button = page.getByTestId(id);
       await expect(button).toHaveCount(1);
       await expect(button).toBeInViewport({ ratio: 1 });
@@ -567,7 +567,7 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
       field.focus();
     });
     await expect(page.getByTestId("hand-action-bar")).toHaveCount(0);
-    await expect(page.getByTestId("hand-pass")).toHaveCount(1);
+    await expect(page.getByTestId("hand-shake")).toHaveCount(1);
     await expect(page.getByTestId("hand-give")).toHaveCount(1);
     await page.evaluate(() => document.getElementById("probe-field")!.remove());
     await expect(page.getByTestId("hand-action-bar")).toBeVisible();
@@ -605,7 +605,7 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
     // in one row, so it takes about a quarter of the screen and not half.
     await page.setViewportSize({ width: 667, height: 375 });
     await expect(page.getByTestId("hand-action-bar")).toBeVisible();
-    const row = { bar: (await page.getByTestId("hand-action-bar").boundingBox())!, pass: (await page.getByTestId("hand-pass").boundingBox())!, help: (await page.getByTestId("hand-give").boundingBox())! };
+    const row = { bar: (await page.getByTestId("hand-action-bar").boundingBox())!, pass: (await page.getByTestId("hand-shake").boundingBox())!, help: (await page.getByTestId("hand-give").boundingBox())! };
     expect(Math.round(row.help.y), `${lang}: side by side when held sideways`).toBe(Math.round(row.pass.y));
     expect(row.help.x).toBeGreaterThan(row.pass.x + row.pass.width);
     expect([Math.round(row.pass.height), Math.round(row.help.height)]).toEqual([56, 56]);
@@ -627,12 +627,12 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
     // Narrow and short at once (a split screen): no room for two rows, so no bar, and the two buttons stand in the page.
     await page.setViewportSize({ width: 390, height: 500 });
     await expect(page.getByTestId("hand-action-bar")).toHaveCount(0);
-    await expect(page.getByTestId("hand-pass")).toHaveCount(1);
+    await expect(page.getByTestId("hand-shake")).toHaveCount(1);
     await expect(page.getByTestId("hand-give")).toHaveCount(1);
     // Narrow and just tall enough: the bar is back, one button over the other, under a third of the screen.
     await page.setViewportSize({ width: 390, height: 560 });
     await expect(page.getByTestId("hand-action-bar")).toBeVisible();
-    const column = { bar: (await page.getByTestId("hand-action-bar").boundingBox())!, pass: (await page.getByTestId("hand-pass").boundingBox())!, help: (await page.getByTestId("hand-give").boundingBox())! };
+    const column = { bar: (await page.getByTestId("hand-action-bar").boundingBox())!, pass: (await page.getByTestId("hand-shake").boundingBox())!, help: (await page.getByTestId("hand-give").boundingBox())! };
     expect(column.help.y).toBeGreaterThan(column.pass.y + column.pass.height);
     expect(column.bar.height / 560, `${lang}: the bar's share of a 560px screen`).toBeLessThan(1 / 3);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -640,7 +640,7 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
     // Wider than a phone: no bar, the two buttons stand in the page as before.
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(page.getByTestId("hand-action-bar")).toHaveCount(0);
-    await expect(page.getByTestId("hand-pass")).toHaveCount(1);
+    await expect(page.getByTestId("hand-shake")).toHaveCount(1);
     await expect(page.getByTestId("hand-give")).toBeVisible();
     await page.getByTestId("shell-lang").click();
     await page.getByTestId("shell-lang-en").click();
@@ -669,13 +669,13 @@ test("while the network can't be reached the card claims nothing, says the block
   await expect(page.getByTestId("hand-offline")).toHaveAttribute("data-value", /^\d+$/);
   await expect(card).not.toHaveAttribute("data-state", "open");
   await expect(card).not.toContainText("open until");
-  await expect(page.getByTestId("hand-pass")).toBeDisabled();
+  await expect(page.getByTestId("hand-shake")).toBeDisabled();
   await expect(page.getByTestId("hand-give")).toBeDisabled();
 
   await restore();
   await expect(card).toHaveAttribute("data-state", "open", { timeout: 20_000 });
   await expect(page.getByTestId("hand-offline")).toHaveCount(0);
-  await expect(page.getByTestId("hand-pass")).toBeEnabled();
+  await expect(page.getByTestId("hand-shake")).toBeEnabled();
   await expect(page.getByTestId("hand-give")).toBeEnabled();
 });
 

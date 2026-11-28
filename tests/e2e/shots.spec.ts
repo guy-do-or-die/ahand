@@ -39,7 +39,7 @@ test.describe.configure({ mode: "serial" });
 let run: SeedRun;
 
 test.beforeAll(() => {
-  run = seedFixtures(["unlisted", "thanked", "expired", "give", "twoPasses"]);
+  run = seedFixtures(["unlisted", "thanked", "expired", "give", "twoShakes"]);
 });
 
 interface Shot {
@@ -65,11 +65,11 @@ const SCREENS: Shot[] = [
   { slug: "hand-give-link", go: (page) => visit(page, fixtureOf(run, "give").giveAddress!) },
   { slug: "hand-public-no-link", go: (page) => at(`/${run.chainId}/${fixtureOf(run, "thanked").handId}`)(page) },
   {
-    slug: "pass",
+    slug: "shake",
     go: async (page) => {
       await visit(page, fixtureOf(run, "unlisted").address);
-      await page.getByTestId("hand-pass").click();
-      await expect(page.getByTestId("pass-swipe")).toBeEnabled({ timeout: 20_000 });
+      await page.getByTestId("hand-shake").click();
+      await expect(page.getByTestId("shake-swipe")).toBeEnabled({ timeout: 20_000 });
     },
   },
   {
@@ -171,7 +171,7 @@ for (const shot of SCREENS) {
 
 test("the flip's back: a pass on a two-pass Hand, turned over, with Core's answer", async ({ browser }) => {
   test.setTimeout(240_000);
-  const two = fixtureOf(run, "twoPasses");
+  const two = fixtureOf(run, "twoShakes");
   for (const width of WIDTHS)
     for (const theme of THEMES)
       for (const lang of LANGS) {
