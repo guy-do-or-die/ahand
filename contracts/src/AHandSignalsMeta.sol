@@ -9,20 +9,22 @@ import {IAHandSignalsMeta} from "./AHandSignals.sol";
 /// @notice How the Signals look to a wallet or a marketplace: the name of the collection, and
 ///         for each Signal a name, a description and a picture. A Signal is drawn as its hand
 ///         and the word for what happened to that hand, as Core's events have it: a hand given,
-///         a hand thanked. The hand is an emoji drawn as text, in the font of the device that
-///         shows it.
-/// @dev    Nothing is kept here and nothing is asked of any other contract: every answer is
-///         built from the id alone, so it is the same for every caller and at any time.
-///         AHandSignals asks this contract and passes its answers on; its owner can name another
-///         metadata contract instead, and this one cannot be changed. The two ids are
-///         AHandSignals' own, written out again: the tests compare them.
+///         a hand thanked. The hand is an emoji drawn as text with no font named: whatever
+///         draws the picture picks the font, and where there is no colour emoji font the hand
+///         comes out as a black shape, a box or nothing.
+/// @dev    Nothing is kept here and nothing is asked of any other contract: no answer depends
+///         on anything but the id, so each is the same for every caller and at any time.
+///         AHandSignals, while this is the metadata contract it asks, passes these answers on;
+///         its owner can name another instead, and this one cannot be changed. The two ids are
+///         AHandSignals' own, written out again: the tests ask for each by AHandSignals' own
+///         constant and fail if the two differ.
 contract AHandSignalsMeta is IAHandSignalsMeta {
     uint256 private constant SIGNAL_GIVE = 3;
     uint256 private constant SIGNAL_THANK = 4;
 
     /// @notice The name, the description and the picture of the Signals of `id`: a JSON document
-    ///         carried in the address itself, with the picture, an SVG, carried in it the same
-    ///         way. For an id AHandSignals does not mint the answer is empty.
+    ///         carried in the URI itself, a `data:` URI, with the picture, an SVG, carried in it
+    ///         the same way. For an id AHandSignals does not mint the answer is empty.
     function uri(uint256 id) external pure returns (string memory) {
         (string memory emoji, string memory title) = _meta(id);
         if (bytes(emoji).length == 0) return "";

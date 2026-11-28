@@ -7,8 +7,8 @@ repository: the contracts in `contracts/`, the web client in `apps/web`, the vie
 
 > **The current SDK and link format.** Core was rewritten (`contracts/src/AHandCore.sol`), and the
 > SDK with it. `contracts/src/AHandSignals.sol` is a new contract beside Core, written step by
-> step: so far it mints two Signals for a thanked Hand and has the ERC-1155 interface, and a Signal cannot be moved. It is not deployed anywhere, and
-> neither the SDK nor the app reads it yet. Two pages describe Core and the SDK as they are now:
+> step: so far it mints two Signals for a thanked Hand and has the ERC-1155 interface with its metadata, and a Signal cannot be moved. How the Signals look is answered by a separate metadata contract, `contracts/src/AHandSignalsMeta.sol`, and the owner of `AHandSignals` can name another. Neither contract is deployed anywhere, and
+> neither the SDK nor the app reads them yet. Two pages describe Core and the SDK as they are now:
 > [the SDK](sdk.md) and [links](links.md). [Delivery](delivery.md) describes how a giver's answer
 > reaches the raiser over Nostr relays (`packages/deliver`, and `infra/relay` for local tests).
 > [The view server](view.md) describes the preview server for messengers' link previews (`apps/view`).

@@ -42,10 +42,11 @@ interface IAHandSignalsMeta {
 ///         contract's hook and to revert if the contract refuses: no account can refuse a
 ///         Signal that states a fact about it.
 ///         How the Signals look is not kept here: `uri` and `name` are answered by a metadata
-///         contract, and the owner of Signals can name another. That is all the owner can do,
-///         and no mint, balance or refusal depends on the metadata contract. The owner hands
-///         Signals over in two steps, or gives it up for good, as OpenZeppelin's Ownable2Step
-///         has it; after that the metadata contract stays as it is.
+///         contract, and the owner of Signals can name another. Nothing else asks the metadata
+///         contract: no mint, no balance, and neither the transfers nor the approval. The owner
+///         can do nothing more to Signals than that, hand it over in two steps, or give it up
+///         for good, as OpenZeppelin's Ownable2Step has it. Once it is given up, nobody can
+///         name another metadata contract: Signals asks the last one named, for good.
 contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     /// @notice The id of 🙌: the account signed the Give the raiser thanked.
     uint256 public constant SIGNAL_GIVE = 3;
@@ -75,7 +76,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     event DefaultLocked(bool locked);
 
     /// @notice The metadata contract Signals asks from now on: said at deployment and each time
-    ///         the owner names another.
+    ///         the owner names one. No ERC-1155 `URI` event follows: Signals does not ask the
+    ///         named contract what it answers.
     event MetaSet(IAHandSignalsMeta indexed meta);
 
     // mintThank
