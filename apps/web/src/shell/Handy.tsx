@@ -1,6 +1,6 @@
 import "./handy.css";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
 
 import { config } from "../config";
 import { t } from "../i18n";
@@ -133,6 +133,8 @@ function HandyFigure({ path }: { path: string }) {
   const grip = useRef<{ dx: number; dy: number; moved: boolean; x: number } | null>(null);
   // Carried by the person this visit: from then on a resize only keeps it on the screen.
   const moved = useRef(false);
+  // Whether the last press carried the figure: then its click (if the browser sends one) opens nothing.
+  const carriedAway = useRef(false);
   const eyes = useRef<HTMLSpanElement>(null);
   // The screen's path only: never the query or the `#` of a link.
   const from = path.split(/[?#]/)[0] || "/";
@@ -251,6 +253,7 @@ function HandyFigure({ path }: { path: string }) {
 
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return;
+    carriedAway.current = false;
     event.currentTarget.setPointerCapture(event.pointerId);
     // Held where it is drawn (risen above the footer, perhaps), so it does not jump under the pointer.
     grip.current = { dx: event.clientX - shown.x, dy: event.clientY - shown.y, moved: false, x: event.clientX };
@@ -273,13 +276,19 @@ function HandyFigure({ path }: { path: string }) {
     setCarried(false);
     if (!g) return;
     // Carried off the right edge: put away, as on a phone there is no × to press.
+    carriedAway.current = g.moved;
     if (g.moved && g.x >= innerWidth - 12) hide();
     else if (g.moved) writeSaved(spot, false);
-    else openChat((o) => !o);
   };
-  // A press from the keyboard (Enter, Space) arrives as a click with no pointer behind it.
-  const onClick = (event: MouseEvent<HTMLButtonElement>) => {
-    if (event.detail === 0) openChat((o) => !o);
+  // The chat opens on the click, never on the finger's lift: a phone sends its click after the
+  // lift, at the same spot, and by then the chat (the whole screen there) would be under the
+  // finger and take the click on one of its offered questions. A carry ends in no click's work.
+  const onClick = () => {
+    if (carriedAway.current) {
+      carriedAway.current = false;
+      return;
+    }
+    openChat((o) => !o);
   };
   function hide() {
     openChat(false);
