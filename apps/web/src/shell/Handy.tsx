@@ -104,6 +104,19 @@ function eyesLook(): 1 | -1 {
   return drawnLook;
 }
 
+/** A phone's width: the chat takes the whole screen there, as the app's own sheets do. */
+function useNarrow(): boolean {
+  const query = typeof matchMedia === "function" ? matchMedia("(max-width: 480px)") : null;
+  return useSyncExternalStore(
+    (on) => {
+      query?.addEventListener("change", on);
+      return () => query?.removeEventListener("change", on);
+    },
+    () => query?.matches ?? false,
+    () => false,
+  );
+}
+
 function useStill(): boolean {
   const query = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   return useSyncExternalStore(
@@ -126,6 +139,9 @@ function HandyFigure({ origin, path }: { origin: string; path: string }) {
   const lang = useLang();
   const theme = useSyncExternalStore(subscribeTheme, currentTheme, currentTheme);
   const still = useStill();
+  const narrow = useNarrow();
+  // The chat's ground: the app's paper on a phone (a whole-screen sheet), its card elsewhere.
+  const surface = narrow ? "paper" : "card";
   const saved = useMemo(readSaved, []);
   const place = (): Spot => (saved && !(saved.fx === 0 && saved.fy === 0) ? clamp({ x: saved.fx * innerWidth, y: saved.fy * innerHeight }) : home());
   const [spot, setSpot] = useState<Spot>(place);
@@ -135,7 +151,7 @@ function HandyFigure({ origin, path }: { origin: string; path: string }) {
   const [carried, setCarried] = useState(false);
   const [writing, setWriting] = useState(false);
   const [asleep, setAsleep] = useState(false);
-  const grip = useRef<{ dx: number; dy: number; moved: boolean } | null>(null);
+  const grip = useRef<{ dx: number; dy: number; moved: boolean; x: number } | null>(null);
   // Carried by the person this visit: from then on a resize only keeps it on the screen.
   const moved = useRef(false);
   const eyes = useRef<HTMLSpanElement>(null);
@@ -215,7 +231,7 @@ function HandyFigure({ origin, path }: { origin: string; path: string }) {
   useEffect(() => {
     if (!open) return;
     setHeard("waiting");
-    const tell = () => frame.current?.contentWindow?.postMessage({ handy: "context", from, lang, theme }, origin);
+    const tell = () => frame.current?.contentWindow?.postMessage({ handy: "context", from, lang, theme, surface }, origin);
     const onMessage = (event: globalThis.MessageEvent) => {
       if (event.origin !== origin || event.source !== frame.current?.contentWindow) return;
       const what = (event.data as { handy?: unknown } | null)?.handy;
@@ -232,21 +248,22 @@ function HandyFigure({ origin, path }: { origin: string; path: string }) {
       clearTimeout(timer);
       setWriting(false);
     };
-  }, [open, origin]); // from, lang and theme are sent again by the effect below, not by reopening the frame
+  }, [open, origin]); // from, lang, theme and surface are sent again by the effect below, not by reopening the frame
 
   // The screen, language or theme changed while the chat is open: tell the page again.
   useEffect(() => {
-    if (open && heard === "ready") frame.current?.contentWindow?.postMessage({ handy: "context", from, lang, theme }, origin);
-  }, [open, heard, from, lang, theme, origin]);
+    if (open && heard === "ready") frame.current?.contentWindow?.postMessage({ handy: "context", from, lang, theme, surface }, origin);
+  }, [open, heard, from, lang, theme, surface, origin]);
 
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    grip.current = { dx: event.clientX - spot.x, dy: event.clientY - spot.y, moved: false };
+    grip.current = { dx: event.clientX - spot.x, dy: event.clientY - spot.y, moved: false, x: event.clientX };
   };
   const onPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
     const g = grip.current;
     if (!g) return;
+    g.x = event.clientX;
     const next = clamp({ x: event.clientX - g.dx, y: event.clientY - g.dy });
     if (!g.moved && Math.hypot(next.x - spot.x, next.y - spot.y) < 5) return;
     g.moved = true;
@@ -259,22 +276,24 @@ function HandyFigure({ origin, path }: { origin: string; path: string }) {
     grip.current = null;
     setCarried(false);
     if (!g) return;
-    if (g.moved) writeSaved(spot, false);
+    // Carried off the right edge: put away, as on a phone there is no × to press.
+    if (g.moved && g.x >= innerWidth - 12) hide();
+    else if (g.moved) writeSaved(spot, false);
     else setOpen((o) => !o);
   };
   // A press from the keyboard (Enter, Space) arrives as a click with no pointer behind it.
   const onClick = (event: MouseEvent<HTMLButtonElement>) => {
     if (event.detail === 0) setOpen((o) => !o);
   };
-  const hide = () => {
+  function hide() {
     setOpen(false);
     setHidden(true);
     writeSaved(spot, true);
-  };
-  const show = () => {
+  }
+  function show() {
     setHidden(false);
     writeSaved(spot, false);
-  };
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -353,29 +372,21 @@ function HandyFigure({ origin, path }: { origin: string; path: string }) {
         </button>
       </div>
       {open ? (
-        <div ref={dialog} role="dialog" aria-label={t("common.handy.title")} className="ah-handy__dialog" data-side={side} data-large={large} data-testid={TID.shell.handyDialog}>
+        <div ref={dialog} role="dialog" aria-label={t("common.handy.title")} className="ah-handy__dialog" data-side={side} data-large={large} data-surface={surface} data-testid={TID.shell.handyDialog}>
+          {/* As the app's own sheet: a quiet label, quiet words, and its ×. */}
           <div className="ah-handy__bar">
-            <span className="ah-handy__title">{t("common.handy.title")}</span>
-            <button type="button" aria-label={t(large ? "common.handy.smaller" : "common.handy.larger")} title={t(large ? "common.handy.smaller" : "common.handy.larger")} onClick={() => setLarge(!large)} data-testid={TID.shell.handyLarger}>
-              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                {large ? <path d="M7 3v4H3M11 15v-4h4M7 7 3 3M11 11l4 4" /> : <path d="M11 3h4v4M7 15H3v-4M15 3l-5 5M3 15l5-5" />}
-              </svg>
-            </button>
-            <a href={`${origin}/`} target="_blank" rel="noopener noreferrer" aria-label={t("common.handy.window")} title={t("common.handy.window")} onClick={() => setOpen(false)} data-testid={TID.shell.handyWindow}>
-              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M10 3h5v5M15 3 8.5 9.5M13 11v3.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5H7" />
-              </svg>
-            </a>
-            <button type="button" aria-label={t("common.handy.hide")} title={t("common.handy.hide")} onClick={hide}>
-              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 9h9M9 5.5 12.5 9 9 12.5M15.5 3.5v11" />
-              </svg>
-            </button>
-            <button type="button" aria-label={t("common.handy.close")} title={t("common.handy.close")} onClick={() => setOpen(false)} data-testid={TID.shell.handyClose}>
-              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-                <path d="M4.5 4.5l9 9M13.5 4.5l-9 9" />
-              </svg>
-            </button>
+            <span className="ah-handy__label">{t("common.handy.title")}</span>
+            <span className="ah-handy__actions">
+              <button type="button" className="ah-handy__word ah-handy__word--larger" onClick={() => setLarge(!large)} data-testid={TID.shell.handyLarger}>
+                {t(large ? "common.handy.smaller" : "common.handy.larger")}
+              </button>
+              <a href={`${origin}/`} target="_blank" rel="noopener noreferrer" className="ah-handy__word" onClick={() => setOpen(false)} data-testid={TID.shell.handyWindow}>
+                {t("common.handy.window")}
+              </a>
+              <button type="button" className="ah-handy__close" aria-label={t("common.handy.close")} onClick={() => setOpen(false)} data-testid={TID.shell.handyClose}>
+                ×
+              </button>
+            </span>
           </div>
           {heard === "silent" ? <p className="ah-handy__silent">{t("common.handy.silent")}</p> : null}
           <iframe

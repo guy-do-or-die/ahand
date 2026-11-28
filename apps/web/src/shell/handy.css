@@ -173,58 +173,86 @@
   .ah-handy-peek:hover { right: -2px; }
 }
 
-/* The chat, in a corner: the app's paper with one hairline round it; larger on request; nearly
-   the whole screen on a phone. */
+/* The chat, in a corner: as the app's own floating card (the language list): the card's tone with
+   one hairline, no other frame; larger on request. On a phone it is the app's sheet: the whole
+   screen, the page's paper, no frame at all. */
 .ah-handy__dialog {
   position: fixed;
   z-index: 45;
   bottom: 16px;
-  width: min(392px, calc(100vw - 32px));
-  height: min(580px, calc(100dvh - 32px));
+  width: min(400px, calc(100vw - 32px));
+  height: min(600px, calc(100dvh - 32px));
   display: flex;
   flex-direction: column;
-  background: var(--paper);
-  border: 1px solid var(--ink-a12);
-  border-radius: var(--r-card);
+  background: var(--card);
+  border: var(--bw-hair, 1px) solid var(--ink-a15);
+  border-radius: var(--r-card-lg);
   overflow: hidden;
 }
 .ah-handy__dialog[data-side="right"] { right: 16px; }
 .ah-handy__dialog[data-side="left"] { left: 16px; }
-.ah-handy__dialog[data-large="true"] { width: min(760px, calc(100vw - 32px)); height: calc(100dvh - 32px); }
+.ah-handy__dialog[data-large="true"] { width: min(var(--w-sheet), calc(100vw - 32px)); height: calc(100dvh - 32px); }
 @media (max-width: 480px) {
-  .ah-handy__dialog, .ah-handy__dialog[data-large="true"] { left: 8px; right: 8px; bottom: 8px; width: auto; height: min(82dvh, calc(100dvh - 16px)); }
-  .ah-handy__dialog[data-large="true"] { height: calc(100dvh - 16px); }
+  .ah-handy__dialog,
+  .ah-handy__dialog[data-large="true"] {
+    inset: 0;
+    width: auto;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    background: var(--paper);
+    padding-top: env(safe-area-inset-top);
+  }
 }
+@media (max-width: 767px) { .ah-handy__word--larger { display: none; } }
 .ah-handy__bar {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 8px 8px 8px 16px;
+  justify-content: space-between;
+  padding: 8px 8px 0 20px;
 }
-.ah-handy__title {
-  flex: 1;
+.ah-handy__label {
   font-family: var(--font-display);
-  font-size: var(--fs-body-lg);
-  font-weight: var(--fw-heavy, 800);
-  letter-spacing: -0.01em;
+  font-size: 13.5px;
+  font-weight: var(--fw-medium, 500);
+  line-height: 1.4;
+  color: var(--ink-quiet);
 }
-.ah-handy__bar button,
-.ah-handy__bar a {
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
+.ah-handy__actions { display: flex; align-items: center; gap: 4px; }
+.ah-handy__word {
   border: 0;
-  border-radius: var(--r-control);
+  padding: 6px 8px;
   background: none;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: var(--fw-medium, 500);
+  line-height: 1.4;
+  color: var(--ink-quiet);
+  text-decoration: none;
+  cursor: pointer;
+  border-radius: var(--r-chip);
+  transition: color var(--dur-hover);
+}
+.ah-handy__word:hover { color: var(--ink); }
+.ah-handy__word:focus-visible { outline: var(--bw-focus, 2px) solid var(--ink); outline-offset: 0; color: var(--ink); }
+/* The app's sheet close: a quiet × in a 44px round target. */
+.ah-handy__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1;
   color: var(--ink-quiet);
   cursor: pointer;
-  transition: color var(--dur-hover), background-color var(--dur-hover);
 }
-.ah-handy__bar button:hover,
-.ah-handy__bar a:hover { color: var(--ink); background: var(--sunken); }
-.ah-handy__bar button:focus-visible,
-.ah-handy__bar a:focus-visible { outline: var(--bw-focus, 2px) solid var(--ink); outline-offset: -2px; color: var(--ink); }
+.ah-handy__close:hover { color: var(--ink); }
+.ah-handy__close:focus-visible { outline: var(--bw-focus, 2px) solid var(--ink); outline-offset: -2px; }
 .ah-handy__silent { margin: 0; padding: 20px 16px; color: var(--ink-quiet); font-size: var(--fs-body-sm); }
 .ah-handy__frame[hidden] { display: none; }
-.ah-handy__frame { flex: 1; width: 100%; border: 0; background: var(--paper); }
+.ah-handy__frame { flex: 1; width: 100%; border: 0; background: transparent; color-scheme: normal; }
