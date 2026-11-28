@@ -50,27 +50,39 @@ const dev: WalletKind<{ kind: "dev"; account: 1 | 2 | 3 | 4 | 5 | "not-set-up" }
   async prepare(_context, _spec, world) {
     if (world.target !== "stand") throw new Error("the dev wallet exists in local builds only: use an injected wallet on a fork or a branch site");
   },
-  async choose(page, spec) {
-    const entry = page.getByTestId(`${TID.wallet.devAccount}-${spec.account}`);
-    const connect = page.getByTestId(TID.wallet.connect).first();
-    // A sheet that is still opening shows neither for a moment: wait for whichever comes, and
-    // open the sheet only when the entry is not what came (the race tests/e2e/lib/feat-raise notes).
-    await entry.or(connect).first().waitFor({ timeout: 15_000 });
-    if (!(await entry.isVisible())) await connect.click();
-    await entry.click();
-  },
+  choose: (page, spec) => chooseIn(page, page.getByTestId(`${TID.wallet.devAccount}-${spec.account}`)),
   entry: (page, spec) => page.getByTestId(`${TID.wallet.devAccount}-${spec.account}`),
   address: (spec) => (spec.account === "not-set-up" ? null : (account(spec.account).address as Address)),
 };
 
-/** The kit's connect option of a wallet the browser announced by name (EIP-6963). */
-async function chooseAnnounced(page: Page, name: string): Promise<void> {
-  const entry = page.getByTestId(TID.kit.connectOption).filter({ hasText: name });
-  const connect = page.getByTestId(TID.wallet.connect).first();
-  await entry.or(connect).first().waitFor({ timeout: 15_000 });
-  if (!(await entry.isVisible())) await connect.click();
+/**
+ * Presses a wallet's entry in the way in, opening it first when it is closed: by the screen's own
+ * "Log in" where it has one, by the header's where it has none. A sheet that is still opening
+ * shows none of them for a moment, so this waits for whichever comes (the race
+ * tests/e2e/lib/feat-raise notes). Entered from the header, the app brings the person's sheet up,
+ * and this closes it again, as tests/e2e/lib/accounts.ts does.
+ */
+async function chooseIn(page: Page, entry: Locator): Promise<void> {
+  const own = page.getByTestId(TID.wallet.connect).first();
+  const header = page.getByTestId(TID.shell.logIn);
+  await entry.or(own).or(header).first().waitFor({ timeout: 15_000 });
+  if (await entry.isVisible()) return entry.click();
+  if (await own.isVisible()) {
+    await own.click();
+    return entry.click();
+  }
+  await header.click();
   await entry.click();
+  const sheet = page.getByTestId(TID.shell.person);
+  // By its class, not its name: the page may be in either language.
+  if (await sheet.waitFor({ timeout: 5_000 }).then(() => true, () => false)) {
+    await page.locator("dialog[open] .ah-sheet__close").click();
+    await sheet.waitFor({ state: "hidden" });
+  }
 }
+
+/** The kit's connect option of a wallet the browser announced by name (EIP-6963). */
+const chooseAnnounced = (page: Page, name: string) => chooseIn(page, page.getByTestId(TID.kit.connectOption).filter({ hasText: name }));
 
 const burner: WalletKind<{ kind: "burner"; index: number }> = {
   async prepare(context, spec, world) {
@@ -91,9 +103,9 @@ const injected: WalletKind<{ kind: "injected"; account: number }> = {
   address: (spec) => account(spec.account).address as Address,
 };
 
-/** The app's own control that opens Privy's window: "Log in" in the header. */
+/** The app's own control that opens Privy's window: the screen's "Log in", or the header's where the screen has none. */
 function logInControl(page: Page): Locator {
-  return page.getByTestId(TID.wallet.connect).first();
+  return page.getByTestId(TID.wallet.connect).or(page.getByTestId(TID.shell.logIn)).first();
 }
 
 const privyTest: WalletKind<{ kind: "privy-test"; account: number }> = {

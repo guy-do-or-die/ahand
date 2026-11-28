@@ -135,8 +135,8 @@ export const hiring = defineScenario({
 
 export const appHop = defineScenario({
   id: "app-hop-margin",
-  title: "An app hop passes the link on keeping a disclosed 2.5%",
-  story: "A board app, Boardly, is a hop like any person: it passes Nina's link on keeping 2.5%, which the next person sees on the rail. Gina answers; the thank pays Boardly 0.5 and Gina 19.5.",
+  title: "An app hop passes the link on keeping a disclosed 3%",
+  story: "A board app, Boardly, is a hop like any person: it passes Nina's link on keeping 3%, which the next person sees on the rail. Gina answers; the thank pays Boardly 0.6 and Gina 19.4.",
   covers: ["uc:app-hop"],
   targets: ["stand", "fork", "site"],
   tags: ["shares", "app"],
@@ -144,12 +144,12 @@ export const appHop = defineScenario({
   steps: [
     { who: "nina", do: "raise", title: "Who can walk my dog on weekday mornings?", reward: "20", as: "dog" },
     { who: "board", do: "open", link: "dog" },
-    { who: "board", do: "pass", keepBps: 250, payee: { fresh: "board-margin" }, as: "dog-via-board" },
-    { who: "gina", do: "open", link: "dog-via-board", expect: [{ route: "dog-via-board", is: [{ payee: "@board-margin", keptBps: 250 }] }] },
+    { who: "board", do: "pass", keepBps: 300, payee: { fresh: "board-margin" }, as: "dog-via-board" },
+    { who: "gina", do: "open", link: "dog-via-board", expect: [{ route: "dog-via-board", is: [{ payee: "@board-margin", keptBps: 300 }] }] },
     { who: "gina", do: "give", words: "I live next door and walk mine at eight.", payee: "wallet" },
-    { who: "nina", do: "thank", hand: "dog", expect: [{ tx: { payouts: [{ kind: "paid", payee: "@board-margin", amount: "0.5" }, { kind: "paid", payee: "@gina", amount: "19.5" }] } }] },
+    { who: "nina", do: "thank", hand: "dog", expect: [{ tx: { payouts: [{ kind: "paid", payee: "@board-margin", amount: "0.6" }, { kind: "paid", payee: "@gina", amount: "19.4" }] } }] },
   ],
-  checks: [{ hand: "dog", state: "thanked" }, { received: "@board-margin", amount: "0.5" }, { received: "gina", amount: "19.5" }],
+  checks: [{ hand: "dog", state: "thanked" }, { received: "@board-margin", amount: "0.6" }, { received: "gina", amount: "19.4" }],
 });
 
 export const blockedPayee = defineScenario({

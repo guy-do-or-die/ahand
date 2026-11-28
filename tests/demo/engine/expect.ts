@@ -76,6 +76,10 @@ async function check(ctx: Ctx, actor: Actor | undefined, e: Expectation, base: M
       return;
     }
     const one = locator.first();
+    // A line inside a closed part of the passport is there but folded: open its part by the row,
+    // as a person does (tests/e2e/smoke/proof.spec.ts, openPartOf).
+    const part = page.locator(".proof-section").filter({ has: one }).getByTestId(TID.proof.part);
+    if ((await part.count()) > 0 && (await part.first().getAttribute("aria-expanded")) !== "true") await part.first().click();
     await expect(one, e.see).toBeVisible({ timeout: 30_000 });
     if (words) await expect(one, `${e.see} says`).toContainText(words, { timeout: 20_000 });
     if (e.exact && (words || e.text)) await expect(one, `${e.see} says exactly`).toHaveText(words ?? world.resolve(e.text!), { timeout: 20_000 });

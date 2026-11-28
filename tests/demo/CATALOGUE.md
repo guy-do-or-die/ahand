@@ -594,9 +594,9 @@ Checked on the chain at the end:
 
 ### app-hop-margin
 
-**An app hop passes the link on keeping a disclosed 2.5%**
+**An app hop passes the link on keeping a disclosed 3%**
 
-A board app, Boardly, is a hop like any person: it passes Nina's link on keeping 2.5%, which the next person sees on the rail. Gina answers; the thank pays Boardly 0.5 and Gina 19.5.
+A board app, Boardly, is a hop like any person: it passes Nina's link on keeping 3%, which the next person sees on the rail. Gina answers; the thank pays Boardly 0.6 and Gina 19.4.
 
 Runs on: stand, fork, site · covers: uc:app-hop · tags: shares, app
 
@@ -608,18 +608,18 @@ Runs on: stand, fork, site · covers: uc:app-hop · tags: shares, app
 
 1. Nina raises a hand: “Who can walk my dog on weekday mornings?”, 20 test dollars, unlisted
 2. Boardly opens the link
-3. Boardly passes it on, keeping 2.5%
+3. Boardly passes it on, keeping 3%
 4. Gina opens the link
-   - Core's checkRoute on dog-via-board: @board-margin keeps 2.5%
+   - Core's checkRoute on dog-via-board: @board-margin keeps 3%
 5. Gina can help and answers
 6. Nina thanks the answer: one transaction pays everyone
-   - the transaction: payouts 0.5 paid to @board-margin, 19.5 paid to @gina
+   - the transaction: payouts 0.6 paid to @board-margin, 19.4 paid to @gina
 
 Checked on the chain at the end:
 
 - Hand "dog" is thanked
-- the address “board-margin” received 0.5 test dollars
-- Gina received 19.5 test dollars
+- the address “board-margin” received 0.6 test dollars
+- Gina received 19.4 test dollars
 
 ### blocked-payee-waits
 

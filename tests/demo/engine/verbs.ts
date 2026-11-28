@@ -61,7 +61,9 @@ async function press(ctx: Ctx, locator: Locator): Promise<void> {
 
 async function type(ctx: Ctx, locator: Locator, text: string): Promise<void> {
   await ctx.director.point(locator);
-  if (ctx.director.options.on) await locator.pressSequentially(text, { delay: 18 / ctx.director.options.speed });
+  // Words are typed for the show; a link is pasted, as a person does (an answer's link runs to
+  // well over a thousand characters).
+  if (ctx.director.options.on && !/^https?:\/\//.test(text)) await locator.pressSequentially(text, { delay: 18 / ctx.director.options.speed });
   else await locator.fill(text);
 }
 
@@ -330,9 +332,10 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       if (!answer) throw new Error("reply: read the answers first (read-answers)");
       await type(ctx, answer.getByTestId(TID.my.replyInput), action.words);
       await press(ctx, answer.getByTestId(TID.my.replySend));
-      // "Delivered to 1 of 1 relay." / "Доставлено на 1 из 1 реле.": the count, in the show's language.
-      // Under the lens the count of relays; in the calm view (DEMO_LENS=off) the calm sentence.
-      await expect(answer.getByRole("status")).toContainText(LENS === "off" ? phrase("my.reply.sent.calm") : LANG === "ru" ? /1 из 1/ : /1 of 1/, { timeout: 20_000 });
+      // The reply's state is "sent" in either view; under the lens the page also says how many
+      // relays took it: "Delivered to 1 of 1 relay." / "Доставлено на 1 из 1 реле.".
+      await expect(answer.getByTestId(TID.my.replyState)).toHaveAttribute("data-value", "sent", { timeout: 20_000 });
+      if (LENS !== "off") await expect(answer.getByRole("status")).toContainText(LANG === "ru" ? /1 из 1/ : /1 of 1/);
       return ctx.director.beat(1_000);
     }
 
@@ -439,8 +442,9 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const id = world.handId(action.hand);
       ctx.notes.expiryBefore = { hand: action.hand, expiry: (await hands(world.chain, world.core, id)).expiry };
       await page.goto(`/care/${world.chainId}/${id}`);
-      await expect(page.getByTestId(TID.care.fundInput)).toBeVisible({ timeout: 20_000 });
+      // Adding and extending are offered to the account that raised the Hand only, once it is in.
       await connected(actor);
+      await expect(page.getByTestId(action.do === "fund" ? TID.care.fundInput : TID.care.extendChip).first()).toBeVisible({ timeout: 20_000 });
       if (action.do === "fund") {
         await type(ctx, page.getByTestId(TID.care.fundInput).locator("input"), action.amount);
         await expect(page.getByTestId(TID.kit.costLine).first()).toBeVisible({ timeout: 15_000 });
