@@ -217,12 +217,14 @@ export function Header() {
         {/* Named by its text, not by aria-label: the lockup's letters sit in separate boxes around the
             hands, so the drawn word is hidden from assistive technology and the name is given whole. */}
         <a href="/" data-testid={TID.shell.logo} className="inline-flex min-h-11 items-center text-ink no-underline">
-          {/* The lockup at a size that holds its own beside a screen's headline: a step smaller on a phone, where the header's row is short. */}
+          {/* The lockup at a size that holds its own beside a screen's headline and beside the gesture's word
+              that shares the header with it on a wide screen (design/components.css reads this header's
+              height and sides): smaller on a phone, where the header's row is short. */}
           <span aria-hidden="true" className="inline-flex sm:hidden">
             <Logo size={32} />
           </span>
           <span aria-hidden="true" className="hidden sm:inline-flex">
-            <Logo size={40} />
+            <Logo size={48} />
           </span>
           <span className="sr-only">{t("common.home")}</span>
         </a>

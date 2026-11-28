@@ -34,6 +34,17 @@ const GESTURE_WORD_EM: Record<GestureKind, number> = {
   bow: 2.83,
 };
 
+/**
+ * How far under its baseline each name reaches, in ems of its own size: only "give" has a tail.
+ * A holder that must keep the name clear of what stands under it reads it as `--word-drop`.
+ */
+const GESTURE_WORD_DROP: Record<GestureKind, number> = {
+  raise: 0,
+  shake: 0,
+  cheer: 0.205,
+  bow: 0,
+};
+
 /** The keyframes each gesture idles with (design/tokens.css); tests read the same table. */
 export const GESTURE_KEYFRAMES: Record<GestureKind, string> = {
   raise: "ah-raise",
@@ -103,7 +114,7 @@ export function GestureWord({ kind, className }: { kind: GestureKind; className?
       data-gesture-word={kind}
       data-word={GESTURE_WORD[kind]}
       className={clsx("ah-gesture-word", className)}
-      style={{ "--word-em": GESTURE_WORD_EM[kind] } as CSSProperties}
+      style={{ "--word-em": GESTURE_WORD_EM[kind], "--word-drop": GESTURE_WORD_DROP[kind] } as CSSProperties}
     />
   );
 }
