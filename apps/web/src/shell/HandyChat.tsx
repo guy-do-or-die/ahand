@@ -62,6 +62,8 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
+  // Handy is told the kind of screen only ("hand", "raise"), never its address: an address can
+  // name a hand or a private list, and a question must not tie the asker to either.
   const screen = screenOf(page);
   const starters = startersFor(screen, lens);
 
@@ -131,7 +133,7 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
     setBusy(true);
     const update = (change: (line: Line) => Line) => setLines((all) => all.map((line) => (line.id === id ? change(line) : line)));
     try {
-      const response = await fetch("/api/handy/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session, page, lens, messages }) });
+      const response = await fetch("/api/handy/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session, page: screen, lens, messages }) });
       if (!response.ok || !response.body) throw new Error(String(response.status));
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
