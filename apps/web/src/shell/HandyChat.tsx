@@ -47,6 +47,19 @@ const now = () => Math.floor(deviceClock() / 1000);
 /** How long Handy may be silent, before its first word or between two, before it counts as not answering. */
 const QUIET_MS = 90_000;
 
+/**
+ * Marks which edges of the conversation have messages hidden past them, so that edge fades into
+ * the card as a clipped section of the app does (design/sections.css), never cut hard.
+ */
+function clipped(box: HTMLElement): void {
+  const above = box.scrollTop > 1;
+  const below = box.scrollHeight - box.scrollTop - box.clientHeight > 1;
+  if (above) box.dataset.above = "";
+  else delete box.dataset.above;
+  if (below) box.dataset.below = "";
+  else delete box.dataset.below;
+}
+
 function useStill(): boolean {
   const query = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   return useSyncExternalStore(
@@ -127,6 +140,7 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
     if (!box) return;
     if (sent.current || box.scrollHeight - box.scrollTop - box.clientHeight < 120) box.scrollTop = box.scrollHeight;
     sent.current = false;
+    clipped(box);
   }, [lines]);
 
   async function ask(text: string) {
@@ -234,7 +248,7 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
 
   return (
     <div className="ah-handy-chat" data-testid={testId} data-busy={busy}>
-      <div ref={scroller} className="ah-handy-chat__scroll">
+      <div ref={scroller} className="ah-handy-chat__scroll" onScroll={(event) => clipped(event.currentTarget)}>
         {/* Handy speaks first; the conversation stands at the field's side, as in a messenger. */}
         <div className="ah-handy-chat__flow">
           <Chat lines={[{ id: "hello", mine: false, text: t("common.handy.hello"), at: opened }, ...chat]} label={t("common.handy.conversation")} their={t("common.handy.title")} peer="handy" />
