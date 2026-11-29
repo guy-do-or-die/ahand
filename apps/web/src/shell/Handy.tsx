@@ -394,8 +394,8 @@ function HandyFigure({ path }: { path: string }) {
                 onClick={() => setLarge(!large)}
                 data-testid={TID.shell.handyLarger}
               >
-                <svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                  {large ? <path d="M7 3v4H3M11 15v-4h4M7 7 3 3M11 11l4 4" /> : <path d="M11 3h4v4M7 15H3v-4M15 3l-5 5M3 15l5-5" />}
+                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                  {large ? <path d="M8 4v4H4M10 14v-4h4M8 8 4.5 4.5M10 10l3.5 3.5" /> : <path d="M10 4h4v4M8 14H4v-4M14 4l-4 4M4 14l4-4" />}
                 </svg>
               </button>
               <a
@@ -408,8 +408,8 @@ function HandyFigure({ path }: { path: string }) {
                 onClick={() => openChat(false)}
                 data-testid={TID.shell.handyWindow}
               >
-                <svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M10 3h5v5M15 3 8.5 9.5M13 11v3.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5H7" />
+                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M11 4h3v3M14 4 9 9M14 10.5V13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h2.5" />
                 </svg>
               </a>
             </>

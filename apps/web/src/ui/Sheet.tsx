@@ -86,7 +86,12 @@ export function Sheet({ label, labelEmoji, labelLead, labelShown, tall = false, 
           <span className="flex items-center gap-0.5">
             {actions}
             <button type="button" onClick={onClose} aria-label={words.close} className="ah-sheet__close">
-              ×
+              {/* Drawn on the same 18-unit grid and stroke as the signs a sheet may put beside it
+                  (Handy's larger and window), so the row reads as one: a font's × sits and weighs
+                  differently from a drawn sign. */}
+              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                <path d="M4.5 4.5l9 9M13.5 4.5l-9 9" />
+              </svg>
             </button>
           </span>
         </div>

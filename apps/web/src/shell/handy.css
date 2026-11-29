@@ -189,7 +189,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
+  /* The size of the sheet's own close beside it, so the three stand on one beat. */
+  width: 44px;
   height: 44px;
   border: 0;
   border-radius: 50%;
