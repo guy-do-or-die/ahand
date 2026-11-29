@@ -115,7 +115,10 @@ test("the view server off, static.ts on: a holder opens a dark link and passes i
   await expect(holder.page).toHaveURL(/\/pass$/);
   await holder.page.getByTestId("pass-swipe").click();
   await expect(holder.page.getByTestId("pass-read-back")).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
-  passed = ((await holder.page.getByTestId("pass-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+  // The short link is what is copied; the SDK outside the browser reads the long one under "Long link".
+  await expect(holder.page.getByTestId("short-row")).toBeVisible({ timeout: 20_000 });
+  await holder.page.getByTestId("short-long").click();
+  passed = ((await holder.page.getByTestId("short-long-row").locator(".ah-linkrow__value").textContent()) ?? "").trim();
   expect(passed.startsWith(`${stand.site}/`)).toBe(true);
   expect(passed).toContain("#");
   expect(passed).not.toBe(dark.address);
