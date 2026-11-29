@@ -97,6 +97,7 @@ const ru: Record<keyof typeof en, string> = {
 
   // ── Общие строки ошибок ───────────────────────────────────────────────
   "common.error.offline": "Сеть сейчас недоступна. Ничего не отправлено.",
+  "common.error.shortGas": "Нужно ещё {extra} на стоимость. Ничего не отправлено.",
   "common.error.refused": "Ты отказался. Ничего не отправлено.",
   "common.error.nothingSent": "Ничего не отправлено.",
   "common.error.nothingLeft": "С твоего аккаунта ничего не ушло.",

@@ -21,6 +21,7 @@ export {
   watcherOf,
   type BlockRead,
   type CostRead,
+  type UsdcCost,
   type HandRead,
   type Now,
 } from "./hooks";

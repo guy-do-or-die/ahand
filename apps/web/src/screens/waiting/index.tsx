@@ -4,7 +4,7 @@ import { isAddress, isAddressEqual, zeroAddress, type Address } from "viem";
 
 import { clientOf, useBlockRead, useChainStatus, useCost } from "../../chain";
 import { config, TESTNET, type TokenConfig } from "../../config";
-import { t } from "../../i18n";
+import { currentLang, t } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { navigate, usePlace } from "../../router";
 import { all } from "../../store/db";
@@ -14,6 +14,7 @@ import {
   ChipRow,
   CopyRow,
   CostLine,
+  costMoney,
   Disclose,
   ErrorBand,
   Identity,
@@ -154,6 +155,10 @@ function FailureBand({ failure, said }: { failure: Failure; said?: string }) {
     what = t("common.send.unknown");
     kept = "";
   } else if (failure.kind === "offline") what = t("waiting.offline");
+  else if (failure.kind === "short-gas") {
+    what = t("common.error.shortGas", { extra: costMoney(failure.gas, 6, currentLang()) });
+    kept = "";
+  }
   else what = t("waiting.failed");
   const exact = failure.kind === "token" ? tokenSaid(said) : undefined;
   return (
@@ -272,7 +277,7 @@ function Actions({ token, payee, offer, from, kept, onDone }: { token: TokenConf
         <FailureBand failure={ahead} {...(cost.status === "failed" ? { said: cost.message } : {})} />
       ) : cost.status === "ok" ? (
         <div data-testid={TID.kit.costLine}>
-          <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} />
+          <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
         </div>
       ) : call && !busy ? (
         <p className="ah-label ah-label--dim m-0">{t("waiting.cost.checking")}</p>

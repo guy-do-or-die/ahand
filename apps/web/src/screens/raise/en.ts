@@ -131,6 +131,7 @@ const en = {
 
   // Errors
   "raise.error.short": "You need {amount} and a little ETH for the cost. Nothing was sent.",
+  "raise.error.shortUsdc": "You need {amount} and {extra} more for the cost. Nothing was sent.",
   "raise.error.storage": "This browser keeps nothing for this site, so a hand can't be raised here. Nothing was sent.",
   "raise.error.reused": "This device already used this link key, so the raise was stopped. Nothing was sent.",
   "raise.error.cannotSend": "This account can't send from here. Nothing was sent.",

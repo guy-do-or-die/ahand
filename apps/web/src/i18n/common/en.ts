@@ -114,6 +114,8 @@ const en = {
   // ── Shared error lines ───────────────────────────────
   "common.error.offline": "Can't reach the network right now. Nothing was sent.",
   "common.error.refused": "You said no. Nothing was sent.",
+  // Gas paid in USDC (wallet/send.ts "short-gas"): the balance does not cover the action and its cost.
+  "common.error.shortGas": "You need {extra} more for the cost. Nothing was sent.",
   "common.error.nothingSent": "Nothing was sent.",
   "common.error.nothingLeft": "Nothing left your account.",
   "common.error.unknown": "Something went wrong. Nothing was sent.",

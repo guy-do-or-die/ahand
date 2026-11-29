@@ -5,11 +5,11 @@ import type { Address } from "viem";
 
 import { useChainStatus, useCost } from "../../chain";
 import { config } from "../../config";
-import { t } from "../../i18n";
+import { currentLang, t } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { handKey } from "../../store/db";
 import { TID } from "../../testids";
-import { CostLine, Disclose, ErrorBand, Mark, Proof, SwipeButton, TxRail } from "../../ui";
+import { CostLine, costMoney, Disclose, ErrorBand, Mark, Proof, SwipeButton, TxRail } from "../../ui";
 import { ConnectButton, refundedProbe, useKeptSend, useWallet, type SendResult } from "../../wallet";
 import { OnExplorer } from "../../shell/OnExplorer";
 
@@ -74,7 +74,7 @@ export function SendBack({ core, handId, funded }: { core: Address; handId: bigi
             {funded ? t("common.word.sendBack") : t("hand.sendBack.noReward")}
           </SwipeButton>
           {ready && cost.status === "checking" ? <p className="ah-meta m-0">{t("hand.sendBack.checking")}</p> : null}
-          {ready && cost.status === "ok" ? <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} /> : null}
+          {ready && cost.status === "ok" ? <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} /> : null}
           {ready && cost.status === "refused" ? <ErrorBand what={t(messageIdOf(cost.refusal))} code={`CORE · ${cost.refusal.name}`} /> : null}
           {ready && cost.status === "offline" ? <ErrorBand what={t("common.error.offline")} /> : null}
         </>
@@ -104,6 +104,8 @@ function failureSentence(result: Exclude<SendResult, { ok: true }>): string {
       return result.refusal ? t(messageIdOf(result.refusal)) : t("common.error.unknown");
     case "rejected":
       return t("common.error.refused");
+    case "short-gas":
+      return t("common.error.shortGas", { extra: costMoney(result.gas, 6, currentLang()) });
     case "offline":
       return t("common.error.offline");
     case "cannot-send":
