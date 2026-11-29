@@ -1046,13 +1046,18 @@ contract SignalsTest is Test {
         assertFalse(listed);
     }
 
-    /// The zero address is never listed: nothing could ever be paid to it.
-    function test_addDonee_refusesTheZeroAddress() public {
-        vm.prank(owner);
-        vm.expectRevert(AHandSignals.ZeroDonee.selector);
-        signals.addDonee(address(0));
-
+    /// An address a payment cannot reach is never listed: the zero address, and addresses 1 and 2,
+    /// which Uniswap's SwapRouter02 reads as "the caller" and "the router itself". Address 3 is
+    /// listed as any other.
+    function test_addDonee_refusesAddressesAPaymentCannotReach() public {
+        vm.startPrank(owner);
+        for (uint160 account; account <= 2; ++account) {
+            vm.expectRevert(AHandSignals.UnpayableDonee.selector);
+            signals.addDonee(address(account));
+        }
         assertEq(signals.doneesCount(), 0);
+        assertEq(signals.addDonee(address(3)), 1);
+        vm.stopPrank();
     }
 
     /// Nobody but the owner lists a donee.

@@ -244,8 +244,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     error Soulbound();
 
     // addDonee
-    /// @notice A donee needs an address: nothing could ever be paid to the zero address.
-    error ZeroDonee();
+    /// @notice A payment cannot reach this address: nothing can be paid to the zero address, and
+    ///         Uniswap's SwapRouter02 reads address 1 as its caller, Signals, and address 2 as
+    ///         itself, so what a swap paid there would stay with Signals or with the router.
+    error UnpayableDonee();
 
     // removeDonee
     /// @notice No donee is listed under this number: it was taken off already, or nobody was
@@ -298,9 +300,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
 
     /// @notice Lists `account` as a donee under the next number, from 1, and returns the number.
     ///         Only the owner may call. The same address can be listed again: it gets a new
-    ///         number.
+    ///         number. Addresses 0, 1 and 2 are refused: a payment cannot reach them.
     function addDonee(address account) external onlyOwner returns (uint256 doneeId) {
-        if (account == address(0)) revert ZeroDonee();
+        if (account <= address(2)) revert UnpayableDonee();
 
         doneeId = ++doneesCount;
         donees[doneeId] = Donee(account, true);
