@@ -32,11 +32,25 @@ fi
 
 # forge writes the record while it simulates, before it broadcasts. If the broadcast or the check
 # fails (no funds, a rejected hardware prompt, an RPC error), a record that did not exist before is
-# removed, so a file that claims a Core which is not there is never left behind.
+# removed, and a placeholder that stood there (`core` the zero address, see Deploy.s.sol) is put
+# back, so a file that claims a Core which is not there is never left behind.
 existed=false
-[[ -e $DEPLOY_OUT ]] && existed=true
+placeholder=
+if [[ -e $DEPLOY_OUT ]]; then
+  if grep -Eq '"core": *"0x0{40}"' "$DEPLOY_OUT"; then
+    placeholder=$(mktemp)
+    cp "$DEPLOY_OUT" "$placeholder"
+  else
+    existed=true
+  fi
+fi
 if ! "$FOUNDRY_BIN/forge" script script/Deploy.s.sol --rpc-url "$rpc" --broadcast "$@" ||
   ! bash script/check-deployment.sh "$DEPLOY_OUT" "$rpc"; then
-  [[ $existed == false ]] && rm -f "$DEPLOY_OUT" && echo "removed $DEPLOY_OUT: the deployment did not complete" >&2
+  if [[ -n $placeholder ]]; then
+    cat "$placeholder" >"$DEPLOY_OUT" && rm -f "$placeholder" && echo "put the placeholder back in $DEPLOY_OUT: the deployment did not complete" >&2
+  elif [[ $existed == false ]]; then
+    rm -f "$DEPLOY_OUT" && echo "removed $DEPLOY_OUT: the deployment did not complete" >&2
+  fi
   exit 1
 fi
+[[ -z $placeholder ]] || rm -f "$placeholder"

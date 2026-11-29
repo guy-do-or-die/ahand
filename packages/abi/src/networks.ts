@@ -49,7 +49,7 @@ export const NETWORKS = {
     chainId: 8453,
     name: "Base",
     usdc: { address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", symbol: "USDC", name: "USD Coin", version: "2", decimals: 6 },
-    // AHandCore is not deployed on Base yet: there is no contracts/deployments/8453.json.
+    // AHandCore is not deployed on Base yet: contracts/deployments/8453.json is a placeholder.
     deployment: undefined,
   },
   84532: {

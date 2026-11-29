@@ -26,7 +26,8 @@ import {Forwarder} from "../test/mocks/Forwarder.sol";
 ///         transactions are sent: script/deploy.sh removes a new record if the broadcast fails. foundry.toml's fs_permissions refuse any path outside
 ///         `./deployments`. Off the local chain an existing file is never overwritten unless
 ///         `DEPLOY_OVERWRITE=true`: a committed record of a public chain is not rewritten by
-///         accident. `DEPLOY_COMMIT` and `DEPLOY_DIRTY` fill `commit` and `dirty`
+///         accident. A placeholder (a record whose `core` is the zero address, committed for a
+///         chain before Core is there) is no record, and is written over. `DEPLOY_COMMIT` and `DEPLOY_DIRTY` fill `commit` and `dirty`
 ///         (script/deploy.sh sets them from git); without them both are null.
 ///
 ///         Sender: on 31337 with no sender given, anvil's public test account 0. Anywhere else the
@@ -75,7 +76,7 @@ contract Deploy is Script {
             vm.isContext(VmSafe.ForgeContext.ScriptBroadcast) || vm.isContext(VmSafe.ForgeContext.ScriptResume);
         // Checked before any transaction, so that a refused write leaves the chain untouched too.
         require(
-            local || !writes || !vm.isFile(out) || vm.envOr("DEPLOY_OVERWRITE", false),
+            local || !writes || !vm.isFile(out) || _isPlaceholder(out) || vm.envOr("DEPLOY_OVERWRITE", false),
             "Deploy: the deployment file exists; set DEPLOY_OVERWRITE=true to write it again, or DEPLOY_OUT elsewhere"
         );
 
@@ -93,6 +94,14 @@ contract Deploy is Script {
         }
         vm.createDir("deployments", true);
         vm.writeJson(json, out);
+    }
+
+    /// @dev Whether `path` holds a placeholder: a record whose `core` is the zero address, for a
+    ///      chain where Core is not deployed yet (docs/deploy.md, "Genesis on Base").
+    function _isPlaceholder(string memory path) internal view returns (bool) {
+        if (!vm.isFile(path)) return false;
+        string memory json = vm.readFile(path);
+        return vm.keyExistsJson(json, ".core") && vm.parseJsonAddress(json, ".core") == address(0);
     }
 
     /// @dev The deploy block an earlier run wrote to `path` for the same Core, so that running

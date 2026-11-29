@@ -5,7 +5,8 @@
 #
 # Needs bash, Foundry's cast and jq.
 #
-# 1. Every field of the deployment JSON (deployments/README.md) is present.
+# 1. Every field of the deployment JSON (deployments/README.md) is present, and the file is not a
+#    placeholder (`core` the zero address: a chain prepared for, where nothing is deployed yet).
 # 2. The chain answers with the file's chain id.
 # 3. `factory` is the deterministic deployer, `salt` is keccak256("aHand.core/1"),
 #    `core` = create2(factory, salt, initcodeHash), and code is there. Code at that address can only
@@ -57,6 +58,8 @@ for key in chainId core factory salt initcodeHash runtimeHash deployBlock tokens
   jq -e "has(\"$key\")" "$file" >/dev/null || fail "field $key is missing"
 done
 ok "every field is present"
+[[ $(field .core | lower) != 0x0000000000000000000000000000000000000000 ]] ||
+  fail "$file is a placeholder: Core is not deployed on chain $(field .chainId) yet (docs/deploy.md, \"Genesis on Base\")"
 
 chain_id=$(field .chainId)
 [[ $("$cast" chain-id --rpc-url "$rpc") == "$chain_id" ]] || fail "the RPC is not chain $chain_id"

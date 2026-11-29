@@ -139,6 +139,13 @@ contract DeployTest is Test, Deploy {
         assertEq(vm.parseJsonString(json, ".oz"), "5.6.1");
     }
 
+    /// Base's committed placeholder is no record: a deploy writes over it without DEPLOY_OVERWRITE.
+    function test_placeholderIsNoRecord() public view {
+        assertTrue(_isPlaceholder("deployments/8453.json"), "8453.json is a placeholder");
+        assertFalse(_isPlaceholder("deployments/84532.json"), "84532.json records Core");
+        assertFalse(_isPlaceholder("deployments/no-such-file.json"));
+    }
+
     function test_writingOutsideDeploymentsIsRefused() public {
         Deployment memory d;
         vm.expectRevert();
