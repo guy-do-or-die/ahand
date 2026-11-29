@@ -499,9 +499,27 @@ test("Add a hand by its number refuses another account's hand and keeps one of i
   await expect(page.locator('[data-testid="my-shaken-item"]')).toHaveCount(0);
   const places = page.getByTestId("my-places");
   await expect(places.locator('a[aria-current="page"]')).toHaveText("Raised");
+  // A press on a tab opens the other list while its store is read again: the row stays all the
+  // while, so nothing blinks in its place (on a wide screen the list's title would rise into it).
+  await page.evaluate(() => {
+    const w = window as unknown as { __placesGone: number };
+    w.__placesGone = 0;
+    new MutationObserver(() => {
+      if (!document.querySelector('[data-testid="my-places"]')) w.__placesGone += 1;
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  const placesGone = () => page.evaluate(() => (window as unknown as { __placesGone: number }).__placesGone);
   await places.getByRole("link", { name: "Shaken" }).click();
   await expect(page).toHaveURL(/\/my\/shaken$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hands you passed on from this device");
+  await expect(page.locator(`[data-testid="my-shaken-item"][data-value="${keyOf(mine)}"]`)).toBeVisible();
+  expect(await placesGone()).toBe(0);
+  await places.getByRole("link", { name: "Raised" }).click();
+  await expect(page).toHaveURL(/\/my\/raised$/);
+  await expect(added).toBeVisible();
+  expect(await placesGone()).toBe(0);
+  await places.getByRole("link", { name: "Shaken" }).click();
+  await expect(page).toHaveURL(/\/my\/shaken$/);
   await expect(page.getByTestId("my-list")).toHaveCount(0);
   await expect(page.locator(`[data-testid="my-shaken-item"][data-value="${keyOf(mine)}"]`)).toHaveAttribute("data-state", "open");
 
