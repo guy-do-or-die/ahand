@@ -1252,7 +1252,7 @@ contract SignalsTest is Test {
         vm.etch(broken, hex"fe");
         uint256 second = _raise();
         Give memory give = _thankAlongTwoShakes(second);
-        bytes32 metaSlot = bytes32(uint256(4)); // where `meta` is kept: checked here, so it cannot go stale
+        bytes32 metaSlot = bytes32(uint256(3)); // where `meta` is kept: checked here, so it cannot go stale
         assertEq(vm.load(address(signals), metaSlot), bytes32(uint256(uint160(broken))));
         vm.record();
         signals.mintThank(second, give);

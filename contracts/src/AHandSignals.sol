@@ -11,15 +11,15 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
-
-import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
-import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
-import {IUnlockCallback} from "@uniswap/v4-core/src/interfaces/callback/IUnlockCallback.sol";
 import {SafeCast} from "@uniswap/v4-core/src/libraries/SafeCast.sol";
-import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
+
 import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
+import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
+import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
+import {IUnlockCallback} from "@uniswap/v4-core/src/interfaces/callback/IUnlockCallback.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
+import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 
 import {AHandCore, Give, HAND_TYPEHASH, GIVE_TYPEHASH} from "./AHandCore.sol";
 
@@ -153,6 +153,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
     ///         say nothing in another.
     AHandCore public immutable core;
 
+    /// @notice The token that donations are measured in: at deployment, Circle's USDC of the
+    ///         chain this Signals is on. The owner can name another. Any address can stand here:
+    ///         with no token at it, or one that refuses, only donations are refused.
+    IERC20 public measure;
+
     /// @notice Uniswap v3's SwapRouter02 on this chain, set for good at deployment: a Hand in
     ///         another token than the measure is swapped through it by `donateV3`.
     ISwapRouter02 public immutable swapRouter;
@@ -161,15 +166,15 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
     ///         another token than the measure is swapped through it by `donateV4`.
     IPoolManager public immutable poolManager;
 
+    /// @notice The metadata contract Signals asks. Any address can stand here: with no contract
+    ///         at it, or one that refuses, `uri` and `name` are refused and nothing else is.
+    IAHandSignalsMeta public meta;
+
     /// @notice How many Signals of each id each account holds.
     mapping(address account => mapping(uint256 id => uint256)) public balanceOf;
 
     /// @notice Whether the `SIGNAL_THANK` and the `SIGNAL_GIVE` of each thanked Hand were minted.
     mapping(uint256 handId => bool) public thankMinted;
-
-    /// @notice The metadata contract Signals asks. Any address can stand here: with no contract
-    ///         at it, or one that refuses, `uri` and `name` are refused and nothing else is.
-    IAHandSignalsMeta public meta;
 
     /// @notice The donees, by number. Numbers start at 1; a number nobody was listed under reads
     ///         as the zero address, not listed.
@@ -177,11 +182,6 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
 
     /// @notice How many numbers were given to donees: the last one given, 0 before the first.
     uint256 public doneesCount;
-
-    /// @notice The token that donations are measured in: at deployment, Circle's USDC of the
-    ///         chain this Signals is on. The owner can name another. Any address can stand here:
-    ///         with no token at it, or one that refuses, only donations are refused.
-    IERC20 public measure;
 
     /// @notice Each Hand's donation, by the Hand's number.
     mapping(uint256 handId => Donation) public donations;
@@ -202,25 +202,36 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
     ///         `Locked`, which are for a single id, and not its interface number.
     event DefaultLocked(bool locked);
 
-    /// @notice The metadata contract Signals asks from now on: said at deployment and each time
-    ///         the owner names one. No ERC-1155 `URI` event follows: Signals does not ask the
-    ///         named contract what it answers.
-    event MetaSet(IAHandSignalsMeta indexed meta);
-
     /// @notice The token donations are measured in from now on: said at deployment and each time
     ///         the owner names one.
     event MeasureSet(IERC20 indexed measure);
 
-    /// @notice The raiser of Hand `handId` gave `amount` of the Hand's token for the donee under
-    ///         `doneeId`, paid to it as it was when the token is the measure or swapped to the
-    ///         measure first, and `counted` was counted.
-    event Donated(uint256 indexed handId, uint256 indexed doneeId, uint256 amount, uint256 counted);
+    /// @notice The metadata contract Signals asks from now on: said at deployment and each time
+    ///         the owner names one. No ERC-1155 `URI` event follows: Signals does not ask the
+    ///         named contract what it answers.
+    event MetaSet(IAHandSignalsMeta indexed meta);
 
     /// @notice The owner listed `account` as a donee under `doneeId`.
     event DoneeAdded(uint256 indexed doneeId, address indexed account);
 
     /// @notice The owner took the donee under `doneeId` off the list.
     event DoneeRemoved(uint256 indexed doneeId);
+
+    /// @notice The raiser of Hand `handId` gave `amount` of the Hand's token for the donee under
+    ///         `doneeId`, paid to it as it was when the token is the measure or swapped to the
+    ///         measure first, and `counted` was counted.
+    event Donated(uint256 indexed handId, uint256 indexed doneeId, uint256 amount, uint256 counted);
+
+    // addDonee
+    /// @notice A payment cannot reach this address: nothing can be paid to the zero address, and
+    ///         Uniswap's SwapRouter02 reads address 1 as its caller, Signals, and address 2 as
+    ///         itself, so what a swap paid there would stay with Signals or with the router.
+    error UnpayableDonee();
+
+    // removeDonee
+    /// @notice No donee is listed under this number: it was taken off already, or nobody was
+    ///         listed under it.
+    error UnlistedDonee();
 
     // mintThank
     /// @notice This Hand's `SIGNAL_THANK` and `SIGNAL_GIVE` were minted already.
@@ -271,17 +282,6 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
     ///         move it.
     error Soulbound();
 
-    // addDonee
-    /// @notice A payment cannot reach this address: nothing can be paid to the zero address, and
-    ///         Uniswap's SwapRouter02 reads address 1 as its caller, Signals, and address 2 as
-    ///         itself, so what a swap paid there would stay with Signals or with the router.
-    error UnpayableDonee();
-
-    // removeDonee
-    /// @notice No donee is listed under this number: it was taken off already, or nobody was
-    ///         listed under it.
-    error UnlistedDonee();
-
     /// @dev A donation cannot be entered while one runs: code that a token or a swap runs on the
     ///      way cannot call back into a donation. Donations one after another are not affected.
     modifier nonReentrant() {
@@ -310,20 +310,20 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
         emit MetaSet(meta_);
     }
 
-    /// @notice Names the metadata contract Signals asks. Only the owner may call. The address is
-    ///         not checked in any way.
-    function setMeta(IAHandSignalsMeta meta_) external onlyOwner {
-        meta = meta_;
-
-        emit MetaSet(meta_);
-    }
-
     /// @notice Names the token donations are measured in from now on. Only the owner may call.
     ///         The address is not checked in any way.
     function setMeasure(IERC20 measure_) external onlyOwner {
         measure = measure_;
 
         emit MeasureSet(measure_);
+    }
+
+    /// @notice Names the metadata contract Signals asks. Only the owner may call. The address is
+    ///         not checked in any way.
+    function setMeta(IAHandSignalsMeta meta_) external onlyOwner {
+        meta = meta_;
+
+        emit MetaSet(meta_);
     }
 
     /// @notice Lists `account` as a donee under the next number, from 1, and returns the number.
@@ -527,6 +527,57 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
             || interfaceId == type(IERC1155MetadataURI).interfaceId;
     }
 
+    /// @dev Checks that `give` is the Give the raiser of Hand `handId` thanked, by hashing it as
+    ///      Core hashes it and comparing with what Core keeps in `thanks`, and returns the Hand's
+    ///      raiser, token and reward. A Hand that is open, was refunded or was never raised has
+    ///      no thanked Give.
+    function _checkThankedGive(
+        uint256 handId,
+        Give calldata give
+    ) private view returns (address raiser, address token, uint256 reward) {
+        bytes32 handHash;
+        (handHash, raiser, token, reward) = _hashHand(handId);
+
+        bytes32 giveHash = keccak256(
+            abi.encode(GIVE_TYPEHASH, handHash, give.signer, give.payee, give.claimBps, give.routeHash, give.dataHash)
+        );
+
+        (bytes32 thankedGiveHash,) = core.thanks(handId);
+        if (giveHash != thankedGiveHash) revert InvalidGive();
+    }
+
+    /// @dev What a Give names its Hand by, hashed as Core hashes it, and the Hand's raiser, token
+    ///      and reward, all read from `hands`. The getter gives the Hand's fields in storage
+    ///      order; its expiry, its two times and its reward are not hashed: no signature names
+    ///      them.
+    function _hashHand(uint256 handId)
+        private
+        view
+        returns (bytes32 handHash, address raiser, address token, uint256 reward)
+    {
+        uint16 payoutGasK;
+        uint16 minClaimBps;
+        address rootKey;
+        bytes32 dataHash;
+
+        (raiser,,,, token, payoutGasK, minClaimBps, reward, rootKey, dataHash) = core.hands(handId);
+
+        handHash =
+            keccak256(abi.encode(HAND_TYPEHASH, handId, raiser, token, rootKey, payoutGasK, minClaimBps, dataHash));
+    }
+
+    /// @dev Mints the two Signals of Hand `handId`'s thank, for good: one `SIGNAL_THANK` for
+    ///      `raiser` and one `SIGNAL_GIVE` for `signer`, each announced as ERC-1155 announces a
+    ///      mint, with the caller as the operator.
+    function _mintThank(uint256 handId, address raiser, address signer) private {
+        thankMinted[handId] = true;
+        ++balanceOf[raiser][SIGNAL_THANK];
+        ++balanceOf[signer][SIGNAL_GIVE];
+
+        emit TransferSingle(msg.sender, address(0), raiser, SIGNAL_THANK, 1);
+        emit TransferSingle(msg.sender, address(0), signer, SIGNAL_GIVE, 1);
+    }
+
     /// @dev The checks of a donation, in this order: the Hand has none yet; `give` is the Give its
     ///      raiser thanked; its token is the measure, or, when the donation is `swapped`, is not;
     ///      the caller is its raiser; `doneeId` is listed and is not the raiser; `amount` is not
@@ -558,27 +609,17 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
         doneeAccount = donee.account;
     }
 
-    /// @dev What a donation leaves once `reached` of `measure_` has reached the donee: the Hand's
-    ///      donation, the count of each side and its 👍, the thank's two Signals if they are not
-    ///      minted yet, and `Donated`.
-    function _record(
-        uint256 handId,
-        Give calldata give,
-        address raiser,
-        uint256 doneeId,
-        uint256 amount,
-        uint256 reached,
-        IERC20 measure_
-    ) private {
-        uint256 countedNow = reached * WHOLE / 10 ** IERC20Metadata(address(measure_)).decimals();
-        donations[handId] = Donation(SafeCast.toUint128(doneeId), SafeCast.toUint128(countedNow));
+    /// @dev Moves exactly `amount` of `token` from `from` to `to`, Signals being the one let to
+    ///      move it. Both sides are checked, as Core checks its own: a token that moves any
+    ///      other amount is refused, and so is a transfer from an account to itself.
+    function _transferExact(IERC20 token, address from, address to, uint256 amount) private {
+        uint256 fromBefore = token.balanceOf(from);
+        uint256 toBefore = token.balanceOf(to);
 
-        _count(raiser, countedNow - countedNow / 2);
-        _count(give.signer, countedNow / 2);
+        token.safeTransferFrom(from, to, amount);
 
-        if (!thankMinted[handId]) _mintThank(handId, raiser, give.signer);
-
-        emit Donated(handId, doneeId, amount, countedNow);
+        if (token.balanceOf(from) + amount != fromBefore) revert InexactTransfer();
+        if (token.balanceOf(to) != toBefore + amount) revert InexactTransfer();
     }
 
     /// @dev Swaps `amount` of `token`, held by Signals, to `measure_` on Uniswap v3 along `path`,
@@ -652,55 +693,27 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
         amountOut = SafeCast.toUint128(cameOut);
     }
 
-    /// @dev Checks that `give` is the Give the raiser of Hand `handId` thanked, by hashing it as
-    ///      Core hashes it and comparing with what Core keeps in `thanks`, and returns the Hand's
-    ///      raiser, token and reward. A Hand that is open, was refunded or was never raised has
-    ///      no thanked Give.
-    function _checkThankedGive(
+    /// @dev What a donation leaves once `reached` of `measure_` has reached the donee: the Hand's
+    ///      donation, the count of each side and its 👍, the thank's two Signals if they are not
+    ///      minted yet, and `Donated`.
+    function _record(
         uint256 handId,
-        Give calldata give
-    ) private view returns (address raiser, address token, uint256 reward) {
-        bytes32 handHash;
-        (handHash, raiser, token, reward) = _hashHand(handId);
+        Give calldata give,
+        address raiser,
+        uint256 doneeId,
+        uint256 amount,
+        uint256 reached,
+        IERC20 measure_
+    ) private {
+        uint256 countedNow = reached * WHOLE / 10 ** IERC20Metadata(address(measure_)).decimals();
+        donations[handId] = Donation(SafeCast.toUint128(doneeId), SafeCast.toUint128(countedNow));
 
-        bytes32 giveHash = keccak256(
-            abi.encode(GIVE_TYPEHASH, handHash, give.signer, give.payee, give.claimBps, give.routeHash, give.dataHash)
-        );
+        _count(raiser, countedNow - countedNow / 2);
+        _count(give.signer, countedNow / 2);
 
-        (bytes32 thankedGiveHash,) = core.thanks(handId);
-        if (giveHash != thankedGiveHash) revert InvalidGive();
-    }
+        if (!thankMinted[handId]) _mintThank(handId, raiser, give.signer);
 
-    /// @dev What a Give names its Hand by, hashed as Core hashes it, and the Hand's raiser, token
-    ///      and reward, all read from `hands`. The getter gives the Hand's fields in storage
-    ///      order; its expiry, its two times and its reward are not hashed: no signature names
-    ///      them.
-    function _hashHand(uint256 handId)
-        private
-        view
-        returns (bytes32 handHash, address raiser, address token, uint256 reward)
-    {
-        uint16 payoutGasK;
-        uint16 minClaimBps;
-        address rootKey;
-        bytes32 dataHash;
-
-        (raiser,,,, token, payoutGasK, minClaimBps, reward, rootKey, dataHash) = core.hands(handId);
-
-        handHash =
-            keccak256(abi.encode(HAND_TYPEHASH, handId, raiser, token, rootKey, payoutGasK, minClaimBps, dataHash));
-    }
-
-    /// @dev Mints the two Signals of Hand `handId`'s thank, for good: one `SIGNAL_THANK` for
-    ///      `raiser` and one `SIGNAL_GIVE` for `signer`, each announced as ERC-1155 announces a
-    ///      mint, with the caller as the operator.
-    function _mintThank(uint256 handId, address raiser, address signer) private {
-        thankMinted[handId] = true;
-        ++balanceOf[raiser][SIGNAL_THANK];
-        ++balanceOf[signer][SIGNAL_GIVE];
-
-        emit TransferSingle(msg.sender, address(0), raiser, SIGNAL_THANK, 1);
-        emit TransferSingle(msg.sender, address(0), signer, SIGNAL_GIVE, 1);
+        emit Donated(handId, doneeId, amount, countedNow);
     }
 
     /// @dev Adds `more` to what `account` has counted and mints the 👍 that this gives: the
@@ -717,18 +730,5 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
 
         balanceOf[account][SIGNAL_UP] += ups;
         emit TransferSingle(msg.sender, address(0), account, SIGNAL_UP, ups);
-    }
-
-    /// @dev Moves exactly `amount` of `token` from `from` to `to`, Signals being the one let to
-    ///      move it. Both sides are checked, as Core checks its own: a token that moves any
-    ///      other amount is refused, and so is a transfer from an account to itself.
-    function _transferExact(IERC20 token, address from, address to, uint256 amount) private {
-        uint256 fromBefore = token.balanceOf(from);
-        uint256 toBefore = token.balanceOf(to);
-
-        token.safeTransferFrom(from, to, amount);
-
-        if (token.balanceOf(from) + amount != fromBefore) revert InexactTransfer();
-        if (token.balanceOf(to) != toBefore + amount) revert InexactTransfer();
     }
 }
