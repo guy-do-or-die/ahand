@@ -4,7 +4,7 @@ import { createWalletClient, custom, type Account, type Address, type Chain, typ
 import { DroppedError, fateOf, follow, type Fate, type Probe, type Progress, type Reached, type Sent } from "../chain/finality";
 import { stopWith } from "../lib/abort";
 import { simulateAll, simulateOne } from "../chain/simulate";
-import { handOver, opFateOf, prepareUserOp, refusalOfOp, watchPorts, type OpFailure, type Signing, type UserOpPorts, type UsdcRoute } from "./userop";
+import { handOver, opFateOf, prepareUserOp, refusalOfOp, throttled, watchPorts, type OpFailure, type Signing, type UserOpPorts, type UsdcRoute } from "./userop";
 
 /**
  * Sending, without React. `useSend` wraps it.
@@ -485,7 +485,7 @@ async function sendUserOperation(env: SendEnv, from: Address, calls: readonly Ca
     if ("unknown" in answer) return { ok: false, reason: "unknown", step: 0, sent: [], intent: asked, message: answer.unknown };
     return opFailed(answer.failure);
   }
-  return settleUserOp(env, asked, ports, { ...options, ...(last?.probe ? { probe: last.probe } : {}) });
+  return settleUserOp(env, asked, throttled(ports), { ...options, ...(last?.probe ? { probe: last.probe } : {}) });
 }
 
 /**
@@ -617,7 +617,7 @@ export async function resume(
   if (intent.kind === "userop") {
     if (intent.hash) return followLast(env, { ...intent, hash: intent.hash }, 0, 1, true, { ...options, usdc: true });
     if (!intent.from) return { ok: false, reason: "error", step: 0, sent: [], message: "the user operation's account was not kept" };
-    return settleUserOp(env, intent, watchPorts(env.client, intent.bundler, intent.entryPoint, intent.from), options);
+    return settleUserOp(env, intent, throttled(watchPorts(env.client, intent.bundler, intent.entryPoint, intent.from)), options);
   }
   if (intent.hash) return followLast(env, { ...intent, hash: intent.hash }, intent.kind === "tx" ? intent.step : 0, intent.of, intent.kind === "batch", options);
   if (intent.kind === "batch" && intent.id && options.wallet) return followBatch(env, options.wallet, intent, options);

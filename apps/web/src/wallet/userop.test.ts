@@ -3,7 +3,7 @@ import { approveCall, raiseCall, PERMIT_CAP } from "@ahand/sdk";
 import { encodeErrorResult, keccak256, parseAbi, stringToBytes, zeroHash, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
 
 import { DROP_BLOCKS } from "../chain/finality";
-import { delegatedTo, handOver, opFateOf, prepareUserOp, refusalOfOp, refusedByPerson, shortOfUsdc, usdcSpent, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute } from "./userop";
+import { delegatedTo, handOver, opFateOf, prepareUserOp, refusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute } from "./userop";
 
 const USDC: Address = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
 const CORE: Address = "0x0f0555972388151D2C187f636A0855b6eE9B9685";
@@ -171,6 +171,24 @@ describe("an operation's fate", () => {
     expect(await look(1_000n, { opNonce: async () => 4n })).toEqual({ state: "waiting" });
     // A bundler that does not answer is not "it does not hold it".
     expect(await look(1_000n, { known: async () => Promise.reject(new Error("fetch failed")) })).toEqual({ state: "waiting" });
+  });
+});
+
+describe("asking the bundler seldom", () => {
+  test("on the first look and every second one after; in between no receipt yet and the operation still held", async () => {
+    const asked: string[] = [];
+    const ports = throttled({
+      receipt: async () => (asked.push("receipt"), { success: true, txHash: "0xaa" as Hex }),
+      known: async () => (asked.push("known"), false),
+      opNonce: async () => 3n,
+    });
+    const op = keccak256(stringToBytes("op"));
+    expect(await ports.receipt(op)).toMatchObject({ txHash: "0xaa" });
+    expect(await ports.receipt(op)).toBeUndefined();
+    expect(await ports.known(op)).toBe(false);
+    expect(await ports.known(op)).toBe(true);
+    expect(await ports.receipt(op)).toMatchObject({ txHash: "0xaa" });
+    expect(asked).toEqual(["receipt", "known", "receipt"]);
   });
 });
 
