@@ -81,12 +81,13 @@ export function ahandConfig(): Plugin {
   };
 }
 
-/** The RPC and relay addresses of the configuration, and Privy when it has `privy`: the only places the built app may connect to. */
+/** The RPC and relay addresses of the configuration, its bundler, and Privy when it has `privy`: the only places the built app may connect to. */
 export function cspSources(): CspSources {
-  const parsed = JSON.parse(readFileSync(configFile, "utf8")) as { chain?: { rpcUrls?: unknown }; relays?: unknown; privy?: unknown };
+  const parsed = JSON.parse(readFileSync(configFile, "utf8")) as { chain?: { rpcUrls?: unknown }; relays?: unknown; privy?: unknown; gas?: { bundler?: unknown } | null };
   const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
   const privy = typeof parsed.privy === "object" && parsed.privy !== null;
-  return { rpcUrls: list(parsed.chain?.rpcUrls), relays: list(parsed.relays), ...(privy ? { privy: true } : {}) };
+  const bundler = typeof parsed.gas?.bundler === "string" ? parsed.gas.bundler : undefined;
+  return { rpcUrls: list(parsed.chain?.rpcUrls), relays: list(parsed.relays), ...(privy ? { privy: true } : {}), ...(bundler ? { bundler } : {}) };
 }
 
 /** The headers `vite preview` sends: the same CSP, Referrer-Policy and nosniff as the view server. */

@@ -41,6 +41,8 @@ export interface CspSources {
   relays: readonly string[];
   /** The configuration has `privy`: logging in through Privy. */
   privy?: boolean;
+  /** The configuration's `gas.bundler`: user operations go there when gas is paid in USDC. */
+  bundler?: string;
 }
 
 /** A CSP source for a URL: its origin (scheme, host, port). */
@@ -49,7 +51,9 @@ function originOf(url: string): string {
 }
 
 export function appCsp(sources: CspSources, delivery: "header" | "meta" = "header"): string {
-  const connect = [...new Set(["'self'", ...sources.rpcUrls.map(originOf), ...sources.relays.map(originOf), ...(sources.privy ? PRIVY_CSP.connect : [])])];
+  const connect = [
+    ...new Set(["'self'", ...sources.rpcUrls.map(originOf), ...sources.relays.map(originOf), ...(sources.bundler ? [originOf(sources.bundler)] : []), ...(sources.privy ? PRIVY_CSP.connect : [])]),
+  ];
   const directives = [
     "default-src 'self'",
     "script-src 'self'",

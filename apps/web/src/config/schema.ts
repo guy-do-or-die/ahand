@@ -119,6 +119,18 @@ export interface PrivyConfig {
   origins?: string[];
 }
 
+/**
+ * Paying gas in USDC (`@ahand/abi`'s `usdcGasOf`): a wallet Privy keeps sends each action as one
+ * user operation through this bundler, from its own address delegated to Simple7702Account, and
+ * Circle's paymaster takes the gas in USDC. Any ERC-4337 bundler for EntryPoint 0.8 on the chain
+ * will do; the public test deployment names Pimlico's public endpoint, which needs no key. Absent
+ * means gas in ETH only. Other wallets pay gas in ETH either way.
+ */
+export interface GasConfig {
+  /** The bundler's JSON-RPC address, e.g. "https://public.pimlico.io/v2/84532/rpc". */
+  bundler: string;
+}
+
 export interface AppConfig {
   chain: ChainConfig;
   cores: { trusted: TrustedCoreConfig[]; canonical: Address | null };
@@ -149,6 +161,8 @@ export interface AppConfig {
   previews?: boolean;
   /** Logging in through Privy; absent means none (the local stand has none). */
   privy?: PrivyConfig;
+  /** Paying gas in USDC for a wallet Privy keeps; absent means gas in ETH only. */
+  gas?: GasConfig;
 }
 
 /** How often the app polls a chain: its `pollMs`, else its block time but at least a second. */

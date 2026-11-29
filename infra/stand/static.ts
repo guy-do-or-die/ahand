@@ -85,9 +85,9 @@ export function securityHeaders(connect: readonly string[], page: PageSources = 
   };
 }
 
-/** The RPC and relay URLs of an app configuration (apps/web/src/config/schema.ts). */
-export function connectSourcesOf(config: { chain: { rpcUrls: string[] }; relays: string[] }): string[] {
-  return [...config.chain.rpcUrls, ...config.relays].map((url) => url.replace(/\/$/, ""));
+/** The RPC and relay URLs of an app configuration (apps/web/src/config/schema.ts), and its bundler's origin when it pays gas in USDC. */
+export function connectSourcesOf(config: { chain: { rpcUrls: string[] }; relays: string[]; gas?: { bundler: string } | null }): string[] {
+  return [...config.chain.rpcUrls, ...config.relays, ...(config.gas?.bundler ? [new URL(config.gas.bundler).origin] : [])].map((url) => url.replace(/\/$/, ""));
 }
 
 export type Resolution = { file: string; fallback: boolean } | { status: 400 | 404 };

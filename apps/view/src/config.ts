@@ -23,6 +23,9 @@ export { DOLLAR_KINDS } from "@ahand/card";
  * And VIEW_PRIVY, "1" when the app's configuration logs in through Privy: the CSP then
  * names Privy's and WalletConnect's sources (headers.ts PRIVY_SOURCES), as the app's own meta tag does.
  *
+ * And VIEW_BUNDLER, the bundler the app sends user operations to when it pays gas in USDC (the
+ * configuration's `gas.bundler`): the CSP then names it beside VIEW_RPC.
+ *
  * And VIEW_TOKENS, the tokens the app's configuration lists, comma-separated, each
  * `<address>:<decimals>:<symbol>`, with `:$` after a dollar token (`viewTokensOf` writes it from the
  * app's token list). A reward is written as an amount only in a listed token, and in dollars only
@@ -72,6 +75,8 @@ export interface ViewConfig {
   relays: string[];
   /** The app logs in through Privy: the CSP names Privy's sources. */
   privy?: boolean;
+  /** The app pays gas in USDC through this bundler (VIEW_BUNDLER): the CSP names it. */
+  bundler?: string;
   /** The tokens the app lists (VIEW_TOKENS); an amount in any other token is not written. */
   tokens: ListedToken[];
 }
@@ -120,6 +125,16 @@ export function configFromEnv(env: Record<string, string | undefined> = process.
   if (canonical && !trusted.includes(canonical)) throw new Error("VIEW_CANONICAL is not among VIEW_CORES");
   const privy = env.VIEW_PRIVY?.trim() ?? "";
   if (privy !== "" && privy !== "0" && privy !== "1") throw new Error(`VIEW_PRIVY: ${env.VIEW_PRIVY} is not 0 or 1`);
+  const bundler = env.VIEW_BUNDLER?.trim() || undefined;
+  if (bundler !== undefined) {
+    let url: URL | undefined;
+    try {
+      url = new URL(bundler);
+    } catch {
+      url = undefined;
+    }
+    if (url?.protocol !== "https:") throw new Error(`VIEW_BUNDLER: ${bundler} is not an https address`);
+  }
   const relays = list(env.VIEW_RELAYS);
   for (const relay of relays) {
     let url: URL;
@@ -141,5 +156,6 @@ export function configFromEnv(env: Record<string, string | undefined> = process.
     relays,
     tokens: tokensOf(env.VIEW_TOKENS),
     ...(privy === "1" ? { privy: true } : {}),
+    ...(bundler ? { bundler } : {}),
   };
 }

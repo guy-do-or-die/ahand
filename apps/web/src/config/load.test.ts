@@ -123,7 +123,20 @@ describe("sign-in through Privy", () => {
       expect(() => parseConfig({ ...sepolia, privy: { appId: "clt69jwp204btq1o3q72cupji", origins: [bad] } })).toThrow(/privy.origins\[0\]/);
     }
     expect(parseConfig(example).privy).toBeUndefined();
-    expect(parseConfig({ ...sepolia, privy: null }).privy).toBeUndefined();
+    expect(parseConfig({ ...sepolia, privy: null, gas: null }).privy).toBeUndefined();
+  });
+
+  test("gas in USDC: base-sepolia.json names Pimlico's public bundler; it needs Privy and a network @ahand/abi has the paymaster of", () => {
+    expect(parseConfig(sepolia).gas).toEqual({ bundler: "https://public.pimlico.io/v2/84532/rpc" });
+    expect(parseConfig({ ...sepolia, gas: { bundler: "https://bundler.example/rpc" } }).gas).toEqual({ bundler: "https://bundler.example/rpc" });
+    expect(parseConfig({ ...sepolia, gas: null }).gas).toBeUndefined();
+    expect(parseConfig(example).gas).toBeUndefined();
+    expect(() => parseConfig({ ...sepolia, gas: { bundler: "http://bundler.example/rpc" } })).toThrow(/gas.bundler/);
+    expect(() => parseConfig({ ...sepolia, gas: {} })).toThrow(/gas.bundler/);
+    expect(() => parseConfig({ ...sepolia, privy: null })).toThrow(/needs privy/);
+    // Ethereum Sepolia: Privy is fine there, but @ahand/abi has no paymaster for it.
+    const elsewhere = { ...on(11155111, false), privy: sepolia.privy, gas: sepolia.gas };
+    expect(() => parseConfig(elsewhere)).toThrow(/no EntryPoint and paymaster for chain 11155111/);
   });
 
   test("an app id is letters and digits only, and a local chain cannot have Privy", () => {
