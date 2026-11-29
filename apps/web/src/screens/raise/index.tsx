@@ -11,7 +11,7 @@ import { t, useLang, type Lang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
-import { Busy, ChipRow, CostLine, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe } from "../../ui";
+import { Busy, ChipRow, CostLine, costMoney, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, connectedWallet, ownWindow, useSend, useTypedSigner, useWallet } from "../../wallet";
 import { exactMoney } from "./exact";
@@ -391,6 +391,7 @@ export default function RaiseScreen() {
         },
         send: (calls, options) => tx.send(calls, options),
         onStep: (step, of) => setPhase({ kind: "working", step, of }),
+        ...(wallet.usdcGas ? { usdcGas: priced.status === "ok" && priced.usdc ? { gasUsdc: priced.usdc.amount } : {} } : {}),
         onSent: () => setRaiseSent(true),
       });
       finish(outcome);
@@ -420,7 +421,12 @@ export default function RaiseScreen() {
 
   const reached: TxReached = (tx.state.reached ?? "sent") as TxReached;
   const sentence = (p: Problem) =>
-    t(p.id, { network: chainName(config.chain), ...(p.values ?? {}), ...(p.amount !== undefined ? { amount: money(p.amount, decimals, lang) } : {}) });
+    t(p.id, {
+      network: chainName(config.chain),
+      ...(p.values ?? {}),
+      ...(p.amount !== undefined ? { amount: money(p.amount, decimals, lang) } : {}),
+      ...(p.gas !== undefined ? { extra: costMoney(p.gas, decimals, lang) } : {}),
+    });
 
   /* ── the share step ── */
   if (phase.kind === "up") {
@@ -613,7 +619,7 @@ export default function RaiseScreen() {
       ) : null}
       <section className="ah-sided__state flex flex-col gap-4 empty:hidden">
         {problem ? <Band problem={problem} sentence={sentence(problem)} /> : null}
-        {problem?.id === "raise.error.short" ? <Faucets /> : null}
+        {problem?.id === "raise.error.short" || problem?.id === "raise.error.shortUsdc" ? <Faucets /> : null}
         {failed ? <ErrorBand what={t("raise.error.facts")} /> : null}
         {priced.status === "refused" && !working ? <ErrorBand what={t(`core.${priced.refusal.name}`)} code={priced.refusal.name} /> : null}
       </section>
@@ -632,7 +638,7 @@ export default function RaiseScreen() {
         {waitingFor ? null : <p className="ah-label m-0">{t("raise.steps.tried")}</p>}
         {priced.status === "ok" ? (
           <div data-testid={TID.raise.cost}>
-            <CostLine cost={priced.cost} prices={config.prices} gas={priced.gas} />
+            <CostLine cost={priced.cost} prices={config.prices} gas={priced.gas} {...(priced.usdc ? { usdc: priced.usdc } : {})} />
           </div>
         ) : null}
       </section>

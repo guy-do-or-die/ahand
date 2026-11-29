@@ -104,7 +104,9 @@ export function knownHands(stores: readonly (readonly StoredHand[])[], chainId: 
 export type Failure =
   | { kind: "token" }
   | { kind: "core"; id: string; refusal: CoreRefusal }
-  | { kind: "rejected" | "offline" | "needs-wallet" | "cannot-send" | "unknown" | "dropped" | "wrong-network" };
+  | { kind: "rejected" | "offline" | "needs-wallet" | "cannot-send" | "unknown" | "dropped" | "wrong-network" }
+  /** Gas paid in USDC, and too little of it beside the cost: `gas` more is needed (USDC units). */
+  | { kind: "short-gas"; gas: bigint };
 
 /** Core's refusals that mean the token itself did not move the money. */
 const TOKEN_REFUSALS = new Set(["SafeERC20FailedOperation", "InexactTransfer"]);
@@ -113,6 +115,7 @@ interface FailedSend {
   reason: string;
   refusal?: CoreRefusal;
   message?: string;
+  gas?: bigint;
 }
 
 export function failureOf(result: FailedSend): Failure {
@@ -126,6 +129,8 @@ export function failureOf(result: FailedSend): Failure {
     case "reverted":
       // Mined and reverted: the whole withdraw was undone, so pending is what it was.
       return result.refusal && !TOKEN_REFUSALS.has(result.refusal.name) ? refusalFailure(result.refusal) : { kind: "token" };
+    case "short-gas":
+      return { kind: "short-gas", gas: result.gas ?? 0n };
     case "rejected":
     case "offline":
     case "needs-wallet":

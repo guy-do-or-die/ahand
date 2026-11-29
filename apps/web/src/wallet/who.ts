@@ -42,6 +42,28 @@ export function whoNow(): Address | undefined {
   return who;
 }
 
+let usdcPayer: Address | undefined;
+const payerListeners = new Set<() => void>();
+
+/** The connected account when it pays gas in USDC (state.ts `usdcGas`), else undefined. */
+export function setUsdcPayer(address: Address | undefined): void {
+  if (usdcPayer === address) return;
+  usdcPayer = address;
+  for (const listener of [...payerListeners]) listener();
+}
+
+/** The account that pays gas in USDC now, if any: the screens price an action in USDC for it. */
+export function useUsdcPayer(): Address | undefined {
+  return useSyncExternalStore(
+    (listener) => {
+      payerListeners.add(listener);
+      return () => payerListeners.delete(listener);
+    },
+    () => usdcPayer,
+    () => undefined,
+  );
+}
+
 export function useWho(): Address | undefined {
   return useSyncExternalStore(
     (listener) => {

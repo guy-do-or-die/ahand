@@ -1,6 +1,6 @@
-import { costOf, readHand, readPending, type Call, type Cost, type CoreRefusal, type Hand, type HandState, type CoreHand } from "@ahand/sdk";
+import { costOf, DELEGATION_MARKER, l1FeeOf, readCirclePrice, readHand, readPending, usdcGasEstimate, type Call, type Cost, type CoreRefusal, type Hand, type HandState, type CoreHand } from "@ahand/sdk";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { Address, Hex, PublicClient } from "viem";
+import { isAddressEqual, serializeTransaction, type Address, type Hex, type PublicClient } from "viem";
 
 import { config as app } from "../config";
 import { pollMsOf } from "../config/schema";
@@ -9,6 +9,8 @@ import { standingOf, type Reached } from "./finality";
 import { l1FeeOfCalls } from "./l1";
 import { presenceOf, PresenceStore, type PresenceState } from "./presence";
 import { simulateAll } from "./simulate";
+import { usdcRoute } from "../wallet/route";
+import { useUsdcPayer } from "../wallet/who";
 import { BlockWatcher, latestTip, type ChainStatus, type Tip } from "./watcher";
 
 /**
@@ -171,9 +173,35 @@ export function useFinality(landed: { blockNumber: bigint; blockHash: Hex } | un
   return read;
 }
 
+/** An action's gas in USDC before the press (the SDK's `usdcGasEstimate` at today's gas price and Circle's own price). */
+export interface UsdcCost {
+  amount: bigint;
+  /** Circle's price: USDC units for one ether. */
+  perEther: bigint;
+  /** The address's first operation: it also carries the delegation. */
+  first: boolean;
+}
+
+async function usdcCostOf(client: PublicClient, from: Address, gas: bigint): Promise<UsdcCost | undefined> {
+  const route = usdcRoute();
+  if (!route) return undefined;
+  const [code, gasPrice, price] = await Promise.all([client.getCode({ address: from }), client.getGasPrice(), readCirclePrice(client, route.gas.paymaster)]);
+  const first = !(code?.toLowerCase() === `${DELEGATION_MARKER}${route.gas.account.slice(2)}`.toLowerCase());
+  return { amount: usdcGasEstimate(gas, gasPrice, price, { first }), perEther: price.perEther, first };
+}
+
 export type CostRead =
   | { status: "idle" | "checking" }
-  | { status: "ok"; gas: bigint; cost: Cost; l1Fee?: bigint; /** Only the first call could be checked ahead. */ partial: boolean }
+  | {
+      status: "ok";
+      gas: bigint;
+      cost: Cost;
+      l1Fee?: bigint;
+      /** Only the first call could be checked ahead. */
+      partial: boolean;
+      /** Gas paid in USDC: what the one user operation should take, in USDC units, and at what price of an ether. */
+      usdc?: UsdcCost;
+    }
   | { status: "refused"; step: number; refusal: CoreRefusal }
   | { status: "failed"; step: number; message: string }
   | { status: "offline" };
@@ -186,7 +214,9 @@ export type CostRead =
  * returned instead of a price, so a screen says it before anyone presses anything.
  */
 export function useCost(calls: readonly Call[] | undefined, from: Address | undefined, chainId: number = app.chain.id): CostRead {
-  const key = calls && calls.length > 0 && from ? JSON.stringify([chainId, from, calls], (_, v) => (typeof v === "bigint" ? v.toString() : v)) : undefined;
+  const payer = useUsdcPayer();
+  const usdc = payer !== undefined && from !== undefined && chainId === app.chain.id && isAddressEqual(payer, from);
+  const key = calls && calls.length > 0 && from ? JSON.stringify([chainId, from, usdc, calls], (_, v) => (typeof v === "bigint" ? v.toString() : v)) : undefined;
   const [state, setState] = useState<{ key?: string; read: CostRead }>({ read: { status: "idle" } });
 
   useEffect(() => {
@@ -215,7 +245,8 @@ export function useCost(calls: readonly Call[] | undefined, from: Address | unde
           l1Fee = undefined; // the price without the L1 part is still shown, with its date
         }
       }
-      return { status: "ok", gas, cost: costOf(gas, app.prices, l1Fee), ...(l1Fee !== undefined ? { l1Fee } : {}), partial: !simulation.complete };
+      const inUsdc = usdc ? await usdcCostOf(client, from!, gas).catch(() => undefined) : undefined;
+      return { status: "ok", gas, cost: costOf(gas, app.prices, l1Fee), ...(l1Fee !== undefined ? { l1Fee } : {}), partial: !simulation.complete, ...(inUsdc ? { usdc: inUsdc } : {}) };
     })().then((read) => {
       if (live) setState({ key, read });
     });

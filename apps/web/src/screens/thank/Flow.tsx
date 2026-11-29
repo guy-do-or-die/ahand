@@ -4,10 +4,10 @@ import { isAddressEqual, parseAbi, type Address, type Hex, type TransactionRecei
 
 import { config } from "../../config";
 import { clientOf, useChainStatus, useCost, useHand, useNow } from "../../chain";
-import { t, useLang } from "../../i18n";
+import { currentLang, t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
-import { addrsIn, Chat, Carried, CostLine, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, TxRail, WindowWhy, minute, percent, shortAddress } from "../../ui";
+import { addrsIn, Chat, Carried, CostLine, costMoney, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, TxRail, WindowWhy, minute, percent, shortAddress } from "../../ui";
 import { ConnectSheet, ownWindow, thankedProbe, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
@@ -71,6 +71,8 @@ function failureOf(result: Exclude<SendResult, { ok: true }>, of: number): Outco
     }
     case "rejected":
       return { kind: "failed", what: t("common.error.refused"), kept: firstLanded ? kept : "" };
+    case "short-gas":
+      return { kind: "failed", what: t("common.error.shortGas", { extra: costMoney(result.gas, 6, currentLang()) }), kept: "" };
     case "offline":
       return { kind: "failed", what: t("common.time.offline"), kept };
     case "stopped":
@@ -445,7 +447,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
           {ready && !outcome ? (
             <div data-testid={TID.thank.cost}>
               {cost.status === "ok" ? (
-                <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} />
+                <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
               ) : cost.status === "refused" ? (
                 <ErrorBand what={t(`core.${cost.refusal.name}`)} kept={t("common.error.nothingSent")} code={cost.refusal.name} />
               ) : cost.status === "offline" ? (

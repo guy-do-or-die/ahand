@@ -4,13 +4,13 @@ import { erc20Abi, isAddressEqual, parseEventLogs, type Address, type Transactio
 
 import { CLIENTS, clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow, type CostRead, type Now } from "../../chain";
 import { config } from "../../config";
-import { t, useLang } from "../../i18n";
+import { currentLang, t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import type { ScreenProps } from "../../routes";
 import { handKey } from "../../store/db";
 import { useMyHand } from "../my/hooks";
 import { TID } from "../../testids";
-import { RaiserText, Carried, CopyRow, CostLine, StepList, TermPick, WindowWhy, HandCard, handDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, TxRail, day, money, type HandDescription, type MoneyReading, type TxReached } from "../../ui";
+import { RaiserText, Carried, CopyRow, CostLine, costMoney, StepList, TermPick, WindowWhy, HandCard, handDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, TxRail, day, money, type HandDescription, type MoneyReading, type TxReached } from "../../ui";
 import { approvalProbe, LogInButton, extendedProbe, fundedProbe, ownWindow, pressedNow, useKeptSend, useWallet, type KeptSend, type SendResult } from "../../wallet";
 import { exactMoney } from "../raise/exact";
 import { UnlockBar } from "../my/parts";
@@ -84,6 +84,8 @@ function sentenceOf(result: SendResult): { what: string; code?: string } | undef
       return { what: result.refusal ? t(`core.${result.refusal.name}`) : t("common.error.unknown"), code: result.refusal?.name ?? "REVERTED" };
     case "rejected":
       return { what: t("common.error.refused") };
+    case "short-gas":
+      return { what: t("common.error.shortGas", { extra: costMoney(result.gas, 6, currentLang()) }) };
     case "offline":
       return { what: t("common.error.offline") };
     case "needs-wallet":
@@ -512,7 +514,7 @@ function Priced({ cost }: { cost: CostRead }) {
   if (cost.status === "ok") {
     return (
       <div data-testid={TID.kit.costLine}>
-        <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} />
+        <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
       </div>
     );
   }

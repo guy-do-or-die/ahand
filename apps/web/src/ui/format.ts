@@ -1,3 +1,5 @@
+import { usdText } from "@ahand/sdk";
+
 import type { Lang } from "./ambient";
 import { WORDS } from "./words";
 
@@ -32,6 +34,15 @@ export function money(amount: bigint, decimals: number, lang: Lang, opts: { cent
   if (!showCents) return `$${wholeText}`;
   const point = lang === "ru" ? "," : ".";
   return `$${wholeText}${point}${String(cents).padStart(2, "0")}`;
+}
+
+/**
+ * A cost in a dollar token, as the cost lines write a cost: cents from one dollar up, two
+ * significant figures below it ("$0.0045", "$0,0045" in Russian), never rounded to nothing.
+ */
+export function costMoney(amount: bigint, decimals: number, lang: Lang): string {
+  const text = usdText(Number(amount) / 10 ** decimals);
+  return `$${lang === "ru" ? text.replace(".", ",") : text}`;
 }
 
 /**

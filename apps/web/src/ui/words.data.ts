@@ -207,6 +207,10 @@ const EN = {
     how: "how this is counted",
     /** The calm view's line: only the fee on the network this site uses. */
     calm: (base: string) => `sending it costs about $${base}`,
+    /** The same where it is taken in USDC from the person's own money (a wallet Privy keeps). */
+    calmUsdc: (usd: string) => `sending it costs about $${usd} from your balance`,
+    /** The lens's line where the cost is paid in USDC. */
+    usdcLine: (usdc: string) => `costs about ${usdc} USDC on Base, paid in USDC`,
   },
   qr: {
     alt: "A code that carries this link",
@@ -394,6 +398,8 @@ const RU: Words = {
     asOf: (date: string) => `цены на ${date}`,
     how: "как это посчитано",
     calm: (base: string) => `отправка стоит около $${base}`,
+    calmUsdc: (usd: string) => `отправка стоит около $${usd} с твоего баланса`,
+    usdcLine: (usdc: string) => `стоит около ${usdc} USDC на Base, оплата в USDC`,
   },
   qr: {
     alt: "Код, в котором лежит эта ссылка",

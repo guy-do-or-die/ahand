@@ -68,6 +68,11 @@ export interface Ports {
     options: { onIntent: (intent: Intent) => Promise<void>; steps: readonly StepInfo[]; between: (step: number, of: number) => Promise<boolean> },
   ): Promise<SendResult>;
   onStep(step: Step, of: number): void;
+  /**
+   * Gas is paid in USDC (wallet/state.ts `usdcGas`): the approve and the raise go as one step, and
+   * the balance must hold the reward and `gasUsdc` (the screen's estimate) instead of some ETH.
+   */
+  usdcGas?: { gasUsdc?: bigint };
   /** The raise's hash or batch id is kept on the device: from here a reload resumes instead of sending again. */
   onSent(record: RaiseRecord): void;
 }
@@ -83,6 +88,8 @@ export interface Problem {
   pending?: boolean;
   /** Looking for it needs the account that sent it: the screen offers "Connect a wallet". */
   connect?: boolean;
+  /** The cost in USDC that does not fit beside `amount` (gas paid in USDC), in the token's units. */
+  gas?: bigint;
   /** Values for the sentence besides `amount` (counts and caps, account addresses, sizes). */
   values?: Record<string, string>;
   /** The sentence itself does not say it, so the band adds "Nothing was sent." */
@@ -260,7 +267,10 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
   } catch {
     return { ok: false, problem: { id: "common.error.offline" } };
   }
-  if (balance < draft.reward || eth === 0n) return { ok: false, problem: { id: "raise.error.short", amount: draft.reward } };
+  if (ports.usdcGas) {
+    const gas = ports.usdcGas.gasUsdc ?? 0n;
+    if (balance < draft.reward + gas) return { ok: false, problem: { id: "raise.error.shortUsdc", amount: draft.reward, gas } };
+  } else if (balance < draft.reward || eth === 0n) return { ok: false, problem: { id: "raise.error.short", amount: draft.reward } };
 
   // 2. The keys confirmation.
   let keys: KeysVerdict;
@@ -365,7 +375,7 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
     await forget(record);
     return { ok: false, problem: { id: "raise.error.accountChanged", values: { was: short(raiser), now: short(changedTo!) } } };
   }
-  ports.onStep(twoSteps ? "allow" : "raise", calls.length);
+  ports.onStep(twoSteps && !ports.usdcGas ? "allow" : "raise", ports.usdcGas ? 1 : calls.length);
 
   // The raise itself is in the wallet's hands: it gave back the raise's hash, or the id of the batch
   // that carries it. From here on the record and the locked copy stay until the chain answers.
@@ -456,6 +466,8 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
         return { ok: false, problem: problemOfRefusal(result.refusal) };
       case "rejected":
         return { ok: false, problem: { id: "common.error.refused" } };
+      case "short-gas":
+        return { ok: false, problem: { id: "raise.error.shortUsdc", amount: draft.reward, gas: result.gas } };
       case "cannot-send":
         return { ok: false, problem: { id: "raise.error.cannotSend" } };
       case "offline":
