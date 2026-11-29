@@ -1,14 +1,14 @@
 # `@ahand/abi`
 
 AHandCore's ABI as forge builds it, its deployment records, and the USDC of each network aHand runs
-on. Exports: `src/index.ts`.
+on with what paying gas in it takes. Exports: `src/index.ts`.
 
 | Export | From |
 | --- | --- |
 | `aHandCoreAbi`, `mockUsdAbi` | forge's build in `contracts/out`, through the foundry plugin of [@wagmi/cli](https://wagmi.sh/cli) |
 | `DEPLOYMENTS` | `contracts/deployments/<chainId>.json` (not `31337*`), through this package's wagmi plugin `plugins/deployments.ts` |
 | `parseDeployment`, `DeploymentError`, `Deployment` and its types | `src/deployment.ts`, hand-written |
-| `NETWORKS`, `networkOf`, `coreOf`, `usdcOf` | `src/networks.ts`, hand-written |
+| `NETWORKS`, `networkOf`, `coreOf`, `usdcOf`, `usdcGasOf` | `src/networks.ts`, hand-written; the USDC, EntryPoint, Simple7702Account and Circle paymaster addresses are checked on chain (the dates and answers are in the file) |
 
 The test contracts the local stand deploys (`BlacklistToken`, `Forwarder`, `KeyAccount`,
 `KeyAccountFactory`) are not exported, since nothing imports them from here: the stand declares the
