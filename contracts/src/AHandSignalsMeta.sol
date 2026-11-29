@@ -9,19 +9,20 @@ import {IAHandSignalsMeta} from "./AHandSignals.sol";
 /// @notice How the Signals look to a wallet or a marketplace: the name of the collection, and
 ///         for each Signal a name, a description and a picture. A Signal is drawn as its hand
 ///         and the word for what happened to that hand, as Core's events have it: a hand given,
-///         a hand thanked. The hand is an emoji drawn as text with no font named: whatever
+///         a hand thanked, a thumb up. The hand is an emoji drawn as text with no font named: whatever
 ///         draws the picture picks the font. A colour emoji font draws the hand in its own
 ///         colours; with no such font it comes out as a light shape, as the word does, or as a
 ///         box or nothing.
 /// @dev    Nothing is kept here and nothing is asked of any other contract: no answer depends
 ///         on anything but the id, so each is the same for every caller and at any time.
 ///         AHandSignals, while this is the metadata contract it asks, passes these answers on;
-///         its owner can name another instead, and this one cannot be changed. The two ids are
+///         its owner can name another instead, and this one cannot be changed. The three ids are
 ///         AHandSignals' own, written out again: the tests ask for each by AHandSignals' own
 ///         constant and fail if the two differ.
 contract AHandSignalsMeta is IAHandSignalsMeta {
     uint256 private constant SIGNAL_GIVE = 3;
     uint256 private constant SIGNAL_THANK = 4;
+    uint256 private constant SIGNAL_UP = 5;
 
     // The picture of a Signal: a dark square of 350 by 350, the hand large a little above the
     // middle, the word small near the bottom. Both are light, so that a hand drawn in one
@@ -62,6 +63,7 @@ contract AHandSignalsMeta is IAHandSignalsMeta {
     function _meta(uint256 id) private pure returns (string memory emoji, string memory title) {
         if (id == SIGNAL_GIVE) return (unicode"🙌", "Given");
         if (id == SIGNAL_THANK) return (unicode"🙏", "Thanked");
+        if (id == SIGNAL_UP) return (unicode"👍", "Up");
         return ("", "");
     }
 }

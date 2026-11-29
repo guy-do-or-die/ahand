@@ -73,15 +73,16 @@ contract SignalsMetaTest is Test {
     }
 
     /// Each Signal has its hand and the word for what happened to that hand, as Core's events
-    /// have it: a hand given, a hand thanked. The ids are the ones Signals mints.
+    /// have it: a hand given, a hand thanked, a thumb up. The ids are the ones Signals mints.
     function test_uri_eachSignalHasItsHandAndWord() public view {
         _assertSignal(signals.SIGNAL_GIVE(), unicode"🙌", "Given");
         _assertSignal(signals.SIGNAL_THANK(), unicode"🙏", "Thanked");
+        _assertSignal(signals.SIGNAL_UP(), unicode"👍", "Up");
     }
 
     /// For any other id the answer is empty: there is nothing to show.
     function testFuzz_uri_anyOtherIdIsEmpty(uint256 id) public view {
-        vm.assume(id != signals.SIGNAL_GIVE() && id != signals.SIGNAL_THANK());
+        vm.assume(id != signals.SIGNAL_GIVE() && id != signals.SIGNAL_THANK() && id != signals.SIGNAL_UP());
 
         assertEq(meta.uri(id), "");
     }
@@ -90,11 +91,13 @@ contract SignalsMetaTest is Test {
     function testFuzz_answers_sameWhoeverAsksAndWhenever(address caller, uint256 time) public {
         string memory give = meta.uri(3);
         string memory thank = meta.uri(4);
+        string memory up = meta.uri(5);
 
         vm.warp(time);
         vm.startPrank(caller);
         assertEq(meta.uri(3), give);
         assertEq(meta.uri(4), thank);
+        assertEq(meta.uri(5), up);
         assertEq(meta.name(), "aHand Signals");
         vm.stopPrank();
     }
@@ -108,6 +111,7 @@ contract SignalsMetaTest is Test {
     function test_signals_passesTheAnswersOn() public view {
         assertEq(signals.uri(signals.SIGNAL_GIVE()), meta.uri(signals.SIGNAL_GIVE()));
         assertEq(signals.uri(signals.SIGNAL_THANK()), meta.uri(signals.SIGNAL_THANK()));
+        assertEq(signals.uri(signals.SIGNAL_UP()), meta.uri(signals.SIGNAL_UP()));
         assertEq(signals.uri(1), "");
         assertEq(signals.name(), "aHand Signals");
     }
