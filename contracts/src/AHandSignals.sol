@@ -26,8 +26,9 @@ interface IAHandSignalsMeta {
     function name() external view returns (string memory);
 }
 
-/// @notice What Signals asks of Uniswap v3's SwapRouter02: a swap of all of an amount along a
-///         path, paid to a recipient, with a least amount out.
+/// @notice What Signals asks of Uniswap v3's SwapRouter02: a swap of an amount along a path,
+///         paid to a recipient, with a least amount out. The router may use less than the whole
+///         amount, when a pool runs out of what it can give at its prices.
 interface ISwapRouter02 {
     /// @notice The path is the token in, then each pool's fee and the next token, packed.
     struct ExactInputParams {
@@ -37,7 +38,7 @@ interface ISwapRouter02 {
         uint256 amountOutMinimum;
     }
 
-    /// @notice Swaps `amountIn` along `path` and pays what comes out to `recipient`.
+    /// @notice Swaps up to `amountIn` along `path` and pays what comes out to `recipient`.
     function exactInput(ExactInputParams calldata params) external payable returns (uint256 amountOut);
 }
 
