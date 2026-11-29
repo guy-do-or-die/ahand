@@ -215,7 +215,7 @@ describe("what the gate runs", () => {
   test("every tsconfig.json of the workspaces is typechecked", () => {
     const glob = new Bun.Glob("{apps,packages,infra,tests,tools}/**/tsconfig.json");
     const found = [...glob.scanSync({ cwd: ROOT })]
-      .filter((file) => !file.includes("node_modules") && !file.startsWith("infra/anvil/") && !file.startsWith("infra/seed/"))
+      .filter((file) => !file.includes("node_modules"))
       .map((file) => file.replace(/\/tsconfig\.json$/, ""))
       .sort();
     expect([...PROJECTS].sort() as string[]).toEqual(found);
