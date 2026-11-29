@@ -5,8 +5,37 @@ import {Test, Vm} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {AHandCore, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
 import {AHandSignals, IAHandSignalsMeta, IPoolManager, ISwapRouter02} from "../src/AHandSignals.sol";
-import {LeakyDonee, PoolToken} from "./mocks/PoolToken.sol";
+import {LeakyDonee, PoolToken, RecordingHook} from "./mocks/PoolToken.sol";
 import {giveStructHash, digestOf} from "./Helpers.sol";
+
+/// What the tests ask of Uniswap v4's PoolManager beyond what Signals asks: to open a pool and
+/// put liquidity in it.
+interface IPoolManagerForTests {
+    struct PoolKey {
+        address currency0;
+        address currency1;
+        uint24 fee;
+        int24 tickSpacing;
+        address hooks;
+    }
+
+    struct ModifyLiquidityParams {
+        int24 tickLower;
+        int24 tickUpper;
+        int256 liquidityDelta;
+        bytes32 salt;
+    }
+
+    function initialize(PoolKey memory key, uint160 sqrtPriceX96) external returns (int24 tick);
+    function unlock(bytes calldata data) external returns (bytes memory);
+    function modifyLiquidity(
+        PoolKey memory key,
+        ModifyLiquidityParams memory params,
+        bytes calldata hookData
+    ) external returns (int256 callerDelta, int256 feesAccrued);
+    function sync(address currency) external;
+    function settle() external payable returns (uint256 paid);
+}
 
 interface IV3Factory {
     function createPool(address tokenA, address tokenB, uint24 fee) external returns (address pool);
@@ -413,5 +442,262 @@ contract SignalsSwapTest is Test {
 
         assertFalse(token.lastHookOk());
         assertEq(token.lastHookReturn(), abi.encodeWithSelector(AHandSignals.Reentered.selector));
+    }
+
+    // Uniswap v4
+
+    address constant TOSHI = 0xAC1Bd2486aAf3B5C0fc3Fd868558b082a531B2B4;
+
+    function _v4Pool(uint24 fee, int24 tickSpacing) internal pure returns (AHandSignals.V4Pool memory) {
+        return AHandSignals.V4Pool(fee, tickSpacing, address(0), "");
+    }
+
+    function _v4OnePool(uint24 fee, int24 tickSpacing) internal pure returns (AHandSignals.V4Path memory path) {
+        path.pool = _v4Pool(fee, tickSpacing);
+    }
+
+    function _donateV4(
+        uint256 id,
+        Give memory give,
+        uint256 amount,
+        AHandSignals.V4Path memory path,
+        uint256 minOut
+    ) internal {
+        vm.prank(raiser);
+        signals.donateV4(id, give, 1, amount, path, minOut);
+    }
+
+    IPoolManagerForTests.PoolKey liquidityKey;
+    int24 liquidityLower;
+    int24 liquidityUpper;
+
+    /// A v4 pool of `token` and USDC, without a hook, at one whole token for one dollar, with
+    /// liquidity only between `lower` and `upper`.
+    function _v4ThinPool(PoolToken token, int24 lower, int24 upper) internal {
+        _v4HookedPool(token, lower, upper, address(0));
+    }
+
+    /// The same, with the hook at `hooks`.
+    function _v4HookedPool(PoolToken token, int24 lower, int24 upper, address hooks) internal {
+        token.mint(address(this), 1e30);
+        deal(address(USDC), address(this), 10_000_000e6);
+        bool tokenFirst = address(token) < address(USDC);
+        liquidityKey = tokenFirst
+            ? IPoolManagerForTests.PoolKey(address(token), address(USDC), 10_000, 200, hooks)
+            : IPoolManagerForTests.PoolKey(address(USDC), address(token), 10_000, 200, hooks);
+        IPoolManagerForTests(address(POOL_MANAGER))
+            .initialize(
+                liquidityKey,
+                tokenFirst ? uint160(79228162514264337593543) : uint160(79228162514264337593543950336000000)
+            );
+        (liquidityLower, liquidityUpper) = (lower, upper);
+        IPoolManagerForTests(address(POOL_MANAGER)).unlock("");
+    }
+
+    /// The PoolManager calls back while the test puts liquidity in its pool.
+    function unlockCallback(bytes calldata) external returns (bytes memory) {
+        IPoolManagerForTests manager = IPoolManagerForTests(address(POOL_MANAGER));
+        (int256 delta,) = manager.modifyLiquidity(
+            liquidityKey,
+            IPoolManagerForTests.ModifyLiquidityParams(liquidityLower, liquidityUpper, 1e14, bytes32(0)),
+            ""
+        );
+        _payPoolManager(liquidityKey.currency0, -int256(int128(delta >> 128)));
+        _payPoolManager(liquidityKey.currency1, -int256(int128(delta)));
+        return "";
+    }
+
+    function _payPoolManager(address currency, int256 owed) internal {
+        if (owed <= 0) return;
+        IPoolManagerForTests manager = IPoolManagerForTests(address(POOL_MANAGER));
+        manager.sync(currency);
+        IERC20(currency).transfer(address(POOL_MANAGER), uint256(owed));
+        manager.settle();
+    }
+
+    /// The raiser of a thanked Hand in WETH donates through one v4 pool without a hook: the donee
+    /// gets USDC, and exactly what the PoolManager paid it is counted, with the 👍 and the
+    /// thank's Signals; Signals keeps no WETH and no USDC.
+    function test_donateV4_onePoolPaysTheDoneeInTheMeasure() public {
+        (uint256 id, Give memory give) = _thanked(WETH, 0.5 ether, 0.005 ether);
+
+        _donateV4(id, give, 0.005 ether, _v4OnePool(3000, 60), 0);
+
+        uint256 got = USDC.balanceOf(donee);
+        assertGt(got, 0);
+        (uint64 doneeId, uint192 counted) = signals.donations(id);
+        assertEq(doneeId, 1);
+        assertEq(counted, got);
+        assertEq(signals.counted(raiser), got - got / 2);
+        assertEq(signals.balanceOf(raiser, signals.SIGNAL_THANK()), 1);
+        assertEq(IERC20(WETH).balanceOf(address(signals)), 0);
+        assertEq(USDC.balanceOf(address(signals)), 0);
+        assertEq(IERC20(WETH).balanceOf(raiser), 0);
+    }
+
+    /// Two pools through native ETH, the middle a v4 pool can name as the zero address: TOSHI to
+    /// ETH, then ETH to USDC. Signals ends with no ETH.
+    function test_donateV4_twoPoolsThroughEth() public {
+        (uint256 id, Give memory give) = _thanked(TOSHI, 10_000_000e18, 100_000e18);
+        AHandSignals.V4Path memory path = AHandSignals.V4Path(_v4Pool(3000, 60), true, address(0), _v4Pool(500, 10));
+
+        _donateV4(id, give, 100_000e18, path, 0);
+
+        uint256 got = USDC.balanceOf(donee);
+        assertGt(got, 0);
+        (, uint192 counted) = signals.donations(id);
+        assertEq(counted, got);
+        assertEq(address(signals).balance, 0);
+        assertEq(IERC20(TOSHI).balanceOf(address(signals)), 0);
+    }
+
+    /// A pool with a hook, as most new pools on Base have, is taken as the caller names it: here
+    /// a hook with no fee, from a token to ETH, then ETH to USDC.
+    function test_donateV4_throughAPoolWithAHook() public {
+        address token = 0x225d0cA1E3D7d8FabB746622eF44b793c575B601;
+        (uint256 id, Give memory give) = _thanked(token, 0, 1_000_000e18);
+        AHandSignals.V4Path memory path = AHandSignals.V4Path(
+            AHandSignals.V4Pool(0, 200, 0x9C7155D7216454D9d894F792c8B5C564F2c66AcC, ""),
+            true,
+            address(0),
+            _v4Pool(500, 10)
+        );
+
+        _donateV4(id, give, 1_000_000e18, path, 0);
+
+        uint256 got = USDC.balanceOf(donee);
+        assertGt(got, 0);
+        (, uint192 counted) = signals.donations(id);
+        assertEq(counted, got);
+        assertEq(IERC20(token).balanceOf(address(signals)), 0);
+    }
+
+    /// The bytes the caller names for a pool's hook reach the hook as they are: a hook that needs
+    /// them, a permit or a signed quote, gets them.
+    function test_donateV4_givesTheHookItsBytes() public {
+        address hook = address(uint160(0xA11ce00000000000000000000000000000000080)); // "before swap" only
+        vm.etch(hook, address(new RecordingHook()).code);
+        PoolToken token = new PoolToken();
+        _v4HookedPool(token, -887_200, 887_200, hook);
+        (uint256 id, Give memory give) = _thanked(address(token), 0, 10e18);
+        AHandSignals.V4Path memory path;
+        path.pool = AHandSignals.V4Pool(10_000, 200, hook, "the hook's own words");
+
+        _donateV4(id, give, 10e18, path, 0);
+
+        assertEq(RecordingHook(hook).swaps(), 1);
+        assertEq(RecordingHook(hook).lastHookData(), "the hook's own words");
+        assertGt(USDC.balanceOf(donee), 0);
+    }
+
+    /// Less than `minOut` of the measure: nothing is donated.
+    function test_donateV4_atLeastMinOut() public {
+        (uint256 id, Give memory give) = _thanked(WETH, 0.5 ether, 0.005 ether);
+        uint256 snapshot = vm.snapshotState();
+        _donateV4(id, give, 0.005 ether, _v4OnePool(3000, 60), 0);
+        uint256 out = USDC.balanceOf(donee);
+        vm.revertToState(snapshot);
+
+        vm.prank(raiser);
+        vm.expectRevert(AHandSignals.BelowMinOut.selector);
+        signals.donateV4(id, give, 1, 0.005 ether, _v4OnePool(3000, 60), out + 1);
+
+        _donateV4(id, give, 0.005 ether, _v4OnePool(3000, 60), out);
+        assertEq(USDC.balanceOf(donee), out);
+    }
+
+    /// A v4 pool that takes only part of the amount: the donation is refused whole.
+    function test_donateV4_refusesASwapThatLeavesPartOfTheAmount() public {
+        PoolToken token = new PoolToken();
+        (int24 lower, int24 upper) =
+            address(token) < address(USDC) ? (int24(-276_600), int24(-276_200)) : (int24(276_200), int24(276_600));
+        _v4ThinPool(token, lower, upper);
+        (uint256 id, Give memory give) = _thanked(address(token), 0, 1_000_000e18);
+
+        vm.prank(raiser);
+        vm.expectRevert(AHandSignals.InexactSwap.selector);
+        signals.donateV4(
+            id, give, 1, 1_000_000e18, AHandSignals.V4Path(_v4Pool(10_000, 200), false, address(0), _v4Pool(0, 0)), 0
+        );
+
+        assertEq(token.balanceOf(raiser), 1_000_000e18);
+    }
+
+    /// A Hand in the measure is refused, and the checks of `donate` hold.
+    function test_donateV4_sameChecksAsDonate() public {
+        (uint256 inUsdc, Give memory usdcGive) = _thanked(address(USDC), 100e6, 1e6);
+        vm.prank(raiser);
+        vm.expectRevert(AHandSignals.TokenIsMeasure.selector);
+        signals.donateV4(inUsdc, usdcGive, 1, 1e6, _v4OnePool(3000, 60), 0);
+
+        (uint256 id, Give memory give) = _thanked(WETH, 1 ether, 0.01 ether);
+        vm.prank(giver);
+        vm.expectRevert(AHandSignals.NotRaiser.selector);
+        signals.donateV4(id, give, 1, 0.01 ether, _v4OnePool(3000, 60), 0);
+        vm.prank(raiser);
+        vm.expectRevert(AHandSignals.ZeroDonation.selector);
+        signals.donateV4(id, give, 1, 0, _v4OnePool(3000, 60), 0);
+    }
+
+    /// Only the PoolManager calls Signals back: a call from anyone else is refused. The
+    /// PoolManager calls back only the one that opened the unlock, so it calls Signals back only
+    /// inside Signals' own `donateV4`.
+    function test_donateV4_onlyThePoolManagerCallsBack() public {
+        vm.prank(makeAddr("anyone"));
+        vm.expectRevert(AHandSignals.NotPoolManager.selector);
+        signals.unlockCallback("");
+    }
+
+    /// What Signals takes from the raiser into the PoolManager is measured on both sides: a fee
+    /// on the way in is refused.
+    function test_donateV4_refusesAnInexactTransferIn() public {
+        PoolToken token = new PoolToken();
+        _v4ThinPool(token, -887_200, 887_200);
+        (uint256 id, Give memory give) = _thanked(address(token), 0, 10e18);
+        token.setFee(5_000, address(POOL_MANAGER));
+
+        vm.prank(raiser);
+        vm.expectRevert(AHandSignals.InexactTransfer.selector);
+        signals.donateV4(
+            id, give, 1, 10e18, AHandSignals.V4Path(_v4Pool(10_000, 200), false, address(0), _v4Pool(0, 0)), 0
+        );
+    }
+
+    /// Code a token runs while it is paid into the PoolManager cannot donate: `Reentered`.
+    function test_donateV4_cannotBeEnteredDuringTheSwap() public {
+        PoolToken token = new PoolToken();
+        _v4ThinPool(token, -887_200, 887_200);
+        (uint256 id, Give memory give) = _thanked(address(token), 0, 10e18);
+        (uint256 other, Give memory otherGive) = _thanked(WETH, 1 ether, 0.01 ether);
+        token.arm(
+            address(POOL_MANAGER),
+            address(signals),
+            abi.encodeCall(signals.donateV4, (other, otherGive, 1, 0.01 ether, _v4OnePool(3000, 60), 0))
+        );
+
+        vm.prank(raiser);
+        signals.donateV4(
+            id, give, 1, 10e18, AHandSignals.V4Path(_v4Pool(10_000, 200), false, address(0), _v4Pool(0, 0)), 0
+        );
+
+        assertFalse(token.lastHookOk());
+        assertEq(token.lastHookReturn(), abi.encodeWithSelector(AHandSignals.Reentered.selector));
+    }
+
+    /// Gas of whole donations through v4, run with `--isolate`: the raiser's first, of a Hand in
+    /// WETH through one pool, and its next, of a Hand in TOSHI through ETH by two.
+    function test_gas_donateV4() public {
+        (uint256 first, Give memory firstGive) = _thanked(WETH, 0.5 ether, 0.005 ether);
+        _donateV4(first, firstGive, 0.005 ether, _v4OnePool(3000, 60), 0);
+        vm.snapshotValue("donateV4_onePool_first", vm.lastFrameGas().gasTotalUsed);
+        (uint256 second, Give memory secondGive) = _thanked(TOSHI, 10_000_000e18, 100_000e18);
+        _donateV4(
+            second,
+            secondGive,
+            100_000e18,
+            AHandSignals.V4Path(_v4Pool(3000, 60), true, address(0), _v4Pool(500, 10)),
+            0
+        );
+        vm.snapshotValue("donateV4_twoPools_next", vm.lastFrameGas().gasTotalUsed);
     }
 }

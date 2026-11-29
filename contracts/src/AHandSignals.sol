@@ -42,11 +42,46 @@ interface ISwapRouter02 {
     function exactInput(ExactInputParams calldata params) external payable returns (uint256 amountOut);
 }
 
-/// @notice What Signals asks of Uniswap v4's PoolManager, which holds every v4 pool: to be let in
-///         to swap, called back with `data`.
+/// @notice What Signals asks of Uniswap v4's PoolManager, which holds every v4 pool: to be let in,
+///         to swap, and to settle what it owes and take what it is owed, all inside one unlock.
 interface IPoolManager {
+    /// @notice A v4 pool: its two currencies in order, the zero address for native ETH first,
+    ///         its fee, its tick spacing and its hook.
+    struct PoolKey {
+        address currency0;
+        address currency1;
+        uint24 fee;
+        int24 tickSpacing;
+        address hooks;
+    }
+
+    /// @notice A swap: which way, how much (an exact amount in is negative), and the price at
+    ///         which to stop.
+    struct SwapParams {
+        bool zeroForOne;
+        int256 amountSpecified;
+        uint160 sqrtPriceLimitX96;
+    }
+
     /// @notice Calls the caller back with `data`; every debt made inside must be paid by its end.
     function unlock(bytes calldata data) external returns (bytes memory);
+
+    /// @notice Swaps in the pool of `key` and returns what the caller now owes or is owed of
+    ///         each currency, `currency0`'s in the upper 128 bits, the hook's part included.
+    function swap(
+        PoolKey memory key,
+        SwapParams memory params,
+        bytes calldata hookData
+    ) external returns (int256 swapDelta);
+
+    /// @notice Notes the PoolManager's balance of `currency`, before it is paid.
+    function sync(address currency) external;
+
+    /// @notice Counts what reached the PoolManager since `sync` as paid by the caller.
+    function settle() external payable returns (uint256 paid);
+
+    /// @notice Pays `amount` of `currency` that the caller is owed to `to`.
+    function take(address currency, address to, uint256 amount) external;
 }
 
 /// @title  AHandSignals
@@ -104,6 +139,25 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         uint24 midFee;
     }
 
+    /// @notice A Uniswap v4 pool, named by the caller: its fee, its tick spacing, its hook, any
+    ///         at all, and the bytes the hook is given with the swap.
+    struct V4Pool {
+        uint24 fee;
+        int24 tickSpacing;
+        address hooks;
+        bytes hookData;
+    }
+
+    /// @notice The Uniswap v4 pools a Hand's token is swapped through to the measure: `pool` from
+    ///         the Hand's token, and, if `viaMid`, that pool to `mid`, the zero address being
+    ///         native ETH, and `midPool` from `mid` to the measure.
+    struct V4Path {
+        V4Pool pool;
+        bool viaMid;
+        address mid;
+        V4Pool midPool;
+    }
+
     /// @notice What a Hand's donation left: one per Hand.
     struct Donation {
         /// @notice The number of the donee it went to; 0 while the Hand has none.
@@ -127,6 +181,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     uint256 private constant BPS = 10_000;
     /// @dev One whole token of the measure, as it is counted.
     uint256 private constant WHOLE = 1e6;
+    /// @dev The prices a v4 swap may run to, one step inside the PoolManager's own bounds: a swap
+    ///      stops early only when a pool runs out.
+    uint160 private constant LOWEST_PRICE = 4_295_128_740;
+    uint160 private constant HIGHEST_PRICE = 1_461_446_703_485_210_103_287_273_052_203_988_822_378_723_970_341;
 
     /// @notice The Core this contract reads, set for good at deployment. Each chain has its own
     ///         Core and its own AHandSignals: the Hands of one, and the Signals minted for them,
@@ -138,7 +196,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ISwapRouter02 public immutable swapRouter;
 
     /// @notice Uniswap v4's PoolManager on this chain, set for good at deployment: a Hand in
-    ///         another token than the measure is to be swapped through it; nothing asks it yet.
+    ///         another token than the measure is swapped through it by `donateV4`.
     IPoolManager public immutable poolManager;
 
     /// @notice How many Signals of each id each account holds.
@@ -229,10 +287,15 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     /// @notice The Hand's token is the measure already: it needs no swap; `donate` takes it.
     error TokenIsMeasure();
     /// @notice The pools took less than the whole amount, or the second pool less than all that the
-    ///         first paid; or, for a Hand in WETH, the router paid the pool with ETH of its own.
+    ///         first paid; or, for a Hand in WETH swapped in v3, the router paid the pool with
+    ///         ETH of its own.
     error InexactSwap();
     /// @notice Less than `minOut` of the measure reached the donee.
     error BelowMinOut();
+
+    // unlockCallback
+    /// @notice Only the PoolManager calls Signals back.
+    error NotPoolManager();
 
     // balanceOfBatch
     /// @notice The two lists are of different lengths.
@@ -387,6 +450,52 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         _record(handId, give, raiser, doneeId, amount, got, measure_);
     }
 
+    /// @notice As `donateV3`, through Uniswap v4's PoolManager: the raiser's `amount` of the
+    ///         Hand's token is swapped to the measure in `path.pool`, or, if `path.viaMid`, to
+    ///         `path.mid` there and on to the measure in `path.midPool`; `mid` may be native ETH,
+    ///         the zero address. Any hook a pool has is taken, with the bytes `path` gives it. The
+    ///         pools must take exactly the whole amount, and the second pool exactly all that the
+    ///         first paid, or nothing is donated. The amount goes from
+    ///         the raiser straight to the PoolManager, measured on both sides; the PoolManager
+    ///         pays the measure straight to the donee, and exactly that is counted, at least
+    ///         `minOut`. Signals keeps nothing: the PoolManager closes no unlock with a debt open.
+    function donateV4(
+        uint256 handId,
+        Give calldata give,
+        uint256 doneeId,
+        uint256 amount,
+        V4Path calldata path,
+        uint256 minOut
+    ) external nonReentrant {
+        (address raiser, address token, address doneeAccount) = _checkDonation(handId, give, doneeId, amount, true);
+        IERC20 measure_ = measure;
+
+        bytes memory paid = poolManager.unlock(abi.encode(token, raiser, amount, path, doneeAccount, measure_));
+        uint256 got = abi.decode(paid, (uint256));
+        if (got < minOut) revert BelowMinOut();
+
+        _record(handId, give, raiser, doneeId, amount, got, measure_);
+    }
+
+    /// @notice Called by the PoolManager inside `donateV4`'s unlock, and by nothing else: swaps,
+    ///         pays the PoolManager the Hand's token from the raiser, and has the measure paid to
+    ///         the donee. Returns what the donee was paid.
+    function unlockCallback(bytes calldata data) external returns (bytes memory) {
+        if (msg.sender != address(poolManager)) revert NotPoolManager();
+        (address token, address raiser, uint256 amount, V4Path memory path, address doneeAccount, address measure_) =
+            abi.decode(data, (address, address, uint256, V4Path, address, address));
+
+        uint256 got = _swapV4(token, path.viaMid ? path.mid : measure_, path.pool, amount);
+        if (path.viaMid) got = _swapV4(path.mid, measure_, path.midPool, got);
+
+        poolManager.sync(token);
+        _transferExact(IERC20(token), raiser, address(poolManager), amount);
+        poolManager.settle();
+        poolManager.take(measure_, doneeAccount, got);
+
+        return abi.encode(got);
+    }
+
     /// @notice How many Signals each of `accounts` holds of the id at the same place in `ids`, in
     ///         the order asked: many balances in one call, as ERC-1155 names it.
     function balanceOfBatch(
@@ -529,6 +638,35 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         got = measure_.balanceOf(doneeAccount) - before;
         if (paid < got) got = paid;
         if (got < minOut) revert BelowMinOut();
+    }
+
+    /// @dev Swaps exactly `amountIn` of `tokenIn` to `tokenOut` in the v4 `pool` and returns what
+    ///      came out, the hook's part taken. The pool must take exactly `amountIn`: less is a pool
+    ///      that ran out. In an exact-in swap the PoolManager never has the caller pay more than
+    ///      it named, whatever the hook does; the check says so for any other amount too.
+    function _swapV4(
+        address tokenIn,
+        address tokenOut,
+        V4Pool memory pool,
+        uint256 amountIn
+    ) private returns (uint256 amountOut) {
+        bool zeroForOne = tokenIn < tokenOut;
+        IPoolManager.PoolKey memory key = zeroForOne
+            ? IPoolManager.PoolKey(tokenIn, tokenOut, pool.fee, pool.tickSpacing, pool.hooks)
+            : IPoolManager.PoolKey(tokenOut, tokenIn, pool.fee, pool.tickSpacing, pool.hooks);
+        int256 delta = poolManager.swap(
+            key,
+            IPoolManager.SwapParams(
+                zeroForOne, -SafeCast.toInt256(amountIn), zeroForOne ? LOWEST_PRICE : HIGHEST_PRICE
+            ),
+            pool.hookData
+        );
+
+        int256 amount0 = int256(int128(delta >> 128));
+        int256 amount1 = int256(int128(delta));
+        (int256 paidIn, int256 cameOut) = zeroForOne ? (amount0, amount1) : (amount1, amount0);
+        if (-paidIn != SafeCast.toInt256(amountIn)) revert InexactSwap();
+        amountOut = SafeCast.toUint256(cameOut);
     }
 
     /// @dev Checks that `give` is the Give the raiser of Hand `handId` thanked, by hashing it as

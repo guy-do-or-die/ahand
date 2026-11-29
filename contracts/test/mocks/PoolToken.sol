@@ -54,3 +54,36 @@ contract LeakyDonee {
         ERC20(token).transfer(to, amount);
     }
 }
+
+/// @notice A Uniswap v4 hook that only looks: before each swap it keeps the bytes it was given.
+///         The PoolManager reads a hook's abilities from the low bits of its address, so a test
+///         puts this code at an address whose bits say "before swap" and nothing else.
+contract RecordingHook {
+    bytes public lastHookData;
+    uint256 public swaps;
+
+    struct PoolKey {
+        address currency0;
+        address currency1;
+        uint24 fee;
+        int24 tickSpacing;
+        address hooks;
+    }
+
+    struct SwapParams {
+        bool zeroForOne;
+        int256 amountSpecified;
+        uint160 sqrtPriceLimitX96;
+    }
+
+    function beforeSwap(
+        address,
+        PoolKey calldata,
+        SwapParams calldata,
+        bytes calldata hookData
+    ) external returns (bytes4, int256, uint24) {
+        lastHookData = hookData;
+        ++swaps;
+        return (this.beforeSwap.selector, 0, 0);
+    }
+}
