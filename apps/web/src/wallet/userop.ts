@@ -203,11 +203,20 @@ export function usdcSpent(calls: readonly Call[], usdc: Address, paymaster: Addr
 /** What the account's `execute`/`executeBatch` spends around the calls themselves, on top of their own limits. */
 export const EXECUTE_OVERHEAD_GAS = 30_000n;
 
+/** A transaction's own share of its gas limit: 21 000 and its calldata (EIP-2028: 16 a non-zero byte, 4 a zero one). */
+export function intrinsicGas(data: Hex): bigint {
+  let gas = 21_000n;
+  for (let i = 2; i < data.length; i += 2) gas += data.slice(i, i + 2) === "00" ? 4n : 16n;
+  return gas;
+}
+
 /**
- * The least `callGasLimit` the calls' own limits ask for: a call that names its `gas` (a thank sent
- * with its worst case, so a payee that burns its whole limit still gets it) must get that much
- * inside the operation too, and an inner call receives at most 63/64 of what is left. Zero when no
- * call names one: the bundler's estimate then stands, as a wallet's does for a transaction.
+ * The least `callGasLimit` the calls' own limits ask for. A call that names its `gas` (a thank sent
+ * with its worst case, so a payee that burns its whole limit still gets it) names a transaction's
+ * limit; inside an operation the 21 000 and the calldata are paid through `preVerificationGas`, so
+ * only the rest is its execution (an EIP-7623 floor in the limit leaves a little more, never less).
+ * An inner call receives at most 63/64 of what is left, and the account's `execute` spends its own
+ * share. Zero when no call names one: the bundler's estimate then stands, as a wallet's does.
  */
 export function callGasFloor(calls: readonly Call[]): bigint {
   let named = 0n;
@@ -216,7 +225,8 @@ export function callGasFloor(calls: readonly Call[]): bigint {
     const gas = (call as { gas?: bigint }).gas;
     if (gas === undefined) continue;
     any = true;
-    named += gas;
+    const execution = gas - intrinsicGas(call.data);
+    named += execution > 0n ? execution : 0n;
   }
   return any ? (named * 64n) / 63n + EXECUTE_OVERHEAD_GAS : 0n;
 }
