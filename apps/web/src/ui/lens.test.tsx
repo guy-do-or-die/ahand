@@ -289,6 +289,22 @@ describe("progress, cost and errors", () => {
     expect(lensed).not.toContain("gwei");
   });
 
+  test("gas paid in USDC: the calm view says it comes from the balance, the lens names USDC, Circle's price and the delegation", () => {
+    const prices = { date: "2026-11-10", source: "test", ethUsd: 3000, base: { gwei: "0.01" }, ethereum: { gwei: "1" } } as never;
+    const cost = { base: { usd: "0.003", eth: "0.000001" }, ethereum: { usd: "0.21", eth: "0.00007" } } as never;
+    const usdc = { amount: 4_533n, perEther: 3_000_000_000n, first: true };
+    const calm = text(draw(false, <CostLine cost={cost} prices={prices} gas={220_537n} usdc={usdc} />));
+    expect(calm).toContain("sending it costs about $0.0045 from your balance");
+    expect(calm).not.toContain("USDC");
+    expect(calm).not.toContain("$0.003");
+    const lensed = text(draw(true, <CostLine cost={cost} prices={prices} gas={220_537n} usdc={usdc} />));
+    expect(lensed).toContain("costs about 0.0045 USDC on Base, paid in USDC");
+    // Circle's price and the delegation wait behind their row, which opens only when pressed.
+    expect(lensed).toContain("how this is counted");
+    expect(lensed).not.toContain("Circle Paymaster");
+    expect(lensed).not.toContain("EIP-7702 delegation");
+  });
+
   test("an error's sentence and what was not lost stand in both views; Core's name for it only under the lens", () => {
     const band = <ErrorBand what="This hand is closed." kept="Nothing was sent." code="CORE · NotOpen" />;
     const calm = text(draw(false, band));

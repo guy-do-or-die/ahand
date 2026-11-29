@@ -52,7 +52,7 @@ export function CostLine({ cost, prices, gas, usdc, className }: CostLineProps) 
         </p>
         <Disclose label={words.how}>
           {gas !== undefined ? <span className="ah-meta">gas {count(gas)} + user operation{usdc.first ? " + EIP-7702 delegation" : ""}</span> : null}
-          <span className="ah-meta">Circle Paymaster v0.8 · ETH {point(usdText(Number(usdc.perEther) / 1e6))} USDC</span>
+          <span className="ah-meta">Circle Paymaster v0.8 · ETH {count(Math.round(Number(usdc.perEther) / 1e6))} USDC</span>
           <span className="ah-meta">
             Ethereum {prices.ethereum.gwei} gwei · ${point(cost.ethereum.usd)} · {prices.date}
           </span>
