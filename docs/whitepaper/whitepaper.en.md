@@ -5,6 +5,7 @@ version: "0.1"
 date: "2026-11-29"
 status: "Draft"
 authors: "The aHand project"
+license: "CC BY 4.0"
 abstract: "People have always found help through people they know, but chains of acquaintances break because nobody on them has a reason to pass a request on. aHand locks a reward for a request in an immutable contract, lets every person who passes the link on set their own margin, and pays everyone on the route with one thank once a giver is found. This paper gathers the studies aHand relies on, from the small-world experiments and query incentive networks to the gift and Sybil-proof reputation, the game-theoretic analysis of the protocol and its record layer, the decisions taken on that basis, what aHand does not solve, and the measurements the first experiment will make."
 ---
 
@@ -642,6 +643,8 @@ Gas comes from our measurements of 20 November (an early Core v3) and 29 Novembe
 ## Legal notice
 
 This paper describes research and the design of open-source software as of its date. It is for information only. It is not an offer or a solicitation to buy or sell anything, not investment, legal or tax advice, and not a promise of any return. aHand sells no token. The Signals it describes (🙏, 🙌, 👍, 👎) cannot be transferred, cannot be bought from aHand, and carry no claim on any money or on the project. Statements about the future, including the experiment and open decisions, may change without notice. The contracts are experimental, run on public blockchains and may contain errors. Anyone who uses them does so at their own risk and under the laws of their own country.
+
+This paper, its text and its figures, is licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0, creativecommons.org/licenses/by/4.0). You may copy, share and adapt it for any purpose, if you credit the aHand project, link the licence and say what you changed. The scripts that draw its figures and check its numbers (`docs/whitepaper/tools`) are under the MIT licence.
 
 ## How to cite
 

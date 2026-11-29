@@ -84,6 +84,7 @@ export const CHAIN_TEXT: Readonly<Record<string, string>> = Object.freeze(
  */
 export const READING_LINKS: Readonly<Record<string, string>> = {
   "https://en.wikipedia.org": "the landing's three habits (screens/landing, WHY_HREF): the article on each",
+  "https://creativecommons.org": "the whitepaper's licence, CC BY 4.0 (screens/paper, LICENCE_HREF)",
 };
 
 /** exit.html's own text: the one-line local web server command it prints for a page opened from disk. */

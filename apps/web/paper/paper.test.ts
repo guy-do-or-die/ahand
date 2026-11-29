@@ -45,6 +45,7 @@ describe("whitepaper: the two languages are one paper", () => {
       const { meta, toc } = paper(lang);
       expect(meta.status, lang).toMatch(/^(?:Draft|Черновик)$/);
       expect(toc.slice(-2).map((h) => h.id), lang).toEqual(["legal", "cite"]);
+      expect(meta.license, lang).toBe("CC BY 4.0");
     }
   });
 

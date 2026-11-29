@@ -79,7 +79,7 @@ function printHtml(paper: Paper, lang: PaperLang): string {
   <p class="cover__subtitle">${meta.subtitle}</p>
   <p class="cover__meta">${meta.authors}<br>${words.version} ${meta.version} · ${longDate(meta.date, lang)} · ${meta.status}</p>
   <div class="cover__abstract"><h2>${words.abstract}</h2><p>${meta.abstract}</p></div>
-  <p class="cover__url">ahand.in/paper</p>
+  <p class="cover__url">ahand.in/paper · ${meta.license} · creativecommons.org/licenses/by/4.0</p>
 </section>
 <nav class="contents"><h2>${words.contents}</h2><ol>${contents}</ol></nav>
 <main class="paper">${html}</main>

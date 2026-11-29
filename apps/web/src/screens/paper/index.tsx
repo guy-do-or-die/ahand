@@ -17,6 +17,9 @@ import "./paper.css";
  * fragment there would be read as a Hand's link (link-intake.ts).
  */
 
+/** The licence's own page; the build's audit lists it among the links the site's words lead to. */
+const LICENCE_HREF = "https://creativecommons.org/licenses/by/4.0/";
+
 const LOAD: Record<Lang, () => Promise<{ default: Paper }>> = {
   en: () => import("./content.en"),
   ru: () => import("./content.ru"),
@@ -55,7 +58,10 @@ export default function PaperScreen() {
         <h1 className="paper-head__title">{meta.title}</h1>
         <p className="paper-head__subtitle">{meta.subtitle}</p>
         <p className="paper-head__meta">
-          {meta.authors} · {t("paper.meta", { version: meta.version, date: longDate(meta.date, lang) })}
+          {meta.authors} · {t("paper.meta", { version: meta.version, date: longDate(meta.date, lang) })} ·{" "}
+          <a href={LICENCE_HREF} target="_blank" rel="noopener noreferrer" data-testid={TID.paper.licence}>
+            {meta.license}
+          </a>
         </p>
         <a href={`/paper/${pdfName(meta.version, lang)}`} download className="ah-act paper-head__pdf no-underline" data-testid={TID.paper.pdf}>
           {t("paper.pdf")}

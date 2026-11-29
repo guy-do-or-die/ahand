@@ -188,3 +188,8 @@
   font-weight: var(--fw-heavy);
   border-bottom-color: var(--ink-a30);
 }
+.paper-head__meta a {
+  color: inherit;
+  text-decoration: underline dashed var(--ink-a30);
+  text-underline-offset: 3px;
+}

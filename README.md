@@ -153,3 +153,6 @@ package (`packages/deliver`) and the command-line tools (`tools`) are under the 
 app (`apps/web`), the view server (`apps/view`), the preview card (`packages/card`), the local stand
 (`infra/stand`), the test relay (`infra/relay`) and the demo engine (`tests/demo`) are under the GNU
 Affero General Public License, version 3 only (AGPL-3.0-only); each of them carries its `LICENSE` file.
+The whitepaper (`docs/whitepaper`, its text and figures, and the copies the web app builds from them
+in `apps/web/public/paper` and `apps/web/src/screens/paper/content.*.ts`) is under Creative Commons
+Attribution 4.0 International (CC BY 4.0); the scripts in `docs/whitepaper/tools` are under the MIT licence.

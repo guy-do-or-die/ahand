@@ -427,6 +427,7 @@ export const TID = {
     draft: "paper-draft",
     pdf: "paper-pdf", // the PDF of this version in this language
     contents: "paper-contents",
+    licence: "paper-licence", // the paper's licence, CC BY 4.0, a link to its page
   },
 
   /** `/without-us`. */

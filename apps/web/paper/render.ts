@@ -19,6 +19,7 @@ export interface PaperMeta {
   date: string;
   status: string;
   authors: string;
+  license: string;
   abstract: string;
 }
 
@@ -33,7 +34,7 @@ export interface Paper {
   html: string;
 }
 
-const KEYS: (keyof PaperMeta)[] = ["title", "subtitle", "version", "date", "status", "authors", "abstract"];
+const KEYS: (keyof PaperMeta)[] = ["title", "subtitle", "version", "date", "status", "authors", "license", "abstract"];
 
 /** The front matter: `key: "value"` lines between two `---`. Every key is required. */
 export function readFront(source: string): { meta: PaperMeta; body: string } {
