@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" role="img" aria-labelledby="t d">
+<title id="t">Какая награда нужна, чтобы найти редкого человека</title>
+<desc id="d">Симуляция: награда в ценах помощи, при которой поиск со свободными маржами находит помощника с половиной достижимой вероятности, по редкости помощника и ветвлению b.</desc>
+
+<style>
+  .surface { fill: #fcfcfb; }
+  .ink { fill: #0b0b0b; font: 13px system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .muted { fill: #52514e; font: 12px system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .grid { stroke: #e4e3df; stroke-width: 1; }
+  .axis { stroke: #8a8984; stroke-width: 1; }
+  .s1 { stroke: #2a78d6; } .s2 { stroke: #eb6834; } .s3 { stroke: #1baf7a; }
+  .f1 { fill: #2a78d6; } .f2 { fill: #eb6834; } .f3 { fill: #1baf7a; }
+  .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .dash { stroke-dasharray: 5 4; }
+  .dot { stroke: #fcfcfb; stroke-width: 2; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #1a1a19; }
+    .ink { fill: #f0efec; } .muted { fill: #c3c2b7; }
+    .grid { stroke: #34332f; } .axis { stroke: #77766f; }
+    .s1 { stroke: #3987e5; } .s2 { stroke: #d95926; } .s3 { stroke: #199e70; }
+    .f1 { fill: #3987e5; } .f2 { fill: #d95926; } .f3 { fill: #199e70; }
+    .dot { stroke: #1a1a19; }
+  }
+</style>
+<rect class="surface" x="0" y="0" width="720" height="400" rx="8"/>
+<line class="grid" x1="64" x2="550" y1="348.0" y2="348.0"/>
+<text class="muted" x="56" y="352.0" text-anchor="end">0</text>
+<line class="grid" x1="64" x2="550" y1="294.7" y2="294.7"/>
+<text class="muted" x="56" y="298.7" text-anchor="end">1</text>
+<line class="grid" x1="64" x2="550" y1="241.3" y2="241.3"/>
+<text class="muted" x="56" y="245.3" text-anchor="end">2</text>
+<line class="grid" x1="64" x2="550" y1="188.0" y2="188.0"/>
+<text class="muted" x="56" y="192.0" text-anchor="end">3</text>
+<line class="grid" x1="64" x2="550" y1="134.7" y2="134.7"/>
+<text class="muted" x="56" y="138.7" text-anchor="end">4</text>
+<line class="grid" x1="64" x2="550" y1="81.3" y2="81.3"/>
+<text class="muted" x="56" y="85.3" text-anchor="end">5</text>
+<line class="grid" x1="64" x2="550" y1="28.0" y2="28.0"/>
+<text class="muted" x="56" y="32.0" text-anchor="end">6</text>
+<text class="muted" x="64.0" y="366" text-anchor="middle">1 из 30</text>
+<text class="muted" x="230.9" y="366" text-anchor="middle">1 из 100</text>
+<text class="muted" x="383.1" y="366" text-anchor="middle">1 из 300</text>
+<text class="muted" x="550.0" y="366" text-anchor="middle">1 из 1000</text>
+<line class="axis" x1="64" x2="550" y1="348" y2="348"/>
+<text class="muted" x="307.0" y="388" text-anchor="middle">редкость: один подходящий на n человек</text>
+<text class="muted" x="64" y="18" text-anchor="start">награда, в ценах помощи</text>
+<polyline class="line s2" points="64.0,301.1 230.9,284.0 383.1,220.0 550.0,44.0"/>
+<circle class="dot f2" cx="64.0" cy="301.1" r="4.5"/>
+<circle class="dot f2" cx="230.9" cy="284.0" r="4.5"/>
+<circle class="dot f2" cx="383.1" cy="220.0" r="4.5"/>
+<circle class="dot f2" cx="550.0" cy="44.0" r="4.5"/>
+<text class="ink" x="560.0" y="48.0">ветвление 1,5</text>
+<polyline class="line s1" points="64.0,321.3 230.9,295.7 383.1,255.7 550.0,173.6"/>
+<circle class="dot f1" cx="64.0" cy="321.3" r="4.5"/>
+<circle class="dot f1" cx="230.9" cy="295.7" r="4.5"/>
+<circle class="dot f1" cx="383.1" cy="255.7" r="4.5"/>
+<circle class="dot f1" cx="550.0" cy="173.6" r="4.5"/>
+<text class="ink" x="560.0" y="177.6">ветвление 2</text>
+<polyline class="line s3" points="64.0,329.9 230.9,313.9 383.1,289.3 550.0,234.4"/>
+<circle class="dot f3" cx="64.0" cy="329.9" r="4.5"/>
+<circle class="dot f3" cx="230.9" cy="313.9" r="4.5"/>
+<circle class="dot f3" cx="383.1" cy="289.3" r="4.5"/>
+<circle class="dot f3" cx="550.0" cy="234.4" r="4.5"/>
+<text class="ink" x="560.0" y="238.4">ветвление 3</text>
+</svg>
