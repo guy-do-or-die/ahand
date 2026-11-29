@@ -43,11 +43,22 @@ interface IAHandSignalsMeta {
 ///         Signal that states a fact about it.
 ///         How the Signals look is not kept here: `uri` and `name` are answered by a metadata
 ///         contract, and the owner of Signals can name another. Nothing else asks the metadata
-///         contract: no mint, no balance, and neither the transfers nor the approval. The owner
-///         can do nothing more to Signals than that, hand it over in two steps, or give it up
-///         for good, as OpenZeppelin's Ownable2Step has it. Once it is given up, nobody can
-///         name another metadata contract: Signals asks the last one named, for good.
+///         contract: no mint, no balance, and neither the transfers nor the approval.
+///         The owner also keeps the list of donees: the addresses a donation can go to. It can
+///         do nothing more to Signals than these two, hand it over in two steps, or give it up
+///         for good, as OpenZeppelin's Ownable2Step has it. Once it is given up, nobody can name
+///         another metadata contract or change the list: Signals asks the last one named, and
+///         the list stays as it was left, for good.
 contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
+    /// @notice An address a donation can go to, under its number in `donees`.
+    struct Donee {
+        /// @notice Where the donation is paid. A number means the same address for good.
+        address account;
+        /// @notice Whether a donation can go to it now: the owner takes a donee off the list
+        ///         by setting this to false, and the number keeps its address.
+        bool listed;
+    }
+
     /// @notice The id of 🙌: the account signed the Give the raiser thanked.
     uint256 public constant SIGNAL_GIVE = 3;
     /// @notice The id of 🙏: the account raised a Hand and thanked a Give.
@@ -68,6 +79,13 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ///         at it, or one that refuses, `uri` and `name` are refused and nothing else is.
     IAHandSignalsMeta public meta;
 
+    /// @notice The donees, by number. Numbers start at 1; a number nobody was listed under reads
+    ///         as the zero address, not listed.
+    mapping(uint256 doneeId => Donee) public donees;
+
+    /// @notice How many numbers were given to donees: the last one given, 0 before the first.
+    uint256 public doneesCount;
+
     /// @notice Said once, at deployment: no Signal can be moved. The event and `defaultLocked`
     ///         are the ones ERC-6982, written for ERC-721, has for a whole collection: a
     ///         marketplace that reads them knows that nothing in the collection is for trading.
@@ -79,6 +97,12 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ///         the owner names one. No ERC-1155 `URI` event follows: Signals does not ask the
     ///         named contract what it answers.
     event MetaSet(IAHandSignalsMeta indexed meta);
+
+    /// @notice The owner listed `account` as a donee under `doneeId`.
+    event DoneeAdded(uint256 indexed doneeId, address indexed account);
+
+    /// @notice The owner took the donee under `doneeId` off the list.
+    event DoneeRemoved(uint256 indexed doneeId);
 
     // mintThank
     /// @notice This Hand's `SIGNAL_THANK` and `SIGNAL_GIVE` were minted already.
@@ -96,6 +120,15 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ///         move it.
     error Soulbound();
 
+    // addDonee
+    /// @notice A donee needs an address: nothing could ever be paid to the zero address.
+    error ZeroDonee();
+
+    // removeDonee
+    /// @notice No donee is listed under this number: it was taken off already, or nobody was
+    ///         listed under it.
+    error UnlistedDonee();
+
     constructor(AHandCore core_, address owner_, IAHandSignalsMeta meta_) Ownable(owner_) {
         core = core_;
         meta = meta_;
@@ -110,6 +143,29 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         meta = meta_;
 
         emit MetaSet(meta_);
+    }
+
+    /// @notice Lists `account` as a donee under the next number, from 1, and returns the number.
+    ///         Only the owner may call. The same address can be listed again: it gets a new
+    ///         number.
+    function addDonee(address account) external onlyOwner returns (uint256 doneeId) {
+        if (account == address(0)) revert ZeroDonee();
+
+        doneeId = ++doneesCount;
+        donees[doneeId] = Donee(account, true);
+
+        emit DoneeAdded(doneeId, account);
+    }
+
+    /// @notice Takes the donee under `doneeId` off the list: no donation can go to it from now
+    ///         on, and the number keeps its address. Only the owner may call. A donee taken off
+    ///         is not listed again under its number: the owner can list its address anew.
+    function removeDonee(uint256 doneeId) external onlyOwner {
+        if (!donees[doneeId].listed) revert UnlistedDonee();
+
+        donees[doneeId].listed = false;
+
+        emit DoneeRemoved(doneeId);
     }
 
     /// @notice Mints the two Signals of a Hand's thank, once: one `SIGNAL_THANK` for the Hand's

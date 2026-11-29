@@ -431,6 +431,139 @@ contract SignalsTest is Test {
         assertEq(address(signals.meta()), address(meta));
     }
 
+    /// The owner lists a donee: it gets the next number, from 1, is listed, and Signals says so
+    /// by `DoneeAdded`. The number means the same address for good: another donee gets another
+    /// number, and the same address listed again gets a new one too.
+    function test_addDonee_ownerListsUnderTheNextNumber() public {
+        address first = makeAddr("first donee");
+        address second = makeAddr("second donee");
+        assertEq(signals.doneesCount(), 0);
+
+        vm.recordLogs();
+        vm.prank(owner);
+        assertEq(signals.addDonee(first), 1);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertEq(signals.doneesCount(), 1);
+        (address account, bool listed) = signals.donees(1);
+        assertEq(account, first);
+        assertTrue(listed);
+        assertEq(logs.length, 1);
+        assertEq(logs[0].emitter, address(signals));
+        assertEq(logs[0].topics.length, 3);
+        assertEq(logs[0].topics[0], keccak256("DoneeAdded(uint256,address)"));
+        assertEq(logs[0].topics[1], bytes32(uint256(1)));
+        assertEq(logs[0].topics[2], bytes32(uint256(uint160(first))));
+        assertEq(logs[0].data.length, 0);
+
+        vm.startPrank(owner);
+        assertEq(signals.addDonee(second), 2);
+        assertEq(signals.addDonee(first), 3);
+        vm.stopPrank();
+
+        assertEq(signals.doneesCount(), 3);
+        (account, listed) = signals.donees(1);
+        assertEq(account, first);
+        assertTrue(listed);
+        (account, listed) = signals.donees(2);
+        assertEq(account, second);
+        assertTrue(listed);
+        (account, listed) = signals.donees(3);
+        assertEq(account, first);
+        assertTrue(listed);
+    }
+
+    /// A number nobody was listed under reads as no donee: the zero address, not listed.
+    function testFuzz_donees_unknownNumberIsNoDonee(uint256 doneeId) public {
+        vm.prank(owner);
+        signals.addDonee(makeAddr("donee"));
+        vm.assume(doneeId != 1);
+
+        (address account, bool listed) = signals.donees(doneeId);
+        assertEq(account, address(0));
+        assertFalse(listed);
+    }
+
+    /// The zero address is never listed: nothing could ever be paid to it.
+    function test_addDonee_refusesTheZeroAddress() public {
+        vm.prank(owner);
+        vm.expectRevert(AHandSignals.ZeroDonee.selector);
+        signals.addDonee(address(0));
+
+        assertEq(signals.doneesCount(), 0);
+    }
+
+    /// Nobody but the owner lists a donee.
+    function testFuzz_addDonee_onlyTheOwner(address caller, address account) public {
+        vm.assume(caller != owner);
+
+        vm.prank(caller);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, caller));
+        signals.addDonee(account);
+
+        assertEq(signals.doneesCount(), 0);
+    }
+
+    /// The owner takes a donee off the list: its number keeps its address and is no longer
+    /// listed, the other donees stay as they were, and Signals says so by `DoneeRemoved`.
+    function test_removeDonee_ownerTakesOffTheList() public {
+        address first = makeAddr("first donee");
+        address second = makeAddr("second donee");
+        vm.startPrank(owner);
+        signals.addDonee(first);
+        signals.addDonee(second);
+        vm.stopPrank();
+
+        vm.recordLogs();
+        vm.prank(owner);
+        signals.removeDonee(1);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        (address account, bool listed) = signals.donees(1);
+        assertEq(account, first);
+        assertFalse(listed);
+        (account, listed) = signals.donees(2);
+        assertEq(account, second);
+        assertTrue(listed);
+        assertEq(signals.doneesCount(), 2);
+        assertEq(logs.length, 1);
+        assertEq(logs[0].emitter, address(signals));
+        assertEq(logs[0].topics.length, 2);
+        assertEq(logs[0].topics[0], keccak256("DoneeRemoved(uint256)"));
+        assertEq(logs[0].topics[1], bytes32(uint256(1)));
+        assertEq(logs[0].data.length, 0);
+    }
+
+    /// Only a listed donee is taken off: one taken off already, and a number nobody was
+    /// listed under, are refused.
+    function test_removeDonee_onlyAListedDonee() public {
+        vm.startPrank(owner);
+        signals.addDonee(makeAddr("donee"));
+        signals.removeDonee(1);
+
+        vm.expectRevert(AHandSignals.UnlistedDonee.selector);
+        signals.removeDonee(1);
+        vm.expectRevert(AHandSignals.UnlistedDonee.selector);
+        signals.removeDonee(0);
+        vm.expectRevert(AHandSignals.UnlistedDonee.selector);
+        signals.removeDonee(2);
+        vm.stopPrank();
+    }
+
+    /// Nobody but the owner takes a donee off the list.
+    function testFuzz_removeDonee_onlyTheOwner(address caller) public {
+        vm.assume(caller != owner);
+        vm.prank(owner);
+        signals.addDonee(makeAddr("donee"));
+
+        vm.prank(caller);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, caller));
+        signals.removeDonee(1);
+
+        (, bool listed) = signals.donees(1);
+        assertTrue(listed);
+    }
+
     /// The owner hands Signals over in two steps: the one it names becomes the owner only by
     /// accepting, and until then the first still names the metadata contract.
     function test_owner_handsOverInTwoSteps() public {
@@ -508,9 +641,9 @@ contract SignalsTest is Test {
         signals.name();
     }
 
-    /// The owner gives Signals up for good: after that it has no owner, nobody names another
-    /// metadata contract, neither the one who gave it up nor one named before and not yet
-    /// accepted, and Signals goes on asking the last one named.
+    /// The owner gives Signals up for good: after that it has no owner, and nobody names another
+    /// metadata contract or lists a donee, neither the one who gave it up nor one named before
+    /// and not yet accepted; Signals goes on asking the last one named.
     function test_owner_givesSignalsUpForGood() public {
         EchoMeta next = new EchoMeta("next");
 
@@ -528,6 +661,10 @@ contract SignalsTest is Test {
         vm.prank(bob);
         vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, bob));
         signals.acceptOwnership();
+
+        vm.prank(owner);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, owner));
+        signals.addDonee(makeAddr("donee"));
 
         assertEq(address(signals.meta()), address(meta));
         assertEq(signals.name(), "first name");
