@@ -80,7 +80,7 @@ describe("a fresh clone builds from the README alone", () => {
   test("the README fetches contracts/lib with the libraries and versions CI fetches, before bun install", () => {
     const setup = read(".github/actions/setup/action.yml");
     const clones = [...setup.matchAll(/git clone [^\n]*--branch (\S+) (\S+) (contracts\/lib\/\S+)/g)];
-    expect(clones.length).toBe(2);
+    expect(clones.length).toBe(3);
     const install = README.indexOf("bun install");
     expect(install).toBeGreaterThan(0);
     for (const [, tag, url, dir] of clones) {
