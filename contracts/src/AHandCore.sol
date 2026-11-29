@@ -105,11 +105,16 @@ contract AHandCore is EIP712 {
 
     /// @dev What a thank leaves.
     struct Thank {
-        // the EIP-712 struct hash of the accepted Give; with the domain separator it gives the
-        // digest that both of the Give's signatures signed
+        // slot 0: the EIP-712 struct hash of the accepted Give; with the domain separator it gives
+        // the digest that both of the Give's signatures signed
         bytes32 giveHash;
-        // what the raiser stated with the thank, if anything
+        // slot 1: what the raiser stated with the thank, if anything
         bytes32 dataHash;
+        // slot 2: the signer of the accepted Give, the share of the reward it claimed and the
+        // number of Shakes on the route, which counts signatures, not people
+        address giver;
+        uint16 claimBps;
+        uint32 shakesCount;
     }
 
     uint16 private constant BPS = 10_000; // the whole reward
@@ -389,8 +394,14 @@ contract AHandCore is EIP712 {
 
         hand.closedAt = uint40(block.timestamp);
         ++thanksCount;
-        thanks[handId].giveHash = giveHash;
-        if (dataHash != bytes32(0)) thanks[handId].dataHash = dataHash;
+
+        Thank storage thanked = thanks[handId];
+        thanked.giveHash = giveHash;
+        thanked.giver = give.signer;
+        thanked.claimBps = give.claimBps;
+        thanked.shakesCount = uint32(signedShakes.length);
+
+        if (dataHash != bytes32(0)) thanked.dataHash = dataHash;
 
         emit Thanked(handId, hand.token, hand.reward, dataHash);
 

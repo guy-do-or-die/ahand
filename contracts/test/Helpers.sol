@@ -91,6 +91,9 @@ struct HandView {
 struct ThankView {
     bytes32 giveHash;
     bytes32 dataHash;
+    address giver;
+    uint16 claimBps;
+    uint32 shakesCount;
 }
 
 function handOf(AHandCore core, uint256 id) view returns (HandView memory) {
@@ -100,5 +103,5 @@ function handOf(AHandCore core, uint256 id) view returns (HandView memory) {
 }
 
 function thankOf(AHandCore core, uint256 id) view returns (ThankView memory thank) {
-    (thank.giveHash, thank.dataHash) = core.thanks(id);
+    (thank.giveHash, thank.dataHash, thank.giver, thank.claimBps, thank.shakesCount) = core.thanks(id);
 }
