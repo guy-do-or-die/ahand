@@ -178,6 +178,21 @@
   border-radius: 4px;
   padding: 0 4px;
 }
+/* An evidence label: a quiet tag in tone, no frame, so it marks the claim without shouting. */
+.paper-tag {
+  margin: 0 2px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--ink-a08);
+  color: var(--ink-a70);
+  font-family: var(--font-meta);
+  font-size: 0.7em;
+  letter-spacing: 0.02em;
+  vertical-align: 0.12em;
+  /* A long label wraps like words do, each line keeping its tone. */
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
 .paper-body math {
   font-size: 1.05em;
 }

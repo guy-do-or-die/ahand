@@ -48,3 +48,4 @@ html[lang="ru"] { font-family: "Onest Variable", system-ui, sans-serif; }
 .paper th { font-weight: 700; border-bottom: 0.8pt solid #888; }
 .paper tr { break-inside: avoid; }
 .paper em { font-style: italic; }
+.paper-tag { padding: 0.2mm 1.2mm; border-radius: 0.8mm; background: #efefec; color: #555; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 7pt; -webkit-box-decoration-break: clone; box-decoration-break: clone; }

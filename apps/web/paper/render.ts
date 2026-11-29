@@ -75,6 +75,15 @@ function plainText(html: string): string {
     .replace(/&amp;/g, "&");
 }
 
+/** The first words an evidence label may start with, in both languages (the paper's "How to read the labels"). */
+const EVIDENCE_WORDS = [
+  "study", "proved", "measured", "simulation", "judgement", "conclusion", "web", "secondary", "our analysis", "names from", "from the", "from secondary", "Core's code",
+  "исследование", "доказано", "замер", "симуляция", "суждение", "вывод", "веб", "по аннотации", "по сводке", "по пересказу", "по пересказам", "наш разбор", "названия по", "код Core",
+];
+const EVIDENCE_ALT = EVIDENCE_WORDS.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+const EVIDENCE = new RegExp(`^\\[((?:${EVIDENCE_ALT})[^\\]\\n]{0,80})\\](?!\\()`);
+const EVIDENCE_START = new RegExp(`\\[(?:${EVIDENCE_ALT})`);
+
 function math(tex: string, displayMode: boolean): string {
   return temml.renderToString(tex, { displayMode, throwOnError: true, annotate: false });
 }
@@ -101,6 +110,21 @@ export function renderPaper(source: string, figures: string): Paper {
           return match ? { type: "mathBlock", raw: match[0], text: match[1].trim() } : undefined;
         },
         renderer: (token) => `<div class="paper-formula">${math((token as Tokens.Generic).text, true)}</div>\n`,
+      },
+      {
+        // An evidence label, "[measured]" or "[доказано, 1 024 прогона]": a quiet tag beside the
+        // claim, so a reader sees at a glance how far each claim is shown.
+        name: "evidence",
+        level: "inline",
+        start: (src: string) => {
+          const at = src.search(EVIDENCE_START);
+          return at < 0 ? undefined : at;
+        },
+        tokenizer(src: string) {
+          const match = EVIDENCE.exec(src);
+          return match ? { type: "evidence", raw: match[0], text: match[1] } : undefined;
+        },
+        renderer: (token) => `<span class="paper-tag">${escapeHtml((token as Tokens.Generic).text)}</span>`,
       },
       {
         name: "mathInline",

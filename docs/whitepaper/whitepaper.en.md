@@ -33,10 +33,10 @@ This document gathers everything aHand stands on: the studies, the models and me
 ## 0. In short
 
 1. **People have always found each other through people they know.** Word of mouth, six degrees of separation, pay it forward. aHand does it with one link: a request with a reward travels from person to person, and when the giver is found, one thank pays everyone on the way.
-2. **A path almost always exists, but chains break.** Letter and email experiments showed that short paths between people exist, yet only a few chains reach the target: people simply stop passing them on. This is the main problem aHand solves, and it solves it with money for passing, not with new connections.
+2. **A path almost always exists, but chains break.** Letter and email experiments showed that short paths between people exist, yet only a few chains reach the target: people simply stop passing them on. This is the problem aHand works on. People already pass requests on out of reciprocity, reputation and curiosity. aHand adds one more reason, a claim on the reward that pays itself, and creates no new connections.
 3. **The reward pays for the chain, not for the work.** Core, the immutable contract at the base, holds the reward and pays exactly for the introduction: each shaker gets their margin, the giver gets the rest. The work that starts after the introduction is agreed and paid separately, as in life. Add-ons built over Core serve that.
 4. **Each shaker sets their own margin.** This makes fake middlemen useless: splitting one's margin over several addresses earns not a cent more. The giver is protected by one promise the raiser makes in advance: the giver's minimum claim.
-5. **Thanks are voluntary.** A contract cannot force the raiser to pay once help is received. In a one-off meeting honesty rests on conscience. In a repeated one it pays, if the raiser values future help more than the reward: $\delta \ge R/V$. What stops a raiser from reading a Give and not paying depends on its kind. When the Give is the giver themself ("that's me": a vet, a translator, someone with a room) or a thing to return, the giver has a free lever: thanks first, then the work. When the Give is information, there is none, since what was read cannot be taken back. That case needs a commitment before work (section 3.2).
+5. **Thanks are voluntary.** A contract cannot force the raiser to pay once help is received. In a one-off meeting honesty rests on conscience. In a repeated one it pays, if the raiser values future help more than the reward: $\delta \ge R/V$. What stops a raiser from reading a Give and not paying depends on its kind. When the Give is the giver themself ("that's me": a vet, a translator, someone with a room) or a thing to return, the giver has a free lever: thanks first, then the work. When the Give is information, there is none, since what was read cannot be taken back. That case needs a commitment before work (section 3.2). In short, the reward is locked but not promised: it can leave only along the signed route or back to the raiser, and which of the two is the raiser's choice. Whether shakers take part without having to trust the raiser is the first question of the experiment (section 7).
 6. **Reputation built from Core's facts alone costs less than a cent.** Any count of "how often they thanked" is inflated by thanking one's own second wallet for \$0.0034 on Base. This is a theorem, not an oversight. Only two things resist it: a price that leaves the circle of collusion, and trust that the reader computes from people they know.
 7. **That is why 👍 in aHand cost money.** They come only from a donation to a listed donee. An address's number of 👍 is the whole part of the square root of the dollars counted for it. However many fake addresses there are, each 👍 costs at least a dollar that went to a donee.
 8. **Participation Signals are free and honestly named.** 🙏 and 🙌 say "was in a thanked Hand in this role", not "a good person".
@@ -54,7 +54,7 @@ All three are old, tested ways of helping strangers:
 - **Six degrees of separation.** A short chain of acquaintances links any two people. Experiments confirmed it and showed the main obstacle: chains break because people have no reason to pass them on (sections 2.1 and 2.2).
 - **Pay it forward.** Help received for nothing is gladly passed on to the next person. But so is greed (section 2.6).
 
-All three share one weakness: no link in the chain has a reason to try. Whoever passed a job opening to a friend got nothing and risked nothing. Whoever did not pass it lost nothing. aHand adds one thing to the old mechanism: **everyone who passed the request on and so helped solve it has a rightful claim on the thanks**, and that claim pays itself, in one transaction, with no middleman holding the money.
+All three share one weakness: the reasons to pass a request on are soft, kindness, reputation, curiosity, and they fade with every step away from the person who asked. Whoever passed a job opening to a friend got nothing for it, and whoever did not lost nothing. aHand adds one thing to the old mechanism: **everyone who passed the request on and so helped solve it has a rightful claim on the thanks**, and that claim pays itself, in one transaction, with no middleman holding the money.
 
 What it looks like. Someone in Cairo is looking for a vet who treats tortoises. They raise a Hand: write the request and lock a reward in the contract. A friend gets the link, knows someone at the zoo and passes it to them, keeping 10%. That person passes it to a vet they know and keeps 5%. The vet answers: "That's me." The raiser reads the answer and thanks. The friend gets 10% of the reward, the zoo contact 5%, the vet 85%, all in one transaction. Treating the tortoise is a separate agreement between two people who now know each other.
 
@@ -218,7 +218,7 @@ $$
 
 and the giver gets the rest, $R - \sum_i m_i$, so rounding dust goes to the giver too. The claim that arrives must equal the claim passed on above, so nobody below can change a margin above them. A route that leaves the giver less than the minimum claim $F$ cannot be thanked.
 
-**What Core protects and what it does not** [proved, measured]. The reward leaves the contract only by signed claims or back to the raiser. Nobody can cut another's margin. Splitting one's margin over several addresses earns nothing more. The giver cannot cut the tail of the route alone. But only the raiser decides whether help happened. Core checks one thing: the giver's address is not the raiser's. A second wallet of the same person passes this check.
+**What Core protects and what it does not** [proved, measured]. The reward leaves the contract only by signed claims or back to the raiser. Nobody can cut another's margin. Splitting one's margin over several addresses earns nothing more. The giver cannot cut the tail of the route alone. But only the raiser decides whether help happened. Core checks one thing: the giver's address is not the raiser's. A second wallet of the same person passes this check. So Core guarantees where the money can go, not that it goes along the route.
 
 ### 3.2 The frame: a reward for the chain, work separately
 
@@ -292,6 +292,15 @@ The right side is all dollars that reached donees. However many addresses there 
 | \$1,000 | 44 | 1,000 |
 | \$10,000 | 140 | 10,000 |
 
+**What each Signal says, and what it does not.** Signals are facts with a price or without one. None of them, alone or added up, measures a person. An app that ranks people by them builds the global score this paper rejects (section 2.8).
+
+| Signal | Says | Does not say |
+|---|---|---|
+| 🙏 | the account raised a Hand and thanked a Give | that help happened, that the thanked giver is another person |
+| 🙌 | the account signed a Give that a raiser thanked | that the help was good, that the raiser is another person |
+| 👍 | listed donees got at least as many dollars as the account shows 👍, by the square root of what it counted | honesty, skill, usefulness, that anyone trusts the account |
+| 👎 | someone burned this many of their own 👍 about the account, or 0 for an opinion | that the account did anything wrong |
+
 **Who keeps the list of donees.** The owner of Signals, later a vote. This is the main trusted party of the whole 👍 system: if a donee returns a fraction $\rho$ of a donation, the price of a 👍 falls to $(1-\rho)$ dollars, and a "donee" in a farmer's hands makes 👍 free. The owner can only keep the list, change the measure (the token donations are measured in, USDC today) and the picture contract. The owner never touches balances and can give up these rights for good.
 
 **Giving 👍 or 👎 to another account is the next step.** It will be possible only from one's own earned 👍. A 👎 weighs as much as its author burned. A 👎 from zero is a record of opinion without weight. How received 👍 add up with earned ones is still being decided (section 5.3).
@@ -362,10 +371,10 @@ The protection is **the giver's minimum claim $F$** (`minClaimBps`), the raiser'
 **Several routes to one giver: the price is driven down** [proved]. Let the link reach the giver by $N \sim \text{Poisson}(\lambda)$ other routes as well, and let the giver sign the most profitable one. The equilibrium is mixed:
 
 $$
-F_m(m) = 1 - \frac{\ln(M/m)}{\lambda} \quad \text{on } [M e^{-\lambda}, M],
+F_m(m) = 1 - \frac{\ln(M/m)}{\lambda} ,
 $$
 
-and the mean margin a shaker asks is
+for margins $m$ from $M e^{-\lambda}$ to $M$, and the mean margin a shaker asks is
 
 $$
 \mathbb{E}[m] = M\,\frac{1 - e^{-\lambda}}{\lambda}.
@@ -509,8 +518,9 @@ Statuses: **adopted** means decided and recorded. **proposed** means a conclusio
 
 These are not oversights but the price of not checking who people are, in an open world [proved, measured or computed in each item]:
 
-- **Human chains are subcritical.** Even with money, in the DARPA Network Challenge each person invited fewer than one other on average (section 2.3). If branching $b < 1$, a link from one root reaches $1/(1-b)$ people on average: 5 to 14 for $b$ from 0.8 to 0.93. So distant and rare people are found not by long chains but by wide hubs: communities, boards, people with large circles, and agents. Money for the chain does not change this. It only keeps the hubs from staying silent.
-- **Paying for introductions is banned in regulated fields.** In the US, for example, RESPA bans paying for referrals to settlement services in home deals (loans, title insurance, closing), and neither renaming nor splitting the fee is a defence. The exceptions are narrow: payments between agents and brokers themselves. Medicine, law and finance work the same way in many countries. By separating the chain's fee from the fee for work, aHand isolates exactly such a payment. Apps must know this and not offer Hands in such fields.
+- **The thank is voluntary, and this is the central limit.** Core locks the reward and fixes the route's claims, but it cannot make the raiser pay the route. Without an add-on that commits the raiser before work, a shaker passes a link on trust. Everything in section 4.2 follows from this. How well aHand works without such add-ons is the first question of the experiment (section 7).
+- **Human chains are subcritical.** Even with money, in the DARPA Network Challenge each person invited fewer than one other on average (section 2.3). If branching $b < 1$, a link from one root reaches $1/(1-b)$ people on average: 5 to 14 for $b$ from 0.8 to 0.93. So distant and rare people are found not by long chains but by wide hubs: communities, boards, people with large circles, and agents. Money for the chain does not change this. It only keeps the hubs from staying silent. These are two modes with different economics, and the paper does not mix them: passing through people one knows, one to three handshakes around the raiser, where trust travels with the link, and discovery through wide channels, where reach is larger and so are spam and doubt. The experiment measures them apart.
+- **Paying for introductions is restricted in some regulated fields.** One checked example: in the US, RESPA §8 bans paying for referrals to settlement services in home deals (loans, title insurance, closing), and neither renaming nor splitting the fee is a defence. The exceptions are narrow, payments between agents and brokers among them. Other fields and countries have their own rules, and this paper has not checked them. Whether a shaker counts as a regulated intermediary depends on the field and the country. By separating the chain's fee from the fee for work, aHand isolates exactly such a payment, so an app must check the rules where it works and not offer Hands where such fees are banned.
 - **Once work is paid separately, the giver hardly needs the thank.** If the work is worth ten times the reward, the giver's claim on the reward is a few percent of their income, and they stop guarding the shakers.
 - **A thank to one's own second wallet** looks on record exactly like honestly choosing the best Give. \$0.0014 on Base.
 - **A fresh address** costs \$0.0032 and washes off any record, 👎 included.
@@ -524,7 +534,13 @@ These are not oversights but the price of not checking who people are, in an ope
 
 ## 7. The experiment: what we will measure
 
-Every model here has chosen parameters. There is no data on people in aHand yet. Below is what to measure in the first Hands, and which number will confirm or refute which part of this document.
+Every model here has chosen parameters. There is no data on people in aHand yet. The first Hands are there to test the models, not to confirm them.
+
+**The main question.** If the raiser's honesty is not assumed, do shakers still have enough reason to take part? Everything else depends on the answer.
+
+**How.** A control group: the same kind of request sent as a plain message ("please pass it on") and as a Hand. Hands with zero margins against paid ones. Routes through people one knows against routes through wide channels, counted apart. Without a control the experiment shows correlations, not what the protocol changed.
+
+Below is what to measure, and which number will confirm or refute which part of this document.
 
 | What to measure | Why it matters | What the models expect | What changes if not |
 |---|---|---|---|
@@ -537,6 +553,11 @@ Every model here has chosen parameters. There is no data on people in aHand yet.
 | Share of Hands with a donation, and its size | Whether the checkbox and the threshold work as a norm | a donation exactly at the threshold | — |
 | How many 👍 are given to others | Why give at all | a few percent of actions | resistance must not depend on it |
 | What people answer to requests with a zero reward | A gift without money, pay it forward | — | section 2.6 |
+| The funnel: Hands with at least one valid Give, Hands thanked, valid Gives that were thanked | Where Hands are lost: no giver, or no thank | — | the stage that loses most gets the next add-on |
+| Time to the first valid Give and to the thank | Whether help comes in time to matter | — | defaults for expiry |
+| Requests solved without aHand while open | Whether the Hand was needed at all | — | the value claimed in section 1 |
+| Raisers who raise again after a thanked Hand | Repeat use, the repeated game of section 4.2 | — | if few, the repeated game does not hold |
+| People who find money out of place in their request | Where a gift culture rejects a reward | — | zero-reward Hands as a default there |
 
 ![Diagram 3. How this document changes with the experiment](figures/diagram-3-experiment-en.svg)
 
