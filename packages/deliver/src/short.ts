@@ -99,15 +99,25 @@ export interface ShortRelayOptions {
   WebSocket?: typeof WebSocket;
 }
 
+/**
+ * Closes a socket without noise. One still connecting is left to finish and closed then: a browser
+ * logs an error for every socket closed before it connected, and a read settles while the slower
+ * relays are still connecting.
+ */
 function closeQuietly(ws: WebSocket | undefined) {
   if (!ws) return;
   ws.onclose = null;
   ws.onmessage = null;
-  try {
-    ws.close();
-  } catch {
-    // already closed
-  }
+  ws.onerror = () => {};
+  const close = () => {
+    try {
+      ws.close();
+    } catch {
+      // already closed
+    }
+  };
+  if (ws.readyState === 0) ws.onopen = close;
+  else close();
 }
 
 function parse(data: unknown): unknown[] | undefined {
