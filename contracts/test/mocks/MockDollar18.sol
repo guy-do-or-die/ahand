@@ -9,3 +9,11 @@ contract MockDollar18 is BasicToken {
     string public symbol = "mD18";
     uint8 public constant decimals = 18;
 }
+
+/// @notice A token with no decimals: one unit is one whole token, so a large amount counts
+///         millions of times over.
+contract WholeUnitToken is BasicToken {
+    string public name = "Whole unit";
+    string public symbol = "WHOLE";
+    uint8 public constant decimals = 0;
+}

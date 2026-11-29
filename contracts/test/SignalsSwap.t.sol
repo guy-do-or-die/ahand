@@ -171,7 +171,7 @@ contract SignalsSwapTest is Test {
 
         uint256 got = USDC.balanceOf(donee);
         assertGt(got, 10e6);
-        (uint64 doneeId, uint192 counted) = signals.donations(id);
+        (uint128 doneeId, uint128 counted) = signals.donations(id);
         assertEq(doneeId, 1);
         assertEq(counted, got);
         assertEq(signals.counted(raiser) + signals.counted(giver), got);
@@ -225,7 +225,7 @@ contract SignalsSwapTest is Test {
 
         assertGt(expected, 0);
         assertEq(USDC.balanceOf(donee), expected);
-        (, uint192 counted) = signals.donations(id);
+        (, uint128 counted) = signals.donations(id);
         assertEq(counted, expected);
         assertEq(IERC20(DEGEN).balanceOf(address(signals)), 0);
         assertEq(IERC20(WETH).balanceOf(address(signals)), 0);
@@ -385,7 +385,7 @@ contract SignalsSwapTest is Test {
 
         assertTrue(token.lastHookOk());
         uint256 grown = USDC.balanceOf(donee);
-        (, uint192 counted) = signals.donations(id);
+        (, uint128 counted) = signals.donations(id);
         assertGt(grown, 1_000e6);
         assertEq(counted, grown - 1_000e6);
     }
@@ -410,7 +410,7 @@ contract SignalsSwapTest is Test {
         signals.donateV3(id, give, 2, 10e18, _path(10_000), 0);
 
         assertTrue(token.lastHookOk());
-        (uint64 doneeId, uint192 counted) = signals.donations(id);
+        (uint128 doneeId, uint128 counted) = signals.donations(id);
         assertEq(doneeId, 2);
         assertEq(counted, paid - 5e6);
     }
@@ -532,7 +532,7 @@ contract SignalsSwapTest is Test {
         assertEq(donated.emitter, address(signals));
         assertEq(donated.topics[0], keccak256("Donated(uint256,uint256,uint256,uint256)"));
         assertEq(donated.data, abi.encode(uint256(0.005 ether), got));
-        (uint64 doneeId, uint192 counted) = signals.donations(id);
+        (uint128 doneeId, uint128 counted) = signals.donations(id);
         assertEq(doneeId, 1);
         assertEq(counted, got);
         assertEq(signals.counted(raiser), got - got / 2);
@@ -552,7 +552,7 @@ contract SignalsSwapTest is Test {
 
         uint256 got = USDC.balanceOf(donee);
         assertGt(got, 0);
-        (, uint192 counted) = signals.donations(id);
+        (, uint128 counted) = signals.donations(id);
         assertEq(counted, got);
         assertEq(address(signals).balance, 0);
         assertEq(IERC20(TOSHI).balanceOf(address(signals)), 0);
@@ -574,7 +574,7 @@ contract SignalsSwapTest is Test {
 
         uint256 got = USDC.balanceOf(donee);
         assertGt(got, 0);
-        (, uint192 counted) = signals.donations(id);
+        (, uint128 counted) = signals.donations(id);
         assertEq(counted, got);
         assertEq(IERC20(token).balanceOf(address(signals)), 0);
     }
@@ -599,7 +599,7 @@ contract SignalsSwapTest is Test {
 
         uint256 got = USDC.balanceOf(donee);
         assertGt(got, 0);
-        (, uint192 counted) = signals.donations(id);
+        (, uint128 counted) = signals.donations(id);
         assertEq(counted, got);
         assertEq(token.balanceOf(address(signals)), 0);
         assertEq(IERC20(WETH).balanceOf(address(signals)), 0);

@@ -10,7 +10,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {AHandSignals, IAHandSignalsMeta, IPoolManager, ISwapRouter02} from "../src/AHandSignals.sol";
 import {EchoMeta} from "./mocks/EchoMeta.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
-import {MockDollar18} from "./mocks/MockDollar18.sol";
+import {MockDollar18, WholeUnitToken} from "./mocks/MockDollar18.sol";
 import {LateReceiverFeeToken, LateSenderFeeToken} from "./mocks/FeeTokens.sol";
 import {HookToken} from "./mocks/HookToken.sol";
 import {Forwarder} from "./mocks/Forwarder.sol";
@@ -141,7 +141,7 @@ contract SignalsTest is Test {
         assertEq(usd.balanceOf(donee), 1_000_001);
         assertEq(usd.balanceOf(alice), aliceBefore - 1_000_001);
         assertEq(usd.balanceOf(address(signals)), 0);
-        (uint64 doneeId, uint192 countedOfHand) = signals.donations(id);
+        (uint128 doneeId, uint128 countedOfHand) = signals.donations(id);
         assertEq(doneeId, 1);
         assertEq(countedOfHand, 1_000_001);
         assertEq(signals.counted(alice), 500_001);
@@ -383,7 +383,7 @@ contract SignalsTest is Test {
 
         assertFalse(hooked.lastReentryOk());
         assertEq(hooked.lastReentryReturn(), abi.encodeWithSelector(AHandSignals.Reentered.selector));
-        (uint64 doneeId,) = signals.donations(first);
+        (uint128 doneeId,) = signals.donations(first);
         assertEq(doneeId, 1);
         (doneeId,) = signals.donations(second);
         assertEq(doneeId, 0);
@@ -406,7 +406,7 @@ contract SignalsTest is Test {
 
         Forwarder(alice).aggregate3(calls);
 
-        (uint64 doneeId,) = signals.donations(first);
+        (uint128 doneeId,) = signals.donations(first);
         assertEq(doneeId, 1);
         (doneeId,) = signals.donations(second);
         assertEq(doneeId, 1);
@@ -450,7 +450,7 @@ contract SignalsTest is Test {
         assertEq(logs[logs.length - 1].topics[0], keccak256("Donated(uint256,uint256,uint256,uint256)"));
         assertEq(logs[logs.length - 1].data, abi.encode(uint256(1e18 + 1), uint256(1e6)));
         assertEq(dollar.balanceOf(donee), 1e18 + 1);
-        (, uint192 countedOfHand) = signals.donations(id);
+        (, uint128 countedOfHand) = signals.donations(id);
         assertEq(countedOfHand, 1e6);
         assertEq(signals.counted(alice), 500_000);
         assertEq(signals.counted(carol), 500_000);
@@ -542,6 +542,26 @@ contract SignalsTest is Test {
         assertEq(balances[0], 5);
         assertEq(balances[1], 5);
         assertEq(balances[2], 1);
+    }
+
+    /// What a Hand's donation counted must fit its record: a measure with no decimals and an
+    /// amount so large that it counts more than 2^128 millionths is refused, not cut short.
+    function test_donate_refusesACountTooLargeForTheRecord() public {
+        WholeUnitToken whole = new WholeUnitToken();
+        uint256 amount = (uint256(1) << 128) / 1e6 + 1;
+        whole.mint(alice, amount);
+        vm.startPrank(alice);
+        whole.approve(address(core), type(uint256).max);
+        uint256 id = core.raise(address(whole), 0, expiry, vm.addr(ROOT_PK), GAS_K, 0, ASK);
+        vm.stopPrank();
+        Give memory give = _thankAlongTwoShakes(id);
+        vm.prank(owner);
+        signals.setMeasure(IERC20(address(whole)));
+        _listDoneeAndApprove(address(whole));
+
+        vm.prank(alice);
+        vm.expectRevert(bytes4(keccak256("SafeCastOverflow()")));
+        signals.donate(id, give, 1, amount);
     }
 
     /// A donation mints the two Signals of the thank too, as `mintThank` mints them, with the

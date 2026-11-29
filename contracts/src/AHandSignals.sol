@@ -11,11 +11,11 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
-import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
 import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
 import {IUnlockCallback} from "@uniswap/v4-core/src/interfaces/callback/IUnlockCallback.sol";
+import {SafeCast} from "@uniswap/v4-core/src/libraries/SafeCast.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
@@ -127,9 +127,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
     /// @notice What a Hand's donation left: one per Hand.
     struct Donation {
         /// @notice The number of the donee it went to; 0 while the Hand has none.
-        uint64 doneeId;
+        uint128 doneeId;
         /// @notice What it counted, in millionths of one whole token of the measure.
-        uint192 counted;
+        uint128 counted;
     }
 
     /// @notice The id of 🙌: the account signed the Give the raiser thanked.
@@ -566,7 +566,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
         IERC20 measure_
     ) private {
         uint256 countedNow = reached * WHOLE / 10 ** IERC20Metadata(address(measure_)).decimals();
-        donations[handId] = Donation(SafeCast.toUint64(doneeId), SafeCast.toUint192(countedNow));
+        donations[handId] = Donation(SafeCast.toUint128(doneeId), SafeCast.toUint128(countedNow));
 
         _count(raiser, countedNow - countedNow / 2);
         _count(give.signer, countedNow / 2);
@@ -644,7 +644,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
 
         if (-int256(paidIn) != SafeCast.toInt256(amountIn)) revert InexactSwap();
 
-        amountOut = SafeCast.toUint256(int256(cameOut));
+        amountOut = SafeCast.toUint128(cameOut);
     }
 
     /// @dev Checks that `give` is the Give the raiser of Hand `handId` thanked, by hashing it as
