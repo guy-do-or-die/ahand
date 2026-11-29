@@ -99,6 +99,7 @@ export const TID = {
     unfurlTitle: "raise-unfurl-title",
     fineTune: "raise-fine-tune",
     minClaim: "raise-min-claim",
+    minClaimLine: "raise-min-claim-line", // the line under the minimum; data-value: which one (rule, money, half, all)
     payoutRoom: "raise-payout-room",
     preview: "raise-preview",
     looks: "raise-looks", // the box that holds the preview's look; a swipe to the side switches it

@@ -7,7 +7,7 @@ import { config, PREVIEWS, TESTNET } from "../../config";
 import { navigate, placeNow, usePlace } from "../../router";
 import { cameBack, keepInTab, keptInTab } from "../../tab-kept";
 import { clientOf, useChainStatus, useCost, useNow } from "../../chain";
-import { t, useLang } from "../../i18n";
+import { t, useLang, type Lang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
@@ -15,6 +15,7 @@ import { Busy, ChipRow, CostLine, StepList, TermPick, HandCard, Disclose, ErrorB
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, connectedWallet, ownWindow, useSend, useTypedSigner, useWallet } from "../../wallet";
 import { exactMoney } from "./exact";
+import { minClaimLine } from "./min-claim";
 import { dropKeptRaise, keepRaise, takeKeptRaise, type RaiseForm } from "./kept";
 import {
   droppedSeen,
@@ -143,7 +144,7 @@ export default function RaiseScreen() {
   const lookSwipe = useSideSwipe((to) => setLook(to === "next" ? "page" : "chat"));
   const [days, setDays] = useState<number>(config.defaults.expiryDays || 30);
   const [mode, setMode] = useState<Mode>("unlisted");
-  const [minClaimBps, setMinClaimBps] = useState<number>(config.defaults.minClaimBps || 7000);
+  const [minClaimBps, setMinClaimBps] = useState<number>(config.defaults.minClaimBps);
   const [payoutGasK, setPayoutGasK] = useState<number>(config.defaults.payoutGasK || 250);
 
   const [phase, setPhase] = useState<Phase>({ kind: "looking" });
@@ -157,7 +158,7 @@ export default function RaiseScreen() {
     setCustom({ status: "empty" });
     setDays(config.defaults.expiryDays || 30);
     setMode("unlisted");
-    setMinClaimBps(config.defaults.minClaimBps || 7000);
+    setMinClaimBps(config.defaults.minClaimBps);
     setPayoutGasK(config.defaults.payoutGasK || 250);
     setLook("chat");
     setProblem(undefined);
@@ -734,7 +735,7 @@ export default function RaiseScreen() {
                 onSelect={(key) => setMinClaimBps(Number(key))}
                 options={MIN_CLAIMS.map((bps) => ({ key: String(bps), label: percent(bps, lang) }))}
               />
-              <span className="ah-label">{t("raise.fine.minClaimWhy")}</span>
+              <MinClaimSays reward={reward} minClaimBps={minClaimBps} decimals={decimals} lang={lang} />
             </div>
             {/* The room for each payout is counted in units of work: the lens's, like Core's names below. */}
             <Proof>
@@ -829,6 +830,21 @@ export default function RaiseScreen() {
 }
 
 /** The calls the swipe would send now, as the connected account: tried and priced by useCost. */
+/** The line under the helper's minimum: in money once a reward is chosen (min-claim.ts). */
+function MinClaimSays({ reward, minClaimBps, decimals, lang }: { reward: bigint | undefined; minClaimBps: number; decimals: number; lang: Lang }) {
+  const line = minClaimLine(reward, minClaimBps);
+  const say = (amount: bigint) => exactMoney(amount, decimals, lang);
+  return (
+    <span className="ah-label" data-testid={TID.raise.minClaimLine} data-value={line.id}>
+      {line.id === "raise.fine.minClaimWhy"
+        ? t(line.id)
+        : line.id === "raise.fine.minClaimAll"
+          ? t(line.id, { helper: say(line.helper) })
+          : t(line.id, { helper: say(line.helper), whole: say(line.helper + line.rest), rest: say(line.rest) })}
+    </span>
+  );
+}
+
 function usePriced(reward: bigint | undefined, expiry: number | undefined, minClaimBps: number, payoutGasK: number, from: Address | undefined) {
   const calls = useMemo<Call[] | undefined>(() => {
     if (reward === undefined || expiry === undefined || !from) return undefined;
