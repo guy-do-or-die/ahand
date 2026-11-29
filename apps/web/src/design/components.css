@@ -1491,11 +1491,11 @@ dialog.ah-sheet.ah-sheet--corner[data-away] {
   padding: 0;
 }
 
-/* ── An address that leads to the chain's explorer (ui/Addr.tsx). Dashes under it, as under every
-   link that leaves the page; dots are for what opens in place. ── */
+/* ── An address that leads to the chain's explorer (ui/Addr.tsx). A plain line under it, as under
+   every link to another page; dots are for what opens in place. ── */
 .ah-addr {
   color: inherit;
-  text-decoration: underline dashed var(--ink-a30);
+  text-decoration: underline var(--ink-a30);
   text-underline-offset: 4px;
 }
 .ah-meta.ah-addr {

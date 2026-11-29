@@ -349,7 +349,7 @@ dialog.ah-sheet .ah-sheet__panel {
   font-size: var(--fs-body-sm);
   color: var(--ink-a80);
   white-space: nowrap;
-  text-decoration: underline dashed var(--ink-a40);
+  text-decoration: underline var(--ink-a40);
   text-underline-offset: 4px;
   border-radius: var(--r-chip);
 }

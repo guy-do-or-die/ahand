@@ -373,10 +373,10 @@
   text-wrap: balance;
   color: var(--ink);
 }
-/* The fourth line leads to the whitepaper: full ink, as the statement's new part, and a dashed
+/* The fourth line leads to the whitepaper: full ink, as the statement's new part, and a plain
    line under it, as the site's other links to its own pages have. */
 .lp-why__now {
-  text-decoration: underline dashed var(--ink-a30);
+  text-decoration: underline var(--ink-a30);
   text-decoration-thickness: 2px;
   text-underline-offset: 0.16em;
 }
@@ -443,7 +443,7 @@ li[data-open="true"] > .lp-why__fold > .lp-why__more {
   margin-bottom: 12px;
   font-size: var(--fs-body-sm);
   color: var(--ink-quiet);
-  text-decoration: underline dashed var(--ink-a30) 1.5px;
+  text-decoration: underline var(--ink-a30) 1.5px;
   text-underline-offset: 5px;
 }
 @media (hover: hover) {

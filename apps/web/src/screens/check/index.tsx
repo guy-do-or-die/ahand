@@ -293,7 +293,7 @@ function CoreSaid({ core, give, lang }: { core: Extract<Core, { state: "done" }>
           </p>
           {now.state === "thanked-this" || now.state === "thanked-other" ? <p className="m-0 font-bold">{t(`check.now.${now.state}`)}</p> : null}
           {now.state === "open" || now.state === "expired" ? null : (
-            <a href={core.proofPath} className="ah-label inline-flex min-h-[44px] items-center self-start underline decoration-dashed underline-offset-4" data-testid={TID.check.passport}>
+            <a href={core.proofPath} className="ah-label inline-flex min-h-[44px] items-center self-start underline underline-offset-4" data-testid={TID.check.passport}>
               {t("check.now.passport")}
             </a>
           )}

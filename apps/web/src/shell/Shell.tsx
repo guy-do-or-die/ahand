@@ -270,7 +270,7 @@ function CoreLine({ core }: { core: string }) {
 
 export function Footer() {
   const core = config.cores.canonical ?? config.cores.trusted.find((c) => c.chainId === config.chain.id)!.core;
-  const link = "inline-flex min-h-11 items-center text-[color:var(--ink-a70)] underline decoration-[color:var(--ink-a30)] decoration-dashed decoration-[1.5px] underline-offset-[5px] hover:text-ink";
+  const link = "inline-flex min-h-11 items-center text-[color:var(--ink-a70)] underline decoration-[color:var(--ink-a30)] decoration-[1.5px] underline-offset-[5px] hover:text-ink";
   // Core's line is the lens's alone: off the lens the footer is the link and the three switches.
   // It stands beside the switches, in room the footer already has, so turning the lens on and off
   // moves nothing: in one row with them on a wide screen, and under them on a narrow one, where

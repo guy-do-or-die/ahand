@@ -292,7 +292,7 @@ const MARKS = { light: "/ahand-mark-light.svg", dark: "/ahand-mark-dark.svg" };
 /** The site's own name: the title of index.html, all a preview shows where no server writes one. */
 const SITE_NAME = "aHand";
 
-/** A disclosure for controls: the kit's dashed mono toggle, its content in the page's own voice. */
+/** A disclosure for controls: the kit's dotted toggle, its content in the page's own voice. */
 export function Opens({ label, summary, children, testId }: { label: string; summary?: string; children: ReactNode; testId?: string }) {
   const [open, setOpen] = useState(false);
   const id = useId();

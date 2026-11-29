@@ -200,7 +200,7 @@ function WithoutUs({ call }: { call: ReturnType<typeof withdrawCall> }) {
           <code className="ah-meta ah-meta--exact break-all">
             {call.to} · {call.data}
           </code>
-          <a href="/without-us" className="ah-label underline decoration-dashed underline-offset-4">
+          <a href="/without-us" className="ah-label underline underline-offset-4">
             {t("waiting.withoutUs.more")}
           </a>
         </Disclose>
@@ -590,7 +590,7 @@ export default function WaitingScreen() {
           </Proof>
         ) : null}
         {fromLink && connected && !isAddressEqual(fromLink, connected) ? (
-          <a href="/waiting" className="ah-label self-start underline decoration-dashed underline-offset-4">
+          <a href="/waiting" className="ah-label self-start underline underline-offset-4">
             {t("waiting.look.mine")}
           </a>
         ) : null}

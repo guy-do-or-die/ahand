@@ -19,7 +19,7 @@ export function OnExplorer({ tx, address, className }: { tx?: string; address?: 
       rel="noopener noreferrer"
       data-testid={TID.shell.explorer}
       data-value={value}
-      className={`ah-meta self-start underline decoration-dashed underline-offset-[4px] ${className ?? ""}`}
+      className={`ah-meta self-start underline underline-offset-[4px] ${className ?? ""}`}
     >
       {t("common.explorer", { host: new URL(href).host })} ↗
     </a>
