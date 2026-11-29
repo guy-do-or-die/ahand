@@ -542,7 +542,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
             abi.encode(GIVE_TYPEHASH, handHash, give.signer, give.payee, give.claimBps, give.routeHash, give.dataHash)
         );
 
-        (bytes32 thankedGiveHash,) = core.thanks(handId);
+        (bytes32 thankedGiveHash,,,,) = core.thanks(handId);
         if (giveHash != thankedGiveHash) revert InvalidGive();
     }
 
