@@ -248,7 +248,8 @@ dialog.ah-sheet .ah-sheet__panel {
 }
 .ah-lang__menu {
   position: absolute;
-  z-index: 40;
+  /* Over Handy's corner (45) and its seated figure (46): the list was opened last, so it is on top. */
+  z-index: 47;
   bottom: calc(100% + 8px);
   right: 0;
   display: flex;
