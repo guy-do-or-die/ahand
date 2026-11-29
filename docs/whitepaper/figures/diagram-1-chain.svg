@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" role="img" aria-labelledby="t d">
 <title id="t">Одна рука от просьбы до благодарности</title>
-<desc id="d">Просящий поднимает руку, ссылка идёт через двух передающих к ветеринару, ответ доходит только до просящего, одно спасибо в Core платит всем.</desc>
+<desc id="d">Raiser поднимает руку, ссылка идёт через двух shaker'ов к ветеринару, Give доходит только до raiser'а, один thank в Core платит всем.</desc>
 
 <style>
   .surface { fill: #fcfcfb; }
@@ -26,28 +26,28 @@
 </defs>
 <rect class="surface" x="0" y="0" width="720" height="300" rx="8"/>
 <rect class="box" x="20" y="76" width="130" height="58" rx="10"/>
-<text class="ink" x="85.0" y="100.0" text-anchor="middle">Просящий</text>
+<text class="ink" x="85.0" y="100.0" text-anchor="middle">Raiser</text>
 <text class="muted" x="85.0" y="118.0" text-anchor="middle">поднимает руку</text>
 <rect class="box" x="210" y="76" width="130" height="58" rx="10"/>
 <text class="ink" x="275.0" y="100.0" text-anchor="middle">Подруга</text>
-<text class="muted" x="275.0" y="118.0" text-anchor="middle">передаёт, 10 %</text>
+<text class="muted" x="275.0" y="118.0" text-anchor="middle">shaker, маржа 10 %</text>
 <rect class="box" x="400" y="76" width="130" height="58" rx="10"/>
 <text class="ink" x="465.0" y="100.0" text-anchor="middle">Знакомый</text>
-<text class="muted" x="465.0" y="118.0" text-anchor="middle">передаёт, 5 %</text>
+<text class="muted" x="465.0" y="118.0" text-anchor="middle">shaker, маржа 5 %</text>
 <rect class="box" x="590" y="76" width="130" height="58" rx="10"/>
 <text class="ink" x="655.0" y="100.0" text-anchor="middle">Ветеринар</text>
-<text class="muted" x="655.0" y="118.0" text-anchor="middle">отвечает, 85 %</text>
+<text class="muted" x="655.0" y="118.0" text-anchor="middle">giver, 85 %</text>
 <path class="line" d="M150 105 L208 105" marker-end="url(#a)"/>
 <path class="line" d="M340 105 L398 105" marker-end="url(#a)"/>
 <path class="line" d="M530 105 L588 105" marker-end="url(#a)"/>
 <text class="muted" x="180" y="96" text-anchor="middle">ссылка</text>
 <path class="line dash" d="M655 76 C 655 30, 85 30, 85 72" marker-end="url(#a)"/>
-<text class="muted" x="360" y="22" text-anchor="middle">ответ доходит только до просящего</text>
+<text class="muted" x="360" y="22" text-anchor="middle">Give доходит только до raiser'а</text>
 <rect class="box" x="20" y="216" width="680" height="58" rx="10"/>
 <text class="ink" x="360.0" y="240.0" text-anchor="middle">Core: 10 % + 5 % + 85 % = вся награда</text>
 <text class="muted" x="360.0" y="258.0" text-anchor="middle">одна транзакция</text>
 <path class="money" d="M85 134 L85 212" marker-end="url(#m)"/>
-<text class="muted" x="99" y="178" text-anchor="start">спасибо</text>
+<text class="muted" x="99" y="178" text-anchor="start">thank</text>
 <path class="money" d="M275 216 L275 138" marker-end="url(#m)"/>
 <path class="money" d="M465 216 L465 138" marker-end="url(#m)"/>
 <path class="money" d="M655 216 L655 138" marker-end="url(#m)"/>

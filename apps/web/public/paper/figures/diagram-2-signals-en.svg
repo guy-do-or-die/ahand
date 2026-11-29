@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 430" role="img" aria-labelledby="t d">
 <title id="t">Signals over Core</title>
-<desc id="d">Apps call Core and Signals. Signals only reads Core. A donation goes straight to the cause.</desc>
+<desc id="d">Apps call Core and Signals. Signals only reads Core. A donation goes straight to the donee.</desc>
 
 <style>
   .surface { fill: #fcfcfb; }
@@ -31,21 +31,21 @@
 <rect class="box2" x="152" y="118" width="496" height="166" rx="12"/>
 <text class="ink" x="168" y="140" text-anchor="start">Signals</text>
 <rect class="box" x="168" y="154" width="150" height="112" rx="10"/>
-<text class="ink" x="243.0" y="205.0" text-anchor="middle">Receipts 🙏 🙌</text>
-<text class="muted" x="243.0" y="223.0" text-anchor="middle">taking part, free</text>
+<text class="ink" x="243.0" y="205.0" text-anchor="middle">🙏 🙌 for taking part</text>
+<text class="muted" x="243.0" y="223.0" text-anchor="middle">free, by proof</text>
 <rect class="box" x="326" y="154" width="150" height="112" rx="10"/>
 <text class="ink" x="401.0" y="205.0" text-anchor="middle">👍 from a donation</text>
 <text class="muted" x="401.0" y="223.0" text-anchor="middle">a price, by square root</text>
 <rect class="box" x="484" y="154" width="150" height="112" rx="10"/>
-<text class="ink" x="559.0" y="205.0" text-anchor="middle">A word to another</text>
-<text class="muted" x="559.0" y="223.0" text-anchor="middle">👍 or 👎, the next step</text>
+<text class="ink" x="559.0" y="205.0" text-anchor="middle">👍 👎 to another</text>
+<text class="muted" x="559.0" y="223.0" text-anchor="middle">the next step</text>
 <rect class="box" x="152" y="350" width="330" height="58" rx="10"/>
 <text class="ink" x="317.0" y="374.0" text-anchor="middle">Core</text>
 <text class="muted" x="317.0" y="392.0" text-anchor="middle">immutable facts</text>
 <rect class="box" x="540" y="350" width="150" height="58" rx="10"/>
-<text class="ink" x="615.0" y="383.0" text-anchor="middle">A listed cause</text>
+<text class="ink" x="615.0" y="383.0" text-anchor="middle">A listed donee</text>
 <path class="line" d="M400 74 L400 114" marker-end="url(#a)"/>
-<text class="muted" x="412" y="100" text-anchor="start">receipt, donation, word</text>
+<text class="muted" x="412" y="100" text-anchor="start">mint, donate, 👍 👎</text>
 <path class="line" d="M200 45 C 30 45, 30 379, 148 379" marker-end="url(#a)"/>
 <text class="muted" x="195" y="34" text-anchor="end">raise, thank, refund</text>
 <path class="line" d="M317 284 L317 346" marker-end="url(#a)"/>

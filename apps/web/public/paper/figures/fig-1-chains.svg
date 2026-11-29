@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" role="img" aria-labelledby="t d">
 <title id="t">Сколько цепочек доходит до цели</title>
-<desc id="d">Доля цепочек длины L, которые доходят, если каждый держатель передаёт дальше с вероятностью q: q в степени L.</desc>
+<desc id="d">Доля цепочек длины L, которые доходят, если каждый shaker передаёт дальше с вероятностью q: q в степени L.</desc>
 
 <style>
   .surface { fill: #fcfcfb; }

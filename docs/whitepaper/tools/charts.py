@@ -96,11 +96,11 @@ class Chart:
         print("wrote", self.name)
 
 
-# 1. A chain of L steps reaches its target only if every holder passes it on: q^L.
+# 1. A chain of L steps reaches its target only if every shaker passes it on: q^L.
 # q = 0.37 is the share that passed a letter on in Dodds, Muhamad, Watts (2003): about 63 %
 # stopped at each step (see the sources section of the whitepaper).
 c = Chart("fig-1-chains", "Сколько цепочек доходит до цели",
-          "Доля цепочек длины L, которые доходят, если каждый держатель передаёт дальше с вероятностью q: q в степени L.",
+          "Доля цепочек длины L, которые доходят, если каждый shaker передаёт дальше с вероятностью q: q в степени L.",
           (1, 10), (0, 1), "шагов в цепочке, L", "доходит до цели")
 c.frame(range(1, 11), [0, 0.25, 0.5, 0.75, 1], yfmt=lambda v: f"{round(v * 100)} %")
 for q, cls, label, dy in [(0.95, "s1", "передают 95 %", 0), (0.75, "s2", "передают 75 %", -8),
@@ -114,7 +114,7 @@ c.save()
 sim2 = {1.5: [0.88, 1.20, 2.40, 5.70], 2.0: [0.50, 0.98, 1.73, 3.27], 3.0: [0.34, 0.64, 1.10, 2.13]}
 rarity = [30, 100, 300, 1000]
 c = Chart("fig-2-reward-rarity", "Какая награда нужна, чтобы найти редкого человека",
-          "Симуляция: награда в ценах помощи, при которой поиск со свободными маржами находит помощника с половиной достижимой вероятности, по редкости помощника и ветвлению b.",
+          "Симуляция: награда в ценах помощи, при которой поиск со свободными маржами находит giver'а с половиной достижимой вероятности, по редкости giver'а и ветвлению b.",
           (30, 1000), (0, 6), "редкость: один подходящий на n человек", "награда, в ценах помощи", xlog=True)
 c.frame(rarity, [0, 1, 2, 3, 4, 5, 6], xfmt=lambda v: f"1 из {v}")
 for b, cls in [(1.5, "s2"), (2.0, "s1"), (3.0, "s3")]:
@@ -137,20 +137,20 @@ def mean_paid(lam, steps=4000):
 
 
 lams = [0.25 * i for i in range(1, 41)]
-c = Chart("fig-3-competition", "Несколько путей к одному помощнику сбивают маржу",
-          "Равновесие: средняя маржа, которую назначает передающий, и маржа, которую помощник отдаёт в итоге, в долях от наибольшей возможной, по среднему числу других путей λ.",
-          (0, 10), (0, 1), "сколько ещё путей в среднем, λ", "доля возможной маржи")
+c = Chart("fig-3-competition", "Несколько путей к одному giver'у сбивают маржу",
+          "Равновесие: средняя маржа, которую назначает shaker, и маржа, которую giver отдаёт в итоге, в частях от наибольшей возможной, по среднему числу других путей λ.",
+          (0, 10), (0, 1), "сколько ещё путей в среднем, λ", "часть возможной маржи")
 c.frame(range(0, 11, 2), [0, 0.25, 0.5, 0.75, 1], yfmt=lambda v: f"{round(v * 100)} %")
 c.series([(0, 1)] + [(l, (1 - math.exp(-l)) / l) for l in lams], "s1", "назначают")
-c.series([(0, 1)] + [(l, mean_paid(l)) for l in lams], "s2", "помощник отдаёт", label_dy=10)
+c.series([(0, 1)] + [(l, mean_paid(l)) for l in lams], "s2", "giver отдаёт", label_dy=10)
 c.save()
 
 # 4. 👍 from donations: an address shows floor(sqrt(whole dollars counted)); credit is halved
 # between raiser and giver. One pair against fresh pairs of $2 Hands (each address $1).
 xs = list(range(0, 201, 2))
 c = Chart("fig-4-ups", "👍 из взносов: корень у одного адреса, доллар у подставных",
-          "Сколько 👍 даёт сумма взносов: одной паре raiser и помощник (по половине каждому, целая часть корня) и свежим парам по взносу 2 доллара. Подставные упираются в 1 👍 за доллар, не дешевле.",
-          (0, 200), (0, 200), "взносов фондам, $", "👍 всего")
+          "Сколько 👍 даёт сумма взносов: одной паре raiser и giver (по половине каждому, целая часть корня) и свежим парам по взносу 2 доллара. Подставные упираются в 1 👍 за доллар, не дешевле.",
+          (0, 200), (0, 200), "взносов donee, $", "👍 всего")
 c.frame(range(0, 201, 50), [0, 50, 100, 150, 200])
 c.series([(x, x) for x in xs], "s2", "свежие пары по $2", dash=True)
 c.series([(x, 2 * math.isqrt(x // 2)) for x in xs], "s1", "одна пара", step=True)
@@ -158,7 +158,7 @@ c.save()
 
 # --- The same four charts in English, for whitepaper.en.md (files end in -en) -----------------
 c = Chart("fig-1-chains-en", "How many chains reach their target",
-          "Share of chains of length L that arrive if each holder passes it on with probability q: q to the power L.",
+          "Share of chains of length L that arrive if each shaker passes it on with probability q: q to the power L.",
           (1, 10), (0, 1), "steps in the chain, L", "reaches the target")
 c.frame(range(1, 11), [0, 0.25, 0.5, 0.75, 1], yfmt=lambda v: f"{round(v * 100)}%")
 for q, cls, label, dy in [(0.95, "s1", "95% pass it on", 0), (0.75, "s2", "75% pass it on", -8),
@@ -167,24 +167,24 @@ for q, cls, label, dy in [(0.95, "s1", "95% pass it on", 0), (0.75, "s2", "75% p
 c.save()
 
 c = Chart("fig-2-reward-rarity-en", "What reward it takes to find a rare person",
-          "Simulation: reward, in units of the price of help, at which a search with free margins finds a helper with half the reachable probability, by the helper's rarity and branching b.",
+          "Simulation: reward, in units of the price of help, at which a search with free margins finds a giver with half the reachable probability, by the giver's rarity and branching b.",
           (30, 1000), (0, 6), "rarity: one suitable person in n", "reward, in prices of help", xlog=True)
 c.frame(rarity, [0, 1, 2, 3, 4, 5, 6], xfmt=lambda v: f"1 in {v}")
 for b, cls in [(1.5, "s2"), (2.0, "s1"), (3.0, "s3")]:
     c.series(list(zip(rarity, sim2[b])), cls, f"branching {b:g}", dots=True)
 c.save()
 
-c = Chart("fig-3-competition-en", "Several routes to one helper drive the margin down",
-          "Equilibrium: the mean margin a passer asks and the margin the helper pays in the end, as shares of the largest possible, by the mean number of other routes λ.",
-          (0, 10), (0, 1), "other routes on average, λ", "share of the possible margin")
+c = Chart("fig-3-competition-en", "Several routes to one giver drive the margin down",
+          "Equilibrium: the mean margin a shaker asks and the margin the giver pays in the end, as fractions of the largest possible, by the mean number of other routes λ.",
+          (0, 10), (0, 1), "other routes on average, λ", "fraction of the possible margin")
 c.frame(range(0, 11, 2), [0, 0.25, 0.5, 0.75, 1], yfmt=lambda v: f"{round(v * 100)}%")
 c.series([(0, 1)] + [(l, (1 - math.exp(-l)) / l) for l in lams], "s1", "asked")
-c.series([(0, 1)] + [(l, mean_paid(l)) for l in lams], "s2", "the helper pays", label_dy=10)
+c.series([(0, 1)] + [(l, mean_paid(l)) for l in lams], "s2", "the giver pays", label_dy=10)
 c.save()
 
 c = Chart("fig-4-ups-en", "👍 from donations: a root for one address, a dollar for fakes",
-          "How many 👍 a sum of donations gives: to one pair, raiser and helper (half each, whole part of the root), and to fresh pairs of $2 donations. Fake addresses hit 1 👍 per dollar and go no cheaper.",
-          (0, 200), (0, 200), "donated to listed causes, $", "👍 in all")
+          "How many 👍 a sum of donations gives: to one pair, raiser and giver (half each, whole part of the root), and to fresh pairs of $2 donations. Fake addresses hit 1 👍 per dollar and go no cheaper.",
+          (0, 200), (0, 200), "donated to listed donees, $", "👍 in all")
 c.frame(range(0, 201, 50), [0, 50, 100, 150, 200])
 c.series([(x, x) for x in xs], "s2", "fresh $2 pairs", dash=True)
 c.series([(x, 2 * math.isqrt(x // 2)) for x in xs], "s1", "one pair", step=True)

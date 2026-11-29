@@ -105,10 +105,10 @@ check("$100 in $2 Hands, fresh pairs", 50 * 2 * ups(1), 100)
 check("$1 000 on one pair", 2 * ups(500), 44)
 check("$10 000 on one pair", 2 * ups(5000), 140)
 
-# F0: shown = (⌊√counted⌋ − spent) + ⌊√received⌋. Two roots on one address: K shown for ⌈K²/2⌉.
+# Option B: shown = (⌊√counted⌋ − spent) + ⌊√received⌋. Two roots on one address: K shown for ⌈K²/2⌉.
 K = 10
 best = min(a + b for a in range(0, 101) for b in range(0, 101) if ups(a) + ups(b) >= K)
-check("F0: least dollars for 10 shown 👍", best, math.ceil(K * K / 2))
+check("option B: least dollars for 10 shown 👍", best, math.ceil(K * K / 2))
 
 # A word that costs c own 👍: ⌊⌊√x⌋ / c⌋ = ⌊√(x / c²)⌋, so a farm pays c² more
 for c in [2, 3]:
@@ -135,7 +135,7 @@ COSTS = [
     ("donate, следующий взнос того же адреса", 167_906),
     ("donateV3, обмен через один пул (замер 29.11)", 422_986),
     ("donateV4, обмен через один пул (замер 29.11)", 369_809),
-    ("слово 👍 другому, модель F0, первое", 76_947),
+    ("слово 👍 другому, модель варианта Б, первое", 76_947),
     ("👎 с нулём, модель (замер 29.11)", 23_954),
 ]
 print("\n| Действие | Газ | Base | Ethereum сегодня | Ethereum при 30 gwei |\n|---|---|---|---|---|")

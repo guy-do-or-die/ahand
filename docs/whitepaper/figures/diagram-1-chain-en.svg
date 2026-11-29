@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" role="img" aria-labelledby="t d">
 <title id="t">One Hand from request to thanks</title>
-<desc id="d">The asker raises a Hand, the link goes through two passers to a vet, the answer reaches only the asker, and one thank in Core pays everyone.</desc>
+<desc id="d">The raiser raises a Hand, the link goes through two shakers to a vet, the Give reaches only the raiser, and one thank in Core pays everyone.</desc>
 
 <style>
   .surface { fill: #fcfcfb; }
@@ -26,23 +26,23 @@
 </defs>
 <rect class="surface" x="0" y="0" width="720" height="300" rx="8"/>
 <rect class="box" x="20" y="76" width="130" height="58" rx="10"/>
-<text class="ink" x="85.0" y="100.0" text-anchor="middle">Asker</text>
+<text class="ink" x="85.0" y="100.0" text-anchor="middle">Raiser</text>
 <text class="muted" x="85.0" y="118.0" text-anchor="middle">raises a Hand</text>
 <rect class="box" x="210" y="76" width="130" height="58" rx="10"/>
 <text class="ink" x="275.0" y="100.0" text-anchor="middle">Friend</text>
-<text class="muted" x="275.0" y="118.0" text-anchor="middle">passes it, 10%</text>
+<text class="muted" x="275.0" y="118.0" text-anchor="middle">shaker, margin 10%</text>
 <rect class="box" x="400" y="76" width="130" height="58" rx="10"/>
 <text class="ink" x="465.0" y="100.0" text-anchor="middle">Zoo contact</text>
-<text class="muted" x="465.0" y="118.0" text-anchor="middle">passes it, 5%</text>
+<text class="muted" x="465.0" y="118.0" text-anchor="middle">shaker, margin 5%</text>
 <rect class="box" x="590" y="76" width="130" height="58" rx="10"/>
 <text class="ink" x="655.0" y="100.0" text-anchor="middle">Vet</text>
-<text class="muted" x="655.0" y="118.0" text-anchor="middle">answers, 85%</text>
+<text class="muted" x="655.0" y="118.0" text-anchor="middle">giver, 85%</text>
 <path class="line" d="M150 105 L208 105" marker-end="url(#a)"/>
 <path class="line" d="M340 105 L398 105" marker-end="url(#a)"/>
 <path class="line" d="M530 105 L588 105" marker-end="url(#a)"/>
 <text class="muted" x="180" y="96" text-anchor="middle">link</text>
 <path class="line dash" d="M655 76 C 655 30, 85 30, 85 72" marker-end="url(#a)"/>
-<text class="muted" x="360" y="22" text-anchor="middle">the answer reaches only the asker</text>
+<text class="muted" x="360" y="22" text-anchor="middle">the Give reaches only the raiser</text>
 <rect class="box" x="20" y="216" width="680" height="58" rx="10"/>
 <text class="ink" x="360.0" y="240.0" text-anchor="middle">Core: 10% + 5% + 85% = the whole reward</text>
 <text class="muted" x="360.0" y="258.0" text-anchor="middle">one transaction</text>

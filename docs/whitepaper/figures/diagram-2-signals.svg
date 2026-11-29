@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 430" role="img" aria-labelledby="t d">
 <title id="t">Signals над Core</title>
-<desc id="d">Приложения вызывают Core и Signals. Signals только читает Core. Взнос уходит фонду напрямую.</desc>
+<desc id="d">Приложения вызывают Core и Signals. Signals только читает Core. Взнос уходит donee напрямую.</desc>
 
 <style>
   .surface { fill: #fcfcfb; }
@@ -31,21 +31,21 @@
 <rect class="box2" x="152" y="118" width="496" height="166" rx="12"/>
 <text class="ink" x="168" y="140" text-anchor="start">Signals</text>
 <rect class="box" x="168" y="154" width="150" height="112" rx="10"/>
-<text class="ink" x="243.0" y="205.0" text-anchor="middle">Квитанции 🙏 🙌</text>
-<text class="muted" x="243.0" y="223.0" text-anchor="middle">факт участия, бесплатно</text>
+<text class="ink" x="243.0" y="205.0" text-anchor="middle">🙏 🙌 за участие</text>
+<text class="muted" x="243.0" y="223.0" text-anchor="middle">бесплатно</text>
 <rect class="box" x="326" y="154" width="150" height="112" rx="10"/>
 <text class="ink" x="401.0" y="205.0" text-anchor="middle">👍 из взноса</text>
 <text class="muted" x="401.0" y="223.0" text-anchor="middle">цена, по корню</text>
 <rect class="box" x="484" y="154" width="150" height="112" rx="10"/>
-<text class="ink" x="559.0" y="205.0" text-anchor="middle">Слово другому</text>
-<text class="muted" x="559.0" y="223.0" text-anchor="middle">👍 или 👎, следующий шаг</text>
+<text class="ink" x="559.0" y="205.0" text-anchor="middle">👍 👎 другому</text>
+<text class="muted" x="559.0" y="223.0" text-anchor="middle">следующий шаг</text>
 <rect class="box" x="152" y="350" width="330" height="58" rx="10"/>
 <text class="ink" x="317.0" y="374.0" text-anchor="middle">Core</text>
 <text class="muted" x="317.0" y="392.0" text-anchor="middle">неизменяемые факты</text>
 <rect class="box" x="540" y="350" width="150" height="58" rx="10"/>
-<text class="ink" x="615.0" y="383.0" text-anchor="middle">Фонд из списка</text>
+<text class="ink" x="615.0" y="383.0" text-anchor="middle">Donee из списка</text>
 <path class="line" d="M400 74 L400 114" marker-end="url(#a)"/>
-<text class="muted" x="412" y="100" text-anchor="start">квитанция, взнос, слово</text>
+<text class="muted" x="412" y="100" text-anchor="start">mint, donate, 👍 👎</text>
 <path class="line" d="M200 45 C 30 45, 30 379, 148 379" marker-end="url(#a)"/>
 <text class="muted" x="195" y="34" text-anchor="end">raise, thank, refund</text>
 <path class="line" d="M317 284 L317 346" marker-end="url(#a)"/>

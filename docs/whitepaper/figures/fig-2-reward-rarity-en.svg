@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" role="img" aria-labelledby="t d">
 <title id="t">What reward it takes to find a rare person</title>
-<desc id="d">Simulation: reward, in units of the price of help, at which a search with free margins finds a helper with half the reachable probability, by the helper's rarity and branching b.</desc>
+<desc id="d">Simulation: reward, in units of the price of help, at which a search with free margins finds a giver with half the reachable probability, by the giver's rarity and branching b.</desc>
 
 <style>
   .surface { fill: #fcfcfb; }

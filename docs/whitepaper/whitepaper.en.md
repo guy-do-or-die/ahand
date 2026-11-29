@@ -5,28 +5,42 @@ version: "0.1"
 date: "2026-11-29"
 status: "Draft"
 authors: "The aHand project"
-abstract: "People have always found help through people they know, but chains of acquaintances break because nobody on them has a reason to pass a request on. aHand locks a reward for a request in an immutable contract, lets every person who passes the link set their own share, and pays everyone on the path with one thank once a helper is found. This paper gathers the studies aHand relies on, from the small-world experiments and query incentive networks to the gift and Sybil-proof reputation, the game-theoretic analysis of the protocol and its record layer, the decisions taken on that basis, what aHand does not solve, and the measurements the first experiment will make."
+abstract: "People have always found help through people they know, but chains of acquaintances break because nobody on them has a reason to pass a request on. aHand locks a reward for a request in an immutable contract, lets every person who passes the link on set their own margin, and pays everyone on the route with one thank once a giver is found. This paper gathers the studies aHand relies on, from the small-world experiments and query incentive networks to the gift and Sybil-proof reputation, the game-theoretic analysis of the protocol and its record layer, the decisions taken on that basis, what aHand does not solve, and the measurements the first experiment will make."
 ---
 
 This document gathers everything aHand stands on: the studies, the models and measurements, the decisions taken on their basis, and the game-theory reasoning. It will grow with the experiment. Every version says what changed (appendix B).
 
 **How to read the labels.** **[study]** is a published result checked against its primary source (list in section 9). **[proved]** is a claim with a proof under the stated assumptions. **[measured]** is a test on the real contract. **[simulation]** is a number from our own model with chosen parameters: it shows order and direction, not a forecast. **[judgement]** is a conclusion without proof, or taste. Money is priced at 29 November 2026: ETH \$1,670, Base 0.006 gwei, Ethereum 0.0419 gwei. The Base fee for L1 data is not included.
 
-**Words.** A request with a reward is a *Hand*. The person who raises it is the *asker* (the code says *raiser*). People who pass the link on are *passers* (in the code, each pass is a *Shake* and the passer a *shaker*). The person who helps is the *helper* (the *giver*, whose answer is a *Give*). The asker's *thank* pays everyone.
+**Terms.** This paper uses the protocol's own names. aHand's screens use plainer words, listed on the right.
+
+| Term | What it is | On aHand's screens |
+|---|---|---|
+| Hand | a request with a reward locked in Core | hand |
+| raise, raiser | to put up a Hand, and the person who put it up | Raise a hand, asker |
+| Shake, shaker | one pass of the link, signed with the link's key, and the person who made it | Pass it on, — |
+| margin | what a shaker keeps from the reward | the screen's phrase "keep a share" |
+| route | the chain of Shakes from the raiser to the giver | route |
+| Give, giver | the giver's signed acceptance of a route, and the person who helps (in Core, the Give's `signer`) | I can help, helper |
+| claim, `minClaimBps` | the fraction of the reward, in basis points, that reaches a point of the route. `minClaimBps` is the giver's minimum claim | — |
+| thank | the raiser's one transaction that pays everyone on the route | Say thanks |
+| refund | the whole reward going back to the raiser from expiry on | Send the reward back |
+| Signals 🙏 🙌 👍 👎 | the records of the Signals contract: 🙏 and 🙌 for taking part, 👍 only from a donation, 👎 against another account | — |
+| donation, donee, measure | money the raiser donates with a thank, the listed address it goes to, and the token it is measured in (USDC today) | — |
 
 
 ## 0. In short
 
-1. **People have always found each other through people they know.** Word of mouth, six degrees of separation, pay it forward. aHand does it with one link: a request with a reward travels from person to person, and when the helper is found, one thank pays everyone on the way.
+1. **People have always found each other through people they know.** Word of mouth, six degrees of separation, pay it forward. aHand does it with one link: a request with a reward travels from person to person, and when the giver is found, one thank pays everyone on the way.
 2. **A path almost always exists, but chains break.** Letter and email experiments showed that short paths between people exist, yet only a few chains reach the target: people simply stop passing them on. This is the main problem aHand solves, and it solves it with money for passing, not with new connections.
-3. **The reward pays for the chain, not for the work.** Core, the immutable contract at the base, holds the reward and pays exactly for the introduction: each passer gets their share, the helper gets the rest. The work that starts after the introduction is agreed and paid separately, as in life. Add-ons built over Core serve that.
-4. **Each passer sets their own share.** This makes fake middlemen useless: splitting one's share over several addresses earns not a cent more. The helper is protected by one promise the asker makes in advance: the helper's least share.
-5. **Thanks are voluntary.** A contract cannot force the asker to pay once help is received. In a one-off meeting honesty rests on conscience. In a repeated one it pays, if the asker values future help more than the reward: $\delta \ge R/V$.
+3. **The reward pays for the chain, not for the work.** Core, the immutable contract at the base, holds the reward and pays exactly for the introduction: each shaker gets their margin, the giver gets the rest. The work that starts after the introduction is agreed and paid separately, as in life. Add-ons built over Core serve that.
+4. **Each shaker sets their own margin.** This makes fake middlemen useless: splitting one's margin over several addresses earns not a cent more. The giver is protected by one promise the raiser makes in advance: the giver's minimum claim.
+5. **Thanks are voluntary.** A contract cannot force the raiser to pay once help is received. In a one-off meeting honesty rests on conscience. In a repeated one it pays, if the raiser values future help more than the reward: $\delta \ge R/V$.
 6. **Reputation built from Core's facts alone costs less than a cent.** Any count of "how often they thanked" is inflated by thanking one's own second wallet for \$0.0034 on Base. This is a theorem, not an oversight. Only two things resist it: a price that leaves the circle of collusion, and trust that the reader computes from people they know.
-7. **That is why 👍 in aHand cost money.** They come only from a donation to a listed cause. An address's number of 👍 is the whole part of the square root of the dollars counted for it. However many fake addresses there are, each 👍 costs at least a dollar that went to a cause.
-8. **Participation receipts are free and honestly named.** 🙏 and 🙌 say "was in a thanked Hand in this role", not "a good person".
+7. **That is why 👍 in aHand cost money.** They come only from a donation to a listed donee. An address's number of 👍 is the whole part of the square root of the dollars counted for it. However many fake addresses there are, each 👍 costs at least a dollar that went to a donee.
+8. **Participation Signals are free and honestly named.** 🙏 and 🙌 say "was in a thanked Hand in this role", not "a good person".
 9. **There is no global trust score, and there will not be one.** Published theorems say a shared score cannot be protected from fake identities without checking who people are. aHand keeps facts, and the reader weighs them: an app that computes trust from the people its user knows.
-10. **Honestly about the limits.** Thanking one's own second wallet looks on record exactly like honestly choosing the best answer. A fresh address costs a fraction of a cent and washes off any record. Information, once revealed, cannot be taken back. Code does not fix these. Add-ons, the reader's lens and culture do.
+10. **Honestly about the limits.** Thanking one's own second wallet looks on record exactly like honestly choosing the best Give. A fresh address costs a fraction of a cent and washes off any record. Information, once revealed, cannot be taken back. Code does not fix these. Add-ons, the reader's lens and culture do.
 
 
 ## 1. Where this comes from
@@ -39,9 +53,9 @@ All three are old, tested ways of helping strangers:
 - **Six degrees of separation.** A short chain of acquaintances links any two people. Experiments confirmed it and showed the main obstacle: chains break because people have no reason to pass them on (sections 2.1 and 2.2).
 - **Pay it forward.** Help received for nothing is gladly passed on to the next person. But so is greed (section 2.6).
 
-All three share one weakness: no link in the chain has a reason to try. Whoever passed a job opening to a friend got nothing and risked nothing. Whoever did not pass it lost nothing. aHand adds one thing to the old mechanism: **everyone who passed the request on and so helped solve it has a rightful share in the thanks**, and that share pays itself, in one transaction, with no middleman holding the money.
+All three share one weakness: no link in the chain has a reason to try. Whoever passed a job opening to a friend got nothing and risked nothing. Whoever did not pass it lost nothing. aHand adds one thing to the old mechanism: **everyone who passed the request on and so helped solve it has a rightful claim on the thanks**, and that claim pays itself, in one transaction, with no middleman holding the money.
 
-What it looks like. Someone in Cairo is looking for a vet who treats tortoises. They raise a Hand: write the request and lock a reward in the contract. A friend gets the link, knows someone at the zoo and passes it to them, keeping 10%. That person passes it to a vet they know and keeps 5%. The vet answers: "That's me." The asker reads the answer and thanks. The friend gets 10% of the reward, the zoo contact 5%, the vet 85%, all in one transaction. Treating the tortoise is a separate agreement between two people who now know each other.
+What it looks like. Someone in Cairo is looking for a vet who treats tortoises. They raise a Hand: write the request and lock a reward in the contract. A friend gets the link, knows someone at the zoo and passes it to them, keeping 10%. That person passes it to a vet they know and keeps 5%. The vet answers: "That's me." The raiser reads the answer and thanks. The friend gets 10% of the reward, the zoo contact 5%, the vet 85%, all in one transaction. Treating the tortoise is a separate agreement between two people who now know each other.
 
 ![Diagram 1. One Hand from request to thanks](figures/diagram-1-chain-en.svg)
 
@@ -54,11 +68,11 @@ Every item has the same shape: what was found, what aHand takes from it, and whe
 
 **What was found.** Travers and Milgram (1969) gave a folder to 296 people in Nebraska and Boston, asking them to get it through acquaintances to a stockbroker in Massachusetts. 217 of them sent it on, and 64 chains arrived: 29% of those started. Completed chains had 5.2 intermediaries on average, median 5. The authors estimated that without dropouts the median would rise from 5 to 7: longer chains broke more often on the way.
 
-Dodds, Muhamad and Watts (2003) repeated the experiment by email at world scale: 61,168 people from 166 countries, 24,163 chains, 18 targets in 13 countries. 384 chains arrived, about 1.6%. After the first step, about 63% of holders dropped out at each step (60 to 68% for different targets). Why did they drop out? Fewer than 0.3% said they could not think of whom to send it to. The authors conclude that chains died from **lack of interest or incentive, not difficulty**. Without attrition the median length would be 5 within a country and 7 across countries. They also note that cutting attrition by 15% could raise the share of completed chains by 800%.
+Dodds, Muhamad and Watts (2003) repeated the experiment by email at world scale: 61,168 people from 166 countries, 24,163 chains, 18 targets in 13 countries. 384 chains arrived, about 1.6%. After the first step, about 63% of the people who held a message dropped out at each step (60 to 68% for different targets). Why did they drop out? Fewer than 0.3% said they could not think of whom to send it to. The authors conclude that chains died from **lack of interest or incentive, not difficulty**. Without attrition the median length would be 5 within a country and 7 across countries. They also note that cutting attrition by 15% could raise the share of completed chains by 800%.
 
 In existing networks the path is even shorter. Among 721 million Facebook users in 2011 the average distance was 4.74 hops (Backstrom et al., 2012), and in 2016 among 1.59 billion it was 4.57 hops, or 3.57 intermediaries (Facebook Research blog). But that is distance in a graph the company sees. A person does not see it.
 
-**What aHand takes.** A path between people almost always exists and is short. The bottleneck is the will to pass it on. If each holder passes the link on with probability $q$, a chain of $L$ steps arrives with probability
+**What aHand takes.** A path between people almost always exists and is short. The bottleneck is the will to pass it on. If each shaker passes the link on with probability $q$, a chain of $L$ steps arrives with probability
 
 $$
 P(L) = q^{L}.
@@ -68,7 +82,7 @@ $$
 
 *Figure 1. With 37% passing it on, as in the 2003 study, a six-step chain arrives fewer than three times in a thousand. If three in four pass it on, 18 times in a hundred. If nineteen in twenty, 74 times in a hundred.*
 
-aHand changes $q$, not $L$: everyone who passed the request on and so helped has a rightful share in the thanks. This is a hypothesis the experiment will test (section 7).
+aHand changes $q$, not $L$: everyone who passed the request on and so helped has a rightful claim on the thanks. This is a hypothesis the experiment will test (section 7).
 
 **The limit.** Kleinfeld (2002) found an unpublished Milgram study from Wichita in his archive: 3 of 60 chains arrived. She also showed that the Nebraska starting lists were skewed towards higher incomes, and that in a study with targets of different races, chains reached Black targets 13% of the time against 33% for white targets. Her conclusion: the world is not "small" but lumpy, divided by race and class. A short path existing does not mean people will find it or want to walk it. And the people most valuable for search, those who know many others, get the most requests.
 
@@ -90,7 +104,7 @@ On 5 December 2009 DARPA placed ten red weather balloons across the United State
 
 In the 2012 Tag Challenge the task was to find five "suspects" in five cities on two continents within 12 hours. The CrowdScanner team, built on the same recursive scheme, found three (Rutherford et al., 2013). In the most time-critical hours about one message in three was targeted: people passed not to everyone but to whoever they thought was closer to the target. The organisers report that rivals used deception: impersonating the organisers and trying to sabotage others [secondary].
 
-**What aHand takes.** Payment along the whole path, a "telescope": everyone who passed gets a part. The difference from the MIT scheme: the holders choose the shares themselves, not a rule from above. That is why a fake "parent" above the helper gets nothing in aHand (section 4.4). The branching threshold of 2 explains why aHand bets on short chains rather than search across the whole world (section 4.5).
+**What aHand takes.** Payment along the whole route, a "telescope": everyone who passed gets a part. The difference from the MIT scheme: the shakers choose their margins themselves, not a rule from above. That is why a fake "parent" above the giver gets nothing in aHand (section 4.4). The branching threshold of 2 explains why aHand bets on short chains rather than search across the whole world (section 4.5).
 
 **The limit.** The red balloons were an urgent contest lasting one day with loud publicity. Everyday requests are quieter and slower. Branching there was below one even with money, so a chain from one root dies out on its own (section 6). And in all these models the payer pays when the task is done. aHand's voluntary thanks lie outside all of them: this is the main place where theory promises nothing and where add-ons are the answer (section 4.2).
 
@@ -102,9 +116,9 @@ Emek, Karidi, Tennenholtz and Zohar (2011) showed for multi-level marketing that
 
 Chen, Wang, Yu and Zhang (2013) showed that Kleinberg–Raghavan "fixed-payment contracts", where each node itself offers its children part of its reward, resist fake nodes: inserting a fake is the same as offering the children less. Schemes that split by a rule, as MIT's did, do not resist them. Later Tang and Zhang (2023) proved that one cannot at once give everyone a positive reward, resist fake identities and resist collusion.
 
-**What aHand takes.** Core is built like fixed-payment contracts: each passer signs how much they pass on. That is why splitting a margin earns nothing. aHand achieves both resistances by giving up "a positive reward for everyone": a passer gets a share only if a helper was found below, and the size of the share is held by the market of routes.
+**What aHand takes.** Core is built like fixed-payment contracts: each shaker signs how much they pass on. That is why splitting a margin earns nothing. aHand achieves both resistances by giving up "a positive reward for everyone": a shaker gets a margin only if a giver was found below, and the size of the margin is held by the market of routes.
 
-**The limit.** These theorems are about fakes on one's own path. They say nothing about fake helpers, fake routes or an asker in collusion. And no scheme makes passing always profitable when passing creates rivals.
+**The limit.** These theorems are about fakes on one's own path. They say nothing about fake givers, fake routes or a raiser in collusion. And no scheme makes passing always profitable when passing creates rivals.
 
 ### 2.5 Weak ties and brokers
 
@@ -118,7 +132,7 @@ Coleman (1988) described the other side: a dense, closed network gives the oblig
 
 Beaman and Magruder (2012), in an experiment in Kolkata, paid participants to bring an acquaintance in for a job. The size of a fixed fee made no difference to whom they brought. Pay for performance changed the choice: fewer relatives, more coworkers, and able people brought able people only under pay for performance [from the J-PAL summary]. For aHand this is a warning: paying for an introduction before the outcome of the work does not teach people to pick the best.
 
-**What aHand takes.** An aHand chain joins circles that do not know each other: Burt's holes and Granovetter's weak ties. But both of its ends are Coleman's closure: the asker knows the first person they passed to, and the last passer knows the helper. So trust along the path rests on two handshakes people know personally, and the reward pays for the bridges between them.
+**What aHand takes.** An aHand chain joins circles that do not know each other: Burt's holes and Granovetter's weak ties. But both of its ends are Coleman's closure: the raiser knows the first person they passed to, and the last shaker knows the giver. So trust along the path rests on two handshakes people know personally, and the reward pays for the bridges between them.
 
 **The limit.** The benefit of brokerage depends on culture: where group cohesion is valued, it is smaller. And paying for an introduction before the work is done can make worse the choice of whom to call.
 
@@ -132,9 +146,9 @@ How it spreads in practice. Fowler and Christakis (2010) reanalysed public-goods
 
 A counterexample: Gray, Ward and Norton (2014), in five experiments with money and labour, found that greed was paid forward more than generosity. Equal treatment was passed on as it was.
 
-**What aHand takes.** A thank in aHand is a gift in Mauss's sense: it cannot be demanded, but it creates a bond and a norm. Passing on a stranger's request is "pay it forward": someone once helped you for nothing. A donation to a cause with the thank is a gift to a third party that nobody returns.
+**What aHand takes.** A thank in aHand is a gift in Mauss's sense: it cannot be demanded, but it creates a bond and a norm. Passing on a stranger's request is "pay it forward": someone once helped you for nothing. A donation to a listed donee with the thank is a gift to a third party that nobody returns.
 
-**The limit.** Greed travels further than generosity. A passer who was cheated teaches greed to the next. So aHand cannot rest on kindness alone: money along the path must arrive reliably, and cheating must be visible to those it matters to.
+**The limit.** Greed travels further than generosity. A shaker who was cheated teaches greed to the next. So aHand cannot rest on kindness alone: money along the path must arrive reliably, and cheating must be visible to those it matters to.
 
 ### 2.7 Commons without an owner: Ostrom, hawala and savings circles
 
@@ -142,9 +156,9 @@ A counterexample: Gray, Ward and Norton (2014), in five experiments with money a
 
 | Ostrom's principle | In aHand |
 |---|---|
-| 1. Clear boundaries: who may use the resource and what the resource is | A Hand is clear: who raised it, what is locked, until when. Who gets a share is set only by a signed route |
+| 1. Clear boundaries: who may use the resource and what the resource is | A Hand is clear: who raised it, what is locked, until when. Who is paid and how much is set only by a signed route |
 | 2. Rules fit local conditions | Core sets only money and signatures. Defaults, languages, channels and norms belong to the apps and people of each country |
-| 3. Those affected by the rules can change them | Core is immutable on purpose. The layers above it change: the list of causes by the owner's key, later by vote |
+| 3. Those affected by the rules can change them | Core is immutable on purpose. The layers above it change: the list of donees by the owner's key, later by vote |
 | 4. Monitoring is accountable to users | All facts are on an open chain, and checking is free (`checkRoute`, `checkGive`) |
 | 5. Graduated sanctions | The contract has no sanctions. 👎 weighs what was burned, and the reader gives the weight |
 | 6. Cheap conflict resolution | Outside Core: disputes about work belong to add-ons of the work layer |
@@ -177,33 +191,33 @@ Spence (1973): a costly signal separates types only if it is cheaper for the "be
 
 Three results that aHand's game theory relies on. The first two were checked from abstracts, the third from secondary accounts.
 
-- **The information paradox** (Arrow, 1962): a buyer does not know the value of information until they have seen it, and once they have seen it, they have it for free. For answers that are information, the lever "thank first" does not work (section 3.2).
-- **All-pay contests** (DiPalantino and Vojnovic, 2009): participation grows as the logarithm of the reward. Doubling the reward brings a fixed number of extra helpers, not twice as many.
-- **Bypassing the middleman.** When the parties have a direct channel and the fee is noticeable, deals move off the platform. In aHand the asker and the helper always have a direct channel. Hence the dollar ceiling on margins, $K/R$ (section 4.4).
+- **The information paradox** (Arrow, 1962): a buyer does not know the value of information until they have seen it, and once they have seen it, they have it for free. For Gives that are information, the lever "thank first" does not work (section 3.2).
+- **All-pay contests** (DiPalantino and Vojnovic, 2009): participation grows as the logarithm of the reward. Doubling the reward brings a fixed number of extra participants, not twice as many.
+- **Bypassing the middleman.** When the parties have a direct channel and the fee is noticeable, deals move off the platform. In aHand the raiser and the giver always have a direct channel. Hence the dollar ceiling on margins, $K/R$ (section 4.4).
 
 
 ## 3. How aHand works
 
 ### 3.1 The base: Core pays for the introduction
 
-Core is one immutable contract with no owner, no pause and no fee. It does one thing that exists nowhere else: it holds a reward and pays a chain for an introduction, by shares the participants signed themselves. It has four actions.
+Core is one immutable contract with no owner, no pause and no fee. It does one thing that exists nowhere else: it holds a reward and pays a chain for an introduction, by claims the participants signed themselves. It has four actions.
 
 | Action | Who | What happens |
 |---|---|---|
-| `raise` | the asker | The reward is locked in the contract until expiry, at most 180 days ahead. The helper's least share and the link's key are set. The words of the request never go on chain, only their hash |
-| pass (Shake) | any holder of the link | A signature with the link's key: "I pass it on and keep this much". No account, no transaction, nothing on chain |
-| answer (Give) | the helper | Two signatures: by the last key of the link and by the helper's own account. The helper sees their share before signing. The answer goes only to the asker |
-| `thank` | only the asker, only before expiry | One transaction pays every share on the path and the rest to the helper. From expiry on, anyone can call `refund`, and the whole reward goes back to the asker |
+| `raise` | the raiser | The reward is locked in the contract until expiry, at most 180 days ahead. The giver's minimum claim (`minClaimBps`) and the link's key are set. The words of the request never go on chain, only their hash |
+| Shake | the shaker, anyone who has the link | A signature with the link's key: "I pass it on and keep this much". No account, no transaction, nothing on chain |
+| Give | the giver | Two signatures: by the last key of the link and by the giver's own account. The giver sees their claim before signing. The Give reaches only the raiser |
+| `thank` | only the raiser, only before expiry | One transaction pays every margin on the route and the rest to the giver. From expiry on, anyone can call `refund`, and the whole reward goes back to the raiser |
 
-**How the reward is split** [Core's code]. Shares are counted in basis points, from 10,000 at the root. Pass $i$ signs the share that reached it, $c_i$, and the share passed on, $c_{i+1} \le c_i$. Its margin is
+**How the reward is split** [Core's code]. Claims are counted in basis points, from 10,000 at the root. Shake $i$ signs the claim that reached it, $c_i$, and the claim passed on, $c_{i+1} \le c_i$. Its margin is
 
 $$
 m_i = \left\lfloor R \cdot \frac{c_i - c_{i+1}}{10\,000} \right\rfloor ,
 $$
 
-and the helper gets the rest, $R - \sum_i m_i$, so rounding dust goes to the helper too. The share that arrives must equal the share passed on above, so nobody below can change a margin above them. A route that leaves the helper less than the least share $F$ cannot be thanked.
+and the giver gets the rest, $R - \sum_i m_i$, so rounding dust goes to the giver too. The claim that arrives must equal the claim passed on above, so nobody below can change a margin above them. A route that leaves the giver less than the minimum claim $F$ cannot be thanked.
 
-**What Core protects and what it does not** [proved, measured]. The reward leaves the contract only by signed shares or back to the asker. Nobody can cut another's margin. Splitting one's margin over several addresses earns nothing more. The helper cannot cut the tail of the route alone. But only the asker decides whether help happened. Core checks one thing: the helper's address is not the asker's. A second wallet of the same person passes this check.
+**What Core protects and what it does not** [proved, measured]. The reward leaves the contract only by signed claims or back to the raiser. Nobody can cut another's margin. Splitting one's margin over several addresses earns nothing more. The giver cannot cut the tail of the route alone. But only the raiser decides whether help happened. Core checks one thing: the giver's address is not the raiser's. A second wallet of the same person passes this check.
 
 ### 3.2 The frame: a reward for the chain, work separately
 
@@ -222,26 +236,26 @@ In every case the fee for an introduction comes early and does not wait to see w
 | Layer | What it holds |
 |---|---|
 | L7 | people's channels and money: messengers, Pix, UPI, M-Pesa, SEPA, Alipay, Kaspi, cash |
-| L6 | agents: pass and answer by signature, assess work |
-| L5 | work alongside: escrow, milestones, disputes, insurance, the chain's share of the work |
-| L4 | the recipient's side: payout splitting, streams, a helper's bond |
-| L3 | the asker's side: a commitment before work (a pledge), pooled rewards, disputes about the introduction |
+| L6 | agents: Shake and Give by signature, assess work |
+| L5 | work alongside: escrow, milestones, disputes, insurance, a part of the work's pay for the chain |
+| L4 | the recipient's side: payout splitting, streams, a giver's bond |
+| L3 | the raiser's side: a commitment before work (a pledge, a working name), pooled rewards, disputes about the introduction |
 | L2 | words: the data format of requests, answers and thanks |
 | L1 | readers of facts: Signals, indexers, the app's lens |
 | L0 | Core: a reward to the chain for the connection |
 
-Each upper layer only reads the lower ones or calls them as an ordinary user. No lower layer knows about the upper ones. A probe showed that a work layer stands beside today's Core without a single change: a work escrow ties a deal to a thanked introduction and can pay the chain a share of the work along the same route [measured, probe].
+Each upper layer only reads the lower ones or calls them as an ordinary user. No lower layer knows about the upper ones. A probe showed that a work layer stands beside today's Core without a single change: a work escrow ties a deal to a thanked introduction and can pay the chain a part of the work's pay along the same route [measured, probe].
 
-The separation makes one thing clearer: an answer comes in four kinds, and the frame fits them differently [judgement].
+The separation makes one thing clearer: a Give comes in four kinds, and the frame fits them differently [judgement].
 
-| Kind of answer | Example | What is given away when it is read | The helper's lever |
+| Kind of Give | Example | What is given away when it is read | The giver's lever |
 |---|---|---|---|
 | "That's me" | a craftsman, a translator, someone with a room | only a contact, the value is in future work | work starts after the thank |
 | A pointer to a third person | "ask brother N at the abbey" | the contact of someone who has never heard of aHand | none |
-| An answer that is information | "the vet sees patients on Thursdays at such-and-such" | all the value is in the words | none: information cannot be taken back |
+| A Give that is information | "the vet sees patients on Thursdays at such-and-such" | all the value is in the words | none: information cannot be taken back |
 | Returning a thing | found the lost camera | the work is the handover | the thing is handed over after the thank |
 
-For the first and the last kind the helper has a simple, free lever: "thanks first, then the work". Checking whose answer was thanked costs nothing: it is one read of `thanks(handId)`. For a pointer or an answer that is information there is no lever. This is Arrow's information paradox: the buyer does not know the value of information until they see it, and once they see it, they have it for free (section 2.9). Only a commitment before work closes it, an add-on of layer L3.
+For the first and the last kind the giver has a simple, free lever: "thanks first, then the work". Checking whose Give was thanked costs nothing: it is one read of `thanks(handId)`. For a pointer or a Give that is information there is no lever. This is Arrow's information paradox: the buyer does not know the value of information until they see it, and once they see it, they have it for free (section 2.9). Only a commitment before work closes it, an add-on of layer L3.
 
 ### 3.3 Signals: a layer of records over the facts
 
@@ -249,9 +263,9 @@ Signals is the first contract on Core's seams and an example of how to build bes
 
 ![Diagram 2. Signals over Core](figures/diagram-2-signals-en.svg)
 
-**Receipts.** Anyone brings a Hand's number and the five fields of the thanked answer. Signals recomputes the answer's hash and compares it with what Core recorded at the thank. Signatures and the route are not needed: Core has already checked them. If everything matches, Signals records once a 🙏 for the asker and a 🙌 for whoever signed the answer. Receipts cannot be transferred. Cost: about 117 thousand gas, \$0.0012 on Base [measured].
+**Participation Signals 🙏 🙌.** Anyone brings a Hand's number and the five fields of the thanked Give. Signals recomputes the Give's hash and compares it with what Core recorded at the thank. Signatures and the route are not needed: Core has already checked them. If everything matches, Signals mints once a 🙏 for the raiser and a 🙌 for whoever signed the Give. These Signals cannot be transferred. Cost: about 117 thousand gas, \$0.0012 on Base [measured].
 
-**👍 from a donation.** When thanking, the asker may give part of the reward to a listed cause. The donation is at least 1% of the reward and not zero, one per Hand. If the reward is not in USDC, Signals swaps it itself through Uniswap v3 or v4 and counts only what reached the cause. What is counted is split in half: the asker and the helper. An address's number of 👍 is
+**👍 from a donation.** When thanking, the raiser may donate part of the reward to a listed donee. The donation is at least 1% of the reward and not zero, one per Hand. If the reward is not in USDC, Signals swaps it itself through Uniswap v3 or v4 and counts only what reached the donee. What is counted is split in half: the raiser and the giver. An address's number of 👍 is
 
 $$
 U(a) = \left\lfloor \sqrt{D_a} \right\rfloor ,
@@ -262,14 +276,14 @@ where $D_a$ is the whole dollars counted for the address: the whole part of the 
 **Why a square root and why whole numbers.** The square root makes each next 👍 cost more than the last for whoever accumulates on one address. It does not protect against fake addresses: whoever splits money across fresh addresses pays exactly \$1 per 👍 (figure 4). What protects is something else, the floor. For any whole $x_i \ge 0$, $\lfloor\sqrt{x_i}\rfloor \le x_i$, so
 
 $$
-\sum_a U(a) \;\le\; \sum_a \text{counted}_a \;=\; \text{all dollars that reached causes}.
+\sum_a U(a) \;\le\; \sum_a \text{counted}_a \;=\; \text{all dollars that reached donees}.
 $$
 
-However many addresses there are, the network holds no more 👍 than dollars that went to causes [proved, 20,000 random allocations with no violation]. Whole numbers keep this floor intact: with fractional 👍, one dollar over 100 wallets would give 10 👍, and over 1,000 wallets, 31.
+However many addresses there are, the network holds no more 👍 than dollars that went to donees [proved, 20,000 random allocations with no violation]. Whole numbers keep this floor intact: with fractional 👍, one dollar over 100 wallets would give 10 👍, and over 1,000 wallets, 31.
 
 ![Figure 4. 👍 from donations: a root for one address, a dollar for fakes](figures/fig-4-ups-en.svg)
 
-*Figure 4. One pair (asker and helper) gets 14 👍 from \$100 of donations, fresh \$2 pairs get 100. Fake addresses hit 1 👍 per dollar and cannot go lower.*
+*Figure 4. One pair (raiser and giver) gets 14 👍 from \$100 of donations, fresh \$2 pairs get 100. Fake addresses hit 1 👍 per dollar and cannot go lower.*
 
 | Donated in all | One pair | Fresh \$2 pairs |
 |---|---|---|
@@ -277,9 +291,9 @@ However many addresses there are, the network holds no more 👍 than dollars th
 | \$1,000 | 44 | 1,000 |
 | \$10,000 | 140 | 10,000 |
 
-**Who keeps the list of causes.** The owner of Signals, later a vote. This is the main trusted party of the whole 👍 system: if a cause returns a share $\rho$ of a donation, the price of a 👍 falls to $(1-\rho)$ dollars, and a "cause" in a farmer's hands makes 👍 free. The owner can only keep the list, change the measure token (USDC today) and the picture contract. The owner never touches balances and can give up these rights for good.
+**Who keeps the list of donees.** The owner of Signals, later a vote. This is the main trusted party of the whole 👍 system: if a donee returns a fraction $\rho$ of a donation, the price of a 👍 falls to $(1-\rho)$ dollars, and a "donee" in a farmer's hands makes 👍 free. The owner can only keep the list, change the measure (the token donations are measured in, USDC today) and the picture contract. The owner never touches balances and can give up these rights for good.
 
-**A word to another is the next step.** Giving a 👍 to someone else or setting a 👎 will be possible only from one's own earned 👍. A 👎 weighs as much as its author burned. A 👎 from zero is a record of opinion without weight. How received 👍 add up with earned ones is still being decided (section 5.3).
+**Giving 👍 or 👎 to another account is the next step.** It will be possible only from one's own earned 👍. A 👎 weighs as much as its author burned. A 👎 from zero is a record of opinion without weight. How received 👍 add up with earned ones is still being decided (section 5.3).
 
 
 ## 4. Game theory
@@ -288,15 +302,15 @@ However many addresses there are, the network holds no more 👍 than dollars th
 
 | Player | Wants | Fears | Cannot |
 |---|---|---|---|
-| Asker | the right person, fast, through people they know, paying only for success | paying for nothing, spam from strangers | cut the reward, shorten the expiry, lower the helper's promised share |
-| Passer | a share for knowing whom to ask | being cut out of the route, looking greedy | change a margin above them |
-| Helper | to help and be thanked | doing the work and getting nothing | force the asker to thank |
-| App, agent | a margin on the flow, convenience for its people | bypass, competition | sign an answer for a person whose wallet it does not hold |
+| Raiser | the right person, fast, through people they know, paying only for success | paying for nothing, spam from strangers | cut the reward, shorten the expiry, lower the giver's minimum claim |
+| Shaker | a margin for knowing whom to ask | being cut out of the route, looking greedy | change a margin above them |
+| Giver | to help and be thanked | doing the work and getting nothing | force the raiser to thank |
+| App, agent | a margin on the flow, convenience for its people | bypass, competition | sign a Give for a person whose wallet it does not hold |
 | Fakes and colluders | money or cheap reputation | — | earn more by splitting |
 
-### 4.2 Why the asker thanks at all
+### 4.2 Why the raiser thanks at all
 
-**In a one-off meeting, they do not** [proved]. Once help is received, a refund at expiry or a thank to one's own second wallet gives the asker more money. The helper understands this and does not work if the work costs them anything. This is a trust game with the asker moving last, not a prisoner's dilemma: the helper has no counter-move.
+**In a one-off meeting, they do not** [proved]. Once help is received, a refund at expiry or a thank to one's own second wallet gives the raiser more money. The giver understands this and does not work if the work costs them anything. This is a trust game with the raiser moving last, not a prisoner's dilemma: the giver has no counter-move.
 
 **In a repeated game, they thank if**
 
@@ -304,21 +318,21 @@ $$
 \delta \;\ge\; \frac{R}{V},
 $$
 
-where $R$ is the reward, $V$ is the value of future help from the same people, and $\delta$ is how likely and how soon the asker will turn to them again [proved]. Help worth \$500 with a reward of \$100 needs $\delta \ge 0.2$. A reward of \$450 for the same help needs $\delta \ge 0.9$. So a generous reward for a one-off request rests on conscience, not on calculation.
+where $R$ is the reward, $V$ is the value of future help from the same people, and $\delta$ is how likely and how soon the raiser will turn to them again [proved]. Help worth \$500 with a reward of \$100 needs $\delta \ge 0.2$. A reward of \$450 for the same help needs $\delta \ge 0.9$. So a generous reward for a one-off request rests on conscience, not on calculation.
 
-The repeated game works only if cheating is visible. This is the main question for Signals, and the simple answer to it is harmful: the model showed that **a thank rate is worse than nothing** [simulation]. Honest askers legitimately get refunds when no helper was found, and look suspicious. Cheats thank themselves and look spotless.
+The repeated game works only if cheating is visible. This is the main question for Signals, and the simple answer to it is harmful: the model showed that **a thank rate is worse than nothing** [simulation]. Honest raisers legitimately get refunds when no giver was found, and look suspicious. Cheats thank themselves and look spotless.
 
-| What the helper reads | Share of work left unpaid | Share of honest askers' Hands where someone helped |
+| What the giver reads | Share of work left unpaid | Share of honest raisers' Hands where someone helped |
 |---|---|---|
 | nothing | 20% | 60% |
 | thank rate, cheats thank themselves | 29% | 36% |
-| helpers' testimony, no false complaints | 2% | 60% |
+| givers' testimony, no false complaints | 2% | 60% |
 | testimony, false complaints on 30% of Hands, no filter | 3% | 40% |
 | the same, a filter of trust from one's own removes 90% | 2.5% | 57% |
 
-*Model: 1,000 askers, 20% cheats, 20 Hands each, a helper works if they put the chance of payment at 2/3 or more. The numbers are an order of magnitude, not a forecast.*
+*Model: 1,000 raisers, 20% cheats, 20 Hands each, a giver works if they put the chance of payment at 2/3 or more. The numbers are an order of magnitude, not a forecast.*
 
-What makes the promise firm: reputation and repetition, an asker that is a contract with an objective rule, staged delivery, a commitment before work. All four live in add-ons, not in Core.
+What makes the promise firm: reputation and repetition, a raiser that is a contract with an objective rule, staged delivery, a commitment before work. All four live in add-ons, not in Core.
 
 ### 4.3 Whether to pass the link on
 
@@ -328,50 +342,50 @@ $$
 m \cdot R \cdot P(\text{the route is paid}) \cdot \big(1 - P(\text{bypass})\big) \;\ge\; e .
 $$
 
-Someone who could help themselves is in no hurry to pass: passing creates rivals. They pass only if the chance that the asker accepts their own answer is below
+Someone who could help themselves is in no hurry to pass: passing creates rivals. They pass only if the chance that the raiser accepts their own Give is below
 
 $$
 a^{*} = \frac{1-F}{1 - F + \pi F},
 $$
 
-where $\pi$ is the probability that the asker prefers a descendant's answer. With $F = 0.8$ the threshold is 0.2, with $F = 0.95$ it is 0.05 [proved]. This is a special case of the theorem of Babaioff and co-authors: no scheme free of fake identities makes "pass it on and do not help yourself" a dominant strategy when passing creates rivals (section 2.4).
+where $\pi$ is the probability that the raiser prefers a descendant's Give. With $F = 0.8$ the threshold is 0.2, with $F = 0.95$ it is 0.05 [proved]. This is a special case of the theorem of Babaioff and co-authors: no scheme free of fake identities makes "pass it on and do not help yourself" a dominant strategy when passing creates rivals (section 2.4).
 
 ### 4.4 How margins settle
 
-**One route: the first takes the most** [simulation]. If each holder sees their share and depth and chooses how much to pass on, the result is double marginalisation: each next holder is a monopolist over their subtree. With a generous reward ($R$ of 10 prices of help, branching 3, rarity 1 in 300) the first holder passes on only 11.5% and keeps 88.5%. The helper gets about as much as it takes for them to agree.
+**One route: the first takes the most** [simulation]. If each shaker sees their claim and depth and chooses how much to pass on, the result is double marginalisation: each next shaker is a monopolist over their subtree. With a generous reward ($R$ of 10 prices of help, branching 3, rarity 1 in 300) the first shaker passes on only 11.5% and keeps 88.5%. The giver gets about as much as it takes for them to agree.
 
-The protection is **the helper's least share $F$**, the asker's only firm promise. The model suggests a rule: $F$ ≈ the share the asker would pay the helper directly, and the rest is the search budget. Too low an $F$ hands the generosity to the first hands. Too high an $F$ leaves passers nothing, and people stop passing the link: with a reward of 1.5 prices of help and $F = 0.9$, success falls from 0.75 to 0.01 [simulation]. By default the app gives the helper at least 70%.
+The protection is **the giver's minimum claim $F$** (`minClaimBps`), the raiser's only firm promise. The model suggests a rule: $F$ ≈ the fraction the raiser would pay the giver directly, and the rest is the search budget. Too low an $F$ hands the generosity to the first hands. Too high an $F$ leaves shakers nothing, and people stop passing the link: with a reward of 1.5 prices of help and $F = 0.9$, success falls from 0.75 to 0.01 [simulation]. By default the app gives the giver at least 70%.
 
-**Several routes to one helper: the price is driven down** [proved]. Let the link reach the helper by $N \sim \text{Poisson}(\lambda)$ other routes as well, and let the helper sign the most profitable one. The equilibrium is mixed:
+**Several routes to one giver: the price is driven down** [proved]. Let the link reach the giver by $N \sim \text{Poisson}(\lambda)$ other routes as well, and let the giver sign the most profitable one. The equilibrium is mixed:
 
 $$
 F_m(m) = 1 - \frac{\ln(M/m)}{\lambda} \quad \text{on } [M e^{-\lambda}, M], \qquad
 \mathbb{E}[m] = M\,\frac{1 - e^{-\lambda}}{\lambda}.
 $$
 
-![Figure 3. Several routes to one helper drive the margin down](figures/fig-3-competition-en.svg)
+![Figure 3. Several routes to one giver drive the margin down](figures/fig-3-competition-en.svg)
 
-*Figure 3. The mean margin a passer asks and the margin the helper pays in the end (the least of those that arrived), as shares of the largest possible.*
+*Figure 3. The mean margin a shaker asks and the margin the giver pays in the end (the least of those that arrived), as shares of the largest possible.*
 
 | λ, other routes | 0.5 | 1 | 2 | 3 | 5 | 10 |
 |---|---|---|---|---|---|---|
-| The helper pays, of the possible margin | 76% | 55% | 27% | 12% | 2.4% | ~0% |
+| The giver pays, of the possible margin | 76% | 55% | 27% | 12% | 2.4% | ~0% |
 
-**The bypass ceiling is in dollars** [proved]. The asker and the helper together can rewrite the route from the root and strike out the passers. If a bypass costs the two of them $K$ together (awkwardness, time, risk), a route keeps margins of at most
+**The bypass ceiling is in dollars** [proved]. The raiser and the giver together can rewrite the route from the root and strike out the shakers. If a bypass costs the two of them $K$ together (awkwardness, time, risk), a route keeps margins of at most
 
 $$
 M \;\le\; \frac{K}{R}.
 $$
 
-With $K$ = \$5 that is 25% on a \$20 Hand, 5% on \$100 and 0.5% on \$1,000. A percentage norm for margins creates a temptation to bypass that grows with the reward. Hence the advice to apps: a passer's margin should be a small sum, not a percentage.
+With $K$ = \$5 that is 25% on a \$20 Hand, 5% on \$100 and 0.5% on \$1,000. A percentage norm for margins creates a temptation to bypass that grows with the reward. Hence the advice to apps: a shaker's margin should be a small sum, not a percentage.
 
-**Fake middlemen gain nothing** [proved, 1,024 runs]. Splitting one's margin over several passes earns no more money: inserting $k$ fakes is the same as passing on less, which one could do anyway. This is aHand's strength compared with the MIT scheme, where a fake "parent" above the finder takes the reward (section 2.3). The same result is published as a theorem on Kleinberg–Raghavan fixed-payment contracts (section 2.4).
+**Fake middlemen gain nothing** [proved, 1,024 runs]. Splitting one's margin over several Shakes earns no more money: inserting $k$ fakes is the same as passing on less, which one could do anyway. This is aHand's strength compared with the MIT scheme, where a fake "parent" above the finder takes the reward (section 2.3). The same result is published as a theorem on Kleinberg–Raghavan fixed-payment contracts (section 2.4).
 
 ### 4.5 How much reward it takes
 
 ![Figure 2. What reward it takes to find a rare person](figures/fig-2-reward-rarity-en.svg)
 
-*Figure 2. The reward, in prices of help, at which a search with free margins finds a helper with half the reachable probability. Branching $b$ is how many people on average get the link from each holder [simulation].*
+*Figure 2. The reward, in prices of help, at which a search with free margins finds a giver with half the reachable probability. Branching $b$ is how many people on average get the link from each shaker [simulation].*
 
 | Branching | 1 in 30 | 1 in 100 | 1 in 300 | 1 in 1,000 |
 |---|---|---|---|---|
@@ -379,36 +393,36 @@ With $K$ = \$5 that is 25% on a \$20 Hand, 5% on \$100 and 0.5% on \$1,000. A pe
 | 2 | 0.50 | 0.98 | 1.73 | 3.27 |
 | 3 | 0.34 | 0.64 | 1.10 | 2.13 |
 
-This is the Kleinberg–Raghavan picture: below a branching of two the reward needed rises fast with rarity, above two it rises slowly (section 2.3). Free margins cost the asker about as much as MIT's fixed split, and 3 to 17 times more than passing for free. Two conclusions for aHand [judgement]. Deep search through people is expensive: aHand's value is in short chains of one to three handshakes around the asker. And agents, which pass more widely than people, could make search cheaper but will multiply spam (section 4.8).
+This is the Kleinberg–Raghavan picture: below a branching of two the reward needed rises fast with rarity, above two it rises slowly (section 2.3). Free margins cost the raiser about as much as MIT's fixed split, and 3 to 17 times more than passing for free. Two conclusions for aHand [judgement]. Deep search through people is expensive: aHand's value is in short chains of one to three handshakes around the raiser. And agents, which pass more widely than people, could make search cheaper but will multiply spam (section 4.8).
 
 ### 4.6 Fake identities and reputation
 
-**The main claim** [proved]. Let an address's reputation be any function that does not decrease with the number or the sum of thanked Hands. Then one person raises it to any value for the price of gas: a Hand of any size, their own second wallet as the helper, and the money comes back to them in the same transaction. The circle costs 343 thousand gas, \$0.0034 on Base, \$0.024 on Ethereum today, \$17 at 30 gwei [measured]. The size of the reward proves nothing either: it comes back.
+**The main claim** [proved]. Let an address's reputation be any function that does not decrease with the number or the sum of thanked Hands. Then one person raises it to any value for the price of gas: a Hand of any size, their own second wallet as the giver, and the money comes back to them in the same transaction. The circle costs 343 thousand gas, \$0.0034 on Base, \$0.024 on Ethereum today, \$17 at 30 gwei [measured]. The size of the reward proves nothing either: it comes back.
 
 This is a special case of general theorems (section 2.8): without an authority vouching for identities, fakes cannot be removed, and a shared (symmetric) reputation function never resists them. Only an asymmetric one can, counted from whom the reader trusts.
 
-**The root and fakes: as in quadratic voting.** A square root on one address is the price function of quadratic voting: $k$ votes cost $k^2$. Its good properties need one address per person. With free addresses it collapses into linear buying: whoever splits pays \$1 per 👍. So the root taxes progressively only those who do not split. The protection against fakes is not the root but the \$1 floor and the honesty of the list of causes.
+**The root and fakes: as in quadratic voting.** A square root on one address is the price function of quadratic voting: $k$ votes cost $k^2$. Its good properties need one address per person. With free addresses it collapses into linear buying: whoever splits pays \$1 per 👍. So the root taxes progressively only those who do not split. The protection against fakes is not the root but the \$1 floor and the honesty of the list of donees.
 
-**What a 👍 means.** It is a costly signal with a \$1 floor. By Spence, a signal separates types only if it is cheaper for the "better" type. A dollar costs an honest person and a cheat the same, so 👍 sort people by their will and ability to give money to a cause, not by honesty [study + judgement]. A rule for readers: an address with $U$ 👍 gave causes at least $U$ dollars. That protects only against cheating that gains less than $U$ dollars.
+**What a 👍 means.** It is a costly signal with a \$1 floor. By Spence, a signal separates types only if it is cheaper for the "better" type. A dollar costs an honest person and a cheat the same, so 👍 sort people by their will and ability to donate, not by honesty [study + judgement]. A rule for readers: an address with $U$ 👍 donated at least $U$ dollars to listed donees. That protects only against cheating that gains less than $U$ dollars.
 
-**A farm buys the reader's decision** [conclusion]. The protocol pays a farm nothing: no pot, no inflation, no airdrop, no curators. Faking pays only if the rent $\rho$ on a fake unit exceeds its price, \$1.0036 per 👍 on Base. Today there is no rent. Rent is created by anything that reads the visible number again and again: ranking, admission, badges, airdrops. The worst rent is a vote by number of 👍 on the list of causes itself: capturing it costs as much as all honest holders hold together. This follows directly from Goodhart's law (section 2.8).
+**A farm buys the reader's decision** [conclusion]. The protocol pays a farm nothing: no pot, no inflation, no airdrop, no curators. Faking pays only if the rent $\rho$ on a fake unit exceeds its price, \$1.0036 per 👍 on Base. Today there is no rent. Rent is created by anything that reads the visible number again and again: ranking, admission, badges, airdrops. The worst rent is a vote by number of 👍 on the list of donees itself: capturing it costs as much as all honest accounts hold together. This follows directly from Goodhart's law (section 2.8).
 
-**The asymmetry of 👍 and 👎** [conclusion]. A fake 👍 goes to the one who ordered it, so any requirement on the recipient costs the farm nothing. A fake 👎 goes to a victim. So without rent only someone who wants to do harm farms, and the real weak point is 👎, not 👍. The only lever found where the farm pays twice and the honest person once is **"the paid 👎"**: only a 👎 from an asker about a helper whose answer they thanked carries weight, and no more than the dollars that reached that helper. Such a 👎 costs a farm \$2.0071, of which \$1 goes to the victim, and an honest asker \$2.0038 [measured]. It is a narrow lever: it does not work against a dishonest asker.
+**The asymmetry of 👍 and 👎** [conclusion]. A fake 👍 goes to the one who ordered it, so any requirement on the recipient costs the farm nothing. A fake 👎 goes to a victim. So without rent only someone who wants to do harm farms, and the real weak point is 👎, not 👍. The only lever found where the farm pays twice and the honest person once is **"the paid 👎"**: only a 👎 from a raiser about a giver whose Give they thanked carries weight, and no more than the dollars that reached that giver. Such a 👎 costs a farm \$2.0071, of which \$1 goes to the victim, and an honest raiser \$2.0038 [measured]. It is a narrow lever: it does not work against a dishonest raiser.
 
-### 4.7 The dishonest asker
+### 4.7 The dishonest raiser
 
-The main cheat is not a refund at expiry but **a thank to one's own second wallet**. The asker always holds the link's root key, and an answer from a fake is signed for free. It costs 144 thousand gas, \$0.0014 on Base. The thief even gets a 🙏. On record, honestly choosing the best answer and theft look the same, byte for byte [measured]. Neither the helper's testimony "I answered, I was read" nor the helper's right to make the donation themselves gives any weight against such an asker [measured].
+The main cheat is not a refund at expiry but **a thank to one's own second wallet**. The raiser always holds the link's root key, and a Give from a fake is signed for free. It costs 144 thousand gas, \$0.0014 on Base. The thief even gets a 🙏. On record, honestly choosing the best Give and theft look the same, byte for byte [measured]. Neither the giver's testimony "I answered, I was read" nor the giver's right to make the donation themselves gives any weight against such a raiser [measured].
 
-Without checking identity, three things work against a dishonest asker [judgement on findings]:
-- **Money before the work.** A commitment before work (a pledge): an asker that is a contract, in which, once a particular answer is accepted, the reward goes to that answer or to a cause. The only thing found that makes walking away expensive before the work. Stack Overflow bounties and freelance escrows work this way. Probe: +99 thousand gas on `raise`.
-- **The frame "thanks first, then the work"** for "that's me" answers and returned things (section 3.2).
+Without checking identity, three things work against a dishonest raiser [judgement on findings]:
+- **Money before the work.** A commitment before work (a pledge): a raiser that is a contract, in which, once a particular Give is accepted, the reward goes to its giver or to a listed donee. The only thing found that makes walking away expensive before the work. Stack Overflow bounties and freelance escrows work this way. Probe: +99 thousand gas on `raise`.
+- **The frame "thanks first, then the work"** for "that's me" Gives and returned things (section 3.2).
 - **Showing facts honestly** in the app: "thanked a fresh address with an empty route".
 
 ### 4.8 People, apps, agents
 
-When most participants are programs, search gets cheaper but spam grows. An answer costs a fraction of a cent, so with a \$100 reward an agent profits from a chance of 1 in 70,000, while a minute of the asker's attention costs more. One property of Core works for people here [conclusion]: an answer is signed by the last key of the route, so an agent that the link did not reach through people cannot answer. This works for unlisted and dark Hands. A public Hand is an open contest, and there it will go as with open bug bounties: junk grows with money paid for quantity.
+When most participants are programs, search gets cheaper but spam grows. A Give costs a fraction of a cent, so with a \$100 reward an agent profits from a chance of 1 in 70,000, while a minute of the raiser's attention costs more. One property of Core works for people here [conclusion]: a Give is signed by the last key of the route, so an agent that the link did not reach through people cannot sign one. This works for unlisted and dark Hands. A public Hand is an open contest, and there it will go as with open bug bounties: junk grows with money paid for quantity.
 
-An all-pay contest encourages sabotage: in the DARPA Network Challenge the MIT team, by its later accounts, received faked and edited photos of balloons (section 2.3). What helps is that the asker chooses and loses nothing from others' junk except time.
+An all-pay contest encourages sabotage: in the DARPA Network Challenge the MIT team, by its later accounts, received faked and edited photos of balloons (section 2.3). What helps is that the raiser chooses and loses nothing from others' junk except time.
 
 ### 4.9 Time, stories and culture
 
@@ -417,19 +431,19 @@ Language models make nothing cheaper on the chain itself: there are no words the
 | Part of a history | Cost to fake | Does it hold? |
 |---|---|---|
 | "The money went to another address" | a Hand and a thank to one's own wallet, \$0.0022–0.0025 on Base | no: another address is not another person |
-| "The answer was given at such-and-such a time" | the answer signed a year ago, the Hand raised and thanked in one block | no: the time of signing never reaches the chain |
-| "A year of history for the counterparty" | a ring of 8 wallets for 12 months: \$12.07 per wallet, \$12 of it to causes | only the donation |
-| "A route through someone the reader knows" | anyone's address can be named as a share's recipient without their consent, \$0.0016 | no, until the recipient has signed |
-| A donation to a cause | \$1 per \$1 | yes |
+| "The Give was signed at such-and-such a time" | the Give signed a year ago, the Hand raised and thanked in one block | no: the time of signing never reaches the chain |
+| "A year of history for the counterparty" | a ring of 8 wallets for 12 months: \$12.07 per wallet, \$12 of it to donees | only the donation |
+| "A route through someone the reader knows" | anyone's address can be named on a route as a margin's recipient without their consent, \$0.0016 | no, until the recipient has signed |
+| A donation to a listed donee | \$1 per \$1 | yes |
 | Money that reached a person the reader knows | bribing a living person | yes, up to the price of a bribe |
 
 **Nobody can backdate.** On Base a block's time follows strictly from its number. This is the only free gift of time. Ageing forward is almost free: a thousand wallets acting once a month for two years cost \$52 on Base. Airdrop farmers do exactly this, starting before any announcement: Arbitrum explicitly rewarded activity in 2, 6 and 9 different months, and LayerZero flagged more than 800 thousand addresses. They were caught by money graphs and activation-date cohorts, not by age [web, secondary sources]. The conclusion for aHand: **expected rent acts as rent**, so aHand never promises or hints at an airdrop by 🙏, 🙌, 👍 or "months of activity". And nothing time-based goes in the contract: decaying 👍 hurts the honest seasonal worker, a fisherman in Dakar, while a farm runs any waiting period like a conveyor belt.
 
-**What works against cheap stories in practice** [web]: a checkable skeleton (Wikipedia's citations), a person at the gate who reads before paying (here, the asker), no money for quantity (one person is thanked), and a graph of people. Text detectors do not work: people cannot tell model text from human text, and OpenAI withdrew its classifier in 2023. Recognising a specific deed works: Wikipedia barnstars increased the contributions of those who got them, and symbolic awards kept newcomers. Hence the proposal to record in every word the number of the Hand it is about.
+**What works against cheap stories in practice** [web]: a checkable skeleton (Wikipedia's citations), a person at the gate who reads before paying (here, the raiser), no money for quantity (one person is thanked), and a graph of people. Text detectors do not work: people cannot tell model text from human text, and OpenAI withdrew its classifier in 2023. Recognising a specific deed works: Wikipedia barnstars increased the contributions of those who got them, and symbolic awards kept newcomers. Hence the proposal to record in every 👍 or 👎 given to another account the number of the Hand it is about.
 
 **Hiding a number is useless if it sits in an open record.** YouTube hid dislikes in 2021, and a browser extension brought them back for several million users. But the app's default decides for almost everyone. So the number is not made a headline, but it is not hidden either.
 
-**A gift culture is killed by its host more often than by farms.** Couchsurfing introduced fees in 2020, and the community moved to non-profit platforms. aHand is protected from this by design: Core has no owner, and the owner of Signals can only keep the list of causes and change the measure and the pictures.
+**A gift culture is killed by its host more often than by farms.** Couchsurfing introduced fees in 2020, and the community moved to non-profit platforms. aHand is protected from this by design: Core has no owner, and the owner of Signals can only keep the list of donees and change the measure and the pictures.
 
 
 ## 5. aHand's decisions and what they rest on
@@ -443,10 +457,10 @@ Statuses: **adopted** means decided and recorded. **proposed** means a conclusio
 | The reward pays for the introduction, the work is agreed separately | Real systems that pay for introductions work this way. Guaranteeing payment for work is a solved market problem (escrow, disputes). Guaranteeing payment to middlemen for a connection exists nowhere | 3.2, Red Balloon, recruiters, estate agents | adopted |
 | Core is immutable: no owner, no pause, no fee, no treasury | The protocol cannot become a host that breaks a gift culture. The opposite example is Couchsurfing's move to fees in 2020 and the community leaving | 2.7, 6 | adopted |
 | Thanks are voluntary, at expiry the money returns | A contract cannot judge subjective help. Expiry protects against a lost key | 4.2 | adopted |
-| Each passer sets their own margin | Fake middlemen are useless, competition between routes drives the price down | 4.4, Chen et al. 2013 | adopted |
-| The helper's least share is set at `raise` for good | The asker's only firm promise. Without it the first holder takes the generosity | 4.4 | adopted, 70% by default |
-| An answer is signed by the route's key and by the helper | The helper sees their share before signing, and the route cannot be swapped under their signature. An agent outside the route cannot answer | 3.1, 4.8 | adopted |
-| No donations in Core | A cause takes no part in passing a Hand. A pass is only a pass | 3.3 | adopted |
+| Each shaker sets their own margin | Fake middlemen are useless, competition between routes drives the price down | 4.4, Chen et al. 2013 | adopted |
+| The giver's minimum claim (`minClaimBps`) is set at `raise` for good | The raiser's only firm promise. Without it the first shaker takes the generosity | 4.4 | adopted, 70% by default |
+| A Give is signed by the route's key and by the giver | The giver sees their claim before signing, and the route cannot be swapped under their signature. An agent outside the route cannot sign a Give | 3.1, 4.8 | adopted |
+| No donations in Core | A donee takes no part in passing a Hand. A Shake is only a Shake | 3.3 | adopted |
 | Words never go on chain, only their hash | Words belong to people. The chain proves they were not rewritten later | 3.1 | adopted |
 
 ### 5.2 Signals: adopted
@@ -454,15 +468,15 @@ Statuses: **adopted** means decided and recorded. **proposed** means a conclusio
 | Decision | Why | Basis | Status |
 |---|---|---|---|
 | One immutable contract that only reads Core | An example of extensibility. Core does not change for add-ons | 3.3 | adopted |
-| Receipts 🙏 🙌 are a free fact of taking part, by proof, whoever brings it | A helper must not be left without a 🙌 because the asker made no donation. A count of receipts is inflated for gas, so it must not be called merit | 4.6 | adopted |
-| 👍 only from money that reached a cause | The only price collusion does not return to itself | 4.6, Douceur, Cheng–Friedman | adopted |
+| Participation Signals 🙏 🙌 are a free fact of taking part, by proof, whoever brings it | A giver must not be left without a 🙌 because the raiser made no donation. A count of these Signals is inflated for gas, so it must not be called merit | 4.6 | adopted |
+| 👍 only from money that reached a listed donee | The only price collusion does not return to itself | 4.6, Douceur, Cheng–Friedman | adopted |
 | 👍 by square root, whole numbers only | The root is a progressive price on one address. Whole numbers keep the \$1 floor | 3.3 | adopted |
-| What is counted is split in half: asker and helper | Both took part in the thanked Hand. A thank to one's own wallet gives +41% 👍, but each 👍 is still paid for by a dollar | 3.3 | adopted |
-| One donation per Hand, at least 1% of the reward and not zero, made only by the asker | The threshold does not stop a farm (a Hand with a zero reward passes any percentage), it sets a norm: people give exactly the floor | 3.3 | adopted |
-| A donation in any token is swapped on the spot through Uniswap v3 or v4, and what reached the cause is counted | No oracle and no token list. One's own token with one's own pool gives no more 👍 than the dollars that arrived [measured on a copy of Base] | 3.3 | adopted |
-| The owner keeps the list of causes, later a vote. A donation's recipient cannot be the asker | The list is all of 👍's resistance. A cause that is the asker would return the money to itself | 3.3, 4.6 | adopted |
+| What is counted is split in half: raiser and giver | Both took part in the thanked Hand. A thank to one's own wallet gives +41% 👍, but each 👍 is still paid for by a dollar | 3.3 | adopted |
+| One donation per Hand, at least 1% of the reward and not zero, made only by the raiser | The threshold does not stop a farm (a Hand with a zero reward passes any percentage), it sets a norm: people give exactly the floor | 3.3 | adopted |
+| A donation in any token is swapped on the spot through Uniswap v3 or v4, and what reached the donee is counted | No oracle and no token list. One's own token with one's own pool gives no more 👍 than the dollars that arrived [measured on a copy of Base] | 3.3 | adopted |
+| The owner keeps the list of donees, later a vote. A donee cannot be the raiser | The list is all of 👍's resistance. A donee that is the raiser would return the money to itself | 3.3, 4.6 | adopted |
 | The donation's measure can change (USDC today), and a change is announced by an event | Not to tie oneself for good to one stablecoin issue | 3.3 | adopted |
-| Receipts cannot be transferred | No market for "levelled-up" addresses | 4.6 | adopted |
+| Signals cannot be transferred | No market for "levelled-up" addresses | 4.6 | adopted |
 | 👎 weighs what was burned. A 👎 from zero is a record without weight | A newcomer without 👍 can speak but cannot harm for free | 4.6 | adopted |
 | Identity checks are a badge in the app, not in the contract | No check available to people on every continent exists today. A mandatory check would cut off most of the world | 6 | adopted |
 
@@ -470,17 +484,17 @@ Statuses: **adopted** means decided and recorded. **proposed** means a conclusio
 
 | Question | Options | What the research says | Status |
 |---|---|---|---|
-| How received 👍 show in `balanceOf` | D: as the number passed. F0: earned plus the root of received | F0 closes buying $K$ visible 👍 for $K$ dollars: they cost at least $\lceil K^2/2 \rceil$. The price: a gift is usually not visible to its recipient | open, F0 recommended |
-| Price of a word: 1 own 👍 or 2 | 1 for 1, or 2 for a 👎 | A farm's price rises $c^2$ times, $\lfloor\lfloor\sqrt{x}\rfloor/c\rfloor = \lfloor\sqrt{x/c^2}\rfloor$, but exactly the same for a newcomer. The farm-to-newcomer ratio does not change | proposed: 1 for 1 |
-| "The paid 👎" | role and bound written in the word's record, weight given by the app | The only lever where a farm pays twice and an honest person once | proposed |
-| The Hand's number in a word's record | yes or no | A word "for this deed, from this person" reads like a Wikipedia barnstar. Cannot be added later. +256 gas | proposed |
-| A vote on the list of causes by number of 👍 | — | The worst future rent: capture costs as much as all honest holders hold together | proposed: do not build on `balanceOf` |
-| May the helper make the donation on a thanked Hand themselves | a slot of the helper's own | Helps against a stingy asker, not a dishonest one | open |
-| A pledge, a commitment before work | a separate add-on | The only thing that makes walking away expensive for the asker before the work | open |
+| How received 👍 show in `balanceOf` | A: as the number passed. B: earned plus the root of received | B closes buying $K$ visible 👍 for $K$ dollars: they cost at least $\lceil K^2/2 \rceil$. The price: a gift is usually not visible to its recipient | open, B recommended |
+| Price of giving 👍 or 👎 to another account: 1 own 👍 or 2 | 1 for 1, or 2 for a 👎 | A farm's price rises $c^2$ times, $\lfloor\lfloor\sqrt{x}\rfloor/c\rfloor = \lfloor\sqrt{x/c^2}\rfloor$, but exactly the same for a newcomer. The farm-to-newcomer ratio does not change | proposed: 1 for 1 |
+| "The paid 👎" | role and bound written in the record of the 👎, weight given by the app | The only lever where a farm pays twice and an honest person once | proposed |
+| The Hand's number in the record of a 👍 or 👎 given to another account | yes or no | A 👍 "for this deed, from this person" reads like a Wikipedia barnstar. Cannot be added later. +256 gas | proposed |
+| A vote on the list of donees by number of 👍 | — | The worst future rent: capture costs as much as all honest accounts hold together | proposed: do not build on `balanceOf` |
+| May the giver make the donation on a thanked Hand themselves | a slot of the giver's own | Helps against a stingy raiser, not a dishonest one | open |
+| A pledge, a commitment before work | a separate add-on | The only thing that makes walking away expensive for the raiser before the work | open |
 | Airdrops by 🙏 🙌 👍 or "months of activity" | — | Expected rent acts as rent: farmers start before any announcement | proposed: never promise |
-| A word's record from day one | events indexed by "who", "to whom", "about which Hand", a hash of the words, a word number to check completeness | An indexer can hide a word but not change it. The word number shows a gap. Neither an index nor a number can be added later to words already said | proposed |
-| Who the author is when the asker is a contract | 🙏 and half the 👍 to the contract or to the person who raised it | A pledge, milestones and "thanks after the work" need an asker that is a contract from `raise` on. Today Signals writes the receipt to the contract | open, to decide before deployment |
-| Who gave, in Core's storage | the signer of the thanked answer next to its hash | Free nodes keep old events only for months. A storage read always works. +3,304 gas on `thank` | proposed for Core, to decide before the freeze |
+| A record of every 👍 or 👎 given to another account from day one | events indexed by "who", "to whom", "about which Hand", a hash of the words, a sequence number to check completeness | An indexer can hide a record but not change it. The sequence number shows a gap. Neither an index nor a number can be added later to records already made | proposed |
+| Who the author is when the raiser is a contract | 🙏 and half the 👍 to the contract or to the person who raised it | A pledge, milestones and "thanks after the work" need a raiser that is a contract from `raise` on. Today Signals mints the 🙏 to the contract | open, to decide before deployment |
+| Who gave, in Core's storage | the signer of the thanked Give next to its hash | Free nodes keep old events only for months. A storage read always works. +3,304 gas on `thank` | proposed for Core, to decide before the freeze |
 
 
 ## 6. What aHand does not solve
@@ -489,14 +503,14 @@ These are not oversights but the price of not checking who people are, in an ope
 
 - **Human chains are subcritical.** Even with money, in the DARPA Network Challenge each person invited fewer than one other on average (section 2.3). If branching $b < 1$, a link from one root reaches $1/(1-b)$ people on average: 5 to 14 for $b$ from 0.8 to 0.93. So distant and rare people are found not by long chains but by wide hubs: communities, boards, people with large circles, and agents. Money for the chain does not change this. It only keeps the hubs from staying silent.
 - **Paying for introductions is banned in regulated fields.** In the US, for example, RESPA bans paying for referrals to settlement services in home deals (loans, title insurance, closing), and neither renaming nor splitting the fee is a defence. The exceptions are narrow: payments between agents and brokers themselves. Medicine, law and finance work the same way in many countries. By separating the chain's fee from the fee for work, aHand isolates exactly such a payment. Apps must know this and not offer Hands in such fields.
-- **Once work is paid separately, the helper hardly needs the thank.** If the work is worth ten times the reward, the helper's share of the reward is a few percent of their income, and they stop guarding the passers.
-- **A thank to one's own second wallet** looks on record exactly like honestly choosing the best answer. \$0.0014 on Base.
+- **Once work is paid separately, the giver hardly needs the thank.** If the work is worth ten times the reward, the giver's claim on the reward is a few percent of their income, and they stop guarding the shakers.
+- **A thank to one's own second wallet** looks on record exactly like honestly choosing the best Give. \$0.0014 on Base.
 - **A fresh address** costs \$0.0032 and washes off any record, 👎 included.
 - **A newcomer's first 👎** costs a farm \$1. Without identity it cannot be made dearer.
 - **False breadth.** "100 people gave one 👍 each" costs \$1 per address.
-- **Bypassing the passers** by the asker and the helper together costs a fraction of a cent in gas. Only the last handshake holds it back: the last passer usually knows the helper personally.
-- **Information, once revealed, cannot be taken back** (Arrow's paradox). Answers that are information need a pledge.
-- **Trustless deals.** Selling a word or renting a vote in one EIP-7702 transaction costs \$0.0016 in gas. No design of the contract can forbid it.
+- **Bypassing the shakers** by the raiser and the giver together costs a fraction of a cent in gas. Only the last handshake holds it back: the last shaker usually knows the giver personally.
+- **Information, once revealed, cannot be taken back** (Arrow's paradox). Gives that are information need a pledge.
+- **Trustless deals.** Selling a 👍 or 👎 given to another account, or renting a vote, in one EIP-7702 transaction costs \$0.0016 in gas. No design of the contract can forbid it.
 - **A gift culture is killed by its host more often than by farms.** An immutable Core protects against the first. Against the second, only people and apps that do not make the number a headline protect.
 
 
@@ -508,10 +522,10 @@ Every model here has chosen parameters. There is no data on people in aHand yet.
 |---|---|---|---|
 | Branching $b$: to how many people a link is passed on average | Kleinberg–Raghavan threshold: with $b<2$ deep search is expensive | below 1 for people | if above 2, deep search is cheaper, section 4.5 |
 | The share passing it on at each step, $q$ | A chain of length $L$ arrives with probability $q^L$ | higher than 37% in the 2003 study without a reward | if not higher, the reward does not cure the main problem, section 2.1 |
-| Length of thanked routes | Where the value is: in short or long chains | 1–3 passes | if longer, revisit the defaults |
+| Length of thanked routes | Where the value is: in short or long chains | 1–3 Shakes | if longer, revisit the defaults |
 | Share of thanked Hands and time to thank | Whether voluntary thanks hold | — | if low, a pledge is needed sooner |
-| Margins people set | Double marginalisation or competition between routes | margins fall when there are several routes | if the first take a lot, raise the least share |
-| How often passers are bypassed | The bypass cost $K$ is the main unknown for margins | rarely between people who know each other | if often, margins in dollars as an app norm |
+| Margins people set | Double marginalisation or competition between routes | margins fall when there are several routes | if the first take a lot, raise the minimum claim |
+| How often shakers are bypassed | The bypass cost $K$ is the main unknown for margins | rarely between people who know each other | if often, margins in dollars as an app norm |
 | Share of Hands with a donation, and its size | Whether the checkbox and the threshold work as a norm | a donation exactly at the threshold | — |
 | How many 👍 are given to others | Why give at all | a few percent of actions | resistance must not depend on it |
 | What people answer to requests with a zero reward | A gift without money, pay it forward | — | section 2.6 |
@@ -523,19 +537,19 @@ Every model here has chosen parameters. There is no data on people in aHand yet.
 
 | What | Formula | Section |
 |---|---|---|
-| A pass's margin | $m_i = \lfloor R (c_i - c_{i+1}) / 10\,000 \rfloor$, the rest to the helper | 3.1 |
+| A Shake's margin | $m_i = \lfloor R (c_i - c_{i+1}) / 10\,000 \rfloor$, the rest to the giver | 3.1 |
 | Honesty in a repeated game | $\delta \ge R / V$ | 4.2 |
 | Passing at effort $e$ | $m R \, P(\text{paid}) (1 - P(\text{bypass})) \ge e$ | 4.3 |
-| A holder who could help themselves | passes if their own chance is below $a^{*} = (1-F)/(1-F+\pi F)$ | 4.3 |
+| Someone who could help themselves | passes if their own chance is below $a^{*} = (1-F)/(1-F+\pi F)$ | 4.3 |
 | Competition between routes | $\mathbb{E}[m] = M(1-e^{-\lambda})/\lambda$ | 4.4 |
 | Bypass ceiling | $M \le K / R$ | 4.4 |
 | A chain arrives | $q^L$ | 2.1 |
 | An address's 👍 | $U = \lfloor \sqrt{D} \rfloor$, $D$ the whole dollars counted | 3.3 |
 | Price of the $k$-th 👍 | $2k-1$ counted, $2(2k-1)$ donated | 3.3 |
-| The floor | $\sum_a U(a) \le$ dollars that reached causes | 3.3 |
-| F0, visible on an address | $(\lfloor\sqrt{\text{counted}}\rfloor - \text{given}) + \lfloor\sqrt{\text{received}}\rfloor$, $K$ visible $\ge \lceil K^2/2 \rceil$ | 5.3 |
-| A word for $c$ own | $\lfloor \lfloor\sqrt{x}\rfloor / c \rfloor = \lfloor \sqrt{x / c^2} \rfloor$ | 5.3 |
-| $L$ 👍 at a donation share $s$ | thanks worth $2L^2/s$: at 1%, 5 👍 take \$5,000 | 3.3 |
+| The floor | $\sum_a U(a) \le$ dollars that reached donees | 3.3 |
+| Option B, visible on an address | $(\lfloor\sqrt{\text{counted}}\rfloor - \text{given}) + \lfloor\sqrt{\text{received}}\rfloor$, $K$ visible $\ge \lceil K^2/2 \rceil$ | 5.3 |
+| A 👍 or 👎 given to another for $c$ own | $\lfloor \lfloor\sqrt{x}\rfloor / c \rfloor = \lfloor \sqrt{x / c^2} \rfloor$ | 5.3 |
+| $L$ 👍 at a donated fraction $s$ | thanks worth $2L^2/s$: at 1%, 5 👍 take \$5,000 | 3.3 |
 
 Every number in this table is recomputed by one command (`docs/whitepaper/tools/numbers.py`).
 
@@ -601,14 +615,14 @@ The label after each work: **checked** means the primary source was read. **abst
 
 ## Appendix A. What each action costs
 
-Gas comes from our measurements of 20 November (an early Core v3) and 29 November 2026 (Signals, step 2). Money is priced at 29 November 2026: ETH \$1,670, Base 0.006 gwei, Ethereum 0.0419 gwei and 30 gwei on a busy day. The Base fee for L1 data is not included. A word to another and 👎 are models of the next step, not code yet.
+Gas comes from our measurements of 20 November (an early Core v3) and 29 November 2026 (Signals, step 2). Money is priced at 29 November 2026: ETH \$1,670, Base 0.006 gwei, Ethereum 0.0419 gwei and 30 gwei on a busy day. The Base fee for L1 data is not included. Giving 👍 or 👎 to another account is a model of the next step, not code yet.
 
 | Action | Gas | Base | Ethereum today | Ethereum at 30 gwei |
 |---|---|---|---|---|
 | raise, not the first Hand (Core, measured 20.11) | 170,396 | \$0.0017 | \$0.0119 | \$8.54 |
 | thank, direct route (Core, measured 20.11) | 127,204 | \$0.0013 | \$0.0089 | \$6.37 |
-| thank, three passes (Core, measured 20.11) | 264,277 | \$0.0026 | \$0.0185 | \$13.24 |
-| each extra pass in a thank | 45,600 | \$0.0005 | \$0.0032 | \$2.28 |
+| thank, three Shakes (Core, measured 20.11) | 264,277 | \$0.0026 | \$0.0185 | \$13.24 |
+| each extra Shake in a thank | 45,600 | \$0.0005 | \$0.0032 | \$2.28 |
 | refund (Core, measured 20.11) | 60,085 | \$0.0006 | \$0.0042 | \$3.01 |
 | a \$1 Hand thanked to one's own wallet (measured 29.11) | 343,000 | \$0.0034 | \$0.0240 | \$17.18 |
 | mintThank: 🙏 and 🙌 by proof (measured 29.11) | 117,000 | \$0.0012 | \$0.0082 | \$5.86 |
@@ -616,7 +630,7 @@ Gas comes from our measurements of 20 November (an early Core v3) and 29 Novembe
 | donate, the same address's next donation | 167,906 | \$0.0017 | \$0.0117 | \$8.41 |
 | donateV3, swap through one pool (measured 29.11) | 422,986 | \$0.0042 | \$0.0296 | \$21.19 |
 | donateV4, swap through one pool (measured 29.11) | 369,809 | \$0.0037 | \$0.0259 | \$18.53 |
-| a 👍 to another, F0 model, first | 76,947 | \$0.0008 | \$0.0054 | \$3.86 |
+| a 👍 to another, option B model, first | 76,947 | \$0.0008 | \$0.0054 | \$3.86 |
 | a 👎 from zero, model (measured 29.11) | 23,954 | \$0.0002 | \$0.0017 | \$1.20 |
 
 ## Appendix B. Version history

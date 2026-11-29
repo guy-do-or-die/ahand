@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" role="img" aria-labelledby="t d">
 <title id="t">How many chains reach their target</title>
-<desc id="d">Share of chains of length L that arrive if each holder passes it on with probability q: q to the power L.</desc>
+<desc id="d">Share of chains of length L that arrive if each shaker passes it on with probability q: q to the power L.</desc>
 
 <style>
   .surface { fill: #fcfcfb; }
