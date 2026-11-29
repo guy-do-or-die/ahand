@@ -80,4 +80,39 @@ contract SignalsGasTest is Test {
         signals.mintThank(id, give);
         vm.snapshotValue("mintThank_nextSignals", vm.lastFrameGas().gasTotalUsed);
     }
+
+    /// The owner lists a donee and the raiser lets Signals move its USD.
+    function _listDonee() internal returns (address donee) {
+        donee = makeAddr("donee");
+        vm.prank(signals.owner());
+        signals.addDonee(donee);
+        vm.prank(raiser);
+        usd.approve(address(signals), type(uint256).max);
+    }
+
+    /// A raiser's first donation in the measure, to a donee holding none of it yet: the Hand's
+    /// donation, both counts and both 👍 balances are written for the first time.
+    function test_gas_donate_first() public {
+        address donee = _listDonee();
+        (uint256 id, Give memory give) = _thank(GIVER_PK);
+        vm.prank(raiser);
+        signals.donate(id, give, 1, 8e6);
+        vm.snapshotValue("donate_first", vm.lastFrameGas().gasTotalUsed);
+        assertEq(usd.balanceOf(donee), 8e6);
+        assertEq(signals.balanceOf(raiser, signals.SIGNAL_UP()), 2);
+    }
+
+    /// The same raiser and giver donate again, and each gets one more 👍: every slot was written
+    /// before.
+    function test_gas_donate_next() public {
+        _listDonee();
+        (uint256 first, Give memory firstGive) = _thank(GIVER_PK);
+        vm.prank(raiser);
+        signals.donate(first, firstGive, 1, 8e6);
+        (uint256 id, Give memory give) = _thank(GIVER_PK);
+        vm.prank(raiser);
+        signals.donate(id, give, 1, 10e6);
+        vm.snapshotValue("donate_next", vm.lastFrameGas().gasTotalUsed);
+        assertEq(signals.balanceOf(raiser, signals.SIGNAL_UP()), 3);
+    }
 }

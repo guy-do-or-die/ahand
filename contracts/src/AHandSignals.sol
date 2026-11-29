@@ -10,6 +10,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
 import {AHandCore, Give, HAND_TYPEHASH, GIVE_TYPEHASH} from "./AHandCore.sol";
@@ -31,6 +32,9 @@ interface IAHandSignalsMeta {
 ///         signer of the Give the raiser thanked. Both are facts read from Core: anyone may mint
 ///         them, for gas alone. A raiser can thank an address of its own, so either number
 ///         counts Hands, not people, money or merit.
+///         `SIGNAL_UP`, 👍, has a price: it comes only from donations, money that leaves for a
+///         listed donee. An account's 👍 are the whole part of the square root of the whole
+///         tokens of the measure it has counted, so each next 👍 costs more than the one before.
 /// @dev    Signals only reads Core; Core never calls Signals and does not know of it. For a
 ///         thanked Hand, Core keeps in `thanks` the hash of the Give the raiser thanked. A Give
 ///         names its Hand, its signer and its route, so the Give's five fields are enough to
@@ -80,6 +84,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     uint256 public constant SIGNAL_GIVE = 3;
     /// @notice The id of 🙏: the account raised a Hand and thanked a Give.
     uint256 public constant SIGNAL_THANK = 4;
+    /// @notice The id of 👍: the account counted donations, and holds one for each whole step of
+    ///         the square root of the whole tokens it counted.
+    uint256 public constant SIGNAL_UP = 5;
 
     /// @notice The least donation, in hundredths of a percent of the Hand's reward: 1 %.
     uint256 public constant MIN_DONATION_BPS = 100;
@@ -268,8 +275,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ///         as `mintThank` takes it: it names who signed it.
     ///         What is counted is the amount in millionths of one whole token of the measure.
     ///         It is shared out in `counted`: half to the raiser, with the extra unit of an odd
-    ///         count, and half to the Give's signer. The Hand keeps its donee and what was
-    ///         counted in `donations`.
+    ///         count, and half to the Give's signer, and each of the two gets the 👍 its new
+    ///         count gives. The Hand keeps its donee and what was counted in `donations`.
     function donate(uint256 handId, Give calldata give, uint256 doneeId, uint256 amount) external {
         if (donations[handId].doneeId != 0) revert AlreadyDonated();
 
@@ -284,8 +291,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
 
         uint256 countedNow = amount * WHOLE / 10 ** IERC20Metadata(token).decimals();
         donations[handId] = Donation(SafeCast.toUint64(doneeId), SafeCast.toUint192(countedNow));
-        counted[raiser] += countedNow - countedNow / 2;
-        counted[give.signer] += countedNow / 2;
+        _count(raiser, countedNow - countedNow / 2);
+        _count(give.signer, countedNow / 2);
 
         _transferExact(IERC20(token), raiser, donee.account, amount);
 
@@ -393,6 +400,22 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
 
         handHash =
             keccak256(abi.encode(HAND_TYPEHASH, handId, raiser, token, rootKey, payoutGasK, minClaimBps, dataHash));
+    }
+
+    /// @dev Adds `more` to what `account` has counted and mints the 👍 that this gives: the
+    ///      square root of the whole tokens counted now, less the one of those counted before.
+    ///      Each 👍 is announced as ERC-1155 announces a mint, with the caller as the operator;
+    ///      nothing is announced when no 👍 is added.
+    function _count(address account, uint256 more) private {
+        uint256 before = counted[account];
+        uint256 total = before + more;
+        counted[account] = total;
+
+        uint256 ups = Math.sqrt(total / WHOLE) - Math.sqrt(before / WHOLE);
+        if (ups == 0) return;
+
+        balanceOf[account][SIGNAL_UP] += ups;
+        emit TransferSingle(msg.sender, address(0), account, SIGNAL_UP, ups);
     }
 
     /// @dev Moves exactly `amount` of `token` from `from` to `to`, Signals being the one let to

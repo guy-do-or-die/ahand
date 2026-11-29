@@ -394,6 +394,97 @@ contract SignalsTest is Test {
         assertEq(signals.counted(carol), 500_000);
     }
 
+    /// What an account has counted gives it 👍: the whole part of the square root of the whole
+    /// tokens it has counted. A donation of 8 counts 4 for each side, so each gets 2 👍, minted as
+    /// ERC-1155 mints them, with the raiser as the operator.
+    function test_donate_mintsUpsByTheSquareRoot() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
+        _listDoneeAndApprove(address(usd));
+        assertEq(signals.SIGNAL_UP(), 5);
+
+        vm.recordLogs();
+        _donate(id, give, 8e6);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertEq(signals.balanceOf(alice, 5), 2);
+        assertEq(signals.balanceOf(carol, 5), 2);
+        uint256 mints;
+        for (uint256 position; position < logs.length; ++position) {
+            if (logs[position].emitter != address(signals)) continue;
+            if (logs[position].topics[0] != keccak256("TransferSingle(address,address,address,uint256,uint256)")) {
+                continue;
+            }
+            address to = address(uint160(uint256(logs[position].topics[3])));
+            assertEq(logs[position].topics[1], bytes32(uint256(uint160(alice))));
+            assertEq(logs[position].topics[2], bytes32(0));
+            assertEq(logs[position].data, abi.encode(uint256(5), uint256(2)));
+            assertTrue(to == alice || to == carol);
+            ++mints;
+        }
+        assertEq(mints, 2);
+    }
+
+    /// 👍 follow what was counted over all of an account's donations, by the difference of the
+    /// square roots: counts of 4 and then 9 give 2 and then 1 more.
+    function test_donate_upsFollowTheWholeCount() public {
+        uint256 first = _raise();
+        Give memory firstGive = _thankAlongTwoShakes(first);
+        _listDoneeAndApprove(address(usd));
+        _donate(first, firstGive, 8e6);
+        uint256 second = _raise();
+        Give memory secondGive = _thankAlongTwoShakes(second);
+        _donate(second, secondGive, 10e6);
+
+        assertEq(signals.counted(alice), 9e6);
+        assertEq(signals.balanceOf(alice, 5), 3);
+        assertEq(signals.balanceOf(carol, 5), 3);
+    }
+
+    /// Below one whole token counted, an account has no 👍 yet, and no 👍 is announced; the
+    /// count stays and gives 👍 once it reaches a whole one.
+    function test_donate_noUpBelowOneWholeToken() public {
+        uint256 first = _raise();
+        Give memory firstGive = _thankAlongTwoShakes(first);
+        _listDoneeAndApprove(address(usd));
+
+        vm.recordLogs();
+        _donate(first, firstGive, 1e6 + 1);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        for (uint256 position; position < logs.length; ++position) {
+            assertTrue(logs[position].topics[0] != keccak256("TransferSingle(address,address,address,uint256,uint256)"));
+        }
+        assertEq(signals.balanceOf(alice, 5), 0);
+
+        uint256 second = _raise();
+        Give memory secondGive = _thankAlongTwoShakes(second);
+        _donate(second, secondGive, 1e6);
+
+        assertEq(signals.counted(alice), 1e6 + 1);
+        assertEq(signals.counted(carol), 1e6);
+        assertEq(signals.balanceOf(alice, 5), 1);
+        assertEq(signals.balanceOf(carol, 5), 1);
+    }
+
+    /// 👍 are read like any Signal, in one call with the others.
+    function test_donate_upsAreReadInABatch() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
+        _listDoneeAndApprove(address(usd));
+        _donate(id, give, 50e6);
+        signals.mintThank(id, give);
+
+        address[] memory accounts = new address[](3);
+        uint256[] memory ids = new uint256[](3);
+        (accounts[0], ids[0]) = (alice, 5);
+        (accounts[1], ids[1]) = (carol, 5);
+        (accounts[2], ids[2]) = (alice, 4);
+        uint256[] memory balances = signals.balanceOfBatch(accounts, ids);
+        assertEq(balances[0], 5);
+        assertEq(balances[1], 5);
+        assertEq(balances[2], 1);
+    }
+
     /// A donation and the Signals of the thank do not wait for each other: the Signals can be
     /// minted after the donation as before it.
     function test_donate_leavesTheThanksSignalsToMint() public {
