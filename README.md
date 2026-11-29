@@ -35,8 +35,7 @@ git clone --depth 1 --branch v1.16.2 https://github.com/foundry-rs/forge-std con
 git clone --depth 1 --branch v5.6.1 https://github.com/OpenZeppelin/openzeppelin-contracts contracts/lib/openzeppelin-contracts
 ```
 
-`.gitmodules` is a dead leftover: the tree records no submodule, so `git submodule update` fetches
-nothing. `contracts/lib/` is ignored by git, and nothing under it is ever staged or committed.
+`contracts/lib/` is ignored by git, and nothing under it is ever staged or committed.
 
 ## Install and check
 
