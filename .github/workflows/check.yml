@@ -11,7 +11,9 @@
 # made twice in two folders and compared file for file with its build.json, and every scenario of
 # the demo engine in a browser on a stand of its own. The browser suites (tests/e2e) need a running
 # stand and are run by hand.
-# It needs no secret and deploys nothing: every chain it uses is an anvil it starts itself.
+# It needs no secret and deploys nothing: every chain it writes to is an anvil it starts itself. One
+# job, chain, reads Base Sepolia through its public RPC: the recorded Core and the replaced ones are
+# there, as the records and the history say.
 #
 # The checks run as parallel jobs, each on a runner of its own; the run passes when every job does.
 # Each job sets up only what it needs (.github/actions/setup) and checks that Core is unchanged
@@ -86,6 +88,41 @@ jobs:
           # The self-test starts its own anvil on this port.
           SELFTEST_PORT: "19210"
         run: bash contracts/exit/selftest.sh
+
+      - name: Core is still unchanged
+        run: |
+          echo "$CORE_SHA256  contracts/src/AHandCore.sol" | sha256sum --check --strict
+          git diff --exit-code -- contracts/src/AHandCore.sol
+
+  # The records against Base Sepolia itself, read through its public RPC: the Core the record names
+  # is on the chain and is the Core this tree builds, and every replaced Core of the history is still
+  # there and was created as the history says. The other jobs read no public chain.
+  chain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      RPC: https://sepolia.base.org
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Core is unchanged
+        run: echo "$CORE_SHA256  contracts/src/AHandCore.sol" | sha256sum --check --strict
+
+      - uses: ./.github/actions/setup
+
+      - name: Build
+        working-directory: contracts
+        run: '"$FOUNDRY_BIN/forge" build'
+
+      - name: The recorded Core is on Base Sepolia
+        working-directory: contracts
+        run: bash script/check-deployment.sh deployments/84532.json "$RPC"
+
+      - name: The replaced Cores are on Base Sepolia as the history says
+        working-directory: contracts
+        run: bash script/check-history.sh deployments/84532-history.json "$RPC"
 
       - name: Core is still unchanged
         run: |
