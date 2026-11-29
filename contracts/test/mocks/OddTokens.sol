@@ -36,3 +36,22 @@ contract GenerousToken is MockUSD {
         }
     }
 }
+
+/// @notice While `cheap`, the sender is debited one unit less than was sent while the receiver is
+///         credited the whole amount, the unit minted: Core's balance rises by exactly the amount
+///         it asked for, but the payer did not pay all of it.
+contract CheapToken is MockUSD {
+    bool public cheap;
+
+    function setCheap(bool isCheap) external {
+        cheap = isCheap;
+    }
+
+    function _move(address from, address to, uint256 amount) internal override {
+        super._move(from, to, amount);
+        if (cheap) {
+            balanceOf[from] += 1;
+            totalSupply += 1;
+        }
+    }
+}

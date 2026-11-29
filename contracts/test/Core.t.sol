@@ -20,7 +20,7 @@ import {ReturnsFalseToken} from "./mocks/ReturnsFalseToken.sol";
 import {BlacklistToken} from "./mocks/BlacklistToken.sol";
 import {HookToken, IHookRecipient} from "./mocks/HookToken.sol";
 import {ReturndataBombToken} from "./mocks/ReturndataBombToken.sol";
-import {IdleToken, GenerousToken} from "./mocks/OddTokens.sol";
+import {IdleToken, GenerousToken, CheapToken} from "./mocks/OddTokens.sol";
 import {shakeStructHash, giveStructHash, digestOf, HandView, handOf, ThankView, thankOf} from "./Helpers.sol";
 import {FactsReader} from "./probes/FactsReader.sol";
 
@@ -2757,6 +2757,25 @@ contract CoreTest is Test {
         core.refund(id);
         assertEq(token.balanceOf(alice), before + REWARD + 1);
         assertEq(token.balanceOf(address(core)), 0);
+    }
+
+    /// A token that debits the payer less than it credits Core is refused at the door as well, in
+    /// `raise` and in `fund`: the payer's side is measured exactly, not only for losing no more than
+    /// the amount. Core's own side alone would let it pass.
+    function test_token_payerDebitedLessThanSentIsRefused() public {
+        CheapToken token = new CheapToken();
+        _fund(address(token), alice);
+        uint256 id = _raise(alice, address(token), REWARD);
+        token.setCheap(true);
+
+        vm.startPrank(alice);
+        vm.expectRevert(AHandCore.InexactTransfer.selector);
+        core.raise(address(token), REWARD, expiry, root, GAS_K, 0, ASK);
+        vm.expectRevert(AHandCore.InexactTransfer.selector);
+        core.fund(id, 1);
+        vm.stopPrank();
+        assertEq(token.balanceOf(address(core)), REWARD);
+        assertEq(core.handsCount(), id);
     }
 
     /// A payee that sends part of its payout back while it is being paid: Core's balance did not
