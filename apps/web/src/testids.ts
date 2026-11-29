@@ -62,6 +62,7 @@ export const TID = {
   /** Landing `/`. */
   landing: {
     why: "landing-why", // the three old habits the product stands on; each line's item has data-value: mouth | six | forward, and data-open
+    paper: "landing-paper", // the statement's last line, a link to the whitepaper
     hero: "landing-hero",
     gesture: "landing-gesture", // data-value: raise | pass | help | thank (a flip card)
     openInput: "landing-open-input",
@@ -418,6 +419,14 @@ export const TID = {
     keptSwitch: "core-kept-switch", // stops keeping on this device, or resumes it
     unaudited: "core-unaudited",
     limitHere: "core-limit-here", // data-value: paid passes at worst; data-gas-k
+  },
+
+  /** `/paper`, the whitepaper. */
+  paper: {
+    screen: "paper", // data-version: the paper's version; aria-busy while its language loads
+    draft: "paper-draft",
+    pdf: "paper-pdf", // the PDF of this version in this language
+    contents: "paper-contents",
   },
 
   /** `/without-us`. */

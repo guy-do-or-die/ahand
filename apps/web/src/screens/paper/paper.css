@@ -1,0 +1,190 @@
+/* /paper: the whitepaper as a page to read. One column at a reading measure, the site's faces and
+   tokens, hairlines instead of frames (tables, the contents, the abstract), and the paper's own
+   figures as they are drawn, each on its own surface. Wide tables scroll inside their own box on a
+   phone, so the page itself never scrolls sideways. */
+
+.paper-page {
+  margin: 0 auto;
+  width: 100%;
+  max-width: 760px;
+  padding: 40px 24px 24px;
+  font-size: var(--fs-body-md);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 768px) {
+  .paper-page {
+    padding: 48px 40px 32px;
+  }
+}
+
+.paper-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.paper-head__draft {
+  margin: 0;
+  font-family: var(--font-meta);
+  font-size: var(--fs-mono-sm);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.08em;
+  color: var(--ink-a70);
+}
+.paper-head__title {
+  margin: 0;
+  font-size: var(--fs-title-m);
+  font-weight: var(--fw-heavy);
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+}
+@media (min-width: 768px) {
+  .paper-head__title {
+    font-size: var(--fs-title);
+  }
+}
+.paper-head__subtitle {
+  margin: 0;
+  font-size: var(--fs-body-lg);
+  line-height: 1.4;
+  color: var(--ink-a70);
+}
+.paper-head__meta {
+  margin: 0;
+  font-size: var(--fs-body-sm);
+  color: var(--ink-a60);
+}
+/* The one action, as the site's other single actions stand (/without-us): the same button, no
+   wider than 420px. */
+.paper-head__pdf {
+  margin-top: 8px;
+  max-width: 420px;
+}
+
+.paper-abstract,
+.paper-contents {
+  margin-top: 32px;
+  border-top: var(--bw-hair) solid var(--ink-a12);
+  padding-top: 18px;
+}
+.paper-abstract h2,
+.paper-contents h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-meta);
+  font-size: var(--fs-mono-sm);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-a60);
+}
+.paper-abstract p {
+  margin: 0;
+}
+.paper-contents ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.paper-contents button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: var(--bw-hair) solid var(--ink-a08);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.paper-contents button:hover {
+  color: var(--ink-a70);
+}
+
+.paper-body {
+  margin-top: 16px;
+}
+.paper-body h2 {
+  margin: 56px 0 12px;
+  border-top: var(--bw-hair) solid var(--ink-a12);
+  padding-top: 20px;
+  font-size: var(--fs-card-title-lg);
+  font-weight: var(--fw-heavy);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  scroll-margin-top: 80px;
+}
+.paper-body h3 {
+  margin: 32px 0 8px;
+  font-size: var(--fs-card-title);
+  font-weight: var(--fw-heavy);
+  line-height: 1.2;
+  scroll-margin-top: 80px;
+}
+.paper-body p,
+.paper-body ul,
+.paper-body ol {
+  margin: 0 0 14px;
+}
+.paper-body ul,
+.paper-body ol {
+  padding-left: 22px;
+}
+.paper-body li {
+  margin-bottom: 6px;
+}
+.paper-body a {
+  color: inherit;
+}
+.paper-body code {
+  font-family: var(--font-meta);
+  font-size: 0.88em;
+  background: var(--ink-a035);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.paper-body math {
+  font-size: 1.05em;
+}
+.paper-formula {
+  margin: 8px 0 18px;
+  overflow-x: auto;
+  text-align: center;
+}
+.paper-figure {
+  margin: 20px 0 24px;
+}
+.paper-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.paper-figure figcaption {
+  margin-top: 8px;
+  font-size: var(--fs-body-sm);
+  color: var(--ink-a60);
+}
+.paper-table {
+  margin: 8px 0 20px;
+  overflow-x: auto;
+}
+.paper-table table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+  font-size: var(--fs-body-sm);
+  line-height: 1.45;
+}
+.paper-table th,
+.paper-table td {
+  padding: 8px 10px 8px 0;
+  border-bottom: var(--bw-hair) solid var(--ink-a10);
+  text-align: left;
+  vertical-align: top;
+}
+.paper-table th {
+  font-weight: var(--fw-heavy);
+  border-bottom-color: var(--ink-a30);
+}
