@@ -48,7 +48,7 @@ finished: it is deployed on a test network only, and each later build sits at an
 | `chainId` | the chain |
 | `core` | the Core that Signals reads, set for good at its deployment |
 | `owner` | the first owner of Signals: the sender of the deployment, or `SIGNALS_OWNER` |
-| `measure` | the token that donations are measured in, set for good at its deployment: Circle's USDC on Base, Base Sepolia, Ethereum and Ethereum Sepolia, `SIGNALS_MEASURE` on another chain |
+| `measure` | the first measure, the token donations are measured in: Circle's USDC on Base, Base Sepolia, Ethereum and Ethereum Sepolia, `SIGNALS_MEASURE` on another chain |
 | `factory` | the deterministic deployer both contracts were deployed through |
 | `meta`, `metaSalt`, `metaInitcodeHash`, `metaRuntimeHash` | the first metadata contract: `meta` = create2(factory, metaSalt, metaInitcodeHash) |
 | `signals`, `signalsSalt`, `signalsInitcodeHash`, `signalsRuntimeHash` | AHandSignals: `signals` = create2(factory, signalsSalt, signalsInitcodeHash), where the initcode is the creation code followed by the four constructor arguments `core`, `owner`, `meta`, `measure` |
@@ -57,5 +57,6 @@ finished: it is deployed on a test network only, and each later build sits at an
 | `solc`, `optimizerRuns`, `evmVersion`, `oz` | the build settings |
 
 `script/check-signals-deployment.sh <file> <rpc-url>` checks the file against the chain and this
-tree. `owner` and `meta` are what the constructor was given: the owner can hand Signals over and
-name another metadata contract, so the check only warns when the chain says otherwise today.
+tree. `owner`, `meta` and `measure` are what the constructor was given: the owner can hand
+Signals over and name another metadata contract or measure, so the check only warns when the
+chain says otherwise today.

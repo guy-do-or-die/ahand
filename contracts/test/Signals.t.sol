@@ -365,17 +365,17 @@ contract SignalsTest is Test {
         assertFalse(token.isApprovedForAll(alice, bob));
     }
 
-    /// At its deployment, whatever Core and measure it is given, Signals says three things and
+    /// At its deployment, whatever Core and measure it is given, Signals says four things and
     /// nothing else: who its owner is, as OpenZeppelin's Ownable says it; that none of its Signals
-    /// can be moved, by `DefaultLocked(true)`, as a marketplace reads it; and which metadata
-    /// contract it asks. `defaultLocked` answers the same at any time, and the Core and the measure
-    /// are read as given.
+    /// can be moved, by `DefaultLocked(true)`, as a marketplace reads it; which metadata contract
+    /// it asks; and which token donations are measured in. `defaultLocked` answers the same at any
+    /// time, and the Core and the measure are read as given.
     function testFuzz_deployment_saysOwnerLockAndMetadataContract(AHandCore anyCore, IERC20 anyMeasure) public {
         vm.recordLogs();
         AHandSignals deployed = new AHandSignals(anyCore, owner, meta, anyMeasure);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
-        assertEq(logs.length, 3);
+        assertEq(logs.length, 4);
         for (uint256 position; position < logs.length; ++position) {
             assertEq(logs[position].emitter, address(deployed));
         }
@@ -394,6 +394,11 @@ contract SignalsTest is Test {
         assertEq(logs[2].topics[0], keccak256("MetaSet(address)"));
         assertEq(logs[2].topics[1], bytes32(uint256(uint160(address(meta)))));
         assertEq(logs[2].data.length, 0);
+
+        assertEq(logs[3].topics.length, 2);
+        assertEq(logs[3].topics[0], keccak256("MeasureSet(address)"));
+        assertEq(logs[3].topics[1], bytes32(uint256(uint160(address(anyMeasure)))));
+        assertEq(logs[3].data.length, 0);
 
         assertEq(deployed.owner(), owner);
         assertEq(address(deployed.meta()), address(meta));
@@ -435,6 +440,34 @@ contract SignalsTest is Test {
         signals.setMeta(next);
 
         assertEq(address(signals.meta()), address(meta));
+    }
+
+    /// The owner names another measure, and Signals says so by `MeasureSet`. Any address is
+    /// taken: one with no code, and the zero address too.
+    function testFuzz_setMeasure_ownerNamesAnyAddress(IERC20 next) public {
+        vm.recordLogs();
+        vm.prank(owner);
+        signals.setMeasure(next);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertEq(address(signals.measure()), address(next));
+        assertEq(logs.length, 1);
+        assertEq(logs[0].emitter, address(signals));
+        assertEq(logs[0].topics.length, 2);
+        assertEq(logs[0].topics[0], keccak256("MeasureSet(address)"));
+        assertEq(logs[0].topics[1], bytes32(uint256(uint160(address(next)))));
+        assertEq(logs[0].data.length, 0);
+    }
+
+    /// Nobody but the owner names the measure.
+    function testFuzz_setMeasure_onlyTheOwner(address caller, IERC20 next) public {
+        vm.assume(caller != owner);
+
+        vm.prank(caller);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, caller));
+        signals.setMeasure(next);
+
+        assertEq(address(signals.measure()), address(usd));
     }
 
     /// The owner lists a donee: it gets the next number, from 1, is listed, and Signals says so
@@ -648,8 +681,8 @@ contract SignalsTest is Test {
     }
 
     /// The owner gives Signals up for good: after that it has no owner, and nobody names another
-    /// metadata contract or lists a donee, neither the one who gave it up nor one named before
-    /// and not yet accepted; Signals goes on asking the last one named.
+    /// metadata contract or measure or lists a donee, neither the one who gave it up nor one
+    /// named before and not yet accepted; Signals goes on asking the last one named.
     function test_owner_givesSignalsUpForGood() public {
         EchoMeta next = new EchoMeta("next");
 
@@ -671,6 +704,11 @@ contract SignalsTest is Test {
         vm.prank(owner);
         vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, owner));
         signals.addDonee(makeAddr("donee"));
+
+        vm.prank(owner);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, owner));
+        signals.setMeasure(IERC20(makeAddr("another measure")));
+        assertEq(address(signals.measure()), address(usd));
 
         assertEq(address(signals.meta()), address(meta));
         assertEq(signals.name(), "first name");

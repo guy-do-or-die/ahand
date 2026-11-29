@@ -13,13 +13,13 @@
 #    `signals` = create2(factory, signalsSalt, signalsInitcodeHash); code is at both, and its hash
 #    is the recorded runtime hash.
 # 4. Signals reads the recorded Core, and that Core is the one this tree records for the chain
-#    (deployments/<chainId>.json), when there is such a file. Signals measures donations in the
-#    recorded measure, and on Base, Base Sepolia, Ethereum and Ethereum Sepolia that is Circle's
-#    USDC.
+#    (deployments/<chainId>.json), when there is such a file. On Base, Base Sepolia, Ethereum and
+#    Ethereum Sepolia the recorded measure is Circle's USDC.
 # 5. Signals says it has the ERC-165, ERC-1155 and ERC-1155 metadata interfaces, that no Signal can
 #    be moved, and names its collection.
-# 6. `owner` and `meta` are what the constructor was given. The owner can hand Signals over and
-#    name another metadata contract later, so a difference today is a warning, not a failure.
+# 6. `owner`, `meta` and `measure` are what the constructor was given. The owner can hand Signals
+#    over and name another metadata contract or measure later, so a difference today is a
+#    warning, not a failure.
 # 7. `deployBlock` is at or before the creation of Signals (skipped when the RPC serves no old
 #    state).
 # 8. The two initcode hashes equal what this tree builds (contracts/out), Signals' with the four
@@ -109,13 +109,12 @@ case $chain_id in
   11155111) circle=0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238 ;;
   *) circle= ;;
 esac
-same "$("$cast" call "$signals" "measure()(address)" --rpc-url "$rpc")" "$measure" || fail "Signals does not measure in the recorded measure $measure"
 if [[ -n $circle ]]; then
   same "$measure" "$circle" || fail "measure $measure is not Circle's USDC on chain $chain_id, $circle"
-  ok "Signals measures donations in Circle's USDC $measure"
-else
-  ok "Signals measures donations in $measure"
+  ok "the first measure is Circle's USDC $measure"
 fi
+now_measure=$("$cast" call "$signals" "measure()(address)" --rpc-url "$rpc")
+same "$now_measure" "$measure" && ok "Signals measures donations in the recorded measure $measure" || warn "Signals measures donations in $now_measure now; the record names $measure, the first"
 
 for id in 0x01ffc9a7 0xd9b67a26 0x0e89341c; do
   [[ $("$cast" call "$signals" "supportsInterface(bytes4)(bool)" "$id" --rpc-url "$rpc") == true ]] || fail "Signals does not say it has interface $id"

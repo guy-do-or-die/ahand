@@ -45,11 +45,13 @@ interface IAHandSignalsMeta {
 ///         How the Signals look is not kept here: `uri` and `name` are answered by a metadata
 ///         contract, and the owner of Signals can name another. Nothing else asks the metadata
 ///         contract: no mint, no balance, and neither the transfers nor the approval.
-///         The owner also keeps the list of donees: the addresses a donation can go to. It can
-///         do nothing more to Signals than these two, hand it over in two steps, or give it up
-///         for good, as OpenZeppelin's Ownable2Step has it. Once it is given up, nobody can name
-///         another metadata contract or change the list: Signals asks the last one named, and
-///         the list stays as it was left, for good.
+///         The owner also keeps the list of donees, the addresses a donation can go to, and
+///         names the measure, the token donations are measured in. It can do nothing more to
+///         Signals than these three, hand it over in two steps, or give it up for good, as
+///         OpenZeppelin's Ownable2Step has it. Once it is given up, nobody can name another
+///         metadata contract or measure or change the list: Signals asks the last metadata
+///         contract named, measures in the last measure named, and the list stays as it was
+///         left, for good.
 contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     /// @notice An address a donation can go to, under its number in `donees`.
     struct Donee {
@@ -70,10 +72,6 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ///         say nothing in another.
     AHandCore public immutable core;
 
-    /// @notice The token that donations are measured in, set for good at deployment: Circle's
-    ///         USDC of the chain this Signals is on.
-    IERC20 public immutable measure;
-
     /// @notice How many Signals of each id each account holds.
     mapping(address account => mapping(uint256 id => uint256)) public balanceOf;
 
@@ -91,6 +89,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     /// @notice How many numbers were given to donees: the last one given, 0 before the first.
     uint256 public doneesCount;
 
+    /// @notice The token that donations are measured in: at deployment, Circle's USDC of the
+    ///         chain this Signals is on. The owner can name another. Any address can stand here.
+    IERC20 public measure;
+
     /// @notice Said once, at deployment: no Signal can be moved. The event and `defaultLocked`
     ///         are the ones ERC-6982, written for ERC-721, has for a whole collection: a
     ///         marketplace that reads them knows that nothing in the collection is for trading.
@@ -102,6 +104,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ///         the owner names one. No ERC-1155 `URI` event follows: Signals does not ask the
     ///         named contract what it answers.
     event MetaSet(IAHandSignalsMeta indexed meta);
+
+    /// @notice The token donations are measured in from now on: said at deployment and each time
+    ///         the owner names one.
+    event MeasureSet(IERC20 indexed measure);
 
     /// @notice The owner listed `account` as a donee under `doneeId`.
     event DoneeAdded(uint256 indexed doneeId, address indexed account);
@@ -141,6 +147,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
 
         emit DefaultLocked(true);
         emit MetaSet(meta_);
+        emit MeasureSet(measure_);
     }
 
     /// @notice Names the metadata contract Signals asks. Only the owner may call. The address is
@@ -149,6 +156,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         meta = meta_;
 
         emit MetaSet(meta_);
+    }
+
+    /// @notice Names the token donations are measured in from now on. Only the owner may call.
+    ///         The address is not checked in any way.
+    function setMeasure(IERC20 measure_) external onlyOwner {
+        measure = measure_;
+
+        emit MeasureSet(measure_);
     }
 
     /// @notice Lists `account` as a donee under the next number, from 1, and returns the number.
