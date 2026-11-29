@@ -6,8 +6,9 @@ import { stampSeed } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { t } from "../../i18n";
 import { TID } from "../../testids";
-import { CopyRow, Disclose, ErrorBand, GestureEmoji, Mark, Proof, Qr, QuietButton, shortAddress, TxRail, type TxReached } from "../../ui";
+import { Disclose, ErrorBand, GestureEmoji, Mark, Proof, Qr, QuietButton, shortAddress, TxRail, type TxReached } from "../../ui";
 import { saved, type Up } from "./flow";
+import { LinkOut, shownOf, useShort, type ShortState } from "../../short-view";
 import { OnExplorer } from "../../shell/OnExplorer";
 
 /**
@@ -39,6 +40,8 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
   const [dropFailed, setDropFailed] = useState(false);
   const mustSave = locked && !gone;
   const now = useNow(chainId);
+  const short: ShortState = useShort(written?.address ?? "");
+  const shown = written ? shownOf(short, written) : undefined;
 
   // The first time the link is on screen, by the chain's clock: the sweep deletes the locked copy
   // a day later at the latest, ticked or not (sweep.ts).
@@ -98,7 +101,7 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
         <div className="flex flex-col gap-3">
           <p className="ah-label m-0">{t("raise.share.line")}</p>
           <div data-testid={TID.raise.copy}>
-            <CopyRow value={written.address} shareText={`${t("raise.share.line")}\n${written.address}`} />
+            <LinkOut state={short} long={written.address} shareText={(address) => `${t("raise.share.line")}\n${address}`} />
           </div>
           <div className="flex flex-wrap gap-2">
             <QuietButton compact data-testid={TID.raise.qr} aria-expanded={qr} onClick={() => setQr(!qr)}>
@@ -113,7 +116,7 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
           </div>
           {qr ? (
             <div className="flex flex-col gap-2" data-testid={`${TID.raise.qr}-code`}>
-              <Qr value={written.qr} />
+              {shown ? <Qr value={shown.qr} /> : null}
               <p className="ah-label m-0">{t("raise.share.qrNote")}</p>
             </div>
           ) : null}

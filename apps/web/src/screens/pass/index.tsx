@@ -8,11 +8,12 @@ import { useHoldsLink } from "../../link-carry";
 import { navigate } from "../../router";
 import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { CopyRow, DealCard, ErrorBand, Identity, LandSheet, Mark, Proof, Qr, QuietButton, SwipeButton, money, percent, railHandsOf, shortAddress, type Landing } from "../../ui";
+import { DealCard, ErrorBand, Identity, LandSheet, Mark, Proof, Qr, QuietButton, SwipeButton, money, percent, railHandsOf, shortAddress, type Landing } from "../../ui";
 import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
 import { failureOf, keepMax, makePass, pathOf, shareOf, KEEP_STEP, type Failure, type Held, type Made } from "../hand/held";
 import { Unreachable } from "../hand/Unreachable";
 import { LINK_OPTIONS, cardDescription, pollNow, useDecimals, useOpening, useReread } from "../hand/useHeld";
+import { LinkOut, shownOf, useShort } from "../../short-view";
 
 /**
  * Pass it on. The link this tab holds is opened again and passed on in this page:
@@ -273,6 +274,8 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
 function MadeView({ made, decimals, reward }: { made: Made; decimals: number; reward: bigint }) {
   const lang = useLang();
   const [qr, setQr] = useState(false);
+  const short = useShort(made.address);
+  const shown = shownOf(short, made);
   const { readBack } = made;
   const sharePct = `${percent(readBack.keptBps, lang)}${reward > 0n ? ` (${money(shareOf(reward, readBack.keptBps), decimals, lang)})` : ""}`;
   const see = () => {
@@ -284,14 +287,16 @@ function MadeView({ made, decimals, reward }: { made: Made; decimals: number; re
     <div className="mx-auto flex w-full max-w-[620px] flex-col gap-6">
       <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("pass.made")}</h1>
       <div data-testid={TID.pass.copy}>
-        <CopyRow value={made.address} />
+        <LinkOut state={short} long={made.address} />
       </div>
-      <div className="flex flex-wrap gap-3">
-        <QuietButton data-testid={TID.pass.qr} aria-expanded={qr} onClick={() => setQr(!qr)}>
-          {t("common.word.showQr")}
-        </QuietButton>
-      </div>
-      {qr ? <Qr value={made.qr} /> : null}
+      {shown ? (
+        <div className="flex flex-wrap gap-3">
+          <QuietButton data-testid={TID.pass.qr} aria-expanded={qr} onClick={() => setQr(!qr)}>
+            {t("common.word.showQr")}
+          </QuietButton>
+        </div>
+      ) : null}
+      {qr && shown ? <Qr value={shown.qr} /> : null}
       <div className="flex flex-col gap-2" data-testid={TID.pass.readBack} data-payee={readBack.payee ?? ""} data-bps={readBack.keptBps} data-shakes={readBack.shakes}>
         <p className="m-0 text-[length:var(--fs-body-lg)] font-bold leading-snug">
           {readBack.payee ? (

@@ -259,6 +259,14 @@ export const TID = {
   },
 
   /** Pass on `/pass`. */
+  /** The short link where a new address is shown (short-view.tsx). */
+  short: {
+    making: "short-making",
+    row: "short-row",
+    long: "short-long",
+    longRow: "short-long-row",
+    failed: "short-failed",
+  },
   pass: {
     slider: "pass-slider",
     shareMoney: "pass-share-money",
