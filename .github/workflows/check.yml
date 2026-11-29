@@ -127,6 +127,10 @@ jobs:
       - name: Docs tests
         run: bun run test:docs
 
+      # The histories of replaced contracts and script/retire.sh, which adds to them.
+      - name: Deployment history tests
+        run: bun run test:records
+
       - name: Core is still unchanged
         run: |
           echo "$CORE_SHA256  contracts/src/AHandCore.sol" | sha256sum --check --strict
