@@ -229,3 +229,43 @@ describe("the reader's own client", () => {
     await Promise.all([one, two]);
   });
 });
+
+describe("a short link's card (/p/<open key>)", () => {
+  const OPEN = "AAECAwQFBgcICQoLDA0ODw";
+
+  it("reads the open part from the relays once, and cards the Hand it names under its own path", async () => {
+    node.mode = "hand";
+    const asked: string[][] = [];
+    const reader = readerFor({ ...config, relays: ["wss://relay.test"] }, undefined, {
+      ttlMs: 0,
+      fetchOpen: async (relays) => {
+        asked.push([...relays]);
+        return "/31337/7";
+      },
+    });
+    const preview = await reader.preview(`/p/${OPEN}`, "");
+    expect(preview).toMatchObject({ kind: "hand", handId: 7n, path: `/p/${OPEN}`, state: "open" });
+    expect(preview.kind === "hand" && preview.d).toBeUndefined();
+    await reader.preview(`/p/${OPEN}`, "l=ru");
+    expect(asked).toEqual([["wss://relay.test"]]);
+  });
+
+  it("is the generic card, kept by nobody, when no relay gives the open part", async () => {
+    const reader = readerFor({ ...config, relays: ["wss://relay.test"] }, undefined, { ttlMs: 0, fetchOpen: async () => undefined });
+    expect(await reader.preview(`/p/${OPEN}`, "")).toEqual({ kind: "generic", transient: true });
+  });
+
+  it("never cards what the open part names unless it is a Hand's address", async () => {
+    for (const text of ["/raise", "//evil.example/31337/7", "/31337/7#link", "/31337/7 x"]) {
+      const reader = readerFor({ ...config, relays: ["wss://relay.test"] }, undefined, { ttlMs: 0, fetchOpen: async () => text });
+      expect(await reader.preview(`/p/${OPEN}`, "")).toEqual({ kind: "generic", transient: true });
+    }
+  });
+
+  it("reads nothing without relays", async () => {
+    let asked = false;
+    const reader = readerFor(config, undefined, { ttlMs: 0, fetchOpen: async () => ((asked = true), "/31337/7") });
+    expect(await reader.preview(`/p/${OPEN}`, "")).toEqual({ kind: "generic", transient: true });
+    expect(asked).toBe(false);
+  });
+});
