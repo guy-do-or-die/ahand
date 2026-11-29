@@ -325,3 +325,24 @@ describe("words that do not fit", () => {
     expect(double.batches()).toBe(0);
   });
 });
+
+describe("gas paid in USDC", () => {
+  test("the balance must hold the reward and the cost in USDC, said before the account is asked anything; ETH is not asked for", async () => {
+    const double = batchingWallet(ANVIL_KEYS[1]!);
+    const steps: string[] = [];
+    const ports: Ports = {
+      ...portsOf(double, { repeats: true }),
+      signKeys: () => Promise.reject(new Error("the account must not be asked for the keys")),
+      send: () => Promise.reject(new Error("nothing may be sent")),
+      onStep: (step) => void steps.push(step),
+      usdcGas: { gasUsdc: 5_000n },
+    };
+    const held = await balance(double.address);
+    expect(await raise(draft("A ride to the airport", held), ctx, ports)).toEqual({
+      ok: false,
+      problem: { id: "raise.error.shortUsdc", amount: held, gas: 5_000n },
+    });
+    expect(steps).toEqual([]);
+    expect(await bookOf(double.address)).toBeUndefined();
+  });
+});
