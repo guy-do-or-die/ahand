@@ -87,6 +87,8 @@ export interface SendProgress {
   usdc?: boolean;
   /** Which of Privy's windows the person is asked in now (the lens says what it is). */
   signing?: Signing;
+  /** Beside it, in USDC units: the permit's value, or the most the operation's gas may take. */
+  amount?: bigint;
 }
 
 interface Failed<R extends string> {
@@ -460,8 +462,8 @@ async function sendUserOperation(env: SendEnv, from: Address, calls: readonly Ca
     return { fallback: messageOf(error) };
   }
   onProgress?.({ phase: "asking", step: 0, of: 1, atomic: true, usdc: true });
-  const made = await prepareUserOp(ports, route, calls, callsGas, (signing) =>
-    onProgress?.({ phase: "asking", step: 0, of: 1, atomic: true, usdc: true, ...(signing ? { signing } : {}) }),
+  const made = await prepareUserOp(ports, route, calls, callsGas, (signing, amount) =>
+    onProgress?.({ phase: "asking", step: 0, of: 1, atomic: true, usdc: true, ...(signing ? { signing } : {}), ...(signing && amount !== undefined ? { amount } : {}) }),
   );
   if (!made.ok) return opFailed(made.failure);
   const { prepared } = made;

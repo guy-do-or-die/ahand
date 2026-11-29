@@ -228,7 +228,7 @@ export async function prepareUserOp(
   route: UsdcRoute,
   calls: readonly Call[],
   callsGas: bigint,
-  onSigning: (signing: Signing | undefined) => void,
+  onSigning: (signing: Signing | undefined, amount?: bigint) => void,
 ): Promise<{ ok: true; prepared: PreparedSend } | { ok: false; failure: OpFailure }> {
   let before: Before;
   try {
@@ -245,8 +245,8 @@ export async function prepareUserOp(
   const usual = gasInUsdc(callsGas, before, route);
   if (before.usdc < spent + usual) return { ok: false, failure: { kind: "short", gas: usual } };
 
-  const ask = async <T>(signing: Signing, run: () => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; failure: OpFailure }> => {
-    onSigning(signing);
+  const ask = async <T>(signing: Signing, run: () => Promise<T>, amount?: bigint): Promise<{ ok: true; value: T } | { ok: false; failure: OpFailure }> => {
+    onSigning(signing, amount);
     try {
       return { ok: true, value: await run() };
     } catch (error) {
@@ -268,7 +268,7 @@ export async function prepareUserOp(
   let permitNonce = before.permitNonce;
   let data = circlePaymasterData(route.usdc.address);
   const permit = async (value: bigint): Promise<OpFailure | undefined> => {
-    const signed = await ask("permit", () => ports.signPermit(value, permitNonce));
+    const signed = await ask("permit", () => ports.signPermit(value, permitNonce), value);
     if (!signed.ok) return signed.failure;
     data = circlePaymasterData(route.usdc.address, { value, signature: signed.value });
     room = value;
@@ -302,7 +302,7 @@ export async function prepareUserOp(
     if (before.usdc < spent + prefund) return { ok: false, failure: { kind: "short", gas: prefund } };
   }
 
-  const signed = await ask("operation", () => ports.signOp(filled.op));
+  const signed = await ask("operation", () => ports.signOp(filled.op), prefund);
   if (!signed.ok) return signed;
   const op = { ...filled.op, signature: signed.value };
   return { ok: true, prepared: { op, opHash: ports.hashOf(op), fromBlock: before.block, prefund } };

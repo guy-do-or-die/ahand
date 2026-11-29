@@ -12,7 +12,7 @@ function sentences(node: unknown, out: string[] = []): string[] {
 }
 
 const human = (lang: "en" | "ru") => {
-  const { dev: _dev, ...rest } = WALLET_WORDS[lang];
+  const { dev: _dev, window: _window, ...rest } = WALLET_WORDS[lang];
   return sentences(rest);
 };
 

@@ -10,6 +10,7 @@ import { LogIn } from "../ui/LogIn";
 import { Logo } from "../ui/Logo";
 import { PersonDisc } from "../ui/PersonDisc";
 import { ThemeToggle } from "../ui/ThemeToggle";
+import { WindowNote } from "../wallet/WindowNote";
 import { useComingBack, useWho } from "../wallet/who";
 import { useLens } from "./lens";
 import { Handy } from "./Handy";
@@ -346,6 +347,7 @@ export function Shell({ path, children }: { path: string; children: ReactNode })
       <Footer />
       <PersonHost />
       <Handy path={path} />
+      <WindowNote />
     </div>
   );
 }

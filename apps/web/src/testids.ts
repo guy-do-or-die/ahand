@@ -505,6 +505,7 @@ export const TID = {
   wallet: {
     connect: "connect-wallet",
     devAccount: "dev-account", // + "-<n>" | "-not-set-up" (tests/e2e/lib/accounts.ts)
+    windowNote: "wallet-window-note", // the lens's words beside Privy's window while a send that pays gas in USDC has one open (data-value: delegation, permit, operation)
     privyStatus: "privy-status", // "Opening log in…" while Privy loads (data-value "failed": the login did not finish), in a build whose configuration has `privy`
     linkAgain: "privy-link-again", // back from a social login with no link open: open it once more
   },

@@ -9,6 +9,7 @@ import { resume as resumeIntent, sendCalls, type Intent, type Probe, type SendEn
 import { usdcRoute } from "./route";
 import { connectedGasOwner, connectedWallet, switchToAppChain } from "./state";
 import { viemPorts, type Signing } from "./userop";
+import { setOpenWindow } from "./window-note";
 
 /**
  * `useSend()`: what a screen calls to move money. It simulates first,
@@ -81,6 +82,7 @@ export function useSend(): UseSend {
   }, []);
 
   const onProgress = useCallback((progress: SendProgress) => {
+    setOpenWindow(progress.signing ? { signing: progress.signing, ...(progress.amount !== undefined ? { amount: progress.amount } : {}) } : undefined);
     setState((before) => ({
       ...before,
       phase: before.phase === "done" ? "done" : progress.phase,
@@ -96,6 +98,7 @@ export function useSend(): UseSend {
   }, []);
 
   const finish = useCallback((result: SendResult): SendResult => {
+    setOpenWindow(undefined);
     setState((before) => ({ ...before, phase: result.ok ? "done" : "failed", result }));
     if (result.ok) result.settled.catch(() => undefined);
     return result;
