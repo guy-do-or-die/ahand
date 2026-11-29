@@ -1,6 +1,6 @@
 import { createPublicClient, http, isAddressEqual, type Address, type PublicClient } from "viem";
 
-import { LinkError, chainNow, readDescriptionOf, readHand, viewOf, type Hand, type MatchedData } from "@ahand/sdk";
+import { LinkError, addressFromRest, blobSecretsOf, chainNow, openKeyIn, readDescriptionOf, readHand, viewOf, type Hand, type MatchedData } from "@ahand/sdk";
 
 import type { ViewConfig, ListedToken } from "./config.ts";
 import { Lru } from "./lru.ts";
@@ -56,6 +56,21 @@ export function isTransient(preview: Preview): boolean {
 /** A path the view server reads as a Hand's address: `/<chain>/<hand>` or `/<chain>/<core>/<hand>`. */
 export const HAND_PATH = /^\/([0-9]+)\/(?:(0x[0-9a-fA-F]{40})\/)?([0-9]+)$/;
 
+/**
+ * A short link's path with a card (`@ahand/sdk` short.ts): `/p/<open key>`. The open part it
+ * names (what stood before `#` in the long address: the Hand's path and `d`) is read from the
+ * relays (VIEW_RELAYS), and the card is that address's, under this path.
+ */
+export const SHORT_PATH = /^\/p\/[A-Za-z0-9_-]{22}$/;
+
+/** Whether a page at this path gets a Hand's card: a Hand's address, or a short link's. */
+export function isCardPath(pathname: string): boolean {
+  return HAND_PATH.test(pathname) || SHORT_PATH.test(pathname);
+}
+
+/** How long a short link's open part may take to arrive from the relays. */
+export const SHORT_DEADLINE_MS = 2_000;
+
 export interface Reader {
   preview(pathname: string, rawQuery: string): Promise<Preview>;
 }
@@ -109,9 +124,53 @@ export interface ReaderOptions {
   now?: () => number;
   /** How long one reading may take before it is the generic card (default PREVIEW_DEADLINE_MS). */
   deadlineMs?: number;
+  /** Reads a short link's open part from the relays; `@ahand/deliver`'s `fetchBlob` by default (tests give their own). */
+  fetchOpen?: (relays: readonly string[], keys: { sign: `0x${string}`; rcpt: `0x${string}` }, timeoutMs: number) => Promise<string | undefined>;
 }
 
+/**
+ * The Hand's address a short link's open key names: its path and query, read from the relays and
+ * checked to be a Hand's address. Undefined when no relay gave it, or it is not one.
+ */
+async function openPartOf(config: ViewConfig, pathname: string, fetchOpen: NonNullable<ReaderOptions["fetchOpen"]>): Promise<{ pathname: string; query: string } | undefined> {
+  const open = openKeyIn(pathname);
+  if (!open || config.relays.length === 0) return undefined;
+  const text = await fetchOpen(config.relays, blobSecretsOf(open), SHORT_DEADLINE_MS);
+  if (text === undefined) return undefined;
+  const url = new URL(addressFromRest(config.site, text, { withLink: false }));
+  if (!HAND_PATH.test(url.pathname)) return undefined;
+  return { pathname: url.pathname, query: url.search.slice(1) };
+}
+
+const fetchWithDeliver: NonNullable<ReaderOptions["fetchOpen"]> = async (relays, keys, timeoutMs) => (await import("@ahand/deliver")).fetchBlob(relays, keys, { timeoutMs });
+
 export function readerFor(config: ViewConfig, client?: PublicClient, options: ReaderOptions = {}): Reader {
+  const hands = handReaderFor(config, client, options);
+  const fetchOpen = options.fetchOpen ?? fetchWithDeliver;
+  const now = options.now ?? Date.now;
+  // A short link's open part never changes while it lives: a page and its card read it once.
+  const opens = new Lru<{ until: number; parts: Promise<{ pathname: string; query: string } | undefined> }>(options.entries ?? 1_024);
+  async function shortPreview(pathname: string): Promise<Preview> {
+    let found = opens.get(pathname);
+    if (!found || found.until <= now()) {
+      found = { until: now() + 60_000, parts: openPartOf(config, pathname, fetchOpen).catch(() => undefined) };
+      opens.set(pathname, found);
+    }
+    const parts = await found.parts;
+    // Not found may be the relays, not the link: nobody keeps the generic card that stands for it.
+    if (!parts) return UNREAD;
+    const preview = await hands.preview(parts.pathname, parts.query);
+    if (preview.kind !== "hand") return preview;
+    // The card and the page are this path's: `d` is not in it, the image is drawn from it again.
+    const { d: _d, ...rest } = preview;
+    return { ...rest, path: pathname };
+  }
+  return {
+    preview: (pathname, rawQuery) => (SHORT_PATH.test(pathname) ? shortPreview(pathname) : hands.preview(pathname, rawQuery)),
+  };
+}
+
+function handReaderFor(config: ViewConfig, client: PublicClient | undefined, options: ReaderOptions): Reader {
   const read = chainReaderFor(config, client, options.deadlineMs ?? PREVIEW_DEADLINE_MS);
   const ttl = options.ttlMs ?? 5_000;
   if (ttl <= 0) return read;

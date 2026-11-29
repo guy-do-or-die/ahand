@@ -4,7 +4,7 @@ import type { ViewConfig } from "./config.ts";
 import { baseHeaders, cspFor, inlineScriptHashes } from "./headers.ts";
 import { cardOf, withCard } from "./meta.ts";
 import type { CardModel } from "./og.tsx";
-import { GENERIC, HAND_PATH, isTransient, readerFor, type Preview, type Reader } from "./preview.ts";
+import { GENERIC, isCardPath, isTransient, readerFor, type Preview, type Reader } from "./preview.ts";
 import { langOf, type Lang } from "./words.ts";
 
 /**
@@ -117,7 +117,7 @@ export function viewFunction(config: FunctionConfig, indexHtml: string, options:
       }
     }
 
-    if (!HAND_PATH.test(pathname)) return asBuilt(head);
+    if (!isCardPath(pathname)) return asBuilt(head);
     try {
       const preview = await reader.preview(pathname, rawQuery);
       const page = withCard(indexHtml, cardOf(preview, config.site ?? siteOf(request), lang, dark, pathname));
