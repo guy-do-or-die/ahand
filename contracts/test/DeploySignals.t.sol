@@ -40,7 +40,7 @@ contract DeploySignalsTest is Test, DeploySignals {
         assertEq(address(d.meta), vm.computeCreate2Address(META_SALT, d.metaInitcodeHash, CREATE2_FACTORY));
         assertEq(
             d.signalsInitcodeHash,
-            keccak256(abi.encodePacked(type(AHandSignals).creationCode, abi.encode(core, owner, d.meta, measure)))
+            keccak256(abi.encodePacked(type(AHandSignals).creationCode, abi.encode(core, owner, measure, d.meta)))
         );
         assertEq(address(d.signals), vm.computeCreate2Address(SIGNALS_SALT, d.signalsInitcodeHash, CREATE2_FACTORY));
         assertEq(d.metaRuntimeHash, keccak256(address(d.meta).code));

@@ -14,7 +14,7 @@ contract SignalsMetaTest is Test {
 
     function setUp() public {
         meta = new AHandSignalsMeta();
-        signals = new AHandSignals(new AHandCore(), makeAddr("owner"), meta, IERC20(makeAddr("USDC")));
+        signals = new AHandSignals(new AHandCore(), makeAddr("owner"), IERC20(makeAddr("USDC")), meta);
     }
 
     /// `whole` begins with `prefix`; returns what follows it.

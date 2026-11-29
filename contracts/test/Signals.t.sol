@@ -46,7 +46,7 @@ contract SignalsTest is Test {
         core = new AHandCore();
         meta = new EchoMeta("first");
         usd = new MockUSD();
-        signals = new AHandSignals(core, owner, meta, IERC20(address(usd)));
+        signals = new AHandSignals(core, owner, IERC20(address(usd)), meta);
         expiry = uint40(block.timestamp + 30 days);
         usd.mint(alice, 1_000_000e6);
         vm.prank(alice);
@@ -690,12 +690,12 @@ contract SignalsTest is Test {
 
     /// At its deployment, whatever Core and measure it is given, Signals says four things and
     /// nothing else: who its owner is, as OpenZeppelin's Ownable says it; that none of its Signals
-    /// can be moved, by `DefaultLocked(true)`, as a marketplace reads it; which metadata contract
-    /// it asks; and which token donations are measured in. `defaultLocked` answers the same at any
+    /// can be moved, by `DefaultLocked(true)`, as a marketplace reads it; which token donations
+    /// are measured in; and which metadata contract it asks. `defaultLocked` answers the same at any
     /// time, and the Core and the measure are read as given.
     function testFuzz_deployment_saysOwnerLockAndMetadataContract(AHandCore anyCore, IERC20 anyMeasure) public {
         vm.recordLogs();
-        AHandSignals deployed = new AHandSignals(anyCore, owner, meta, anyMeasure);
+        AHandSignals deployed = new AHandSignals(anyCore, owner, anyMeasure, meta);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(logs.length, 4);
@@ -714,13 +714,13 @@ contract SignalsTest is Test {
         assertEq(logs[1].data, abi.encode(true));
 
         assertEq(logs[2].topics.length, 2);
-        assertEq(logs[2].topics[0], keccak256("MetaSet(address)"));
-        assertEq(logs[2].topics[1], bytes32(uint256(uint160(address(meta)))));
+        assertEq(logs[2].topics[0], keccak256("MeasureSet(address)"));
+        assertEq(logs[2].topics[1], bytes32(uint256(uint160(address(anyMeasure)))));
         assertEq(logs[2].data.length, 0);
 
         assertEq(logs[3].topics.length, 2);
-        assertEq(logs[3].topics[0], keccak256("MeasureSet(address)"));
-        assertEq(logs[3].topics[1], bytes32(uint256(uint160(address(anyMeasure)))));
+        assertEq(logs[3].topics[0], keccak256("MetaSet(address)"));
+        assertEq(logs[3].topics[1], bytes32(uint256(uint160(address(meta)))));
         assertEq(logs[3].data.length, 0);
 
         assertEq(deployed.owner(), owner);
@@ -729,7 +729,7 @@ contract SignalsTest is Test {
         assertEq(address(deployed.core()), address(anyCore));
         assertEq(address(deployed.measure()), address(anyMeasure));
         assertEq(
-            address(new AHandSignals(anyCore, owner, IAHandSignalsMeta(address(0)), anyMeasure).meta()), address(0)
+            address(new AHandSignals(anyCore, owner, anyMeasure, IAHandSignalsMeta(address(0))).meta()), address(0)
         );
 
         uint256 id = _raise();

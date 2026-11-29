@@ -29,7 +29,7 @@ contract SignalsGasTest is Test {
         core = new AHandCore();
         usd = new MockUSD();
         signals = new AHandSignals(
-            core, makeAddr("owner"), IAHandSignalsMeta(makeAddr("metadata contract")), IERC20(address(usd))
+            core, makeAddr("owner"), IERC20(address(usd)), IAHandSignalsMeta(makeAddr("metadata contract"))
         );
         raiser = makeAddr("raiser");
         expiry = uint40(block.timestamp + 30 days);

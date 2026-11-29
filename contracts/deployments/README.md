@@ -51,7 +51,7 @@ finished: it is deployed on a test network only, and each later build sits at an
 | `measure` | the first measure, the token donations are measured in: Circle's USDC on Base, Base Sepolia, Ethereum and Ethereum Sepolia, `SIGNALS_MEASURE` on another chain |
 | `factory` | the deterministic deployer both contracts were deployed through |
 | `meta`, `metaSalt`, `metaInitcodeHash`, `metaRuntimeHash` | the first metadata contract: `meta` = create2(factory, metaSalt, metaInitcodeHash) |
-| `signals`, `signalsSalt`, `signalsInitcodeHash`, `signalsRuntimeHash` | AHandSignals: `signals` = create2(factory, signalsSalt, signalsInitcodeHash), where the initcode is the creation code followed by the four constructor arguments `core`, `owner`, `meta`, `measure` |
+| `signals`, `signalsSalt`, `signalsInitcodeHash`, `signalsRuntimeHash` | AHandSignals: `signals` = create2(factory, signalsSalt, signalsInitcodeHash), where the initcode is the creation code followed by the four constructor arguments `core`, `owner`, `measure`, `meta` |
 | `deployBlock` | a block at or before the creation of Signals |
 | `commit`, `dirty` | the commit the two contracts were built from, and whether `src/` or `foundry.toml` differed from it |
 | `solc`, `optimizerRuns`, `evmVersion`, `oz` | the build settings |

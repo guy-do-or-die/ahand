@@ -14,7 +14,7 @@ contract SignalsSymbolic is Test {
 
     function setUp() public {
         signals =
-            new AHandSignals(new AHandCore(), address(0x0A11CE), IAHandSignalsMeta(address(0)), IERC20(address(0)));
+            new AHandSignals(new AHandCore(), address(0x0A11CE), IERC20(address(0)), IAHandSignalsMeta(address(0)));
     }
 
     /// Whoever asks, Signals says that no Signal can be moved.

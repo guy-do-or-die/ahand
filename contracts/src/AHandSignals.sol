@@ -190,14 +190,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ///         listed under it.
     error UnlistedDonee();
 
-    constructor(AHandCore core_, address owner_, IAHandSignalsMeta meta_, IERC20 measure_) Ownable(owner_) {
+    constructor(AHandCore core_, address owner_, IERC20 measure_, IAHandSignalsMeta meta_) Ownable(owner_) {
         core = core_;
-        meta = meta_;
         measure = measure_;
+        meta = meta_;
 
         emit DefaultLocked(true);
-        emit MetaSet(meta_);
         emit MeasureSet(measure_);
+        emit MetaSet(meta_);
     }
 
     /// @notice Names the metadata contract Signals asks. Only the owner may call. The address is

@@ -16,7 +16,7 @@ import {AHandSignalsMeta} from "../src/AHandSignalsMeta.sol";
 ///         (0x4e59b44847b379578588920cA78FbF26c0B4956C) with named salts. The address of the
 ///         metadata contract follows from its initcode alone. The address of Signals follows
 ///         from its initcode and its four constructor arguments: the Core it reads, its owner,
-///         the metadata contract and the measure, the token donations are measured in. Running
+///         the measure, the token donations are measured in, and the metadata contract. Running
 ///         it again with the same four is harmless: what is already there is kept.
 ///
 ///         Core is the one recorded for this chain in `deployments/<chainId>.json`, or the
@@ -127,12 +127,12 @@ contract DeploySignals is Script {
         d.metaRuntimeHash = keccak256(meta.code);
 
         d.signalsInitcodeHash =
-            keccak256(abi.encodePacked(type(AHandSignals).creationCode, abi.encode(core, owner, d.meta, measure)));
+            keccak256(abi.encodePacked(type(AHandSignals).creationCode, abi.encode(core, owner, measure, d.meta)));
         address signals = vm.computeCreate2Address(SIGNALS_SALT, d.signalsInitcodeHash, CREATE2_FACTORY);
         if (signals.code.length == 0) {
             d.deployBlock = block.number + 1;
             require(
-                address(new AHandSignals{salt: SIGNALS_SALT}(core, owner, IAHandSignalsMeta(meta), measure)) == signals,
+                address(new AHandSignals{salt: SIGNALS_SALT}(core, owner, measure, IAHandSignalsMeta(meta))) == signals,
                 "DeploySignals: Signals is not at its CREATE2 address"
             );
         }

@@ -147,7 +147,7 @@ signals_artifact=$contracts/out/AHandSignals.sol/AHandSignals.json
 if [[ -f $meta_artifact && -f $signals_artifact ]]; then
   built=$("$cast" keccak "$(jq -r .bytecode.object "$meta_artifact")")
   [[ $built == $(field .metaInitcodeHash | lower) ]] || fail "metaInitcodeHash differs from the AHandSignalsMeta this tree builds ($built)"
-  arguments=$("$cast" abi-encode "constructor(address,address,address,address)" "$core" "$owner" "$meta" "$measure")
+  arguments=$("$cast" abi-encode "constructor(address,address,address,address)" "$core" "$owner" "$measure" "$meta")
   built=$("$cast" keccak "$(jq -r .bytecode.object "$signals_artifact")${arguments#0x}")
   [[ $built == $(field .signalsInitcodeHash | lower) ]] || fail "signalsInitcodeHash differs from the AHandSignals this tree builds with these arguments ($built)"
   ok "both initcode hashes = what contracts/out builds, Signals' with its four arguments"
