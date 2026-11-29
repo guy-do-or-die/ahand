@@ -38,6 +38,9 @@ interface Line {
 
 
 
+/** How long Handy may be silent, before its first word or between two, before it counts as not answering. */
+const QUIET_MS = 90_000;
+
 function useStill(): boolean {
   const query = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   return useSyncExternalStore(
@@ -130,13 +133,24 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
     setBusy(true);
     const update = (change: (line: Line) => Line) => setLines((all) => all.map((line) => (line.id === id ? change(line) : line)));
     try {
-      const response = await fetch("/api/handy/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session, page: screen, lens, messages }) });
+      // A server that goes quiet is given up on: no word for a minute and a half (a free model reads
+      // the whole corpus before its first one, 5 to 30 seconds) ends the answer as unavailable.
+      const quiet = new AbortController();
+      let silence = setTimeout(() => quiet.abort(), QUIET_MS);
+      const heard = () => {
+        clearTimeout(silence);
+        silence = setTimeout(() => quiet.abort(), QUIET_MS);
+      };
+      const response = await fetch("/api/handy/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session, page: screen, lens, messages }), signal: quiet.signal }).finally(heard);
       if (!response.ok || !response.body) throw new Error(String(response.status));
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       for (;;) {
-        const { value: chunk, done } = await reader.read();
-        if (done) break;
+        const { value: chunk, done } = await reader.read().finally(heard);
+        if (done) {
+          clearTimeout(silence);
+          break;
+        }
         const piece = decoder.decode(chunk, { stream: true });
         update((line) => ({ ...line, raw: line.raw + piece }));
       }

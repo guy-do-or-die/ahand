@@ -48,9 +48,10 @@ export function Sheet({ label, labelEmoji, labelLead, labelShown, tall = false, 
     // The browser gives the focus to the first control, the close button, and draws its ring at
     // once. The panel takes it instead: the next Tab reaches the close button as before.
     panel.current?.focus({ preventScroll: true });
-    // A sheet in a corner is not modal, so the browser does not close it on Escape: it does.
+    // A sheet in a corner is not modal, so the browser does not close it on Escape: it does, but
+    // only while the focus is in it. Escape elsewhere on the page belongs to what has the focus there.
     const onKey = (event: KeyboardEvent) => {
-      if (corner && event.key === "Escape") onClose();
+      if (corner && event.key === "Escape" && element.contains(document.activeElement)) onClose();
     };
     addEventListener("keydown", onKey);
     return () => {
