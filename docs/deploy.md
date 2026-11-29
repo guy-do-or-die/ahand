@@ -30,6 +30,16 @@ It compares `initcodeHash` with the AHandCore in `contracts/out`, so run `forge 
 
 A file whose `core` is the zero address is a placeholder: a chain prepared for, where Core is not deployed yet (`contracts/deployments/8453.json`, see [Genesis on Base](#genesis-on-base)). Every value in it but `chainId` is zero, empty or null. Nothing reads it as a deployment: `parseDeployment` refuses it, the generation of `@ahand/abi` leaves the chain out of `DEPLOYMENTS`, `check-deployment.sh` stops on it, and `Deploy.s.sol` writes the real record over it without `DEPLOY_OVERWRITE`. A placeholder filled in halfway is refused everywhere: fill in every field or none.
 
+## Replaced Cores
+
+A Core that a later deployment replaced stays on the chain. `contracts/deployments/<chainId>-history.json` lists them, oldest first, each with the transaction that created it, its deployer and the commit it was built from, up to the Core of the record; its fields are in [`contracts/deployments/history.md`](../contracts/deployments/history.md). Base Sepolia has five. `script/deploy.sh` adds the record it writes over to the history, and the docs test holds that a current page names a replaced Core only as earlier. Against the chain:
+
+```sh
+bash contracts/script/check-history.sh contracts/deployments/84532-history.json https://sepolia.base.org
+```
+
+The check workflow's `chain` job runs both checks on every push, through Base Sepolia's public RPC.
+
 ## Published source
 
 Core's source is published for its address on Base Sepolia, built with the settings of `contracts/deployments/84532.json`:
