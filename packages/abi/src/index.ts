@@ -5,5 +5,5 @@
 export { aHandCoreAbi, mockUsdAbi, DEPLOYMENTS } from "./generated.js";
 export type { Deployment, DeploymentToken, TokenKind, HexAddress, Hex32 } from "./deployment.js";
 export { parseDeployment, DeploymentError, isPlaceholder, placeholderOf } from "./deployment.js";
-export type { Network, Usdc } from "./networks.js";
-export { NETWORKS, coreOf, networkOf, usdcOf } from "./networks.js";
+export type { Network, Usdc, UsdcGas } from "./networks.js";
+export { NETWORKS, coreOf, networkOf, usdcGasOf, usdcOf } from "./networks.js";

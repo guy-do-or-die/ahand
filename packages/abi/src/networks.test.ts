@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { aHandCoreAbi, DEPLOYMENTS, NETWORKS, coreOf, networkOf, parseDeployment, usdcOf } from "./index.js";
+import { aHandCoreAbi, DEPLOYMENTS, NETWORKS, coreOf, networkOf, parseDeployment, usdcGasOf, usdcOf } from "./index.js";
 
 const RECORDS = join(import.meta.dirname, "../../../contracts/deployments");
 
@@ -22,6 +22,14 @@ describe("networks", () => {
     expect(coreOf(84532)).toBe("0x0f0555972388151D2C187f636A0855b6eE9B9685");
   });
 
+  // What the contracts answered on chain on 2026-11-29 (see networks.ts).
+  test("gas in USDC: one EntryPoint 0.8 and one Simple7702Account, and each network's Circle paymaster", () => {
+    const shared = { entryPoint: "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108", account: "0xe6Cae83BdE06E4c305530e199D7217f42808555B" } as const;
+    expect(usdcGasOf(8453)).toEqual({ ...shared, paymaster: "0x0578cFB241215b77442a541325d6A4E6dFE700Ec" });
+    expect(usdcGasOf(84532)).toEqual({ ...shared, paymaster: "0x3BA9A96eE3eFf3A69E2B18886AcF52027EFF8966" });
+    for (const chainId of [1, 31337]) expect(usdcGasOf(chainId)).toBeUndefined();
+  });
+
   test("a chain aHand does not run on has nothing", () => {
     for (const chainId of [1, 10, 31337, 0]) {
       expect(networkOf(chainId)).toBeUndefined();
@@ -32,7 +40,7 @@ describe("networks", () => {
 
   test("the records and the networks are frozen: no importer can redirect coreOf", () => {
     const record = DEPLOYMENTS[84532];
-    for (const value of [DEPLOYMENTS, record, record.tokens, NETWORKS, NETWORKS[8453], NETWORKS[84532], NETWORKS[8453].usdc, NETWORKS[84532].usdc]) {
+    for (const value of [DEPLOYMENTS, record, record.tokens, NETWORKS, NETWORKS[8453], NETWORKS[84532], NETWORKS[8453].usdc, NETWORKS[84532].usdc, NETWORKS[8453].gas, NETWORKS[84532].gas]) {
       expect(Object.isFrozen(value)).toBe(true);
     }
     expect(NETWORKS[84532].deployment).toBe(record);
