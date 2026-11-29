@@ -160,6 +160,13 @@ const en = {
   "common.state.closed": "This hand is closed.",
   "common.state.checking": "Checking the link…",
 
+  // ── The short link (short.ts, short-view.tsx) ─────────────────
+  "common.short.making": "Making a short link…",
+  "common.short.hint": "Ask them to open it in the next few days",
+  "common.short.failed": "Couldn't make a short link. Here is the long one",
+  "common.short.long": "Long link",
+  "common.short.longHint": "Always works",
+  "common.short.lens": "A short link carries only a key. With it the app finds the hand on Nostr relays and decrypts it on your device. The relays can't read it, and they don't promise to keep it. A long link carries everything",
   // ── Time ────────────────────────────────────────────────
   "common.time.offline": "Can't reach the network right now.",
   "common.noCore.title": "This contract is not on {chain} yet",
