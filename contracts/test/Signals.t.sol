@@ -365,14 +365,14 @@ contract SignalsTest is Test {
         assertFalse(token.isApprovedForAll(alice, bob));
     }
 
-    /// At its deployment, whatever Core and USDC it is given, Signals says three things and
+    /// At its deployment, whatever Core and measure it is given, Signals says three things and
     /// nothing else: who its owner is, as OpenZeppelin's Ownable says it; that none of its Signals
     /// can be moved, by `DefaultLocked(true)`, as a marketplace reads it; and which metadata
-    /// contract it asks. `defaultLocked` answers the same at any time, and the Core and the USDC
+    /// contract it asks. `defaultLocked` answers the same at any time, and the Core and the measure
     /// are read as given.
-    function testFuzz_deployment_saysOwnerLockAndMetadataContract(AHandCore anyCore, IERC20 anyUsdc) public {
+    function testFuzz_deployment_saysOwnerLockAndMetadataContract(AHandCore anyCore, IERC20 anyMeasure) public {
         vm.recordLogs();
-        AHandSignals deployed = new AHandSignals(anyCore, owner, meta, anyUsdc);
+        AHandSignals deployed = new AHandSignals(anyCore, owner, meta, anyMeasure);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(logs.length, 3);
@@ -399,8 +399,10 @@ contract SignalsTest is Test {
         assertEq(address(deployed.meta()), address(meta));
         assertTrue(deployed.defaultLocked());
         assertEq(address(deployed.core()), address(anyCore));
-        assertEq(address(deployed.usdc()), address(anyUsdc));
-        assertEq(address(new AHandSignals(anyCore, owner, IAHandSignalsMeta(address(0)), anyUsdc).meta()), address(0));
+        assertEq(address(deployed.measure()), address(anyMeasure));
+        assertEq(
+            address(new AHandSignals(anyCore, owner, IAHandSignalsMeta(address(0)), anyMeasure).meta()), address(0)
+        );
 
         uint256 id = _raise();
         signals.mintThank(id, _thankAlongTwoShakes(id));

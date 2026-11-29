@@ -13,8 +13,9 @@
 #    `signals` = create2(factory, signalsSalt, signalsInitcodeHash); code is at both, and its hash
 #    is the recorded runtime hash.
 # 4. Signals reads the recorded Core, and that Core is the one this tree records for the chain
-#    (deployments/<chainId>.json), when there is such a file. Signals counts in the recorded USDC,
-#    and on Base, Base Sepolia, Ethereum and Ethereum Sepolia that is Circle's USDC.
+#    (deployments/<chainId>.json), when there is such a file. Signals measures donations in the
+#    recorded measure, and on Base, Base Sepolia, Ethereum and Ethereum Sepolia that is Circle's
+#    USDC.
 # 5. Signals says it has the ERC-165, ERC-1155 and ERC-1155 metadata interfaces, that no Signal can
 #    be moved, and names its collection.
 # 6. `owner` and `meta` are what the constructor was given. The owner can hand Signals over and
@@ -53,7 +54,7 @@ field() { jq -r "$1" "$file"; }
 same() { [[ $(echo "$1" | lower) == $(echo "$2" | lower) ]]; }
 
 [[ -f $file ]] || fail "no file $file"
-for key in chainId core owner usdc factory meta metaSalt metaInitcodeHash metaRuntimeHash signals signalsSalt \
+for key in chainId core owner measure factory meta metaSalt metaInitcodeHash metaRuntimeHash signals signalsSalt \
   signalsInitcodeHash signalsRuntimeHash deployBlock commit dirty solc optimizerRuns evmVersion oz; do
   jq -e "has(\"$key\")" "$file" >/dev/null || fail "field $key is missing"
 done
@@ -66,7 +67,7 @@ ok "chain $chain_id"
 
 core=$(field .core)
 owner=$(field .owner)
-usdc=$(field .usdc)
+measure=$(field .measure)
 meta=$(field .meta)
 signals=$(field .signals)
 
@@ -108,12 +109,12 @@ case $chain_id in
   11155111) circle=0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238 ;;
   *) circle= ;;
 esac
-same "$("$cast" call "$signals" "usdc()(address)" --rpc-url "$rpc")" "$usdc" || fail "Signals does not count in the recorded USDC $usdc"
+same "$("$cast" call "$signals" "measure()(address)" --rpc-url "$rpc")" "$measure" || fail "Signals does not measure in the recorded measure $measure"
 if [[ -n $circle ]]; then
-  same "$usdc" "$circle" || fail "usdc $usdc is not Circle's USDC on chain $chain_id, $circle"
-  ok "Signals counts in Circle's USDC $usdc"
+  same "$measure" "$circle" || fail "measure $measure is not Circle's USDC on chain $chain_id, $circle"
+  ok "Signals measures donations in Circle's USDC $measure"
 else
-  ok "Signals counts in USDC $usdc"
+  ok "Signals measures donations in $measure"
 fi
 
 for id in 0x01ffc9a7 0xd9b67a26 0x0e89341c; do
@@ -147,7 +148,7 @@ signals_artifact=$contracts/out/AHandSignals.sol/AHandSignals.json
 if [[ -f $meta_artifact && -f $signals_artifact ]]; then
   built=$("$cast" keccak "$(jq -r .bytecode.object "$meta_artifact")")
   [[ $built == $(field .metaInitcodeHash | lower) ]] || fail "metaInitcodeHash differs from the AHandSignalsMeta this tree builds ($built)"
-  arguments=$("$cast" abi-encode "constructor(address,address,address,address)" "$core" "$owner" "$meta" "$usdc")
+  arguments=$("$cast" abi-encode "constructor(address,address,address,address)" "$core" "$owner" "$meta" "$measure")
   built=$("$cast" keccak "$(jq -r .bytecode.object "$signals_artifact")${arguments#0x}")
   [[ $built == $(field .signalsInitcodeHash | lower) ]] || fail "signalsInitcodeHash differs from the AHandSignals this tree builds with these arguments ($built)"
   ok "both initcode hashes = what contracts/out builds, Signals' with its four arguments"

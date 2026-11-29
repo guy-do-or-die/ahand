@@ -70,9 +70,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ///         say nothing in another.
     AHandCore public immutable core;
 
-    /// @notice The USDC that donations are counted in, set for good at deployment: Circle's USDC
-    ///         of the chain this Signals is on.
-    IERC20 public immutable usdc;
+    /// @notice The token that donations are measured in, set for good at deployment: Circle's
+    ///         USDC of the chain this Signals is on.
+    IERC20 public immutable measure;
 
     /// @notice How many Signals of each id each account holds.
     mapping(address account => mapping(uint256 id => uint256)) public balanceOf;
@@ -134,10 +134,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ///         listed under it.
     error UnlistedDonee();
 
-    constructor(AHandCore core_, address owner_, IAHandSignalsMeta meta_, IERC20 usdc_) Ownable(owner_) {
+    constructor(AHandCore core_, address owner_, IAHandSignalsMeta meta_, IERC20 measure_) Ownable(owner_) {
         core = core_;
         meta = meta_;
-        usdc = usdc_;
+        measure = measure_;
 
         emit DefaultLocked(true);
         emit MetaSet(meta_);

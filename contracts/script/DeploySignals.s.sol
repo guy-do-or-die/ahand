@@ -16,13 +16,13 @@ import {AHandSignalsMeta} from "../src/AHandSignalsMeta.sol";
 ///         (0x4e59b44847b379578588920cA78FbF26c0B4956C) with named salts. The address of the
 ///         metadata contract follows from its initcode alone. The address of Signals follows
 ///         from its initcode and its four constructor arguments: the Core it reads, its owner,
-///         the metadata contract and the USDC donations are counted in. Running it again with the
-///         same four is harmless: what is already there is kept.
+///         the metadata contract and the measure, the token donations are measured in. Running
+///         it again with the same four is harmless: what is already there is kept.
 ///
 ///         Core is the one recorded for this chain in `deployments/<chainId>.json`, or the
 ///         address in `SIGNALS_CORE`. The owner is the address in `SIGNALS_OWNER`, or the
-///         sender. USDC is Circle's USDC of the chain (`circleUsdc`), or the address in
-///         `SIGNALS_USDC` on a chain it does not know. Signals is not finished: this deployment
+///         sender. The measure is Circle's USDC of the chain (`circleUsdc`), or the address in
+///         `SIGNALS_MEASURE` on a chain it does not know. Signals is not finished: this deployment
 ///         is for a test network.
 ///
 ///         With --broadcast (or --resume) it writes the deployment JSON (described in
@@ -49,7 +49,7 @@ contract DeploySignals is Script {
     struct SignalsDeployment {
         AHandCore core;
         address owner;
-        IERC20 usdc;
+        IERC20 measure;
         AHandSignalsMeta meta;
         bytes32 metaInitcodeHash;
         bytes32 metaRuntimeHash;
@@ -78,12 +78,12 @@ contract DeploySignals is Script {
         AHandCore core =
             AHandCore(vm.envOr("SIGNALS_CORE", _recordedCore(string.concat("deployments/", chain, ".json"))));
 
-        IERC20 usdc = IERC20(vm.envOr("SIGNALS_USDC", circleUsdc(block.chainid)));
+        IERC20 measure = IERC20(vm.envOr("SIGNALS_MEASURE", circleUsdc(block.chainid)));
 
         if (local && msg.sender == DEFAULT_SENDER) vm.startBroadcast(vm.deriveKey(ANVIL_MNEMONIC, 0));
         else vm.startBroadcast();
         (, address sender,) = vm.readCallers();
-        d = deploy(core, vm.envOr("SIGNALS_OWNER", sender), usdc);
+        d = deploy(core, vm.envOr("SIGNALS_OWNER", sender), measure);
         vm.stopBroadcast();
 
         if (d.deployBlock == 0) d.deployBlock = _previousDeployBlock(out, address(d.signals));
@@ -98,19 +98,22 @@ contract DeploySignals is Script {
     }
 
     /// @notice Deploys what is missing and returns where everything is. Called inside a broadcast.
-    function deploy(AHandCore core, address owner, IERC20 usdc) public returns (SignalsDeployment memory d) {
+    function deploy(AHandCore core, address owner, IERC20 measure) public returns (SignalsDeployment memory d) {
         require(CREATE2_FACTORY.code.length != 0, "DeploySignals: no CREATE2 deployer at 0x4e59...956C on this chain");
         require(address(core).code.length != 0, "DeploySignals: no Core at the address given");
         address known = circleUsdc(block.chainid);
         require(
-            known == address(0) || address(usdc) == known,
-            "DeploySignals: on this chain USDC is Circle's, at the address circleUsdc gives"
+            known == address(0) || address(measure) == known,
+            "DeploySignals: on this chain the measure is Circle's USDC, at the address circleUsdc gives"
         );
-        require(address(usdc).code.length != 0, "DeploySignals: no USDC at the address given; set SIGNALS_USDC");
+        require(
+            address(measure).code.length != 0,
+            "DeploySignals: no token at the measure address given; set SIGNALS_MEASURE"
+        );
 
         d.core = core;
         d.owner = owner;
-        d.usdc = usdc;
+        d.measure = measure;
 
         d.metaInitcodeHash = keccak256(type(AHandSignalsMeta).creationCode);
         address meta = vm.computeCreate2Address(META_SALT, d.metaInitcodeHash, CREATE2_FACTORY);
@@ -124,12 +127,12 @@ contract DeploySignals is Script {
         d.metaRuntimeHash = keccak256(meta.code);
 
         d.signalsInitcodeHash =
-            keccak256(abi.encodePacked(type(AHandSignals).creationCode, abi.encode(core, owner, d.meta, usdc)));
+            keccak256(abi.encodePacked(type(AHandSignals).creationCode, abi.encode(core, owner, d.meta, measure)));
         address signals = vm.computeCreate2Address(SIGNALS_SALT, d.signalsInitcodeHash, CREATE2_FACTORY);
         if (signals.code.length == 0) {
             d.deployBlock = block.number + 1;
             require(
-                address(new AHandSignals{salt: SIGNALS_SALT}(core, owner, IAHandSignalsMeta(meta), usdc)) == signals,
+                address(new AHandSignals{salt: SIGNALS_SALT}(core, owner, IAHandSignalsMeta(meta), measure)) == signals,
                 "DeploySignals: Signals is not at its CREATE2 address"
             );
         }
@@ -151,8 +154,8 @@ contract DeploySignals is Script {
             vm.toString(address(d.core)),
             '","owner":"',
             vm.toString(d.owner),
-            '","usdc":"',
-            vm.toString(address(d.usdc)),
+            '","measure":"',
+            vm.toString(address(d.measure)),
             '","factory":"',
             vm.toString(CREATE2_FACTORY),
             '","meta":"',

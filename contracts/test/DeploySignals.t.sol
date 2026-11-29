@@ -14,23 +14,23 @@ import {MockUSD} from "./mocks/MockUSD.sol";
 contract DeploySignalsTest is Test, DeploySignals {
     AHandCore core;
     address owner;
-    IERC20 usdc;
+    IERC20 measure;
 
     function setUp() public {
         core = new AHandCore();
         owner = makeAddr("owner");
-        usdc = IERC20(address(new MockUSD()));
+        measure = IERC20(address(new MockUSD()));
     }
 
     function _deploy(AHandCore core_, address owner_) internal returns (SignalsDeployment memory d) {
         vm.startBroadcast(vm.deriveKey(ANVIL_MNEMONIC, 0));
-        d = deploy(core_, owner_, usdc);
+        d = deploy(core_, owner_, measure);
         vm.stopBroadcast();
     }
 
     /// The metadata contract's address follows from its initcode, Signals' from its initcode and
     /// its four arguments; Signals reads the Core, has the owner, asks the metadata contract and
-    /// counts in the USDC it was given.
+    /// measures donations in the token it was given.
     function test_bothSitAtTheirCreate2Addresses() public {
         SignalsDeployment memory d = _deploy(core, owner);
 
@@ -40,7 +40,7 @@ contract DeploySignalsTest is Test, DeploySignals {
         assertEq(address(d.meta), vm.computeCreate2Address(META_SALT, d.metaInitcodeHash, CREATE2_FACTORY));
         assertEq(
             d.signalsInitcodeHash,
-            keccak256(abi.encodePacked(type(AHandSignals).creationCode, abi.encode(core, owner, d.meta, usdc)))
+            keccak256(abi.encodePacked(type(AHandSignals).creationCode, abi.encode(core, owner, d.meta, measure)))
         );
         assertEq(address(d.signals), vm.computeCreate2Address(SIGNALS_SALT, d.signalsInitcodeHash, CREATE2_FACTORY));
         assertEq(d.metaRuntimeHash, keccak256(address(d.meta).code));
@@ -48,8 +48,8 @@ contract DeploySignalsTest is Test, DeploySignals {
         assertEq(d.deployBlock, block.number + 1);
 
         assertEq(address(d.signals.core()), address(core));
-        assertEq(address(d.signals.usdc()), address(usdc));
-        assertEq(address(d.usdc), address(usdc));
+        assertEq(address(d.signals.measure()), address(measure));
+        assertEq(address(d.measure), address(measure));
         assertEq(d.signals.owner(), owner);
         assertEq(address(d.signals.meta()), address(d.meta));
         assertEq(d.signals.name(), "aHand Signals");
@@ -83,32 +83,32 @@ contract DeploySignalsTest is Test, DeploySignals {
     function test_refusesAnAddressWithNoCore() public {
         vm.startBroadcast(vm.deriveKey(ANVIL_MNEMONIC, 0));
         vm.expectRevert("DeploySignals: no Core at the address given");
-        this.deploy(AHandCore(makeAddr("no Core here")), owner, usdc);
+        this.deploy(AHandCore(makeAddr("no Core here")), owner, measure);
         vm.stopBroadcast();
     }
 
-    /// With no USDC at the address, nothing is deployed.
-    function test_refusesAnAddressWithNoUsdc() public {
+    /// With no token at the measure address, nothing is deployed.
+    function test_refusesAMeasureAddressWithNoToken() public {
         vm.startBroadcast(vm.deriveKey(ANVIL_MNEMONIC, 0));
-        vm.expectRevert("DeploySignals: no USDC at the address given; set SIGNALS_USDC");
-        this.deploy(core, owner, IERC20(makeAddr("no USDC here")));
+        vm.expectRevert("DeploySignals: no token at the measure address given; set SIGNALS_MEASURE");
+        this.deploy(core, owner, IERC20(makeAddr("no token here")));
         vm.stopBroadcast();
     }
 
-    /// On a chain where Circle's USDC is known, no other token is taken for it, even one with
-    /// code; Circle's is.
+    /// On a chain where Circle's USDC is known, no other token is taken for the measure, even
+    /// one with code; Circle's is.
     function test_onAKnownChainOnlyCirclesUsdc() public {
         address circle = circleUsdc(84532);
         vm.chainId(84532);
-        vm.etch(circle, address(usdc).code);
+        vm.etch(circle, address(measure).code);
 
         vm.startBroadcast(vm.deriveKey(ANVIL_MNEMONIC, 0));
-        vm.expectRevert("DeploySignals: on this chain USDC is Circle's, at the address circleUsdc gives");
-        this.deploy(core, owner, usdc);
+        vm.expectRevert("DeploySignals: on this chain the measure is Circle's USDC, at the address circleUsdc gives");
+        this.deploy(core, owner, measure);
         SignalsDeployment memory d = deploy(core, owner, IERC20(circle));
         vm.stopBroadcast();
 
-        assertEq(address(d.signals.usdc()), circle);
+        assertEq(address(d.signals.measure()), circle);
     }
 
     /// Circle's USDC on the four chains, and none on another.
@@ -130,7 +130,7 @@ contract DeploySignalsTest is Test, DeploySignals {
         assertEq(vm.parseJsonUint(json, ".chainId"), block.chainid);
         assertEq(vm.parseJsonAddress(json, ".core"), address(core));
         assertEq(vm.parseJsonAddress(json, ".owner"), owner);
-        assertEq(vm.parseJsonAddress(json, ".usdc"), address(usdc));
+        assertEq(vm.parseJsonAddress(json, ".measure"), address(measure));
         assertEq(vm.parseJsonAddress(json, ".factory"), CREATE2_FACTORY);
         assertEq(vm.parseJsonAddress(json, ".meta"), address(d.meta));
         assertEq(vm.parseJsonBytes32(json, ".metaSalt"), META_SALT);
