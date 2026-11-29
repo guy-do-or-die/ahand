@@ -200,6 +200,27 @@ export function usdcSpent(calls: readonly Call[], usdc: Address, paymaster: Addr
   return spent;
 }
 
+/** What the account's `execute`/`executeBatch` spends around the calls themselves, on top of their own limits. */
+export const EXECUTE_OVERHEAD_GAS = 30_000n;
+
+/**
+ * The least `callGasLimit` the calls' own limits ask for: a call that names its `gas` (a thank sent
+ * with its worst case, so a payee that burns its whole limit still gets it) must get that much
+ * inside the operation too, and an inner call receives at most 63/64 of what is left. Zero when no
+ * call names one: the bundler's estimate then stands, as a wallet's does for a transaction.
+ */
+export function callGasFloor(calls: readonly Call[]): bigint {
+  let named = 0n;
+  let any = false;
+  for (const call of calls) {
+    const gas = (call as { gas?: bigint }).gas;
+    if (gas === undefined) continue;
+    any = true;
+    named += gas;
+  }
+  return any ? (named * 64n) / 63n + EXECUTE_OVERHEAD_GAS : 0n;
+}
+
 /** Whether `code` is this account's delegation to `implementation`. */
 export function delegatedTo(code: Hex | undefined, implementation: Address): boolean {
   return code !== undefined && code.toLowerCase() === `${DELEGATION_MARKER}${implementation.slice(2)}`.toLowerCase();
@@ -282,7 +303,10 @@ export async function prepareUserOp(
 
   const fill = async (): Promise<{ ok: true; op: PreparedOp } | { ok: false; failure: OpFailure }> => {
     try {
-      return { ok: true, op: await ports.prepare(calls, data, authorization) };
+      const op = await ports.prepare(calls, data, authorization);
+      // The bundler estimates the usual case; a call's own limit is the case it must survive.
+      const floor = callGasFloor(calls);
+      return { ok: true, op: op.callGasLimit < floor ? { ...op, callGasLimit: floor } : op };
     } catch (error) {
       if (shortOfUsdc(error)) return { ok: false, failure: { kind: "short", gas: usual } };
       return { ok: false, failure: { kind: "fallback", why: `the bundler: ${said(error)}` } };

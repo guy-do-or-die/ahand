@@ -3,7 +3,7 @@ import { approveCall, raiseCall, PERMIT_CAP } from "@ahand/sdk";
 import { encodeErrorResult, keccak256, parseAbi, stringToBytes, zeroHash, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
 
 import { DROP_BLOCKS } from "../chain/finality";
-import { delegatedTo, handOver, opFateOf, prepareUserOp, refusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute } from "./userop";
+import { callGasFloor, delegatedTo, handOver, opFateOf, prepareUserOp, refusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute } from "./userop";
 
 const USDC: Address = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
 const CORE: Address = "0x0f0555972388151D2C187f636A0855b6eE9B9685";
@@ -119,6 +119,23 @@ describe("before the bundler is asked", () => {
     const seen: (Signing | undefined)[] = [];
     await prepareUserOp(ports(before()).p, route, raise, 220_537n, (signing) => seen.push(signing));
     expect(seen).toEqual(["delegation", undefined, "permit", undefined, "operation", undefined]);
+  });
+
+  test("a call that names its gas (a thank's worst case) lifts callGasLimit to it, with 63/64 and the account's own share; the prefund follows", async () => {
+    const worst = { ...raise[1]!, gas: 720_458n };
+    expect(callGasFloor(raise)).toBe(0n);
+    expect(callGasFloor([raise[0]!, worst])).toBe((720_458n * 64n) / 63n + 30_000n);
+    const f = ports(before({ usdc: 10_000_000n }));
+    const made = await prepareUserOp(f.p, route, [worst], 220_537n, () => undefined);
+    expect(made.ok).toBe(true);
+    if (made.ok) {
+      expect(made.prepared.op.callGasLimit).toBe(callGasFloor([worst]));
+      expect(made.prepared.prefund).toBeGreaterThan(17_496n);
+    }
+    // A bundler estimate above the floor stands.
+    const generous = ports(before(), { prepare: async () => ({ ...op(), callGasLimit: 2_000_000n }) });
+    const kept = await prepareUserOp(generous.p, route, [worst], 220_537n, () => undefined);
+    if (kept.ok) expect(kept.prepared.op.callGasLimit).toBe(2_000_000n);
   });
 
   test("the person closes a window: rejected", async () => {
