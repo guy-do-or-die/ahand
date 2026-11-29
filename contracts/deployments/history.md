@@ -47,7 +47,14 @@ The four earliest Cores were built with an absolute folder among the remappings,
 metadata, so their commits are checked with the remappings of the one among them verified in full on
 Blockscout (`0x840C2D884ad2d17c3756c4cc86C84E801A57E811`).
 
-## Checking
+## Adding an entry
+
+`script/deploy.sh` adds one itself (through `script/retire.sh`): when `DEPLOY_OVERWRITE=true` writes
+a chain's own record, `<chainId>.json`, over one that names another Core, the old record becomes the
+last entry, with `record` set and the fields a record does not hold (`deployTx`, `deployer`, the
+exact block) left `null` until someone fills them from the chain. `built` is `initcode` when the old
+record names a clean commit, else `null`. When the deployment fails, the old record is put back and
+nothing is added. Records of the local chain and of forks keep no history.
 
 Check a file against its chain: `bash script/check-history.sh deployments/84532-history.json
 https://sepolia.base.org`. It stops at the first entry whose code is not there, whose line breaks, or
