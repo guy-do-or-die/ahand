@@ -292,7 +292,10 @@ export default function LandingScreen() {
             <Habit key={idea} idea={idea} />
           ))}
         </ul>
-        <p className="lp-why__line lp-why__now">{t("landing.why.now")}</p>
+        {/* What is new about the three, and the way to the whitepaper: what aHand stands on in full. */}
+        <a href="/paper" className="lp-why__line lp-why__now" data-testid={TID.landing.paper}>
+          {t("landing.why.now")}
+        </a>
       </section>
 
       <div className="max-w-[720px]">

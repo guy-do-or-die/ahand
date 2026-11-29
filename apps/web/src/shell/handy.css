@@ -189,16 +189,19 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
+  /* Narrow, so the signs stand close together as one group, and a finger's height tall: the
+     corner's close below is held to the same width, so all of them keep one beat. */
+  width: 32px;
   height: 44px;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--r-control);
   background: none;
   color: var(--ink-quiet);
   cursor: pointer;
   transition: color var(--dur-hover);
 }
 .ah-handy-icon:hover { color: var(--ink); }
+.ah-sheet--corner .ah-sheet__close { width: 32px; margin-right: -6px; }
 .ah-handy-icon:focus-visible { outline: var(--bw-focus) solid var(--ink); outline-offset: -2px; color: var(--ink); }
 @media (max-width: 767px) { .ah-handy-icon--larger { display: none; } }
 
@@ -226,6 +229,11 @@ dialog.ah-sheet.ah-sheet--corner { bottom: calc(16px + var(--ah-corner-lift, 0px
   scrollbar-width: thin;
   scrollbar-color: var(--ink-a20) transparent;
 }
+/* An edge with messages hidden past it fades into the card, as a clipped section does
+   (design/sections.css), so nothing is cut through the middle of a line. */
+.ah-handy-chat__scroll { --fade-top: 0px; --fade-bottom: 0px; -webkit-mask-image: linear-gradient(to bottom, transparent, var(--ink) var(--fade-top), var(--ink) calc(100% - var(--fade-bottom)), transparent); mask-image: linear-gradient(to bottom, transparent, var(--ink) var(--fade-top), var(--ink) calc(100% - var(--fade-bottom)), transparent); }
+.ah-handy-chat__scroll[data-above] { --fade-top: 32px; }
+.ah-handy-chat__scroll[data-below] { --fade-bottom: 32px; }
 .ah-handy-chat__scroll::-webkit-scrollbar { width: 6px; }
 .ah-handy-chat__scroll::-webkit-scrollbar-track { background: transparent; }
 .ah-handy-chat__scroll::-webkit-scrollbar-thumb { background: var(--ink-a20); border-radius: var(--r-pill); }

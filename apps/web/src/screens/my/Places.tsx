@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+
 import { t } from "../../i18n";
 import { clsx } from "../../lib/clsx";
 import { TID } from "../../testids";
@@ -9,6 +11,14 @@ export type MyPlace = "raised" | "shaken" | "given";
 
 /** Each list's address, by the gesture's own word, as its tab is named. */
 const PATH: Record<MyPlace, string> = { raised: "/my/raised", shaken: "/my/shaken", given: "/my/given" };
+
+/**
+ * The places the row named the last time all its sources had answered. Every list is a screen of
+ * its own, so opening one reads the device's store again; until it answers, the row keeps these
+ * names, and a press on a tab never drops the row for a moment (nor lets the list's title rise
+ * into its place on a wide screen, where an empty band is not kept).
+ */
+let named: readonly MyPlace[] = [];
 
 /**
  * From one list of My hands to another: links, since each list is a screen with an address of its
@@ -23,13 +33,18 @@ const PATH: Record<MyPlace, string> = { raised: "/my/raised", shaken: "/my/shake
 export function MyPlaces({ at }: { at: MyPlace }) {
   const raised = useMyHands();
   const shaken = useShaken();
-  const sent = useMyAnswers().entries;
+  const answers = useMyAnswers();
   const holds: Record<MyPlace, boolean> = {
     raised: raised.status === "ok" && raised.value.length > 0,
     shaken: shaken.status === "ok" && shaken.value.length > 0,
-    given: sent.length > 0,
+    given: answers.entries.length > 0,
   };
-  const shown = (["raised", "shaken", "given"] as const).filter((place) => place === at || holds[place]);
+  const found = (["raised", "shaken", "given"] as const).filter((place) => place === at || holds[place]);
+  const loading = raised.status === "loading" || shaken.status === "loading" || !answers.loaded;
+  const shown = loading && named.includes(at) && named.length > found.length ? named : found;
+  useEffect(() => {
+    if (!loading) named = found;
+  });
   if (shown.length < 2) return <div aria-hidden="true" className="ah-wordband" />;
   return (
     <nav aria-label={t("common.word.myHands")} className="ah-wordband ah-wordband--row" data-testid={TID.my.places}>

@@ -1,0 +1,63 @@
+import { describe, expect, test } from "bun:test";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { CONTENT, contentModule, DOCS, figureNames, LANGS, PUBLIC } from "./build";
+import { pdfName } from "./name";
+import { readFront, renderPaper } from "./render";
+
+const source = (lang: string) => readFileSync(join(DOCS, `whitepaper.${lang}.md`), "utf8");
+const paper = (lang: string) => renderPaper(source(lang), "/paper/figures");
+
+describe("whitepaper: what the site serves is what the Markdown says", () => {
+  test("each language's page content is built from its Markdown (run `bun apps/web/paper/build.ts`)", () => {
+    for (const lang of LANGS) expect(readFileSync(CONTENT(lang), "utf8"), lang).toBe(contentModule(lang));
+  });
+
+  test("the site's figures are the paper's figures, byte for byte, and every figure the text shows is one of them", () => {
+    for (const name of figureNames()) expect(readFileSync(join(PUBLIC, "figures", name)).equals(readFileSync(join(DOCS, "figures", name))), name).toBe(true);
+    for (const lang of LANGS) {
+      for (const [, name] of paper(lang).html.matchAll(/src="\/paper\/figures\/([^"]+)"/g)) expect(figureNames(), `${lang}: ${name}`).toContain(name);
+    }
+  });
+
+  test("this version's PDF is there in every language", () => {
+    for (const lang of LANGS) {
+      const file = join(PUBLIC, pdfName(readFront(source(lang)).meta.version, lang));
+      expect(existsSync(file), file).toBe(true);
+      expect(readFileSync(file).subarray(0, 5).toString(), file).toBe("%PDF-");
+    }
+  });
+});
+
+describe("whitepaper: the two languages are one paper", () => {
+  test("the same version, date, sections and figures", () => {
+    const [en, ru] = LANGS.map(paper);
+    expect(ru.meta.version).toBe(en.meta.version);
+    expect(ru.meta.date).toBe(en.meta.date);
+    expect(ru.toc.map((h) => h.id)).toEqual(en.toc.map((h) => h.id));
+    const figures = (html: string) => [...html.matchAll(/figures\/([a-z0-9-]+?)(?:-en)?\.svg/g)].map((m) => m[1]);
+    expect(figures(ru.html)).toEqual(figures(en.html));
+  });
+
+  test("the draft is marked, and the legal notice and the citation stand at the end", () => {
+    for (const lang of LANGS) {
+      const { meta, toc } = paper(lang);
+      expect(meta.status, lang).toMatch(/^(?:Draft|Черновик)$/);
+      expect(toc.slice(-2).map((h) => h.id), lang).toEqual(["legal", "cite"]);
+      expect(meta.license, lang).toBe("CC BY 4.0");
+    }
+  });
+
+  test("a dollar sign is money unless it opens a formula, and every formula became MathML", () => {
+    for (const lang of LANGS) {
+      const html = paper(lang).html;
+      expect(html, lang).not.toMatch(/\$[a-zA-Z\\{]/); // TeX left unrendered
+      expect((html.match(/<math/g) ?? []).length, lang).toBeGreaterThan(90);
+    }
+  });
+
+  test("the public text names no private record, path or person's chat", () => {
+    for (const lang of LANGS) expect(source(lang), lang).not.toMatch(/\/home\/|IDEA-|CONFLICT-|\bIN-\d|\bР-\d|knowledge\/|scratchpad|INBOX/);
+  });
+});

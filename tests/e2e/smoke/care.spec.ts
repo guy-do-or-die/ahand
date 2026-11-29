@@ -274,7 +274,7 @@ test("in Russian at 390 px: /care and /print speak Russian and nothing runs past
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await shot(page, "care-390-ru");
   await printAddress(page, made.address);
-  await expect(page.getByTestId("print-tag")).toContainText("Отсканируй, чтобы помочь или передать дальше", { timeout: 20_000 });
+  await expect(page.getByTestId("print-tag")).toContainText("Отсканируйте, чтобы помочь или передать дальше", { timeout: 20_000 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await shot(page, "print-tag-390-ru");
   await context.close();

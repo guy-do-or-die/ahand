@@ -72,7 +72,7 @@ describe("punctuation: the words a person reads have no semicolons", () => {
 
   test("the pattern catches a joined sentence and spares code", () => {
     expect(joined("It stays in this tab only; a reload forgets it.")).toBe(true);
-    expect(joined("Она останется только в этой вкладке; обновишь страницу")).toBe(true);
+    expect(joined("Она останется только в этой вкладке; обновите страницу")).toBe(true);
     expect(joined("It stays in this tab only. A reload forgets it.")).toBe(false);
     expect(joined("margin: 0; padding: 0")).toBe(false);
   });

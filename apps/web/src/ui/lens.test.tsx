@@ -181,7 +181,7 @@ describe("the Hand card", () => {
       expect(text(calm)).toContain(words);
       expect(lensed).toContain(words);
     }
-    expect(drawn).toContain("ah-hand--spine");
+    expect(drawn).toContain("ah-hand--route");
     // Added: the raiser's address, the figures as buttons, the network's time.
     expect(lensed).toContain(shortAddress(fx.ASKER));
     expect(drawn.match(/class="ah-figure[^"]*" aria-expanded="false"/g)?.length).toBe(2);
@@ -240,7 +240,7 @@ describe("who, in words", () => {
     }
   });
 
-  test("the rail names hands in words and does not turn in the calm view", () => {
+  test("the route names hands in words and does not turn in the calm view", () => {
     const route = <RouteProofs hands={fx.SHORT_ROUTE} />;
     const calm = text(draw(false, route));
     expect(calm).toContain("the asker");

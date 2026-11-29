@@ -1,6 +1,8 @@
 # ADR-0012: Bound policy authority to future Raises
 
-Status: accepted
+Status: superseded
+
+Superseded by the current Core, `contracts/src/AHandCore.sol` ([the Core page](../core.md)). It has no owner and no admin of any kind, no charity share and no token switch: a Raise names its own ERC-20, and nobody can stop new Raises, add a fee, pause or upgrade. With no policy authority left in Core there is nothing for this record to bound. What that costs, a token gone bad among them, is on [limits](../limits.md). The rest of this page is kept as it was written for the earlier Core.
 
 ## Context
 

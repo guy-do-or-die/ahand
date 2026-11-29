@@ -98,8 +98,8 @@ describe("gesture emoji", () => {
   test("a gesture given a turn carries it; the Hand card's hand greets once", () => {
     expect(renderToStaticMarkup(<GestureEmoji kind="shake" turn={3.1} />)).toContain("--gesture-turn:3.1s");
     expect(renderToStaticMarkup(<GestureEmoji kind="shake" />)).not.toContain("--gesture-turn");
-    // The card is the route's spine in both views: its hand is the spine's.
-    expect(rule(talk, ".ah-spine__gesture")).toMatch(/animation-iteration-count:\s*1/);
+    // The card is the route in both views: its hand is the route's.
+    expect(rule(talk, ".ah-route__gesture")).toMatch(/animation-iteration-count:\s*1/);
   });
 });
 

@@ -9,9 +9,10 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-import { aHandCoreAbi } from "@ahand/abi";
+import { NETWORKS, aHandCoreAbi } from "@ahand/abi";
 import { LONGEST_ROUTE, TX_BYTES_LIMIT, TX_GAS_LIMIT, shakesLeft, type Hand, type SignedShake } from "@ahand/sdk";
 import { keccak256, stringToHex, zeroAddress, zeroHash } from "viem";
+import { baseSepolia } from "viem/chains";
 
 import { LIMIT_COUNT } from "../../apps/web/src/screens/core/limits.ts";
 
@@ -225,6 +226,34 @@ describe("deploy", () => {
   test("the line that rebuilds the initcode hash is the one /core prints", async () => {
     const { reproduceLine } = await import("../../apps/web/src/screens/core/facts.ts");
     expect(codeLines(read("docs/deploy.md"))).toContain(reproduceLine());
+  });
+
+  test("a current page names only addresses the records, the histories and the networks know, and a replaced Core only as earlier", () => {
+    const records = readdirSync(join(ROOT, "contracts/deployments"));
+    const own = records.filter((file) => /^\d+\.json$/.test(file) && !file.startsWith("31337")).map((file) => JSON.parse(read(`contracts/deployments/${file}`)));
+    const histories = records.filter((file) => /^\d+-history\.json$/.test(file)).map((file) => JSON.parse(read(`contracts/deployments/${file}`)));
+    const replaced = new Set<string>(histories.flatMap((h) => h.replaced.map((entry: { address: string }) => entry.address.toLowerCase())));
+    const known = new Set<string>([
+      ...own.flatMap((record) => [record.core, record.factory]),
+      ...histories.flatMap((h) => h.replaced.flatMap((entry: { address: string; deployer: string | null }) => [entry.address, entry.deployer ?? zeroAddress])),
+      ...Object.values(NETWORKS).map((network) => network.usdc.address),
+      ...JSON.parse(read("apps/web/src/config/base-sepolia.json")).tokens.map((token: { address: string }) => token.address),
+      baseSepolia.contracts.multicall3.address,
+    ].map((address) => address.toLowerCase()));
+    known.delete(zeroAddress);
+    const pages = [...PAGES, "contracts/deployments/history.md", ...["contracts", "packages", "apps", "infra"].flatMap((dir) => readdirSync(join(ROOT, dir)).map((name) => `${dir}/${name}/README.md`))].filter((path) => existsSync(join(ROOT, path)));
+    const unknown: string[] = [];
+    const asCurrent: string[] = [];
+    for (const path of pages) {
+      for (const line of read(path).split("\n")) {
+        for (const [address] of line.matchAll(/0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/g)) {
+          if (!known.has(address.toLowerCase())) unknown.push(`${path}: ${address}`);
+          else if (replaced.has(address.toLowerCase()) && path !== "contracts/deployments/history.md" && !/earlier|replaced|previous/i.test(line)) asCurrent.push(`${path}: ${address}`);
+        }
+      }
+    }
+    expect(unknown).toEqual([]);
+    expect(asCurrent).toEqual([]);
   });
 });
 

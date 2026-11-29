@@ -20,7 +20,7 @@ import {ReturnsFalseToken} from "./mocks/ReturnsFalseToken.sol";
 import {BlacklistToken} from "./mocks/BlacklistToken.sol";
 import {HookToken, IHookRecipient} from "./mocks/HookToken.sol";
 import {ReturndataBombToken} from "./mocks/ReturndataBombToken.sol";
-import {IdleToken, GenerousToken} from "./mocks/OddTokens.sol";
+import {IdleToken, GenerousToken, CheapToken} from "./mocks/OddTokens.sol";
 import {shakeStructHash, giveStructHash, digestOf, HandView, handOf, ThankView, thankOf} from "./Helpers.sol";
 import {FactsReader} from "./probes/FactsReader.sol";
 
@@ -280,8 +280,17 @@ contract CoreTest is Test {
     /// Not closed, and no thank is kept.
     function _assertOpen(uint256 id) internal view {
         assertEq(_hand(id).closedAt, 0);
-        assertEq(_thankOf(id).giveHash, bytes32(0));
-        assertEq(_thankOf(id).dataHash, bytes32(0));
+        _assertNoThank(id);
+    }
+
+    /// Nothing of a thank is kept: no Give, no statement, no giver, no share.
+    function _assertNoThank(uint256 id) internal view {
+        ThankView memory thank = _thankOf(id);
+        assertEq(thank.giveHash, bytes32(0));
+        assertEq(thank.dataHash, bytes32(0));
+        assertEq(thank.giver, address(0));
+        assertEq(thank.claimBps, 0);
+        assertEq(thank.shakesCount, 0);
     }
 
     /// Closed now, and the thank's Give is kept.
@@ -293,8 +302,7 @@ contract CoreTest is Test {
     /// Closed now, and no thank is kept.
     function _assertRefundedNow(uint256 id) internal view {
         assertEq(_hand(id).closedAt, block.timestamp);
-        assertEq(_thankOf(id).giveHash, bytes32(0));
-        assertEq(_thankOf(id).dataHash, bytes32(0));
+        _assertNoThank(id);
     }
 
     /*//////////////////////////// raise ////////////////////////////*/
@@ -785,6 +793,22 @@ contract CoreTest is Test {
         assertEq(_thankOf(id).giveHash, giveStructHash(core, id, give));
         assertEq(_hand(id).dataHash, ASK);
         assertEq(usd.balanceOf(carol), REWARD);
+    }
+
+    /// A thank keeps who signed the accepted Give and the share it claimed: the signer, not the
+    /// payee it named, and the claim it signed, so that a contract can ask long after the logs.
+    function test_thank_keepsTheGiversAddressAndShare() public {
+        uint256 id = _raise(alice, address(usd), REWARD);
+        (Give memory give, bytes memory keySig, bytes memory giverSig) = _directGive(id, carol, bob, carolKey);
+        uint256 before = usd.balanceOf(bob);
+        _submit(alice, id, _none(), give, keySig, giverSig);
+
+        ThankView memory thank = _thankOf(id);
+        assertEq(thank.giver, carol);
+        assertEq(thank.claimBps, 10_000);
+        assertEq(thank.shakesCount, 0);
+        assertEq(thank.giveHash, giveStructHash(core, id, give));
+        assertEq(usd.balanceOf(bob), before + REWARD);
     }
 
     /// A thank that states nothing keeps nothing and says so in its event.
@@ -1544,6 +1568,18 @@ contract CoreTest is Test {
     function _thankAlong(uint256 id, SignedShake[] memory shakes, uint256 signerKey) internal {
         (Give memory give, bytes memory keySig, bytes memory giverSig) = _giveAt(id, shakes, NEXT_PK, signerKey);
         _submit(alice, id, shakes, give, keySig, giverSig);
+    }
+
+    /// Along a route the share Core keeps is the one the Give claimed: what the last Shake left it.
+    function test_route_keepsTheGiversShare() public {
+        address shaker = makeAddr("shaker");
+        uint256 id = _raise(alice, address(usd), REWARD);
+        _thankAlong(id, _oneShake(id, shaker, 9_000), carolKey);
+
+        ThankView memory thank = _thankOf(id);
+        assertEq(thank.giver, carol);
+        assertEq(thank.claimBps, 9_000);
+        assertEq(thank.shakesCount, 1);
     }
 
     /// The shaker keeps its margin, the giver gets the rest.
@@ -2757,6 +2793,25 @@ contract CoreTest is Test {
         core.refund(id);
         assertEq(token.balanceOf(alice), before + REWARD + 1);
         assertEq(token.balanceOf(address(core)), 0);
+    }
+
+    /// A token that debits the payer less than it credits Core is refused at the door as well, in
+    /// `raise` and in `fund`: the payer's side is measured exactly, not only for losing no more than
+    /// the amount. Core's own side alone would let it pass.
+    function test_token_payerDebitedLessThanSentIsRefused() public {
+        CheapToken token = new CheapToken();
+        _fund(address(token), alice);
+        uint256 id = _raise(alice, address(token), REWARD);
+        token.setCheap(true);
+
+        vm.startPrank(alice);
+        vm.expectRevert(AHandCore.InexactTransfer.selector);
+        core.raise(address(token), REWARD, expiry, root, GAS_K, 0, ASK);
+        vm.expectRevert(AHandCore.InexactTransfer.selector);
+        core.fund(id, 1);
+        vm.stopPrank();
+        assertEq(token.balanceOf(address(core)), REWARD);
+        assertEq(core.handsCount(), id);
     }
 
     /// A payee that sends part of its payout back while it is being paid: Core's balance did not

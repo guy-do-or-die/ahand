@@ -56,7 +56,7 @@ describe("chainName", () => {
     // Review of the public test deployment: "Выбранное приложение не знает сеть Base Sepolia (test network)".
     const base = { id: 84532, name: "Base Sepolia" };
     i18n.activate("ru");
-    expect(i18n._("common.error.wrongNetwork", { network: chainName(base) })).toBe("Аккаунт сейчас в другой сети. Переключи его на Base Sepolia (тестовая сеть) и попробуй ещё раз. Ничего не отправлено.");
+    expect(i18n._("common.error.wrongNetwork", { network: chainName(base) })).toBe("Аккаунт сейчас в другой сети. Переключите его на Base Sepolia (тестовая сеть) и попробуйте ещё раз. Ничего не отправлено.");
     expect(i18n._("common.error.unknownNetwork", { network: chainName(base) })).toContain("сеть Base Sepolia (тестовая сеть).");
     i18n.activate("en");
     expect(i18n._("common.error.wrongNetwork", { network: chainName(base) })).toContain("Switch it to Base Sepolia (test network) and try again.");

@@ -109,10 +109,10 @@ const SAY = {
     quietSmall: "Показать QR",
     quietText: "Сделать без нас",
     chips: "Награда",
-    yourCall: "сколько решишь",
+    yourCall: "сколько решите",
     days: "Открыта",
     bar: "Минимум $28 из награды $40",
-    meta: "Отправь тем, кто может знать нужного человека · или может помочь сам",
+    meta: "Отправьте тем, кто может знать нужного человека · или может помочь сам",
     gestures: ["поднять руку", "передать дальше", "помочь", "поблагодарить"],
     discloseSentence: "Эта ссылка платит 0x7099…79C8 2%, если за её путь поблагодарят.",
     discloseLabel: "откуда это известно",
@@ -127,7 +127,7 @@ const SAY = {
     again: "Попробовать ещё раз",
     sheetLabel: "Передать дальше",
     sheetOpen: "Открыть лист",
-    sheetBody: "Оставь себе чуть-чуть — или передай всё дальше.",
+    sheetBody: "Оставьте себе чуть-чуть — или передайте всё дальше.",
     identityName: "ani.eth",
     connectAsked: "Экран попросили подключить",
   },
@@ -377,10 +377,10 @@ export function Kit() {
         <Case name="a finished route: no viewer, the giver last">
           <RouteProofs hands={[...SHORT_ROUTE, { role: "giver", address: HELPER }]} />
         </Case>
-        <Case name="a pass that named the asker's own address is flagged on the hand" id="rail-raiser">
+        <Case name="a pass that named the asker's own address is flagged on the hand" id="route-raiser">
           <RouteProofs hands={[{ role: "raiser", address: ASKER }, { role: "shaker", address: ASKER, flag: "raiser" }, { role: "giver", address: HELPER }]} />
         </Case>
-        <Case name="a re-signed answer: the shaker it left out is crossed out with its share" id="rail-dropped">
+        <Case name="a re-signed answer: the shaker it left out is crossed out with its share" id="route-dropped">
           <RouteProofs hands={[{ role: "raiser", address: ASKER }, { role: "shaker", address: HOLDER_A }, { role: "shaker", address: HOLDER_B, dropped: { margin: "5%" } }, { role: "giver", address: HELPER }]} />
         </Case>
       </Section>

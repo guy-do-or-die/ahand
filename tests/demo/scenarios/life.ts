@@ -59,7 +59,7 @@ export default defineScenario({
       link: "ladder",
       expect: [
         { see: "hand.card", text: TITLE, attr: { "data-state": "open" } },
-        { see: "hand.rail", attr: { "data-value": "1" } },
+        { see: "hand.route", attr: { "data-value": "1" } },
       ],
     },
     {
@@ -74,7 +74,7 @@ export default defineScenario({
       ],
     },
     // 3. Bob, no wallet, takes a 10% margin for an address he pastes.
-    { who: "bob", do: "open", link: "ladder-via-alice", expect: [{ see: "hand.rail", attr: { "data-value": "2" } }] },
+    { who: "bob", do: "open", link: "ladder-via-alice", expect: [{ see: "hand.route", attr: { "data-value": "2" } }] },
     {
       who: "bob",
       do: "shake",
@@ -88,7 +88,7 @@ export default defineScenario({
       ],
     },
     // 4. Gina, no wallet, helps with a pasted address: delivered to 1 of 1 relay; Core accepts the give.
-    { who: "gina", do: "open", link: "ladder-via-bob", expect: [{ see: "hand.rail", attr: { "data-value": "3" } }] },
+    { who: "gina", do: "open", link: "ladder-via-bob", expect: [{ see: "hand.route", attr: { "data-value": "3" } }] },
     {
       who: "gina",
       do: "give",

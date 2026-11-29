@@ -35,7 +35,7 @@ import {
   SwipeButton,
   type HandDescription,
   type PayeeChoice,
-  railHandsOf,
+  routeHandsOf,
   useLens,
   useWords,
 } from "../../ui";
@@ -316,7 +316,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       expiry={view.expiry}
       {...(view.closedAt ? { closedAt: view.closedAt } : {})}
       claimBps={claimBps}
-      spine={{ hands: railHandsOf(opened), shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
+      route={{ hands: routeHandsOf(opened), shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
       raiser={opened.hand.raiser}
       handId={handId}
       {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
@@ -346,7 +346,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
           claimBps={claimBps}
           viewer="giver"
           giverNote={note}
-          spine={{ hands: [...railHandsOf(opened), { role: "giver" }], shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
+          route={{ hands: [...routeHandsOf(opened), { role: "giver" }], shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
           raiser={opened.hand.raiser}
           handId={handId}
           {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
@@ -400,7 +400,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   }
 
   // Duty 23: a pass on the route that paid or handed the link to the raiser's own address is said
-  // before the giver answers, as on the Hand view's rail.
+  // before the giver answers, as on the Hand view's route.
   const atRaiser = raiserShakes(opened.hand.raiser, opened.signedShakes);
 
   const typedCount = Array.from(text).length;

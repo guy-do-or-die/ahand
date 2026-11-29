@@ -1,0 +1,224 @@
+/* /paper: the whitepaper as a page to read. The text at 18px in a column of 680px, about 70
+   characters a line, the measure long reading wants. Figures, tables and formulas step out to
+   840px (figures) and 960px (tables) where the screen has room, as papers on the web do, so a chart or a wide table is not
+   squeezed into the text's measure. The site's faces and tokens, hairlines instead of frames
+   (tables, the contents, the abstract), and the paper's own figures, each on its own surface. A
+   table wider than the screen scrolls inside its own box, so the page never scrolls sideways. */
+
+.paper-page {
+  margin: 0 auto;
+  width: 100%;
+  max-width: 1008px;
+  padding: 40px 24px 24px;
+  font-size: var(--fs-body-read);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 768px) {
+  .paper-page {
+    padding: 48px 24px 32px;
+  }
+}
+
+/* The reading column: everything but what steps out of it. Block margins below are set as
+   margin-block, so the column stays centred. */
+.paper-head,
+.paper-abstract,
+.paper-contents,
+.paper-body > * {
+  max-width: 680px;
+  margin-inline: auto;
+}
+.paper-body > .paper-table,
+.paper-body > .paper-formula {
+  max-width: 960px;
+}
+/* A chart keeps its own proportions: wider than the text, not so wide that it fills the screen's height. */
+.paper-body > .paper-figure {
+  max-width: 840px;
+}
+
+.paper-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.paper-head__draft {
+  margin: 0;
+  font-family: var(--font-meta);
+  font-size: var(--fs-mono-sm);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.08em;
+  color: var(--ink-a70);
+}
+.paper-head__title {
+  margin: 0;
+  font-size: var(--fs-title-m);
+  font-weight: var(--fw-heavy);
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+}
+@media (min-width: 768px) {
+  .paper-head__title {
+    font-size: var(--fs-title);
+  }
+}
+.paper-head__subtitle {
+  margin: 0;
+  font-size: var(--fs-card-title);
+  line-height: 1.4;
+  color: var(--ink-a70);
+}
+.paper-head__meta {
+  margin: 0;
+  font-size: var(--fs-body-md);
+  color: var(--ink-a60);
+}
+/* The licence in the meta line and the PDF under it: plain links, as the site's other links are,
+   a dashed line under the words. */
+.paper-head__meta a,
+.paper-head__pdf {
+  color: inherit;
+  text-decoration: underline dashed var(--ink-a30);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 5px;
+}
+.paper-head__pdf {
+  font-size: var(--fs-body-md);
+}
+@media (hover: hover) {
+  .paper-head__meta a:hover,
+  .paper-head__pdf:hover {
+    color: var(--ink);
+    text-decoration-color: var(--ink);
+  }
+}
+
+.paper-abstract,
+.paper-contents {
+  margin-block: 32px 0;
+  border-top: var(--bw-hair) solid var(--ink-a12);
+  padding-top: 18px;
+}
+.paper-abstract h2,
+.paper-contents h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-meta);
+  font-size: var(--fs-mono-sm);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-a60);
+}
+.paper-abstract p {
+  margin: 0;
+}
+.paper-contents ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.paper-contents button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: var(--bw-hair) solid var(--ink-a08);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.paper-contents button:hover {
+  color: var(--ink-a70);
+}
+
+.paper-body {
+  margin-top: 16px;
+}
+.paper-body h2 {
+  margin-block: 64px 14px;
+  border-top: var(--bw-hair) solid var(--ink-a12);
+  padding-top: 22px;
+  font-size: var(--fs-title-m-sm);
+  font-weight: var(--fw-heavy);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  scroll-margin-top: 80px;
+}
+.paper-body h3 {
+  margin-block: 36px 10px;
+  font-size: var(--fs-card-title-lg);
+  font-weight: var(--fw-heavy);
+  line-height: 1.2;
+  scroll-margin-top: 80px;
+}
+.paper-body p,
+.paper-body ul,
+.paper-body ol {
+  margin-block: 0 16px;
+}
+.paper-body ul,
+.paper-body ol {
+  padding-left: 24px;
+}
+.paper-body li {
+  margin-bottom: 6px;
+}
+.paper-body a {
+  color: inherit;
+}
+.paper-body code {
+  font-family: var(--font-meta);
+  font-size: 0.86em;
+  background: var(--ink-a035);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.paper-body math {
+  font-size: 1.05em;
+}
+.paper-formula {
+  margin-block: 8px 20px;
+  overflow-x: auto;
+  text-align: center;
+}
+.paper-figure {
+  margin-block: 24px 28px;
+}
+.paper-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.paper-figure figcaption {
+  max-width: 680px;
+  margin: 8px auto 0;
+  font-size: var(--fs-body-sm);
+  color: var(--ink-a60);
+}
+.paper-table {
+  margin-block: 8px 24px;
+  overflow-x: auto;
+}
+.paper-table table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: var(--fs-body-md);
+  line-height: 1.45;
+}
+.paper-table th,
+.paper-table td {
+  padding: 9px 12px 9px 0;
+  border-bottom: var(--bw-hair) solid var(--ink-a10);
+  text-align: left;
+  vertical-align: top;
+}
+.paper-table th {
+  font-weight: var(--fw-heavy);
+  border-bottom-color: var(--ink-a30);
+}

@@ -16,7 +16,7 @@ export function longChain(shakers: number, visibility: Visibility) {
   }
   personas.gina = { name: "Gina", role: "giver", wallet: { kind: "dev", account: 4 } };
   steps.push(
-    { who: "gina", do: "open", link: `radio-${shakers}`, caption: `Gina opens the link: ${shakers + 1} hands on the rail` },
+    { who: "gina", do: "open", link: `radio-${shakers}`, caption: `Gina opens the link: ${shakers + 1} hands on the route` },
     { who: "gina", do: "give", words: "I repair valve radios; bring it on Saturday.", payee: "wallet" },
     { who: "nina", do: "thank", hand: "radio-0" },
   );

@@ -8,7 +8,7 @@ import type { InboxRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { t } from "../../i18n";
-import { Addr, Chat, ChatBox, Mark, type ChatLine, Proof, QuietButton, RouteProofs, SwipeButton, count, minute, money, percent, railHandsOf, shortAddress, useLang, useLens, type RailHand } from "../../ui";
+import { Addr, Chat, ChatBox, Mark, type ChatLine, Proof, QuietButton, RouteProofs, SwipeButton, count, minute, money, percent, routeHandsOf, shortAddress, useLang, useLens, type RouteHand } from "../../ui";
 import { conversation, msOf, type OwnLine } from "../give/conversation";
 import { relayCount, retryNow, useNotesTo, useOutboxListed } from "../give/deliver";
 import { awaitsDelivery } from "../give/flow";
@@ -86,7 +86,7 @@ export function AnswerCard(props: {
   const { opened } = judged;
   const give = opened.signedGive!.give;
   const rows = predictSplit(reward, opened.signedShakes, give);
-  const hands: RailHand[] = railHandsOf(opened, { giver: "signer" });
+  const hands: RouteHand[] = routeHandsOf(opened, { giver: "signer" });
   const helps = rows[rows.length - 1]!.amount;
   const passed = reward - helps;
   const sum = (amount: bigint) => money(amount, decimals, lang);

@@ -1,11 +1,11 @@
 /**
  * Every word the link's preview says, in English and Russian: the card's lines and the title and
  * description a messenger sets beside it. The sentences are the receiver's card's own
- * (apps/web/src/ui/words.ts, `hand` and `spine`), so a person meets the same words in the chat
+ * (apps/web/src/ui/words.ts, `hand` and `route`), so a person meets the same words in the chat
  * and on the page; `apps/web/tests/card-words.test.ts` fails when the two drift apart.
  *
  * Dates are written in UTC: a preview robot has no time zone of its reader, and a day written in
- * UTC is the same for every robot that fetches it. Russian speaks as «ты».
+ * UTC is the same for every robot that fetches it. Russian speaks as «вы».
  */
 
 export type Lang = "en" | "ru";
@@ -98,7 +98,7 @@ export interface CardWords {
   genericLine: string;
   /** At the foot of an open Hand's card: what opening the link is for. Words, not a button: a picture in a chat cannot be pressed, and the whole preview opens the link. */
   invite: string;
-  /** The whole reward (`spine.reward`), the amount on amber. */
+  /** The whole reward (`route.reward`), the amount on amber. */
   reward(amount: string): Line;
   noReward: string;
   unknownToken: string;
@@ -137,8 +137,8 @@ export const WORDS: Record<Lang, CardWords> = {
   ru: {
     intro: "Кто-то поднял руку:",
     bare: "Кто-то поднял руку.",
-    genericLine: "Открой и посмотри.",
-    invite: "Открой, чтобы помочь или передать дальше.",
+    genericLine: "Откройте и посмотрите.",
+    invite: "Откройте, чтобы помочь или передать дальше.",
     reward: (amount) => ({ before: "Награда ", amount, after: "" }),
     noReward: "Без награды: только спасибо",
     unknownToken: "Награда в токене, которого aHand не знает",

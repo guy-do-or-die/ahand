@@ -14,7 +14,7 @@ import { keccak256, stringToHex, zeroAddress, zeroHash, type Address, type Hex }
 import { privateKeyToAddress } from "viem/accounts";
 
 import { config } from "../config";
-import { QuietButton, ReceiptTable, RouteProofs, useLang, type RailHand, type RailRoute } from "../ui";
+import { QuietButton, ReceiptTable, RouteProofs, useLang, type RouteHand, type SignedRoute } from "../ui";
 import { ASKER, BLOCK, CORE, DECIMALS, HELPER, HOLDER_A, HOLDER_B, TOKEN, dollars } from "./fixtures";
 import { TID } from "../testids";
 
@@ -39,8 +39,8 @@ const keyOf = (word: string): Hex => keccak256(stringToHex(`aHand gallery sample
 const KEYS = { root: keyOf("root"), first: keyOf("first shaker"), second: keyOf("second shaker"), giver: keyOf("giver") };
 
 interface Sample {
-  route: RailRoute;
-  hands: RailHand[];
+  route: SignedRoute;
+  hands: RouteHand[];
 }
 
 /** Builds and signs a route of two Shakes and a Give for the sample Hand. `breakAt` signs one Shake with the wrong key. */
@@ -83,7 +83,7 @@ async function sampleRoute(breakAt?: number): Promise<Sample> {
 }
 
 /** The same route before anyone answered it. */
-function withoutGive({ signedGive: _answer, ...route }: RailRoute): RailRoute {
+function withoutGive({ signedGive: _answer, ...route }: SignedRoute): SignedRoute {
   return route;
 }
 
@@ -194,7 +194,7 @@ export function TwistGallery() {
         <Case id="twist-broken" name="the second pass made by a wrong key: the check fails in Core's order, the rest is not reached">
           {broken ? <RouteProofs hands={broken.hands.slice(0, 3)} route={withoutGive(broken.route)} /> : null}
         </Case>
-        <Case id="twist-plain" name="no route given: the rail does not turn">
+        <Case id="twist-plain" name="no route given: the route does not turn">
           <RouteProofs hands={[{ role: "raiser", address: ASKER }, { role: "shaker", address: HOLDER_A }]} />
         </Case>
       </Section>

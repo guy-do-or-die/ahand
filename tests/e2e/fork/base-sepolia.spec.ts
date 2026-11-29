@@ -217,7 +217,7 @@ test.describe("the life on the fork", () => {
     await test.step("Bob, no wallet, helps with a pasted payee; the relays are out of reach, so his link is the way", async () => {
       const { page } = bob;
       await open(page, passed);
-      await expect(page.getByTestId("hand-rail")).toHaveAttribute("data-value", "2");
+      await expect(page.getByTestId("hand-route")).toHaveAttribute("data-value", "2");
       await page.getByTestId("hand-give").click();
       await expect(page).toHaveURL(/\/give$/);
       await page.getByTestId("give-words").fill("I have a three-metre ladder near the boulevard.");

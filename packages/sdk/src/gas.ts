@@ -42,7 +42,7 @@ export interface ThankGasRules {
 }
 
 /** The rules of Prague (Ethereum and Base in 2026), as Core's own test measured them. */
-export const THANK_GAS_PRAGUE: ThankGasRules = { base: 80_990, shake: 12_197, payout: 24_969, stating: 22_180 };
+export const THANK_GAS_PRAGUE: ThankGasRules = { base: 103_822, shake: 12_197, payout: 24_969, stating: 22_115 };
 
 /** The gas one transaction may use (EIP-7825). */
 export const TX_GAS_LIMIT = 16_777_216;

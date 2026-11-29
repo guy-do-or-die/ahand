@@ -69,7 +69,7 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   await expect(card).toBeVisible();
   await expect(card).toContainText(unlisted.title);
   await expect(card).toHaveAttribute("data-state", "open");
-  await expect(page.getByTestId("hand-rail")).toHaveAttribute("data-value", "1");
+  await expect(page.getByTestId("hand-route")).toHaveAttribute("data-value", "1");
   // Nothing hangs between the card and the two actions: that the raiser decides is said where a giver commits, on /give.
   await expect(page.locator('[data-screen="hand"]')).not.toContainText("decides whether to thank");
   await expect(page.getByTestId("hand-tab-only")).toBeVisible();
@@ -95,7 +95,7 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
 
   const other = await openElsewhere(browser, next);
   await expect(other.getByTestId("hand-card")).toContainText(unlisted.title);
-  await expect(other.getByTestId("hand-rail")).toHaveAttribute("data-value", "2");
+  await expect(other.getByTestId("hand-route")).toHaveAttribute("data-value", "2");
   await other.context().close();
 
   const allowed = new Set([new URL(stand.site!).origin, new URL(stand.rpc).origin]);
@@ -214,13 +214,13 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   expect(opened.shape).toBe("bare");
   expect(opened.route).toEqual([expect.objectContaining({ payee: payee, marginBps: 1000 })]);
   const other = await openElsewhere(browser, next);
-  await expect(other.getByTestId("hand-rail")).toHaveAttribute("data-value", "2");
+  await expect(other.getByTestId("hand-route")).toHaveAttribute("data-value", "2");
   // The calm view says only that someone passed it on; the lens shows the address the Shake named.
-  await expect(other.getByTestId("hand-rail")).toContainText("Someone passed it on");
+  await expect(other.getByTestId("hand-route")).toContainText("Someone passed it on");
   // Under the lens the address stands beside the Shake, in the line that opens.
   await lensOn(other);
-  await other.getByTestId("hand-rail").getByTestId("kit-spine-fold").click();
-  await expect(other.getByTestId("hand-rail")).toContainText(`${payee.slice(0, 6)}…${payee.slice(-4)}`);
+  await other.getByTestId("hand-route").getByTestId("kit-route-fold").click();
+  await expect(other.getByTestId("hand-route")).toContainText(`${payee.slice(0, 6)}…${payee.slice(-4)}`);
   await other.context().close();
 });
 
@@ -388,7 +388,7 @@ test("a give link opened by a shaker says pass it back; opened by the raiser it 
   await expect(band).toHaveAttribute("data-check", "ok", { timeout: 10_000 });
   await expect(page.getByTestId("hand-give-refused")).toHaveCount(0);
   await expect(page.getByTestId("hand-copy")).toBeVisible();
-  await expect(page.getByTestId("hand-rail")).toHaveAttribute("data-value", "3");
+  await expect(page.getByTestId("hand-route")).toHaveAttribute("data-value", "3");
   await expect(page.getByTestId("hand-shake")).toHaveCount(0);
 
   // The raiser connects here: the same link is now an answer to their own hand.

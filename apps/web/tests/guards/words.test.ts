@@ -177,11 +177,12 @@ describe("words: two languages, one key set, no banned word", () => {
     expect(bannedIn("raise.x", "за газ", "ru")).toEqual(["газ"]);
   });
 
-  test("the RU catalogue speaks as «ты», not «вы»", () => {
-    const formal = /(?<!\p{L})(вы|вас|вам|ваш\p{L}*)(?!\p{L})/iu;
+  test("the RU catalogue speaks as «вы», not «ты»", () => {
+    const informal = /(?<!\p{L})(ты|тебя|тебе|тобой|тво\p{L}*)(?!\p{L})/iu;
+    const informalVerb = /(?<!\p{L})(?!лишь)\p{L}{2,}(ешь|ёшь|ишь)(ся)?(?!\p{L})/u;
     const found = places.flatMap((place) =>
       Object.entries(place.ru)
-        .filter(([key, message]) => !specialist(key, place.name) && formal.test(message))
+        .filter(([key, message]) => !specialist(key, place.name) && (informal.test(message) || informalVerb.test(message)))
         .map(([key, message]) => `${key}: ${message}`),
     );
     expect(found).toEqual([]);

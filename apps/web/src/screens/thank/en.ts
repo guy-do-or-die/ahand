@@ -46,11 +46,11 @@ const en = {
 
   // Fit
   "thank.tooLong": "This route is too long to thank in one go.",
-  // The worst case is never sent as the limit: the send carries no gas of its own (wallet/send.ts),
-  // so the account's app estimates it. The line says so, so the number is not read as the cost.
+  // The worst case is the thanks' own gas limit (Flow.tsx, wallet/send.ts), not the wallet's
+  // estimate. The line says only the gas used is paid for, so the number is not read as the cost.
   "thank.lens.fitLabel": "The worst case",
   "thank.lens.fit":
-    "Worst case {gas} gas · {bytes} bytes of calldata · limit 16 777 216 gas. The worst case is used only to check that this route fits one transaction. Your wallet's own estimate is what is sent.",
+    "Worst case {gas} gas · {bytes} bytes of calldata · limit 16 777 216 gas. The thanks is sent with the worst case as its limit, so every payout gets all the gas it may use. Only the gas used is paid for.",
 
   // An account not set up yet
   "thank.setup": "The helper's account isn't set up on this network yet. Saying thanks sets it up first.",

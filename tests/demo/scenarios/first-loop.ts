@@ -21,9 +21,9 @@ export default defineScenario({
   },
   steps: [
     { who: "nina", do: "raise", title: TITLE, details: "Three metres is enough. I can pick it up.", reward: "50", visibility: "unlisted", as: "ladder", expect: [{ link: "ladder", shape: "unlisted" }] },
-    { who: "alex", do: "open", link: "ladder", expect: [{ see: "hand.card", text: TITLE }, { see: "hand.rail", attr: { "data-value": "1" } }] },
+    { who: "alex", do: "open", link: "ladder", expect: [{ see: "hand.card", text: TITLE }, { see: "hand.route", attr: { "data-value": "1" } }] },
     { who: "alex", do: "shake", as: "ladder-via-alex" },
-    { who: "gina", do: "open", link: "ladder-via-alex", expect: [{ see: "hand.card", text: TITLE }, { see: "hand.rail", attr: { "data-value": "2" } }] },
+    { who: "gina", do: "open", link: "ladder-via-alex", expect: [{ see: "hand.card", text: TITLE }, { see: "hand.route", attr: { "data-value": "2" } }] },
     { who: "gina", do: "give", words: WORDS, payee: "wallet", expect: [{ see: "give.delivered", says: ["give.delivered.one", { acks: "1" }], exact: true }] },
     { who: "nina", do: "read-answers", hand: "ladder", words: WORDS, total: 1 },
     {

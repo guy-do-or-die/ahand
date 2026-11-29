@@ -14,7 +14,7 @@ import { zeroAddress, type Address, type PublicClient } from "viem";
 
 import { clientOf } from "../chain/hooks";
 import { Addr, hexGroups } from "./Addr";
-import type { RailRoute } from "./RouteProofs";
+import type { SignedRoute } from "./RouteProofs";
 import { CoreText, refusalSentence, useTicks, useTwistWords, type TwistWords } from "./Flip";
 import { count, money, percent } from "./format";
 import { useLang, type Lang } from "./ambient";
@@ -31,7 +31,7 @@ import { TID } from "../testids";
  */
 
 export interface ShakeBackProps {
-  route: RailRoute;
+  route: SignedRoute;
   /** The Shake's position on the route, from 0. */
   position: number;
 }

@@ -1,11 +1,12 @@
-import { costOf, l1FeeOf, readHand, readPending, type Call, type Cost, type CoreRefusal, type Hand, type HandState, type CoreHand } from "@ahand/sdk";
+import { costOf, readHand, readPending, type Call, type Cost, type CoreRefusal, type Hand, type HandState, type CoreHand } from "@ahand/sdk";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { serializeTransaction, type Address, type Hex, type PublicClient } from "viem";
+import type { Address, Hex, PublicClient } from "viem";
 
 import { config as app } from "../config";
 import { pollMsOf } from "../config/schema";
 import { clientsOf, watchClientOf } from "./clients";
 import { standingOf, type Reached } from "./finality";
+import { l1FeeOfCalls } from "./l1";
 import { presenceOf, PresenceStore, type PresenceState } from "./presence";
 import { simulateAll } from "./simulate";
 import { BlockWatcher, latestTip, type ChainStatus, type Tip } from "./watcher";
@@ -180,7 +181,8 @@ export type CostRead =
 /**
  * What these calls would cost, in money: simulated first, in order, as `from`
  * would send them, then priced with the build's dated snapshot (`costOf`). On a chain with
- * Ethereum behind it the L1 data fee of each call comes from the OP Stack oracle. A refusal is
+ * Ethereum behind it the L1 data fee of each call comes from the OP Stack oracle, asked with the
+ * transaction as it will be sent (`l1FeeOfCalls`). A refusal is
  * returned instead of a price, so a screen says it before anyone presses anything.
  */
 export function useCost(calls: readonly Call[] | undefined, from: Address | undefined, chainId: number = app.chain.id): CostRead {
@@ -208,10 +210,7 @@ export function useCost(calls: readonly Call[] | undefined, from: Address | unde
       let l1Fee: bigint | undefined;
       if (chainId === app.chain.id && app.chain.hasL1) {
         try {
-          const fees = await Promise.all(
-            calls!.map((call) => l1FeeOf(client, serializeTransaction({ chainId, to: call.to, data: call.data, value: call.value ?? 0n, gas: 0n, maxFeePerGas: 0n, maxPriorityFeePerGas: 0n, nonce: 0 }))),
-          );
-          l1Fee = fees.every((fee) => fee !== undefined) ? fees.reduce<bigint>((sum, fee) => sum + fee!, 0n) : undefined;
+          l1Fee = await l1FeeOfCalls(client, chainId, calls!, simulation.gas, from!);
         } catch {
           l1Fee = undefined; // the price without the L1 part is still shown, with its date
         }

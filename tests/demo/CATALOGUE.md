@@ -129,11 +129,11 @@ Runs on: stand, fork, site · covers: uc:chain, flow:raise, flow:my-hands, flow:
    - the address of ladder has the unlisted shape
 2. Alex opens the link
    - screen: `hand.card` shows, “Who can lend a ladder in Batumi this weekend?”
-   - screen: `hand.rail` shows, data-value=1
+   - screen: `hand.route` shows, data-value=1
 3. Alex shakes it on with no margin
 4. Gina opens the link
    - screen: `hand.card` shows, “Who can lend a ladder in Batumi this weekend?”
-   - screen: `hand.rail` shows, data-value=2
+   - screen: `hand.route` shows, data-value=2
 5. Gina can help and answers
    - screen: `give.delivered` shows, says give.delivered.one (acks=1)
 6. Nina opens My hands on the device that raised it and reads the answer
@@ -183,20 +183,20 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
    - balance of @nina: changes by -50
 2. Alice opens the link
    - screen: `hand.card` shows, “Who can lend a ladder in Batumi this weekend?”, data-state=open
-   - screen: `hand.rail` shows, data-value=1
+   - screen: `hand.route` shows, data-value=1
 3. Alice shakes it on with no margin
    - no-wallet-asked
    - the browser reached only: rpc, site
    - Core's checkRoute on ladder-via-alice: a Shake with no payee, 0%
    - Core: Hand "ladder" state open
 4. Bob opens the link
-   - screen: `hand.rail` shows, data-value=2
+   - screen: `hand.route` shows, data-value=2
 5. Bob shakes it on with a 10% margin
    - no-wallet-asked
    - Core's checkRoute on ladder-via-bob: a Shake with no payee, 0%, then @bob-margin with a 10% margin
    - balance of @bob-margin: is 0
 6. Gina opens the link
-   - screen: `hand.rail` shows, data-value=3
+   - screen: `hand.route` shows, data-value=3
 7. Gina can help and answers
    - screen: `give.delivered` shows, says give.delivered.one (acks=1), data-value=1/1
    - no-wallet-asked
@@ -316,7 +316,7 @@ Runs on: stand, fork, site · covers: uc:chain, uc:household, uc:walletless-shak
 2. Nina raises a hand: “Who can lend a ladder in Batumi this weekend?”, 20 test dollars, unlisted
 3. Alex opens the link Nina sent him
 4. Alex shakes it on with a 10% margin
-5. Gina opens the link Alex shook on: two hands on the rail
+5. Gina opens the link Alex shook on: two hands on the route
 6. Gina can help and answers
 7. Nina thanks the answer: one transaction pays everyone
 
@@ -344,7 +344,7 @@ Runs on: stand, fork · covers: uc:chain, uc:household, uc:walletless-shake, flo
 2. Nina raises a hand: “Who can lend a ladder in Batumi this weekend?”, 20 test dollars, unlisted
 3. Alex opens the link Nina sent him
 4. Alex shakes it on with a 10% margin
-5. Gina opens the link Alex shook on: two hands on the rail
+5. Gina opens the link Alex shook on: two hands on the route
 6. Gina can help and answers
 7. Nina thanks the answer: one transaction pays everyone
 
@@ -400,7 +400,7 @@ Runs on: stand, fork, site · covers: uc:chain, uc:long-route, uc:dark · tags: 
 5. Bea shakes it on with no margin
 6. Cem opens the link
 7. Cem shakes it on with no margin
-8. Gina opens the link: 4 hands on the rail
+8. Gina opens the link: 4 hands on the route
 9. Gina can help and answers
 10. Nina thanks the answer: one transaction pays everyone
 
@@ -429,7 +429,7 @@ Runs on: stand, fork, site · covers: uc:chain, uc:long-route · tags: generated
 3. Alex shakes it on with no margin
 4. Bea opens the link
 5. Bea shakes it on with no margin
-6. Gina opens the link: 3 hands on the rail
+6. Gina opens the link: 3 hands on the route
 7. Gina can help and answers
 8. Nina thanks the answer: one transaction pays everyone
 
@@ -532,10 +532,10 @@ Runs on: stand, fork, site · covers: uc:one-give, uc:branching, flow:my-hands �
 4. Bea opens the same link Nina sent her
 5. Bea shakes it on with a 5% margin
 6. Gina opens the link
-   - screen: `hand.rail` shows, data-value=2
+   - screen: `hand.route` shows, data-value=2
 7. Gina can help and answers
 8. Hana opens the link
-   - screen: `hand.rail` shows, data-value=2
+   - screen: `hand.route` shows, data-value=2
 9. Hana can help and answers
 10. Nina sees both answers on My hands
    - screen: 2 × `my.answer`
@@ -576,7 +576,7 @@ Runs on: stand, fork, site · covers: uc:hiring, uc:long-route, uc:walletless-sh
 6. Cem opens the link
 7. Cem shakes it on with a 10% margin
 8. Gina opens the link
-   - screen: `hand.rail` shows, data-value=4
+   - screen: `hand.route` shows, data-value=4
 9. Gina can help and answers
    - Core's checkGive on job-give: accepted, pays @gina, claims 80%
    - Core's checkRoute on job-give: @alex-margin with a 5% margin, then @bea-margin with a 5% margin, then @cem-margin with a 10% margin
@@ -596,7 +596,7 @@ Checked on the chain at the end:
 
 **An app shaker shakes the link on with a disclosed 3% margin**
 
-A board app, Boardly, is a shaker like any person: it shakes Nina's link on with a 3% margin, which the next person sees on the rail. Gina answers; the thank pays Boardly 0.6 and Gina 19.4.
+A board app, Boardly, is a shaker like any person: it shakes Nina's link on with a 3% margin, which the next person sees on the route. Gina answers; the thank pays Boardly 0.6 and Gina 19.4.
 
 Runs on: stand, fork, site · covers: uc:app-shaker · tags: margins, app
 
@@ -800,7 +800,7 @@ Runs on: stand · covers: flow:raise, uc:smart-wallets · tags: signer, locked-c
    - screen: `raise.copyGone` shows
    - Core: Hand "cafe" state open, raiser @vic
 2. The link Vic saved opens the Hand
-   - screen: `hand.rail` shows, data-value=1
+   - screen: `hand.route` shows, data-value=1
 
 Checked on the chain at the end:
 

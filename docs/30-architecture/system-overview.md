@@ -15,22 +15,19 @@ Details in [Contract boundaries](contract-boundaries.md).
 The one deployed application is the web app at `https://ahand.in` (see [web app](../40-applications/web-app.md)) — a TanStack Start client with routes for the landing page, `/raise`, the `/hands` public board, `/h/$id` Hand pages, `/h/$id/thank` settlement, and the `/pocket` dashboard. It uses:
 
 - **Privy** for auth (email, Google, passkey, Farcaster, Twitter → embedded wallet) alongside ordinary wagmi/viem external wallets;
-- **account abstraction** via permissionless.js: EntryPoint v0.8, EIP-7702 `Simple7702Account`, Pimlico bundler and paymaster, toggled by `VITE_AA_ENABLED`;
 - **XMTP** (v7 client, `dev` network) to deliver a Give directly to the raiser as a chat message; link export is the fallback;
-- server routes `/api/pin` (server-held IPFS pinning key), `/api/og/$id` (OG images), `/api/aa` (bundler/paymaster proxy), `/api/rpc` (local-dev RPC proxy).
+- server routes `/api/pin` (server-held IPFS pinning key), `/api/og/$id` (OG images), `/api/rpc` (local-dev RPC proxy).
 
-The app reads chain state directly over RPC (`getHand`, `handsCount`, Signals `balanceOf`, Witness `witnessedAt`); it does not query the subgraph.
+The app reads chain state directly over RPC (`getHand`, `handsCount`, Signals `balanceOf`, Witness `witnessedAt`); there is no indexer.
 
 ### Packages
 
 - **packages/sdk** — pure TypeScript protocol SDK: types, EIP-712 hashing/signing, the payload codec, and route verification. See [SDK and link protocol](sdk-and-link-protocol.md).
 - **packages/abi** — Core's ABI generated from forge artifacts, the deployment records of `contracts/deployments/<chainId>.json` (`DEPLOYMENTS`, the deployment registry), and each network's USDC (`NETWORKS`).
-- **packages/subgraph** — The Graph subgraph indexing `AHandCore` on Base Sepolia. See [Subgraph](subgraph.md).
 
 ### Infra
 
-- `infra/anvil/stand.ts` — local stand: spawns anvil (chainId 31337), deploys the contracts with MockUSD, starts a Pimlico Alto bundler plus mock paymaster, and writes addresses into `packages/abi`.
-- `infra/seed/seed.ts` — raise-only seeder that puts real pinned Hands on Base Sepolia for the board and landing carousel, reusing the web app's exact metadata and link code.
+- `infra/stand` — the local stand (`bun run stand`). The earlier anvil stand and the Base Sepolia seeder were removed with the earlier Core.
 
 ## Data flows
 
@@ -87,12 +84,10 @@ after expiry, anyone calls reclaim(handId)
 
 | Failure | What breaks | What remains possible |
 |---|---|---|
-| Web app (ahand.in) down | Its UI and its pinning/OG/AA endpoints | The payload is self-identifying; another client can decode it and settle against Core directly |
+| Web app (ahand.in) down | Its UI and its pinning/OG endpoints | The payload is self-identifying; another client can decode it and settle against Core directly |
 | ENS resolution unavailable | Names and avatars in the UI | Everything — addresses are shown raw; ENS is display-only |
 | IPFS gateway or pinning provider down | Fetching discovery docs for board/carousel cards | The board shows what it can verify; Hands opened through a link carry their metadata in the link itself; escrow and commitments are on-chain |
-| Subgraph down | Nothing user-facing today | The web app already reads the chain directly |
 | XMTP down | In-app Give delivery and replies | The Give travels as a plain link |
-| Pimlico bundler/paymaster down | Sponsored AA transactions | Ordinary wallet transactions |
 | Signals unavailable or unmaterialized | Receipt/Up updates and views | Money settlement — Core never calls Signals |
 
 Token/charity policy administration is prospective only and cannot touch a live Hand; see the [administration inventory](contract-boundaries.md#administration-inventory).
@@ -104,8 +99,6 @@ contracts/           Foundry: AHandCore, AHandSignals, AHandWitness, AHandTypes
 apps/web/            TanStack Start client (ahand.in)
 packages/sdk/        protocol types, hashing, signing, payload codec, verification
 packages/abi/        generated ABIs + per-chain addresses
-packages/subgraph/   Graph subgraph for AHandCore
-infra/anvil/         local stand (anvil + deploy + AA stack)
-infra/seed/          Base Sepolia seeder
+infra/stand/         local stand
 docs/                this documentation
 ```

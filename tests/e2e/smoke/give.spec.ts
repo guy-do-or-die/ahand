@@ -326,7 +326,7 @@ test("a Hand with no reward: said by the answer and by where the money would lan
   // heading, and nothing of the form stays over what was sent.
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("I can help");
-  await expect(page.locator('[data-testid="kit-spine"] [data-role="giver"]')).toContainText("You answered");
+  await expect(page.locator('[data-testid="kit-route"] [data-role="giver"]')).toContainText("You answered");
   await expect(page.getByTestId("give-copy")).toHaveAttribute("data-open", "false");
   await expect(page.getByTestId("give-copy").getByRole("button")).toHaveCount(0);
   await expect(page.getByTestId("give-qr")).toHaveCount(0);

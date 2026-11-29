@@ -15,11 +15,11 @@ describe("landing: a newcomer meets the gestures before the paste box", () => {
     expect(en["landing.open.ask"]).toBe("Got a link?");
     expect(ru["landing.open.ask"]).toBe("Есть ссылка?");
     expect(en["landing.open.title"]).toBe("Got a link? Paste it");
-    expect(ru["landing.open.title"]).toBe("Есть ссылка? Вставь её");
+    expect(ru["landing.open.title"]).toBe("Есть ссылка? Вставьте её");
     expect(screen).not.toContain("ah-card ah-card--lg");
   });
 
-  test("a card's front takes its own height, and «твои люди» does not break", () => {
+  test("a card's front takes its own height, and «ваши люди» does not break", () => {
     const css = source("./landing.css");
     expect(css).toMatch(/\.lp-flip:not\(\[data-open="true"\]\) \.lp-flip__back,\s*\.lp-flip\[data-open="true"\] \.lp-flip__front \{\s*position: absolute;/);
     expect(css).toMatch(/\.lp-mark \{[^}]*white-space: nowrap;/);
@@ -38,7 +38,7 @@ describe("landing: a newcomer meets the gestures before the paste box", () => {
   });
 
   test("the last card says who gets the money in words a native would use", () => {
-    expect(ru["landing.thank.say"]).toBe("Поблагодари, и все получат своё");
+    expect(ru["landing.thank.say"]).toBe("Поблагодарите, и все получат своё");
   });
 
   test("four gestures, one short title each, of a like length, with no dash, no semicolon and no full stop (a title over a description takes none)", () => {
@@ -97,7 +97,7 @@ describe("landing: a newcomer meets the gestures before the paste box", () => {
     expect(css).toMatch(/\.lp-sample__one \{\s*grid-area: 1 \/ 1;/);
     // Under reduced motion a beat arrives by tone alone: no animation is asked for there, only a step of opacity.
     const calm = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
-    expect(calm).toMatch(/\.lp-sample__one\[data-current="true"\] \.ah-spine__row \{\s*opacity: 1;\s*transition: opacity var\(--dur-reach\) var\(--ease-tone\);/);
+    expect(calm).toMatch(/\.lp-sample__one\[data-current="true"\] \.ah-route__row \{\s*opacity: 1;\s*transition: opacity var\(--dur-reach\) var\(--ease-tone\);/);
     // The example's own rules there (up to the gesture cards') ask for no animation and no move.
     expect(calm.slice(0, calm.indexOf(".lp-flip")).replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/animation|transform/);
     // The receiver's two actions are not drawn, and no address of the page brings them.

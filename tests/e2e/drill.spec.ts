@@ -108,7 +108,7 @@ test("the view server off, static.ts on: a shaker opens a dark link and passes i
   const shaker = await person(browser);
   await shaker.page.goto(dark.address);
   await expect(shaker.page.getByTestId("hand-card")).toContainText(dark.title, { timeout: 20_000 });
-  await expect(shaker.page.getByTestId("hand-rail")).toHaveAttribute("data-value", "1");
+  await expect(shaker.page.getByTestId("hand-route")).toHaveAttribute("data-value", "1");
   // The secret left the address bar as soon as the app read it.
   expect(shaker.page.url()).not.toContain("#");
   await shot(shaker.page, "1-static-dark-hand-390-en");
@@ -149,7 +149,7 @@ test("relay off: the giver sees the fallback sentence, and the raiser thanks fro
   const giver = await person(browser);
   await giver.page.goto(passed!);
   await expect(giver.page.getByTestId("hand-card")).toContainText(dark.title, { timeout: 20_000 });
-  await expect(giver.page.getByTestId("hand-rail")).toHaveAttribute("data-value", "2");
+  await expect(giver.page.getByTestId("hand-route")).toHaveAttribute("data-value", "2");
   await giver.page.getByTestId("hand-give").click();
   await expect(giver.page).toHaveURL(/\/give$/);
   await giver.page.getByTestId("give-words").fill("I renewed exactly this permit in March; one call and I'll walk you through it.");

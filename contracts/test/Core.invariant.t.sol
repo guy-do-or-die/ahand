@@ -24,6 +24,10 @@ contract Handler is Test {
     mapping(address => uint256) public paidIn; // token => every reward ever raised
     uint256 public closed; // Hands this handler closed
     uint256[] internal openIds; // Hands raised and not yet closed
+    uint256[] internal thankedIds; // Hands this handler thanked, with the route and Give of each thank
+    mapping(uint256 handId => SignedShake[]) internal thankedShakes;
+    mapping(uint256 handId => SignedGive) internal thankedGive;
+    mapping(uint256 handId => address) internal thankedLastKey;
     EventIndexer public indexer; // reads every action's logs, knowing nothing else of Core
 
     constructor(AHandCore core_, MockUSD plainToken, MockUSD blockingToken) {
@@ -102,7 +106,9 @@ contract Handler is Test {
     }
 
     /// `via` odd: one Shake first, its margin to one of the actors (the raiser included).
-    /// `to` odd: the raiser states something with the thank.
+    /// `to` odd: the raiser states something with the thank. Every other `to` pair names another
+    /// actor as the payee than the signer, so that what Core keeps as the giver is told apart from
+    /// who was paid.
     function thank(uint256 seed, uint256 to, uint256 via, uint256 next) external logged {
         if (openIds.length == 0) return;
         uint256 id = openIds[seed % openIds.length];
@@ -124,7 +130,13 @@ contract Handler is Test {
             routeHash = keccak256(abi.encode(bytes32(0), shakeHash));
             lastKey = NEXT_PK;
         }
-        Give memory give = Give(actors[pick], actors[pick], claim, routeHash, keccak256(abi.encode(seed)));
+        Give memory give = Give(
+            actors[pick],
+            (to / 2) % 2 == 0 ? actors[pick] : actors[(pick + 1) % 3],
+            claim,
+            routeHash,
+            keccak256(abi.encode(seed))
+        );
         bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
         bytes memory keySig = _sign(lastKey, digest);
         bytes memory giverSig = _sign(keys[pick], digest);
@@ -132,6 +144,26 @@ contract Handler is Test {
         vm.prank(hand.raiser);
         core.thank(id, shakes, SignedGive(give, keySig, giverSig), stated);
         _closed(id, hand.token, hand.reward);
+        _thanked(id, shakes, SignedGive(give, keySig, giverSig), vm.addr(lastKey));
+    }
+
+    function _thanked(uint256 id, SignedShake[] memory shakes, SignedGive memory signedGive, address lastKey) private {
+        thankedIds.push(id);
+        for (uint256 position; position < shakes.length; ++position) {
+            thankedShakes[id].push(shakes[position]);
+        }
+        thankedGive[id] = signedGive;
+        thankedLastKey[id] = lastKey;
+    }
+
+    /// The Hands this handler thanked.
+    function thanked() external view returns (uint256[] memory) {
+        return thankedIds;
+    }
+
+    /// The route and the Give a Hand was thanked with, and the route's last key.
+    function thankOfHand(uint256 id) external view returns (SignedShake[] memory, SignedGive memory, address) {
+        return (thankedShakes[id], thankedGive[id], thankedLastKey[id]);
     }
 
     function _sign(uint256 key, bytes32 digest) private pure returns (bytes memory) {
@@ -312,6 +344,26 @@ contract CoreInvariantTest is Test {
             if (thank.giveHash != bytes32(0)) assertLt(hand.closedAt, hand.expiry);
             if (hand.closedAt != 0 && thank.giveHash == bytes32(0)) assertGe(hand.closedAt, hand.expiry);
             if (thank.dataHash != bytes32(0)) assertTrue(thank.giveHash != bytes32(0));
+        }
+    }
+
+    /// Core's two reads agree with every thank, also once the Hand is closed: `checkRoute` on the
+    /// thanked route ends at the key that signed the Give, with the Give's claim and route hash, and
+    /// `checkGive` returns the Give hash that `thanks` keeps. `checkGive` is asked only while the
+    /// giver's own key counts (no code, or an EIP-7702 delegation): a wallet with code is asked again
+    /// on every call and may answer otherwise later.
+    function invariant_readsAgreeWithEveryThank() public view {
+        uint256[] memory ids = handler.thanked();
+        for (uint256 index; index < ids.length; ++index) {
+            uint256 id = ids[index];
+            (SignedShake[] memory shakes, SignedGive memory signedGive, address lastKey) = handler.thankOfHand(id);
+            (address end, uint16 claim, bytes32 routeHash) = core.checkRoute(id, shakes);
+            assertEq(end, lastKey);
+            assertEq(claim, signedGive.give.claimBps);
+            assertEq(routeHash, signedGive.give.routeHash);
+            uint256 codeSize = signedGive.give.signer.code.length;
+            if (codeSize != 0 && codeSize != 23) continue;
+            assertEq(core.checkGive(id, shakes, signedGive), thankOf(core, id).giveHash);
         }
     }
 

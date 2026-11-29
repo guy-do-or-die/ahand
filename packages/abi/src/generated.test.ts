@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { keccak256, toHex } from "viem";
 
 import { checkRecord, readRecords } from "../plugins/deployments.js";
+import { placeholderOf } from "./deployment.js";
 import { aHandCoreAbi, DEPLOYMENTS, mockUsdAbi } from "./generated.js";
 
 const PACKAGE = join(import.meta.dirname, "..");
@@ -67,5 +68,29 @@ describe("a deployment record the plugin would ship", () => {
     ["a core with a wrong checksum", { ...good, core: "0x0F0555972388151D2C187f636A0855b6eE9B9685" }, /core .* EIP-55 checksum/],
   ])("refuses %s", (_, record, message) => {
     expect(() => checkRecord("8453.json", record as typeof good, built)).toThrow(message);
+  });
+});
+
+// contracts/deployments/8453.json is a placeholder: the generation leaves Base out, and a placeholder
+// filled in halfway stops it.
+describe("a placeholder among the records", () => {
+  const withRecords = (files: Record<string, unknown>) => {
+    const dir = mkdtempSync(join(PACKAGE, "node_modules/.cache/records-"));
+    for (const [name, value] of Object.entries(files)) writeFileSync(join(dir, name), JSON.stringify(value, null, 2));
+    try {
+      return readRecords({ records: dir, artifact: artifactOf("AHandCore") });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  test("is left out of DEPLOYMENTS", () => {
+    expect(8453 in DEPLOYMENTS).toBe(false);
+    expect([...withRecords({ "8453.json": placeholderOf(8453), "84532.json": DEPLOYMENTS[84532] }).keys()]).toEqual([84532]);
+  });
+
+  test("of another chain, or filled in halfway, stops the generation", () => {
+    expect(() => withRecords({ "8453.json": placeholderOf(1) })).toThrow(/is the placeholder of chain 1/);
+    expect(() => withRecords({ "8453.json": { ...placeholderOf(8453), deployBlock: 5 } })).toThrow(/core is the zero address/);
   });
 });

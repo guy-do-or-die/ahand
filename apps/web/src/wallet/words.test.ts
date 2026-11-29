@@ -25,12 +25,12 @@ test("no banned word on the human layer, 'wallet' among them", () => {
   expect(human("ru").filter((s) => /кошел/i.test(s))).toEqual([]);
 });
 
-test("Russian has every sentence, in Russian, speaking as «ты»", () => {
+test("Russian has every sentence, in Russian, speaking as «вы»", () => {
   const en = sentences(WALLET_WORDS.en);
   const ru = sentences(WALLET_WORDS.ru);
   expect(ru.length).toBe(en.length);
   expect(ru.filter((s) => !/[а-яё]/i.test(s))).toEqual([]);
-  expect(ru.filter((s) => /(?<!\p{L})(вы|вас|вам|ваш\p{L}*)(?!\p{L})/iu.test(s))).toEqual([]);
+  expect(ru.filter((s) => /(?<!\p{L})(ты|тебя|тебе|тобой|тво\p{L}*)(?!\p{L})/iu.test(s) || /(?<!\p{L})(?!лишь)\p{L}{2,}(ешь|ёшь|ишь)(ся)?(?!\p{L})/u.test(s))).toEqual([]);
 });
 
 test("a wallet's icon is accepted only as a data: image", () => {

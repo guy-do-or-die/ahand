@@ -23,7 +23,10 @@ function writeCopy(): Plugin {
     name: "ahand-copy",
     apply: "build",
     closeBundle() {
-      const rootFiles = Object.fromEntries(readdirSync(publicDir).map((name) => [name, readFileSync(join(publicDir, name))]));
+      // The root's files only: the whitepaper's folder (public/paper, its PDFs and figures) stays
+      // the site's, as the copy's pages carry no paper of their own.
+      const names = readdirSync(publicDir, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
+      const rootFiles = Object.fromEntries(names.map((name) => [name, readFileSync(join(publicDir, name))]));
       const page = copyPage(readFileSync(join(stage, "index.html"), "utf8"), cspSources(), rootFiles);
       mkdirSync(outDir, { recursive: true });
       writeFileSync(join(outDir, COPY_FILE), page);

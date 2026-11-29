@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 
 import { t } from "../i18n";
 import { cutKeys } from "../screens/landing/paste";
+import { deviceClock } from "../store/db";
 import { TID } from "../testids";
 import { Chat, ChatBox, type ChatLine } from "../ui/Chat";
 import { readAnswer } from "./handy-answer";
@@ -17,8 +18,8 @@ import { LensGlyph } from "./LensToggle";
  * calm words by default, and under the lens the exact facts beneath them, marked with the lens. It
  * picks the lens itself when a question is technical, and always when the app's lens is on.
  *
- * Handy is asked at this site's /api/handy/* (passed on to Handy's own server), with the screen's
- * path, whether the lens is on, a random id for this conversation, and the questions so far: no
+ * Handy is asked at this site's /api/handy/* (passed on to Handy's own server), with the kind of
+ * screen (never its address), whether the lens is on, a random id for this conversation, and the questions so far: no
  * address, account or device. A link's `#` part (a Hand's key) is cut out before anything is sent.
  * The answer arrives in bursts and is let out at an even pace, faster when much is waiting; with
  * reduced motion it shows as it comes.
@@ -34,12 +35,30 @@ interface Line {
   done: boolean;
   failed?: boolean;
   rated?: "helped" | "not" | "asking";
+  /** When it was written, in seconds by this device's clock: a question when sent, an answer when it is whole. */
+  at?: number;
 }
+
+/** Now by this device's clock, in seconds: the times a conversation with Handy shows, as any messenger's. */
+const now = () => Math.floor(deviceClock() / 1000);
 
 
 
 /** How long Handy may be silent, before its first word or between two, before it counts as not answering. */
 const QUIET_MS = 90_000;
+
+/**
+ * Marks which edges of the conversation have messages hidden past them, so that edge fades into
+ * the card as a clipped section of the app does (design/sections.css), never cut hard.
+ */
+function clipped(box: HTMLElement): void {
+  const above = box.scrollTop > 1;
+  const below = box.scrollHeight - box.scrollTop - box.clientHeight > 1;
+  if (above) box.dataset.above = "";
+  else delete box.dataset.above;
+  if (below) box.dataset.below = "";
+  else delete box.dataset.below;
+}
 
 function useStill(): boolean {
   const query = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
@@ -58,6 +77,8 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
   const still = useStill();
   const session = useMemo(() => crypto.randomUUID(), []);
   const [lines, setLines] = useState<Line[]>([]);
+  // Handy's greeting is written when the chat opens.
+  const [opened] = useState(now);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState("");
@@ -119,6 +140,7 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
     if (!box) return;
     if (sent.current || box.scrollHeight - box.scrollTop - box.clientHeight < 120) box.scrollTop = box.scrollHeight;
     sent.current = false;
+    clipped(box);
   }, [lines]);
 
   async function ask(text: string) {
@@ -128,7 +150,7 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
     const before = lines.filter((line) => !line.failed);
     const messages = [...before.map((line) => ({ role: line.mine ? "user" : "assistant", content: line.raw })), { role: "user", content: question }];
     sent.current = true;
-    setLines([...lines, { id: `${id}-q`, mine: true, raw: question, shown: question.length, done: true }, { id, mine: false, raw: "", shown: 0, done: false }]);
+    setLines([...lines, { id: `${id}-q`, mine: true, raw: question, shown: question.length, done: true, at: now() }, { id, mine: false, raw: "", shown: 0, done: false }]);
     setValue("");
     setBusy(true);
     const update = (change: (line: Line) => Line) => setLines((all) => all.map((line) => (line.id === id ? change(line) : line)));
@@ -154,9 +176,9 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
         const piece = decoder.decode(chunk, { stream: true });
         update((line) => ({ ...line, raw: line.raw + piece }));
       }
-      update((line) => ({ ...line, done: true }));
+      update((line) => ({ ...line, done: true, at: now() }));
     } catch {
-      update((line) => ({ ...line, raw: `CALM\n${t("common.handy.unavailable")}`, shown: Number.MAX_SAFE_INTEGER, done: true, failed: true }));
+      update((line) => ({ ...line, raw: `CALM\n${t("common.handy.unavailable")}`, shown: Number.MAX_SAFE_INTEGER, done: true, failed: true, at: now() }));
     } finally {
       setBusy(false);
     }
@@ -168,7 +190,7 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
   }
 
   const chat: ChatLine[] = lines.map((line, index) => {
-    if (line.mine) return { id: line.id, mine: true, text: line.raw };
+    if (line.mine) return { id: line.id, mine: true, text: line.raw, ...(line.at !== undefined ? { at: line.at } : {}) };
     const answer = readAnswer(line.raw.slice(0, line.shown));
     const complete = line.done && line.shown >= line.raw.length;
     const note =
@@ -221,15 +243,15 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
       ) : undefined;
     // Until the first words arrive, the messenger's three dots.
     const writing = !answer.words && !complete;
-    return { id: line.id, mine: false, text: answer.words, ...(writing ? { writing: true } : {}), ...(note ? { note } : {}) };
+    return { id: line.id, mine: false, text: answer.words, ...(complete && line.at !== undefined ? { at: line.at } : {}), ...(writing ? { writing: true } : {}), ...(note ? { note } : {}) };
   });
 
   return (
     <div className="ah-handy-chat" data-testid={testId} data-busy={busy}>
-      <div ref={scroller} className="ah-handy-chat__scroll">
+      <div ref={scroller} className="ah-handy-chat__scroll" onScroll={(event) => clipped(event.currentTarget)}>
         {/* Handy speaks first; the conversation stands at the field's side, as in a messenger. */}
         <div className="ah-handy-chat__flow">
-          <Chat lines={[{ id: "hello", mine: false, text: t("common.handy.hello") }, ...chat]} label={t("common.handy.conversation")} their={t("common.handy.title")} peer="handy" />
+          <Chat lines={[{ id: "hello", mine: false, text: t("common.handy.hello"), at: opened }, ...chat]} label={t("common.handy.conversation")} their={t("common.handy.title")} peer="handy" />
           {lines.length === 0 ? (
             <>
               {/* What one might ask here, in one's own voice: faint replies on the asker's side, sent by a press. */}

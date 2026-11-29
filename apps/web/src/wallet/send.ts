@@ -1,4 +1,4 @@
-import { decodeCoreError, type Call, type CoreRefusal } from "@ahand/sdk";
+import { TX_GAS_LIMIT, decodeCoreError, type Call, type CoreRefusal } from "@ahand/sdk";
 import type { Account, Address, Chain, Hex, PublicClient, TransactionReceipt, Transport, WalletClient } from "viem";
 
 import { DroppedError, fateOf, follow, type Fate, type Probe, type Progress, type Reached, type Sent } from "../chain/finality";
@@ -11,7 +11,8 @@ import { simulateAll, simulateOne } from "../chain/simulate";
  * 1. Every call is simulated first, in order. A refusal comes back as data (Core's error, or the
  *    chain's message) and nothing is sent.
  * 2. When the wallet reports atomic support for this chain (EIP-5792 `atomic`: supported or
- *    ready), all calls go as one batch that must run whole. Otherwise one call after another, each
+ *    ready), all calls go as one batch that must run whole, unless a call carries its own gas (a
+ *    thank at its worst), which a batch cannot say. Otherwise one call after another, each
  *    waited for in a block before the next; before each later step `between(step, of)` lets the
  *    screen check again (a thank re-asks Core's `checkGive`), and the step is simulated again.
  * 3. The intent is handed to `onIntent` before the wallet is asked (who sends, the account's
@@ -243,6 +244,9 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
   const sent: Hex[] = [];
   if (of === 0) throw new Error("nothing to send");
   if (steps && steps.length !== of) throw new Error("one step description per call");
+  // No network carries a transaction past this gas (EIP-7825): the wallet is not asked.
+  const tooMuch = calls.findIndex((call) => call.gas !== undefined && call.gas > BigInt(TX_GAS_LIMIT));
+  if (tooMuch >= 0) return { ok: false, reason: "failed-check", step: tooMuch, sent, message: `the gas of step ${tooMuch + 1} is past what one transaction may use (${TX_GAS_LIMIT})` };
 
   onProgress?.({ phase: "checking", step: 0, of, atomic: false });
   let simulation: Awaited<ReturnType<typeof simulateAll>>;
@@ -257,7 +261,9 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
       : { ok: false, reason: "failed-check", step: simulation.step, sent, message: simulation.failure };
   }
 
-  const atomic = of > 1 && (await canBatch(wallet, env.chainId));
+  // A call that carries its own gas goes as a step of its own: EIP-5792 lets no call of a batch
+  // name its gas, and the wallet's estimate of the batch is the least with which it goes through.
+  const atomic = of > 1 && calls.every((call) => call.gas === undefined) && (await canBatch(wallet, env.chainId));
   if (atomic) return sendBatch(env, wallet, calls, options);
 
   for (let step = 0; step < of; step++) {
@@ -303,6 +309,7 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
         to: call.to,
         data: call.data,
         ...(call.value ? { value: call.value } : {}),
+        ...(call.gas !== undefined ? { gas: call.gas } : {}),
       });
     } catch (error) {
       return walletFailure(error, step, sent, asked);

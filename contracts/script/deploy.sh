@@ -32,11 +32,30 @@ fi
 
 # forge writes the record while it simulates, before it broadcasts. If the broadcast or the check
 # fails (no funds, a rejected hardware prompt, an RPC error), a record that did not exist before is
-# removed, so a file that claims a Core which is not there is never left behind.
-existed=false
-[[ -e $DEPLOY_OUT ]] && existed=true
+# removed, and what stood there before (a placeholder, `core` the zero address, see Deploy.s.sol, or
+# an earlier record written over with DEPLOY_OVERWRITE=true) is put back, so a file that claims a Core
+# which is not there is never left behind. When the chain's own record (deployments/<chainId>.json,
+# off the local chain) now names another Core than the earlier one, script/retire.sh adds the earlier
+# one to the history beside it (deployments/history.md); local and fork records keep no history.
+before=
+placeholder=false
+if [[ -e $DEPLOY_OUT ]]; then
+  before=$(mktemp)
+  cp "$DEPLOY_OUT" "$before"
+  if grep -Eq '"core": *"0x0{40}"' "$DEPLOY_OUT"; then placeholder=true; fi
+fi
 if ! "$FOUNDRY_BIN/forge" script script/Deploy.s.sol --rpc-url "$rpc" --broadcast "$@" ||
   ! bash script/check-deployment.sh "$DEPLOY_OUT" "$rpc"; then
-  [[ $existed == false ]] && rm -f "$DEPLOY_OUT" && echo "removed $DEPLOY_OUT: the deployment did not complete" >&2
+  if [[ -n $before ]]; then
+    cat "$before" >"$DEPLOY_OUT" && rm -f "$before" && echo "put back what stood in $DEPLOY_OUT: the deployment did not complete" >&2
+  else
+    rm -f "$DEPLOY_OUT" && echo "removed $DEPLOY_OUT: the deployment did not complete" >&2
+  fi
   exit 1
+fi
+if [[ -n $before ]]; then
+  if [[ $placeholder == false && $chain_id != 31337 && $DEPLOY_OUT == deployments/$chain_id.json ]]; then
+    bash script/retire.sh "$before" "$DEPLOY_OUT"
+  fi
+  rm -f "$before"
 fi

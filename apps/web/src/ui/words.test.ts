@@ -50,7 +50,7 @@ test("the receipt says what was sent, never what somebody got", () => {
 });
 
 test("the Russian hand card keeps the condition, and the hand is what is open", () => {
-  expect(WORDS.ru.hand.ifHelp).toBe("Если поможешь и тебя поблагодарят");
+  expect(WORDS.ru.hand.ifHelp).toBe("Если поможете и вас поблагодарят");
   expect(WORDS.ru.hand.openUntil("29 янв")).toBe("рука открыта до 29 янв");
   expect(WORDS.ru.hand.wasOpenUntil("29 янв")).toBe("рука была открыта до 29 янв");
   expect(WORDS.ru.hand.ofWhole("$40", "$12")).toBe("из $40: $12 оставили себе по пути");
@@ -61,18 +61,18 @@ test("the raiser's words, the amount note and the copy buttons are said in both 
   expect(WORDS.ru.hand.wordsLabel).toBe("Словами автора — не проверено");
   // On the raiser's own screens the same label speaks to the raiser (viewer "raiser").
   expect(WORDS.en.hand.raiser.wordsLabel).toBe("In your own words — nobody checked them");
-  expect(WORDS.ru.hand.raiser.wordsLabel).toBe("Твоими словами — их никто не проверял");
+  expect(WORDS.ru.hand.raiser.wordsLabel).toBe("Вашими словами — их никто не проверял");
   expect(WORDS.en.hand.amountFlag("$5,000", "$1")).toBe("The words mention $5,000. The reward on chain is $1.");
   expect(WORDS.ru.hand.amountFlag("$5 000", "$1")).toBe("В тексте написано $5 000. Награда в контракте — $1.");
   expect([WORDS.en.hand.readAll, WORDS.ru.hand.readAll]).toEqual(["Read all", "Читать целиком"]);
   expect([WORDS.en.copy.link, WORDS.ru.copy.link, WORDS.en.copy.share, WORDS.ru.copy.share]).toEqual(["Copy link", "Скопировать ссылку", "Share", "Поделиться"]);
   expect(WORDS.en.money.thousands("1000")).toBe("Is that a thousand or more? Write it without a comma: 1000.");
-  expect(WORDS.ru.money.thousands("1000")).toBe("Это тысяча или больше? Напиши без запятой: 1000.");
+  expect(WORDS.ru.money.thousands("1000")).toBe("Это тысяча или больше? Напишите без запятой: 1000.");
 });
 
 test("hands are counted in proper Russian", () => {
-  expect([1, 2, 5, 11, 21, 22].map(WORDS.ru.rail.count)).toEqual(["Уже 1 рука.", "Уже 2 руки.", "Уже 5 рук.", "Уже 11 рук.", "Уже 21 рука.", "Уже 22 руки."]);
-  expect([1, 2].map(WORDS.en.rail.count)).toEqual(["1 hand so far.", "2 hands so far."]);
+  expect([1, 2, 5, 11, 21, 22].map(WORDS.ru.routeProofs.count)).toEqual(["Уже 1 рука.", "Уже 2 руки.", "Уже 5 рук.", "Уже 11 рук.", "Уже 21 рука.", "Уже 22 руки."]);
+  expect([1, 2].map(WORDS.en.routeProofs.count)).toEqual(["1 hand so far.", "2 hands so far."]);
 });
 
 test("money is cut to cents and never rounded up", () => {

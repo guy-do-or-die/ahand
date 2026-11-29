@@ -25,7 +25,7 @@ export interface TxRailProps {
 const ORDER: readonly TxReached[] = ["sent", "in-block", "safe", "final"];
 
 /**
- * Four steps joined like the chain rail: SENT · IN A BLOCK · RECORDED ON ETHEREUM · FINAL.
+ * Four steps joined in one line: SENT · IN A BLOCK · RECORDED ON ETHEREUM · FINAL.
  * A step that is behind is an ink dot, the one reached is amber, the ones ahead are hollow;
  * each also says "done", "now" or "not yet" to a screen reader, so the state is never told by
  * colour alone.

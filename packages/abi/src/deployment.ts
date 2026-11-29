@@ -60,6 +60,37 @@ const FIELDS = [
   "forwarder", "accountFactory", "commit", "dirty", "solc", "optimizerRuns", "evmVersion", "oz",
 ] as const;
 
+/** `core` of a placeholder. */
+export const NO_CORE = "0x0000000000000000000000000000000000000000";
+
+/**
+ * The placeholder of a chain: the record committed for a chain before Core is deployed there
+ * (contracts/deployments/8453.json, docs/deploy.md "Genesis on Base"). Every value is zero, empty or
+ * null, so nothing reads it as a deployment: parseDeployment refuses it, the generation leaves the
+ * chain out of DEPLOYMENTS, contracts/script/check-deployment.sh stops on it, and Deploy.s.sol
+ * writes the real record over it.
+ */
+export function placeholderOf(chainId: number) {
+  const zero32 = `0x${"0".repeat(64)}`;
+  return {
+    chainId, core: NO_CORE, factory: NO_CORE, salt: zero32, initcodeHash: zero32, runtimeHash: zero32, deployBlock: 0,
+    tokens: [], forwarder: null, accountFactory: null, commit: null, dirty: null, solc: "", optimizerRuns: 0, evmVersion: "", oz: "",
+  };
+}
+
+/** Whether a parsed deployment JSON is exactly its chain's placeholder. */
+export function isPlaceholder(input: unknown): boolean {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) return false;
+  const chainId = (input as { chainId?: unknown }).chainId;
+  if (typeof chainId !== "number") return false;
+  const want = placeholderOf(chainId);
+  const keys = Object.keys(input);
+  return (
+    keys.length === Object.keys(want).length &&
+    keys.every((key) => key in want && JSON.stringify((input as Record<string, unknown>)[key]) === JSON.stringify(want[key as keyof typeof want]))
+  );
+}
+
 function record(value: unknown, where: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new DeploymentError(`${where} is not an object`);
   return value as Record<string, unknown>;
@@ -107,6 +138,7 @@ function json(input: string): unknown {
  * keccak). Whether the values agree is checked elsewhere: for the records this package ships, by the
  * plugin that generates them (plugins/deployments.ts: checksums, factory, salt, initcode hash, create2
  * address); against the chain, by `contracts/script/check-deployment.sh` and the app's Core check.
+ * A placeholder (placeholderOf) is refused: it records no deployment.
  */
 export function parseDeployment(input: unknown): Deployment {
   const raw = record(typeof input === "string" ? json(input) : input, "the file");
@@ -116,6 +148,10 @@ export function parseDeployment(input: unknown): Deployment {
 
   const chainId = count(raw.chainId, "chainId");
   const local = chainId === 31337;
+  if (isPlaceholder(raw)) throw new DeploymentError(`chain ${chainId} has a placeholder, not a deployment: Core is not deployed there yet`);
+  if (typeof raw.core === "string" && raw.core.toLowerCase() === NO_CORE) {
+    throw new DeploymentError("core is the zero address, yet the other fields are not a placeholder's: fill in every field or none");
+  }
 
   if (!Array.isArray(raw.tokens)) throw new DeploymentError("tokens is not a list");
   const tokens = raw.tokens.map((entry, i): DeploymentToken => {

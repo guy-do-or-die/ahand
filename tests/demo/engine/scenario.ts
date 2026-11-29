@@ -60,7 +60,7 @@ export type Payee =
   /** A fresh address under its own name, for a second payee of the same persona. */
   | { fresh: string };
 
-/** `group.element` of apps/web/src/testids.ts: "raise.up", "hand.rail", "thank.payout". */
+/** `group.element` of apps/web/src/testids.ts: "raise.up", "hand.route", "thank.payout". */
 export type TidPath = { [G in keyof typeof TID]: `${G}.${keyof (typeof TID)[G] & string}` }[keyof typeof TID];
 
 /** A transaction's payout as Core emitted it. */

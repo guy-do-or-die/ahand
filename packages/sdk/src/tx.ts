@@ -25,6 +25,13 @@ export interface Call {
   to: Address;
   data: Hex;
   value?: bigint;
+  /**
+   * The gas to send it with, where the sender must not leave it to the wallet's estimate: a thank,
+   * sent with its worst gas (`worstThankGas`), so no payout gets less than its limit. An estimate
+   * finds the least gas with which the call goes through, and a thank can go through with payouts
+   * left pending for want of gas.
+   */
+  gas?: bigint;
 }
 
 /** What it takes to set up a smart account that is not deployed yet (ERC-6492). */
@@ -179,6 +186,7 @@ function shellWord(text: string): string {
 export function castLine(call: Call, opts: { rpc?: string; from?: string } = {}): string {
   const words = ["cast", "send", call.to, call.data];
   if (call.value !== undefined && call.value !== 0n) words.push("--value", call.value.toString());
+  if (call.gas !== undefined) words.push("--gas-limit", call.gas.toString());
   if (opts.from) words.push("--from", shellWord(opts.from));
   words.push("--rpc-url", opts.rpc === undefined ? "$RPC" : shellWord(opts.rpc));
   return words.join(" ");

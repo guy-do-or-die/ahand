@@ -5,5 +5,5 @@
     "jsx": "react-jsx",
     "types": ["vite/client", "bun"]
   },
-  "include": ["src", "exit", "keep", "tests", "vite.config.ts", "vite.exit.config.ts", "vite.keep.config.ts", "vite.copy.config.ts", "pack.ts", "vite.shared.ts"]
+  "include": ["src", "paper", "exit", "keep", "tests", "vite.config.ts", "vite.exit.config.ts", "vite.keep.config.ts", "vite.copy.config.ts", "pack.ts", "vite.shared.ts"]
 }

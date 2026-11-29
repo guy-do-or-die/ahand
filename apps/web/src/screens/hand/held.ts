@@ -2,7 +2,7 @@ import { BPS, LinkError, UntrustedCore, carryFor, encodeLive, fromText, isCoreRe
 import { messageIdOf } from "@ahand/sdk/app";
 import { BaseError, ContractFunctionRevertedError, isAddressEqual, zeroAddress, type Address } from "viem";
 
-import { railHandsOf, type RailHand } from "../../ui/rail";
+import { routeHandsOf, type RouteHand } from "../../ui/route-hands";
 
 /**
  * The logic of the Hand view and the Shake, kept free of React, of the configuration and of the
@@ -248,17 +248,14 @@ export function retryWhileVisible(retry: () => void, page: VisiblePage, ms: numb
   };
 }
 
-/** One hand on the rail: ui/rail.ts's RailHand (that module has no UI). */
-export type RouteHand = RailHand;
-
 /**
  * The route as people: the raiser, each Shake, and the giver of a give link, from the kit's
- * `railHandsOf`. A pass that named where its share lands shows that address; one that kept
+ * `routeHandsOf`. A pass that named where its share lands shows that address; one that kept
  * nothing is "someone"; one that named the raiser's own address carries the "raiser" flag.
  * Positions and facts, never relationships.
  */
 export function routeHands(opened: Pick<OpenedAddress, "hand" | "signedShakes" | "signedGive">): RouteHand[] {
-  return railHandsOf(opened);
+  return routeHandsOf(opened);
 }
 
 /** One list of statements a shaker hung on its own Shake (or a giver on its Give), for the lens only. */

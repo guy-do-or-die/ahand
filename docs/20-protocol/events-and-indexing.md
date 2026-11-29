@@ -216,9 +216,9 @@ Only explicitly public tags, Public/Preview discovery refs, economic snapshots, 
 
 ## The subgraph
 
-`packages/subgraph` defines a Graph subgraph over **AHandCore only** — there is no Signals or Witness datasource. The manifest handles `Raised`, `HandTagged`, `Settled`, `RouteHopSettled`, `Reclaimed`, `PayoutAllocated`, `PayoutWithdrawn`, `TokenPolicyUpdated`, and `CharityPolicyUpdated`; `PayoutPushed`/`PayoutDeferred` and the admin-transfer events are not indexed. It targets Base Sepolia through Graph Studio (`ahand-base-sepolia`). The web app currently reads chain state directly over RPC and does not query the subgraph. See [subgraph](../30-architecture/subgraph.md) for deployment details.
+There is no subgraph in this repository any more: the one described here indexed the earlier Core and was removed with it. It was a Graph subgraph over **AHandCore only** — there is no Signals or Witness datasource. Its manifest handled `Raised`, `HandTagged`, `Settled`, `RouteHopSettled`, `Reclaimed`, `PayoutAllocated`, `PayoutWithdrawn`, `TokenPolicyUpdated`, and `CharityPolicyUpdated`; `PayoutPushed`/`PayoutDeferred` and the admin-transfer events were not indexed. The app reads chain state directly over RPC. See [subgraph](../30-architecture/subgraph.md).
 
-Entities in `schema.graphql`:
+Its entities were:
 
 - `Hand` — one per raise, id `<core>-<handId>`; the full raise snapshot plus mutable `status`, a 1:1 `settlement` link, and reclaim fields.
 - `HandTag` — immutable join entity per `(hand, tag)` with its position in the `HandTagged` array.
@@ -231,4 +231,4 @@ Entities in `schema.graphql`:
 
 ## Indexer authority
 
-The subgraph improves access and composition; it creates no truth. Clients verify high-value settlement facts against Core when necessary and treat indexing outages as availability failures, not evidence that a Hand never existed.
+An indexer improves access and composition; it creates no truth. Clients verify high-value settlement facts against Core when necessary and treat indexing outages as availability failures, not evidence that a Hand never existed.

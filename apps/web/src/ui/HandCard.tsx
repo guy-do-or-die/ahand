@@ -11,10 +11,10 @@ import { Identity } from "./Identity";
 import { amountsIn, readRaiserWords, type MentionedAmount, type WordsReading } from "./judge";
 import { Addr } from "./Addr";
 import { useOpenOne } from "./open-one";
-import type { RailHand } from "./rail";
-import { RouteBack, routeFits, type RailRoute } from "./RouteProofs";
+import type { RouteHand } from "./route-hands";
+import { RouteBack, routeFits, type SignedRoute } from "./RouteProofs";
 import { Figure, Source } from "./Source";
-import { SpineShakers } from "./Spine";
+import { RouteShakers } from "./RouteShakers";
 import { useWords } from "./words";
 
 /** The Hand's own words, as the SDK's `readDescription` found them. */
@@ -101,23 +101,23 @@ export interface HandCardProps {
    */
   offlineSaid?: boolean;
   /**
-   * The route this Hand came by. The card is always the route's spine, a row for each of who asked
+   * The route this Hand came by. The card is always drawn as the route, a row for each of who asked
    * (the words, the whole reward and the date), who passed it on (one line, however many), who
    * answered, and last the viewer's place on an open Hand (the amount that reaches them, under its
-   * condition) or what the Hand came to. Without `spine` the card knows no route and draws the
+   * condition) or what the Hand came to. Without `route` the card knows no route and draws the
    * raiser and the last row only.
    *
    * The lens adds to these rows and changes none: an address beside each hand (a link to the
-   * chain's explorer, ui/Addr.tsx), and, given the signed `route`, a word beside it that turns the
+   * chain's explorer, ui/Addr.tsx), and, given the `signed` route, a word beside it that turns the
    * row over to that hand's own signed record (ui/Flip.tsx).
    */
-  spine?: {
-    hands: readonly RailHand[];
+  route?: {
+    hands: readonly RouteHand[];
     /** What each Shake kept, in the token's smallest units and in the Shakes' order (Core's own sum for each, rounded down). */
     shares?: readonly bigint[];
-    onPerson?: (hand: RailHand) => void;
+    onPerson?: (hand: RouteHand) => void;
     /** The signed route behind the hands: under the lens each hand turns over to its part of it. */
-    route?: RailRoute;
+    signed?: SignedRoute;
     testId?: string;
   };
   /** "h1" where the card is the page's own heading (the Hand view). */
@@ -175,13 +175,13 @@ export function HandPicture({ title, content, reward, decimals, shares, classNam
       decimals={decimals}
       expiry={0}
       claimBps={reward > 0n ? Number(((reward - kept) * 10_000n) / reward) : 10_000}
-      spine={{ hands: [{ role: "raiser" }, ...shares.map((): RailHand => ({ role: "shaker" }))], shares }}
+      route={{ hands: [{ role: "raiser" }, ...shares.map((): RouteHand => ({ role: "shaker" }))], shares }}
       {...(className ? { className } : {})}
     />
   );
 }
 
-function Card({ state, description, reward, decimals, expiry, closedAt, claimBps, viewer = "shaker", short = false, giverNote, raiser, raiserName, onRaiser, handId, block, timeZone, offlineSaid, spine, heading = "h2", children, className, picture = false }: HandCardProps & { picture?: boolean }) {
+function Card({ state, description, reward, decimals, expiry, closedAt, claimBps, viewer = "shaker", short = false, giverNote, raiser, raiserName, onRaiser, handId, block, timeZone, offlineSaid, route, heading = "h2", children, className, picture = false }: HandCardProps & { picture?: boolean }) {
   const lang = useLang();
   const lens = useLens() && !picture;
   const kit = useWords();
@@ -277,13 +277,13 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
       </div>
     );
 
-  const hands = spine?.hands ?? [];
+  const hands = route?.hands ?? [];
   const shakers = hands.filter((hand) => hand.role === "shaker" && !hand.dropped);
   const giver = hands.find((hand) => hand.role === "giver" && !hand.dropped);
   // The signed route stands behind exactly these hands: under the lens each address turns over to its record.
-  const route = lens && routeFits(hands, spine?.route) ? spine?.route : undefined;
+  const signed = lens && routeFits(hands, route?.signed) ? route?.signed : undefined;
   const kept = reaches ? floorAmount(reward - floor!, decimals, lang) : undefined;
-  const shares = spine?.shares?.map((share) => (share > 0n ? floorAmount(share, decimals, lang) : undefined));
+  const shares = route?.shares?.map((share) => (share > 0n ? floorAmount(share, decimals, lang) : undefined));
   // The viewer has a place on the route when they hold a link that can still be passed or answered.
   // Whoever has answered stands at the giver's beat instead: the card says there what would reach them.
   const answered = viewer === "giver";
@@ -301,7 +301,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
     lens && raiser ? (
       <>
         <Addr address={raiser} />
-        {route ? <Flip className="ah-spine__turn" front={twist.record} backLabel={twist.backOfRaiser} back={() => <RouteBack route={route} hand={hands[0]!} place={0} />} /> : null}
+        {signed ? <Flip className="ah-route__turn" front={twist.record} backLabel={twist.backOfRaiser} back={() => <RouteBack route={signed} hand={hands[0]!} place={0} />} /> : null}
       </>
     ) : null;
   /** The amount on amber, with what it is: at the viewer's beat or the giver's. */
@@ -329,13 +329,13 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
   const underPlate = reaches ? floorBlock : whole ? null : rewardBlock;
 
   return (
-    <article className={clsx("ah-hand ah-hand--spine", className)} aria-labelledby={titleId} data-state={state ?? "unknown"} data-funded={funded} data-viewer={viewer}>
-      <ol className="ah-spine" data-testid={spine?.testId ?? TID.kit.spine} data-value={hands.length} data-flippable={route ? "true" : undefined}>
-        <li className="ah-spine__row" data-role="raiser">
-          <span className="ah-spine__node">
-            <GestureEmoji kind="raise" still={state !== undefined && state !== "open"} className="ah-spine__gesture" />
+    <article className={clsx("ah-hand ah-hand--route", className)} aria-labelledby={titleId} data-state={state ?? "unknown"} data-funded={funded} data-viewer={viewer}>
+      <ol className="ah-route" data-testid={route?.testId ?? TID.kit.route} data-value={hands.length} data-flippable={signed ? "true" : undefined}>
+        <li className="ah-route__row" data-role="raiser">
+          <span className="ah-route__node">
+            <GestureEmoji kind="raise" still={state !== undefined && state !== "open"} className="ah-route__gesture" />
           </span>
-          <div className="ah-spine__body">
+          <div className="ah-route__body">
             {description.status === "attached" && raiserWords ? (
               <RaiserWords
                 title={description.title}
@@ -351,7 +351,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
               />
             ) : (
               <>
-                <Heading id={titleId} className="ah-hand__title ah-spine__bare">
+                <Heading id={titleId} className="ah-hand__title ah-route__bare">
                   {own ? own.bare : words.bare}
                 </Heading>
                 {raiserAddress}
@@ -360,18 +360,18 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
             {flags}
             {/* With no date (a picture) and the whole reward said at the reader's own beat, the line has nothing to say. */}
             {whole || when ? (
-              <p className="ah-spine__quiet ah-spine__terms">
+              <p className="ah-route__quiet ah-route__terms">
                 {whole ? (
-                  <span data-testid={TID.kit.spineWhole}>
+                  <span data-testid={TID.kit.routeWhole}>
                     {funded ? (
                       figures ? (
                         <>
-                          {around(kit.spine.reward)[0]}
+                          {around(kit.route.reward)[0]}
                           <Figure source={rewardSource}>{amount}</Figure>
-                          {around(kit.spine.reward)[1]}
+                          {around(kit.route.reward)[1]}
                         </>
                       ) : (
-                        kit.spine.reward(amount)
+                        kit.route.reward(amount)
                       )
                     ) : (
                       words.noReward
@@ -380,11 +380,11 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
                 ) : null}
                 {whole && when ? <span aria-hidden="true"> · </span> : null}
                 {when ? (
-                  <span className="ah-spine__when">
+                  <span className="ah-route__when">
                     {when[0]}
                     {figures ? <Figure source={expirySource}>{until}</Figure> : until}
                     {when[1]}
-                    {far ? <span data-testid={TID.kit.spineFar}>, {far}</span> : null}
+                    {far ? <span data-testid={TID.kit.routeFar}>, {far}</span> : null}
                   </span>
                 ) : null}
               </p>
@@ -393,38 +393,38 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
             {figures && when && expirySource.open ? <DateSource id={expirySource.id} field="expiry" handId={handId} seconds={expiry} timeZone={timeZone} block={block?.number} /> : null}
           </div>
         </li>
-        {shakers.length > 0 ? <SpineShakers hands={shakers} kept={kept} shares={shares} onPerson={spine?.onPerson} fixed={picture} route={route} /> : null}
+        {shakers.length > 0 ? <RouteShakers hands={shakers} kept={kept} shares={shares} onPerson={route?.onPerson} fixed={picture} route={signed} /> : null}
         {giver ? (
-          <li className="ah-spine__row" data-role="giver">
-            <span className="ah-spine__node">
-              <GestureEmoji kind="give" still className="ah-spine__gesture" />
+          <li className="ah-route__row" data-role="giver">
+            <span className="ah-route__node">
+              <GestureEmoji kind="give" still className="ah-route__gesture" />
             </span>
-            <div className="ah-spine__body">
-              <div className="ah-spine__who-line">
-                {spine?.onPerson && giver.address ? (
-                  <button type="button" className="ah-person-link ah-spine__answered" data-testid={TID.kit.spinePerson} onClick={() => spine.onPerson!(giver)}>
-                    {kit.spine.answered}
+            <div className="ah-route__body">
+              <div className="ah-route__who-line">
+                {route?.onPerson && giver.address ? (
+                  <button type="button" className="ah-person-link ah-route__answered" data-testid={TID.kit.routePerson} onClick={() => route.onPerson!(giver)}>
+                    {kit.route.answered}
                   </button>
                 ) : (
-                  <p className="ah-spine__answered">{answered ? kit.spine.yourAnswer : kit.spine.answered}</p>
+                  <p className="ah-route__answered">{answered ? kit.route.yourAnswer : kit.route.answered}</p>
                 )}
                 {lens && giver.address ? <Addr address={giver.address} /> : null}
-                {lens && giver.address && route ? <Flip className="ah-spine__turn" front={twist.record} backLabel={twist.backOfGive} back={() => <RouteBack route={route} hand={giver} place={shakers.length + 1} />} /> : null}
+                {lens && giver.address && signed ? <Flip className="ah-route__turn" front={twist.record} backLabel={twist.backOfGive} back={() => <RouteBack route={signed} hand={giver} place={shakers.length + 1} />} /> : null}
               </div>
               {/* The giver's own view: what reaches them, on amber, and on what condition. */}
-              {answered && claimBps !== undefined ? plate(funded ? (state === "thanked" ? kit.spine.thankedYou : kit.spine.ifThanked) : words.noReward) : null}
+              {answered && claimBps !== undefined ? plate(funded ? (state === "thanked" ? kit.route.thankedYou : kit.route.ifThanked) : words.noReward) : null}
               {answered && claimBps !== undefined ? underPlate : null}
-              {answered && giverNote ? <p className="ah-spine__quiet">{giverNote}</p> : null}
+              {answered && giverNote ? <p className="ah-route__quiet">{giverNote}</p> : null}
             </div>
           </li>
         ) : null}
         {you ? (
-          <li className="ah-spine__row" data-role="you">
-            <span className="ah-spine__node" aria-hidden="true">
-              <i className="ah-spine__dot" />
+          <li className="ah-route__row" data-role="you">
+            <span className="ah-route__node" aria-hidden="true">
+              <i className="ah-route__dot" />
             </span>
-            <div className="ah-spine__body">
-              <p className="ah-spine__you">{kit.spine.you}</p>
+            <div className="ah-route__body">
+              <p className="ah-route__you">{kit.route.you}</p>
               {/* What reaches the viewer if they help, on amber; the whole it is part of stands at the raiser. */}
               {plate(
                 funded ? (state === "open" ? ifHelp : words.rewardWord) : words.noReward,
@@ -443,11 +443,11 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
           </li>
         ) : null}
         {over ? (
-          <li className="ah-spine__row" data-role="end">
-            <span className="ah-spine__node" aria-hidden="true">
-              <i className="ah-spine__dot" />
+          <li className="ah-route__row" data-role="end">
+            <span className="ah-route__node" aria-hidden="true">
+              <i className="ah-route__dot" />
             </span>
-            <div className="ah-spine__body ah-spine__end">
+            <div className="ah-route__body ah-route__end">
               {state === "expired" ? (
                 <>
                   <p className="ah-hand__state">{words.expired}</p>

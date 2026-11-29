@@ -35,6 +35,7 @@
     "test:tools": "bun run --cwd tools test",
     "test:gate": "bun test infra/gate",
     "test:docs": "bun test docs/tests",
+    "test:records": "bun test contracts/script/tests",
     "build": "bun run --cwd apps/web build",
     "stand": "bun infra/stand/stand.ts",
     "e2e": "playwright test tests/e2e",

@@ -8,7 +8,7 @@ import type { CardModel } from "./model.ts";
  * in the page, scaled down, from the draft as it is typed. Both read one `CardModel`, so what the
  * raiser sees before raising is what a chat will show.
  *
- * It reads as the receiver's card does (docs/app.md, "A Hand's card is the route's spine"): who
+ * It reads as the receiver's card does (docs/app.md, "A Hand's card is the route"): who
  * asked and their words first ("Someone raised a hand:", then the title in the raiser's words),
  * then the money and the date in one quiet line, amber only under the amount, each fact once, and
  * last what a Hand that is over came to. At the foot of an open Hand, one quiet line says what

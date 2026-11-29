@@ -1,0 +1,50 @@
+/* The whitepaper as a printed paper (build.ts prints it to PDF with Chromium). A4, the site's own
+   faces (Schibsted Grotesk for Latin, Onest for Cyrillic), black on white, a hairline for tables,
+   each top-level section on a new page, the draft mark across every page. */
+@font-face { font-family: "Schibsted Grotesk Variable"; font-weight: 400 900; src: url(FONT_SG_LATIN) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Schibsted Grotesk Variable"; font-weight: 400 900; src: url(FONT_SG_EXT) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Onest Variable"; font-weight: 100 900; src: url(FONT_ONEST_CYR) format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Onest Variable"; font-weight: 100 900; src: url(FONT_ONEST_LAT) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+@page { size: A4; }
+html { font-family: "Schibsted Grotesk Variable", "Onest Variable", system-ui, sans-serif; font-size: 10pt; line-height: 1.5; color: #111; background: #fff; }
+body { margin: 0; }
+html[lang="ru"] { font-family: "Onest Variable", system-ui, sans-serif; }
+
+.watermark { position: fixed; top: 42%; left: 0; right: 0; text-align: center; transform: rotate(-30deg); font-size: 64pt; font-weight: 800; letter-spacing: 0.1em; color: rgba(0, 0, 0, 0.045); pointer-events: none; z-index: 0; }
+
+.cover { break-after: page; min-height: 240mm; display: flex; flex-direction: column; justify-content: center; }
+.cover__draft { margin: 0 0 6mm; font-weight: 700; letter-spacing: 0.08em; color: #b4231a; font-size: 10pt; }
+.cover h1 { margin: 0; font-size: 28pt; line-height: 1.1; font-weight: 800; letter-spacing: -0.01em; }
+.cover__subtitle { margin: 4mm 0 10mm; font-size: 13pt; color: #444; }
+.cover__meta { margin: 0 0 14mm; font-size: 10pt; color: #444; }
+.cover__abstract { border-top: 0.5pt solid #bbb; padding-top: 6mm; }
+.cover__abstract h2 { margin: 0 0 2mm; font-size: 10pt; text-transform: uppercase; letter-spacing: 0.08em; }
+.cover__abstract p { margin: 0; font-size: 10pt; }
+.cover__url { margin-top: 12mm; font-size: 9pt; color: #666; }
+
+.contents { break-after: page; }
+.contents h2 { font-size: 16pt; margin: 0 0 6mm; }
+.contents ol { list-style: none; padding: 0; margin: 0; }
+.contents li { padding: 1.5mm 0; border-bottom: 0.5pt solid #e2e2e2; }
+.contents a { color: inherit; text-decoration: none; }
+
+.paper h2 { break-before: page; font-size: 16pt; line-height: 1.2; margin: 0 0 5mm; }
+.paper h3 { font-size: 12pt; margin: 7mm 0 2mm; break-after: avoid; }
+.paper h4 { font-size: 10.5pt; margin: 5mm 0 2mm; break-after: avoid; }
+.paper p, .paper li { orphans: 3; widows: 3; }
+.paper p { margin: 0 0 3mm; text-align: left; }
+.paper ul, .paper ol { margin: 0 0 3mm; padding-left: 6mm; }
+.paper a { color: inherit; }
+.paper code { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 8.5pt; background: #f3f3f1; padding: 0 0.8mm; border-radius: 1mm; }
+.paper-formula { margin: 3mm 0 4mm; text-align: center; break-inside: avoid; }
+.paper math { font-size: 1.05em; }
+.paper-figure { margin: 4mm 0 5mm; break-inside: avoid; text-align: center; }
+.paper-figure img { width: 100%; max-width: 160mm; }
+.paper-figure figcaption { margin-top: 1.5mm; font-size: 8.5pt; color: #555; }
+.paper-table { margin: 2mm 0 5mm; }
+.paper table { width: 100%; border-collapse: collapse; font-size: 8.5pt; line-height: 1.35; }
+.paper th, .paper td { text-align: left; vertical-align: top; padding: 1.2mm 1.6mm; border-bottom: 0.5pt solid #d8d8d4; }
+.paper th { font-weight: 700; border-bottom: 0.8pt solid #888; }
+.paper tr { break-inside: avoid; }
+.paper em { font-style: italic; }

@@ -234,6 +234,8 @@ describe("the calls as bytes", () => {
     expect(castLine({ ...call, value: 5n }, { rpc: "http://127.0.0.1:8545", from: raiser })).toBe(
       `cast send ${chain.core} ${call.data} --value 5 --from ${raiser} --rpc-url http://127.0.0.1:8545`,
     );
+    // A call that carries its own gas (a thank at its worst) keeps it on the cast line too.
+    expect(castLine({ ...call, gas: 720_458n })).toBe(`cast send ${chain.core} ${call.data} --gas-limit 720458 --rpc-url $RPC`);
     expect(castLine(call, { rpc: "https://rpc.example/key?a=1&b=2" })).toBe(
       `cast send ${chain.core} ${call.data} --rpc-url 'https://rpc.example/key?a=1&b=2'`,
     );

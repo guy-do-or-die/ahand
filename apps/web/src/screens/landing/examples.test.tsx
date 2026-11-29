@@ -148,17 +148,17 @@ describe("the words: a person's message in both languages, by the rules of the w
     }
   });
 
-  test("Russian speaks to one person, as the rest of the app does", () => {
+  test("Russian speaks as «вы», as the rest of the app does", () => {
     for (const one of EXAMPLES) {
       const said = `${titleOf(one, "ru")} ${detailsOf(one, "ru") ?? ""}`;
-      expect(said, one.id).not.toMatch(/(?<!\p{L})(вы|вас|вам|вами|ваш\p{L}*)(?!\p{L})/iu);
-      expect(said, one.id).not.toMatch(/\p{L}+(йте|ите)(?!\p{L})/u);
+      expect(said, one.id).not.toMatch(/(?<!\p{L})(ты|тебя|тебе|тобой|тво\p{L}*)(?!\p{L})/iu);
+      expect(said, one.id).not.toMatch(/(?<!\p{L})(?!лишь)\p{L}{2,}(ешь|ёшь|ишь)(ся)?(?!\p{L})/u);
     }
   });
 
   test("the caption, the control and the pause's two names are the only words of the landing's own about the examples", () => {
     expect(en["landing.sample.label"]).toBe("What your people see");
-    expect(ru["landing.sample.label"]).toBe("Что увидят твои люди");
+    expect(ru["landing.sample.label"]).toBe("Что увидят ваши люди");
     expect(en["landing.sample.next"]).toBe("Another example");
     expect(ru["landing.sample.next"]).toBe("Другой пример");
     expect(Object.keys(en).filter((key) => key.startsWith("landing.sample.")).sort()).toEqual(["landing.sample.label", "landing.sample.next", "landing.sample.pause", "landing.sample.play"]);
@@ -218,7 +218,7 @@ describe("the picture: each example is the receiver's real card, drawn by the ca
             handId={12n}
             block={fx.BLOCK}
             timeZone="UTC"
-            spine={{ hands: [{ role: "raiser", address: fx.ASKER }, ...one.route.map(() => ({ role: "shaker" as const }))], shares: one.route }}
+            route={{ hands: [{ role: "raiser", address: fx.ASKER }, ...one.route.map(() => ({ role: "shaker" as const }))], shares: one.route }}
           />
         </Ambient>,
       ),
@@ -236,8 +236,8 @@ describe("the picture: each example is the receiver's real card, drawn by the ca
         const drawn = picture(one, lang);
         const card = real(one, lang);
         // Take the date out of the real card, and the dot that parts it from the reward.
-        for (const node of card.querySelectorAll('.ah-spine__when, .ah-spine__terms > [aria-hidden="true"]')) node.remove();
-        const rows = (doc: Document) => [...doc.querySelectorAll(".ah-spine__row")].map((row) => `${row.getAttribute("data-role")}: ${squeezed(row.textContent)}`);
+        for (const node of card.querySelectorAll('.ah-route__when, .ah-route__terms > [aria-hidden="true"]')) node.remove();
+        const rows = (doc: Document) => [...doc.querySelectorAll(".ah-route__row")].map((row) => `${row.getAttribute("data-role")}: ${squeezed(row.textContent)}`);
         expect(rows(drawn), where).toEqual(rows(card));
         expect(said(drawn, ".ah-marker"), where).toEqual(one.reward > 0n ? [said(card, ".ah-marker")[0]!] : []);
         const marks = (doc: Document) => [...doc.querySelectorAll("[data-gesture]")].map((mark) => mark.className);
@@ -265,9 +265,9 @@ describe("the picture: each example is the receiver's real card, drawn by the ca
     for (const one of EXAMPLES) {
       const drawn = picture(one, "en");
       expect(drawn.querySelectorAll("button, a, input, [tabindex]").length, one.id).toBe(0);
-      expect(drawn.querySelectorAll(".ah-hand__rows, .ah-hand__foot, .ah-spine__when, .ah-clamp, h1, h2").length, one.id).toBe(0);
+      expect(drawn.querySelectorAll(".ah-hand__rows, .ah-hand__foot, .ah-route__when, .ah-clamp, h1, h2").length, one.id).toBe(0);
       expect(drawn.body.textContent, one.id).not.toMatch(/until|\b\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/);
-      const fold = drawn.querySelector('[data-testid="kit-spine-fold"]');
+      const fold = drawn.querySelector('[data-testid="kit-route-fold"]');
       if (one.route.length > 0) expect(fold?.tagName, one.id).toBe("P");
       else expect(fold, one.id).toBeNull();
     }
@@ -284,7 +284,7 @@ describe("the picture: each example is the receiver's real card, drawn by the ca
     // The example's component draws the card's picture and names no class or sentence of the card.
     for (const file of ["./Sample.tsx", "./index.tsx"]) {
       const code = source(file).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
-      expect(code, file).not.toMatch(/ah-spine|ah-hand|ah-marker|ah-raiser|kit\.spine|kit\.hand|useWords|wordsOf/);
+      expect(code, file).not.toMatch(/ah-route|ah-hand|ah-marker|ah-raiser|kit\.route|kit\.hand|useWords|wordsOf/);
     }
     const drawn = source("./Sample.tsx");
     expect(drawn.match(/<HandPicture /g)).toHaveLength(1);
@@ -292,13 +292,13 @@ describe("the picture: each example is the receiver's real card, drawn by the ca
     // Drawn: each beat stands inside the card's own root, one card for each example.
     i18n.activate("en");
     const page = parse(renderToStaticMarkup(<Sample />));
-    expect(page.querySelectorAll("article.ah-hand.ah-hand--spine").length).toBe(EXAMPLES.length);
-    const beats = [...page.querySelectorAll(".ah-spine__row, .ah-marker, .ah-hand__title, .ah-hand__content, [data-gesture]")];
+    expect(page.querySelectorAll("article.ah-hand.ah-hand--route").length).toBe(EXAMPLES.length);
+    const beats = [...page.querySelectorAll(".ah-route__row, .ah-marker, .ah-hand__title, .ah-hand__content, [data-gesture]")];
     expect(beats.length).toBeGreaterThan(EXAMPLES.length * 4);
     for (const beat of beats) expect(beat.closest("article.ah-hand")).not.toBeNull();
     // The landing's stylesheet may time a beat's arrival (by a move, or by tone alone) and nothing else about the card.
     const css = source("./landing.css").replace(/\/\*[\s\S]*?\*\//g, "");
-    const touching = [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].filter(([, selector]) => /\.ah-(spine|hand|marker|raiser)|\[data-gesture/.test(selector!));
+    const touching = [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].filter(([, selector]) => /\.ah-(route|hand|marker|raiser)|\[data-gesture/.test(selector!));
     expect(touching.length).toBeGreaterThan(0);
     for (const [, selector, body] of touching) {
       const properties = body!.split(";").map((line) => line.split(":")[0]!.trim()).filter(Boolean);

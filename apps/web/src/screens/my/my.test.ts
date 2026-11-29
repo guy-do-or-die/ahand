@@ -222,7 +222,7 @@ describe("my: what the screen may say about answers", () => {
 
   test("the words: locked is said as locked in both languages, and each language quotes its own way", () => {
     expect(en["my.answers.locked"]).toBe("Answers are locked — unlock to check.");
-    expect(ru["my.answers.locked"]).toBe("Ответы закрыты — открой доступ, чтобы проверить.");
+    expect(ru["my.answers.locked"]).toBe("Ответы закрыты — откройте доступ, чтобы проверить.");
     expect(en["my.answer.quoted"]).toBe("“{words}”");
     expect(ru["my.answer.quoted"]).toBe("«{words}»");
   });

@@ -16,6 +16,7 @@ import {
   setupCall,
   signGiveWithKey,
   thankCall,
+  TX_GAS_LIMIT,
   type Call,
   type Eip712Domain,
   type Give,
@@ -75,6 +76,8 @@ interface Double {
   asked: string[];
   sendTransactions: () => number;
   sendBatches: () => number;
+  /** The gas each `eth_sendTransaction` named, in order; undefined where it named none. */
+  gasAsked: (bigint | undefined)[];
 }
 
 /**
@@ -87,6 +90,7 @@ function walletDouble(key: Hex, opts: { atomic?: boolean; beforeSend?: () => Pro
   const signer = createWalletClient({ account, chain: foundry, transport: http(chain.rpc) });
   const asked: string[] = [];
   const batches = new Map<string, Hex[]>();
+  const gasAsked: (bigint | undefined)[] = [];
   const request = async ({ method, params }: { method: string; params?: unknown }): Promise<unknown> => {
     asked.push(method);
     const list = (params ?? []) as unknown[];
@@ -100,10 +104,12 @@ function walletDouble(key: Hex, opts: { atomic?: boolean; beforeSend?: () => Pro
         return { [numberToHex(foundry.id)]: { atomic: { status: opts.atomic ? "supported" : "unsupported" } } };
       case "eth_sendTransaction": {
         await opts.beforeSend?.();
-        const [tx] = list as [{ to: Address; data: Hex; value?: Hex }];
+        const [tx] = list as [{ to: Address; data: Hex; value?: Hex; gas?: Hex }];
+        gasAsked.push(tx.gas === undefined ? undefined : BigInt(tx.gas));
         if (opts.holdMining) await rpc("evm_setAutomine", [false]);
-        // An explicit gas limit: what the chain does is the test's point, not the wallet's estimate.
-        return signer.sendTransaction({ to: tx.to, data: tx.data, value: tx.value ? BigInt(tx.value) : 0n, gas: 3_000_000n });
+        // The gas the engine named, as a wallet takes it; else an explicit limit of the double's
+        // own: what the chain does is the test's point, not a wallet's estimate.
+        return signer.sendTransaction({ to: tx.to, data: tx.data, value: tx.value ? BigInt(tx.value) : 0n, gas: tx.gas === undefined ? 3_000_000n : BigInt(tx.gas) });
       }
       case "wallet_sendCalls": {
         const [{ calls, atomicRequired }] = list as [{ calls: { to: Address; data: Hex }[]; atomicRequired: boolean }];
@@ -149,6 +155,7 @@ function walletDouble(key: Hex, opts: { atomic?: boolean; beforeSend?: () => Pro
     asked,
     sendTransactions: () => asked.filter((m) => m === "eth_sendTransaction").length,
     sendBatches: () => asked.filter((m) => m === "wallet_sendCalls").length,
+    gasAsked,
   };
 }
 
@@ -387,6 +394,41 @@ describe("a giver's account not deployed yet: [setupCall, thankCall]", () => {
     expect((await client.getCode({ address: account }))?.length).toBeGreaterThan(2);
     const { stateAt } = await readHand(client, chain.core, raised.handId);
     expect(stateAt((await chainNow(client)).timestamp)).toBe("thanked");
+  });
+});
+
+describe("a call that carries its own gas (a thank at its worst)", () => {
+  test("is sent with exactly that gas: the wallet is asked for it, and the transaction carries it", async () => {
+    const raised = await raiseHand();
+    const { calls } = await undeployedGive(raised);
+    const gas = 700_000n;
+    const withGas: Call[] = [calls[0]!, { ...calls[1]!, gas }];
+    const double = walletDouble(raiserKey);
+    const result = await sendCalls(env(), double.wallet, withGas);
+    expect(result).toMatchObject({ ok: true, atomic: false, of: 2 });
+    // The setup names none and is left to the wallet; the thank names its own.
+    expect(double.gasAsked).toEqual([undefined, gas]);
+    if (!result.ok) return;
+    expect((await client.getTransaction({ hash: result.hashes[1]! })).gas).toBe(gas);
+  });
+
+  test("goes as a step of its own even where the wallet takes batches: a batch cannot name a call's gas", async () => {
+    const raised = await raiseHand();
+    const { calls } = await undeployedGive(raised);
+    const double = walletDouble(raiserKey, { atomic: true });
+    const result = await sendCalls(env(), double.wallet, [calls[0]!, { ...calls[1]!, gas: 700_000n }]);
+    expect(result).toMatchObject({ ok: true, atomic: false, of: 2 });
+    expect(double.sendBatches()).toBe(0);
+    expect(double.sendTransactions()).toBe(2);
+  });
+
+  test("past the gas one transaction may use (EIP-7825): refused before the wallet is asked", async () => {
+    const raised = await raiseHand();
+    const { calls } = await undeployedGive(raised);
+    const double = walletDouble(raiserKey);
+    const result = await sendCalls(env(), double.wallet, [calls[0]!, { ...calls[1]!, gas: BigInt(TX_GAS_LIMIT) + 1n }]);
+    expect(result).toMatchObject({ ok: false, reason: "failed-check", step: 1 });
+    expect(double.sendTransactions()).toBe(0);
   });
 });
 

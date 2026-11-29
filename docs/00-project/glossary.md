@@ -1,6 +1,6 @@
 # Glossary
 
-Terms in this file are canonical. Contracts, SDK types, UI labels, and subgraph entities use them consistently.
+Terms in this file are canonical. Contracts, SDK types and UI labels use them consistently.
 
 ## Core nouns
 

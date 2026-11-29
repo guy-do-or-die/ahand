@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { DeploymentError, parseDeployment } from "./deployment.js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { DeploymentError, isPlaceholder, parseDeployment, placeholderOf } from "./deployment.js";
 
 const local = {
   chainId: 31337,
@@ -58,5 +61,33 @@ describe("parseDeployment", () => {
     const json = JSON.parse(JSON.stringify(input));
     expect(() => parseDeployment(json)).toThrow(DeploymentError);
     expect(() => parseDeployment(json)).toThrow(message);
+  });
+});
+
+// A chain prepared for before Core is there: contracts/deployments/8453.json.
+describe("a placeholder", () => {
+  const committed = JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/deployments/8453.json"), "utf-8"));
+
+  test("8453.json is Base's placeholder, value for value", () => {
+    expect(committed).toEqual(placeholderOf(8453));
+    expect(isPlaceholder(committed)).toBe(true);
+  });
+
+  test("is refused as a deployment", () => {
+    expect(() => parseDeployment(committed)).toThrow(DeploymentError);
+    expect(() => parseDeployment(committed)).toThrow(/chain 8453 has a placeholder, not a deployment/);
+  });
+
+  test("filled in halfway is no placeholder, and is refused all the same", () => {
+    const half = { ...placeholderOf(8453), initcodeHash: local.initcodeHash, solc: "0.8.35" };
+    expect(isPlaceholder(half)).toBe(false);
+    expect(() => parseDeployment(half)).toThrow(/core is the zero address, yet the other fields are not a placeholder's/);
+    expect(isPlaceholder({ ...placeholderOf(8453), extra: 1 })).toBe(false);
+  });
+
+  test("a real record is not one", () => {
+    expect(isPlaceholder(local)).toBe(false);
+    expect(isPlaceholder(null)).toBe(false);
+    expect(isPlaceholder([])).toBe(false);
   });
 });

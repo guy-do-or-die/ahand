@@ -183,6 +183,9 @@ test("the give fixture: Core's check, the predicted table, the thanks, and a rec
   await expect(page.getByTestId("thank-checking")).toBeHidden({ timeout: 20_000 });
   await readyToThank(page);
   await expectFinePrint(page, "en");
+  // The worst case the lens shows is the gas the thank is sent with, not the wallet's estimate.
+  const fit = (await page.getByTestId("thank-predicted").getByText(/^Worst case .* gas · /).textContent()) ?? "";
+  const worst = BigInt(fit.match(/^Worst case ([\d\s\u00a0\u2009\u202f,]+) gas/)![1]!.replace(/\D/g, ""));
   const ethBefore = await chain.client.getBalance({ address: account(1).address });
 
   const predicted = await page.getByTestId("thank-predicted-row").evaluateAll((rows) => rows.map((row) => [row.getAttribute("data-kind"), row.getAttribute("data-payee"), row.getAttribute("data-amount")]));
@@ -224,6 +227,9 @@ test("the give fixture: Core's check, the predicted table, the thanks, and a rec
   expect(isAddressEqual(cost.rows[0]!.from, account(1).address)).toBe(true);
   expect(await expectRowsMatchReceipts(cost.rows)).toBe(cost.fee);
   expect(cost.gasUsed).toBe(cost.rows[0]!.gasUsed);
+  const sentWith = (await chain.client.getTransaction({ hash: cost.rows[0]!.hash })).gas;
+  expect(sentWith).toBe(worst);
+  expect(sentWith).toBeGreaterThan(cost.rows[0]!.gasUsed);
   expect(ethBefore - (await chain.client.getBalance({ address: account(1).address }))).toBe(cost.fee);
   expect(cost.sentence).toMatch(/^Saying thanks cost about \$\d[\d.]*, at the prices of \d+ \w+$/);
   // The estimate shown before sending is gone; what stands now is what was used.
@@ -324,7 +330,7 @@ test("the re-signed pair: the second shows the dropped shaker and its share, and
   await expect(row.locator("s")).toContainText(dropped.payee!);
   await expect(row.locator("s")).toContainText("kept 5%");
   // The band says who was left out, once: the route is not drawn a second time under the card.
-  await expect(page.locator(".ah-route")).toHaveCount(0);
+  await expect(page.locator(".ah-route--proofs")).toHaveCount(0);
   await expect(page.getByTestId("thank-first-seen")).toContainText("First seen on this device");
 
   await pickDevAccount(page, 1);

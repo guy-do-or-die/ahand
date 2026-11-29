@@ -5,14 +5,15 @@
 // A record is shipped to apps as the place their money goes, so the plugin checks its values, not
 // only its shape, before it writes it (see checkRecord): checksummed addresses, the deterministic
 // deployer, aHand's salt, the initcode hash of the AHandCore this tree builds (contracts/out), and
-// core = create2(factory, salt, initcodeHash). The local chain's 31337*.json files are not included.
+// core = create2(factory, salt, initcodeHash). The local chain's 31337*.json files are not included,
+// nor is a chain's placeholder (placeholderOf: a chain prepared for, where Core is not deployed yet).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { Plugin } from "@wagmi/cli";
 import { getAddress, getContractAddress, keccak256, toBytes, type Hex } from "viem";
 
-import { parseDeployment, type Deployment } from "../src/deployment.js";
+import { isPlaceholder, parseDeployment, type Deployment } from "../src/deployment.js";
 
 /** The deterministic deployer every record's Core is created through. */
 export const FACTORY = "0x4e59b44847b379578588920cA78FbF26c0B4956C";
@@ -70,7 +71,20 @@ export function readRecords(config: DeploymentsConfig): Map<number, Deployment> 
     .filter(({ match }) => match !== null && match[1] !== "31337")
     .sort((a, b) => Number(a.match![1]) - Number(b.match![1]));
   for (const { file, match } of files) {
-    const deployment = parseDeployment(readFileSync(join(config.records, file), "utf-8"));
+    const text = readFileSync(join(config.records, file), "utf-8");
+    // A placeholder is skipped only when it is one exactly; a half-filled file is parsed, and refused.
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = undefined;
+    }
+    if (isPlaceholder(parsed)) {
+      const chainId = (parsed as { chainId: number }).chainId;
+      if (chainId !== Number(match![1])) throw new Error(`contracts/deployments/${file} is the placeholder of chain ${chainId}`);
+      continue;
+    }
+    const deployment = parseDeployment(text);
     if (deployment.chainId !== Number(match![1])) {
       throw new Error(`contracts/deployments/${file} records chain ${deployment.chainId}`);
     }

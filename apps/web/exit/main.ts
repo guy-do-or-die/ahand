@@ -1,18 +1,16 @@
 import "../src/design/tokens.css";
 import "./exit.css";
 
-import { CORE_ABI, FORWARDER_ABI, LinkError, checkGiveOnChain, costOf, decodeCoreError, digest, domainSeparator, fromText, giveHash, isKeySignature, openAddress, openLink, readHand, readPending, readThank, refundCall, setupCall, simulate, thankCall, unwrapErc6492, withdrawCall, worstThankGas, type AccountSetup, type Call, type Hand, type HandState, type CoreHand, type LinkHead, type OpenedLink, type SignedGive } from "@ahand/sdk";
+import { CORE_ABI, LinkError, checkGiveOnChain, costOf, decodeCoreError, fromText, giveHash, giverCodeGasOf, isKeySignature, openAddress, openLink, readHand, readPending, readThank, refundCall, setupCall, simulate, thankCall, unwrapErc6492, withdrawCall, worstThankGas, type AccountSetup, type Call, type Hand, type HandState, type CoreHand, type LinkHead, type OpenedLink, type SignedGive } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
 import raw from "virtual:ahand-config";
 import {
   createPublicClient,
-  encodeFunctionData,
   erc20Abi,
   getAddress,
   http,
   isAddress,
   isAddressEqual,
-  parseAbi,
   zeroAddress,
   zeroHash,
   type Address,
@@ -38,7 +36,6 @@ import { say, startLang, type Lang, type WordKey } from "./words";
 const config = parseConfig(raw);
 const HANDS_SIG = "hands(uint256)(address,uint40,uint40,uint40,address,uint16,uint16,uint256,address,bytes32)";
 const PENDING_SIG = "pending(address,address)(uint256)";
-const ERC1271 = parseAbi(["function isValidSignature(bytes32 hash, bytes signature) view returns (bytes4)"]);
 const SERVE_PORT = 8000;
 const POLL_MS = Math.max(2_000, pollMsOf(config.chain) * 4);
 
@@ -319,25 +316,7 @@ async function judgeThank(opened: OpenedLink, hand: HandRead, signedGive: Signed
   const throughForwarder = !deployed && setup !== undefined;
   await checkGiveOnChain(client, core, hand.id, opened.signedShakes, throughForwarder ? signedGive : inner, throughForwarder ? setup : undefined);
 
-  const signed = digest(domainSeparator(opened.domain), giveHash(opened.hand, inner.give));
-  const isValid = encodeFunctionData({ abi: ERC1271, functionName: "isValidSignature", args: [signed, inner.giverSig] });
-  let giverCodeGas = 0;
-  if (throughForwarder) {
-    const setupData = setupCall(setup!).data;
-    const both = encodeFunctionData({
-      abi: FORWARDER_ABI,
-      functionName: "aggregate3",
-      args: [[{ target: setup!.factory, allowFailure: false, callData: setup!.factoryData }, { target: inner.give.signer, allowFailure: false, callData: isValid }]],
-    });
-    const [withCheck, alone] = await Promise.all([client.estimateGas({ to: setup!.forwarder, data: both }), client.estimateGas({ to: setup!.forwarder, data: setupData })]);
-    giverCodeGas = Number(withCheck - alone);
-  } else if (deployed) {
-    const code = (await client.getCode({ address: inner.give.signer })) ?? "0x";
-    const delegated = code.toLowerCase().startsWith("0xef0100") && code.length === 2 + 46;
-    if (!(delegated && isKeySignature(inner.giverSig))) {
-      giverCodeGas = Number(await client.estimateGas({ to: inner.give.signer, data: isValid })) - 21_000;
-    }
-  }
+  const giverCodeGas = await giverCodeGasOf(client, opened.domain, opened.hand, inner, throughForwarder ? setup : undefined);
   const gas = worstThankGas(opened.hand, opened.signedShakes, inner, { giverCodeGas });
   return {
     opened,

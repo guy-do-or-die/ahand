@@ -4,7 +4,7 @@
  * account 1, passed once keeping 5% for account 1 itself, answered by account 4 and thanked by
  * account 1 from outside the browser (the CLI's calldata, sent with viem). Then:
  *
- *   the Hand view's rail flags that Shake, on the hand and on its back;
+ *   the Hand view's route flags that Shake, on the hand and on its back;
  *   /give says it before the giver answers;
  *   the passport notes it under the route line and the share line.
  *
@@ -42,22 +42,22 @@ test.beforeEach(async ({ context }) => {
   await quietDevServer(context, stand.site!);
 });
 
-test("the Hand view's rail flags the pass that kept a share for the raiser's own address", async ({ page }) => {
+test("the Hand view's route flags the pass that kept a share for the raiser's own address", async ({ page }) => {
   await page.goto(passed);
-  const rail = page.getByTestId("hand-rail");
-  await expect(rail).toBeVisible({ timeout: 20_000 });
-  const flagged = rail.locator('[data-flag="raiser"]');
+  const route = page.getByTestId("hand-route");
+  await expect(route).toBeVisible({ timeout: 20_000 });
+  const flagged = route.locator('[data-flag="raiser"]');
   await expect(flagged).toHaveCount(1);
   await expect(flagged).toHaveAttribute("data-role", "shaker");
-  await expect(flagged.getByTestId("kit-rail-flag")).toHaveText("the asker's own address");
+  await expect(flagged.getByTestId("kit-route-flag")).toHaveText("the asker's own address");
   // The raiser's own hand is not flagged; only the Shake is.
-  await expect(rail.locator('[data-role="raiser"][data-flag]')).toHaveCount(0);
+  await expect(route.locator('[data-role="raiser"][data-flag]')).toHaveCount(0);
   // The flag stands in the calm view; the Shake turns over only under the lens, from the word
   // beside its address in the opened line, and its back says why, before its proof.
   await lensOn(page);
-  await rail.getByTestId("kit-spine-fold").click();
-  await rail.getByTestId("kit-spine-shake").getByTestId("twist-flip-front").last().click();
-  await expect(rail.locator(".ah-back__flag")).toContainText("This pass named the asker's own address");
+  await route.getByTestId("kit-route-fold").click();
+  await route.getByTestId("kit-route-shake").getByTestId("twist-flip-front").last().click();
+  await expect(route.locator(".ah-back__flag")).toContainText("This pass named the asker's own address");
 });
 
 test("/give says it before the giver answers", async ({ page }) => {

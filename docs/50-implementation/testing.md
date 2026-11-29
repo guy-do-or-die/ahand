@@ -44,5 +44,5 @@ bun run check            # everything CI runs
 ```
 
 The web app (`apps/web`) is tested by `bun run test:web` and the browser suites in `tests/e2e`,
-against a local stand from `infra/stand` (`bun run stand`). An earlier note here described the
-manual runs of the earlier client against `infra/anvil/stand.ts`; that stand is history.
+against a local stand from `infra/stand` (`bun run stand`). The earlier anvil stand the earlier client
+ran against was removed.

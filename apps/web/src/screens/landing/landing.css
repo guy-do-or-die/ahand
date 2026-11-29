@@ -13,7 +13,7 @@
   padding: 0 0.16em;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-  /* «твои люди» stays on one line, with its full stop. */
+  /* «ваши люди» stays on one line, with its full stop. */
   white-space: nowrap;
 }
 
@@ -147,13 +147,13 @@
     transform: translateY(6px);
   }
 }
-.lp-sample[data-moved] .lp-sample__one[data-current="true"] .ah-spine__row {
+.lp-sample[data-moved] .lp-sample__one[data-current="true"] .ah-route__row {
   animation: lp-arrive var(--dur-reach) var(--ease-gesture) backwards;
 }
-.lp-sample[data-moved] .lp-sample__one[data-current="true"] .ah-spine__row:nth-child(2) {
+.lp-sample[data-moved] .lp-sample__one[data-current="true"] .ah-route__row:nth-child(2) {
   animation-delay: 220ms;
 }
-.lp-sample[data-moved] .lp-sample__one[data-current="true"] .ah-spine__row:nth-child(3) {
+.lp-sample[data-moved] .lp-sample__one[data-current="true"] .ah-route__row:nth-child(3) {
   animation-delay: 440ms;
 }
 .lp-sample:not([data-moved]) .lp-sample__one [data-gesture],
@@ -328,17 +328,17 @@
   /* Where less motion is asked for, every animation is stopped (design/tokens.css), the hand's
      greeting among them. The tone stays: the next example still comes in its time, each beat by
      tone alone, in the same order and with no rise. */
-  .lp-sample__one:not([data-current="true"]) .ah-spine__row {
+  .lp-sample__one:not([data-current="true"]) .ah-route__row {
     opacity: 0;
   }
-  .lp-sample__one[data-current="true"] .ah-spine__row {
+  .lp-sample__one[data-current="true"] .ah-route__row {
     opacity: 1;
     transition: opacity var(--dur-reach) var(--ease-tone);
   }
-  .lp-sample__one[data-current="true"] .ah-spine__row:nth-child(2) {
+  .lp-sample__one[data-current="true"] .ah-route__row:nth-child(2) {
     transition-delay: 220ms;
   }
-  .lp-sample__one[data-current="true"] .ah-spine__row:nth-child(3) {
+  .lp-sample__one[data-current="true"] .ah-route__row:nth-child(3) {
     transition-delay: 440ms;
   }
   .lp-flip__face {
@@ -372,6 +372,18 @@
   text-align: left;
   text-wrap: balance;
   color: var(--ink);
+}
+/* The fourth line leads to the whitepaper: full ink, as the statement's new part, and a dashed
+   line under it, as the site's other links to its own pages have. */
+.lp-why__now {
+  text-decoration: underline dashed var(--ink-a30);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.16em;
+}
+@media (hover: hover) {
+  .lp-why__now:hover {
+    text-decoration-color: var(--ink);
+  }
 }
 .lp-why__habit {
   border: 0;
