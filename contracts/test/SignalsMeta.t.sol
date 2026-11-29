@@ -6,6 +6,7 @@ import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {AHandCore} from "../src/AHandCore.sol";
 import {AHandSignals} from "../src/AHandSignals.sol";
 import {AHandSignalsMeta} from "../src/AHandSignalsMeta.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 contract SignalsMetaTest is Test {
     AHandSignalsMeta meta;
@@ -13,7 +14,7 @@ contract SignalsMetaTest is Test {
 
     function setUp() public {
         meta = new AHandSignalsMeta();
-        signals = new AHandSignals(new AHandCore(), makeAddr("owner"), meta);
+        signals = new AHandSignals(new AHandCore(), makeAddr("owner"), meta, IERC20(makeAddr("USDC")));
     }
 
     /// `whole` begins with `prefix`; returns what follows it.

@@ -48,9 +48,10 @@ finished: it is deployed on a test network only, and each later build sits at an
 | `chainId` | the chain |
 | `core` | the Core that Signals reads, set for good at its deployment |
 | `owner` | the first owner of Signals: the sender of the deployment, or `SIGNALS_OWNER` |
+| `usdc` | the USDC that donations are counted in, set for good at its deployment: Circle's USDC on Base, Base Sepolia, Ethereum and Ethereum Sepolia, `SIGNALS_USDC` on another chain |
 | `factory` | the deterministic deployer both contracts were deployed through |
 | `meta`, `metaSalt`, `metaInitcodeHash`, `metaRuntimeHash` | the first metadata contract: `meta` = create2(factory, metaSalt, metaInitcodeHash) |
-| `signals`, `signalsSalt`, `signalsInitcodeHash`, `signalsRuntimeHash` | AHandSignals: `signals` = create2(factory, signalsSalt, signalsInitcodeHash), where the initcode is the creation code followed by the three constructor arguments `core`, `owner`, `meta` |
+| `signals`, `signalsSalt`, `signalsInitcodeHash`, `signalsRuntimeHash` | AHandSignals: `signals` = create2(factory, signalsSalt, signalsInitcodeHash), where the initcode is the creation code followed by the four constructor arguments `core`, `owner`, `meta`, `usdc` |
 | `deployBlock` | a block at or before the creation of Signals |
 | `commit`, `dirty` | the commit the two contracts were built from, and whether `src/` or `foundry.toml` differed from it |
 | `solc`, `optimizerRuns`, `evmVersion`, `oz` | the build settings |

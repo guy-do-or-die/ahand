@@ -6,6 +6,7 @@ import {Ownable, Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step
 import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import {IERC1155MetadataURI} from "@openzeppelin/contracts/token/ERC1155/extensions/IERC1155MetadataURI.sol";
 import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import {AHandCore, Give, HAND_TYPEHASH, GIVE_TYPEHASH} from "./AHandCore.sol";
 
@@ -69,6 +70,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ///         say nothing in another.
     AHandCore public immutable core;
 
+    /// @notice The USDC that donations are counted in, set for good at deployment: Circle's USDC
+    ///         of the chain this Signals is on.
+    IERC20 public immutable usdc;
+
     /// @notice How many Signals of each id each account holds.
     mapping(address account => mapping(uint256 id => uint256)) public balanceOf;
 
@@ -129,9 +134,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ///         listed under it.
     error UnlistedDonee();
 
-    constructor(AHandCore core_, address owner_, IAHandSignalsMeta meta_) Ownable(owner_) {
+    constructor(AHandCore core_, address owner_, IAHandSignalsMeta meta_, IERC20 usdc_) Ownable(owner_) {
         core = core_;
         meta = meta_;
+        usdc = usdc_;
 
         emit DefaultLocked(true);
         emit MetaSet(meta_);

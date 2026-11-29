@@ -5,6 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {AHandCore, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
 import {AHandSignals, IAHandSignalsMeta} from "../src/AHandSignals.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {giveStructHash, digestOf} from "./Helpers.sol";
 
 /// Signals' gas price list, kept as Core's is (`Gas.t.sol`): each number is written to
@@ -26,8 +27,10 @@ contract SignalsGasTest is Test {
 
     function setUp() public {
         core = new AHandCore();
-        signals = new AHandSignals(core, makeAddr("owner"), IAHandSignalsMeta(makeAddr("metadata contract")));
         usd = new MockUSD();
+        signals = new AHandSignals(
+            core, makeAddr("owner"), IAHandSignalsMeta(makeAddr("metadata contract")), IERC20(address(usd))
+        );
         raiser = makeAddr("raiser");
         expiry = uint40(block.timestamp + 30 days);
         usd.mint(raiser, 1e30);

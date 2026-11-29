@@ -5,6 +5,8 @@ import {Script} from "forge-std/Script.sol";
 import {console} from "forge-std/console.sol";
 import {VmSafe} from "forge-std/Vm.sol";
 
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+
 import {AHandCore} from "../src/AHandCore.sol";
 import {AHandSignals, IAHandSignalsMeta} from "../src/AHandSignals.sol";
 import {AHandSignalsMeta} from "../src/AHandSignalsMeta.sol";
@@ -13,13 +15,15 @@ import {AHandSignalsMeta} from "../src/AHandSignalsMeta.sol";
 ///         both by CREATE2 through the deterministic deployer
 ///         (0x4e59b44847b379578588920cA78FbF26c0B4956C) with named salts. The address of the
 ///         metadata contract follows from its initcode alone. The address of Signals follows
-///         from its initcode and its three constructor arguments: the Core it reads, its owner
-///         and the metadata contract. Running it again with the same three is harmless: what is
-///         already there is kept.
+///         from its initcode and its four constructor arguments: the Core it reads, its owner,
+///         the metadata contract and the USDC donations are counted in. Running it again with the
+///         same four is harmless: what is already there is kept.
 ///
 ///         Core is the one recorded for this chain in `deployments/<chainId>.json`, or the
 ///         address in `SIGNALS_CORE`. The owner is the address in `SIGNALS_OWNER`, or the
-///         sender. Signals is not finished: this deployment is for a test network.
+///         sender. USDC is Circle's USDC of the chain (`circleUsdc`), or the address in
+///         `SIGNALS_USDC` on a chain it does not know. Signals is not finished: this deployment
+///         is for a test network.
 ///
 ///         With --broadcast (or --resume) it writes the deployment JSON (described in
 ///         deployments/README.md) to `DEPLOY_OUT`, default `deployments/<chainId>-signals.json`;
@@ -45,11 +49,12 @@ contract DeploySignals is Script {
     struct SignalsDeployment {
         AHandCore core;
         address owner;
+        IERC20 usdc;
         AHandSignalsMeta meta;
         bytes32 metaInitcodeHash;
         bytes32 metaRuntimeHash;
         AHandSignals signals;
-        /// @dev Of the creation code followed by the three constructor arguments.
+        /// @dev Of the creation code followed by the four constructor arguments.
         bytes32 signalsInitcodeHash;
         bytes32 signalsRuntimeHash;
         /// @dev A block at or before the one holding the deployment of Signals: the next block
@@ -73,10 +78,12 @@ contract DeploySignals is Script {
         AHandCore core =
             AHandCore(vm.envOr("SIGNALS_CORE", _recordedCore(string.concat("deployments/", chain, ".json"))));
 
+        IERC20 usdc = IERC20(vm.envOr("SIGNALS_USDC", circleUsdc(block.chainid)));
+
         if (local && msg.sender == DEFAULT_SENDER) vm.startBroadcast(vm.deriveKey(ANVIL_MNEMONIC, 0));
         else vm.startBroadcast();
         (, address sender,) = vm.readCallers();
-        d = deploy(core, vm.envOr("SIGNALS_OWNER", sender));
+        d = deploy(core, vm.envOr("SIGNALS_OWNER", sender), usdc);
         vm.stopBroadcast();
 
         if (d.deployBlock == 0) d.deployBlock = _previousDeployBlock(out, address(d.signals));
@@ -91,12 +98,19 @@ contract DeploySignals is Script {
     }
 
     /// @notice Deploys what is missing and returns where everything is. Called inside a broadcast.
-    function deploy(AHandCore core, address owner) public returns (SignalsDeployment memory d) {
+    function deploy(AHandCore core, address owner, IERC20 usdc) public returns (SignalsDeployment memory d) {
         require(CREATE2_FACTORY.code.length != 0, "DeploySignals: no CREATE2 deployer at 0x4e59...956C on this chain");
         require(address(core).code.length != 0, "DeploySignals: no Core at the address given");
+        address known = circleUsdc(block.chainid);
+        require(
+            known == address(0) || address(usdc) == known,
+            "DeploySignals: on this chain USDC is Circle's, at the address circleUsdc gives"
+        );
+        require(address(usdc).code.length != 0, "DeploySignals: no USDC at the address given; set SIGNALS_USDC");
 
         d.core = core;
         d.owner = owner;
+        d.usdc = usdc;
 
         d.metaInitcodeHash = keccak256(type(AHandSignalsMeta).creationCode);
         address meta = vm.computeCreate2Address(META_SALT, d.metaInitcodeHash, CREATE2_FACTORY);
@@ -110,12 +124,12 @@ contract DeploySignals is Script {
         d.metaRuntimeHash = keccak256(meta.code);
 
         d.signalsInitcodeHash =
-            keccak256(abi.encodePacked(type(AHandSignals).creationCode, abi.encode(core, owner, d.meta)));
+            keccak256(abi.encodePacked(type(AHandSignals).creationCode, abi.encode(core, owner, d.meta, usdc)));
         address signals = vm.computeCreate2Address(SIGNALS_SALT, d.signalsInitcodeHash, CREATE2_FACTORY);
         if (signals.code.length == 0) {
             d.deployBlock = block.number + 1;
             require(
-                address(new AHandSignals{salt: SIGNALS_SALT}(core, owner, IAHandSignalsMeta(meta))) == signals,
+                address(new AHandSignals{salt: SIGNALS_SALT}(core, owner, IAHandSignalsMeta(meta), usdc)) == signals,
                 "DeploySignals: Signals is not at its CREATE2 address"
             );
         }
@@ -137,6 +151,8 @@ contract DeploySignals is Script {
             vm.toString(address(d.core)),
             '","owner":"',
             vm.toString(d.owner),
+            '","usdc":"',
+            vm.toString(address(d.usdc)),
             '","factory":"',
             vm.toString(CREATE2_FACTORY),
             '","meta":"',
@@ -176,6 +192,17 @@ contract DeploySignals is Script {
             '"}'
         );
         return string.concat(head, middle, tail);
+    }
+
+    /// @notice Circle's USDC on the chains Signals may be deployed on: Base, Base Sepolia,
+    ///         Ethereum and Ethereum Sepolia; the zero address on any other chain. Each address
+    ///         was checked against its chain: the token there names itself USDC, with 6 decimals.
+    function circleUsdc(uint256 chainId) public pure returns (address) {
+        if (chainId == 8453) return 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913;
+        if (chainId == 84532) return 0x036CbD53842c5426634e7929541eC2318f3dCF7e;
+        if (chainId == 1) return 0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48;
+        if (chainId == 11155111) return 0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238;
+        return address(0);
     }
 
     /// @dev The Core recorded for this chain; the zero address when there is no record.

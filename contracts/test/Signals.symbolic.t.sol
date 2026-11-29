@@ -4,6 +4,7 @@ pragma solidity 0.8.35;
 import {Test} from "forge-std/Test.sol";
 import {AHandCore} from "../src/AHandCore.sol";
 import {AHandSignals, IAHandSignalsMeta} from "../src/AHandSignals.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 /// Symbolic checks for Halmos; `forge test` skips them. Every argument of a `check_`
 /// function stands for all of its values at once. Run as the checks of Core are run:
@@ -12,7 +13,8 @@ contract SignalsSymbolic is Test {
     AHandSignals signals;
 
     function setUp() public {
-        signals = new AHandSignals(new AHandCore(), address(0x0A11CE), IAHandSignalsMeta(address(0)));
+        signals =
+            new AHandSignals(new AHandCore(), address(0x0A11CE), IAHandSignalsMeta(address(0)), IERC20(address(0)));
     }
 
     /// Whoever asks, Signals says that no Signal can be moved.

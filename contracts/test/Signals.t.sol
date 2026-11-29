@@ -6,6 +6,7 @@ import {AHandCore, Shake, Give, SignedShake, SignedGive} from "../src/AHandCore.
 import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {AHandSignals, IAHandSignalsMeta} from "../src/AHandSignals.sol";
 import {EchoMeta} from "./mocks/EchoMeta.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
@@ -40,8 +41,8 @@ contract SignalsTest is Test {
         owner = makeAddr("owner");
         core = new AHandCore();
         meta = new EchoMeta("first");
-        signals = new AHandSignals(core, owner, meta);
         usd = new MockUSD();
+        signals = new AHandSignals(core, owner, meta, IERC20(address(usd)));
         expiry = uint40(block.timestamp + 30 days);
         usd.mint(alice, 1_000_000e6);
         vm.prank(alice);
@@ -364,13 +365,14 @@ contract SignalsTest is Test {
         assertFalse(token.isApprovedForAll(alice, bob));
     }
 
-    /// At its deployment, whatever Core it is given, Signals says three things and nothing else:
-    /// who its owner is, as OpenZeppelin's Ownable says it; that none of its Signals can be moved,
-    /// by `DefaultLocked(true)`, as a marketplace reads it; and which metadata contract it asks.
-    /// `defaultLocked` answers the same at any time.
-    function testFuzz_deployment_saysOwnerLockAndMetadataContract(AHandCore anyCore) public {
+    /// At its deployment, whatever Core and USDC it is given, Signals says three things and
+    /// nothing else: who its owner is, as OpenZeppelin's Ownable says it; that none of its Signals
+    /// can be moved, by `DefaultLocked(true)`, as a marketplace reads it; and which metadata
+    /// contract it asks. `defaultLocked` answers the same at any time, and the Core and the USDC
+    /// are read as given.
+    function testFuzz_deployment_saysOwnerLockAndMetadataContract(AHandCore anyCore, IERC20 anyUsdc) public {
         vm.recordLogs();
-        AHandSignals deployed = new AHandSignals(anyCore, owner, meta);
+        AHandSignals deployed = new AHandSignals(anyCore, owner, meta, anyUsdc);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(logs.length, 3);
@@ -396,7 +398,9 @@ contract SignalsTest is Test {
         assertEq(deployed.owner(), owner);
         assertEq(address(deployed.meta()), address(meta));
         assertTrue(deployed.defaultLocked());
-        assertEq(address(new AHandSignals(anyCore, owner, IAHandSignalsMeta(address(0))).meta()), address(0));
+        assertEq(address(deployed.core()), address(anyCore));
+        assertEq(address(deployed.usdc()), address(anyUsdc));
+        assertEq(address(new AHandSignals(anyCore, owner, IAHandSignalsMeta(address(0)), anyUsdc).meta()), address(0));
 
         uint256 id = _raise();
         signals.mintThank(id, _thankAlongTwoShakes(id));

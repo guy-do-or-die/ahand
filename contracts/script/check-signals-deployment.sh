@@ -13,14 +13,15 @@
 #    `signals` = create2(factory, signalsSalt, signalsInitcodeHash); code is at both, and its hash
 #    is the recorded runtime hash.
 # 4. Signals reads the recorded Core, and that Core is the one this tree records for the chain
-#    (deployments/<chainId>.json), when there is such a file.
+#    (deployments/<chainId>.json), when there is such a file. Signals counts in the recorded USDC,
+#    and on Base, Base Sepolia, Ethereum and Ethereum Sepolia that is Circle's USDC.
 # 5. Signals says it has the ERC-165, ERC-1155 and ERC-1155 metadata interfaces, that no Signal can
 #    be moved, and names its collection.
 # 6. `owner` and `meta` are what the constructor was given. The owner can hand Signals over and
 #    name another metadata contract later, so a difference today is a warning, not a failure.
 # 7. `deployBlock` is at or before the creation of Signals (skipped when the RPC serves no old
 #    state).
-# 8. The two initcode hashes equal what this tree builds (contracts/out), Signals' with the three
+# 8. The two initcode hashes equal what this tree builds (contracts/out), Signals' with the four
 #    constructor arguments, and the recorded build settings equal foundry.toml and the
 #    OpenZeppelin package.
 # 9. Off the local chain, a warning when `commit` is null or `dirty` is true.
@@ -52,7 +53,7 @@ field() { jq -r "$1" "$file"; }
 same() { [[ $(echo "$1" | lower) == $(echo "$2" | lower) ]]; }
 
 [[ -f $file ]] || fail "no file $file"
-for key in chainId core owner factory meta metaSalt metaInitcodeHash metaRuntimeHash signals signalsSalt \
+for key in chainId core owner usdc factory meta metaSalt metaInitcodeHash metaRuntimeHash signals signalsSalt \
   signalsInitcodeHash signalsRuntimeHash deployBlock commit dirty solc optimizerRuns evmVersion oz; do
   jq -e "has(\"$key\")" "$file" >/dev/null || fail "field $key is missing"
 done
@@ -65,6 +66,7 @@ ok "chain $chain_id"
 
 core=$(field .core)
 owner=$(field .owner)
+usdc=$(field .usdc)
 meta=$(field .meta)
 signals=$(field .signals)
 
@@ -98,6 +100,22 @@ else
   echo "skip Core against deployments/$chain_id.json: no such file"
 fi
 
+# Circle's USDC on the chains Signals may be deployed on, as script/DeploySignals.s.sol's circleUsdc.
+case $chain_id in
+  8453) circle=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 ;;
+  84532) circle=0x036CbD53842c5426634e7929541eC2318f3dCF7e ;;
+  1) circle=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48 ;;
+  11155111) circle=0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238 ;;
+  *) circle= ;;
+esac
+same "$("$cast" call "$signals" "usdc()(address)" --rpc-url "$rpc")" "$usdc" || fail "Signals does not count in the recorded USDC $usdc"
+if [[ -n $circle ]]; then
+  same "$usdc" "$circle" || fail "usdc $usdc is not Circle's USDC on chain $chain_id, $circle"
+  ok "Signals counts in Circle's USDC $usdc"
+else
+  ok "Signals counts in USDC $usdc"
+fi
+
 for id in 0x01ffc9a7 0xd9b67a26 0x0e89341c; do
   [[ $("$cast" call "$signals" "supportsInterface(bytes4)(bool)" "$id" --rpc-url "$rpc") == true ]] || fail "Signals does not say it has interface $id"
 done
@@ -129,10 +147,10 @@ signals_artifact=$contracts/out/AHandSignals.sol/AHandSignals.json
 if [[ -f $meta_artifact && -f $signals_artifact ]]; then
   built=$("$cast" keccak "$(jq -r .bytecode.object "$meta_artifact")")
   [[ $built == $(field .metaInitcodeHash | lower) ]] || fail "metaInitcodeHash differs from the AHandSignalsMeta this tree builds ($built)"
-  arguments=$("$cast" abi-encode "constructor(address,address,address)" "$core" "$owner" "$meta")
+  arguments=$("$cast" abi-encode "constructor(address,address,address,address)" "$core" "$owner" "$meta" "$usdc")
   built=$("$cast" keccak "$(jq -r .bytecode.object "$signals_artifact")${arguments#0x}")
   [[ $built == $(field .signalsInitcodeHash | lower) ]] || fail "signalsInitcodeHash differs from the AHandSignals this tree builds with these arguments ($built)"
-  ok "both initcode hashes = what contracts/out builds, Signals' with its three arguments"
+  ok "both initcode hashes = what contracts/out builds, Signals' with its four arguments"
 else
   echo "skip initcode hashes against contracts/out: not built"
 fi
