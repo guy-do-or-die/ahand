@@ -63,7 +63,7 @@ export default function PaperScreen() {
             {meta.license}
           </a>
         </p>
-        <a href={`/paper/${pdfName(meta.version, lang)}`} download className="ah-act paper-head__pdf no-underline" data-testid={TID.paper.pdf}>
+        <a href={`/paper/${pdfName(meta.version, lang)}`} download className="paper-head__pdf" data-testid={TID.paper.pdf}>
           {t("paper.pdf")}
         </a>
       </header>
