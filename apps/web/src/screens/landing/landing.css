@@ -13,7 +13,7 @@
   padding: 0 0.16em;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-  /* «твои люди» stays on one line, with its full stop. */
+  /* «ваши люди» stays on one line, with its full stop. */
   white-space: nowrap;
 }
 

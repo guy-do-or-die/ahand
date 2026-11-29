@@ -102,7 +102,7 @@ test("the landing says what this is, turns each of the four gestures over to Cor
 
   await page.goto("/");
   await toRussian(page);
-  await expect(page.getByTestId("landing-hero")).toHaveText(/Подними руку\.\s*Дальше — твои люди\./);
+  await expect(page.getByTestId("landing-hero")).toHaveText(/Поднимите руку\.\s*Дальше — ваши люди\./);
 });
 
 test("a seeded address pasted into “Got a link? Paste it” opens the Hand view with its title; the link never enters the address bar", async ({ page }) => {
@@ -377,7 +377,7 @@ for (const path of ["/"]) {
   }
 }
 
-test("the landing shows the four gestures before the paste row, which is one question until asked for; each card as tall as its own front, «твои люди» on one line", async ({ page }) => {
+test("the landing shows the four gestures before the paste row, which is one question until asked for; each card as tall as its own front, «ваши люди» on one line", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const gestures = page.getByTestId("landing-gesture");
@@ -399,7 +399,7 @@ test("the landing shows the four gestures before the paste row, which is one que
   expect(front).toBeLessThan(((await gestures.first().boundingBox())!).height);
   await toRussian(page);
   expect(await page.locator(".lp-mark").evaluate((node) => node.getClientRects().length)).toBe(1);
-  await expect(page.getByText("Есть ссылка? Вставь её")).toBeVisible();
+  await expect(page.getByText("Есть ссылка? Вставьте её")).toBeVisible();
 });
 
 test("the landing's first screen: two sentences, the action with one line under it, and a Hand as its receiver sees it, beside them on a wide screen and after them on a phone", async ({ browser }) => {
@@ -441,7 +441,7 @@ test("the landing's first screen: two sentences, the action with one line under 
   expect(narrow.sample.y).toBeGreaterThan(narrow.raise.y + narrow.raise.height);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await toRussian(page);
-  await expect(sample).toContainText("Что увидят твои люди");
+  await expect(sample).toContainText("Что увидят ваши люди");
   await expect(page.getByTestId("landing-sample-next")).toHaveText("Другой пример");
   await expect(page.getByTestId("landing-sample-pause")).toHaveAccessibleName("Остановить смену примеров");
   await expect(shown).toContainText("2 человека передали дальше");

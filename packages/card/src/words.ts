@@ -5,7 +5,7 @@
  * and on the page; `apps/web/tests/card-words.test.ts` fails when the two drift apart.
  *
  * Dates are written in UTC: a preview robot has no time zone of its reader, and a day written in
- * UTC is the same for every robot that fetches it. Russian speaks as «ты».
+ * UTC is the same for every robot that fetches it. Russian speaks as «вы».
  */
 
 export type Lang = "en" | "ru";
@@ -137,8 +137,8 @@ export const WORDS: Record<Lang, CardWords> = {
   ru: {
     intro: "Кто-то поднял руку:",
     bare: "Кто-то поднял руку.",
-    genericLine: "Открой и посмотри.",
-    invite: "Открой, чтобы помочь или передать дальше.",
+    genericLine: "Откройте и посмотрите.",
+    invite: "Откройте, чтобы помочь или передать дальше.",
     reward: (amount) => ({ before: "Награда ", amount, after: "" }),
     noReward: "Без награды: только спасибо",
     unknownToken: "Награда в токене, которого aHand не знает",

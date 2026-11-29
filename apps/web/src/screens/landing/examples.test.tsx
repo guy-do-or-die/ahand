@@ -148,17 +148,17 @@ describe("the words: a person's message in both languages, by the rules of the w
     }
   });
 
-  test("Russian speaks to one person, as the rest of the app does", () => {
+  test("Russian speaks as «вы», as the rest of the app does", () => {
     for (const one of EXAMPLES) {
       const said = `${titleOf(one, "ru")} ${detailsOf(one, "ru") ?? ""}`;
-      expect(said, one.id).not.toMatch(/(?<!\p{L})(вы|вас|вам|вами|ваш\p{L}*)(?!\p{L})/iu);
-      expect(said, one.id).not.toMatch(/\p{L}+(йте|ите)(?!\p{L})/u);
+      expect(said, one.id).not.toMatch(/(?<!\p{L})(ты|тебя|тебе|тобой|тво\p{L}*)(?!\p{L})/iu);
+      expect(said, one.id).not.toMatch(/(?<!\p{L})(?!лишь)\p{L}{2,}(ешь|ёшь|ишь)(ся)?(?!\p{L})/u);
     }
   });
 
   test("the caption, the control and the pause's two names are the only words of the landing's own about the examples", () => {
     expect(en["landing.sample.label"]).toBe("What your people see");
-    expect(ru["landing.sample.label"]).toBe("Что увидят твои люди");
+    expect(ru["landing.sample.label"]).toBe("Что увидят ваши люди");
     expect(en["landing.sample.next"]).toBe("Another example");
     expect(ru["landing.sample.next"]).toBe("Другой пример");
     expect(Object.keys(en).filter((key) => key.startsWith("landing.sample.")).sort()).toEqual(["landing.sample.label", "landing.sample.next", "landing.sample.pause", "landing.sample.play"]);

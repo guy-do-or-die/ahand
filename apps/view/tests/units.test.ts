@@ -166,7 +166,7 @@ describe("the chain's terms apart from the raiser's words", () => {
     const bare = cardOf(numbered as Preview, "http://127.0.0.1:1", "en", false);
     expect(bare.imageAlt).toBe(`Someone raised a hand. Reward $1 · open until 20${NB}Dec · aHand`);
     expect(bare.pageTitle).toBeUndefined();
-    expect(cardOf({ kind: "generic" }, "http://x.test", "ru", false).imageAlt).toBe("Кто-то поднял руку. Открой и посмотри · aHand");
+    expect(cardOf({ kind: "generic" }, "http://x.test", "ru", false).imageAlt).toBe("Кто-то поднял руку. Откройте и посмотрите · aHand");
   });
 
   it("the card says whose the words are over them, as the receiver's card does; the terms stay the chain's", () => {

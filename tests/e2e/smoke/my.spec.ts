@@ -287,7 +287,7 @@ test("locked, the screen says the answers are locked and never that there are no
   await expect(page.getByTestId("my-list")).not.toContainText("No answers yet");
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-ru").click();
-  await expect(countOf(page, answered)).toHaveText("Ответы закрыты — открой доступ, чтобы проверить.");
+  await expect(countOf(page, answered)).toHaveText("Ответы закрыты — откройте доступ, чтобы проверить.");
   await expect(page.getByTestId("my-list")).not.toContainText("Ответов пока нет");
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-en").click();
@@ -318,7 +318,7 @@ test("locked, the screen says the answers are locked and never that there are no
   await expect(section).not.toContainText("Nothing has arrived yet.");
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-ru").click();
-  await expect(section).toContainText("Ответы закрыты — открой доступ, чтобы проверить.");
+  await expect(section).toContainText("Ответы закрыты — откройте доступ, чтобы проверить.");
   await expect(section).not.toContainText("Пока ничего не пришло.");
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-en").click();

@@ -152,14 +152,14 @@ test("the Hand card shows each state in words, and a hand with no reward never s
   // The hand is open, not the reward.
   await expect(bareRu.locator('[data-role="raiser"]')).toContainText("рука открыта до 20 дек, через 1 месяц");
   await expect(bareRu.locator('[data-role="you"]')).toContainText("Без награды: только спасибо");
-  await expect(bareRu).not.toContainText("Передашь дальше");
+  await expect(bareRu).not.toContainText("Передадите дальше");
   await expect(bareRu).toContainText("рука закроется");
   await expect(bareRu).not.toContainText("$0");
   const openRu = panel(page, "light").locator('[data-case="open"] .ah-hand');
   // A condition, not a promise of thanks.
   await expect(openRu.locator('[data-role="raiser"]')).toContainText("Награда $40 · рука открыта до 20 дек");
-  await expect(openRu.locator('[data-role="you"]')).toContainText("Дошло до тебя$28 Если поможешь и тебя поблагодарят · из $40: $12 оставили себе по пути");
-  await expect(openRu).not.toContainText("Поможешь, и тебя поблагодарят");
+  await expect(openRu.locator('[data-role="you"]')).toContainText("Дошло до вас$28 Если поможете и вас поблагодарят · из $40: $12 оставили себе по пути");
+  await expect(openRu).not.toContainText("Поможете, и вас поблагодарят");
   await expect(openRu.locator(".ah-hand__intro")).toHaveText("Кто-то поднял руку:");
   await expect(openRu.locator(".ah-hand__title")).toHaveText("Кто знает, где снять квартиру в Ереване на июнь?");
   await expect(openRu).not.toContainText("Кто-то ищет");
@@ -182,10 +182,10 @@ test("the raiser's own card speaks about whoever helps and calls the 70% the flo
   await expect(card).not.toContainText("Someone raised a hand");
   await open(page, "?lang=ru");
   const ru = panel(page, "light").locator('[data-case="raiser"] .ah-hand');
-  await expect(ru.locator(".ah-hand__intro")).toHaveText("Ты поднял руку:");
-  await expect(ru).toContainText("минимум $35 (нижняя граница, которую ты задал: 70%)");
-  await expect(ru).not.toContainText("Поможешь");
-  await expect(ru).not.toContainText("Передашь дальше");
+  await expect(ru.locator(".ah-hand__intro")).toHaveText("Вы подняли руку:");
+  await expect(ru).toContainText("минимум $35 (нижняя граница, которую вы задали: 70%)");
+  await expect(ru).not.toContainText("Поможете");
+  await expect(ru).not.toContainText("Передадите дальше");
 });
 
 test("the route flags a pass at the raiser's own address and crosses out a shaker a re-signed answer left out", async ({ page }) => {
@@ -299,7 +299,7 @@ test("Cyrillic headlines are drawn in Onest, Latin ones in Schibsted Grotesk", a
   // read from the card's own words beside the amount.
   await expect(page.locator('[data-panel="light"] [data-case="open"] .ah-hand__title bdi')).toHaveText("Кто знает, где снять квартиру в Ереване на июнь?");
   const title = '[data-panel="light"] [data-case="open"] .ah-hand__what';
-  await expect(page.locator(title)).toHaveText("Если поможешь и тебя поблагодарят");
+  await expect(page.locator(title)).toHaveText("Если поможете и вас поблагодарят");
   const russian = await fontsDrawn(page, title);
   expect(russian.some((family) => /Onest/i.test(family)), `drawn with: ${russian.join(", ")}`).toBe(true);
   expect(russian.every((family) => /Onest|Schibsted/i.test(family)), `drawn with: ${russian.join(", ")}`).toBe(true);

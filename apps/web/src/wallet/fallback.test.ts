@@ -26,6 +26,6 @@ describe("foundOptions", () => {
   test("no window.ethereum and nothing announced: nothing, and the sheet says what to do on a phone", () => {
     expect(foundOptions([fallback, dev], false)).toEqual([]);
     expect(WALLET_WORDS.en.none).toContain("On a phone, open this page in the browser inside your crypto app");
-    expect(WALLET_WORDS.ru.none).toContain("На телефоне открой эту страницу в браузере внутри своего криптоприложения");
+    expect(WALLET_WORDS.ru.none).toContain("На телефоне откройте эту страницу в браузере внутри своего криптоприложения");
   });
 });

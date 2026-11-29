@@ -108,10 +108,10 @@ describe("the passkey row", () => {
 
   test("in Russian too", () => {
     i18n.activate("ru");
-    expect(text(drawn({ passkeys: 0, onAdd: () => undefined }))).toBe("Добавить passkey | В следующий раз входи по лицу, отпечатку или коду разблокировки.");
-    expect(text(drawn({ passkeys: 1, onAdd: () => undefined }))).toBe("У тебя есть passkey. | Добавить ещё passkey");
-    expect(text(drawn({ passkeys: 3, note: "none", onAdd: () => undefined }))).toBe("У тебя 3 passkey. | Добавить ещё passkey | Новый passkey не добавлен.");
-    expect(text(drawn({ passkeys: 5, onAdd: () => undefined }))).toBe("У тебя 5 passkey. | Больше на одном аккаунте нельзя.");
+    expect(text(drawn({ passkeys: 0, onAdd: () => undefined }))).toBe("Добавить passkey | В следующий раз входите по лицу, отпечатку или коду разблокировки.");
+    expect(text(drawn({ passkeys: 1, onAdd: () => undefined }))).toBe("У вас есть passkey. | Добавить ещё passkey");
+    expect(text(drawn({ passkeys: 3, note: "none", onAdd: () => undefined }))).toBe("У вас 3 passkey. | Добавить ещё passkey | Новый passkey не добавлен.");
+    expect(text(drawn({ passkeys: 5, onAdd: () => undefined }))).toBe("У вас 5 passkey. | Больше на одном аккаунте нельзя.");
   });
 });
 

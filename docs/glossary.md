@@ -1,6 +1,6 @@
 # Glossary
 
-One concept, one word. Each row is a word the app shows, in English and in Russian, the catalogue key where it stands, and Core's name for the same thing. Core's names appear on screen only with the lens on (the details), set in mono. The catalogues are `apps/web/src/i18n/common/` and `apps/web/src/screens/*/` (`en.ts`, `ru.ts`), and the kit's `apps/web/src/ui/words.data.ts`. Russian speaks as «ты».
+One concept, one word. Each row is a word the app shows, in English and in Russian, the catalogue key where it stands, and Core's name for the same thing. Core's names appear on screen only with the lens on (the details), set in mono. The catalogues are `apps/web/src/i18n/common/` and `apps/web/src/screens/*/` (`en.ts`, `ru.ts`), and the kit's `apps/web/src/ui/words.data.ts`. Russian speaks as lowercase «вы».
 
 The protocol's own terms, as Core defines them, are in [core](core.md) and in Core's comments. `00-project/glossary.md` is the earlier Core's.
 
@@ -22,7 +22,7 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Fund | Add to the reward | Добавить к награде | `care.fund.title` | `fund`, `Funded` |
 | Payout | every payout | все выплаты | `thank.done` | `Paid`, `Pending` |
 | Paid | left the contract | ушло из контракта | `thank.left` | `Paid` |
-| Waiting money | Waiting for you | Ждёт тебя | `common.word.waitingForYou` | `pending` |
+| Waiting money | Waiting for you | Ждёт вас | `common.word.waitingForYou` | `pending` |
 | Withdraw | Take it out | Забрать | `waiting.withdraw` | `withdraw` |
 | Withdraw to the payee | Deliver | Доставить | `waiting.withdrawToPayee` | `withdraw` to the payee |
 | Raiser | asker | автор | `check.now.thanked-other` | `raiser` |

@@ -15,11 +15,11 @@ describe("landing: a newcomer meets the gestures before the paste box", () => {
     expect(en["landing.open.ask"]).toBe("Got a link?");
     expect(ru["landing.open.ask"]).toBe("Есть ссылка?");
     expect(en["landing.open.title"]).toBe("Got a link? Paste it");
-    expect(ru["landing.open.title"]).toBe("Есть ссылка? Вставь её");
+    expect(ru["landing.open.title"]).toBe("Есть ссылка? Вставьте её");
     expect(screen).not.toContain("ah-card ah-card--lg");
   });
 
-  test("a card's front takes its own height, and «твои люди» does not break", () => {
+  test("a card's front takes its own height, and «ваши люди» does not break", () => {
     const css = source("./landing.css");
     expect(css).toMatch(/\.lp-flip:not\(\[data-open="true"\]\) \.lp-flip__back,\s*\.lp-flip\[data-open="true"\] \.lp-flip__front \{\s*position: absolute;/);
     expect(css).toMatch(/\.lp-mark \{[^}]*white-space: nowrap;/);
@@ -38,7 +38,7 @@ describe("landing: a newcomer meets the gestures before the paste box", () => {
   });
 
   test("the last card says who gets the money in words a native would use", () => {
-    expect(ru["landing.thank.say"]).toBe("Поблагодари, и все получат своё");
+    expect(ru["landing.thank.say"]).toBe("Поблагодарите, и все получат своё");
   });
 
   test("four gestures, one short title each, of a like length, with no dash, no semicolon and no full stop (a title over a description takes none)", () => {

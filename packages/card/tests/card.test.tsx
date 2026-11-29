@@ -71,7 +71,7 @@ describe("the model: what the card says for each visibility", () => {
   });
 
   it("only an open Hand invites: a closed or expired one says what it came to, and the generic card says open to see", () => {
-    expect(cardModelOf(hand(), "ru", false).invite).toBe("Открой, чтобы помочь или передать дальше.");
+    expect(cardModelOf(hand(), "ru", false).invite).toBe("Откройте, чтобы помочь или передать дальше.");
     for (const state of ["expired", "thanked", "refunded"] as const) expect(cardModelOf(hand({ terms: terms({ state }) }), "en", false).invite).toBeUndefined();
     expect(cardModelOf({ kind: "generic" }, "en", false).invite).toBeUndefined();
   });
@@ -79,7 +79,7 @@ describe("the model: what the card says for each visibility", () => {
   it("no word on the card claims a place on a route: the preview never knows it", () => {
     for (const lang of LANGS) {
       const text = wordsOf(cardModelOf(hand({ details: "x" }), lang, false));
-      expect(text).not.toMatch(/reached you|дошла до тебя|at least|не меньше/i);
+      expect(text).not.toMatch(/reached you|дошла до вас|at least|не меньше/i);
     }
   });
 });

@@ -6,7 +6,7 @@
                                [🤝 Pass it on]   [🙌 I can help]
 ```
 
-`apps/web` (`@ahand/web`, AGPL-3.0-only): React 19, Vite 8, wagmi 3 (EIP-6963 injected wallets, and logging in through Privy when the configuration has `privy`; see "Logging in through Privy" below), a 60-line router over `pathname` (`src/router.ts`, one table in `src/routes.ts`). The build is a folder of static files plus a self-contained `exit.html`. English and Russian; Russian speaks as «ты». Built with `bun run --cwd apps/web build`; unit tests `cd apps/web && bun test`; browser smokes `tests/e2e/smoke/*.spec.ts`.
+`apps/web` (`@ahand/web`, AGPL-3.0-only): React 19, Vite 8, wagmi 3 (EIP-6963 injected wallets, and logging in through Privy when the configuration has `privy`; see "Logging in through Privy" below), a 60-line router over `pathname` (`src/router.ts`, one table in `src/routes.ts`). The build is a folder of static files plus a self-contained `exit.html`. English and Russian; Russian speaks as lowercase «вы» to everyone, so a past tense carries no gender ("Вы отказались"). Built with `bun run --cwd apps/web build`; unit tests `cd apps/web && bun test`; browser smokes `tests/e2e/smoke/*.spec.ts`.
 
 ## Screens
 
