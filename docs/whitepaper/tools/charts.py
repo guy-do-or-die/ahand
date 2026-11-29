@@ -108,12 +108,12 @@ for q, cls, label, dy in [(0.95, "s1", "передают 95 %", 0), (0.75, "s2",
     c.series([(L_, q ** L_) for L_ in range(1, 11)], cls, label, dots=True, label_dy=dy)
 c.save()
 
-# 2. Reward a raiser needs for half of the reachable success, with free margins, by rarity and
+# 4. Reward a raiser needs for half of the reachable success, with free margins, by rarity and
 # branching. Simulation 2 of the 20.11 game-theory round (sim2_output.txt), units: the most a
 # giver needs = 1. b is the mean number of people each holder passes the link to.
 sim2 = {1.5: [0.88, 1.20, 2.40, 5.70], 2.0: [0.50, 0.98, 1.73, 3.27], 3.0: [0.34, 0.64, 1.10, 2.13]}
 rarity = [30, 100, 300, 1000]
-c = Chart("fig-2-reward-rarity", "Какая награда нужна, чтобы найти редкого человека",
+c = Chart("fig-4-reward-rarity", "Какая награда нужна, чтобы найти редкого человека",
           "Симуляция: награда в ценах помощи, при которой поиск со свободными маржами находит giver'а с половиной достижимой вероятности, по редкости giver'а и ветвлению b.",
           (30, 1000), (0, 6), "редкость: один подходящий на n человек", "награда, в ценах помощи", xlog=True)
 c.frame(rarity, [0, 1, 2, 3, 4, 5, 6], xfmt=lambda v: f"1 из {v}")
@@ -145,10 +145,10 @@ c.series([(0, 1)] + [(l, (1 - math.exp(-l)) / l) for l in lams], "s1", "назн
 c.series([(0, 1)] + [(l, mean_paid(l)) for l in lams], "s2", "giver отдаёт", label_dy=10)
 c.save()
 
-# 4. 👍 from donations: an address shows floor(sqrt(whole dollars counted)); credit is halved
+# 2. 👍 from donations: an address shows floor(sqrt(whole dollars counted)); credit is halved
 # between raiser and giver. One pair against fresh pairs of $2 Hands (each address $1).
 xs = list(range(0, 201, 2))
-c = Chart("fig-4-ups", "👍 из взносов: корень у одного адреса, доллар у подставных",
+c = Chart("fig-2-ups", "👍 из взносов: корень у одного адреса, доллар у подставных",
           "Сколько 👍 даёт сумма взносов: одной паре raiser и giver (по половине каждому, целая часть корня) и свежим парам по взносу 2 доллара. Подставные упираются в 1 👍 за доллар, не дешевле.",
           (0, 200), (0, 200), "взносов donee, $", "👍 всего")
 c.frame(range(0, 201, 50), [0, 50, 100, 150, 200])
@@ -166,7 +166,7 @@ for q, cls, label, dy in [(0.95, "s1", "95% pass it on", 0), (0.75, "s2", "75% p
     c.series([(L_, q ** L_) for L_ in range(1, 11)], cls, label, dots=True, label_dy=dy)
 c.save()
 
-c = Chart("fig-2-reward-rarity-en", "What reward it takes to find a rare person",
+c = Chart("fig-4-reward-rarity-en", "What reward it takes to find a rare person",
           "Simulation: reward, in units of the price of help, at which a search with free margins finds a giver with half the reachable probability, by the giver's rarity and branching b.",
           (30, 1000), (0, 6), "rarity: one suitable person in n", "reward, in prices of help", xlog=True)
 c.frame(rarity, [0, 1, 2, 3, 4, 5, 6], xfmt=lambda v: f"1 in {v}")
@@ -182,7 +182,7 @@ c.series([(0, 1)] + [(l, (1 - math.exp(-l)) / l) for l in lams], "s1", "asked")
 c.series([(0, 1)] + [(l, mean_paid(l)) for l in lams], "s2", "the giver pays", label_dy=10)
 c.save()
 
-c = Chart("fig-4-ups-en", "👍 from donations: a root for one address, a dollar for fakes",
+c = Chart("fig-2-ups-en", "👍 from donations: a root for one address, a dollar for fakes",
           "How many 👍 a sum of donations gives: to one pair, raiser and giver (half each, whole part of the root), and to fresh pairs of $2 donations. Fake addresses hit 1 👍 per dollar and go no cheaper.",
           (0, 200), (0, 200), "donated to listed donees, $", "👍 in all")
 c.frame(range(0, 201, 50), [0, 50, 100, 150, 200])

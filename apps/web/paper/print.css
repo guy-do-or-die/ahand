@@ -43,8 +43,8 @@ html[lang="ru"] { font-family: "Onest Variable", system-ui, sans-serif; }
 .paper-figure img { width: 100%; max-width: 160mm; }
 .paper-figure figcaption { margin-top: 1.5mm; font-size: 8.5pt; color: #555; }
 .paper-table { margin: 2mm 0 5mm; }
-.paper table { width: 100%; border-collapse: collapse; font-size: 8.5pt; line-height: 1.35; }
-.paper th, .paper td { text-align: left; vertical-align: top; padding: 1.2mm 1.6mm; border-bottom: 0.5pt solid #d8d8d4; }
+.paper table { width: 100%; border-collapse: collapse; font-size: 8.5pt; line-height: 1.5; }
+.paper th, .paper td { text-align: left; vertical-align: top; padding: 2mm 2mm; border-bottom: 0.5pt solid #d8d8d4; }
 .paper th { font-weight: 700; border-bottom: 0.8pt solid #888; }
 .paper tr { break-inside: avoid; }
 .paper em { font-style: italic; }

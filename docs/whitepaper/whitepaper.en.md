@@ -36,7 +36,7 @@ This document gathers everything aHand stands on: the studies, the models and me
 2. **A path almost always exists, but chains break.** Letter and email experiments showed that short paths between people exist, yet only a few chains reach the target: people simply stop passing them on. This is the main problem aHand solves, and it solves it with money for passing, not with new connections.
 3. **The reward pays for the chain, not for the work.** Core, the immutable contract at the base, holds the reward and pays exactly for the introduction: each shaker gets their margin, the giver gets the rest. The work that starts after the introduction is agreed and paid separately, as in life. Add-ons built over Core serve that.
 4. **Each shaker sets their own margin.** This makes fake middlemen useless: splitting one's margin over several addresses earns not a cent more. The giver is protected by one promise the raiser makes in advance: the giver's minimum claim.
-5. **Thanks are voluntary.** A contract cannot force the raiser to pay once help is received. In a one-off meeting honesty rests on conscience. In a repeated one it pays, if the raiser values future help more than the reward: $\delta \ge R/V$.
+5. **Thanks are voluntary.** A contract cannot force the raiser to pay once help is received. In a one-off meeting honesty rests on conscience. In a repeated one it pays, if the raiser values future help more than the reward: $\delta \ge R/V$. What stops a raiser from reading a Give and not paying depends on its kind. When the Give is the giver themself ("that's me": a vet, a translator, someone with a room) or a thing to return, the giver has a free lever: thanks first, then the work. When the Give is information, there is none, since what was read cannot be taken back. That case needs a commitment before work (section 3.2).
 6. **Reputation built from Core's facts alone costs less than a cent.** Any count of "how often they thanked" is inflated by thanking one's own second wallet for \$0.0034 on Base. This is a theorem, not an oversight. Only two things resist it: a price that leaves the circle of collusion, and trust that the reader computes from people they know.
 7. **That is why 👍 in aHand cost money.** They come only from a donation to a listed donee. An address's number of 👍 is the whole part of the square root of the dollars counted for it. However many fake addresses there are, each 👍 costs at least a dollar that went to a donee.
 8. **Participation Signals are free and honestly named.** 🙏 and 🙌 say "was in a thanked Hand in this role", not "a good person".
@@ -274,7 +274,7 @@ $$
 
 where $D_a$ is the whole dollars counted for the address: the whole part of the square root of the whole dollars counted. So the $k$-th 👍 needs $2k-1$ counted dollars, and with the half split, $2(2k-1)$ dollars of donation. The first 👍 takes \$2 of donation, the tenth another \$38.
 
-**Why a square root and why whole numbers.** The square root makes each next 👍 cost more than the last for whoever accumulates on one address. It does not protect against fake addresses: whoever splits money across fresh addresses pays exactly \$1 per 👍 (figure 4). What protects is something else, the floor. For any whole $x_i \ge 0$, $\lfloor\sqrt{x_i}\rfloor \le x_i$, so
+**Why a square root and why whole numbers.** The square root makes each next 👍 cost more than the last for whoever accumulates on one address. It does not protect against fake addresses: whoever splits money across fresh addresses pays exactly \$1 per 👍 (figure 2). What protects is something else, the floor. For any whole $x_i \ge 0$, $\lfloor\sqrt{x_i}\rfloor \le x_i$, so
 
 $$
 \sum_a U(a) \;\le\; \sum_a D_a .
@@ -282,9 +282,9 @@ $$
 
 The right side is all dollars that reached donees. However many addresses there are, the network holds no more 👍 than dollars that went to donees [proved, 20,000 random allocations with no violation]. Whole numbers keep this floor intact: with fractional 👍, one dollar over 100 wallets would give 10 👍, and over 1,000 wallets, 31.
 
-![Figure 4. 👍 from donations: a root for one address, a dollar for fakes](figures/fig-4-ups-en.svg)
+![Figure 2. 👍 from donations: a root for one address, a dollar for fakes](figures/fig-2-ups-en.svg)
 
-*Figure 4. One pair (raiser and giver) gets 14 👍 from \$100 of donations, fresh \$2 pairs get 100. Fake addresses hit 1 👍 per dollar and cannot go lower.*
+*Figure 2. One pair (raiser and giver) gets 14 👍 from \$100 of donations, fresh \$2 pairs get 100. Fake addresses hit 1 👍 per dollar and cannot go lower.*
 
 | Donated in all | One pair | Fresh \$2 pairs |
 |---|---|---|
@@ -391,9 +391,9 @@ With $K$ = \$5 that is 25% on a \$20 Hand, 5% on \$100 and 0.5% on \$1,000. A pe
 
 ### 4.5 How much reward it takes
 
-![Figure 2. What reward it takes to find a rare person](figures/fig-2-reward-rarity-en.svg)
+![Figure 4. What reward it takes to find a rare person](figures/fig-4-reward-rarity-en.svg)
 
-*Figure 2. The reward, in prices of help, at which a search with free margins finds a giver with half the reachable probability. Branching $b$ is how many people on average get the link from each shaker [simulation].*
+*Figure 4. The reward, in prices of help, at which a search with free margins finds a giver with half the reachable probability. Branching $b$ is how many people on average get the link from each shaker [simulation].*
 
 | Branching | 1 in 30 | 1 in 100 | 1 in 300 | 1 in 1,000 |
 |---|---|---|---|---|
@@ -547,7 +547,7 @@ Every model here has chosen parameters. There is no data on people in aHand yet.
 |---|---|---|
 | A Shake's margin | $m_i = \lfloor R (c_i - c_{i+1}) / 10\,000 \rfloor$, the rest to the giver | 3.1 |
 | Honesty in a repeated game | $\delta \ge R / V$ | 4.2 |
-| Passing at effort $e$ | $m R \, P(\text{paid}) (1 - P(\text{bypass})) \ge e$ | 4.3 |
+| Passing at effort $e$ | $m R \, p_{\text{paid}} (1 - p_{\text{bypass}}) \ge e$ | 4.3 |
 | Someone who could help themselves | passes if their own chance is below $a^{*} = (1-F)/(1-F+\pi F)$ | 4.3 |
 | Competition between routes | $\mathbb{E}[m] = M(1-e^{-\lambda})/\lambda$ | 4.4 |
 | Bypass ceiling | $M \le K / R$ | 4.4 |
