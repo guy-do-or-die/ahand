@@ -372,6 +372,45 @@ contract SignalsSwapTest is Test {
         assertEq(IERC20(WETH).balanceOf(address(signals)), 0);
     }
 
+    /// The router may hold some of the middle token already: its balance must stay what it was,
+    /// not be zero. A two-pool donation through WETH goes through while the router holds a unit
+    /// of WETH, and the unit is still there after.
+    function test_donateV3_middleTokenTheRouterAlreadyHolds() public {
+        deal(WETH, address(ROUTER), 1);
+        (uint256 id, Give memory give) = _thanked(DEGEN, 1_000_000e18, 10_000e18);
+
+        _donateV3(id, give, 10_000e18, AHandSignals.V3Path(3000, WETH, 500), 0);
+
+        assertGt(USDC.balanceOf(donee), 0);
+        assertEq(IERC20(WETH).balanceOf(address(ROUTER)), 1);
+    }
+
+    /// While the router holds ETH of its own, a path whose middle token is WETH is refused too:
+    /// the router pays the second pool with that ETH and keeps the WETH the first paid.
+    function test_donateV3_refusesAWethMiddleWhileTheRouterHoldsEth() public {
+        (uint256 id, Give memory give) = _thanked(DEGEN, 1_000_000e18, 10_000e18);
+        vm.deal(address(ROUTER), 10 ether);
+
+        vm.prank(raiser);
+        vm.expectRevert(AHandSignals.InexactSwap.selector);
+        signals.donateV3(id, give, 1, 10_000e18, AHandSignals.V3Path(3000, WETH, 500), 0);
+    }
+
+    /// A raiser listed as a donee cannot swap its own token to itself and be counted: both swap
+    /// paths refuse it, as `donate` does.
+    function test_donateV3AndV4_notToTheRaiserItself() public {
+        vm.prank(owner);
+        signals.addDonee(raiser);
+        (uint256 id, Give memory give) = _thanked(WETH, 0.5 ether, 0.005 ether);
+
+        vm.startPrank(raiser);
+        vm.expectRevert(AHandSignals.DoneeIsRaiser.selector);
+        signals.donateV3(id, give, 2, 0.005 ether, _path(500), 0);
+        vm.expectRevert(AHandSignals.DoneeIsRaiser.selector);
+        signals.donateV4(id, give, 2, 0.005 ether, _v4OnePool(3000, 60), 0);
+        vm.stopPrank();
+    }
+
     /// When more reaches the donee during the swap than the swap paid, as code a token runs on
     /// the way can send, only what the swap paid is counted.
     function test_donateV3_countsNoMoreThanTheSwapPaid() public {

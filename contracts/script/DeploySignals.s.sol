@@ -48,7 +48,7 @@ contract DeploySignals is Script {
     uint256 internal constant OPTIMIZER_RUNS = 200;
     string internal constant EVM_VERSION = "prague";
     string internal constant OZ_VERSION = "5.6.1";
-    /// @dev The Uniswap v4-core release AHandSignals imports its v4 types from, and its commit.
+    /// @dev The Uniswap v4-core release AHandSignals imports its v4 types from.
     string internal constant V4_CORE_VERSION = "v4.0.0";
 
     /// @notice The two Uniswap contracts Signals swaps through.

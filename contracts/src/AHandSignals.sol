@@ -66,8 +66,8 @@ interface ISwapRouter02 {
 ///         the thank. The Hand's raiser is read from `hands`.
 ///         The two type hashes, of a Give and of what it names its Hand by, are Core's own,
 ///         imported from its file: their type strings are not written out here. The fields
-///         hashed after each are still written out, in `mintThank` and in `_hashHand`, in the
-///         order Core hashes them.
+///         hashed after each are still written out, in `_checkThankedGive` and in `_hashHand`,
+///         in the order Core hashes them.
 ///         Signals has the ERC-1155 interface, so that wallets and explorers can read it. A
 ///         Signal cannot be moved: both transfers and the approval are always refused, and
 ///         Signals says so once, at its deployment, by `DefaultLocked`. A mint calls no
@@ -236,6 +236,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
     error TokenNotMeasure();
     /// @notice Only the Hand's raiser donates.
     error NotRaiser();
+    /// @notice The donee is the Hand's raiser: money that comes back to the one who gave it is
+    ///         no donation.
+    error DoneeIsRaiser();
     /// @notice A donation is never zero.
     error ZeroDonation();
     /// @notice The donation is less than `MIN_DONATION_BPS` of the Hand's reward.
@@ -249,8 +252,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
     /// @notice The Hand's token is the measure already: it needs no swap; `donate` takes it.
     error TokenIsMeasure();
     /// @notice The pools took less than the whole amount, or the second pool less than all that the
-    ///         first paid; or, for a Hand in WETH swapped in v3, the router paid the pool with
-    ///         ETH of its own.
+    ///         first paid; or, in v3, the router paid a WETH pool with ETH of its own and kept the
+    ///         WETH.
     error InexactSwap();
     /// @notice Less than `minOut` of the measure reached the donee.
     error BelowMinOut();
@@ -389,12 +392,13 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
     ///         and what comes out is paid to the donee and counted. Signals builds the path itself:
     ///         it begins with the Hand's token and ends with the measure. At least `minOut` of the
     ///         measure must reach the donee, and the pools must take the whole amount, the second
-    ///         pool all that the first paid, or nothing is donated. A Hand in WETH is refused too
-    ///         while the router holds ETH of its own: the router would pay the pool with that ETH
-    ///         and leave the Hand's WETH with Signals; anyone can take that ETH out first with the
-    ///         router's `refundETH`. What is counted is the less of what the swap paid and what the donee's
-    ///         balance grew by. The amount goes from the raiser to Signals and on to the pools in
-    ///         the same call; Signals keeps none of it and no allowance.
+    ///         pool all that the first paid, or nothing is donated. A Hand in WETH, or a path whose
+    ///         middle token is WETH, is refused too while the router holds ETH of its own: the
+    ///         router would pay a WETH pool with that ETH and keep the WETH, with Signals or with
+    ///         itself; anyone can take that ETH out first with the router's `refundETH`. What is
+    ///         counted is the less of what the swap paid and what the donee's balance grew by. The
+    ///         amount goes from the raiser to Signals and on to the pools in the same call; Signals
+    ///         keeps none of it and no allowance.
     function donateV3(
         uint256 handId,
         Give calldata give,
@@ -525,9 +529,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
 
     /// @dev The checks of a donation, in this order: the Hand has none yet; `give` is the Give its
     ///      raiser thanked; its token is the measure, or, when the donation is `swapped`, is not;
-    ///      the caller is its raiser; `doneeId` is listed; `amount` is not zero and is at least
-    ///      `MIN_DONATION_BPS` of the reward. Returns the raiser, the Hand's token and the donee's
-    ///      account.
+    ///      the caller is its raiser; `doneeId` is listed and is not the raiser; `amount` is not
+    ///      zero and is at least `MIN_DONATION_BPS` of the reward. Returns the raiser, the Hand's
+    ///      token and the donee's account.
     function _checkDonation(
         uint256 handId,
         Give calldata give,
@@ -547,6 +551,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
 
         Donee memory donee = donees[doneeId];
         if (!donee.listed) revert UnlistedDonee();
+        if (donee.account == raiser) revert DoneeIsRaiser();
         if (amount == 0) revert ZeroDonation();
         if (amount * BPS < reward * MIN_DONATION_BPS) revert BelowMinDonation();
 

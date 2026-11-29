@@ -13,6 +13,7 @@ import {MockUSD} from "./mocks/MockUSD.sol";
 import {MockDollar18, WholeUnitToken} from "./mocks/MockDollar18.sol";
 import {LateReceiverFeeToken, LateSenderFeeToken} from "./mocks/FeeTokens.sol";
 import {HookToken} from "./mocks/HookToken.sol";
+import {GenerousToken} from "./mocks/OddTokens.sol";
 import {Forwarder} from "./mocks/Forwarder.sol";
 import {shakeStructHash, giveStructHash, digestOf} from "./Helpers.sol";
 
@@ -413,8 +414,48 @@ contract SignalsTest is Test {
         assertEq(usd.balanceOf(donee), 2e6);
     }
 
-    /// A raiser listed as a donee cannot donate to itself: its balance would not move, and the
-    /// transfer is refused as inexact.
+    /// A Hand's one donation stands even when it counted nothing: one unit of an
+    /// eighteen-decimal measure counts 0, and a second donation is still refused.
+    function test_donate_onceEvenWhenItCountedNothing() public {
+        MockDollar18 dollar = new MockDollar18();
+        dollar.mint(alice, 10e18);
+        vm.startPrank(alice);
+        dollar.approve(address(core), type(uint256).max);
+        uint256 id = core.raise(address(dollar), 0, expiry, vm.addr(ROOT_PK), GAS_K, 0, ASK);
+        vm.stopPrank();
+        Give memory give = _thankAlongTwoShakes(id);
+        vm.prank(owner);
+        signals.setMeasure(IERC20(address(dollar)));
+        _listDoneeAndApprove(address(dollar));
+
+        _donate(id, give, 1);
+        (uint128 doneeId, uint128 counted) = signals.donations(id);
+        assertEq(doneeId, 1);
+        assertEq(counted, 0);
+
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.AlreadyDonated.selector);
+        signals.donate(id, give, 1, 1e18);
+    }
+
+    /// A token that credits the donee more than it was asked to move is refused too: the
+    /// transfer must move exactly the amount, on both sides.
+    function test_donate_refusesATransferThatCreditsMore() public {
+        GenerousToken generous = new GenerousToken();
+        uint256 id = _raiseIn(generous, REWARD);
+        Give memory give = _thankAlongTwoShakes(id);
+        vm.prank(owner);
+        signals.setMeasure(IERC20(address(generous)));
+        _listDoneeAndApprove(address(generous));
+        generous.setGenerous(true);
+
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.InexactTransfer.selector);
+        signals.donate(id, give, 1, 1e6);
+    }
+
+    /// A raiser listed as a donee cannot donate to itself: money that comes back to the one who
+    /// gave it buys no 👍. Refused with `DoneeIsRaiser`, as Core refuses a raiser's own Give.
     function test_donate_notToTheRaiserItself() public {
         uint256 id = _raise();
         Give memory give = _thankAlongTwoShakes(id);
@@ -424,7 +465,7 @@ contract SignalsTest is Test {
         usd.approve(address(signals), type(uint256).max);
 
         vm.prank(alice);
-        vm.expectRevert(AHandSignals.InexactTransfer.selector);
+        vm.expectRevert(AHandSignals.DoneeIsRaiser.selector);
         signals.donate(id, give, 1, 1e6);
     }
 
