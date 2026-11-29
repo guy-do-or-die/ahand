@@ -471,6 +471,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         IERC20 measure_ = measure;
 
         bytes memory paid = poolManager.unlock(abi.encode(token, raiser, amount, path, doneeAccount, measure_));
+
         uint256 got = abi.decode(paid, (uint256));
         if (got < minOut) revert BelowMinOut();
 
@@ -576,6 +577,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
 
         uint256 reward;
         (raiser, token, reward) = _checkThankedGive(handId, give);
+
         bool inMeasure = token == address(measure);
         if (swapped && inMeasure) revert TokenIsMeasure();
         if (!swapped && !inMeasure) revert TokenNotMeasure();
@@ -603,8 +605,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ) private {
         uint256 countedNow = got * WHOLE / 10 ** IERC20Metadata(address(measure_)).decimals();
         donations[handId] = Donation(SafeCast.toUint64(doneeId), SafeCast.toUint192(countedNow));
+
         _count(raiser, countedNow - countedNow / 2);
         _count(give.signer, countedNow / 2);
+
         if (!thankMinted[handId]) _mintThank(handId, raiser, give.signer);
 
         emit Donated(handId, doneeId, amount, countedNow);
@@ -623,9 +627,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         uint256 minOut
     ) private returns (uint256 got) {
         token.forceApprove(address(swapRouter), amount);
+
         bytes memory pools = path.mid == address(0)
             ? abi.encodePacked(token, path.fee, measure_)
             : abi.encodePacked(token, path.fee, path.mid, path.midFee, measure_);
+
         uint256 before = measure_.balanceOf(doneeAccount);
         uint256 midBefore = path.mid == address(0) ? 0 : IERC20(path.mid).balanceOf(address(swapRouter));
 
@@ -635,7 +641,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         if (path.mid != address(0) && IERC20(path.mid).balanceOf(address(swapRouter)) != midBefore) {
             revert InexactSwap();
         }
+
         got = measure_.balanceOf(doneeAccount) - before;
+
         if (paid < got) got = paid;
         if (got < minOut) revert BelowMinOut();
     }
@@ -651,9 +659,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         uint256 amountIn
     ) private returns (uint256 amountOut) {
         bool zeroForOne = tokenIn < tokenOut;
+
         IPoolManager.PoolKey memory key = zeroForOne
             ? IPoolManager.PoolKey(tokenIn, tokenOut, pool.fee, pool.tickSpacing, pool.hooks)
             : IPoolManager.PoolKey(tokenOut, tokenIn, pool.fee, pool.tickSpacing, pool.hooks);
+
         int256 delta = poolManager.swap(
             key,
             IPoolManager.SwapParams(
@@ -664,8 +674,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
 
         int256 amount0 = int256(int128(delta >> 128));
         int256 amount1 = int256(int128(delta));
+
         (int256 paidIn, int256 cameOut) = zeroForOne ? (amount0, amount1) : (amount1, amount0);
+
         if (-paidIn != SafeCast.toInt256(amountIn)) revert InexactSwap();
+
         amountOut = SafeCast.toUint256(cameOut);
     }
 
