@@ -116,7 +116,11 @@ test("the view server off, static.ts on: a shaker opens a dark link and passes i
   await expect(shaker.page).toHaveURL(/\/shake$/);
   await shaker.page.getByTestId("shake-swipe").click();
   await expect(shaker.page.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
-  passed = ((await shaker.page.getByTestId("shake-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+  // The short link is what is copied; the SDK outside the browser reads the long one behind "Long link".
+  await expect(shaker.page.getByTestId("short-row")).toBeVisible({ timeout: 20_000 });
+  await shaker.page.getByTestId("short-long").click();
+  passed = ((await shaker.page.getByTestId("short-long-row").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+  await shaker.page.keyboard.press("Escape");
   expect(passed.startsWith(`${stand.site}/`)).toBe(true);
   expect(passed).toContain("#");
   expect(passed).not.toBe(dark.address);

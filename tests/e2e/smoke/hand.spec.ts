@@ -51,6 +51,16 @@ async function newAddress(page: Page): Promise<string> {
   return text.trim();
 }
 
+/** The long address in the sheet the Shake screen's "Long link" row opens (closed again after): what the SDK outside the browser reads. */
+async function newLongAddress(page: Page): Promise<string> {
+  await page.getByTestId("short-long").click();
+  const text = (await page.getByTestId("short-long-row").locator(".ah-linkrow__value").textContent()) ?? "";
+  expect(text).toContain("#");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("short-long-row")).toHaveCount(0);
+  return text.trim();
+}
+
 /** Opens an address in a fresh browser context, the way the next person would. */
 async function openElsewhere(browser: Browser, address: string): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -213,9 +223,10 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await expect(readBack).toContainText("10%");
   const next = await newAddress(page);
   expect(next.startsWith(`${stand.site}/#`)).toBe(true);
+  const long = await newLongAddress(page);
 
   // The SDK, run outside the browser, reads the same pass out of the new link.
-  const opened = craft<{ ok: boolean; shape: string; route: { payee: Address | null; marginBps: number }[] }>(["open", next]);
+  const opened = craft<{ ok: boolean; shape: string; route: { payee: Address | null; marginBps: number }[] }>(["open", long]);
   expect(opened.ok).toBe(true);
   expect(opened.shape).toBe("bare");
   expect(opened.route).toEqual([expect.objectContaining({ payee: payee, marginBps: 1000 })]);
