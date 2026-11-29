@@ -20,9 +20,12 @@ export interface SheetProps {
   /**
    * In a corner beside what it belongs to, not over the page: opened without a scrim and without
    * holding the focus, so the page stays in use (Handy's chat). On a phone it is the same whole
-   * screen as any sheet. `large` makes it a sheet's width and the window's height.
+   * screen as any sheet. `large` makes it a sheet's width and the window's height. `away` puts it
+   * out of sight without ending it: what is in it stays as it was until it comes back.
    */
-  corner?: { side: "left" | "right"; large: boolean };
+  corner?: { side: "left" | "right"; large: boolean; away?: boolean };
+  /** A corner's Escape, when it should do less than close (put the corner away). Else `onClose`. */
+  onEscape?: () => void;
   testId?: string;
   onClose: () => void;
   children: ReactNode;
@@ -33,10 +36,15 @@ export interface SheetProps {
  * It is a native <dialog> opened as a modal, so the browser keeps focus inside it, returns
  * focus to where it was, and closes it on Escape; a click on the scrim closes it too.
  */
-export function Sheet({ label, labelEmoji, labelLead, labelShown, tall = false, actions, corner, testId, onClose, children }: SheetProps) {
+export function Sheet({ label, labelEmoji, labelLead, labelShown, tall = false, actions, corner, testId, onClose, onEscape, children }: SheetProps) {
   const words = useWords();
   const dialog = useRef<HTMLDialogElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  // Escape reads the latest of these: the sheet opens once and keeps its listener.
+  const escape = useRef(onEscape ?? onClose);
+  useEffect(() => {
+    escape.current = onEscape ?? onClose;
+  });
 
   useEffect(() => {
     const element = dialog.current;
@@ -51,7 +59,7 @@ export function Sheet({ label, labelEmoji, labelLead, labelShown, tall = false, 
     // A sheet in a corner is not modal, so the browser does not close it on Escape: it does, but
     // only while the focus is in it. Escape elsewhere on the page belongs to what has the focus there.
     const onKey = (event: KeyboardEvent) => {
-      if (corner && event.key === "Escape" && element.contains(document.activeElement)) onClose();
+      if (corner && event.key === "Escape" && element.contains(document.activeElement)) escape.current();
     };
     addEventListener("keydown", onKey);
     return () => {
@@ -60,12 +68,21 @@ export function Sheet({ label, labelEmoji, labelLead, labelShown, tall = false, 
     };
   }, []); // opened once; onClose is the same for the sheet's life
 
+  // A corner that comes back takes the focus again, as when it first opened.
+  const away = corner?.away === true;
+  const wasAway = useRef(away);
+  useEffect(() => {
+    if (wasAway.current && !away) panel.current?.focus({ preventScroll: true });
+    wasAway.current = away;
+  }, [away]);
+
   return (
     <dialog
       ref={dialog}
       className={clsx("ah-sheet", corner && "ah-sheet--corner")}
       data-side={corner?.side}
       data-large={corner?.large}
+      data-away={corner?.away || undefined}
       data-testid={testId}
       aria-label={label}
       onCancel={(event) => {

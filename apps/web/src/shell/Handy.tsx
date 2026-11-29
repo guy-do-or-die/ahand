@@ -217,6 +217,16 @@ function HandyFigure({ path }: { path: string }) {
     setTravel(true);
     setOpen(next);
   };
+  // A conversation outlives its corner being put away (the figure, Escape, the minimize sign) and
+  // comes back as it was; only the × ends it, and the next opening starts a new one.
+  const [kept, setKept] = useState(false);
+  useEffect(() => {
+    if (open) setKept(true);
+  }, [open]);
+  const endChat = () => {
+    setKept(false);
+    openChat(false);
+  };
   useEffect(() => {
     const root = document.documentElement;
     const measure = () => {
@@ -371,7 +381,7 @@ function HandyFigure({ path }: { path: string }) {
         </button>
         )}
       </div>
-      {open ? (
+      {open || kept ? (
         <Sheet
           label={t("common.handy.label")}
           labelLead={<span ref={seatRef} className="ah-handy-seat" aria-hidden="true" />}
@@ -380,12 +390,25 @@ function HandyFigure({ path }: { path: string }) {
               <span className="ah-handy-title__name">{t("common.handy.title")}</span> — {t("common.handy.role")}
             </span>
           }
-          corner={{ side, large }}
+          corner={{ side, large, away: !open }}
           testId={TID.shell.handyDialog}
-          onClose={() => openChat(false)}
+          onClose={endChat}
+          onEscape={() => openChat(false)}
           actions={
             <>
               {/* Signs everyone reads, each named in words for a pointer and a screen reader. */}
+              <button
+                type="button"
+                className="ah-handy-icon"
+                aria-label={t("common.handy.minimize")}
+                title={t("common.handy.minimize")}
+                onClick={() => openChat(false)}
+                data-testid={TID.shell.handyMinimize}
+              >
+                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                  <path d="M4.5 12.5h9" />
+                </svg>
+              </button>
               <button
                 type="button"
                 className="ah-handy-icon ah-handy-icon--larger"

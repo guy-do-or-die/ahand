@@ -25,6 +25,7 @@ export const TID = {
     handyHide: "shell-handy-hide",
     handyShow: "shell-handy-show", // the sliver at the edge while Handy is hidden
     handyDialog: "shell-handy-dialog",
+    handyMinimize: "shell-handy-minimize", // puts the chat away and keeps the conversation; the × ends it
     handyLarger: "shell-handy-larger",
     handyWindow: "shell-handy-window",
     handyChat: "shell-handy-chat", // the conversation, in the corner and on /handy; data-busy while an answer comes

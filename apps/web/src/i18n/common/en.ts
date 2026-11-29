@@ -37,6 +37,7 @@ const en = {
   "common.handy.ask": "Ask Handy about aHand",
   "common.handy.hide": "Hide Handy",
   "common.handy.show": "Show Handy",
+  "common.handy.minimize": "Minimize",
   "common.handy.larger": "Larger",
   "common.handy.smaller": "Smaller",
   "common.handy.window": "Open in a window",
