@@ -14,8 +14,10 @@
 # 4. Core's EIP-712 domain is "aHand" / "core"; the code's hash equals `runtimeHash`.
 # 5. `deployBlock` is at or before Core's creation: no code at deployBlock - 1 (needs an RPC that
 #    serves old state; skipped when it does not). An earlier block is safe: log scans start there.
-# 6. `initcodeHash` equals the AHandCore this tree builds (contracts/out), and the recorded build
-#    settings equal foundry.toml and the OpenZeppelin package.
+# 6. `initcodeHash` equals the AHandCore this tree builds (contracts/out, compiled from
+#    src/AHandCore.sol as it is now), and the recorded build settings equal foundry.toml and the
+#    OpenZeppelin package. Without that build the check stops: it never says "holds" for a record it
+#    has not compared with this tree.
 # 7. Off the local chain, a warning when `commit` is null or `dirty` is true: the record then does
 #    not name a clean commit to rebuild Core from (the initcodeHash check above still holds).
 # 8. On 31337: the test tokens, forwarder and account factory have code; the tokens' symbols and
@@ -96,13 +98,17 @@ if ((deploy_block > 0)); then
 fi
 
 artifact=$contracts/out/AHandCore.sol/AHandCore.json
-if [[ -f $artifact ]]; then
-  built=$("$cast" keccak "$(jq -r .bytecode.object "$artifact")")
-  [[ $built == $(field .initcodeHash | lower) ]] || fail "initcodeHash differs from the AHandCore this tree builds ($built)"
-  ok "initcodeHash = the AHandCore built in contracts/out"
-else
-  echo "skip initcodeHash against contracts/out: not built"
-fi
+[[ -f $artifact ]] ||
+  fail "contracts/out holds no AHandCore build, so initcodeHash is not compared with this tree: run forge build in contracts/ and check again"
+# The build must be of src/AHandCore.sol as it is now: an out/ left from an earlier source would
+# compare the record with another Core. The metadata records the keccak256 of every source.
+compiled=$(jq -r '(.metadata // (.rawMetadata | fromjson)).sources | to_entries[]
+  | select(.key | endswith("src/AHandCore.sol")) | .value.keccak256' "$artifact")
+[[ $compiled == $("$cast" keccak <"$contracts/src/AHandCore.sol") ]] ||
+  fail "contracts/out was built from another src/AHandCore.sol than the one in this tree: run forge build in contracts/ and check again"
+built=$("$cast" keccak "$(jq -r .bytecode.object "$artifact")")
+[[ $built == $(field .initcodeHash | lower) ]] || fail "initcodeHash differs from the AHandCore this tree builds ($built)"
+ok "initcodeHash = the AHandCore built in contracts/out from src/AHandCore.sol as it is"
 
 toml=$contracts/foundry.toml
 [[ $(grep -E '^solc *=' "$toml" | sed -E 's/.*"(.*)".*/\1/') == $(field .solc) ]] || fail "solc differs from foundry.toml"

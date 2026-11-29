@@ -26,6 +26,8 @@ The forge test `DeploymentRecordTest` checks every committed file offline on eac
 bash contracts/script/check-deployment.sh contracts/deployments/84532.json https://sepolia.base.org
 ```
 
+It compares `initcodeHash` with the AHandCore in `contracts/out`, so run `forge build` in `contracts/` first. Without that build, or with one made from another `src/AHandCore.sol` than the tree's, it stops with a FAIL instead of saying "holds": a record it has not compared with this tree is not called sound.
+
 ## Rebuilding the initcode hash
 
 ```sh
