@@ -57,6 +57,8 @@ export function arrivalOf(place: PlaceOf, held: Held | undefined, peek?: (fragme
   if (held && held.fragment !== "") {
     const path = pathOf(held.before);
     if (!numbered && (held.before === "" || path === "/")) return { kind: "link", held };
+    // A short link with a card (/p/<open key>) belongs to the path it arrived on, until it is opened into its long address.
+    if (!numbered && path !== undefined && path === place.path && /^\/p\/[^/]+$/.test(path)) return { kind: "link", held };
     if (numbered && path === place.path) return { kind: "link", held };
     if (numbered && held.before === "" && peek) {
       const head = peek(held.fragment);
@@ -164,6 +166,9 @@ const INTERNAL_RPC_CODE = -32603;
  * unknown, never as a verdict on the link.
  */
 export function failureOf(error: unknown, { held = true }: { held?: boolean } = {}): Failure {
+  if (error instanceof Error && error.name === "ShortNotFound") {
+    return { id: "hand.short.lost", code: "LINK · SHORT-LOST", label: { id: "hand.code.link.short-lost" } };
+  }
   if (error instanceof UntrustedCore) {
     const values = { chain: String(error.chainId), core: error.core };
     return { id: messageIdOf(error), code: `UNTRUSTED · CHAIN ${values.chain} · CORE ${values.core}`, label: { id: "hand.code.untrusted", values } };
@@ -183,7 +188,8 @@ export function failureOf(error: unknown, { held = true }: { held?: boolean } = 
 
 /** Whether trying again could change the answer: the network's failures and unknown ones, never a verdict on the link. */
 export function canRetry(failure: Failure): boolean {
-  return failure.code === NETWORK || failure.id === "common.error.unknown";
+  // A short link not found may be the network too: the relays are asked again.
+  return failure.code === NETWORK || failure.id === "common.error.unknown" || failure.id === "hand.short.lost";
 }
 
 /**

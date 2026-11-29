@@ -66,6 +66,20 @@ describe("arrivalOf: which link a place shows", () => {
     expect(arrivalOf({ path: "/31337/7", search: "?d=x", params: { chain: "31337", hand: "7" } }, held).kind).toBe("link");
   });
 
+  test("a short link with a card belongs to the /p/ path it arrived on, and to no other", () => {
+    const held = { before: "https://ahand.in/p/AAAAAAAAAAAAAAAAAAAAAA", fragment: "IAECAwQFBgcICQoLDA0ODxA" };
+    expect(arrivalOf({ path: "/p/AAAAAAAAAAAAAAAAAAAAAA", search: "", params: { open: "AAAAAAAAAAAAAAAAAAAAAA" } }, held).kind).toBe("link");
+    expect(arrivalOf({ path: "/p/BBBBBBBBBBBBBBBBBBBBBB", search: "", params: { open: "BBBBBBBBBBBBBBBBBBBBBB" } }, held).kind).toBe("nothing");
+  });
+
+  test("a short link no relay gave is its own sentence, and may be tried again", () => {
+    const lost = Object.assign(new Error("no relay gave it"), { name: "ShortNotFound" });
+    const failure = failureOf(lost);
+    expect(failure.id).toBe("hand.short.lost");
+    expect(failure.label?.id).toBe("hand.code.link.short-lost");
+    expect(canRetry(failure)).toBe(true);
+  });
+
   test("a link held for one Hand is never shown under another's number: that is the public view", async () => {
     const described = await made("unlisted");
     const arrival = arrivalOf({ path: "/31337/9", search: "", params: { chain: "31337", hand: "9" } }, split(described.address));

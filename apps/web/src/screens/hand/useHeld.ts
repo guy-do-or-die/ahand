@@ -18,6 +18,9 @@ import { erc20Abi, isAddressEqual, type Address } from "viem";
 
 import { CLIENTS, clientOf, useBlockRead, watcherOf } from "../../chain";
 import { config } from "../../config";
+import { navigate } from "../../router";
+import { openShort, shortHeld } from "../../short";
+import { openedLink, remember } from "../../store/memory";
 import { dealDescriptionOf, type DealDescription } from "../../ui";
 import { failureOf, openHeld, type Failure, type Held, type Trusts } from "./held";
 
@@ -84,8 +87,22 @@ export function useOpening(held: Held | undefined): Opening | undefined {
       busy.current = false;
       setState({ key, opening });
     };
-    openHeld(held, getHand, LINK_OPTIONS, trusts).then(
-      (opened) => settle({ status: "open", opened }),
+    const open = async (): Promise<OpenedAddress | undefined> => {
+      const short = shortHeld(held.before, held.fragment);
+      if (!short) return openHeld(held, getHand, LINK_OPTIONS, trusts);
+      // A short link: fetch the long address it points at and hold that instead. The screen then
+      // opens the long one as always (this effect runs again with it), at the long address's own path.
+      const long = await openShort(short, held.before, config.site, config.relays);
+      if (!live) return undefined;
+      remember({ ...long, via: openedLink()?.via ?? "address" });
+      const url = new URL(long.before);
+      if (url.pathname !== "/") navigate(url.pathname + url.search, { replace: true });
+      return undefined;
+    };
+    open().then(
+      (opened) => {
+        if (opened) settle({ status: "open", opened });
+      },
       (error: unknown) => {
         const failure = failureOf(error);
         settle(failure.network ? { status: "unreachable", failure } : { status: "failed", failure });

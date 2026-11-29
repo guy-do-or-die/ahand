@@ -52,6 +52,8 @@ export const ROUTES: readonly Route[] = [
   { name: "landing", pattern: "/", screen: landing },
   { name: "hand", pattern: "/:chain/:hand", rules: HAND_RULES, screen: hand },
   { name: "hand", pattern: "/:chain/:core/:hand", rules: CORE_RULES, screen: hand },
+  // A short link with a card: the Hand view opens it into its long address (short.ts).
+  { name: "hand", pattern: "/p/:open", rules: { open: /^[A-Za-z0-9_-]{22}$/ }, screen: hand },
   { name: "proof", pattern: "/:chain/:hand/proof", rules: HAND_RULES, screen: proof },
   { name: "proof", pattern: "/:chain/:core/:hand/proof", rules: CORE_RULES, screen: proof },
   { name: "pass", pattern: "/pass", screen: screen(() => import("./screens/pass/index.tsx")) },
