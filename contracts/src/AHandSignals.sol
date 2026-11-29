@@ -132,6 +132,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ///         thanked Give it signed.
     mapping(address account => uint256) public counted;
 
+    /// @dev Whether a donation is running; kept only for the transaction.
+    bool private transient locked;
+
     /// @notice Said once, at deployment: no Signal can be moved. The event and `defaultLocked`
     ///         are the ones ERC-6982, written for ERC-721, has for a whole collection: a
     ///         marketplace that reads them knows that nothing in the collection is for trading.
@@ -178,6 +181,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     error BelowMinDonation();
     /// @notice The token moved another amount than the one named, on one side or the other.
     error InexactTransfer();
+    /// @notice A donation is running: code that a token runs while it is moved cannot donate.
+    error Reentered();
 
     // balanceOfBatch
     /// @notice The two lists are of different lengths.
@@ -196,6 +201,15 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     /// @notice No donee is listed under this number: it was taken off already, or nobody was
     ///         listed under it.
     error UnlistedDonee();
+
+    /// @dev A donation cannot be entered while one runs: code that a token or a swap runs on the
+    ///      way cannot call back into a donation. Donations one after another are not affected.
+    modifier nonReentrant() {
+        if (locked) revert Reentered();
+        locked = true;
+        _;
+        locked = false;
+    }
 
     constructor(AHandCore core_, address owner_, IERC20 measure_, IAHandSignalsMeta meta_) Ownable(owner_) {
         core = core_;
@@ -275,7 +289,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ///         The donation also mints the Hand's `SIGNAL_THANK` and `SIGNAL_GIVE`, as `mintThank`
     ///         does, unless they were minted before: then it mints them no more and goes on, so
     ///         that nobody can stop a donation by minting first.
-    function donate(uint256 handId, Give calldata give, uint256 doneeId, uint256 amount) external {
+    function donate(uint256 handId, Give calldata give, uint256 doneeId, uint256 amount) external nonReentrant {
         if (donations[handId].doneeId != 0) revert AlreadyDonated();
 
         (address raiser, address token, uint256 reward) = _checkThankedGive(handId, give);

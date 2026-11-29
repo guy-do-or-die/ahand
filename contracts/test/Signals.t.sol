@@ -12,6 +12,7 @@ import {EchoMeta} from "./mocks/EchoMeta.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
 import {MockDollar18} from "./mocks/MockDollar18.sol";
 import {LateReceiverFeeToken, LateSenderFeeToken} from "./mocks/FeeTokens.sol";
+import {HookToken} from "./mocks/HookToken.sol";
 import {shakeStructHash, giveStructHash, digestOf} from "./Helpers.sol";
 
 contract SignalsTest is Test {
@@ -357,6 +358,32 @@ contract SignalsTest is Test {
         signals.donate(second, secondGive, 1, 1e6);
 
         assertEq(signals.counted(alice), 0);
+    }
+
+    /// A donation cannot be entered while one runs: a measure that calls back into Signals while
+    /// it is moved, as a token with hooks can, is refused with `Reentered`, and the outer
+    /// donation goes on.
+    function test_donate_cannotBeEnteredWhileOneRuns() public {
+        HookToken hooked = new HookToken();
+        uint256 first = _raiseIn(hooked, REWARD);
+        Give memory firstGive = _thankAlongTwoShakes(first);
+        uint256 second = _raiseIn(hooked, REWARD);
+        Give memory secondGive = _thankAlongTwoShakes(second);
+        vm.prank(owner);
+        signals.setMeasure(IERC20(address(hooked)));
+        _listDoneeAndApprove(address(hooked));
+        hooked.setReentry(
+            address(signals), abi.encodeCall(signals.donate, (second, secondGive, 1, 1e6)), true, false, false
+        );
+
+        _donate(first, firstGive, 1e6);
+
+        assertFalse(hooked.lastReentryOk());
+        assertEq(hooked.lastReentryReturn(), abi.encodeWithSelector(AHandSignals.Reentered.selector));
+        (uint64 doneeId,) = signals.donations(first);
+        assertEq(doneeId, 1);
+        (doneeId,) = signals.donations(second);
+        assertEq(doneeId, 0);
     }
 
     /// A raiser listed as a donee cannot donate to itself: its balance would not move, and the
