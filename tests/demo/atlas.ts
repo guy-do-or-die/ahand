@@ -144,6 +144,7 @@ function cards(s: Seeded): Card[] {
 const NOT_IN_ATLAS: Record<string, string> = {
   gallery: "the local workbench of components (gallery.html), not a screen people see",
   "dev-wallet": "the local builds' test wallet, not a screen people see",
+  handy: "Handy's conversation in a tab of its own: it needs Handy's server, which a stand does not run, so a card would show only that Handy is not on the site",
 };
 
 /** Atlas screens that are not routes of the app, with the reason. */
