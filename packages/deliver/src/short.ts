@@ -1,0 +1,304 @@
+/**
+ * Blobs of the short link (`@ahand/sdk` short.ts): a stored address, encrypted, kept on the same
+ * relays delivery uses.
+ *
+ * A blob is one event of kind 1059, the kind of a NIP-59 gift wrap, so on a relay it looks like
+ * any private message: content NIP-44 v2 from the `sign` key to the `rcpt` key, one `p` tag (the
+ * `rcpt` key's public half), signed by `sign`, `created_at` back-dated at random up to two days as
+ * NIP-59 asks of every wrap, and a NIP-40 `expiration`. Inside is not a seal but the stored text,
+ * padded with spaces to a bucket (512, 1 024, … 16 384 characters), so the size says little about
+ * the address. Both keys come from the short link's key: only its holder can find or open it.
+ *
+ * A relay's OK is not taken as storage: a relay past its rate limit was measured answering OK and
+ * keeping nothing (2026-11-27). `storeBlobs` counts a relay only when it serves the blobs back, by
+ * id, on a new connection. `fetchBlob` asks every relay at once and takes the first copy that
+ * verifies and opens.
+ */
+import { decrypt, encrypt, getConversationKey } from "nostr-tools/nip44";
+import { finalizeEvent, getPublicKey, verifyEvent, type NostrEvent } from "nostr-tools/pure";
+
+import { secretBytes, type Hex } from "./envelope.ts";
+import { DELIVERED_ACKS, acksNeeded } from "./relays.ts";
+import type { RelayAnswer } from "./transport.ts";
+import { GIFT_WRAP_KIND, WRAP_BACKDATE } from "./wrap.ts";
+
+/** The secrets a blob is signed with and addressed to (`blobSecretsOf` in `@ahand/sdk`). */
+export interface BlobKeys {
+  sign: Hex;
+  rcpt: Hex;
+}
+
+/** How long a blob is kept at most: a short link is needed until it is first opened. */
+export const BLOB_LIFETIME = 30 * 24 * 60 * 60;
+const BUCKETS = [512, 1024, 2048, 4096, 8192, 16384] as const;
+/** The longest text a blob holds. */
+export const MAX_BLOB_TEXT = BUCKETS[BUCKETS.length - 1];
+const PRINTABLE = /^[\x21-\x7e]+$/;
+
+function bucketOf(length: number): number {
+  const bucket = BUCKETS.find((size) => size >= length);
+  if (bucket === undefined) throw new Error(`a blob holds at most ${MAX_BLOB_TEXT} characters`);
+  return bucket;
+}
+
+/** The relay filter that finds a blob: by its author and its recipient. */
+export function blobFilter(keys: BlobKeys): { kinds: number[]; authors: string[]; "#p": string[] } {
+  return { kinds: [GIFT_WRAP_KIND], authors: [getPublicKey(secretBytes(keys.sign))], "#p": [getPublicKey(secretBytes(keys.rcpt))] };
+}
+
+/** Seals `text` (printable ASCII: an address, without white space) into a blob that expires `lifetime` seconds from `now`. */
+export function sealBlob(keys: BlobKeys, text: string, options: { now?: number; lifetime?: number } = {}): NostrEvent {
+  if (!PRINTABLE.test(text)) throw new Error("a blob holds printable text without spaces");
+  const padded = text + " ".repeat(bucketOf(text.length) - text.length);
+  const sign = secretBytes(keys.sign);
+  const to = getPublicKey(secretBytes(keys.rcpt));
+  const now = options.now ?? Math.floor(Date.now() / 1000);
+  const back = Math.floor(Math.random() * WRAP_BACKDATE);
+  const event = finalizeEvent(
+    {
+      kind: GIFT_WRAP_KIND,
+      created_at: now - back,
+      tags: [
+        ["p", to],
+        ["expiration", String(now + (options.lifetime ?? BLOB_LIFETIME))],
+      ],
+      content: encrypt(padded, getConversationKey(sign, to)),
+    },
+    sign,
+  );
+  return { id: event.id, pubkey: event.pubkey, created_at: event.created_at, kind: event.kind, tags: event.tags, content: event.content, sig: event.sig };
+}
+
+/**
+ * The text in `raw` if it is a blob of these keys: kind 1059, by the `sign` key, to the `rcpt`
+ * key, a valid signature, content that decrypts, and printable text in its bucket. Otherwise
+ * undefined: junk under the same tag, a forged copy or a stranger's wrap never opens.
+ */
+export function openBlob(keys: BlobKeys, raw: unknown): string | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const e = raw as Record<string, unknown>;
+  if (typeof e.content !== "string" || e.content.length > 4 * MAX_BLOB_TEXT) return undefined;
+  const event = { id: e.id, pubkey: e.pubkey, created_at: e.created_at, kind: e.kind, tags: e.tags, content: e.content, sig: e.sig } as NostrEvent;
+  const author = getPublicKey(secretBytes(keys.sign));
+  const to = getPublicKey(secretBytes(keys.rcpt));
+  if (event.kind !== GIFT_WRAP_KIND || event.pubkey !== author) return undefined;
+  if (!Array.isArray(event.tags) || !event.tags.some((tag) => Array.isArray(tag) && tag[0] === "p" && tag[1] === to)) return undefined;
+  try {
+    if (!verifyEvent(event)) return undefined;
+    const padded = decrypt(event.content, getConversationKey(secretBytes(keys.rcpt), author));
+    if (!BUCKETS.includes(padded.length as (typeof BUCKETS)[number])) return undefined;
+    const text = padded.trimEnd();
+    return text !== "" && PRINTABLE.test(text) && padded.slice(text.length).trim() === "" ? text : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export interface ShortRelayOptions {
+  /** The WebSocket constructor; the global one by default. */
+  WebSocket?: typeof WebSocket;
+}
+
+function closeQuietly(ws: WebSocket | undefined) {
+  if (!ws) return;
+  ws.onclose = null;
+  ws.onmessage = null;
+  try {
+    ws.close();
+  } catch {
+    // already closed
+  }
+}
+
+function parse(data: unknown): unknown[] | undefined {
+  try {
+    const msg: unknown = JSON.parse(String(data));
+    return Array.isArray(msg) ? msg : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * One relay, one connection: sends each request, collects what the relay sends under each
+ * subscription until its EOSE (or CLOSED), and gives up at `timeoutMs`. `onEvent` may end the
+ * read early by returning true.
+ */
+function readFrom(
+  WS: typeof WebSocket,
+  url: string,
+  filter: Record<string, unknown>,
+  timeoutMs: number,
+  onEvent: (event: unknown) => boolean,
+  signal?: { stopped: boolean; stops: (() => void)[] },
+): Promise<"eose" | "found" | "failed"> {
+  return new Promise((resolve) => {
+    const sub = `ahand-short-${Math.random().toString(36).slice(2, 10)}`;
+    let ws: WebSocket | undefined;
+    let done = false;
+    const finish = (how: "eose" | "found" | "failed") => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      closeQuietly(ws);
+      resolve(how);
+    };
+    const timer = setTimeout(() => finish("failed"), timeoutMs);
+    signal?.stops.push(() => finish("failed"));
+    if (signal?.stopped) return finish("failed");
+    try {
+      ws = new WS(url);
+    } catch {
+      return finish("failed");
+    }
+    ws.onopen = () => ws!.send(JSON.stringify(["REQ", sub, filter]));
+    ws.onmessage = (m) => {
+      const msg = parse(m.data);
+      if (!msg || msg[1] !== sub) return;
+      if (msg[0] === "EVENT" && onEvent(msg[2])) finish("found");
+      else if (msg[0] === "EOSE") finish("eose");
+      else if (msg[0] === "CLOSED") finish("failed");
+    };
+    ws.onerror = () => {
+      // onclose follows
+    };
+    ws.onclose = () => finish("failed");
+  });
+}
+
+/**
+ * Reads a blob: asks every relay at once and settles with the first copy that opens, or with
+ * undefined once every relay has answered without one or `timeoutMs` (default 8 000) has passed.
+ * Relays that are slow or dead do not hold the answer back while another one has it.
+ */
+export function fetchBlob(relays: readonly string[], keys: BlobKeys, options: ShortRelayOptions & { timeoutMs?: number } = {}): Promise<string | undefined> {
+  const WS = options.WebSocket ?? globalThis.WebSocket;
+  const timeoutMs = options.timeoutMs ?? 8000;
+  const filter = { ...blobFilter(keys), limit: 4 };
+  const signal = { stopped: false, stops: [] as (() => void)[] };
+  return new Promise((resolve) => {
+    let left = relays.length;
+    let settled = false;
+    const settle = (text: string | undefined) => {
+      if (settled) return;
+      settled = true;
+      signal.stopped = true;
+      for (const stop of signal.stops.splice(0)) stop();
+      resolve(text);
+    };
+    if (left === 0) return settle(undefined);
+    for (const url of new Set(relays)) {
+      void readFrom(
+        WS,
+        url,
+        filter,
+        timeoutMs,
+        (raw) => {
+          const text = openBlob(keys, raw);
+          if (text === undefined) return false;
+          settle(text);
+          return true;
+        },
+        signal,
+      ).then(() => {
+        left -= 1;
+        if (left === 0) settle(undefined);
+      });
+    }
+  });
+}
+
+/** Publishes one event to one relay and reports its OK, within `timeoutMs`. */
+function publishTo(WS: typeof WebSocket, url: string, event: NostrEvent, timeoutMs: number): Promise<RelayAnswer> {
+  return new Promise((resolve) => {
+    let ws: WebSocket | undefined;
+    let done = false;
+    const finish = (ok: boolean, reason: string) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      closeQuietly(ws);
+      resolve({ url, ok, reason });
+    };
+    const timer = setTimeout(() => finish(false, `timeout: no answer within ${timeoutMs} ms`), timeoutMs);
+    try {
+      ws = new WS(url);
+    } catch (err) {
+      return finish(false, `unreachable: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    ws.onopen = () => ws!.send(JSON.stringify(["EVENT", event]));
+    ws.onmessage = (m) => {
+      const msg = parse(m.data);
+      if (!msg || msg[0] !== "OK" || msg[1] !== event.id) return;
+      const reason = typeof msg[3] === "string" ? msg[3] : "";
+      finish(msg[2] === true || /^duplicate:/i.test(reason), reason);
+    };
+    ws.onerror = () => {
+      // onclose follows
+    };
+    ws.onclose = () => finish(false, "closed: the connection closed before an answer");
+  });
+}
+
+export interface Stored {
+  /** Relays that served every blob back, by id, after taking them. */
+  kept: string[];
+  /** Each relay's answer to each publish, in the order of `events`. */
+  answers: RelayAnswer[][];
+  /** Whether `need` relays kept them. */
+  ok: boolean;
+}
+
+/**
+ * Publishes `events` to every relay, then reads them back by id from each relay that answered OK
+ * to all of them, on a new connection. `ok` once `need` relays (default `DELIVERED_ACKS`, or all
+ * when fewer are configured) served every one back. Settles as soon as that is known, or at
+ * `timeoutMs` (default 3 000) for each of the two steps.
+ */
+export async function storeBlobs(relays: readonly string[], events: readonly NostrEvent[], options: ShortRelayOptions & { timeoutMs?: number; need?: number } = {}): Promise<Stored> {
+  const WS = options.WebSocket ?? globalThis.WebSocket;
+  const timeoutMs = options.timeoutMs ?? 3000;
+  const urls = [...new Set(relays)];
+  const need = acksNeeded(urls.length, options.need ?? DELIVERED_ACKS);
+  const ids = events.map((event) => event.id);
+  const answers: RelayAnswer[][] = events.map(() => []);
+  const kept: string[] = [];
+  const signal = { stopped: false, stops: [] as (() => void)[] };
+  await new Promise<void>((resolve) => {
+    let left = urls.length;
+    const one = () => {
+      left -= 1;
+      if (left === 0 || kept.length >= need) {
+        signal.stopped = true;
+        for (const stop of signal.stops.splice(0)) stop();
+        resolve();
+      }
+    };
+    if (left === 0) return resolve();
+    for (const url of urls) {
+      void (async () => {
+        const said = await Promise.all(events.map((event) => publishTo(WS, url, event, timeoutMs)));
+        said.forEach((answer, index) => answers[index]!.push(answer));
+        if (said.every((answer) => answer.ok) && !signal.stopped) {
+          const seen = new Set<string>();
+          await readFrom(
+            WS,
+            url,
+            { ids },
+            timeoutMs,
+            (raw) => {
+              const id = (raw as { id?: unknown } | null)?.id;
+              const event = events.find((each) => each.id === id);
+              if (event && verifyEvent({ ...(raw as NostrEvent) }) && (raw as NostrEvent).content === event.content) seen.add(event.id);
+              return seen.size === ids.length;
+            },
+            signal,
+          );
+          if (seen.size === ids.length) kept.push(url);
+        }
+        one();
+      })();
+    }
+  });
+  return { kept, answers, ok: kept.length >= need };
+}
