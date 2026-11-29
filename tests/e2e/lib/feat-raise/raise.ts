@@ -126,8 +126,31 @@ export async function keptHands(page: Page): Promise<Record<string, unknown>[]> 
   return JSON.parse(await dumpDb(page)).hands;
 }
 
-/** The copy row's value through the clipboard, as a person gets it. */
+/**
+ * The long address through the clipboard: the copy row's own when no short link was made, else
+ * from the sheet the "Long link" row opens, which is closed again after. What the format checks
+ * below read. The copy row waits for the short link to be settled first.
+ */
 export async function copied(page: Page): Promise<string> {
-  await page.getByTestId("raise-copy").getByRole("button").click();
+  const row = page.getByTestId("raise-copy").getByTestId("short-row");
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  if ((await row.getAttribute("data-value")) !== "made") {
+    await row.getByTestId("kit-copy-button").first().click();
+    return page.evaluate(() => navigator.clipboard.readText());
+  }
+  await page.getByTestId("short-long").click();
+  const long = page.getByTestId("short-long-row");
+  await long.getByTestId("kit-copy-button").first().click();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  await page.keyboard.press("Escape");
+  await expect(long).toHaveCount(0);
+  return text;
+}
+
+/** The short link through the clipboard, as a person gets it from the copy row. */
+export async function copiedShort(page: Page): Promise<string> {
+  const row = page.getByTestId("raise-copy").getByTestId("short-row");
+  await expect(row).toHaveAttribute("data-value", "made", { timeout: 15_000 });
+  await row.getByTestId("kit-copy-button").first().click();
   return page.evaluate(() => navigator.clipboard.readText());
 }

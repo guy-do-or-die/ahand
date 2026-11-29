@@ -114,8 +114,12 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   await shaker.page.getByRole("textbox", { name: "The address", exact: true }).fill(account(7).address);
   await shaker.page.getByTestId("shake-swipe").click();
   await expect(shaker.page.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "1000");
-  const passed = ((await shaker.page.getByTestId("shake-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+  // What is copied is the short link; the long one is under "Long link". The giver opens the short one.
+  const passed = ((await shaker.page.getByTestId("shake-copy").getByTestId("short-row").locator(".ah-linkrow__value").first().textContent()) ?? "").trim();
   expect(passed).toContain("#");
+  await shaker.page.getByTestId("short-long").click();
+  const passedLong = ((await shaker.page.getByTestId("short-long-row").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+  expect(passedLong).toContain("#");
 
   // 3. A giver with no wallet answers to a pasted address.
   const giver = await person(browser, recorder, "giver");
@@ -147,7 +151,9 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
 
   const needles: Needle[] = [
     ...linkNeedles("the raised link", raised, secretsOf(raised)),
-    ...linkNeedles("the passed link", passed, secretsOf(passed)),
+    ...linkNeedles("the passed link", passedLong, secretsOf(passedLong)),
+    { label: "the short link: the whole address", text: passed },
+    { label: "the short link: its key after #", text: passed.slice(passed.indexOf("#") + 1) },
   ];
   // The search looked at something real: requests to the chain and the relay, and storage.
   expect(recorder.hays.filter((hay) => hay.rpc).length).toBeGreaterThan(10);
