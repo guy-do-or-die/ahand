@@ -24,7 +24,7 @@ Discovery reads use `https://gateway.pinata.cloud` by default. Set the public bu
 
 ## Auth and wallets
 
-Privy handles social login (email, Google, passkey, Farcaster, Twitter) and provisions an embedded wallet; external wallets connect through wagmi/viem. Account abstraction sits behind the `VITE_AA_ENABLED` flag: permissionless.js with EntryPoint v0.8, the EIP-7702 `Simple7702Account` implementation, and Pimlico bundler and paymaster (optionally under a Pimlico gas-sponsorship policy).
+Privy handles social login (email, Google, passkey, Farcaster, Twitter) and provisions an embedded wallet; external wallets connect through wagmi/viem. A wallet Privy keeps pays gas in USDC where the configuration has `gas`: each action is one user operation from the person's own address, delegated by EIP-7702 to `Simple7702Account` (EntryPoint 0.8), sent through the configured bundler, with Circle Paymaster v0.8 taking the gas in USDC under a permit. No one sponsors gas, and external wallets pay it in ETH ([the app](../app.md), "Logging in through Privy").
 
 ## Give delivery
 
