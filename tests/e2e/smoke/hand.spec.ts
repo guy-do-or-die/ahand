@@ -108,6 +108,20 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   const long = ((await page.getByTestId("short-long-row").locator(".ah-linkrow__value").textContent()) ?? "").trim();
   expect(long.startsWith(`${stand.site}/${run.chainId}/${unlisted.handId}?d=`)).toBe(true);
 
+  // A preview robot asks for the short link's page (what stands before #): the view server reads the
+  // open part from the relay and writes the Hand's card, its title included, and draws its image.
+  const robot = { "user-agent": "TelegramBot (like TwitterBot)" };
+  const robotPage = await page.request.get(next.slice(0, next.indexOf("#")), { headers: robot });
+  const html = await robotPage.text();
+  const meta = (name: string) => new RegExp(`<meta property="${name}" content="([^"]*)"`).exec(html)?.[1] ?? "";
+  // Only when the stand serves through the view server (stand.json "server"), not static.ts.
+  if ((stand as unknown as { server?: string }).server === "view") {
+    expect(meta("og:title")).toContain(unlisted.title);
+    expect(meta("og:image")).toMatch(/\/og\/p\/[A-Za-z0-9_-]{22}\.png/);
+    const image = await page.request.get(meta("og:image").replaceAll("&amp;", "&"), { headers: robot });
+    expect(image.headers()["content-type"]).toBe("image/png");
+  }
+
   const other = await openElsewhere(browser, next);
   await expect(other.getByTestId("hand-card")).toContainText(unlisted.title);
   await expect(other.getByTestId("hand-route")).toHaveAttribute("data-value", "2");
