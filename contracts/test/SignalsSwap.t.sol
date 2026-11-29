@@ -267,6 +267,11 @@ contract SignalsSwapTest is Test {
         vm.expectRevert(AHandSignals.BelowMinDonation.selector);
         signals.donateV3(id, give, 1, 0.01 ether - 1, _path(500), 0);
 
+        (uint256 unrewarded, Give memory unrewardedGive) = _thanked(WETH, 0, 0);
+        vm.prank(raiser);
+        vm.expectRevert(AHandSignals.ZeroDonation.selector);
+        signals.donateV3(unrewarded, unrewardedGive, 1, 0, _path(500), 0);
+
         _donateV3(id, give, 0.01 ether, _path(500), 0);
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.AlreadyDonated.selector);
@@ -288,6 +293,54 @@ contract SignalsSwapTest is Test {
 
         assertEq(token.balanceOf(address(signals)), 0);
         assertEq(token.balanceOf(raiser), 1_000_000e18);
+    }
+
+    /// A pool of two eighteen-decimal tokens at one for one, wide.
+    function _pairPool(PoolToken a, PoolToken b) internal returns (address pool) {
+        a.mint(address(this), 1e30);
+        b.mint(address(this), 1e30);
+        pool = FACTORY.createPool(address(a), address(b), 10_000);
+        IV3Pool(pool).initialize(uint160(1 << 96));
+        IV3Pool(pool).mint(address(this), -887_200, 887_200, 1e24, "");
+    }
+
+    /// Through two pools, the second may take only part of what the first paid: the router would
+    /// keep the rest of the middle token, for anyone to take. The donation is refused whole, and
+    /// the router keeps nothing of it.
+    function test_donateV3_refusesASecondPoolThatLeavesPartOfTheMiddle() public {
+        PoolToken token = new PoolToken();
+        PoolToken mid = new PoolToken();
+        _pairPool(token, mid);
+        (int24 lower, int24 upper) =
+            address(mid) < address(USDC) ? (int24(-276_600), int24(-276_200)) : (int24(276_200), int24(276_600));
+        _pool(mid, 10_000, lower, upper, 1e14); // a thin range only
+        (uint256 id, Give memory give) = _thanked(address(token), 0, 1_000_000e18);
+        uint256 routerMid = mid.balanceOf(address(ROUTER));
+
+        vm.prank(raiser);
+        vm.expectRevert(AHandSignals.InexactSwap.selector);
+        signals.donateV3(id, give, 1, 1_000_000e18, AHandSignals.V3Path(10_000, address(mid), 10_000), 0);
+
+        assertEq(mid.balanceOf(address(ROUTER)), routerMid);
+        assertEq(token.balanceOf(raiser), 1_000_000e18);
+    }
+
+    /// While the router holds ETH of its own, it pays a WETH pool with that ETH and leaves the
+    /// Hand's WETH with Signals: the donation is refused. Taken out with `refundETH`, the ETH no
+    /// longer stands in the way.
+    function test_donateV3_refusesAWethHandWhileTheRouterHoldsEth() public {
+        (uint256 id, Give memory give) = _thanked(WETH, 1 ether, 0.01 ether);
+        vm.deal(address(ROUTER), 0.01 ether);
+
+        vm.prank(raiser);
+        vm.expectRevert(AHandSignals.InexactSwap.selector);
+        signals.donateV3(id, give, 1, 0.01 ether, _path(500), 0);
+
+        vm.prank(makeAddr("anyone"));
+        (bool ok,) = address(ROUTER).call(abi.encodeWithSignature("refundETH()"));
+        assertTrue(ok);
+        _donateV3(id, give, 0.01 ether, _path(500), 0);
+        assertEq(IERC20(WETH).balanceOf(address(signals)), 0);
     }
 
     /// When more reaches the donee during the swap than the swap paid, as code a token runs on
@@ -328,7 +381,8 @@ contract SignalsSwapTest is Test {
         signals.donateV3(id, give, 2, 10e18, _path(10_000), 0);
 
         assertTrue(token.lastHookOk());
-        (, uint192 counted) = signals.donations(id);
+        (uint64 doneeId, uint192 counted) = signals.donations(id);
+        assertEq(doneeId, 2);
         assertEq(counted, paid - 5e6);
     }
 

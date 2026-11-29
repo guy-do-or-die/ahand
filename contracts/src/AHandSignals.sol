@@ -138,7 +138,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ISwapRouter02 public immutable swapRouter;
 
     /// @notice Uniswap v4's PoolManager on this chain, set for good at deployment: a Hand in
-    ///         another token than the measure is swapped through it by `donateV4`.
+    ///         another token than the measure is to be swapped through it; nothing asks it yet.
     IPoolManager public immutable poolManager;
 
     /// @notice How many Signals of each id each account holds.
@@ -160,7 +160,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
 
     /// @notice The token that donations are measured in: at deployment, Circle's USDC of the
     ///         chain this Signals is on. The owner can name another. Any address can stand here:
-    ///         with no token at it, or one that refuses, only `donate` is refused.
+    ///         with no token at it, or one that refuses, only donations are refused.
     IERC20 public measure;
 
     /// @notice Each Hand's donation, by the Hand's number.
@@ -191,8 +191,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ///         the owner names one.
     event MeasureSet(IERC20 indexed measure);
 
-    /// @notice The raiser of Hand `handId` donated `amount` of the Hand's token to the donee under
-    ///         `doneeId`, and `counted` was counted.
+    /// @notice The raiser of Hand `handId` gave `amount` of the Hand's token for the donee under
+    ///         `doneeId`, paid to it as it was when the token is the measure or swapped to the
+    ///         measure first, and `counted` was counted.
     event Donated(uint256 indexed handId, uint256 indexed doneeId, uint256 amount, uint256 counted);
 
     /// @notice The owner listed `account` as a donee under `doneeId`.
@@ -227,7 +228,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     // donateV3
     /// @notice The Hand's token is the measure already: it needs no swap; `donate` takes it.
     error TokenIsMeasure();
-    /// @notice The pools took less than the whole amount.
+    /// @notice The pools took less than the whole amount, or the second pool less than all that the
+    ///         first paid; or, for a Hand in WETH, the router paid the pool with ETH of its own.
     error InexactSwap();
     /// @notice Less than `minOut` of the measure reached the donee.
     error BelowMinOut();
@@ -359,8 +361,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ///         `path.fee` or, when `path.mid` is not the zero address, through `mid` by two pools,
     ///         and what comes out is paid to the donee and counted. Signals builds the path itself:
     ///         it begins with the Hand's token and ends with the measure. At least `minOut` of the
-    ///         measure must reach the donee, and the pools must take the whole amount, or nothing
-    ///         is donated. What is counted is the less of what the swap paid and what the donee's
+    ///         measure must reach the donee, and the pools must take the whole amount, the second
+    ///         pool all that the first paid, or nothing is donated. A Hand in WETH is refused too
+    ///         while the router holds ETH of its own: the router would pay the pool with that ETH
+    ///         and leave the Hand's WETH with Signals; anyone can take that ETH out first with the
+    ///         router's `refundETH`. What is counted is the less of what the swap paid and what the donee's
     ///         balance grew by. The amount goes from the raiser to Signals and on to the pools in
     ///         the same call; Signals keeps none of it and no allowance.
     function donateV3(
@@ -375,18 +380,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         IERC20 measure_ = measure;
 
         _transferExact(IERC20(token), raiser, address(this), amount);
-        IERC20(token).forceApprove(address(swapRouter), amount);
-
-        bytes memory pools = path.mid == address(0)
-            ? abi.encodePacked(token, path.fee, measure_)
-            : abi.encodePacked(token, path.fee, path.mid, path.midFee, measure_);
-        uint256 before = measure_.balanceOf(doneeAccount);
-        uint256 paid = swapRouter.exactInput(ISwapRouter02.ExactInputParams(pools, doneeAccount, amount, minOut));
-        if (IERC20(token).allowance(address(this), address(swapRouter)) != 0) revert InexactSwap();
-
-        uint256 got = measure_.balanceOf(doneeAccount) - before;
-        if (paid < got) got = paid;
-        if (got < minOut) revert BelowMinOut();
+        uint256 got = _swapV3(IERC20(token), amount, path, measure_, doneeAccount, minOut);
 
         _record(handId, give, raiser, doneeId, amount, got, measure_);
     }
@@ -503,6 +497,36 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         if (!thankMinted[handId]) _mintThank(handId, raiser, give.signer);
 
         emit Donated(handId, doneeId, amount, countedNow);
+    }
+
+    /// @dev Swaps `amount` of `token`, held by Signals, to `measure_` on Uniswap v3 along `path`,
+    ///      paid to `doneeAccount`, and returns what is counted: the less of what the router paid
+    ///      and what the donee's balance grew by, at least `minOut`. Refused when the pools leave
+    ///      any of the amount, with Signals or as the middle token with the router.
+    function _swapV3(
+        IERC20 token,
+        uint256 amount,
+        V3Path calldata path,
+        IERC20 measure_,
+        address doneeAccount,
+        uint256 minOut
+    ) private returns (uint256 got) {
+        token.forceApprove(address(swapRouter), amount);
+        bytes memory pools = path.mid == address(0)
+            ? abi.encodePacked(token, path.fee, measure_)
+            : abi.encodePacked(token, path.fee, path.mid, path.midFee, measure_);
+        uint256 before = measure_.balanceOf(doneeAccount);
+        uint256 midBefore = path.mid == address(0) ? 0 : IERC20(path.mid).balanceOf(address(swapRouter));
+
+        uint256 paid = swapRouter.exactInput(ISwapRouter02.ExactInputParams(pools, doneeAccount, amount, minOut));
+
+        if (token.allowance(address(this), address(swapRouter)) != 0) revert InexactSwap();
+        if (path.mid != address(0) && IERC20(path.mid).balanceOf(address(swapRouter)) != midBefore) {
+            revert InexactSwap();
+        }
+        got = measure_.balanceOf(doneeAccount) - before;
+        if (paid < got) got = paid;
+        if (got < minOut) revert BelowMinOut();
     }
 
     /// @dev Checks that `give` is the Give the raiser of Hand `handId` thanked, by hashing it as
