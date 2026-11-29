@@ -277,10 +277,10 @@ where $D_a$ is the whole dollars counted for the address: the whole part of the 
 **Why a square root and why whole numbers.** The square root makes each next 👍 cost more than the last for whoever accumulates on one address. It does not protect against fake addresses: whoever splits money across fresh addresses pays exactly \$1 per 👍 (figure 4). What protects is something else, the floor. For any whole $x_i \ge 0$, $\lfloor\sqrt{x_i}\rfloor \le x_i$, so
 
 $$
-\sum_a U(a) \;\le\; \sum_a \text{counted}_a \;=\; \text{all dollars that reached donees}.
+\sum_a U(a) \;\le\; \sum_a D_a .
 $$
 
-However many addresses there are, the network holds no more 👍 than dollars that went to donees [proved, 20,000 random allocations with no violation]. Whole numbers keep this floor intact: with fractional 👍, one dollar over 100 wallets would give 10 👍, and over 1,000 wallets, 31.
+The right side is all dollars that reached donees. However many addresses there are, the network holds no more 👍 than dollars that went to donees [proved, 20,000 random allocations with no violation]. Whole numbers keep this floor intact: with fractional 👍, one dollar over 100 wallets would give 10 👍, and over 1,000 wallets, 31.
 
 ![Figure 4. 👍 from donations: a root for one address, a dollar for fakes](figures/fig-4-ups-en.svg)
 
@@ -340,8 +340,10 @@ What makes the promise firm: reputation and repetition, a raiser that is a contr
 Someone for whom passing costs nothing passes at any margin: their income is never negative [proved]. If passing takes an effort $e$, a person passes when
 
 $$
-m \cdot R \cdot P(\text{the route is paid}) \cdot \big(1 - P(\text{bypass})\big) \;\ge\; e .
+m R \, p_{\text{paid}} \, (1 - p_{\text{bypass}}) \;\ge\; e ,
 $$
+
+where $p_{\text{paid}}$ is the chance that the route is paid and $p_{\text{bypass}}$ the chance that it is bypassed.
 
 Someone who could help themselves is in no hurry to pass: passing creates rivals. They pass only if the chance that the raiser accepts their own Give is below
 
@@ -360,7 +362,12 @@ The protection is **the giver's minimum claim $F$** (`minClaimBps`), the raiser'
 **Several routes to one giver: the price is driven down** [proved]. Let the link reach the giver by $N \sim \text{Poisson}(\lambda)$ other routes as well, and let the giver sign the most profitable one. The equilibrium is mixed:
 
 $$
-F_m(m) = 1 - \frac{\ln(M/m)}{\lambda} \quad \text{on } [M e^{-\lambda}, M], \qquad
+F_m(m) = 1 - \frac{\ln(M/m)}{\lambda} \quad \text{on } [M e^{-\lambda}, M],
+$$
+
+and the mean margin a shaker asks is
+
+$$
 \mathbb{E}[m] = M\,\frac{1 - e^{-\lambda}}{\lambda}.
 $$
 

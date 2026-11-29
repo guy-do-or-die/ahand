@@ -122,6 +122,8 @@ async function main(): Promise<void> {
     if (!pdf) continue;
     // A page set from a string may not read files: each figure travels inside the HTML itself.
     const paper = renderPaper(readFileSync(join(DOCS, `whitepaper.${lang}.md`), "utf8"), "FIGURES");
+    // On paper a figure is not a link: the anchor that opens it whole on the site goes.
+    paper.html = paper.html.replace(/<a href="FIGURES\/[^"]+"[^>]*>(<img[^>]+>)<\/a>/g, "$1");
     paper.html = paper.html.replace(/src="FIGURES\/([^"]+)"/g, (_, name: string) => `src="data:image/svg+xml;base64,${readFileSync(join(DOCS, "figures", name)).toString("base64")}"`);
     const out = join(PUBLIC, pdfName(paper.meta.version, lang));
     await printPdf(paper, lang, out);

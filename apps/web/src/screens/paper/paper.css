@@ -183,11 +183,17 @@
 }
 .paper-formula {
   margin-block: 8px 20px;
+  /* A formula wider than a phone scrolls sideways in its own box; never up and down. */
   overflow-x: auto;
+  overflow-y: hidden;
   text-align: center;
 }
 .paper-figure {
   margin-block: 24px 28px;
+}
+.paper-figure a {
+  display: block;
+  cursor: zoom-in;
 }
 .paper-figure img {
   display: block;
@@ -196,13 +202,20 @@
 }
 .paper-figure figcaption {
   max-width: 680px;
-  margin: 8px auto 0;
-  font-size: var(--fs-body-sm);
-  color: var(--ink-a60);
+  margin: 10px auto 0;
+  font-size: var(--fs-body-md);
+  line-height: 1.5;
+  color: var(--ink-a70);
+}
+.paper-figure figcaption strong {
+  color: var(--ink);
 }
 .paper-table {
   margin-block: 8px 24px;
   overflow-x: auto;
+  /* Words in a cell break only at spaces: the page's "anywhere" would split a short word in a
+     narrow first column. */
+  overflow-wrap: normal;
 }
 .paper-table table {
   width: 100%;

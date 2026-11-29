@@ -128,7 +128,8 @@ export function renderPaper(source: string, figures: string): Paper {
         if (tokens.length === 1 && tokens[0].type === "image") {
           const image = tokens[0] as Tokens.Image;
           const src = image.href.replace(/^figures\//, `${figures}/`);
-          return `<figure class="paper-figure"><img src="${escapeHtml(src)}" alt="${escapeHtml(image.text)}" loading="lazy"><figcaption>${escapeHtml(image.text)}</figcaption></figure>\n`;
+          // The image opens whole in a tab of its own, where a phone can zoom into it.
+          return `<figure class="paper-figure"><a href="${escapeHtml(src)}" target="_blank" rel="noopener"><img src="${escapeHtml(src)}" alt="${escapeHtml(image.text)}" loading="lazy"></a><figcaption>${escapeHtml(image.text)}</figcaption></figure>\n`;
         }
         return `<p>${this.parser.parseInline(tokens)}</p>\n`;
       },
@@ -139,6 +140,11 @@ export function renderPaper(source: string, figures: string): Paper {
       },
     },
   });
-  const html = marked.parse(body) as string;
+  // A figure's caption is one: its title (the image's alt text) and, when the paragraph right after
+  // it is the italic "Figure N. …" that explains it, that text too, without repeating "Figure N.".
+  const html = (marked.parse(body) as string).replace(
+    /<figcaption>([^<]*)<\/figcaption><\/figure>\n<p><em>(?:Figure|Рисунок|Diagram|Схема) \d+\. ([\s\S]*?)<\/em><\/p>\n/g,
+    (_all, title: string, text: string) => `<figcaption><strong>${title}.</strong> ${text}</figcaption></figure>\n`,
+  ).replace(/<figcaption>([^<]*)<\/figcaption>/g, "<figcaption><strong>$1</strong></figcaption>");
   return { meta, toc, html };
 }
