@@ -1,0 +1,83 @@
+{
+  "format": 1,
+  "chainId": 84532,
+  "replaced": [
+    {
+      "contract": "AHandCore",
+      "address": "0x13ba5D3279cA660B464494d581D36B7EFd029688",
+      "replacedBy": "0x011b995A0E9D1900D2247bF48269677B4B7fE773",
+      "deployTx": "0x653bba2a5dab6a67a948c9d9b4d86bb403ee2c21e21d999e04a0b2339ddf3076",
+      "deployBlock": 44586446,
+      "deployer": "0xa42E5d4447c133440406aAA685DE725Ad381A162",
+      "commit": "c5e88ddac8aa95c002acc888f2918d5ca61f9110",
+      "built": "initcode",
+      "runtimeHash": "0x3595e6d4bc7c2afd15ba485a55ebd5d15c51277a0de9276b88129d54d13f2135",
+      "record": null
+    },
+    {
+      "contract": "AHandCore",
+      "address": "0x011b995A0E9D1900D2247bF48269677B4B7fE773",
+      "replacedBy": "0x55A009A3Ef2b219BDd1188BB3FdA1c4A6977646e",
+      "deployTx": "0x89b9184139c91db801f1af85ea993eb2342e8b6659519337ccac30bcaec88ba6",
+      "deployBlock": 44591447,
+      "deployer": "0xa42E5d4447c133440406aAA685DE725Ad381A162",
+      "commit": "519219bd84166c0749cb6fe986f8369932d274bd",
+      "built": "runtime",
+      "runtimeHash": "0x3bad44b2fd1cee9817d3efa7a30dfc1ef5583acd7bad5aec5f6332261986991d",
+      "record": null
+    },
+    {
+      "contract": "AHandCore",
+      "address": "0x55A009A3Ef2b219BDd1188BB3FdA1c4A6977646e",
+      "replacedBy": "0x840C2D884ad2d17c3756c4cc86C84E801A57E811",
+      "deployTx": "0x6c0c0dffe7123ca9af0502027acaeecdba26377a0b0fd3c41c208e45296ec27c",
+      "deployBlock": 44605134,
+      "deployer": "0xa42E5d4447c133440406aAA685DE725Ad381A162",
+      "commit": "844c5be10ea4579e211621cac98be82802dce73f",
+      "built": "initcode",
+      "runtimeHash": "0x99d1617cb195b89ba732c81833f301ffa81225f256a97cbdc002240914779af0",
+      "record": null
+    },
+    {
+      "contract": "AHandCore",
+      "address": "0x840C2D884ad2d17c3756c4cc86C84E801A57E811",
+      "replacedBy": "0x65ac707E2AE7392583de5d6192C619F1D8862309",
+      "deployTx": "0x3671d3e2effd43c0cc90ab7f51301a0aaf5d4292fdb2e4b2cd877031e0e3f742",
+      "deployBlock": 44613007,
+      "deployer": "0xa42E5d4447c133440406aAA685DE725Ad381A162",
+      "commit": "46da1b296a83536ad653bc774d79c25f7ee91795",
+      "built": "initcode",
+      "runtimeHash": "0x6d60c1324f579bb27a0650c01370ec9b3f89006f26bcc43258e8788bb708ad47",
+      "record": null
+    },
+    {
+      "contract": "AHandCore",
+      "address": "0x65ac707E2AE7392583de5d6192C619F1D8862309",
+      "replacedBy": "0x0f0555972388151D2C187f636A0855b6eE9B9685",
+      "deployTx": "0x421bd59585f3f709c0baf7a09b66f2a768225a91e72ddfecb0a33ed6e7dc33fe",
+      "deployBlock": 61393192,
+      "deployer": "0x830bc5551e429DDbc4E9Ac78436f8Bf13Eca8434",
+      "commit": "be485ca61f73c06354b518fd412fbde53a73ade6",
+      "built": "initcode",
+      "runtimeHash": "0x43ae0189a4a322a03ce092d94780bb5a38d27abe41651eb294223c9e9b95357d",
+      "record": {
+        "chainId": 84532,
+        "core": "0x65ac707E2AE7392583de5d6192C619F1D8862309",
+        "factory": "0x4e59b44847b379578588920cA78FbF26c0B4956C",
+        "salt": "0x4f0ff848a233427c84043ed87224bdfcb9f141e864d27833ac5d1344e3a3347d",
+        "initcodeHash": "0x9f4031e9df87b432822254b2e546d1fc8b88a6bb8798522e7b47d1ab5a08de65",
+        "runtimeHash": "0x43ae0189a4a322a03ce092d94780bb5a38d27abe41651eb294223c9e9b95357d",
+        "deployBlock": 61391126,
+        "tokens": [],
+        "forwarder": null,
+        "accountFactory": null,
+        "commit": "be485ca61f73c06354b518fd412fbde53a73ade6",
+        "dirty": false,
+        "solc": "0.8.35",
+        "optimizerRuns": 200,
+        "evmVersion": "prague",
+        "oz": "5.6.1"
+      }
+    }
+  ]
+}
