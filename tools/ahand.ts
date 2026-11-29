@@ -24,7 +24,6 @@ import {
   getAddress,
   isAddressEqual,
   isErc6492Signature,
-  parseAbi,
   parseErc6492Signature,
   size,
   zeroAddress,
@@ -35,7 +34,7 @@ import {
 
 import { openAddress, seenIn, toAddress, type AddressShape, type SeenAddress } from "../packages/sdk/src/address.ts";
 import { shakesLeft, thankCalldata, worstThankGas } from "../packages/sdk/src/gas.ts";
-import { digest, domainSeparator, giveHash } from "../packages/sdk/src/hash.ts";
+import { giveHash } from "../packages/sdk/src/hash.ts";
 import {
   LinkError,
   SEED_BYTES,
@@ -52,7 +51,7 @@ import {
 } from "../packages/sdk/src/link.ts";
 import { EIP712_DOMAIN_NAME, EIP712_DOMAIN_VERSION, type Hand, type SignedGive } from "../packages/sdk/src/types.ts";
 import { isKeySignature } from "../packages/sdk/src/verify.ts";
-import { checkGiveOnChain } from "../packages/sdk/src/chain.ts";
+import { checkGiveOnChain, giverCodeGasOf } from "../packages/sdk/src/chain.ts";
 import { CoreRefused } from "../packages/sdk/src/errors.ts";
 import { FORWARDER_ABI, type AccountSetup } from "../packages/sdk/src/tx.ts";
 import { textValue } from "../packages/sdk/src/data.ts";
@@ -588,12 +587,11 @@ async function thankCalldataCommand(args: Args): Promise<void> {
   const deployed = signerCode !== "0x";
   const needsSetup = wrapped !== undefined && !deployed;
   const checkArgs = [hand.handId, signedShakes, inner] as const;
-  const signed = digest(domainSeparator(opened.domain), giveHash(hand, give));
 
   let coreGiveHash: Hex;
   let forwarder: Address | undefined;
   let setupData: Hex | undefined;
-  let giverCodeGas = 0;
+  let giverSetup: AccountSetup | undefined;
   if (needsSetup) {
     const given = addressFlag(args, "--forwarder");
     const named = given ? undefined : forwarderOf(args, chain.chainId);
@@ -622,24 +620,17 @@ async function thankCalldataCommand(args: Args): Promise<void> {
     const answer = results[1]!;
     if (!answer.success) throw new Fail(refusalOf(answer.returnData) ?? "Core refused this Give with an error this tool does not know");
     coreGiveHash = decodeFunctionResult({ abi: aHandCoreAbi, functionName: CHECK_GIVE, data: answer.returnData }) as Hex;
-    // What the account's own check costs: the setup with the check, less the setup alone.
-    const isValid = encodeFunctionData({ abi: ERC1271, functionName: "isValidSignature", args: [signed, inner.giverSig] });
-    const both = encodeFunctionData({ abi: FORWARDER_ABI, functionName: "aggregate3", args: [[setup, { target: give.signer, allowFailure: false, callData: isValid }]] });
-    const [withCheck, alone] = await Promise.all([chain.client.estimateGas({ to: forwarder, data: both }), chain.client.estimateGas({ to: forwarder, data: setupData })]);
-    giverCodeGas = Number(withCheck - alone);
+    giverSetup = { forwarder, factory: wrapped!.factory, factoryData: wrapped!.factoryData };
   } else {
     try {
       coreGiveHash = (await chain.client.readContract({ address: opened.head.core, abi: aHandCoreAbi, functionName: CHECK_GIVE, args: checkArgs })) as Hex;
     } catch (error) {
       throw new Fail(refusalOf(error) ?? `Core's checkGive did not answer: ${clean(error instanceof Error ? error.message.split("\n")[0]! : String(error))}`);
     }
-    const delegated = signerCode.toLowerCase().startsWith("0xef0100") && size(signerCode) === 23;
-    if (deployed && !(delegated && isKeySignature(inner.giverSig))) {
-      const isValid = encodeFunctionData({ abi: ERC1271, functionName: "isValidSignature", args: [signed, inner.giverSig] });
-      giverCodeGas = Number(await chain.client.estimateGas({ to: give.signer, data: isValid })) - 21_000;
-    }
   }
 
+  // What the giver's code adds to the thank, measured as /thank and exit measure it (the SDK's giverCodeGasOf).
+  const giverCodeGas = await giverCodeGasOf(chain.client, opened.domain, hand, inner, giverSetup);
   const gas = worstThankGas(hand, signedShakes, inner, { giverCodeGas });
   if (!gas.fits) throw new Fail(`this thank does not fit one transaction: ${group(gas.gasLimit)} gas, ${gas.calldataBytes} bytes of calldata`);
   const calldata = thankCalldata(hand.handId, signedShakes, inner);
@@ -677,8 +668,6 @@ async function thankCalldataCommand(args: Args): Promise<void> {
   out.push(`thank ${calldata}`);
   console.log(out.join("\n"));
 }
-
-const ERC1271 = parseAbi(["function isValidSignature(bytes32 hash, bytes signature) view returns (bytes4)"]);
 
 /** The forwarder the chain's deployment file names, and that file. */
 function forwarderOf(args: Args, chainId: number): { address: Address; from: string } | undefined {
