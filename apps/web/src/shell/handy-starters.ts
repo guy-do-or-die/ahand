@@ -7,12 +7,12 @@ import { resolve } from "../routes";
  * after its gesture (/raise asks and then shows the raised hand), so each screen's offers hold in
  * both states, and nothing claims to know more of the screen than its address.
  */
-export type HandyScreen = "landing" | "raise" | "hand" | "give" | "shake" | "thank" | "my" | "other";
+export type HandyScreen = "landing" | "raise" | "hand" | "give" | "shake" | "thank" | "my" | "paper" | "other";
 
 export function screenOf(path: string): HandyScreen {
   const name = resolve({ path: path.split(/[?#]/)[0] || "/" } as Parameters<typeof resolve>[0]).name;
   if (name === "hand" || name === "proof" || name === "care") return "hand";
-  if (name === "landing" || name === "raise" || name === "give" || name === "shake" || name === "thank" || name === "my") return name;
+  if (name === "landing" || name === "raise" || name === "give" || name === "shake" || name === "thank" || name === "my" || name === "paper") return name;
   return "other";
 }
 
@@ -24,6 +24,8 @@ const CALM: Record<HandyScreen, readonly string[]> = {
   shake: ["common.handy.q.shake.1", "common.handy.q.shake.2"],
   thank: ["common.handy.q.thank.1", "common.handy.q.thank.2"],
   my: ["common.handy.q.my.1", "common.handy.q.landing.2"],
+  // The whitepaper: Handy reads the same paper (its corpus takes docs/whitepaper from the app's branch).
+  paper: ["common.handy.q.paper.1", "common.handy.q.paper.2", "common.handy.q.paper.3"],
   other: ["common.handy.q.landing.1", "common.handy.q.landing.2", "common.handy.q.landing.3"],
 };
 
