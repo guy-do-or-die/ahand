@@ -402,6 +402,34 @@ function signerOf(owner: GasOwner) {
   });
 }
 
+/**
+ * How seldom a follow asks the bundler: on every `BUNDLER_EVERY`th look. Pimlico's public endpoint
+ * takes 20 requests a minute from one address, and a look on each tick of Base Sepolia's pace
+ * (2 s) would ask 30 times. Between two asks the follow reads the chain only (the action's own
+ * effect, the EntryPoint nonce). Counted in looks, not read from a clock.
+ */
+export const BUNDLER_EVERY = 2;
+
+/**
+ * The bundler's two answers on the first look and then on every `every`th: in between, the
+ * receipt is "none yet" and the operation counts as still held, so a skipped ask never reads as
+ * "dropped".
+ */
+export function throttled(ports: Pick<UserOpPorts, "receipt" | "known" | "opNonce">, every = BUNDLER_EVERY): Pick<UserOpPorts, "receipt" | "known" | "opNonce"> {
+  const looks = { receipt: 0, known: 0 };
+  return {
+    async receipt(opHash) {
+      if (looks.receipt++ % every !== 0) return undefined;
+      return ports.receipt(opHash);
+    },
+    async known(opHash) {
+      if (looks.known++ % every !== 0) return true;
+      return ports.known(opHash);
+    },
+    opNonce: () => ports.opNonce(),
+  };
+}
+
 /** What following a sent operation needs, and no wallet: the bundler's receipt and holding, and the account's EntryPoint nonce. */
 export function watchPorts(client: PublicClient, bundler: string, entryPoint: Address, from: Address): Pick<UserOpPorts, "receipt" | "known" | "opNonce"> {
   const raw = createBundlerClient({ client, transport: http(bundler, { retryCount: 0, timeout: 15_000 }) });
