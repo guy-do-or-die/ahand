@@ -309,6 +309,15 @@ export const TID = {
     refundBusy: "hand-refund-busy", // the layer over the page while the reward goes back
   },
 
+  /** The short link where a new address is shown (ui/LinkOut.tsx). */
+  short: {
+    making: "short-making",
+    row: "short-row",
+    long: "short-long",
+    longRow: "short-long-row",
+    failed: "short-failed",
+  },
+
   /** Pass on `/shake`. */
   shake: {
     busy: "shake-busy", // the layer over the page while the link is made
