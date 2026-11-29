@@ -38,7 +38,7 @@ Charity is mandatory. The Raiser chooses `charityBps` within the immutable inclu
 | Capability link | Authority to continue one route branch | Exclusive transfer, public ownership, or durable identity |
 | Metadata commitment | Integrity of disclosed content | Availability or confidentiality by itself |
 | ENS | Optional display names and avatars, resolved client-side by the web app against Ethereum mainnet | Any Core authorization; there is no on-chain ENS integration |
-| The Graph | Queryable derived history (a Base Sepolia subgraph exists; the web app reads chain state directly and does not query it yet) | New protocol truth |
+| An indexer | Queryable derived history (none in this repository; the app reads chain state directly) | New protocol truth |
 | Signals | Soulbound receipts plus a scarce, spendable Up | Core authority or an objective universal score |
 | Application | UX, policy, discovery, scoring | Privileged economic status |
 

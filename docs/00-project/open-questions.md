@@ -10,9 +10,9 @@ The system runs on Base Sepolia. Whether and when to deploy to Base mainnet is o
 
 Discovery documents are pinned through a single server-held key (`/api/pin`, Pinata or Web3.storage). The on-chain commitment is an integrity anchor, not an availability guarantee: pinning redundancy, retention monitoring, and failure alerting are unresolved. When no key is configured the endpoint honestly returns `pinned: false`, which is fine for development but not a durability story.
 
-## Subgraph consumption
+## An indexer
 
-The Base Sepolia subgraph indexes AHandCore events, but the web app reads chain state directly over RPC. Open: when to move the board, activity, and history reads onto the subgraph, and whether to add a Signals datasource to it.
+There is no subgraph: the earlier one indexed the earlier Core and was removed with it, and the app reads Core over RPC. Open: whether the board, activity and history ever need an indexer over Core's events.
 
 ## Down semantics
 

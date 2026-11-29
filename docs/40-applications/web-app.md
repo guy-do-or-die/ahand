@@ -1,6 +1,6 @@
 # Web app
 
-The web app is the reference client for aHand: a TanStack Start (Vinxi) application deployed on Vercel at https://ahand.in. It reads chain state directly over RPC via viem (`getHand`, `handsCount`, Signals `balanceOf`, Witness `witnessedAt`) and does not query the [subgraph](../30-architecture/subgraph.md). Production targets Base Sepolia; local development runs against anvil (chain id 31337), selected via `VITE_CHAIN`. Styling is Tailwind v4; all copy goes through Lingui i18n with an English-only catalog.
+The web app is the reference client for aHand: a TanStack Start (Vinxi) application deployed on Vercel at https://ahand.in. It reads chain state directly over RPC via viem (`getHand`, `handsCount`, Signals `balanceOf`, Witness `witnessedAt`) with no indexer (the [subgraph](../30-architecture/subgraph.md) was removed). Production targets Base Sepolia; local development runs against anvil (chain id 31337), selected via `VITE_CHAIN`. Styling is Tailwind v4; all copy goes through Lingui i18n with an English-only catalog.
 
 ## Routes
 
@@ -20,11 +20,10 @@ Discovery reads use `https://gateway.pinata.cloud` by default. Set the public bu
 - `/api/app-hop` — signs aHand's first-Shaker hop for an open board Hand: the root→child Shake (with the root secret from the verified pinned doc) plus the app account's `ShakerAcceptance` (`APP_SHAKER_KEY`, server-held). Everything is re-derived from chain and the doc; nothing the caller sends is trusted. Without the key the endpoint reports unavailable and board joins fall back to the bare root capability.
 - `/api/og/$id` — Satori-rendered Open Graph images for Hand links.
 - `/api/rpc` — RPC proxy for local development.
-- `/api/aa` — proxy to the Pimlico bundler/paymaster, or a local mock.
 
 ## Auth and wallets
 
-Privy handles social login (email, Google, passkey, Farcaster, Twitter) and provisions an embedded wallet; external wallets connect through wagmi/viem. Account abstraction sits behind the `VITE_AA_ENABLED` flag: permissionless.js with EntryPoint v0.8, the EIP-7702 `Simple7702Account` implementation, and Pimlico bundler and paymaster (optionally under a Pimlico gas-sponsorship policy).
+Privy handles social login (email, Google, passkey, Farcaster, Twitter) and provisions an embedded wallet; external wallets connect through wagmi/viem.
 
 ## Give delivery
 

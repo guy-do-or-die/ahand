@@ -12,9 +12,9 @@
 - Public, Preview, and Dark visibility; mandatory metadata commitment in every mode; discovery documents on IPFS verified against the on-chain commitment; up to 8 public tags in Public and Preview.
 - Signals: `RAISED`, `SHAKEN`, `GIVEN`, `THANKED`, and `UP` live, with permissionless idempotent materialization, cumulative-square-root earned Up for Raiser and Giver, spendable `up()`, and fully on-chain SVG metadata. `DOWN` is reserved without an entrypoint.
 - Bounded two-step policy admin: prospective token enable/disable and charity allowlist only; no pause, upgrade, rescue, winner-selection, or retrospective powers over existing Hands, Thank, Reclaim, or withdrawals.
-- The web app at https://ahand.in as the reference client: Privy auth with embedded or external wallets, optional account abstraction (EIP-7702 via Pimlico), raise/board/detail/thank/pocket flows, XMTP delivery of Gives, QR share links, server-held IPFS pinning.
+- The web app at https://ahand.in as the reference client: Privy auth with embedded or external wallets, raise/board/detail/thank/pocket flows, XMTP delivery of Gives, QR share links, server-held IPFS pinning.
 - The TypeScript SDK (`packages/sdk`) for typed-data hashing/signing and link payload encoding; generated ABIs and per-chain addresses (`packages/abi`).
-- A Graph subgraph for AHandCore on Base Sepolia (`packages/subgraph`); the web app currently reads chain state directly over RPC and does not query it.
+- No subgraph: the earlier one indexed the earlier Core and was removed with it; clients read Core over RPC.
 - Client-side ENS name/avatar resolution against Ethereum mainnet as optional display identity.
 - A Foundry test suite covering validation, settlement, attack vectors, conservation, ERC-1271, fork safety, invariant fuzzing, and cross-language signature vectors.
 
@@ -38,7 +38,7 @@
 - `down()`: the signal id and `DOWN_COST` constant are reserved, but there is no entrypoint.
 - Multi-asset support and price oracles; the static one-dollar scale is a disclosed simplification.
 - Governance, timelock, and dispute arbitration beyond the bounded prospective policy admin.
-- Subgraph consumption by the web app; the subgraph is deployed but unqueried by the client.
+- An indexer over Core's events; clients read Core over RPC.
 - Programmatic Shaker agents and vertical applications; the protocol admits them today without changes, but none are built.
 
 ## Scope guard
