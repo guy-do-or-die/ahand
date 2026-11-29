@@ -1,0 +1,487 @@
+import type { Usdc, UsdcGas } from "@ahand/abi";
+import {
+  CIRCLE_PAYMASTER_ABI,
+  CIRCLE_POST_OP_GAS,
+  CIRCLE_VERIFICATION_GAS,
+  DELEGATION_MARKER,
+  PERMIT_CAP,
+  circlePaymasterData,
+  circlePermit,
+  circlePrefund,
+  readCirclePrice,
+  refusalOfData,
+  usdcGasEstimate,
+  type Call,
+  type CirclePrice,
+  type CoreRefusal,
+} from "@ahand/sdk";
+import {
+  decodeErrorResult,
+  decodeFunctionData,
+  erc20Abi,
+  getTypesForEIP712Domain,
+  http,
+  isAddressEqual,
+  parseAbi,
+  stringify,
+  type Address,
+  type EIP1193Provider,
+  type Hex,
+  type PublicClient,
+  type SignedAuthorization,
+  type TransactionReceipt,
+  toHex,
+} from "viem";
+import { toAccount } from "viem/accounts";
+import {
+  createBundlerClient,
+  entryPoint08Abi,
+  getUserOperationHash,
+  toSimple7702SmartAccount,
+  type UserOperation,
+} from "viem/account-abstraction";
+
+import { receiptOrNothing, DROP_BLOCKS, type Probe } from "../chain/finality";
+
+/**
+ * Gas paid in USDC for a wallet Privy keeps (ADR "gas in USDC", docs/app.md): the action's calls go
+ * as one ERC-4337 user operation from the person's own address, which delegates by EIP-7702 to
+ * Simple7702Account, through the configuration's bundler, and Circle Paymaster v0.8 takes the gas
+ * in USDC under an EIP-2612 permit. The person signs up to three things in Privy's frame:
+ *
+ *   1. the delegation (an EIP-7702 authorization), once per address: Privy's `useSign7702Authorization`;
+ *   2. the permit, only when what the paymaster may still take falls short (its cap is the SDK's
+ *      `PERMIT_CAP`, 0.05 USDC, so what an upgrade of Circle's proxy could reach stays small);
+ *   3. the user operation itself (EIP-712), whose hash is known before the bundler is asked.
+ *
+ * The address does not change: Core sees the person's own address as the sender, and every way out
+ * that does not use this path (`exit.html`, `ahand.sh`, a crypto app with the same key) still works.
+ *
+ * What may not go this way goes the ETH way instead (`fallback`): an address whose code is someone
+ * else's delegation, a paused paymaster, a bundler that does not answer or turns the operation
+ * down before taking it. Once the bundler has the operation, nothing is ever sent again: an answer
+ * that may have come after it took it is "unknown" and is settled by the operation's hash, its
+ * EntryPoint nonce and the action's own effect, like a transaction (`settleUserOp`).
+ *
+ * The steps run on ports (`UserOpPorts`): `viemPorts` reaches the chain, the bundler and Privy;
+ * tests give their own.
+ */
+
+/** The wallet that signs: its address, its EIP-1193 provider (typed data) and its EIP-7702 authorization. */
+export interface GasOwner {
+  address: Address;
+  provider: EIP1193Provider;
+  signAuthorization(request: { contractAddress: Address; chainId: number; nonce: number }): Promise<SignedAuthorization>;
+}
+
+/** Where gas in USDC goes on this build: the bundler, and the network's USDC and gas addresses. */
+export interface UsdcRoute {
+  chainId: number;
+  bundler: string;
+  usdc: Usdc;
+  gas: UsdcGas;
+}
+
+/** Which of Privy's windows is open now, for the lens's own words beside it. */
+export type Signing = "delegation" | "permit" | "operation";
+
+/** What the chain says about the account before anything is signed. */
+export interface Before {
+  /** Its code: none, a delegation, or something else. */
+  code: Hex | undefined;
+  usdc: bigint;
+  /** What the paymaster may still take from it. */
+  allowance: bigint;
+  /** USDC's permit nonce of the account. */
+  permitNonce: bigint;
+  /** The account's next transaction nonce: the EIP-7702 authorization's nonce. */
+  txNonce: number;
+  eth: bigint;
+  price: CirclePrice;
+  paused: boolean;
+  /** The current gas price, for the estimate before the person is asked. */
+  gasPrice: bigint;
+  block: number;
+}
+
+/** A user operation as the bundler filled it, before its signature. */
+export type PreparedOp = Omit<UserOperation<"0.8">, "signature"> & { signature?: Hex };
+
+/** The bundler's word on a sent operation. */
+export interface OpReceipt {
+  success: boolean;
+  txHash: Hex;
+  /** The revert data of the calls, when they failed. */
+  reason?: Hex;
+}
+
+export interface UserOpPorts {
+  read(): Promise<Before>;
+  signAuthorization(nonce: number): Promise<SignedAuthorization>;
+  signPermit(value: bigint, nonce: bigint): Promise<Hex>;
+  /** Fills the operation's gas and fees with this paymaster data (the bundler estimates). */
+  prepare(calls: readonly Call[], paymasterData: Hex, authorization: SignedAuthorization | undefined): Promise<PreparedOp>;
+  signOp(op: PreparedOp): Promise<Hex>;
+  hashOf(op: PreparedOp & { signature: Hex }): Hex;
+  /** `eth_sendUserOperation`; resolves with the bundler's hash. */
+  send(op: PreparedOp & { signature: Hex }): Promise<Hex>;
+  receipt(opHash: Hex): Promise<OpReceipt | undefined>;
+  /** Whether the bundler still holds the operation (`eth_getUserOperationByHash`). */
+  known(opHash: Hex): Promise<boolean>;
+  /** The account's EntryPoint nonce (key 0) now. */
+  opNonce(): Promise<bigint>;
+}
+
+/** A send that did not go: why, as `send.ts` says it, or a reason to take the ETH way instead. */
+export type OpFailure =
+  | { kind: "fallback"; why: string }
+  | { kind: "rejected" }
+  | { kind: "short"; gas: bigint }
+  | { kind: "offline"; message: string }
+  | { kind: "error"; message: string };
+
+/** Everything the bundler or Privy said, with its causes, as one lowercase string. */
+function said(error: unknown): string {
+  const parts: string[] = [];
+  let node: unknown = error;
+  const seen = new Set<unknown>();
+  while (node && typeof node === "object" && !seen.has(node)) {
+    seen.add(node);
+    for (const key of ["shortMessage", "details", "message"] as const) {
+      const value = (node as Record<string, unknown>)[key];
+      if (typeof value === "string") parts.push(value);
+    }
+    node = (node as { cause?: unknown }).cause;
+  }
+  if (parts.length === 0) parts.push(String(error));
+  return parts.join(" | ").toLowerCase();
+}
+
+function codeOf(error: unknown): number | undefined {
+  let node: unknown = error;
+  const seen = new Set<unknown>();
+  while (node && typeof node === "object" && !seen.has(node)) {
+    seen.add(node);
+    const code = (node as { code?: unknown }).code;
+    if (typeof code === "number") return code;
+    node = (node as { cause?: unknown }).cause;
+  }
+  return undefined;
+}
+
+/** The person closed Privy's window or said no. */
+export function refusedByPerson(error: unknown): boolean {
+  return codeOf(error) === 4001 || /user rejected|rejected the request|user denied|exited|closed the modal|user cancel/.test(said(error));
+}
+
+/** The paymaster could not take its prefund: the USDC (or what it may take of it) falls short. */
+export function shortOfUsdc(error: unknown): boolean {
+  return /aa33|exceeds balance|transfer amount exceeds|insufficient allowance|exceeds allowance/.test(said(error));
+}
+
+/** The bundler was not reached, or answered as no JSON-RPC server does (HTTP errors, a limit): the operation was not taken. */
+function notReached(error: unknown): boolean {
+  const name = (error as { name?: unknown } | undefined)?.name;
+  return name === "HttpRequestError" || name === "TimeoutError" || /failed to fetch|fetch failed|networkerror|network request failed|429|too many requests|rate limit/.test(said(error));
+}
+
+/** The USDC an action's calls move out of the account: the approves of the USDC (Core's reward, a fund). */
+export function usdcSpent(calls: readonly Call[], usdc: Address, paymaster: Address): bigint {
+  let spent = 0n;
+  for (const call of calls) {
+    if (!isAddressEqual(call.to, usdc)) continue;
+    try {
+      const decoded = decodeFunctionData({ abi: erc20Abi, data: call.data });
+      if (decoded.functionName === "approve" && !isAddressEqual(decoded.args[0], paymaster)) spent += decoded.args[1];
+    } catch {
+      // not an ERC-20 call: nothing of it is counted
+    }
+  }
+  return spent;
+}
+
+/** Whether `code` is this account's delegation to `implementation`. */
+export function delegatedTo(code: Hex | undefined, implementation: Address): boolean {
+  return code !== undefined && code.toLowerCase() === `${DELEGATION_MARKER}${implementation.slice(2)}`.toLowerCase();
+}
+
+/** What the screen says before the press: the gas in USDC of calls estimated at `callsGas` as transactions. */
+export function gasInUsdc(callsGas: bigint, before: Pick<Before, "gasPrice" | "price" | "code">, route: Pick<UsdcRoute, "gas">): bigint {
+  return usdcGasEstimate(callsGas, before.gasPrice, before.price, { first: !delegatedTo(before.code, route.gas.account) });
+}
+
+export interface PreparedSend {
+  op: PreparedOp & { signature: Hex };
+  opHash: Hex;
+  /** The block before the bundler is asked: the operation's effect is looked for from here on. */
+  fromBlock: number;
+  /** The most the paymaster takes before the calls run (its prefund), in USDC units. */
+  prefund: bigint;
+}
+
+/**
+ * Everything before the bundler is asked: the reads, the checks, the person's signatures and the
+ * operation's hash. Sends nothing; a failure here never needs settling.
+ */
+export async function prepareUserOp(
+  ports: UserOpPorts,
+  route: UsdcRoute,
+  calls: readonly Call[],
+  callsGas: bigint,
+  onSigning: (signing: Signing | undefined) => void,
+): Promise<{ ok: true; prepared: PreparedSend } | { ok: false; failure: OpFailure }> {
+  let before: Before;
+  try {
+    before = await ports.read();
+  } catch (error) {
+    return { ok: false, failure: { kind: "offline", message: said(error) } };
+  }
+  const delegated = delegatedTo(before.code, route.gas.account);
+  if (!delegated && before.code !== undefined && before.code !== "0x") return { ok: false, failure: { kind: "fallback", why: "the address has code of its own" } };
+  if (before.paused) return { ok: false, failure: { kind: "fallback", why: "the paymaster is paused" } };
+
+  // Short before any window: the calls' own USDC and the usual gas.
+  const spent = usdcSpent(calls, route.usdc.address, route.gas.paymaster);
+  const usual = gasInUsdc(callsGas, before, route);
+  if (before.usdc < spent + usual) return { ok: false, failure: { kind: "short", gas: usual } };
+
+  const ask = async <T>(signing: Signing, run: () => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; failure: OpFailure }> => {
+    onSigning(signing);
+    try {
+      return { ok: true, value: await run() };
+    } catch (error) {
+      return { ok: false, failure: refusedByPerson(error) ? { kind: "rejected" } : { kind: "error", message: said(error) } };
+    } finally {
+      onSigning(undefined);
+    }
+  };
+
+  let authorization: SignedAuthorization | undefined;
+  if (!delegated) {
+    const signed = await ask("delegation", () => ports.signAuthorization(before.txNonce));
+    if (!signed.ok) return signed;
+    authorization = signed.value;
+  }
+
+  // What the paymaster may take: what is left of the last permit, or a new one for the cap.
+  let room = before.allowance;
+  let permitNonce = before.permitNonce;
+  let data = circlePaymasterData(route.usdc.address);
+  const permit = async (value: bigint): Promise<OpFailure | undefined> => {
+    const signed = await ask("permit", () => ports.signPermit(value, permitNonce));
+    if (!signed.ok) return signed.failure;
+    data = circlePaymasterData(route.usdc.address, { value, signature: signed.value });
+    room = value;
+    permitNonce += 1n;
+    return undefined;
+  };
+  if (room < usual * 2n) {
+    const failed = await permit(PERMIT_CAP);
+    if (failed) return { ok: false, failure: failed };
+  }
+
+  const fill = async (): Promise<{ ok: true; op: PreparedOp } | { ok: false; failure: OpFailure }> => {
+    try {
+      return { ok: true, op: await ports.prepare(calls, data, authorization) };
+    } catch (error) {
+      if (shortOfUsdc(error)) return { ok: false, failure: { kind: "short", gas: usual } };
+      return { ok: false, failure: { kind: "fallback", why: `the bundler: ${said(error)}` } };
+    }
+  };
+  let filled = await fill();
+  if (!filled.ok) return filled;
+  let prefund = circlePrefund(filled.op, before.price);
+  if (before.usdc < spent + prefund) return { ok: false, failure: { kind: "short", gas: prefund } };
+  if (room < prefund) {
+    // Gas costs more than the cap allows for now: a permit for twice the prefund, and the bundler again.
+    const failed = await permit(prefund * 2n > PERMIT_CAP ? prefund * 2n : PERMIT_CAP);
+    if (failed) return { ok: false, failure: failed };
+    filled = await fill();
+    if (!filled.ok) return filled;
+    prefund = circlePrefund(filled.op, before.price);
+    if (before.usdc < spent + prefund) return { ok: false, failure: { kind: "short", gas: prefund } };
+  }
+
+  const signed = await ask("operation", () => ports.signOp(filled.op));
+  if (!signed.ok) return signed;
+  const op = { ...filled.op, signature: signed.value };
+  return { ok: true, prepared: { op, opHash: ports.hashOf(op), fromBlock: before.block, prefund } };
+}
+
+/** How the bundler's answer to `eth_sendUserOperation` is read. */
+export type SendAnswer = { ok: true; opHash: Hex } | { ok: false; failure: OpFailure } | { ok: false; unknown: string };
+
+/**
+ * Hands the signed operation to the bundler. A JSON-RPC error with a code is the bundler turning
+ * it down (it did not take it); a lost connection or a timeout may come after it took it: unknown.
+ */
+export async function handOver(ports: UserOpPorts, prepared: PreparedSend): Promise<SendAnswer> {
+  try {
+    const opHash = await ports.send(prepared.op);
+    return { ok: true, opHash };
+  } catch (error) {
+    if (shortOfUsdc(error)) return { ok: false, failure: { kind: "short", gas: prepared.prefund } };
+    const name = (error as { name?: unknown } | undefined)?.name;
+    if (name === "TimeoutError" || (notReached(error) && !/429|too many|rate limit/.test(said(error)))) return { ok: false, unknown: said(error) };
+    return { ok: false, failure: { kind: "fallback", why: `the bundler: ${said(error)}` } };
+  }
+}
+
+/** What a user operation's fate is, read once: landed (with its bundle's receipt), failed inside, dropped, or not known yet. */
+export type OpFate =
+  | { state: "waiting" }
+  | { state: "landed"; receipt: TransactionReceipt; success: boolean; reason?: Hex }
+  | { state: "dropped" };
+
+/**
+ * One look at an operation the bundler may hold: its receipt from the bundler; else the action's
+ * own effect from `fromBlock` (`probe`), which needs no bundler; else "dropped" once the bundler
+ * no longer holds it, the account's EntryPoint nonce has not passed it, and `DROP_BLOCKS` blocks
+ * have gone by since it was sent. Sends nothing.
+ */
+export async function opFateOf(
+  client: PublicClient,
+  ports: Pick<UserOpPorts, "receipt" | "known" | "opNonce">,
+  sent: { opHash: Hex; opNonce: number; fromBlock: number; from: Address },
+  probe?: Probe,
+): Promise<OpFate> {
+  const fromBundler = await ports.receipt(sent.opHash).catch(() => undefined);
+  if (fromBundler) {
+    const receipt = await receiptOrNothing(client, fromBundler.txHash);
+    if (receipt) return { state: "landed", receipt, success: fromBundler.success, ...(fromBundler.reason ? { reason: fromBundler.reason } : {}) };
+    return { state: "waiting" };
+  }
+  if (probe) {
+    const found = await probe(client, { fromBlock: BigInt(sent.fromBlock), from: sent.from });
+    if (found) {
+      const receipt = await receiptOrNothing(client, found);
+      return receipt ? { state: "landed", receipt, success: true } : { state: "waiting" };
+    }
+  }
+  const [held, nonce, tip] = await Promise.all([ports.known(sent.opHash).catch(() => true), ports.opNonce(), client.getBlockNumber({ cacheTime: 0 })]);
+  if (held || nonce > BigInt(sent.opNonce) || tip < BigInt(sent.fromBlock + DROP_BLOCKS)) return { state: "waiting" };
+  return { state: "dropped" };
+}
+
+/** Core's refusal in a failed operation's revert data, when it is Core's. */
+export function refusalOfOp(reason: Hex | undefined): CoreRefusal | undefined {
+  if (!reason || reason === "0x") return undefined;
+  const direct = refusalOfData(reason);
+  if (direct) return direct;
+  // Simple7702Account's executeBatch wraps the failing call's data: ExecuteError(uint256 index, bytes error).
+  try {
+    const decoded = decodeErrorResult({ abi: EXECUTE_ERROR, data: reason });
+    return refusalOfData((decoded.args as readonly [bigint, Hex])[1]);
+  } catch {
+    return undefined;
+  }
+}
+
+const EXECUTE_ERROR = parseAbi(["error ExecuteError(uint256 index, bytes reason)"]);
+
+/* ───────────────────────────────────────────── the real ports ── */
+
+const ENTRY_POINT_08 = "0.8" as const;
+
+/** A viem account over the person's EIP-1193 provider: it signs typed data (the permit, the operation) and messages, never a transaction. */
+function signerOf(owner: GasOwner) {
+  return toAccount({
+    address: owner.address,
+    async signMessage({ message }) {
+      const raw = typeof message === "string" ? toHex(message) : typeof message.raw === "string" ? message.raw : toHex(message.raw);
+      return (await owner.provider.request({ method: "personal_sign", params: [raw, owner.address] })) as Hex;
+    },
+    async signTypedData(typed) {
+      const definition = typed as { domain?: Record<string, unknown>; types: Record<string, unknown>; primaryType: string; message: Record<string, unknown> };
+      const payload = { ...definition, types: { EIP712Domain: getTypesForEIP712Domain({ domain: definition.domain as never }), ...definition.types } };
+      return (await owner.provider.request({ method: "eth_signTypedData_v4", params: [owner.address, stringify(payload)] } as never)) as Hex;
+    },
+    async signTransaction() {
+      throw new Error("a user operation's owner signs no transaction");
+    },
+  });
+}
+
+/** What following a sent operation needs, and no wallet: the bundler's receipt and holding, and the account's EntryPoint nonce. */
+export function watchPorts(client: PublicClient, bundler: string, entryPoint: Address, from: Address): Pick<UserOpPorts, "receipt" | "known" | "opNonce"> {
+  const raw = createBundlerClient({ client, transport: http(bundler, { retryCount: 0, timeout: 15_000 }) });
+  return {
+    async receipt(opHash) {
+      const answer = (await raw.request({ method: "eth_getUserOperationReceipt", params: [opHash] })) as { success: boolean; reason?: Hex; receipt: { transactionHash: Hex } } | null;
+      if (!answer) return undefined;
+      return { success: answer.success, txHash: answer.receipt.transactionHash, ...(answer.reason && answer.reason !== "0x" ? { reason: answer.reason } : {}) };
+    },
+    async known(opHash) {
+      return (await raw.request({ method: "eth_getUserOperationByHash", params: [opHash] })) !== null;
+    },
+    async opNonce() {
+      return client.readContract({ address: entryPoint, abi: entryPoint08Abi, functionName: "getNonce", args: [from, 0n] });
+    },
+  };
+}
+
+/** The ports over viem: the chain through `client`, the bundler through `route.bundler`, the signatures through Privy. */
+export async function viemPorts(client: PublicClient, owner: GasOwner, route: UsdcRoute): Promise<UserOpPorts> {
+  const signer = signerOf(owner);
+  const account = await toSimple7702SmartAccount({ client, owner: signer as never, implementation: route.gas.account });
+  const transport = http(route.bundler, { retryCount: 0, timeout: 30_000 });
+  const raw = createBundlerClient({ client, transport });
+  const fees = async () => {
+    // Pimlico's bundlers say the least they take; any other bundler takes the chain's own estimate.
+    try {
+      const quote = (await raw.request({ method: "pimlico_getUserOperationGasPrice" as never, params: [] as never })) as { fast: { maxFeePerGas: Hex; maxPriorityFeePerGas: Hex } };
+      return { maxFeePerGas: BigInt(quote.fast.maxFeePerGas), maxPriorityFeePerGas: BigInt(quote.fast.maxPriorityFeePerGas) };
+    } catch {
+      const estimate = await client.estimateFeesPerGas();
+      return { maxFeePerGas: estimate.maxFeePerGas, maxPriorityFeePerGas: estimate.maxPriorityFeePerGas };
+    }
+  };
+  const usdcAbi = parseAbi(["function nonces(address) view returns (uint256)"]);
+  return {
+    async read() {
+      const [code, usdc, allowance, permitNonce, txNonce, eth, price, paused, gasPrice, block] = await Promise.all([
+        client.getCode({ address: owner.address }),
+        client.readContract({ address: route.usdc.address, abi: erc20Abi, functionName: "balanceOf", args: [owner.address] }),
+        client.readContract({ address: route.usdc.address, abi: erc20Abi, functionName: "allowance", args: [owner.address, route.gas.paymaster] }),
+        client.readContract({ address: route.usdc.address, abi: usdcAbi, functionName: "nonces", args: [owner.address] }),
+        client.getTransactionCount({ address: owner.address, blockTag: "pending" }),
+        client.getBalance({ address: owner.address }),
+        readCirclePrice(client, route.gas.paymaster),
+        client.readContract({ address: route.gas.paymaster, abi: CIRCLE_PAYMASTER_ABI, functionName: "paused" }),
+        client.getGasPrice(),
+        client.getBlockNumber({ cacheTime: 0 }),
+      ]);
+      return { code, usdc, allowance, permitNonce, txNonce, eth, price, paused, gasPrice, block: Number(block) };
+    },
+    async signAuthorization(nonce) {
+      return owner.signAuthorization({ contractAddress: route.gas.account, chainId: route.chainId, nonce });
+    },
+    async signPermit(value, nonce) {
+      return signer.signTypedData(circlePermit(route.usdc, route.chainId, owner.address, route.gas, value, nonce));
+    },
+    async prepare(calls, paymasterData, authorization) {
+      const prepared = await raw.prepareUserOperation({
+        account,
+        calls: calls.map((call) => ({ to: call.to, data: call.data, value: call.value ?? 0n })),
+        ...(authorization ? { authorization } : {}),
+        paymaster: route.gas.paymaster,
+        paymasterData,
+        paymasterVerificationGasLimit: CIRCLE_VERIFICATION_GAS,
+        paymasterPostOpGasLimit: CIRCLE_POST_OP_GAS,
+        ...(await fees()),
+      } as never);
+      const { account: _account, ...op } = prepared as unknown as PreparedOp & { account?: unknown };
+      return op;
+    },
+    async signOp(op) {
+      return account.signUserOperation({ ...op, chainId: route.chainId } as never);
+    },
+    hashOf(op) {
+      return getUserOperationHash({ chainId: route.chainId, entryPointAddress: route.gas.entryPoint, entryPointVersion: ENTRY_POINT_08, userOperation: op as UserOperation<"0.8"> });
+    },
+    async send(op) {
+      return raw.sendUserOperation({ ...(op as UserOperation<"0.8">), entryPointAddress: route.gas.entryPoint } as never);
+    },
+    ...watchPorts(client, route.bundler, route.gas.entryPoint, owner.address),
+  };
+}

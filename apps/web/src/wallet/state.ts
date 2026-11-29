@@ -8,7 +8,9 @@ import { pollMsOf } from "../config/schema";
 import { chainOf } from "../chain/clients";
 import { walletConfig } from "./config";
 import { FALLBACK_ID } from "./fallback";
-import { PRIVY_ID, PRIVY_TYPE, isPrivyEmbedded, PRIVY_METHODS, privyAddPasskeyOf, privyPasskeysOf, privyUnavailable, type PrivyAsk } from "./privy";
+import { PRIVY_ID, PRIVY_TYPE, isPrivyEmbedded, PRIVY_METHODS, privyAddPasskeyOf, privyGasOwnerOf, privyPasskeysOf, privyUnavailable, type PrivyAsk } from "./privy";
+import { usdcRoute } from "./route";
+import type { GasOwner } from "./userop";
 import type { PasskeyOutcome } from "./passkeys";
 import { privyMarked, privyReturning } from "./privy-mark";
 import type { DevRole, DevWho } from "./dev";
@@ -54,6 +56,12 @@ export interface WalletState {
    * device to send, so a passkey would let its owner in where their money cannot move.
    */
   passkeys?: number;
+  /**
+   * Gas is paid in USDC: a wallet Privy keeps, on a build whose configuration has `gas`. Each
+   * action then goes as one user operation (wallet/userop.ts), and the screens price it in USDC.
+   * Not set for a crypto wallet, which pays gas in ETH.
+   */
+  usdcGas?: boolean;
 }
 
 export interface WalletOption {
@@ -118,6 +126,7 @@ function read(config: Config): Snapshot {
     ...(extra?.devRole ? { devRole: extra.devRole } : {}),
     ...(connector?.type === PRIVY_TYPE ? { privy: true } : {}),
     ...(isPrivyEmbedded(connector) ? { email: true } : {}),
+    ...(isPrivyEmbedded(connector) && usdcRoute() ? { usdcGas: true } : {}),
     ...(passkeys !== undefined ? { passkeys } : {}),
   };
   return { state, options: getConnectors(config).map(optionOf) };
@@ -254,6 +263,14 @@ export async function connectedWallet(): Promise<SignedInWallet | undefined> {
   // The chain's pace is its real block time (200 ms on Base), so viem's default polling would be
   // 500 ms; the app's own polling interval is set instead, as on every other client.
   return walletOver(provider, connection.address, chainOf(app.chain), pollMsOf(app.chain), DATA_SUFFIX);
+}
+
+/** What paying gas in USDC needs of the connected account: a wallet Privy keeps, on a build with `gas`; undefined otherwise. */
+export async function connectedGasOwner(): Promise<GasOwner | undefined> {
+  const config = await start();
+  const connection = getConnection(config);
+  if (connection.status !== "connected" || !usdcRoute()) return undefined;
+  return privyGasOwnerOf(connection.connector);
 }
 
 /** The address a dev account answers for (read from its own provider), or undefined for other wallets. */

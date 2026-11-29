@@ -95,6 +95,12 @@ export interface HandRecord {
    * has no schema beyond its key, so the field needs no migration.
    */
   batchId?: string;
+  /**
+   * Gas paid in USDC: the user operation that carries the raise (its hash, EntryPoint nonce,
+   * bundler and EntryPoint), kept before the bundler is asked, so a reload finds it by its hash,
+   * by its nonce or by its own `Raised`, and never sends it again.
+   */
+  userOp?: { opHash: Hex; opNonce: number; bundler: string; entryPoint: Address };
   /** For a signer that does not repeat only: the Hand's inbox secret, a chat key. */
   inboxSecret?: Hex;
   /**

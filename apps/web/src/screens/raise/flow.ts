@@ -203,6 +203,18 @@ export function probeOf(record: HandRecord): Probe | undefined {
 
 /** The send intent a record stands for: its hash when known, and the nonce to settle it without one. */
 export function intentOf(record: HandRecord): Intent | undefined {
+  if (record.userOp && record.from !== undefined) {
+    return {
+      kind: "userop",
+      chainId: record.chainId,
+      of: 1,
+      action: "raise",
+      from: record.from,
+      ...record.userOp,
+      ...(record.fromBlock !== undefined ? { fromBlock: record.fromBlock } : {}),
+      ...(record.txHash ? { hash: record.txHash } : {}),
+    };
+  }
   if (!record.txHash && (record.from === undefined || record.nonce === undefined)) return undefined;
   return {
     kind: "tx",
@@ -362,12 +374,22 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
     steps,
     between: () => sameAccount(),
     onIntent: async (intent) => {
-      const last = intent.kind === "batch" || intent.step === intent.of - 1;
+      const last = intent.kind !== "tx" || intent.step === intent.of - 1;
       if (!last) {
         if (intent.hash) ports.onStep("raise", intent.of);
         return;
       }
       const batchId = intent.kind === "batch" ? intent.id : undefined;
+      if (intent.kind === "userop" && !intent.hash) {
+        // The operation is signed and its hash known: from here a reload follows it by that hash.
+        const { opHash, opNonce, bundler, entryPoint } = intent;
+        if (!handed) ports.onStep("raise", 1);
+        handed = true;
+        record = { ...record, status: "sent", userOp: { opHash, opNonce, bundler, entryPoint }, ...(intent.from ? { from: intent.from } : {}), ...(intent.fromBlock !== undefined ? { fromBlock: intent.fromBlock } : {}) };
+        await put("hands", record).catch(() => undefined);
+        ports.onSent(record);
+        return;
+      }
       if (!intent.hash && !batchId) {
         // The wallet is about to be asked for the raise: from here a reload settles it by its nonce.
         record = {
@@ -380,8 +402,8 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
         await put("hands", record);
         return;
       }
-      // One batch is one step on screen, whatever it carries.
-      if (intent.kind === "batch" && !handed) ports.onStep("raise", 1);
+      // One batch, or one user operation, is one step on screen, whatever it carries.
+      if (intent.kind !== "tx" && !handed) ports.onStep("raise", 1);
       handed = true;
       record = { ...record, status: "sent", ...(batchId ? { batchId } : {}), ...(intent.hash ? { txHash: intent.hash } : {}) };
       // Kept before anything is waited for. If the device refuses the write now, this tab still
@@ -484,7 +506,7 @@ async function landed(
 
 /** Whether a record stands for a raise that may be on its way: sent with a hash or a batch id, or asked with a nonce. */
 export function onItsWay(record: HandRecord): boolean {
-  return (record.status === "sent" && (record.txHash !== undefined || record.batchId !== undefined)) || (record.status === "asked" && record.nonce !== undefined);
+  return (record.status === "sent" && (record.txHash !== undefined || record.batchId !== undefined || record.userOp !== undefined)) || (record.status === "asked" && record.nonce !== undefined);
 }
 
 /** Raises this tab stopped waiting for ("Stop waiting"): hidden from /raise until this tab checks again. */

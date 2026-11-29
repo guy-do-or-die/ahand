@@ -4,6 +4,7 @@ import { createWalletClient, custom, type Account, type Address, type Chain, typ
 import { DroppedError, fateOf, follow, type Fate, type Probe, type Progress, type Reached, type Sent } from "../chain/finality";
 import { stopWith } from "../lib/abort";
 import { simulateAll, simulateOne } from "../chain/simulate";
+import { handOver, opFateOf, prepareUserOp, refusalOfOp, watchPorts, type OpFailure, type Signing, type UserOpPorts, type UsdcRoute } from "./userop";
 
 /**
  * Sending, without React. `useSend` wraps it.
@@ -26,6 +27,11 @@ import { simulateAll, simulateOne } from "../chain/simulate";
  *    nothing from it left the account. A followed hash ends the same way when it is replaced or
  *    dropped, so no follow runs for ever on a hash nobody knows.
  * 6. After the last step lands, `settled` follows it to Final through the chain's own tags.
+ * 7. With `usdc` (a wallet Privy keeps, on a build that pays gas in USDC: wallet/userop.ts), the
+ *    calls go as one user operation that carries the whole action, and the intent is a "userop"
+ *    one: its hash is known, and kept, before the bundler is asked. What may not go that way (the
+ *    bundler not answering, an address with other code) goes the ETH way, as steps, when the
+ *    account has ETH to pay with; with none the send fails and says why.
  */
 
 /** What a send does, kept with its intent so a reload knows which effect to look for. */
@@ -50,7 +56,21 @@ interface Known {
 
 export type Intent =
   | (Known & { kind: "tx"; /** Unknown until the wallet answers. */ hash?: Hex; /** 0-based */ step: number; of: number })
-  | (Known & { kind: "batch"; /** Unknown until the wallet answers. */ id?: string; of: number; hash?: Hex });
+  | (Known & { kind: "batch"; /** Unknown until the wallet answers. */ id?: string; of: number; hash?: Hex })
+  | (Known & {
+      kind: "userop";
+      /** The calls it carries: one step on screen. */
+      of: number;
+      /** The operation's hash, known from its signature on, before the bundler is asked. */
+      opHash: Hex;
+      /** Its EntryPoint nonce (key 0): the account's operations after it have higher ones. */
+      opNonce: number;
+      /** The bundler it was handed to, and the EntryPoint: a reload asks the same one. */
+      bundler: string;
+      entryPoint: Address;
+      /** The bundle's transaction, once the bundler names it. */
+      hash?: Hex;
+    });
 
 export type { Probe } from "../chain/finality";
 
@@ -63,6 +83,10 @@ export interface SendProgress {
   reached?: Reached;
   hash?: Hex;
   reorged?: boolean;
+  /** Gas paid in USDC: the action is one user operation. */
+  usdc?: boolean;
+  /** Which of Privy's windows the person is asked in now (the lens says what it is). */
+  signing?: Signing;
 }
 
 interface Failed<R extends string> {
@@ -99,6 +123,8 @@ export type SendResult =
   | (Failed<"dropped"> & { intent: Intent })
   /** The wallet is on another network and would not switch: nothing was sent. */
   | Failed<"wrong-network">
+  /** Gas is paid in USDC and the account has too little of it for the action and about `gas` more (USDC units): nothing was sent. */
+  | (Failed<"short-gas"> & { gas: bigint })
   | (Failed<"offline" | "error" | "needs-wallet"> & { message: string });
 
 export type SignedInWallet = WalletClient<Transport, Chain, Account>;
@@ -129,6 +155,8 @@ export interface SendOptions {
   /** Before each later step (1-based count of steps already done = `step`); false stops. */
   between?: (step: number, of: number) => boolean | void | Promise<boolean | void>;
   onProgress?: (progress: SendProgress) => void;
+  /** Pay the gas in USDC: the ports (wallet/userop.ts `viemPorts`) and the route. */
+  usdc?: { ports: () => Promise<UserOpPorts>; route: UsdcRoute };
 }
 
 function codeOf(error: unknown): number | undefined {
@@ -272,6 +300,15 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
       : { ok: false, reason: "failed-check", step: simulation.step, sent, message: simulation.failure };
   }
 
+  if (options.usdc) {
+    const viaOp = await sendUserOperation(env, from, calls, simulation.gas.reduce((sum, gas) => sum + gas, 0n), options);
+    if (!("fallback" in viaOp)) return viaOp;
+    // The ETH way, when the account has ETH to pay with.
+    const eth = await env.client.getBalance({ address: from }).catch(() => undefined);
+    if (eth === undefined) return { ok: false, reason: "offline", step: 0, sent, message: viaOp.fallback };
+    if (eth === 0n) return { ok: false, reason: "error", step: 0, sent, message: viaOp.fallback };
+  }
+
   // A call that carries its own gas goes as a step of its own: EIP-5792 lets no call of a batch
   // name its gas, and the wallet's estimate of the batch is the least with which it goes through.
   const atomic = of > 1 && calls.every((call) => call.gas === undefined) && (await canBatch(wallet, env.chainId));
@@ -390,6 +427,97 @@ async function sendBatch(env: SendEnv, wallet: SignedInWallet, calls: readonly C
   return followBatch(env, wallet, intent, { ...options, ...(last?.probe ? { probe: last.probe } : {}) });
 }
 
+/** How a failure before the bundler took the operation reads as a send's result. */
+function opFailed(failure: OpFailure): SendResult | { fallback: string } {
+  switch (failure.kind) {
+    case "fallback":
+      return { fallback: failure.why };
+    case "rejected":
+      return { ok: false, reason: "rejected", step: 0, sent: [] };
+    case "short":
+      return { ok: false, reason: "short-gas", step: 0, sent: [], gas: failure.gas };
+    case "offline":
+      return { ok: false, reason: "offline", step: 0, sent: [], message: failure.message };
+    case "error":
+      return { ok: false, reason: "error", step: 0, sent: [], message: failure.message };
+  }
+}
+
+/**
+ * The whole action as one user operation: signed (with the delegation and the permit when they
+ * are needed), its intent kept with its hash, handed to the bundler, then followed by its receipt.
+ * `{ fallback }` when it may not go this way and nothing was handed over.
+ */
+async function sendUserOperation(env: SendEnv, from: Address, calls: readonly Call[], callsGas: bigint, options: SendOptions): Promise<SendResult | { fallback: string }> {
+  const { onIntent, onProgress, steps } = options;
+  const { route } = options.usdc!;
+  const of = calls.length;
+  const last = steps?.[of - 1];
+  let ports: UserOpPorts;
+  try {
+    ports = await options.usdc!.ports();
+  } catch (error) {
+    return { fallback: messageOf(error) };
+  }
+  onProgress?.({ phase: "asking", step: 0, of: 1, atomic: true, usdc: true });
+  const made = await prepareUserOp(ports, route, calls, callsGas, (signing) =>
+    onProgress?.({ phase: "asking", step: 0, of: 1, atomic: true, usdc: true, ...(signing ? { signing } : {}) }),
+  );
+  if (!made.ok) return opFailed(made.failure);
+  const { prepared } = made;
+  const asked: Extract<Intent, { kind: "userop" }> = {
+    kind: "userop",
+    chainId: env.chainId,
+    of: 1,
+    from,
+    fromBlock: prepared.fromBlock,
+    opHash: prepared.opHash,
+    opNonce: Number(prepared.op.nonce),
+    bundler: route.bundler,
+    entryPoint: route.gas.entryPoint,
+    ...(last ? { action: last.action } : {}),
+  };
+  await onIntent?.(asked);
+  const answer = await handOver(ports, prepared);
+  if (!answer.ok) {
+    if ("unknown" in answer) return { ok: false, reason: "unknown", step: 0, sent: [], intent: asked, message: answer.unknown };
+    return opFailed(answer.failure);
+  }
+  return settleUserOp(env, asked, ports, { ...options, ...(last?.probe ? { probe: last.probe } : {}) });
+}
+
+/**
+ * Follows a user operation to its bundle's receipt (the bundler's word, or the action's own effect
+ * when the bundler is gone), then follows that transaction like any other. Sends nothing. Failed
+ * calls inside a bundle that went through read "reverted", with Core's refusal when it is Core's.
+ */
+async function settleUserOp(
+  env: SendEnv,
+  intent: Extract<Intent, { kind: "userop" }>,
+  ports: Pick<UserOpPorts, "receipt" | "known" | "opNonce">,
+  options: Pick<SendOptions, "onIntent" | "onProgress"> & { probe?: Probe },
+): Promise<SendResult> {
+  const { onProgress, onIntent, probe } = options;
+  onProgress?.({ phase: "watching", step: 0, of: 1, atomic: true, usdc: true, reached: "sent" });
+  for (;;) {
+    if (env.signal?.aborted) return { ok: false, reason: "stopped", step: 0, sent: [], intent };
+    const fate = await opFateOf(env.client, ports, { opHash: intent.opHash, opNonce: intent.opNonce, fromBlock: intent.fromBlock ?? 0, from: intent.from! }, probe).catch(() => ({ state: "waiting" as const }));
+    if (env.signal?.aborted) return { ok: false, reason: "stopped", step: 0, sent: [], intent };
+    if (fate.state === "dropped") return { ok: false, reason: "dropped", step: 0, sent: [], intent };
+    if (fate.state === "landed") {
+      const hash = fate.receipt.transactionHash;
+      const found = { ...intent, hash };
+      await onIntent?.(found);
+      if (!fate.success) {
+        const refusal = refusalOfOp(fate.reason);
+        return { ok: false, reason: "reverted", step: 0, sent: [hash], hash, ...(refusal ? { refusal } : {}) };
+      }
+      return followLast(env, found, 0, 1, true, { ...options, usdc: true });
+    }
+    await env.tick();
+  }
+}
+
 /** Waits for a batch's hash through the wallet (EIP-5792 `wallet_getCallsStatus`), then follows it. */
 async function followBatch(
   env: SendEnv,
@@ -420,15 +548,16 @@ async function followLast(
   step: number,
   of: number,
   atomic: boolean,
-  options: Pick<SendOptions, "onIntent" | "onProgress"> & { probe?: Probe },
+  options: Pick<SendOptions, "onIntent" | "onProgress"> & { probe?: Probe; usdc?: boolean },
 ): Promise<SendResult> {
   const { onProgress, onIntent, probe } = options;
   const { hash } = intent;
   const sent = sentOf(intent);
+  const usdc = options.usdc ? { usdc: true } : {};
   const followed = watch(
     env,
     hash,
-    (p) => onProgress?.({ phase: "watching", step, of, atomic, reached: p.reached, hash: p.hash, ...(p.reorged ? { reorged: true } : {}) }),
+    (p) => onProgress?.({ phase: "watching", step, of, atomic, ...usdc, reached: p.reached, hash: p.hash, ...(p.reorged ? { reorged: true } : {}) }),
     { ...(sent ? { sent } : {}), ...(probe ? { probe } : {}) },
   );
   let receipt: TransactionReceipt;
@@ -483,6 +612,11 @@ export async function resume(
   options: Pick<SendOptions, "onIntent" | "onProgress"> & { wallet?: SignedInWallet; probe?: Probe } = {},
 ): Promise<SendResult> {
   if (intent.chainId !== env.chainId) throw new Error(`this intent is on chain ${intent.chainId}, not ${env.chainId}`);
+  if (intent.kind === "userop") {
+    if (intent.hash) return followLast(env, { ...intent, hash: intent.hash }, 0, 1, true, { ...options, usdc: true });
+    if (!intent.from) return { ok: false, reason: "error", step: 0, sent: [], message: "the user operation's account was not kept" };
+    return settleUserOp(env, intent, watchPorts(env.client, intent.bundler, intent.entryPoint, intent.from), options);
+  }
   if (intent.hash) return followLast(env, { ...intent, hash: intent.hash }, intent.kind === "tx" ? intent.step : 0, intent.of, intent.kind === "batch", options);
   if (intent.kind === "batch" && intent.id && options.wallet) return followBatch(env, options.wallet, intent, options);
   if (sentOf(intent)) return settleUnknown(env, intent, options);

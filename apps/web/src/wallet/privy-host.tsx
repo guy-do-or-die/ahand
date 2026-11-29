@@ -1,7 +1,19 @@
-import { PrivyProvider, useCreateWallet, useLinkAccount, useLogin, useLogout, usePrivy, useWallets, type ConnectedWallet, type PrivyClientConfig, type User } from "@privy-io/react-auth";
+import {
+  PrivyProvider,
+  useCreateWallet,
+  useLinkAccount,
+  useLogin,
+  useLogout,
+  usePrivy,
+  useSign7702Authorization,
+  useWallets,
+  type ConnectedWallet,
+  type PrivyClientConfig,
+  type User,
+} from "@privy-io/react-auth";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { getAddress, UserRejectedRequestError, type Address, type EIP1193Provider } from "viem";
+import { getAddress, UserRejectedRequestError, type Address, type EIP1193Provider, type SignedAuthorization } from "viem";
 
 import type { ChainConfig, PrivyConfig } from "../config/schema";
 import { chainOf } from "../chain/clients";
@@ -70,6 +82,8 @@ interface Live {
    * not fetched).
    */
   linkPasskey: () => Promise<void>;
+  /** Privy's `useSign7702Authorization`: the delegation of a wallet Privy keeps, for gas paid in USDC. */
+  signAuthorization: ReturnType<typeof useSign7702Authorization>["signAuthorization"];
 }
 
 /**
@@ -128,6 +142,7 @@ function Bridge() {
   // nothing, but in 3.51.3 and 3.52.0 it is async and rejects before its window opens (nobody in, a sixth
   // passkey, the challenge not fetched), so its promise is kept and handed on.
   const { linkPasskey } = useLinkAccount();
+  const { signAuthorization } = useSign7702Authorization();
   const { login } = useLogin({
     onComplete: () => {
       loginOutcome?.resolve();
@@ -140,7 +155,7 @@ function Bridge() {
     },
   });
   useEffect(() => {
-    publish({ ready, authenticated, user, modalOpen: isModalOpen, walletsReady, wallets, login, logout, createWallet: () => createWallet(), linkPasskey: () => Promise.resolve(linkPasskey() as unknown).then(() => undefined) });
+    publish({ ready, authenticated, user, modalOpen: isModalOpen, walletsReady, wallets, login, logout, createWallet: () => createWallet(), linkPasskey: () => Promise.resolve(linkPasskey() as unknown).then(() => undefined), signAuthorization });
   });
   return null;
 }
@@ -354,15 +369,30 @@ export function privyKept(walletClientType: string | undefined): boolean {
   return walletClientType === "privy" || walletClientType === "privy-v2";
 }
 
+/** Privy's signed authorization in viem's shape: the address it delegates to, the chain, the nonce and the signature's three parts. */
+export function authorizationOf(signed: { address: Address; chainId: number; nonce: number; r: `0x${string}`; s: `0x${string}`; yParity: number }): SignedAuthorization {
+  return { address: signed.address, chainId: signed.chainId, nonce: signed.nonce, r: signed.r, s: signed.s, yParity: signed.yParity };
+}
+
 async function sessionOf(wallet: ConnectedWallet): Promise<PrivySession> {
   const provider = (await wallet.getEthereumProvider()) as unknown as EIP1193Provider;
+  const address = getAddress(wallet.address) as Address;
+  const embedded = privyKept(wallet.walletClientType);
   return {
-    address: getAddress(wallet.address) as Address,
+    address,
     provider,
-    embedded: privyKept(wallet.walletClientType),
+    embedded,
     switchChain: async (chainId) => {
       await wallet.switchChain(chainId);
     },
+    ...(embedded
+      ? {
+          signAuthorization: async (request: { contractAddress: Address; chainId: number; nonce: number }) => {
+            if (!live?.authenticated) throw new UserRejectedRequestError(new Error("nobody is logged in"));
+            return authorizationOf(await live.signAuthorization(request, { address }));
+          },
+        }
+      : {}),
   };
 }
 

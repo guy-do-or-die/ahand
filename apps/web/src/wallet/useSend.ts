@@ -6,7 +6,9 @@ import { config as app } from "../config";
 import type { Reached } from "../chain/finality";
 import { clientOf, watcherOf } from "../chain/hooks";
 import { resume as resumeIntent, sendCalls, type Intent, type Probe, type SendEnv, type SendOptions, type SendProgress, type SendResult } from "./send";
-import { connectedWallet, switchToAppChain } from "./state";
+import { usdcRoute } from "./route";
+import { connectedGasOwner, connectedWallet, switchToAppChain } from "./state";
+import { viemPorts, type Signing } from "./userop";
 
 /**
  * `useSend()`: what a screen calls to move money. It simulates first,
@@ -34,6 +36,10 @@ export interface SendState {
   hash?: Hex;
   /** The last look found the block replaced; the same hash is being watched again. */
   reorged?: boolean;
+  /** Gas paid in USDC: the action is one user operation. */
+  usdc?: boolean;
+  /** Which of Privy's windows the person is asked in now (the lens says what it is beside it). */
+  signing?: Signing;
   result?: SendResult;
 }
 
@@ -84,6 +90,8 @@ export function useSend(): UseSend {
       ...(progress.reached ? { reached: progress.reached } : {}),
       ...(progress.hash ? { hash: progress.hash } : {}),
       reorged: progress.reorged === true,
+      usdc: progress.usdc === true,
+      ...(progress.signing ? { signing: progress.signing } : { signing: undefined }),
     }));
   }, []);
 
@@ -104,7 +112,11 @@ export function useSend(): UseSend {
         wallet = (await connectedWallet()) ?? wallet;
         if ((await wallet.getChainId().catch(() => undefined)) !== app.chain.id) return finish({ ok: false, reason: "wrong-network", step: 0, sent: [] });
       }
-      return finish(await sendCalls(env, wallet, calls, { ...options, onProgress }));
+      // A wallet Privy keeps pays gas in USDC where the build says so; any other pays in ETH.
+      const owner = await connectedGasOwner();
+      const route = usdcRoute();
+      const usdc = owner && route ? { route, ports: () => viemPorts(env.client, owner, route) } : undefined;
+      return finish(await sendCalls(env, wallet, calls, { ...options, onProgress, ...(usdc ? { usdc } : {}) }));
     },
     [begin, finish, onProgress],
   );
@@ -112,7 +124,7 @@ export function useSend(): UseSend {
   const resume = useCallback<UseSend["resume"]>(
     async (intent, options = {}) => {
       const env = begin();
-      setState({ ...IDLE, phase: "watching", step: intent.kind === "tx" ? intent.step : 0, of: intent.of, atomic: intent.kind === "batch", reached: "sent", ...(intent.hash ? { hash: intent.hash } : {}) });
+      setState({ ...IDLE, phase: "watching", step: intent.kind === "tx" ? intent.step : 0, of: intent.kind === "userop" ? 1 : intent.of, atomic: intent.kind !== "tx", usdc: intent.kind === "userop", reached: "sent", ...(intent.hash ? { hash: intent.hash } : {}) });
       const wallet = intent.kind === "batch" && !intent.hash && intent.id ? await connectedWallet() : undefined;
       return finish(await resumeIntent(env, intent, { ...options, onProgress, ...(wallet ? { wallet } : {}) }));
     },

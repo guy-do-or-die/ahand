@@ -43,7 +43,9 @@ import { privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 import { foundry } from "viem/chains";
 
 import { ANVIL_KEYS, startChain, type Chain } from "../../../../packages/sdk/tests/helpers/anvil";
+import { raisedProbe } from "./effects";
 import { resume, sendCalls, type Intent, type SendEnv, type SendProgress, type SendResult, type SignedInWallet } from "./send";
+import type { Before, OpReceipt, PreparedOp, Signing, UserOpPorts, UsdcRoute } from "./userop";
 const HAND_PORT_BASE = process.env.HAND_TEST_PORT_BASE ? Number(process.env.HAND_TEST_PORT_BASE) : undefined;
 
 /**
@@ -539,6 +541,223 @@ describe("after sending", () => {
     expect(afterReorg[0]!.reached).toBe("sent");
     expect(second.sendTransactions()).toBe(1);
   }, 30_000);
+});
+
+/**
+ * Gas in USDC, with the engine's own code and the chain's real Core, and test doubles of what is
+ * not on anvil: the bundler and Circle's paymaster (ports that run the operation's calls as the
+ * raiser, in one block, as a bundle would) and a fake bundler's JSON-RPC (Bun.serve) for a reload.
+ */
+describe("gas in USDC: the action as one user operation", () => {
+  const PRICE = { perEther: 3_000_000_000n, spreadBps: 0, extraGas: 35_000n };
+  /** What the fake bundler has: receipts by operation hash, and the operations it holds. */
+  const bundler = { receipts: new Map<Hex, { success: boolean; txHash: Hex }>(), held: new Set<Hex>() };
+  let server: ReturnType<typeof Bun.serve>;
+  let route: UsdcRoute;
+
+  beforeAll(() => {
+    server = Bun.serve({
+      port: 0,
+      async fetch(request) {
+        const { id, method, params } = (await request.json()) as { id: number; method: string; params: [Hex] };
+        const answer = (result: unknown) => Response.json({ jsonrpc: "2.0", id, result });
+        if (method === "eth_getUserOperationReceipt") {
+          const found = bundler.receipts.get(params[0]);
+          return answer(found ? { success: found.success, receipt: { transactionHash: found.txHash } } : null);
+        }
+        if (method === "eth_getUserOperationByHash") return answer(bundler.held.has(params[0]) ? { userOperation: {} } : null);
+        return Response.json({ jsonrpc: "2.0", id, error: { code: -32601, message: "no such method" } });
+      },
+    });
+    route = {
+      chainId: foundry.id,
+      bundler: `http://127.0.0.1:${server.port}/rpc`,
+      usdc: { address: usd, symbol: "USD", name: "Test dollars", version: "1", decimals: 6 },
+      gas: { entryPoint: "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108", account: "0xe6Cae83BdE06E4c305530e199D7217f42808555B", paymaster: "0x00000000000000000000000000000000000000Fe" },
+    };
+  });
+  afterAll(() => server?.stop(true));
+
+  /** Ports whose `send` runs the operation's calls from the raiser in one block; `opts` bend one step. */
+  function fakePorts(opts: { usdc?: bigint; allowance?: bigint; delegated?: boolean; refuse?: Signing; prepare?: () => never; send?: () => never } = {}) {
+    const signed: Signing[] = [];
+    const handed: Hex[] = [];
+    const raiserWallet = createWalletClient({ account: privateKeyToAccount(raiserKey), chain: foundry, transport: http(chain.rpc) });
+    let calls: readonly Call[] = [];
+    let opNonce = 0n;
+    const salt = Math.random();
+    const sign = (what: Signing) => {
+      signed.push(what);
+      if (opts.refuse === what) throw Object.assign(new Error("User rejected the request."), { code: 4001 });
+      return ("0x" + "ab".repeat(65)) as Hex;
+    };
+    const ports: UserOpPorts = {
+      async read(): Promise<Before> {
+        return {
+          code: opts.delegated ? (`0xef0100${route.gas.account.slice(2)}` as Hex) : undefined,
+          usdc: opts.usdc ?? 1_000n * USD,
+          allowance: opts.allowance ?? 0n,
+          permitNonce: 0n,
+          txNonce: await client.getTransactionCount({ address: raiser }),
+          eth: 0n,
+          price: PRICE,
+          paused: false,
+          gasPrice: 1_000_000n,
+          block: Number(await client.getBlockNumber({ cacheTime: 0 })),
+        };
+      },
+      async signAuthorization(nonce) {
+        sign("delegation");
+        return { address: route.gas.account, chainId: foundry.id, nonce, r: zeroHash, s: zeroHash, yParity: 0 };
+      },
+      async signPermit() {
+        return sign("permit");
+      },
+      async prepare(list) {
+        opts.prepare?.();
+        calls = list;
+        return { sender: raiser, nonce: opNonce, callData: "0x", callGasLimit: 300_000n, verificationGasLimit: 60_000n, preVerificationGas: 90_000n, maxFeePerGas: 1_000_000n, maxPriorityFeePerGas: 1_000n, paymaster: route.gas.paymaster, paymasterVerificationGasLimit: 200_000n, paymasterPostOpGasLimit: 35_000n, paymasterData: "0x00" } as PreparedOp;
+      },
+      async signOp() {
+        return sign("operation");
+      },
+      hashOf(op) {
+        // The same operation has the same hash, as on a real EntryPoint; each double has its own.
+        return keccak256(stringToBytes(`op ${salt} ${op.sender} ${op.nonce}`));
+      },
+      async send(op) {
+        opts.send?.();
+        const opHash = ports.hashOf(op);
+        handed.push(opHash);
+        await rpc("evm_setAutomine", [false]);
+        const hashes: Hex[] = [];
+        try {
+          for (const call of calls) hashes.push(await raiserWallet.sendTransaction({ to: call.to, data: call.data, gas: 3_000_000n }));
+          await mine();
+        } finally {
+          await rpc("evm_setAutomine", [true]);
+        }
+        opNonce += 1n;
+        bundler.receipts.set(opHash, { success: true, txHash: hashes.at(-1)! });
+        return opHash;
+      },
+      async receipt(opHash): Promise<OpReceipt | undefined> {
+        return bundler.receipts.get(opHash);
+      },
+      async known(opHash) {
+        return bundler.held.has(opHash);
+      },
+      async opNonce() {
+        return opNonce;
+      },
+    };
+    return { ports, signed, handed };
+  }
+
+  test("[approve, raise] goes as one operation: the delegation, the permit and the operation signed in that order, its hash kept before it is handed over", async () => {
+    const double = walletDouble(raiserKey);
+    const fake = fakePorts();
+    const { terms } = await raiseTerms();
+    const intents: Intent[] = [];
+    const progress: SendProgress[] = [];
+    const result = await sendCalls(env(), double.wallet, [approveCall(usd, chain.core, terms.reward), raiseCall(chain.core, terms)], {
+      usdc: { route, ports: async () => fake.ports },
+      steps: [{ action: "approve" }, { action: "raise" }],
+      onIntent: (intent) => {
+        intents.push(intent);
+      },
+      onProgress: (p) => progress.push(p),
+    });
+    expect(result).toMatchObject({ ok: true, atomic: true, step: 0, of: 1 });
+    expect(handIdOf(result)).toBeGreaterThan(0n);
+    expect(fake.signed).toEqual(["delegation", "permit", "operation"]);
+    expect(double.sendTransactions()).toBe(0);
+    // Kept before the bundler was asked: the hash it would answer with, the account and the block.
+    expect(intents[0]).toMatchObject({ kind: "userop", of: 1, action: "raise", from: raiser, opHash: fake.handed[0], opNonce: 0, bundler: route.bundler });
+    expect(intents[0]!.hash).toBeUndefined();
+    expect(intents.at(-1)).toMatchObject({ kind: "userop", hash: result.ok ? result.receipt.transactionHash : undefined });
+    expect(progress.filter((p) => p.phase !== "checking").every((p) => p.usdc === true && p.of === 1)).toBe(true);
+    expect(progress.filter((p) => p.signing).map((p) => p.signing)).toEqual(["delegation", "permit", "operation"]);
+    if (result.ok) expect(await result.settled).toBe("final");
+  });
+
+  test("a delegated address with room left in the permit signs the operation alone", async () => {
+    const fake = fakePorts({ delegated: true, allowance: 40_000n });
+    const result = await sendCalls(env(), walletDouble(raiserKey).wallet, [approveCall(usd, chain.core, 1n)], { usdc: { route, ports: async () => fake.ports } });
+    expect(result.ok).toBe(true);
+    expect(fake.signed).toEqual(["operation"]);
+  });
+
+  test("too little USDC for the reward and the gas: short, said before any window opens", async () => {
+    const double = walletDouble(raiserKey);
+    const fake = fakePorts({ usdc: 10n * USD });
+    const { terms } = await raiseTerms();
+    const result = await sendCalls(env(), double.wallet, [approveCall(usd, chain.core, terms.reward), raiseCall(chain.core, terms)], { usdc: { route, ports: async () => fake.ports } });
+    expect(result).toMatchObject({ ok: false, reason: "short-gas", step: 0, sent: [] });
+    if (!result.ok && result.reason === "short-gas") expect(result.gas).toBeGreaterThan(0n);
+    expect(fake.signed).toEqual([]);
+    expect(double.asked.filter((m) => m.startsWith("eth_send") || m.startsWith("wallet_send"))).toEqual([]);
+  });
+
+  test("the person says no to the permit: rejected, and nothing is handed over", async () => {
+    const fake = fakePorts({ refuse: "permit" });
+    const result = await sendCalls(env(), walletDouble(raiserKey).wallet, [approveCall(usd, chain.core, 1n)], { usdc: { route, ports: async () => fake.ports } });
+    expect(result).toMatchObject({ ok: false, reason: "rejected" });
+    expect(fake.handed).toEqual([]);
+  });
+
+  test("a bundler that does not answer: the ETH way, as steps, when the account has ETH; without ETH it fails and says why", async () => {
+    const fake = fakePorts({ prepare: () => { throw Object.assign(new Error("fetch failed"), { name: "HttpRequestError" }); } });
+    const double = walletDouble(raiserKey);
+    const result = await sendCalls(env(), double.wallet, [approveCall(usd, chain.core, 3n)], { usdc: { route, ports: async () => fake.ports } });
+    expect(result.ok).toBe(true);
+    expect(double.sendTransactions()).toBe(1);
+
+    const balance = await client.getBalance({ address: raiser });
+    await rpc("anvil_setBalance", [raiser, "0x0"]);
+    try {
+      const poor = walletDouble(raiserKey);
+      const without = await sendCalls(env(), poor.wallet, [approveCall(usd, chain.core, 4n)], { usdc: { route, ports: async () => fake.ports } });
+      expect(without).toMatchObject({ ok: false, reason: "error", sent: [] });
+      expect(poor.sendTransactions()).toBe(0);
+    } finally {
+      await rpc("anvil_setBalance", [raiser, numberToHex(balance)]);
+    }
+  });
+
+  test("a reload follows a kept operation by its hash through the bundler, and sends nothing", async () => {
+    const fake = fakePorts();
+    const { terms } = await raiseTerms();
+    const kept: Intent[] = [];
+    // The operation went out; the tab was closed before its receipt.
+    const first = await sendCalls(env(), walletDouble(raiserKey).wallet, [approveCall(usd, chain.core, terms.reward), raiseCall(chain.core, terms)], {
+      usdc: { route, ports: async () => fake.ports },
+      onIntent: (intent) => {
+        if (kept.length === 0) kept.push(intent);
+      },
+    });
+    expect(first.ok).toBe(true);
+    const result = await resume(env(), kept[0]!);
+    expect(result).toMatchObject({ ok: true, hashes: [first.ok ? first.receipt.transactionHash : "0x"] });
+    expect(fake.handed).toHaveLength(1);
+  });
+
+  test("with the bundler gone, the raise's own Raised finds it", async () => {
+    const fake = fakePorts();
+    const { terms } = await raiseTerms();
+    const kept: Intent[] = [];
+    const first = await sendCalls(env(), walletDouble(raiserKey).wallet, [approveCall(usd, chain.core, terms.reward), raiseCall(chain.core, terms)], {
+      usdc: { route, ports: async () => fake.ports },
+      onIntent: (intent) => {
+        if (kept.length === 0) kept.push(intent);
+      },
+    });
+    expect(first.ok).toBe(true);
+    bundler.receipts.clear();
+    const probe = raisedProbe(chain.core, { rootKey: terms.rootKey, dataHash: terms.dataHash });
+    expect(await resume(env(), kept[0]!, { probe })).toMatchObject({ ok: true, hashes: [first.ok ? first.receipt.transactionHash : "0x"] });
+
+  });
 });
 
 test("the raiser of these tests is anvil's account 1", () => {
