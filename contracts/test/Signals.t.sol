@@ -82,6 +82,14 @@ contract SignalsTest is Test {
         core.thank(id, shakes, SignedGive(give, _sign(LAST_PK, digest), _sign(carolKey, digest)), bytes32(0));
     }
 
+    /// Whether `log` is Signals' announcement of a mint of `signal`, as ERC-1155 announces it.
+    function _isMint(Vm.Log memory log, uint256 signal) internal view returns (bool) {
+        if (log.emitter != address(signals)) return false;
+        if (log.topics[0] != keccak256("TransferSingle(address,address,address,uint256,uint256)")) return false;
+        (uint256 id,) = abi.decode(log.data, (uint256, uint256));
+        return id == signal;
+    }
+
     /// Alice raises a Hand in `token` with `reward`, the same way `_raise` does.
     function _raiseIn(MockUSD token, uint256 reward) internal returns (uint256) {
         token.mint(alice, reward + 1_000_000e6);
@@ -411,10 +419,7 @@ contract SignalsTest is Test {
         assertEq(signals.balanceOf(carol, 5), 2);
         uint256 mints;
         for (uint256 position; position < logs.length; ++position) {
-            if (logs[position].emitter != address(signals)) continue;
-            if (logs[position].topics[0] != keccak256("TransferSingle(address,address,address,uint256,uint256)")) {
-                continue;
-            }
+            if (!_isMint(logs[position], 5)) continue;
             address to = address(uint160(uint256(logs[position].topics[3])));
             assertEq(logs[position].topics[1], bytes32(uint256(uint160(alice))));
             assertEq(logs[position].topics[2], bytes32(0));
@@ -452,7 +457,7 @@ contract SignalsTest is Test {
         _donate(first, firstGive, 1e6 + 1);
         Vm.Log[] memory logs = vm.getRecordedLogs();
         for (uint256 position; position < logs.length; ++position) {
-            assertTrue(logs[position].topics[0] != keccak256("TransferSingle(address,address,address,uint256,uint256)"));
+            assertFalse(_isMint(logs[position], 5));
         }
         assertEq(signals.balanceOf(alice, 5), 0);
 
@@ -466,13 +471,13 @@ contract SignalsTest is Test {
         assertEq(signals.balanceOf(carol, 5), 1);
     }
 
-    /// 👍 are read like any Signal, in one call with the others.
+    /// 👍 are read like any Signal, in one call with the others, here with the `SIGNAL_THANK`
+    /// the same donation minted.
     function test_donate_upsAreReadInABatch() public {
         uint256 id = _raise();
         Give memory give = _thankAlongTwoShakes(id);
         _listDoneeAndApprove(address(usd));
         _donate(id, give, 50e6);
-        signals.mintThank(id, give);
 
         address[] memory accounts = new address[](3);
         uint256[] memory ids = new uint256[](3);
@@ -485,17 +490,61 @@ contract SignalsTest is Test {
         assertEq(balances[2], 1);
     }
 
-    /// A donation and the Signals of the thank do not wait for each other: the Signals can be
-    /// minted after the donation as before it.
-    function test_donate_leavesTheThanksSignalsToMint() public {
+    /// A donation mints the two Signals of the thank too, as `mintThank` mints them, with the
+    /// raiser as the operator: one `SIGNAL_THANK` for the raiser and one `SIGNAL_GIVE` for the
+    /// Give's signer. After that they are minted: `mintThank` refuses the Hand.
+    function test_donate_mintsTheThanksSignals() public {
         uint256 id = _raise();
         Give memory give = _thankAlongTwoShakes(id);
         _listDoneeAndApprove(address(usd));
-        _donate(id, give, 1e6);
 
-        signals.mintThank(id, give);
+        vm.recordLogs();
+        _donate(id, give, 1e6);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertTrue(signals.thankMinted(id));
         assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 1);
         assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
+        uint256 thanks;
+        uint256 gives;
+        for (uint256 position; position < logs.length; ++position) {
+            Vm.Log memory log = logs[position];
+            if (_isMint(log, 4)) {
+                _assertMintLog(log, alice, alice, 4);
+                ++thanks;
+            }
+            if (_isMint(log, 3)) {
+                _assertMintLog(log, alice, carol, 3);
+                ++gives;
+            }
+        }
+        assertEq(thanks, 1);
+        assertEq(gives, 1);
+
+        vm.expectRevert(AHandSignals.AlreadyMinted.selector);
+        signals.mintThank(id, give);
+    }
+
+    /// When the two Signals of the thank were minted before, a donation goes through and mints
+    /// them no more: nobody can stop a donation by minting first.
+    function test_donate_skipsTheThanksSignalsMintedBefore() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
+        _listDoneeAndApprove(address(usd));
+        vm.prank(bob);
+        signals.mintThank(id, give);
+
+        vm.recordLogs();
+        _donate(id, give, 4e6);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 1);
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_UP()), 1);
+        for (uint256 position; position < logs.length; ++position) {
+            assertFalse(_isMint(logs[position], 3));
+            assertFalse(_isMint(logs[position], 4));
+        }
     }
 
     /// Anyone brings the Give the raiser thanked, without its route or its signatures: the raiser

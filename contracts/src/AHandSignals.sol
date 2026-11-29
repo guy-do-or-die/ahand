@@ -259,12 +259,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
 
         (address raiser,,) = _checkThankedGive(handId, give);
 
-        thankMinted[handId] = true;
-        ++balanceOf[raiser][SIGNAL_THANK];
-        ++balanceOf[give.signer][SIGNAL_GIVE];
-
-        emit TransferSingle(msg.sender, address(0), raiser, SIGNAL_THANK, 1);
-        emit TransferSingle(msg.sender, address(0), give.signer, SIGNAL_GIVE, 1);
+        _mintThank(handId, raiser, give.signer);
     }
 
     /// @notice The raiser of a thanked Hand whose token is the measure gives `amount` of it to the
@@ -277,6 +272,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ///         It is shared out in `counted`: half to the raiser, with the extra unit of an odd
     ///         count, and half to the Give's signer, and each of the two gets the 👍 its new
     ///         count gives. The Hand keeps its donee and what was counted in `donations`.
+    ///         The donation also mints the Hand's `SIGNAL_THANK` and `SIGNAL_GIVE`, as `mintThank`
+    ///         does, unless they were minted before: then it mints them no more and goes on, so
+    ///         that nobody can stop a donation by minting first.
     function donate(uint256 handId, Give calldata give, uint256 doneeId, uint256 amount) external {
         if (donations[handId].doneeId != 0) revert AlreadyDonated();
 
@@ -293,6 +291,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         donations[handId] = Donation(SafeCast.toUint64(doneeId), SafeCast.toUint192(countedNow));
         _count(raiser, countedNow - countedNow / 2);
         _count(give.signer, countedNow / 2);
+        if (!thankMinted[handId]) _mintThank(handId, raiser, give.signer);
 
         _transferExact(IERC20(token), raiser, donee.account, amount);
 
@@ -400,6 +399,18 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
 
         handHash =
             keccak256(abi.encode(HAND_TYPEHASH, handId, raiser, token, rootKey, payoutGasK, minClaimBps, dataHash));
+    }
+
+    /// @dev Mints the two Signals of Hand `handId`'s thank, for good: one `SIGNAL_THANK` for
+    ///      `raiser` and one `SIGNAL_GIVE` for `signer`, each announced as ERC-1155 announces a
+    ///      mint, with the caller as the operator.
+    function _mintThank(uint256 handId, address raiser, address signer) private {
+        thankMinted[handId] = true;
+        ++balanceOf[raiser][SIGNAL_THANK];
+        ++balanceOf[signer][SIGNAL_GIVE];
+
+        emit TransferSingle(msg.sender, address(0), raiser, SIGNAL_THANK, 1);
+        emit TransferSingle(msg.sender, address(0), signer, SIGNAL_GIVE, 1);
     }
 
     /// @dev Adds `more` to what `account` has counted and mints the 👍 that this gives: the
