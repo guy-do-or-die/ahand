@@ -143,6 +143,8 @@ live show (`bun run show <scenario>`, `--ru` in Russian) and an entry of `tests/
 - [docs/evidence.md](docs/evidence.md): which check shows each property, and what it does not show.
 - [docs/glossary.md](docs/glossary.md): one concept, one word, in English and Russian.
 - [contracts/exit/README.md](contracts/exit/README.md): getting money out with nothing but `cast`.
+- [CONTRIBUTING.md](CONTRIBUTING.md): building, checking, and the rules for text and commits.
+- [SECURITY.md](SECURITY.md): reporting a vulnerability.
 
 ## Licences
 
