@@ -9,6 +9,7 @@ import { TID } from "../testids";
 import { Logo } from "../ui/Logo";
 import { PersonDisc } from "../ui/PersonDisc";
 import { ThemeToggle } from "../ui/ThemeToggle";
+import { WindowNote } from "../wallet/WindowNote";
 import { useWho } from "../wallet/who";
 import { toggleLens, useLens } from "./lens";
 import { askToEnter, showMe, useEntering, usePersonShown } from "./person";
@@ -378,6 +379,7 @@ export function Shell({ path, children }: { path: string; children: ReactNode })
       </main>
       <Footer />
       <PersonHost />
+      <WindowNote />
     </div>
   );
 }
