@@ -54,9 +54,9 @@ export const branching = defineScenario({
     { who: "alex", do: "shake", as: "via-alex" },
     { who: "bea", do: "open", link: "fridge", caption: "Bea opens the same link Nina sent her" },
     { who: "bea", do: "shake", marginBps: 500, payee: { fresh: "bea-margin" }, as: "via-bea" },
-    { who: "gina", do: "open", link: "via-alex", expect: [{ see: "hand.rail", attr: { "data-value": "2" } }] },
+    { who: "gina", do: "open", link: "via-alex", expect: [{ see: "hand.route", attr: { "data-value": "2" } }] },
     { who: "gina", do: "give", words: "I repair fridges; it is the fan. Tomorrow at nine?", payee: "wallet", as: "gina-give" },
-    { who: "hana", do: "open", link: "via-bea", expect: [{ see: "hand.rail", attr: { "data-value": "2" } }] },
+    { who: "hana", do: "open", link: "via-bea", expect: [{ see: "hand.route", attr: { "data-value": "2" } }] },
     { who: "hana", do: "give", words: "Try levelling it first; mine stopped humming.", payee: { fresh: "hana-pay" }, as: "hana-give" },
     {
       who: "nina",
@@ -99,7 +99,7 @@ export const hiring = defineScenario({
     { who: "bea", do: "shake", marginBps: 500, payee: { fresh: "bea-margin" }, as: "job-2" },
     { who: "cem", do: "open", link: "job-2" },
     { who: "cem", do: "shake", marginBps: 1000, payee: { fresh: "cem-margin" }, as: "job-3" },
-    { who: "gina", do: "open", link: "job-3", expect: [{ see: "hand.rail", attr: { "data-value": "4" } }] },
+    { who: "gina", do: "open", link: "job-3", expect: [{ see: "hand.route", attr: { "data-value": "4" } }] },
     {
       who: "gina",
       do: "give",
@@ -136,7 +136,7 @@ export const hiring = defineScenario({
 export const appShake = defineScenario({
   id: "app-shake-margin",
   title: "An app shaker shakes the link on with a disclosed 3% margin",
-  story: "A board app, Boardly, is a shaker like any person: it shakes Nina's link on with a 3% margin, which the next person sees on the rail. Gina answers; the thank pays Boardly 0.6 and Gina 19.4.",
+  story: "A board app, Boardly, is a shaker like any person: it shakes Nina's link on with a 3% margin, which the next person sees on the route. Gina answers; the thank pays Boardly 0.6 and Gina 19.4.",
   covers: ["uc:app-shaker"],
   targets: ["stand", "fork", "site"],
   tags: ["margins", "app"],

@@ -37,7 +37,7 @@ export interface IdentityProps {
 export function Identity({ address, name, full = false, own = false, plain = false, className }: IdentityProps) {
   const lens = useLens();
   const words = useWords();
-  if (!full && !own && !lens) return <span className={clsx("ah-label", className)}>{name ?? words.rail.someone}</span>;
+  if (!full && !own && !lens) return <span className={clsx("ah-label", className)}>{name ?? words.routeProofs.someone}</span>;
   return (
     <span className={clsx("inline-flex max-w-full flex-wrap items-baseline gap-x-[6px]", className)}>
       {name ? <span className="ah-label">{name}</span> : null}

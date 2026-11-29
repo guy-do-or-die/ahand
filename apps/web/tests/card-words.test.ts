@@ -25,7 +25,7 @@ describe("the preview card and the receiver's card say the same sentences", () =
       expect(card.refunded(date)).toBe(app.hand.refunded(date));
       expect(card.closed(date)).toBe(app.hand.closed(date));
       const reward = card.reward("$40");
-      expect(`${reward.before}${reward.amount}${reward.after}`).toBe(app.spine.reward("$40"));
+      expect(`${reward.before}${reward.amount}${reward.after}`).toBe(app.route.reward("$40"));
     });
   }
 });

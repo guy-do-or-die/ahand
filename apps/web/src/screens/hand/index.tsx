@@ -12,7 +12,7 @@ import { navigate, unmarkHandView, usePlace } from "../../router";
 import type { ScreenProps } from "../../routes";
 import { addressOf, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, ActButton, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RailHand, type RailRoute } from "../../ui";
+import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, ActButton, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RouteHand, type SignedRoute } from "../../ui";
 import { LogInButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
 import { arrivalOf, canRetry, failureOf, shakerStatements, proofPathOf, routeHands, type Failure, type Held } from "./held";
@@ -229,9 +229,9 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
   // the buttons stand in the page instead: they are never absent. The same on a screen both
   // narrow and short, where two buttons one over the other would take a third of it and more.
   const bar = actions && narrow && !typing;
-  // The card is the route's spine in both views, so no separate rail is drawn: under the lens each
+  // The card is the route in both views, so no separate list of hands is drawn: under the lens each
   // hand's address stands in its row and turns over to its signed record.
-  const person = (hand: RailHand) => {
+  const person = (hand: RouteHand) => {
     if (hand.address) showPerson(hand.address, { role: hand.role === "raiser" ? "raiser" : "onRoute", ...(hand.name ? { name: hand.name } : {}) });
   };
 
@@ -251,7 +251,7 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
         handId={view.handId}
         offlineSaid={cut && !closed}
         {...(block ? { block } : {})}
-        {...(opened ? { spine: { hands: routeHands(opened), shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)), onPerson: person, route: routeOf(opened, view.reward, decimals), testId: TID.hand.rail } } : {})}
+        {...(opened ? { route: { hands: routeHands(opened), shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)), onPerson: person, signed: routeOf(opened, view.reward, decimals), testId: TID.hand.route } } : {})}
       />
     </div>
   );
@@ -462,8 +462,8 @@ function Actions({ left, until, funded, inBar, off }: { left: number; until: str
   );
 }
 
-/** The signed route behind the card's spine: under the lens each hand's address turns over to its part of it. */
-function routeOf(opened: OpenedAddress, reward: bigint, decimals: number): RailRoute {
+/** The signed route behind the card's route: under the lens each hand's address turns over to its part of it. */
+function routeOf(opened: OpenedAddress, reward: bigint, decimals: number): SignedRoute {
   return {
     chainId: opened.head.chainId,
     core: opened.head.core,

@@ -192,7 +192,7 @@ for (const [name, viewport] of [
     const how = page.locator("#landing-how");
     await expect(all).toHaveCount(EXAMPLES.length);
     // Each example is the receiver's own card: one card's root for each.
-    await expect(sample.locator("article.ah-hand--spine")).toHaveCount(EXAMPLES.length);
+    await expect(sample.locator("article.ah-hand--route")).toHaveCount(EXAMPLES.length);
     // Nothing is said to a screen reader on arrival.
     await expect(sample.getByRole("status")).toHaveText("");
     for (const lang of ["en", "ru"] as const) {
@@ -216,13 +216,13 @@ for (const [name, viewport] of [
         await expect(passes).toHaveCount(example.route.length > 0 ? 1 : 0);
         if (example.route.length > 1) await expect(passes).toContainText(String(example.route.length));
         // The whole reward stands at the raiser only where passes kept some of it, and then the three amounts add up.
-        const whole = shown.locator('[data-role="raiser"] .ah-spine__terms');
+        const whole = shown.locator('[data-role="raiser"] .ah-route__terms');
         await expect(whole).toHaveCount(kept > 0n ? 1 : 0);
         if (kept > 0n) {
           await expect(whole).toContainText(dollars(example.reward, lang));
-          await expect(passes.locator(".ah-spine__quiet")).toContainText(dollars(kept, lang));
+          await expect(passes.locator(".ah-route__quiet")).toContainText(dollars(kept, lang));
         } else {
-          await expect(passes.locator(".ah-spine__quiet")).toHaveCount(0);
+          await expect(passes.locator(".ah-route__quiet")).toHaveCount(0);
         }
         if (example.reward > 0n) await expect(shown.locator(".ah-marker")).toHaveText(dollars(reachesOf(example), lang));
         else await expect(shown.locator(".ah-marker")).toHaveCount(0);
@@ -249,7 +249,7 @@ test("the landing's examples by the keyboard: the control keeps the focus, each 
   const sample = page.getByTestId("landing-sample");
   const next = page.getByTestId("landing-sample-next");
   const shown = sample.locator('[data-testid="landing-example"][data-current="true"]');
-  const arrival = () => shown.locator(".ah-spine__row").evaluateAll((rows) => rows.map((row) => `${getComputedStyle(row).animationName} ${getComputedStyle(row).animationDelay}`));
+  const arrival = () => shown.locator(".ah-route__row").evaluateAll((rows) => rows.map((row) => `${getComputedStyle(row).animationName} ${getComputedStyle(row).animationDelay}`));
   // The example the page opens with stands still.
   await expect(shown).toBeVisible();
   expect(await arrival()).toEqual(["none 0s", "none 0s", "none 0s"]);
@@ -272,8 +272,8 @@ test("the landing's examples by the keyboard: the control keeps the focus, each 
   expect((await arrival()).map((row) => row.split(" ")[0])).toEqual(["none", "none", "none"]);
   expect(await shown.locator("[data-gesture]").evaluateAll((marks) => marks.map((mark) => getComputedStyle(mark).animationName))).toEqual(["none", "none"]);
   await page.keyboard.press("Enter");
-  expect(await shown.locator(".ah-spine__row").evaluateAll((rows) => rows.map((row) => `${getComputedStyle(row).transitionProperty} ${getComputedStyle(row).transitionDelay} ${getComputedStyle(row).transform}`))).toEqual(["opacity 0s none", "opacity 0.22s none", "opacity 0.44s none"]);
-  await expect.poll(() => shown.locator(".ah-spine__row").evaluateAll((rows) => rows.map((row) => getComputedStyle(row).opacity))).toEqual(["1", "1", "1"]);
+  expect(await shown.locator(".ah-route__row").evaluateAll((rows) => rows.map((row) => `${getComputedStyle(row).transitionProperty} ${getComputedStyle(row).transitionDelay} ${getComputedStyle(row).transform}`))).toEqual(["opacity 0s none", "opacity 0.22s none", "opacity 0.44s none"]);
+  await expect.poll(() => shown.locator(".ah-route__row").evaluateAll((rows) => rows.map((row) => getComputedStyle(row).opacity))).toEqual(["1", "1", "1"]);
   // The change by itself stays, and so does its pause.
   await expect(page.getByTestId("landing-sample-pause")).toHaveCount(1);
   await next.blur();

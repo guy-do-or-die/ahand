@@ -237,40 +237,40 @@ test("a hand that came through passes reads in three beats, each amount with who
   await expect(card).toHaveAttribute("data-state", "open");
   // Core's own figure stays the card's data; the amber amount is what is left at this place.
   await expect(card).toHaveAttribute("data-reward", "60000000");
-  const spine = page.getByTestId("hand-rail");
-  await expect(spine).toHaveAttribute("data-value", "3");
-  await expect(spine.locator("> li")).toHaveCount(3);
-  await expect(spine.locator('[data-role="raiser"]')).toContainText("Someone raised a hand:");
-  await expect(spine.getByTestId("kit-spine-whole")).toHaveText("Reward $60");
-  await expect(spine.getByTestId("kit-spine-fold")).toHaveText("2 people passed it on");
-  await expect(spine.getByTestId("kit-spine-margin")).toHaveText("kept $3");
-  const you = spine.locator('[data-role="you"]');
+  const route = page.getByTestId("hand-route");
+  await expect(route).toHaveAttribute("data-value", "3");
+  await expect(route.locator("> li")).toHaveCount(3);
+  await expect(route.locator('[data-role="raiser"]')).toContainText("Someone raised a hand:");
+  await expect(route.getByTestId("kit-route-whole")).toHaveText("Reward $60");
+  await expect(route.getByTestId("kit-route-fold")).toHaveText("2 people passed it on");
+  await expect(route.getByTestId("kit-route-margin")).toHaveText("kept $3");
+  const you = route.locator('[data-role="you"]');
   await expect(you.locator(".ah-hand__money")).toHaveAttribute("data-plate", "reaches");
   await expect(you.locator(".ah-hand__sum")).toHaveText("$57");
   await expect(you).toContainText("If you help and they thank you");
   // One sentence used to join the two amounts; now each stands in its own row.
   await expect(card.getByTestId("kit-hand-of-whole")).toHaveCount(0);
-  // No rail is drawn beside the spine, and no mark stands on a plate.
-  await expect(page.locator(".ah-rail")).toHaveCount(0);
-  expect(await spine.locator(".ah-spine__gesture").first().evaluate((mark) => getComputedStyle(mark).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  // No second list of hands is drawn beside the route, and no mark stands on a plate.
+  await expect(page.locator(".ah-route--proofs")).toHaveCount(0);
+  expect(await route.locator(".ah-route__gesture").first().evaluate((mark) => getComputedStyle(mark).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
 
-  // Those who passed it on stay folded until asked for. Opened, the line goes on down the spine,
+  // Those who passed it on stay folded until asked for. Opened, the line goes on down the route,
   // one row for each Shake in the route's order with what that Shake kept; a pass that named an
   // address opens that person (the same sheet as from the line over the words), and one that
   // named none is "someone" and opens nothing.
-  const fold = spine.getByTestId("kit-spine-fold");
+  const fold = route.getByTestId("kit-route-fold");
   await expect(fold).toHaveAttribute("aria-expanded", "false");
-  await expect(spine.getByTestId("kit-spine-shake")).toHaveCount(0);
+  await expect(route.getByTestId("kit-route-shake")).toHaveCount(0);
   await fold.click();
   await expect(fold).toHaveAttribute("aria-expanded", "true");
-  const passes = spine.getByTestId("kit-spine-shake");
+  const passes = route.getByTestId("kit-route-shake");
   await expect(passes).toHaveCount(2);
   await expect(passes.nth(0)).toHaveText("someonekept $3");
   await expect(passes.nth(1)).toHaveText("someone");
   await expect(passes.nth(1).getByRole("button")).toHaveCount(0);
   // The beats are still three: the Shakes are rows inside the second one.
-  await expect(spine.locator("> li")).toHaveCount(3);
-  const people = spine.getByTestId("kit-spine-person");
+  await expect(route.locator("> li")).toHaveCount(3);
+  const people = route.getByTestId("kit-route-person");
   await expect(people).toHaveCount(1);
   await people.first().click();
   const sheet = page.getByTestId("shell-person");

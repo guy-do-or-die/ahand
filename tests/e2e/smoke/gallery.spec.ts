@@ -108,7 +108,7 @@ test("the Hand card shows each state in words, and a hand with no reward never s
     await expect(card("public").locator(".ah-hand__intro")).toHaveText("Someone raised a hand:");
     await expect(card("public").locator(".ah-hand__title")).toHaveText("A sublet in Yerevan, June.");
     await expect(card("open")).not.toContainText("is looking for");
-    // The card is the route's spine: the whole reward and the date stand at the raiser, and at the
+    // The card is the route: the whole reward and the date stand at the raiser, and at the
     // viewer's place, on amber, what reaches whoever helps from here, under its condition (a
     // condition, not a promise of thanks). The gallery's card knows no route, so what passes kept
     // is said beside the amount.
@@ -190,10 +190,10 @@ test("the raiser's own card speaks about whoever helps and calls the 70% the flo
 
 test("the route flags a pass at the raiser's own address and crosses out a shaker a re-signed answer left out", async ({ page }) => {
   await open(page);
-  const flagged = panel(page, "light").locator('[data-case="rail-raiser"]');
+  const flagged = panel(page, "light").locator('[data-case="route-raiser"]');
   await expect(flagged.locator('[data-flag="raiser"]')).toHaveCount(1);
-  await expect(flagged.getByTestId("kit-rail-flag")).toHaveText("the asker's own address");
-  const dropped = panel(page, "light").locator('[data-case="rail-dropped"]');
+  await expect(flagged.getByTestId("kit-route-flag")).toHaveText("the asker's own address");
+  const dropped = panel(page, "light").locator('[data-case="route-dropped"]');
   const out = dropped.locator('[data-dropped="true"]');
   await expect(out).toHaveCount(1);
   await expect(out.locator("s")).toHaveCount(2);
@@ -286,7 +286,7 @@ test("under the lens a date on the Hand card opens to the second Core keeps, in 
   // In Russian the dates are written the Russian way; Core's names stay as they are.
   await open(page, "?lang=ru&lens=on");
   const ru = panel(page, "light").locator('[data-case="zone"] .ah-hand');
-  await ru.locator(".ah-spine__when .ah-figure").click();
+  await ru.locator(".ah-route__when .ah-figure").click();
   await expect(ru.locator('[data-source="expiry"] .ah-meta--exact')).toHaveText(["hands(12).expiry = 1797768000", "20 дек. 2026 г., 16:00:00 GMT+4", "20 дек. 2026 г., 12:00:00 UTC"]);
 });
 
@@ -307,7 +307,7 @@ test("Cyrillic headlines are drawn in Onest, Latin ones in Schibsted Grotesk", a
   // Mono in Russian is still IBM Plex Mono, whose Cyrillic is self-hosted too: a date's source
   // writes the month in mono, and it stands under the lens once the date is pressed.
   await open(page, "?lang=ru&lens=on");
-  await panel(page, "light").locator('[data-case="zone"] .ah-hand .ah-spine__when .ah-figure').click();
+  await panel(page, "light").locator('[data-case="zone"] .ah-hand .ah-route__when .ah-figure').click();
   const mono = await fontsDrawn(page, '[data-panel="light"] [data-case="zone"] [data-source="expiry"] .ah-meta--exact:nth-of-type(2)');
   expect(mono.some((family) => /IBM Plex Mono/i.test(family)), `drawn with: ${mono.join(", ")}`).toBe(true);
 
@@ -502,7 +502,7 @@ test("the raiser's words are labelled unchecked, and an amount in them that is n
     const plain = panel(page, theme).locator('[data-case="open"] .ah-hand');
     await expect(plain.locator(".ah-raiser__words")).toBeVisible();
     await expect(plain.locator(".ah-raiser__bubble")).toHaveCount(0);
-    expect(await plain.locator(".ah-spine__gesture").first().evaluate((mark) => getComputedStyle(mark).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+    expect(await plain.locator(".ah-route__gesture").first().evaluate((mark) => getComputedStyle(mark).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
     await expect(plain.getByTestId("kit-hand-words-label")).toHaveCount(0);
     await expect(plain.getByTestId("kit-hand-amount-flag")).toHaveCount(0);
     await expect(plain.getByTestId("kit-hand-hidden-chars")).toHaveCount(0);

@@ -2,7 +2,7 @@ import { toDigits, type HandEventName, type ReceiptRow } from "@ahand/sdk";
 import type { Address } from "viem";
 
 import { config } from "../config";
-import type { Lang, PayeeContext, RailHand } from "../ui";
+import type { Lang, PayeeContext, RouteHand } from "../ui";
 
 /**
  * Sample data for the gallery. Addresses are anvil's public test accounts and this build's
@@ -52,11 +52,11 @@ export const HAND_NOUN: Record<Lang, string> = {
   ru: "Квартира в Ереване на июнь.",
 };
 
-export const SHORT_ROUTE: RailHand[] = [{ role: "raiser", address: ASKER }, { role: "shaker", address: HOLDER_A }, { role: "shaker" }];
+export const SHORT_ROUTE: RouteHand[] = [{ role: "raiser", address: ASKER }, { role: "shaker", address: HOLDER_A }, { role: "shaker" }];
 
-export const LONG_ROUTE: RailHand[] = [
+export const LONG_ROUTE: RouteHand[] = [
   { role: "raiser", address: ASKER },
-  ...Array.from({ length: 9 }, (_, index): RailHand => (index % 3 === 1 ? { role: "shaker" } : { role: "shaker", address: index % 2 ? HOLDER_A : HOLDER_B })),
+  ...Array.from({ length: 9 }, (_, index): RouteHand => (index % 3 === 1 ? { role: "shaker" } : { role: "shaker", address: index % 2 ? HOLDER_A : HOLDER_B })),
 ];
 
 function row(eventName: HandEventName, logIndex: number, more: Partial<ReceiptRow> = {}): ReceiptRow {

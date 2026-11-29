@@ -22,7 +22,7 @@ export default defineScenario({
     { who: "nina", do: "raise", title: "Who can lend a ladder in Batumi this weekend?", details: "Three metres is enough. I can pick it up.", titleRu: "Кто одолжит лестницу в Батуми на выходные?", detailsRu: "Хватит трёх метров. Заберу сама.", reward: "20", visibility: "unlisted", as: "ladder" },
     { who: "alex", do: "open", link: "ladder", caption: "Alex opens the link Nina sent him", captionRu: "Алекс открывает ссылку, которую прислала Нина" },
     { who: "alex", do: "shake", marginBps: 1000, payee: "fresh-address", as: "ladder-via-alex" },
-    { who: "gina", do: "open", link: "ladder-via-alex", caption: "Gina opens the link Alex shook on: two hands on the rail", captionRu: "Гина открывает ссылку от Алекса: на пути две руки" },
+    { who: "gina", do: "open", link: "ladder-via-alex", caption: "Gina opens the link Alex shook on: two hands on the route", captionRu: "Гина открывает ссылку от Алекса: на пути две руки" },
     { who: "gina", do: "give", words: "I have a three-metre ladder near the boulevard; text me and I'll bring it.", payee: "wallet" },
     { who: "nina", do: "thank", hand: "ladder" },
   ],

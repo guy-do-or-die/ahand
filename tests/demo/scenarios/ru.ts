@@ -158,7 +158,7 @@ function longChainRu(id: string): Ru | undefined {
   return {
     title: `${n} держателя без кошельков передают ${VIS[m[2]!]} руку без доли, помощник получает всё`,
     story: `Собран генератором: ${n} человека передают ссылку дальше и ничего себе не оставляют, помощник получает всю награду.`,
-    captions: { [`Gina opens the link: ${n + 1} hands on the rail`]: `Гина открывает ссылку: на пути ${n + 1} руки` },
+    captions: { [`Gina opens the link: ${n + 1} hands on the route`]: `Гина открывает ссылку: на пути ${n + 1} руки` },
   };
 }
 

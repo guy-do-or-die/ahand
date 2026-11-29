@@ -27,7 +27,7 @@ const EN = {
   },
   /** A conversation (ui/Chat.tsx): the reader's own name for a screen reader, the button that sends, and what each mark on a message says. */
   chat: { you: "You", send: "Send", waiting: "Not sent yet", sent: "Sent", seen: "They have it: they wrote after it", writing: "Writing" },
-  rail: {
+  routeProofs: {
     count: (n: number) => (n === 1 ? "1 hand so far." : `${n} hands so far.`),
     someone: "someone",
     raiser: "the asker",
@@ -60,8 +60,8 @@ const EN = {
     calm: ["Sending…", "It went through. Making it final…", "It went through. Almost final…"] as readonly string[],
   },
   disclose: { show: "show", hide: "hide" },
-  /** The route as the spine of the receiver's screen: who asked, who passed it on, you (ui/Spine.tsx). */
-  spine: {
+  /** The route as the receiver's screen draws it: who asked, who passed it on, you (ui/RouteShakers.tsx). */
+  route: {
     reward: (amount: string) => `Reward ${amount}`,
     shaken: (n: number) => (n === 1 ? "Someone passed it on" : `${n} people passed it on`),
     margin: (amount: string, _n: number) => `kept ${amount}`,
@@ -236,7 +236,7 @@ const RU: Words = {
     share: "Поделиться",
   },
   chat: { you: "Ты", send: "Отправить", waiting: "Ещё не отправлено", sent: "Отправлено", seen: "Дошло: после него тебе ответили", writing: "Пишет" },
-  rail: {
+  routeProofs: {
     count: (n: number) => {
       const form = ruHands.select(n);
       return `Уже ${n} ${form === "one" ? "рука" : form === "few" ? "руки" : "рук"}.`;
@@ -270,7 +270,7 @@ const RU: Words = {
     calm: ["Отправляем…", "Прошло. Закрепляем…", "Прошло. Почти закреплено…"],
   },
   disclose: { show: "показать", hide: "скрыть" },
-  spine: {
+  route: {
     reward: (amount: string) => `Награда ${amount}`,
     shaken: (n: number) => {
       if (n === 1) return "Кто-то передал дальше";

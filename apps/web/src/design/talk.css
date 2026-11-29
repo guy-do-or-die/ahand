@@ -88,7 +88,7 @@
     padding: 0;
   }
   .ah-raiser__words .ah-hand__title,
-  .ah-spine__bare {
+  .ah-route__bare {
     font-size: 25px;
   }
   .ah-raiser__words .ah-hand__content {
@@ -593,30 +593,30 @@ dialog.ah-sheet .ah-sheet__panel {
   }
 }
 
-/* ── The receiver's card as the route's spine ──
+/* ── The receiver's card as the route ──
    An open Hand whose link is held reads top to bottom in three beats: who asked, who passed it
    on, you. Three, however long the route: those who passed it on are one line that opens. Each
    amount stands with whose it is: the whole reward at the raiser, what was kept at those who
    passed, what reaches the viewer on amber at their own place. A beat's mark is the system's own
-   emoji standing on the page, and one hairline joins the marks. (ui/HandCard.tsx, `spine`.) */
-.ah-spine {
+   emoji standing on the page, and one hairline joins the marks. (ui/HandCard.tsx, `route`.) */
+.ah-route {
   display: flex;
   flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.ah-spine__row {
+.ah-route__row {
   position: relative;
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
   column-gap: 14px;
   padding-bottom: 22px;
 }
-.ah-spine__row:last-child {
+.ah-route__row:last-child {
   padding-bottom: 0;
 }
-.ah-spine__row:not(:last-child)::before {
+.ah-route__row:not(:last-child)::before {
   content: "";
   position: absolute;
   left: 13.5px;
@@ -625,42 +625,42 @@ dialog.ah-sheet .ah-sheet__panel {
   width: var(--bw-hair);
   background: var(--ink-a15);
 }
-.ah-spine__node {
+.ah-route__node {
   display: flex;
   justify-content: center;
   align-items: flex-start;
   height: 28px;
 }
-.ah-spine__gesture {
+.ah-route__gesture {
   font-size: 22px;
   line-height: 28px;
   /* the raiser's hand greets whoever opens the card, once, and leaves the moving to the actions */
   animation-iteration-count: 1;
 }
-.ah-spine__dot {
+.ah-route__dot {
   width: 10px;
   height: 10px;
   margin-top: 9px;
   border-radius: 50%;
   background: var(--ink);
 }
-.ah-spine__body {
+.ah-route__body {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
-.ah-hand--spine .ah-hand__lead {
+.ah-hand--route .ah-hand__lead {
   min-height: 28px;
   margin: 0;
 }
-.ah-hand--spine .ah-hand__intro {
+.ah-hand--route .ah-hand__intro {
   color: var(--ink-quiet);
 }
 .ah-raiser__words {
   margin-top: 2px;
 }
 .ah-raiser__words .ah-hand__title,
-.ah-spine__bare {
+.ah-route__bare {
   margin: 0;
   font-size: 23px;
   font-weight: 650;
@@ -681,25 +681,25 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-raiser__words .ah-raiser__more {
   margin: 4px -4px -6px;
 }
-.ah-spine__body > .ah-note,
-.ah-spine__body > .ah-raiser__flag {
+.ah-route__body > .ah-note,
+.ah-route__body > .ah-raiser__flag {
   margin-top: 10px;
 }
-.ah-spine__quiet {
+.ah-route__quiet {
   margin: 0;
   font-size: var(--fs-body-sm);
   line-height: 1.45;
   color: var(--ink-quiet);
 }
-.ah-spine__terms {
+.ah-route__terms {
   margin-top: 10px;
 }
-.ah-spine__terms::first-letter {
+.ah-route__terms::first-letter {
   text-transform: uppercase;
 }
 /* The line that counts those who passed it on: it opens them, so it is underlined as a name that
    opens its person is. The button is 28px of text with a taller place to press. */
-.ah-spine__fold {
+.ah-route__fold {
   position: relative;
   align-self: flex-start;
   border: 0;
@@ -715,31 +715,31 @@ dialog.ah-sheet .ah-sheet__panel {
   text-underline-offset: 4px;
   cursor: pointer;
 }
-.ah-spine__fold::after {
+.ah-route__fold::after {
   content: "";
   position: absolute;
   inset: -8px -6px;
 }
 /* In a picture of a card the line does not open, so it is not underlined and takes no press. */
-.ah-spine__fold--fixed {
+.ah-route__fold--fixed {
   margin: 0;
   text-decoration: none;
   cursor: auto;
 }
-.ah-spine__fold--fixed::after {
+.ah-route__fold--fixed::after {
   content: none;
 }
-/* Opened, the line goes on down the spine: one small row for each Shake, its mark a ring on the
+/* Opened, the line goes on down the route: one small row for each Shake, its mark a ring on the
    hairline, then who and what that Shake kept. */
-.ah-spine__shakes {
+.ah-route__shakes {
   display: flex;
   flex-direction: column;
   margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
-.ah-spine__shake,
-.ah-spine__earlier {
+.ah-route__shake,
+.ah-route__earlier {
   position: relative;
   display: flex;
   flex-wrap: wrap;
@@ -750,10 +750,10 @@ dialog.ah-sheet .ah-sheet__panel {
   font-size: var(--fs-body-sm);
   line-height: 22px;
 }
-.ah-spine__shake::before {
+.ah-route__shake::before {
   content: "";
   position: absolute;
-  /* on the spine's hairline: the row's text starts 42px from the row's edge, the line stands at 13.5px */
+  /* on the route's hairline: the row's text starts 42px from the row's edge, the line stands at 13.5px */
   left: -32px;
   top: 11px;
   box-sizing: border-box;
@@ -763,82 +763,82 @@ dialog.ah-sheet .ah-sheet__panel {
   border-radius: 50%;
   background: var(--paper);
 }
-.ah-spine__earlier {
+.ah-route__earlier {
   color: var(--ink-quiet);
 }
-.ah-spine__who {
+.ah-route__who {
   display: inline-block;
 }
-.ah-spine__who::first-letter {
+.ah-route__who::first-letter {
   text-transform: uppercase;
 }
-button.ah-spine__who {
+button.ah-route__who {
   position: relative;
   display: inline-block;
 }
-button.ah-spine__who::after {
+button.ah-route__who::after {
   content: "";
   position: absolute;
   inset: -6px -8px;
 }
-.ah-spine__margin {
+.ah-route__margin {
   color: var(--ink-quiet);
 }
-.ah-spine__fold:focus-visible,
-.ah-spine__who:focus-visible {
+.ah-route__fold:focus-visible,
+.ah-route__who:focus-visible {
   outline: var(--bw-focus) solid var(--ink);
   outline-offset: 2px;
   border-radius: var(--r-chip);
 }
-.ah-spine__you {
+.ah-route__you {
   margin: 0;
   font-size: var(--fs-body-md);
   font-weight: var(--fw-bold);
   line-height: 28px;
 }
-.ah-hand--spine .ah-hand__money {
+.ah-hand--route .ah-hand__money {
   margin: 4px 0 0;
 }
 /* What happens if nobody is thanked belongs to the same card: it keeps the card's text edge. */
-.ah-hand--spine .ah-hand__rows {
+.ah-hand--route .ah-hand__rows {
   padding-left: 42px;
 }
 
-/* Who answered, and what a Hand came to: the spine's later beats. */
-.ah-spine__answered {
+/* Who answered, and what a Hand came to: the route's later beats. */
+.ah-route__answered {
   align-self: flex-start;
   margin: 0;
   font-size: var(--fs-body-md);
   font-weight: var(--fw-semibold);
   line-height: 28px;
 }
-button.ah-spine__answered {
+button.ah-route__answered {
   display: block;
   line-height: 28px;
 }
-.ah-spine__end {
+.ah-route__end {
   gap: 4px;
 }
-.ah-spine__end .ah-hand__state {
+.ah-route__end .ah-hand__state {
   margin: 0;
   line-height: 28px;
 }
-.ah-spine__end .ah-label {
+.ah-route__end .ah-label {
   margin: 0;
 }
-/* ── What the lens adds to the spine: an address beside each hand (a link to the chain's
+/* ── What the lens adds to the route: an address beside each hand (a link to the chain's
    explorer), a word beside it that turns the row over to that hand's signed record where the route
    is known (ui/Flip.tsx), and the network's time under the card. The rows themselves are the calm
    view's. ── */
 .ah-hand__lead,
-.ah-spine__who-line {
+.ah-route__who-line {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 10px;
   margin: 0;
 }
-.ah-spine__turn .ah-flip__front {
+.ah-route__turn .ah-flip__front {
   width: auto;
   min-height: 28px;
   font-size: var(--fs-body-xs);
@@ -848,24 +848,24 @@ button.ah-spine__answered {
   text-underline-offset: 4px;
 }
 /* Turned, the record takes the row's whole width under the line it belongs to. */
-.ah-spine__turn.ah-flip--flipped {
+.ah-route__turn.ah-flip--flipped {
   flex: 1 0 100%;
   min-width: 0;
 }
-.ah-spine__turn:not(.ah-flip--flipped) .ah-flip__back {
+.ah-route__turn:not(.ah-flip--flipped) .ah-flip__back {
   position: absolute;
 }
 .ah-hand__clock {
   margin: 0;
 }
-.ah-hand--spine .ah-hand__clock {
+.ah-hand--route .ah-hand__clock {
   padding-left: 42px;
 }
 
-/* ── A route hand by hand (ui/RouteProofs.tsx): the spine's own rows, one for each hand ──
+/* ── A route hand by hand (ui/RouteProofs.tsx): the route's own rows, one for each hand ──
    A hand is named in one line beside its gesture. One that a later route left out is crossed out
    with the share it had kept. Under the lens a row turns over to its record (twist.css). */
-.ah-route__hand {
+.ah-route-proofs__hand {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -875,21 +875,21 @@ button.ah-spine__answered {
   font-weight: var(--fw-semibold);
   line-height: 28px;
 }
-.ah-route__dropped {
+.ah-route-proofs__dropped {
   color: var(--ink-quiet);
 }
-.ah-route__margin {
+.ah-route-proofs__margin {
   font-weight: var(--fw-regular);
 }
-.ah-route__flag {
+.ah-route-proofs__flag {
   font-size: var(--fs-body-xs);
   font-weight: var(--fw-regular);
   color: var(--ink-quiet);
 }
-.ah-spine__row[data-dropped="true"] .ah-spine__gesture {
+.ah-route__row[data-dropped="true"] .ah-route__gesture {
   opacity: 0.45;
 }
-.ah-route .ah-flip__front {
+.ah-route--proofs .ah-flip__front {
   text-align: left;
 }
 

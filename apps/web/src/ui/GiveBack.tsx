@@ -13,7 +13,7 @@ import {
 import { zeroHash, type PublicClient } from "viem";
 
 import { config } from "../config";
-import type { RailRoute } from "./RouteProofs";
+import type { SignedRoute } from "./RouteProofs";
 import { CoreText, useTwistWords, type TwistWords } from "./Flip";
 import { count, money, percent } from "./format";
 import { useLang } from "./ambient";
@@ -29,7 +29,7 @@ import { TID } from "../testids";
  */
 
 export interface GiveBackProps {
-  route: RailRoute;
+  route: SignedRoute;
 }
 
 export function GiveBack({ route }: GiveBackProps) {

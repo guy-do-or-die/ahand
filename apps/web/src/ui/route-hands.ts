@@ -2,20 +2,20 @@ import { raiserShakes, type Hand, type SignedGive, type SignedShake } from "@aha
 import { isAddressEqual, zeroAddress, type Address } from "viem";
 
 /*
- * The rail's people, worked out from a signed route. No React here, so screens' pure modules
+ * The route's people, worked out from a signed route. No React here, so screens' pure modules
  * (screens/hand/held.ts) and their tests use it too; RouteProofs draws what it returns.
  */
 
 /** One hand on the route. Labels are positions and facts, never relationships. */
-export interface RailHand {
+export interface RouteHand {
   role: "raiser" | "shaker" | "giver";
-  /** Shown short and in mono. Leave it out where no address was named: the rail says "someone". */
+  /** Shown short and in mono. Leave it out where no address was named: the route says "someone". */
   address?: Address;
   /** A name the caller has proved for the address (an ENS name that resolves both ways). */
   name?: string;
   /**
    * "raiser": this Shake paid its share to, or handed the link to, the raiser's own address (the
-   * SDK's `raiserShakes`). Core allows it; the rail says so on the hand
+   * SDK's `raiserShakes`). Core allows it; the route says so on the hand
    * and on its back.
    */
   flag?: "raiser";
@@ -44,12 +44,12 @@ export interface LeftOut {
  * next key is the raiser's own address carries the "raiser" flag (`raiserShakes`). Shakers a
  * re-signed route left out are put back at their places, crossed out.
  */
-export function railHandsOf(
+export function routeHandsOf(
   route: { hand: Pick<Hand, "raiser">; signedShakes: readonly SignedShake[]; signedGive?: SignedGive },
   options: { giver?: "payee" | "signer"; leftOut?: readonly LeftOut[] } = {},
-): RailHand[] {
+): RouteHand[] {
   const flagged = new Set(raiserShakes(route.hand.raiser, route.signedShakes).map((shake) => shake.position));
-  const passes: RailHand[] = route.signedShakes.map(({ shake }, position) => ({
+  const passes: RouteHand[] = route.signedShakes.map(({ shake }, position) => ({
     role: "shaker",
     ...(isAddressEqual(shake.payee, zeroAddress) ? {} : { address: shake.payee }),
     ...(flagged.has(position) ? { flag: "raiser" as const } : {}),
@@ -57,14 +57,14 @@ export function railHandsOf(
   // Walk the earlier route's places: a left-out shaker stands at its own place, the later route's
   // passes fill the others in order.
   const left = [...(options.leftOut ?? [])].sort((a, b) => a.position - b.position);
-  const merged: RailHand[] = [];
+  const merged: RouteHand[] = [];
   let next = 0;
   for (let place = 0; next < passes.length || left.some((shaker) => shaker.position >= place); place++) {
     const out = left.find((shaker) => shaker.position === place);
     if (out) merged.push({ role: "shaker", address: out.payee ?? out.key, dropped: out.margin ? { margin: out.margin } : {} });
     else if (next < passes.length) merged.push(passes[next++]!);
   }
-  const hands: RailHand[] = [{ role: "raiser", address: route.hand.raiser }, ...merged];
+  const hands: RouteHand[] = [{ role: "raiser", address: route.hand.raiser }, ...merged];
   if (route.signedGive) hands.push({ role: "giver", address: options.giver === "signer" ? route.signedGive.give.signer : route.signedGive.give.payee });
   return hands;
 }

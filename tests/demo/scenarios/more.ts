@@ -132,7 +132,7 @@ export const entropySigner = defineScenario({
   personas: { vic: { name: "Vic", role: "raiser", wallet: { kind: "dev", account: 5 } }, alex: walletless("Alex") },
   steps: [
     { who: "vic", do: "raise", title: "Who can recommend a quiet café to work from?", reward: "5", as: "cafe", expect: [{ see: "raise.copyGone" }, { hand: "cafe", state: "open", raiser: "@vic" }] },
-    { who: "alex", do: "open", link: "cafe", caption: "The link Vic saved opens the Hand", expect: [{ see: "hand.rail", attr: { "data-value": "1" } }] },
+    { who: "alex", do: "open", link: "cafe", caption: "The link Vic saved opens the Hand", expect: [{ see: "hand.route", attr: { "data-value": "1" } }] },
   ],
   checks: [{ hand: "cafe", state: "open" }],
 });

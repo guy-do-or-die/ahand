@@ -147,13 +147,13 @@
     transform: translateY(6px);
   }
 }
-.lp-sample[data-moved] .lp-sample__one[data-current="true"] .ah-spine__row {
+.lp-sample[data-moved] .lp-sample__one[data-current="true"] .ah-route__row {
   animation: lp-arrive var(--dur-reach) var(--ease-gesture) backwards;
 }
-.lp-sample[data-moved] .lp-sample__one[data-current="true"] .ah-spine__row:nth-child(2) {
+.lp-sample[data-moved] .lp-sample__one[data-current="true"] .ah-route__row:nth-child(2) {
   animation-delay: 220ms;
 }
-.lp-sample[data-moved] .lp-sample__one[data-current="true"] .ah-spine__row:nth-child(3) {
+.lp-sample[data-moved] .lp-sample__one[data-current="true"] .ah-route__row:nth-child(3) {
   animation-delay: 440ms;
 }
 .lp-sample:not([data-moved]) .lp-sample__one [data-gesture],
@@ -328,17 +328,17 @@
   /* Where less motion is asked for, every animation is stopped (design/tokens.css), the hand's
      greeting among them. The tone stays: the next example still comes in its time, each beat by
      tone alone, in the same order and with no rise. */
-  .lp-sample__one:not([data-current="true"]) .ah-spine__row {
+  .lp-sample__one:not([data-current="true"]) .ah-route__row {
     opacity: 0;
   }
-  .lp-sample__one[data-current="true"] .ah-spine__row {
+  .lp-sample__one[data-current="true"] .ah-route__row {
     opacity: 1;
     transition: opacity var(--dur-reach) var(--ease-tone);
   }
-  .lp-sample__one[data-current="true"] .ah-spine__row:nth-child(2) {
+  .lp-sample__one[data-current="true"] .ah-route__row:nth-child(2) {
     transition-delay: 220ms;
   }
-  .lp-sample__one[data-current="true"] .ah-spine__row:nth-child(3) {
+  .lp-sample__one[data-current="true"] .ah-route__row:nth-child(3) {
     transition-delay: 440ms;
   }
   .lp-flip__face {

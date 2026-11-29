@@ -159,7 +159,7 @@ html {
 
   /* Type scale — named steps from the README ranges, pinned to mock-exact
      values. Components pick the matching step. */
-  --fs-mono-2xs: 9.5px; /* chain rail */
+  --fs-mono-2xs: 9.5px; /* the smallest mono size */
   --fs-mono-xs: 10px;
   --fs-mono-sm: 11px;
   --fs-mono-md: 12px; /* receipt labels */

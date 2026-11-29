@@ -2,7 +2,7 @@ import { handHash, readHand, type Hand, type SignedGive, type SignedShake } from
 import type { Address } from "viem";
 
 import { clsx } from "../lib/clsx";
-import type { RailHand } from "./rail";
+import type { RouteHand } from "./route-hands";
 import { Flip, useTwistWords } from "./Flip";
 import { Addr } from "./Addr";
 import { count, money, percent } from "./format";
@@ -18,7 +18,7 @@ import { TID } from "../testids";
  * length matches the hands (the raiser, one per Shake, and the giver when a Give ends it),
  * every hand turns over.
  */
-export interface RailRoute {
+export interface SignedRoute {
   chainId: number;
   core: Address;
   hand: Hand;
@@ -31,19 +31,19 @@ export interface RailRoute {
 
 export interface RouteProofsProps {
   /** Oldest first: the raiser, then each hand so far. */
-  hands: RailHand[];
-  route?: RailRoute;
+  hands: RouteHand[];
+  route?: SignedRoute;
   /** A last beat for the viewer, where the route has reached them: "It reached you". */
   you?: boolean;
   /** Opens a hand's person (the shell's person sheet) for a hand whose address is known, where hands do not turn (the calm view). */
-  onPerson?: (hand: RailHand) => void;
+  onPerson?: (hand: RouteHand) => void;
   className?: string;
 }
 
 const GESTURE = { raiser: "raise", shaker: "shake", giver: "give" } as const;
 
 /** Whether the route stands behind exactly these hands, so each row can turn to its own part. */
-export function routeFits(hands: readonly RailHand[], route: RailRoute | undefined): route is RailRoute {
+export function routeFits(hands: readonly RouteHand[], route: SignedRoute | undefined): route is SignedRoute {
   if (!route) return false;
   const signed = hands.filter((hand) => !hand.dropped);
   const expected = 1 + route.signedShakes.length + (route.signedGive ? 1 : 0);
@@ -52,14 +52,14 @@ export function routeFits(hands: readonly RailHand[], route: RailRoute | undefin
 }
 
 /** Each hand's place on the signed route (the raiser 0, Shake i at i + 1), or undefined for a dropped one. */
-function placesOf(hands: readonly RailHand[]): (number | undefined)[] {
+function placesOf(hands: readonly RouteHand[]): (number | undefined)[] {
   let place = 0;
   return hands.map((hand) => (hand.dropped ? undefined : place++));
 }
 
 /**
- * The route as people, hand by hand: the spine every Hand's card is drawn as (design/talk.css,
- * `.ah-spine`), one row for each hand, the raiser on top. It is the one way a route is drawn: there
+ * The route as people, hand by hand: the route every Hand's card is drawn as (design/talk.css,
+ * `.ah-route`), one row for each hand, the raiser on top. It is the one way a route is drawn: there
  * is no second, sideways drawing of it.
  *
  * Under the lens each hand is named by its address, a link to the chain's explorer (ui/Addr.tsx),
@@ -72,58 +72,58 @@ function placesOf(hands: readonly RailHand[]): (number | undefined)[] {
  * A shaker that a later, re-signed route left out stands crossed out at its place, with the share
  * it had kept: it never turns and is not counted.
  */
-export type { LeftOut, RailHand } from "./rail";
+export type { LeftOut, RouteHand } from "./route-hands";
 
 export function RouteProofs({ hands, route, you = false, onPerson, className }: RouteProofsProps) {
   const words = useWords();
   const twist = useTwistWords();
   const lens = useLens();
-  const soFar = words.rail.count(hands.filter((hand) => !hand.dropped).length);
+  const soFar = words.routeProofs.count(hands.filter((hand) => !hand.dropped).length);
   const flips = lens && routeFits(hands, route);
   const places = placesOf(hands);
   return (
-    <ol className={clsx("ah-spine ah-route", className)} aria-label={soFar} data-flippable={flips ? "true" : undefined}>
+    <ol className={clsx("ah-route ah-route--proofs", className)} aria-label={soFar} data-flippable={flips ? "true" : undefined}>
       {hands.map((hand, index) => {
         const named = hand.name ? (
-          <span className="ah-route__name">{hand.name}</span>
+          <span className="ah-route-proofs__name">{hand.name}</span>
         ) : hand.address && lens ? (
-          <Addr address={hand.address} className="ah-route__name" />
+          <Addr address={hand.address} className="ah-route-proofs__name" />
         ) : (
-          <span className="ah-route__name">{hand.role === "raiser" ? words.rail.raiser : words.rail.someone}</span>
+          <span className="ah-route-proofs__name">{hand.role === "raiser" ? words.routeProofs.raiser : words.routeProofs.someone}</span>
         );
         const face = (
-          <span className="ah-route__hand">
-            <span className="sr-only">{words.rail[hand.role]}: </span>
-            {hand.dropped ? <s className="ah-route__dropped">{named}</s> : named}
+          <span className="ah-route-proofs__hand">
+            <span className="sr-only">{words.routeProofs[hand.role]}: </span>
+            {hand.dropped ? <s className="ah-route-proofs__dropped">{named}</s> : named}
             {hand.dropped ? (
               <>
-                {hand.dropped.margin ? <s className="ah-route__dropped ah-route__margin">{hand.dropped.margin}</s> : null}
-                <span className="sr-only">, {words.rail.dropped}</span>
+                {hand.dropped.margin ? <s className="ah-route-proofs__dropped ah-route-proofs__margin">{hand.dropped.margin}</s> : null}
+                <span className="sr-only">, {words.routeProofs.dropped}</span>
               </>
             ) : null}
             {hand.flag === "raiser" ? (
-              <span className="ah-route__flag" data-testid={TID.kit.railFlag}>
-                {words.rail.raiserOwn}
+              <span className="ah-route-proofs__flag" data-testid={TID.kit.routeFlag}>
+                {words.routeProofs.raiserOwn}
               </span>
             ) : null}
           </span>
         );
         const place = places[index];
         return (
-          <li key={index} className="ah-spine__row" data-role={hand.role} data-dropped={hand.dropped ? "true" : undefined} data-flag={hand.flag}>
-            <span className="ah-spine__node">
-              <GestureEmoji kind={GESTURE[hand.role]} still className="ah-spine__gesture" />
+          <li key={index} className="ah-route__row" data-role={hand.role} data-dropped={hand.dropped ? "true" : undefined} data-flag={hand.flag}>
+            <span className="ah-route__node">
+              <GestureEmoji kind={GESTURE[hand.role]} still className="ah-route__gesture" />
             </span>
-            <div className="ah-spine__body">
+            <div className="ah-route__body">
               {flips && place !== undefined ? (
-                <div className="ah-spine__who-line">
+                <div className="ah-route__who-line">
                   {face}
-                  <Flip className="ah-spine__turn" front={twist.record} backLabel={hand.role === "raiser" ? twist.backOfRaiser : hand.role === "giver" ? twist.backOfGive : twist.backOfShake} back={() => <RouteBack route={route} hand={hand} place={place} />} />
+                  <Flip className="ah-route__turn" front={twist.record} backLabel={hand.role === "raiser" ? twist.backOfRaiser : hand.role === "giver" ? twist.backOfGive : twist.backOfShake} back={() => <RouteBack route={route} hand={hand} place={place} />} />
                 </div>
               ) : onPerson && hand.address && !hand.dropped && !lens ? (
                 // In the calm view a hand does not turn; one whose address is known opens its person.
                 // Under the lens the address is itself a link, which cannot stand in a button.
-                <button type="button" className="ah-person-link ah-route__person" data-testid={TID.kit.railPerson} onClick={() => onPerson(hand)}>
+                <button type="button" className="ah-person-link ah-route-proofs__person" data-testid={TID.kit.routeProofsPerson} onClick={() => onPerson(hand)}>
                   {face}
                 </button>
               ) : (
@@ -134,12 +134,12 @@ export function RouteProofs({ hands, route, you = false, onPerson, className }: 
         );
       })}
       {you ? (
-        <li className="ah-spine__row" data-role="you">
-          <span className="ah-spine__node" aria-hidden="true">
-            <i className="ah-spine__dot" />
+        <li className="ah-route__row" data-role="you">
+          <span className="ah-route__node" aria-hidden="true">
+            <i className="ah-route__dot" />
           </span>
-          <div className="ah-spine__body">
-            <p className="ah-spine__you">{words.spine.you}</p>
+          <div className="ah-route__body">
+            <p className="ah-route__you">{words.route.you}</p>
           </div>
         </li>
       ) : null}
@@ -151,11 +151,11 @@ export function RouteProofs({ hands, route, you = false, onPerson, className }: 
  * What a hand on the signed route turns over to: the raiser's the Hand's terms, a Shake's its Shake,
  * the giver's its Give. `place` is the hand's place on the signed route (the raiser 0, Shake i at i + 1).
  */
-export function RouteBack({ route, hand, place }: { route: RailRoute; hand: RailHand; place: number }) {
+export function RouteBack({ route, hand, place }: { route: SignedRoute; hand: RouteHand; place: number }) {
   const words = useWords();
   return (
     <>
-      {hand.flag === "raiser" ? <p className="ah-back__flag">{words.rail.raiserOwnWhy}</p> : null}
+      {hand.flag === "raiser" ? <p className="ah-back__flag">{words.routeProofs.raiserOwnWhy}</p> : null}
       {hand.role === "raiser" ? <TermsBack route={route} /> : hand.role === "giver" ? <GiveBack route={route} /> : <ShakeBack route={route} position={place - 1} />}
     </>
   );
@@ -165,7 +165,7 @@ export function RouteBack({ route, hand, place }: { route: RailRoute; hand: Rail
  * The raiser's back: the Hand's terms, which every Shake and the Give carry inside what they
  * seal (EIP-712 `Hand`), and Core's `hands(id)` read at a named block to show the same terms.
  */
-function TermsBack({ route }: { route: RailRoute }) {
+function TermsBack({ route }: { route: SignedRoute }) {
   const twist = useTwistWords();
   const lang = useLang();
   const { hand } = route;

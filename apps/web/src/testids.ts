@@ -2,7 +2,7 @@
  * Every `data-testid` the app uses: one
  * constant per interactive element (and per state a test waits for) named in the design, grouped by
  * screen. Values are `<screen>-<element>` in kebab case. An element repeated in a list (a chip,
- * a row, a hand on the rail) keeps one id and carries its value in `data-value` or its position
+ * a row, a hand on the route) keeps one id and carries its value in `data-value` or its position
  * in `data-index`. A screen that needs an id missing here lists it in its build note and uses one
  * that follows this naming; the integrator adds it here.
  */
@@ -257,8 +257,8 @@ export const TID = {
   hand: {
     checking: "hand-checking",
     card: "hand-card",
-    rail: "hand-rail",
-    railHand: "hand-rail-hand", // data-index: position
+    route: "hand-route",
+    routeHand: "hand-route-hand", // data-index: position
     shake: "hand-shake",
     give: "hand-give",
     shakesLeft: "hand-shakes-left",
@@ -503,8 +503,8 @@ export const TID = {
     connectSheet: "kit-connect-sheet",
     connectOption: "kit-connect-option", // data-value: the connector's id
     handCard: "kit-hand-card",
-    chainRail: "kit-chain-rail",
-    railFlag: "kit-rail-flag", // a hand at the raiser's own address (its <li> has data-flag="raiser")
+    routeProofs: "kit-route-proofs",
+    routeFlag: "kit-route-flag", // a hand at the raiser's own address (its <li> has data-flag="raiser")
     flip: "kit-flip", // data-index: position
     receipt: "kit-receipt",
     receiptRow: "kit-receipt-row", // data-index
@@ -527,16 +527,16 @@ export const TID = {
     handWordsLabel: "kit-hand-words-label",
     handReadAll: "kit-hand-read-all",
     handOfWhole: "kit-hand-of-whole", // beside the amount that reaches the giver: the whole reward and what was kept
-    railPerson: "kit-rail-person", // a hand on the rail that opens its person (calm view, address known)
+    routeProofsPerson: "kit-route-proofs-person", // a hand on the route that opens its person (calm view, address known)
     handRaiser: "kit-hand-raiser", // the line over the raiser's words, where it opens the raiser as a person
-    spine: "kit-spine", // the receiver's card drawn as the route's spine (calm view); data-value: hands on the route
-    spineFold: "kit-spine-fold", // the line that counts who passed it on and opens them; data-value: how many
-    spineMargin: "kit-spine-margin", // what those passes kept
-    spineWhole: "kit-spine-whole", // the whole reward, at the raiser (left out where the viewer's own beat shows that amount)
-    spineFar: "kit-spine-far", // after the date: how far off it is by the chain's clock
+    route: "kit-route", // the receiver's card drawn as the route (calm view); data-value: hands on the route
+    routeFold: "kit-route-fold", // the line that counts who passed it on and opens them; data-value: how many
+    routeMargin: "kit-route-margin", // what those passes kept
+    routeWhole: "kit-route-whole", // the whole reward, at the raiser (left out where the viewer's own beat shows that amount)
+    routeFar: "kit-route-far", // after the date: how far off it is by the chain's clock
     handClock: "kit-hand-clock", // under the lens: the block the card was read at and its time
-    spineShake: "kit-spine-shake", // one Shake, once the line is open; data-index: its place among the Shakes
-    spinePerson: "kit-spine-person", // a Shake's name where its address is known: it opens that person
+    routeShake: "kit-route-shake", // one Shake, once the line is open; data-index: its place among the Shakes
+    routePerson: "kit-route-person", // a Shake's name where its address is known: it opens that person
     handAmountFlag: "kit-hand-amount-flag",
     handHiddenChars: "kit-hand-hidden-chars",
     txOffline: "kit-tx-offline",

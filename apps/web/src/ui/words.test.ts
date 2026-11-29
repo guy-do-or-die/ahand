@@ -71,8 +71,8 @@ test("the raiser's words, the amount note and the copy buttons are said in both 
 });
 
 test("hands are counted in proper Russian", () => {
-  expect([1, 2, 5, 11, 21, 22].map(WORDS.ru.rail.count)).toEqual(["Уже 1 рука.", "Уже 2 руки.", "Уже 5 рук.", "Уже 11 рук.", "Уже 21 рука.", "Уже 22 руки."]);
-  expect([1, 2].map(WORDS.en.rail.count)).toEqual(["1 hand so far.", "2 hands so far."]);
+  expect([1, 2, 5, 11, 21, 22].map(WORDS.ru.routeProofs.count)).toEqual(["Уже 1 рука.", "Уже 2 руки.", "Уже 5 рук.", "Уже 11 рук.", "Уже 21 рука.", "Уже 22 руки."]);
+  expect([1, 2].map(WORDS.en.routeProofs.count)).toEqual(["1 hand so far.", "2 hands so far."]);
 });
 
 test("money is cut to cents and never rounded up", () => {

@@ -1565,7 +1565,7 @@ span.ah-exact[title^="0x"] {
   color: var(--ink);
 }
 
-/* ── TxRail: four mono steps joined like the chain rail ── */
+/* ── TxRail: four mono steps joined in one line ── */
 .ah-tx {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

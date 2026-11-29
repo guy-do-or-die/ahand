@@ -39,11 +39,11 @@ test("a Hand opens calm: plain words and the actions, none of the chain's machin
   await expect(page.locator("html")).not.toHaveAttribute("data-lens", "on");
   await expect(page.getByTestId("hand-shake")).toBeVisible();
   await expect(page.getByTestId("hand-give")).toBeVisible();
-  // Safety stays: the test-money ribbon. The raiser's words are the first beat of the route's spine,
+  // Safety stays: the test-money ribbon. The raiser's words are the first beat of the route,
   // under the line that says someone asked; the line that nobody checked them is drawn for words
   // that give a reason for care, and under the lens.
   await expect(page.getByTestId("shell-ribbon")).toBeVisible();
-  await expect(page.locator(".ah-spine .ah-raiser__words")).toBeVisible();
+  await expect(page.locator(".ah-route .ah-raiser__words")).toBeVisible();
   await expect(page.locator(".ah-raiser__bubble")).toHaveCount(0);
   await expect(page.getByTestId("kit-hand-words-label")).toHaveCount(0);
   const text = await mainText(page);
@@ -52,7 +52,7 @@ test("a Hand opens calm: plain words and the actions, none of the chain's machin
   expect(text).toContain("Someone raised a hand");
   expect(text).not.toContain("Asked by");
   for (const evidence of EVIDENCE) expect(text).not.toMatch(evidence);
-  // The rail names people in words and nothing on it turns over.
+  // The route names people in words and nothing on it turns over.
   await expect(page.getByTestId("twist-flip")).toHaveCount(0);
   // The footer has no Core line and none of the old "Unaudited · No owner · No fee" (removed by
   // the change of 2026-11-21).
@@ -104,10 +104,10 @@ test("the lens shows the evidence where it stood, stays on after a reload, and ?
   const reward = page.locator('[data-source="reward"]');
   await expect(reward).toContainText(/Read from the network, block [\d\s\u00a0]+/);
   await expect(reward).toContainText(/hands\(\d+\)\.reward = /);
-  await page.locator(".ah-spine__when .ah-figure").click();
+  await page.locator(".ah-route__when .ah-figure").click();
   await expect(reward).toHaveCount(0);
   await expect(page.locator('[data-source="expiry"]')).toContainText(/hands\(\d+\)\.expiry = /);
-  await page.locator(".ah-spine__when .ah-figure").click();
+  await page.locator(".ah-route__when .ah-figure").click();
   await expect(page.locator(".ah-evidence")).toHaveCount(0);
   // Nothing on the page is set in capitals by a style.
   expect(await page.evaluate(() => Array.from(document.querySelectorAll("main *")).filter((node) => getComputedStyle(node).textTransform === "uppercase").length)).toBe(0);
