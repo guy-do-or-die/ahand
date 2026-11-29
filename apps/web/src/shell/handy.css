@@ -189,17 +189,19 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  /* The size of the sheet's own close beside it, so the three stand on one beat. */
-  width: 44px;
+  /* Narrow, so the signs stand close together as one group, and a finger's height tall: the
+     corner's close below is held to the same width, so all of them keep one beat. */
+  width: 32px;
   height: 44px;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--r-control);
   background: none;
   color: var(--ink-quiet);
   cursor: pointer;
   transition: color var(--dur-hover);
 }
 .ah-handy-icon:hover { color: var(--ink); }
+.ah-sheet--corner .ah-sheet__close { width: 32px; margin-right: -6px; }
 .ah-handy-icon:focus-visible { outline: var(--bw-focus) solid var(--ink); outline-offset: -2px; color: var(--ink); }
 @media (max-width: 767px) { .ah-handy-icon--larger { display: none; } }
 
