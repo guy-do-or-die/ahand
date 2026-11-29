@@ -181,10 +181,13 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     uint256 private constant BPS = 10_000;
     /// @dev One whole token of the measure, as it is counted.
     uint256 private constant WHOLE = 1e6;
-    /// @dev The prices a v4 swap may run to, one step inside the PoolManager's own bounds: a swap
-    ///      stops early only when a pool runs out.
-    uint160 private constant LOWEST_PRICE = 4_295_128_740;
-    uint160 private constant HIGHEST_PRICE = 1_461_446_703_485_210_103_287_273_052_203_988_822_378_723_970_341;
+    /// @dev The lowest and the highest price a Uniswap pool can have, as Uniswap writes them: the
+    ///      square roots of the prices at its lowest and highest ticks (-887 272 and 887 272), in
+    ///      binary fixed point with 96 bits after the point (`MIN_SQRT_PRICE` and `MAX_SQRT_PRICE`
+    ///      of v4's TickMath). A v4 swap is let run to one step inside them: it stops early only
+    ///      when a pool runs out.
+    uint160 private constant MIN_SQRT_PRICE = 4_295_128_739;
+    uint160 private constant MAX_SQRT_PRICE = 1_461_446_703_485_210_103_287_273_052_203_988_822_378_723_970_342;
 
     /// @notice The Core this contract reads, set for good at deployment. Each chain has its own
     ///         Core and its own AHandSignals: the Hands of one, and the Signals minted for them,
@@ -445,9 +448,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         IERC20 measure_ = measure;
 
         _transferExact(IERC20(token), raiser, address(this), amount);
-        uint256 got = _swapV3(IERC20(token), amount, path, measure_, doneeAccount, minOut);
+        uint256 reached = _swapV3(IERC20(token), amount, path, measure_, doneeAccount, minOut);
 
-        _record(handId, give, raiser, doneeId, amount, got, measure_);
+        _record(handId, give, raiser, doneeId, amount, reached, measure_);
     }
 
     /// @notice As `donateV3`, through Uniswap v4's PoolManager: the raiser's `amount` of the
@@ -470,12 +473,12 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         (address raiser, address token, address doneeAccount) = _checkDonation(handId, give, doneeId, amount, true);
         IERC20 measure_ = measure;
 
-        bytes memory paid = poolManager.unlock(abi.encode(token, raiser, amount, path, doneeAccount, measure_));
+        bytes memory returned = poolManager.unlock(abi.encode(token, raiser, amount, path, doneeAccount, measure_));
 
-        uint256 got = abi.decode(paid, (uint256));
-        if (got < minOut) revert BelowMinOut();
+        uint256 reached = abi.decode(returned, (uint256));
+        if (reached < minOut) revert BelowMinOut();
 
-        _record(handId, give, raiser, doneeId, amount, got, measure_);
+        _record(handId, give, raiser, doneeId, amount, reached, measure_);
     }
 
     /// @notice Called by the PoolManager inside `donateV4`'s unlock, and by nothing else: swaps,
@@ -486,15 +489,15 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         (address token, address raiser, uint256 amount, V4Path memory path, address doneeAccount, address measure_) =
             abi.decode(data, (address, address, uint256, V4Path, address, address));
 
-        uint256 got = _swapV4(token, path.viaMid ? path.mid : measure_, path.pool, amount);
-        if (path.viaMid) got = _swapV4(path.mid, measure_, path.midPool, got);
+        uint256 reached = _swapV4(token, path.viaMid ? path.mid : measure_, path.pool, amount);
+        if (path.viaMid) reached = _swapV4(path.mid, measure_, path.midPool, reached);
 
         poolManager.sync(token);
         _transferExact(IERC20(token), raiser, address(poolManager), amount);
         poolManager.settle();
-        poolManager.take(measure_, doneeAccount, got);
+        poolManager.take(measure_, doneeAccount, reached);
 
-        return abi.encode(got);
+        return abi.encode(reached);
     }
 
     /// @notice How many Signals each of `accounts` holds of the id at the same place in `ids`, in
@@ -591,7 +594,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         doneeAccount = donee.account;
     }
 
-    /// @dev What a donation leaves once `got` of `measure_` has reached the donee: the Hand's
+    /// @dev What a donation leaves once `reached` of `measure_` has reached the donee: the Hand's
     ///      donation, the count of each side and its 👍, the thank's two Signals if they are not
     ///      minted yet, and `Donated`.
     function _record(
@@ -600,10 +603,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         address raiser,
         uint256 doneeId,
         uint256 amount,
-        uint256 got,
+        uint256 reached,
         IERC20 measure_
     ) private {
-        uint256 countedNow = got * WHOLE / 10 ** IERC20Metadata(address(measure_)).decimals();
+        uint256 countedNow = reached * WHOLE / 10 ** IERC20Metadata(address(measure_)).decimals();
         donations[handId] = Donation(SafeCast.toUint64(doneeId), SafeCast.toUint192(countedNow));
 
         _count(raiser, countedNow - countedNow / 2);
@@ -625,7 +628,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         IERC20 measure_,
         address doneeAccount,
         uint256 minOut
-    ) private returns (uint256 got) {
+    ) private returns (uint256 reached) {
         token.forceApprove(address(swapRouter), amount);
 
         bytes memory pools = path.mid == address(0)
@@ -642,10 +645,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
             revert InexactSwap();
         }
 
-        got = measure_.balanceOf(doneeAccount) - before;
+        reached = measure_.balanceOf(doneeAccount) - before;
 
-        if (paid < got) got = paid;
-        if (got < minOut) revert BelowMinOut();
+        if (paid < reached) reached = paid;
+        if (reached < minOut) revert BelowMinOut();
     }
 
     /// @dev Swaps exactly `amountIn` of `tokenIn` to `tokenOut` in the v4 `pool` and returns what
@@ -664,13 +667,12 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
             ? IPoolManager.PoolKey(tokenIn, tokenOut, pool.fee, pool.tickSpacing, pool.hooks)
             : IPoolManager.PoolKey(tokenOut, tokenIn, pool.fee, pool.tickSpacing, pool.hooks);
 
-        int256 delta = poolManager.swap(
-            key,
-            IPoolManager.SwapParams(
-                zeroForOne, -SafeCast.toInt256(amountIn), zeroForOne ? LOWEST_PRICE : HIGHEST_PRICE
-            ),
-            pool.hookData
-        );
+        IPoolManager.SwapParams memory params = IPoolManager.SwapParams({
+            zeroForOne: zeroForOne,
+            amountSpecified: -SafeCast.toInt256(amountIn),
+            sqrtPriceLimitX96: zeroForOne ? MIN_SQRT_PRICE + 1 : MAX_SQRT_PRICE - 1
+        });
+        int256 delta = poolManager.swap(key, params, pool.hookData);
 
         int256 amount0 = int256(int128(delta >> 128));
         int256 amount1 = int256(int128(delta));

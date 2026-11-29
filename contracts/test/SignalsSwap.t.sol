@@ -470,6 +470,7 @@ contract SignalsSwapTest is Test {
     IPoolManagerForTests.PoolKey liquidityKey;
     int24 liquidityLower;
     int24 liquidityUpper;
+    int256 liquidityAmount = 1e14;
 
     /// A v4 pool of `token` and USDC, without a hook, at one whole token for one dollar, with
     /// liquidity only between `lower` and `upper`.
@@ -499,7 +500,7 @@ contract SignalsSwapTest is Test {
         IPoolManagerForTests manager = IPoolManagerForTests(address(POOL_MANAGER));
         (int256 delta,) = manager.modifyLiquidity(
             liquidityKey,
-            IPoolManagerForTests.ModifyLiquidityParams(liquidityLower, liquidityUpper, 1e14, bytes32(0)),
+            IPoolManagerForTests.ModifyLiquidityParams(liquidityLower, liquidityUpper, liquidityAmount, bytes32(0)),
             ""
         );
         _payPoolManager(liquidityKey.currency0, -int256(int128(delta >> 128)));
@@ -521,10 +522,16 @@ contract SignalsSwapTest is Test {
     function test_donateV4_onePoolPaysTheDoneeInTheMeasure() public {
         (uint256 id, Give memory give) = _thanked(WETH, 0.5 ether, 0.005 ether);
 
+        vm.recordLogs();
         _donateV4(id, give, 0.005 ether, _v4OnePool(3000, 60), 0);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
 
         uint256 got = USDC.balanceOf(donee);
         assertGt(got, 0);
+        Vm.Log memory donated = logs[logs.length - 1];
+        assertEq(donated.emitter, address(signals));
+        assertEq(donated.topics[0], keccak256("Donated(uint256,uint256,uint256,uint256)"));
+        assertEq(donated.data, abi.encode(uint256(0.005 ether), got));
         (uint64 doneeId, uint192 counted) = signals.donations(id);
         assertEq(doneeId, 1);
         assertEq(counted, got);
@@ -570,6 +577,36 @@ contract SignalsSwapTest is Test {
         (, uint192 counted) = signals.donations(id);
         assertEq(counted, got);
         assertEq(IERC20(token).balanceOf(address(signals)), 0);
+    }
+
+    /// Two pools through an ERC-20 middle token: the test's own token to WETH in its own v4 pool,
+    /// then WETH to USDC in Base's. Signals keeps none of either.
+    function test_donateV4_twoPoolsThroughAToken() public {
+        PoolToken token = new PoolToken();
+        token.mint(address(this), 1e30);
+        deal(WETH, address(this), 10_000 ether);
+        liquidityKey = address(token) < WETH
+            ? IPoolManagerForTests.PoolKey(address(token), WETH, 10_000, 200, address(0))
+            : IPoolManagerForTests.PoolKey(WETH, address(token), 10_000, 200, address(0));
+        IPoolManagerForTests(address(POOL_MANAGER)).initialize(liquidityKey, uint160(1 << 96)); // one for one
+        (liquidityLower, liquidityUpper, liquidityAmount) = (-887_200, 887_200, 1e21);
+        IPoolManagerForTests(address(POOL_MANAGER)).unlock("");
+        (uint256 id, Give memory give) = _thanked(address(token), 0, 0.005 ether);
+
+        vm.recordLogs();
+        _donateV4(id, give, 0.005 ether, AHandSignals.V4Path(_v4Pool(10_000, 200), true, WETH, _v4Pool(3000, 60)), 0);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        uint256 got = USDC.balanceOf(donee);
+        assertGt(got, 0);
+        (, uint192 counted) = signals.donations(id);
+        assertEq(counted, got);
+        assertEq(token.balanceOf(address(signals)), 0);
+        assertEq(IERC20(WETH).balanceOf(address(signals)), 0);
+        assertEq(address(signals).balance, 0);
+        Vm.Log memory donated = logs[logs.length - 1];
+        assertEq(donated.topics[0], keccak256("Donated(uint256,uint256,uint256,uint256)"));
+        assertEq(donated.data, abi.encode(uint256(0.005 ether), got));
     }
 
     /// The bytes the caller names for a pool's hook reach the hook as they are: a hook that needs
