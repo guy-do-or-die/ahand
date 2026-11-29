@@ -13,6 +13,7 @@ import {MockUSD} from "./mocks/MockUSD.sol";
 import {MockDollar18} from "./mocks/MockDollar18.sol";
 import {LateReceiverFeeToken, LateSenderFeeToken} from "./mocks/FeeTokens.sol";
 import {HookToken} from "./mocks/HookToken.sol";
+import {Forwarder} from "./mocks/Forwarder.sol";
 import {shakeStructHash, giveStructHash, digestOf} from "./Helpers.sol";
 
 contract SignalsTest is Test {
@@ -384,6 +385,30 @@ contract SignalsTest is Test {
         assertEq(doneeId, 1);
         (doneeId,) = signals.donations(second);
         assertEq(doneeId, 0);
+    }
+
+    /// Donations one after another in one transaction are not stopped by the lock: an account
+    /// with code that batches its calls, as an EIP-7702 account does, donates for two Hands at
+    /// once.
+    function test_donate_twoInOneTransaction() public {
+        uint256 first = _raise();
+        Give memory firstGive = _thankAlongTwoShakes(first);
+        uint256 second = _raise();
+        Give memory secondGive = _thankAlongTwoShakes(second);
+        _listDoneeAndApprove(address(usd));
+        vm.etch(alice, address(new Forwarder()).code);
+        Forwarder.Call3[] memory calls = new Forwarder.Call3[](2);
+        calls[0] = Forwarder.Call3(address(signals), false, abi.encodeCall(signals.donate, (first, firstGive, 1, 1e6)));
+        calls[1] =
+            Forwarder.Call3(address(signals), false, abi.encodeCall(signals.donate, (second, secondGive, 1, 1e6)));
+
+        Forwarder(alice).aggregate3(calls);
+
+        (uint64 doneeId,) = signals.donations(first);
+        assertEq(doneeId, 1);
+        (doneeId,) = signals.donations(second);
+        assertEq(doneeId, 1);
+        assertEq(usd.balanceOf(donee), 2e6);
     }
 
     /// A raiser listed as a donee cannot donate to itself: its balance would not move, and the
