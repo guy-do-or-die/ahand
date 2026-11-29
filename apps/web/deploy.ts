@@ -62,11 +62,12 @@ export const VERCEL_OUT = "dist";
 export const APP_PATHS = "/((?:[^/]*/)*[^/.]*)";
 
 /**
- * A Hand's address as the view server reads it (apps/view/src/preview.ts HAND_PATH), and its card (server.ts
+ * A Hand's address or a short link's `/p/<open key>` as the view server reads them (apps/view/src/preview.ts
+ * HAND_PATH, SHORT_PATH), and its card (server.ts
  * OG_PATH, generic.png too). Unnamed groups, so Vercel adds nothing to the query: `d` arrives as written.
  */
-export const HAND_PATHS = "/([0-9]+/(?:0x[0-9a-fA-F]{40}/)?[0-9]+)";
-export const CARD_PATHS = "/og/(generic|[0-9]+/(?:0x[0-9a-fA-F]{40}/)?[0-9]+)\\.png";
+export const HAND_PATHS = "/([0-9]+/(?:0x[0-9a-fA-F]{40}/)?[0-9]+|p/[A-Za-z0-9_-]{22})";
+export const CARD_PATHS = "/og/(generic|[0-9]+/(?:0x[0-9a-fA-F]{40}/)?[0-9]+|p/[A-Za-z0-9_-]{22})\\.png";
 
 /** The Vercel Function (Root Directory relative), the URL it answers on, and the folder the build fills for it. */
 export const FUNCTION_ENTRY = "api/view.mjs";
@@ -347,6 +348,16 @@ export async function buildFunction(configFile: string, distDir: string, outDir:
     // Workspace packages export their TypeScript under "source"; resvg is native and copied as files.
     conditions: ["source"],
     external: ["@resvg/resvg-js"],
+    // nostr-tools (through @ahand/deliver, for a short link's card) names a "source" too, files it does
+    // not ship: it is resolved as Node.js would, to its built modules.
+    plugins: [
+      {
+        name: "nostr-tools as built",
+        setup(build) {
+          build.onResolve({ filter: /^nostr-tools(\/|$)/ }, (args) => ({ path: Bun.resolveSync(args.path, dirname(args.importer)) }));
+        },
+      },
+    ],
     define: { "process.env.NODE_ENV": JSON.stringify("production") },
   });
   if (!built.success) throw new Error(`the view server's function did not bundle: ${built.logs.map(String).join("\n")}`);
