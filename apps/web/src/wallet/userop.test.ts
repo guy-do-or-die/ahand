@@ -1,0 +1,205 @@
+import { describe, expect, test } from "bun:test";
+import { approveCall, raiseCall, PERMIT_CAP } from "@ahand/sdk";
+import { encodeErrorResult, keccak256, parseAbi, stringToBytes, zeroHash, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
+
+import { DROP_BLOCKS } from "../chain/finality";
+import { delegatedTo, handOver, opFateOf, prepareUserOp, refusalOfOp, refusedByPerson, shortOfUsdc, usdcSpent, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute } from "./userop";
+
+const USDC: Address = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
+const CORE: Address = "0x0f0555972388151D2C187f636A0855b6eE9B9685";
+const ME: Address = "0xa06cAC74A502D53E1e95abA3C0ec8A879f2f18E0";
+const route: UsdcRoute = {
+  chainId: 84532,
+  bundler: "https://public.pimlico.io/v2/84532/rpc",
+  usdc: { address: USDC, symbol: "USDC", name: "USDC", version: "2", decimals: 6 },
+  gas: { entryPoint: "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108", account: "0xe6Cae83BdE06E4c305530e199D7217f42808555B", paymaster: "0x3BA9A96eE3eFf3A69E2B18886AcF52027EFF8966" },
+};
+const terms = { token: USDC, reward: 100_000n, expiry: 1_900_000_000, rootKey: ME, payoutGasK: 100, minClaimBps: 7000, dataHash: zeroHash };
+const raise = [approveCall(USDC, CORE, 100_000n), raiseCall(CORE, terms)];
+
+/** Base Sepolia's numbers of 2026-11-29: Circle's oracle at a fixed 3000 USD, 0.0077 gwei. */
+function before(over: Partial<Before> = {}): Before {
+  return { code: undefined, usdc: 1_000_000n, allowance: 0n, permitNonce: 4n, txNonce: 0, eth: 0n, price: { perEther: 3_000_000_000n, spreadBps: 0, extraGas: 35_000n }, paused: false, gasPrice: 7_700_000n, block: 100, ...over };
+}
+
+/** The spike's limits; `maxFeePerGas` raised makes the prefund pass the permit's cap. */
+const op = (maxFeePerGas = 7_700_000n): PreparedOp =>
+  ({ sender: ME, nonce: 3n, callData: "0x", callGasLimit: 342_062n, verificationGasLimit: 51_698n, preVerificationGas: 93_639n, maxFeePerGas, maxPriorityFeePerGas: 1_000n, paymaster: route.gas.paymaster, paymasterVerificationGasLimit: 200_000n, paymasterPostOpGasLimit: 35_000n, paymasterData: "0x00" }) as PreparedOp;
+
+function ports(read: Before, overrides: Partial<UserOpPorts> = {}) {
+  const signed: Signing[] = [];
+  const permits: bigint[] = [];
+  const data: Hex[] = [];
+  const p: UserOpPorts = {
+    read: async () => read,
+    signAuthorization: async (nonce) => {
+      signed.push("delegation");
+      return { address: route.gas.account, chainId: 84532, nonce, r: zeroHash, s: zeroHash, yParity: 0 };
+    },
+    signPermit: async (value) => {
+      signed.push("permit");
+      permits.push(value);
+      return ("0x" + "11".repeat(65)) as Hex;
+    },
+    prepare: async (_calls, paymasterData) => {
+      data.push(paymasterData);
+      return op();
+    },
+    signOp: async () => {
+      signed.push("operation");
+      return ("0x" + "22".repeat(65)) as Hex;
+    },
+    hashOf: () => keccak256(stringToBytes("op")),
+    send: async () => keccak256(stringToBytes("op")),
+    receipt: async () => undefined,
+    known: async () => false,
+    opNonce: async () => 3n,
+    ...overrides,
+  };
+  return { p, signed, permits, data };
+}
+
+describe("before the bundler is asked", () => {
+  test("a fresh address: the delegation, a permit for the cap, then the operation; its hash and prefund", async () => {
+    const f = ports(before());
+    const made = await prepareUserOp(f.p, route, raise, 220_537n, () => undefined);
+    expect(made.ok).toBe(true);
+    expect(f.signed).toEqual(["delegation", "permit", "operation"]);
+    expect(f.permits).toEqual([PERMIT_CAP]);
+    // mode 0, the token, the value and the signature
+    expect(f.data[0]!.length).toBe(2 + 2 * (1 + 20 + 32 + 65));
+    if (made.ok) {
+      expect(made.prepared.opHash).toBe(keccak256(stringToBytes("op")));
+      expect(made.prepared.prefund).toBe(17_496n);
+      expect(made.prepared.fromBlock).toBe(100);
+    }
+  });
+
+  test("delegated, with room left in the permit: the operation alone, and mode 0 with no permit", async () => {
+    const f = ports(before({ code: `0xef0100${route.gas.account.slice(2)}`, allowance: 40_000n }));
+    const made = await prepareUserOp(f.p, route, raise, 220_537n, () => undefined);
+    expect(made.ok).toBe(true);
+    expect(f.signed).toEqual(["operation"]);
+    expect(f.data).toEqual(["0x00"]);
+  });
+
+  test("gas dearer than the cap: a second permit for twice the prefund, and the bundler again", async () => {
+    let calls = 0;
+    const f = ports(before({ usdc: 10_000_000n }), { prepare: async () => (calls++ === 0 ? op(30_000_000n) : op(30_000_000n)) });
+    const made = await prepareUserOp(f.p, route, raise, 220_537n, () => undefined);
+    expect(made.ok).toBe(true);
+    expect(f.permits[0]).toBe(PERMIT_CAP);
+    expect(f.permits[1]).toBeGreaterThan(PERMIT_CAP);
+    expect(calls).toBe(2);
+  });
+
+  test("short of USDC: before any window when the usual gas does not fit, after the bundler when the prefund does not", async () => {
+    const poor = ports(before({ usdc: 100_000n }));
+    expect(await prepareUserOp(poor.p, route, raise, 220_537n, () => undefined)).toMatchObject({ ok: false, failure: { kind: "short" } });
+    expect(poor.signed).toEqual([]);
+    // Enough for the reward and the usual gas, not for the prefund the paymaster takes first.
+    const close = ports(before({ usdc: 100_000n + 12_000n }));
+    const made = await prepareUserOp(close.p, route, raise, 220_537n, () => undefined);
+    expect(made).toMatchObject({ ok: false, failure: { kind: "short", gas: 17_496n } });
+    expect(close.signed).not.toContain("operation");
+    // The bundler's own word for it (AA33: the prefund's transferFrom failed).
+    const aa33 = ports(before(), { prepare: async () => Promise.reject(new Error("AA33 reverted: ERC20: transfer amount exceeds balance")) });
+    expect(await prepareUserOp(aa33.p, route, raise, 220_537n, () => undefined)).toMatchObject({ ok: false, failure: { kind: "short" } });
+  });
+
+  test("the ETH way instead: an address with other code, a paused paymaster, a bundler that fails to estimate", async () => {
+    expect(await prepareUserOp(ports(before({ code: "0x6080604052" })).p, route, raise, 1n, () => undefined)).toMatchObject({ ok: false, failure: { kind: "fallback" } });
+    expect(await prepareUserOp(ports(before({ code: "0xef0100" + "12".repeat(20) as Hex })).p, route, raise, 1n, () => undefined)).toMatchObject({ ok: false, failure: { kind: "fallback" } });
+    expect(await prepareUserOp(ports(before({ paused: true })).p, route, raise, 1n, () => undefined)).toMatchObject({ ok: false, failure: { kind: "fallback" } });
+    const down = ports(before(), { prepare: async () => Promise.reject(Object.assign(new Error("HTTP request failed. Status: 429"), { name: "HttpRequestError" })) });
+    expect(await prepareUserOp(down.p, route, raise, 1n, () => undefined)).toMatchObject({ ok: false, failure: { kind: "fallback" } });
+  });
+
+  test("each window is named while it is open, and only then", async () => {
+    const seen: (Signing | undefined)[] = [];
+    await prepareUserOp(ports(before()).p, route, raise, 220_537n, (signing) => seen.push(signing));
+    expect(seen).toEqual(["delegation", undefined, "permit", undefined, "operation", undefined]);
+  });
+
+  test("the person closes a window: rejected", async () => {
+    const f = ports(before(), { signOp: async () => Promise.reject(Object.assign(new Error("User rejected the request."), { code: 4001 })) });
+    expect(await prepareUserOp(f.p, route, raise, 220_537n, () => undefined)).toMatchObject({ ok: false, failure: { kind: "rejected" } });
+  });
+});
+
+describe("handing over", () => {
+  const prepared = { op: { ...op(), signature: "0x22" as Hex }, opHash: keccak256(stringToBytes("op")), fromBlock: 100, prefund: 17_496n };
+
+  test("a turned-down operation (a JSON-RPC error) was not taken: the ETH way; a timeout may have been: unknown", async () => {
+    const refused = ports(before(), { send: async () => Promise.reject(Object.assign(new Error("UserOperation reverted during simulation with reason: 0x"), { code: -32500 })) });
+    expect(await handOver(refused.p, prepared)).toMatchObject({ ok: false, failure: { kind: "fallback" } });
+    const slow = ports(before(), { send: async () => Promise.reject(Object.assign(new Error("The request took too long to respond."), { name: "TimeoutError" })) });
+    expect(await handOver(slow.p, prepared)).toMatchObject({ ok: false, unknown: expect.any(String) });
+    const cut = ports(before(), { send: async () => Promise.reject(Object.assign(new Error("fetch failed"), { name: "HttpRequestError" })) });
+    expect(await handOver(cut.p, prepared)).toMatchObject({ ok: false, unknown: expect.any(String) });
+    expect(await handOver(ports(before()).p, prepared)).toEqual({ ok: true, opHash: prepared.opHash });
+  });
+});
+
+describe("an operation's fate", () => {
+  const receipt = { transactionHash: "0xaa" as Hex, status: "success" } as TransactionReceipt;
+  const client = (tip: bigint, known: Record<string, TransactionReceipt> = { "0xaa": receipt }) =>
+    ({
+      getBlockNumber: async () => tip,
+      getTransactionReceipt: async ({ hash }: { hash: Hex }) => {
+        if (known[hash]) return known[hash];
+        throw Object.assign(new Error("not found"), { name: "TransactionReceiptNotFoundError" });
+      },
+    }) as unknown as PublicClient;
+  const sent = { opHash: keccak256(stringToBytes("op")), opNonce: 3, fromBlock: 100, from: ME };
+  const look = (tip: bigint, over: Partial<Pick<UserOpPorts, "receipt" | "known" | "opNonce">>, probe?: () => Promise<Hex | undefined>) =>
+    opFateOf(client(tip), { receipt: async () => undefined, known: async () => false, opNonce: async () => 3n, ...over }, sent, probe);
+
+  test("the bundler's receipt: landed, with whether the calls went through", async () => {
+    expect(await look(101n, { receipt: async () => ({ success: true, txHash: "0xaa" }) })).toMatchObject({ state: "landed", success: true });
+    expect(await look(101n, { receipt: async () => ({ success: false, txHash: "0xaa", reason: "0x" }) })).toMatchObject({ state: "landed", success: false });
+  });
+
+  test("no bundler: the action's own effect finds it", async () => {
+    expect(await look(101n, { receipt: async () => Promise.reject(new Error("fetch failed")) }, async () => "0xaa")).toMatchObject({ state: "landed", success: true });
+  });
+
+  test("dropped only once nobody holds it, its nonce stayed and enough blocks went by", async () => {
+    expect(await look(BigInt(100 + DROP_BLOCKS), {})).toEqual({ state: "dropped" });
+    expect(await look(BigInt(100 + DROP_BLOCKS - 1), {})).toEqual({ state: "waiting" });
+    expect(await look(1_000n, { known: async () => true })).toEqual({ state: "waiting" });
+    expect(await look(1_000n, { opNonce: async () => 4n })).toEqual({ state: "waiting" });
+    // A bundler that does not answer is not "it does not hold it".
+    expect(await look(1_000n, { known: async () => Promise.reject(new Error("fetch failed")) })).toEqual({ state: "waiting" });
+  });
+});
+
+describe("small readings", () => {
+  test("the USDC an action moves out: its approves of the USDC, never the paymaster's", () => {
+    expect(usdcSpent(raise, USDC, route.gas.paymaster)).toBe(100_000n);
+    expect(usdcSpent([approveCall(USDC, route.gas.paymaster, 5n), raise[1]!], USDC, route.gas.paymaster)).toBe(0n);
+    expect(usdcSpent([approveCall(CORE, CORE, 5n)], USDC, route.gas.paymaster)).toBe(0n);
+  });
+
+  test("a delegation is to this implementation exactly", () => {
+    expect(delegatedTo(`0xef0100${route.gas.account.slice(2).toLowerCase()}`, route.gas.account)).toBe(true);
+    expect(delegatedTo("0x", route.gas.account)).toBe(false);
+    expect(delegatedTo(undefined, route.gas.account)).toBe(false);
+  });
+
+  test("Core's refusal inside a failed operation, bare or in Simple7702Account's ExecuteError", () => {
+    const notOpen = encodeErrorResult({ abi: parseAbi(["error NotOpen()"]), errorName: "NotOpen" });
+    expect(refusalOfOp(notOpen)).toMatchObject({ name: "NotOpen" });
+    const wrapped = encodeErrorResult({ abi: parseAbi(["error ExecuteError(uint256 index, bytes reason)"]), errorName: "ExecuteError", args: [1n, notOpen] });
+    expect(refusalOfOp(wrapped)).toMatchObject({ name: "NotOpen" });
+    expect(refusalOfOp("0x")).toBeUndefined();
+  });
+
+  test("the person's no and the paymaster's shortfall are told apart from other errors", () => {
+    expect(refusedByPerson(Object.assign(new Error("x"), { code: 4001 }))).toBe(true);
+    expect(refusedByPerson(new Error("User rejected the request."))).toBe(true);
+    expect(refusedByPerson(new Error("execution reverted"))).toBe(false);
+    expect(shortOfUsdc(new Error("UserOperation reverted during simulation with reason: AA33 reverted 0x"))).toBe(true);
+    expect(shortOfUsdc(new Error("AA23 reverted"))).toBe(false);
+  });
+});

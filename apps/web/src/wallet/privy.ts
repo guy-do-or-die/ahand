@@ -1,4 +1,4 @@
-import { getAddress, numberToHex, ProviderRpcError, UserRejectedRequestError, type Address, type EIP1193Provider } from "viem";
+import { getAddress, numberToHex, ProviderRpcError, UserRejectedRequestError, type Address, type EIP1193Provider, type SignedAuthorization } from "viem";
 import { createConnector, type CreateConnectorFn } from "wagmi";
 
 import type { ChainConfig, PrivyConfig } from "../config/schema";
@@ -64,6 +64,19 @@ export interface PrivySession {
   embedded: boolean;
   /** Moves the wallet to a chain the way Privy does (adding the chain to a crypto wallet that lacks it); else `wallet_switchEthereumChain`. */
   switchChain?(chainId: number): Promise<void>;
+  /**
+   * A wallet Privy keeps only: signs an EIP-7702 authorization (Privy's `useSign7702Authorization`),
+   * the delegation that lets gas be paid in USDC (wallet/userop.ts). With the lens on Privy may show
+   * its own window for it; with it off it signs headless, like every other request.
+   */
+  signAuthorization?(request: { contractAddress: Address; chainId: number; nonce: number }): Promise<SignedAuthorization>;
+}
+
+/** A wallet Privy keeps, as gas in USDC needs it (wallet/userop.ts `GasOwner`). */
+export interface PrivyGasOwner {
+  address: Address;
+  provider: EIP1193Provider;
+  signAuthorization: NonNullable<PrivySession["signAuthorization"]>;
 }
 
 /** What the loaded host (privy-host.tsx) does for the connector. */
@@ -256,6 +269,11 @@ export function privyConnector(settings: PrivyConfig, chain: ChainConfig, load: 
       privyEmbedded(): boolean {
         return session?.embedded === true;
       },
+      /** What gas in USDC needs of the account: a wallet Privy keeps, its provider and its EIP-7702 authorization; undefined for any other. */
+      privyGasOwner(): PrivyGasOwner | undefined {
+        if (!session?.embedded || !session.signAuthorization) return undefined;
+        return { address: session.address, provider: session.provider, signAuthorization: session.signAuthorization };
+      },
       /**
        * The passkeys of an account whose wallet Privy keeps; undefined for a crypto wallet logged in
        * through Privy, whose money a passkey cannot reach on a device without that wallet.
@@ -350,6 +368,12 @@ export function privyConnector(settings: PrivyConfig, chain: ChainConfig, load: 
 export function isPrivyEmbedded(connector: unknown): boolean {
   const c = connector as { type?: string; privyEmbedded?: () => boolean } | undefined;
   return c?.type === PRIVY_TYPE && c.privyEmbedded?.() === true;
+}
+
+/** What gas in USDC needs, when a wagmi connector is the Privy connector holding a wallet Privy keeps; undefined otherwise. */
+export function privyGasOwnerOf(connector: unknown): PrivyGasOwner | undefined {
+  const c = connector as { type?: string; privyGasOwner?: () => PrivyGasOwner | undefined } | undefined;
+  return c?.type === PRIVY_TYPE ? c.privyGasOwner?.() : undefined;
 }
 
 /** The passkeys of the Privy account a wagmi connector holds, when its wallet is one Privy keeps; undefined otherwise. */
