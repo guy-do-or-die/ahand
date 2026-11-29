@@ -20,6 +20,7 @@
 ## Web app services
 
 - **Pinning** — `/api/pin` holds the provider key (`PINATA_JWT`, or `WEB3_STORAGE_TOKEN`) server-side; browsers never see it. Deliberately narrow: it accepts at most 2048 bytes of valid JSON (a discovery-doc pipe, not a file host). The CID is computed locally and the response reports `pinned: false` honestly when no provider confirmed it.
+- **Gas in USDC** — for a wallet Privy keeps: any ERC-4337 bundler for EntryPoint v0.8 (the configuration's `gas.bundler`; the public test deployment names Pimlico's public endpoint, no key), EIP-7702 `Simple7702Account`, and Circle Paymaster v0.8, a contract with no key or account behind it; the addresses are `@ahand/abi`'s `usdcGasOf`. Nobody sponsors gas.
 - **Auth** — Privy (`VITE_PRIVY_APP_ID`) for social login and embedded wallets, next to ordinary external wallets.
 - **Give delivery** — XMTP, `dev` network.
 - **ENS display reads** — Ethereum mainnet RPC, overridable via `VITE_ENS_RPC` (see [ENS](ens.md)).
@@ -38,6 +39,8 @@ The local stand is `infra/stand` (`bun run stand`). The earlier anvil stand with
 | Raiser | Acceptance judgment — `thank` is raiser-only | Objective universal truth |
 | IPFS pinning provider (Pinata) | Availability of discovery docs after the raiser's tab is gone | Integrity — content is verified byte-for-byte against on-chain commitments |
 | IPFS gateways | Serving bytes | Integrity — same verification |
+| Bundler (Pimlico's public endpoint by default) | Carrying a user operation to the chain | Its content: the person signs it, and the bundler sees it and the person's IP before the chain does; ordinary wallet transactions bypass it entirely |
+| Circle Paymaster v0.8 | Taking gas in USDC at its oracle's price | More than its permit allows: the permit's value is 0.05 USDC; its proxy is Circle's and upgradeable, as USDC itself is |
 | Privy | Auth and embedded-wallet key custody for social-login users | External wallets or any protocol authority |
 | XMTP | Delivering Give messages | Settlement — the proof link works from any channel |
 | Vercel | Hosting the web app and its API routes (including the pinning key) | Capability secrets — they travel in URL fragments and are never sent to the server |
@@ -46,6 +49,7 @@ The local stand is `infra/stand` (`bun run stand`). The earlier anvil stand with
 
 - ENS unresolved → raw addresses render everywhere; no action fails.
 - Pinning or gateway outage → the board shows what it can verify; link-carried metadata still verifies against on-chain commitments.
+- Bundler or paymaster outage → the same action as ordinary transactions, gas paid in ETH.
 - Web app outage → the payload is self-identifying; a compatible client can decode and settle against Core directly.
 - Push payout failure at settlement → the amount defers into a claim withdrawable permissionlessly to the fixed beneficiary.
 - Token or charity later disabled by policy → live Hands still settle, reclaim, and withdraw from their snapshot.
