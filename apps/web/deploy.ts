@@ -89,6 +89,8 @@ interface PublicConfig {
   keep?: boolean;
   /** Handy, the reference agent: its origin; the site passes /api/handy/* on to its /api/*. */
   handy?: { origin: string } | null;
+  /** Gas in USDC: the app's pages name the bundler in their CSP. */
+  gas?: { bundler: string } | null;
 }
 
 /** Whether this build answers a Hand's address with the view server's tags and card (absent means yes). */
@@ -107,7 +109,7 @@ export function keepOn(config: Pick<PublicConfig, "keep">): boolean {
 }
 
 function sourcesOf(config: PublicConfig): CspSources {
-  return { rpcUrls: config.chain.rpcUrls, relays: config.relays, ...(privyOn(config) ? { privy: true } : {}), ...(keepOn(config) ? { keep: true } : {}) };
+  return { rpcUrls: config.chain.rpcUrls, relays: config.relays, ...(privyOn(config) ? { privy: true } : {}), ...(keepOn(config) ? { keep: true } : {}), ...(config.gas?.bundler ? { bundler: config.gas.bundler } : {}) };
 }
 
 /** The sha256 sources of the inline scripts of an HTML file, as CSP writes them (the view server and static.ts compute the same). */
@@ -129,7 +131,7 @@ export function inlineScriptHashes(html: string): string[] {
  */
 export function exitCsp(sources: CspSources, exitHtml: string): string {
   const inline = inlineScriptHashes(exitHtml);
-  return appCsp({ rpcUrls: sources.rpcUrls, relays: sources.relays }, "header")
+  return appCsp({ rpcUrls: sources.rpcUrls, relays: sources.relays, ...(sources.bundler ? { bundler: sources.bundler } : {}) }, "header")
     .replace("script-src 'self'", ["script-src 'self'", ...inline].join(" "))
     .replace("font-src 'self'", "font-src 'self' data:")
     .replace(/connect-src ([^;]*)/, (_all, list: string) => `connect-src ${[...new Set([...list.split(" "), "https:", "http://127.0.0.1:*", "http://localhost:*"])].join(" ")}`);
@@ -269,7 +271,8 @@ export function buildApp(configFile: string, outDir: string, cacheDir?: string):
  * one), the chain, the Cores it trusts on that chain, the canonical Core, the relays, the listed
  * tokens (the view server writes an amount only in one of them, and "$" only in a dollar one), and
  * VIEW_PRIVY when the app signs in by email through Privy (the view server's CSP then names Privy, as the page's meta tag does),
- * and VIEW_KEEP when the site keeps itself in the browser (the view server's CSP then lets the page register /sw.js, as the meta tag does).
+ * and VIEW_KEEP when the site keeps itself in the browser (the view server's CSP then lets the page register /sw.js, as the meta tag does),
+ * and VIEW_BUNDLER when it pays gas in USDC (the CSP then names the bundler).
  */
 export function viewEnvOf(config: PublicConfig): Record<string, string> {
   if (config.chain.rpcUrls.length !== 1) throw new Error("the view server reads one RPC, and its CSP would name only that one: the public configuration must have exactly one");
@@ -285,6 +288,7 @@ export function viewEnvOf(config: PublicConfig): Record<string, string> {
     VIEW_TOKENS: viewTokensOf(config.tokens),
     ...(privyOn(config) ? { VIEW_PRIVY: "1" } : {}),
     ...(keepOn(config) ? { VIEW_KEEP: "1" } : {}),
+    ...(config.gas?.bundler ? { VIEW_BUNDLER: config.gas.bundler } : {}),
   };
 }
 

@@ -56,17 +56,20 @@ export interface CspSources {
    * Scripts still come from the copy alone.
    */
   copy?: boolean;
+  /** The configuration's `gas.bundler`: user operations go there when gas is paid in USDC. */
+  bundler?: string;
 }
 
 /** What a copy may connect to beyond the build's own addresses: any RPC over https, or one on this machine. */
 export const COPY_CONNECT = ["https:", "http://127.0.0.1:*", "http://localhost:*"] as const;
 
-/** The sources a parsed configuration names: its RPC and relay addresses, Privy when it has `privy`, its own worker when it has `keep`. */
+/** The sources a parsed configuration names: its RPC and relay addresses, Privy when it has `privy`, its own worker when it has `keep`, its bundler when it has `gas`. */
 export function cspSourcesOf(parsed: unknown): CspSources {
-  const config = (parsed ?? {}) as { chain?: { rpcUrls?: unknown }; relays?: unknown; privy?: unknown; keep?: unknown };
+  const config = (parsed ?? {}) as { chain?: { rpcUrls?: unknown }; relays?: unknown; privy?: unknown; keep?: unknown; gas?: { bundler?: unknown } | null };
   const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
   const privy = typeof config.privy === "object" && config.privy !== null;
-  return { rpcUrls: list(config.chain?.rpcUrls), relays: list(config.relays), ...(privy ? { privy: true } : {}), ...(config.keep === true ? { keep: true } : {}) };
+  const bundler = typeof config.gas?.bundler === "string" ? config.gas.bundler : undefined;
+  return { rpcUrls: list(config.chain?.rpcUrls), relays: list(config.relays), ...(privy ? { privy: true } : {}), ...(config.keep === true ? { keep: true } : {}), ...(bundler ? { bundler } : {}) };
 }
 
 /** A CSP source for a URL: its origin (scheme, host, port). */
@@ -76,7 +79,7 @@ function originOf(url: string): string {
 
 export function appCsp(sources: CspSources, delivery: "header" | "meta" = "header"): string {
   const connect = [
-    ...new Set(["'self'", ...sources.rpcUrls.map(originOf), ...sources.relays.map(originOf), ...(sources.privy ? PRIVY_CSP.connect : []), ...(sources.copy ? COPY_CONNECT : [])]),
+    ...new Set(["'self'", ...sources.rpcUrls.map(originOf), ...sources.relays.map(originOf), ...(sources.bundler ? [originOf(sources.bundler)] : []), ...(sources.privy ? PRIVY_CSP.connect : []), ...(sources.copy ? COPY_CONNECT : [])]),
   ];
   const directives = [
     "default-src 'self'",

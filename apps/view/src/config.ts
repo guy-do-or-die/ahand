@@ -25,6 +25,8 @@ export { DOLLAR_KINDS } from "@ahand/card";
  *
  * And VIEW_KEEP, "1" when the app's configuration says the site keeps itself in the browser: the
  * CSP then lets the app's pages register the site's own worker, as their meta tag does.
+ * And VIEW_BUNDLER, the bundler the app sends user operations to when it pays gas in USDC (the
+ * configuration's `gas.bundler`): the CSP then names it beside VIEW_RPC.
  *
  * And VIEW_TOKENS, the tokens the app's configuration lists, comma-separated, each
  * `<address>:<decimals>:<symbol>`, with `:$` after a dollar token (`viewTokensOf` writes it from the
@@ -77,6 +79,8 @@ export interface ViewConfig {
   privy?: boolean;
   /** The app keeps itself in the browser (VIEW_KEEP): the CSP lets its pages register the site's own worker. */
   keep?: boolean;
+  /** The app pays gas in USDC through this bundler (VIEW_BUNDLER): the CSP names it. */
+  bundler?: string;
   /** The tokens the app lists (VIEW_TOKENS); an amount in any other token is not written. */
   tokens: ListedToken[];
 }
@@ -127,6 +131,16 @@ export function configFromEnv(env: Record<string, string | undefined> = process.
   if (privy !== "" && privy !== "0" && privy !== "1") throw new Error(`VIEW_PRIVY: ${env.VIEW_PRIVY} is not 0 or 1`);
   const keep = env.VIEW_KEEP?.trim() ?? "";
   if (keep !== "" && keep !== "0" && keep !== "1") throw new Error(`VIEW_KEEP: ${env.VIEW_KEEP} is not 0 or 1`);
+  const bundler = env.VIEW_BUNDLER?.trim() || undefined;
+  if (bundler !== undefined) {
+    let url: URL | undefined;
+    try {
+      url = new URL(bundler);
+    } catch {
+      url = undefined;
+    }
+    if (url?.protocol !== "https:") throw new Error(`VIEW_BUNDLER: ${bundler} is not an https address`);
+  }
   const relays = list(env.VIEW_RELAYS);
   for (const relay of relays) {
     let url: URL;
@@ -149,5 +163,6 @@ export function configFromEnv(env: Record<string, string | undefined> = process.
     tokens: tokensOf(env.VIEW_TOKENS),
     ...(privy === "1" ? { privy: true } : {}),
     ...(keep === "1" ? { keep: true } : {}),
+    ...(bundler ? { bundler } : {}),
   };
 }

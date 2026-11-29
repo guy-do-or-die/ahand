@@ -102,7 +102,7 @@ export function ahandConfig(): Plugin {
   };
 }
 
-/** The RPC and relay addresses of the configuration, and Privy when it has `privy`: the only places the built app may connect to. */
+/** The RPC and relay addresses of the configuration, its bundler, and Privy when it has `privy`: the only places the built app may connect to. */
 export function cspSources(): CspSources {
   return cspSourcesOf(JSON.parse(readFileSync(configFile, "utf8")));
 }

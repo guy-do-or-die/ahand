@@ -45,10 +45,10 @@ export function inlineScriptHashes(html: string): string[] {
   return hashes;
 }
 
-export function cspFor(config: Pick<ViewConfig, "rpc" | "relays" | "privy" | "keep">, page: { inline?: string[]; anyRpc?: boolean } = {}): string {
+export function cspFor(config: Pick<ViewConfig, "rpc" | "relays" | "privy" | "keep" | "bundler">, page: { inline?: string[]; anyRpc?: boolean } = {}): string {
   const privy = config.privy === true && !page.anyRpc;
   const keep = config.keep === true && !page.anyRpc;
-  const connect = ["'self'", sourceOf(config.rpc), ...config.relays.map(sourceOf), ...(privy ? PRIVY_SOURCES.connect : [])];
+  const connect = ["'self'", sourceOf(config.rpc), ...config.relays.map(sourceOf), ...(config.bundler ? [sourceOf(config.bundler)] : []), ...(privy ? PRIVY_SOURCES.connect : [])];
   if (page.anyRpc) connect.push("https:", "http://127.0.0.1:*", "http://localhost:*");
   const script = ["'self'", ...(page.inline ?? [])];
   return [

@@ -1,3 +1,5 @@
+import { usdcGasOf } from "@ahand/abi";
+
 import { chainConfigOf, chainFacts, knownChain, KNOWN_CHAIN_IDS } from "./chains";
 import { localChainProblem } from "./local";
 import { isTestnet, type Address, type AppConfig, type Hex } from "./schema";
@@ -170,12 +172,15 @@ export function parseConfig(input: unknown): AppConfig {
           if (origin.startsWith("http:") && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) throw new ConfigError("handy.origin must be https, or http on this machine");
           return { handy: { origin } };
         })()),
+    ...(root.gas === undefined || root.gas === null ? {} : { gas: { bundler: url(object(root.gas, "gas").bundler, "gas.bundler", ["https:"]) } }),
   };
 
   const localProblem = localChainProblem(config.chain);
   if (localProblem) throw new ConfigError(localProblem);
   if (config.privy && config.chain.local) throw new ConfigError("privy belongs to a public network: Privy's wallets cannot reach a local chain");
   if (config.faucets?.length && !isTestnet(config.chain)) throw new ConfigError("faucets belong to a test network");
+  if (config.gas && !config.privy) throw new ConfigError("gas is for the wallets Privy keeps: it needs privy");
+  if (config.gas && !usdcGasOf(config.chain.id)) throw new ConfigError(`gas: @ahand/abi has no EntryPoint and paymaster for chain ${config.chain.id}`);
   if (config.chain.rpcUrls.length === 0) throw new ConfigError("chain.rpcUrls must name at least one RPC");
   if (!config.cores.trusted.some((t) => t.chainId === chainId)) throw new ConfigError("cores.trusted must name a Core on chain.id");
   if (config.cores.canonical && !config.cores.trusted.some((t) => t.core.toLowerCase() === config.cores.canonical!.toLowerCase())) {

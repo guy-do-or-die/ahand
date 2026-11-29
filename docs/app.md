@@ -218,6 +218,8 @@ A build whose configuration says `keep` (`base-sepolia.json` does, a stand only 
 
 The view server and `static.ts` send `Content-Security-Policy: default-src 'self'; script-src 'self'; … connect-src 'self' <rpc> <relay>; frame-ancestors 'none'` and `Referrer-Policy: no-referrer` (`apps/view/src/headers.ts`). `exit.html` alone also allows any RPC the reader types, and the hash of its one inline script. No third-party script from another origin.
 
+A build whose configuration has `gas` (gas paid in USDC, below) adds its bundler's origin to `connect-src` on every page (`VIEW_BUNDLER` for the view server); the public test deployment names `https://public.pimlico.io`.
+
 A build whose configuration has `privy` adds what Privy's [Content Security Policy page](https://docs.privy.io/security/implementation-guide/content-security-policy) (read 2026-11-21) lists for the ways in this app offers, and nothing else (`apps/web/csp.ts` `PRIVY_CSP`, the same in the view server's `PRIVY_SOURCES`, `VIEW_PRIVY=1`):
 
 - `frame-src` and `child-src`: `https://auth.privy.io` (Privy's login and key frame), `https://verify.walletconnect.com` and its fallback `https://verify.walletconnect.org` (WalletConnect's verify frame);

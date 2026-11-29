@@ -50,6 +50,7 @@ Every setting is public; nothing here is a secret.
 | `VIEW_RELAYS` | optional: the relay URLs the app talks to (`ws:` or `wss:`), comma-separated, for the CSP's `connect-src` |
 | `VIEW_PRIVY` | optional: `1` when the app logs in through Privy; the CSP then names Privy's and WalletConnect's sources |
 | `VIEW_KEEP` | optional: `1` when the site keeps itself in the browser (the app configuration's `keep`); the CSP then lets the app's pages register the site's own worker, `/sw.js` |
+| `VIEW_BUNDLER` | optional: the bundler the app sends user operations to when it pays gas in USDC (the configuration's `gas.bundler`, an https address); the CSP then names its origin |
 | `VIEW_TOKENS` | optional: the tokens the app lists, comma-separated, each `<address>:<decimals>:<symbol>`, with `:$` after a dollar token; `viewTokensOf` writes it from the app's token list. Left out, no token is listed and every reward reads "A reward in a token aHand does not list" |
 
 Every variable but `VIEW_HOST` and `VIEW_DIST` is checked at start: a value that is missing where it is needed, or that cannot be read, stops the standalone server with one sentence naming the variable. `VIEW_HOST` is checked only when the server listens on it, and `VIEW_DIST` is not checked at all: a folder without the build answers `404` for the app's pages.

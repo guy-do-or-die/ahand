@@ -27,6 +27,7 @@
   "previews": true,
   "keep": true,
   "privy": { "appId": "clt69jwp204btq1o3q72cupji", "origins": ["https://ahand.in", "https://*.ahand.in", "http://localhost:3000", "http://localhost:3001", "http://localhost:3300", "http://localhost:3400", "http://localhost:3411", "http://localhost:5173"] },
+  "gas": { "bundler": "https://public.pimlico.io/v2/84532/rpc" },
   "faucets": [
     { "asset": "USDC", "url": "https://faucet.circle.com" },
     { "asset": "ETH", "url": "https://docs.base.org/base-chain/tools/network-faucets" }
