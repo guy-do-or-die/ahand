@@ -70,6 +70,16 @@ Open the Core's address on the chain's explorer (Basescan, Etherscan, Blockscout
 verified contract; if the explorer shows no form, use `ahand.sh` or `exit.html`. Check the address
 first: aHand's Core is `0x0f0555972388151D2C187f636A0855b6eE9B9685` on every chain.
 
+On Base Sepolia Core's source is published, so all three explorers show its code and both tabs:
+
+- Sourcify, an exact match of the creation code and of the code on chain:
+  <https://repo.sourcify.dev/84532/0x0f0555972388151D2C187f636A0855b6eE9B9685>
+- Blockscout, which reads Sourcify:
+  <https://base-sepolia.blockscout.com/address/0x0f0555972388151D2C187f636A0855b6eE9B9685?tab=contract>
+- BaseScan: <https://sepolia.basescan.org/address/0x0f0555972388151D2C187f636A0855b6eE9B9685#code>
+
+How the source was checked and how to check it again: `docs/deploy.md`, "Published source".
+
 ### First, read the Hand: `hands(handId)`
 
 | Field returned | Meaning |
