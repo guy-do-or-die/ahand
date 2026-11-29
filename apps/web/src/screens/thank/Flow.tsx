@@ -8,7 +8,7 @@ import { t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
 import { addrsIn, Chat, Carried, CostLine, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, TxRail, WindowWhy, minute, percent, shortAddress } from "../../ui";
-import { canBatch, ConnectSheet, connectedWallet, ownWindow, thankedProbe, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
+import { ConnectSheet, ownWindow, thankedProbe, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
 import { Predicted } from "./Predicted";
@@ -108,7 +108,6 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   const [landed, setLanded] = useState<boolean[] | undefined>(undefined);
   const [ticked, setTicked] = useState<boolean[]>(() => checked.dropped.map(() => false));
   const [anyway, setAnyway] = useState(false);
-  const [atomic, setAtomic] = useState<boolean | undefined>(undefined);
   /** The wallet's answer was lost: the thanks is being looked for by the nonce and the Hand's `Thanked`. */
   const [unknown, setUnknown] = useState(false);
   const busy = useRef(false);
@@ -116,9 +115,11 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   const keep = useCallback((intent: Intent) => keepIntent(checked.record, intent), [checked.record]);
 
   const calls = useMemo<Call[]>(() => {
-    const thank = thankCall(core, hand.handId, signedShakes, signedGive);
+    // Sent with its worst gas, never the wallet's estimate, so no payout gets less than its limit
+    // (docs/defaults.md). It is within one transaction's limit, or the screen stops at "too-long".
+    const thank: Call = { ...thankCall(core, hand.handId, signedShakes, signedGive), gas: BigInt(checked.gas.gasLimit) };
     return setup ? [setupCall(setup), thank] : [thank];
-  }, [core, hand.handId, signedShakes, signedGive, setup]);
+  }, [core, hand.handId, signedShakes, signedGive, setup, checked.gas.gasLimit]);
 
   const payouts = useMemo(() => (view ? predictPayouts(view.reward, signedShakes, signedGive.give) : undefined), [view, signedShakes, signedGive]);
   const findings = useMemo(() => (payouts && view ? payeeFindings(payouts, { core, raiser: view.raiser, token: view.token }) : []), [payouts, view, core]);
@@ -143,19 +144,6 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
             : undefined;
   const ready = stoppedBy === undefined && state === "open" && isRaiser && decimals !== undefined;
   const cost = useCost(ready && !outcome ? calls : undefined, ready ? wallet.address : undefined, chainId);
-
-  // Whether this wallet can carry the setup and the thanks as one: known only once it is connected.
-  useEffect(() => {
-    if (!setup || !isRaiser) return;
-    let live = true;
-    void connectedWallet().then(async (signed) => {
-      const can = signed ? await canBatch(signed, chainId) : false;
-      if (live) setAtomic(can);
-    });
-    return () => {
-      live = false;
-    };
-  }, [setup, isRaiser, chainId]);
 
   /** Reads this Hand's logs in the receipt's block again and flags each row as the chain shows it. */
   const flagLanded = useCallback(
@@ -380,11 +368,10 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
       {setup ? (
         <div className="ah-note flex flex-col gap-2" data-testid={TID.thank.setupBand}>
           <p className="m-0">{t("thank.setup")}</p>
-          {atomic !== true ? (
-            <p className="m-0 font-normal" data-testid={TID.thank.twoSteps}>
-              {t("thank.twoSteps")}
-            </p>
-          ) : null}
+          {/* Always two: the thanks carries its own gas, which a batch cannot say (wallet/send.ts). */}
+          <p className="m-0 font-normal" data-testid={TID.thank.twoSteps}>
+            {t("thank.twoSteps")}
+          </p>
           <Proof>
             <span className="ah-meta ah-meta--exact break-all">{t("thank.lens.factory", { factory: setup.factory })}</span>
             <span className="ah-meta ah-meta--exact break-all">{t("thank.lens.setupRuns", { forwarder: setup.forwarder })}</span>

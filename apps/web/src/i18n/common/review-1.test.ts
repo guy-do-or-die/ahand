@@ -56,9 +56,11 @@ describe("words: review round 1", () => {
     expect(ru["common.chain.31337"]).toBe("Локальная тестовая сеть");
   });
 
-  test("the fit line says the worst case is only a check, and what is sent is the wallet's estimate", () => {
-    expect(en["thank.lens.fit"]).toMatch(/Worst case \{gas\} gas.*only to check.*estimate is what is sent/);
-    expect(ru["thank.lens.fit"]).toMatch(/В худшем случае \{gas\} gas.*только.*проверк.*[Оо]тправляется оценка/);
+  test("the fit line says the thanks is sent with the worst case as its limit, and only the gas used is paid for", () => {
+    expect(en["thank.lens.fit"]).toMatch(/Worst case \{gas\} gas.*sent with the worst case as its limit.*Only the gas used is paid for/);
+    expect(ru["thank.lens.fit"]).toMatch(/В худшем случае \{gas\} gas.*уходит с худшим случаем как пределом.*только за потраченный газ/);
+    expect(en["thank.lens.fit"]).not.toMatch(/estimate is what is sent/);
+    expect(ru["thank.lens.fit"]).not.toMatch(/[Оо]тправляется оценка/);
   });
 
   test("a long hand is promised a button, not a reminder that arrives by itself", () => {
