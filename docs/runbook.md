@@ -8,6 +8,20 @@ bun infra/stand/drill.ts --slot 3 --reuse    # on a stand that is up: each serve
 
 `drill.ts` switches the stand's servers off one at a time and checks Core's state after every step with plain RPC reads. `tests/e2e/drill.spec.ts` does the same through the browser.
 
+## The same drill on a live network
+
+A stand proves the exits on a local chain. On a live network nothing can be switched off, so the drill leaves the site, the relays and the app's RPC out instead: no browser, and an RPC other than the one in the build's configuration. It needs Hands in the right state on that network first: one past its expiry, a payout waiting in Core, and a Hand the signer raised, with a give address for it.
+
+```sh
+export RPC=<an RPC of the chain, not the app's> CORE=0x0f0555972388151D2C187f636A0855b6eE9B9685
+bash contracts/exit/ahand.sh refund <expired handId> -- --account <name>      # anyone may send it
+bash contracts/exit/ahand.sh withdraw <token> <payee> -- --account <name>     # to the payee: anyone may send it
+bun tools/ahand.ts thank-calldata - --rpc "$RPC" --out thank.hex < give.txt   # the give address, read from a file
+bash contracts/exit/ahand.sh thank thank.hex -- --gas-limit <worst gas it printed> --account <the raiser>
+```
+
+`exit.html`, saved from the site and opened as a file, does the same three with any EIP-1193 wallet once its RPC field names that other RPC. At load it reads the chain with the RPC built into it; with that one down, change the field and press "Read the chain".
+
 ## The relays are down
 
 Answers are not delivered in the app. Raise, open, pass, give, thank from a pasted link, refund and withdraw still work.
