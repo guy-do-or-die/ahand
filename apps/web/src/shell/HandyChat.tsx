@@ -3,6 +3,7 @@ import "./handy.css";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { t } from "../i18n";
+import { cutKeys } from "../screens/landing/paste";
 import { TID } from "../testids";
 import { Chat, ChatBox, type ChatLine } from "../ui/Chat";
 import { readAnswer } from "./handy-answer";
@@ -36,10 +37,6 @@ interface Line {
 }
 
 
-/** A link's fragment is the key to a Hand: it never leaves this device. */
-export function stripKeys(text: string): string {
-  return text.replace(/(https?:\/\/[^\s#]*)#(?!\[key removed\])\S+/g, "$1#[key removed]");
-}
 
 function useStill(): boolean {
   const query = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
@@ -122,7 +119,7 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
   }, [lines]);
 
   async function ask(text: string) {
-    const question = stripKeys(text.trim());
+    const question = cutKeys(text.trim());
     if (!question || busy) return;
     const id = crypto.randomUUID();
     const before = lines.filter((line) => !line.failed);
@@ -152,7 +149,7 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
   }
 
   function rate(id: string, index: number, rating: "helped" | "not", note?: string) {
-    void fetch("/api/handy/rate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session, turn: index, rating, ...(note ? { note: stripKeys(note).slice(0, 500) } : {}) }) }).catch(() => undefined);
+    void fetch("/api/handy/rate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session, turn: index, rating, ...(note ? { note: cutKeys(note).slice(0, 500) } : {}) }) }).catch(() => undefined);
     setLines((all) => all.map((line) => (line.id === id ? { ...line, rated: rating === "not" && note === undefined ? "asking" : rating } : line)));
   }
 
