@@ -497,7 +497,7 @@ export function Kit() {
       </Section>
 
       <Section name="Qr">
-        <Case name="a 428-byte link: a dark hand's first link" id="qr-428">
+        <Case name="a 428-byte link: a hidden hand's first link" id="qr-428">
           <Qr value={addressOf(428)} />
         </Case>
         <Case name="a 1 500-byte link: past version 25" id="qr-dense">

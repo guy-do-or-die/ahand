@@ -109,13 +109,13 @@ test("an unlisted hand of 50 test dollars: up, on chain with the network's 30 da
   await context.close();
 });
 
-test("dark at 180 days, public, and one with no reward (no approve); each holds describeHand's dataHash; root keys differ", async ({ browser }) => {
+test("hidden at 180 days, public, and one with no reward (no approve); each holds describeHand's dataHash; root keys differ", async ({ browser }) => {
   const { context, page } = await fresh(browser);
   const raiser = account(1).address;
   const rootKeys: Address[] = [];
 
-  // Dark, the 180-day chip: the contract's cap less ten minutes, never refused as too late.
-  await compose(page, { title: "Someone who repairs film cameras", details: "A Zenit E, the shutter sticks.", reward: "5", days: 180, mode: "dark" });
+  // Hidden, the 180-day chip: the contract's cap less ten minutes, never refused as too late.
+  await compose(page, { title: "Someone who repairs film cameras", details: "A Zenit E, the shutter sticks.", reward: "5", days: 180, mode: "hidden" });
   await swipe(page, 1);
   let seen = await upOf(page);
   let row = await hands(chain, stand.core, seen.handId);
@@ -124,9 +124,9 @@ test("dark at 180 days, public, and one with no reward (no approve); each holds 
   expect(row.expiry).toBeLessThanOrEqual(row.openedAt + cap - 600);
   expect(row.expiry).toBeGreaterThan(row.openedAt + cap - 700);
   rootKeys.push(row.rootKey);
-  const dark = await copied(page);
-  expect(dark).toMatch(/\/#[A-Za-z0-9_-]+$/);
-  expect(craft<{ description: { title: string } }>("open", dark).description.title).toBe("Someone who repairs film cameras");
+  const hidden = await copied(page);
+  expect(hidden).toMatch(/\/#[A-Za-z0-9_-]+$/);
+  expect(craft<{ description: { title: string } }>("open", hidden).description.title).toBe("Someone who repairs film cameras");
 
   // Public.
   await page.getByRole("button", { name: /Raise another hand/ }).click();

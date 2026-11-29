@@ -1,7 +1,7 @@
 /**
  * The atlas: every screen of the app in every state the stand can be put in, to click through
  * without doing anything on a chain. A fresh stand on a free slot (about 3 s), every seed fixture
- * of infra/stand/seed.ts (about 2 s: open, public, dark, a lost-and-found tag, a route with two
+ * of infra/stand/seed.ts (about 2 s: open, public, hidden, a lost-and-found tag, a route with two
  * passes, an answer, a re-signed route, a helper not set up yet, no reward, thanked, time's up,
  * sent back, a blocked payee's share waiting), then a picture of each screen in each state, in
  * English and Russian, light and dark, the lens off and on, and one page that shows them with the
@@ -96,7 +96,7 @@ function cards(s: Seeded): Card[] {
     plain("raise", "/raise", "empty form", "пустая форма"),
     hand("unlisted", "open, by link", "открыта, по ссылке"),
     hand("public", "open, public", "открыта, публичная"),
-    hand("dark", "open, dark link", "открыта, тёмная ссылка"),
+    hand("hidden", "open, hidden link", "открыта, скрытая ссылка"),
     hand("lost", "a lost-and-found tag", "бирка «потеряно-найдено»"),
     hand("twoPasses", "passed twice, shares kept", "передана дважды, с долями"),
     hand("noReward", "no reward", "без награды"),

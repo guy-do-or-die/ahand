@@ -60,7 +60,7 @@ describe("check: the ruler measures links the SDK wrote", () => {
   });
 
   test("attachments after the route, and a link named by its own Core in the head", async () => {
-    const described = describeHand("dark", "A title", "Some words", testSalt("ruler"));
+    const described = describeHand("hidden", "A title", "Some words", testSalt("ruler"));
     const withData = { ...hand, dataHash: described.dataHash };
     const link = await encodeLive({ domain: ownDomain, hand: withData, signedShakes: [], seed: rootSeed, attachments: described.linkPart }, ownOptions);
     const ruler = rulerOf(link);

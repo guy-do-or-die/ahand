@@ -81,7 +81,7 @@ const en = {
   "common.word.waitingForYou": "Waiting for you",
   "common.word.public": "Public",
   "common.word.unlisted": "Unlisted",
-  "common.word.dark": "Hidden",
+  "common.word.hidden": "Hidden",
   "common.word.myHands": "My hands",
   "common.word.showQr": "Show QR",
   "common.word.back": "Back",

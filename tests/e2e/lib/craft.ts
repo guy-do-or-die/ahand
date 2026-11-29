@@ -5,7 +5,7 @@
  *
  *   bun tests/e2e/lib/craft.ts <command> [arguments] (--slot N | --stand FILE)
  *
- *   make [--mode unlisted|dark|public] [--title T] [--content C] [--reward 25] [--token usd|blacklist]
+ *   make [--mode unlisted|hidden|public] [--title T] [--content C] [--reward 25] [--token usd|blacklist]
  *        [--expiry SECONDS] [--min-claim BPS] [--gas-k K]       raise a Hand as account 1 (test book, next n)
  *   open <address>                                               the Hand as JSON; exit 1 with {code} when it does not open
  *   pass <address> [--keep BPS] [--payee ADDRESS | --payee-account N] [--shape bare]
@@ -75,7 +75,7 @@ function failure(error: unknown): { ok: false; code: string; messageId?: string;
 
 async function make(world: World, argv: string[]) {
   const mode = (flagValue(argv, "--mode") ?? "unlisted") as RaiseSpec["mode"];
-  if (!["unlisted", "dark", "public"].includes(mode)) throw new Usage("--mode is unlisted, dark or public");
+  if (!["unlisted", "hidden", "public"].includes(mode)) throw new Usage("--mode is unlisted, hidden or public");
   const tokenKind = (flagValue(argv, "--token") ?? "usd") as "usd" | "blacklist";
   const token = world.token(tokenKind);
   const raised = await withChainLock(world.stand.rpc, () =>

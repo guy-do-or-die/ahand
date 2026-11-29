@@ -22,7 +22,7 @@ envelope (JSON)                     {v, kind: "give" | "note", hand, giveLink?, 
 
 | Key | Whose | Where it comes from | Who learns its public half |
 |---|---|---|---|
-| inbox key | the asker, one per Hand | `inboxSecretOf` in the SDK, from the asker's signature over typed data naming the chain and Core ([links](links.md)) | whoever holds the description: the `inbox.n1` attachment, in `d` for a public Hand, inside the link for an unlisted or dark one |
+| inbox key | the asker, one per Hand | `inboxSecretOf` in the SDK, from the asker's signature over typed data naming the chain and Core ([links](links.md)) | whoever holds the description: the `inbox.n1` attachment, in `d` for a public Hand, inside the link for an unlisted or hidden one |
 | chat key | the helper, one per Give | `newChatKey()`, random; the outbox keeps it so the thread survives a reload | the asker, as the envelope's `replyTo` |
 | throwaway key | nobody | made for each gift wrap and forgotten | every relay the wrap reaches |
 
@@ -38,7 +38,7 @@ Neither the inbox key nor a chat key can sign a Shake or a Give. The asker answe
 | the IP address and connection times of whoever publishes and whoever reads | |
 | a reader's filter, which names its key in `#p`; where a relay asks for NIP-42 authentication, the reader signs it with that same key | |
 
-So a relay can count the wraps sent to one Hand's inbox key, see when they were read and from which address, and link the reader's address to that key. Where it asks for NIP-42 authentication it also gets a signed proof that the reader holds that key, which it could keep and show to others; none of the [recommended relays](#recommended-relays) asks for it. It cannot read the wraps. Who can tie the inbox key to a Hand depends on the mode ([links](links.md)): for a **public** Hand anyone who sees its address, since the key stands in `d`; for an **unlisted** or **dark** Hand only whoever holds the link, since the key travels inside it. The chain never sees any of this.
+So a relay can count the wraps sent to one Hand's inbox key, see when they were read and from which address, and link the reader's address to that key. Where it asks for NIP-42 authentication it also gets a signed proof that the reader holds that key, which it could keep and show to others; none of the [recommended relays](#recommended-relays) asks for it. It cannot read the wraps. Who can tie the inbox key to a Hand depends on the mode ([links](links.md)): for a **public** Hand anyone who sees its address, since the key stands in `d`; for an **unlisted** or **hidden** Hand only whoever holds the link, since the key travels inside it. The chain never sees any of this.
 
 ## Sending: the outbox and the "delivered" rule
 

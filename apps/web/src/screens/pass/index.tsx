@@ -19,7 +19,7 @@ import { LINK_OPTIONS, cardDescription, pollNow, useDecimals, useOpening, useRer
  * the link key signs the next step, so no account is asked for. The share is a slider from 0%
  * (chosen) to what the asker's minimum for the helper leaves; at 0% nothing else is asked.
  * Above 0%, "Where should your share land?" (the kit's LandSheet; the address is all a pass
- * needs). The address keeps the shape it came in, or goes darker on request, never lighter. What
+ * needs). The address keeps the shape it came in, or hides more on request, never shows more. What
  * the screen then says about the new link is read back from the written link itself.
  *
  * A network that can't be reached is not a verdict on the link: the screen keeps it, says so and
@@ -89,7 +89,7 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   const [keep, setKeep] = useState(0);
   const [landing, setLanding] = useState<Landing>();
   const [sheet, setSheet] = useState<"land" | "connect">();
-  const [darker, setDarker] = useState(false);
+  const [hide, setHide] = useState(false);
   const [making, setMaking] = useState(false);
   const [made, setMade] = useState<Made>();
   const [failure, setFailure] = useState<Failure>();
@@ -109,7 +109,7 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
   const claim = opened.end.claimBps;
   const max = keepMax(claim, opened.hand.minClaimBps);
   const ctx = { core: opened.head.core, raiser: view.raiser, token: view.token };
-  const shape = darker ? "bare" : opened.seen.shape;
+  const shape = hide ? "bare" : opened.seen.shape;
   const closed = state === "thanked" || state === "refunded";
 
   let stop: string | undefined;
@@ -218,10 +218,10 @@ function Pass({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void 
 
         {!stop && opened.seen.shape !== "bare" ? (
           <label className="ah-check">
-            <input type="checkbox" data-testid={TID.pass.darker} checked={darker} onChange={(event) => setDarker(event.target.checked)} />
+            <input type="checkbox" data-testid={TID.pass.hide} checked={hide} onChange={(event) => setHide(event.target.checked)} />
             <span>
-              {t("pass.darker")}
-              <span className="ah-label block">{t("pass.darker.hint")}</span>
+              {t("pass.hide")}
+              <span className="ah-label block">{t("pass.hide.hint")}</span>
             </span>
           </label>
         ) : null}

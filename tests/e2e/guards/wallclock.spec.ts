@@ -37,7 +37,7 @@ test.beforeEach(async ({ context }) => {
 async function raiseWithChip(page: Page, days: 7 | 180): Promise<bigint> {
   await page.goto("/raise");
   await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
-  await compose(page, { title: `The clock guard, ${days} days`, reward: "5", days, mode: "dark" });
+  await compose(page, { title: `The clock guard, ${days} days`, reward: "5", days, mode: "hidden" });
   await expect(page.getByTestId("raise-swipe")).toBeEnabled({ timeout: 15_000 });
   await page.getByTestId("raise-swipe").click();
   await answerPrompts(page, 1);

@@ -131,7 +131,7 @@ export async function giveAt(opened: OpenedLink, payee?: Address, dataHash: Hex 
 
 /* The three ways a Hand is shown, as the study of the link's format arranged them. */
 
-export type Visibility = "public" | "unlisted" | "dark";
+export type Visibility = "public" | "unlisted" | "hidden";
 
 export interface Described {
   visibility: Visibility;
@@ -154,7 +154,7 @@ export interface Described {
  *   public    the description is published where the board is; the link carries the route alone
  *   unlisted  the title is public and rides before `#`; the rest is a second list behind one
  *             statement of the first, salted, and rides after `#`
- *   dark      the whole description rides after `#`; a salt keeps the dataHash on the chain from
+ *   hidden      the whole description rides after `#`; a salt keeps the dataHash on the chain from
  *             confirming a guess
  */
 export function describeHand(visibility: Visibility, title: string, content: string, salt: Hex): Described {

@@ -89,8 +89,8 @@ describe("raise: how much a hand's words may weigh", () => {
     expect(MAX_TITLE).toBe(160);
     expect(MAX_DETAILS).toBe(1000);
     expect(weigh({ title: "т".repeat(160), content: "д".repeat(1000), mode: "public" }, where).over).toBeUndefined();
-    expect(weigh({ title: "т".repeat(161), content: "", mode: "dark" }, where)).toMatchObject({ title: 161, over: "title" });
-    expect(weigh({ title: "A title", content: "д".repeat(1001), mode: "dark" }, where)).toMatchObject({ details: 1001, over: "details" });
+    expect(weigh({ title: "т".repeat(161), content: "", mode: "hidden" }, where)).toMatchObject({ title: 161, over: "title" });
+    expect(weigh({ title: "A title", content: "д".repeat(1001), mode: "hidden" }, where)).toMatchObject({ details: 1001, over: "details" });
     // Spaces around the details are not theirs.
     expect(weigh({ title: "A title", content: `  ${"д".repeat(1000)}\n`, mode: "unlisted" }, where).over).toBeUndefined();
   });
@@ -116,8 +116,8 @@ describe("raise: how much a hand's words may weigh", () => {
     expect(long - short).toBe(43);
   });
 
-  test("dark shows nothing before #, whatever the words weigh", () => {
-    expect(weigh({ title: "т".repeat(160), content: "д".repeat(1000), mode: "dark" }, where).beforeHash).toBe(SITE.length + 1);
+  test("hidden shows nothing before #, whatever the words weigh", () => {
+    expect(weigh({ title: "т".repeat(160), content: "д".repeat(1000), mode: "hidden" }, where).beforeHash).toBe(SITE.length + 1);
   });
 
   test("words at their caps always fit before #: the heaviest characters stay under 8 KB", () => {
@@ -127,14 +127,14 @@ describe("raise: how much a hand's words may weigh", () => {
     expect(heaviest.beforeHash).toBeLessThanOrEqual(MAX_BEFORE_HASH);
   });
 
-  test("an address that would not fit is refused for the public shape and offered the dark one", () => {
+  test("an address that would not fit is refused for the public shape and offered the hidden one", () => {
     // Reached only if the caps are ever raised; a long site address stands in for that here.
     const far = { ...where, site: `https://${"a".repeat(2000)}.example` };
     const words = { title: "🙌".repeat(MAX_TITLE), content: "🙏".repeat(MAX_DETAILS) };
     expect(weigh({ ...words, mode: "public" }, far)).toMatchObject({ over: "address" });
     expect(weigh({ ...words, mode: "public" }, far).beforeHash).toBeGreaterThan(MAX_BEFORE_HASH);
     expect(weigh({ ...words, mode: "unlisted" }, far).over).toBeUndefined(); // only the title shows
-    expect(weigh({ ...words, mode: "dark" }, far).over).toBeUndefined();
+    expect(weigh({ ...words, mode: "hidden" }, far).over).toBeUndefined();
   });
 });
 
@@ -175,7 +175,7 @@ describe("raise: the first link, in each shape", () => {
   const inbox = publicKeyOf(generatePrivateKey());
   const options = { canonicalCore: CORE };
 
-  for (const mode of ["public", "unlisted", "dark"] as const) {
+  for (const mode of ["public", "unlisted", "hidden"] as const) {
     test(`${mode}: opens as this hand with its words, and the QR carries everything inside as digits`, async () => {
       const seed = newSeed();
       const described = describeHand({ mode, title: "A quiet room in Tbilisi", content: "For a week in June.", inbox });
@@ -183,7 +183,7 @@ describe("raise: the first link, in each shape", () => {
       const written = await writeLinks({ site: SITE, chainId: 31337, core: CORE, hand, seed, described, options });
 
       expect(written.shape).toBe(described.shape);
-      if (mode === "dark") expect(written.address.startsWith(`${SITE}/#`)).toBe(true);
+      if (mode === "hidden") expect(written.address.startsWith(`${SITE}/#`)).toBe(true);
       else expect(written.address.startsWith(`${SITE}/31337/7?d=`)).toBe(true);
       expect(written.description).toEqual({ status: "attached", title: "A quiet room in Tbilisi", content: "For a week in June.", inbox });
 

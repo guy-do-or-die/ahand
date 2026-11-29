@@ -22,7 +22,7 @@ const stand = readStand();
 let run: SeedRun;
 
 test.beforeAll(() => {
-  run = seed<SeedRun>(undefined, ["unlisted", "dark"]);
+  run = seed<SeedRun>(undefined, ["unlisted", "hidden"]);
 });
 
 test.beforeEach(async ({ context }) => {
@@ -125,13 +125,13 @@ test("the same link under another host shows the other-site sentence first, then
 });
 
 test("the QR digits of a seeded link, pasted alone, open the Hand", async ({ page }) => {
-  const dark = fixture("dark");
-  const link = dark.address.slice(dark.address.indexOf("#") + 1);
+  const hidden = fixture("hidden");
+  const link = hidden.address.slice(hidden.address.indexOf("#") + 1);
   const digits = digitsOf(link);
   expect(digits).toMatch(/^[1-9][0-9]+$/);
   await page.goto("/");
   await paste(page, digits);
-  await expect(page.getByTestId("hand-deal-card")).toContainText(dark.title);
+  await expect(page.getByTestId("hand-deal-card")).toContainText(hidden.title);
   expect(new URL(page.url()).pathname).toBe("/");
   expect(page.url()).not.toContain(digits);
 });

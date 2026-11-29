@@ -54,14 +54,14 @@ await shot("pass-0", f("unlisted").address, async (page) => {
   await page.getByTestId("hand-pass").click();
   await page.getByTestId("pass-slider").waitFor();
 });
-await shot("pass-10-land", f("dark").address, async (page) => {
+await shot("pass-10-land", f("hidden").address, async (page) => {
   await page.getByTestId("hand-pass").click();
   await page.getByTestId("pass-slider").fill("1000");
   await page.getByTestId("land-sheet").getByRole("button").click();
   await page.locator('input[value="address"]').check();
   await page.locator(".ah-sheet__panel textarea").fill(run.core);
 }, [390]);
-await shot("pass-made", f("dark").address, async (page) => {
+await shot("pass-made", f("hidden").address, async (page) => {
   await page.getByTestId("hand-pass").click();
   await page.getByTestId("pass-slider").fill("1000");
   await page.getByTestId("land-sheet").getByRole("button").click();

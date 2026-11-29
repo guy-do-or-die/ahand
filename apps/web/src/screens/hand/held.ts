@@ -342,7 +342,7 @@ export interface Made {
 /**
  * Passes the opened link on: a new Shake signed by the link key, in
  * this page, with no account. The public part travels on as it came, or everything goes inside
- * for a darker, bare address; never lighter (`carryFor` refuses). The written address is then
+ * for a bare address that hides more; never one that shows more (`carryFor` refuses). The written address is then
  * opened again from its own bytes, against the same Hand, and what it says is returned: the
  * screen shows that, not what was asked for.
  */

@@ -82,18 +82,18 @@ describe("sizes of links and addresses", () => {
   it("prints the table for the docs", async () => {
     expect(stringToBytes(title).length).toBe(68);
     expect(stringToBytes(content).length).toBe(157);
-    const rows = [...(await measure("public")), ...(await measure("unlisted")), ...(await measure("dark"))];
+    const rows = [...(await measure("public")), ...(await measure("unlisted")), ...(await measure("hidden"))];
     const header = "| mode | Shakes | link, bytes | address, chars | of it `d`, chars | QR digits | QR text, chars |";
     const lines = [header, "|---|---|---|---|---|---|---|", ...rows.map((r) => `| ${r.mode} | ${r.shakes} | ${r.link} | ${r.address} | ${r.d} | ${r.qrDigits} | ${r.qrText} |`)];
     console.log(`\n${lines.join("\n")}\n`);
 
     // The first measurement found these link sizes at 0 Shakes; the code that writes them must agree.
     const at0 = (mode: DescribeMode) => rows.find((r) => r.mode === mode && r.shakes === 0)!;
-    expect([at0("public").link, at0("unlisted").link, at0("dark").link]).toEqual([37, 319, 428]);
+    expect([at0("public").link, at0("unlisted").link, at0("hidden").link]).toEqual([37, 319, 428]);
     // Address lengths depend on the site's own address and the Hand's number as well; the first measurement had 550, 658 and 589.
-    expect(at0("dark").qrDigits).toBe(1030);
+    expect(at0("hidden").qrDigits).toBe(1030);
     // Every Shake adds the same bytes in every mode: what a pass adds does not depend on the description.
-    for (const mode of ["public", "unlisted", "dark"] as const) {
+    for (const mode of ["public", "unlisted", "hidden"] as const) {
       const grown = rows.filter((r) => r.mode === mode).map((r) => r.link - at0(mode).link);
       expect(grown).toEqual(rows.filter((r) => r.mode === "public").map((r) => r.link - at0("public").link));
     }

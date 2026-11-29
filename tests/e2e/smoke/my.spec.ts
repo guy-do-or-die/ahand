@@ -42,7 +42,7 @@ interface MyRaise {
   raiser: string;
   book: string;
   n: number;
-  mode: "unlisted" | "dark" | "public";
+  mode: "unlisted" | "hidden" | "public";
   title: string;
   content: string;
   salt?: string;

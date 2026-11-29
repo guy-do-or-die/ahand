@@ -20,7 +20,7 @@ const chain = rpc(stand.rpc);
 let run: SeedRun;
 
 test.beforeAll(() => {
-  run = seedFixtures(["unlisted", "dark", "give", "resigned", "expired", "twoPasses"]);
+  run = seedFixtures(["unlisted", "hidden", "give", "resigned", "expired", "twoPasses"]);
 });
 
 test.beforeEach(async ({ context }) => {
@@ -96,13 +96,13 @@ test("3b. the part before # is another Hand's own, or names a chain this site do
 });
 
 test("4 and 5. another Core reads 'doesn't read'; a newer version reads 'newer app'; the two sentences differ", async ({ page }) => {
-  const dark = fixtureOf(run, "dark");
-  await visit(page, tampered(dark.address, "other-core"));
+  const hidden = fixtureOf(run, "hidden");
+  await visit(page, tampered(hidden.address, "other-core"));
   await refused(page, "link.untrusted", SENTENCE.untrusted);
   const untrusted = (await page.getByTestId("hand-error").innerText()).trim();
   expect(untrusted).not.toContain("newer app");
 
-  await visit(page, tampered(dark.address, "version"));
+  await visit(page, tampered(hidden.address, "version"));
   await refused(page, "link.unsupported", SENTENCE.unsupported);
   const newer = (await page.getByTestId("hand-error").innerText()).trim();
   expect(newer).not.toContain("doesn't read");
@@ -180,7 +180,7 @@ test("9. a hand past its end: Time's up; passing and helping are off, on the Han
 });
 
 test("10a. Core's own address as the payee on /pass is refused, and the link is not made", async ({ page }) => {
-  await visit(page, fixtureOf(run, "dark").address);
+  await visit(page, fixtureOf(run, "hidden").address);
   await page.getByTestId("hand-pass").click();
   await page.getByTestId("pass-slider").fill("1000");
   await page.getByRole("button", { name: "Choose where it lands" }).click();
@@ -207,8 +207,8 @@ test("10b. Core's own address as the payee on /give is refused, and no answer is
 });
 
 test("11. an address made for another site, pasted on the landing page: the sentence names that host, and nothing goes to it", async ({ page }) => {
-  const dark = fixtureOf(run, "dark");
-  const foreign = `https://other.example${dark.address.slice(dark.address.indexOf("/#"))}`;
+  const hidden = fixtureOf(run, "hidden");
+  const foreign = `https://other.example${hidden.address.slice(hidden.address.indexOf("/#"))}`;
   const elsewhere: string[] = [];
   page.on("request", (request) => {
     if (new URL(request.url()).hostname === "other.example") elsewhere.push(request.url());

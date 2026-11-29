@@ -77,7 +77,7 @@ test("add 10 test dollars: the reward grows by exactly that, and a link made bef
 });
 
 test("keep it open: +30 days from the end exactly, then 'up to 180 days from today' is the chain's time plus the cap less ten minutes", async ({ browser }) => {
-  const made = make("--mode", "dark", "--reward", "5", "--title", "A sitter for a cat, two weekends");
+  const made = make("--mode", "hidden", "--reward", "5", "--title", "A sitter for a cat, two weekends");
   const id = BigInt(made.handId);
   const before = await hands(chain, stand.core, id);
 
@@ -198,8 +198,8 @@ test("the raiser's own device: /care shows the kept words framed as this device'
   await context.close();
 });
 
-test("print: a short dark link prints as the tag; a link of ten passes is not offered small", async ({ browser }) => {
-  const short = make("--mode", "dark", "--reward", "5", "--title", "Lost: a grey cat", "--content", "");
+test("print: a short hidden link prints as the tag; a link of ten passes is not offered small", async ({ browser }) => {
+  const short = make("--mode", "hidden", "--reward", "5", "--title", "Lost: a grey cat", "--content", "");
   const { context, page } = await phone(browser);
   await printAddress(page, short.address);
   const tag = page.getByTestId("print-tag");
@@ -248,7 +248,7 @@ test("print the receipt: the table from Core's events, a code to the passport an
 });
 
 test("in Russian at 390 px: /care and /print speak Russian and nothing runs past the column", async ({ browser }) => {
-  const made = make("--mode", "dark", "--reward", "5", "--title", "Кто одолжит палатку на выходные?", "--content", "");
+  const made = make("--mode", "hidden", "--reward", "5", "--title", "Кто одолжит палатку на выходные?", "--content", "");
   const { context, page } = await phone(browser, "ru");
   await page.goto(`/care/${stand.chainId}/${made.handId}`);
   await expect(page.getByText("Позаботиться о руке")).toBeVisible({ timeout: 20_000 });

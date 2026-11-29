@@ -33,7 +33,7 @@ describe("fresh secrets come from crypto.getRandomValues only", () => {
     for (let i = 0; i < 4; ++i) {
       watch("newSeed", 16, () => newSeed());
       watch("newBook", 8, () => newBook());
-      watch("salt", 32, () => describeHand({ mode: "dark", title: "the same words" }).salt!);
+      watch("salt", 32, () => describeHand({ mode: "hidden", title: "the same words" }).salt!);
     }
     for (const { what, value, bytes } of made) expect(size(value as `0x${string}`), what).toBe(bytes);
     // Eight bytes and more from a working generator never repeat in a few draws.

@@ -4,7 +4,7 @@
  *
  *   bun tests/e2e/guards/lib/forge.ts <command> [arguments] (--slot N | --stand FILE)
  *
- *   below-min                a dark Hand whose helper's minimum is 90%, and a live link to it
+ *   below-min                a hidden Hand whose helper's minimum is 90%, and a live link to it
  *                            whose one pass keeps 20%: a route Core would let through checkRoute
  *                            but that leaves the helper less than promised. No encoder of the SDK
  *                            writes such a link (they all refuse it), so the bytes are packed by
@@ -27,7 +27,7 @@ const ROOT = resolve(import.meta.dirname, "../../../..");
 async function belowMin(world: World) {
   const raised = await withChainLock(world.stand.rpc, () =>
     world.raise({
-      mode: "dark",
+      mode: "hidden",
       title: "Who can lend me a ladder for an afternoon?",
       content: "Three metres is enough; I live near the station.",
       reward: parseUnits("20", world.token("usd").decimals),

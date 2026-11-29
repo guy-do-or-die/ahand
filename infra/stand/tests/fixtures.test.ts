@@ -119,7 +119,7 @@ describe("seed", () => {
     expect(fixtures.thanked!.state).toBe("thanked");
     expect(fixtures.expired!.state).toBe("expired");
     expect(fixtures.blocked!.state).toBe("thanked");
-    for (const name of ["unlisted", "dark", "public", "twoPasses", "lost", "give", "resigned", "undeployed", "noReward"] as const) {
+    for (const name of ["unlisted", "hidden", "public", "twoPasses", "lost", "give", "resigned", "undeployed", "noReward"] as const) {
       expect(fixtures[name]!.state).toBe("open");
     }
     expect(fixtures.twoPasses!.claimBps).toBe(9_500);
@@ -161,7 +161,7 @@ describe("seed", () => {
     const look = await findLaterHands(world.client, world.core, BigInt(fixtures.refunded!.handId as string), raiser.address, { forwarder: world.stand.forwarder });
     expect(look.requests).toBeGreaterThan(0);
     const found = (await look.run()).map((hand) => String(hand.handId));
-    for (const name of ["thanked", "unlisted", "dark", "public", "blocked"] as const) expect(found).toContain(String(fixtures[name]!.handId));
+    for (const name of ["thanked", "unlisted", "hidden", "public", "blocked"] as const) expect(found).toContain(String(fixtures[name]!.handId));
     expect(found).not.toContain(String(fixtures.refunded!.handId));
   });
 
@@ -216,7 +216,7 @@ describe("craft", () => {
   }, 30_000);
 
   test("secrets prints the seed in three forms that agree", async () => {
-    const address = runs[1]!.run.fixtures.dark!.address as string;
+    const address = runs[1]!.run.fixtures.hidden!.address as string;
     const result = await craft("secrets", address);
     expect(result.code).toBe(0);
     const { hex, base64url, digits } = JSON.parse(result.stdout);

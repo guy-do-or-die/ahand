@@ -85,8 +85,8 @@ describe("describeHand", () => {
     expect(d.salt).toBe(salt);
   });
 
-  it("dark: everything in the link part, with a salt, and a bare address", () => {
-    const d = describeHand({ mode: "dark", title, content, inbox, salt });
+  it("hidden: everything in the link part, with a salt, and a bare address", () => {
+    const d = describeHand({ mode: "hidden", title, content, inbox, salt });
     expect(d.shape).toBe("bare");
     expect(d.publicPart).toBeUndefined();
     const [list] = d.linkPart!.statements!;
@@ -95,22 +95,22 @@ describe("describeHand", () => {
   });
 
   it("makes a fresh salt when none is given, so equal words give different hashes", () => {
-    const a = describeHand({ mode: "dark", title, content });
-    const b = describeHand({ mode: "dark", title, content });
+    const a = describeHand({ mode: "hidden", title, content });
+    const b = describeHand({ mode: "hidden", title, content });
     expect(a.salt).toMatch(/^0x[0-9a-f]{64}$/);
     expect(a.salt).not.toBe(b.salt);
     expect(a.dataHash).not.toBe(b.dataHash);
   });
 
   it("hashes the normalised words, whatever the device typed", () => {
-    const typed = describeHand({ mode: "dark", title: "Café", content: "a\r\nb", salt });
-    const clean = describeHand({ mode: "dark", title: "Café", content: "a\nb", salt });
+    const typed = describeHand({ mode: "hidden", title: "Café", content: "a\r\nb", salt });
+    const clean = describeHand({ mode: "hidden", title: "Café", content: "a\nb", salt });
     expect(typed.dataHash).toBe(clean.dataHash);
   });
 
   it("refuses an empty title and an inbox that is not 32 bytes; empty details count as none", () => {
-    expect(() => describeHand({ mode: "dark", title: " \n " })).toThrow(/title/);
-    expect(() => describeHand({ mode: "dark", title, inbox: "0x1234" })).toThrow(/32 bytes/);
+    expect(() => describeHand({ mode: "hidden", title: " \n " })).toThrow(/title/);
+    expect(() => describeHand({ mode: "hidden", title, inbox: "0x1234" })).toThrow(/32 bytes/);
     const bare = describeHand({ mode: "unlisted", title, content: "", salt });
     expect(bare.linkPart!.texts).toEqual([]);
     expect(bare.linkPart!.statements![0].map(({ name }) => name)).toEqual([STATEMENT.salt]);
@@ -175,15 +175,15 @@ describe("the size of a public description: what a site's server takes before #"
     expect(() => describeHand({ mode: "public", title, content: "ж".repeat(4_200) }, limits)).toThrow(DescriptionTooLarge);
   });
 
-  it("unlisted and dark carry the same 50 kB of details: they ride after #", () => {
+  it("unlisted and hidden carry the same 50 kB of details: they ride after #", () => {
     const huge = "a".repeat(50_000);
     expect(describeHand({ mode: "unlisted", title, content: huge, salt }, limits).linkPart!.texts).toEqual([huge]);
-    expect(describeHand({ mode: "dark", title, content: huge, salt }, limits).linkPart!.texts).toEqual([title, huge]);
+    expect(describeHand({ mode: "hidden", title, content: huge, salt }, limits).linkPart!.texts).toEqual([title, huge]);
   });
 });
 
 describe("each mode round-trips: describeHand → encodeLive → toAddress → openAddress → readDescription", () => {
-  for (const mode of ["public", "unlisted", "dark"] as const) {
+  for (const mode of ["public", "unlisted", "hidden"] as const) {
     it(`${mode}: the words arrive whole`, async () => {
       const { address, getHand, described } = await raise(mode);
       const opened = await openAddress(address, getHand, ownOptions);
@@ -233,7 +233,7 @@ describe("each mode round-trips: describeHand → encodeLive → toAddress → o
   });
 
   it("a link written without attachments: lost", async () => {
-    for (const mode of ["unlisted", "dark"] as const) {
+    for (const mode of ["unlisted", "hidden"] as const) {
       const { hand, getHand } = await raise(mode);
       const link = await encodeLive({ domain: ownDomain, hand, signedShakes: [], seed }, ownOptions);
       const opened = await openAddress(toAddress({ site: SITE, link, shape: "bare" }, ownOptions), getHand, ownOptions);
@@ -256,7 +256,7 @@ describe("each mode round-trips: describeHand → encodeLive → toAddress → o
   });
 
   it("reads only what hangs on the Hand: a holder's own list with a title is not the description", async () => {
-    const { address, getHand } = await raise("dark");
+    const { address, getHand } = await raise("hidden");
     const opened = await openAddress(address, getHand, ownOptions);
     const forged = [{ name: STATEMENT.title, value: keccak256(stringToBytes("Send me the reward")) }];
     const carry = carryFor(opened, "bare");
@@ -269,14 +269,14 @@ describe("each mode round-trips: describeHand → encodeLive → toAddress → o
 });
 
 describe("canReshape and carryFor", () => {
-  it("allows the same shape or bare, never lighter", () => {
+  it("allows the same shape or bare, never one that shows more", () => {
     const shapes: AddressShape[] = ["bare", "numbered", "described"];
     const allowed = shapes.flatMap((from) => shapes.filter((to) => canReshape(from, to)).map((to) => `${from}→${to}`));
     expect(allowed.sort()).toEqual(["bare→bare", "described→bare", "described→described", "numbered→bare", "numbered→numbered"]);
   });
 
   it("refuses to write a bare link as a described address", async () => {
-    const { address, getHand } = await raise("dark");
+    const { address, getHand } = await raise("hidden");
     const opened = await openAddress(address, getHand, ownOptions);
     expect(() => carryFor(opened, "described")).toThrow(/cannot be passed on described/);
   });

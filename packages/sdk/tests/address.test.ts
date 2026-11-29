@@ -22,7 +22,7 @@ import {
 import { describeHand, ownDomain, ownHand, ownOptions, payeeAt, rootSeed, testSalt, type Described, type Visibility } from "./link-fixtures.js";
 
 /**
- * The link inside a web address, and the three ways a Hand is shown: public, unlisted and dark.
+ * The link inside a web address, and the three ways a Hand is shown: public, unlisted and hidden.
  * What a site sees before `#`, what a reader gets, what survives passing on, what is refused.
  */
 
@@ -65,9 +65,9 @@ async function raise(visibility: Visibility, handId = 123_456n): Promise<Raised>
 const beforeHash = (address: string) => address.slice(0, address.indexOf("#"));
 const fromHash = (address: string) => address.slice(address.indexOf("#"));
 
-describe("dark: nothing is seen before #", () => {
+describe("hidden: nothing is seen before #", () => {
   it("shows a site nothing, and gives the reader the whole description", async () => {
-    const { address, getHand, hand } = await raise("dark");
+    const { address, getHand, hand } = await raise("hidden");
     expect(beforeHash(address)).toBe(`${SITE}/`);
     expect(await viewOf(address, getHand, ownOptions)).toEqual({ seen: { shape: "bare" } });
 
@@ -78,7 +78,7 @@ describe("dark: nothing is seen before #", () => {
   });
 
   it("keeps the dataHash on the chain from confirming a guess", async () => {
-    const { hand } = await raise("dark");
+    const { hand } = await raise("hidden");
     // Someone who guessed both texts still cannot rebuild the dataHash: the salt is not theirs.
     const guessed = [
       { name: "title", value: textValue(title) },
@@ -196,7 +196,7 @@ describe("public: the number is seen, the description is published", () => {
 });
 
 describe("every option", () => {
-  for (const visibility of ["public", "unlisted", "dark"] as const) {
+  for (const visibility of ["public", "unlisted", "hidden"] as const) {
     it(`${visibility}: three passes keep the route, the shape and the description`, async () => {
       const { address, getHand, described } = await raise(visibility);
       let current = address;

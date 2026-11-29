@@ -97,9 +97,9 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
 });
 
 test("a 10% share lands at a pasted address, read back from the new link; Core's own address is refused", async ({ page, browser }) => {
-  const dark = fixture("dark");
-  await page.goto(dark.address);
-  await expect(page.getByTestId("hand-deal-card")).toContainText(dark.title);
+  const hidden = fixture("hidden");
+  await page.goto(hidden.address);
+  await expect(page.getByTestId("hand-deal-card")).toContainText(hidden.title);
   await page.getByTestId("hand-pass").click();
 
   const slider = page.getByTestId("pass-slider");
@@ -351,10 +351,10 @@ async function cutNetwork(page: Page, only?: (methods: string[]) => boolean): Pr
   return { restore: () => page.unroute(matcher, handler), failed: () => failed };
 }
 
-test("the network fails as a dark link opens: the link is kept and said so, the code is NETWORK, and the Hand appears without a reload when the network answers", async ({ page }) => {
-  const dark = fixture("dark");
+test("the network fails as a hidden link opens: the link is kept and said so, the code is NETWORK, and the Hand appears without a reload when the network answers", async ({ page }) => {
+  const hidden = fixture("hidden");
   const cut = await cutNetwork(page);
-  await page.goto(dark.address);
+  await page.goto(hidden.address);
   const band = page.getByTestId("hand-unreachable");
   await expect(band).toBeVisible();
   await expect(band).toHaveAttribute("data-held", "true");
@@ -384,7 +384,7 @@ test("the network fails as a dark link opens: the link is kept and said so, the 
   });
   await cut.restore();
   const card = page.getByTestId("hand-deal-card");
-  await expect(card).toContainText(dark.title, { timeout: 20_000 });
+  await expect(card).toContainText(hidden.title, { timeout: 20_000 });
   await expect(card).toHaveAttribute("data-state", "open");
   await expect(band).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { stillHere?: boolean }).stillHere)).toBe(true);

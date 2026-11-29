@@ -20,7 +20,7 @@ import type { Hand } from "./types.js";
  *   public    {title, content, inbox.n1}; the list and both texts in `d`        described address
  *   unlisted  {title, private} and the title in `d`;
  *             private = dataHash {content, salt, inbox.n1}, carried with the details inside the link
- *   dark      {title, content, salt, inbox.n1} and both texts inside the link   bare address
+ *   hidden      {title, content, salt, inbox.n1} and both texts inside the link   bare address
  *
  * A writer of an unlisted (or public) link passes the public part to the encoder as
  * `options.publicPart`, because a link proves its attachments against the Hand together with them:
@@ -42,7 +42,7 @@ export const STATEMENT = {
 /**
  * A public description whose `d` would be longer than the application allows (`publicPartMaxChars`;
  * `PUBLIC_PART_MAX_CHARS` in `@ahand/sdk/app`). Nothing was raised: shorten the words, or
- * describe the Hand unlisted or dark, where the details ride after `#`.
+ * describe the Hand unlisted or hidden, where the details ride after `#`.
  */
 export class DescriptionTooLarge extends Error {
   override readonly name = "DescriptionTooLarge";
@@ -62,7 +62,7 @@ export class DescriptionTooLarge extends Error {
 const base64UrlLength = (n: number) => Math.ceil((n * 4) / 3);
 
 /** How much of a description stands before `#`: all of it, the title, or nothing. */
-export type DescribeMode = "public" | "unlisted" | "dark";
+export type DescribeMode = "public" | "unlisted" | "hidden";
 
 export interface Description {
   mode: DescribeMode;
@@ -70,7 +70,7 @@ export interface Description {
   content?: string;
   /** The Hand's inbox: a 32-byte x-only public key (`inbox.n1`). */
   inbox?: Hex;
-  /** Unlisted and dark only; a fresh random one when left out. A public Hand takes none. */
+  /** Unlisted and hidden only; a fresh random one when left out. A public Hand takes none. */
   salt?: Hex;
 }
 
@@ -83,7 +83,7 @@ export interface Described {
   linkPart?: Attachments;
   /** The public part: what rides before `#`, in `d`, where a site and preview robots see it. */
   publicPart?: Attachments;
-  /** The salt used (unlisted and dark), for the raiser's own list on this device. */
+  /** The salt used (unlisted and hidden), for the raiser's own list on this device. */
   salt?: Hex;
 }
 
@@ -115,7 +115,7 @@ export interface DescribeLimits {
 /**
  * The statements, texts and dataHash of a new Hand's description, arranged for its mode. Texts
  * are normalised here; an empty details text counts as none. A public description whose `d` would
- * pass `limits.publicPartMaxChars` throws `DescriptionTooLarge`; unlisted and dark have no such limit
+ * pass `limits.publicPartMaxChars` throws `DescriptionTooLarge`; unlisted and hidden have no such limit
  * here (an unlisted title is bounded only by what the address carries).
  */
 export function describeHand(d: Description, limits: DescribeLimits = {}): Described {
@@ -153,7 +153,7 @@ export function describeHand(d: Description, limits: DescribeLimits = {}): Descr
       salt,
     };
   }
-  if (d.mode === "dark") {
+  if (d.mode === "hidden") {
     const list = [titled, ...detailed, salted, ...inboxed];
     return { dataHash: dataHashOf(list), shape: "bare", linkPart: { statements: [list], texts: texts(title, told) }, salt };
   }
@@ -227,7 +227,7 @@ function readOfHand(dataHash: Hex, ofHand: MatchedData): ReadDescription {
 
 /**
  * Whether a holder may write a link received in one shape in another: the same shape, or bare.
- * Never lighter, which would publish what the raiser hid; bare is the one darker shape, and the
+ * Never one that shows more, which would publish what the raiser hid; bare is the one shape that hides more, and the
  * one a QR code always takes.
  */
 export function canReshape(from: AddressShape, to: AddressShape): boolean {

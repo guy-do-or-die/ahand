@@ -6,7 +6,7 @@
  *   bun infra/stand/stand.ts up --slot 7          # built, not --dev: the drill needs real files
  *   STAND_SLOT=7 bunx playwright test tests/e2e/drill.spec.ts
  *
- * 1. The view server off, static.ts on: a holder with no wallet opens a dark link and passes it on at 0%.
+ * 1. The view server off, static.ts on: a holder with no wallet opens a hidden link and passes it on at 0%.
  * 2. The relay off too: the helper answers that passed link and sees the fallback sentence; the
  *    asker pastes the give address on /thank and thanks. The money is read back from the chain.
  * 3. The site off too, nothing listens on the site or relay port: dist/exit.html, opened from
@@ -42,7 +42,7 @@ interface Fixture {
 interface Run {
   accounts: Record<string, Address>;
   fixtures: {
-    dark: Fixture;
+    hidden: Fixture;
     expired: Fixture;
     blocked: Fixture & { pending: { token: Address; payee: Address; amount: string }; unblock: { to: Address; data: Hex } };
   };
@@ -84,7 +84,7 @@ test.beforeAll(() => {
   ports = at.ports;
   siteServer = at.server ?? "static";
   chain = rpc(stand.rpc);
-  run = seed<Run>(slot, ["dark", "expired", "blocked"]);
+  run = seed<Run>(slot, ["hidden", "expired", "blocked"]);
 });
 
 test.afterAll(async () => {
@@ -94,23 +94,23 @@ test.afterAll(async () => {
   if (!(await listening(ports.site))) startService(slot, siteServer);
 });
 
-test("the view server off, static.ts on: a holder opens a dark link and passes it on at 0%", async ({ browser }) => {
+test("the view server off, static.ts on: a holder opens a hidden link and passes it on at 0%", async ({ browser }) => {
   test.setTimeout(120_000);
   stopService(slot, "site");
   expect(await listening(ports.site)).toBe(false);
   startService(slot, "static");
   expect(record().server).toBe("static");
 
-  const dark = run.fixtures.dark;
-  const handId = BigInt(dark.handId);
+  const hidden = run.fixtures.hidden;
+  const handId = BigInt(hidden.handId);
   const before = await hands(chain, stand.core, handId);
   const holder = await person(browser);
-  await holder.page.goto(dark.address);
-  await expect(holder.page.getByTestId("hand-deal-card")).toContainText(dark.title, { timeout: 20_000 });
+  await holder.page.goto(hidden.address);
+  await expect(holder.page.getByTestId("hand-deal-card")).toContainText(hidden.title, { timeout: 20_000 });
   await expect(holder.page.getByTestId("hand-rail")).toHaveAttribute("data-value", "1");
   // The secret left the address bar as soon as the app read it.
   expect(holder.page.url()).not.toContain("#");
-  await shot(holder.page, "1-static-dark-hand-390-en");
+  await shot(holder.page, "1-static-hidden-hand-390-en");
   await holder.page.getByTestId("hand-pass").click();
   await expect(holder.page).toHaveURL(/\/pass$/);
   await holder.page.getByTestId("pass-swipe").click();
@@ -118,7 +118,7 @@ test("the view server off, static.ts on: a holder opens a dark link and passes i
   passed = ((await holder.page.getByTestId("pass-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
   expect(passed.startsWith(`${stand.site}/`)).toBe(true);
   expect(passed).toContain("#");
-  expect(passed).not.toBe(dark.address);
+  expect(passed).not.toBe(hidden.address);
   await shot(holder.page, "1-static-passed-390-en");
   await holder.context.close();
 
@@ -129,7 +129,7 @@ test("the view server off, static.ts on: a holder opens a dark link and passes i
   // The new address reads back through the SDK as one pass that keeps nothing.
   const { stdout } = runProgram("tests/e2e/lib/craft.ts", ["open", passed, "--slot", String(slot)]);
   const opened = JSON.parse(stdout) as { handId: string; route: { payee: Address | null; keptBps: number }[] };
-  expect(String(opened.handId)).toBe(dark.handId);
+  expect(String(opened.handId)).toBe(hidden.handId);
   expect(opened.route).toEqual([expect.objectContaining({ payee: null, keptBps: 0 })]);
 });
 
@@ -139,15 +139,15 @@ test("relay off: the helper sees the fallback sentence, and the asker thanks fro
   stopService(slot, "relay");
   expect(await listening(ports.relay)).toBe(false);
 
-  const dark = run.fixtures.dark;
-  const handId = BigInt(dark.handId);
+  const hidden = run.fixtures.hidden;
+  const handId = BigInt(hidden.handId);
   const usd = tokenOf(stand, "usd").address;
   const helperBefore = await balanceOf(chain, usd, HELPER.address);
 
   // The helper opens the passed address and answers with dev account 4.
   const helper = await person(browser);
   await helper.page.goto(passed!);
-  await expect(helper.page.getByTestId("hand-deal-card")).toContainText(dark.title, { timeout: 20_000 });
+  await expect(helper.page.getByTestId("hand-deal-card")).toContainText(hidden.title, { timeout: 20_000 });
   await expect(helper.page.getByTestId("hand-rail")).toHaveAttribute("data-value", "2");
   await helper.page.getByTestId("hand-help").click();
   await expect(helper.page).toHaveURL(/\/give$/);
@@ -188,7 +188,7 @@ test("relay off: the helper sees the fallback sentence, and the asker thanks fro
   const closed = await hands(chain, stand.core, handId);
   expect(closed.closedAt).toBeGreaterThan(0);
   expect((await thanks(chain, stand.core, handId)).giveHash).not.toBe(zeroHash);
-  expect((await balanceOf(chain, usd, HELPER.address)) - helperBefore).toBe(BigInt(dark.reward));
+  expect((await balanceOf(chain, usd, HELPER.address)) - helperBefore).toBe(BigInt(hidden.reward));
   expect(await listening(ports.relay)).toBe(false);
 });
 

@@ -707,7 +707,7 @@ export const FIXTURE_NAMES = [
   "refunded",
   "thanked",
   "unlisted",
-  "dark",
+  "hidden",
   "public",
   "twoPasses",
   "lost",
@@ -727,7 +727,7 @@ const TEXTS: Record<FixtureName, { title: string; content: string }> = {
   refunded: { title: "Who can fix a 1978 Vespa in Lisbon?", content: "It starts, then dies after a minute. I can bring it anywhere in the city." },
   thanked: { title: "Looking for a Portuguese tutor in Porto", content: "Twice a week, evenings, for an adult beginner." },
   unlisted: { title: "Who can recommend a quiet room in Tbilisi for a week?", content: "Old town or Vake, from the 3rd, for one person who works from home." },
-  dark: { title: "I need a lawyer who knows residence permits", content: "Georgian residence permit for a freelancer; one consultation is enough." },
+  hidden: { title: "I need a lawyer who knows residence permits", content: "Georgian residence permit for a freelancer; one consultation is enough." },
   public: { title: "Who has a spare ticket to the Saturday chess open?", content: "One ticket, any section. I will pay the face value." },
   twoPasses: { title: "Who can repair an old Leica rangefinder?", content: "An M3 with a sticky shutter at slow speeds." },
   lost: { title: "Who knows a good dentist near Rustaveli?", content: "English-speaking, for a filling this week." },
@@ -806,7 +806,7 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
     };
   }
 
-  for (const mode of ["unlisted", "dark", "public"] as const) {
+  for (const mode of ["unlisted", "hidden", "public"] as const) {
     if (!want(mode)) continue;
     const raised = await raise(mode, { mode, reward: USD(mode === "public" ? 10 : 50) });
     out[mode] = { ...handJson(raised), address: raised.address, shakes: 0 };
@@ -830,7 +830,7 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
   }
 
   if (want("lost")) {
-    const raised = await raise("lost", { mode: "dark", reward: USD(20), withoutDescription: true });
+    const raised = await raise("lost", { mode: "hidden", reward: USD(20), withoutDescription: true });
     out.lost = { ...handJson(raised), address: raised.address, description: "lost" };
   }
 
@@ -984,7 +984,7 @@ const EXPECTED_STATE: Record<FixtureName, HandState> = {
   refunded: "refunded",
   thanked: "thanked",
   unlisted: "open",
-  dark: "open",
+  hidden: "open",
   public: "open",
   twoPasses: "open",
   lost: "open",

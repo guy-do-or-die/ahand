@@ -40,7 +40,7 @@ const SITE = "http://127.0.0.1:18321";
 const OPTIONS = { canonicalCore: CORE };
 const DOMAIN = domain(31337, CORE);
 
-async function made(mode: "public" | "unlisted" | "dark", handId = 7n) {
+async function made(mode: "public" | "unlisted" | "hidden", handId = 7n) {
   const seed = newSeed();
   const d = describeHand({ mode, title: "Who can lend me a tent?", content: "For two people, back on Monday." });
   const hand: Hand = { handId, raiser: RAISER, token: TOKEN, rootKey: privateKeyToAddress(keyOfSeed(seed)), payoutGasK: 250, minClaimBps: 7_000, dataHash: d.dataHash };
@@ -58,8 +58,8 @@ function split(address: string) {
 
 describe("arrivalOf: which link a place shows", () => {
   test("a bare link on / is the link; a numbered link on its own path is the link", async () => {
-    const dark = await made("dark");
-    expect(arrivalOf({ path: "/", search: "", params: {} }, split(dark.address)).kind).toBe("link");
+    const hidden = await made("hidden");
+    expect(arrivalOf({ path: "/", search: "", params: {} }, split(hidden.address)).kind).toBe("link");
     const described = await made("unlisted");
     const held = split(described.address);
     expect(pathOf(held.before)).toBe("/31337/7");
@@ -73,8 +73,8 @@ describe("arrivalOf: which link a place shows", () => {
   });
 
   test("a bare link pasted alone opens under the number it names, and only there", async () => {
-    const dark = await made("dark", 12n);
-    const held = { before: "", fragment: split(dark.address).fragment };
+    const hidden = await made("hidden", 12n);
+    const held = { before: "", fragment: split(hidden.address).fragment };
     const peek = (fragment: string) => peekLink(fromText(fragment), OPTIONS);
     expect(arrivalOf({ path: "/31337/12", search: "", params: { chain: "31337", hand: "12" } }, held, peek).kind).toBe("link");
     expect(arrivalOf({ path: "/31337/13", search: "", params: { chain: "31337", hand: "13" } }, held, peek).kind).toBe("public");
@@ -87,22 +87,22 @@ describe("arrivalOf: which link a place shows", () => {
 
 describe("openHeld and failureOf: every way a link fails has its own sentence", () => {
   test("each shape opens, with the description attached", async () => {
-    for (const mode of ["public", "unlisted", "dark"] as const) {
+    for (const mode of ["public", "unlisted", "hidden"] as const) {
       const hand = await made(mode);
       const opened = await openHeld(split(hand.address), hand.getHand, OPTIONS);
       expect(readDescription(opened)).toMatchObject({ status: "attached", title: "Who can lend me a tent?" });
-      expect(opened.seen.shape).toBe(mode === "dark" ? "bare" : "described");
+      expect(opened.seen.shape).toBe(mode === "hidden" ? "bare" : "described");
     }
   });
 
   test("a bare link pasted with no address opens as bare", async () => {
-    const hand = await made("dark");
+    const hand = await made("hidden");
     const opened = await openHeld({ before: "", fragment: toText(hand.link) }, hand.getHand, OPTIONS);
     expect(opened.seen.shape).toBe("bare");
   });
 
   test("one byte changed: damaged", async () => {
-    const hand = await made("dark");
+    const hand = await made("hidden");
     const bytes = hand.link.slice();
     bytes[3] ^= 0x7f;
     const error = await openHeld({ before: `${SITE}/`, fragment: toText(bytes) }, hand.getHand, OPTIONS).catch((e: unknown) => e);
@@ -111,7 +111,7 @@ describe("openHeld and failureOf: every way a link fails has its own sentence", 
   });
 
   test("a newer version byte: made by a newer app", async () => {
-    const hand = await made("dark");
+    const hand = await made("hidden");
     const bytes = hand.link.slice();
     bytes[0] = (2 << 4) | (bytes[0]! & 0x0f);
     const error = await openHeld({ before: `${SITE}/`, fragment: toText(bytes) }, hand.getHand, OPTIONS).catch((e: unknown) => e);
@@ -120,7 +120,7 @@ describe("openHeld and failureOf: every way a link fails has its own sentence", 
 
   test("another Core: doesn't read; no main contract known: its own sentence; three different ids", async () => {
     expect(failureOf(new UntrustedCore(31337, OTHER)).id).toBe("link.untrusted");
-    const hand = await made("dark");
+    const hand = await made("hidden");
     const error = await openHeld(split(hand.address), hand.getHand, { canonicalCore: null }).catch((e: unknown) => e);
     expect(failureOf(error).id).toBe("link.no-canonical-core");
     expect(failureOf(new LinkError("unsupported", "link version 2")).id).toBe("link.unsupported");
@@ -372,7 +372,7 @@ describe("the share and the pass", () => {
     expect(readDescription(qr).status).toBe("attached");
   });
 
-  test("a pass at 10% to an address reads back that address and that share; darker is allowed", async () => {
+  test("a pass at 10% to an address reads back that address and that share; hiding more is allowed", async () => {
     const hand = await made("public");
     const opened = await openHeld(split(hand.address), hand.getHand, OPTIONS);
     const pass = await makePass(opened, { keepBps: 1_000, payee: PAYEE }, "bare", SITE, OPTIONS);
@@ -383,8 +383,8 @@ describe("the share and the pass", () => {
     expect(readBackOf(next).payee).toBe(PAYEE);
   });
 
-  test("never lighter, never below the minimum, never a share with nowhere to land", async () => {
-    const hand = await made("dark");
+  test("never showing more, never below the minimum, never a share with nowhere to land", async () => {
+    const hand = await made("hidden");
     const opened = await openHeld(split(hand.address), hand.getHand, OPTIONS);
     await expect(makePass(opened, { keepBps: 0 }, "described" as AddressShape, SITE, OPTIONS)).rejects.toThrow();
     await expect(makePass(opened, { keepBps: 3_500, payee: PAYEE }, "bare", SITE, OPTIONS)).rejects.toThrow(LinkError);
@@ -392,7 +392,7 @@ describe("the share and the pass", () => {
   });
 
   test("holders' own lists stay apart from the asker's words", async () => {
-    const hand = await made("dark");
+    const hand = await made("hidden");
     const opened = await openHeld(split(hand.address), hand.getHand, OPTIONS);
     expect(holderStatements(opened)).toEqual([]);
     expect(routeHands(opened)).toEqual([{ role: "asker", address: RAISER }]);

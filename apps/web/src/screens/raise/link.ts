@@ -87,7 +87,7 @@ export const MAX_DETAILS = 1000;
  * The most that may stand before `#` in an address. A public Hand carries its words there (`?d=`),
  * where servers and link-preview robots read them, and servers refuse a request line much beyond
  * 8 KB (the stand's own front answered 431 to a 23 499-character address in review round 1).
- * What stands after `#` is never sent, so the dark shape has no such limit.
+ * What stands after `#` is never sent, so the hidden shape has no such limit.
  */
 export const MAX_BEFORE_HASH = 8000;
 /** A Hand's number is a counter; twenty digits hold any 64-bit one. Counted before the number is known. */
@@ -114,11 +114,11 @@ export interface Weighed {
  * inbox key and salt of the same sizes), so the count differs from the real one only by the
  * Hand's number, which is counted at its longest.
  */
-export function weigh(draft: { title: string; content: string; mode: "public" | "unlisted" | "dark" }, where: { site: string; chainId: number; core: Address; options: LinkOptions }): Weighed {
+export function weigh(draft: { title: string; content: string; mode: "public" | "unlisted" | "hidden" }, where: { site: string; chainId: number; core: Address; options: LinkOptions }): Weighed {
   const title = lengthOf(draft.title);
   const details = lengthOf(draft.content.trim());
   let beforeHash = where.site.length + 1;
-  if (draft.mode !== "dark" && title > 0) {
+  if (draft.mode !== "hidden" && title > 0) {
     const content = draft.content.trim();
     const named = canonicalOf(where.options);
     const canonical = named !== undefined && isAddressEqual(named, where.core);

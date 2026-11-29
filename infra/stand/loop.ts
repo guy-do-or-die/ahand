@@ -153,7 +153,7 @@ async function usd(world: World): Promise<string> {
 async function pending(world: World): Promise<string> {
   const token = world.token("blacklist");
   const holder = world.address(ROLE.loopBlockedPayee);
-  const raised = await world.raise({ mode: "dark", title: "Who can lend me a ladder for an afternoon?", token: "blacklist", reward: 50n * UNITS });
+  const raised = await world.raise({ mode: "hidden", title: "Who can lend me a ladder for an afternoon?", token: "blacklist", reward: 50n * UNITS });
   const passed = await world.pass(raised.address, { payee: holder, keepBps: 1_000 });
   const given = await world.giveAs(passed.address, ROLE.giver);
   await world.send(ROLE.anyone, world.blockCall(token.address, holder, true));

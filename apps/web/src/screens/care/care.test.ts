@@ -126,7 +126,7 @@ describe("the words kept on this device, checked against Core's dataHash (checkK
   });
 
   test("a Hand described without an inbox key is checked without one: attached before any unlock", () => {
-    const bare = describeHand({ mode: "dark", title, content });
-    expect(checkKept({ mode: "dark", title, content, salt: bare.salt! }, undefined, false, bare.dataHash)).toBe("attached");
+    const bare = describeHand({ mode: "hidden", title, content });
+    expect(checkKept({ mode: "hidden", title, content, salt: bare.salt! }, undefined, false, bare.dataHash)).toBe("attached");
   });
 });

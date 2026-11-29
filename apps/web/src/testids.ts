@@ -81,7 +81,7 @@ export const TID = {
     expiryUtc: "raise-expiry-utc", // where the reader's day of the expiry is not UTC's: the day the link's preview will show
     later: "raise-reward-later", // "You can add to it later."
     nudge: "raise-nudge",
-    visibility: "raise-visibility", // data-value: public | unlisted | dark
+    visibility: "raise-visibility", // data-value: public | unlisted | hidden
     unfurl: "raise-unfurl",
     unfurlCard: "raise-unfurl-card",
     unfurlTitle: "raise-unfurl-title",
@@ -263,7 +263,7 @@ export const TID = {
     slider: "pass-slider",
     shareMoney: "pass-share-money",
     noReward: "pass-no-reward",
-    darker: "pass-darker",
+    hide: "pass-hide",
     swipe: "pass-swipe",
     copy: "pass-copy",
     qr: "pass-qr",

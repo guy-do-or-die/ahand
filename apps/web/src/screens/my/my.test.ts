@@ -111,7 +111,7 @@ describe("my: a link written again from the device's book", () => {
     expect(await matchRoot(m, BOOK, rootKey, 10)).toBe(3);
   });
 
-  for (const mode of ["unlisted", "dark", "public"] as const) {
+  for (const mode of ["unlisted", "hidden", "public"] as const) {
     test(`${mode}: the kept words ride along only when they give Core's dataHash`, async () => {
       const m = await master();
       const seed = await rootSeedOf(m, BOOK, 0);
@@ -122,7 +122,7 @@ describe("my: a link written again from the device's book", () => {
 
       const rebuilt = await rebuildWithWords({ domain: DOMAIN, hand, seed, inbox, words, site: SITE, options: OPTIONS });
       expect(rebuilt.words).toBe("attached");
-      expect(rebuilt.address.startsWith(mode === "dark" ? `${SITE}/#` : `${SITE}/31337/7`)).toBe(true);
+      expect(rebuilt.address.startsWith(mode === "hidden" ? `${SITE}/#` : `${SITE}/31337/7`)).toBe(true);
       const opened = await openAddress(rebuilt.address, async () => hand, OPTIONS);
       expect(opened.hand.handId).toBe(7n);
       expect(opened.seed).toBe(seed);
@@ -138,7 +138,7 @@ describe("my: a link written again from the device's book", () => {
   test("a bare link from another device's code opens, its words not arrived", async () => {
     const m = await master();
     const seed = await rootSeedOf(m, BOOK, 2);
-    const hand = handOf(privateKeyToAddress(keyOfSeed(seed)), describeHand({ mode: "dark", title: "x" }).dataHash, 9n);
+    const hand = handOf(privateKeyToAddress(keyOfSeed(seed)), describeHand({ mode: "hidden", title: "x" }).dataHash, 9n);
     const address = await rebuildBare({ domain: DOMAIN, hand, seed, site: SITE, options: OPTIONS });
     expect(address.startsWith(`${SITE}/#`)).toBe(true);
     const opened = await openAddress(address, async () => hand, OPTIONS);

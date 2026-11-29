@@ -29,7 +29,7 @@ export const DB_VERSION = 2;
 export const STORES = ["books", "hands", "inbox", "outbox", "passed", "prefs", "vault", "escrow", "sends"] as const;
 export type StoreName = (typeof STORES)[number];
 
-export type Mode = "public" | "unlisted" | "dark";
+export type Mode = "public" | "unlisted" | "hidden";
 
 export interface BookRecord {
   /** The raiser's address, lower case. */

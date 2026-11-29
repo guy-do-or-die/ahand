@@ -48,7 +48,7 @@ export interface Persona {
   color?: string;
 }
 
-export type Visibility = "public" | "unlisted" | "dark";
+export type Visibility = "public" | "unlisted" | "hidden";
 export type Token = "usd" | "blacklist";
 
 /** Where a holder's share or a helper's money lands. */

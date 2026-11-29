@@ -10,7 +10,7 @@
  * already up and, at the end, starts again what it switched off (the site as the view server or static.ts, as
  * it was, and the relay).
  *
- *   stage 1  site off, static.ts on: the same built files with no view server. A dark link still opens
+ *   stage 1  site off, static.ts on: the same built files with no view server. A hidden link still opens
  *            (its page fetched; the SDK opens the address), and tools/ahand.ts pass passes it on.
  *   stage 2  relay off: tools/ahand.ts thank-calldata on a give address, then
  *            contracts/exit/ahand.sh thank, closes the Hand as thanked.
@@ -230,7 +230,7 @@ async function drill(slot: number, ports: SlotPorts): Promise<void> {
 
   // Fixtures, made while every server is still up (account 1 raises; one lock per chain).
   const made = await withChainLock(facts.rpc, async () => {
-    const run = await seed(world, ["dark", "give", "blocked"] as FixtureName[]);
+    const run = await seed(world, ["hidden", "give", "blocked"] as FixtureName[]);
     const short = await world.raise({
       mode: "unlisted",
       title: "Who can water my plants while I'm away?",
@@ -241,11 +241,11 @@ async function drill(slot: number, ports: SlotPorts): Promise<void> {
     return { run, short };
   });
   const fx = made.run.fixtures as Record<string, Record<string, unknown>>;
-  const dark = fx.dark! as { handId: bigint; address: string; reward: bigint };
+  const hidden = fx.hidden! as { handId: bigint; address: string; reward: bigint };
   const give = fx.give! as { handId: bigint; giveAddress: string; giveHash: Hex; giver: Address; claimBps: number; reward: bigint };
   const blocked = fx.blocked! as { handId: bigint; pending: { token: Address; payee: Address; amount: bigint } };
   const short = made.short;
-  say(`  fixtures: dark Hand ${dark.handId}, give Hand ${give.handId}, blocked Hand ${blocked.handId} (BlacklistToken), short Hand ${short.handId} (ends ${REFUND_AFTER} s after it was raised)`);
+  say(`  fixtures: hidden Hand ${hidden.handId}, give Hand ${give.handId}, blocked Hand ${blocked.handId} (BlacklistToken), short Hand ${short.handId} (ends ${REFUND_AFTER} s after it was raised)`);
 
   /* ---------------------------------------------------------- stage 1 */
   say(`stage 1: site off, static.ts on (no view server)`);
@@ -256,32 +256,32 @@ async function drill(slot: number, ports: SlotPorts): Promise<void> {
   expectThat(readRecord(slot).server === "static", "stand.json does not name static.ts as the site's server after start static");
   step(1, `start static: static.ts serves ${dist} on port ${ports.site} (stand.json server: static)`);
 
-  const darkBefore = await reads.hand(dark.handId);
+  const hiddenBefore = await reads.hand(hidden.handId);
   const coreUsdBefore = await reads.balance(usd, facts.core);
-  const page = await fetch(requestPart(dark.address), { redirect: "manual" });
+  const page = await fetch(requestPart(hidden.address), { redirect: "manual" });
   const body = await page.text();
-  expectThat(page.status === 200, `the dark link's page answered ${page.status}, not 200`);
-  expectThat(body === indexHtml, "the dark link's page is not the built index.html");
+  expectThat(page.status === 200, `the hidden link's page answered ${page.status}, not 200`);
+  expectThat(body === indexHtml, "the hidden link's page is not the built index.html");
   expectThat(page.headers.get("referrer-policy") === "no-referrer" && (page.headers.get("content-security-policy") ?? "").includes("default-src 'self'"), "static.ts answered without its CSP or Referrer-Policy");
-  step(1, `dark link page: GET ${requestPart(dark.address)} -> 200, the same bytes as dist/index.html, CSP and no-referrer (the part after # is never sent)`);
+  step(1, `hidden link page: GET ${requestPart(hidden.address)} -> 200, the same bytes as dist/index.html, CSP and no-referrer (the part after # is never sent)`);
 
-  const opened = await world.open(dark.address);
-  expectThat(opened.hand.handId === dark.handId && opened.linkKey !== undefined && opened.signedShakes.length === 0, `the SDK opened the dark link as Hand ${opened.hand.handId} with ${opened.signedShakes.length} passes`);
-  step(1, `the SDK opens the dark address: Hand ${dark.handId}, a live link, 0 passes, Core's terms match the link`);
+  const opened = await world.open(hidden.address);
+  expectThat(opened.hand.handId === hidden.handId && opened.linkKey !== undefined && opened.signedShakes.length === 0, `the SDK opened the hidden link as Hand ${opened.hand.handId} with ${opened.signedShakes.length} passes`);
+  step(1, `the SDK opens the hidden address: Hand ${hidden.handId}, a live link, 0 passes, Core's terms match the link`);
 
-  const passed = must("tools/ahand.ts pass", run(BUN, ["tools/ahand.ts", "pass", dark.address, "--rpc", facts.rpc, "--core", facts.core]));
+  const passed = must("tools/ahand.ts pass", run(BUN, ["tools/ahand.ts", "pass", hidden.address, "--rpc", facts.rpc, "--core", facts.core]));
   const next = passed.stdout.trim();
-  expectThat(next.split("\n").length === 1 && next.startsWith(`${facts.site ?? record.site}/`) && next !== dark.address, `tools/ahand.ts pass printed something else than one new address: ${next.slice(0, 80)}`);
+  expectThat(next.split("\n").length === 1 && next.startsWith(`${facts.site ?? record.site}/`) && next !== hidden.address, `tools/ahand.ts pass printed something else than one new address: ${next.slice(0, 80)}`);
   const reopened = await world.open(next);
   const last = reopened.signedShakes.at(-1)?.shake;
   expectThat(reopened.signedShakes.length === 1 && last && isAddressEqual(last.payee, zeroAddress) && last.nextClaimBps === last.claimBps, "the passed link does not read back as one pass at 0%");
   const nextPage = await fetch(requestPart(next));
   expectThat(nextPage.status === 200 && (await nextPage.text()) === indexHtml, "the passed link's page is not served");
-  const darkAfter = await reads.hand(dark.handId);
+  const hiddenAfter = await reads.hand(hidden.handId);
   const coreUsdAfter = await reads.balance(usd, facts.core);
-  expectThat(darkAfter.closedAt === 0 && darkAfter.reward === darkBefore.reward && darkAfter.dataHash === darkBefore.dataHash, `Hand ${dark.handId} changed on Core while it was only passed`);
+  expectThat(hiddenAfter.closedAt === 0 && hiddenAfter.reward === hiddenBefore.reward && hiddenAfter.dataHash === hiddenBefore.dataHash, `Hand ${hidden.handId} changed on Core while it was only passed`);
   expectThat(coreUsdAfter === coreUsdBefore, "Core's balance changed while a link was only passed");
-  step(1, `tools/ahand.ts pass: a new address with 1 pass at 0%, its page served; Core: Hand ${dark.handId} closedAt 0, reward ${darkAfter.reward} unchanged, Core holds ${coreUsdAfter} units as before (passing writes nothing)`);
+  step(1, `tools/ahand.ts pass: a new address with 1 pass at 0%, its page served; Core: Hand ${hidden.handId} closedAt 0, reward ${hiddenAfter.reward} unchanged, Core holds ${coreUsdAfter} units as before (passing writes nothing)`);
 
   /* ---------------------------------------------------------- stage 2 */
   say(`stage 2: relay off`);
@@ -359,7 +359,7 @@ async function drill(slot: number, ports: SlotPorts): Promise<void> {
 
   // Status agrees with Core's views, for each kind of Hand the drill touched.
   for (const [id, want] of [
-    [dark.handId, "open"],
+    [hidden.handId, "open"],
     [give.handId, "thanked"],
     [short.handId, "refunded"],
     [blocked.handId, "thanked"],
@@ -375,7 +375,7 @@ async function drill(slot: number, ports: SlotPorts): Promise<void> {
     expectThat((statusField(status.stdout, "expiry") ?? "").includes(`(${row.expiry})`), `ahand.sh status ${id} shows another expiry than ${row.expiry}`);
     if (want === "thanked") expectThat(statusField(status.stdout, "give hash") === (await reads.giveHash(id)), `ahand.sh status ${id} shows another give hash`);
   }
-  step(3, `ahand.sh status agrees with hands() and thanks() on Hands ${dark.handId} (open), ${give.handId} (thanked), ${short.handId} (refunded), ${blocked.handId} (thanked): state, raiser, reward, expiry, give hash`);
+  step(3, `ahand.sh status agrees with hands() and thanks() on Hands ${hidden.handId} (open), ${give.handId} (thanked), ${short.handId} (refunded), ${blocked.handId} (thanked): state, raiser, reward, expiry, give hash`);
 }
 
 async function main(argv: string[]): Promise<number> {

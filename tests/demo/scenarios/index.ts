@@ -20,5 +20,5 @@ const injectedHelper: Scenario = variantOf(firstThanks, {
   personas: { gina: { name: "Gina", role: "helper", wallet: { kind: "injected", account: 7 } } },
 });
 
-export const SCENARIOS: Scenario[] = [firstLoop, life, firstThanks, injectedHelper, timesUp, longChain(3, "dark"), longChain(2, "public"), relayDown, zeroReward, branching, hiring, appHop, blockedPayee,
+export const SCENARIOS: Scenario[] = [firstLoop, life, firstThanks, injectedHelper, timesUp, longChain(3, "hidden"), longChain(2, "public"), relayDown, zeroReward, branching, hiring, appHop, blockedPayee,
   takeOut, care, resigned, notSetUp, entropySigner, rebuild, reloadForgets, offline, proofAndCheck, routeFull, lostAndFound, exitWithoutSite, publicPages, privyEmail];

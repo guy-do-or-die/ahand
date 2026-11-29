@@ -37,10 +37,10 @@ caption stands in), `titleRu`/`storyRu` the scenario's, `titleRu`/`detailsRu` wh
 ## The atlas: every screen in every state
 
 `bun tests/demo/atlas.ts` brings a fresh stand up, seeds every fixture of `infra/stand/seed.ts`
-(open by link, public, dark, a lost-and-found tag, two passes, an answer, a re-signed route, a
+(open by link, public, hidden, a lost-and-found tag, two passes, an answer, a re-signed route, a
 helper not set up yet, no reward, thanked, time's up, sent back, a share waiting for a blocked
 payee) and takes a picture of each screen in each of those states, in Russian and English, light
-and dark, the lens off and on, phone (390) and desktop (1280): 41 states, 656 pictures, about
+and hidden, the lens off and on, phone (390) and desktop (1280): 41 states, 656 pictures, about
 35 minutes. The page
 `tests/demo/.atlas/index.html` shows them with the three switches, each with a link that opens the
 same screen live on the stand, which stays up for that (`--down` takes it down). Nothing in it is

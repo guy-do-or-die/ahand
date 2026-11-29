@@ -17,7 +17,7 @@ export interface KeptWords {
   mode: DescribeMode;
   title: string;
   content?: string;
-  /** Unlisted and dark only. */
+  /** Unlisted and hidden only. */
   salt?: Hex;
 }
 
@@ -70,7 +70,7 @@ export async function rebuildWithWords(args: {
 /**
  * The kept words described as the Hand was raised, if they give the dataHash Core keeps: tried
  * with the Hand's inbox key, then without one (a Hand raised where no relay was set up). A salt is
- * random when none was kept, so an unlisted or dark Hand without its salt never matches.
+ * random when none was kept, so an unlisted or hidden Hand without its salt never matches.
  */
 export function describeKept(words: KeptWords, inbox: Hex | undefined, dataHash: Hex): Described | undefined {
   for (const key of inbox ? [inbox, undefined] : [undefined]) {

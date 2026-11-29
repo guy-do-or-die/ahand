@@ -76,8 +76,8 @@ export function Part({ id, label, children, className }: { id?: string; label: R
   );
 }
 
-const MODES: Mode[] = ["unlisted", "public", "dark"];
-export const MODE_WORD: Record<Mode, string> = { public: "common.word.public", unlisted: "common.word.unlisted", dark: "common.word.dark" };
+const MODES: Mode[] = ["unlisted", "public", "hidden"];
+export const MODE_WORD: Record<Mode, string> = { public: "common.word.public", unlisted: "common.word.unlisted", hidden: "common.word.hidden" };
 
 /**
  * The three visibility cards, unlisted first. The modes differ in two things. One is
@@ -132,7 +132,7 @@ export function Unfurl({ mode, host, title, content, reward, decimals, token, ex
 }) {
   const lang = useLang() as Lang;
   const dark = useDarkTheme();
-  const hidden = mode === "dark";
+  const hidden = mode === "hidden";
   const facts: HandFacts | undefined = hidden
     ? { kind: "generic" }
     : expiry === undefined || reward === undefined

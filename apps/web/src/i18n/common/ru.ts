@@ -67,7 +67,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.word.waitingForYou": "Ждёт тебя",
   "common.word.public": "Открытая",
   "common.word.unlisted": "По ссылке",
-  "common.word.dark": "Скрытая",
+  "common.word.hidden": "Скрытая",
   "common.word.myHands": "Мои руки",
   "common.word.showQr": "Показать QR",
   "common.word.back": "Назад",

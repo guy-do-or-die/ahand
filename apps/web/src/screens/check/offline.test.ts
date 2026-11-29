@@ -52,10 +52,10 @@ describe("check offline: what a link's bytes say with no network", () => {
     expect(read(wrapped).leftBps).toBe(opened.end.claimBps);
   });
 
-  test("the words inside a dark link, and the open part of an unlisted address", async () => {
-    const dark = describeHand("dark", "A title", "Some words", testSalt("offline"));
-    const darkLink = await encodeLive({ domain: ownDomain, hand: { ...hand, dataHash: dark.dataHash }, signedShakes: [], seed: rootSeed, attachments: dark.linkPart }, ownOptions);
-    expect(read(darkLink).inside).toEqual({ names: ["content", "salt", "title"], texts: ["A title", "Some words"] });
+  test("the words inside a hidden link, and the open part of an unlisted address", async () => {
+    const hidden = describeHand("hidden", "A title", "Some words", testSalt("offline"));
+    const hiddenLink = await encodeLive({ domain: ownDomain, hand: { ...hand, dataHash: hidden.dataHash }, signedShakes: [], seed: rootSeed, attachments: hidden.linkPart }, ownOptions);
+    expect(read(hiddenLink).inside).toEqual({ names: ["content", "salt", "title"], texts: ["A title", "Some words"] });
 
     const unlisted = describeHand("unlisted", "Shown to the site", "Kept in the link", testSalt("offline"));
     const withData = { ...hand, dataHash: unlisted.dataHash };

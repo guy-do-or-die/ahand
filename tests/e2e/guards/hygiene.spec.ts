@@ -61,7 +61,7 @@ function signaturesOutsideRpc(hays: readonly Hay[], sigs: readonly string[]): st
 }
 
 test("the search works: a seed planted in localStorage and printed to the console is found in all three forms", async ({ browser }) => {
-  const made = craft<{ ok: boolean; address: string }>("make", "--mode", "dark", "--reward", "1", "--title", "The hygiene guard's own test hand");
+  const made = craft<{ ok: boolean; address: string }>("make", "--mode", "hidden", "--reward", "1", "--title", "The hygiene guard's own test hand");
   expect(made.ok).toBe(true);
   const forms = secretsOf(made.address);
   expect(forms.hex).toMatch(/^[0-9a-f]{32}$/);

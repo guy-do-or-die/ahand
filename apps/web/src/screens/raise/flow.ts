@@ -275,7 +275,7 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
     return { ok: false, problem: { id: error instanceof Error && /link key/.test(error.message) ? "raise.error.reused" : "common.error.offline" } };
   }
 
-  // 6. The description, with a fresh salt for unlisted and dark and the Hand's inbox.
+  // 6. The description, with a fresh salt for unlisted and hidden and the Hand's inbox.
   const title = normalizeText(draft.title);
   const content = draft.content.trim() ? normalizeText(draft.content) : undefined;
   let described: Described;
