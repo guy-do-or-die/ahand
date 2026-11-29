@@ -29,13 +29,16 @@ import {
   domain,
   domainSeparator,
   giveHash,
+  giverCodeGasOf,
   l1FeeOf,
   newKey,
   routeHash,
   shakesLeft,
   signGiveWithKey,
   signShake,
+  toCoreSignature,
   worstThankGas,
+  type AccountSetup,
   type Give,
   type Hand,
   type SignedGive,
@@ -90,6 +93,7 @@ describe.skipIf(!ready)("a Safe as the giver", () => {
   const Core = ready ? artifact("AHandCore.sol", "AHandCore") : { abi: [] as Abi, bytecode: "0x" as Hex, deployed: "0x" as Hex };
   const Usd = ready ? artifact("MockUSD.sol", "MockUSD") : Core;
   const Hook = ready ? artifact("HookToken.sol", "HookToken") : Core;
+  const AccountFactory = ready ? artifact("KeyAccount.sol", "KeyAccountFactory") : Core;
   const burnerCode = ready ? artifact("Core.t.sol", "Burner").deployed : ("0x" as Hex);
   let usd: Address;
   let hook: Address;
@@ -162,11 +166,9 @@ describe.skipIf(!ready)("a Safe as the giver", () => {
     return answer === "0x1626ba7e";
   }
 
-  /** What checking the Safe's signature takes beyond a key's, measured as the application measures it. */
-  async function giverCodeGasOf(signer: Address, signed: Hex, signature: Hex): Promise<number> {
-    const data = encodeFunctionData({ abi: erc1271Abi, functionName: "isValidSignature", args: [signed, signature] });
-    return Number(await chain.client.estimateGas({ to: signer, data })) - 21_000;
-  }
+  /** What checking the giver's signature takes beyond a key's, measured by the SDK as the application measures it. */
+  const codeGas = (hand: Hand, signedGive: SignedGive, setup?: AccountSetup) =>
+    giverCodeGasOf(chain.client, domain(foundry.id, chain.core), hand, signedGive, setup);
 
   async function readHand(handId: bigint): Promise<Hand> {
     const onChain = (await read(chain.core, Core.abi, "hands", [handId])) as readonly [Address, number, number, number, Address, number, number, bigint, Address, Hex];
@@ -203,23 +205,27 @@ describe.skipIf(!ready)("a Safe as the giver", () => {
     };
   }
 
-  /** The Give of the route, signed by its last key and by the Safe's owners. */
-  async function safeGive(r: Omit<Awaited<ReturnType<typeof route>>, "keys">, safe: Address, owners: PrivateKeyAccount[]) {
+  /** The Give of the route by `signer`, signed by the route's last key and by `giverSig` of its digest. */
+  async function giveBy(r: Omit<Awaited<ReturnType<typeof route>>, "keys">, signer: Address, giverSig: (signed: Hex) => Promise<Hex>) {
     const on = domain(foundry.id, chain.core);
     const give: Give = {
-      signer: safe,
-      payee: safe,
+      signer,
+      payee: signer,
       claimBps: r.claimBps,
       routeHash: routeHash(r.hand, r.signedShakes.map(({ shake }) => shake)),
       dataHash: keccak256(stringToBytes("the answer, salted")),
     };
     const signed = digest(domainSeparator(on), giveHash(r.hand, give));
-    const signedGive: SignedGive = {
-      give,
-      keySig: await signGiveWithKey(r.lastKey, on, r.hand, give),
-      giverSig: await safeSignature(safe, owners, signed),
-    };
+    const signedGive: SignedGive = { give, keySig: await signGiveWithKey(r.lastKey, on, r.hand, give), giverSig: await giverSig(signed) };
     return { signedGive, signed };
+  }
+
+  /** A key's signature of a digest, in Core's form. */
+  const keySigns = (key: Hex) => async (signed: Hex) => toCoreSignature(await privateKeyToAccount(key).sign({ hash: signed }));
+
+  /** The Give of the route, signed by its last key and by the Safe's owners. */
+  async function safeGive(r: Omit<Awaited<ReturnType<typeof route>>, "keys">, safe: Address, owners: PrivateKeyAccount[]) {
+    return giveBy(r, safe, (signed) => safeSignature(safe, owners, signed));
   }
 
   /** Sends the thank with the worst gas the SDK counts for this Safe, and returns that count and the receipt. */
@@ -283,11 +289,52 @@ describe.skipIf(!ready)("a Safe as the giver", () => {
     await expect(read(chain.core, Core.abi, "checkGive", [r.hand.handId, r.signedShakes, alone])).rejects.toThrow();
   }, 60_000);
 
+  it("is measured as Core asks: nothing for a key or a delegated key, the code's check for an account, set up or not yet", async () => {
+    const r = await route(usd, 200, []);
+
+    // A key: Core takes its signature, and no code is asked.
+    const key = newKey();
+    const byKey = await giveBy(r, key.address, keySigns(key.privateKey));
+    expect(await codeGas(r.hand, byKey.signedGive)).toBe(0);
+
+    // A key with an EIP-7702 delegation that signed itself: Core still takes the key.
+    const delegated = newKey();
+    await setCode(delegated.address, `0xef0100${SINGLETON.slice(2)}`);
+    const byDelegated = await giveBy(r, delegated.address, keySigns(delegated.privateKey));
+    expect(await read(chain.core, Core.abi, "checkGive", [r.hand.handId, [], byDelegated.signedGive])).toBe(giveHash(r.hand, byDelegated.signedGive.give));
+    expect(await codeGas(r.hand, byDelegated.signedGive)).toBe(0);
+
+    // An account of the test factory, not set up yet: asked through the forwarder after its setup,
+    // and the same, within the estimate's own play, once it is set up.
+    expect(chain.accountFactory).not.toBeNull();
+    expect(chain.forwarder).not.toBeNull();
+    const factory = chain.accountFactory!;
+    const accountOwner = newKey();
+    const salt = keccak256(stringToBytes("safe giver account"));
+    const account = (await read(factory, AccountFactory.abi, "getAddress", [accountOwner.address, salt])) as Address;
+    const byAccount = await giveBy(r, account, keySigns(accountOwner.privateKey));
+    const setup: AccountSetup = {
+      forwarder: chain.forwarder!,
+      factory,
+      factoryData: encodeFunctionData({ abi: AccountFactory.abi, functionName: "createAccount", args: [accountOwner.address, salt] }),
+    };
+    const beforeSetup = await codeGas(r.hand, byAccount.signedGive, setup);
+    await asDeployer(factory, AccountFactory.abi, "createAccount", [accountOwner.address, salt]);
+    const afterSetup = await codeGas(r.hand, byAccount.signedGive);
+    expect(beforeSetup).toBeGreaterThan(0);
+    expect(afterSetup).toBeGreaterThan(0);
+    expect(Math.abs(beforeSetup - afterSetup)).toBeLessThan(5_000);
+
+    // The Safe: its code's check, a few thousand gas above what it adds inside the thank.
+    const bySafe = await safeGive(r, safe, owners.slice(0, 2));
+    expect(await codeGas(r.hand, bySafe.signedGive)).toBeGreaterThan(30_000);
+  }, 60_000);
+
   it("is paid by the thank what the route leaves it, sent with the worst gas the SDK counts", async () => {
     const shaker = payee("first");
     const r = await route(usd, 200, [shaker]);
-    const { signedGive, signed } = await safeGive(r, safe, owners.slice(1, 3));
-    const giverCodeGas = await giverCodeGasOf(safe, signed, signedGive.giverSig);
+    const { signedGive } = await safeGive(r, safe, owners.slice(1, 3));
+    const giverCodeGas = await codeGas(r.hand, signedGive);
     const before = await balanceOf(usd, safe);
 
     const { worst, used, receipt } = await thankWithWorstGas(r, signedGive, giverCodeGas);
@@ -315,8 +362,8 @@ describe.skipIf(!ready)("a Safe as the giver", () => {
     // A limit of one thousand gas: no payout can start, each uses its limit to the last gas and stays pending.
     const payees = ["one", "two", "three"].map(payee);
     const r = await route(usd, 1, payees);
-    const { signedGive, signed } = await safeGive(r, safe, [owners[0]!, owners[2]!]);
-    const giverCodeGas = await giverCodeGasOf(safe, signed, signedGive.giverSig);
+    const { signedGive } = await safeGive(r, safe, [owners[0]!, owners[2]!]);
+    const giverCodeGas = await codeGas(r.hand, signedGive);
     const { worst, used } = await thankWithWorstGas(r, signedGive, giverCodeGas);
 
     // What the count adds on purpose: 16 gas per payout (the 64/63 of the limit), 17 100 for the
@@ -340,8 +387,8 @@ describe.skipIf(!ready)("a Safe as the giver", () => {
       await asDeployer(hook, Hook.abi, "setHooked", [burner, true]);
     }
     const r = await route(hook, 200, burners);
-    const { signedGive, signed } = await safeGive(r, safe, owners.slice(0, 2));
-    const giverCodeGas = await giverCodeGasOf(safe, signed, signedGive.giverSig);
+    const { signedGive } = await safeGive(r, safe, owners.slice(0, 2));
+    const giverCodeGas = await codeGas(r.hand, signedGive);
     const before = await balanceOf(hook, safe);
     const { worst, used } = await thankWithWorstGas(r, signedGive, giverCodeGas);
 
@@ -354,10 +401,9 @@ describe.skipIf(!ready)("a Safe as the giver", () => {
   }, 60_000);
 
   it("is told how many more Shakes its route can take, and never more than one transaction carries", async () => {
-    // The Safe's check, measured once on any digest: its gas does not depend on what is signed.
-    const probe = keccak256(stringToBytes("probe"));
-    const giverCodeGas = await giverCodeGasOf(safe, probe, await safeSignature(safe, owners.slice(0, 2), probe));
+    // The Safe's check, measured once on a Give of the empty route: its gas does not depend on what is signed.
     const empty = await route(hook, 200, []);
+    const giverCodeGas = await codeGas(empty.hand, (await safeGive(empty, safe, owners.slice(0, 2))).signedGive);
     const most = shakesLeft(empty.hand, [], { giverCodeGas, giverSigBytes: TWO_OWNERS_SIG_BYTES });
     expect(most).toBeGreaterThan(50);
 
@@ -375,7 +421,7 @@ describe.skipIf(!ready)("a Safe as the giver", () => {
     const r = await route(hook, 200, await burnersFor("long", most));
     expect(shakesLeft(r.hand, r.signedShakes, { giverCodeGas, giverSigBytes: TWO_OWNERS_SIG_BYTES })).toBe(0);
     const give = await safeGive(r, safe, owners.slice(0, 2));
-    const { worst, used } = await thankWithWorstGas(r, give.signedGive, await giverCodeGasOf(safe, give.signed, give.signedGive.giverSig));
+    const { worst, used } = await thankWithWorstGas(r, give.signedGive, await codeGas(r.hand, give.signedGive));
     expect(worst.fits).toBe(true);
     // anvil does not refuse a transaction above the limit of EIP-7825, so the count is held to it here.
     expect(worst.gasLimit).toBeLessThanOrEqual(TX_GAS_LIMIT);

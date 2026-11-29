@@ -1,9 +1,8 @@
 import {
-  CORE_ABI,
-  FORWARDER_ABI,
   checkGiveOnChain,
   getHandFor,
   giveHash,
+  giverCodeGasOf,
   judgeGive,
   openAddress,
   peekLink,
@@ -22,7 +21,7 @@ import {
   type SignedShake,
   type ThankGas,
 } from "@ahand/sdk";
-import { encodeFunctionData, type Address, type PublicClient } from "viem";
+import type { Address, PublicClient } from "viem";
 
 import { config } from "../../config";
 import { CLIENTS, giveOnChain, type GiveOnChain } from "../../chain";
@@ -116,36 +115,6 @@ function cachedGetHand(): (head: LinkHead) => Promise<Hand> {
     }
     return hand;
   };
-}
-
-async function hasCode(client: PublicClient, address: Address): Promise<boolean> {
-  const code = await client.getCode({ address });
-  return code !== undefined && code !== "0x";
-}
-
-/** What checking the giver's signature costs beyond a key's, from the chain: an estimate of Core's own check. */
-async function giverCodeGasOf(client: PublicClient, core: Address, handId: bigint, signedShakes: SignedShake[], coreGive: SignedGive, setup?: AccountSetup): Promise<number | undefined> {
-  const check = encodeFunctionData({ abi: CORE_ABI, functionName: "checkGive", args: [handId, signedShakes, coreGive] });
-  try {
-    const gas = setup
-      ? await client.estimateGas({
-          to: setup.forwarder,
-          data: encodeFunctionData({
-            abi: FORWARDER_ABI,
-            functionName: "aggregate3",
-            args: [
-              [
-                { target: setup.factory, allowFailure: false, callData: setup.factoryData },
-                { target: core, allowFailure: false, callData: check },
-              ],
-            ],
-          }),
-        })
-      : await client.estimateGas({ to: core, data: check });
-    return Number(gas);
-  } catch {
-    return undefined; // the fit is then counted as for a key; Core's own answer already passed
-  }
 }
 
 /** Opens a kept give link: a whole address, or the bare link text a relay or a paste left. */
@@ -245,8 +214,9 @@ export async function checkThank(text: string, origin: string, client: PublicCli
   const firstSeen = Math.min(record.firstSeen, ...self);
 
   // 5. The worst gas must fit one transaction.
-  const deployedCode = wrapped?.deployed ?? (await hasCode(client, signedGive.give.signer).catch(() => false));
-  const giverCodeGas = setup || deployedCode ? await giverCodeGasOf(client, core, hand.handId, signedShakes, coreGive, setup) : undefined;
+  // What the giver's code adds is asked from the chain as Core will ask it; if the chain cannot
+  // tell, the fit is counted as for a key (Core's own answer has already passed).
+  const giverCodeGas = await giverCodeGasOf(client, opened.domain, hand, coreGive, setup).catch(() => 0);
   const gas = worstThankGas(hand, signedShakes, coreGive, giverCodeGas ? { giverCodeGas } : {});
 
   return {
