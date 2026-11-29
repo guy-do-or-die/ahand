@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { LinkError, openAddress, seenShort } from "@ahand/sdk";
 
 import { makeShort, openShort, ShortNotFound } from "../../src/short";
@@ -13,7 +13,7 @@ const LINK = A.split("#")[1]!;
  * the open part is stored apart and the open key in the path is K's own.
  */
 
-afterAll(() => relay.stop());
+// The relay is the fixture's, shared by every file of this process: it is not stopped here.
 
 const split = (address: string) => {
   const mark = address.indexOf("#");
