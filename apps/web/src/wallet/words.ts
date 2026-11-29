@@ -9,13 +9,13 @@ import { useLang, type Lang } from "../ui/ambient";
 
 const EN = {
   found: "Found in this browser",
-  none: "Nothing to connect was found in this browser. On a computer, add a crypto app's browser extension, then reload this page. On a phone, open this page in the browser inside your crypto app (MetaMask, Rabby, Trust and others have one).",
+  none: "No crypto app was found in this browser. On a computer, add a crypto app's browser extension, then reload this page. On a phone, open this page in the browser inside your crypto app (MetaMask, Rabby, Trust and others have one).",
   browser: "The crypto app in this browser",
   selfNamed: "Each name and icon comes from the app itself. This site can't check them.",
   waiting: (name: string) => `Waiting for your answer in ${name}…`,
-  refused: "You said no. Nothing was connected.",
-  failed: "Couldn't connect. Nothing was sent.",
-  connected: "Connected",
+  refused: "You said no. You're not logged in.",
+  failed: "Couldn't log in. Nothing was sent.",
+  connected: "Logged in",
   /** The way out of the account, by the name every site gives it, however the person came in. */
   logOut: "Log out",
   otherNetwork: (network: string) => `This account is on another network. Switch it to ${network} to go on.`,
@@ -23,7 +23,7 @@ const EN = {
   /** Logging in through Privy's one window (a build whose configuration has `privy`). */
   privy: {
     opening: "Opening log in…",
-    unavailable: "Logging in can't be reached right now. You can still connect a crypto app from this browser.",
+    unavailable: "Logging in can't be reached right now. You can still log in with a crypto app in this browser.",
     failed: "Logging in didn't finish. Nothing was sent.",
     retry: "Try again",
     close: "Close",
@@ -45,19 +45,19 @@ export type WalletWords = typeof EN;
 
 const RU: WalletWords = {
   found: "Найдено в этом браузере",
-  none: "В этом браузере нечего подключить. На компьютере добавь расширение криптоприложения для браузера и перезагрузи страницу. На телефоне открой эту страницу в браузере внутри своего криптоприложения (он есть в MetaMask, Rabby, Trust и других).",
+  none: "В этом браузере нет криптоприложения. На компьютере добавь расширение криптоприложения для браузера и перезагрузи страницу. На телефоне открой эту страницу в браузере внутри своего криптоприложения (он есть в MetaMask, Rabby, Trust и других).",
   browser: "Криптоприложение в этом браузере",
   selfNamed: "Название и значок каждое приложение задаёт само. Этот сайт их не проверяет.",
   waiting: (name) => `Ждём твоего ответа в ${name}…`,
-  refused: "Ты отказался. Ничего не подключено.",
-  failed: "Не получилось подключиться. Ничего не отправлено.",
-  connected: "Подключено",
+  refused: "Ты отказался. Вход не выполнен.",
+  failed: "Не получилось войти. Ничего не отправлено.",
+  connected: "Вход выполнен",
   logOut: "Выйти",
   otherNetwork: (network) => `Этот аккаунт в другой сети. Переключи его на «${network}», чтобы продолжить.`,
   step: (n, of) => `Шаг ${n} из ${of}`,
   privy: {
     opening: "Открываем вход…",
-    unavailable: "Вход сейчас недоступен. Можно подключить криптоприложение из этого браузера.",
+    unavailable: "Вход сейчас недоступен. Можно войти через криптоприложение в этом браузере.",
     failed: "Вход не завершился. Ничего не отправлено.",
     retry: "Попробовать снова",
     close: "Закрыть",
