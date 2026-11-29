@@ -128,8 +128,26 @@ export async function keptHands(page: Page): Promise<Record<string, unknown>[]> 
   return JSON.parse(await dumpDb(page)).hands;
 }
 
-/** The copy row's value through the clipboard, as a person gets it. */
+/**
+ * The long address through the clipboard, from under the copy row's "Long link" button: what the
+ * format checks below read. The row waits for the short link to be settled first.
+ */
 export async function copied(page: Page): Promise<string> {
-  await page.getByTestId("raise-copy").getByRole("button").click();
+  const row = page.getByTestId("raise-copy").getByTestId("short-row");
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  if ((await row.getAttribute("data-value")) !== "made") {
+    await row.getByTestId("kit-copy-button").first().click();
+    return page.evaluate(() => navigator.clipboard.readText());
+  }
+  await row.getByTestId("short-long").click();
+  await row.getByTestId("short-long-row").getByTestId("kit-copy-button").first().click();
+  return page.evaluate(() => navigator.clipboard.readText());
+}
+
+/** The short link through the clipboard, as a person gets it from the copy row. */
+export async function copiedShort(page: Page): Promise<string> {
+  const row = page.getByTestId("raise-copy").getByTestId("short-row");
+  await expect(row).toHaveAttribute("data-value", "made", { timeout: 15_000 });
+  await row.getByTestId("kit-copy-button").first().click();
   return page.evaluate(() => navigator.clipboard.readText());
 }

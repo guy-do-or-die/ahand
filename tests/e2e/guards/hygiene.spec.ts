@@ -115,8 +115,12 @@ test("raise, pass, give and thank: no seed, no live link, no twelve words anywhe
   await holder.page.getByRole("button", { name: "Use this address" }).click();
   await holder.page.getByTestId("pass-swipe").click();
   await expect(holder.page.getByTestId("pass-read-back")).toHaveAttribute("data-bps", "1000");
-  const passed = ((await holder.page.getByTestId("pass-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+  // What is copied is the short link; the long one is under "Long link". The helper opens the short one.
+  const passed = ((await holder.page.getByTestId("pass-copy").getByTestId("short-row").locator(".ah-linkrow__value").first().textContent()) ?? "").trim();
   expect(passed).toContain("#");
+  await holder.page.getByTestId("short-long").click();
+  const passedLong = ((await holder.page.getByTestId("short-long-row").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+  expect(passedLong).toContain("#");
 
   // 3. A helper with no wallet makes an address from twelve words and answers.
   const helper = await person(browser, recorder, "helper");
@@ -154,7 +158,9 @@ test("raise, pass, give and thank: no seed, no live link, no twelve words anywhe
 
   const needles: Needle[] = [
     ...linkNeedles("the raised link", raised, secretsOf(raised)),
-    ...linkNeedles("the passed link", passed, secretsOf(passed)),
+    ...linkNeedles("the passed link", passedLong, secretsOf(passedLong)),
+    { label: "the short link: the whole address", text: passed },
+    { label: "the short link: its key after #", text: passed.slice(passed.indexOf("#") + 1) },
     ...wordNeedles(words),
     { label: "the made address's key", text: madeKey, caseless: true },
   ];

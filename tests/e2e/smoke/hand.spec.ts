@@ -43,9 +43,9 @@ async function axe(page: Page): Promise<string[]> {
   return result.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`);
 }
 
-/** The text of the new address in the pass screen's copy row (the row shows it whole). */
+/** The text of the new address in the pass screen's copy row (the row shows it whole): the short link once it is made. */
 async function newAddress(page: Page): Promise<string> {
-  const text = (await page.getByTestId("pass-copy").locator(".ah-linkrow__value").textContent()) ?? "";
+  const text = (await page.getByTestId("pass-copy").getByTestId("short-row").locator(".ah-linkrow__value").first().textContent()) ?? "";
   expect(text).toContain("#");
   return text.trim();
 }
@@ -82,15 +82,21 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   await expect(readBack).toHaveAttribute("data-payee", "");
   // The read-back is said in words; its "checked here" mark is the lens's.
   await expect(readBack).not.toContainText("checked here", { ignoreCase: true });
+  // What is copied is the short link, with the open key before # for the card; the long one is a press away.
   const next = await newAddress(page);
-  expect(next.startsWith(`${stand.site}/${run.chainId}/${unlisted.handId}?d=`)).toBe(true);
+  expect(next).toMatch(/\/p\/[A-Za-z0-9_-]{22}#[A-Za-z0-9_-]{23}$/);
+  expect(next.startsWith(`${stand.site}/p/`)).toBe(true);
+  await page.getByTestId("short-long").click();
+  const long = ((await page.getByTestId("short-long-row").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+  expect(long.startsWith(`${stand.site}/${run.chainId}/${unlisted.handId}?d=`)).toBe(true);
 
   const other = await openElsewhere(browser, next);
   await expect(other.getByTestId("hand-deal-card")).toContainText(unlisted.title);
   await expect(other.getByTestId("hand-rail")).toHaveAttribute("data-value", "2");
   await other.context().close();
 
-  const allowed = new Set([new URL(stand.site!).origin, new URL(stand.rpc).origin]);
+  // The relays are the network too: the short link is stored on, and read from, the configured ones.
+  const allowed = new Set([new URL(stand.site!).origin, new URL(stand.rpc).origin, ...(stand.relay ? [new URL(stand.relay.replace(/^ws/, "http")).origin] : [])]);
   const elsewhere = seen.filter((item) => !allowed.has(item.origin) && !item.url.startsWith("data:") && !item.url.startsWith("blob:"));
   expect(elsewhere).toEqual([]);
   expect(seen.some((item) => item.origin === new URL(stand.rpc).origin)).toBe(true);

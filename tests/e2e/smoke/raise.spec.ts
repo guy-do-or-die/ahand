@@ -19,7 +19,7 @@ import { account } from "../lib/accounts";
 import { chainNow, handsCount, hands, pauseBlocks, resumeBlocks, rpc, type Rpc } from "../lib/rpc";
 import { readStand, tokenOf, type StandInfo } from "../lib/stand";
 import { BATCH_WALLET_NAME, injectBatchWallet } from "../lib/feat-raise/batch-wallet";
-import { answerPrompts, compose, copied, craft, dumpDb, escrowKeys, keptHands, swipe, swipeWith } from "../lib/feat-raise/raise";
+import { answerPrompts, compose, copied, copiedShort, craft, dumpDb, escrowKeys, keptHands, swipe, swipeWith } from "../lib/feat-raise/raise";
 
 const DAY = 86_400;
 const USD = 1_000_000n;
@@ -106,6 +106,13 @@ test("an unlisted hand of 50 test dollars: up, on chain with the network's 30 da
   const shown = await openedTitle(browser, address);
   expect(shown).toContain(title);
   expect(shown).toContain("$50");
+
+  // The short link that is copied first: the open key before # for a card, K after it; it opens the same Hand.
+  const short = await copiedShort(page);
+  expect(short).toMatch(/\/p\/[A-Za-z0-9_-]{22}#[A-Za-z0-9_-]{23}$/);
+  const shownShort = await openedTitle(browser, short);
+  expect(shownShort).toContain(title);
+  expect(shownShort).toContain("$50");
   await context.close();
 });
 
