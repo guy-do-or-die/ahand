@@ -20,7 +20,7 @@ stateAt(now.timestamp);                                               // "open" 
 | words | `normalizeText`, `describeHand({mode, title, content, inbox}, { publicPartMaxChars })` → `dataHash`, shape, the link part (`linkPart`, after `#`) and the public part (`publicPart`, in `d`); past the limit it throws `DescriptionTooLarge` with `chars` and `max` (`describe.ts`) |
 | keys | `keysTypedData(chainId, core, raiser)` (sign once), `masterOf(signature, { chainId, core, raiser })`, `rootSeedOf`, `inboxSecretOf`, `storeKeyOf`, `keysMarkOf`, `newBook`, `matchRoot` (`keys.ts`); only the raiser's own key's signature is taken, since a smart account's may be stored or predictable; any other is refused with `NotAKeySignatureError` |
 | time | `chainNow`, `expiryAfter(now, seconds, MAX_EXPIRY_PERIOD)`, `readLimits` (`chain.ts`) |
-| send | `approveCall`, `raiseCall`, `fundCall`, `extendCall`, `simulate` first (`tx.ts`) |
+| send | `approveCall`, `raiseCall`, `fundCall`, `extendCall`, `simulate` first (`tx.ts`); an action's whole list, which goes as one user operation when gas is paid in USDC: `raiseCalls` and `fundCalls` (the approve only when Core's allowance falls short), `extendCalls` (`usdcgas.ts`) |
 | link | `encodeLive`, `toAddress` (`link.ts`, `address.ts`) |
 | thank | open the give link, `checkGiveOnChain`, `judgeGive` against Gives already seen (`resign.ts`: `"first"`, `"same"`, `"branch"` or `"re-signed"`), `payeeProblem` (`payee.ts`), `worstThankGas` (`gas.ts`; for a giver that is a contract, with what its code's check adds, `giverCodeGasOf` in `chain.ts`), `thankCall`, then `receiptOf(handLogsAt(…))` |
 | newer Hand | `await findLaterHands(client, core, handId, raiser, { forwarder })`: reads `handsCount` once and announces how many Hands it will read and in how many requests; `run()` reads `hands(id).raiser` for the numbers after this one, newest first, 200 per `eth_call` through the forwarder, at most 20 000; no logs |
@@ -62,6 +62,14 @@ dataHash = dataHashOf([{ name: "answer", value: answer }])      (aHand.data/1, d
 - **What it does not give.** A Give with a `dataHash` of zero (written before this, or by another app) says nothing about words, and nothing can be added to it later. If the giver's device loses the entry, the salt goes with the words it was kept beside. A later version may also hand the salt to the raiser (in the envelope, or inside the give link): the formula stays, so Gives written now lose nothing.
 
 Core never reads any of this. Tests: `packages/sdk/tests/answer.test.ts`, `apps/web/src/screens/give/flow.test.ts`, `packages/deliver/tests/outbox.test.ts` ("an answer's salt…"), and the give smoke (`tests/e2e/smoke/give.spec.ts`: the salt on the answer's page opens the Give's `dataHash` and is not in what the raiser's inbox received).
+
+## Gas in USDC
+
+`usdcgas.ts` holds what an app needs to let a person pay gas in USDC with no ETH, through an EIP-7702 account on their own address (Simple7702Account, ERC-4337 EntryPoint 0.8) and Circle Paymaster v0.8, whose addresses are `@ahand/abi`'s `usdcGasOf(chainId)`. Nothing here signs or sends.
+
+- Each action's calls go as one user operation and never beside another action's: `raiseCalls`, `fundCalls`, `extendCalls`, `thankCalls` (the giver's account setup first when there is one), `refundCalls`, `withdrawCalls`, each an `ActionCalls` of its `action` and its `calls`.
+- The paymaster: `circlePermit` (the EIP-2612 permit in the network's own USDC domain, no deadline, for at most `PERMIT_CAP`, 0.05 USDC), `circlePaymasterData` (mode 0, then the token, the value and the permit's signature; mode 0 alone uses the allowance left), `CIRCLE_VERIFICATION_GAS` and `CIRCLE_POST_OP_GAS`.
+- Its price: `readCirclePrice` (its oracle, its spread, its extra gas), `circleCharge` (its `FeeLib` exactly), `circlePrefund` (what it takes before the calls run, so the balance must cover it and the reward together), and `usdcGasEstimate` for the screen's "about" before anything is signed (the calls' gas plus `OP_OVERHEAD_GAS`, and `DELEGATION_GAS` for an address's first operation, both measured on Base Sepolia).
 
 ## Trust: the canonical Core
 
