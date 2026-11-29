@@ -25,6 +25,7 @@ What shows each property of the system, and what that does not show. Every row n
 | A giver whose account has no code yet is thanked | `loop.ts`, part `undeployed-account`, and `tests/e2e/smoke/thank.spec.ts` | Real smart-wallet factories; the stand's forwarder stands in for Multicall3 |
 | Money moves with the relay, the view server and then the whole site off | `bun infra/stand/drill.ts --slot N`, and `tests/e2e/drill.spec.ts` ([runbook](runbook.md)) | A block explorer's forms: no explorer reads a local chain |
 | Exit without the site | `bash contracts/exit/selftest.sh`, and `tests/e2e/smoke/exit.spec.ts` | `ahand.sh` with `--ledger` or `--account` |
+| Money leaves a live network with no site, relay or app RPC | the commands in the [runbook](runbook.md#the-same-drill-on-a-live-network), and `exit.html` opened from disk | A block explorer's forms; the Hands it needs: the drill brings none, they are made on that network first |
 | The whole life on Base Sepolia's own state | `bun tests/e2e/fork/run.ts`, on a local fork ([public test deployment](public-test-deployment.md#proving-it-on-a-fork-first)) | Anything sent to Base Sepolia itself: the fork sends nothing there |
 
 ## The app
