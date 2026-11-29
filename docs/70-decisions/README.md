@@ -16,7 +16,7 @@ This directory records decisions that would otherwise be easy to reverse acciden
 | [0008](0008-base-core-and-sponsor-isolation.md) | Base is the settlement chain; everything else is peripheral | Accepted |
 | [0010](0010-stablecoin-policy-and-pull-accounting.md) | Single stablecoin policy and hybrid push/pull payouts | Accepted |
 | [0011](0011-shaker-attribution-and-acceptance.md) | Self attribution reuses the Shake signature; only a distinct Shaker adds acceptance | Accepted |
-| [0012](0012-bounded-prospective-policy-authority.md) | Policy authority is bounded to future Raises | Accepted |
+| [0012](0012-bounded-prospective-policy-authority.md) | Policy authority is bounded to future Raises | Superseded: Core has no policy authority ([Core](../core.md)) |
 
 ## Maintenance rule
 
