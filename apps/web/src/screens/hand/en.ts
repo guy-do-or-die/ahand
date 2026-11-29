@@ -88,6 +88,8 @@ const en = {
   "hand.code.link.not-this-hand": "LINK · NOT-THIS-HAND",
   "hand.code.link.invalid": "LINK · INVALID",
   "hand.code.link.unmatched-data": "LINK · UNMATCHED-DATA",
+  "hand.code.link.short-lost": "LINK · NOT FOUND",
+  "hand.short.lost": "This link has expired. Ask the person who gave it for a new one.",
 };
 
 export default en;
