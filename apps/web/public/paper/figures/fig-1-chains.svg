@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" role="img" aria-labelledby="t d">
+<title id="t">Сколько цепочек доходит до цели</title>
+<desc id="d">Доля цепочек длины L, которые доходят, если каждый держатель передаёт дальше с вероятностью q: q в степени L.</desc>
+
+<style>
+  .surface { fill: #fcfcfb; }
+  .ink { fill: #0b0b0b; font: 13px system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .muted { fill: #52514e; font: 12px system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .grid { stroke: #e4e3df; stroke-width: 1; }
+  .axis { stroke: #8a8984; stroke-width: 1; }
+  .s1 { stroke: #2a78d6; } .s2 { stroke: #eb6834; } .s3 { stroke: #1baf7a; }
+  .f1 { fill: #2a78d6; } .f2 { fill: #eb6834; } .f3 { fill: #1baf7a; }
+  .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .dash { stroke-dasharray: 5 4; }
+  .dot { stroke: #fcfcfb; stroke-width: 2; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #1a1a19; }
+    .ink { fill: #f0efec; } .muted { fill: #c3c2b7; }
+    .grid { stroke: #34332f; } .axis { stroke: #77766f; }
+    .s1 { stroke: #3987e5; } .s2 { stroke: #d95926; } .s3 { stroke: #199e70; }
+    .f1 { fill: #3987e5; } .f2 { fill: #d95926; } .f3 { fill: #199e70; }
+    .dot { stroke: #1a1a19; }
+  }
+</style>
+<rect class="surface" x="0" y="0" width="720" height="400" rx="8"/>
+<line class="grid" x1="64" x2="550" y1="348.0" y2="348.0"/>
+<text class="muted" x="56" y="352.0" text-anchor="end">0 %</text>
+<line class="grid" x1="64" x2="550" y1="268.0" y2="268.0"/>
+<text class="muted" x="56" y="272.0" text-anchor="end">25 %</text>
+<line class="grid" x1="64" x2="550" y1="188.0" y2="188.0"/>
+<text class="muted" x="56" y="192.0" text-anchor="end">50 %</text>
+<line class="grid" x1="64" x2="550" y1="108.0" y2="108.0"/>
+<text class="muted" x="56" y="112.0" text-anchor="end">75 %</text>
+<line class="grid" x1="64" x2="550" y1="28.0" y2="28.0"/>
+<text class="muted" x="56" y="32.0" text-anchor="end">100 %</text>
+<text class="muted" x="64.0" y="366" text-anchor="middle">1</text>
+<text class="muted" x="118.0" y="366" text-anchor="middle">2</text>
+<text class="muted" x="172.0" y="366" text-anchor="middle">3</text>
+<text class="muted" x="226.0" y="366" text-anchor="middle">4</text>
+<text class="muted" x="280.0" y="366" text-anchor="middle">5</text>
+<text class="muted" x="334.0" y="366" text-anchor="middle">6</text>
+<text class="muted" x="388.0" y="366" text-anchor="middle">7</text>
+<text class="muted" x="442.0" y="366" text-anchor="middle">8</text>
+<text class="muted" x="496.0" y="366" text-anchor="middle">9</text>
+<text class="muted" x="550.0" y="366" text-anchor="middle">10</text>
+<line class="axis" x1="64" x2="550" y1="348" y2="348"/>
+<text class="muted" x="307.0" y="388" text-anchor="middle">шагов в цепочке, L</text>
+<text class="muted" x="64" y="18" text-anchor="start">доходит до цели</text>
+<polyline class="line s1" points="64.0,44.0 118.0,59.2 172.0,73.6 226.0,87.4 280.0,100.4 334.0,112.8 388.0,124.5 442.0,135.7 496.0,146.3 550.0,156.4"/>
+<circle class="dot f1" cx="64.0" cy="44.0" r="4.5"/>
+<circle class="dot f1" cx="118.0" cy="59.2" r="4.5"/>
+<circle class="dot f1" cx="172.0" cy="73.6" r="4.5"/>
+<circle class="dot f1" cx="226.0" cy="87.4" r="4.5"/>
+<circle class="dot f1" cx="280.0" cy="100.4" r="4.5"/>
+<circle class="dot f1" cx="334.0" cy="112.8" r="4.5"/>
+<circle class="dot f1" cx="388.0" cy="124.5" r="4.5"/>
+<circle class="dot f1" cx="442.0" cy="135.7" r="4.5"/>
+<circle class="dot f1" cx="496.0" cy="146.3" r="4.5"/>
+<circle class="dot f1" cx="550.0" cy="156.4" r="4.5"/>
+<text class="ink" x="560.0" y="160.4">передают 95 %</text>
+<polyline class="line s2" points="64.0,108.0 118.0,168.0 172.0,213.0 226.0,246.8 280.0,272.1 334.0,291.0 388.0,305.3 442.0,316.0 496.0,324.0 550.0,330.0"/>
+<circle class="dot f2" cx="64.0" cy="108.0" r="4.5"/>
+<circle class="dot f2" cx="118.0" cy="168.0" r="4.5"/>
+<circle class="dot f2" cx="172.0" cy="213.0" r="4.5"/>
+<circle class="dot f2" cx="226.0" cy="246.8" r="4.5"/>
+<circle class="dot f2" cx="280.0" cy="272.1" r="4.5"/>
+<circle class="dot f2" cx="334.0" cy="291.0" r="4.5"/>
+<circle class="dot f2" cx="388.0" cy="305.3" r="4.5"/>
+<circle class="dot f2" cx="442.0" cy="316.0" r="4.5"/>
+<circle class="dot f2" cx="496.0" cy="324.0" r="4.5"/>
+<circle class="dot f2" cx="550.0" cy="330.0" r="4.5"/>
+<text class="ink" x="560.0" y="326.0">передают 75 %</text>
+<polyline class="line s3" points="64.0,229.6 118.0,304.2 172.0,331.8 226.0,342.0 280.0,345.8 334.0,347.2 388.0,347.7 442.0,347.9 496.0,348.0 550.0,348.0"/>
+<circle class="dot f3" cx="64.0" cy="229.6" r="4.5"/>
+<circle class="dot f3" cx="118.0" cy="304.2" r="4.5"/>
+<circle class="dot f3" cx="172.0" cy="331.8" r="4.5"/>
+<circle class="dot f3" cx="226.0" cy="342.0" r="4.5"/>
+<circle class="dot f3" cx="280.0" cy="345.8" r="4.5"/>
+<circle class="dot f3" cx="334.0" cy="347.2" r="4.5"/>
+<circle class="dot f3" cx="388.0" cy="347.7" r="4.5"/>
+<circle class="dot f3" cx="442.0" cy="347.9" r="4.5"/>
+<circle class="dot f3" cx="496.0" cy="348.0" r="4.5"/>
+<circle class="dot f3" cx="550.0" cy="348.0" r="4.5"/>
+<text class="ink" x="560.0" y="360.0">37 %, опыт 2003 года</text>
+</svg>
