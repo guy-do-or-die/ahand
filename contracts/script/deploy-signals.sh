@@ -8,8 +8,8 @@
 # Name the signer with a cast keystore account or a hardware wallet: a key passed with --private-key
 # shows in `ps` and stays in the shell history.
 # Environment: SIGNALS_OWNER (default: the sender), SIGNALS_CORE (default: `core` of
-# deployments/<chainId>.json), SIGNALS_MEASURE (only on a chain whose USDC the script does not know,
-# such as the local one), DEPLOY_OUT (default deployments/<chainId>-signals.json),
+# deployments/<chainId>.json), SIGNALS_MEASURE, SIGNALS_SWAP_ROUTER and SIGNALS_POOL_MANAGER (only
+# on a chain whose USDC and Uniswap the script does not know, such as the local one), DEPLOY_OUT (default deployments/<chainId>-signals.json),
 # DEPLOY_OVERWRITE=true to write over an existing file off the local chain, FOUNDRY_BIN (default
 # ~/.foundry/bin).
 # `dirty` is true when the build inputs (src/, foundry.toml) differ from the commit.

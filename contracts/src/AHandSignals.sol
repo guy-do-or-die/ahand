@@ -26,6 +26,28 @@ interface IAHandSignalsMeta {
     function name() external view returns (string memory);
 }
 
+/// @notice What Signals asks of Uniswap v3's SwapRouter02: a swap of all of an amount along a
+///         path, paid to a recipient, with a least amount out.
+interface ISwapRouter02 {
+    /// @notice The path is the token in, then each pool's fee and the next token, packed.
+    struct ExactInputParams {
+        bytes path;
+        address recipient;
+        uint256 amountIn;
+        uint256 amountOutMinimum;
+    }
+
+    /// @notice Swaps `amountIn` along `path` and pays what comes out to `recipient`.
+    function exactInput(ExactInputParams calldata params) external payable returns (uint256 amountOut);
+}
+
+/// @notice What Signals asks of Uniswap v4's PoolManager, which holds every v4 pool: to be let in
+///         to swap, called back with `data`.
+interface IPoolManager {
+    /// @notice Calls the caller back with `data`; every debt made inside must be paid by its end.
+    function unlock(bytes calldata data) external returns (bytes memory);
+}
+
 /// @title  AHandSignals
 /// @notice An account holds Signals beside Core. `SIGNAL_THANK` and `SIGNAL_GIVE` say that it took
 ///         part in a thanked Hand: `SIGNAL_THANK` for the Hand's raiser, `SIGNAL_GIVE` for the
@@ -100,6 +122,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     ///         Core and its own AHandSignals: the Hands of one, and the Signals minted for them,
     ///         say nothing in another.
     AHandCore public immutable core;
+
+    /// @notice Uniswap v3's SwapRouter02 on this chain, set for good at deployment: a Hand in
+    ///         another token than the measure is swapped through it by `donateV3`.
+    ISwapRouter02 public immutable swapRouter;
+
+    /// @notice Uniswap v4's PoolManager on this chain, set for good at deployment: a Hand in
+    ///         another token than the measure is swapped through it by `donateV4`.
+    IPoolManager public immutable poolManager;
 
     /// @notice How many Signals of each id each account holds.
     mapping(address account => mapping(uint256 id => uint256)) public balanceOf;
@@ -211,9 +241,18 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         locked = false;
     }
 
-    constructor(AHandCore core_, address owner_, IERC20 measure_, IAHandSignalsMeta meta_) Ownable(owner_) {
+    constructor(
+        AHandCore core_,
+        address owner_,
+        IERC20 measure_,
+        ISwapRouter02 swapRouter_,
+        IPoolManager poolManager_,
+        IAHandSignalsMeta meta_
+    ) Ownable(owner_) {
         core = core_;
         measure = measure_;
+        swapRouter = swapRouter_;
+        poolManager = poolManager_;
         meta = meta_;
 
         emit DefaultLocked(true);

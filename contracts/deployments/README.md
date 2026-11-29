@@ -49,9 +49,10 @@ finished: it is deployed on a test network only, and each later build sits at an
 | `core` | the Core that Signals reads, set for good at its deployment |
 | `owner` | the first owner of Signals: the sender of the deployment, or `SIGNALS_OWNER` |
 | `measure` | the first measure, the token donations are measured in: Circle's USDC on Base, Base Sepolia, Ethereum and Ethereum Sepolia, `SIGNALS_MEASURE` on another chain |
+| `swapRouter`, `poolManager` | Uniswap's SwapRouter02 (v3) and PoolManager (v4) that Signals swaps a Hand's token through, set for good at its deployment: the chain's own on Base, Base Sepolia, Ethereum and Ethereum Sepolia, `SIGNALS_SWAP_ROUTER` and `SIGNALS_POOL_MANAGER` on another chain |
 | `factory` | the deterministic deployer both contracts were deployed through |
 | `meta`, `metaSalt`, `metaInitcodeHash`, `metaRuntimeHash` | the first metadata contract: `meta` = create2(factory, metaSalt, metaInitcodeHash) |
-| `signals`, `signalsSalt`, `signalsInitcodeHash`, `signalsRuntimeHash` | AHandSignals: `signals` = create2(factory, signalsSalt, signalsInitcodeHash), where the initcode is the creation code followed by the four constructor arguments `core`, `owner`, `measure`, `meta` |
+| `signals`, `signalsSalt`, `signalsInitcodeHash`, `signalsRuntimeHash` | AHandSignals: `signals` = create2(factory, signalsSalt, signalsInitcodeHash), where the initcode is the creation code followed by the six constructor arguments `core`, `owner`, `measure`, `swapRouter`, `poolManager`, `meta` |
 | `deployBlock` | a block at or before the creation of Signals |
 | `commit`, `dirty` | the commit the two contracts were built from, and whether `src/` or `foundry.toml` differed from it |
 | `solc`, `optimizerRuns`, `evmVersion`, `oz` | the build settings |

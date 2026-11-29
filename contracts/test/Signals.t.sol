@@ -7,7 +7,7 @@ import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {AHandSignals, IAHandSignalsMeta} from "../src/AHandSignals.sol";
+import {AHandSignals, IAHandSignalsMeta, IPoolManager, ISwapRouter02} from "../src/AHandSignals.sol";
 import {EchoMeta} from "./mocks/EchoMeta.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
 import {MockDollar18} from "./mocks/MockDollar18.sol";
@@ -36,6 +36,8 @@ contract SignalsTest is Test {
     uint256 carolKey;
     address payee; // where carol asks to be paid
     address donee; // where a donation goes, once the owner lists it
+    ISwapRouter02 swapRouter = ISwapRouter02(makeAddr("swap router")); // not called here: no Hand swaps
+    IPoolManager poolManager = IPoolManager(makeAddr("pool manager"));
     uint40 expiry;
 
     function setUp() public {
@@ -48,7 +50,7 @@ contract SignalsTest is Test {
         core = new AHandCore();
         meta = new EchoMeta("first");
         usd = new MockUSD();
-        signals = new AHandSignals(core, owner, IERC20(address(usd)), meta);
+        signals = new AHandSignals(core, owner, IERC20(address(usd)), swapRouter, poolManager, meta);
         expiry = uint40(block.timestamp + 30 days);
         usd.mint(alice, 1_000_000e6);
         vm.prank(alice);
@@ -884,10 +886,10 @@ contract SignalsTest is Test {
     /// nothing else: who its owner is, as OpenZeppelin's Ownable says it; that none of its Signals
     /// can be moved, by `DefaultLocked(true)`, as a marketplace reads it; which token donations
     /// are measured in; and which metadata contract it asks. `defaultLocked` answers the same at any
-    /// time, and the Core and the measure are read as given.
+    /// time, and the Core, the measure and the two Uniswap contracts are read as given.
     function testFuzz_deployment_saysOwnerLockAndMetadataContract(AHandCore anyCore, IERC20 anyMeasure) public {
         vm.recordLogs();
-        AHandSignals deployed = new AHandSignals(anyCore, owner, anyMeasure, meta);
+        AHandSignals deployed = new AHandSignals(anyCore, owner, anyMeasure, swapRouter, poolManager, meta);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(logs.length, 4);
@@ -920,8 +922,14 @@ contract SignalsTest is Test {
         assertTrue(deployed.defaultLocked());
         assertEq(address(deployed.core()), address(anyCore));
         assertEq(address(deployed.measure()), address(anyMeasure));
+        assertEq(address(deployed.swapRouter()), address(swapRouter));
+        assertEq(address(deployed.poolManager()), address(poolManager));
         assertEq(
-            address(new AHandSignals(anyCore, owner, anyMeasure, IAHandSignalsMeta(address(0))).meta()), address(0)
+            address(
+                new AHandSignals(anyCore, owner, anyMeasure, swapRouter, poolManager, IAHandSignalsMeta(address(0)))
+                    .meta()
+            ),
+            address(0)
         );
 
         uint256 id = _raise();
