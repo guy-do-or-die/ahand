@@ -55,7 +55,7 @@ finished: it is deployed on a test network only, and each later build sits at an
 | `signals`, `signalsSalt`, `signalsInitcodeHash`, `signalsRuntimeHash` | AHandSignals: `signals` = create2(factory, signalsSalt, signalsInitcodeHash), where the initcode is the creation code followed by the six constructor arguments `core`, `owner`, `measure`, `swapRouter`, `poolManager`, `meta` |
 | `deployBlock` | a block at or before the creation of Signals |
 | `commit`, `dirty` | the commit the two contracts were built from, and whether `src/` or `foundry.toml` differed from it |
-| `solc`, `optimizerRuns`, `evmVersion`, `oz` | the build settings |
+| `solc`, `optimizerRuns`, `evmVersion`, `oz`, `v4Core` | the build settings, with the OpenZeppelin and Uniswap v4-core releases the contracts import |
 
 `script/check-signals-deployment.sh <file> <rpc-url>` checks the file against the chain and this
 tree. `owner`, `meta` and `measure` are what the constructor was given: the owner can hand

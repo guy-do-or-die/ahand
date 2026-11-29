@@ -13,6 +13,14 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
+import {IPoolManager} from "../lib/v4-core/src/interfaces/IPoolManager.sol";
+import {IHooks} from "../lib/v4-core/src/interfaces/IHooks.sol";
+import {IUnlockCallback} from "../lib/v4-core/src/interfaces/callback/IUnlockCallback.sol";
+import {TickMath} from "../lib/v4-core/src/libraries/TickMath.sol";
+import {BalanceDelta} from "../lib/v4-core/src/types/BalanceDelta.sol";
+import {Currency} from "../lib/v4-core/src/types/Currency.sol";
+import {PoolKey} from "../lib/v4-core/src/types/PoolKey.sol";
+
 import {AHandCore, Give, HAND_TYPEHASH, GIVE_TYPEHASH} from "./AHandCore.sol";
 
 /// @notice What a metadata contract answers: how the Signals look to a wallet or a marketplace.
@@ -40,48 +48,6 @@ interface ISwapRouter02 {
 
     /// @notice Swaps up to `amountIn` along `path` and pays what comes out to `recipient`.
     function exactInput(ExactInputParams calldata params) external payable returns (uint256 amountOut);
-}
-
-/// @notice What Signals asks of Uniswap v4's PoolManager, which holds every v4 pool: to be let in,
-///         to swap, and to settle what it owes and take what it is owed, all inside one unlock.
-interface IPoolManager {
-    /// @notice A v4 pool: its two currencies in order, the zero address for native ETH first,
-    ///         its fee, its tick spacing and its hook.
-    struct PoolKey {
-        address currency0;
-        address currency1;
-        uint24 fee;
-        int24 tickSpacing;
-        address hooks;
-    }
-
-    /// @notice A swap: which way, how much (an exact amount in is negative), and the price at
-    ///         which to stop.
-    struct SwapParams {
-        bool zeroForOne;
-        int256 amountSpecified;
-        uint160 sqrtPriceLimitX96;
-    }
-
-    /// @notice Calls the caller back with `data`; every debt made inside must be paid by its end.
-    function unlock(bytes calldata data) external returns (bytes memory);
-
-    /// @notice Swaps in the pool of `key` and returns what the caller now owes or is owed of
-    ///         each currency, `currency0`'s in the upper 128 bits, the hook's part included.
-    function swap(
-        PoolKey memory key,
-        SwapParams memory params,
-        bytes calldata hookData
-    ) external returns (int256 swapDelta);
-
-    /// @notice Notes the PoolManager's balance of `currency`, before it is paid.
-    function sync(address currency) external;
-
-    /// @notice Counts what reached the PoolManager since `sync` as paid by the caller.
-    function settle() external payable returns (uint256 paid);
-
-    /// @notice Pays `amount` of `currency` that the caller is owed to `to`.
-    function take(address currency, address to, uint256 amount) external;
 }
 
 /// @title  AHandSignals
@@ -118,7 +84,7 @@ interface IPoolManager {
 ///         metadata contract or measure or change the list: Signals asks the last metadata
 ///         contract named, measures in the last measure named, and the list stays as it was
 ///         left, for good.
-contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
+contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
     using SafeERC20 for IERC20;
 
     /// @notice An address a donation can go to, under its number in `donees`.
@@ -181,13 +147,6 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
     uint256 private constant BPS = 10_000;
     /// @dev One whole token of the measure, as it is counted.
     uint256 private constant WHOLE = 1e6;
-    /// @dev The lowest and the highest price a Uniswap pool can have, as Uniswap writes them: the
-    ///      square roots of the prices at its lowest and highest ticks (-887 272 and 887 272), in
-    ///      binary fixed point with 96 bits after the point (`MIN_SQRT_PRICE` and `MAX_SQRT_PRICE`
-    ///      of v4's TickMath). A v4 swap is let run to one step inside them: it stops early only
-    ///      when a pool runs out.
-    uint160 private constant MIN_SQRT_PRICE = 4_295_128_739;
-    uint160 private constant MAX_SQRT_PRICE = 1_461_446_703_485_210_103_287_273_052_203_988_822_378_723_970_342;
 
     /// @notice The Core this contract reads, set for good at deployment. Each chain has its own
     ///         Core and its own AHandSignals: the Hands of one, and the Signals minted for them,
@@ -492,10 +451,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         uint256 reached = _swapV4(token, path.viaMid ? path.mid : measure_, path.pool, amount);
         if (path.viaMid) reached = _swapV4(path.mid, measure_, path.midPool, reached);
 
-        poolManager.sync(token);
+        poolManager.sync(Currency.wrap(token));
         _transferExact(IERC20(token), raiser, address(poolManager), amount);
         poolManager.settle();
-        poolManager.take(measure_, doneeAccount, reached);
+        poolManager.take(Currency.wrap(measure_), doneeAccount, reached);
 
         return abi.encode(reached);
     }
@@ -662,26 +621,30 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step {
         uint256 amountIn
     ) private returns (uint256 amountOut) {
         bool zeroForOne = tokenIn < tokenOut;
+        (address currency0, address currency1) = zeroForOne ? (tokenIn, tokenOut) : (tokenOut, tokenIn);
 
-        IPoolManager.PoolKey memory key = zeroForOne
-            ? IPoolManager.PoolKey(tokenIn, tokenOut, pool.fee, pool.tickSpacing, pool.hooks)
-            : IPoolManager.PoolKey(tokenOut, tokenIn, pool.fee, pool.tickSpacing, pool.hooks);
-
+        PoolKey memory key = PoolKey({
+            currency0: Currency.wrap(currency0),
+            currency1: Currency.wrap(currency1),
+            fee: pool.fee,
+            tickSpacing: pool.tickSpacing,
+            hooks: IHooks(pool.hooks)
+        });
+        // An exact amount in is negative; the swap may run to one step inside Uniswap's own bounds
+        // of price, so that it stops early only when a pool runs out.
         IPoolManager.SwapParams memory params = IPoolManager.SwapParams({
             zeroForOne: zeroForOne,
             amountSpecified: -SafeCast.toInt256(amountIn),
-            sqrtPriceLimitX96: zeroForOne ? MIN_SQRT_PRICE + 1 : MAX_SQRT_PRICE - 1
+            sqrtPriceLimitX96: zeroForOne ? TickMath.MIN_SQRT_PRICE + 1 : TickMath.MAX_SQRT_PRICE - 1
         });
-        int256 delta = poolManager.swap(key, params, pool.hookData);
+        BalanceDelta delta = poolManager.swap(key, params, pool.hookData);
 
-        int256 amount0 = int256(int128(delta >> 128));
-        int256 amount1 = int256(int128(delta));
+        (int128 paidIn, int128 cameOut) =
+            zeroForOne ? (delta.amount0(), delta.amount1()) : (delta.amount1(), delta.amount0());
 
-        (int256 paidIn, int256 cameOut) = zeroForOne ? (amount0, amount1) : (amount1, amount0);
+        if (-int256(paidIn) != SafeCast.toInt256(amountIn)) revert InexactSwap();
 
-        if (-paidIn != SafeCast.toInt256(amountIn)) revert InexactSwap();
-
-        amountOut = SafeCast.toUint256(cameOut);
+        amountOut = SafeCast.toUint256(int256(cameOut));
     }
 
     /// @dev Checks that `give` is the Give the raiser of Hand `handId` thanked, by hashing it as

@@ -197,7 +197,7 @@ contract DeploySignalsTest is Test, DeploySignals {
         SignalsDeployment memory d = _deploy(core, owner);
         string memory json = toJson(d, "0123456789abcdef0123456789abcdef01234567", "false");
 
-        assertEq(vm.parseJsonKeys(json, "$").length, 22);
+        assertEq(vm.parseJsonKeys(json, "$").length, 23);
         assertEq(vm.parseJsonUint(json, ".chainId"), block.chainid);
         assertEq(vm.parseJsonAddress(json, ".core"), address(core));
         assertEq(vm.parseJsonAddress(json, ".owner"), owner);
@@ -220,5 +220,6 @@ contract DeploySignalsTest is Test, DeploySignals {
         assertEq(vm.parseJsonUint(json, ".optimizerRuns"), 200);
         assertEq(vm.parseJsonString(json, ".evmVersion"), "prague");
         assertEq(vm.parseJsonString(json, ".oz"), "5.6.1");
+        assertEq(vm.parseJsonString(json, ".v4Core"), "v4.0.0");
     }
 }

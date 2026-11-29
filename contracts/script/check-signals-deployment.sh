@@ -56,7 +56,7 @@ same() { [[ $(echo "$1" | lower) == $(echo "$2" | lower) ]]; }
 
 [[ -f $file ]] || fail "no file $file"
 for key in chainId core owner measure swapRouter poolManager factory meta metaSalt metaInitcodeHash metaRuntimeHash signals signalsSalt \
-  signalsInitcodeHash signalsRuntimeHash deployBlock commit dirty solc optimizerRuns evmVersion oz; do
+  signalsInitcodeHash signalsRuntimeHash deployBlock commit dirty solc optimizerRuns evmVersion oz v4Core; do
   jq -e "has(\"$key\")" "$file" >/dev/null || fail "field $key is missing"
 done
 ok "every field is present"
@@ -174,7 +174,9 @@ toml=$contracts/foundry.toml
 [[ $(grep -E '^evm_version *=' "$toml" | sed -E 's/^[^"]*"([^"]*)".*/\1/') == $(field .evmVersion) ]] || fail "evmVersion differs from foundry.toml"
 oz=$(jq -r .version "$contracts/lib/openzeppelin-contracts/package.json" 2>/dev/null || echo "?")
 [[ $oz == $(field .oz) ]] || fail "oz $(field .oz) differs from lib/openzeppelin-contracts ($oz)"
-ok "solc $(field .solc), optimizer $(field .optimizerRuns), evm $(field .evmVersion), OpenZeppelin $(field .oz)"
+v4core=$(git -C "$contracts/lib/v4-core" describe --tags --exact-match 2>/dev/null || echo "?")
+[[ $v4core == $(field .v4Core) ]] || fail "v4Core $(field .v4Core) differs from lib/v4-core ($v4core)"
+ok "solc $(field .solc), optimizer $(field .optimizerRuns), evm $(field .evmVersion), OpenZeppelin $(field .oz), Uniswap v4-core $(field .v4Core)"
 
 if [[ $chain_id != 31337 ]]; then
   [[ $(field .commit) != null ]] || warn "commit is null: the record names no commit to rebuild the two contracts from"
