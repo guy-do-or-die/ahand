@@ -7,7 +7,8 @@
 # the tests of the delivery package and the test relay, which run on 127.0.0.1 only and contact no
 # public relay, the preview card's tests, the view server's tests, which read local chains and
 # scripted JSON-RPC nodes on 127.0.0.1 only, the web app's tests, the stand's and the command-line
-# tool's, which start their own anvil and relay on 127.0.0.1, the app's build, and every scenario of
+# tool's, which start their own anvil and relay on 127.0.0.1, the app's build, the public site's build
+# made twice in two folders and compared file for file with its build.json, and every scenario of
 # the demo engine in a browser on a stand of its own. The browser suites (tests/e2e) need a running
 # stand and are run by hand.
 # It needs no secret and deploys nothing: every chain it uses is an anvil it starts itself.
@@ -236,6 +237,58 @@ jobs:
 
       - name: Web app build
         run: bun run build
+
+      - name: Core is still unchanged
+        run: |
+          echo "$CORE_SHA256  contracts/src/AHandCore.sol" | sha256sum --check --strict
+          git diff --exit-code -- contracts/src/AHandCore.sol
+
+  # The public site's build is reproducible: what Vercel runs (bun apps/web/deploy.ts build) writes
+  # apps/web/dist and its build.json, the sha256 of every file; each file is what build.json says,
+  # the hash is what build.json's own command gives; and the same commit, copied into another folder
+  # with an install of its own and built again, makes the very same files. Anyone can then rebuild a
+  # commit and compare it with the build.json the site serves.
+  site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Core is unchanged
+        run: echo "$CORE_SHA256  contracts/src/AHandCore.sol" | sha256sum --check --strict
+
+      # The site's build reads no contracts/out: the ABIs and the deployment records are committed.
+      - uses: ./.github/actions/setup
+        with:
+          contracts: "false"
+
+      - name: Public build
+        run: bun apps/web/deploy.ts build
+
+      - name: Every file is what build.json says
+        working-directory: apps/web/dist
+        run: |
+          jq -r '.files[] | "\(.sha256)  \(.path)"' build.json | sha256sum --check --strict --quiet
+          listed=$(jq '.files | length' build.json)
+          found=$(find . -type f ! -path ./build.json | wc -l)
+          [ "$listed" = "$found" ] || { echo "build.json lists $listed files, the folder holds $found"; exit 1; }
+          hash=$(find . -type f ! -path ./build.json -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum | sha256sum | cut -d' ' -f1)
+          [ "$hash" = "$(jq -r .hash build.json)" ] || { echo "the folder hashes to $hash, build.json says $(jq -r .hash build.json)"; exit 1; }
+          echo "$found files, hash $hash"
+
+      # git archive: the commit's files alone, in another folder, without .git (build.json's commit
+      # is then unknown, so only the files, their hash and the kept copy are compared).
+      - name: Built again elsewhere, the same files
+        run: |
+          again="$RUNNER_TEMP/again"
+          mkdir "$again"
+          git archive HEAD | tar -x -C "$again"
+          (cd "$again" && bun install --frozen-lockfile && bun apps/web/deploy.ts build)
+          diff -r --exclude build.json apps/web/dist "$again/apps/web/dist"
+          diff <(jq -S '{hash, files, copy}' apps/web/dist/build.json) <(jq -S '{hash, files, copy}' "$again/apps/web/dist/build.json")
+          echo "the second build is the first, hash $(jq -r .hash apps/web/dist/build.json)"
 
       - name: Core is still unchanged
         run: |
