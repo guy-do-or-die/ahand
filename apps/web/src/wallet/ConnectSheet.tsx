@@ -10,7 +10,9 @@ import { clsx } from "../lib/clsx";
 import { PRIVY } from "./config";
 import { privyPhase, watchPrivyPhase } from "./privy";
 import { cameBackFromSocial } from "./privy-mark";
-import { connectWallet, foundOptions, logIn, optionAddress, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
+import { connectWallet, enterPrivy, foundOptions, logIn, optionAddress, privyWays, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
+import { LoginWays, type FoundApp, type LoginActions, type LoginLayout } from "./LoginWays";
+import type { PrivyWays } from "./privy";
 import { useComingBack } from "./who";
 import { useWalletWords } from "./words";
 
@@ -99,7 +101,80 @@ export interface ConnectSheetProps {
 
 /** The way in, opened: Privy's window directly in a build with `privy`, else the app's own sheet. */
 export function ConnectSheet(props: ConnectSheetProps) {
-  return VIA_PRIVY ? <PrivyLogin {...props} /> : <WalletSheet {...props} />;
+  if (!VIA_PRIVY) return <WalletSheet {...props} />;
+  // Draft: the app's own first screen by default; `?login=list` its second layout, `?login=privy` Privy's window as before.
+  const asked = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("login");
+  if (asked === "privy") return <PrivyLogin {...props} />;
+  return <OwnLogin {...props} layout={asked === "list" ? "list" : "email-first"} />;
+}
+
+/** An app's own browser (a messenger's, a social network's), where Google refuses to log in: Privy's own test. */
+export function inAppBrowser(userAgent: string): boolean {
+  const ua = userAgent.toLowerCase();
+  const w = globalThis as { ReactNativeWebView?: unknown; webkit?: { messageHandlers?: { ReactNativeWebView?: unknown } } };
+  return !!w.ReactNativeWebView || !!w.webkit?.messageHandlers?.ReactNativeWebView || ["fbav", "fban", "instagram", "snapchat", "linkedinapp"].some((app) => ua.includes(app));
+}
+
+/**
+ * The app's own first screen of logging in (LoginWays.tsx), with Privy's headless hooks behind it.
+ * While Privy loads, the sheet says "Opening log in…"; if Privy cannot be reached, the app's
+ * sheet with the browser's wallets comes instead, saying so.
+ */
+function OwnLogin({ onClose, onConnected, layout }: ConnectSheetProps & { layout: LoginLayout }) {
+  const words = useWalletWords();
+  const kit = useWords();
+  const options = useWalletOptions();
+  const [ways, setWays] = useState<PrivyWays | "unavailable" | undefined>();
+  useEffect(() => {
+    let live = true;
+    privyWays().then(
+      (loaded) => live && setWays(loaded),
+      () => live && setWays("unavailable"),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (ways === "unavailable") return <WalletSheet onClose={onClose} {...(onConnected ? { onConnected } : {})} problem="unavailable" />;
+  const found: FoundApp[] = foundOptions(options).map((option) => ({ id: option.id, name: option.fallback ? words.browser : option.name, ...(option.icon ? { icon: option.icon } : {}) }));
+  const done = (outcome: ConnectOutcome) => {
+    if (!outcome.ok) throw new Error(outcome.reason);
+    onConnected?.(outcome.address);
+  };
+  const actions: LoginActions | undefined = ways
+    ? {
+        sendCode: (email) => ways.sendCode(email),
+        submitCode: async (code) => {
+          await ways.submitCode(code);
+          done(await enterPrivy());
+        },
+        social: (provider) => ways.social(provider),
+        passkey: async () => {
+          await ways.passkey();
+          done(await enterPrivy());
+        },
+        app: async (option) => {
+          // A crypto app this browser announced answers in its own window; any other comes from Privy's list.
+          if (option) return done(await connectWallet(option.id));
+          await ways.app();
+          done(await enterPrivy());
+        },
+      }
+    : undefined;
+  return (
+    <Sheet label={kit.logIn} onClose={onClose}>
+      <div data-testid={TID.kit.connectSheet} className="flex flex-col gap-5 pt-4">
+        <h2 className="m-0 text-[length:var(--fs-title-m-sm)] font-extrabold leading-[1.06] tracking-[-0.03em]">{kit.logIn}</h2>
+        {actions ? (
+          <LoginWays layout={layout} actions={actions} found={found} google={!inAppBrowser(navigator.userAgent)} onIn={onClose} />
+        ) : (
+          <p role="status" data-testid={TID.wallet.privyStatus} className="ah-label m-0">
+            {words.privy.opening}
+          </p>
+        )}
+      </div>
+    </Sheet>
+  );
 }
 
 /**

@@ -1,9 +1,13 @@
 import {
   PrivyProvider,
+  useConnectWallet,
   useCreateWallet,
   useDepositFunds,
   useLinkAccount,
   useLogin,
+  useLoginWithEmail,
+  useLoginWithOAuth,
+  useLoginWithPasskey,
   useLogout,
   usePrivy,
   useSign7702Authorization,
@@ -24,7 +28,7 @@ import { armLinkCarry } from "../link-carry";
 import { lensOn, watchLens } from "../shell/lens";
 import type { Lang } from "../ui/ambient";
 import { privyReturning } from "./privy-mark";
-import { PrivyUnavailableError, setPrivyPhase, type FundingOutcome, type PrivyFunding, type PrivyHost, type PrivyLoginMethod, type PrivySession } from "./privy";
+import { PrivyUnavailableError, setPrivyPhase, type FundingOutcome, type PrivyFunding, type PrivyHost, type PrivyLoginMethod, type PrivySession, type PrivyWays } from "./privy";
 
 /**
  * Privy's SDK, mounted on first use (wallet/privy.ts loads this chunk when someone presses "Log in"
@@ -65,6 +69,9 @@ import { PrivyUnavailableError, setPrivyPhase, type FundingOutcome, type PrivyFu
  *     the logo and its wallet screens; the rest of it stays in English).
  */
 
+/** Well-known crypto apps by name before WalletConnect's alphabetical list of hundreds. */
+const WALLET_LIST = ["detected_ethereum_wallets", "metamask", "rainbow", "zerion", "uniswap", "wallet_connect"] as const;
+
 /** What the Privy hooks say now, published by the bridge on every render. */
 interface Live {
   ready: boolean;
@@ -86,6 +93,12 @@ interface Live {
   /** Privy's `useSign7702Authorization`: the delegation of a wallet Privy keeps, for gas paid in USDC. */
   signAuthorization: ReturnType<typeof useSign7702Authorization>["signAuthorization"];
   depositFunds: ReturnType<typeof useDepositFunds>["depositFunds"];
+  /** The headless ways in (no window of Privy's): the app's own first screen drives them (LoginWays.tsx). */
+  email: ReturnType<typeof useLoginWithEmail>;
+  oauth: ReturnType<typeof useLoginWithOAuth>;
+  passkey: ReturnType<typeof useLoginWithPasskey>;
+  /** Privy's list of crypto apps (its wallet screens, which it translates); the outcome comes to `appOutcome`. */
+  connectWallet: ReturnType<typeof useConnectWallet>["connectWallet"];
 }
 
 /**
@@ -108,6 +121,7 @@ const RETURN_MS = 60_000;
 let live: Live | undefined;
 const waiters = new Set<() => void>();
 let loginOutcome: { resolve: () => void; reject: (error: unknown) => void } | undefined;
+let appOutcome: { resolve: (wallet: { address: string }) => void; reject: (error: unknown) => void } | undefined;
 
 function publish(next: Live): void {
   live = next;
@@ -157,8 +171,39 @@ function Bridge() {
       loginOutcome = undefined;
     },
   });
+  const email = useLoginWithEmail();
+  // Mounted on every page: back from Google or X, this hook finishes the login as the page loads.
+  const oauth = useLoginWithOAuth();
+  const passkey = useLoginWithPasskey();
+  const { connectWallet } = useConnectWallet({
+    onSuccess: ({ wallet }) => {
+      appOutcome?.resolve(wallet);
+      appOutcome = undefined;
+    },
+    onError: (error) => {
+      appOutcome?.reject(String(error).includes("exited") ? new UserRejectedRequestError(new Error("the list of apps was closed")) : new Error(`Privy: ${String(error)}`));
+      appOutcome = undefined;
+    },
+  });
   useEffect(() => {
-    publish({ ready, authenticated, user, modalOpen: isModalOpen, walletsReady, wallets, login, logout, createWallet: () => createWallet(), linkPasskey: () => Promise.resolve(linkPasskey() as unknown).then(() => undefined), signAuthorization, depositFunds });
+    publish({
+      ready,
+      authenticated,
+      user,
+      modalOpen: isModalOpen,
+      walletsReady,
+      wallets,
+      login,
+      logout,
+      createWallet: () => createWallet(),
+      linkPasskey: () => Promise.resolve(linkPasskey() as unknown).then(() => undefined),
+      email,
+      oauth,
+      passkey,
+      connectWallet,
+      signAuthorization,
+      depositFunds,
+    });
   });
   return null;
 }
@@ -262,7 +307,7 @@ export function privyClientConfig(chain: ChainConfig, look: PrivyLook): PrivyCli
       showWalletLoginFirst: false,
       walletChainType: "ethereum-only",
       // Well-known wallets by name before WalletConnect's alphabetical list of hundreds.
-      walletList: ["detected_ethereum_wallets", "metamask", "rainbow", "zerion", "uniswap", "wallet_connect"],
+      walletList: [...WALLET_LIST],
     },
     ...(look.lang === "ru" ? { intl: { defaultCountry: "RU" as const, textLocalization: PRIVY_RU } } : {}),
   };
@@ -455,8 +500,41 @@ async function openLogin(methods: readonly PrivyLoginMethod[]): Promise<void> {
   }
 }
 
+/** The ways in without Privy's window: each resolves once the person is in (a social way leaves the page instead). */
+function ways(): PrivyWays {
+  const now = () => live!;
+  return {
+    sendCode: (email) => now().email.sendCode({ email }),
+    submitCode: (code) => now().email.loginWithCode({ code }),
+    async social(provider) {
+      // The page leaves for Google or X: an opened link is carried across that one trip (link-carry.ts).
+      const disarm = armLinkCarry();
+      try {
+        await now().oauth.initOAuth({ provider });
+      } catch (error) {
+        disarm();
+        throw error;
+      }
+    },
+    passkey: () => now().passkey.loginWithPasskey(),
+    async app() {
+      const connected = new Promise<{ address: string }>((resolve, reject) => {
+        appOutcome?.reject(new UserRejectedRequestError(new Error("another list was opened")));
+        appOutcome = { resolve, reject };
+      });
+      now().connectWallet({ walletList: [...WALLET_LIST], description: "" });
+      const picked = await connected;
+      const wallet = await when((l) => l.wallets.find((w) => w.address.toLowerCase() === picked.address.toLowerCase()), WALLET_MS, () => new Error("the crypto app did not show up"));
+      // Privy's own window asks the app to sign that this address is the person's (its "connection status" screen, translated).
+      await wallet.loginOrLink();
+      await when((l) => (l.authenticated ? true : undefined), LOGIN_MS, () => new UserRejectedRequestError(new Error("the crypto app did not sign")));
+    },
+  };
+}
+
 function host(chain: ChainConfig): PrivyHost {
   return {
+    ways,
     async signIn(methods) {
       if (live!.authenticated) {
         const kept = await walletOfSession();

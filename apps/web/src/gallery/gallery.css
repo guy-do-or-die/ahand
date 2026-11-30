@@ -99,3 +99,11 @@
     margin-bottom: 44px;
   }
 }
+
+/* The way in, at a phone's width, as it stands in its sheet. */
+.g-login {
+  max-width: 390px;
+  border-radius: var(--r-card-sm);
+  padding: 20px var(--pad-screen);
+  background: var(--paper);
+}

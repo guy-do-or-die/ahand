@@ -8,7 +8,7 @@ import { pollMsOf } from "../config/schema";
 import { chainOf } from "../chain/clients";
 import { walletConfig } from "./config";
 import { FALLBACK_ID } from "./fallback";
-import { PRIVY_ID, PRIVY_TYPE, isPrivyEmbedded, PRIVY_METHODS, privyAddMoneyOf, privyAddPasskeyOf, privyGasOwnerOf, privyPasskeysOf, privyUnavailable, type PrivyAsk } from "./privy";
+import { PRIVY_ID, PRIVY_TYPE, isPrivyEmbedded, PRIVY_METHODS, privyAddMoneyOf, privyAddPasskeyOf, privyGasOwnerOf, privyPasskeysOf, privyUnavailable, privyWaysOf, type PrivyAsk, type PrivyWays } from "./privy";
 import { usdcRoute } from "./route";
 import type { GasOwner } from "./userop";
 import type { PasskeyOutcome } from "./passkeys";
@@ -191,6 +191,17 @@ export async function connectWallet(id: string, privy?: PrivyAsk): Promise<Conne
     if (unknownNetwork(error)) return { ok: false, reason: "unknown-network" };
     return { ok: false, reason: said(error, 4001) ? "refused" : "failed" };
   }
+}
+
+/** The ways in without Privy's window (the app's own first screen), Privy loaded first. */
+export async function privyWays(): Promise<PrivyWays> {
+  const config = await start();
+  return privyWaysOf(getConnectors(config).find((c) => c.type === PRIVY_TYPE));
+}
+
+/** After a way in of the app's own screen let the person in: the session becomes the app's account, with no window. */
+export function enterPrivy(): Promise<ConnectOutcome> {
+  return connectWallet(PRIVY_ID, { restore: true });
 }
 
 /** Opens Privy's one window with every way in: email, social accounts, a passkey and crypto wallets. */
