@@ -1,3 +1,4 @@
+import { attributionSuffix } from "@ahand/sdk";
 import raw from "virtual:ahand-config";
 
 import { parseConfig } from "./load";
@@ -26,6 +27,13 @@ export const TESTNET = isTestnet(config.chain);
  * any link shows only the site's name.
  */
 export const PREVIEWS = config.previews ?? true;
+
+/**
+ * What viem appends to every transaction this app sends, and asks a batch for through EIP-5792's
+ * `dataSuffix` capability: aHand's Builder Code (ERC-8021). Undefined when the configuration says
+ * `"attribution": false`.
+ */
+export const DATA_SUFFIX = config.attribution === false ? undefined : attributionSuffix();
 
 /** The explorer's page for a transaction or an address on this build's chain, or undefined when the configuration names no explorer. */
 export function explorerUrl(kind: "tx" | "address", value: string): string | undefined {

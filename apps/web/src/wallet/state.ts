@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
-import { createWalletClient, custom, type Address, type EIP1193Provider } from "viem";
+import { type Address, type EIP1193Provider } from "viem";
 import type { Config, Connector } from "wagmi";
 import { connect, disconnect, getConnection, getConnectors, switchChain, watchConnection, watchConnectors } from "wagmi/actions";
 
-import { config as app } from "../config";
+import { config as app, DATA_SUFFIX } from "../config";
 import { pollMsOf } from "../config/schema";
 import { chainOf } from "../chain/clients";
 import { walletConfig } from "./config";
@@ -14,7 +14,7 @@ import { privyMarked, privyReturning } from "./privy-mark";
 import type { DevRole, DevWho } from "./dev";
 import { unknownNetwork } from "./errors";
 import { safeIcon } from "./icons";
-import type { SignedInWallet } from "./send";
+import { walletOver, type SignedInWallet } from "./send";
 import { setWho } from "./who";
 
 /**
@@ -253,7 +253,7 @@ export async function connectedWallet(): Promise<SignedInWallet | undefined> {
   const provider = (await connection.connector.getProvider()) as EIP1193Provider;
   // The chain's pace is its real block time (200 ms on Base), so viem's default polling would be
   // 500 ms; the app's own polling interval is set instead, as on every other client.
-  return createWalletClient({ account: connection.address, chain: chainOf(app.chain), transport: custom(provider), pollingInterval: pollMsOf(app.chain) });
+  return walletOver(provider, connection.address, chainOf(app.chain), pollMsOf(app.chain), DATA_SUFFIX);
 }
 
 /** The address a dev account answers for (read from its own provider), or undefined for other wallets. */

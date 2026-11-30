@@ -1,5 +1,5 @@
 import { TX_GAS_LIMIT, decodeCoreError, type Call, type CoreRefusal } from "@ahand/sdk";
-import type { Account, Address, Chain, Hex, PublicClient, TransactionReceipt, Transport, WalletClient } from "viem";
+import { createWalletClient, custom, type Account, type Address, type Chain, type EIP1193Provider, type Hex, type PublicClient, type TransactionReceipt, type Transport, type WalletClient } from "viem";
 
 import { DroppedError, fateOf, follow, type Fate, type Probe, type Progress, type Reached, type Sent } from "../chain/finality";
 import { stopWith } from "../lib/abort";
@@ -102,6 +102,17 @@ export type SendResult =
   | (Failed<"offline" | "error" | "needs-wallet"> & { message: string });
 
 export type SignedInWallet = WalletClient<Transport, Chain, Account>;
+
+/**
+ * A wallet client over a wallet's own provider. With `dataSuffix` (aHand's Builder Code,
+ * ERC-8021) viem appends it to each transaction's data, and asks a batch for it through EIP-5792's
+ * `dataSuffix` capability marked optional: a wallet without that capability sends the batch
+ * untagged, never refuses it. The calls themselves stay as the SDK built them, so a simulation, a
+ * `cast send` line and the exit page carry no tag.
+ */
+export function walletOver(provider: EIP1193Provider, address: Address, chain: Chain, pollingInterval: number, dataSuffix?: Hex): SignedInWallet {
+  return createWalletClient({ account: address, chain, transport: custom(provider), pollingInterval, ...(dataSuffix ? { dataSuffix } : {}) });
+}
 
 export interface SendEnv {
   client: PublicClient;
