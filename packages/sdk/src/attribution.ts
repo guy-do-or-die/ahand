@@ -18,8 +18,11 @@ import { concat, hexToBytes, size, slice, stringToHex, toHex, type Hex } from "v
 /** aHand's Builder Code, registered on base.dev. Every transaction to Core is aHand's, whoever builds it. */
 export const AHAND_BUILDER_CODE = "bc_d0zjyt8j";
 
-/** The 16 bytes that end every ERC-8021 suffix. */
-export const ERC8021_MARKER: Hex = "0x80218021802180218021802180218021";
+/**
+ * The 16 bytes that end every ERC-8021 suffix: the standard's own number, 0x8021, eight times.
+ * The ERC fixes them so that a reader can tell a suffix from the end of ordinary calldata.
+ */
+export const ERC8021_MARKER: Hex = `0x${"8021".repeat(8)}`;
 
 /** Schema 0: the codes alone, as ASCII. */
 const SCHEMA_CODES = 0;
