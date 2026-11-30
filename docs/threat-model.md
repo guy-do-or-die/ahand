@@ -11,6 +11,15 @@ the public test deployment ([public test deployment](public-test-deployment.md))
 Core (`AHandSignals`, `AHandWitness`, a policy admin, XMTP) and is history; where the two disagree,
 this page and the code hold.
 
+It describes `main`. The branch `exp/monday`, which `next` moves to next, adds a `SECURITY.md`, the
+helper's words under a fresh salt in `Give.dataHash`, and shaker and Safe giver paths in the SDK;
+read this page again when it lands.
+
+No professional audit has been done. Before Core goes to a mainnet, one independent engineer reads
+it; tools (Slither, `forge lint`, Halmos, Echidna, mutation testing, the invariant campaigns) and
+reviews by AI support that reading and do not replace it, and money of people other than the team is
+not invited before a paid audit.
+
 It is the input of a security review: the [last section](#where-to-look-first) lists the questions
 a search should start from. A finding counts only once it is reproduced, on a local chain or stand,
 never on a live system that is not ours.
@@ -115,7 +124,8 @@ design or not yet answered.
 6. **Locking money for ever.** `raise` refuses a zero root key and `minClaimBps > 10000`, either of
    which would make a Hand unthankable; an expiry is at most `MAX_EXPIRY_PERIOD` (180 days) ahead.
    `refund` is open to anyone at expiry. **Open:** the raiser may `extend` again and again, each time
-   up to 180 days from then; its own money, but helpers wait.
+   up to 180 days from then; its own money, but helpers wait. A long-lived Hand whose raiser forgets to
+   extend it is refunded at expiry, and every route collected for it is dead.
 7. **Thank and refund racing at expiry.** `thank` needs `block.timestamp < expiry`, `refund` needs
    `>=`: exactly one is possible in any block.
 
@@ -168,7 +178,9 @@ design or not yet answered.
     An account whose signatures do not repeat (most smart accounts, passkeys) gets no master at all.
     **Open:** any origin can ask a wallet for this signature, and Privy's embedded wallet with the lens
     off signs without a window of its own: an XSS, a malicious dependency or a hostile page on an
-    allowed origin gets every link of a logged-in asker.
+    allowed origin gets every link of a logged-in asker. To check before a mainnet: whether Privy's
+    policies can limit its wallets to calls to Core and `approve` of the token for Core, and that
+    Privy's dashboard holds no authorization keys, server wallets or session signers for this app.
 17. **A lost device.** Root links can be rebuilt from a new keys signature and the book
     (`tools/ahand.ts recover`); descriptions cannot, since they are never on chain.
 
@@ -180,11 +192,16 @@ design or not yet answered.
     analytics, `frame-ancestors 'none'`, COOP `same-origin`, a locked `bun.lock` installed with
     `--frozen-lockfile`, `exit.html` and `contracts/exit/ahand.sh` to act without the site. **Open:**
     the GitHub Actions are pinned by tag (`actions/checkout@v4`, `oven-sh/setup-bun@v2`,
-    `foundry-rs/foundry-toolchain@v1`), not by commit; the build runs `npx -y bun@1.4.4` from npm.
+    `foundry-rs/foundry-toolchain@v1`), not by commit (pinning by commit wants a bot that brings their
+    security fixes); the build runs `npx -y bun@1.4.4` from npm. `main` has no `SECURITY.md` and no
+    stated channel for reporting a vulnerability; GitHub's private vulnerability reporting is the
+    smallest one.
 19. **Every branch on an allowed origin.** Vercel builds every pushed branch and `branch-domains`
     serves it at `<branch>.ahand.in`, inside Privy's allowed `https://*.ahand.in`. A page there can
     log a person in and sign with Privy's wallet without a window. **Open:** whether Vercel builds
-    branches from forks without approval, and what `VERCEL_TOKEN` can do beyond adding domains.
+    branches from forks without approval, and what `VERCEL_TOKEN` can do beyond adding domains. Before
+    a mainnet: separate Privy app ids for the test network and for local work, and exact hosts in the
+    dashboard instead of `*.ahand.in`.
 20. **Words from the raiser shown as truth.** Titles and details are anyone's words; they are shown
     only after matching `dataHash`, which proves the raiser wrote them, not that they are true. The
     view server and the app write amounts only for listed tokens: anyone can deploy a token whose
@@ -203,8 +220,12 @@ design or not yet answered.
     is passed on once; a reader waiting on one Hand checks the Hand named inside. Tests:
     `packages/deliver/tests/wrap.test.ts`, `tests/relay-answers.test.ts`.
 24. **Fake answers.** Anyone who knows an inbox key can send to it: the key stands in `d` of a public
-    Hand. A fake give link fails Core's checks; a note's text is anyone's words. **Open:** spam and
-    social engineering in notes.
+    Hand. A fake give link fails Core's checks; a note's text is anyone's words. **Open:** the app keeps
+    and shows an envelope that carries no valid Give (a "Not an answer" card with its words), so anyone
+    who can write to the inbox can put text in front of the asker; on a public Hand the inbox key is in
+    `d` and branches from the root are free. Spam and social engineering in notes are a product
+    question as much as a protocol one: answers without a valid Give apart, grouped by branch, people
+    the asker knows first.
 25. **Metadata.** A relay sees the inbox key a reader filters on, the reader's IP and times, wrap
     sizes (no padding) and counts per key; NIP-42, where asked, would hand it a signed proof of the key.
     None of the recommended relays asks.
