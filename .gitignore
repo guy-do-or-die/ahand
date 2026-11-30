@@ -51,3 +51,5 @@ tests/demo/.run/
 tests/demo/videos/
 tests/demo/.gallery/
 tests/demo/.atlas/
+__pycache__/
+*.pyc

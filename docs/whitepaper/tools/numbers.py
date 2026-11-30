@@ -1,8 +1,10 @@
-"""Recompute every number the whitepaper states from a formula.
+"""Recompute the whitepaper's numbers that follow from a formula or a price.
 
 Run: python3 -I docs/whitepaper/tools/numbers.py  (from the repository root). Prints one line per
 check, "ok" or "MISMATCH". Nothing here reads the network: prices are the ones the 29.11 rounds
-used, written down below.
+used, written down below. Numbers tagged [simulation] come from the models in tools/sims, each
+saved with its output; [measured] gas is copied from the measurement rounds or Core's gas snapshot
+(contracts/snapshots/GasTest.json) named in each row.
 """
 import math
 import random
@@ -33,8 +35,39 @@ def usd(gas, gwei):
 check("100k gas on Base, $", round(usd(100_000, BASE_GWEI), 4), 0.0010)
 check("100k gas on Ethereum today, $", round(usd(100_000, ETH_GWEI_TODAY), 4), 0.0070)
 check("100k gas on Ethereum at 30 gwei, $", round(usd(100_000, ETH_GWEI_BUSY), 2), 5.01)
-# A Hand raised and thanked to one's own second wallet (round of 29.11, `culture`): 343 000 gas.
-check("self-thank circle on Base, $", round(usd(343_000, BASE_GWEI), 4), 0.0034)
+# A Hand raised and thanked to one's own second wallet: a Hand without a reward (measured 29.11,
+# raise 125 651 + thank 89 273) up to a rewarded Hand and a fresh wallet (GasTest.json,
+# raise_nextHand 170 418 + thank_direct 127 204).
+for gas, base, eth, busy in [(125_651 + 89_273, 0.0022, 0.0150, 10.77), (170_418 + 127_204, 0.0030, 0.0208, 14.91)]:
+    check(f"self-thank circle {gas} gas on Base, $", round(usd(gas, BASE_GWEI), 4), base)
+    check(f"self-thank circle {gas} gas on Ethereum today, $", round(usd(gas, ETH_GWEI_TODAY), 4), eth)
+    check(f"self-thank circle {gas} gas at 30 gwei, $", round(usd(gas, ETH_GWEI_BUSY), 2), busy)
+# The thank alone to a fresh second wallet, the Hand already raised: thank_direct, 127 204 gas.
+# (thank_firstThank, 144 304, is the first thank in Core's life and happens once.)
+check("thank to one's own wallet on Base, $", round(usd(127_204, BASE_GWEI), 4), 0.0013)
+check("thank to one's own wallet on Ethereum today, $", round(usd(127_204, ETH_GWEI_TODAY), 4), 0.0089)
+check("thank to one's own wallet at 30 gwei, $", round(usd(127_204, ETH_GWEI_BUSY), 2), 6.37)
+
+# --- Whether to pass: a* = (1 - F) / (1 - F + pi F) ---------------------------------------------
+
+
+def a_star(F, pi):
+    return (1 - F) / (1 - F + pi * F)
+
+
+for F, pi, want in [(0.8, 1, 0.2), (0.95, 1, 0.05), (0.8, 0.5, 0.33), (0.95, 0.5, 0.095)]:
+    check(f"a* at F={F}, pi={pi}", round(a_star(F, pi), 3 if want < 0.1 else 2), want)
+# passing minus keeping = alpha[(1-a)(1-x) - a pi x], zero at a = a* when x = F
+for F, pi in [(0.8, 1), (0.8, 0.5), (0.95, 0.5)]:
+    a = a_star(F, pi)
+    check(f"passing equals keeping at a*, F={F}, pi={pi}", round((1 - a) * (1 - F) - a * pi * F, 12), 0.0)
+
+# --- Granovetter 1973: the popular 84% --------------------------------------------------------
+check("weak ties: occasionally + rarely, %", round(55.6 + 27.8, 1), 83.4)
+
+# --- Figure 4 (tools/sims/sim2_output.txt): growth of the reward from 1 in 30 to 1 in 1,000 ------
+for b, lo, hi in [(1.5, 0.88, 5.70), (2.0, 0.50, 3.27), (3.0, 0.34, 2.13)]:
+    check(f"reward growth 1/30 to 1/1000 at b={b} about 6.5x", abs(hi / lo - 6.5) < 0.3, True)
 
 # --- Core: the split of one thank -------------------------------------------------------------
 # margin_i = floor(R * (c_i - c_{i+1}) / 10000); the giver gets the rest. how-it-works.md, step 5.
@@ -129,7 +162,9 @@ COSTS = [
     ("thank, три передачи (Core, замер 20.11)", 264_277),
     ("каждая лишняя передача в thank", 45_600),
     ("refund (Core, замер 20.11)", 60_085),
-    ("рука на $1 и thank своему кошельку (замер 29.11)", 343_000),
+    ("рука без награды и thank своему второму кошельку (замер 29.11)", 214_924),
+    ("рука с наградой и thank свежему второму кошельку (снимок газа Core)", 170_418 + 127_204),
+    ("thank свежему второму кошельку, рука уже поднята (снимок газа Core)", 127_204),
     ("mintThank: 🙏 и 🙌 по доказательству (замер 29.11)", 117_000),
     ("donate в USDC, первый взнос с 🙏🙌 (замер 29.11)", 286_482),
     ("donate, следующий взнос того же адреса", 167_906),
