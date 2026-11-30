@@ -244,99 +244,137 @@ design or not yet answered.
     values, languages and themes each cost a chain read and, for a new card, a drawing; there is no
     rate limit of our own.
 
-## Signals (planned)
+## Signals (in progress)
 
-Signals is not in this tree: no branch carries its code, and Core neither knows of it nor needs it.
-What follows is the design the whitepaper draft describes (`docs/whitepaper/whitepaper.en.md` on the
-branch `exp/whitepaper`, version 0.1: sections 3.3, 4.6, 5.2, 5.3 and appendix A), read as a threat
-model, so that the contract is written against it. Its gas figures were measured on code outside
-this repository. When the code lands, every line below becomes a claim to test.
+Signals is not in this tree. It is being written on a branch that is not pushed yet
+(`contracts/src/AHandSignals.sol` and `AHandSignalsMeta.sol`, with unit, symbolic and Base-fork swap
+tests), as the first contract on Core's seams: it reads `hands()`, `thanks()`, `checkRoute`,
+`checkGive` and `pending`, and Core never calls it. The whitepaper draft (branch `exp/whitepaper`,
+section 3.3) describes it for readers. This section records the design as decided on 30 November
+2026 and the attacks already tried against it; when the branch lands, each line is a claim to test
+against the code.
 
-### What Signals adds
+Core is not frozen either: a change not yet deployed keeps the Give's signer, its claim and the
+number of Shakes in `thanks()`, so Signals and readers need not trust the five Give fields a caller
+brings. Core and Signals would then be deployed together.
 
-- **🙏 and 🙌, by proof.** Anyone brings a Hand's number and the five fields of its thanked Give;
-  Signals recomputes the Give's hash and compares it with `thanks(handId).giveHash` in Core. On a match
-  it mints, once per Hand, a 🙏 to the raiser and a 🙌 to the Give's `signer`. Free apart from gas.
-- **👍 from a donation.** After a thank the raiser may donate, once per Hand and only the raiser, at
-  least 1% of the reward and not zero, to a listed donee. A donation in any token is swapped by Signals
-  itself through Uniswap v3 or v4 into the measure (USDC today); what reached the donee is counted and
-  split in half between the raiser and the giver. An address's 👍 is
-  `U(a) = floor(sqrt(D_a))`, with `D_a` the whole dollars counted for it, so `Σ U ≤ Σ D`: the network
-  never holds more 👍 than dollars that reached donees.
-- **👍 and 👎 to another account (the next step).** Paid only from one's own earned 👍; a 👎 weighs what
-  its author burned; a 👎 from zero is an opinion without weight. How received 👍 show in `balanceOf` is
-  open (option B, earned plus the root of received, is recommended).
-- **An owner.** It keeps the list of donees, can change the measure (announced by an event) and the
-  picture contract, never touches balances, and can give these rights up for good. Later, a vote.
-- Signals cannot be transferred.
+### What Signals does
+
+- **Receipts by proof, free.** `mintThank(handId, give)`, by anyone: Signals rebuilds the Give's hash
+  and compares it with `thanks(handId).giveHash`; on a match it mints, once per Hand, 🙏 to the
+  raiser and 🙌 to the Give's `signer` (not its payee). A 🙌 alone (`mintGive`) is being added. ✋ for
+  raising and 🤝 for a shaker are decided as free receipts too and not built; 🤝 needs the shaker's
+  consent, never a default.
+- **👍 from a donation.** `donate` (a Hand in the measure), `donateV3` and `donateV4` (any other
+  token, swapped through Uniswap into the measure, Circle's USDC at first): only the raiser, only on a
+  thanked Hand, once per Hand, at least 1% of the reward and not zero, counted in the Hand's token
+  before the swap, to a listed donee that is not the raiser. What reached the donee is counted in
+  millionths of a measure token; the raiser gets `c − ⌊c/2⌋`, the Give's signer `⌊c/2⌋`. An account's
+  👍 is `floor(sqrt(whole measure tokens credited to it))`, whole units only, so no account set holds
+  more 👍 than whole tokens that reached donees. A donation also mints 🙏 and 🙌.
+- **Swaps.** v3: Signals builds the path itself (Hand token, an optional middle token, the measure;
+  recipient the donee) and approves exactly `amount`; it reverts if any allowance is left or if the
+  router's balance of the middle token changed. v4: `PoolManager.unlock` and `unlockCallback`,
+  accepted only from the PoolManager; exactly `amount` in per pool; the credit is exactly what `take`
+  paid. The credit in v3 is the smaller of the router's output and the donee's balance growth. The
+  caller sets `minOut`; there is no deadline. Any v4 hook is allowed, and its `hookData` comes from the
+  caller.
+- **The owner.** OpenZeppelin `Ownable2Step` (a multisig is intended): add or disable donees (a
+  record never changes its address and a disabled id never returns), set the measure, set the
+  metadata contract (which answers `uri` and `name` by static call). It cannot touch balances, pause or
+  upgrade. `renounceOwnership` freezes all three powers for good. No delay on any of them.
+- **Non-transferable.** Transfers and approvals revert `Soulbound()`; no ERC-1155 receiver callback on
+  mint, on purpose, so a raiser's contract cannot refuse the helper's 🙌.
+- **Not built:** 👍 and 👎 to another account, paid only from one's own earned 👍 (a 👎 from zero is a
+  record of opinion); how received 👍 show (`balanceOf` as a sum, with `earnedOf` and `receivedOf`
+  beside it, or the root of what was received) is open.
 
 ### New assets
 
 | # | Asset | Who may use it |
 |---|---|---|
-| S-A1 | **The $1 floor of a 👍**: every 👍 stands for at least one dollar that reached a listed donee | nobody may mint a 👍 without that dollar |
-| S-A2 | **Donations in flight**: the raiser's tokens while Signals pulls, swaps and forwards them | the raiser's chosen donee only |
-| S-A3 | **Allowances given to Signals** by raisers who donate | Signals, for the donating raiser's own call only |
-| S-A4 | **The owner's key**: the donee list, the measure, the picture contract | the owner, until it gives the rights up |
-| S-A5 | **The truth of 🙏 and 🙌**: one each per thanked Hand, to its raiser and its Give's signer | nobody may mint them for another Hand, another Core or twice |
+| S-A1 | **The floor of a 👍**: each 👍 stands for at least one whole measure token that reached a listed donee | nobody may mint a 👍 without it |
+| S-A2 | **Donations in flight**: the raiser's tokens between the pull and the donee | the chosen donee only |
+| S-A3 | **Allowances** raisers give Signals, and tokens a router or Signals happens to hold | nobody but the donating raiser's own call |
+| S-A4 | **The owner's key**: donees, measure, metadata | the owner, until it renounces |
+| S-A5 | **The truth of receipts**: one 🙏 and one 🙌 per thanked Hand, to its raiser and its Give's signer | nobody may mint them for another Hand, another Core or twice |
 
 ### Threats
 
-30. **Minting 🙏 🙌 for a Hand that was not thanked, or twice, or for another Core.** The proof must
-    rebuild the Give's hash with Core's own domain and the Hand's terms read from Core, against one
-    immutable Core address; the processed flag must be set before any mint. **Open:** the whitepaper
-    leaves who gets the 🙏 when the raiser is a contract (a pledge, milestones) to be decided before
-    deployment; whoever brings the proof must not be able to choose the recipient.
-31. **Counting more dollars than reached the donee.** Counting the donee's balance of the measure
-    before and after is exact only if nothing else can move that balance in between. **Open:** a token
-    or a Uniswap v4 hook on the swap path runs code mid-call; a nested donation, or a plain transfer to
-    the donee from that code, would be counted twice or credited to the wrong Hand. Signals needs a lock
-    across the whole donation and a measurement that a callback cannot widen.
-32. **Swap callbacks pulling other people's money.** A Uniswap v3 `swapCallback` that does not check
-    that the caller is the pool Signals itself opened, or a v4 `unlockCallback` that does not check the
-    `PoolManager`, lets anyone call it and spend whatever allowance raisers gave Signals. The classic
-    loss in contracts that swap. Signals should also pull from `msg.sender` only, never from an
-    address a call names.
-33. **Tokens left in Signals.** Swap dust, a refund from a partial fill, or an unsolicited transfer
-    must not be claimable by the next caller nor counted as anyone's donation; each donation should end
-    with Signals holding what it held before.
-34. **Making a 👍 cheap through the swap.** The raiser picks the token, the pool and the path. Their own
-    token with their own pool gives no more 👍 than the dollars that arrived (the whitepaper measured
-    this on a copy of Base); a sandwich costs the raiser, not the floor. **Open:** an attacker who
-    controls the donee, the pool and the measure's price at once.
-35. **The owner (S-A4) as the root of the floor.** A donee that rebates a fraction `ρ` lowers the price
-    of a 👍 to `(1−ρ)` dollars; a donee in a farmer's hands makes 👍 free. Changing the measure to a
-    token the owner controls would count worthless "dollars". Changing the picture contract changes what
-    every wallet and marketplace renders for every Signal (SVG and metadata are a script vector there).
-    **Open:** no delay between announcing and applying a change; the vote that should replace the owner
-    must not be counted in `balanceOf` (the whitepaper names that the worst rent).
-36. **Rounding into extra 👍.** `Σ U ≤ Σ D` holds only if every donation is counted in whole dollars of
-    the measure and each half is floored before it is added; a remainder carried or rounded up per
-    donation, or a measure whose decimals change with the measure, breaks the floor.
-37. **Transfers through the back door.** Non-transferable means no `transfer`, no `transferFrom`, no
-    approval that does anything, no batch path, and no receiver hook that a recipient can use to refuse
-    a mint (a mint that reverts would let a raiser deny a giver its 🙌).
-38. **Spending received 👍.** 👍 and 👎 to another account must come from earned 👍 only, forbid a self
-    target, and leave the total of earned 👍 no larger than before; a received 👍 must never be spendable,
-    or endorsement chains multiply.
-39. **Signals reaching into Core.** Signals only reads Core; Core never calls Signals. A bug in Signals
-    must not be able to move a Hand's money or delay a thank. This holds by construction while Core stays
-    as it is; the whitepaper's proposal to store the Give's signer in Core (section 5.3) is a change to
-    Core and is decided before Core is frozen.
-40. **Reading 👍 as trust.** A count of 🙏 🙌 is inflated by thanking one's own second wallet for $0.0034
-    on Base; a 👍 says only that a dollar reached a donee. An app that ranks people by them builds the
-    global score the whitepaper rejects and creates the rent that makes farming pay. A product rule, not
-    a contract one.
+Closed in the code on the branch, to be shown by its tests:
+
+30. **Pushing someone else's money to the donee mid-swap** (a token's code calling
+    `Core.withdraw(USDC, donee, donee)` during the swap, so the donee's balance grows by more than the
+    donation): the credit is the smaller of output and growth in v3, exactly `take` in v4.
+31. **A path that ends somewhere else** (raw path bytes that look like "ends in USDC" while the router
+    pays another token): Signals builds the path.
+32. **Partial fills.** On one pool, tokens and allowance stuck in Signals; on the second pool, the
+    middle token left in the router for anyone to `sweepToken` while the donation still counted:
+    `InexactSwap` on any allowance left or any change of the router's middle balance; `forceApprove`.
+33. **`exactInput(0)` swaps the router's whole balance:** zero donations are refused on every path.
+34. **Donees the router rewrites** (`address(1)`, `address(2)`): refused at listing.
+35. **The raiser as donee**, which through a swap would pay the raiser and earn 👍: refused.
+36. **Fee-on-transfer, late or receive-only fees:** both sides of every pull are measured.
+37. **A foreign `unlockCallback` or a nested `unlock`:** refused.
+38. **Reentering a donation from a token's hook:** a transient lock.
+39. **Repointing a donee while a donation is in flight:** donee records are immutable.
+40. **Fractional 👍** (one dollar over 100 wallets giving 10): whole units only.
+41. **A raiser's contract refusing the helper's 🙌:** no receiver callback.
+
+Accepted, with the reason:
+
+42. **The owner lists a donee it controls, or a donee rebates.** A 👍 then costs `(1−ρ)` dollars, or
+    only gas. The donee list is the whole of the floor; trust in the owner (a multisig, a public list)
+    is the boundary. Custodial donees (a fund behind a 2-of-2 Safe with a fee) are shown as such.
+43. **The owner changes the measure** to any token, with no check and no delay: no power beyond listing
+    its own donee. A delay is left for when a vote replaces the owner. That vote must not be counted in
+    `balanceOf`: capturing it would cost as much as all honest accounts hold.
+44. **The metadata pointer.** A stolen owner key repaints every holder's picture and name; metadata is
+    a script vector in wallets and marketplaces. It cannot affect minting or balances.
+45. **Hostile v4 hooks and pools of the raiser's own choice.** Any fee within `minOut`, gas burned at
+    the donor's cost, dust to the donee while the threshold passes in the Hand's token: the threshold
+    binds only the honest; the credit stays what arrived.
+46. **Sandwiches** cost the raiser, not the accounting; `minOut` protects, no deadline.
+47. **USDC's own powers.** A blocklisted donee makes every path revert; a blocklisted Signals means no
+    Hand in USDC earns 👍 again; USDC is an upgradeable proxy.
+48. **Splitting and second wallets.** The square root favours splitting (K 👍 across fresh addresses
+    cost about K dollars, on one address about K²); thanking one's own second wallet gives √2 more 👍
+    by the half split, and on record looks exactly like an honest choice. Nothing in Signals separates
+    them; whole units keep a dollar per 👍.
+49. **A WETH Hand while the router holds ETH** reverts `InexactSwap`, and anyone can cause it;
+    `refundETH` clears it.
+
+Open:
+
+50. **Reentering `mintThank` or `mintGive` during a donation.** They are outside the lock; the reading so
+    far is that only the event's operator changes. Not tested.
+51. **The giver as donee** gets the money and half the credit. A listing rule, not yet written.
+52. **A throwaway signer.** When the Give was signed by a one-time key, 🙌 and half the 👍 land on a key
+    nobody keeps. Minting from the helper's main wallet links it to that key.
+53. **Contract raisers and authors.** Today a plugin contract gets the 🙏 and half the 👍. Letting any
+    raiser name an author lets a passer-by mint first; the proposed fix (the author named in `dataHash`
+    consents by call or by signature) had replay across twin Hands and two askers in its first form.
+54. **Received 👍.** Counted linearly, 100 fresh addresses with a dollar each give 100 visible 👍; the
+    root of received makes K visible 👍 cost about `K²/2`, but leaves raw counts beside the root for
+    readers to add wrongly, and 👎 linear against 👍 by root is asymmetric.
+55. **The giver's own donation.** Every variant kept the dollar floor except paying into the donee;
+    none helps against a dishonest raiser.
+56. **A failing `mintThank` inside a batch** reverts the thank with it: keep minting out of the thank's
+    batch.
+57. **Reading receipts as trust.** A count of 🙏 🙌 is inflated by thanking one's own second wallet for
+    $0.0034 on Base; a 👍 says only that money reached a donee. An app that ranks people by them builds
+    the global score aHand rejects. A product rule.
 
 ### Before Signals ships
 
-1. Swap callbacks: who may call them, and from whom tokens are pulled.
-2. Reentrancy across a donation through tokens and v4 hooks; double counting of the donee's balance.
-3. `Σ U ≤ Σ D` as a stateful invariant, with donations in odd amounts, odd decimals and many addresses.
-4. The proof of a thank against a Core on another chain, a reorged Hand, and a Hand thanked by a
-   contract raiser.
-5. Every way a Signal could move or be refused.
-6. What the owner can do in one transaction, and whether a delay or the renouncement covers each power.
+1. Push the branch, and run its fork tests and the invariant `Σ 👍 ≤ Σ whole tokens to donees` in CI
+   with odd amounts, odd decimals and many accounts.
+2. A test for item 50, and decisions on 51 to 55.
+3. Core's `thanks()` change and Signals' proof against it, against a reorged Hand and against a Core on
+   another chain.
+4. What the owner can do in one transaction, and whether the multisig, a delay or the renouncement
+   covers each power.
+5. The metadata contract's output, as untrusted markup, in every place that renders it.
 
 ## Out of scope
 
