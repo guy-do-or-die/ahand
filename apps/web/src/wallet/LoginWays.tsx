@@ -9,8 +9,8 @@ import { useWalletWords, type WalletWords } from "./words";
  * Privy still does the work behind each one (its headless hooks, privy-host.tsx), but nothing of
  * Privy's is drawn here: the email and its code are typed on this screen, Google and X leave the
  * page from a press here, a passkey is the device's own prompt. A crypto app found in this
- * browser is pressed here and answers in its own window; any other opens Privy's list of apps,
- * which Privy translates.
+ * browser is pressed here and answers in its own window; the "Wallet" row opens Privy's list of
+ * every app, which Privy translates.
  *
  * Pure: what each press does is `actions`, so the gallery can show every step without Privy.
  *
@@ -37,7 +37,7 @@ export type LoginStep =
   | { at: "code"; email: string }
   | { at: "away"; to: SocialWay }
   | { at: "passkey" }
-  | { at: "app"; name: string };
+  | { at: "app"; name?: string };
 
 export type LoginProblem = "emailBad" | "sendFailed" | "codeWrong" | "codeSpent" | "passkeyNone" | "refused" | "failed";
 
@@ -118,7 +118,7 @@ export function LoginWays({ layout, actions, found, google, onIn, initial, initi
 
   const social = (way: SocialWay) => void run("social", { at: "away", to: way }, () => actions.social(way));
   const passkey = () => void run("passkey", { at: "passkey" }, () => actions.passkey()).then((ok) => ok && onIn());
-  const app = (option?: FoundApp) => void run("app", { at: "app", name: option?.name ?? words.otherApp }, () => actions.app(option)).then((ok) => ok && onIn());
+  const app = (option?: FoundApp) => void run("app", option ? { at: "app", name: option.name } : { at: "app" }, () => actions.app(option)).then((ok) => ok && onIn());
 
   const say = problem ? sayProblem(problem, all) : undefined;
 
@@ -143,7 +143,7 @@ export function LoginWays({ layout, actions, found, google, onIn, initial, initi
     );
   }
 
-  const waiting = step.at === "away" ? words.away(step.to === "google" ? "Google" : "X") : step.at === "passkey" ? words.passkeyWait : step.at === "app" ? all.waiting(step.name) : undefined;
+  const waiting = step.at === "away" ? words.away(step.to === "google" ? "Google" : "X") : step.at === "passkey" ? words.passkeyWait : step.at === "app" && step.name ? all.waiting(step.name) : undefined;
   const emailOpen = layout === "email-first" || step.at === "email";
 
   return (
@@ -161,7 +161,7 @@ export function LoginWays({ layout, actions, found, google, onIn, initial, initi
           {found.map((option) => (
             <WayRow key={option.id} mark={option.name} {...(option.icon ? { icon: option.icon } : {})} title={option.name} busy={busy} onPick={() => app(option)} testId="login-app" value={option.id} />
           ))}
-          <WayRow mark="+" title={words.otherApp} busy={busy} onPick={() => app()} testId="login-other-app" />
+          <WayRow mark="👛" title={words.wallet} busy={busy} onPick={() => app()} testId="login-wallet" />
         </ul>
       )}
       {waiting ? (
