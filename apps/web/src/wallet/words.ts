@@ -45,7 +45,8 @@ const EN = {
     getCode: "Get a code",
     noPassword: "We send a code to this address. No password.",
     or: "Or",
-    otherApp: "Another crypto app",
+    /** The one place the word stands on the human layer: the row that opens every crypto app (owner's call, 2026-12-01). */
+    wallet: "Wallet",
     codeTitle: "Code from the email",
     sentTo: (email: string) => `Sent to ${email}. Look for an email from Privy.`,
     code: "Code",
@@ -106,7 +107,7 @@ const RU: WalletWords = {
     getCode: "Получить код",
     noPassword: "Пришлём код на этот адрес. Пароль не нужен.",
     or: "Или",
-    otherApp: "Другое криптоприложение",
+    wallet: "Кошелёк",
     codeTitle: "Код из письма",
     sentTo: (email) => `Отправили на ${email}. Письмо придёт от Privy.`,
     code: "Код",
