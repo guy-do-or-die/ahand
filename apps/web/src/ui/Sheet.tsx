@@ -68,6 +68,34 @@ export function Sheet({ label, labelEmoji, labelLead, labelShown, tall = false, 
     };
   }, []); // opened once; onClose is the same for the sheet's life
 
+  // On a phone a corner is the whole screen, and the screen there is the part of the window the
+  // browser shows: an on-screen keyboard covers the window's foot or pans the window up under it.
+  // The corner keeps to the part in sight (components.css reads these two), so its top line and its
+  // field both stay there while one types and come back to the whole screen when the keyboard goes.
+  // At a zoom other than the page's own it is left to the window, as any sheet.
+  const cornered = corner !== undefined;
+  useEffect(() => {
+    const element = dialog.current;
+    const view = window.visualViewport;
+    if (!cornered || !element || !view) return;
+    const fit = () => {
+      if (Math.abs(view.scale - 1) < 0.01) {
+        element.style.setProperty("--ah-view-top", `${view.offsetTop}px`);
+        element.style.setProperty("--ah-view-height", `${view.height}px`);
+      } else {
+        element.style.removeProperty("--ah-view-top");
+        element.style.removeProperty("--ah-view-height");
+      }
+    };
+    fit();
+    view.addEventListener("resize", fit);
+    view.addEventListener("scroll", fit);
+    return () => {
+      view.removeEventListener("resize", fit);
+      view.removeEventListener("scroll", fit);
+    };
+  }, [cornered]);
+
   // A corner that comes back takes the focus again, as when it first opened.
   const away = corner?.away === true;
   const wasAway = useRef(away);

@@ -1,6 +1,6 @@
 import "./handy.css";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { t } from "../i18n";
 import { cutKeys } from "../screens/landing/paste";
@@ -132,16 +132,30 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
   }, [typing, instant]);
 
   // Keep the newest words in view while they arrive, unless the reader has scrolled up to read.
-  // A question just sent always goes to the foot, with the line where the answer is being written:
-  // the two together are taller than the "near the foot" allowance.
-  const sent = useRef(false);
-  useEffect(() => {
+  // Whether the reader stays at the foot is read where they left the scroll, not after the words
+  // grew: a burst of an answer may be taller than any allowance. A question just sent always goes
+  // to the foot, with the line where the answer is being written.
+  const atFoot = useRef(true);
+  const lastTop = useRef(0);
+  useLayoutEffect(() => {
     const box = scroller.current;
     if (!box) return;
-    if (sent.current || box.scrollHeight - box.scrollTop - box.clientHeight < 120) box.scrollTop = box.scrollHeight;
-    sent.current = false;
+    if (atFoot.current) box.scrollTop = box.scrollHeight;
     clipped(box);
   }, [lines]);
+  // The column changes height on its own too: a phone's keyboard comes and goes, a note opens under
+  // an answer. One that stood at the foot stays there.
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box || typeof ResizeObserver !== "function") return;
+    const observer = new ResizeObserver(() => {
+      if (atFoot.current) box.scrollTop = box.scrollHeight;
+      clipped(box);
+    });
+    observer.observe(box);
+    if (box.firstElementChild) observer.observe(box.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
 
   async function ask(text: string) {
     const question = cutKeys(text.trim());
@@ -149,7 +163,7 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
     const id = crypto.randomUUID();
     const before = lines.filter((line) => !line.failed);
     const messages = [...before.map((line) => ({ role: line.mine ? "user" : "assistant", content: line.raw })), { role: "user", content: question }];
-    sent.current = true;
+    atFoot.current = true;
     setLines([...lines, { id: `${id}-q`, mine: true, raw: question, shown: question.length, done: true, at: now() }, { id, mine: false, raw: "", shown: 0, done: false }]);
     setValue("");
     setBusy(true);
@@ -248,7 +262,14 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
 
   return (
     <div className="ah-handy-chat" data-testid={testId} data-busy={busy}>
-      <div ref={scroller} className="ah-handy-chat__scroll" onScroll={(event) => clipped(event.currentTarget)}>
+      <div ref={scroller} className="ah-handy-chat__scroll" onScroll={(event) => {
+          const box = event.currentTarget;
+          // Only a move up leaves the foot: the words growing under a scroll the page made is not one.
+          const near = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
+          atFoot.current = near || (atFoot.current && box.scrollTop >= lastTop.current);
+          lastTop.current = box.scrollTop;
+          clipped(box);
+        }}>
         {/* Handy speaks first; the conversation stands at the field's side, as in a messenger. */}
         <div className="ah-handy-chat__flow">
           <Chat lines={[{ id: "hello", mine: false, text: t("common.handy.hello"), at: opened }, ...chat]} label={t("common.handy.conversation")} their={t("common.handy.title")} peer="handy" />
