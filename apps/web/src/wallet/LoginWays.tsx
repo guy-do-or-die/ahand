@@ -50,12 +50,14 @@ export interface LoginActions {
   social(way: SocialWay): Promise<void>;
   /** The device's passkey prompt; resolves once the person is in. */
   passkey(): Promise<void>;
+  /** A new account with a new passkey on this device; resolves once the person is in. */
+  newPasskey(): Promise<void>;
   /** A crypto app: one found here, or (no app) Privy's list of every app. Resolves once the person is in. */
   app(found?: FoundApp): Promise<void>;
 }
 
 /** What was pressed: the same refusal means something else for each. */
-export type LoginAct = "send" | "code" | "social" | "passkey" | "app";
+export type LoginAct = "send" | "code" | "social" | "passkey" | "newPasskey" | "app";
 
 /** What a failed action says: the refusals the screen knows by name, anything else "failed". */
 export function problemOf(error: unknown, act: LoginAct): LoginProblem {
@@ -118,6 +120,7 @@ export function LoginWays({ layout, actions, found, google, onIn, initial, initi
 
   const social = (way: SocialWay) => void run("social", { at: "away", to: way }, () => actions.social(way));
   const passkey = () => void run("passkey", { at: "passkey" }, () => actions.passkey()).then((ok) => ok && onIn());
+  const newPasskey = () => void run("newPasskey", { at: "passkey" }, () => actions.newPasskey()).then((ok) => ok && onIn());
   const app = (option?: FoundApp) => void run("app", option ? { at: "app", name: option.name } : { at: "app" }, () => actions.app(option)).then((ok) => ok && onIn());
 
   const say = problem ? sayProblem(problem, all) : undefined;
@@ -178,6 +181,12 @@ export function LoginWays({ layout, actions, found, google, onIn, initial, initi
         </p>
       ) : null}
       {say ? <ErrorBand what={say} /> : null}
+      {/* No passkey here yet: the same press makes one, and with it a new account. */}
+      {problem === "passkeyNone" ? (
+        <ActButton disabled={busy} onClick={newPasskey} data-testid="login-new-passkey">
+          {words.newPasskey}
+        </ActButton>
+      ) : null}
       <p className="ah-label ah-label--dim m-0">{words.via}</p>
     </div>
   );
