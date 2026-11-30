@@ -25,6 +25,7 @@ import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "vi
 import { foundry } from "viem/chains";
 
 import {
+  AHAND_BUILDER_CODE,
   BUNDLE_MAX_PENDING,
   CANONICAL_CORE,
   CANONICAL_CORE_BUILD,
@@ -32,7 +33,9 @@ import {
   THANK_TRIES,
   TX_BYTES_LIMIT,
   approveCall,
+  attributionSuffix,
   chainNow,
+  codesOf,
   collectRecord,
   describeHand,
   domain,
@@ -676,5 +679,23 @@ describe("a Hand on a twin of Core: the same code at another address", () => {
     const trusted = await verifyBundleOnChain(client, json, { coreBuild: twinBuild });
     expect(trusted.every((check) => check.verdict === true)).toBe(true);
     expect(byId(await verifyBundle(json, { coreBuild: twinBuild }), "core").verdict).toBe("recorded");
+  });
+});
+
+describe("a thank tagged with a Builder Code (ERC-8021)", () => {
+  it("passes the passport, and the record keeps the input with its codes as the chain has it", async () => {
+    const raised = await raise({ reward: 0n });
+    const opened = await route(raised, [{ payee: fresh(), keep: 500 }]);
+    const { signedGive } = await giveAt(raised, opened, giverAddress, byKey(giverKey));
+    const call = thankCall(chain.core, raised.hand.handId, opened.signedShakes, signedGive);
+    await send(raiserKey, { ...call, data: concatHex([call.data, attributionSuffix()!]) });
+    const tagged = await collectRecord(client, chain.core, raised.hand.handId, { build: build() });
+    expect(codesOf(tagged.thankInput!)).toEqual([AHAND_BUILDER_CODE]);
+    const checks = await passportOf(tagged);
+    expect(failed(checks)).toEqual([]);
+    expect(byId(checks, "giver").verdict).toBe(true);
+    expect(thankInputOf(tagged.thankInput!, raised.hand, tagged.thank!.giveHash)).toBeDefined();
+    const onChain = await verifyBundleOnChain(client, exportBundle(tagged));
+    expect(onChain.filter((check) => check.verdict !== true)).toEqual([]);
   });
 });
