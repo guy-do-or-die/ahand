@@ -12,6 +12,8 @@ repository: the contracts in `contracts/`, the web client in `apps/web`, the vie
 > [The view server](view.md) describes the preview server for messengers' link previews (`apps/view`).
 > [The web app](app.md) describes `apps/web`, the static app on the current Core, and
 > [the public test deployment](public-test-deployment.md) how it is served on Base Sepolia.
+> [The threat model](threat-model.md) says what is worth protecting in all of it, who can attack
+> it, and where a security review should start.
 > The numbered folders below were written for the earlier Core (with `AHandSignals`,
 > `AHandWitness`, a subgraph and the earlier link codec) and have not been brought up to date yet;
 > `30-architecture` and `40-applications` still describe the earlier web app (TanStack Start, server
@@ -55,14 +57,15 @@ repository: the contracts in `contracts/`, the web client in `apps/web`, the vie
 [routing](20-protocol/capabilities-and-routing.md),
 [settlement](20-protocol/settlement-and-giver-protection.md),
 [events](20-protocol/events-and-indexing.md),
-[invariants](20-protocol/invariants-and-threat-model.md),
+[the threat model](threat-model.md),
+[invariants](20-protocol/invariants-and-threat-model.md) (the earlier Core),
 [contract boundaries](30-architecture/contract-boundaries.md).
 
 **Working on the web app or an integration** —
 [actors and roles](10-model/actors-and-roles.md),
 [privacy and metadata](10-model/privacy-and-metadata.md),
 [tags, context, and Signals](10-model/tags-context-and-signals.md),
-[the SDK](sdk.md), [links](links.md),
+[the SDK](sdk.md), [links](links.md), [the threat model](threat-model.md),
 [web app](40-applications/web-app.md).
 
 **Working on link previews** — [links](links.md), [the view server](view.md).

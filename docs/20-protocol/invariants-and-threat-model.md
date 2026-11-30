@@ -1,5 +1,8 @@
 # Invariants and threat model
 
+> Written for the earlier Core (`AHandSignals`, `AHandWitness`, a policy admin). The threat model
+> of the tree as it is now is [threat model](../threat-model.md).
+
 The invariants below are enforced by the code in `contracts/src` and verified by the Foundry suite in `contracts/test`; the file map at the end names which test covers what.
 
 ## Value invariants

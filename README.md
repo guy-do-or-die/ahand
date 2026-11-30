@@ -127,6 +127,7 @@ live show (`bun run show <scenario>`, `--ru` in Russian) and an entry of `tests/
 - [docs/delivery.md](docs/delivery.md): how an answer reaches the asker over Nostr relays.
 - [docs/view.md](docs/view.md): the view server for link previews, `apps/view`.
 - [docs/public-test-deployment.md](docs/public-test-deployment.md): the build served on Base Sepolia.
+- [docs/threat-model.md](docs/threat-model.md): what is worth protecting, who can attack it, where to look first.
 - [contracts/exit/README.md](contracts/exit/README.md): getting money out with nothing but `cast`.
 
 ## Licences
