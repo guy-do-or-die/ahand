@@ -165,19 +165,20 @@ function watchTheme(onChange: () => void): () => void {
   };
 }
 
-/** What Privy's window says in each language, where Privy lets it be said. */
-export const PRIVY_WORDS: Record<Lang, { landingHeader: string; loginMessage: string }> = {
+/**
+ * What Privy's window says in each language, where Privy lets it be said. The buttons under the
+ * title name the ways in themselves, so the line under the logo says only what they cannot: in
+ * Russian, that they are in English (Privy translates nothing on its first screen; its
+ * textLocalization covers only the wallet screens). In English there is nothing to add, and Privy
+ * draws no line.
+ */
+export const PRIVY_WORDS: Record<Lang, { landingHeader: string; loginMessage?: string }> = {
   en: {
     landingHeader: "Log in or sign up",
-    // "wallet", as Privy's own button under this line names it ("Continue with a wallet"), which no setting renames.
-    loginMessage: "With your email, a social account or a wallet.",
   },
   ru: {
     landingHeader: "Войти или создать аккаунт",
-    // Privy translates nothing below this line on its first screen (its textLocalization covers only
-    // the wallet screens; the line is capped at 100 characters), so it names the ways in and says
-    // the buttons that follow are English.
-    loginMessage: "Почта, Google и другие соцсети или криптокошелёк. Кнопки ниже — на английском.",
+    loginMessage: "Кнопки ниже — на английском.",
   },
 };
 
@@ -239,7 +240,7 @@ export function privyClientConfig(chain: ChainConfig, look: PrivyLook): PrivyCli
       // the file has none, and Privy's slot would give it no width. Privy takes an <img> or a URL.
       logo: <img src={look.theme === "dark" ? "/ahand-logo-dark.svg" : "/ahand-logo-light.svg"} width={154} height={60} alt="aHand" />,
       landingHeader: PRIVY_WORDS[look.lang].landingHeader,
-      loginMessage: PRIVY_WORDS[look.lang].loginMessage,
+      ...(PRIVY_WORDS[look.lang].loginMessage ? { loginMessage: PRIVY_WORDS[look.lang].loginMessage } : {}),
       showWalletLoginFirst: false,
       walletChainType: "ethereum-only",
       // Well-known wallets by name before WalletConnect's alphabetical list of hundreds.

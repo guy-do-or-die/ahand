@@ -106,8 +106,11 @@ describe("Privy's settings", () => {
     // Privy keeps its title short (35 characters) and its line under the logo under 100.
     for (const lang of ["en", "ru"] as const) {
       expect(PRIVY_WORDS[lang].landingHeader.length).toBeLessThanOrEqual(35);
-      expect(PRIVY_WORDS[lang].loginMessage.length).toBeLessThanOrEqual(100);
+      expect((PRIVY_WORDS[lang].loginMessage ?? "").length).toBeLessThanOrEqual(100);
     }
+    // The buttons name the ways in: English adds no line, Russian only says they are in English.
+    expect(en.appearance?.loginMessage).toBeUndefined();
+    expect(ru.appearance?.loginMessage).toBe("Кнопки ниже — на английском.");
   });
 
   test("the Russian wallet screens keep each of Privy's {placeholders}", () => {
