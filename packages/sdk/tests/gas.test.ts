@@ -8,6 +8,7 @@ import {
   TX_BYTES_LIMIT,
   TX_ENVELOPE_BYTES,
   TX_GAS_LIMIT,
+  attributionSuffix,
   shakesLeft,
   thankCalldata,
   worstThankGas,
@@ -89,6 +90,16 @@ describe("the worst gas of a thank", () => {
     expect(worst.gasLimit).toBe(21_000 + bytesGas + worst.execution);
     // Three Shakes, three payouts (two margins and the Give), nothing stated.
     expect(worst.execution).toBe(80_990 + 3 * 12_197 + 3 * (Math.ceil((200_000 * 64) / 63) + 24_969));
+  });
+
+  it("counts the bytes a sender appends (aHand's Builder Code): 28 non-zero and one zero byte, the same execution", () => {
+    const { signedShakes, signedGive } = routeOf(3, 2);
+    const hand = handOf(200);
+    const bare = worstThankGas(hand, signedShakes, signedGive);
+    const tagged = worstThankGas(hand, signedShakes, signedGive, { dataSuffix: attributionSuffix() });
+    expect(tagged.execution).toBe(bare.execution);
+    expect(tagged.calldataBytes).toBe(bare.calldataBytes + 29);
+    expect(tagged.gasLimit).toBe(bare.gasLimit + 28 * 16 + 4);
   });
 
   it("counts a payout only where a margin is kept, and always the Give's", () => {

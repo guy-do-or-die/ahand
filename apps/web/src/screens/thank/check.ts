@@ -23,7 +23,7 @@ import {
 } from "@ahand/sdk";
 import type { Address, PublicClient } from "viem";
 
-import { config } from "../../config";
+import { config, DATA_SUFFIX } from "../../config";
 import { CLIENTS, giveOnChain, type GiveOnChain } from "../../chain";
 import { deviceClock, forHand, get, handKey, put, type InboxRecord } from "../../store/db";
 import type { Intent } from "../../wallet";
@@ -217,7 +217,8 @@ export async function checkThank(text: string, origin: string, client: PublicCli
   // What the giver's code adds is asked from the chain as Core will ask it; if the chain cannot
   // tell, the fit is counted as for a key (Core's own answer has already passed).
   const giverCodeGas = await giverCodeGasOf(client, opened.domain, hand, coreGive, setup).catch(() => 0);
-  const gas = worstThankGas(hand, signedShakes, coreGive, giverCodeGas ? { giverCodeGas } : {});
+  // The suffix the wallet appends (the Builder Code) is paid for too.
+  const gas = worstThankGas(hand, signedShakes, coreGive, { ...(giverCodeGas ? { giverCodeGas } : {}), ...(DATA_SUFFIX ? { dataSuffix: DATA_SUFFIX } : {}) });
 
   return {
     ok: true,

@@ -1,5 +1,5 @@
 import { aHandCoreAbi } from "@ahand/abi";
-import { encodeFunctionData, hexToBytes, zeroHash, type Hex } from "viem";
+import { concat, encodeFunctionData, hexToBytes, zeroHash, type Hex } from "viem";
 
 import type { Hand, SignedGive, SignedShake } from "./types.js";
 
@@ -100,6 +100,11 @@ export interface ThankGasOptions {
    * only the application can know this number, from a call to the chain.
    */
   giverCodeGas?: number;
+  /**
+   * What the sender appends after the calldata (an ERC-8021 attribution, `attributionSuffix`):
+   * Core never reads it, but the transaction pays for its bytes, so the limit counts them.
+   */
+  dataSuffix?: Hex;
 }
 
 export interface ThankGas {
@@ -126,7 +131,8 @@ export function worstThankGas(
   let execution = worstExecution(hand, rules, signedShakes.length, payoutsOf(signedShakes), dataHash !== zeroHash);
   if (options.giverCodeGas) execution += Math.ceil((options.giverCodeGas * 64) / 63);
 
-  const calldata = hexToBytes(thankCalldata(hand.handId, signedShakes, signedGive, dataHash));
+  const call = thankCalldata(hand.handId, signedShakes, signedGive, dataHash);
+  const calldata = hexToBytes(options.dataSuffix ? concat([call, options.dataSuffix]) : call);
   const zeros = calldata.reduce((count, byte) => (byte === 0 ? count + 1 : count), 0);
   const bytesGas = ZERO_BYTE_GAS * zeros + NONZERO_BYTE_GAS * (calldata.length - zeros);
   const gasLimit = TX_BASE_GAS + Math.max(bytesGas + execution, FLOOR_TIMES * bytesGas);
