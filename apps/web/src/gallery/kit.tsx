@@ -56,6 +56,7 @@ import {
   dollars,
 } from "./fixtures";
 import { TwistGallery } from "./twist";
+import { LoginWays, type FoundApp, type LoginActions, type LoginLayout, type LoginProblem, type LoginStep } from "../wallet/LoginWays";
 
 /**
  * Every component of the kit with sample data. The names of sections and
@@ -233,6 +234,26 @@ function PayeeCase({ connected, purpose = "give", allowNone = false }: { connect
           {say.connectAsked} ({asked})
         </span>
       ) : null}
+    </div>
+  );
+}
+
+/** A crypto app as a browser extension announces it: its own name, no icon here (the gallery fetches nothing). */
+const FOUND: FoundApp[] = [{ id: "io.metamask", name: "MetaMask" }];
+
+/** Presses that wait: the gallery shows a step, it logs nobody in. */
+const STILL: LoginActions = {
+  sendCode: () => new Promise((resolve) => setTimeout(resolve, 600)),
+  submitCode: () => new Promise((_resolve, reject) => setTimeout(() => reject(new Error("invalid code")), 600)),
+  social: () => new Promise(() => undefined),
+  passkey: () => new Promise((_resolve, reject) => setTimeout(() => reject(new Error("NotAllowedError")), 900)),
+  app: () => new Promise(() => undefined),
+};
+
+function LoginCase({ layout, step, problem, google = true }: { layout: LoginLayout; step?: LoginStep; problem?: LoginProblem; google?: boolean }) {
+  return (
+    <div className="g-login">
+      <LoginWays layout={layout} actions={STILL} found={FOUND} google={google} onIn={() => undefined} {...(step ? { initial: step } : {})} {...(problem ? { initialProblem: problem } : {})} />
     </div>
   );
 }
@@ -456,6 +477,33 @@ export function Kit() {
         </Case>
         <Case name="a pass that keeps nothing: nobody is named at first" id="payee-margin">
           <PayeeCase connected={false} purpose="shake" allowNone />
+        </Case>
+      </Section>
+
+      <Section name="LoginWays">
+        <Case name="A · email first: the field, then every other way" id="login-a">
+          <LoginCase layout="email-first" />
+        </Case>
+        <Case name="B · a list: every way one row, the email's field opens from its row" id="login-b">
+          <LoginCase layout="list" />
+        </Case>
+        <Case name="B · the email's row pressed" id="login-b-email">
+          <LoginCase layout="list" step={{ at: "email" }} />
+        </Case>
+        <Case name="the code from the email" id="login-code">
+          <LoginCase layout="email-first" step={{ at: "code", email: "ana@example.com" }} />
+        </Case>
+        <Case name="the code did not fit" id="login-code-wrong">
+          <LoginCase layout="email-first" step={{ at: "code", email: "ana@example.com" }} problem="codeWrong" />
+        </Case>
+        <Case name="Google pressed: the page is leaving" id="login-away">
+          <LoginCase layout="email-first" step={{ at: "away", to: "google" }} />
+        </Case>
+        <Case name="no passkey on this device" id="login-passkey-none">
+          <LoginCase layout="email-first" problem="passkeyNone" />
+        </Case>
+        <Case name="inside a messenger's browser: no Google" id="login-messenger">
+          <LoginCase layout="email-first" google={false} />
         </Case>
       </Section>
 

@@ -79,8 +79,23 @@ export interface PrivyGasOwner {
   signAuthorization: NonNullable<PrivySession["signAuthorization"]>;
 }
 
+/**
+ * The ways in without Privy's window (its headless hooks), for the app's own first screen
+ * (LoginWays.tsx). Each resolves once the person is in, except `social`, which leaves the page.
+ */
+export interface PrivyWays {
+  sendCode(email: string): Promise<void>;
+  submitCode(code: string): Promise<void>;
+  social(provider: "google" | "twitter"): Promise<void>;
+  passkey(): Promise<void>;
+  /** Privy's list of crypto apps (its wallet screens, translated), then the app's signature that the address is the person's. */
+  app(): Promise<void>;
+}
+
 /** What the loaded host (privy-host.tsx) does for the connector. */
 export interface PrivyHost {
+  /** The ways in without Privy's window. */
+  ways(): PrivyWays;
   /**
    * Lets the person in: Privy's own window with these ways in when there is no session on this
    * device yet, then the wallet they are in with (Privy's own wallet is made on first entry).
@@ -299,6 +314,10 @@ export function privyConnector(settings: PrivyConfig, chain: ChainConfig, load: 
       privyPasskeys(): number | undefined {
         return session?.embedded && loaded ? loaded.passkeys().length : undefined;
       },
+      /** The ways in without Privy's window, once Privy is loaded; rejects with `PrivyUnavailableError`. */
+      async privyWays(): Promise<PrivyWays> {
+        return (await hostOf()).ways();
+      },
       /** Adds a passkey to that account in Privy's own window; never throws. */
       async privyAddPasskey(): Promise<PasskeyOutcome> {
         if (!session?.embedded || !loaded) return "failed";
@@ -416,4 +435,10 @@ export function privyPasskeysOf(connector: unknown): number | undefined {
 export function privyAddPasskeyOf(connector: unknown): Promise<PasskeyOutcome> {
   const c = connector as { type?: string; privyAddPasskey?: () => Promise<PasskeyOutcome> } | undefined;
   return c?.type === PRIVY_TYPE && c.privyAddPasskey ? c.privyAddPasskey() : Promise.resolve("failed");
+}
+
+/** The ways in of the Privy connector, loading Privy first; rejects for any other connector. */
+export function privyWaysOf(connector: unknown): Promise<PrivyWays> {
+  const c = connector as { type?: string; privyWays?: () => Promise<PrivyWays> } | undefined;
+  return c?.type === PRIVY_TYPE && c.privyWays ? c.privyWays() : Promise.reject(new PrivyUnavailableError("no Privy here"));
 }

@@ -122,6 +122,12 @@ function fakeHost(
     return { address: KEY.address, provider: fake.provider, embedded: !behaviour.external };
   };
   const host: PrivyHost = {
+    ways: () => {
+      const enter = async () => {
+        session = true;
+      };
+      return { sendCode: async () => undefined, submitCode: enter, social: async () => undefined, passkey: enter, app: enter };
+    },
     async signIn(methods) {
       seen.signIns++;
       seen.methods.push(methods);
