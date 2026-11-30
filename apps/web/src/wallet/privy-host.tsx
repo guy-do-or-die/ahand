@@ -169,7 +169,8 @@ function watchTheme(onChange: () => void): () => void {
 export const PRIVY_WORDS: Record<Lang, { landingHeader: string; loginMessage: string }> = {
   en: {
     landingHeader: "Log in or sign up",
-    loginMessage: "With your email, a social account or a crypto app.",
+    // "wallet", as Privy's own button under this line names it ("Continue with a wallet"), which no setting renames.
+    loginMessage: "With your email, a social account or a wallet.",
   },
   ru: {
     landingHeader: "Войти или создать аккаунт",
