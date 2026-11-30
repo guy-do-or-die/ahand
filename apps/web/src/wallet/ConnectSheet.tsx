@@ -153,6 +153,10 @@ function OwnLogin({ onClose, onConnected, layout }: ConnectSheetProps & { layout
           await ways.passkey();
           done(await enterPrivy());
         },
+        newPasskey: async () => {
+          await ways.newPasskey();
+          done(await enterPrivy());
+        },
         app: async (option) => {
           // A crypto app this browser announced answers in its own window; any other comes from Privy's list.
           if (option) return done(await connectWallet(option.id));

@@ -88,6 +88,8 @@ export interface PrivyWays {
   submitCode(code: string): Promise<void>;
   social(provider: "google" | "twitter"): Promise<void>;
   passkey(): Promise<void>;
+  /** A new account whose way in is a new passkey on this device; Privy refuses it while its settings do not allow signing up with a passkey. */
+  newPasskey(): Promise<void>;
   /** Privy's list of crypto apps (its wallet screens, translated), then the app's signature that the address is the person's. */
   app(): Promise<void>;
 }

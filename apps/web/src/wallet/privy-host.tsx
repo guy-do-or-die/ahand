@@ -8,6 +8,7 @@ import {
   useLoginWithEmail,
   useLoginWithOAuth,
   useLoginWithPasskey,
+  useSignupWithPasskey,
   useLogout,
   usePrivy,
   useSign7702Authorization,
@@ -97,6 +98,7 @@ interface Live {
   email: ReturnType<typeof useLoginWithEmail>;
   oauth: ReturnType<typeof useLoginWithOAuth>;
   passkey: ReturnType<typeof useLoginWithPasskey>;
+  newPasskey: ReturnType<typeof useSignupWithPasskey>;
   /** Privy's list of crypto apps (its wallet screens, which it translates); the outcome comes to `appOutcome`. */
   connectWallet: ReturnType<typeof useConnectWallet>["connectWallet"];
 }
@@ -175,6 +177,7 @@ function Bridge() {
   // Mounted on every page: back from Google or X, this hook finishes the login as the page loads.
   const oauth = useLoginWithOAuth();
   const passkey = useLoginWithPasskey();
+  const newPasskey = useSignupWithPasskey();
   const { connectWallet } = useConnectWallet({
     onSuccess: ({ wallet }) => {
       appOutcome?.resolve(wallet);
@@ -200,6 +203,7 @@ function Bridge() {
       email,
       oauth,
       passkey,
+      newPasskey,
       connectWallet,
       signAuthorization,
       depositFunds,
@@ -517,6 +521,7 @@ function ways(): PrivyWays {
       }
     },
     passkey: () => now().passkey.loginWithPasskey(),
+    newPasskey: () => now().newPasskey.signupWithPasskey(),
     async app() {
       const connected = new Promise<{ address: string }>((resolve, reject) => {
         appOutcome?.reject(new UserRejectedRequestError(new Error("another list was opened")));

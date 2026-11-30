@@ -63,6 +63,7 @@ const EN = {
     codeWrong: "This code doesn't fit. Check the latest email.",
     codeSpent: "Too many tries. Get a new code.",
     passkeyNone: "No passkey for aHand on this device.",
+    newPasskey: "Create a passkey",
   },
   dev: {
     heading: "Test accounts · this local network only",
@@ -124,6 +125,7 @@ const RU: WalletWords = {
     codeWrong: "Код не подошёл. Проверьте последнее письмо.",
     codeSpent: "Слишком много попыток. Получите новый код.",
     passkeyNone: "На этом устройстве нет passkey для aHand.",
+    newPasskey: "Создать passkey",
   },
   dev: {
     heading: "Тестовые аккаунты · только эта локальная сеть",
