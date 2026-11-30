@@ -60,6 +60,12 @@ interface Card {
   live?: string;
   /** What shows the screen is ready (the shell's main region by default). */
   ready?: (page: Page) => Promise<void>;
+  /**
+   * Shoot only the page's top, this many CSS pixels, and why: a page too long for one picture.
+   * Chromium will not encode a screenshot past its texture limit (16 384 device pixels a side),
+   * and a whole long page at a phone's width and scale is past it.
+   */
+  top?: { px: number; why: string };
 }
 
 function cards(s: Seeded): Card[] {
@@ -131,7 +137,13 @@ function cards(s: Seeded): Card[] {
     plain("check", "/check", "empty", "пусто"),
     plain("core", "/core", "the contract", "контракт"),
     plain("without-us", "/without-us", "without the site", "без сайта"),
-    plain("paper", "/paper", "the draft", "черновик"),
+    {
+      ...plain("paper", "/paper", "the draft, its top", "черновик, верх страницы"),
+      top: {
+        px: 2_400,
+        why: "the whitepaper is some 40 000 px long at a phone's width, twice that in device pixels, past what Chromium can encode as one picture; its top (title, PDF link, abstract, contents) is what the atlas compares, and the text itself is held by apps/web/paper/paper.test.ts",
+      },
+    },
     plain("not-found", "/no/such/place", "no such page", "нет такой страницы"),
     plain("exit", "/exit.html", "the exit page", "страница выхода", async (page) => void (await expect(page.locator("body")).not.toBeEmpty())),
   ];
@@ -201,7 +213,9 @@ async function shoot(browser: Browser, s: Seeded, card: Card, slug: string): Pro
           await page.waitForTimeout(1_200);
           const file = `${slug}/${lang}-${theme}-${lens}-${width}.jpg`;
           mkdirSync(join(OUT, slug), { recursive: true });
-          await page.screenshot({ path: join(OUT, file), fullPage: true, type: "jpeg", quality: 72, animations: "disabled" });
+          // A card with `top` is shot down to that height only (see Card.top); the rest whole.
+          const clip = card.top ? { x: 0, y: 0, width, height: card.top.px } : undefined;
+          await page.screenshot({ path: join(OUT, file), fullPage: true, ...(clip ? { clip } : {}), type: "jpeg", quality: 72, animations: "disabled" });
           made.push(file);
         } catch (error) {
           console.log(`atlas: ${slug} ${width} ${lang} ${theme} lens ${lens}: ${(error as Error).message.split("\n")[0]}`);
