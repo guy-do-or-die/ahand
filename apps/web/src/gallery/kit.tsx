@@ -57,6 +57,7 @@ import {
 } from "./fixtures";
 import { TwistGallery } from "./twist";
 import { LoginWays, type FoundApp, type LoginActions, type LoginLayout, type LoginProblem, type LoginStep } from "../wallet/LoginWays";
+import metamaskFox from "./metamask-fox.svg?raw";
 
 /**
  * Every component of the kit with sample data. The names of sections and
@@ -238,8 +239,8 @@ function PayeeCase({ connected, purpose = "give", allowNone = false }: { connect
   );
 }
 
-/** A crypto app as a browser extension announces it: its own name, no icon here (the gallery fetches nothing). */
-const FOUND: FoundApp[] = [{ id: "io.metamask", name: "MetaMask" }];
+/** A crypto app as a browser extension announces it: its own name and its own icon, as a `data:` image (EIP-6963). */
+const FOUND: FoundApp[] = [{ id: "io.metamask", name: "MetaMask", icon: `data:image/svg+xml,${encodeURIComponent(metamaskFox)}` }];
 
 /** Presses that wait: the gallery shows a step, it logs nobody in. */
 const STILL: LoginActions = {
