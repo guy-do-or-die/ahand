@@ -2161,7 +2161,9 @@ html[data-privy-skip] #privy-dialog {
   -webkit-backdrop-filter: none;
   background: rgb(var(--paper-rgb) / 0.88);
 }
-/* And its card lies on the veil as the app's own does: its own tone, no shadow. */
-#privy-dialog [id^="headlessui-dialog-panel"] {
+/* And its card lies on the veil as the app's own does: its own tone, no shadow (Privy draws one
+   on the panel and another, a halo, on its content). */
+#privy-dialog [id^="headlessui-dialog-panel"],
+#privy-modal-content {
   box-shadow: none;
 }
