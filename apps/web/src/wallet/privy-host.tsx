@@ -522,6 +522,8 @@ function ways(): PrivyWays {
     },
     passkey: () => now().passkey.loginWithPasskey(),
     newPasskey: () => now().newPasskey.signupWithPasskey(),
+    // Privy has no Farcaster login for a web page without its window (its V2 hook takes a message signed inside a Farcaster app).
+    farcaster: () => openLogin(["farcaster"]),
     async app() {
       const connected = new Promise<{ address: string }>((resolve, reject) => {
         appOutcome?.reject(new UserRejectedRequestError(new Error("another list was opened")));

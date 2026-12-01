@@ -28,7 +28,7 @@ export interface FoundApp {
   icon?: string;
 }
 
-export type SocialWay = "google" | "twitter";
+export type SocialWay = "google" | "twitter" | "discord" | "github";
 
 /** Where logging in stands on this screen. */
 export type LoginStep =
@@ -52,12 +52,14 @@ export interface LoginActions {
   passkey(): Promise<void>;
   /** A new account with a new passkey on this device; resolves once the person is in. */
   newPasskey(): Promise<void>;
+  /** Farcaster: its QR code or its app; resolves once the person is in. */
+  farcaster(): Promise<void>;
   /** A crypto app: one found here, or (no app) Privy's list of every app. Resolves once the person is in. */
   app(found?: FoundApp): Promise<void>;
 }
 
 /** What was pressed: the same refusal means something else for each. */
-export type LoginAct = "send" | "code" | "social" | "passkey" | "newPasskey" | "app";
+export type LoginAct = "send" | "code" | "social" | "passkey" | "newPasskey" | "farcaster" | "app";
 
 /** What a failed action says: the refusals the screen knows by name, anything else "failed". */
 export function problemOf(error: unknown, act: LoginAct): LoginProblem {
@@ -68,6 +70,9 @@ export function problemOf(error: unknown, act: LoginAct): LoginProblem {
   if (act === "send") return "sendFailed";
   return /user ?rejected|cancel|closed|exited/i.test(text) ? "refused" : "failed";
 }
+
+/** Each social way by the name it gives itself. */
+const SOCIAL_NAME: Record<SocialWay, string> = { google: "Google", twitter: "X", discord: "Discord", github: "GitHub" };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -120,6 +125,7 @@ export function LoginWays({ layout, actions, found, google, onIn, initial, initi
 
   const social = (way: SocialWay) => void run("social", { at: "away", to: way }, () => actions.social(way));
   const passkey = () => void run("passkey", { at: "passkey" }, () => actions.passkey()).then((ok) => ok && onIn());
+  const farcaster = () => void run("farcaster", step, () => actions.farcaster()).then((ok) => ok && onIn());
   const newPasskey = () => void run("newPasskey", { at: "passkey" }, () => actions.newPasskey()).then((ok) => ok && onIn());
   const app = (option?: FoundApp) => void run("app", option ? { at: "app", name: option.name } : { at: "app" }, () => actions.app(option)).then((ok) => ok && onIn());
 
@@ -146,7 +152,7 @@ export function LoginWays({ layout, actions, found, google, onIn, initial, initi
     );
   }
 
-  const waiting = step.at === "away" ? words.away(step.to === "google" ? "Google" : "X") : step.at === "passkey" ? words.passkeyWait : step.at === "app" && step.name ? all.waiting(step.name) : undefined;
+  const waiting = step.at === "away" ? words.away(SOCIAL_NAME[step.to]) : step.at === "passkey" ? words.passkeyWait : step.at === "app" && step.name ? all.waiting(step.name) : undefined;
   const emailOpen = layout === "email-first" || step.at === "email";
 
   return (
@@ -160,6 +166,9 @@ export function LoginWays({ layout, actions, found, google, onIn, initial, initi
           {layout === "list" ? <WayRow mark={<EmailMark />} title={words.email} busy={busy} onPick={() => setStep({ at: "email" })} testId="login-email-row" /> : null}
           {google ? <WayRow mark={<GoogleMark />} title="Google" busy={busy} onPick={() => social("google")} testId="login-google" /> : null}
           <WayRow mark={<XMark />} title="X" busy={busy} onPick={() => social("twitter")} testId="login-x" />
+          <WayRow mark={<FarcasterMark />} title="Farcaster" busy={busy} onPick={farcaster} testId="login-farcaster" />
+          <WayRow mark={<DiscordMark />} title="Discord" busy={busy} onPick={() => social("discord")} testId="login-discord" />
+          <WayRow mark={<GitHubMark />} title="GitHub" busy={busy} onPick={() => social("github")} testId="login-github" />
           <WayRow mark={<PasskeyMark />} title="Passkey" busy={busy} onPick={passkey} testId="login-passkey" />
           {found.map((option) => (
             <WayRow
@@ -187,7 +196,6 @@ export function LoginWays({ layout, actions, found, google, onIn, initial, initi
           {words.newPasskey}
         </ActButton>
       ) : null}
-      <p className="ah-label ah-label--dim m-0">{words.via}</p>
     </div>
   );
 }
@@ -369,6 +377,33 @@ function WalletConnectMark() {
   return (
     <svg viewBox="0 0 24 24" className={MARK} fill="#3B99FC">
       <path d="M4.913 7.519c3.915-3.831 10.26-3.831 14.174 0l.471.461a.483.483 0 0 1 0 .694l-1.611 1.577a.252.252 0 0 1-.354 0l-.649-.634c-2.73-2.673-7.157-2.673-9.887 0l-.694.68a.255.255 0 0 1-.355 0L4.397 8.719a.482.482 0 0 1 0-.693l.516-.507Zm17.506 3.263 1.434 1.404a.483.483 0 0 1 0 .694l-6.466 6.331a.508.508 0 0 1-.709 0l-4.588-4.493a.126.126 0 0 0-.178 0l-4.589 4.493a.508.508 0 0 1-.709 0L.147 12.88a.483.483 0 0 1 0-.694l1.434-1.404a.508.508 0 0 1 .709 0l4.589 4.493c.05.048.129.048.178 0l4.589-4.493a.508.508 0 0 1 .709 0l4.589 4.493c.05.048.128.048.178 0l4.589-4.493a.507.507 0 0 1 .708 0Z" />
+    </svg>
+  );
+}
+
+/** Farcaster's mark, in its own purple (simple-icons, CC0). */
+function FarcasterMark() {
+  return (
+    <svg viewBox="0 0 24 24" className={MARK} fill="#8A63D2">
+      <path d="M18.24.24H5.76C2.5789.24 0 2.8188 0 6v12c0 3.1811 2.5789 5.76 5.76 5.76h12.48c3.1812 0 5.76-2.5789 5.76-5.76V6C24 2.8188 21.4212.24 18.24.24m.8155 17.1662v.504c.2868-.0256.5458.1905.5439.479v.5688h-5.1437v-.5688c-.0019-.2885.2576-.5047.5443-.479v-.504c0-.22.1525-.402.358-.458l-.0095-4.3645c-.1589-1.7366-1.6402-3.0979-3.4435-3.0979-1.8038 0-3.2846 1.3613-3.4435 3.0979l-.0096 4.3578c.2276.0424.5318.2083.5395.4648v.504c.2863-.0256.5457.1905.5438.479v.5688H4.3915v-.5688c-.0019-.2885.2575-.5047.5438-.479v-.504c0-.2529.2011-.4548.4536-.4724v-7.895h-.4905L4.2898 7.008l2.6405-.0005V5.0419h9.9495v1.9656h2.8219l-.6091 2.0314h-.4901v7.8949c.2519.0177.453.2195.453.4724" />
+    </svg>
+  );
+}
+
+/** Discord's mark, in its own blurple (simple-icons, CC0). */
+function DiscordMark() {
+  return (
+    <svg viewBox="0 0 24 24" className={MARK} fill="#5865F2">
+      <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" />
+    </svg>
+  );
+}
+
+/** GitHub's mark, in the ink of the theme (simple-icons, CC0). */
+function GitHubMark() {
+  return (
+    <svg viewBox="0 0 24 24" className={MARK} fill="currentColor">
+      <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
     </svg>
   );
 }
