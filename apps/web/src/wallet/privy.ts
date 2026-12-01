@@ -105,6 +105,13 @@ export interface PrivyHost {
    * and when the window does not open.
    */
   addPasskey(): Promise<readonly string[]>;
+  /**
+   * Opens Privy's funding window for the wallet Privy keeps: the person pays by card or bank with a
+   * provider Privy works with, who checks who they are and sends the token to that wallet. Neither
+   * the money nor the person's details pass through this site. Resolves when the person finished
+   * the provider's steps, rejects with a 4001 when they closed the window.
+   */
+  addMoney(funding: PrivyFunding): Promise<FundingOutcome>;
 }
 
 /** Privy's refusal, before its window opens, of a passkey over `PASSKEYS_MOST` (its message in 3.51.3 and 3.52.0). */
@@ -117,6 +124,17 @@ export function passkeysSupported(): boolean {
   const w = globalThis as { PublicKeyCredential?: unknown; navigator?: { credentials?: { create?: unknown } } };
   return typeof w.PublicKeyCredential === "function" && typeof w.navigator?.credentials?.create === "function";
 }
+
+/** What Privy's funding window delivers: a token by its symbol ("usdc"), on a chain by its id. */
+export interface PrivyFunding {
+  asset: string;
+  chainId: number;
+  /** The amount the window starts with, in dollars. */
+  amount: string;
+}
+
+/** "submitted": the provider took the payment; "confirmed": Privy also saw it delivered. */
+export type FundingOutcome = "submitted" | "confirmed";
 
 /** What `connect` may ask of this connector beyond wagmi's own parameters (state.ts passes it). */
 export interface PrivyAsk {
@@ -293,6 +311,11 @@ export function privyConnector(settings: PrivyConfig, chain: ChainConfig, load: 
           return refusedAsFull(error) ? "full" : "failed";
         }
       },
+      /** Privy's funding window, for a wallet Privy keeps only: a crypto wallet is funded where it lives. */
+      async privyAddMoney(funding: PrivyFunding): Promise<FundingOutcome> {
+        if (!session?.embedded) throw new UserRejectedRequestError(new Error("no wallet Privy keeps"));
+        return (await hostOf()).addMoney(funding);
+      },
       async connect(parameters) {
         const ask: PrivyAsk = (parameters as { privy?: PrivyAsk } | undefined)?.privy ?? {};
         if (!ask.restore) setPrivyPhase("loading");
@@ -362,6 +385,13 @@ export function privyConnector(settings: PrivyConfig, chain: ChainConfig, load: 
       },
     };
   });
+}
+
+/** Privy's funding window of a wagmi connector, when it is the Privy connector holding a wallet Privy keeps. */
+export function privyAddMoneyOf(connector: unknown): ((funding: PrivyFunding) => Promise<FundingOutcome>) | undefined {
+  if (!isPrivyEmbedded(connector)) return undefined;
+  const c = connector as { privyAddMoney?: (funding: PrivyFunding) => Promise<FundingOutcome> };
+  return c.privyAddMoney ? (funding) => c.privyAddMoney!(funding) : undefined;
 }
 
 /** Whether a wagmi connector is the Privy connector holding a wallet Privy keeps. */

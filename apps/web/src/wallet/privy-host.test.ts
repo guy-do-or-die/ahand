@@ -6,7 +6,7 @@ import type { ChainConfig } from "../config/schema";
 import { AMBER_HEX, SURFACE_DARK_HEX } from "../design/tokens";
 import { i18n } from "../i18n";
 import { initLens } from "../shell/lens";
-import { accountWallet, lookKey, lookNow, passkeysOf, passkeyWindow, PRIVY_RU, PRIVY_WORDS, privyClientConfig, privyKept, watchLook } from "./privy-host";
+import { accountWallet, fundingClosed, lookKey, lookNow, passkeysOf, passkeyWindow, PRIVY_RU, PRIVY_WORDS, privyClientConfig, privyKept, watchLook } from "./privy-host";
 import { PRIVY_METHODS } from "./privy";
 
 /**
@@ -218,5 +218,13 @@ describe("Privy's passkey window, in order", () => {
     );
     await expect(run).rejects.toThrow("did not open");
     expect(seen).toEqual([true]);
+  });
+});
+
+describe("Privy's funding window", () => {
+  test("the person leaving it is a close, not a failure", () => {
+    expect(fundingClosed(new Error("User cancelled funding"))).toBe(true);
+    expect(fundingClosed(new Error("Existing funding flow in progress"))).toBe(false);
+    expect(fundingClosed(new Error("User must be authenticated to deposit funds"))).toBe(false);
   });
 });

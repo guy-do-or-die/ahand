@@ -1,6 +1,7 @@
 import {
   PrivyProvider,
   useCreateWallet,
+  useDepositFunds,
   useLinkAccount,
   useLogin,
   useLogout,
@@ -23,7 +24,7 @@ import { armLinkCarry } from "../link-carry";
 import { lensOn, watchLens } from "../shell/lens";
 import type { Lang } from "../ui/ambient";
 import { privyReturning } from "./privy-mark";
-import { PrivyUnavailableError, setPrivyPhase, type PrivyHost, type PrivyLoginMethod, type PrivySession } from "./privy";
+import { PrivyUnavailableError, setPrivyPhase, type FundingOutcome, type PrivyFunding, type PrivyHost, type PrivyLoginMethod, type PrivySession } from "./privy";
 
 /**
  * Privy's SDK, mounted on first use (wallet/privy.ts loads this chunk when someone presses "Log in"
@@ -84,6 +85,7 @@ interface Live {
   linkPasskey: () => Promise<void>;
   /** Privy's `useSign7702Authorization`: the delegation of a wallet Privy keeps, for gas paid in USDC. */
   signAuthorization: ReturnType<typeof useSign7702Authorization>["signAuthorization"];
+  depositFunds: ReturnType<typeof useDepositFunds>["depositFunds"];
 }
 
 /**
@@ -143,6 +145,7 @@ function Bridge() {
   // passkey, the challenge not fetched), so its promise is kept and handed on.
   const { linkPasskey } = useLinkAccount();
   const { signAuthorization } = useSign7702Authorization();
+  const { depositFunds } = useDepositFunds();
   const { login } = useLogin({
     onComplete: () => {
       loginOutcome?.resolve();
@@ -155,7 +158,7 @@ function Bridge() {
     },
   });
   useEffect(() => {
-    publish({ ready, authenticated, user, modalOpen: isModalOpen, walletsReady, wallets, login, logout, createWallet: () => createWallet(), linkPasskey: () => Promise.resolve(linkPasskey() as unknown).then(() => undefined), signAuthorization });
+    publish({ ready, authenticated, user, modalOpen: isModalOpen, walletsReady, wallets, login, logout, createWallet: () => createWallet(), linkPasskey: () => Promise.resolve(linkPasskey() as unknown).then(() => undefined), signAuthorization, depositFunds });
   });
   return null;
 }
@@ -490,6 +493,7 @@ function host(chain: ChainConfig): PrivyHost {
       );
       return passkeysOf(live?.user);
     },
+    addMoney,
   };
 
   async function finish(wallet: ConnectedWallet): Promise<PrivySession> {
@@ -498,4 +502,30 @@ function host(chain: ChainConfig): PrivyHost {
     if (session.embedded && wallet.chainId !== `eip155:${chain.id}`) await wallet.switchChain(chain.id);
     return session;
   }
+}
+
+/**
+ * Privy's funding window, card and bank only: Privy's own crypto deposit (an address of its service
+ * that swaps from other networks) is not offered, since the person's own address already takes
+ * money from another app (shell/PersonSheet.tsx). The window pays the wallet Privy keeps on the
+ * build's chain. Closing it is a 4001, as closing the login window is.
+ */
+export async function addMoney(funding: PrivyFunding): Promise<FundingOutcome> {
+  if (!live?.authenticated) throw new UserRejectedRequestError(new Error("not logged in"));
+  try {
+    const result = await live.depositFunds({
+      destination: { asset: funding.asset, chain: `eip155:${funding.chainId}` },
+      fiat: { defaultAmount: funding.amount },
+    });
+    return result.status === "confirmed" || result.status === "completed" ? "confirmed" : "submitted";
+  } catch (error) {
+    if (fundingClosed(error)) throw new UserRejectedRequestError(error instanceof Error ? error : new Error(String(error)));
+    throw error;
+  }
+}
+
+/** Whether the funding window ended because the person left it ("User cancelled funding" in Privy 3.51). */
+export function fundingClosed(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /cancel|exit|clos/i.test(message);
 }
