@@ -198,7 +198,6 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
   return (
     <div className="flex flex-col gap-5" data-testid="login-ways" data-step={step.at}>
       <EmailField busy={busy} onSend={(email) => void sendCode(email)} />
-      <span className="ah-label">{words.or}</span>
       <div className="flex gap-2" role="group" aria-label={words.socials}>
         {google ? <SocialTile name="Google" mark={<GoogleMark />} busy={busy} onPick={() => social("google")} testId="login-google" /> : null}
         <SocialTile name="X" mark={<XMark />} busy={busy} onPick={() => social("twitter")} testId="login-x" />
@@ -257,7 +256,8 @@ function EmailField({ busy, onSend }: { busy: boolean; onSend: (email: string) =
   };
   return (
     <form className="flex flex-col gap-3" onSubmit={submit} noValidate>
-      <label htmlFor={id} className="ah-label">
+      {/* The sheet says "Log in" and the field shows an address: its name is for a screen reader. */}
+      <label htmlFor={id} className="sr-only">
         {words.email}
       </label>
       <input
@@ -277,7 +277,6 @@ function EmailField({ busy, onSend }: { busy: boolean; onSend: (email: string) =
       <ActButton type="submit" disabled={busy} data-testid="login-get-code">
         {words.getCode}
       </ActButton>
-      <p className="ah-label ah-label--dim m-0">{words.noPassword}</p>
     </form>
   );
 }

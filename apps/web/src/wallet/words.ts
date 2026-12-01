@@ -43,8 +43,6 @@ const EN = {
   ways: {
     email: "Email",
     getCode: "Get a code",
-    noPassword: "We send a code to this address. No password.",
-    or: "Or",
     /** The one place the word stands on the human layer: the row that opens every crypto app (owner's call, 2026-12-01). */
     wallet: "Wallet",
     otherWallet: "Another wallet",
@@ -109,8 +107,6 @@ const RU: WalletWords = {
   ways: {
     email: "Почта",
     getCode: "Получить код",
-    noPassword: "Пришлём код на этот адрес. Пароль не нужен.",
-    or: "Или",
     wallet: "Кошелёк",
     otherWallet: "Другой кошелёк",
     socials: "Войти через соцсеть",
