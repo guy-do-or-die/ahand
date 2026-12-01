@@ -157,6 +157,10 @@ function OwnLogin({ onClose, onConnected, layout }: ConnectSheetProps & { layout
           await ways.newPasskey();
           done(await enterPrivy());
         },
+        farcaster: async () => {
+          await ways.farcaster();
+          done(await enterPrivy());
+        },
         app: async (option) => {
           // A crypto app this browser announced answers in its own window; any other comes from Privy's list.
           if (option) return done(await connectWallet(option.id));
@@ -166,7 +170,7 @@ function OwnLogin({ onClose, onConnected, layout }: ConnectSheetProps & { layout
       }
     : undefined;
   return (
-    <Sheet label={kit.logIn} onClose={onClose}>
+    <Sheet label={kit.logIn} labelShown={false} onClose={onClose}>
       <div data-testid={TID.kit.connectSheet} className="flex flex-col gap-5 pt-4">
         {actions ? (
           <LoginWays layout={layout} actions={actions} found={found} google={!inAppBrowser(navigator.userAgent)} onIn={onClose} />
@@ -285,7 +289,7 @@ function WalletSheet({ onClose, onConnected, problem: initial }: ConnectSheetPro
   }
 
   return (
-    <Sheet label={kit.logIn} onClose={onClose}>
+    <Sheet label={kit.logIn} labelShown={false} onClose={onClose}>
       <div data-testid={TID.kit.connectSheet} className="flex flex-col gap-5 pt-4">
         <section className="flex flex-col gap-3" aria-labelledby="connect-found">
           <span id="connect-found" className="ah-label">

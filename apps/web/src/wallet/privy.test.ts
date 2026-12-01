@@ -126,7 +126,7 @@ function fakeHost(
       const enter = async () => {
         session = true;
       };
-      return { sendCode: async () => undefined, submitCode: enter, social: async () => undefined, passkey: enter, newPasskey: enter, app: enter };
+      return { sendCode: async () => undefined, submitCode: enter, social: async () => undefined, passkey: enter, newPasskey: enter, farcaster: enter, app: enter };
     },
     async signIn(methods) {
       seen.signIns++;

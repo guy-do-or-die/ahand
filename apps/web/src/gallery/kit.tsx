@@ -249,6 +249,7 @@ const STILL: LoginActions = {
   social: () => new Promise(() => undefined),
   passkey: () => new Promise((_resolve, reject) => setTimeout(() => reject(new Error("NotAllowedError")), 900)),
   newPasskey: () => new Promise(() => undefined),
+  farcaster: () => new Promise(() => undefined),
   app: () => new Promise(() => undefined),
 };
 
