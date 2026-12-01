@@ -11,7 +11,7 @@ import { PRIVY } from "./config";
 import { privyPhase, watchPrivyPhase } from "./privy";
 import { cameBackFromSocial } from "./privy-mark";
 import { connectWallet, enterPrivy, foundOptions, logIn, optionAddress, privyWays, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
-import { LoginWays, type FoundApp, type LoginActions, type LoginLayout } from "./LoginWays";
+import { LoginWays, type FoundApp, type LoginActions } from "./LoginWays";
 import type { PrivyWays } from "./privy";
 import { useComingBack } from "./who";
 import { useWalletWords } from "./words";
@@ -102,10 +102,10 @@ export interface ConnectSheetProps {
 /** The way in, opened: Privy's window directly in a build with `privy`, else the app's own sheet. */
 export function ConnectSheet(props: ConnectSheetProps) {
   if (!VIA_PRIVY) return <WalletSheet {...props} />;
-  // Draft: the app's own first screen by default; `?login=list` its second layout, `?login=privy` Privy's window as before.
+  // Draft: the app's own first screen by default; `?login=privy` Privy's window as before.
   const asked = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("login");
   if (asked === "privy") return <PrivyLogin {...props} />;
-  return <OwnLogin {...props} layout={asked === "list" ? "list" : "email-first"} />;
+  return <OwnLogin {...props} />;
 }
 
 /** An app's own browser (a messenger's, a social network's), where Google refuses to log in: Privy's own test. */
@@ -117,68 +117,68 @@ export function inAppBrowser(userAgent: string): boolean {
 
 /**
  * The app's own first screen of logging in (LoginWays.tsx), with Privy's headless hooks behind it.
- * While Privy loads, the sheet says "Opening log in…"; if Privy cannot be reached, the app's
+ * It is drawn whole at once while Privy loads behind it; if Privy cannot be reached, the app's
  * sheet with the browser's wallets comes instead, saying so.
  */
-function OwnLogin({ onClose, onConnected, layout }: ConnectSheetProps & { layout: LoginLayout }) {
+function OwnLogin({ onClose, onConnected }: ConnectSheetProps) {
   const words = useWalletWords();
   const kit = useWords();
   const options = useWalletOptions();
-  const [ways, setWays] = useState<PrivyWays | "unavailable" | undefined>();
+  // The sheet is drawn whole at once; Privy's code loads behind it, and a press waits for it.
+  const loading = useRef<Promise<PrivyWays> | undefined>(undefined);
+  loading.current ??= privyWays();
+  const [unavailable, setUnavailable] = useState(false);
   useEffect(() => {
     let live = true;
-    privyWays().then(
-      (loaded) => live && setWays(loaded),
-      () => live && setWays("unavailable"),
-    );
+    loading.current?.catch(() => live && setUnavailable(true));
     return () => {
       live = false;
     };
   }, []);
-  if (ways === "unavailable") return <WalletSheet onClose={onClose} {...(onConnected ? { onConnected } : {})} problem="unavailable" />;
+  // Privy's own window over the page (the list of wallets, Farcaster): the sheet stands aside for it.
+  const phase = useSyncExternalStore(watchPrivyPhase, privyPhase, privyPhase);
+  if (unavailable) return <WalletSheet onClose={onClose} {...(onConnected ? { onConnected } : {})} problem="unavailable" />;
+  const ways = () => loading.current!;
   const found: FoundApp[] = foundOptions(options).map((option) => ({ id: option.id, name: option.fallback ? words.browser : option.name, ...(option.icon ? { icon: option.icon } : {}) }));
   const done = (outcome: ConnectOutcome) => {
     if (!outcome.ok) throw new Error(outcome.reason);
     onConnected?.(outcome.address);
   };
-  const actions: LoginActions | undefined = ways
-    ? {
-        sendCode: (email) => ways.sendCode(email),
-        submitCode: async (code) => {
-          await ways.submitCode(code);
-          done(await enterPrivy());
-        },
-        social: (provider) => ways.social(provider),
-        passkey: async () => {
-          await ways.passkey();
-          done(await enterPrivy());
-        },
-        newPasskey: async () => {
-          await ways.newPasskey();
-          done(await enterPrivy());
-        },
-        farcaster: async () => {
-          await ways.farcaster();
-          done(await enterPrivy());
-        },
-        app: async (option) => {
-          // A crypto app this browser announced answers in its own window; any other comes from Privy's list.
-          if (option) return done(await connectWallet(option.id));
-          await ways.app();
-          done(await enterPrivy());
-        },
-      }
-    : undefined;
+  /** In with Privy: the account is set up (its wallet found or made), which the screen says while it lasts. */
+  const enter = async (onAccount?: () => void) => {
+    onAccount?.();
+    done(await enterPrivy());
+  };
+  const actions: LoginActions = {
+    sendCode: async (email) => (await ways()).sendCode(email),
+    submitCode: async (code, onAccount) => {
+      await (await ways()).submitCode(code);
+      await enter(onAccount);
+    },
+    social: async (provider) => (await ways()).social(provider),
+    passkey: async (onAccount) => {
+      await (await ways()).passkey();
+      await enter(onAccount);
+    },
+    newPasskey: async (onAccount) => {
+      await (await ways()).newPasskey();
+      await enter(onAccount);
+    },
+    farcaster: async (onAccount) => {
+      await (await ways()).farcaster();
+      await enter(onAccount);
+    },
+    app: async (option, onAccount) => {
+      // A crypto app this browser announced answers in its own window; any other comes from Privy's list.
+      if (option) return done(await connectWallet(option.id));
+      await (await ways()).app();
+      await enter(onAccount);
+    },
+  };
   return (
-    <Sheet label={kit.logIn} labelShown={false} onClose={onClose}>
+    <Sheet label={kit.logIn} labelShown={false} aside={phase === "open"} onClose={onClose}>
       <div data-testid={TID.kit.connectSheet} className="flex flex-col gap-5 pt-4">
-        {actions ? (
-          <LoginWays layout={layout} actions={actions} found={found} google={!inAppBrowser(navigator.userAgent)} onIn={onClose} />
-        ) : (
-          <p role="status" data-testid={TID.wallet.privyStatus} className="ah-label m-0">
-            {words.privy.opening}
-          </p>
-        )}
+        <LoginWays actions={actions} found={found} google={!inAppBrowser(navigator.userAgent)} onIn={onClose} />
       </div>
     </Sheet>
   );

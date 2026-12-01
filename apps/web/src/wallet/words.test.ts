@@ -16,9 +16,9 @@ const human = (lang: "en" | "ru") => {
   return sentences(rest);
 };
 
-/** The human layer without the one row that is named by the word itself: "Wallet" on the first screen of logging in. */
+/** The human layer without the two rows named by the word itself on the first screen of logging in: "Wallet" and "Another wallet". */
 const humanBut = (lang: "en" | "ru") => {
-  const { wallet: _wallet, ...ways } = WALLET_WORDS[lang].ways;
+  const { wallet: _wallet, otherWallet: _otherWallet, ...ways } = WALLET_WORDS[lang].ways;
   const { dev: _dev, ways: _ways, ...rest } = WALLET_WORDS[lang];
   return sentences({ ...rest, ways });
 };
@@ -30,7 +30,7 @@ test("no banned word on the human layer, 'wallet' among them but for its one row
   const bannedRu = /газ(?!\p{L})|транзакци|подпи[сш]|эскроу|комисси|безопасн/iu;
   expect(human("ru").filter((s) => bannedRu.test(s))).toEqual([]);
   expect(humanBut("ru").filter((s) => /кошел/i.test(s))).toEqual([]);
-  expect([WALLET_WORDS.en.ways.wallet, WALLET_WORDS.ru.ways.wallet]).toEqual(["Wallet", "Кошелёк"]);
+  expect([WALLET_WORDS.en.ways.wallet, WALLET_WORDS.ru.ways.wallet, WALLET_WORDS.en.ways.otherWallet, WALLET_WORDS.ru.ways.otherWallet]).toEqual(["Wallet", "Кошелёк", "Another wallet", "Другой кошелёк"]);
 });
 
 test("Russian has every sentence, in Russian, speaking as «вы»", () => {
