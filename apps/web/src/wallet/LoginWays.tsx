@@ -178,11 +178,13 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
     ? words.account
     : step.at === "away"
       ? words.away(SOCIAL_NAME[step.to])
-      : step.at === "passkey"
-        ? words.passkeyWait
-        : step.at === "app" && step.name
-          ? all.waiting(step.name)
-          : undefined;
+      : step.at === "farcaster"
+        ? words.away("Farcaster")
+        : step.at === "passkey"
+          ? words.passkeyWait
+          : step.at === "app" && step.name
+            ? all.waiting(step.name)
+            : undefined;
 
   if (step.at === "wallets" || (step.at === "app" && found.length > 0)) {
     return (
