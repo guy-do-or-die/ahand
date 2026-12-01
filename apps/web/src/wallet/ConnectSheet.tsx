@@ -176,7 +176,7 @@ function OwnLogin({ onClose, onConnected }: ConnectSheetProps) {
     },
   };
   return (
-    <Sheet label={kit.logIn} aside={phase === "open"} onClose={onClose}>
+    <Sheet label={kit.logIn} labelShown={words.ways.title} aside={phase === "open"} onClose={onClose}>
       <div data-testid={TID.kit.connectSheet} className="flex flex-col gap-5 pt-4">
         <LoginWays actions={actions} found={found} google={!inAppBrowser(navigator.userAgent)} onIn={onClose} />
       </div>
