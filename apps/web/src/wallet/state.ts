@@ -8,7 +8,7 @@ import { pollMsOf } from "../config/schema";
 import { chainOf } from "../chain/clients";
 import { walletConfig } from "./config";
 import { FALLBACK_ID } from "./fallback";
-import { PRIVY_ID, PRIVY_TYPE, isPrivyEmbedded, PRIVY_METHODS, privyAddPasskeyOf, privyGasOwnerOf, privyPasskeysOf, privyUnavailable, type PrivyAsk } from "./privy";
+import { PRIVY_ID, PRIVY_TYPE, isPrivyEmbedded, PRIVY_METHODS, privyAddMoneyOf, privyAddPasskeyOf, privyGasOwnerOf, privyPasskeysOf, privyUnavailable, type PrivyAsk } from "./privy";
 import { usdcRoute } from "./route";
 import type { GasOwner } from "./userop";
 import type { PasskeyOutcome } from "./passkeys";
@@ -242,6 +242,25 @@ export async function disconnectWallet(): Promise<void> {
   const config = await start();
   const { connector } = getConnection(config);
   if (connector) await disconnect(config, { connector });
+}
+
+/** How Privy's funding window ended: paid ("submitted" or "confirmed"), closed by the person, or not opened. */
+export type AddMoneyOutcome = "submitted" | "confirmed" | "closed" | "failed";
+
+/**
+ * Opens Privy's funding window for the account this device is in with, when it is a wallet Privy
+ * keeps (`WalletState.email`); "failed" for any other account and when the window could not open.
+ * `asset` is the token's symbol as Privy names it ("usdc"), on the build's chain.
+ */
+export async function addMoneyByCard(asset: string, amount = "20"): Promise<AddMoneyOutcome> {
+  const config = await start();
+  const open = privyAddMoneyOf(getConnection(config).connector);
+  if (!open) return "failed";
+  try {
+    return await open({ asset, chainId: app.chain.id, amount });
+  } catch (error) {
+    return (error as { code?: unknown }).code === 4001 ? "closed" : "failed";
+  }
 }
 
 /** Asks the connected wallet to move to the build's chain. */

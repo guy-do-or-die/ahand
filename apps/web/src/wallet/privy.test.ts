@@ -14,6 +14,7 @@ import {
   isPrivyEmbedded,
   passkeysSupported,
   PRIVY_METHODS,
+  privyAddMoneyOf,
   privyAddPasskeyOf,
   privyPasskeysOf,
   privyAllowsOrigin,
@@ -23,6 +24,7 @@ import {
   privyUnavailable,
   PrivyUnavailableError,
   watchPrivyPhase,
+  type PrivyFunding,
   type PrivyHost,
   type PrivyLoader,
   type PrivyLoginMethod,
@@ -110,7 +112,7 @@ function fakeHost(
   fake: Fake,
   behaviour: { closes?: boolean; external?: boolean; session?: boolean; passkeys?: number; passkeyWindow?: "adds" | "removes" | "swaps" | "closes" | "fails" | "refusesSixth" } = {},
 ) {
-  const seen = { signIns: 0, signOuts: 0, restores: 0, passkeyWindows: 0, methods: [] as (readonly PrivyLoginMethod[])[] };
+  const seen = { signIns: 0, signOuts: 0, restores: 0, passkeyWindows: 0, methods: [] as (readonly PrivyLoginMethod[])[], funding: [] as PrivyFunding[] };
   let session = behaviour.session ?? false;
   let made = 0;
   const make = () => `cred-${made++}`;
@@ -148,6 +150,10 @@ function fakeHost(
       if (behaviour.passkeyWindow === "removes") passkeys = passkeys.slice(1);
       if (behaviour.passkeyWindow === "swaps") passkeys = [...passkeys.slice(1), make()];
       return passkeys;
+    },
+    async addMoney(funding) {
+      seen.funding.push(funding);
+      return "submitted";
     },
   };
   return { host, seen };
@@ -300,6 +306,28 @@ describe("logging in through Privy, as a wagmi connector over the EIP-1193 provi
     expect(result.chainId).toBe(84532);
     expect(fake.calls.filter((call) => call.method === "wallet_switchEthereumChain")).toHaveLength(1);
     expect(isPrivyEmbedded(getConnection(config).connector)).toBe(false);
+  });
+
+  test("the funding window opens for a wallet Privy keeps, with the token and chain asked for", async () => {
+    const fake = fakePrivyProvider();
+    const { host, seen } = fakeHost(fake);
+    const { config, connector } = wagmiWith(async () => host);
+    await connect(config, { connector, chainId: SEPOLIA.id });
+    const open = privyAddMoneyOf(getConnection(config).connector);
+    expect(open).toBeDefined();
+    expect(await open!({ asset: "usdc", chainId: 8453, amount: "20" })).toBe("submitted");
+    expect(seen.funding).toEqual([{ asset: "usdc", chainId: 8453, amount: "20" }]);
+  });
+
+  test("a crypto wallet is never offered the funding window: it is funded where it lives", async () => {
+    const fake = fakePrivyProvider(1);
+    const { host, seen } = fakeHost(fake, { external: true });
+    const { config, connector } = wagmiWith(async () => host);
+    await connect(config, { connector, chainId: SEPOLIA.id });
+    expect(privyAddMoneyOf(getConnection(config).connector)).toBeUndefined();
+    const direct = (connector as unknown as { privyAddMoney: (f: PrivyFunding) => Promise<unknown> }).privyAddMoney({ asset: "usdc", chainId: 8453, amount: "20" });
+    await expect(direct).rejects.toBeDefined();
+    expect(seen.funding).toHaveLength(0);
   });
 
   test("a crypto wallet that says no to the switch stays connected on its own chain; the screens ask again", async () => {

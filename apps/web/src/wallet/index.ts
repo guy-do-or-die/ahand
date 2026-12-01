@@ -22,6 +22,7 @@ export {
 export { approvalProbe, extendedProbe, fundedProbe, raisedProbe, refundedProbe, thankedProbe, withdrawnProbe } from "./effects";
 export { pressedNow, useKeptSend, type KeptSend } from "./useKeptSend";
 export {
+  addMoneyByCard,
   addPasskey,
   connectedWallet,
   connectWallet,
@@ -33,6 +34,7 @@ export {
   useWallet,
   useWalletOptions,
   unknownNetwork,
+  type AddMoneyOutcome,
   type ConnectOutcome,
   type WalletOption,
   type WalletState,
