@@ -168,7 +168,6 @@ function OwnLogin({ onClose, onConnected, layout }: ConnectSheetProps & { layout
   return (
     <Sheet label={kit.logIn} onClose={onClose}>
       <div data-testid={TID.kit.connectSheet} className="flex flex-col gap-5 pt-4">
-        <h2 className="m-0 text-[length:var(--fs-title-m-sm)] font-extrabold leading-[1.06] tracking-[-0.03em]">{kit.logIn}</h2>
         {actions ? (
           <LoginWays layout={layout} actions={actions} found={found} google={!inAppBrowser(navigator.userAgent)} onIn={onClose} />
         ) : (
@@ -288,8 +287,6 @@ function WalletSheet({ onClose, onConnected, problem: initial }: ConnectSheetPro
   return (
     <Sheet label={kit.logIn} onClose={onClose}>
       <div data-testid={TID.kit.connectSheet} className="flex flex-col gap-5 pt-4">
-        <h2 className="m-0 text-[length:var(--fs-title-m-sm)] font-extrabold leading-[1.06] tracking-[-0.03em]">{kit.logIn}</h2>
-
         <section className="flex flex-col gap-3" aria-labelledby="connect-found">
           <span id="connect-found" className="ah-label">
             {words.found}
