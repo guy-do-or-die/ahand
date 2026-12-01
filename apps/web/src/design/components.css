@@ -2153,3 +2153,15 @@ html[data-privy-skip] #privy-dialog [id^="headlessui-dialog-panel"],
 html[data-privy-skip] #privy-modal-content {
   visibility: hidden;
 }
+
+/* Privy's window stands on the same veil as the app's own sheets (dialog.ah-sheet above): the
+   page's own colour, thick enough to read as one tone, and no blur. Privy's own is a blur. */
+#privy-dialog-backdrop {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgb(var(--paper-rgb) / 0.88);
+}
+/* And its card lies on the veil as the app's own does: its own tone, no shadow. */
+#privy-dialog [id^="headlessui-dialog-panel"] {
+  box-shadow: none;
+}
