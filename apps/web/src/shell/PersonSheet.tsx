@@ -14,7 +14,8 @@ import { PersonDisc } from "../ui/PersonDisc";
 import { addPasskey, ConnectSheet, disconnectWallet, useWallet, useWalletWords } from "../wallet";
 import { askToEnter, doneEntering } from "./person";
 import { addPasskeyAside, clearPasskeyNote, PasskeyRow, usePasskeyNote } from "./passkey";
-import { Faucets, OnExplorer } from "./OnExplorer";
+import { OnExplorer } from "./OnExplorer";
+import { MoneyWays } from "./PersonMoney";
 import { useLens } from "./lens";
 import { LensToggle } from "./LensToggle";
 import { hidePerson, type PersonShown } from "./person";
@@ -144,7 +145,8 @@ const TOKEN = config.tokens.find((token) => token.kind === "usdc") ?? config.tok
 /**
  * The money at the viewer's address, read from the token itself on every block, and what the
  * contract holds for them (`pending`: a thank-you that could not be delivered at once), which
- * leads to the screen that takes it. Nothing is claimed while the network can't be read.
+ * leads to the screen that takes it, then the two ways money comes and goes (shell/PersonMoney.tsx).
+ * Nothing is claimed while the network can't be read.
  */
 function Money({ address }: { address: Address }) {
   const lang = useLang();
@@ -180,7 +182,7 @@ function Money({ address }: { address: Address }) {
       {waiting.data !== undefined && waiting.data > 0n && decimals !== undefined ? (
         <RowLink to="/waiting" label={t("common.word.waitingForYou")} value={money(waiting.data, decimals, lang, { cents: true })} testId={TID.shell.personWaiting} />
       ) : null}
-      <Faucets />
+      <MoneyWays address={address} token={TOKEN} held={held.data?.amount} />
     </Section>
   );
 }

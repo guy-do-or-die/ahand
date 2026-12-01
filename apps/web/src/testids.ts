@@ -57,6 +57,18 @@ export const TID = {
     personHands: "shell-person-hands",
     personRaise: "shell-person-raise",
     personLens: "shell-person-lens",
+    personAdd: "shell-person-add", // "Add money" under the balance; aria-pressed while its ways are open
+    personOut: "shell-person-out", // "Take out" under the balance; aria-pressed while its form is open
+    personAddWays: "shell-person-add-ways",
+    personCard: "shell-person-card", // Privy's funding window (a real network, a wallet Privy keeps)
+    personOtherApp: "shell-person-other-app", // the line on sending from another app
+    personOutForm: "shell-person-out-form",
+    personOutTo: "shell-person-out-to",
+    personOutSend: "shell-person-out-send",
+    personOutNoEth: "shell-person-out-no-eth", // the account has no ETH for the cost
+    personOutNone: "shell-person-out-none", // nothing at the address to take out
+    personOutError: "shell-person-out-error", // data-value: the sentence's key
+    personOutSent: "shell-person-out-sent",
   },
 
   /** Landing `/`. */
