@@ -64,6 +64,14 @@
     font-size: var(--fs-title);
   }
 }
+/* The title keeps the column's left edge but may run on to the right, as far as the screen allows
+   (from the column's left to the gutter, 40px for the gutter and a scrollbar): on a wide screen it
+   is one line, and the text under it keeps its measure. Where it still wraps, its lines are even. */
+.paper-head__title {
+  width: max-content;
+  max-width: min(calc(100vw - 48px), calc((100vw + 680px) / 2 - 40px));
+  text-wrap: balance;
+}
 .paper-head__subtitle {
   margin: 0;
   font-size: var(--fs-card-title);
