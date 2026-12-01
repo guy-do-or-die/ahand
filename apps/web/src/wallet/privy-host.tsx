@@ -465,13 +465,14 @@ async function walletOfSession(): Promise<ConnectedWallet | undefined> {
 }
 
 /** Opens Privy's window with these ways in and waits until the person is in, or closes it. */
-async function openLogin(methods: readonly PrivyLoginMethod[]): Promise<void> {
+/** `held`: the app's sheet stays over the page until the caller says Privy's window is ready to be seen (pressFarcaster). */
+async function openLogin(methods: readonly PrivyLoginMethod[], { held = false }: { held?: boolean } = {}): Promise<void> {
   const now = live!;
   const failed = new Promise<never>((_resolve, reject) => {
     loginOutcome?.reject(new UserRejectedRequestError(new Error("a new login began")));
     loginOutcome = { resolve: () => undefined, reject };
   });
-  setPrivyPhase("open");
+  if (!held) setPrivyPhase("open");
   now.login({ loginMethods: [...methods] });
   // Google, Apple and X leave the page from inside Privy's window: while it is open, an opened link
   // on screen is written as the page leaves and erased if the login ends here (link-carry.ts, the
@@ -511,8 +512,10 @@ const SKIP_TICKS = 75;
 /**
  * Presses the Farcaster button on Privy's first screen as soon as it is drawn, with that screen
  * hidden meanwhile and until the next screen is drawn (components.css, `data-privy-skip`), so
- * the window opens on Farcaster's own code. Found by its name; if Privy draws it otherwise, the screen is shown after SKIP_TICKS looks and
- * the person presses it. Returns a stop for when the login ends either way.
+ * the window opens on Farcaster's own code. Until then the app's own sheet stays up and says
+ * what is opening; then it steps aside (privyPhase "open"). Found by its name; if Privy draws it
+ * otherwise, the screen is shown after SKIP_TICKS looks and the person presses it. Returns a stop
+ * for when the login ends either way.
  */
 function pressFarcaster(): () => void {
   const root = document.documentElement;
@@ -523,12 +526,16 @@ function pressFarcaster(): () => void {
     clearTimeout(timer);
     delete root.dataset.privySkip;
   };
+  const reveal = () => {
+    stop();
+    setPrivyPhase("open");
+  };
   const farcasterButton = () => [...document.querySelectorAll<HTMLButtonElement>("#privy-modal-content button")].find((b) => /farcaster/i.test(b.textContent ?? ""));
   // Pressed: the window stays hidden until Privy has fetched Farcaster's code and drawn its screen
   // (in between it draws an empty card: words on the screen are the sign that it is there).
   const drawn = () => {
     const words = (document.querySelector("#privy-modal-content")?.textContent ?? "").trim();
-    if ((!farcasterButton() && words.length > 0) || ++ticks > SKIP_TICKS) return stop();
+    if ((!farcasterButton() && words.length > 0) || ++ticks > SKIP_TICKS) return reveal();
     timer = setTimeout(drawn, TICK_MS);
   };
   const look = () => {
@@ -538,7 +545,7 @@ function pressFarcaster(): () => void {
       timer = setTimeout(drawn, TICK_MS);
       return;
     }
-    if (++ticks > SKIP_TICKS) return stop();
+    if (++ticks > SKIP_TICKS) return reveal();
     timer = setTimeout(look, TICK_MS);
   };
   look();
@@ -569,7 +576,7 @@ function ways(): PrivyWays {
       // the person, so the window opens on Farcaster's code. Privy has no public way to open there.
       const stop = pressFarcaster();
       try {
-        await openLogin(["farcaster"]);
+        await openLogin(["farcaster"], { held: true });
       } finally {
         stop();
         setPrivyPhase("idle");
