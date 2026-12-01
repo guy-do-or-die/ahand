@@ -510,6 +510,23 @@ const TICK_MS = 40;
 const SKIP_TICKS = 75;
 
 /**
+ * The app's sheet comes back over the page (privyPhase "idle") while Privy's closing window may
+ * still be drawn for a few frames: hidden at once, so the page never stands under two veils, and
+ * shown again once it is gone.
+ */
+function sheetBack(): void {
+  const root = document.documentElement;
+  root.dataset.privySkip = "";
+  setPrivyPhase("idle");
+  let ticks = 0;
+  const gone = () => {
+    if (!document.querySelector("#privy-dialog-backdrop") || ++ticks > SKIP_TICKS) return void delete root.dataset.privySkip;
+    setTimeout(gone, TICK_MS);
+  };
+  gone();
+}
+
+/**
  * Holds Privy's window out of sight while it gets ready (components.css, `data-privy-skip`), with
  * the app's own sheet still over the page saying what is opening; then the sheet steps aside
  * (privyPhase "open") and the window is shown. Privy draws an empty card first while it fetches
@@ -579,7 +596,7 @@ function ways(): PrivyWays {
         await openLogin(["farcaster"], { held: true });
       } finally {
         stop();
-        setPrivyPhase("idle");
+        sheetBack();
       }
     },
     async app() {
@@ -619,7 +636,7 @@ function ways(): PrivyWays {
         await when((l) => (l.authenticated ? true : undefined), LOGIN_MS, () => new UserRejectedRequestError(new Error("the crypto app did not sign")));
       } finally {
         hold();
-        setPrivyPhase("idle");
+        sheetBack();
       }
     },
   };
