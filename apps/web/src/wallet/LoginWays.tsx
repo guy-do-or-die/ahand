@@ -198,6 +198,12 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
   return (
     <div className="flex flex-col gap-5" data-testid="login-ways" data-step={step.at}>
       <EmailField busy={busy} onSend={(email) => void sendCode(email)} />
+      {/* The email apart from the other ways, quietly: two hairlines and a small word between them. */}
+      <div className="flex items-center gap-3 py-1" aria-hidden="true">
+        <span className="h-0 flex-1 border-t-[length:var(--bw-hair)] border-[var(--ink-a12)]" />
+        <span className="ah-label ah-label--dim">{words.or}</span>
+        <span className="h-0 flex-1 border-t-[length:var(--bw-hair)] border-[var(--ink-a12)]" />
+      </div>
       <div className="flex gap-2" role="group" aria-label={words.socials}>
         {google ? <SocialTile name="Google" mark={<GoogleMark />} busy={busy} onPick={() => social("google")} testId="login-google" /> : null}
         <SocialTile name="X" mark={<XMark />} busy={busy} onPick={() => social("twitter")} testId="login-x" />
