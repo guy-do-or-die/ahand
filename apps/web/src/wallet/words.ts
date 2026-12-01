@@ -41,6 +41,8 @@ const EN = {
   },
   /** The app's own first screen of logging in (LoginWays.tsx): every way in, in the app's words. */
   ways: {
+    /** The sheet's top line: every way below is as good as the others. */
+    title: "Log in any way you like",
     email: "Email",
     getCode: "Get a code",
     /** The one place the word stands on the human layer: the row that opens every crypto app (owner's call, 2026-12-01). */
@@ -105,6 +107,7 @@ const RU: WalletWords = {
     operation: (most) => `Окно Privy: это действие одной user operation. Плата сети не больше ${most} USDC.`,
   },
   ways: {
+    title: "Войдите любым удобным способом",
     email: "Почта",
     getCode: "Получить код",
     wallet: "Кошелёк",

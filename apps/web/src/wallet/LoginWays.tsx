@@ -256,7 +256,7 @@ function EmailField({ busy, onSend }: { busy: boolean; onSend: (email: string) =
   };
   return (
     <form className="flex flex-col gap-3" onSubmit={submit} noValidate>
-      {/* The sheet says "Log in" and the field shows an address: its name is for a screen reader. */}
+      {/* The sheet's top line says what this is and the field shows an address: its name is for a screen reader. */}
       <label htmlFor={id} className="sr-only">
         {words.email}
       </label>
