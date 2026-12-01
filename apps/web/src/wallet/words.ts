@@ -49,6 +49,9 @@ const EN = {
     /** The one place the word stands on the human layer: the row that opens every crypto app (owner's call, 2026-12-01). */
     wallet: "Wallet",
     otherWallet: "Another wallet",
+    /** The top line once the wallet row is pressed. */
+    walletsTitle: "Wallets in this browser, or any other",
+    noNetwork: (network: string) => `This app doesn't know ${network}. Try another one.`,
     socials: "Log in with a social account",
     checking: "Checking the code…",
     account: "Setting up your account…",
@@ -114,6 +117,8 @@ const RU: WalletWords = {
     or: "или",
     wallet: "Кошелёк",
     otherWallet: "Другой кошелёк",
+    walletsTitle: "Кошельки в этом браузере или любой другой",
+    noNetwork: (network) => `Это приложение не знает сеть «${network}». Попробуйте другое.`,
     socials: "Войти через соцсеть",
     checking: "Проверяем код…",
     account: "Готовим аккаунт…",

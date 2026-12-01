@@ -264,7 +264,7 @@ const STILL: LoginActions = {
 function LoginCase({ step, problem, google = true, found = FOUND, account = false }: { step?: LoginStep; problem?: LoginProblem; google?: boolean; found?: FoundApp[]; account?: boolean }) {
   return (
     <div className="g-login">
-      <LoginWays actions={STILL} found={found} google={google} onIn={() => undefined} initialAccount={account} {...(step ? { initial: step } : {})} {...(problem ? { initialProblem: problem } : {})} />
+      <LoginWays actions={STILL} found={found} google={google} network="Base Sepolia" onIn={() => undefined} initialAccount={account} {...(step ? { initial: step } : {})} {...(problem ? { initialProblem: problem } : {})} />
     </div>
   );
 }
