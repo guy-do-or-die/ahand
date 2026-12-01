@@ -45,6 +45,7 @@ const EN = {
     title: "Log in any way you like",
     email: "Email",
     getCode: "Get a code",
+    or: "or",
     /** The one place the word stands on the human layer: the row that opens every crypto app (owner's call, 2026-12-01). */
     wallet: "Wallet",
     otherWallet: "Another wallet",
@@ -110,6 +111,7 @@ const RU: WalletWords = {
     title: "Войдите любым удобным способом",
     email: "Почта",
     getCode: "Получить код",
+    or: "или",
     wallet: "Кошелёк",
     otherWallet: "Другой кошелёк",
     socials: "Войти через соцсеть",
