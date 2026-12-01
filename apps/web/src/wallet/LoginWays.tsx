@@ -39,7 +39,7 @@ export type LoginStep =
   | { at: "wallets" }
   | { at: "app"; name?: string };
 
-export type LoginProblem = "emailBad" | "sendFailed" | "codeWrong" | "codeSpent" | "passkeyNone" | "noNetwork" | "refused" | "failed";
+export type LoginProblem = "emailBad" | "sendFailed" | "codeWrong" | "codeSpent" | "passkeyClosed" | "noNetwork" | "refused" | "failed";
 
 /**
  * Called by an action once the person is in with Privy and the app sets up their account (the
@@ -70,8 +70,9 @@ export type LoginAct = "send" | "code" | "social" | "passkey" | "newPasskey" | "
 /** What a failed action says: the refusals the screen knows by name, anything else "failed". */
 export function problemOf(error: unknown, act: LoginAct): LoginProblem {
   const text = error instanceof Error ? `${error.name} ${error.message} ${String((error as { privyErrorCode?: unknown }).privyErrorCode ?? "")}` : String(error);
-  // The device's passkey prompt closed, or held no passkey for this site: the browser says the same for both.
-  if (act === "passkey") return "passkeyNone";
+  // The device's passkey prompt closed, whether it held no passkey for this site or the person
+  // changed their mind: the browser says the same for both, so the screen claims neither.
+  if (act === "passkey") return "passkeyClosed";
   if (act === "code") return /max|attempts|too many/i.test(text) ? "codeSpent" : "codeWrong";
   if (act === "send") return "sendFailed";
   // A crypto app that does not know the app's network (connectWallet's "unknown-network").
@@ -113,6 +114,18 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
   const [note, setNote] = useState<string | undefined>();
   const onAccount = () => setAccount(true);
   useEffect(() => onStep?.(step.at), [step.at]);
+  // Back to this page from a social account's own (the browser's Back keeps the page as it was):
+  // nothing is opening any more.
+  useEffect(() => {
+    const back = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      setStep({ at: "start" });
+      setBusy(false);
+      setProblem(undefined);
+    };
+    addEventListener("pageshow", back);
+    return () => removeEventListener("pageshow", back);
+  }, []);
 
   async function run(kind: LoginAct, next: LoginStep, act: () => Promise<void>, back: LoginStep = step): Promise<boolean> {
     setBusy(true);
@@ -125,8 +138,9 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
       return true;
     } catch (error) {
       const said = problemOf(error, kind);
-      // Privy's window closed with nothing picked is a way back, not a failure: nothing to say.
-      if (!(said === "refused" && (kind === "app" || kind === "farcaster"))) setProblem(said);
+      // A window or prompt closed with nothing done (Privy's, the device's passkey prompt) is a
+      // way back, not a failure: nothing is said, except the passkey's quiet offer to make one.
+      if (said !== "refused") setProblem(said);
       setStep(back);
       setAccount(false);
       return false;
@@ -143,14 +157,14 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
     await run("send", { at: "code", email }, () => actions.sendCode(email), step);
   };
 
-  const social = (way: SocialWay) => void run("social", { at: "away", to: way }, () => actions.social(way));
-  const passkey = () => void run("passkey", { at: "passkey" }, () => actions.passkey(onAccount)).then((ok) => ok && onIn());
-  const newPasskey = () => void run("newPasskey", { at: "passkey" }, () => actions.newPasskey(onAccount)).then((ok) => ok && onIn());
+  const social = (way: SocialWay) => void run("social", { at: "away", to: way }, () => actions.social(way), { at: "start" });
+  const passkey = () => void run("passkey", { at: "passkey" }, () => actions.passkey(onAccount), { at: "start" }).then((ok) => ok && onIn());
+  const newPasskey = () => void run("newPasskey", { at: "passkey" }, () => actions.newPasskey(onAccount), { at: "start" }).then((ok) => ok && onIn());
   const farcaster = () => void run("farcaster", { at: "farcaster" }, () => actions.farcaster(onAccount), { at: "start" }).then((ok) => ok && onIn());
   const app = (option?: FoundApp) =>
     void run("app", option ? { at: "app", name: option.name } : { at: "app" }, () => actions.app(option, onAccount), found.length > 0 ? { at: "wallets" } : { at: "start" }).then((ok) => ok && onIn());
 
-  const say = problem ? sayProblem(problem, all, network) : undefined;
+  const say = problem && problem !== "passkeyClosed" ? sayProblem(problem, all, network) : undefined;
 
   if (step.at === "code") {
     return (
@@ -221,6 +235,15 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
       </div>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         <WayRow mark={<PasskeyMark />} title="Passkey" busy={busy} onPick={passkey} testId="login-passkey" />
+        {/* The passkey prompt closed with nobody in: maybe there is no passkey here yet, so making
+            one is offered under its row, quietly, as a way and not as an error. */}
+        {problem === "passkeyClosed" ? (
+          <li className="px-4 pb-1">
+            <QuietButton compact variant="text" disabled={busy} onClick={newPasskey} data-testid="login-new-passkey">
+              {words.newPasskey}
+            </QuietButton>
+          </li>
+        ) : null}
         <WayRow
           mark={<WalletMark />}
           title={words.wallet}
@@ -231,12 +254,6 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
         />
       </ul>
       <Status waiting={waiting} say={say} />
-      {/* No passkey here yet: the same press makes one, and with it a new account. */}
-      {problem === "passkeyNone" ? (
-        <ActButton disabled={busy} onClick={newPasskey} data-testid="login-new-passkey">
-          {words.newPasskey}
-        </ActButton>
-      ) : null}
     </div>
   );
 }
@@ -254,7 +271,7 @@ function Status({ waiting, say }: { waiting: string | undefined; say: string | u
   );
 }
 
-function sayProblem(problem: LoginProblem, all: WalletWords, network: string): string {
+function sayProblem(problem: Exclude<LoginProblem, "passkeyClosed">, all: WalletWords, network: string): string {
   if (problem === "noNetwork") return all.ways.noNetwork(network);
   if (problem === "refused") return all.refused;
   if (problem === "failed") return all.failed;

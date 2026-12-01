@@ -69,7 +69,6 @@ const EN = {
     sendFailed: "Couldn't send the code. Try again in a minute.",
     codeWrong: "This code doesn't fit. Check the latest email.",
     codeSpent: "Too many tries. Get a new code.",
-    passkeyNone: "No passkey for aHand on this device.",
     newPasskey: "Create a passkey",
   },
   dev: {
@@ -136,7 +135,6 @@ const RU: WalletWords = {
     sendFailed: "Не получилось отправить код. Попробуйте через минуту.",
     codeWrong: "Код не подошёл. Проверьте последнее письмо.",
     codeSpent: "Слишком много попыток. Получите новый код.",
-    passkeyNone: "На этом устройстве нет passkey для aHand.",
     newPasskey: "Создать passkey",
   },
   dev: {
