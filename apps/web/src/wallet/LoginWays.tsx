@@ -241,16 +241,17 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
         <SocialTile name="GitHub" mark={<GitHubMark />} busy={busy} onPick={() => social("github")} testId="login-github" />
       </div>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        <WayRow mark={<PasskeyMark />} title="Passkey" busy={busy} onPick={passkey} testId="login-passkey" />
         {/* The passkey prompt closed with nobody in, on a device that never had a passkey for aHand:
-            making one is offered under its row, quietly, as a way and not as an error. */}
+            the row splits in two of the same kind, trying again and making one, so making one is
+            a way among the others and not an error or a link hanging under it. */}
         {problem === "passkeyClosed" && !passkeyHere ? (
-          <li className="px-4 pb-1">
-            <QuietButton compact variant="text" disabled={busy} onClick={newPasskey} data-testid="login-new-passkey">
-              {words.newPasskey}
-            </QuietButton>
+          <li className="flex gap-2">
+            <WayButton mark={<PasskeyMark />} title="Passkey" busy={busy} onPick={passkey} testId="login-passkey" />
+            <WayButton mark={<PlusMark />} title={words.newPasskeyShort} label={words.newPasskey} busy={busy} onPick={newPasskey} testId="login-new-passkey" />
           </li>
-        ) : null}
+        ) : (
+          <WayRow mark={<PasskeyMark />} title="Passkey" busy={busy} onPick={passkey} testId="login-passkey" />
+        )}
         <WayRow
           mark={<WalletMark />}
           title={words.wallet}
@@ -395,18 +396,25 @@ const TILE = "flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden 
  * One way in: the way's own mark (its maker's logo, a found app's own icon), then its name, and at
  * the end what it holds (the icons of the wallets behind it). No emoji: the app's emoji are its own terms.
  */
-function WayRow({ mark, bare = false, title, busy, onPick, testId, value, trail }: { mark: ReactNode; bare?: boolean; title: string; busy: boolean; onPick: () => void; testId: string; value?: string; trail?: ReactNode | undefined }): ReactNode {
+function WayRow(props: { mark: ReactNode; bare?: boolean; title: string; busy: boolean; onPick: () => void; testId: string; value?: string; trail?: ReactNode | undefined }): ReactNode {
   return (
     <li>
-      <button type="button" data-testid={testId} data-value={value} disabled={busy} onClick={onPick} className={clsx("flex min-h-[56px] w-full items-center gap-3 px-4 py-2 text-left", ROW)}>
-        {/* An app's own icon stands bare, in its own shape: a backing under it would fringe its edge. */}
-        <span aria-hidden="true" className={bare ? "flex h-8 w-8 shrink-0 items-center justify-center" : TILE}>
-          {mark}
-        </span>
-        <span className="text-[length:var(--fs-card-title-sm)] font-bold leading-tight">{title}</span>
-        {trail ? <span className="ml-auto">{trail}</span> : null}
-      </button>
+      <WayButton {...props} />
     </li>
+  );
+}
+
+/** The row's button alone, for two ways side by side in one row. */
+function WayButton({ mark, bare = false, title, label, busy, onPick, testId, value, trail }: { mark: ReactNode; bare?: boolean; title: string; label?: string; busy: boolean; onPick: () => void; testId: string; value?: string; trail?: ReactNode | undefined }): ReactNode {
+  return (
+    <button type="button" aria-label={label} data-testid={testId} data-value={value} disabled={busy} onClick={onPick} className={clsx("flex min-h-[56px] w-full min-w-0 flex-1 items-center gap-3 px-4 py-2 text-left", ROW)}>
+      {/* An app's own icon stands bare, in its own shape: a backing under it would fringe its edge. */}
+      <span aria-hidden="true" className={bare ? "flex h-8 w-8 shrink-0 items-center justify-center" : TILE}>
+        {mark}
+      </span>
+      <span className="text-[length:var(--fs-card-title-sm)] font-bold leading-tight">{title}</span>
+      {trail ? <span className="ml-auto">{trail}</span> : null}
+    </button>
   );
 }
 
@@ -447,6 +455,15 @@ function AppStack({ apps }: { apps: readonly FoundApp[] }) {
       )}
       {more > 0 ? <span className="ml-1 text-[length:var(--fs-body-xs)] text-[var(--ink-quiet)]">+{more}</span> : null}
     </span>
+  );
+}
+
+/** A plus, drawn in the theme's ink: a way that makes something new. */
+function PlusMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
   );
 }
 
