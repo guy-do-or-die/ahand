@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 260" role="img" aria-labelledby="t d">
+<title id="t">How this document changes with the experiment</title>
+<desc id="d">Model and decision, first Hands, measurement, check against the model: if it matches, a confirmed label, if not, a new version of the document.</desc>
+
+<style>
+  .surface { fill: #fcfcfb; }
+  .box { fill: #f3f2ee; stroke: #c9c8c2; stroke-width: 1; }
+  .box2 { fill: none; stroke: #c9c8c2; stroke-width: 1; stroke-dasharray: 4 4; }
+  .ink { fill: #0b0b0b; font: 600 13px system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .muted { fill: #52514e; font: 12px system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .line { fill: none; stroke: #77766f; stroke-width: 1.5; }
+  .money { fill: none; stroke: #2a78d6; stroke-width: 2.5; }
+  .dash { stroke-dasharray: 5 4; }
+  .head { fill: #77766f; } .headm { fill: #2a78d6; }
+  
+</style>
+<defs>
+  <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
+  <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="headm" d="M0 0 L10 5 L0 10 z"/></marker>
+</defs>
+<rect class="surface" x="0" y="0" width="720" height="260" rx="8"/>
+<rect class="box" x="16" y="40" width="160" height="64" rx="10"/>
+<text class="ink" x="96.0" y="67.0" text-anchor="middle">Model and decision</text>
+<text class="muted" x="96.0" y="85.0" text-anchor="middle">in this document</text>
+<rect class="box" x="192" y="40" width="160" height="64" rx="10"/>
+<text class="ink" x="272.0" y="67.0" text-anchor="middle">First Hands</text>
+<text class="muted" x="272.0" y="85.0" text-anchor="middle">on Base</text>
+<rect class="box" x="368" y="40" width="160" height="64" rx="10"/>
+<text class="ink" x="448.0" y="67.0" text-anchor="middle">Measure</text>
+<text class="muted" x="448.0" y="85.0" text-anchor="middle">b, q, margins, bypass</text>
+<rect class="box" x="544" y="40" width="160" height="64" rx="10"/>
+<text class="ink" x="624.0" y="67.0" text-anchor="middle">Matches</text>
+<text class="muted" x="624.0" y="85.0" text-anchor="middle">the model?</text>
+<path class="line" d="M176 72 L188 72" marker-end="url(#a)"/>
+<path class="line" d="M352 72 L364 72" marker-end="url(#a)"/>
+<path class="line" d="M528 72 L540 72" marker-end="url(#a)"/>
+<rect class="box" x="544" y="170" width="160" height="64" rx="10"/>
+<text class="ink" x="624.0" y="197.0" text-anchor="middle">Label</text>
+<text class="muted" x="624.0" y="215.0" text-anchor="middle">“confirmed”</text>
+<rect class="box" x="280" y="170" width="200" height="64" rx="10"/>
+<text class="ink" x="380.0" y="197.0" text-anchor="middle">New version</text>
+<text class="muted" x="380.0" y="215.0" text-anchor="middle">what changed and why</text>
+<path class="line" d="M624 104 L624 166" marker-end="url(#a)"/>
+<text class="muted" x="636" y="140" text-anchor="start">yes</text>
+<path class="line" d="M600 104 C 560 150, 520 200, 484 202" marker-end="url(#a)"/>
+<text class="muted" x="536" y="160" text-anchor="middle">no</text>
+<path class="line" d="M280 202 C 120 202, 96 160, 96 108" marker-end="url(#a)"/>
+</svg>

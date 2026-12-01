@@ -1,6 +1,8 @@
 import { Marked, type Tokens } from "marked";
 import temml from "temml";
 
+import { themedName } from "./themed";
+
 /**
  * The whitepaper, from its Markdown (docs/whitepaper/whitepaper.<lang>.md) to HTML. One function
  * serves the page (`/paper`, through the generated content.<lang>.ts) and the PDF (build.ts), so
@@ -152,8 +154,11 @@ export function renderPaper(source: string, figures: string): Paper {
         if (tokens.length === 1 && tokens[0].type === "image") {
           const image = tokens[0] as Tokens.Image;
           const src = image.href.replace(/^figures\//, `${figures}/`);
-          // The image opens whole in a tab of its own, where a phone can zoom into it.
-          return `<figure class="paper-figure"><a href="${escapeHtml(src)}" target="_blank" rel="noopener"><img src="${escapeHtml(src)}" alt="${escapeHtml(image.text)}" loading="lazy"></a><figcaption>${escapeHtml(image.text)}</figcaption></figure>\n`;
+          // The image opens whole in a tab of its own, where a phone can zoom into it. It comes in two
+          // copies, light and dark (themed.ts): the page's style shows the one the site's theme asks for.
+          const light = escapeHtml(themedName(src, "light"));
+          const dark = escapeHtml(themedName(src, "dark"));
+          return `<figure class="paper-figure"><a href="${escapeHtml(src)}" target="_blank" rel="noopener"><img class="paper-figure__light" src="${light}" alt="${escapeHtml(image.text)}" loading="lazy"><img class="paper-figure__dark" src="${dark}" alt="" loading="lazy"></a><figcaption>${escapeHtml(image.text)}</figcaption></figure>\n`;
         }
         return `<p>${this.parser.parseInline(tokens)}</p>\n`;
       },

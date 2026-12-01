@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" role="img" aria-labelledby="t d">
+<title id="t">Несколько путей к одному giver'у сбивают маржу</title>
+<desc id="d">Равновесие: средняя маржа, которую назначает shaker, и маржа, которую giver отдаёт в итоге, в частях от наибольшей возможной, по среднему числу других путей λ.</desc>
+
+<style>
+  .surface { fill: #fcfcfb; }
+  .ink { fill: #0b0b0b; font: 13px system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .muted { fill: #52514e; font: 12px system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .grid { stroke: #e4e3df; stroke-width: 1; }
+  .axis { stroke: #8a8984; stroke-width: 1; }
+  .s1 { stroke: #2a78d6; } .s2 { stroke: #eb6834; } .s3 { stroke: #1baf7a; }
+  .f1 { fill: #2a78d6; } .f2 { fill: #eb6834; } .f3 { fill: #1baf7a; }
+  .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .dash { stroke-dasharray: 5 4; }
+  .dot { stroke: #fcfcfb; stroke-width: 2; }
+  
+    .surface { fill: #1a1a19; }
+    .ink { fill: #f0efec; } .muted { fill: #c3c2b7; }
+    .grid { stroke: #34332f; } .axis { stroke: #77766f; }
+    .s1 { stroke: #3987e5; } .s2 { stroke: #d95926; } .s3 { stroke: #199e70; }
+    .f1 { fill: #3987e5; } .f2 { fill: #d95926; } .f3 { fill: #199e70; }
+    .dot { stroke: #1a1a19; }
+  
+</style>
+<rect class="surface" x="0" y="0" width="720" height="400" rx="8"/>
+<line class="grid" x1="64" x2="550" y1="348.0" y2="348.0"/>
+<text class="muted" x="56" y="352.0" text-anchor="end">0 %</text>
+<line class="grid" x1="64" x2="550" y1="268.0" y2="268.0"/>
+<text class="muted" x="56" y="272.0" text-anchor="end">25 %</text>
+<line class="grid" x1="64" x2="550" y1="188.0" y2="188.0"/>
+<text class="muted" x="56" y="192.0" text-anchor="end">50 %</text>
+<line class="grid" x1="64" x2="550" y1="108.0" y2="108.0"/>
+<text class="muted" x="56" y="112.0" text-anchor="end">75 %</text>
+<line class="grid" x1="64" x2="550" y1="28.0" y2="28.0"/>
+<text class="muted" x="56" y="32.0" text-anchor="end">100 %</text>
+<text class="muted" x="64.0" y="366" text-anchor="middle">0</text>
+<text class="muted" x="161.2" y="366" text-anchor="middle">2</text>
+<text class="muted" x="258.4" y="366" text-anchor="middle">4</text>
+<text class="muted" x="355.6" y="366" text-anchor="middle">6</text>
+<text class="muted" x="452.8" y="366" text-anchor="middle">8</text>
+<text class="muted" x="550.0" y="366" text-anchor="middle">10</text>
+<line class="axis" x1="64" x2="550" y1="348" y2="348"/>
+<text class="muted" x="307.0" y="388" text-anchor="middle">сколько ещё путей в среднем, λ</text>
+<text class="muted" x="64" y="18" text-anchor="start">часть возможной маржи</text>
+<polyline class="line s1" points="64.0,28.0 76.2,64.9 88.3,96.2 100.4,122.9 112.6,145.7 124.8,165.3 136.9,182.3 149.1,196.9 161.2,209.7 173.4,220.8 185.5,230.5 197.7,239.1 209.8,246.6 222.0,253.4 234.1,259.3 246.2,264.7 258.4,269.5 270.5,273.8 282.7,277.7 294.9,281.2 307.0,284.4 319.1,287.4 331.3,290.1 343.4,292.5 355.6,294.8 367.8,296.9 379.9,298.8 392.1,300.6 404.2,302.3 416.3,303.9 428.5,305.4 440.7,306.7 452.8,308.0 464.9,309.2 477.1,310.4 489.2,311.4 501.4,312.4 513.5,313.4 525.7,314.3 537.8,315.2 550.0,316.0"/>
+<text class="ink" x="560.0" y="320.0">назначают</text>
+<polyline class="line s2" points="64.0,28.0 76.2,67.6 88.3,105.4 100.4,140.2 112.6,171.4 124.8,199.0 136.9,223.0 149.1,243.7 161.2,261.4 173.4,276.3 185.5,288.9 197.7,299.4 209.8,308.2 222.0,315.4 234.1,321.4 246.2,326.4 258.4,330.4 270.5,333.7 282.7,336.4 294.9,338.7 307.0,340.5 319.1,341.9 331.3,343.1 343.4,344.1 355.6,344.8 367.8,345.5 379.9,346.0 392.1,346.4 404.2,346.7 416.3,347.0 428.5,347.2 440.7,347.3 452.8,347.5 464.9,347.6 477.1,347.7 489.2,347.7 501.4,347.8 513.5,347.8 525.7,347.9 537.8,347.9 550.0,347.9"/>
+<text class="ink" x="560.0" y="361.9">giver отдаёт</text>
+</svg>

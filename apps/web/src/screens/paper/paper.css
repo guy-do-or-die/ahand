@@ -210,6 +210,26 @@
   display: block;
   cursor: zoom-in;
 }
+/* Each figure comes as a light and a dark copy (paper/themed.ts). The site's theme picks one:
+   the switch's choice on <html> when there is one, the device's appearance when not, as the
+   theme slots in design/tokens.css do. */
+.paper-figure__dark {
+  display: none !important;
+}
+[data-theme="dark"] .paper-figure__light {
+  display: none !important;
+}
+[data-theme="dark"] .paper-figure__dark {
+  display: block !important;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .paper-figure__light {
+    display: none !important;
+  }
+  :root:not([data-theme="light"]) .paper-figure__dark {
+    display: block !important;
+  }
+}
 .paper-figure img {
   display: block;
   width: 100%;

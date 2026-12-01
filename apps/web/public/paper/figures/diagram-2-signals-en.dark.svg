@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 430" role="img" aria-labelledby="t d">
+<title id="t">Signals over Core</title>
+<desc id="d">Apps call Core and Signals. Signals only reads Core. A donation goes straight to the donee.</desc>
+
+<style>
+  .surface { fill: #fcfcfb; }
+  .box { fill: #f3f2ee; stroke: #c9c8c2; stroke-width: 1; }
+  .box2 { fill: none; stroke: #c9c8c2; stroke-width: 1; stroke-dasharray: 4 4; }
+  .ink { fill: #0b0b0b; font: 600 13px system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .muted { fill: #52514e; font: 12px system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .line { fill: none; stroke: #77766f; stroke-width: 1.5; }
+  .money { fill: none; stroke: #2a78d6; stroke-width: 2.5; }
+  .dash { stroke-dasharray: 5 4; }
+  .head { fill: #77766f; } .headm { fill: #2a78d6; }
+  
+    .surface { fill: #1a1a19; }
+    .box { fill: #252523; stroke: #4a4944; } .box2 { stroke: #4a4944; }
+    .ink { fill: #f0efec; } .muted { fill: #c3c2b7; }
+    .line { stroke: #8f8e86; } .head { fill: #8f8e86; }
+    .money { stroke: #3987e5; } .headm { fill: #3987e5; }
+  
+</style>
+<defs>
+  <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
+  <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="headm" d="M0 0 L10 5 L0 10 z"/></marker>
+</defs>
+<rect class="surface" x="0" y="0" width="760" height="430" rx="8"/>
+<rect class="box" x="200" y="16" width="400" height="58" rx="10"/>
+<text class="ink" x="400.0" y="40.0" text-anchor="middle">Apps and readers</text>
+<text class="muted" x="400.0" y="58.0" text-anchor="middle">interpretation, trust from one's own</text>
+<rect class="box2" x="152" y="118" width="496" height="166" rx="12"/>
+<text class="ink" x="168" y="140" text-anchor="start">Signals</text>
+<rect class="box" x="168" y="154" width="150" height="112" rx="10"/>
+<text class="ink" x="243.0" y="205.0" text-anchor="middle">🙏 🙌 for taking part</text>
+<text class="muted" x="243.0" y="223.0" text-anchor="middle">free, by proof</text>
+<rect class="box" x="326" y="154" width="150" height="112" rx="10"/>
+<text class="ink" x="401.0" y="205.0" text-anchor="middle">👍 from a donation</text>
+<text class="muted" x="401.0" y="223.0" text-anchor="middle">a price, by square root</text>
+<rect class="box" x="484" y="154" width="150" height="112" rx="10"/>
+<text class="ink" x="559.0" y="205.0" text-anchor="middle">👍 👎 to another</text>
+<text class="muted" x="559.0" y="223.0" text-anchor="middle">the next step</text>
+<rect class="box" x="152" y="350" width="330" height="58" rx="10"/>
+<text class="ink" x="317.0" y="374.0" text-anchor="middle">Core</text>
+<text class="muted" x="317.0" y="392.0" text-anchor="middle">immutable facts</text>
+<rect class="box" x="540" y="350" width="150" height="58" rx="10"/>
+<text class="ink" x="615.0" y="383.0" text-anchor="middle">A listed donee</text>
+<path class="line" d="M400 74 L400 114" marker-end="url(#a)"/>
+<text class="muted" x="412" y="100" text-anchor="start">mint, donate, 👍 👎</text>
+<path class="line" d="M200 45 C 30 45, 30 379, 148 379" marker-end="url(#a)"/>
+<text class="muted" x="195" y="34" text-anchor="end">raise, thank, refund</text>
+<path class="line" d="M317 284 L317 346" marker-end="url(#a)"/>
+<text class="muted" x="329" y="318" text-anchor="start">only reads: hands, thanks</text>
+<path class="money" d="M401 266 C 410 320, 590 300, 610 346" marker-end="url(#m)"/>
+<text class="muted" x="670" y="322" text-anchor="middle">money directly</text>
+</svg>

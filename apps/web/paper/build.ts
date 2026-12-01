@@ -17,6 +17,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { pdfName } from "./name";
 import { renderPaper, type Paper } from "./render";
+import { themed, themedName } from "./themed";
 
 export const LANGS = ["en", "ru"] as const;
 export type PaperLang = (typeof LANGS)[number];
@@ -115,7 +116,11 @@ async function printPdf(paper: Paper, lang: PaperLang, out: string): Promise<voi
 async function main(): Promise<void> {
   const pdf = process.argv.includes("--pdf");
   mkdirSync(join(PUBLIC, "figures"), { recursive: true });
-  for (const name of figureNames()) copyFileSync(join(DOCS, "figures", name), join(PUBLIC, "figures", name));
+  for (const name of figureNames()) {
+    copyFileSync(join(DOCS, "figures", name), join(PUBLIC, "figures", name));
+    const svg = readFileSync(join(DOCS, "figures", name), "utf8");
+    for (const theme of ["light", "dark"] as const) writeFileSync(join(PUBLIC, "figures", themedName(name, theme)), themed(svg, theme));
+  }
   for (const lang of LANGS) {
     writeFileSync(CONTENT(lang), contentModule(lang));
     console.log(`content.${lang}.ts`);
@@ -123,8 +128,9 @@ async function main(): Promise<void> {
     // A page set from a string may not read files: each figure travels inside the HTML itself.
     const paper = renderPaper(readFileSync(join(DOCS, `whitepaper.${lang}.md`), "utf8"), "FIGURES");
     // On paper a figure is not a link: the anchor that opens it whole on the site goes.
-    paper.html = paper.html.replace(/<a href="FIGURES\/[^"]+"[^>]*>(<img[^>]+>)<\/a>/g, "$1");
-    paper.html = paper.html.replace(/src="FIGURES\/([^"]+)"/g, (_, name: string) => `src="data:image/svg+xml;base64,${readFileSync(join(DOCS, "figures", name)).toString("base64")}"`);
+    // Paper is light: the dark copy goes, and the light one is made from the source right here.
+    paper.html = paper.html.replace(/<a href="FIGURES\/[^"]+"[^>]*>(<img[^>]+>)<img class="paper-figure__dark"[^>]*><\/a>/g, "$1");
+    paper.html = paper.html.replace(/src="FIGURES\/([^"]+)\.light\.svg"/g, (_, base: string) => `src="data:image/svg+xml;base64,${Buffer.from(themed(readFileSync(join(DOCS, "figures", `${base}.svg`), "utf8"), "light")).toString("base64")}"`);
     const out = join(PUBLIC, pdfName(paper.meta.version, lang));
     await printPdf(paper, lang, out);
     console.log(out);

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" role="img" aria-labelledby="t d">
+<title id="t">One Hand from request to thanks</title>
+<desc id="d">The raiser raises a Hand, the link goes through two shakers to a vet, the Give reaches only the raiser, and one thank in Core pays everyone.</desc>
+
+<style>
+  .surface { fill: #fcfcfb; }
+  .box { fill: #f3f2ee; stroke: #c9c8c2; stroke-width: 1; }
+  .box2 { fill: none; stroke: #c9c8c2; stroke-width: 1; stroke-dasharray: 4 4; }
+  .ink { fill: #0b0b0b; font: 600 13px system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .muted { fill: #52514e; font: 12px system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .line { fill: none; stroke: #77766f; stroke-width: 1.5; }
+  .money { fill: none; stroke: #2a78d6; stroke-width: 2.5; }
+  .dash { stroke-dasharray: 5 4; }
+  .head { fill: #77766f; } .headm { fill: #2a78d6; }
+  
+    .surface { fill: #1a1a19; }
+    .box { fill: #252523; stroke: #4a4944; } .box2 { stroke: #4a4944; }
+    .ink { fill: #f0efec; } .muted { fill: #c3c2b7; }
+    .line { stroke: #8f8e86; } .head { fill: #8f8e86; }
+    .money { stroke: #3987e5; } .headm { fill: #3987e5; }
+  
+</style>
+<defs>
+  <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
+  <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="headm" d="M0 0 L10 5 L0 10 z"/></marker>
+</defs>
+<rect class="surface" x="0" y="0" width="720" height="300" rx="8"/>
+<rect class="box" x="20" y="76" width="130" height="58" rx="10"/>
+<text class="ink" x="85.0" y="100.0" text-anchor="middle">Raiser</text>
+<text class="muted" x="85.0" y="118.0" text-anchor="middle">raises a Hand</text>
+<rect class="box" x="210" y="76" width="130" height="58" rx="10"/>
+<text class="ink" x="275.0" y="100.0" text-anchor="middle">Friend</text>
+<text class="muted" x="275.0" y="118.0" text-anchor="middle">shaker, margin 10%</text>
+<rect class="box" x="400" y="76" width="130" height="58" rx="10"/>
+<text class="ink" x="465.0" y="100.0" text-anchor="middle">Zoo contact</text>
+<text class="muted" x="465.0" y="118.0" text-anchor="middle">shaker, margin 5%</text>
+<rect class="box" x="590" y="76" width="130" height="58" rx="10"/>
+<text class="ink" x="655.0" y="100.0" text-anchor="middle">Vet</text>
+<text class="muted" x="655.0" y="118.0" text-anchor="middle">giver, 85%</text>
+<path class="line" d="M150 105 L208 105" marker-end="url(#a)"/>
+<path class="line" d="M340 105 L398 105" marker-end="url(#a)"/>
+<path class="line" d="M530 105 L588 105" marker-end="url(#a)"/>
+<text class="muted" x="180" y="96" text-anchor="middle">link</text>
+<path class="line dash" d="M655 76 C 655 30, 85 30, 85 72" marker-end="url(#a)"/>
+<text class="muted" x="360" y="22" text-anchor="middle">the Give reaches only the raiser</text>
+<rect class="box" x="20" y="216" width="680" height="58" rx="10"/>
+<text class="ink" x="360.0" y="240.0" text-anchor="middle">Core: 10% + 5% + 85% = the whole reward</text>
+<text class="muted" x="360.0" y="258.0" text-anchor="middle">one transaction</text>
+<path class="money" d="M85 134 L85 212" marker-end="url(#m)"/>
+<text class="muted" x="99" y="178" text-anchor="start">thank</text>
+<path class="money" d="M275 216 L275 138" marker-end="url(#m)"/>
+<path class="money" d="M465 216 L465 138" marker-end="url(#m)"/>
+<path class="money" d="M655 216 L655 138" marker-end="url(#m)"/>
+</svg>

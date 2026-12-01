@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { CONTENT, contentModule, DOCS, figureNames, LANGS, PUBLIC } from "./build";
 import { pdfName } from "./name";
 import { readFront, renderPaper } from "./render";
+import { themed, themedName } from "./themed";
 
 const source = (lang: string) => readFileSync(join(DOCS, `whitepaper.${lang}.md`), "utf8");
 const paper = (lang: string) => renderPaper(source(lang), "/paper/figures");
@@ -15,9 +16,22 @@ describe("whitepaper: what the site serves is what the Markdown says", () => {
   });
 
   test("the site's figures are the paper's figures, byte for byte, and every figure the text shows is one of them", () => {
-    for (const name of figureNames()) expect(readFileSync(join(PUBLIC, "figures", name)).equals(readFileSync(join(DOCS, "figures", name))), name).toBe(true);
+    for (const name of figureNames()) {
+      const svg = readFileSync(join(DOCS, "figures", name), "utf8");
+      expect(readFileSync(join(PUBLIC, "figures", name), "utf8"), name).toBe(svg);
+      for (const theme of ["light", "dark"] as const) expect(readFileSync(join(PUBLIC, "figures", themedName(name, theme)), "utf8"), `${name} ${theme}`).toBe(themed(svg, theme));
+    }
     for (const lang of LANGS) {
-      for (const [, name] of paper(lang).html.matchAll(/src="\/paper\/figures\/([^"]+)"/g)) expect(figureNames(), `${lang}: ${name}`).toContain(name);
+      for (const [, name] of paper(lang).html.matchAll(/src="\/paper\/figures\/([^"]+)\.(?:light|dark)\.svg"/g)) expect(figureNames(), `${lang}: ${name}`).toContain(`${name}.svg`);
+    }
+  });
+
+  test("a figure's light copy has no dark rules and its dark copy no media query, so the site's theme decides", () => {
+    for (const name of figureNames()) {
+      const svg = readFileSync(join(DOCS, "figures", name), "utf8");
+      expect(themed(svg, "light"), name).not.toContain("prefers-color-scheme");
+      expect(themed(svg, "dark"), name).not.toContain("prefers-color-scheme");
+      expect(themed(svg, "dark").length, name).toBeGreaterThan(themed(svg, "light").length);
     }
   });
 
