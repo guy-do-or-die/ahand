@@ -1,0 +1,192 @@
+import { useMemo, useState } from "react";
+import { zeroAddress, type Address } from "viem";
+
+import { CANONICAL_CORE, clientOf, useBlockRead, useCost } from "../chain";
+import { config, TESTNET, type TokenConfig } from "../config";
+import { t, useLang } from "../i18n";
+import { chainName } from "../i18n/common/chain";
+import { TID } from "../testids";
+import { AddressInput, CostLine, ErrorBand, MoneyInput, Qr, QuietButton, SwipeButton, TxRail, money, payeeOf, shortAddress, useLens, type AddressReading, type MoneyReading } from "../ui";
+import { addMoneyByCard, useSend, useWallet } from "../wallet";
+import { cardLineOf, outFailureOf, transferCall, type OutFailure } from "./money";
+import { Faucets } from "./OnExplorer";
+
+/**
+ * "Add money" and "Take out", under the balance in the viewer's sheet (shell/PersonSheet.tsx
+ * `Money`). One opens at a time, by the pair of words under the balance.
+ *
+ * Add money has two ways. By card: Privy's funding window, for an account whose wallet Privy keeps,
+ * where a payment service Privy works with takes the card and sends the token here; neither the
+ * money nor the person's details pass through this site. No such service delivers test money, so on
+ * a test network the free faucets stand in its place. From another app: the person's address
+ * (already at the top of the sheet) with the network named, and under the lens its QR and the
+ * token's exact address.
+ *
+ * Take out: the address entry of "Somewhere else" (ui/AddressInput, the same field /pass, /give and
+ * /waiting use), an amount, its cost, and a plain transfer of the token through `useSend`. The
+ * cost is paid in ETH: an account with none is told so before anything is pressed.
+ */
+export function MoneyWays({ address, token, held }: { address: Address; token: TokenConfig; held: bigint | undefined }) {
+  const [open, setOpen] = useState<"add" | "out" | undefined>();
+  const toggle = (way: "add" | "out") => setOpen((now) => (now === way ? undefined : way));
+  return (
+    <>
+      <span role="group" aria-label={t("common.person.money")} className="ah-person__choice self-start">
+        <button type="button" aria-pressed={open === "add"} aria-expanded={open === "add"} data-testid={TID.shell.personAdd} onClick={() => toggle("add")}>
+          {t("common.person.money.add")}
+        </button>
+        <button type="button" aria-pressed={open === "out"} aria-expanded={open === "out"} data-testid={TID.shell.personOut} onClick={() => toggle("out")}>
+          {t("common.person.money.out")}
+        </button>
+      </span>
+      {open === "add" ? <AddMoney address={address} token={token} /> : null}
+      {open === "out" ? <TakeOut address={address} token={token} held={held} /> : null}
+    </>
+  );
+}
+
+/** The card window is offered for a wallet Privy keeps, on a real network, for a token Privy's providers sell. */
+function cardOffered(email: boolean | undefined, token: TokenConfig): boolean {
+  return config.privy !== undefined && !TESTNET && email === true && token.kind === "usdc";
+}
+
+function AddMoney({ address, token }: { address: Address; token: TokenConfig }) {
+  const wallet = useWallet();
+  const lens = useLens();
+  const [opening, setOpening] = useState(false);
+  const [line, setLine] = useState<ReturnType<typeof cardLineOf>>();
+  const network = chainName(config.chain);
+  return (
+    <div className="flex flex-col gap-3" data-testid={TID.shell.personAddWays}>
+      {cardOffered(wallet.email, token) ? (
+        <div className="flex flex-col gap-1.5">
+          <QuietButton
+            className="self-start"
+            data-testid={TID.shell.personCard}
+            disabled={opening}
+            onClick={() => {
+              setOpening(true);
+              setLine(undefined);
+              void addMoneyByCard("usdc").then((outcome) => {
+                setOpening(false);
+                setLine(cardLineOf(outcome));
+              });
+            }}
+          >
+            {t("common.person.money.card")}
+          </QuietButton>
+          <p className="ah-label m-0" role="status">
+            {t(line ?? "common.person.money.card.note")}
+          </p>
+        </div>
+      ) : (
+        <Faucets />
+      )}
+      <p className="ah-label m-0" data-testid={TID.shell.personOtherApp}>
+        {t("common.person.money.otherApp", { symbol: token.symbol, network })}
+      </p>
+      {lens ? (
+        <div className="flex flex-col gap-2">
+          <Qr value={address} label={t("common.person.address")} className="self-start" />
+          <p className="ah-meta ah-meta--exact m-0 break-all">{t("common.person.money.lens.where", { chainId: String(config.chain.id), symbol: token.symbol, token: token.address })}</p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function TakeOut({ address, token, held }: { address: Address; token: TokenConfig; held: bigint | undefined }) {
+  const lang = useLang();
+  const [reading, setReading] = useState<AddressReading>({ status: "empty" });
+  const [amount, setAmount] = useState<MoneyReading>(held !== undefined && held > 0n ? { status: "ok", amount: held } : { status: "empty" });
+  const [failure, setFailure] = useState<OutFailure | undefined>();
+  const [sent, setSent] = useState<{ amount: bigint; to: Address } | undefined>();
+  const tx = useSend();
+  const busy = tx.state.phase !== "idle" && tx.state.phase !== "done" && tx.state.phase !== "failed";
+  // What the account can pay the cost with, read on every block.
+  const eth = useBlockRead(`person-eth:${config.chain.id}:${address}`, () => clientOf(config.chain.id).getBalance({ address }));
+
+  const to = payeeOf(reading);
+  const value = amount.status === "ok" && amount.amount > 0n ? amount.amount : undefined;
+  const call = useMemo(() => (to && value !== undefined ? transferCall(token.address, to, value) : undefined), [to, value, token.address]);
+  const broke = eth.data === 0n;
+  const cost = useCost(call && !broke && !busy && !sent ? [call] : undefined, address);
+  const network = chainName(config.chain);
+
+  if (held === undefined) return null;
+  if (held === 0n && !busy && !sent) {
+    return (
+      <p className="ah-label m-0" data-testid={TID.shell.personOutNone}>
+        {t("common.person.money.out.none")}
+      </p>
+    );
+  }
+
+  async function go() {
+    if (!call || !to || value === undefined || busy) return;
+    setFailure(undefined);
+    const result = await tx.send([call]);
+    if (result.ok) setSent({ amount: value, to });
+    else setFailure(outFailureOf(result));
+  }
+
+  if (sent) {
+    return (
+      <div className="flex flex-col gap-2" data-testid={TID.shell.personOutSent}>
+        <p className="ah-label m-0" role="status">
+          {t("common.person.money.out.sent", { amount: money(sent.amount, token.decimals, lang, { cents: true }), to: shortAddress(sent.to) })}
+        </p>
+        {tx.state.reached ? <TxRail reached={tx.state.reached} local={!config.chain.hasL1} /> : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3" data-testid={TID.shell.personOutForm}>
+      <div data-testid={TID.shell.personOutTo}>
+        <AddressInput
+          label={t("common.person.money.out.to")}
+          ctx={{ core: CANONICAL_CORE ?? zeroAddress, raiser: zeroAddress, token: token.address }}
+          hint={t("common.person.money.out.toHint", { network })}
+          onReading={setReading}
+        />
+      </div>
+      <MoneyInput label={t("common.person.money.out.amount")} decimals={token.decimals} max={held} {...(held > 0n ? { initial: held } : {})} onReading={setAmount} disabled={busy} />
+      {broke ? (
+        <div className="flex flex-col gap-1.5" data-testid={TID.shell.personOutNoEth}>
+          <p className="ah-label m-0">{t("common.person.money.out.noEth")}</p>
+          <Faucets />
+        </div>
+      ) : busy ? null : cost.status === "ok" ? (
+        <div data-testid={TID.kit.costLine}>
+          <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} />
+        </div>
+      ) : cost.status === "refused" || cost.status === "failed" ? (
+        <div data-testid={TID.shell.personOutError} data-value="common.person.money.out.refused">
+          <ErrorBand what={t("common.person.money.out.refused")} />
+        </div>
+      ) : cost.status === "offline" ? (
+        <p className="ah-label m-0">{t("common.time.offline")}</p>
+      ) : call ? (
+        <p className="ah-label ah-label--dim m-0">{t("common.person.money.out.checking")}</p>
+      ) : null}
+      <SwipeButton
+        gesture="cheer"
+        emoji="🫴"
+        variant="amber"
+        data-testid={TID.shell.personOutSend}
+        disabled={busy || broke || !call || cost.status !== "ok"}
+        data-held={busy ? "true" : "false"}
+        onClick={() => void go()}
+      >
+        {t("common.person.money.out")}
+      </SwipeButton>
+      {busy && tx.state.reached ? <TxRail reached={tx.state.reached} local={!config.chain.hasL1} /> : null}
+      {failure ? (
+        <div data-testid={TID.shell.personOutError} data-value={failure}>
+          <ErrorBand what={t(failure, { network })} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
