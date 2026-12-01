@@ -504,19 +504,20 @@ async function openLogin(methods: readonly PrivyLoginMethod[]): Promise<void> {
   }
 }
 
-/** How long Privy's first screen is waited for before it is simply shown. */
-const SKIP_MS = 3000;
+/** How long Privy's first screen is waited for before it is simply shown: so many looks, one every TICK_MS. */
+const TICK_MS = 40;
+const SKIP_TICKS = 75;
 
 /**
  * Presses the Farcaster button on Privy's first screen as soon as it is drawn, with that screen
  * hidden meanwhile and until the next screen is drawn (components.css, `data-privy-skip`), so
- * the window opens on Farcaster's own code. Found by its name; if Privy draws it otherwise, the screen is shown after SKIP_MS and
+ * the window opens on Farcaster's own code. Found by its name; if Privy draws it otherwise, the screen is shown after SKIP_TICKS looks and
  * the person presses it. Returns a stop for when the login ends either way.
  */
 function pressFarcaster(): () => void {
   const root = document.documentElement;
   root.dataset.privySkip = "";
-  const started = Date.now();
+  let ticks = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const stop = () => {
     clearTimeout(timer);
@@ -525,18 +526,18 @@ function pressFarcaster(): () => void {
   const farcasterButton = () => [...document.querySelectorAll<HTMLButtonElement>("#privy-modal-content button")].find((b) => /farcaster/i.test(b.textContent ?? ""));
   // Pressed: the window stays hidden until Privy has fetched Farcaster's code and drawn its screen.
   const drawn = () => {
-    if (!farcasterButton() || Date.now() - started > SKIP_MS) return stop();
-    timer = setTimeout(drawn, 40);
+    if (!farcasterButton() || ++ticks > SKIP_TICKS) return stop();
+    timer = setTimeout(drawn, TICK_MS);
   };
   const look = () => {
     const button = farcasterButton();
     if (button) {
       button.click();
-      timer = setTimeout(drawn, 40);
+      timer = setTimeout(drawn, TICK_MS);
       return;
     }
-    if (Date.now() - started > SKIP_MS) return stop();
-    timer = setTimeout(look, 40);
+    if (++ticks > SKIP_TICKS) return stop();
+    timer = setTimeout(look, TICK_MS);
   };
   look();
   return stop;
