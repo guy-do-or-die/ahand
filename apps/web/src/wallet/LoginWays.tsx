@@ -183,7 +183,7 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
         <span className="ah-label">{words.wallet}</span>
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {found.map((option) => (
-            <WayRow key={option.id} mark={<AppIcon app={option} />} title={option.name} busy={busy} onPick={() => app(option)} testId="login-app" value={option.id} />
+            <WayRow key={option.id} mark={<AppIcon app={option} />} bare={!!option.icon} title={option.name} busy={busy} onPick={() => app(option)} testId="login-app" value={option.id} />
           ))}
           <WayRow mark={<WalletConnectMark />} title={words.otherWallet} busy={busy} onPick={() => app()} testId="login-other-wallet" />
         </ul>
@@ -362,11 +362,12 @@ const TILE = "flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden 
  * One way in: the way's own mark (its maker's logo, a found app's own icon), then its name, and at
  * the end what it holds (the icons of the wallets behind it). No emoji: the app's emoji are its own terms.
  */
-function WayRow({ mark, title, busy, onPick, testId, value, trail }: { mark: ReactNode; title: string; busy: boolean; onPick: () => void; testId: string; value?: string; trail?: ReactNode | undefined }): ReactNode {
+function WayRow({ mark, bare = false, title, busy, onPick, testId, value, trail }: { mark: ReactNode; bare?: boolean; title: string; busy: boolean; onPick: () => void; testId: string; value?: string; trail?: ReactNode | undefined }): ReactNode {
   return (
     <li>
       <button type="button" data-testid={testId} data-value={value} disabled={busy} onClick={onPick} className={clsx("flex min-h-[56px] w-full items-center gap-3 px-4 py-2 text-left", ROW)}>
-        <span aria-hidden="true" className={TILE}>
+        {/* An app's own icon stands bare, in its own shape: a backing under it would fringe its edge. */}
+        <span aria-hidden="true" className={bare ? "flex h-8 w-8 shrink-0 items-center justify-center" : TILE}>
           {mark}
         </span>
         <span className="text-[length:var(--fs-card-title-sm)] font-bold leading-tight">{title}</span>
@@ -389,20 +390,28 @@ function SocialTile({ name, mark, busy, onPick, testId }: { name: string; mark: 
 
 /** A found app's own icon, or its initial when it gave none. */
 function AppIcon({ app }: { app: FoundApp }) {
-  return app.icon ? <img src={app.icon} alt="" width={32} height={32} className="h-8 w-8 rounded-[var(--r-control)]" /> : <>{[...app.name][0]}</>;
+  return app.icon ? <img src={app.icon} alt="" width={32} height={32} className="h-8 w-8 rounded-[22%]" /> : <>{[...app.name][0]}</>;
 }
 
-/** The icons of the wallets this browser has, overlapping, at the end of the wallet row: up to three, then how many more. */
+/**
+ * The icons of the wallets this browser has, at the end of the wallet row: up to three, then how
+ * many more. Side by side, each in its own colours with the corners an app icon has on a phone:
+ * no clipping into circles, no ring and no backing under it, which would fringe its edge.
+ */
 function AppStack({ apps }: { apps: readonly FoundApp[] }) {
   const shown = apps.slice(0, 3);
   const more = apps.length - shown.length;
   return (
-    <span aria-hidden="true" className="flex items-center">
-      {shown.map((app, index) => (
-        <span key={app.id} className={clsx("flex h-7 w-7 items-center justify-center overflow-hidden rounded-full bg-[var(--paper)] text-[length:var(--fs-body-xs)] font-extrabold ring-2 ring-[var(--sunken)]", index > 0 && "-ml-2")}>
-          {app.icon ? <img src={app.icon} alt="" width={28} height={28} className="h-7 w-7" /> : [...app.name][0]}
-        </span>
-      ))}
+    <span aria-hidden="true" className="flex items-center gap-1">
+      {shown.map((app) =>
+        app.icon ? (
+          <img key={app.id} src={app.icon} alt="" width={24} height={24} className="h-6 w-6 rounded-[22%]" />
+        ) : (
+          <span key={app.id} className="flex h-6 w-6 items-center justify-center rounded-[var(--r-control)] bg-[var(--paper)] text-[length:var(--fs-body-xs)] font-extrabold">
+            {[...app.name][0]}
+          </span>
+        ),
+      )}
       {more > 0 ? <span className="ml-1 text-[length:var(--fs-body-xs)] text-[var(--ink-quiet)]">+{more}</span> : null}
     </span>
   );

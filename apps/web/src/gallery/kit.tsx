@@ -242,6 +242,14 @@ function PayeeCase({ connected, purpose = "give", allowNone = false }: { connect
 /** A crypto app as a browser extension announces it: its own name and its own icon, as a `data:` image (EIP-6963). */
 const FOUND: FoundApp[] = [{ id: "io.metamask", name: "MetaMask", icon: `data:image/svg+xml,${encodeURIComponent(metamaskFox)}` }];
 
+/** Three wallets with icons of different shapes (a circle, a square to its edges, the fox): their edges are what the row must not fringe. */
+const svgIcon = (body: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${body}</svg>`)}`;
+const FOUND_THREE: FoundApp[] = [
+  { id: "example.round", name: "Round", icon: svgIcon('<circle cx="16" cy="16" r="16" fill="royalblue"/><circle cx="16" cy="16" r="7" fill="white"/>') },
+  { id: "example.square", name: "Square", icon: svgIcon('<rect width="32" height="32" fill="crimson"/><rect x="10" y="8" width="12" height="16" rx="3" fill="white"/>') },
+  ...FOUND,
+];
+
 /** Presses that wait: the gallery shows a step, it logs nobody in. */
 const STILL: LoginActions = {
   sendCode: () => new Promise((resolve) => setTimeout(resolve, 600)),
@@ -489,6 +497,9 @@ export function Kit() {
         </Case>
         <Case name="no wallet in this browser: the wallet row opens Privy's list at once" id="login-no-wallet">
           <LoginCase found={[]} />
+        </Case>
+        <Case name="three wallets in this browser: their own icons at the row's end" id="login-three">
+          <LoginCase found={FOUND_THREE} />
         </Case>
         <Case name="the wallet row pressed: the wallets in this browser, and any other" id="login-wallets">
           <LoginCase step={{ at: "wallets" }} />
