@@ -51,6 +51,7 @@ const EN = {
     otherWallet: "Another wallet",
     /** The top line once the wallet row is pressed. */
     walletsTitle: "Wallets in this browser, or any other",
+    walletsWait: "Opening the list of wallets…",
     noNetwork: (network: string) => `This app doesn't know ${network}. Try another one.`,
     socials: "Log in with a social account",
     checking: "Checking the code…",
@@ -117,6 +118,7 @@ const RU: WalletWords = {
     wallet: "Кошелёк",
     otherWallet: "Другой кошелёк",
     walletsTitle: "Кошельки в этом браузере или любой другой",
+    walletsWait: "Открываем список кошельков…",
     noNetwork: (network) => `Это приложение не знает сеть «${network}». Попробуйте другое.`,
     socials: "Войти через соцсеть",
     checking: "Проверяем код…",

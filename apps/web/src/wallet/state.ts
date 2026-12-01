@@ -11,7 +11,7 @@ import { FALLBACK_ID } from "./fallback";
 import { PRIVY_ID, PRIVY_TYPE, isPrivyEmbedded, PRIVY_METHODS, privyAddMoneyOf, privyAddPasskeyOf, privyGasOwnerOf, privyPasskeysOf, privyUnavailable, privyWaysOf, type PrivyAsk, type PrivyWays } from "./privy";
 import { usdcRoute } from "./route";
 import type { GasOwner } from "./userop";
-import type { PasskeyOutcome } from "./passkeys";
+import { markPasskeyHere, type PasskeyOutcome } from "./passkeys";
 import { privyMarked, privyReturning } from "./privy-mark";
 import type { DevRole, DevWho } from "./dev";
 import { unknownNetwork } from "./errors";
@@ -245,6 +245,7 @@ export function restoreSession(): Promise<void> {
 export async function addPasskey(): Promise<PasskeyOutcome> {
   const config = await start();
   const outcome = await privyAddPasskeyOf(getConnection(config).connector);
+  if (outcome === "added") markPasskeyHere();
   emit(read(config));
   return outcome;
 }

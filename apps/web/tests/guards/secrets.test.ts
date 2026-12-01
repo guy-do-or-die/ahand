@@ -90,10 +90,10 @@ describe("secrets: the fragment and the link's text have nowhere to go", () => {
     expect(code("store/key-carry.ts")).toMatch(/window\.name/);
   });
 
-  test("localStorage holds only the theme override, the Privy session mark, a kept copy's network address, a no to keeping the site and where Handy stands", () => {
+  test("localStorage holds only the theme override, the Privy session mark, a passkey-on-this-device mark, a kept copy's network address, a no to keeping the site and where Handy stands", () => {
     // The one unit test that stands a Map in for localStorage (the mark's own tests) writes nothing anywhere.
     const uses = scan(/\blocalStorage\b/, (f) => f === "wallet/privy.test.ts");
-    const other = uses.filter((line) => !/localStorage\.(setItem|getItem|removeItem)\(\s*(THEME_KEY|"ahand-theme"|"ahand-privy"|"ahand-rpc"|"ahand-keep"|"ahand-handy")/.test(line.split(": ").slice(1).join(": ")));
+    const other = uses.filter((line) => !/localStorage\.(setItem|getItem|removeItem)\(\s*(THEME_KEY|"ahand-theme"|"ahand-privy"|"ahand-passkey"|"ahand-rpc"|"ahand-keep"|"ahand-handy")/.test(line.split(": ").slice(1).join(": ")));
     // A line that only names localStorage in a type or a guard is still a use: list them all.
     expect(other).toEqual([]);
   });

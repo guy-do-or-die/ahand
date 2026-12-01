@@ -2147,7 +2147,7 @@ span.ah-exact[title^="0x"] {
   letter-spacing: 0;
 }
 
-/* Privy's first screen, while the app presses its one button for the person (privy-host.tsx pressFarcaster). */
+/* Privy's window while it gets ready, and while the app presses Farcaster's one button for the person (privy-host.tsx holdPrivy). */
 /* All of Privy's window, its veil too: the app's sheet stands over the page meanwhile with its own
    veil, and a second one under it would wash the page out. */
 html[data-privy-skip] #privy-dialog {
