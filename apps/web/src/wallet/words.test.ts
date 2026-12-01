@@ -16,9 +16,9 @@ const human = (lang: "en" | "ru") => {
   return sentences(rest);
 };
 
-/** The human layer without the places named by the word itself on the first screen of logging in: "Wallet", "Another wallet" and the wallets' own top line. */
+/** The human layer without the places named by the word itself on the first screen of logging in: "Wallet", "Another wallet", the wallets' own top line and their list opening. */
 const humanBut = (lang: "en" | "ru") => {
-  const { wallet: _wallet, otherWallet: _otherWallet, walletsTitle: _walletsTitle, ...ways } = WALLET_WORDS[lang].ways;
+  const { wallet: _wallet, otherWallet: _otherWallet, walletsTitle: _walletsTitle, walletsWait: _walletsWait, ...ways } = WALLET_WORDS[lang].ways;
   const { dev: _dev, ways: _ways, ...rest } = WALLET_WORDS[lang];
   return sentences({ ...rest, ways });
 };

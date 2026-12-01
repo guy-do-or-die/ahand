@@ -98,13 +98,15 @@ export interface LoginWaysProps {
   initialProblem?: LoginProblem;
   /** The gallery shows the account being set up. */
   initialAccount?: boolean;
+  /** A passkey for aHand was made or used on this device (passkeys.ts): a closed prompt then offers nothing. */
+  passkeyHere?: boolean;
   /** The network's name, for a crypto app that does not know it. */
   network: string;
   /** Told where the screen stands, so the sheet's top line can say what this step is. */
   onStep?: (at: LoginStep["at"]) => void;
 }
 
-export function LoginWays({ actions, found, google, onIn, initial, initialProblem, initialAccount = false, network, onStep }: LoginWaysProps) {
+export function LoginWays({ actions, found, google, onIn, initial, initialProblem, initialAccount = false, network, onStep, passkeyHere = false }: LoginWaysProps) {
   const words = useWalletWords().ways;
   const all = useWalletWords();
   const [step, setStep] = useState<LoginStep>(initial ?? { at: "start" });
@@ -196,8 +198,10 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
         ? words.away("Farcaster")
         : step.at === "passkey"
           ? words.passkeyWait
-          : step.at === "app" && step.name
-            ? all.waiting(step.name)
+          : step.at === "app"
+            ? step.name
+              ? all.waiting(step.name)
+              : words.walletsWait
             : undefined;
 
   if (step.at === "wallets" || (step.at === "app" && found.length > 0)) {
@@ -235,9 +239,9 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
       </div>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         <WayRow mark={<PasskeyMark />} title="Passkey" busy={busy} onPick={passkey} testId="login-passkey" />
-        {/* The passkey prompt closed with nobody in: maybe there is no passkey here yet, so making
-            one is offered under its row, quietly, as a way and not as an error. */}
-        {problem === "passkeyClosed" ? (
+        {/* The passkey prompt closed with nobody in, on a device that never had a passkey for aHand:
+            making one is offered under its row, quietly, as a way and not as an error. */}
+        {problem === "passkeyClosed" && !passkeyHere ? (
           <li className="px-4 pb-1">
             <QuietButton compact variant="text" disabled={busy} onClick={newPasskey} data-testid="login-new-passkey">
               {words.newPasskey}

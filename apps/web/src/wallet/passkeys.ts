@@ -24,3 +24,26 @@ export function passkeyOutcome(before: readonly string[], after: readonly string
   if (after.some((id) => !had.has(id))) return "added";
   return after.length < before.length ? "removed" : "none";
 }
+
+/**
+ * Whether a passkey for aHand was made or used on this device. A browser never tells a site
+ * whether it holds a passkey for it (its prompt closes the same way when there is none and when
+ * the person changes their mind), so the app keeps this one word itself: the login sheet offers
+ * to make a passkey only on a device that never had one. A passkey synced from another device
+ * reads as none until it is used here once. Storage that refuses reads as none.
+ */
+export function passkeyHere(): boolean {
+  try {
+    return localStorage.getItem("ahand-passkey") === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function markPasskeyHere(): void {
+  try {
+    localStorage.setItem("ahand-passkey", "1");
+  } catch {
+    // Storage refused: the sheet goes on offering to make one.
+  }
+}

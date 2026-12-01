@@ -12,6 +12,7 @@ import { privyPhase, watchPrivyPhase } from "./privy";
 import { cameBackFromSocial } from "./privy-mark";
 import { connectWallet, enterPrivy, foundOptions, logIn, optionAddress, privyWays, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
 import { LoginWays, type FoundApp, type LoginActions, type LoginStep } from "./LoginWays";
+import { markPasskeyHere, passkeyHere } from "./passkeys";
 import type { PrivyWays } from "./privy";
 import { useComingBack } from "./who";
 import { useWalletWords } from "./words";
@@ -159,10 +160,12 @@ function OwnLogin({ onClose, onConnected }: ConnectSheetProps) {
     social: async (provider) => (await ways()).social(provider),
     passkey: async (onAccount) => {
       await (await ways()).passkey();
+      markPasskeyHere();
       await enter(onAccount);
     },
     newPasskey: async (onAccount) => {
       await (await ways()).newPasskey();
+      markPasskeyHere();
       await enter(onAccount);
     },
     farcaster: async (onAccount) => {
@@ -179,7 +182,7 @@ function OwnLogin({ onClose, onConnected }: ConnectSheetProps) {
   return (
     <Sheet label={kit.logIn} labelShown={at === "wallets" ? words.ways.walletsTitle : words.ways.title} aside={phase === "open"} onClose={onClose}>
       <div data-testid={TID.kit.connectSheet} className="flex flex-col gap-5 pt-4">
-        <LoginWays actions={actions} found={found} google={!inAppBrowser(navigator.userAgent)} network={chainName(app.chain)} onStep={setAt} onIn={onClose} />
+        <LoginWays actions={actions} found={found} google={!inAppBrowser(navigator.userAgent)} passkeyHere={passkeyHere()} network={chainName(app.chain)} onStep={setAt} onIn={onClose} />
       </div>
     </Sheet>
   );
