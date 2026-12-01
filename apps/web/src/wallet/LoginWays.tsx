@@ -102,7 +102,7 @@ export interface LoginWaysProps {
   passkeyHere?: boolean;
   /** The network's name, for a crypto app that does not know it. */
   network: string;
-  /** Told where the screen stands, so the sheet's top line can say what this step is. */
+  /** Told what the screen shows, so the sheet's top line can say what this step is. */
   onStep?: (at: LoginStep["at"]) => void;
 }
 
@@ -115,7 +115,10 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
   const [account, setAccount] = useState(initialAccount);
   const [note, setNote] = useState<string | undefined>();
   const onAccount = () => setAccount(true);
-  useEffect(() => onStep?.(step.at), [step.at]);
+  // What the screen shows, which is what the top line names: the wallets' list stays up while one
+  // of them, or Privy's list, is being opened from it.
+  const view: LoginStep["at"] = step.at === "app" && found.length > 0 ? "wallets" : step.at;
+  useEffect(() => onStep?.(view), [view]);
   // Back to this page from a social account's own (the browser's Back keeps the page as it was):
   // nothing is opening any more.
   useEffect(() => {
@@ -204,7 +207,7 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
               : words.walletsWait
             : undefined;
 
-  if (step.at === "wallets" || (step.at === "app" && found.length > 0)) {
+  if (view === "wallets") {
     return (
       <div className="flex flex-col gap-5" data-testid="login-ways" data-step={step.at}>
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
