@@ -504,6 +504,44 @@ async function openLogin(methods: readonly PrivyLoginMethod[]): Promise<void> {
   }
 }
 
+/** How long Privy's first screen is waited for before it is simply shown. */
+const SKIP_MS = 3000;
+
+/**
+ * Presses the Farcaster button on Privy's first screen as soon as it is drawn, with that screen
+ * hidden meanwhile and until the next screen is drawn (components.css, `data-privy-skip`), so
+ * the window opens on Farcaster's own code. Found by its name; if Privy draws it otherwise, the screen is shown after SKIP_MS and
+ * the person presses it. Returns a stop for when the login ends either way.
+ */
+function pressFarcaster(): () => void {
+  const root = document.documentElement;
+  root.dataset.privySkip = "";
+  const started = Date.now();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => {
+    clearTimeout(timer);
+    delete root.dataset.privySkip;
+  };
+  const farcasterButton = () => [...document.querySelectorAll<HTMLButtonElement>("#privy-modal-content button")].find((b) => /farcaster/i.test(b.textContent ?? ""));
+  // Pressed: the window stays hidden until Privy has fetched Farcaster's code and drawn its screen.
+  const drawn = () => {
+    if (!farcasterButton() || Date.now() - started > SKIP_MS) return stop();
+    timer = setTimeout(drawn, 40);
+  };
+  const look = () => {
+    const button = farcasterButton();
+    if (button) {
+      button.click();
+      timer = setTimeout(drawn, 40);
+      return;
+    }
+    if (Date.now() - started > SKIP_MS) return stop();
+    timer = setTimeout(look, 40);
+  };
+  look();
+  return stop;
+}
+
 /** The ways in without Privy's window: each resolves once the person is in (a social way leaves the page instead). */
 function ways(): PrivyWays {
   const now = () => live!;
@@ -524,9 +562,13 @@ function ways(): PrivyWays {
     newPasskey: () => now().newPasskey.signupWithPasskey(),
     // Privy has no Farcaster login for a web page without its window (its V2 hook takes a message signed inside a Farcaster app).
     async farcaster() {
+      // Privy's window would first show its own list with one way in, Farcaster: it is pressed for
+      // the person, so the window opens on Farcaster's code. Privy has no public way to open there.
+      const stop = pressFarcaster();
       try {
         await openLogin(["farcaster"]);
       } finally {
+        stop();
         setPrivyPhase("idle");
       }
     },

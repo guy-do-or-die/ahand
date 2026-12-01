@@ -2146,3 +2146,8 @@ span.ah-exact[title^="0x"] {
   text-transform: none;
   letter-spacing: 0;
 }
+
+/* Privy's first screen, while the app presses its one button for the person (privy-host.tsx pressFarcaster). */
+html[data-privy-skip] #privy-modal-content {
+  visibility: hidden;
+}
