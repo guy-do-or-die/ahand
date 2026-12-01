@@ -15,7 +15,7 @@ import { addPasskey, ConnectSheet, disconnectWallet, useWallet, useWalletWords }
 import { askToEnter, doneEntering } from "./person";
 import { addPasskeyAside, clearPasskeyNote, PasskeyRow, usePasskeyNote } from "./passkey";
 import { OnExplorer } from "./OnExplorer";
-import { MoneyWays } from "./PersonMoney";
+import { clearCardLine, MoneyWays } from "./PersonMoney";
 import { useLens } from "./lens";
 import { LensToggle } from "./LensToggle";
 import { hidePerson, type PersonShown } from "./person";
@@ -53,6 +53,7 @@ export default function PersonSheet({ shown }: { shown: PersonShown }) {
 /** Closes the sheet; what it said after a press belongs to that visit only. */
 function close(): void {
   clearPasskeyNote();
+  clearCardLine();
   hidePerson();
 }
 
