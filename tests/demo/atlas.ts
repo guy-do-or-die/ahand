@@ -48,6 +48,7 @@ type Fixture = Record<string, string> & { handId: string; address: string };
 interface Seeded {
   chainId: number;
   site: string;
+  rpc: string;
   accounts: Record<string, string>;
   fixtures: Record<string, Fixture>;
 }
@@ -99,6 +100,34 @@ function cards(s: Seeded): Card[] {
       await expect(page.getByTestId(screen === "shake" ? "shake-swipe" : "give-words")).toBeVisible({ timeout: 20_000 });
     },
   });
+  /**
+   * The viewer's sheet, logged in as one of the stand's test accounts, with one of the ways under
+   * the balance open. `broke` first takes the account's ETH away on the stand (anvil_setBalance):
+   * an account with dollars and nothing to pay the cost with, as a new account often is.
+   */
+  const person = (en: string, ru: string, way: "add" | "out", options: { account: 2 | 3; fill?: boolean; broke?: boolean }): Card => ({
+    screen: "person",
+    state: { en, ru },
+    go: async (page) => {
+      if (options.broke) await rpc(s.rpc, "anvil_setBalance", [s.accounts.holderB, "0x0"]);
+      await page.goto("/", { waitUntil: "networkidle" });
+      await page.getByTestId("shell-log-in").click();
+      await page.getByTestId(`dev-account-${options.account}`).click();
+      const sheet = page.getByTestId("shell-person");
+      await expect(sheet.getByTestId("shell-person-balance")).toHaveAttribute("data-value", /^[1-9][0-9]*$/, { timeout: 20_000 });
+      await sheet.getByTestId(way === "add" ? "shell-person-add" : "shell-person-out").click();
+      if (options.fill) {
+        await sheet.getByTestId("shell-person-out-to").locator("textarea").fill(s.accounts.anyone!);
+        await sheet.getByLabel(/How much|Сколько/).fill("12.5");
+      }
+    },
+    ready: async (page) => {
+      const sheet = page.getByTestId("shell-person");
+      if (way === "add") await expect(sheet.getByTestId("shell-person-add-ways")).toBeVisible({ timeout: 20_000 });
+      else if (options.broke) await expect(sheet.getByTestId("shell-person-out-no-eth")).toBeVisible({ timeout: 20_000 });
+      else await expect(sheet.getByTestId("kit-cost-line")).toBeVisible({ timeout: 20_000 });
+    },
+  });
   return [
     plain("landing", "/", "the start", "начало"),
     plain("raise", "/raise", "empty form", "пустая форма"),
@@ -133,6 +162,9 @@ function cards(s: Seeded): Card[] {
     plain("care", `/care/${s.chainId}/${f("unlisted").handId}`, "open: top up, extend", "открыта: пополнить, продлить"),
     plain("care", `/care/${s.chainId}/${f("expired").handId}`, "time's up", "время вышло"),
     plain("my", "/my/raised", "no wallet", "без кошелька"),
+    person("money: add money", "деньги: добавить", "add", { account: 2 }),
+    person("money: take out, filled in", "деньги: вывести, форма заполнена", "out", { account: 2, fill: true }),
+    person("money: take out, no ETH for the cost", "деньги: вывести, нет ETH на стоимость", "out", { account: 3, broke: true }),
     plain("print", "/print", "empty", "пусто"),
     plain("check", "/check", "empty", "пусто"),
     plain("core", "/core", "the contract", "контракт"),
@@ -161,7 +193,18 @@ const NOT_IN_ATLAS: Record<string, string> = {
 };
 
 /** Atlas screens that are not routes of the app, with the reason. */
-const NOT_A_ROUTE: Record<string, string> = { exit: "exit.html, a file of the build that works without the site" };
+const NOT_A_ROUTE: Record<string, string> = {
+  exit: "exit.html, a file of the build that works without the site",
+  person: "the person sheet, a layer over any page, opened from the header",
+};
+
+/** One JSON-RPC call to the stand's chain. */
+async function rpc(url: string, method: string, params: unknown[]): Promise<unknown> {
+  const answer = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  const body = (await answer.json()) as { result?: unknown; error?: { message: string } };
+  if (body.error) throw new Error(`${method}: ${body.error.message}`);
+  return body.result;
+}
 
 export function routeGaps(screens: string[]): string[] {
   const text = readFileSync(join(REPO, "apps/web/src/routes.ts"), "utf8");
@@ -241,7 +284,7 @@ const SCREEN_NAMES: Record<string, [string, string]> = {
   care: ["Care", "Забота о руке"], my: ["My hands", "Мои руки"], print: ["Print", "Печать"], check: ["Check", "Проверка"], core: ["The contract", "Контракт"],
   "without-us": ["Without us", "Без нас"],
   paper: ["The whitepaper", "Белая книга"],
-  "not-found": ["No such page", "Нет такой страницы"], exit: ["The exit page", "Страница выхода"],
+  "not-found": ["No such page", "Нет такой страницы"], exit: ["The exit page", "Страница выхода"], person: ["The person sheet", "Лист человека"],
 };
 /** The switches' own words. */
 const VALUE_NAMES: Record<string, [string, string]> = { light: ["light", "светлая"], dark: ["dark", "тёмная"], off: ["lens off", "лупа выкл."], on: ["lens on", "лупа вкл."], "390": ["phone", "телефон"], "1280": ["desktop", "десктоп"] };
