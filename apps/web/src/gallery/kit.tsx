@@ -516,8 +516,8 @@ export function Kit() {
         <Case name="Google pressed: the page is leaving" id="login-away">
           <LoginCase step={{ at: "away", to: "google" }} />
         </Case>
-        <Case name="no passkey on this device" id="login-passkey-none">
-          <LoginCase problem="passkeyNone" />
+        <Case name="the passkey prompt closed with nobody in: making one is offered" id="login-passkey-none">
+          <LoginCase problem="passkeyClosed" />
         </Case>
         <Case name="inside a messenger's browser: no Google" id="login-messenger">
           <LoginCase google={false} />

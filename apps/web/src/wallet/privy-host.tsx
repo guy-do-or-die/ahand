@@ -604,7 +604,15 @@ function ways(): PrivyWays {
           throw new UserRejectedRequestError(new Error("the list of crypto apps was closed"));
         });
         closed.catch(() => undefined);
-        const picked = await Promise.race([connected, closed]);
+        let picked: { address: string };
+        try {
+          picked = await Promise.race([connected, closed]);
+        } catch (error) {
+          // Privy's × reports itself as "generic_connect_wallet_error": a list that is no longer
+          // open was closed by the person, which is a way back, not a failure.
+          const gone = await when((l) => (l.modalOpen ? undefined : true), CLOSE_GRACE_MS, () => new Error("still open")).catch(() => false);
+          throw gone ? new UserRejectedRequestError(new Error("the list of crypto apps was closed")) : error;
+        }
         const wallet = await when((l) => l.wallets.find((w) => w.address.toLowerCase() === picked.address.toLowerCase()), WALLET_MS, () => new Error("the crypto app did not show up"));
         // Privy's own window asks the app to sign that this address is the person's (its "connection status" screen, translated).
         await wallet.loginOrLink();
