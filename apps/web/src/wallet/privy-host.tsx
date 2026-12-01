@@ -524,9 +524,11 @@ function pressFarcaster(): () => void {
     delete root.dataset.privySkip;
   };
   const farcasterButton = () => [...document.querySelectorAll<HTMLButtonElement>("#privy-modal-content button")].find((b) => /farcaster/i.test(b.textContent ?? ""));
-  // Pressed: the window stays hidden until Privy has fetched Farcaster's code and drawn its screen.
+  // Pressed: the window stays hidden until Privy has fetched Farcaster's code and drawn its screen
+  // (in between it draws an empty card: words on the screen are the sign that it is there).
   const drawn = () => {
-    if (!farcasterButton() || ++ticks > SKIP_TICKS) return stop();
+    const words = (document.querySelector("#privy-modal-content")?.textContent ?? "").trim();
+    if ((!farcasterButton() && words.length > 0) || ++ticks > SKIP_TICKS) return stop();
     timer = setTimeout(drawn, TICK_MS);
   };
   const look = () => {

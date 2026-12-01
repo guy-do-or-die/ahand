@@ -11,7 +11,7 @@ import { PRIVY } from "./config";
 import { privyPhase, watchPrivyPhase } from "./privy";
 import { cameBackFromSocial } from "./privy-mark";
 import { connectWallet, enterPrivy, foundOptions, logIn, optionAddress, privyWays, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
-import { LoginWays, type FoundApp, type LoginActions } from "./LoginWays";
+import { LoginWays, type FoundApp, type LoginActions, type LoginStep } from "./LoginWays";
 import type { PrivyWays } from "./privy";
 import { useComingBack } from "./who";
 import { useWalletWords } from "./words";
@@ -128,6 +128,7 @@ function OwnLogin({ onClose, onConnected }: ConnectSheetProps) {
   const loading = useRef<Promise<PrivyWays> | undefined>(undefined);
   loading.current ??= privyWays();
   const [unavailable, setUnavailable] = useState(false);
+  const [at, setAt] = useState<LoginStep["at"]>("start");
   useEffect(() => {
     let live = true;
     loading.current?.catch(() => live && setUnavailable(true));
@@ -176,9 +177,9 @@ function OwnLogin({ onClose, onConnected }: ConnectSheetProps) {
     },
   };
   return (
-    <Sheet label={kit.logIn} labelShown={words.ways.title} aside={phase === "open"} onClose={onClose}>
+    <Sheet label={kit.logIn} labelShown={at === "wallets" ? words.ways.walletsTitle : words.ways.title} aside={phase === "open"} onClose={onClose}>
       <div data-testid={TID.kit.connectSheet} className="flex flex-col gap-5 pt-4">
-        <LoginWays actions={actions} found={found} google={!inAppBrowser(navigator.userAgent)} onIn={onClose} />
+        <LoginWays actions={actions} found={found} google={!inAppBrowser(navigator.userAgent)} network={chainName(app.chain)} onStep={setAt} onIn={onClose} />
       </div>
     </Sheet>
   );

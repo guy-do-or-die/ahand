@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { BRAND_HEX } from "../design/tokens";
 import { clsx } from "../lib/clsx";
@@ -39,7 +39,7 @@ export type LoginStep =
   | { at: "wallets" }
   | { at: "app"; name?: string };
 
-export type LoginProblem = "emailBad" | "sendFailed" | "codeWrong" | "codeSpent" | "passkeyNone" | "refused" | "failed";
+export type LoginProblem = "emailBad" | "sendFailed" | "codeWrong" | "codeSpent" | "passkeyNone" | "noNetwork" | "refused" | "failed";
 
 /**
  * Called by an action once the person is in with Privy and the app sets up their account (the
@@ -74,7 +74,9 @@ export function problemOf(error: unknown, act: LoginAct): LoginProblem {
   if (act === "passkey") return "passkeyNone";
   if (act === "code") return /max|attempts|too many/i.test(text) ? "codeSpent" : "codeWrong";
   if (act === "send") return "sendFailed";
-  return /user ?rejected|cancel|closed|exited/i.test(text) ? "refused" : "failed";
+  // A crypto app that does not know the app's network (connectWallet's "unknown-network").
+  if (/unknown-network/i.test(text)) return "noNetwork";
+  return /user ?rejected|refused|cancel|closed|exited/i.test(text) ? "refused" : "failed";
 }
 
 /** Each social way by the name it gives itself. */
@@ -95,9 +97,13 @@ export interface LoginWaysProps {
   initialProblem?: LoginProblem;
   /** The gallery shows the account being set up. */
   initialAccount?: boolean;
+  /** The network's name, for a crypto app that does not know it. */
+  network: string;
+  /** Told where the screen stands, so the sheet's top line can say what this step is. */
+  onStep?: (at: LoginStep["at"]) => void;
 }
 
-export function LoginWays({ actions, found, google, onIn, initial, initialProblem, initialAccount = false }: LoginWaysProps) {
+export function LoginWays({ actions, found, google, onIn, initial, initialProblem, initialAccount = false, network, onStep }: LoginWaysProps) {
   const words = useWalletWords().ways;
   const all = useWalletWords();
   const [step, setStep] = useState<LoginStep>(initial ?? { at: "start" });
@@ -106,6 +112,7 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
   const [account, setAccount] = useState(initialAccount);
   const [note, setNote] = useState<string | undefined>();
   const onAccount = () => setAccount(true);
+  useEffect(() => onStep?.(step.at), [step.at]);
 
   async function run(kind: LoginAct, next: LoginStep, act: () => Promise<void>, back: LoginStep = step): Promise<boolean> {
     setBusy(true);
@@ -143,7 +150,7 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
   const app = (option?: FoundApp) =>
     void run("app", option ? { at: "app", name: option.name } : { at: "app" }, () => actions.app(option, onAccount), found.length > 0 ? { at: "wallets" } : { at: "start" }).then((ok) => ok && onIn());
 
-  const say = problem ? sayProblem(problem, all) : undefined;
+  const say = problem ? sayProblem(problem, all, network) : undefined;
 
   if (step.at === "code") {
     return (
@@ -180,7 +187,6 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
   if (step.at === "wallets" || (step.at === "app" && found.length > 0)) {
     return (
       <div className="flex flex-col gap-5" data-testid="login-ways" data-step={step.at}>
-        <span className="ah-label">{words.wallet}</span>
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {found.map((option) => (
             <WayRow key={option.id} mark={<AppIcon app={option} />} bare={!!option.icon} title={option.name} busy={busy} onPick={() => app(option)} testId="login-app" value={option.id} />
@@ -246,7 +252,8 @@ function Status({ waiting, say }: { waiting: string | undefined; say: string | u
   );
 }
 
-function sayProblem(problem: LoginProblem, all: WalletWords): string {
+function sayProblem(problem: LoginProblem, all: WalletWords, network: string): string {
+  if (problem === "noNetwork") return all.ways.noNetwork(network);
   if (problem === "refused") return all.refused;
   if (problem === "failed") return all.failed;
   return all.ways[problem];
