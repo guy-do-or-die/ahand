@@ -24,6 +24,12 @@ export interface SheetProps {
    * out of sight without ending it: what is in it stays as it was until it comes back.
    */
   corner?: { side: "left" | "right"; large: boolean; away?: boolean };
+  /**
+   * Steps aside while another window is over the page (Privy's, an account's own): the dialog is
+   * closed, not ended, so what is in it stays as it was. A native modal makes the rest of the page
+   * inert, that window included, so standing aside is the only way to let it be used.
+   */
+  aside?: boolean;
   /** A corner's Escape, when it should do less than close (put the corner away). Else `onClose`. */
   onEscape?: () => void;
   testId?: string;
@@ -36,7 +42,7 @@ export interface SheetProps {
  * It is a native <dialog> opened as a modal, so the browser keeps focus inside it, returns
  * focus to where it was, and closes it on Escape; a click on the scrim closes it too.
  */
-export function Sheet({ label, labelEmoji, labelLead, labelShown, tall = false, actions, corner, testId, onClose, onEscape, children }: SheetProps) {
+export function Sheet({ label, labelEmoji, labelLead, labelShown, tall = false, actions, corner, aside = false, testId, onClose, onEscape, children }: SheetProps) {
   const words = useWords();
   const dialog = useRef<HTMLDialogElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -95,6 +101,17 @@ export function Sheet({ label, labelEmoji, labelLead, labelShown, tall = false, 
       view.removeEventListener("scroll", fit);
     };
   }, [cornered]);
+
+  // Aside: closed while the other window is up, opened again (and focused) once it is gone.
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element || corner) return;
+    if (aside && element.open) element.close();
+    else if (!aside && !element.open) {
+      element.showModal();
+      panel.current?.focus({ preventScroll: true });
+    }
+  }, [aside]);
 
   // A corner that comes back takes the focus again, as when it first opened.
   const away = corner?.away === true;

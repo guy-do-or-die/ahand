@@ -523,18 +523,43 @@ function ways(): PrivyWays {
     passkey: () => now().passkey.loginWithPasskey(),
     newPasskey: () => now().newPasskey.signupWithPasskey(),
     // Privy has no Farcaster login for a web page without its window (its V2 hook takes a message signed inside a Farcaster app).
-    farcaster: () => openLogin(["farcaster"]),
+    async farcaster() {
+      try {
+        await openLogin(["farcaster"]);
+      } finally {
+        setPrivyPhase("idle");
+      }
+    },
     async app() {
       const connected = new Promise<{ address: string }>((resolve, reject) => {
         appOutcome?.reject(new UserRejectedRequestError(new Error("another list was opened")));
         appOutcome = { resolve, reject };
       });
-      now().connectWallet({ walletList: [...WALLET_LIST], description: "" });
-      const picked = await connected;
-      const wallet = await when((l) => l.wallets.find((w) => w.address.toLowerCase() === picked.address.toLowerCase()), WALLET_MS, () => new Error("the crypto app did not show up"));
-      // Privy's own window asks the app to sign that this address is the person's (its "connection status" screen, translated).
-      await wallet.loginOrLink();
-      await when((l) => (l.authenticated ? true : undefined), LOGIN_MS, () => new UserRejectedRequestError(new Error("the crypto app did not sign")));
+      // Privy's window is over the page from here on: the app's sheet stands aside (privyPhase).
+      setPrivyPhase("open");
+      try {
+        now().connectWallet({ walletList: [...WALLET_LIST], description: "" });
+        // Privy does not report its list closed with no app picked (Escape, the backdrop, its ×), so the window is watched.
+        let opened = false;
+        const closed = when(
+          (l) => {
+            if (l.modalOpen) opened = true;
+            return opened && !l.modalOpen ? true : undefined;
+          },
+          LOGIN_MS,
+          () => new UserRejectedRequestError(new Error("picking a crypto app took too long")),
+        ).then(() => {
+          throw new UserRejectedRequestError(new Error("the list of crypto apps was closed"));
+        });
+        closed.catch(() => undefined);
+        const picked = await Promise.race([connected, closed]);
+        const wallet = await when((l) => l.wallets.find((w) => w.address.toLowerCase() === picked.address.toLowerCase()), WALLET_MS, () => new Error("the crypto app did not show up"));
+        // Privy's own window asks the app to sign that this address is the person's (its "connection status" screen, translated).
+        await wallet.loginOrLink();
+        await when((l) => (l.authenticated ? true : undefined), LOGIN_MS, () => new UserRejectedRequestError(new Error("the crypto app did not sign")));
+      } finally {
+        setPrivyPhase("idle");
+      }
     },
   };
 }

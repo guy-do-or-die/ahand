@@ -8,19 +8,17 @@ import { useWalletWords, type WalletWords } from "./words";
 /**
  * The app's own first screen of logging in: every way in, in the app's words, font and language.
  * Privy still does the work behind each one (its headless hooks, privy-host.tsx), but nothing of
- * Privy's is drawn here: the email and its code are typed on this screen, Google and X leave the
- * page from a press here, a passkey is the device's own prompt. A crypto app found in this
- * browser is pressed here and answers in its own window; the "Wallet" row opens Privy's list of
- * every app, which Privy translates.
+ * Privy's is drawn here: the email and its code are typed on this screen, the social accounts
+ * leave the page from a press here, a passkey is the device's own prompt. A crypto app found in
+ * this browser is pressed here and answers in its own window; "Another wallet" opens Privy's list
+ * of every app (and WalletConnect's code for one on a phone), which Privy translates.
+ *
+ * What it shows, top to bottom: the email (the way most people have), one line of social
+ * accounts by their logos, the passkey, and one row for wallets, which carries the icons of those
+ * this browser has and opens them as a list of their own. Every logo is its maker's own.
  *
  * Pure: what each press does is `actions`, so the gallery can show every step without Privy.
- *
- * Two layouts, for the owner to choose between:
- *   - "email-first": the email field stands first, the other ways under it;
- *   - "list": every way is one row of the same weight, and the email's field opens from its row.
  */
-
-export type LoginLayout = "email-first" | "list";
 
 /** A crypto app this browser announced (EIP-6963), with the name and icon it gave itself. */
 export interface FoundApp {
@@ -34,29 +32,36 @@ export type SocialWay = "google" | "twitter" | "discord" | "github";
 /** Where logging in stands on this screen. */
 export type LoginStep =
   | { at: "start" }
-  | { at: "email" }
   | { at: "code"; email: string }
   | { at: "away"; to: SocialWay }
   | { at: "passkey" }
+  | { at: "farcaster" }
+  | { at: "wallets" }
   | { at: "app"; name?: string };
 
 export type LoginProblem = "emailBad" | "sendFailed" | "codeWrong" | "codeSpent" | "passkeyNone" | "refused" | "failed";
+
+/**
+ * Called by an action once the person is in with Privy and the app sets up their account (the
+ * wallet Privy keeps is found or made): the slow part, which the screen says out loud.
+ */
+export type OnAccount = () => void;
 
 export interface LoginActions {
   /** Sends a code to this email; resolves once it is sent. */
   sendCode(email: string): Promise<void>;
   /** Logs in with the code from the email; resolves once the person is in. */
-  submitCode(code: string): Promise<void>;
-  /** Leaves the page for Google or X; resolves only if the page stays (it normally does not). */
+  submitCode(code: string, onAccount?: OnAccount): Promise<void>;
+  /** Leaves the page for Google, X, Discord or GitHub; resolves only if the page stays (it normally does not). */
   social(way: SocialWay): Promise<void>;
   /** The device's passkey prompt; resolves once the person is in. */
-  passkey(): Promise<void>;
+  passkey(onAccount?: OnAccount): Promise<void>;
   /** A new account with a new passkey on this device; resolves once the person is in. */
-  newPasskey(): Promise<void>;
+  newPasskey(onAccount?: OnAccount): Promise<void>;
   /** Farcaster: its QR code or its app; resolves once the person is in. */
-  farcaster(): Promise<void>;
+  farcaster(onAccount?: OnAccount): Promise<void>;
   /** A crypto app: one found here, or (no app) Privy's list of every app. Resolves once the person is in. */
-  app(found?: FoundApp): Promise<void>;
+  app(found?: FoundApp, onAccount?: OnAccount): Promise<void>;
 }
 
 /** What was pressed: the same refusal means something else for each. */
@@ -78,7 +83,6 @@ const SOCIAL_NAME: Record<SocialWay, string> = { google: "Google", twitter: "X",
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface LoginWaysProps {
-  layout: LoginLayout;
   actions: LoginActions;
   /** Crypto apps this browser announced. */
   found: readonly FoundApp[];
@@ -89,18 +93,23 @@ export interface LoginWaysProps {
   /** Where to start: the gallery shows each step. */
   initial?: LoginStep;
   initialProblem?: LoginProblem;
+  /** The gallery shows the account being set up. */
+  initialAccount?: boolean;
 }
 
-export function LoginWays({ layout, actions, found, google, onIn, initial, initialProblem }: LoginWaysProps) {
+export function LoginWays({ actions, found, google, onIn, initial, initialProblem, initialAccount = false }: LoginWaysProps) {
   const words = useWalletWords().ways;
   const all = useWalletWords();
   const [step, setStep] = useState<LoginStep>(initial ?? { at: "start" });
   const [problem, setProblem] = useState<LoginProblem | undefined>(initialProblem);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(initialAccount);
+  const [account, setAccount] = useState(initialAccount);
   const [note, setNote] = useState<string | undefined>();
+  const onAccount = () => setAccount(true);
 
   async function run(kind: LoginAct, next: LoginStep, act: () => Promise<void>, back: LoginStep = step): Promise<boolean> {
     setBusy(true);
+    setAccount(false);
     setProblem(undefined);
     setNote(undefined);
     setStep(next);
@@ -108,8 +117,11 @@ export function LoginWays({ layout, actions, found, google, onIn, initial, initi
       await act();
       return true;
     } catch (error) {
-      setProblem(problemOf(error, kind));
+      const said = problemOf(error, kind);
+      // Privy's window closed with nothing picked is a way back, not a failure: nothing to say.
+      if (!(said === "refused" && (kind === "app" || kind === "farcaster"))) setProblem(said);
       setStep(back);
+      setAccount(false);
       return false;
     } finally {
       setBusy(false);
@@ -125,10 +137,11 @@ export function LoginWays({ layout, actions, found, google, onIn, initial, initi
   };
 
   const social = (way: SocialWay) => void run("social", { at: "away", to: way }, () => actions.social(way));
-  const passkey = () => void run("passkey", { at: "passkey" }, () => actions.passkey()).then((ok) => ok && onIn());
-  const farcaster = () => void run("farcaster", step, () => actions.farcaster()).then((ok) => ok && onIn());
-  const newPasskey = () => void run("newPasskey", { at: "passkey" }, () => actions.newPasskey()).then((ok) => ok && onIn());
-  const app = (option?: FoundApp) => void run("app", option ? { at: "app", name: option.name } : { at: "app" }, () => actions.app(option)).then((ok) => ok && onIn());
+  const passkey = () => void run("passkey", { at: "passkey" }, () => actions.passkey(onAccount)).then((ok) => ok && onIn());
+  const newPasskey = () => void run("newPasskey", { at: "passkey" }, () => actions.newPasskey(onAccount)).then((ok) => ok && onIn());
+  const farcaster = () => void run("farcaster", { at: "farcaster" }, () => actions.farcaster(onAccount), { at: "start" }).then((ok) => ok && onIn());
+  const app = (option?: FoundApp) =>
+    void run("app", option ? { at: "app", name: option.name } : { at: "app" }, () => actions.app(option, onAccount), found.length > 0 ? { at: "wallets" } : { at: "start" }).then((ok) => ok && onIn());
 
   const say = problem ? sayProblem(problem, all) : undefined;
 
@@ -137,9 +150,10 @@ export function LoginWays({ layout, actions, found, google, onIn, initial, initi
       <CodeStep
         email={step.email}
         busy={busy}
+        account={account}
         problem={say}
         note={note}
-        onCode={(code) => void run("code", step, () => actions.submitCode(code), step).then((ok) => ok && onIn())}
+        onCode={(code) => void run("code", step, () => actions.submitCode(code, onAccount), step).then((ok) => ok && onIn())}
         onResend={() =>
           void run("send", step, () => actions.sendCode(step.email), step).then((ok) => {
             if (ok) setNote(words.resent);
@@ -147,50 +161,63 @@ export function LoginWays({ layout, actions, found, google, onIn, initial, initi
         }
         onOtherEmail={() => {
           setProblem(undefined);
-          setStep(layout === "list" ? { at: "email" } : { at: "start" });
+          setStep({ at: "start" });
         }}
       />
     );
   }
 
-  const waiting = step.at === "away" ? words.away(SOCIAL_NAME[step.to]) : step.at === "passkey" ? words.passkeyWait : step.at === "app" && step.name ? all.waiting(step.name) : undefined;
-  const emailOpen = layout === "email-first" || step.at === "email";
+  const waiting = account
+    ? words.account
+    : step.at === "away"
+      ? words.away(SOCIAL_NAME[step.to])
+      : step.at === "passkey"
+        ? words.passkeyWait
+        : step.at === "app" && step.name
+          ? all.waiting(step.name)
+          : undefined;
+
+  if (step.at === "wallets" || (step.at === "app" && found.length > 0)) {
+    return (
+      <div className="flex flex-col gap-5" data-testid="login-ways" data-step={step.at}>
+        <span className="ah-label">{words.wallet}</span>
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {found.map((option) => (
+            <WayRow key={option.id} mark={<AppIcon app={option} />} title={option.name} busy={busy} onPick={() => app(option)} testId="login-app" value={option.id} />
+          ))}
+          <WayRow mark={<WalletConnectMark />} title={words.otherWallet} busy={busy} onPick={() => app()} testId="login-other-wallet" />
+        </ul>
+        <Status waiting={waiting} say={say} />
+        <QuietButton compact variant="text" className="self-start" disabled={busy} onClick={() => setStep({ at: "start" })}>
+          {words.otherWay}
+        </QuietButton>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-5" data-testid="login-ways" data-layout={layout} data-step={step.at}>
-      {emailOpen ? (
-        <EmailField busy={busy} onSend={(email) => void sendCode(email)} {...(layout === "list" ? { onBack: () => setStep({ at: "start" }) } : {})} />
-      ) : null}
-      {layout === "email-first" ? <span className="ah-label">{words.or}</span> : null}
-      {layout === "list" && step.at === "email" ? null : (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {layout === "list" ? <WayRow mark={<EmailMark />} title={words.email} busy={busy} onPick={() => setStep({ at: "email" })} testId="login-email-row" /> : null}
-          {google ? <WayRow mark={<GoogleMark />} title="Google" busy={busy} onPick={() => social("google")} testId="login-google" /> : null}
-          <WayRow mark={<XMark />} title="X" busy={busy} onPick={() => social("twitter")} testId="login-x" />
-          <WayRow mark={<FarcasterMark />} title="Farcaster" busy={busy} onPick={farcaster} testId="login-farcaster" />
-          <WayRow mark={<DiscordMark />} title="Discord" busy={busy} onPick={() => social("discord")} testId="login-discord" />
-          <WayRow mark={<GitHubMark />} title="GitHub" busy={busy} onPick={() => social("github")} testId="login-github" />
-          <WayRow mark={<PasskeyMark />} title="Passkey" busy={busy} onPick={passkey} testId="login-passkey" />
-          {found.map((option) => (
-            <WayRow
-              key={option.id}
-              mark={option.icon ? <img src={option.icon} alt="" width={32} height={32} className="h-8 w-8 rounded-[var(--r-control)]" /> : [...option.name][0]}
-              title={option.name}
-              busy={busy}
-              onPick={() => app(option)}
-              testId="login-app"
-              value={option.id}
-            />
-          ))}
-          <WayRow mark={<WalletConnectMark />} title={words.wallet} busy={busy} onPick={() => app()} testId="login-wallet" />
-        </ul>
-      )}
-      {waiting ? (
-        <p role="status" className="ah-label m-0">
-          {waiting}
-        </p>
-      ) : null}
-      {say ? <ErrorBand what={say} /> : null}
+    <div className="flex flex-col gap-5" data-testid="login-ways" data-step={step.at}>
+      <EmailField busy={busy} onSend={(email) => void sendCode(email)} />
+      <span className="ah-label">{words.or}</span>
+      <div className="flex gap-2" role="group" aria-label={words.socials}>
+        {google ? <SocialTile name="Google" mark={<GoogleMark />} busy={busy} onPick={() => social("google")} testId="login-google" /> : null}
+        <SocialTile name="X" mark={<XMark />} busy={busy} onPick={() => social("twitter")} testId="login-x" />
+        <SocialTile name="Farcaster" mark={<FarcasterMark />} busy={busy} onPick={farcaster} testId="login-farcaster" />
+        <SocialTile name="Discord" mark={<DiscordMark />} busy={busy} onPick={() => social("discord")} testId="login-discord" />
+        <SocialTile name="GitHub" mark={<GitHubMark />} busy={busy} onPick={() => social("github")} testId="login-github" />
+      </div>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        <WayRow mark={<PasskeyMark />} title="Passkey" busy={busy} onPick={passkey} testId="login-passkey" />
+        <WayRow
+          mark={<WalletMark />}
+          title={words.wallet}
+          busy={busy}
+          onPick={() => (found.length > 0 ? setStep({ at: "wallets" }) : app())}
+          testId="login-wallet"
+          trail={found.length > 0 ? <AppStack apps={found} /> : undefined}
+        />
+      </ul>
+      <Status waiting={waiting} say={say} />
       {/* No passkey here yet: the same press makes one, and with it a new account. */}
       {problem === "passkeyNone" ? (
         <ActButton disabled={busy} onClick={newPasskey} data-testid="login-new-passkey">
@@ -201,13 +228,26 @@ export function LoginWays({ layout, actions, found, google, onIn, initial, initi
   );
 }
 
+function Status({ waiting, say }: { waiting: string | undefined; say: string | undefined }) {
+  return (
+    <>
+      {waiting ? (
+        <p role="status" className="ah-label m-0" data-testid="login-status">
+          {waiting}
+        </p>
+      ) : null}
+      {say ? <ErrorBand what={say} /> : null}
+    </>
+  );
+}
+
 function sayProblem(problem: LoginProblem, all: WalletWords): string {
   if (problem === "refused") return all.refused;
   if (problem === "failed") return all.failed;
   return all.ways[problem];
 }
 
-function EmailField({ busy, onSend, onBack }: { busy: boolean; onSend: (email: string) => void; onBack?: () => void }) {
+function EmailField({ busy, onSend }: { busy: boolean; onSend: (email: string) => void }) {
   const words = useWalletWords().ways;
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -238,11 +278,6 @@ function EmailField({ busy, onSend, onBack }: { busy: boolean; onSend: (email: s
         {words.getCode}
       </ActButton>
       <p className="ah-label ah-label--dim m-0">{words.noPassword}</p>
-      {onBack ? (
-        <QuietButton compact variant="text" className="self-start" onClick={onBack}>
-          {words.otherWay}
-        </QuietButton>
-      ) : null}
     </form>
   );
 }
@@ -250,6 +285,7 @@ function EmailField({ busy, onSend, onBack }: { busy: boolean; onSend: (email: s
 function CodeStep({
   email,
   busy,
+  account,
   problem,
   note,
   onCode,
@@ -258,6 +294,7 @@ function CodeStep({
 }: {
   email: string;
   busy: boolean;
+  account: boolean;
   problem?: string | undefined;
   note?: string | undefined;
   onCode: (code: string) => void;
@@ -271,6 +308,8 @@ function CodeStep({
     event?.preventDefault();
     if (code.length === 6) onCode(code);
   };
+  // While the code is checked and the account set up, the button says which: the press was heard.
+  const pressed = busy && code.length === 6;
   return (
     <form className="flex flex-col gap-4" onSubmit={submit} data-testid="login-ways" data-step="code">
       <h3 className="m-0 text-[length:var(--fs-card-title-sm)] font-bold leading-tight">{words.codeTitle}</h3>
@@ -295,8 +334,8 @@ function CodeStep({
           if (digits.length === 6 && !busy) onCode(digits);
         }}
       />
-      <ActButton type="submit" disabled={busy || code.length !== 6} data-testid="login-enter">
-        {words.enter}
+      <ActButton type="submit" disabled={busy || code.length !== 6} aria-busy={pressed || account || undefined} data-testid="login-enter">
+        {account ? words.account : pressed ? words.checking : words.enter}
       </ActButton>
       {problem ? <ErrorBand what={problem} /> : note ? <p role="status" className="ah-label m-0">{note}</p> : null}
       <span className="flex flex-wrap gap-4">
@@ -311,30 +350,67 @@ function CodeStep({
   );
 }
 
+const ROW = "bg-[var(--sunken)] text-[var(--ink)] rounded-[var(--r-card-sm)] border-[length:var(--bw-state)] border-transparent hover:bg-[var(--sunken-hi)] focus-visible:border-[var(--ink)] disabled:opacity-50";
+const TILE = "flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[var(--r-control)] bg-[var(--paper)] font-extrabold";
+
 /**
- * One way in: the way's own mark (its brand's logo, a found app's own icon, or its initial when it
- * gave none), then its name. No emoji here: the app's emoji are its own terms.
+ * One way in: the way's own mark (its maker's logo, a found app's own icon), then its name, and at
+ * the end what it holds (the icons of the wallets behind it). No emoji: the app's emoji are its own terms.
  */
-function WayRow({ mark, title, busy, onPick, testId, value }: { mark: ReactNode; title: string; busy: boolean; onPick: () => void; testId: string; value?: string }): ReactNode {
+function WayRow({ mark, title, busy, onPick, testId, value, trail }: { mark: ReactNode; title: string; busy: boolean; onPick: () => void; testId: string; value?: string; trail?: ReactNode | undefined }): ReactNode {
   return (
     <li>
-      <button
-        type="button"
-        data-testid={testId}
-        data-value={value}
-        disabled={busy}
-        onClick={onPick}
-        className={clsx(
-          "flex min-h-[56px] w-full items-center gap-3 rounded-[var(--r-card-sm)] border-[length:var(--bw-state)] border-transparent bg-[var(--sunken)] px-4 py-2 text-left text-[var(--ink)]",
-          "hover:bg-[var(--sunken-hi)] focus-visible:border-[var(--ink)] disabled:opacity-50",
-        )}
-      >
-        <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[var(--r-control)] bg-[var(--paper)] font-extrabold">
+      <button type="button" data-testid={testId} data-value={value} disabled={busy} onClick={onPick} className={clsx("flex min-h-[56px] w-full items-center gap-3 px-4 py-2 text-left", ROW)}>
+        <span aria-hidden="true" className={TILE}>
           {mark}
         </span>
         <span className="text-[length:var(--fs-card-title-sm)] font-bold leading-tight">{title}</span>
+        {trail ? <span className="ml-auto">{trail}</span> : null}
       </button>
     </li>
+  );
+}
+
+/** A social account by its logo alone, all of them on one line: the logos are known, their names are said to a screen reader. */
+function SocialTile({ name, mark, busy, onPick, testId }: { name: string; mark: ReactNode; busy: boolean; onPick: () => void; testId: string }) {
+  return (
+    <button type="button" aria-label={name} title={name} data-testid={testId} disabled={busy} onClick={onPick} className={clsx("flex min-h-[56px] flex-1 items-center justify-center", ROW)}>
+      <span aria-hidden="true" className={TILE}>
+        {mark}
+      </span>
+    </button>
+  );
+}
+
+/** A found app's own icon, or its initial when it gave none. */
+function AppIcon({ app }: { app: FoundApp }) {
+  return app.icon ? <img src={app.icon} alt="" width={32} height={32} className="h-8 w-8 rounded-[var(--r-control)]" /> : <>{[...app.name][0]}</>;
+}
+
+/** The icons of the wallets this browser has, overlapping, at the end of the wallet row: up to three, then how many more. */
+function AppStack({ apps }: { apps: readonly FoundApp[] }) {
+  const shown = apps.slice(0, 3);
+  const more = apps.length - shown.length;
+  return (
+    <span aria-hidden="true" className="flex items-center">
+      {shown.map((app, index) => (
+        <span key={app.id} className={clsx("flex h-7 w-7 items-center justify-center overflow-hidden rounded-full bg-[var(--paper)] text-[length:var(--fs-body-xs)] font-extrabold ring-2 ring-[var(--sunken)]", index > 0 && "-ml-2")}>
+          {app.icon ? <img src={app.icon} alt="" width={28} height={28} className="h-7 w-7" /> : [...app.name][0]}
+        </span>
+      ))}
+      {more > 0 ? <span className="ml-1 text-[length:var(--fs-body-xs)] text-[var(--ink-quiet)]">+{more}</span> : null}
+    </span>
+  );
+}
+
+/** A wallet, drawn in the theme's ink: the row stands for every wallet, so it carries no one maker's logo. */
+function WalletMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3" />
+      <rect x="4" y="8" width="16" height="11" rx="2" />
+      <path d="M16 13.5h1.5" strokeLinecap="round" />
+    </svg>
   );
 }
 
@@ -409,12 +485,3 @@ function GitHubMark() {
   );
 }
 
-/** An envelope, for the email's row in the list layout. */
-function EmailMark() {
-  return (
-    <svg viewBox="0 0 24 24" className={MARK} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="m3.5 6.5 8.5 7 8.5-7" />
-    </svg>
-  );
-}
