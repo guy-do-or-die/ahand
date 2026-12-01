@@ -2148,6 +2148,8 @@ span.ah-exact[title^="0x"] {
 }
 
 /* Privy's first screen, while the app presses its one button for the person (privy-host.tsx pressFarcaster). */
+/* The whole panel, not only its content: the panel's own shadow would draw an empty card. */
+html[data-privy-skip] #privy-dialog [id^="headlessui-dialog-panel"],
 html[data-privy-skip] #privy-modal-content {
   visibility: hidden;
 }
