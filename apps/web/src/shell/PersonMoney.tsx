@@ -10,6 +10,7 @@ import { AddressInput, CostLine, ErrorBand, MoneyInput, Qr, QuietButton, SwipeBu
 import { addMoneyByCard, useSend, useWallet } from "../wallet";
 import { cardLineOf, outFailureOf, transferCall, type OutFailure } from "./money";
 import { Faucets } from "./OnExplorer";
+import { hidePerson, showMe } from "./person";
 
 /**
  * "Add money" and "Take out", under the balance in the viewer's sheet (shell/PersonSheet.tsx
@@ -27,7 +28,8 @@ import { Faucets } from "./OnExplorer";
  * cost is paid in ETH: an account with none is told so before anything is pressed.
  */
 export function MoneyWays({ address, token, held }: { address: Address; token: TokenConfig; held: bigint | undefined }) {
-  const [open, setOpen] = useState<"add" | "out" | undefined>();
+  // Back from the card window: the sheet opens again with Add money open, saying how it went.
+  const [open, setOpen] = useState<"add" | "out" | undefined>(cardEnd ? "add" : undefined);
   const toggle = (way: "add" | "out") => setOpen((now) => (now === way ? undefined : way));
   return (
     <>
@@ -45,6 +47,14 @@ export function MoneyWays({ address, token, held }: { address: Address; token: T
   );
 }
 
+/**
+ * How the card window ended, kept while the sheet is closed for it. Privy's window cannot stand
+ * over the sheet (a modal <dialog> sits in the browser's top layer, above every other element),
+ * so the sheet steps aside for it, as it does for logging in (shell/person.ts `askToEnter`), and
+ * opens again when the window is gone.
+ */
+let cardEnd: { line: ReturnType<typeof cardLineOf> } | undefined;
+
 /** The card window is offered for a wallet Privy keeps, on a real network, for a token Privy's providers sell. */
 function cardOffered(email: boolean | undefined, token: TokenConfig): boolean {
   return config.privy !== undefined && !TESTNET && email === true && token.kind === "usdc";
@@ -53,8 +63,11 @@ function cardOffered(email: boolean | undefined, token: TokenConfig): boolean {
 function AddMoney({ address, token }: { address: Address; token: TokenConfig }) {
   const wallet = useWallet();
   const lens = useLens();
-  const [opening, setOpening] = useState(false);
-  const [line, setLine] = useState<ReturnType<typeof cardLineOf>>();
+  const [line] = useState<ReturnType<typeof cardLineOf>>(() => {
+    const said = cardEnd?.line;
+    cardEnd = undefined;
+    return said;
+  });
   const network = chainName(config.chain);
   return (
     <div className="flex flex-col gap-3" data-testid={TID.shell.personAddWays}>
@@ -63,13 +76,11 @@ function AddMoney({ address, token }: { address: Address; token: TokenConfig }) 
           <QuietButton
             className="self-start"
             data-testid={TID.shell.personCard}
-            disabled={opening}
             onClick={() => {
-              setOpening(true);
-              setLine(undefined);
+              hidePerson();
               void addMoneyByCard("usdc").then((outcome) => {
-                setOpening(false);
-                setLine(cardLineOf(outcome));
+                cardEnd = { line: cardLineOf(outcome) };
+                showMe();
               });
             }}
           >
