@@ -17,7 +17,7 @@ Two optional fields describe a public test site (a stand's configuration has nei
 
 | Field | Value here | What it changes |
 |---|---|---|
-| `faucets` | Circle's USDC faucet, Base's list of ETH faucets | where test money comes from is said on /raise when the reward runs short ("You need $5 and a little ETH for the cost"), and in the person sheet under the money; refused on a network that is not a test network |
+| `faucets` | Circle's USDC faucet, Base's list of ETH faucets | where test money comes from is said on /raise when the reward runs short ("You need $5 and a little ETH for the cost"), and in the person sheet under "Add money" (and under "Take out" when the account has no ETH); refused on a network that is not a test network |
 | `previews` | `true` | the view server's Vercel Function writes a Hand's address's link-preview tags and its card (below): /raise's "In a chat it looks like this" shows the title, details and reward as a chat will, and `/core` says a Hand's address and its card carry what this server adds. `false` is for a static-only host: no rewrite reaches the function, the preview is the site's name only and /raise says so |
 | `keep` | `true` | the site keeps itself in the browser: `/sw.js` stores the build's files, each checked against `build.json`, and answers from them only when the server does not; `/core` says what the device keeps. A build without it ships the remover and takes the store away (see [app.md](app.md#the-site-keeps-itself-in-the-browser)) |
 

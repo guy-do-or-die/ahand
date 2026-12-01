@@ -1,0 +1,95 @@
+/**
+ * The money section of the viewer's sheet in a real browser against the stand's chain: "Take out"
+ * sends exactly what was typed to the pasted address, an account with no ETH is told so before
+ * anything is pressed, and "Add money" names the network, with the QR and the token's address
+ * only under the lens. The card window (Privy's) is not on a local build: it needs a real network
+ * and a wallet Privy keeps.
+ *
+ *   STAND_SLOT=0 bunx playwright test tests/e2e/smoke/money.spec.ts
+ */
+import { expect, test, type Page } from "@playwright/test";
+import { parseUnits } from "viem";
+
+import { quiet } from "../guards/lib/guard";
+import { account, pickDevAccount } from "../lib/accounts";
+import { lensOn } from "../lib/lens";
+import { balanceOf, rpc } from "../lib/rpc";
+import { readStand } from "../lib/stand";
+
+test.describe.configure({ mode: "serial" });
+
+const stand = readStand();
+const chain = rpc(stand.rpc);
+// The token the sheet counts in: the build's USDC, else its test dollar (apps/web/src/shell/PersonSheet.tsx `TOKEN`).
+const token = stand.tokens.find((t) => t.kind === "usdc") ?? stand.tokens.find((t) => t.kind === "usd")!;
+// Account 5 sends (it holds both test tokens and answers no fixture of other files by balance); account 8 is a spare.
+const FROM = account(5);
+const TO = account(8);
+
+test.beforeEach(async ({ context }) => {
+  await quiet(context, stand.site!);
+});
+
+async function sheetAs(page: Page, which: 5): Promise<ReturnType<Page["getByTestId"]>> {
+  await page.goto("/");
+  await page.getByTestId("shell-log-in").click();
+  await expect(page.getByTestId(`dev-account-${which}`)).toBeVisible();
+  await pickDevAccount(page, which);
+  const sheet = page.getByTestId("shell-person");
+  await expect(sheet.getByTestId("shell-person-balance")).toHaveAttribute("data-value", /^[1-9][0-9]*$/, { timeout: 20_000 });
+  return sheet;
+}
+
+test("Take out sends exactly the amount typed to the pasted address, as the token's own transfer, and the balance follows", async ({ page }) => {
+  const before = { from: await balanceOf(chain, token.address, FROM.address), to: await balanceOf(chain, token.address, TO.address) };
+  const amount = parseUnits("12.5", token.decimals);
+  const sheet = await sheetAs(page, 5);
+  await sheet.getByTestId("shell-person-out").click();
+  await expect(sheet.getByTestId("shell-person-out")).toHaveAttribute("aria-pressed", "true");
+  // The field starts with everything there is, and refuses more.
+  const howMuch = sheet.getByLabel("How much");
+  await expect(howMuch).not.toHaveValue("");
+  await sheet.getByTestId("shell-person-out-to").locator("textarea").fill(TO.address);
+  await howMuch.fill("12.5");
+  await expect(sheet.getByTestId("kit-cost-line")).toBeVisible({ timeout: 20_000 });
+  await sheet.getByTestId("shell-person-out-send").click();
+  await expect(sheet.getByTestId("shell-person-out-sent")).toContainText("Sent $12.50 to 0x23", { timeout: 30_000 });
+  expect(await balanceOf(chain, token.address, FROM.address)).toBe(before.from - amount);
+  expect(await balanceOf(chain, token.address, TO.address)).toBe(before.to + amount);
+  await expect(sheet.getByTestId("shell-person-balance")).toHaveAttribute("data-value", (before.from - amount).toString(), { timeout: 20_000 });
+});
+
+test("an account with dollars and no ETH is told the cost needs a little ETH, and the button stays held", async ({ page }) => {
+  const eth = await chain.client.getBalance({ address: FROM.address });
+  await chain.test.setBalance({ address: FROM.address, value: 0n });
+  try {
+    const sheet = await sheetAs(page, 5);
+    await sheet.getByTestId("shell-person-out").click();
+    await expect(sheet.getByTestId("shell-person-out-no-eth")).toContainText("Sending costs a little ETH, and this account has none.", { timeout: 20_000 });
+    await sheet.getByTestId("shell-person-out-to").locator("textarea").fill(TO.address);
+    await expect(sheet.getByTestId("shell-person-out-send")).toBeDisabled();
+  } finally {
+    await chain.test.setBalance({ address: FROM.address, value: eth });
+  }
+});
+
+test("Add money names the network to send on from another app, with no QR in the calm view and no card window on a local build", async ({ page }) => {
+  const sheet = await sheetAs(page, 5);
+  await sheet.getByTestId("shell-person-add").click();
+  const ways = sheet.getByTestId("shell-person-add-ways");
+  await expect(ways.getByTestId("shell-person-other-app")).toContainText(`send ${token.symbol} on`);
+  await expect(ways.getByTestId("shell-person-card")).toHaveCount(0);
+  await expect(ways.locator(".ah-qr")).toHaveCount(0);
+  // One way open at a time: Take out closes Add money.
+  await sheet.getByTestId("shell-person-out").click();
+  await expect(ways).toHaveCount(0);
+});
+
+test("under the lens Add money also carries the address as a QR and the token's own address", async ({ page }) => {
+  await lensOn(page);
+  const again = await sheetAs(page, 5);
+  await again.getByTestId("shell-person-add").click();
+  const lensed = again.getByTestId("shell-person-add-ways");
+  await expect(lensed.locator(".ah-qr")).toBeVisible();
+  await expect(lensed).toContainText(token.address);
+});
