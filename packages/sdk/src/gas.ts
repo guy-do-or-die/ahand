@@ -22,7 +22,8 @@ import type { Hand, SignedGive, SignedShake } from "./types.js";
  *
  * The four numbers are measured on Core itself (contracts/test/SdkGas.t.sol writes them to
  * contracts/test/fixtures/sdk-gas.json) under the gas prices of one set of network rules; other
- * rules are other numbers. A transaction never costs less than the floor price of its calldata
+ * rules are other numbers. A fifth, measured there too, is what a giver whose code answers for it
+ * does not spend of the base (`giverCodeGasOf` takes it off its measure of that code). A transaction never costs less than the floor price of its calldata
  * (EIP-7623); routes signed by keys stay far above it, a contract giver's signature of several
  * thousand bytes reaches it.
  */
@@ -39,10 +40,16 @@ export interface ThankGasRules {
   payout: number;
   /** The raiser states something with the thank. */
   stating: number;
+  /**
+   * What a giver whose code answers for it (ERC-1271) does not spend of `base`: the key's check
+   * Core skips for it, less the call that asks the code. Measured with code that only answers
+   * yes, so the code's own work is left out and the number errs low.
+   */
+  keyCheck: number;
 }
 
 /** The rules of Prague (Ethereum and Base in 2026), as Core's own test measured them. */
-export const THANK_GAS_PRAGUE: ThankGasRules = { base: 80_990, shake: 12_197, payout: 24_969, stating: 22_180 };
+export const THANK_GAS_PRAGUE: ThankGasRules = { base: 80_990, shake: 12_197, payout: 24_969, stating: 22_180, keyCheck: 3_541 };
 
 /** The gas one transaction may use (EIP-7825). */
 export const TX_GAS_LIMIT = 16_777_216;
@@ -63,6 +70,13 @@ const KEY_SIGNATURE_BYTES = 96;
 
 /** The longest route one transaction can carry by its size alone: no longer route can ever be thanked. */
 export const LONGEST_ROUTE = Math.floor((TX_BYTES_LIMIT - TX_ENVELOPE_BYTES - DIRECT_THANK_BYTES) / SHAKE_BYTES);
+
+/** What a transaction pays for these bytes of calldata, at the ordinary price: 4 for a zero byte, 16 for any other. */
+export function calldataGas(data: Hex | Uint8Array): number {
+  const bytes = typeof data === "string" ? hexToBytes(data) : data;
+  const zeros = bytes.reduce((count, byte) => (byte === 0 ? count + 1 : count), 0);
+  return ZERO_BYTE_GAS * zeros + NONZERO_BYTE_GAS * (bytes.length - zeros);
+}
 
 /** The calldata of `thank`; `dataHash` is what the raiser states with it, zero for nothing. */
 export function thankCalldata(
@@ -133,8 +147,7 @@ export function worstThankGas(
 
   const call = thankCalldata(hand.handId, signedShakes, signedGive, dataHash);
   const calldata = hexToBytes(options.dataSuffix ? concat([call, options.dataSuffix]) : call);
-  const zeros = calldata.reduce((count, byte) => (byte === 0 ? count + 1 : count), 0);
-  const bytesGas = ZERO_BYTE_GAS * zeros + NONZERO_BYTE_GAS * (calldata.length - zeros);
+  const bytesGas = calldataGas(calldata);
   const gasLimit = TX_BASE_GAS + Math.max(bytesGas + execution, FLOOR_TIMES * bytesGas);
 
   return {

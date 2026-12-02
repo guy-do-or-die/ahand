@@ -17,6 +17,13 @@ contract Meter is IHookRecipient {
     }
 }
 
+/// Code put on a giver's address: answers every signature as valid (ERC-1271) and does nothing else.
+contract SaysYes {
+    function isValidSignature(bytes32, bytes calldata) external pure returns (bytes4) {
+        return 0x1626ba7e;
+    }
+}
+
 /// The gas a `thank` can need at worst, measured on Core itself and written out for the SDK
 /// (Core bounds neither a route's length nor what payees burn; the SDK counts the worst gas before
 /// the raiser sends the thank).
@@ -34,6 +41,9 @@ contract Meter is IHookRecipient {
 ///
 /// Not covered: a giver that is a contract. Core asks its code about the signature without a gas
 /// limit, so the worst is whatever that code burns; the SDK takes it as a number from outside.
+/// Measured here is only what such a thank does not spend of BASE: KEY_CHECK, the key's check
+/// that Core skips when the code answers instead, less the call that asks the code (asked of code
+/// that only answers yes, so the code's own work is left out and the number errs low).
 ///
 /// The file is part of the repository. This test fails when Core no longer spends what the file
 /// says; `WRITE_VECTORS=true forge test --match-contract SdkGasTest` writes it anew.
@@ -44,6 +54,7 @@ contract SdkGasTest is Test {
     uint256 constant ROOT_PK = 0xA0A0; // the link's root key
     uint256 constant NEXT_PK = 0xB0B0; // the first key a Shake passes the Hand to
     uint256 constant GIVER_PK = 0xCA401;
+    address constant CODE_GIVER = address(0xC0DE6); // a giver whose code answers for it
     bytes32 constant STATED = keccak256("thanks");
     uint16 constant GAS_K = 200; // the payout gas the price list is measured with, thousands
     uint256 constant TX_GAS_CAP = 16_777_216; // gas one transaction may use: EIP-7825, Ethereum and Base
@@ -56,12 +67,13 @@ contract SdkGasTest is Test {
     address giver;
     uint40 expiry;
 
-    /// The four measured parts.
+    /// The four measured parts, and what a giver whose code answers does not spend of the base.
     struct Rules {
         uint256 base;
         uint256 shake;
         uint256 payout;
         uint256 stating;
+        uint256 keyCheck;
     }
 
     /// A route's shape: Shakes that keep nothing, Shakes that keep a margin for a payee, whether
@@ -100,6 +112,7 @@ contract SdkGasTest is Test {
     /// The four parts, from thanks whose payouts get a limit of one thousand gas: so little that a
     /// payout cannot even start, uses it up to the last gas and leaves nothing unspent to blur
     /// what is spent around it.
+    /// The key's check is what the direct thank spends less when its giver is code that answers yes.
     function _measureRules() internal returns (Rules memory rules) {
         uint256 direct = _spent(Shape(0, 0, false, 1));
         uint256 oneUnpaid = _spent(Shape(1, 0, false, 1));
@@ -109,6 +122,18 @@ contract SdkGasTest is Test {
         rules.payout = onePaid - oneUnpaid - 1_000;
         rules.base = direct - 1_000 - rules.payout;
         rules.stating = stated - direct;
+        rules.keyCheck = direct - _spentByCodeGiver(Shape(0, 0, false, 1));
+    }
+
+    /// What Core spends on the thank of this shape when the giver is code that answers yes: the
+    /// signature is the same key's, but Core no longer takes a key for this address.
+    function _spentByCodeGiver(Shape memory shape) internal returns (uint256 execution) {
+        address keyGiver = giver;
+        giver = CODE_GIVER;
+        vm.etch(CODE_GIVER, type(SaysYes).runtimeCode);
+        execution = _spent(shape);
+        vm.etch(CODE_GIVER, "");
+        giver = keyGiver;
     }
 
     /* ------------------------------------------------------------------ measuring */
@@ -255,6 +280,8 @@ contract SdkGasTest is Test {
             vm.toString(rules.payout),
             ', "stating": ',
             vm.toString(rules.stating),
+            ', "keyCheck": ',
+            vm.toString(rules.keyCheck),
             "},\n",
             '"limits": {"txGas": ',
             vm.toString(TX_GAS_CAP),

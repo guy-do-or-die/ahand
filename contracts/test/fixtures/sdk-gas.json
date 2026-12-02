@@ -1,6 +1,6 @@
 {
 "evm": "prague",
-"rules": {"base": 80990, "shake": 12197, "payout": 24969, "stating": 22180},
+"rules": {"base": 80990, "shake": 12197, "payout": 24969, "stating": 22180, "keyCheck": 3541},
 "limits": {"txGas": 16777216, "txBytes": 131072, "txEnvelopeBytes": 256},
 "cases": [
   {"shakes": 0, "paid": 0, "stated": false, "payoutGasK": 200, "calldataBytes": 644, "worstExecution": 309134, "spent": 300579},
