@@ -20,7 +20,7 @@ export default defineConfig({
   cacheDir,
   // `vite preview` serves the build with the same headers as the view server.
   preview: { headers: previewHeaders(), proxy: handyProxy() },
-  // Handy (config.handy) is asked at this site's /api/handy/*: Vite passes it on.
+  // Handy (config.handy) is asked at this site's /api/handy/ask and /api/handy/rate: Vite passes on those two.
   server: { proxy: handyProxy() },
   build: {
     outDir,
