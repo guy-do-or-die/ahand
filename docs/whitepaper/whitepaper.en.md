@@ -28,7 +28,7 @@ This document gathers everything aHand stands on: the studies, the models and me
 | thank | the raiser's one transaction that pays everyone on the route | Say thanks |
 | refund | the whole reward going back to the raiser from expiry on | Send the reward back |
 | Signals 🙏 🙌 👍 👎 | the records of the Signals contract: 🙏 and 🙌 for taking part, 👍 only from a donation, 👎 against another account | — |
-| donation, donee, measure | money the raiser donates with a thank, the listed address it goes to, and the token it is measured in (USDC today) | — |
+| donation, donee, measure | money a side of a thanked Hand gives away, the raiser's or the giver's, the listed address it goes to, and the token it is measured in (USDC today) | — |
 
 
 ## 0. In short
@@ -271,9 +271,9 @@ Signals is the first contract on Core's seams and an example of how to build bes
 
 ![Diagram 2. Signals over Core](figures/diagram-2-signals-en.svg)
 
-**Participation Signals 🙏 🙌.** Anyone brings a Hand's number and the five fields of the thanked Give. Signals recomputes the Give's hash and compares it with what Core recorded at the thank. Signatures and the route are not needed: Core has already checked them. If everything matches, Signals mints once a 🙏 for the raiser and a 🙌 for whoever signed the Give, and records who got the 🙏. Anyone can also mint the 🙌 alone, so a giver does not wait for the raiser. On a Hand raised with a hash of its data, only two can mint the 🙏: its raiser, or the author the data names (for a Hand that a contract raised on a person's behalf). The author shows the Hand's whole data to do it (`mintThankByAuthor`) and cannot be the Give's signer. So nobody else fixes who asked before the author comes. These Signals cannot be transferred. Cost: about 120 thousand gas for both, 95 thousand for a 🙌 alone, \$0.0012 and \$0.0010 on Base [measured].
+**Participation Signals 🙏 🙌.** Anyone brings a Hand's number and the five fields of the thanked Give. Signals recomputes the Give's hash and compares it with what Core recorded at the thank. Signatures and the route are not needed: Core has already checked them. If everything matches, Signals mints once a 🙏 for the one who asked and a 🙌 for whoever signed the Give, and records who got the 🙏. Anyone can also mint the 🙌 alone (`mintGive`), so a giver does not wait for the raiser. On a Hand raised without data, anyone mints the 🙏, and it goes to the raiser. On a Hand raised with a hash of its data, only two can take the 🙏: the raiser for itself, or the author the data names (for a Hand that a contract raised on a person's behalf). For the author's 🙏 (`mintThankByAuthor`) the Hand's whole data is shown, and the author consents: it calls itself, or anyone brings its signature of the Hand's number and data hash. A key signs for an address only where Core would take that key's signature for a giver; otherwise the account's code answers (ERC-1271). The author cannot be the Give's signer. So nobody else fixes who asked before the author comes. These Signals cannot be transferred. Cost: about 120 thousand gas for both, 95 thousand for a 🙌 alone, 125 to 133 thousand for the author's 🙏 with the 🙌, \$0.0012, \$0.0010 and \$0.0013 on Base [measured].
 
-**👍 from a donation.** When thanking, the raiser may donate part of the reward to a listed donee. The donation is at least 1% of the reward and not zero, one per Hand. If the raiser has not made it, the giver may: then half is counted for the giver and nothing for the raiser (decided, not yet in code). If the reward is not in USDC, Signals swaps it itself through Uniswap v3 or v4 and counts only what reached the donee. What is counted is split in half: the raiser and the giver. An address's number of 👍 is
+**👍 from a donation.** After the thank, each side of the Hand may donate once to a listed donee, in the Hand's token, from its own wallet: the asking side, that is the raiser or the author who took the 🙏, and the giver. A donation is at least 1% of the reward and not zero. Each side's donation is kept apart, so neither closes the other's. The donee is none of the raiser, the one who asked and the giver. If the reward is not in the measure, USDC today, Signals swaps it itself through Uniswap v3 or v4 and counts only what reached the donee. A swap donation names the measure it expects and is refused if the owner has named another since. What the asking side donates is split in half: the one who asked, whoever of the raiser and the author pays, and the giver. A donation by the asking side also mints the Hand's 🙏 and 🙌 if nobody has, and until then the raiser is the one who asked. What the giver donates counts only its own half, the other half goes to nobody, and it mints only the 🙌. An address's number of 👍 is
 
 $$
 U(a) = \left\lfloor \sqrt{D_a} \right\rfloor ,
@@ -506,14 +506,14 @@ Statuses: **adopted** means decided and recorded. **proposed** means a conclusio
 |---|---|---|---|
 | One immutable contract that only reads Core | An example of extensibility. Core does not change for add-ons | 3.3 | adopted |
 | Participation Signals 🙏 🙌 are a free fact of taking part, by proof, whoever brings it. The 🙌 can be minted alone | A giver must not be left without a 🙌 because the raiser made no donation or did not come back. A count of these Signals is inflated for gas, so it must not be called merit | 4.6 | adopted |
-| On a Hand with data, the 🙏 goes to its raiser or to the author the data names, and only they mint it | A pledge, milestones and "thanks after the work" need a raiser that is a contract. The 🙏 then belongs to the person it acted for, and nobody fixes who asked before that person comes. Half of a donation's count goes to the author too, with the donations step (not yet in code) | 3.3 | adopted |
+| On a Hand with data, the 🙏 goes to its raiser or to the author the data names, and only they take it. The author consents by calling or by a signature anyone may bring | A pledge, milestones and "thanks after the work" need a raiser that is a contract. The 🙏 then belongs to the person it acted for, and nobody fixes who asked before that person comes. Half of the asking side's donation is counted to the author too, whoever of the two pays | 3.3 | adopted |
 | 👍 only from money that reached a listed donee | The only price collusion does not return to itself | 4.6, Douceur, Cheng–Friedman | adopted |
 | 👍 by square root, whole numbers only | The root is a progressive price on one address. Whole numbers keep the \$1 floor | 3.3 | adopted |
 | What is counted is split in half: raiser and giver | Both took part in the thanked Hand. A thank to one's own wallet gives +41% 👍, but each 👍 is still paid for by a dollar | 3.3 | adopted |
-| One donation per Hand, at least 1% of the reward and not zero, made by the raiser, or by the giver when the raiser has not | The threshold does not stop a farm (a Hand with a zero reward passes any percentage), it sets a norm: people give exactly the floor. The giver's donation helps against a stingy raiser, not a dishonest one: it counts half for the giver and nothing for the raiser, so the raiser has no reason to wait, and only the Give's signer may make it | 3.3 | adopted, the giver's donation not yet in code |
+| One donation per side of a Hand, at least 1% of the reward and not zero: the asking side's and the giver's own, each kept apart | The threshold does not stop a farm (a Hand with a zero reward passes any percentage), it sets a norm: people give exactly the floor. The giver's donation helps against a stingy raiser, not a dishonest one: it counts half for the giver and nothing for anyone else, so the raiser has no reason to wait, and only the Give's signer may make it. Neither side's donation closes the other's | 3.3 | adopted |
 | A donation in any token is swapped on the spot through Uniswap v3 or v4, and what reached the donee is counted | No oracle and no token list. One's own token with one's own pool gives no more 👍 than the dollars that arrived [measured, on a copy of Base] | 3.3 | adopted |
-| The owner keeps the list of donees, later a vote. A donee cannot be the raiser | The list is all of 👍's resistance. A donee that is the raiser would return the money to itself | 3.3, 4.6 | adopted |
-| The donation's measure can change (USDC today), and a change is announced by an event | Not to tie oneself for good to one stablecoin issue | 3.3 | adopted |
+| The owner keeps the list of donees, later a vote. A donee is none of the raiser, the one who asked and the giver | The list is all of 👍's resistance. A donee that is a party of the Hand would return the money to itself | 3.3, 4.6 | adopted |
+| The donation's measure can change (USDC today), and a change is announced by an event. A swap donation names the measure it expects | Not to tie oneself for good to one stablecoin issue. A donation sent before a change is refused, so its least amount out is never read in a token its donor did not mean | 3.3 | adopted |
 | Signals cannot be transferred | No market for "levelled-up" addresses | 4.6 | adopted |
 | 👎 weighs what was burned. A 👎 from zero is a record without weight | A newcomer without 👍 can speak but cannot harm for free | 4.6 | adopted |
 | Identity checks are a badge in the app, not in the contract | No check reaches people on every continent today (section 4.6). A mandatory check would cut off most of the world | 4.6, 6 | adopted |
@@ -691,17 +691,19 @@ Gas comes from Core's and Signals' gas snapshots of 3 December 2026, in which Co
 | withdraw, a payout left pending | 67,854 | \$0.0007 | \$0.0047 | \$3.40 |
 | a Hand raised and thanked to one's own second wallet, from a Hand without a reward (measured on Core, 3.12) to a rewarded Hand and a fresh wallet (Core's gas snapshot) | 237,768 to 320,454 | \$0.0024–0.0032 | \$0.0166–0.0224 | \$11.91–16.05 |
 | thank to a fresh second wallet, the Hand already raised (Core's gas snapshot) | 150,036 | \$0.0015 | \$0.0105 | \$7.52 |
-| mintThank: 🙏 and 🙌 by proof, the first Signals of both accounts | 119,845 | \$0.0012 | \$0.0084 | \$6.00 |
-| mintGive: 🙌 alone | 94,930 | \$0.0010 | \$0.0066 | \$4.76 |
-| mintThankByAuthor: 🙏 for the author the data names, and 🙌 | 123,688 | \$0.0012 | \$0.0087 | \$6.20 |
-| donate in USDC, first donation with 🙏🙌 | 290,279 | \$0.0029 | \$0.0203 | \$14.54 |
-| donate, the same address's next donation | 171,691 | \$0.0017 | \$0.0120 | \$8.60 |
-| donateV3, swap through one pool | 425,941 | \$0.0043 | \$0.0298 | \$21.34 |
-| donateV4, swap through one pool | 372,866 | \$0.0037 | \$0.0261 | \$18.68 |
+| mintThank: 🙏 and 🙌 by proof, the first Signals of both accounts | 120,418 | \$0.0012 | \$0.0084 | \$6.03 |
+| mintGive: 🙌 alone | 95,346 | \$0.0010 | \$0.0067 | \$4.78 |
+| mintThankByAuthor: the author calls, 🙏 for it and 🙌 | 124,816 | \$0.0013 | \$0.0087 | \$6.25 |
+| mintThankByAuthor: another brings the author's signed consent | 132,957 | \$0.0013 | \$0.0093 | \$6.66 |
+| donate in USDC, first donation with 🙏🙌 | 291,486 | \$0.0029 | \$0.0204 | \$14.60 |
+| donate, the same address's next donation | 172,910 | \$0.0017 | \$0.0121 | \$8.66 |
+| donate by the giver for itself, first, with its 🙌 | 218,195 | \$0.0022 | \$0.0153 | \$10.93 |
+| donateV3, swap through one pool | 427,618 | \$0.0043 | \$0.0299 | \$21.42 |
+| donateV4, swap through one pool | 374,554 | \$0.0038 | \$0.0262 | \$18.77 |
 | a 👍 to another, option B model, first | 76,947 | \$0.0008 | \$0.0054 | \$3.86 |
 | a 👎 from zero, model (measured 29.11) | 23,954 | \$0.0002 | \$0.0017 | \$1.20 |
 
-The circle of a thank to one's own wallet is priced on today's Core. The other prices of attacks in sections 4.6, 4.9 and 6 (a farm's 👍 and 👎, a ring of wallets, a sold vote) come from the rounds of 29 November, before Core kept who gave. Keeping it adds 22,832 gas to each thank, \$0.0002 on Base, about \$0.0001 to each 👍 or 👎 of a farm. aHand's app appends its Builder Code to every transaction it sends (ERC-8021, 29 bytes), so that Base counts the transaction for aHand: 452 gas more, not in the rows.
+The circle of a thank to one's own wallet is priced on today's Core. The other prices of attacks in sections 4.6, 4.9 and 6 (a farm's 👍 and 👎, a ring of wallets, a sold vote) come from the rounds of 29 November, before Core kept who gave. Keeping it adds 22,832 gas to each thank, \$0.0002 on Base, about \$0.0001 to each 👍 or 👎 of a farm. Signals reads that slot too: about 2,545 gas on each mint and donation, already in the rows. aHand's app appends its Builder Code to every transaction it sends (ERC-8021, 29 bytes), so that Base counts the transaction for aHand: 452 gas more, not in the rows.
 
 ## Appendix B. Version history
 
