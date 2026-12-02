@@ -100,28 +100,59 @@ contract SignalsGasTest is Test {
         vm.snapshotValue("mintGive_first", vm.lastFrameGas().gasTotalUsed);
     }
 
-    /// The author a Hand's data names mints its thank, showing the list of an author and a title:
-    /// the author's first `SIGNAL_THANK` and the giver's first `SIGNAL_GIVE`.
-    function test_gas_mintThankByAuthor_first() public {
-        address author = makeAddr("author");
-        bytes32[] memory names = new bytes32[](2);
-        bytes32[] memory values = new bytes32[](2);
+    /// A Hand whose data lists an author and a title, thanked: its number, the Give and the list.
+    function _thankedWithAuthor(address author)
+        internal
+        returns (uint256 id, Give memory give, bytes32[] memory names, bytes32[] memory values)
+    {
+        names = new bytes32[](2);
+        values = new bytes32[](2);
         (names[0], values[0]) = ("author", bytes32(uint256(uint160(author))));
         (names[1], values[1]) = ("title", keccak256("ask"));
         bytes32 dataHash = keccak256(abi.encode(keccak256("aHand.data/1"), names, values));
 
         vm.prank(raiser);
-        uint256 id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, dataHash);
-        Give memory give = Give(vm.addr(GIVER_PK), vm.addr(GIVER_PK), 10_000, bytes32(0), keccak256("answer"));
+        id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, dataHash);
+        give = Give(vm.addr(GIVER_PK), vm.addr(GIVER_PK), 10_000, bytes32(0), keccak256("answer"));
         bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
         vm.prank(raiser);
         core.thank(
             id, new SignedShake[](0), SignedGive(give, _sign(ROOT_PK, digest), _sign(GIVER_PK, digest)), bytes32(0)
         );
+    }
+
+    /// The author a Hand's data names mints its thank itself, showing the list of an author and a
+    /// title: the author's first `SIGNAL_THANK` and the giver's first `SIGNAL_GIVE`.
+    function test_gas_mintThankByAuthor_first() public {
+        address author = makeAddr("author");
+        (uint256 id, Give memory give, bytes32[] memory names, bytes32[] memory values) = _thankedWithAuthor(author);
 
         vm.prank(author);
-        signals.mintThankByAuthor(id, give, names, values);
+        signals.mintThankByAuthor(id, give, names, values, "");
         vm.snapshotValue("mintThankByAuthor_first", vm.lastFrameGas().gasTotalUsed);
+    }
+
+    /// As `mintThankByAuthor_first`, but another account brings the author's signed consent.
+    function test_gas_mintThankByAuthor_signed() public {
+        (address author, uint256 authorKey) = makeAddrAndKey("author");
+        (uint256 id, Give memory give, bytes32[] memory names, bytes32[] memory values) = _thankedWithAuthor(author);
+        bytes32 structHash = keccak256(
+            abi.encode(signals.AUTHOR_TYPEHASH(), id, keccak256(abi.encode(keccak256("aHand.data/1"), names, values)))
+        );
+        (, string memory name, string memory version, uint256 chainId, address verifying,,) = signals.eip712Domain();
+        bytes32 domain = keccak256(
+            abi.encode(
+                keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
+                keccak256(bytes(name)),
+                keccak256(bytes(version)),
+                chainId,
+                verifying
+            )
+        );
+        bytes memory consent = _sign(authorKey, keccak256(abi.encodePacked("\x19\x01", domain, structHash)));
+
+        signals.mintThankByAuthor(id, give, names, values, consent);
+        vm.snapshotValue("mintThankByAuthor_signed", vm.lastFrameGas().gasTotalUsed);
     }
 
     /// The owner lists a donee and the raiser lets Signals move its USD.

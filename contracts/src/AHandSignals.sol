@@ -11,6 +11,8 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
+import {SignatureChecker} from "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol";
 import {SafeCast} from "@uniswap/v4-core/src/libraries/SafeCast.sol";
 
 import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
@@ -84,7 +86,7 @@ interface ISwapRouter02 {
 ///         metadata contract or measure or change the list: Signals asks the last metadata
 ///         contract named, measures in the last measure named, and the list stays as it was
 ///         left, for good.
-contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
+contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP712 {
     using SafeERC20 for IERC20;
 
     /// @notice An address a donation can go to, under its number in `donees`.
@@ -160,6 +162,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
     bytes32 private constant DATA_FORMAT = keccak256("aHand.data/1");
     /// @dev The name, in a Hand's data, of the account that asks through the Hand.
     bytes32 private constant AUTHOR = "author";
+    /// @notice The EIP-712 type the author a Hand's data names signs to consent to get its thank,
+    ///         under Signals' domain (`eip712Domain`): the Hand's number and its data hash.
+    bytes32 public constant AUTHOR_TYPEHASH = keccak256("Author(uint256 handId,bytes32 dataHash)");
 
     /// @notice The Core this contract reads, set for good at deployment. Each chain has its own
     ///         Core and its own AHandSignals: the Hands of one, and the Signals minted for them,
@@ -261,8 +266,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
     error NoAuthor();
     /// @notice The author the Hand's data names is not an account.
     error NotAnAddress();
-    /// @notice Only the author the Hand's data names may do this.
-    error NotTheAuthor();
+    /// @notice The author the Hand's data names neither called nor signed its consent for this
+    ///         Hand.
+    error NoConsent();
     /// @notice The author the Hand's data names signed the Give the raiser thanked.
     error AuthorIsGiver();
 
@@ -324,7 +330,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
         ISwapRouter02 swapRouter_,
         IPoolManager poolManager_,
         IAHandSignalsMeta meta_
-    ) Ownable(owner_) {
+    ) Ownable(owner_) EIP712("aHand", "signals") {
         core = core_;
         measure = measure_;
         swapRouter = swapRouter_;
@@ -396,20 +402,23 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
     }
 
     /// @notice Mints the Signals of a Hand's thank as `mintThank` does, but its `SIGNAL_THANK` for
-    ///         the author the Hand's data names, who is recorded as the one who asked. Only that
-    ///         author may call, showing the Hand's whole data, `names` sorted and `values` in the
-    ///         same order; the author must not be the Give's signer.
+    ///         the author the Hand's data names, who is recorded as the one who asked. The caller
+    ///         shows the Hand's whole data, `names` sorted and `values` in the same order. The
+    ///         author consents: it calls itself, or anyone brings its `consent`, its signature of
+    ///         `Author(handId, dataHash)` under Signals' domain, made with its key or confirmed
+    ///         by its account (ERC-1271). The author must not be the Give's signer.
     function mintThankByAuthor(
         uint256 handId,
         Give calldata give,
         bytes32[] calldata names,
-        bytes32[] calldata values
+        bytes32[] calldata values,
+        bytes calldata consent
     ) external {
         if (minted[handId].asker != address(0)) revert AlreadyMinted();
 
         (,,, bytes32 dataHash) = _checkThankedGive(handId, give);
         address author = _authorOf(dataHash, names, values);
-        if (msg.sender != author) revert NotTheAuthor();
+        if (msg.sender != author && !_consented(author, handId, dataHash, consent)) revert NoConsent();
         if (author == give.signer) revert AuthorIsGiver();
 
         _mintThank(handId, author, give.signer);
@@ -653,6 +662,18 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
             return address(uint160(value));
         }
         revert NoAuthor();
+    }
+
+    /// @dev Whether `consent` is `author`'s signature of `Author(handId, dataHash)` under Signals'
+    ///      domain: made with its key, or confirmed by its account (ERC-1271).
+    function _consented(
+        address author,
+        uint256 handId,
+        bytes32 dataHash,
+        bytes calldata consent
+    ) private view returns (bool) {
+        bytes32 digest = _hashTypedDataV4(keccak256(abi.encode(AUTHOR_TYPEHASH, handId, dataHash)));
+        return SignatureChecker.isValidSignatureNowCalldata(author, digest, consent);
     }
 
     /// @dev Mints the Signals of Hand `handId`'s thank, for good: one `SIGNAL_THANK` for `asker`,

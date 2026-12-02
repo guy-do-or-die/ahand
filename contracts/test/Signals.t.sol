@@ -10,6 +10,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {AHandSignals, IAHandSignalsMeta, IPoolManager, ISwapRouter02} from "../src/AHandSignals.sol";
 import {EchoMeta} from "./mocks/EchoMeta.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
+import {KeyAccount} from "./mocks/KeyAccount.sol";
 import {MockDollar18, WholeUnitToken} from "./mocks/MockDollar18.sol";
 import {LateReceiverFeeToken, LateSenderFeeToken} from "./mocks/FeeTokens.sol";
 import {HookToken} from "./mocks/HookToken.sol";
@@ -896,7 +897,7 @@ contract SignalsTest is Test {
 
         vm.recordLogs();
         vm.prank(dave);
-        signals.mintThankByAuthor(id, give, names, values);
+        signals.mintThankByAuthor(id, give, names, values, "");
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         (address asker, bool giveMinted) = signals.minted(id);
@@ -910,7 +911,8 @@ contract SignalsTest is Test {
         _assertMintLog(logs[1], dave, carol, signals.SIGNAL_GIVE());
     }
 
-    /// Only the author calls: not the raiser, not the giver, not a passer-by bringing the list.
+    /// Without the author's consent nobody else mints it: not the raiser, not the giver, not a
+    /// passer-by bringing the list.
     function test_mintThankByAuthor_onlyTheAuthorCalls() public {
         address dave = makeAddr("dave");
         (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(dave))));
@@ -919,8 +921,8 @@ contract SignalsTest is Test {
         address[3] memory others = [alice, carol, bob];
         for (uint256 index; index < others.length; ++index) {
             vm.prank(others[index]);
-            vm.expectRevert(AHandSignals.NotTheAuthor.selector);
-            signals.mintThankByAuthor(id, give, names, values);
+            vm.expectRevert(AHandSignals.NoConsent.selector);
+            signals.mintThankByAuthor(id, give, names, values, "");
         }
     }
 
@@ -934,7 +936,7 @@ contract SignalsTest is Test {
     ) internal {
         vm.prank(makeAddr("dave"));
         vm.expectRevert(selector);
-        signals.mintThankByAuthor(id, give, names, values);
+        signals.mintThankByAuthor(id, give, names, values, "");
     }
 
     /// A list naming dave as the author, as `_listNaming` builds it.
@@ -1008,8 +1010,101 @@ contract SignalsTest is Test {
         (uint256 id, Give memory give) = _thankedWithList(names, values);
 
         vm.prank(dave);
-        signals.mintThankByAuthor(id, give, names, values);
+        signals.mintThankByAuthor(id, give, names, values, "");
         assertEq(signals.balanceOf(dave, signals.SIGNAL_THANK()), 1);
+    }
+
+    /// The digest the author signs to consent to get the thank of Hand `id` with data `dataHash`,
+    /// built from what Signals says of its own domain (ERC-5267).
+    function _consentDigest(uint256 id, bytes32 dataHash) internal view returns (bytes32) {
+        (, string memory name, string memory version, uint256 chainId, address verifying,,) = signals.eip712Domain();
+        bytes32 domain = keccak256(
+            abi.encode(
+                keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
+                keccak256(bytes(name)),
+                keccak256(bytes(version)),
+                chainId,
+                verifying
+            )
+        );
+        bytes32 structHash = keccak256(abi.encode(keccak256("Author(uint256 handId,bytes32 dataHash)"), id, dataHash));
+        return keccak256(abi.encodePacked("\x19\x01", domain, structHash));
+    }
+
+    /// Signals names its signing domain as Core does: aHand, its own version, this chain and
+    /// its own address.
+    function test_eip712Domain_namesSignals() public view {
+        (bytes1 fields, string memory name, string memory version, uint256 chainId, address verifying,,) =
+            signals.eip712Domain();
+        assertEq(fields, hex"0f");
+        assertEq(name, "aHand");
+        assertEq(version, "signals");
+        assertEq(chainId, block.chainid);
+        assertEq(verifying, address(signals));
+    }
+
+    /// The author signs its consent with its key; then anyone brings the signature and the list,
+    /// and the thank goes to the author, the one who brought it being the operator.
+    function test_mintThankByAuthor_anyoneWithTheAuthorsSignature() public {
+        (address dave, uint256 daveKey) = makeAddrAndKey("dave");
+        (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(dave))));
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+        bytes memory consent = _sign(daveKey, _consentDigest(id, _dataHashOf(names, values)));
+
+        vm.recordLogs();
+        vm.prank(bob);
+        signals.mintThankByAuthor(id, give, names, values, consent);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        (address asker,) = signals.minted(id);
+        assertEq(asker, dave);
+        assertEq(signals.balanceOf(dave, signals.SIGNAL_THANK()), 1);
+        assertEq(signals.balanceOf(bob, signals.SIGNAL_THANK()), 0);
+        _assertMintLog(logs[0], bob, dave, signals.SIGNAL_THANK());
+    }
+
+    /// A smart account as the author consents by ERC-1271.
+    function test_mintThankByAuthor_aSmartAccountConsents() public {
+        (address owner_, uint256 ownerKey) = makeAddrAndKey("account owner");
+        KeyAccount account = new KeyAccount(owner_);
+        (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(address(account)))));
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+
+        bytes memory consent = _sign(ownerKey, _consentDigest(id, _dataHashOf(names, values)));
+        vm.prank(bob);
+        signals.mintThankByAuthor(id, give, names, values, consent);
+        assertEq(signals.balanceOf(address(account), signals.SIGNAL_THANK()), 1);
+    }
+
+    /// A consent counts for its own Hand only: not for a twin raised with the same data, not for
+    /// other data, not when another key signed it, not under another Signals' domain.
+    function test_mintThankByAuthor_aConsentForThisHandOnly() public {
+        (address dave, uint256 daveKey) = makeAddrAndKey("dave");
+        (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(dave))));
+        bytes32 dataHash = _dataHashOf(names, values);
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+        (uint256 twin,) = _thankedWithList(names, values);
+
+        bytes[4] memory wrong = [
+            _sign(daveKey, _consentDigest(twin, dataHash)),
+            _sign(daveKey, _consentDigest(id, keccak256("other data"))),
+            _sign(carolKey, _consentDigest(id, dataHash)),
+            bytes("")
+        ];
+        for (uint256 index; index < wrong.length; ++index) {
+            vm.prank(bob);
+            vm.expectRevert(AHandSignals.NoConsent.selector);
+            signals.mintThankByAuthor(id, give, names, values, wrong[index]);
+        }
+
+        AHandSignals other = new AHandSignals(core, owner, IERC20(address(usd)), swapRouter, poolManager, meta);
+        AHandSignals here = signals;
+        signals = other;
+        bytes memory elsewhere = _sign(daveKey, _consentDigest(id, dataHash));
+        signals = here;
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.NoConsent.selector);
+        signals.mintThankByAuthor(id, give, names, values, elsewhere);
     }
 
     /// A list with no author names no one to get the thank.
@@ -1021,7 +1116,7 @@ contract SignalsTest is Test {
 
         vm.prank(bob);
         vm.expectRevert(AHandSignals.NoAuthor.selector);
-        signals.mintThankByAuthor(id, give, names, values);
+        signals.mintThankByAuthor(id, give, names, values, "");
     }
 
     /// The author's value must be an account: not zero, and nothing above its lowest 20 bytes.
@@ -1033,7 +1128,7 @@ contract SignalsTest is Test {
             (uint256 id, Give memory give) = _thankedWithList(names, values);
             vm.prank(dave);
             vm.expectRevert(AHandSignals.NotAnAddress.selector);
-            signals.mintThankByAuthor(id, give, names, values);
+            signals.mintThankByAuthor(id, give, names, values, "");
         }
     }
 
@@ -1044,7 +1139,7 @@ contract SignalsTest is Test {
 
         vm.prank(carol);
         vm.expectRevert(AHandSignals.AuthorIsGiver.selector);
-        signals.mintThankByAuthor(id, give, names, values);
+        signals.mintThankByAuthor(id, give, names, values, "");
     }
 
     /// The thank goes to one who asked, once: after the raiser minted it the author cannot, and
@@ -1057,14 +1152,14 @@ contract SignalsTest is Test {
         signals.mintThank(first, firstGive);
         vm.prank(dave);
         vm.expectRevert(AHandSignals.AlreadyMinted.selector);
-        signals.mintThankByAuthor(first, firstGive, names, values);
+        signals.mintThankByAuthor(first, firstGive, names, values, "");
 
         (uint256 second, Give memory secondGive) = _thankedWithList(names, values);
         vm.prank(dave);
         vm.expectRevert(AHandSignals.InvalidGive.selector);
-        signals.mintThankByAuthor(second, firstGive, names, values);
+        signals.mintThankByAuthor(second, firstGive, names, values, "");
         vm.prank(dave);
-        signals.mintThankByAuthor(second, secondGive, names, values);
+        signals.mintThankByAuthor(second, secondGive, names, values, "");
         vm.prank(alice);
         vm.expectRevert(AHandSignals.AlreadyMinted.selector);
         signals.mintThank(second, secondGive);
@@ -1081,7 +1176,7 @@ contract SignalsTest is Test {
         signals.mintGive(id, give);
 
         vm.prank(dave);
-        signals.mintThankByAuthor(id, give, names, values);
+        signals.mintThankByAuthor(id, give, names, values, "");
         assertEq(signals.balanceOf(dave, signals.SIGNAL_THANK()), 1);
         assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
     }
@@ -1608,7 +1703,7 @@ contract SignalsTest is Test {
         vm.etch(broken, hex"fe");
         uint256 second = _raise();
         Give memory give = _thankAlongTwoShakes(second);
-        bytes32 metaSlot = bytes32(uint256(3)); // where `meta` is kept: checked here, so it cannot go stale
+        bytes32 metaSlot = bytes32(uint256(5)); // where `meta` is kept: checked here, so it cannot go stale
         assertEq(vm.load(address(signals), metaSlot), bytes32(uint256(uint160(broken))));
         vm.record();
         signals.mintThank(second, give);
