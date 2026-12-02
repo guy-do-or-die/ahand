@@ -277,6 +277,21 @@ describe("deploy", () => {
     expect(read("contracts/script/Deploy.s.sol")).toContain('SALT = keccak256("aHand.core/1")');
   });
 
+  test("each package the advisories name is at the versions the lockfile holds, and the vitest UI is ruled out", () => {
+    // `bun audit` asks the registry, so it is not run here: this holds the table to bun.lock, and a bump that
+    // lifts an advisory fails until its row goes. A new advisory shows only in a fresh `bun audit`.
+    const page = read("docs/deploy.md");
+    const start = page.indexOf("\n## Advisories in dependencies\n");
+    expect(start).toBeGreaterThan(0);
+    const end = page.indexOf("\n## ", start + 1);
+    const part = page.slice(start, end < 0 ? undefined : end);
+    const lock = read("bun.lock");
+    const rows = [...part.matchAll(/^\| `([^`]+)` \(([^)]+)\) \|/gm)].map(([, name, versions]) => ({ name: name!, versions: versions!.split(", ") }));
+    expect(rows.map((row) => row.name).sort()).toEqual(["cross-spawn", "esbuild", "fflate", "glob", "minimatch", "path-to-regexp", "tar", "tinypool", "vite", "vitest", "ws", "zod"]);
+    expect(rows.flatMap((row) => row.versions.filter((version) => !lock.includes(`["${row.name}@${version}"`)).map((version) => `${row.name}@${version}`))).toEqual([]);
+    expect(part).toMatch(/[Nn]ever run the vitest UI/);
+  });
+
   test("the line that rebuilds the initcode hash is the one /core prints", async () => {
     const { reproduceLine } = await import("../../apps/web/src/screens/core/facts.ts");
     expect(codeLines(read("docs/deploy.md"))).toContain(reproduceLine());
