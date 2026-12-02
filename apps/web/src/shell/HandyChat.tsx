@@ -18,7 +18,7 @@ import { LensGlyph } from "./LensToggle";
  * calm words by default, and under the lens the exact facts beneath them, marked with the lens. It
  * picks the lens itself when a question is technical, and always when the app's lens is on.
  *
- * Handy is asked at this site's /api/handy/* (passed on to Handy's own server), with the kind of
+ * Handy is asked at this site's /api/handy/ask and /api/handy/rate (passed on to Handy's own server), with the kind of
  * screen (never its address), whether the lens is on, a random id for this conversation, and the questions so far: no
  * address, account or device. A link's `#` part (a Hand's key) is cut out before anything is sent.
  * The answer arrives in bursts and is let out at an even pace, faster when much is waiting; with

@@ -20,8 +20,12 @@
       "destination": "/api/view"
     },
     {
-      "source": "/api/handy/:path*",
-      "destination": "https://handy-one-sandy.vercel.app/api/:path*"
+      "source": "/api/handy/ask",
+      "destination": "https://handy-one-sandy.vercel.app/api/ask"
+    },
+    {
+      "source": "/api/handy/rate",
+      "destination": "https://handy-one-sandy.vercel.app/api/rate"
     },
     {
       "source": "/((?:[^/]*/)*[^/.]*)",

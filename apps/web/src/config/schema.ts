@@ -181,14 +181,24 @@ export interface AppConfig {
 
 /**
  * Handy, the reference agent (a server of its own, not part of the app). The app asks it at its own
- * `/api/handy/*`, which the site passes on to `origin`'s `/api/*` (vercel.json, the Vite proxy), so
- * the page never calls another site. It sends the kind of screen ("hand", "raise"), never its
+ * `/api/handy/<call>` for each of HANDY_CALLS, which the site passes on to `origin`'s `/api/<call>`
+ * (vercel.json, the Vite proxy), so the page never calls another site. Nothing else of Handy's
+ * server is served from the app's site: a page there would run with the app's rights. It sends the kind of screen ("hand", "raise"), never its
  * address, the lens, and the conversation with every link's key cut out (cutKeys). The figure shows
  * whenever this is set; when the server does not answer, the chat says Handy is unavailable.
  */
 export interface HandyConfig {
   /** The Handy server's origin, for example https://handy.ahand.in. */
   origin: string;
+}
+
+/** What the app asks Handy (HandyChat): a question (`ask`) and a rating of an answer (`rate`). */
+export const HANDY_CALLS = ["ask", "rate"] as const;
+export type HandyCall = (typeof HANDY_CALLS)[number];
+
+/** Where the app asks Handy one call, on its own site. */
+export function handyPath(call: HandyCall): string {
+  return `/api/handy/${call}`;
 }
 
 /** How often the app polls a chain: its `pollMs`, else its block time but at least a second. */

@@ -5,6 +5,7 @@ import { defaultClientConditions, type Plugin } from "vite";
 
 import { appHeaders, cspMetaTag, cspSourcesOf, type CspSources } from "./csp.ts";
 import { localChainProblem } from "./src/config/local.ts";
+import { HANDY_CALLS, handyPath } from "./src/config/schema.ts";
 
 /**
  * What both Vite builds share:
@@ -64,14 +65,19 @@ export function hasPrivy(file: string = configFile): boolean {
 
 /**
  * Handy, the reference agent, answers at its own origin; the app asks it at its own site's
- * `/api/handy/*`, so the page makes no request to another site. In dev and in `vite preview`
- * that path goes on to `<handy.origin>/api/*` (on Vercel, deploy.ts writes the same rewrite).
+ * `/api/handy/<call>`, so the page makes no request to another site. In dev and in `vite preview`
+ * each of HANDY_CALLS goes on to `<handy.origin>/api/<call>`, and nothing else of Handy's server
+ * does (on Vercel, deploy.ts writes the same rewrites).
  */
 export function handyProxy(file: string = configFile): Record<string, { target: string; changeOrigin: true; rewrite: (path: string) => string }> | undefined {
   const parsed = JSON.parse(readFileSync(file, "utf8")) as { handy?: { origin?: unknown } };
   const origin = parsed.handy?.origin;
   if (typeof origin !== "string") return undefined;
-  return { "/api/handy": { target: new URL(origin).origin, changeOrigin: true, rewrite: (path) => path.replace(/^\/api\/handy/, "/api") } };
+  const target = new URL(origin).origin;
+  // A key that starts with ^ is a pattern to Vite: the call's path exactly, with or without a query.
+  return Object.fromEntries(
+    HANDY_CALLS.map((call) => [`^${handyPath(call)}(?:\\?|$)`, { target, changeOrigin: true as const, rewrite: (path: string) => path.replace(/^\/api\/handy/, "/api") }]),
+  );
 }
 
 /**

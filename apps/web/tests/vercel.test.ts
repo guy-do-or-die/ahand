@@ -37,6 +37,8 @@ import {
   vercelJson,
   writePublicConfig,
 } from "../deploy.ts";
+import { HANDY_CALLS, handyPath } from "../src/config/schema.ts";
+import { handyProxy } from "../vite.shared.ts";
 
 /**
  * apps/web/vercel.json, the public test deployment's settings (apps/web/deploy.ts): Vercel reads
@@ -73,7 +75,7 @@ type Route = { src?: string; dest?: string; headers?: Record<string, string>; co
  * rewrites. A rewrite to the function's URL ends there (`fn`): Vercel then calls the function with
  * the request as it came (path and query unchanged; the rewrite names no parameter to add).
  */
-function serve(path: string): { status: number; file?: string; fn?: true; headers: Record<string, string> } {
+function serve(path: string): { status: number; file?: string; fn?: true; upstream?: string; headers: Record<string, string> } {
   const { routes, error } = getTransformedRoutes(vercel) as { routes: Route[] | null; error: unknown };
   if (error || !routes) throw new Error(`Vercel refuses the routes: ${JSON.stringify(error)}`);
   const isFile = (p: string) => {
@@ -94,6 +96,8 @@ function serve(path: string): { status: number; file?: string; fn?: true; header
     if (route.headers && route.continue) Object.assign(headers, route.headers);
     if (afterFs && route.dest) {
       if (route.dest === FUNCTION_URL) return { status: 200, fn: true, headers };
+      // A rewrite to another site: Vercel answers with what that site sends, under this site's origin.
+      if (/^https?:\/\//.test(route.dest)) return { status: 200, upstream: path.replace(new RegExp(route.src), route.dest), headers };
       const file = isFile(route.dest.split("?")[0]!);
       if (file) return { status: 200, file, headers };
     }
@@ -372,13 +376,36 @@ describe("link previews: a Hand's address and its card reach the view server's V
     expect(on.rewrites.map((rule) => rule.destination)).toEqual([FUNCTION_URL, FUNCTION_URL, "/index.html"]);
   });
 
-  test("with Handy, the site passes /api/handy/* on to Handy's /api/*, before the app's own paths", () => {
+  test("with Handy, the site passes on only the calls the app makes, /api/handy/ask and /api/handy/rate, to Handy's /api/ask and /api/rate, before the app's own paths", () => {
     const exit = readFileSync(join(dist, "exit.html"), "utf8");
     const rules = vercelJson({ ...config, previews: false, handy: { origin: "https://handy.example/any" } }, exit).rewrites;
     expect(rules).toEqual([
-      { source: "/api/handy/:path*", destination: "https://handy.example/api/:path*" },
+      { source: "/api/handy/ask", destination: "https://handy.example/api/ask" },
+      { source: "/api/handy/rate", destination: "https://handy.example/api/rate" },
       { source: APP_PATHS, destination: "/index.html" },
     ]);
+  });
+
+  test("nothing else of Handy's server is served from the app's site, where a page of it would run with the app's rights", () => {
+    const handy = new URL(config.handy.origin).origin;
+    const external = (vercel.rewrites as { source: string; destination: string }[]).filter((rule) => /^https?:\/\//.test(rule.destination));
+    expect(external).toEqual(HANDY_CALLS.map((call) => ({ source: handyPath(call), destination: `${handy}/api/${call}` })));
+    // Through Vercel's own route compiler: each call reaches Handy, and no other path does.
+    for (const call of HANDY_CALLS) expect(serve(handyPath(call)).upstream).toBe(`${handy}/api/${call}`);
+    for (const path of ["/api/handy/evil.html", "/api/handy/ask/more", "/api/handy/asked", "/api/handy/rate.html", "/api/handy/", "/api/handy", "/api/handy/blob/x.svg", "/api/ask"]) {
+      expect({ path, upstream: serve(path).upstream }).toEqual({ path, upstream: undefined });
+    }
+    // The dev server and `vite preview` pass on the same calls and nothing else.
+    const proxy = Object.entries(handyProxy(configFile)!);
+    const passed = (path: string) => proxy.filter(([key]) => new RegExp(key).test(path)).map(([, rule]) => `${rule.target}${rule.rewrite(path)}`);
+    for (const call of HANDY_CALLS) {
+      expect(passed(handyPath(call))).toEqual([`${handy}/api/${call}`]);
+      expect(passed(`${handyPath(call)}?x=1`)).toEqual([`${handy}/api/${call}?x=1`]);
+    }
+    for (const path of ["/api/handy/evil.html", "/api/handy/ask/more", "/api/handy/asked", "/api/handy/", "/api/handy"]) expect({ path, passed: passed(path) }).toEqual({ path, passed: [] });
+    // These are the calls the app's code makes: every path to Handy written in it as a string (fetch takes a literal, tests/guards/secrets.test.ts).
+    const written = spawnSync("git", ["grep", "-ohE", "[\"'`]/api/handy[^\"'`]*", "--", "src", ":!src/config/schema.ts"], { cwd: join(import.meta.dirname, ".."), encoding: "utf8" }).stdout;
+    expect([...new Set(written.trim().split("\n").map((found) => found.slice(1)))].sort()).toEqual(HANDY_CALLS.map(handyPath).sort());
   });
 });
 

@@ -20,7 +20,7 @@ import { HandyChat } from "./HandyChat";
  * can be made larger or opened in a tab of its own.
  *
  * The chat is the app's own (HandyChat, in a Sheet in the corner): Handy itself is a server of its
- * own (config.handy.origin) that the site passes /api/handy/* on to, and it hears nothing until a
+ * own (config.handy.origin) that the site passes /api/handy/ask and /api/handy/rate on to, and it hears nothing until a
  * question is sent. Without it the figure's chat says Handy is not answering, and the app is the
  * same as without it. Nothing opens by itself: Handy waits to be asked.
  *

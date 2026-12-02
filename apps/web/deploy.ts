@@ -45,6 +45,7 @@ import { buildRecord } from "../../tools/manifest.ts";
 import { viewTokensOf } from "../view/src/config.ts";
 import { appCsp, appHeaders, type CspSources } from "./csp.ts";
 import { COPY_FILE, copyRecordOf } from "./pack.ts";
+import { HANDY_CALLS, handyPath } from "./src/config/schema.ts";
 
 export const WEB_DIR = import.meta.dirname;
 export const REPO_ROOT = resolve(WEB_DIR, "../..");
@@ -87,7 +88,7 @@ interface PublicConfig {
   privy?: { appId: string } | null;
   /** The site keeps itself in the browser: the app's pages may register /sw.js, exit.html never. */
   keep?: boolean;
-  /** Handy, the reference agent: its origin; the site passes /api/handy/* on to its /api/*. */
+  /** Handy, the reference agent: its origin; the site passes /api/handy/<call> on to its /api/<call>, for HANDY_CALLS only. */
   handy?: { origin: string } | null;
   /** Gas in USDC: the app's pages name the bundler in their CSP. */
   gas?: { bundler: string } | null;
@@ -161,7 +162,8 @@ export function vercelJson(config: PublicConfig, exitHtml: string) {
           ]
         : []),
       // Handy, the reference agent, answers at its own origin; the app asks it here, at its own site.
-      ...(config.handy ? [{ source: "/api/handy/:path*", destination: `${new URL(config.handy.origin).origin}/api/:path*` }] : []),
+      // Only the calls the app makes: any other page of Handy's server would run with this site's rights.
+      ...(config.handy ? HANDY_CALLS.map((call) => ({ source: handyPath(call), destination: `${new URL(config.handy!.origin).origin}/api/${call}` })) : []),
       { source: APP_PATHS, destination: "/index.html" },
     ],
     headers: [
