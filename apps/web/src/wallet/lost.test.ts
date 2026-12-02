@@ -187,3 +187,23 @@ describe("the nonce and the effect decide when the hash cannot", () => {
     expect(ticks).toBeLessThan(50);
   });
 });
+
+describe("the check between two steps", () => {
+  test("could not be made (the network did not answer): offline after the first step, never 'stopped'; Core refused: refused by name", async () => {
+    for (const [between, reason] of [
+      [() => Promise.reject(Object.assign(new Error("fetch failed"), { name: "HttpRequestError" })), "offline"],
+      [() => ({ name: "InvalidGiverSig" as const }), "refused"],
+      [() => false, "stopped"],
+    ] as const) {
+      const chain = testChain();
+      effects(chain, { pending: 0n });
+      // A wallet without batches: one call after another.
+      const wallet = testWallet(chain, ACCOUNT);
+      const result = await sendCalls(envOf(chain), wallet.wallet, [approveCall(TOKEN, CORE, 1n), approveCall(TOKEN, CORE, 2n)], { between });
+      expect(result).toMatchObject({ ok: false, reason, step: 1 });
+      if (!result.ok) expect(result.sent).toHaveLength(1);
+      if (!result.ok && result.reason === "refused") expect(result.refusal.name).toBe("InvalidGiverSig");
+      expect(wallet.sends()).toBe(1);
+    }
+  });
+});

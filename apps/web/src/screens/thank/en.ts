@@ -117,6 +117,7 @@ const en = {
   // Failures after asking
   "thank.reverted": "The network refused it.",
   "thank.reverted.kept": "The reward is still in the contract. Only the cost of trying was spent.",
+  "thank.setupDone": "First step done: the helper's account is set up. Say thanks again to send the thanks itself.",
   "thank.firstStepOnly": "The helper's account is set up. The thanks didn't go. Only the first step's cost was spent.",
   "thank.onWay": "A thanks sent from this device is on its way: hand {id}. Nothing is sent again.",
   "thank.onWay.done": "That thanks went through: hand {id}.",
