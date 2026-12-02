@@ -52,6 +52,8 @@ test("Take out sends exactly the amount typed to the pasted address, as the toke
   await sheet.getByTestId("shell-person-out-to").locator("textarea").fill(TO.address);
   await howMuch.fill("12.5");
   await expect(sheet.getByTestId("kit-cost-line")).toBeVisible({ timeout: 20_000 });
+  // A transfer is not one of the gestures: its button carries no hand (ui/ActButton.tsx).
+  await expect(sheet.getByTestId("shell-person-out-send").locator(".ah-gesture")).toHaveCount(0);
   await sheet.getByTestId("shell-person-out-send").click();
   await expect(sheet.getByTestId("shell-person-out-sent")).toContainText("Sent $12.50 to 0x23", { timeout: 30_000 });
   expect(await balanceOf(chain, token.address, FROM.address)).toBe(before.from - amount);
@@ -73,11 +75,11 @@ test("an account with dollars and no ETH is told the cost needs a little ETH, an
   }
 });
 
-test("Add money names the network to send on from another app, with no QR in the calm view and no card window on a local build", async ({ page }) => {
+test("Add money names the network to send dollars on from another app, with no token symbol, no QR in the calm view and no card window on a local build", async ({ page }) => {
   const sheet = await sheetAs(page, 5);
   await sheet.getByTestId("shell-person-add").click();
   const ways = sheet.getByTestId("shell-person-add-ways");
-  await expect(ways.getByTestId("shell-person-other-app")).toContainText(`send ${token.symbol} on`);
+  await expect(ways.getByTestId("shell-person-other-app")).toContainText("send dollars on");
   await expect(ways.getByTestId("shell-person-card")).toHaveCount(0);
   await expect(ways.locator(".ah-qr")).toHaveCount(0);
   // One way open at a time: Take out closes Add money.

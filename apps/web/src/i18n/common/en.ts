@@ -111,7 +111,7 @@ const en = {
   "common.person.money.card.note": "The payment service may ask for your ID first.",
   "common.person.money.card.done": "Paid. The money arrives here in a few minutes.",
   "common.person.money.card.failed": "The payment window didn't open. Try again later.",
-  "common.person.money.otherApp": "From another app: send {symbol} on {network} to your address above.",
+  "common.person.money.otherApp": "From another app: send dollars on {network} to the address above.",
   "common.person.money.lens.where": "chain {chainId} · {symbol} {token}",
   "common.person.money.out.to": "Where to",
   "common.person.money.out.toHint": "An exchange or a card that accepts {network}. On another network the money can be lost.",

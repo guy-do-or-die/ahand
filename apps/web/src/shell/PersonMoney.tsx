@@ -6,7 +6,7 @@ import { config, TESTNET, type TokenConfig } from "../config";
 import { t, useLang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
 import { TID } from "../testids";
-import { AddressInput, CostLine, ErrorBand, MoneyInput, Qr, QuietButton, SwipeButton, TxRail, money, payeeOf, shortAddress, useLens, type AddressReading, type MoneyReading } from "../ui";
+import { ActButton, AddressInput, CostLine, ErrorBand, MoneyInput, Qr, QuietButton, TxRail, money, payeeOf, shortAddress, useLens, type AddressReading, type MoneyReading } from "../ui";
 import { addMoneyByCard, useSend, useWallet } from "../wallet";
 import { cardLineOf, outFailureOf, transferCall, type OutFailure } from "./money";
 import { Faucets } from "./OnExplorer";
@@ -119,7 +119,7 @@ function AddMoney({ address, token }: { address: Address; token: TokenConfig }) 
         <Faucets />
       )}
       <p className="ah-label m-0" data-testid={TID.shell.personOtherApp}>
-        {t("common.person.money.otherApp", { symbol: token.symbol, network })}
+        {t("common.person.money.otherApp", { network })}
       </p>
       {lens ? (
         <div className="flex flex-col gap-2">
@@ -206,9 +206,7 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
       ) : call ? (
         <p className="ah-label ah-label--dim m-0">{t("common.person.money.out.checking")}</p>
       ) : null}
-      <SwipeButton
-        gesture="cheer"
-        emoji="🫴"
+      <ActButton
         variant="amber"
         data-testid={TID.shell.personOutSend}
         disabled={busy || broke || !call || cost.status !== "ok"}
@@ -216,7 +214,7 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
         onClick={() => void go()}
       >
         {t("common.person.money.out")}
-      </SwipeButton>
+      </ActButton>
       {busy && tx.state.reached ? <TxRail reached={tx.state.reached} local={!config.chain.hasL1} /> : null}
       {failure ? (
         <div data-testid={TID.shell.personOutError} data-value={failure}>
