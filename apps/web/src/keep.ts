@@ -10,7 +10,7 @@
  * has a keeper fetches on its own.
  */
 import { forgetAll, newestKept } from "../keep/keeper";
-import type { KeptMark } from "../keep/logic";
+import { KEEP_NOW, type KeptMark } from "../keep/logic";
 
 import { config } from "./config";
 
@@ -40,10 +40,19 @@ async function forget(): Promise<void> {
   await forgetAll(caches);
 }
 
+/**
+ * Registers the worker and, once it is active, asks it to keep the build. The worker never keeps
+ * while it activates: Safari would hold this page's requests until it was done (keep/worker.ts).
+ */
+async function register(): Promise<void> {
+  await navigator.serviceWorker.register("/sw.js");
+  (await navigator.serviceWorker.ready).active?.postMessage(KEEP_NOW);
+}
+
 /** On every load: registers the worker, or, where the person said no, makes sure nothing is left. */
 export function startKeeping(): void {
   if (!able()) return;
-  const work = keepingOff() ? forget() : navigator.serviceWorker.register("/sw.js");
+  const work = keepingOff() ? forget() : register();
   work.catch(() => undefined); // a browser that refuses keeps nothing, and the site works as before
 }
 
@@ -76,5 +85,5 @@ export async function resumeKeeping(): Promise<void> {
   } catch {
     // storage is closed: nothing said no in the first place
   }
-  await navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+  await register().catch(() => undefined);
 }

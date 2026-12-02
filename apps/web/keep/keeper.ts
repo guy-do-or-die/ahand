@@ -8,7 +8,7 @@
  * (a host that is gone, parked or broken). Then a page address gets the kept index.html and a
  * file gets its kept copy.
  *
- * Keeping: after a page was served, the worker reads /build.json and, for a build it does not
+ * Keeping: after a page was served, or when the page asks for it, the worker reads /build.json and, for a build it does not
  * hold whole yet, fetches every file the record names, hashes it and stores it only when the hash
  * is the record's. One wrong file and the set stays unfinished: it answers no page. The record
  * is stored beside them as it was read. A file an

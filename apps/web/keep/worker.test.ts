@@ -1,0 +1,77 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+
+import { KEEP_NOW } from "./logic";
+
+/**
+ * The worker's own wiring (worker.ts), run against a stand-in worker scope. Activation must wait
+ * for nothing but the claim: while the activate work lasts the worker is "activating", and Safari
+ * holds every request of the pages it controls until it is "activated", so keeping the build under
+ * it left a first visit's page without its files (and "Log in" without Privy) for as long as the
+ * whole build took to fetch. The page asks for keeping instead, once the worker is active.
+ */
+
+type Listener = (event: { request?: Request; data?: unknown; waitUntil(work: Promise<unknown>): void; respondWith?(answer: Promise<Response>): void }) => void;
+
+const listeners = new Map<string, Listener>();
+const asked: string[] = [];
+let claimed = 0;
+const scope = {
+  addEventListener: (type: string, listener: Listener) => void listeners.set(type, listener),
+  skipWaiting: async () => undefined,
+  clients: { claim: async () => void claimed++ },
+  registration: { unregister: async () => true },
+  location: { origin: "https://site.test" },
+  caches: { keys: async () => [], open: async () => ({ match: async () => undefined, put: async () => undefined }), delete: async () => true },
+  // The server takes its time: /build.json and every file of the build stay unanswered.
+  fetch: (input: Request | string) => {
+    asked.push(new URL(typeof input === "string" ? input : input.url, "https://site.test").pathname);
+    return new Promise<Response>(() => undefined);
+  },
+  crypto,
+  navigator: {},
+};
+
+const globals = globalThis as Record<string, unknown>;
+const before = { self: globals.self, keep: globals.__AHAND_KEEP__ };
+
+beforeAll(async () => {
+  globals.self = scope;
+  globals.__AHAND_KEEP__ = true;
+  await import("./worker");
+});
+
+afterAll(() => {
+  globals.self = before.self;
+  if (before.keep === undefined) delete globals.__AHAND_KEEP__;
+  else globals.__AHAND_KEEP__ = before.keep;
+});
+
+test("activation waits for the claim alone, never for keeping the build", async () => {
+  let activation: Promise<unknown> | undefined;
+  listeners.get("activate")!({ waitUntil: (work) => void (activation = work) });
+  const settled = await Promise.race([activation!.then(() => "active"), new Promise((done) => setTimeout(() => done("still activating"), 200))]);
+  expect(settled).toBe("active");
+  expect(claimed).toBe(1);
+  expect(asked).toEqual([]);
+});
+
+test("keeping starts when the page asks, under the message's own waitUntil", async () => {
+  const kept: Promise<unknown>[] = [];
+  listeners.get("message")!({ data: "something else", waitUntil: (work) => void kept.push(work) });
+  expect(kept).toHaveLength(0);
+  listeners.get("message")!({ data: KEEP_NOW, waitUntil: (work) => void kept.push(work) });
+  expect(kept).toHaveLength(1);
+});
+
+test("a file is answered without starting a keep of its own", () => {
+  const kept: Promise<unknown>[] = [];
+  let answered: Promise<Response> | undefined;
+  listeners.get("fetch")!({
+    request: new Request("https://site.test/assets/app.js"),
+    respondWith: (answer) => void (answered = answer),
+    waitUntil: (work) => void kept.push(work),
+  });
+  expect(answered).toBeDefined();
+  expect(kept).toHaveLength(0);
+  expect(asked).toEqual(["/assets/app.js"]);
+});

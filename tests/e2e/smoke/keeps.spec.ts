@@ -10,7 +10,7 @@
  *   bun infra/stand/stand.ts up --slot 7 --keep      # a stand keeps nothing unless asked to
  *   STAND_SLOT=7 bunx playwright test tests/e2e/smoke/keeps.spec.ts
  */
-import { createServer, type Server } from "node:http";
+import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
@@ -176,4 +176,29 @@ test("a person stops keeping on this device, and starts it again", async () => {
   await expect(kept).toHaveAttribute("data-state", "kept", { timeout: 30_000 });
   expect(await workersHere(page)).toBe(1);
   await page.close();
+});
+
+test("while a first visit's build is still being kept, the page gets its files and Log in opens", async ({ browser }) => {
+  // A front that never answers for exit.html, which the page never asks for and the keeper does:
+  // keeping stays unfinished. Safari holds every request of a worker that is still activating, so
+  // keeping under the activation left the page without its next files, and "Log in" did nothing.
+  const held: ServerResponse[] = [];
+  const holding = await listen((request, response) => {
+    if (request.url === "/exit.html") held.push(response);
+    else shake(request, response);
+  });
+  const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: "allow" });
+  try {
+    const page = await fresh.newPage();
+    await injectWallet(page, stand.rpc, RAISER.address);
+    await page.goto(`http://localhost:${(holding.address() as AddressInfo).port}/`);
+    await expect.poll(() => held.length, { timeout: 30_000 }).toBeGreaterThan(0);
+    expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+    await page.getByTestId("shell-log-in").click();
+    await expect(page.getByTestId("kit-connect-option").first()).toBeVisible({ timeout: 15_000 });
+  } finally {
+    for (const response of held) response.writeHead(503).end();
+    await fresh.close();
+    await stop(holding);
+  }
 });

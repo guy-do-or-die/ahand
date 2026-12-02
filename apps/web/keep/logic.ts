@@ -9,6 +9,8 @@
 export const SET_PREFIX = "ahand-kept-";
 /** Inside a set, the entry written last: the set is whole once it is there. No build has a file of this name. */
 export const MARK_PATH = "/.ahand-kept";
+/** What the page posts to the active worker to have the build kept now (src/keep.ts, worker.ts). */
+export const KEEP_NOW = "ahand-keep-now";
 /** On every kept file: the sha256 it was checked against, so a later build takes unchanged files from here. */
 export const SHA_HEADER = "x-ahand-sha256";
 

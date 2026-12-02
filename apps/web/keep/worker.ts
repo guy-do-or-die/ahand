@@ -7,6 +7,7 @@
  * without `keep`.
  */
 import { answer, forgetAll, keepBuild, type KeepDeps } from "./keeper";
+import { KEEP_NOW } from "./logic";
 
 /** Set by the build from the configuration's `keep` (vite.keep.config.ts). */
 declare const __AHAND_KEEP__: boolean;
@@ -18,9 +19,13 @@ interface Asks extends Waits {
   request: Request;
   respondWith(answer: Promise<Response>): void;
 }
+interface Told extends Waits {
+  data: unknown;
+}
 interface WorkerScope {
   addEventListener(type: "install" | "activate", listener: (event: Waits) => void): void;
   addEventListener(type: "fetch", listener: (event: Asks) => void): void;
+  addEventListener(type: "message", listener: (event: Told) => void): void;
   skipWaiting(): Promise<void>;
   clients: { claim(): Promise<void> };
   registration: { unregister(): Promise<boolean> };
@@ -33,7 +38,7 @@ interface WorkerScope {
 
 const scope = self as unknown as WorkerScope;
 
-/** After a page was served, how long the keeper waits before it fetches, so the page's own requests go first. */
+/** After a page was served or asked for keeping, how long the keeper waits before it fetches, so the page's own requests go first. */
 const SETTLE_MS = 3_000;
 /** No more than one look at /build.json in this long. */
 const LOOK_EVERY_MS = 60_000;
@@ -56,7 +61,16 @@ if (__AHAND_KEEP__) {
   };
 
   scope.addEventListener("install", (event) => event.waitUntil(scope.skipWaiting()));
-  scope.addEventListener("activate", (event) => event.waitUntil(scope.clients.claim().then(() => keepSoon(0))));
+  // Activation waits for the claim alone. The worker stays "activating" while its activate work
+  // lasts, and Safari holds every request of the pages it controls until it is "activated": with
+  // the keeping in here, a first visit's page got none of its files until the whole build was
+  // kept (a minute on the public test deployment), "Log in" included. The page asks for keeping
+  // once the worker is active (src/keep.ts), and it runs under that message's own waitUntil,
+  // which holds nothing back.
+  scope.addEventListener("activate", (event) => event.waitUntil(scope.clients.claim()));
+  scope.addEventListener("message", (event) => {
+    if (event.data === KEEP_NOW) event.waitUntil(keepSoon(SETTLE_MS));
+  });
   scope.addEventListener("fetch", (event) => {
     const request = event.request;
     if (request.method !== "GET" || request.headers.has("range")) return;
