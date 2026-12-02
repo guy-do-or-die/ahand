@@ -11,6 +11,7 @@ import {AHandSignals, IAHandSignalsMeta, IPoolManager, ISwapRouter02} from "../s
 import {EchoMeta} from "./mocks/EchoMeta.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
 import {KeyAccount} from "./mocks/KeyAccount.sol";
+import {HookToken} from "./mocks/HookToken.sol";
 import {MockDollar18, WholeUnitToken} from "./mocks/MockDollar18.sol";
 import {LateReceiverFeeToken, LateSenderFeeToken} from "./mocks/FeeTokens.sol";
 import {HookToken} from "./mocks/HookToken.sol";
@@ -885,6 +886,73 @@ contract SignalsTest is Test {
         assertFalse(byGiver);
     }
 
+    /// A Hand in a hooked token, which is also the measure: the token calls `data` on Signals while
+    /// a donation moves it, and records whether the call went through, without stopping the
+    /// donation. Donee 1 is listed and alice lets Signals move the token.
+    function _hookedHand(bytes32 dataHash) internal returns (uint256 id, Give memory give, HookToken token) {
+        token = new HookToken();
+        vm.prank(owner);
+        signals.setMeasure(IERC20(address(token)));
+        token.mint(alice, 1_000_000e6);
+        vm.startPrank(alice);
+        token.approve(address(core), type(uint256).max);
+        id = core.raise(address(token), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, dataHash);
+        vm.stopPrank();
+        give = _thankAlongTwoShakes(id);
+        _listDoneeAndApprove(address(token));
+    }
+
+    /// No Signal of a thank is minted while a donation runs: `mintThank` and `mintGive` called by
+    /// the token in the middle of a donation are refused, and the donation mints each Signal
+    /// once itself.
+    function test_mints_refusedWhileADonationRuns() public {
+        bytes4[2] memory mints = [AHandSignals.mintThank.selector, AHandSignals.mintGive.selector];
+        for (uint256 index; index < mints.length; ++index) {
+            (uint256 id, Give memory give, HookToken token) = _hookedHand(bytes32(0));
+            token.setReentry(address(signals), abi.encodeWithSelector(mints[index], id, give), true, false, false);
+
+            vm.recordLogs();
+            _donate(id, give, 4e6);
+            Vm.Log[] memory logs = vm.getRecordedLogs();
+
+            assertFalse(token.lastReentryOk());
+            assertEq(token.lastReentryReturn(), abi.encodeWithSelector(AHandSignals.Reentered.selector));
+            uint256 thanks;
+            uint256 gives;
+            for (uint256 position; position < logs.length; ++position) {
+                if (_isMint(logs[position], 4)) ++thanks;
+                if (_isMint(logs[position], 3)) ++gives;
+            }
+            assertEq(thanks, 1);
+            assertEq(gives, 1);
+        }
+    }
+
+    /// Nor can the author be recorded while the raiser's donation runs: the asking half and the
+    /// thank stay with one account, the raiser here.
+    function test_mintThankByAuthor_refusedWhileADonationRuns() public {
+        (address dave, uint256 daveKey) = makeAddrAndKey("dave");
+        (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(dave))));
+        bytes32 dataHash = _dataHashOf(names, values);
+        (uint256 id, Give memory give, HookToken token) = _hookedHand(dataHash);
+        bytes memory consent = _sign(daveKey, _consentDigest(id, dataHash));
+        token.setReentry(
+            address(signals),
+            abi.encodeCall(AHandSignals.mintThankByAuthor, (id, give, names, values, consent)),
+            true,
+            false,
+            false
+        );
+
+        _donate(id, give, 4e6);
+
+        assertFalse(token.lastReentryOk());
+        (address asker,) = signals.minted(id);
+        assertEq(asker, alice);
+        assertEq(signals.counted(alice), 2e6);
+        assertEq(signals.balanceOf(dave, signals.SIGNAL_THANK()), 0);
+    }
+
     /// Anyone brings the Give the raiser thanked, without its route or its signatures: the raiser
     /// gets one `SIGNAL_THANK` and the Give's signer one `SIGNAL_GIVE`. The Give's payee and the
     /// one who brought it get nothing.
@@ -1287,6 +1355,20 @@ contract SignalsTest is Test {
         vm.prank(bob);
         signals.mintThankByAuthor(id, give, names, values, consent);
         assertEq(signals.balanceOf(address(account), signals.SIGNAL_THANK()), 1);
+    }
+
+    /// An author whose account has code that does not answer ERC-1271, as an EIP-7702 account
+    /// may have, still consents with its key: the key is tried first, as Core tries it.
+    function test_mintThankByAuthor_anAccountWithCodeConsentsWithItsKey() public {
+        (address dave, uint256 daveKey) = makeAddrAndKey("dave");
+        (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(dave))));
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+        vm.etch(dave, hex"fe");
+
+        bytes memory consent = _sign(daveKey, _consentDigest(id, _dataHashOf(names, values)));
+        vm.prank(bob);
+        signals.mintThankByAuthor(id, give, names, values, consent);
+        assertEq(signals.balanceOf(dave, signals.SIGNAL_THANK()), 1);
     }
 
     /// A consent counts for its own Hand only: not for a twin raised with the same data, not for

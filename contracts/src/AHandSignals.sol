@@ -12,6 +12,7 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
+import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {SignatureChecker} from "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol";
 import {SafeCast} from "@uniswap/v4-core/src/libraries/SafeCast.sol";
 
@@ -54,10 +55,12 @@ interface ISwapRouter02 {
 
 /// @title  AHandSignals
 /// @notice An account holds Signals beside Core. `SIGNAL_THANK` and `SIGNAL_GIVE` say that it took
-///         part in a thanked Hand: `SIGNAL_THANK` for the Hand's raiser, `SIGNAL_GIVE` for the
-///         signer of the Give the raiser thanked. Both are facts read from Core: anyone may mint
-///         them, for gas alone. A raiser can thank an address of its own, so either number
-///         counts Hands, not people, money or merit.
+///         part in a thanked Hand: `SIGNAL_THANK` for the one who asked through it, the raiser or
+///         the author the Hand's data names with that author's consent; `SIGNAL_GIVE` for the
+///         signer of the Give the raiser thanked. They cost gas alone: the giver's is read from
+///         Core and anyone may mint it; the thank of a Hand with data is minted by its raiser or
+///         its author, and of a Hand without data by anyone. A raiser can thank an address of
+///         its own, so either number counts Hands, not people, money or merit.
 ///         `SIGNAL_UP`, 👍, has a price: it comes only from donations, money that leaves for a
 ///         listed donee. An account's 👍 are the whole part of the square root of the whole
 ///         tokens of the measure it has counted, so each next 👍 costs more than the one before.
@@ -148,7 +151,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     /// @notice The id of 🙌: the account signed the Give the raiser thanked.
     uint256 public constant SIGNAL_GIVE = 3;
-    /// @notice The id of 🙏: the account raised a Hand and thanked a Give.
+    /// @notice The id of 🙏: the account asked through a thanked Hand, as its raiser or as the
+    ///         author its data names.
     uint256 public constant SIGNAL_THANK = 4;
     /// @notice The id of 👍: the account counted donations, and holds one for each whole step of
     ///         the square root of the whole tokens it counted.
@@ -211,9 +215,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     mapping(uint256 handId => Donation) public donations;
 
     /// @notice How much each account has counted, in millionths of one whole token of the measure
-    ///         each donation was measured in: half of every donation of a Hand it asked through,
-    ///         the extra unit of an odd count included, and half of every donation of a Hand
-    ///         whose thanked Give it signed.
+    ///         each donation was measured in: half of every donation the asking side made for a
+    ///         Hand it asked through, the extra unit of an odd count included, and half of every
+    ///         donation of a Hand whose thanked Give it signed, its own donations too. Of a
+    ///         donation the giver made for itself, the other half, with its extra unit, is counted
+    ///         to nobody.
     mapping(address account => uint256) public counted;
 
     /// @dev Whether a donation is running; kept only for the transaction.
@@ -258,7 +264,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error UnlistedDonee();
 
     // mintThank
-    /// @notice This Hand's `SIGNAL_THANK` and `SIGNAL_GIVE` were minted already.
+    /// @notice The Signal this call would mint for the Hand was minted already: its
+    ///         `SIGNAL_THANK` for `mintThank` and `mintThankByAuthor`, its `SIGNAL_GIVE` for
+    ///         `mintGive`.
     error AlreadyMinted();
     /// @notice The Give is not the one the raiser thanked. A Hand that is open, was refunded or
     ///         was never raised has none.
@@ -287,14 +295,13 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice Only the Hand's raiser, the one recorded as having asked through it, or the signer
     ///         of its thanked Give donates for it.
     error NotADonor();
-    /// @notice The donee is the Hand's raiser: money that comes back to the one who gave it is
-    ///         no donation.
+    /// @notice The donee is the Hand's raiser. A donation never goes to one of the Hand's
+    ///         parties, whoever pays: money that stays with them is no donation.
     error DoneeIsRaiser();
-    /// @notice The donee is the one recorded as having asked through the Hand: the asking half
-    ///         would be counted to the account the money went to.
+    /// @notice The donee is the one recorded as having asked through the Hand: one of its
+    ///         parties.
     error DoneeIsAsker();
-    /// @notice The donee signed the Give the raiser thanked: its half would be counted to the
-    ///         account the money went to.
+    /// @notice The donee signed the Give the raiser thanked: one of the Hand's parties.
     error DoneeIsGiver();
     /// @notice A donation is never zero.
     error ZeroDonation();
@@ -302,7 +309,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error BelowMinDonation();
     /// @notice The token moved another amount than the one named, on one side or the other.
     error InexactTransfer();
-    /// @notice A donation is running: code that a token runs while it is moved cannot donate.
+    /// @notice A donation is running: code that a token or a pool's hook runs while it is moved
+    ///         can neither donate nor mint a thank's Signals.
     error Reentered();
 
     // donateV3
@@ -406,7 +414,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         giver can stop the other's Signal. Each Signal is announced as ERC-1155 announces a
     ///         mint: `TransferSingle` from the zero address to its account, with the caller as the
     ///         operator.
-    function mintThank(uint256 handId, Give calldata give) external {
+    function mintThank(uint256 handId, Give calldata give) external nonReentrant {
         if (minted[handId].asker != address(0)) revert AlreadyMinted();
 
         (address raiser,,, bytes32 dataHash) = _checkThankedGive(handId, give);
@@ -427,7 +435,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         bytes32[] calldata names,
         bytes32[] calldata values,
         bytes calldata consent
-    ) external {
+    ) external nonReentrant {
         if (minted[handId].asker != address(0)) revert AlreadyMinted();
 
         (,,, bytes32 dataHash) = _checkThankedGive(handId, give);
@@ -442,7 +450,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         which must be the Give the raiser thanked. Anyone may call, at any time after the
     ///         thank: the helper's Signal does not wait for the raiser's. Announced as
     ///         `mintThank` announces it.
-    function mintGive(uint256 handId, Give calldata give) external {
+    function mintGive(uint256 handId, Give calldata give) external nonReentrant {
         if (minted[handId].give) revert AlreadyMinted();
 
         _checkThankedGive(handId, give);
@@ -685,7 +693,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     }
 
     /// @dev Whether `consent` is `author`'s signature of `Author(handId, dataHash)` under Signals'
-    ///      domain: made with its key, or confirmed by its account (ERC-1271).
+    ///      domain: made with its key, tried first as Core tries it, so that an account with code
+    ///      (an EIP-7702 account among them) can still sign with its key; or else confirmed by
+    ///      its account (ERC-1271).
     function _consented(
         address author,
         uint256 handId,
@@ -693,7 +703,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         bytes calldata consent
     ) private view returns (bool) {
         bytes32 digest = _hashTypedDataV4(keccak256(abi.encode(AUTHOR_TYPEHASH, handId, dataHash)));
-        return SignatureChecker.isValidSignatureNowCalldata(author, digest, consent);
+        (address recovered, ECDSA.RecoverError err,) = ECDSA.tryRecoverCalldata(digest, consent);
+        if (err == ECDSA.RecoverError.NoError && recovered == author) return true;
+        return SignatureChecker.isValidERC1271SignatureNowCalldata(author, digest, consent);
     }
 
     /// @dev Mints Hand `handId`'s `SIGNAL_GIVE` alone, for good, for `signer`, announced as
