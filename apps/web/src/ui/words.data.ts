@@ -398,7 +398,7 @@ const RU: Words = {
     asOf: (date: string) => `цены на ${date}`,
     how: "как это посчитано",
     calm: (base: string) => `отправка стоит около $${base}`,
-    calmUsdc: (usd: string) => `отправка стоит около $${usd} с твоего баланса`,
+    calmUsdc: (usd: string) => `отправка стоит около $${usd} с вашего баланса`,
     usdcLine: (usdc: string) => `стоит около ${usdc} USDC на Base, оплата в USDC`,
   },
   qr: {
