@@ -259,10 +259,10 @@ describe("defaults", () => {
     }
   });
 
-  test("each of the three says whether the project has decided it: the share and the days are decided, the payout gas is not yet", () => {
+  test("each of the three says the project has decided it: the share, the days and the payout gas", () => {
     const rows = read("docs/defaults.md").split("\n").filter((line) => /^\| `(minClaimBps|expiryDays|payoutGasK)` \|/.test(line));
     const decided = Object.fromEntries(rows.map((row) => [/`(\w+)`/.exec(row)![1], row.split("|").at(-2)!.trim()]));
-    expect(decided).toEqual({ minClaimBps: "yes, by the project", expiryDays: "yes, by the project", payoutGasK: "not yet, a working value" });
+    expect(decided).toEqual({ minClaimBps: "yes, by the project", expiryDays: "yes, by the project", payoutGasK: "yes, by the project" });
   });
 });
 
