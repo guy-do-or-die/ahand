@@ -325,6 +325,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error InexactSwap();
     /// @notice Less than `minOut` of the measure reached the donee.
     error BelowMinOut();
+    /// @notice The measure is not the one the donation named: the owner named another since it
+    ///         was sent, and its `minOut` would be read in a measure the caller did not mean.
+    error MeasureChanged();
 
     // unlockCallback
     /// @notice Only the PoolManager calls Signals back.
@@ -494,12 +497,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         of the Hand's token is swapped to the measure on Uniswap v3, through the pool of
     ///         `path.fee` or, when `path.mid` is not the zero address, through `mid` by two pools,
     ///         and what comes out is paid to the donee and counted. Signals builds the path itself:
-    ///         it begins with the Hand's token and ends with the measure. At least `minOut` of the
-    ///         measure must reach the donee, and the pools must take the whole amount, the second
-    ///         pool all that the first paid, or nothing is donated. A Hand in WETH, or a path whose
-    ///         middle token is WETH, is refused too while the router holds ETH of its own: the
-    ///         router would pay a WETH pool with that ETH and keep the WETH, with Signals or with
-    ///         itself; anyone can take that ETH out first with the router's `refundETH`. What is
+    ///         it begins with the Hand's token and ends with the measure. The caller names the
+    ///         measure it expects, `measure_`, and the donation is refused if the owner named
+    ///         another since. At least `minOut` of the measure must reach the donee, and the pools
+    ///         must take the whole amount, the second pool all that the first paid, or nothing is
+    ///         donated. A Hand in WETH, or a path whose middle token is WETH, is refused too while
+    ///         the router holds ETH of its own: the router would pay a WETH pool with that ETH and
+    ///         keep the WETH, with Signals or with itself; anyone can take that ETH out first with
+    ///         the router's `refundETH`. What is
     ///         counted is the less of what the swap paid and what the donee's balance grew by. The
     ///         amount goes from the caller to Signals and on to the pools in the same call; Signals
     ///         keeps none of it and no allowance.
@@ -509,11 +514,12 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         uint256 doneeId,
         uint256 amount,
         V3Path calldata path,
-        uint256 minOut
+        uint256 minOut,
+        IERC20 measure_
     ) external nonReentrant {
         (address asker, address token, address doneeAccount, bool byGiver) =
             _checkDonation(handId, give, doneeId, amount, true);
-        IERC20 measure_ = measure;
+        if (measure_ != measure) revert MeasureChanged();
 
         _transferExact(IERC20(token), msg.sender, address(this), amount);
         uint256 reached = _swapV3(IERC20(token), amount, path, measure_, doneeAccount, minOut);
@@ -529,18 +535,20 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         first paid, or nothing is donated. The amount goes from
     ///         the caller straight to the PoolManager, measured on both sides; the PoolManager
     ///         pays the measure straight to the donee, and exactly that is counted, at least
-    ///         `minOut`. Signals keeps nothing: the PoolManager closes no unlock with a debt open.
+    ///         `minOut`, in the measure the caller names as `measure_`, as `donateV3` takes it.
+    ///         Signals keeps nothing: the PoolManager closes no unlock with a debt open.
     function donateV4(
         uint256 handId,
         Give calldata give,
         uint256 doneeId,
         uint256 amount,
         V4Path calldata path,
-        uint256 minOut
+        uint256 minOut,
+        IERC20 measure_
     ) external nonReentrant {
         (address asker, address token, address doneeAccount, bool byGiver) =
             _checkDonation(handId, give, doneeId, amount, true);
-        IERC20 measure_ = measure;
+        if (measure_ != measure) revert MeasureChanged();
 
         bytes memory returned = poolManager.unlock(abi.encode(token, msg.sender, amount, path, doneeAccount, measure_));
 

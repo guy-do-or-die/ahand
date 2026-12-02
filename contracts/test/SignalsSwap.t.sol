@@ -123,7 +123,7 @@ contract SignalsSwapTest is Test {
         uint256 minOut
     ) internal {
         vm.prank(raiser);
-        signals.donateV3(id, give, 1, amount, path, minOut);
+        signals.donateV3(id, give, 1, amount, path, minOut, USDC);
     }
 
     /// A pool of `token` and USDC at one whole token for one dollar, with the test's liquidity
@@ -228,7 +228,7 @@ contract SignalsSwapTest is Test {
         (uint256 id, Give memory give) = _thankedAskedBy(dave, WETH, 1 ether, 0.01 ether);
 
         vm.prank(dave);
-        signals.donateV3(id, give, 1, 0.01 ether, _path(500), 0);
+        signals.donateV3(id, give, 1, 0.01 ether, _path(500), 0, USDC);
 
         uint256 got = USDC.balanceOf(donee);
         assertGt(got, 10e6);
@@ -261,7 +261,7 @@ contract SignalsSwapTest is Test {
         deal(WETH, giver, 0.01 ether);
         vm.startPrank(giver);
         IERC20(WETH).approve(address(signals), type(uint256).max);
-        signals.donateV3(id, give, 1, 0.01 ether, _path(500), 0);
+        signals.donateV3(id, give, 1, 0.01 ether, _path(500), 0, USDC);
         vm.stopPrank();
 
         uint256 got = USDC.balanceOf(donee);
@@ -269,6 +269,23 @@ contract SignalsSwapTest is Test {
         assertEq(IERC20(WETH).balanceOf(giver), 0);
         assertEq(signals.counted(giver), got / 2);
         assertEq(signals.counted(raiser), 0);
+    }
+
+    /// A donation through a swap names the measure it expects: when the owner named another
+    /// measure since, the donation is refused, so that `minOut` is never read in a measure the
+    /// caller did not mean. Through v3 and v4 alike.
+    function test_donateSwapped_refusedWhenTheMeasureChanged() public {
+        (uint256 id, Give memory give) = _thanked(WETH, 1 ether, 0.01 ether);
+        vm.prank(owner);
+        signals.setMeasure(IERC20(DEGEN));
+
+        vm.startPrank(raiser);
+        vm.expectRevert(AHandSignals.MeasureChanged.selector);
+        signals.donateV3(id, give, 1, 0.01 ether, _path(500), 9e6, USDC);
+        vm.expectRevert(AHandSignals.MeasureChanged.selector);
+        signals.donateV4(id, give, 1, 0.01 ether, _v4OnePool(3000, 60), 9e6, USDC);
+        vm.stopPrank();
+        assertEq(USDC.balanceOf(donee), 0);
     }
 
     function _sqrtWhole(uint256 counted) internal pure returns (uint256 root) {
@@ -323,7 +340,7 @@ contract SignalsSwapTest is Test {
 
         vm.prank(raiser);
         vm.expectRevert(bytes("Too little received"));
-        signals.donateV3(id, give, 1, 0.01 ether, _path(500), out + 1);
+        signals.donateV3(id, give, 1, 0.01 ether, _path(500), out + 1, USDC);
 
         _donateV3(id, give, 0.01 ether, _path(500), out);
         assertEq(USDC.balanceOf(donee), out);
@@ -342,14 +359,14 @@ contract SignalsSwapTest is Test {
         (uint256 id, Give memory give) = _thanked(address(token), 1_000e18, 10e18);
         uint256 snapshot = vm.snapshotState();
         vm.prank(raiser);
-        signals.donateV3(id, give, 2, 10e18, _path(10_000), 0);
+        signals.donateV3(id, give, 2, 10e18, _path(10_000), 0, USDC);
         uint256 paid = USDC.balanceOf(address(leaky)) - 5e6;
         vm.revertToState(snapshot);
         token.arm(pool, address(leaky), abi.encodeCall(LeakyDonee.leak, (address(USDC), makeAddr("away"), 5e6)));
 
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.BelowMinOut.selector);
-        signals.donateV3(id, give, 2, 10e18, _path(10_000), paid);
+        signals.donateV3(id, give, 2, 10e18, _path(10_000), paid, USDC);
     }
 
     /// A Hand already in the measure needs no swap: `donateV3` refuses it, `donate` takes it.
@@ -358,7 +375,7 @@ contract SignalsSwapTest is Test {
 
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.TokenIsMeasure.selector);
-        signals.donateV3(id, give, 1, 1e6, _path(500), 0);
+        signals.donateV3(id, give, 1, 1e6, _path(500), 0, USDC);
     }
 
     /// The checks of `donate` hold here too: a passer-by does not donate, and only to a listed
@@ -368,25 +385,25 @@ contract SignalsSwapTest is Test {
 
         vm.prank(makeAddr("passer-by"));
         vm.expectRevert(AHandSignals.NotADonor.selector);
-        signals.donateV3(id, give, 1, 0.01 ether, _path(500), 0);
+        signals.donateV3(id, give, 1, 0.01 ether, _path(500), 0, USDC);
 
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
-        signals.donateV3(id, give, 2, 0.01 ether, _path(500), 0);
+        signals.donateV3(id, give, 2, 0.01 ether, _path(500), 0, USDC);
 
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.BelowMinDonation.selector);
-        signals.donateV3(id, give, 1, 0.01 ether - 1, _path(500), 0);
+        signals.donateV3(id, give, 1, 0.01 ether - 1, _path(500), 0, USDC);
 
         (uint256 unrewarded, Give memory unrewardedGive) = _thanked(WETH, 0, 0);
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.ZeroDonation.selector);
-        signals.donateV3(unrewarded, unrewardedGive, 1, 0, _path(500), 0);
+        signals.donateV3(unrewarded, unrewardedGive, 1, 0, _path(500), 0, USDC);
 
         _donateV3(id, give, 0.01 ether, _path(500), 0);
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.AlreadyDonated.selector);
-        signals.donateV3(id, give, 1, 0.01 ether, _path(500), 0);
+        signals.donateV3(id, give, 1, 0.01 ether, _path(500), 0, USDC);
     }
 
     /// A pool that runs out of what it can give at its prices uses only part of the amount: the
@@ -400,7 +417,7 @@ contract SignalsSwapTest is Test {
 
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.InexactSwap.selector);
-        signals.donateV3(id, give, 1, 1_000_000e18, _path(10_000), 0);
+        signals.donateV3(id, give, 1, 1_000_000e18, _path(10_000), 0, USDC);
 
         assertEq(token.balanceOf(address(signals)), 0);
         assertEq(token.balanceOf(raiser), 1_000_000e18);
@@ -430,7 +447,7 @@ contract SignalsSwapTest is Test {
 
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.InexactSwap.selector);
-        signals.donateV3(id, give, 1, 1_000_000e18, AHandSignals.V3Path(10_000, address(mid), 10_000), 0);
+        signals.donateV3(id, give, 1, 1_000_000e18, AHandSignals.V3Path(10_000, address(mid), 10_000), 0, USDC);
 
         assertEq(mid.balanceOf(address(ROUTER)), routerMid);
         assertEq(token.balanceOf(raiser), 1_000_000e18);
@@ -445,7 +462,7 @@ contract SignalsSwapTest is Test {
 
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.InexactSwap.selector);
-        signals.donateV3(id, give, 1, 0.01 ether, _path(500), 0);
+        signals.donateV3(id, give, 1, 0.01 ether, _path(500), 0, USDC);
 
         vm.prank(makeAddr("anyone"));
         (bool ok,) = address(ROUTER).call(abi.encodeWithSignature("refundETH()"));
@@ -475,7 +492,7 @@ contract SignalsSwapTest is Test {
 
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.InexactSwap.selector);
-        signals.donateV3(id, give, 1, 10_000e18, AHandSignals.V3Path(3000, WETH, 500), 0);
+        signals.donateV3(id, give, 1, 10_000e18, AHandSignals.V3Path(3000, WETH, 500), 0, USDC);
     }
 
     /// A raiser listed as a donee cannot swap its own token to itself and be counted: both swap
@@ -487,9 +504,9 @@ contract SignalsSwapTest is Test {
 
         vm.startPrank(raiser);
         vm.expectRevert(AHandSignals.DoneeIsRaiser.selector);
-        signals.donateV3(id, give, 2, 0.005 ether, _path(500), 0);
+        signals.donateV3(id, give, 2, 0.005 ether, _path(500), 0, USDC);
         vm.expectRevert(AHandSignals.DoneeIsRaiser.selector);
-        signals.donateV4(id, give, 2, 0.005 ether, _v4OnePool(3000, 60), 0);
+        signals.donateV4(id, give, 2, 0.005 ether, _v4OnePool(3000, 60), 0, USDC);
         vm.stopPrank();
     }
 
@@ -522,13 +539,13 @@ contract SignalsSwapTest is Test {
         (uint256 id, Give memory give) = _thanked(address(token), 1_000e18, 10e18);
         uint256 snapshot = vm.snapshotState();
         vm.prank(raiser);
-        signals.donateV3(id, give, 2, 10e18, _path(10_000), 0);
+        signals.donateV3(id, give, 2, 10e18, _path(10_000), 0, USDC);
         uint256 paid = USDC.balanceOf(address(leaky)) - 5e6;
         vm.revertToState(snapshot);
         token.arm(pool, address(leaky), abi.encodeCall(LeakyDonee.leak, (address(USDC), makeAddr("away"), 5e6)));
 
         vm.prank(raiser);
-        signals.donateV3(id, give, 2, 10e18, _path(10_000), 0);
+        signals.donateV3(id, give, 2, 10e18, _path(10_000), 0, USDC);
 
         assertTrue(token.lastHookOk());
         (uint64 doneeId, uint128 counted) = signals.donations(id);
@@ -546,7 +563,7 @@ contract SignalsSwapTest is Test {
 
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.InexactTransfer.selector);
-        signals.donateV3(id, give, 1, 10e18, _path(10_000), 0);
+        signals.donateV3(id, give, 1, 10e18, _path(10_000), 0, USDC);
     }
 
     /// Code a token runs during the swap cannot donate: it is refused with `Reentered`.
@@ -556,7 +573,9 @@ contract SignalsSwapTest is Test {
         (uint256 id, Give memory give) = _thanked(address(token), 1_000e18, 10e18);
         (uint256 other, Give memory otherGive) = _thanked(WETH, 1 ether, 0.01 ether);
         token.arm(
-            pool, address(signals), abi.encodeCall(signals.donateV3, (other, otherGive, 1, 0.01 ether, _path(500), 0))
+            pool,
+            address(signals),
+            abi.encodeCall(signals.donateV3, (other, otherGive, 1, 0.01 ether, _path(500), 0, USDC))
         );
 
         _donateV3(id, give, 10e18, _path(10_000), 0);
@@ -585,7 +604,7 @@ contract SignalsSwapTest is Test {
         uint256 minOut
     ) internal {
         vm.prank(raiser);
-        signals.donateV4(id, give, 1, amount, path, minOut);
+        signals.donateV4(id, give, 1, amount, path, minOut, USDC);
     }
 
     IPoolManagerForTests.PoolKey liquidityKey;
@@ -670,7 +689,7 @@ contract SignalsSwapTest is Test {
         (uint256 id, Give memory give) = _thankedAskedBy(dave, WETH, 0.5 ether, 0.005 ether);
 
         vm.prank(dave);
-        signals.donateV4(id, give, 1, 0.005 ether, _v4OnePool(3000, 60), 0);
+        signals.donateV4(id, give, 1, 0.005 ether, _v4OnePool(3000, 60), 0, USDC);
 
         uint256 got = USDC.balanceOf(donee);
         assertGt(got, 0);
@@ -703,7 +722,7 @@ contract SignalsSwapTest is Test {
         deal(WETH, giver, 0.005 ether);
         vm.startPrank(giver);
         IERC20(WETH).approve(address(signals), type(uint256).max);
-        signals.donateV4(id, give, 1, 0.005 ether, _v4OnePool(3000, 60), 0);
+        signals.donateV4(id, give, 1, 0.005 ether, _v4OnePool(3000, 60), 0, USDC);
         vm.stopPrank();
 
         uint256 got = USDC.balanceOf(donee);
@@ -808,7 +827,7 @@ contract SignalsSwapTest is Test {
 
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.BelowMinOut.selector);
-        signals.donateV4(id, give, 1, 0.005 ether, _v4OnePool(3000, 60), out + 1);
+        signals.donateV4(id, give, 1, 0.005 ether, _v4OnePool(3000, 60), out + 1, USDC);
 
         _donateV4(id, give, 0.005 ether, _v4OnePool(3000, 60), out);
         assertEq(USDC.balanceOf(donee), out);
@@ -825,7 +844,13 @@ contract SignalsSwapTest is Test {
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.InexactSwap.selector);
         signals.donateV4(
-            id, give, 1, 1_000_000e18, AHandSignals.V4Path(_v4Pool(10_000, 200), false, address(0), _v4Pool(0, 0)), 0
+            id,
+            give,
+            1,
+            1_000_000e18,
+            AHandSignals.V4Path(_v4Pool(10_000, 200), false, address(0), _v4Pool(0, 0)),
+            0,
+            USDC
         );
 
         assertEq(token.balanceOf(raiser), 1_000_000e18);
@@ -836,15 +861,15 @@ contract SignalsSwapTest is Test {
         (uint256 inUsdc, Give memory usdcGive) = _thanked(address(USDC), 100e6, 1e6);
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.TokenIsMeasure.selector);
-        signals.donateV4(inUsdc, usdcGive, 1, 1e6, _v4OnePool(3000, 60), 0);
+        signals.donateV4(inUsdc, usdcGive, 1, 1e6, _v4OnePool(3000, 60), 0, USDC);
 
         (uint256 id, Give memory give) = _thanked(WETH, 1 ether, 0.01 ether);
         vm.prank(makeAddr("passer-by"));
         vm.expectRevert(AHandSignals.NotADonor.selector);
-        signals.donateV4(id, give, 1, 0.01 ether, _v4OnePool(3000, 60), 0);
+        signals.donateV4(id, give, 1, 0.01 ether, _v4OnePool(3000, 60), 0, USDC);
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.ZeroDonation.selector);
-        signals.donateV4(id, give, 1, 0, _v4OnePool(3000, 60), 0);
+        signals.donateV4(id, give, 1, 0, _v4OnePool(3000, 60), 0, USDC);
     }
 
     /// Only the PoolManager calls Signals back: a call from anyone else is refused. The
@@ -867,7 +892,7 @@ contract SignalsSwapTest is Test {
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.InexactTransfer.selector);
         signals.donateV4(
-            id, give, 1, 10e18, AHandSignals.V4Path(_v4Pool(10_000, 200), false, address(0), _v4Pool(0, 0)), 0
+            id, give, 1, 10e18, AHandSignals.V4Path(_v4Pool(10_000, 200), false, address(0), _v4Pool(0, 0)), 0, USDC
         );
     }
 
@@ -880,12 +905,12 @@ contract SignalsSwapTest is Test {
         token.arm(
             address(POOL_MANAGER),
             address(signals),
-            abi.encodeCall(signals.donateV4, (other, otherGive, 1, 0.01 ether, _v4OnePool(3000, 60), 0))
+            abi.encodeCall(signals.donateV4, (other, otherGive, 1, 0.01 ether, _v4OnePool(3000, 60), 0, USDC))
         );
 
         vm.prank(raiser);
         signals.donateV4(
-            id, give, 1, 10e18, AHandSignals.V4Path(_v4Pool(10_000, 200), false, address(0), _v4Pool(0, 0)), 0
+            id, give, 1, 10e18, AHandSignals.V4Path(_v4Pool(10_000, 200), false, address(0), _v4Pool(0, 0)), 0, USDC
         );
 
         assertFalse(token.lastHookOk());
