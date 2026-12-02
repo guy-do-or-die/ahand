@@ -162,8 +162,6 @@ check("Builder Code suffix, gas", sum(4 if b == 0 else 16 for b in suffix), 452)
 # Core keeping who gave: thank_direct 127 204 -> 150 036 in contracts/snapshots/GasTest.json
 check("Core keeping who gave, gas on a thank", 150_036 - 127_204, 22_832)
 check("Core keeping who gave on Base, $", round(usd(22_832, BASE_GWEI), 4), 0.0002)
-# Signals reads the slot Core added: donate_first 287 314 -> 289 859 in SignalsGasTest.json, about as much on a mint
-check("Signals reading who gave, gas on a donation", 289_859 - 287_314, 2_545)
 
 # --- Cost table for the whitepaper's appendix: Core's and Signals' gas snapshots (contracts/snapshots)
 # of 3.12, and the 29.11 rounds where a row says so ------
@@ -176,18 +174,16 @@ COSTS = [
     ("каждый лишний Shake в thank", 45_600),
     ("refund", 60_174),
     ("withdraw, выплата, оставшаяся ждать", 67_854),
-    ("рука без награды и thank своему второму кошельку (замер на Core, 3.12)", 125_651 + 112_117),
-    ("рука с наградой и thank свежему второму кошельку (снимок газа Core)", 170_418 + 150_036),
-    ("thank свежему второму кошельку, рука уже поднята (снимок газа Core)", 150_036),
-    ("mintThank: 🙏 и 🙌 по доказательству, первые Signals обоих аккаунтов (снимок газа Signals)", 120_418),
-    ("mintGive: один 🙌", 95_346),
-    ("mintThankByAuthor: автор зовёт сам, 🙏 ему и 🙌", 124_816),
-    ("mintThankByAuthor: подписанное согласие автора приносит другой", 132_957),
-    ("donate в USDC, первый взнос с 🙏🙌", 291_486),
-    ("donate, следующий взнос того же адреса", 172_910),
-    ("donate giver'а за себя, первый, с его 🙌", 218_195),
-    ("donateV3, обмен через один пул", 427_618),
-    ("donateV4, обмен через один пул", 374_554),
+    ("рука без награды и thank своему второму кошельку (замер 29.11)", 214_924),
+    ("рука с наградой и thank свежему второму кошельку (снимок газа Core)", 170_418 + 127_204),
+    ("thank свежему второму кошельку, рука уже поднята (снимок газа Core)", 127_204),
+    ("mintThank: 🙏 и 🙌 по доказательству, первые Signals обоих аккаунтов (снимок газа Signals)", 119_845),
+    ("mintGive: один 🙌", 94_930),
+    ("mintThankByAuthor: 🙏 автору, которого называют данные, и 🙌", 123_688),
+    ("donate в USDC, первый взнос с 🙏🙌", 290_279),
+    ("donate, следующий взнос того же адреса", 171_691),
+    ("donateV3, обмен через один пул", 425_941),
+    ("donateV4, обмен через один пул", 372_866),
     ("слово 👍 другому, модель варианта Б, первое", 76_947),
     ("👎 с нулём, модель (замер 29.11)", 23_954),
 ]
