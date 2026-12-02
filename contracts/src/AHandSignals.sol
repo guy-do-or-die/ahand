@@ -124,6 +124,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
         V4Pool midPool;
     }
 
+    /// @notice Which Signals of a thanked Hand were minted, in one slot.
+    struct Minted {
+        /// @notice The account its `SIGNAL_THANK` went to; zero until it is minted.
+        address asker;
+        /// @notice Whether its `SIGNAL_GIVE` was minted.
+        bool give;
+    }
+
     /// @notice What a Hand's donation left: one per Hand.
     struct Donation {
         /// @notice The number of the donee it went to; 0 while the Hand has none.
@@ -173,8 +181,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
     /// @notice How many Signals of each id each account holds.
     mapping(address account => mapping(uint256 id => uint256)) public balanceOf;
 
-    /// @notice Whether the `SIGNAL_THANK` and the `SIGNAL_GIVE` of each thanked Hand were minted.
-    mapping(uint256 handId => bool) public thankMinted;
+    /// @notice Which Signals of each thanked Hand were minted: the account its `SIGNAL_THANK` went
+    ///         to, zero until it is minted, and whether its `SIGNAL_GIVE` was.
+    mapping(uint256 handId => Minted) public minted;
 
     /// @notice The donees, by number. Numbers start at 1; a number nobody was listed under reads
     ///         as the zero address, not listed.
@@ -349,20 +358,35 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
         emit DoneeRemoved(doneeId);
     }
 
-    /// @notice Mints the two Signals of a Hand's thank, once: one `SIGNAL_THANK` for the Hand's
-    ///         raiser and one `SIGNAL_GIVE` for the signer of `give`, which must be the Give the
-    ///         raiser thanked. Anyone may call, at any time after the thank. `give` comes alone,
-    ///         without its signatures or its route: Core checked both at the thank and keeps the
-    ///         Give's hash in `thanks`. Nothing is minted for the Give's payee, and no account is
-    ///         called: neither the raiser nor the giver can stop the other's Signal.
-    ///         Each Signal is announced as ERC-1155 announces a mint: `TransferSingle` from the
-    ///         zero address to its account, with the caller as the operator.
+    /// @notice Mints the Signals of a Hand's thank, once: one `SIGNAL_THANK` for the Hand's raiser
+    ///         and, unless `mintGive` minted it, one `SIGNAL_GIVE` for the signer of `give`, which
+    ///         must be the Give the raiser thanked. Anyone may call, at any time after the thank.
+    ///         `give` comes alone, without its signatures or its route: Core checked both at the
+    ///         thank and keeps the Give's hash in `thanks`. Nothing is minted for the Give's payee,
+    ///         and no account is called: neither the raiser nor the giver can stop the other's
+    ///         Signal. Each Signal is announced as ERC-1155 announces a mint: `TransferSingle`
+    ///         from the zero address to its account, with the caller as the operator.
     function mintThank(uint256 handId, Give calldata give) external {
-        if (thankMinted[handId]) revert AlreadyMinted();
+        if (minted[handId].asker != address(0)) revert AlreadyMinted();
 
         (address raiser,,) = _checkThankedGive(handId, give);
 
         _mintThank(handId, raiser, give.signer);
+    }
+
+    /// @notice Mints the `SIGNAL_GIVE` of a Hand's thank alone, once, for the signer of `give`,
+    ///         which must be the Give the raiser thanked. Anyone may call, at any time after the
+    ///         thank: the helper's Signal does not wait for the raiser's. Announced as
+    ///         `mintThank` announces it.
+    function mintGive(uint256 handId, Give calldata give) external {
+        if (minted[handId].give) revert AlreadyMinted();
+
+        _checkThankedGive(handId, give);
+
+        minted[handId].give = true;
+        ++balanceOf[give.signer][SIGNAL_GIVE];
+
+        emit TransferSingle(msg.sender, address(0), give.signer, SIGNAL_GIVE, 1);
     }
 
     /// @notice The raiser of a thanked Hand whose token is the measure gives `amount` of it to the
@@ -566,16 +590,19 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
             keccak256(abi.encode(HAND_TYPEHASH, handId, raiser, token, rootKey, payoutGasK, minClaimBps, dataHash));
     }
 
-    /// @dev Mints the two Signals of Hand `handId`'s thank, for good: one `SIGNAL_THANK` for
-    ///      `raiser` and one `SIGNAL_GIVE` for `signer`, each announced as ERC-1155 announces a
-    ///      mint, with the caller as the operator.
+    /// @dev Mints the Signals of Hand `handId`'s thank, for good: one `SIGNAL_THANK` for `raiser`
+    ///      and, unless it was minted already, one `SIGNAL_GIVE` for `signer`, each announced as
+    ///      ERC-1155 announces a mint, with the caller as the operator.
     function _mintThank(uint256 handId, address raiser, address signer) private {
-        thankMinted[handId] = true;
+        bool giveMinted = minted[handId].give;
+        minted[handId] = Minted(raiser, true);
         ++balanceOf[raiser][SIGNAL_THANK];
-        ++balanceOf[signer][SIGNAL_GIVE];
-
         emit TransferSingle(msg.sender, address(0), raiser, SIGNAL_THANK, 1);
-        emit TransferSingle(msg.sender, address(0), signer, SIGNAL_GIVE, 1);
+
+        if (!giveMinted) {
+            ++balanceOf[signer][SIGNAL_GIVE];
+            emit TransferSingle(msg.sender, address(0), signer, SIGNAL_GIVE, 1);
+        }
     }
 
     /// @dev The checks of a donation, in this order: the Hand has none yet; `give` is the Give its
@@ -711,7 +738,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
         _count(raiser, countedNow - countedNow / 2);
         _count(give.signer, countedNow / 2);
 
-        if (!thankMinted[handId]) _mintThank(handId, raiser, give.signer);
+        if (minted[handId].asker == address(0)) _mintThank(handId, raiser, give.signer);
 
         emit Donated(handId, doneeId, amount, countedNow);
     }

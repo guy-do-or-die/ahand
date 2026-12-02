@@ -86,6 +86,14 @@ contract SignalsGasTest is Test {
         vm.snapshotValue("mintThank_nextSignals", vm.lastFrameGas().gasTotalUsed);
     }
 
+    /// The giver's first `SIGNAL_GIVE`, minted alone: one balance and the Hand's slot are written
+    /// for the first time.
+    function test_gas_mintGive_first() public {
+        (uint256 id, Give memory give) = _thank(GIVER_PK);
+        signals.mintGive(id, give);
+        vm.snapshotValue("mintGive_first", vm.lastFrameGas().gasTotalUsed);
+    }
+
     /// The owner lists a donee and the raiser lets Signals move its USD.
     function _listDonee() internal returns (address donee) {
         donee = makeAddr("donee");

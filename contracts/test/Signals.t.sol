@@ -617,7 +617,9 @@ contract SignalsTest is Test {
         _donate(id, give, 1e6);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
-        assertTrue(signals.thankMinted(id));
+        (address asker, bool giveMinted) = signals.minted(id);
+        assertEq(asker, alice);
+        assertTrue(giveMinted);
         assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 1);
         assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
         uint256 thanks;
@@ -804,6 +806,82 @@ contract SignalsTest is Test {
         vm.warp(expiry);
         core.refund(id);
         _mintThankReverts(id, give);
+    }
+
+    /// Anyone brings the Give the raiser thanked and mints its signer's `SIGNAL_GIVE` alone,
+    /// announced as a mint with the caller as the operator. The raiser's `SIGNAL_THANK` is not
+    /// minted with it: the helper's Signal does not wait for the raiser's.
+    function test_mintGive_anyoneMintsTheHelpersSignalAlone() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
+
+        vm.recordLogs();
+        vm.prank(bob);
+        signals.mintGive(id, give);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertEq(logs.length, 1);
+        _assertMintLog(logs[0], bob, carol, signals.SIGNAL_GIVE());
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 0);
+        (address asker, bool giveMinted) = signals.minted(id);
+        assertEq(asker, address(0));
+        assertTrue(giveMinted);
+    }
+
+    /// The `SIGNAL_GIVE` of a Hand is minted once, whichever way: alone, then not again, and not
+    /// alone after `mintThank` minted both.
+    function test_mintGive_onceForEachHand() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
+        signals.mintGive(id, give);
+        vm.expectRevert(AHandSignals.AlreadyMinted.selector);
+        signals.mintGive(id, give);
+
+        uint256 other = _raise();
+        Give memory otherGive = _thankAlongTwoShakes(other);
+        signals.mintThank(other, otherGive);
+        vm.expectRevert(AHandSignals.AlreadyMinted.selector);
+        signals.mintGive(other, otherGive);
+
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 2);
+    }
+
+    /// After the helper's Signal was minted alone, `mintThank` mints the raiser's only, and a
+    /// donation does the same.
+    function test_mintGive_thenTheThankMintsOnlyTheRaisers() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
+        signals.mintGive(id, give);
+
+        vm.recordLogs();
+        vm.prank(bob);
+        signals.mintThank(id, give);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        assertEq(logs.length, 1);
+        _assertMintLog(logs[0], bob, alice, signals.SIGNAL_THANK());
+
+        uint256 other = _raise();
+        Give memory otherGive = _thankAlongTwoShakes(other);
+        signals.mintGive(other, otherGive);
+        _listDoneeAndApprove(address(usd));
+        _donate(other, otherGive, 1e6);
+
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 2);
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 2);
+    }
+
+    /// Only the Give the raiser thanked mints its signer's Signal: a changed one, or one of a
+    /// Hand that is open, is refused as `mintThank` refuses it.
+    function test_mintGive_onlyTheThankedGive() public {
+        uint256 id = _raise();
+        Give memory give = Give(carol, payee, 10_000, bytes32(0), ANSWER);
+        vm.expectRevert(AHandSignals.InvalidGive.selector);
+        signals.mintGive(id, give);
+
+        Give memory thanked = _thankAlongTwoShakes(id);
+        vm.expectRevert(AHandSignals.InvalidGive.selector);
+        signals.mintGive(id, Give(bob, thanked.payee, thanked.claimBps, thanked.routeHash, thanked.dataHash));
     }
 
     /// Many balances are read in one call: the balance of each account for the id at the same
