@@ -319,6 +319,7 @@ Runs on: stand, fork, site · covers: uc:chain, uc:household, uc:walletless-shak
 5. Gina opens the link Alex shook on: two hands on the route
 6. Gina can help and answers
 7. Nina thanks the answer: one transaction pays everyone
+   - tx-builder-code
 
 Checked on the chain at the end:
 
@@ -347,6 +348,7 @@ Runs on: stand, fork · covers: uc:chain, uc:household, uc:walletless-shake, flo
 5. Gina opens the link Alex shook on: two hands on the route
 6. Gina can help and answers
 7. Nina thanks the answer: one transaction pays everyone
+   - tx-builder-code
 
 Checked on the chain at the end:
 

@@ -132,6 +132,8 @@ export type NamedCheck =
   | "answer-is-the-give"
   /** The giver's tab (the acting persona) shows the raiser's reply `arg` in the thread, under the giver's own words. */
   | "reply-reached-giver"
+  /** The last transaction a step sent carries aHand's Builder Code (ERC-8021), as everything the app sends does. */
+  | "tx-builder-code"
   /** The raise sent one transaction only: no approve (a Hand with no reward). */
   | "raise-sent-one-transaction"
   /** The passport's every line is done and none failed. */

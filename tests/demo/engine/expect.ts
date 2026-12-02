@@ -7,6 +7,8 @@
 import { expect } from "@playwright/test";
 import { decodeEventLog, getAddress, isAddressEqual, type Address, type Hex } from "viem";
 
+import { AHAND_BUILDER_CODE, codesOf } from "@ahand/sdk";
+
 import { TID } from "../../../apps/web/src/testids";
 import { coreAbi, hands, thanks } from "../../e2e/lib/rpc";
 import type { Expectation, NamedCheck, Payout, TidPath, Token } from "./scenario";
@@ -234,6 +236,12 @@ async function named(ctx: Ctx, actor: Actor, name: NamedCheck, arg: string | und
     case "answer-is-the-give": {
       const answer = notes.answer ?? page.getByTestId(TID.my.answer);
       await expect(answer).toHaveAttribute("data-value", world.opened(arg!).give!.giveHash);
+      return;
+    }
+    case "tx-builder-code": {
+      if (!world.lastTx) throw new Error("no step sent a transaction yet");
+      const { input } = await world.chain.client.getTransaction({ hash: world.lastTx.hash });
+      expect(codesOf(input), "the Builder Codes the transaction's input ends with").toContain(AHAND_BUILDER_CODE);
       return;
     }
     case "passport-all-ok": {

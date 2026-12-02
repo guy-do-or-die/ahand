@@ -24,7 +24,7 @@ export default defineScenario({
     { who: "alex", do: "shake", marginBps: 1000, payee: "fresh-address", as: "ladder-via-alex" },
     { who: "gina", do: "open", link: "ladder-via-alex", caption: "Gina opens the link Alex shook on: two hands on the route", captionRu: "Гина открывает ссылку от Алекса: на пути две руки" },
     { who: "gina", do: "give", words: "I have a three-metre ladder near the boulevard; text me and I'll bring it.", payee: "wallet" },
-    { who: "nina", do: "thank", hand: "ladder" },
+    { who: "nina", do: "thank", hand: "ladder", expect: [{ assert: "tx-builder-code" }] },
   ],
   checks: [
     { hand: "ladder", state: "thanked" },
