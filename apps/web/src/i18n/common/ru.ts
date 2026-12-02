@@ -96,7 +96,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.money.card.note": "Сервис оплаты может сначала попросить документ.",
   "common.person.money.card.done": "Оплачено. Деньги придут сюда через несколько минут.",
   "common.person.money.card.failed": "Окно оплаты не открылось. Можно попробовать позже.",
-  "common.person.money.otherApp": "Из другого приложения: {symbol} в сети {network} на адрес выше.",
+  "common.person.money.otherApp": "Из другого приложения: доллары в сети {network} на адрес выше.",
   "common.person.money.lens.where": "chain {chainId} · {symbol} {token}",
   "common.person.money.out.to": "Куда",
   "common.person.money.out.toHint": "Биржа или карта, которая принимает сеть {network}. В другой сети деньги могут пропасть.",
