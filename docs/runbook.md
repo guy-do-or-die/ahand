@@ -43,7 +43,7 @@ Money moves without it: with `exit.html` from any copy, with `contracts/exit/aha
 
 Every chain read and write stops. Reading a link's route and words still works, and `/check` runs its offline half. Screens say "Can't reach the network right now" and claim nothing that depends on now. Fix: put another RPC in the build's configuration (`rpcUrls`, `apps/web/src/config/`). `exit.html` and `ahand.sh` take any RPC address.
 
-A money action already sent is never sent a second time. The device keeps each one before the wallet is asked (`/raise` in its Hand record, `/thank` in its inbox record, the rest in the `sends` store), and a screen opened again follows it until it lands, reverts or is dropped (`apps/web/src/wallet/useKeptSend.ts`, [what the device stores](app.md#what-the-device-stores)).
+A money action already sent is never sent a second time. The device keeps each one before the wallet is asked (`/raise` in its Hand record, `/thank` in its inbox record, the rest in the `sends` store), and a screen opened again follows it until it lands, reverts or is dropped (`apps/web/src/wallet/useKeptSend.ts`, [what the device stores](app.md#what-the-device-stores)). It is called dropped only once its nonce went to another transaction and its effect is not on the chain. The wait is counted from the wallet's answer (or a reload), never from before the wallet was asked: ten blocks and 150 seconds of the chain's time. After that, a send whose nonce is still free is not seen yet, never dropped: the screen says so, sends nothing and keeps looking (`fateOf` in `apps/web/src/chain/finality.ts`, `opFateOf` in `apps/web/src/wallet/userop.ts`).
 
 ## The sequencer stops near an expiry
 

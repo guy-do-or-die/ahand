@@ -120,8 +120,8 @@ describe("the withdraw's answer is lost", () => {
 });
 
 describe("the nonce and the effect decide when the hash cannot", () => {
-  test("a dropped send whose answer was lost: dropped once the node has held nothing at its nonce for a while", async () => {
-    const chain = testChain({ automine: false });
+  test("a send whose answer was lost and that the node never saw: unseen while its nonce is free, dropped once another transaction takes it", async () => {
+    const chain = testChain({ automine: false, blockSeconds: 20 });
     effects(chain, { pending: 0n });
     const wallet = testWallet(chain, ACCOUNT, {
       afterBroadcast: (hash) => {
@@ -134,18 +134,24 @@ describe("the nonce and the effect decide when the hash cannot", () => {
     expect(first).toMatchObject({ ok: false, reason: "unknown" });
     if (first.ok || first.reason !== "unknown") return;
     let ticks = 0;
+    const start = chain.tip();
+    let unseenAt: number | undefined;
     const stop = new AbortController();
     const settled = await resume(
       {
         ...envOf(chain, stop.signal),
         tick: async () => {
           chain.mine();
-          if (++ticks > 50) stop.abort(new Error("followed for ever"));
+          // Long after it was called unseen, the account sends something else at that nonce.
+          if (unseenAt !== undefined && ++ticks === 5) chain.broadcast({ from: ACCOUNT, to: TOKEN, data: approveCall(TOKEN, PAYEE, 9n).data });
+          if (ticks > 50) stop.abort(new Error("followed for ever"));
         },
       },
       first.intent,
-      { probe },
+      { probe, onProgress: (p) => void (p.unseen && unseenAt === undefined && (unseenAt = chain.tip())) },
     );
+    // Not before ten blocks and 150 s of the chain's time (a block every 20 s here).
+    expect(unseenAt! - start).toBeGreaterThanOrEqual(10);
     expect(settled).toMatchObject({ ok: false, reason: "dropped" });
     expect(ticks).toBeLessThan(50);
     expect(wallet.sends()).toBe(1);

@@ -19,6 +19,11 @@ export interface TxRailProps {
    * and a line beside it says so, instead of a "Sent (now)" that seems to be waiting calmly.
    */
   offline?: boolean;
+  /**
+   * The network has not seen the send after a fair wait, and its nonce is still free: it may
+   * still arrive. A line says so, and that nothing is sent again.
+   */
+  unseen?: boolean;
   className?: string;
 }
 
@@ -35,7 +40,7 @@ const ORDER: readonly TxReached[] = ["sent", "in-block", "safe", "final"];
  * action is final: the screen's own words say what was done, and a line that it is done, and
  * cannot be undone, adds nothing after the fact.
  */
-export function TxRail({ reached, local = false, offline = false, className }: TxRailProps) {
+export function TxRail({ reached, local = false, offline = false, unseen = false, className }: TxRailProps) {
   const words = useWords();
   const lens = useLens();
   const at = ORDER.indexOf(reached);
@@ -44,6 +49,12 @@ export function TxRail({ reached, local = false, offline = false, className }: T
       {words.hand.noClock}
     </p>
   ) : null;
+  const unseenLine =
+    unseen && reached === "sent" ? (
+      <p className="ah-note m-0" role="status" data-testid={TID.kit.txUnseen}>
+        {words.tx.unseen}
+      </p>
+    ) : null;
   if (!lens) {
     const calm = words.tx.calm[at];
     if (calm === undefined && !offline) return null;
@@ -52,6 +63,7 @@ export function TxRail({ reached, local = false, offline = false, className }: T
         <p className="ah-label m-0" role="status" data-reached={reached}>
           {calm}
         </p>
+        {unseenLine}
         {offlineLine}
       </div>
     );
@@ -85,6 +97,7 @@ export function TxRail({ reached, local = false, offline = false, className }: T
           </li>
         ) : null}
       </ol>
+      {unseenLine}
       {offlineLine}
       {local ? (
         <Disclose label={words.tx.localTag}>

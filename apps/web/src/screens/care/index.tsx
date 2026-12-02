@@ -548,7 +548,7 @@ function Sent({ kept, action, label, steps, why }: { kept: KeptSend; action: "fu
       ) : null}
       {tx.phase === "checking" ? null : (
         <div data-testid={TID.care.txRail} data-action={action} data-value={reached} data-phase={tx.phase}>
-          <TxRail reached={reached} local={!config.chain.hasL1} offline={(offline || stale) && tx.phase !== "done" && tx.phase !== "failed"} />
+          <TxRail reached={reached} local={!config.chain.hasL1} offline={(offline || stale) && tx.phase !== "done" && tx.phase !== "failed"} unseen={tx.unseen === true && tx.phase === "watching"} />
         </div>
       )}
     </Carried>

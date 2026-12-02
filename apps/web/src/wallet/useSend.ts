@@ -37,6 +37,8 @@ export interface SendState {
   hash?: Hex;
   /** The last look found the block replaced; the same hash is being watched again. */
   reorged?: boolean;
+  /** The network has not seen the send after a fair wait and its nonce is still free: it is looked for still, and nothing is sent again. */
+  unseen?: boolean;
   /** Gas paid in USDC: the action is one user operation. */
   usdc?: boolean;
   /** Which of Privy's windows the person is asked in now (the lens says what it is beside it). */
@@ -92,6 +94,7 @@ export function useSend(): UseSend {
       ...(progress.reached ? { reached: progress.reached } : {}),
       ...(progress.hash ? { hash: progress.hash } : {}),
       reorged: progress.reorged === true,
+      unseen: progress.unseen === true,
       usdc: progress.usdc === true,
       ...(progress.signing ? { signing: progress.signing } : { signing: undefined }),
     }));

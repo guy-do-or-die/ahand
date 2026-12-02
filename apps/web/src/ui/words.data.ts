@@ -58,6 +58,8 @@ const EN = {
     localWhy: "This local network has no Ethereum behind it. Here these two steps mean 1 and 2 blocks later.",
     /** The calm view's one sentence for each step (the lens shows the four steps instead). */
     calm: ["Sending…", "It went through. Making it final…", "It went through. Almost final…"] as readonly string[],
+    /** A send the network has not seen after a fair wait, whose place in the account's queue is still free. */
+    unseen: "The network doesn't see it yet. It may still arrive, so nothing is sent again and this screen keeps looking.",
   },
   disclose: { show: "show", hide: "hide" },
   /** The route as the receiver's screen draws it: who asked, who passed it on, you (ui/RouteShakers.tsx). */
@@ -272,6 +274,7 @@ const RU: Words = {
     localTag: "Локальная замена",
     localWhy: "За этой локальной сетью нет Ethereum. Здесь эти два шага значат: на 1 и на 2 блока позже.",
     calm: ["Отправляем…", "Прошло. Закрепляем…", "Прошло. Почти закреплено…"],
+    unseen: "Сеть пока её не видит. Она ещё может прийти, поэтому повторно ничего не отправится, а экран продолжает искать.",
   },
   disclose: { show: "показать", hide: "скрыть" },
   route: {
