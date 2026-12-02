@@ -317,6 +317,18 @@ contract SignalsTest is Test {
     }
 
     /// Of several wrong things, the first in the order of the checks is named: the Hand's
+    /// The token is checked before the caller: a passer-by bringing a Hand not in the measure to
+    /// `donate` is told so first.
+    function test_donate_theTokenIsCheckedBeforeTheCaller() public {
+        MockUSD other = new MockUSD();
+        uint256 id = _raiseIn(other, REWARD);
+        Give memory give = _thankAlongTwoShakes(id);
+
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.TokenNotMeasure.selector);
+        signals.donate(id, give, 1, 1e6);
+    }
+
     /// state, its token, the caller, then the arguments in their order.
     function test_donate_firstWrongThingIsNamed() public {
         uint256 id = _raise();
@@ -1383,18 +1395,32 @@ contract SignalsTest is Test {
         assertEq(signals.balanceOf(address(account), signals.SIGNAL_THANK()), 1);
     }
 
-    /// An author whose account has code that does not answer ERC-1271, as an EIP-7702 account
-    /// may have, still consents with its key: the key is tried first, as Core tries it.
-    function test_mintThankByAuthor_anAccountWithCodeConsentsWithItsKey() public {
+    /// An author whose account is delegated by EIP-7702 (0xef0100 and an address, 23 bytes) to code
+    /// that does not answer ERC-1271 still consents with its key, as Core lets a giver sign.
+    function test_mintThankByAuthor_aDelegatedAccountConsentsWithItsKey() public {
         (address dave, uint256 daveKey) = makeAddrAndKey("dave");
         (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(dave))));
         (uint256 id, Give memory give) = _thankedWithList(names, values);
-        vm.etch(dave, hex"fe");
+        vm.etch(dave, abi.encodePacked(hex"ef0100", makeAddr("delegate without ERC-1271")));
 
         bytes memory consent = _sign(daveKey, _consentDigest(id, _dataHashOf(names, values)));
         vm.prank(bob);
         signals.mintThankByAuthor(id, give, names, values, consent);
         assertEq(signals.balanceOf(dave, signals.SIGNAL_THANK()), 1);
+    }
+
+    /// An author whose address holds other code is a contract: its code decides, not a key, as in
+    /// Core. Code that does not answer ERC-1271 gives no consent, whatever key signed.
+    function test_mintThankByAuthor_otherCodeDecidesNotAKey() public {
+        (address dave, uint256 daveKey) = makeAddrAndKey("dave");
+        (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(dave))));
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+        vm.etch(dave, hex"00");
+
+        bytes memory consent = _sign(daveKey, _consentDigest(id, _dataHashOf(names, values)));
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.NoConsent.selector);
+        signals.mintThankByAuthor(id, give, names, values, consent);
     }
 
     /// A consent counts for its own Hand only: not for a twin raised with the same data, not for

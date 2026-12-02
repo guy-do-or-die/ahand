@@ -12,6 +12,7 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
+import {EIP7702Utils} from "@openzeppelin/contracts/account/utils/EIP7702Utils.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {SignatureChecker} from "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol";
 import {SafeCast} from "@uniswap/v4-core/src/libraries/SafeCast.sol";
@@ -225,7 +226,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         to nobody.
     mapping(address account => uint256) public counted;
 
-    /// @dev Whether a donation is running; kept only for the transaction.
+    /// @dev Whether a donation or a mint is running; kept only for the transaction.
     bool private transient locked;
 
     /// @notice Said once, at deployment: no Signal can be moved. The event and `defaultLocked`
@@ -298,8 +299,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice Only the Hand's raiser, the one recorded as having asked through it, or the signer
     ///         of its thanked Give donates for it.
     error NotADonor();
-    /// @notice The donee is the Hand's raiser. A donation never goes to one of the Hand's
-    ///         parties, whoever pays: money that stays with them is no donation.
+    /// @notice The donee is the Hand's raiser. A donation goes to none of the raiser, the one
+    ///         recorded as having asked when it is made, and the Give's signer, whoever pays:
+    ///         money that stays with them is no donation.
     error DoneeIsRaiser();
     /// @notice The donee is the one recorded as having asked through the Hand: one of its
     ///         parties.
@@ -342,8 +344,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         move it.
     error Soulbound();
 
-    /// @dev A donation cannot be entered while one runs: code that a token or a swap runs on the
-    ///      way cannot call back into a donation. Donations one after another are not affected.
+    /// @dev Neither a donation nor a mint can be entered while one runs: code that a token or a
+    ///      swap runs on the way cannot call back into either. Calls one after another are not
+    ///      affected.
     modifier nonReentrant() {
         if (locked) revert Reentered();
         locked = true;
@@ -705,9 +708,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     }
 
     /// @dev Whether `consent` is `author`'s signature of `Author(handId, dataHash)` under Signals'
-    ///      domain: made with its key, tried first as Core tries it, so that an account with code
-    ///      (an EIP-7702 account among them) can still sign with its key; or else confirmed by
-    ///      its account (ERC-1271).
+    ///      domain, by the rule Core keeps for a giver: the author's own key counts while the
+    ///      protocol still lets it act for the address, with no code there or with an EIP-7702
+    ///      delegation (0xef0100 and an address, 23 bytes); otherwise, or if that key did not
+    ///      sign, the address's code decides (ERC-1271).
     function _consented(
         address author,
         uint256 handId,
@@ -715,8 +719,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         bytes calldata consent
     ) private view returns (bool) {
         bytes32 digest = _hashTypedDataV4(keccak256(abi.encode(AUTHOR_TYPEHASH, handId, dataHash)));
-        (address recovered, ECDSA.RecoverError err,) = ECDSA.tryRecoverCalldata(digest, consent);
-        if (err == ECDSA.RecoverError.NoError && recovered == author) return true;
+        uint256 codeSize = author.code.length;
+        if (codeSize == 0 || (codeSize == 23 && EIP7702Utils.fetchDelegate(author) != address(0))) {
+            (address recovered, ECDSA.RecoverError err,) = ECDSA.tryRecoverCalldata(digest, consent);
+            if (err == ECDSA.RecoverError.NoError && recovered == author) return true;
+        }
         return SignatureChecker.isValidERC1271SignatureNowCalldata(author, digest, consent);
     }
 
