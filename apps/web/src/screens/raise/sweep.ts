@@ -1,3 +1,5 @@
+import type { Address } from "viem";
+
 import { dropSeed, escrowStamps, get, type HandRecord } from "../../store/db";
 
 /**
@@ -12,19 +14,30 @@ import { dropSeed, escrowStamps, get, type HandRecord } from "../../store/db";
  *   - its raise was found reverted, or dropped (nothing from it left the account: a tab that
  *     closed between writing that and deleting the copy leaves it for this sweep);
  *   - its Hand is closed (`closedAt` set) or past its end by the chain's clock: the link can no
- *     longer be passed, helped or thanked;
+ *     longer be passed, helped or thanked. The Hand read must be this raise's own, its raiser and
+ *     root key the record's: after a reorg the stored number may name another raiser's Hand (Core
+ *     numbers Hands by a counter), and that Hand's end says nothing of this one's;
  *   - its link was first shown on the "up" screen `SHOWN_BOUND` seconds ago or more.
- * It is kept while the raise is still on its way (no Hand number yet), and whenever the Hand
- * cannot be read now: a sweep never deletes on a network failure.
+ * It is kept while the raise is still on its way (no Hand number yet), whenever the Hand cannot be
+ * read now (a sweep never deletes on a network failure), and whenever the Hand read is not this
+ * raise's own or the record does not say whose it should be.
  */
 
 /** How long a shown link's locked copy is kept: one day of the chain's time. */
 export const SHOWN_BOUND = 24 * 60 * 60;
 
-/** What the sweep needs to know about a Hand: Core's `hands(id).expiry` and `closedAt`. */
+/** What the sweep needs to know about a Hand: Core's `hands(id).raiser`, `rootKey`, `expiry` and `closedAt`. */
 export interface HandTimes {
+  raiser: Address;
+  rootKey: Address;
   expiry: number;
   closedAt: number;
+}
+
+/** Whether the Hand read under a record's number is that raise's own: the same raiser and root key. */
+function ownHand(record: HandRecord, hand: HandTimes): boolean {
+  if (record.rootKey === undefined) return false;
+  return hand.raiser.toLowerCase() === record.raiser.toLowerCase() && hand.rootKey.toLowerCase() === record.rootKey.toLowerCase();
 }
 
 export type SweepReason = "orphan" | "reverted" | "dropped" | "closed" | "expired" | "shown";
@@ -50,7 +63,8 @@ export async function sweepLockedCopies(now: number, readHand: (record: HandReco
     else if (record.handId === undefined) reason = undefined; // the raise is still on its way
     else if (stamp.shownAt !== undefined && now - stamp.shownAt >= SHOWN_BOUND) reason = "shown";
     else {
-      const times = await readHand(record).catch(() => undefined);
+      const read = await readHand(record).catch(() => undefined);
+      const times = read && ownHand(record, read) ? read : undefined;
       if (times && times.closedAt !== 0) reason = "closed";
       else if (times && now >= times.expiry) reason = "expired";
     }

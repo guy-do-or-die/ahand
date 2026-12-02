@@ -99,7 +99,7 @@ async function sweepCopies(): Promise<void> {
       const trusted = config.cores.trusted.some((entry) => entry.chainId === record.chainId && entry.core.toLowerCase() === record.core.toLowerCase());
       if (record.chainId !== config.chain.id || !trusted || record.handId === undefined) return undefined;
       const { coreHand } = await readHand(client, record.core as `0x${string}`, BigInt(record.handId));
-      return { expiry: coreHand.expiry, closedAt: coreHand.closedAt };
+      return { raiser: coreHand.raiser, rootKey: coreHand.rootKey, expiry: coreHand.expiry, closedAt: coreHand.closedAt };
     });
   } catch {
     // Storage refused, the network away, or the code failed to load: the next start tries again.
