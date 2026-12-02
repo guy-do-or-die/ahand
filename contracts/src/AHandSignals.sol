@@ -254,7 +254,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
     error AlreadyDonated();
     /// @notice The Hand's token is not the measure.
     error TokenNotMeasure();
-    /// @notice Only the Hand's raiser donates.
+    /// @notice Only the Hand's raiser may do this.
     error NotRaiser();
     /// @notice The donee is the Hand's raiser: money that comes back to the one who gave it is
     ///         no donation.
@@ -360,16 +360,20 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
 
     /// @notice Mints the Signals of a Hand's thank, once: one `SIGNAL_THANK` for the Hand's raiser
     ///         and, unless `mintGive` minted it, one `SIGNAL_GIVE` for the signer of `give`, which
-    ///         must be the Give the raiser thanked. Anyone may call, at any time after the thank.
-    ///         `give` comes alone, without its signatures or its route: Core checked both at the
-    ///         thank and keeps the Give's hash in `thanks`. Nothing is minted for the Give's payee,
-    ///         and no account is called: neither the raiser nor the giver can stop the other's
-    ///         Signal. Each Signal is announced as ERC-1155 announces a mint: `TransferSingle`
-    ///         from the zero address to its account, with the caller as the operator.
+    ///         must be the Give the raiser thanked, and records the raiser as the one who asked.
+    ///         At any time after the thank, anyone may call for a Hand raised with no data, and
+    ///         only its raiser for a Hand with data: no one else fixes who asked before the author
+    ///         the data names can come. `give` comes alone, without its signatures or its route:
+    ///         Core checked both at the thank and keeps the Give's hash in `thanks`. Nothing is
+    ///         minted for the Give's payee, and no account is called: neither the raiser nor the
+    ///         giver can stop the other's Signal. Each Signal is announced as ERC-1155 announces a
+    ///         mint: `TransferSingle` from the zero address to its account, with the caller as the
+    ///         operator.
     function mintThank(uint256 handId, Give calldata give) external {
         if (minted[handId].asker != address(0)) revert AlreadyMinted();
 
-        (address raiser,,) = _checkThankedGive(handId, give);
+        (address raiser,,, bytes32 dataHash) = _checkThankedGive(handId, give);
+        if (dataHash != bytes32(0) && msg.sender != raiser) revert NotRaiser();
 
         _mintThank(handId, raiser, give.signer);
     }
@@ -553,14 +557,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
 
     /// @dev Checks that `give` is the Give the raiser of Hand `handId` thanked, by hashing it as
     ///      Core hashes it and comparing with what Core keeps in `thanks`, and returns the Hand's
-    ///      raiser, token and reward. A Hand that is open, was refunded or was never raised has
-    ///      no thanked Give.
+    ///      raiser, token, reward and data hash. A Hand that is open, was refunded or was never
+    ///      raised has no thanked Give.
     function _checkThankedGive(
         uint256 handId,
         Give calldata give
-    ) private view returns (address raiser, address token, uint256 reward) {
+    ) private view returns (address raiser, address token, uint256 reward, bytes32 dataHash) {
         bytes32 handHash;
-        (handHash, raiser, token, reward) = _hashHand(handId);
+        (handHash, raiser, token, reward, dataHash) = _hashHand(handId);
 
         bytes32 giveHash = keccak256(
             abi.encode(GIVE_TYPEHASH, handHash, give.signer, give.payee, give.claimBps, give.routeHash, give.dataHash)
@@ -570,19 +574,18 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
         if (giveHash != thankedGiveHash) revert InvalidGive();
     }
 
-    /// @dev What a Give names its Hand by, hashed as Core hashes it, and the Hand's raiser, token
-    ///      and reward, all read from `hands`. The getter gives the Hand's fields in storage
-    ///      order; its expiry, its two times and its reward are not hashed: no signature names
-    ///      them.
+    /// @dev What a Give names its Hand by, hashed as Core hashes it, and the Hand's raiser, token,
+    ///      reward and data hash, all read from `hands`. The getter gives the Hand's fields in
+    ///      storage order; its expiry, its two times and its reward are not hashed: no signature
+    ///      names them.
     function _hashHand(uint256 handId)
         private
         view
-        returns (bytes32 handHash, address raiser, address token, uint256 reward)
+        returns (bytes32 handHash, address raiser, address token, uint256 reward, bytes32 dataHash)
     {
         uint16 payoutGasK;
         uint16 minClaimBps;
         address rootKey;
-        bytes32 dataHash;
 
         (raiser,,,, token, payoutGasK, minClaimBps, reward, rootKey, dataHash) = core.hands(handId);
 
@@ -620,7 +623,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
         if (donations[handId].doneeId != 0) revert AlreadyDonated();
 
         uint256 reward;
-        (raiser, token, reward) = _checkThankedGive(handId, give);
+        (raiser, token, reward,) = _checkThankedGive(handId, give);
 
         bool inMeasure = token == address(measure);
         if (swapped && inMeasure) revert TokenIsMeasure();

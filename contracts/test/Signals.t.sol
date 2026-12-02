@@ -67,7 +67,14 @@ contract SignalsTest is Test {
         return _sign(key, digestOf(address(core), shakeStructHash(core, id, shake)));
     }
 
+    /// Alice raises a Hand in USD with no data: anyone may mint its thank's Signals.
     function _raise() internal returns (uint256) {
+        vm.prank(alice);
+        return core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
+    }
+
+    /// Alice raises a Hand as `_raise` does, with data: its `dataHash` is not zero.
+    function _raiseWithData() internal returns (uint256) {
         vm.prank(alice);
         return core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, ASK);
     }
@@ -806,6 +813,53 @@ contract SignalsTest is Test {
         vm.warp(expiry);
         core.refund(id);
         _mintThankReverts(id, give);
+    }
+
+    /// A Hand raised with data: only its raiser mints the thank's Signals, and is recorded as the
+    /// one who asked. Anyone else is refused, the giver too: nobody fixes who asked for good
+    /// before the author the data names can come.
+    function test_mintThank_handWithData_onlyItsRaiser() public {
+        uint256 id = _raiseWithData();
+        Give memory give = _thankAlongTwoShakes(id);
+
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.NotRaiser.selector);
+        signals.mintThank(id, give);
+        vm.prank(carol);
+        vm.expectRevert(AHandSignals.NotRaiser.selector);
+        signals.mintThank(id, give);
+
+        vm.prank(alice);
+        signals.mintThank(id, give);
+        (address asker, bool giveMinted) = signals.minted(id);
+        assertEq(asker, alice);
+        assertTrue(giveMinted);
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 1);
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
+    }
+
+    /// A Hand raised with no data names no author: anyone mints the thank's Signals, and the
+    /// raiser is recorded as the one who asked.
+    function test_mintThank_handWithoutData_anyone() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
+
+        vm.prank(bob);
+        signals.mintThank(id, give);
+        (address asker,) = signals.minted(id);
+        assertEq(asker, alice);
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 1);
+        assertEq(signals.balanceOf(bob, signals.SIGNAL_THANK()), 0);
+    }
+
+    /// The helper's Signal waits for no one, data or not: anyone mints it on a Hand with data.
+    function test_mintGive_handWithData_anyone() public {
+        uint256 id = _raiseWithData();
+        Give memory give = _thankAlongTwoShakes(id);
+
+        vm.prank(bob);
+        signals.mintGive(id, give);
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
     }
 
     /// Anyone brings the Give the raiser thanked and mints its signer's `SIGNAL_GIVE` alone,

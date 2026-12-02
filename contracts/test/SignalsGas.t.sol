@@ -11,7 +11,8 @@ import {giveStructHash, digestOf} from "./Helpers.sol";
 /// Signals' gas price list, kept as Core's is (`Gas.t.sol`): each number is written to
 /// `snapshots/SignalsGasTest.json`, and `forge test --gas-snapshot-check true` fails on any change.
 /// Each number is the gas of a whole transaction: 21 000, the calldata and the execution. The
-/// calldata of `mintThank` is 196 bytes whatever the length of the route.
+/// calldata of `mintThank` is 196 bytes whatever the length of the route. Each Hand here is
+/// raised with data, so its raiser mints the thank's Signals.
 contract SignalsGasTest is Test {
     uint256 constant REWARD = 100e6;
     uint256 constant ROOT_PK = 0xA0A0; // the link's root key
@@ -64,6 +65,7 @@ contract SignalsGasTest is Test {
     /// written for the first time.
     function test_gas_mintThank_firstSignals() public {
         (uint256 id, Give memory give) = _thank(GIVER_PK);
+        vm.prank(raiser);
         signals.mintThank(id, give);
         vm.snapshotValue("mintThank_firstSignals", vm.lastFrameGas().gasTotalUsed);
     }
@@ -71,8 +73,10 @@ contract SignalsGasTest is Test {
     /// The raiser holds a `SIGNAL_THANK` already, the giver is new.
     function test_gas_mintThank_newGiver() public {
         (uint256 first, Give memory firstGive) = _thank(GIVER_PK);
+        vm.prank(raiser);
         signals.mintThank(first, firstGive);
         (uint256 id, Give memory give) = _thank(NEW_GIVER_PK);
+        vm.prank(raiser);
         signals.mintThank(id, give);
         vm.snapshotValue("mintThank_newGiver", vm.lastFrameGas().gasTotalUsed);
     }
@@ -80,8 +84,10 @@ contract SignalsGasTest is Test {
     /// Both hold theirs already: two balances go from one to two.
     function test_gas_mintThank_nextSignals() public {
         (uint256 first, Give memory firstGive) = _thank(GIVER_PK);
+        vm.prank(raiser);
         signals.mintThank(first, firstGive);
         (uint256 id, Give memory give) = _thank(GIVER_PK);
+        vm.prank(raiser);
         signals.mintThank(id, give);
         vm.snapshotValue("mintThank_nextSignals", vm.lastFrameGas().gasTotalUsed);
     }
