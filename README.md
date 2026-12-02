@@ -156,3 +156,5 @@ Affero General Public License, version 3 only (AGPL-3.0-only); each of them carr
 The whitepaper (`docs/whitepaper`, its text and figures, and the copies the web app builds from them
 in `apps/web/public/paper` and `apps/web/src/screens/paper/content.*.ts`) is under Creative Commons
 Attribution 4.0 International (CC BY 4.0); the scripts in `docs/whitepaper/tools` are under the MIT licence.
+The code and fonts of others that the builds carry, and their licences, are in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
