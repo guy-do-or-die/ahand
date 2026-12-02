@@ -290,6 +290,12 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The donee is the Hand's raiser: money that comes back to the one who gave it is
     ///         no donation.
     error DoneeIsRaiser();
+    /// @notice The donee is the one recorded as having asked through the Hand: the asking half
+    ///         would be counted to the account the money went to.
+    error DoneeIsAsker();
+    /// @notice The donee signed the Give the raiser thanked: its half would be counted to the
+    ///         account the money went to.
+    error DoneeIsGiver();
     /// @notice A donation is never zero.
     error ZeroDonation();
     /// @notice The donation is less than `MIN_DONATION_BPS` of the Hand's reward.
@@ -718,10 +724,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @dev The checks of a donation, in this order: the Hand has none yet; `give` is the Give its
     ///      raiser thanked; its token is the measure, or, when the donation is `swapped`, is not;
     ///      the caller is its raiser, the one recorded as having asked, or the Give's signer;
-    ///      `doneeId` is listed and is not the raiser; `amount` is not zero and is at least
-    ///      `MIN_DONATION_BPS` of the reward. Returns the one who asked, the raiser while nobody
-    ///      is recorded yet, the Hand's token, the donee's account and whether the Give's signer
-    ///      donates.
+    ///      `doneeId` is listed and is none of the raiser, the one who asked and the Give's
+    ///      signer; `amount` is not zero and is at least `MIN_DONATION_BPS` of the reward.
+    ///      Returns the one who asked, the raiser while nobody is recorded yet, the Hand's token,
+    ///      the donee's account and whether the Give's signer donates.
     function _checkDonation(
         uint256 handId,
         Give calldata give,
@@ -746,6 +752,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         Donee memory donee = donees[doneeId];
         if (!donee.listed) revert UnlistedDonee();
         if (donee.account == raiser) revert DoneeIsRaiser();
+        if (donee.account == asker) revert DoneeIsAsker();
+        if (donee.account == give.signer) revert DoneeIsGiver();
         if (amount == 0) revert ZeroDonation();
         if (amount * BPS < reward * MIN_DONATION_BPS) revert BelowMinDonation();
 

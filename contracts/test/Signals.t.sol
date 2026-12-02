@@ -478,6 +478,38 @@ contract SignalsTest is Test {
         signals.donate(id, give, 1, 1e6);
     }
 
+    /// Nor to the one recorded as having asked: the asking half would be counted to the account
+    /// the money went to. The raiser pays here, and is refused all the same.
+    function test_donate_notToTheOneWhoAsked() public {
+        (uint256 id, Give memory give, address dave) = _askedByDave();
+        vm.prank(owner);
+        uint256 daveAsDonee = signals.addDonee(dave);
+
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.DoneeIsAsker.selector);
+        signals.donate(id, give, daveAsDonee, 8e6);
+        vm.prank(dave);
+        vm.expectRevert(AHandSignals.DoneeIsAsker.selector);
+        signals.donate(id, give, daveAsDonee, 8e6);
+    }
+
+    /// Nor to the Give's signer: its half would be counted to the account the money went to,
+    /// whether the raiser or the giver itself pays.
+    function test_donate_notToTheGiver() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
+        _giverCanPay();
+        vm.prank(owner);
+        uint256 carolAsDonee = signals.addDonee(carol);
+
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.DoneeIsGiver.selector);
+        signals.donate(id, give, carolAsDonee, 8e6);
+        vm.prank(carol);
+        vm.expectRevert(AHandSignals.DoneeIsGiver.selector);
+        signals.donate(id, give, carolAsDonee, 8e6);
+    }
+
     /// What is counted is in millionths of one whole token of the measure, whatever its
     /// decimals: one whole eighteen-decimal dollar counts as one whole six-decimal one, and
     /// `Donated` gives the amount in the token and what was counted apart.
