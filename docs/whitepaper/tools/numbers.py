@@ -35,18 +35,18 @@ def usd(gas, gwei):
 check("100k gas on Base, $", round(usd(100_000, BASE_GWEI), 4), 0.0010)
 check("100k gas on Ethereum today, $", round(usd(100_000, ETH_GWEI_TODAY), 4), 0.0070)
 check("100k gas on Ethereum at 30 gwei, $", round(usd(100_000, ETH_GWEI_BUSY), 2), 5.01)
-# A Hand raised and thanked to one's own second wallet: a Hand without a reward (measured 29.11,
-# raise 125 651 + thank 89 273) up to a rewarded Hand and a fresh wallet (GasTest.json,
-# raise_nextHand 170 418 + thank_direct 127 204).
-for gas, base, eth, busy in [(125_651 + 89_273, 0.0022, 0.0150, 10.77), (170_418 + 127_204, 0.0030, 0.0208, 14.91)]:
+# A Hand raised and thanked to one's own second wallet: a Hand without a reward (
+# raise 125 651 + thank 112 117, measured on Core keeping who gave, with Gas.t.sol's helpers on 3.12) up to a
+# rewarded Hand and a fresh wallet (GasTest.json, raise_nextHand 170 418 + thank_direct 150 036).
+for gas, base, eth, busy in [(125_651 + 112_117, 0.0024, 0.0166, 11.91), (170_418 + 150_036, 0.0032, 0.0224, 16.05)]:
     check(f"self-thank circle {gas} gas on Base, $", round(usd(gas, BASE_GWEI), 4), base)
     check(f"self-thank circle {gas} gas on Ethereum today, $", round(usd(gas, ETH_GWEI_TODAY), 4), eth)
     check(f"self-thank circle {gas} gas at 30 gwei, $", round(usd(gas, ETH_GWEI_BUSY), 2), busy)
-# The thank alone to a fresh second wallet, the Hand already raised: thank_direct, 127 204 gas.
-# (thank_firstThank, 144 304, is the first thank in Core's life and happens once.)
-check("thank to one's own wallet on Base, $", round(usd(127_204, BASE_GWEI), 4), 0.0013)
-check("thank to one's own wallet on Ethereum today, $", round(usd(127_204, ETH_GWEI_TODAY), 4), 0.0089)
-check("thank to one's own wallet at 30 gwei, $", round(usd(127_204, ETH_GWEI_BUSY), 2), 6.37)
+# The thank alone to a fresh second wallet, the Hand already raised: thank_direct, 150 036 gas.
+# (thank_firstThank, 167 136, is the first thank in Core's life and happens once.)
+check("thank to one's own wallet on Base, $", round(usd(150_036, BASE_GWEI), 4), 0.0015)
+check("thank to one's own wallet on Ethereum today, $", round(usd(150_036, ETH_GWEI_TODAY), 4), 0.0105)
+check("thank to one's own wallet at 30 gwei, $", round(usd(150_036, ETH_GWEI_BUSY), 2), 7.52)
 
 # --- Whether to pass: a* = (1 - F) / (1 - F + pi F) ---------------------------------------------
 
@@ -174,9 +174,9 @@ COSTS = [
     ("каждый лишний Shake в thank", 45_600),
     ("refund", 60_174),
     ("withdraw, выплата, оставшаяся ждать", 67_854),
-    ("рука без награды и thank своему второму кошельку (замер 29.11)", 214_924),
-    ("рука с наградой и thank свежему второму кошельку (снимок газа Core)", 170_418 + 127_204),
-    ("thank свежему второму кошельку, рука уже поднята (снимок газа Core)", 127_204),
+    ("рука без награды и thank своему второму кошельку (замер на Core, 3.12)", 125_651 + 112_117),
+    ("рука с наградой и thank свежему второму кошельку (снимок газа Core)", 170_418 + 150_036),
+    ("thank свежему второму кошельку, рука уже поднята (снимок газа Core)", 150_036),
     ("mintThank: 🙏 и 🙌 по доказательству, первые Signals обоих аккаунтов (снимок газа Signals)", 119_845),
     ("mintGive: один 🙌", 94_930),
     ("mintThankByAuthor: 🙏 автору, которого называют данные, и 🙌", 123_688),
