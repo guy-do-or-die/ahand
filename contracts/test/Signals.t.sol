@@ -151,7 +151,7 @@ contract SignalsTest is Test {
         assertEq(usd.balanceOf(donee), 1_000_001);
         assertEq(usd.balanceOf(alice), aliceBefore - 1_000_001);
         assertEq(usd.balanceOf(address(signals)), 0);
-        (uint64 doneeId,, uint128 countedOfHand) = signals.donations(id);
+        (uint64 doneeId, uint128 countedOfHand) = signals.donations(id);
         assertEq(doneeId, 1);
         assertEq(countedOfHand, 1_000_001);
         assertEq(signals.counted(alice), 500_001);
@@ -394,9 +394,9 @@ contract SignalsTest is Test {
 
         assertFalse(hooked.lastReentryOk());
         assertEq(hooked.lastReentryReturn(), abi.encodeWithSelector(AHandSignals.Reentered.selector));
-        (uint64 doneeId,,) = signals.donations(first);
+        (uint64 doneeId,) = signals.donations(first);
         assertEq(doneeId, 1);
-        (doneeId,,) = signals.donations(second);
+        (doneeId,) = signals.donations(second);
         assertEq(doneeId, 0);
     }
 
@@ -417,9 +417,9 @@ contract SignalsTest is Test {
 
         Forwarder(alice).aggregate3(calls);
 
-        (uint64 doneeId,,) = signals.donations(first);
+        (uint64 doneeId,) = signals.donations(first);
         assertEq(doneeId, 1);
-        (doneeId,,) = signals.donations(second);
+        (doneeId,) = signals.donations(second);
         assertEq(doneeId, 1);
         assertEq(usd.balanceOf(donee), 2e6);
     }
@@ -439,7 +439,7 @@ contract SignalsTest is Test {
         _listDoneeAndApprove(address(dollar));
 
         _donate(id, give, 1);
-        (uint64 doneeId,, uint128 counted) = signals.donations(id);
+        (uint64 doneeId, uint128 counted) = signals.donations(id);
         assertEq(doneeId, 1);
         assertEq(counted, 0);
 
@@ -533,7 +533,7 @@ contract SignalsTest is Test {
         assertEq(logs[logs.length - 1].topics[0], keccak256("Donated(uint256,uint256,uint256,uint256,address)"));
         assertEq(logs[logs.length - 1].data, abi.encode(uint256(1e18 + 1), uint256(1e6), alice));
         assertEq(dollar.balanceOf(donee), 1e18 + 1);
-        (,, uint128 countedOfHand) = signals.donations(id);
+        (, uint128 countedOfHand) = signals.donations(id);
         assertEq(countedOfHand, 1e6);
         assertEq(signals.counted(alice), 500_000);
         assertEq(signals.counted(carol), 500_000);
@@ -813,10 +813,11 @@ contract SignalsTest is Test {
         assertEq(signals.counted(alice), 0);
         assertEq(signals.balanceOf(carol, signals.SIGNAL_UP()), 2);
         assertEq(signals.balanceOf(alice, signals.SIGNAL_UP()), 0);
-        (uint64 doneeId, bool byGiver, uint128 countedOfHand) = signals.donations(id);
+        (uint64 doneeId, uint128 countedOfHand) = signals.giverDonations(id);
         assertEq(doneeId, 1);
-        assertTrue(byGiver);
         assertEq(countedOfHand, 8e6 + 1);
+        (doneeId,) = signals.donations(id);
+        assertEq(doneeId, 0);
         (address asker, bool giveMinted) = signals.minted(id);
         assertEq(asker, address(0));
         assertTrue(giveMinted);
@@ -825,30 +826,54 @@ contract SignalsTest is Test {
         assertEq(logs[logs.length - 1].data, abi.encode(uint256(8e6 + 1), uint256(8e6 + 1), carol));
     }
 
-    /// The Hand has one donation: after the giver's, the raiser's is refused, and the raiser
-    /// still mints its thank alone; after the raiser's, the giver's is refused.
-    function test_donate_oneDonationWhoeverPaysFirst() public {
-        uint256 first = _raise();
-        Give memory firstGive = _thankAlongTwoShakes(first);
+    /// Each side has its own donation: the giver's does not close the asking side's, nor the
+    /// asking side's the giver's. When both donate, the giver is counted its own half of each.
+    /// A second donation by either side is refused.
+    function test_donate_eachSideDonatesOnce() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
         _giverCanPay();
+
         vm.prank(carol);
-        signals.donate(first, firstGive, 1, 8e6);
-        vm.prank(alice);
-        vm.expectRevert(AHandSignals.AlreadyDonated.selector);
-        signals.donate(first, firstGive, 1, 8e6);
-        vm.prank(alice);
-        signals.mintThank(first, firstGive);
+        signals.donate(id, give, 1, 8e6);
+        _donate(id, give, 8e6);
+
+        assertEq(signals.counted(carol), 8e6);
+        assertEq(signals.counted(alice), 4e6);
+        (uint64 asking,) = signals.donations(id);
+        (uint64 giving,) = signals.giverDonations(id);
+        assertEq(asking, 1);
+        assertEq(giving, 1);
         assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 1);
         assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
 
-        uint256 second = _raise();
-        Give memory secondGive = _thankAlongTwoShakes(second);
-        _donate(second, secondGive, 8e6);
-        (, bool byGiver,) = signals.donations(second);
-        assertFalse(byGiver);
         vm.prank(carol);
         vm.expectRevert(AHandSignals.AlreadyDonated.selector);
-        signals.donate(second, secondGive, 1, 8e6);
+        signals.donate(id, give, 1, 8e6);
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.AlreadyDonated.selector);
+        signals.donate(id, give, 1, 8e6);
+    }
+
+    /// A donation of dust closes only its own side: on a Hand with no reward, one unit from the
+    /// giver leaves the raiser free to donate, and one unit from the raiser leaves the giver free.
+    function test_donate_dustClosesOnlyItsOwnSide() public {
+        vm.prank(alice);
+        uint256 id = core.raise(address(usd), 0, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
+        Give memory give = _thankAlongTwoShakes(id);
+        _giverCanPay();
+        vm.prank(carol);
+        signals.donate(id, give, 1, 1);
+        _donate(id, give, 8e6);
+        assertEq(signals.counted(alice), 4e6);
+
+        vm.prank(alice);
+        uint256 other = core.raise(address(usd), 0, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
+        Give memory otherGive = _thankAlongTwoShakes(other);
+        _donate(other, otherGive, 1);
+        vm.prank(carol);
+        signals.donate(other, otherGive, 1, 8e6);
+        assertEq(signals.counted(carol), 4e6 + 4e6);
     }
 
     /// When the giver's Signal was minted before, the giver's donation mints no second one.
@@ -871,8 +896,7 @@ contract SignalsTest is Test {
         }
     }
 
-    /// When the one who asked pays, `Donated` names it, and the Hand records that the asking
-    /// side paid.
+    /// When the one who asked pays, `Donated` names it, and the donation is the asking side's.
     function test_donate_namesTheAskerAsPayer() public {
         (uint256 id, Give memory give, address dave) = _askedByDave();
 
@@ -882,8 +906,10 @@ contract SignalsTest is Test {
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(logs[logs.length - 1].data, abi.encode(uint256(8e6), uint256(8e6), dave));
-        (, bool byGiver,) = signals.donations(id);
-        assertFalse(byGiver);
+        (uint64 asking,) = signals.donations(id);
+        (uint64 giving,) = signals.giverDonations(id);
+        assertEq(asking, 1);
+        assertEq(giving, 0);
     }
 
     /// A Hand in a hooked token, which is also the measure: the token calls `data` on Signals while
