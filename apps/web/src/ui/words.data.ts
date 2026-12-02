@@ -227,7 +227,21 @@ const EN = {
   /** A ready link (ui/LinkOut.tsx): the row that shows its code, the sheet's name, and the list's name. */
   /** The row a term is chosen in (ui/TermPick.tsx): the date the choice comes to, and the calendar it opens. */
   term: { until: (date: string) => `until ${date}`, pick: "The last day it stays open", earlier: "Earlier month", later: "Later month" },
-  link: { showQr: "Show QR code", qrTitle: "QR code", print: "Print it", more: "Other ways" },
+  link: {
+    showQr: "Show QR code",
+    qrTitle: "QR code",
+    print: "Print it",
+    more: "Other ways",
+    /** A short link beside a new address (ui/LinkOut.tsx, short-view.tsx): while it is made, when to open it, the long one's row and sheet, and how it works, under the lens. */
+    short: {
+      making: "Making a short link…",
+      hint: "Ask them to open it in the next few days",
+      failed: "Couldn't make a short link. Here is the long one",
+      long: "Long link",
+      longHint: "Always works",
+      lens: "A short link carries only a key. With it the app finds the hand on Nostr relays and decrypts it on your device. The relays can't read it, and they don't promise to keep it. A long link carries everything",
+    },
+  },
   error: { label: "What happened" },
 };
 
@@ -416,7 +430,20 @@ const RU: Words = {
   },
   busy: { long: "Это идёт дольше обычного.", uncover: "Показать страницу" },
   term: { until: (date: string) => `до ${date}`, pick: "Последний день, когда рука открыта", earlier: "Месяц раньше", later: "Месяц позже" },
-  link: { showQr: "Показать QR-код", qrTitle: "QR-код", print: "Напечатать", more: "Другие способы" },
+  link: {
+    showQr: "Показать QR-код",
+    qrTitle: "QR-код",
+    print: "Напечатать",
+    more: "Другие способы",
+    short: {
+      making: "Делаем короткую ссылку…",
+      hint: "Пусть откроют в ближайшие дни",
+      failed: "Короткую сделать не вышло. Вот длинная",
+      long: "Длинная ссылка",
+      longHint: "Работает всегда",
+      lens: "Короткая ссылка несёт только ключ. По нему приложение находит руку на реле Nostr и расшифровывает её у вас на устройстве. Реле её не прочтут, но и хранить не обещают. Длинная несёт всё в себе",
+    },
+  },
   error: { label: "Что случилось" },
 };
 

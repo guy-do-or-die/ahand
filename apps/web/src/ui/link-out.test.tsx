@@ -30,7 +30,7 @@ const { WORDS } = await import("./words.data");
 const LONG = "https://ahand.in/84532/42?d=AAAA#BBBBCCCCDDDD";
 const LONG_QR = "HTTPS://AHAND.IN/#0123456789";
 const SHORT = "https://ahand.in/p/abcdefghijklmnopqrstuv#ABCDEFGHIJKLMNOPQRSTUVW";
-const SHORT_QR = "HTTPS://AHAND.IN/#98765";
+const SHORT_QR = "HTTPS://AHAND.IN/#98765432101234";
 
 function draw(node: ReactNode, lens = false, lang: "en" | "ru" = "en"): string {
   return renderToStaticMarkup(
@@ -40,12 +40,14 @@ function draw(node: ReactNode, lens = false, lang: "en" | "ru" = "en"): string {
   );
 }
 
+/** A sentence as the markup writes it. */
+const esc = (text: string): string => text.replaceAll("&", "&amp;").replaceAll("'", "&#x27;");
 const copied = (html: string): string[] => [...html.matchAll(/class="ah-linkrow__value ah-exact">([^<]*)</g)].map((match) => match[1]!);
 
 describe("LinkOut without a short link", () => {
   test("copies the address and offers its code, as before", () => {
     const html = draw(<LinkOut address={LONG} qr={LONG_QR} copyTestId="copy" qrTestId="qr" />);
-    expect(copied(html)).toEqual([LONG.replaceAll("&", "&amp;")]);
+    expect(copied(html)).toEqual([LONG]);
     expect(html).toContain('data-testid="qr"');
     expect(html).not.toContain('data-testid="short-');
   });
@@ -65,7 +67,7 @@ describe("LinkOut with a short link", () => {
     );
     expect(html).toContain('data-testid="short-making"');
     expect(html).toContain('role="status"');
-    expect(html).toContain(WORDS.en.link.short.making);
+    expect(html).toContain(esc(WORDS.en.link.short.making));
     expect(copied(html)).toEqual([]);
     expect(html).not.toContain('data-testid="qr"');
     expect(html).not.toContain('data-testid="short-long"');
@@ -76,31 +78,31 @@ describe("LinkOut with a short link", () => {
     const html = draw(<LinkOut address={LONG} qr={LONG_QR} short={{ status: "made", address: SHORT, qr: SHORT_QR }} copyTestId="copy" qrTestId="qr" />);
     expect(html).toMatch(/data-testid="copy"><div[^>]*data-testid="short-row"[^>]*data-value="made"/);
     expect(copied(html)).toEqual([SHORT]);
-    expect(html).toContain(WORDS.en.link.short.hint);
+    expect(html).toContain(esc(WORDS.en.link.short.hint));
     expect(html).toContain('data-testid="qr"');
     expect(html).toMatch(/data-testid="short-long"[^>]*>/);
-    expect(html).toContain(WORDS.en.link.short.long);
+    expect(html).toContain(esc(WORDS.en.link.short.long));
     // The long one opens in a sheet on request: not drawn until then.
     expect(html).not.toContain('data-testid="short-long-row"');
     expect(html).not.toContain(LONG);
     // How a short link works is the lens's.
-    expect(html).not.toContain(WORDS.en.link.short.lens);
-    expect(draw(<LinkOut address={LONG} short={{ status: "made", address: SHORT, qr: SHORT_QR }} />, true)).toContain(WORDS.en.link.short.lens);
+    expect(html).not.toContain(esc(WORDS.en.link.short.lens));
+    expect(draw(<LinkOut address={LONG} short={{ status: "made", address: SHORT, qr: SHORT_QR }} />, true)).toContain(esc(WORDS.en.link.short.lens));
   });
 
   test("none: the long one is copied, with a line that the short one could not be made, and no row for a long one", () => {
     const html = draw(<LinkOut address={LONG} qr={LONG_QR} short={{ status: "none" }} copyTestId="copy" qrTestId="qr" />);
     expect(html).toMatch(/data-testid="short-row"[^>]*data-value="none"/);
-    expect(copied(html)).toEqual([LONG.replaceAll("&", "&amp;")]);
+    expect(copied(html)).toEqual([LONG]);
     expect(html).toContain('data-testid="short-failed"');
-    expect(html).toContain(WORDS.en.link.short.failed);
+    expect(html).toContain(esc(WORDS.en.link.short.failed));
     expect(html).toContain('data-testid="qr"');
     expect(html).not.toContain('data-testid="short-long"');
   });
 
   test("speaks the page's language", () => {
     const html = draw(<LinkOut address={LONG} short={{ status: "made", address: SHORT, qr: SHORT_QR }} />, false, "ru");
-    expect(html).toContain(WORDS.ru.link.short.hint);
-    expect(html).toContain(WORDS.ru.link.short.long);
+    expect(html).toContain(esc(WORDS.ru.link.short.hint));
+    expect(html).toContain(esc(WORDS.ru.link.short.long));
   });
 });
