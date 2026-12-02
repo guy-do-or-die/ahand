@@ -4,7 +4,7 @@ Run: python3 -I docs/whitepaper/tools/numbers.py  (from the repository root). Pr
 check, "ok" or "MISMATCH". Nothing here reads the network: prices are the ones the 29.11 rounds
 used, written down below. Numbers tagged [simulation] come from the models in tools/sims, each
 saved with its output; [measured] gas is copied from the measurement rounds or Core's gas snapshot
-(contracts/snapshots/GasTest.json) named in each row.
+(contracts/snapshots/GasTest.json, SignalsGasTest.json, SignalsSwapTest.json) named in each row.
 """
 import math
 import random
@@ -155,21 +155,35 @@ for q, L in [(0.37, 6), (0.75, 6), (0.95, 6)]:
 
 print("fails:", fails)
 
-# --- Cost table for the whitepaper's appendix: gas measured by the rounds named in each row ------
+# --- aHand's Builder Code (ERC-8021): "bc_d0zjyt8j", its length, schema 0, the 16-byte marker ---------
+suffix = list(b"bc_d0zjyt8j") + [11, 0] + [0x80, 0x21] * 8
+check("Builder Code suffix, bytes", len(suffix), 29)
+check("Builder Code suffix, gas", sum(4 if b == 0 else 16 for b in suffix), 452)
+# Core keeping who gave: thank_direct 127 204 -> 150 036 in contracts/snapshots/GasTest.json
+check("Core keeping who gave, gas on a thank", 150_036 - 127_204, 22_832)
+check("Core keeping who gave on Base, $", round(usd(22_832, BASE_GWEI), 4), 0.0002)
+
+# --- Cost table for the whitepaper's appendix: Core's and Signals' gas snapshots (contracts/snapshots)
+# of 3.12, and the 29.11 rounds where a row says so ------
 COSTS = [
-    ("raise, не первая рука (Core, замер 20.11)", 170_396),
-    ("thank, прямой путь (Core, замер 20.11)", 127_204),
-    ("thank, три передачи (Core, замер 20.11)", 264_277),
-    ("каждая лишняя передача в thank", 45_600),
-    ("refund (Core, замер 20.11)", 60_085),
+    ("raise, не первая рука (снимок газа Core)", 170_418),
+    ("fund, добавить к награде", 58_845),
+    ("extend, отодвинуть срок", 31_765),
+    ("thank, прямой путь (снимок газа Core)", 150_036),
+    ("thank, три Shake'а", 287_109),
+    ("каждый лишний Shake в thank", 45_600),
+    ("refund", 60_174),
+    ("withdraw, выплата, оставшаяся ждать", 67_854),
     ("рука без награды и thank своему второму кошельку (замер 29.11)", 214_924),
     ("рука с наградой и thank свежему второму кошельку (снимок газа Core)", 170_418 + 127_204),
     ("thank свежему второму кошельку, рука уже поднята (снимок газа Core)", 127_204),
-    ("mintThank: 🙏 и 🙌 по доказательству (замер 29.11)", 117_000),
-    ("donate в USDC, первый взнос с 🙏🙌 (замер 29.11)", 286_482),
-    ("donate, следующий взнос того же адреса", 167_906),
-    ("donateV3, обмен через один пул (замер 29.11)", 422_986),
-    ("donateV4, обмен через один пул (замер 29.11)", 369_809),
+    ("mintThank: 🙏 и 🙌 по доказательству, первые Signals обоих аккаунтов (снимок газа Signals)", 119_845),
+    ("mintGive: один 🙌", 94_930),
+    ("mintThankByAuthor: 🙏 автору, которого называют данные, и 🙌", 123_688),
+    ("donate в USDC, первый взнос с 🙏🙌", 290_279),
+    ("donate, следующий взнос того же адреса", 171_691),
+    ("donateV3, обмен через один пул", 425_941),
+    ("donateV4, обмен через один пул", 372_866),
     ("слово 👍 другому, модель варианта Б, первое", 76_947),
     ("👎 с нулём, модель (замер 29.11)", 23_954),
 ]
