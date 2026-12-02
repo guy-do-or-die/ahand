@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { approveCall, raiseCall, PERMIT_CAP } from "@ahand/sdk";
-import { encodeErrorResult, keccak256, parseAbi, stringToBytes, zeroHash, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
+import { approveCall, attributionSuffix, raiseCall, thankCall, worstThankGas, PERMIT_CAP, type Hand, type SignedGive, type SignedShake } from "@ahand/sdk";
+import { encodeErrorResult, keccak256, parseAbi, size, stringToBytes, zeroAddress, zeroHash, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
 
 import { DROP_BLOCKS } from "../chain/finality";
-import { callGasFloor, delegatedTo, handOver, intrinsicGas, opFateOf, prepareUserOp, refusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute } from "./userop";
+import { callGasFloor, delegatedTo, usdcRouteOf, handOver, intrinsicGas, opFateOf, prepareUserOp, refusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute } from "./userop";
 
 const USDC: Address = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
 const CORE: Address = "0x0f0555972388151D2C187f636A0855b6eE9B9685";
@@ -140,6 +140,38 @@ describe("before the bundler is asked", () => {
     const generous = ports(before(), { prepare: async () => ({ ...op(), callGasLimit: 2_000_000n }) });
     const kept = await prepareUserOp(generous.p, route, [worst], 220_537n, () => undefined);
     if (kept.ok) expect(kept.prepared.op.callGasLimit).toBe(2_000_000n);
+  });
+
+  test("a thank paid in USDC with aHand's Builder Code: the call limit holds the worst execution, the suffix adds only its own bytes' gas, and the route carries the suffix", () => {
+    const suffix = attributionSuffix();
+    if (!suffix) throw new Error("aHand's own code is always there by default");
+    expect(size(suffix)).toBe(29);
+    // Three Shakes, two of them keeping a margin, payouts of 200 000 gas each: a thank that pays four times.
+    const at = (n: number): Address => `0x${n.toString(16).padStart(40, "0")}`;
+    const hand: Hand = { handId: 7n, raiser: ME, token: USDC, rootKey: at(0x4007), payoutGasK: 200, minClaimBps: 0, dataHash: zeroHash };
+    const signedShakes: SignedShake[] = [];
+    let claim = 10_000;
+    for (let position = 0; position < 3; ++position) {
+      const next = position < 2 ? claim - 1 : claim;
+      signedShakes.push({ shake: { nextKey: at(0xb0b0 + position), payee: position < 2 ? at(0xb0001 + position) : zeroAddress, claimBps: claim, nextClaimBps: next, dataHash: zeroHash }, keySig: `0x${"11".repeat(65)}` });
+      claim = next;
+    }
+    const signedGive: SignedGive = { give: { signer: at(0xca401), payee: at(0xb0000), claimBps: claim, routeHash: zeroHash, dataHash: zeroHash }, keySig: `0x${"11".repeat(65)}`, giverSig: `0x${"11".repeat(65)}` };
+    const worst = worstThankGas(hand, signedShakes, signedGive, { dataSuffix: suffix });
+    // The call the screen sends: Core's own bytes (the builders never add the suffix) and the limit counted with it.
+    const thank = { ...thankCall(CORE, hand.handId, signedShakes, signedGive), gas: BigInt(worst.gasLimit) };
+    expect(thank.data.endsWith(suffix.slice(2))).toBe(false);
+    // The suffix rides on the operation's call data, which preVerificationGas pays; inside the limit it is 28 × 16 + 4 gas spare.
+    const spare = BigInt(worst.gasLimit) - intrinsicGas(thank.data) - BigInt(worst.execution);
+    expect(spare).toBe(28n * 16n + 4n);
+    const floor = callGasFloor([thank]);
+    expect(floor).toBe(((BigInt(worst.execution) + spare) * 64n) / 63n + 30_000n);
+    expect(floor).toBeGreaterThanOrEqual((BigInt(worst.execution) * 64n) / 63n + 30_000n);
+    expect(floor - ((BigInt(worst.execution) * 64n) / 63n + 30_000n)).toBeLessThanOrEqual(((28n * 16n + 4n) * 64n) / 63n + 1n);
+    // The route a build makes carries the suffix to the operation (viemPorts passes it as viem's dataSuffix).
+    const config = { chain: { id: 84532 }, gas: { bundler: route.bundler } } as Parameters<typeof usdcRouteOf>[0];
+    expect(usdcRouteOf(config, suffix)?.dataSuffix).toBe(suffix);
+    expect(usdcRouteOf(config)).not.toHaveProperty("dataSuffix");
   });
 
   test("the person closes a window: rejected", async () => {
