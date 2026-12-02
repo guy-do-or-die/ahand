@@ -19,7 +19,7 @@ import {
 
 /**
  * contracts/test/fixtures/sdk-gas.json is written by contracts/test/SdkGas.t.sol from Core itself:
- * the four measured parts of a thank's worst gas and, for routes of several shapes, the worst gas
+ * the measured parts of a thank's worst gas and, for routes of several shapes, the worst gas
  * the formula gives in Solidity and what Core spent when every payee burned its limit.
  */
 
