@@ -176,6 +176,24 @@ contract SignalsGasTest is Test {
         assertEq(signals.balanceOf(raiser, signals.SIGNAL_UP()), 2);
     }
 
+    /// The giver's first donation for itself, in the measure, to a donee holding none of it yet:
+    /// the Hand's donation, the giver's count and 👍 and its `SIGNAL_GIVE` are written for the
+    /// first time.
+    function test_gas_donate_byGiver_first() public {
+        address donee = _listDonee();
+        (uint256 id, Give memory give) = _thank(GIVER_PK);
+        address giver = vm.addr(GIVER_PK);
+        usd.mint(giver, 100e6);
+        vm.prank(giver);
+        usd.approve(address(signals), type(uint256).max);
+
+        vm.prank(giver);
+        signals.donate(id, give, 1, 8e6);
+        vm.snapshotValue("donate_byGiver_first", vm.lastFrameGas().gasTotalUsed);
+        assertEq(usd.balanceOf(donee), 8e6);
+        assertEq(signals.balanceOf(giver, signals.SIGNAL_UP()), 2);
+    }
+
     /// The same raiser and giver donate again, and each gets one more 👍: every slot was written
     /// before.
     function test_gas_donate_next() public {

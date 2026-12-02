@@ -150,7 +150,7 @@ contract SignalsTest is Test {
         assertEq(usd.balanceOf(donee), 1_000_001);
         assertEq(usd.balanceOf(alice), aliceBefore - 1_000_001);
         assertEq(usd.balanceOf(address(signals)), 0);
-        (uint128 doneeId, uint128 countedOfHand) = signals.donations(id);
+        (uint64 doneeId,, uint128 countedOfHand) = signals.donations(id);
         assertEq(doneeId, 1);
         assertEq(countedOfHand, 1_000_001);
         assertEq(signals.counted(alice), 500_001);
@@ -160,10 +160,10 @@ contract SignalsTest is Test {
         Vm.Log memory donated = logs[logs.length - 1];
         assertEq(donated.emitter, address(signals));
         assertEq(donated.topics.length, 3);
-        assertEq(donated.topics[0], keccak256("Donated(uint256,uint256,uint256,uint256)"));
+        assertEq(donated.topics[0], keccak256("Donated(uint256,uint256,uint256,uint256,address)"));
         assertEq(donated.topics[1], bytes32(id));
         assertEq(donated.topics[2], bytes32(uint256(1)));
-        assertEq(donated.data, abi.encode(uint256(1_000_001), uint256(1_000_001)));
+        assertEq(donated.data, abi.encode(uint256(1_000_001), uint256(1_000_001), alice));
     }
 
     /// What is counted adds up over Hands: a second Hand of alice's with another giver adds to
@@ -238,9 +238,10 @@ contract SignalsTest is Test {
         signals.donate(inUsd, usdGive, 1, 1e6);
     }
 
-    /// Only the Hand's raiser donates: the giver, the payee and anyone else are refused.
-    function testFuzz_donate_onlyTheRaiser(address caller) public {
-        vm.assume(caller != alice);
+    /// While nobody else asked, only the Hand's raiser or its giver donates: the payee and anyone
+    /// else are refused.
+    function testFuzz_donate_onlyTheRaiserOrTheGiver(address caller) public {
+        vm.assume(caller != alice && caller != carol);
         uint256 id = _raise();
         Give memory give = _thankAlongTwoShakes(id);
         _listDoneeAndApprove(address(usd));
@@ -249,7 +250,7 @@ contract SignalsTest is Test {
         usd.approve(address(signals), type(uint256).max);
 
         vm.prank(caller);
-        vm.expectRevert(AHandSignals.NotRaiser.selector);
+        vm.expectRevert(AHandSignals.NotADonor.selector);
         signals.donate(id, give, 1, 1e6);
     }
 
@@ -325,7 +326,7 @@ contract SignalsTest is Test {
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.InvalidGive.selector);
         signals.donate(id, changed, 0, 0);
-        vm.expectRevert(AHandSignals.NotRaiser.selector);
+        vm.expectRevert(AHandSignals.NotADonor.selector);
         signals.donate(id, give, 0, 0);
         vm.stopPrank();
         vm.startPrank(alice);
@@ -392,9 +393,9 @@ contract SignalsTest is Test {
 
         assertFalse(hooked.lastReentryOk());
         assertEq(hooked.lastReentryReturn(), abi.encodeWithSelector(AHandSignals.Reentered.selector));
-        (uint128 doneeId,) = signals.donations(first);
+        (uint64 doneeId,,) = signals.donations(first);
         assertEq(doneeId, 1);
-        (doneeId,) = signals.donations(second);
+        (doneeId,,) = signals.donations(second);
         assertEq(doneeId, 0);
     }
 
@@ -415,9 +416,9 @@ contract SignalsTest is Test {
 
         Forwarder(alice).aggregate3(calls);
 
-        (uint128 doneeId,) = signals.donations(first);
+        (uint64 doneeId,,) = signals.donations(first);
         assertEq(doneeId, 1);
-        (doneeId,) = signals.donations(second);
+        (doneeId,,) = signals.donations(second);
         assertEq(doneeId, 1);
         assertEq(usd.balanceOf(donee), 2e6);
     }
@@ -437,7 +438,7 @@ contract SignalsTest is Test {
         _listDoneeAndApprove(address(dollar));
 
         _donate(id, give, 1);
-        (uint128 doneeId, uint128 counted) = signals.donations(id);
+        (uint64 doneeId,, uint128 counted) = signals.donations(id);
         assertEq(doneeId, 1);
         assertEq(counted, 0);
 
@@ -496,10 +497,10 @@ contract SignalsTest is Test {
         _donate(id, give, 1e18 + 1);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
-        assertEq(logs[logs.length - 1].topics[0], keccak256("Donated(uint256,uint256,uint256,uint256)"));
-        assertEq(logs[logs.length - 1].data, abi.encode(uint256(1e18 + 1), uint256(1e6)));
+        assertEq(logs[logs.length - 1].topics[0], keccak256("Donated(uint256,uint256,uint256,uint256,address)"));
+        assertEq(logs[logs.length - 1].data, abi.encode(uint256(1e18 + 1), uint256(1e6), alice));
         assertEq(dollar.balanceOf(donee), 1e18 + 1);
-        (, uint128 countedOfHand) = signals.donations(id);
+        (,, uint128 countedOfHand) = signals.donations(id);
         assertEq(countedOfHand, 1e6);
         assertEq(signals.counted(alice), 500_000);
         assertEq(signals.counted(carol), 500_000);
@@ -731,7 +732,7 @@ contract SignalsTest is Test {
         usd.approve(address(signals), type(uint256).max);
 
         vm.prank(dave);
-        vm.expectRevert(AHandSignals.NotRaiser.selector);
+        vm.expectRevert(AHandSignals.NotADonor.selector);
         signals.donate(id, give, 1, 8e6);
 
         _donate(id, give, 8e6);
@@ -740,15 +741,116 @@ contract SignalsTest is Test {
         assertEq(signals.counted(alice), 4e6);
     }
 
-    /// Nobody else donates once someone asked: not the giver, not a passer-by.
-    function test_donate_onlyTheRaiserOrTheAsker() public {
+    /// Nobody else donates: a passer-by is refused, even once someone asked.
+    function test_donate_onlyTheRaiserTheAskerOrTheGiver() public {
         (uint256 id, Give memory give,) = _askedByDave();
-        address[2] memory others = [carol, bob];
-        for (uint256 index; index < others.length; ++index) {
-            vm.prank(others[index]);
-            vm.expectRevert(AHandSignals.NotRaiser.selector);
-            signals.donate(id, give, 1, 8e6);
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.NotADonor.selector);
+        signals.donate(id, give, 1, 8e6);
+    }
+
+    /// Carol, the giver, holds USD and lets Signals move it; donee 1 is listed.
+    function _giverCanPay() internal {
+        _listDoneeAndApprove(address(usd));
+        usd.mint(carol, 1_000e6);
+        vm.prank(carol);
+        usd.approve(address(signals), type(uint256).max);
+    }
+
+    /// The giver donates for itself on a thanked Hand nobody donated for: it pays, and is
+    /// counted its usual half, as much as a donation by the raiser would have counted to it;
+    /// nothing is counted on the asking side. The Hand records that the giver paid, and the
+    /// giver's `SIGNAL_GIVE` is minted, the raiser's `SIGNAL_THANK` is not, and nobody is
+    /// recorded as having asked. `Donated` names the giver as the one who paid.
+    function test_donate_theGiverDonatesForItself() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
+        _giverCanPay();
+        uint256 aliceHeld = usd.balanceOf(alice);
+
+        vm.recordLogs();
+        vm.prank(carol);
+        signals.donate(id, give, 1, 8e6 + 1);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertEq(usd.balanceOf(donee), 8e6 + 1);
+        assertEq(usd.balanceOf(carol), 992e6 - 1);
+        assertEq(usd.balanceOf(alice), aliceHeld);
+        assertEq(signals.counted(carol), 4e6);
+        assertEq(signals.counted(alice), 0);
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_UP()), 2);
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_UP()), 0);
+        (uint64 doneeId, bool byGiver, uint128 countedOfHand) = signals.donations(id);
+        assertEq(doneeId, 1);
+        assertTrue(byGiver);
+        assertEq(countedOfHand, 8e6 + 1);
+        (address asker, bool giveMinted) = signals.minted(id);
+        assertEq(asker, address(0));
+        assertTrue(giveMinted);
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 0);
+        assertEq(logs[logs.length - 1].data, abi.encode(uint256(8e6 + 1), uint256(8e6 + 1), carol));
+    }
+
+    /// The Hand has one donation: after the giver's, the raiser's is refused, and the raiser
+    /// still mints its thank alone; after the raiser's, the giver's is refused.
+    function test_donate_oneDonationWhoeverPaysFirst() public {
+        uint256 first = _raise();
+        Give memory firstGive = _thankAlongTwoShakes(first);
+        _giverCanPay();
+        vm.prank(carol);
+        signals.donate(first, firstGive, 1, 8e6);
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.AlreadyDonated.selector);
+        signals.donate(first, firstGive, 1, 8e6);
+        vm.prank(alice);
+        signals.mintThank(first, firstGive);
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 1);
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
+
+        uint256 second = _raise();
+        Give memory secondGive = _thankAlongTwoShakes(second);
+        _donate(second, secondGive, 8e6);
+        (, bool byGiver,) = signals.donations(second);
+        assertFalse(byGiver);
+        vm.prank(carol);
+        vm.expectRevert(AHandSignals.AlreadyDonated.selector);
+        signals.donate(second, secondGive, 1, 8e6);
+    }
+
+    /// When the giver's Signal was minted before, the giver's donation mints no second one.
+    function test_donate_theGiversDonationAfterMintGive() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
+        _giverCanPay();
+        vm.prank(bob);
+        signals.mintGive(id, give);
+
+        vm.recordLogs();
+        vm.prank(carol);
+        signals.donate(id, give, 1, 8e6);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
+        for (uint256 position; position < logs.length; ++position) {
+            assertFalse(_isMint(logs[position], 3));
+            assertFalse(_isMint(logs[position], 4));
         }
+    }
+
+    /// When the one who asked pays, `Donated` names it, and the Hand records that the asking
+    /// side paid.
+    function test_donate_namesTheAskerAsPayer() public {
+        (uint256 id, Give memory give, address dave) = _askedByDave();
+
+        vm.recordLogs();
+        vm.prank(dave);
+        signals.donate(id, give, 1, 8e6);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertEq(logs[logs.length - 1].data, abi.encode(uint256(8e6), uint256(8e6), dave));
+        (, bool byGiver,) = signals.donations(id);
+        assertFalse(byGiver);
     }
 
     /// Anyone brings the Give the raiser thanked, without its route or its signatures: the raiser

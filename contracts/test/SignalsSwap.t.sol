@@ -171,7 +171,7 @@ contract SignalsSwapTest is Test {
 
         uint256 got = USDC.balanceOf(donee);
         assertGt(got, 10e6);
-        (uint128 doneeId, uint128 counted) = signals.donations(id);
+        (uint64 doneeId,, uint128 counted) = signals.donations(id);
         assertEq(doneeId, 1);
         assertEq(counted, got);
         assertEq(signals.counted(raiser) + signals.counted(giver), got);
@@ -186,8 +186,8 @@ contract SignalsSwapTest is Test {
 
         Vm.Log memory donated = logs[logs.length - 1];
         assertEq(donated.emitter, address(signals));
-        assertEq(donated.topics[0], keccak256("Donated(uint256,uint256,uint256,uint256)"));
-        assertEq(donated.data, abi.encode(uint256(0.01 ether), got));
+        assertEq(donated.topics[0], keccak256("Donated(uint256,uint256,uint256,uint256,address)"));
+        assertEq(donated.data, abi.encode(uint256(0.01 ether), got, raiser));
     }
 
     /// As `_thanked`, but the Hand's data names `asker` as its author, who mints its thank
@@ -254,6 +254,23 @@ contract SignalsSwapTest is Test {
         assertEq(signals.counted(dave), got - got / 2);
     }
 
+    /// The giver donates through v3 for itself: it pays the Hand's token, and only its half is
+    /// counted; the raiser pays nothing and is counted nothing.
+    function test_donateV3_theGiverPays() public {
+        (uint256 id, Give memory give) = _thanked(WETH, 1 ether, 0);
+        deal(WETH, giver, 0.01 ether);
+        vm.startPrank(giver);
+        IERC20(WETH).approve(address(signals), type(uint256).max);
+        signals.donateV3(id, give, 1, 0.01 ether, _path(500), 0);
+        vm.stopPrank();
+
+        uint256 got = USDC.balanceOf(donee);
+        assertGt(got, 10e6);
+        assertEq(IERC20(WETH).balanceOf(giver), 0);
+        assertEq(signals.counted(giver), got / 2);
+        assertEq(signals.counted(raiser), 0);
+    }
+
     function _sqrtWhole(uint256 counted) internal pure returns (uint256 root) {
         uint256 whole = counted / 1e6;
         while ((root + 1) * (root + 1) <= whole) ++root;
@@ -289,7 +306,7 @@ contract SignalsSwapTest is Test {
 
         assertGt(expected, 0);
         assertEq(USDC.balanceOf(donee), expected);
-        (, uint128 counted) = signals.donations(id);
+        (,, uint128 counted) = signals.donations(id);
         assertEq(counted, expected);
         assertEq(IERC20(DEGEN).balanceOf(address(signals)), 0);
         assertEq(IERC20(WETH).balanceOf(address(signals)), 0);
@@ -344,12 +361,13 @@ contract SignalsSwapTest is Test {
         signals.donateV3(id, give, 1, 1e6, _path(500), 0);
     }
 
-    /// The checks of `donate` hold here too: only the raiser donates, and only to a listed donee.
+    /// The checks of `donate` hold here too: a passer-by does not donate, and only to a listed
+    /// donee.
     function test_donateV3_sameChecksAsDonate() public {
         (uint256 id, Give memory give) = _thanked(WETH, 1 ether, 0.01 ether);
 
-        vm.prank(giver);
-        vm.expectRevert(AHandSignals.NotRaiser.selector);
+        vm.prank(makeAddr("passer-by"));
+        vm.expectRevert(AHandSignals.NotADonor.selector);
         signals.donateV3(id, give, 1, 0.01 ether, _path(500), 0);
 
         vm.prank(raiser);
@@ -488,7 +506,7 @@ contract SignalsSwapTest is Test {
 
         assertTrue(token.lastHookOk());
         uint256 grown = USDC.balanceOf(donee);
-        (, uint128 counted) = signals.donations(id);
+        (,, uint128 counted) = signals.donations(id);
         assertGt(grown, 1_000e6);
         assertEq(counted, grown - 1_000e6);
     }
@@ -513,7 +531,7 @@ contract SignalsSwapTest is Test {
         signals.donateV3(id, give, 2, 10e18, _path(10_000), 0);
 
         assertTrue(token.lastHookOk());
-        (uint128 doneeId, uint128 counted) = signals.donations(id);
+        (uint64 doneeId,, uint128 counted) = signals.donations(id);
         assertEq(doneeId, 2);
         assertEq(counted, paid - 5e6);
     }
@@ -633,9 +651,9 @@ contract SignalsSwapTest is Test {
         assertGt(got, 0);
         Vm.Log memory donated = logs[logs.length - 1];
         assertEq(donated.emitter, address(signals));
-        assertEq(donated.topics[0], keccak256("Donated(uint256,uint256,uint256,uint256)"));
-        assertEq(donated.data, abi.encode(uint256(0.005 ether), got));
-        (uint128 doneeId, uint128 counted) = signals.donations(id);
+        assertEq(donated.topics[0], keccak256("Donated(uint256,uint256,uint256,uint256,address)"));
+        assertEq(donated.data, abi.encode(uint256(0.005 ether), got, raiser));
+        (uint64 doneeId,, uint128 counted) = signals.donations(id);
         assertEq(doneeId, 1);
         assertEq(counted, got);
         assertEq(signals.counted(raiser), got - got / 2);
@@ -678,6 +696,23 @@ contract SignalsSwapTest is Test {
         assertEq(signals.counted(dave), got - got / 2);
     }
 
+    /// The giver donates through v4 for itself: it pays the Hand's token, and only its half is
+    /// counted; the raiser pays nothing and is counted nothing.
+    function test_donateV4_theGiverPays() public {
+        (uint256 id, Give memory give) = _thanked(WETH, 0.5 ether, 0);
+        deal(WETH, giver, 0.005 ether);
+        vm.startPrank(giver);
+        IERC20(WETH).approve(address(signals), type(uint256).max);
+        signals.donateV4(id, give, 1, 0.005 ether, _v4OnePool(3000, 60), 0);
+        vm.stopPrank();
+
+        uint256 got = USDC.balanceOf(donee);
+        assertGt(got, 0);
+        assertEq(IERC20(WETH).balanceOf(giver), 0);
+        assertEq(signals.counted(giver), got / 2);
+        assertEq(signals.counted(raiser), 0);
+    }
+
     /// Two pools through native ETH, the middle a v4 pool can name as the zero address: TOSHI to
     /// ETH, then ETH to USDC. Signals ends with no ETH.
     function test_donateV4_twoPoolsThroughEth() public {
@@ -688,7 +723,7 @@ contract SignalsSwapTest is Test {
 
         uint256 got = USDC.balanceOf(donee);
         assertGt(got, 0);
-        (, uint128 counted) = signals.donations(id);
+        (,, uint128 counted) = signals.donations(id);
         assertEq(counted, got);
         assertEq(address(signals).balance, 0);
         assertEq(IERC20(TOSHI).balanceOf(address(signals)), 0);
@@ -710,7 +745,7 @@ contract SignalsSwapTest is Test {
 
         uint256 got = USDC.balanceOf(donee);
         assertGt(got, 0);
-        (, uint128 counted) = signals.donations(id);
+        (,, uint128 counted) = signals.donations(id);
         assertEq(counted, got);
         assertEq(IERC20(token).balanceOf(address(signals)), 0);
     }
@@ -735,14 +770,14 @@ contract SignalsSwapTest is Test {
 
         uint256 got = USDC.balanceOf(donee);
         assertGt(got, 0);
-        (, uint128 counted) = signals.donations(id);
+        (,, uint128 counted) = signals.donations(id);
         assertEq(counted, got);
         assertEq(token.balanceOf(address(signals)), 0);
         assertEq(IERC20(WETH).balanceOf(address(signals)), 0);
         assertEq(address(signals).balance, 0);
         Vm.Log memory donated = logs[logs.length - 1];
-        assertEq(donated.topics[0], keccak256("Donated(uint256,uint256,uint256,uint256)"));
-        assertEq(donated.data, abi.encode(uint256(0.005 ether), got));
+        assertEq(donated.topics[0], keccak256("Donated(uint256,uint256,uint256,uint256,address)"));
+        assertEq(donated.data, abi.encode(uint256(0.005 ether), got, raiser));
     }
 
     /// The bytes the caller names for a pool's hook reach the hook as they are: a hook that needs
@@ -804,8 +839,8 @@ contract SignalsSwapTest is Test {
         signals.donateV4(inUsdc, usdcGive, 1, 1e6, _v4OnePool(3000, 60), 0);
 
         (uint256 id, Give memory give) = _thanked(WETH, 1 ether, 0.01 ether);
-        vm.prank(giver);
-        vm.expectRevert(AHandSignals.NotRaiser.selector);
+        vm.prank(makeAddr("passer-by"));
+        vm.expectRevert(AHandSignals.NotADonor.selector);
         signals.donateV4(id, give, 1, 0.01 ether, _v4OnePool(3000, 60), 0);
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.ZeroDonation.selector);
