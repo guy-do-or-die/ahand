@@ -88,6 +88,30 @@ describe("cutKeys: a broken-up key is still cut", () => {
     expect(cutKeys(words)).toBe(words);
   });
 
+  test("the other characters nobody sees, a full-width #, and anything that stands inside an address's key", async () => {
+    const text = await fresh();
+    for (const mark of ["\u034F", "\uFE0F", "\u3164", "\u115F", "\uFFA0"]) {
+      expect(cutKeys(`${PATH}#${mark}${text}`)).toBe(`${PATH}#${CUT}`);
+      expect(cutKeys(`${text.slice(0, 4)}${mark}${text.slice(4)}`)).toBe(CUT);
+    }
+    expect(cutKeys(`${PATH}\uFF03${text}`)).toBe(`${PATH}#${CUT}`);
+    for (const inside of ["%E2%80%8B", "%2B", "#", '"', "\u2800"]) {
+      const sent = cutKeys(`${PATH}#${text.slice(0, 6)}${inside}${text.slice(6)} ok`);
+      expect(sent).toBe(`${PATH}#${CUT} ok`);
+      expect(cutKeys(sent)).toBe(sent);
+    }
+    expect(cutKeys(`https://t.me/share/url?url=https%3A%2F%2Fahand.in%2F8453%2F123456%23%E2%80%8B${text}&text=hi`)).toEndWith(`#${CUT}&text=hi`);
+    // U+0085 breaks a line, as \n does.
+    expect(cutKeys(`${PATH}#${text.slice(0, 6)}\u0085${text.slice(6)}`)).toBe(`${PATH}#${CUT}\u0085${CUT}`);
+  });
+
+  test("an address after a bracket or a label, whole or wrapped", async () => {
+    const text = await fresh();
+    expect(cutKeys(`[link](${PATH}#${text})`)).toBe(`[link](${PATH}#${CUT})`);
+    expect(cutKeys(`[link](${PATH}#${text.slice(0, 12)}\n${text.slice(12)})`)).toBe(`[link](${PATH}#${CUT}\n${CUT})`);
+    expect(cutKeys(`link:ahand.in/8453/123456#${text.slice(0, 12)}`)).toBe(`link:ahand.in/8453/123456#${CUT}`);
+  });
+
   test("cutting a wrapped link twice changes nothing", async () => {
     const text = await shaken();
     const once = cutKeys(`${PATH}#\n${text.slice(0, 4)}\n${text.slice(4)}\nok`);
