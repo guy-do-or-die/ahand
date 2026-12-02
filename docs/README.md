@@ -2,8 +2,8 @@
 
 This directory documents the aHand protocol and the reference implementation in this
 repository: the contracts in `contracts/`, the web client in `apps/web`, the view server in
-`apps/view`, the preview card in `packages/card`, the SDK in `packages/sdk`, the subgraph in
-`packages/subgraph`, and the local infrastructure in `infra/`. The code is the source of truth; these pages describe what is built and why.
+`apps/view`, the preview card in `packages/card`, the SDK in `packages/sdk`, delivery in
+`packages/deliver`, and the local infrastructure in `infra/`. The code is the source of truth; these pages describe what is built and why.
 
 > **The current SDK and link format.** Core was rewritten (`contracts/src/AHandCore.sol` is the
 > only contract), and the SDK with it. Two pages describe them as they are now:
@@ -34,12 +34,9 @@ repository: the contracts in `contracts/`, the web client in `apps/web`, the vie
 > Its Core ABI export is now `aHandCoreAbi` (was `AHandCoreAbi`) and the test token's is `mockUsdAbi`
 > (was `MockUSDAbi`): @wagmi/cli writes them, in its camelCase naming.
 >
-> **Code not ported yet.** `packages/subgraph`, `infra/anvil` and `infra/seed` were written for the
-> earlier Core, the earlier SDK and the earlier `@ahand/abi`. They are not in the workspaces,
-> `bun run check` does not cover them, and they do not build on this branch (`infra/seed` also
-> imports files of the earlier web app, which is gone). The local stand is now `infra/stand`
-> (`bun run stand`). `apps/web` is ported: it is a workspace, and `bun run check` typechecks,
-> tests and builds it.
+> **Gone with the earlier Core.** The subgraph, the earlier anvil stand and the seeder were written
+> for the earlier Core and are no longer in the tree. The local stand is now `infra/stand`
+> (`bun run stand`).
 
 ## Map
 
@@ -48,7 +45,7 @@ repository: the contracts in `contracts/`, the web client in `apps/web`, the vie
 | [`00-project`](00-project/README.md) | Vision, glossary, scope, and open questions. |
 | [`10-model`](10-model/README.md) | Product and protocol semantics without contract-level detail. |
 | [`20-protocol`](20-protocol/README.md) | State machine, signed artifacts, settlement, events, and invariants. |
-| [`30-architecture`](30-architecture/README.md) | Contracts, SDK, web client, ENS, subgraph, and deployment. |
+| [`30-architecture`](30-architecture/README.md) | Contracts, SDK, web client, ENS, and deployment. |
 | [`40-applications`](40-applications/README.md) | The web application and the application model. |
 | [`50-implementation`](50-implementation/README.md) | Current status and the test suite. |
 | [`70-decisions`](70-decisions/README.md) | Architecture Decision Records for load-bearing choices. |
@@ -74,8 +71,8 @@ repository: the contracts in `contracts/`, the web client in `apps/web`, the vie
 
 **Working on link previews** — [links](links.md), [the view server](view.md).
 
-**Working on indexing** — [events](20-protocol/events-and-indexing.md),
-[subgraph](30-architecture/subgraph.md).
+**Working on indexing** — [Core's events](core.md#events),
+[events and indexing](20-protocol/events-and-indexing.md); there is no subgraph ([why](30-architecture/subgraph.md)).
 
 ## Editing discipline
 
