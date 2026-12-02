@@ -22,7 +22,9 @@ import { foundry } from "viem/chains";
 import { PRICES } from "../src/app.js";
 import {
   Refusal,
+  THANK_GAS_PRAGUE,
   TX_GAS_LIMIT,
+  calldataGas,
   checkGive,
   costOf,
   digest,
@@ -36,6 +38,7 @@ import {
   shakesLeft,
   signGiveWithKey,
   signShake,
+  thankCalldata,
   toCoreSignature,
   worstThankGas,
   type AccountSetup,
@@ -95,6 +98,8 @@ describe.skipIf(!ready)("a Safe as the giver", () => {
   const Hook = ready ? artifact("HookToken.sol", "HookToken") : Core;
   const AccountFactory = ready ? artifact("KeyAccount.sol", "KeyAccountFactory") : Core;
   const burnerCode = ready ? artifact("Core.t.sol", "Burner").deployed : ("0x" as Hex);
+  const Meter = ready ? artifact("SdkGas.t.sol", "Meter") : Core;
+  const saysYesCode = ready ? artifact("SdkGas.t.sol", "SaysYes").deployed : ("0x" as Hex);
   let usd: Address;
   let hook: Address;
 
@@ -206,11 +211,11 @@ describe.skipIf(!ready)("a Safe as the giver", () => {
   }
 
   /** The Give of the route by `signer`, signed by the route's last key and by `giverSig` of its digest. */
-  async function giveBy(r: Omit<Awaited<ReturnType<typeof route>>, "keys">, signer: Address, giverSig: (signed: Hex) => Promise<Hex>) {
+  async function giveBy(r: Omit<Awaited<ReturnType<typeof route>>, "keys">, signer: Address, giverSig: (signed: Hex) => Promise<Hex>, giverPayee: Address = signer) {
     const on = domain(foundry.id, chain.core);
     const give: Give = {
       signer,
-      payee: signer,
+      payee: giverPayee,
       claimBps: r.claimBps,
       routeHash: routeHash(r.hand, r.signedShakes.map(({ shake }) => shake)),
       dataHash: keccak256(stringToBytes("the answer, salted")),
@@ -233,6 +238,36 @@ describe.skipIf(!ready)("a Safe as the giver", () => {
     const worst = worstThankGas(r.hand, r.signedShakes, signedGive, { giverCodeGas });
     const receipt = await asRaiser(chain.core, Core.abi, "thank", [r.hand.handId, r.signedShakes, signedGive, zeroHash], BigInt(worst.gasLimit));
     return { worst, receipt, used: Number(receipt.gasUsed) };
+  }
+
+  /**
+   * The least gas limit with which this thank goes through and hands the Give's payee, code that
+   * notes the gas it is handed, as much as a thank with gas to spare: found by halving, each try
+   * sent for real on a state put back afterwards. The route's payees burn their limits.
+   */
+  async function leastGas(r: Omit<Awaited<ReturnType<typeof route>>, "keys">, signedGive: SignedGive, meter: Address, below: number) {
+    const data = thankCalldata(r.hand.handId, r.signedShakes, signedGive);
+    const send = async (gas: bigint) => {
+      const snapshot = await chain.client.request({ method: "evm_snapshot" as never });
+      try {
+        const hash = await raiserWallet.sendTransaction({ to: chain.core, data, gas, account: raiser, chain: foundry });
+        const receipt = await chain.client.waitForTransactionReceipt({ hash, pollingInterval: 20 });
+        return { ok: receipt.status === "success", handed: (await read(meter, Meter.abi, "handed")) as bigint };
+      } finally {
+        await chain.client.request({ method: "evm_revert" as never, params: [snapshot] as never });
+      }
+    };
+    const whole = await send(BigInt(TX_GAS_LIMIT));
+    expect(whole.ok).toBe(true);
+    let enough = BigInt(2 * below);
+    let short = 21_000n;
+    while (enough - short > 1n) {
+      const gas = (enough + short) / 2n;
+      const tried = await send(gas);
+      if (tried.ok && tried.handed === whole.handed) enough = gas;
+      else short = gas;
+    }
+    return Number(enough);
   }
 
   const balanceOf = (token: Address, who: Address) => read(token, Usd.abi, "balanceOf", [who]) as Promise<bigint>;
@@ -371,14 +406,73 @@ describe.skipIf(!ready)("a Safe as the giver", () => {
     const onPurpose = 4 * 16 + 17_100 + 580;
     const left = worst.gasLimit - used - onPurpose;
     expect(left).toBeGreaterThanOrEqual(0);
-    // The rest is how far the application's measure of the Safe's check (an estimate of
-    // `isValidSignature` alone, less 21 000) is above what the check adds inside the thank: that
-    // call's own calldata, whose signature the thank's calldata already carries, the key's check
-    // the base counts and a Safe skips, and the 64/63 of it all. For two owners of Safe v1.4.1
-    // about 8 900 gas, all on the side of more.
-    expect(left).toBeLessThan(10_000);
+    // The rest is how far the application's measure of the Safe's check is above what the check
+    // adds inside the thank: the estimate is the limit `isValidSignature` needs, not what it uses
+    // (each call inside it keeps 1/64 back), Core's copy of the call is counted at one gas a byte,
+    // and the 64/63 of it all. For two owners of Safe v1.4.1 about 2 500 gas, all on the side of more.
+    expect(left).toBeLessThan(3_500);
     expect(await pendingOf(usd, safe)).toBe((REWARD * BigInt(r.claimBps)) / 10_000n);
   }, 60_000);
+
+  it("is counted never below the least gas its thank needs, and only a few thousand above it", async () => {
+    const burners = ["l1", "l2"].map((name) => payee(`least ${name}`));
+    for (const burner of burners) {
+      await setCode(burner, burnerCode);
+      await asDeployer(hook, Hook.abi, "setHooked", [burner, true]);
+    }
+    const r = await route(hook, 200, burners);
+    const meter = payee("least meter");
+    await setCode(meter, Meter.deployed);
+    await asDeployer(hook, Hook.abi, "setHooked", [meter, true]);
+
+    /** The worst gas the SDK counts for this Give's thank, the least that thank needs, and its calldata. */
+    const measure = async (signedGive: SignedGive) => {
+      const worst = worstThankGas(r.hand, r.signedShakes, signedGive, { giverCodeGas: await codeGas(r.hand, signedGive) }).gasLimit;
+      const least = await leastGas(r, signedGive, meter, worst);
+      expect(least).toBeLessThanOrEqual(worst);
+      return { above: worst - least, least, calldata: calldataGas(thankCalldata(r.hand.handId, r.signedShakes, signedGive)) };
+    };
+
+    // The rules are measured with a giver whose key signs for an account with an EIP-7702
+    // delegation: what the count adds above it on purpose (the first thank on a Core, the 64/63
+    // of each payout) is the same for every giver, so each giver is held to this one.
+    const delegated = newKey();
+    await setCode(delegated.address, `0xef0100${SINGLETON.slice(2)}`);
+    const byKey = await measure((await giveBy(r, delegated.address, keySigns(delegated.privateKey), meter)).signedGive);
+
+    // Code that only answers yes, to a key's signature: the thank needs less than with the key by
+    // the key's check Core skips, as Core's own test measured it.
+    const yes = payee("says yes");
+    await setCode(yes, saysYesCode);
+    const yesKey = newKey();
+    const byYes = await measure((await giveBy(r, yes, keySigns(yesKey.privateKey), meter)).signedGive);
+    const skipped = byKey.least - byKey.calldata - (byYes.least - byYes.calldata);
+    expect(skipped).toBeGreaterThanOrEqual(THANK_GAS_PRAGUE.keyCheck);
+    expect(skipped - THANK_GAS_PRAGUE.keyCheck).toBeLessThan(100);
+    expect(byYes.above).toBeGreaterThanOrEqual(byKey.above);
+
+    // Safes of three owners, one, two or all three of whom must sign.
+    const oneOfThree = await makeSafe(owners.map(({ address }) => address), 1, 11n);
+    const allThree = await makeSafe(owners.map(({ address }) => address), 3, 13n);
+    for (const [account, signers] of [
+      [oneOfThree, owners.slice(0, 1)],
+      [safe, owners.slice(0, 2)],
+      [allThree, owners],
+    ] as const) {
+      const bySafe = await measure((await giveBy(r, account, (signed) => safeSignature(account, [...signers], signed), meter)).signedGive);
+      expect(bySafe.above).toBeGreaterThanOrEqual(byKey.above);
+      // What stays above, about 900 gas more for each owner who signs: the estimate is the limit
+      // the Safe's check needs, not what it uses (each call inside it keeps 1/64 back), Core's copy
+      // of the call is counted at one gas a byte, and the 64/63 of it all.
+      expect(bySafe.above - byKey.above).toBeLessThan(1_300 + 1_000 * signers.length);
+    }
+
+    // A Safe of forty owners, all of whom sign: 2 600 bytes of signature, whose copy into Core's memory is paid.
+    const forty = Array.from({ length: 40 }, () => privateKeyToAccount(newKey().privateKey));
+    const fortyOfForty = await makeSafe(forty.map(({ address }) => address), 40, 40n);
+    const byForty = await measure((await giveBy(r, fortyOfForty, (signed) => safeSignature(fortyOfForty, forty, signed), meter)).signedGive);
+    expect(byForty.above).toBeGreaterThanOrEqual(byKey.above);
+  }, 300_000);
 
   it("is thanked with the worst gas when every shaker's payee burns its limit, and is paid itself", async () => {
     const burners = ["b1", "b2", "b3", "b4"].map(payee);

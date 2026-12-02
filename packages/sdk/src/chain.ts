@@ -16,6 +16,7 @@ import {
 } from "viem";
 
 import { CoreRefused, decodeCoreError, refusalOfData } from "./errors.js";
+import { THANK_GAS_PRAGUE, calldataGas, type ThankGasRules } from "./gas.js";
 import { digest, domainSeparator, giveHash } from "./hash.js";
 import { CORE_ABI, FORWARDER_ABI, forCore, keySigForCore, setupCall, type AccountSetup } from "./tx.js";
 import type { Eip712Domain, Hand, SignedGive, SignedShake } from "./types.js";
@@ -328,15 +329,23 @@ const ERC1271_ABI = parseAbi(["function isValidSignature(bytes32 hash, bytes sig
 /**
  * What checking the giver's signature by its code adds to a thank beyond a key's check: the
  * `giverCodeGas` that `worstThankGas` and `shakesLeft` take. `signedGive` is the Give as Core takes
- * it (a 6492 wrapper already unwrapped); `setup` is given for an account that has no code yet.
+ * it (a 6492 wrapper already unwrapped); `setup` is given for an account that has no code yet;
+ * `rules` are the network's, Prague's if left out.
  *
  * Zero where Core takes the signer's own key: an address without code, or an account with an
  * EIP-7702 delegation whose key made the signature. Otherwise the code is asked what Core asks it,
  * `isValidSignature` of the Give's digest (ERC-1271), and the gas of that call alone is estimated,
- * less the 21 000 of a transaction; an account not set up yet is asked through the forwarder after
- * its setup, less the setup alone. The estimate stays a little above what the check adds inside a
- * thank, never below: it carries that call's own calldata, and the key's check that Core skips for
- * code (with a Safe v1.4.1 of two owners, about 9 000 gas above). Errors of the chain are thrown.
+ * less the 21 000 of a transaction. An estimate is the limit the call needs, never below what it
+ * uses, so the count stays on the side of more.
+ *
+ * For code that is not a delegation, two things the thank already pays are taken off: the call's
+ * own calldata (the thank's calldata carries the signature), but for one gas a byte that Core
+ * spends to copy the call into its memory, and the key's check that the base counts and Core skips
+ * for code (`rules.keyCheck`). With a Safe v1.4.1 of two owners the count then stays about 3 000
+ * gas above what the check needs inside a thank, about 900 more for each further owner who signs.
+ * An account with a delegation is counted whole, as before: Core tries its key first, and its
+ * delegated code may be warm in a call alone but cold inside a thank. An account not set up yet is
+ * asked through the forwarder after its setup, less the setup alone. Errors of the chain are thrown.
  */
 export async function giverCodeGasOf(
   client: PublicClient,
@@ -344,6 +353,7 @@ export async function giverCodeGasOf(
   hand: Hand,
   signedGive: SignedGive,
   setup?: AccountSetup,
+  rules: ThankGasRules = THANK_GAS_PRAGUE,
 ): Promise<number> {
   const { give, giverSig } = signedGive;
   const signed = digest(domainSeparator(domain), giveHash(hand, give));
@@ -369,12 +379,16 @@ export async function giverCodeGasOf(
 
   const code = (await client.getCode({ address: give.signer })) ?? "0x";
   if (code === "0x") return 0;
-  const delegated = size(code) === 23 && code.toLowerCase().startsWith("0xef0100");
-  if (delegated && isKeySignature(giverSig)) {
+  // Core reads code of 23 bytes for a delegation before it asks the code.
+  const delegation = size(code) === 23;
+  if (delegation && code.toLowerCase().startsWith("0xef0100") && isKeySignature(giverSig)) {
     const by = await recoverAddress({ hash: signed, signature: giverSig }).catch(() => undefined);
     if (by && isAddressEqual(by, give.signer)) return 0;
   }
-  return Math.max(0, Number(await client.estimateGas({ to: give.signer, data: isValid })) - 21_000);
+  const alone = Number(await client.estimateGas({ to: give.signer, data: isValid })) - 21_000;
+  if (delegation) return Math.max(0, alone);
+  const copied = 32 * Math.ceil(size(isValid) / 32);
+  return Math.max(0, alone - (calldataGas(isValid) - copied) - rules.keyCheck);
 }
 
 /**
