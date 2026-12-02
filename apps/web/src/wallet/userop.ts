@@ -1,4 +1,4 @@
-import type { Usdc, UsdcGas } from "@ahand/abi";
+import { usdcGasOf, usdcOf, type Usdc, type UsdcGas } from "@ahand/abi";
 import {
   CIRCLE_PAYMASTER_ABI,
   CIRCLE_POST_OP_GAS,
@@ -42,6 +42,7 @@ import {
 } from "viem/account-abstraction";
 
 import { receiptOrNothing, DROP_BLOCKS, type Probe } from "../chain/finality";
+import type { AppConfig } from "../config/schema";
 
 /**
  * Gas paid in USDC for a wallet Privy keeps (ADR "gas in USDC", docs/app.md): the action's calls go
@@ -80,6 +81,26 @@ export interface UsdcRoute {
   bundler: string;
   usdc: Usdc;
   gas: UsdcGas;
+  /**
+   * aHand's Builder Code (ERC-8021), appended to the operation's call data as a wallet client
+   * appends it to a transaction's input: Base's indexers read it from either. The account's
+   * `execute` decodes its arguments and ignores what follows, and the signature covers the bytes.
+   */
+  dataSuffix?: Hex;
+}
+
+/**
+ * Where gas in USDC goes on a build: its configuration's bundler, the network's USDC and gas
+ * addresses from `@ahand/abi`, and the Builder Code its transactions carry (`dataSuffix`).
+ * Undefined without `gas` in the configuration (the local stand, a build that pays gas in ETH
+ * only) or on a network the records have no paymaster for.
+ */
+export function usdcRouteOf(config: Pick<AppConfig, "chain" | "gas">, dataSuffix?: Hex): UsdcRoute | undefined {
+  if (!config.gas) return undefined;
+  const usdc = usdcOf(config.chain.id);
+  const gas = usdcGasOf(config.chain.id);
+  if (!usdc || !gas) return undefined;
+  return { chainId: config.chain.id, bundler: config.gas.bundler, usdc, gas, ...(dataSuffix ? { dataSuffix } : {}) };
 }
 
 /** Which of Privy's windows is open now, for the lens's own words beside it. */
@@ -526,6 +547,7 @@ export async function viemPorts(client: PublicClient, owner: GasOwner, route: Us
         account,
         calls: calls.map((call) => ({ to: call.to, data: call.data, value: call.value ?? 0n })),
         ...(authorization ? { authorization } : {}),
+        ...(route.dataSuffix ? { dataSuffix: route.dataSuffix } : {}),
         paymaster: route.gas.paymaster,
         paymasterData,
         paymasterVerificationGasLimit: CIRCLE_VERIFICATION_GAS,
