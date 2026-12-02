@@ -552,6 +552,7 @@ export const TID = {
     handAmountFlag: "kit-hand-amount-flag",
     handHiddenChars: "kit-hand-hidden-chars",
     txOffline: "kit-tx-offline",
+    txUnseen: "kit-tx-unseen",
   },
 } as const;
 

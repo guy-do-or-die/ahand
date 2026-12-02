@@ -82,7 +82,7 @@ export interface TestChain {
   asked: string[];
 }
 
-export function testChain(options: { effect?: (tx: TxIn) => Effect; automine?: boolean; startBlock?: number } = {}): TestChain {
+export function testChain(options: { effect?: (tx: TxIn) => Effect; automine?: boolean; startBlock?: number; /** Seconds between two blocks (their timestamps). Default 1. */ blockSeconds?: number } = {}): TestChain {
   const blocks: Block[] = [];
   const mined = new Map<Hex, Mined>();
   const pool: PooledTx[] = [];
@@ -90,7 +90,7 @@ export function testChain(options: { effect?: (tx: TxIn) => Effect; automine?: b
   let salt = 0;
 
   const blockHash = (n: number) => keccak256(toHex(`block ${n}`));
-  for (let n = 0; n <= (options.startBlock ?? 5); n++) blocks.push({ number: n, hash: blockHash(n), parentHash: n ? blockHash(n - 1) : ZERO32, timestamp: 1_800_000_000 + n, txs: [] });
+  for (let n = 0; n <= (options.startBlock ?? 5); n++) blocks.push({ number: n, hash: blockHash(n), parentHash: n ? blockHash(n - 1) : ZERO32, timestamp: 1_800_000_000 + n * (options.blockSeconds ?? 1), txs: [] });
 
   const countOf = (address: string) => minedCount.get(address.toLowerCase()) ?? 0;
   const pendingOf = (address: string) => countOf(address) + pool.filter((tx) => tx.from.toLowerCase() === address.toLowerCase()).length;
@@ -120,7 +120,7 @@ export function testChain(options: { effect?: (tx: TxIn) => Effect; automine?: b
         minedCount.set(tx!.from.toLowerCase(), countOf(tx!.from) + 1);
         txs.push(tx!.hash);
       }
-      blocks.push({ number, hash: blockHash(number), parentHash: blockHash(number - 1), timestamp: 1_800_000_000 + number, txs });
+      blocks.push({ number, hash: blockHash(number), parentHash: blockHash(number - 1), timestamp: 1_800_000_000 + number * (options.blockSeconds ?? 1), txs });
     },
     drop(hash) {
       const at = pool.findIndex((tx) => tx.hash === hash);

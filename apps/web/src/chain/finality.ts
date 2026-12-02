@@ -29,6 +29,8 @@ export interface Progress {
   receipt?: TransactionReceipt;
   /** Set on the look that found the block replaced. */
   reorged?: boolean;
+  /** The wait has run its course and the node has not seen the send, whose nonce is still free: it is looked for still. */
+  unseen?: boolean;
 }
 
 /** Where a landed action stands now, or "reorged" when its block is no longer in the chain. */
@@ -77,18 +79,44 @@ export interface Sent {
   fromBlock?: number;
 }
 
-export type Fate = { state: "waiting" } | { state: "landed"; receipt: TransactionReceipt } | { state: "dropped" };
+export type Fate = { state: "waiting" } | { state: "landed"; receipt: TransactionReceipt } | { state: "unseen" } | { state: "dropped" };
 
 /**
  * How many blocks a send may stay unknown to the node, with nothing at its nonce in the node's
- * pool, before it is called dropped. Its effect is still looked for first.
+ * pool, before it is called dropped or not seen. They are counted from the moment the wait began
+ * (`Since`): the wallet's answer, or a reload. Its effect is still looked for first.
  */
 export const DROP_BLOCKS = 10;
+
+/**
+ * And how long in the chain's own time (the latest block's timestamp, as every "now" of the app),
+ * at the least: a wallet that sends through its own node may take minutes to be seen by the
+ * page's, and ten blocks on Base are twenty seconds.
+ */
+export const DROP_SECONDS = 150;
+
+/**
+ * When the wait for a send began: the latest block, and its timestamp, when the wallet's answer
+ * came back (or when a reload picked the send up). The nonce and `fromBlock` are read before the
+ * wallet is asked, and the person may spend any time in its window: a wait counted from there
+ * could end before the transaction had even left.
+ */
+export interface Since {
+  block: number;
+  /** The block's timestamp, in seconds. */
+  at: number;
+}
+
+/** The latest block's number and timestamp. */
+async function latestBlock(client: PublicClient): Promise<Since> {
+  const block = await client.getBlock({ blockTag: "latest" });
+  return { block: Number(block.number), at: Number(block.timestamp) };
+}
 
 /** Thrown by `follow` when the hash will never land and the action's effect is not on the chain. */
 export class DroppedError extends Error {
   constructor(readonly hash: Hex | undefined) {
-    super("nothing from this send is on the chain, and its nonce is used or free for good");
+    super("nothing from this send is on the chain, and its nonce went to another transaction");
     this.name = "DroppedError";
   }
 }
@@ -103,33 +131,57 @@ async function poolKnows(client: PublicClient, hash: Hex): Promise<boolean> {
   }
 }
 
+/** Where a wait begins: the latest block now, never before the send's own block. Throws when the chain does not answer. */
+export async function sinceNow(client: PublicClient, fromBlock: number | undefined): Promise<Since> {
+  const latest = await latestBlock(client);
+  return { block: Math.max(latest.block, fromBlock ?? 0), at: latest.at };
+}
+
+/**
+ * Whether a wait that began at `since` has run its course: `DROP_BLOCKS` blocks and
+ * `DROP_SECONDS` of the chain's time after it. Without `since` (an older caller) only the blocks
+ * from `fromBlock` count.
+ */
+export function waitedEnough(latest: Since, fromBlock: number | undefined, since: Since | undefined): boolean {
+  if (fromBlock === undefined && since === undefined) return false;
+  const from = Math.max(fromBlock ?? 0, since?.block ?? 0);
+  if (latest.block < from + DROP_BLOCKS) return false;
+  return since === undefined || latest.at - since.at >= DROP_SECONDS;
+}
+
 /**
  * Where one send stands, read once (no waiting): landed (with the receipt of whichever
- * transaction carried it), dropped (nothing from it left the account), or still waiting. A send
- * with no account or nonce (an older record) can only wait for its hash.
+ * transaction carried it), dropped, not seen, or still waiting. A send with no account or nonce
+ * (an older record) can only wait for its hash.
+ *
+ * "Dropped" is said only when it is certain: the nonce went to another transaction, the action's
+ * effect is not on the chain, and the wait has run its course. While the nonce is free the
+ * transaction may still come (a wallet that sends through its own node, a slow pool): after the
+ * wait it is "unseen", never dropped, and whoever follows it keeps looking.
  */
-export async function fateOf(client: PublicClient, sent: Sent, probe?: Probe, dropAfter: number = DROP_BLOCKS): Promise<Fate> {
+export async function fateOf(client: PublicClient, sent: Sent, probe?: Probe, since?: Since): Promise<Fate> {
   if (sent.hash) {
     const receipt = await receiptOrNothing(client, sent.hash);
     if (receipt) return { state: "landed", receipt };
   }
   if (!sent.from || sent.nonce === undefined) return { state: "waiting" };
   const latest = await client.getTransactionCount({ address: sent.from, blockTag: "latest" });
-  if (latest <= sent.nonce) {
+  const used = latest > sent.nonce;
+  if (!used) {
     // Nothing at this nonce is in a block. Wait while the node holds the hash or anything at this
-    // nonce, and for `dropAfter` blocks after the send in any case.
+    // nonce, and until the wait has run its course in any case.
     const [pending, tip, known] = await Promise.all([
       client.getTransactionCount({ address: sent.from, blockTag: "pending" }),
-      client.getBlockNumber({ cacheTime: 0 }),
+      latestBlock(client),
       sent.hash ? poolKnows(client, sent.hash) : Promise.resolve(false),
     ]);
-    if (known || pending > sent.nonce || sent.fromBlock === undefined || tip < BigInt(sent.fromBlock + dropAfter)) return { state: "waiting" };
+    if (known || pending > sent.nonce || !waitedEnough(tip, sent.fromBlock, since)) return { state: "waiting" };
   } else if (sent.hash) {
     // The nonce is used: the hash's receipt may have arrived between the two reads.
     const receipt = await receiptOrNothing(client, sent.hash);
     if (receipt) return { state: "landed", receipt };
   }
-  // The hash will not land: the action's own effect decides.
+  // The hash has not landed: the action's own effect decides whether another transaction carried it.
   if (probe && sent.fromBlock !== undefined) {
     const found = await probe(client, { fromBlock: BigInt(sent.fromBlock), from: sent.from });
     if (found) {
@@ -137,8 +189,12 @@ export async function fateOf(client: PublicClient, sent: Sent, probe?: Probe, dr
       return receipt ? { state: "landed", receipt } : { state: "waiting" };
     }
   }
-  // While a block is being replaced the nonce can read as used and the transaction still be held.
-  if (latest > sent.nonce && sent.hash && (await poolKnows(client, sent.hash))) return { state: "waiting" };
+  // The nonce is free: the transaction may still come.
+  if (!used) return { state: "unseen" };
+  // Used by another transaction: certain only once the wait has run its course, and while a block
+  // is being replaced the nonce can read as used and the transaction still be held.
+  if (!waitedEnough(await latestBlock(client), sent.fromBlock, since)) return { state: "waiting" };
+  if (sent.hash && (await poolKnows(client, sent.hash))) return { state: "waiting" };
   return { state: "dropped" };
 }
 
@@ -157,6 +213,8 @@ export interface FollowOptions {
   sent?: Omit<Sent, "hash">;
   /** The action's effect, for a send whose nonce was used by another transaction. */
   probe?: Probe;
+  /** When the wait began; read at the follow's start when not given. */
+  since?: Since;
 }
 
 const ORDER: readonly Reached[] = ["sent", "in-block", "safe", "final"];
@@ -170,12 +228,17 @@ function stopIfAborted(signal: AbortSignal | undefined): void {
  * Follows one hash from Sent to `until` (default Final) and resolves with the last receipt read.
  * A network error during a look is not a state: the look is tried again on the next tick. With
  * `sent`, a hash that will never land ends the follow: under the hash of the transaction that
- * carried the action instead, or with `DroppedError`. It always stops on `signal`.
+ * carried the action instead, or with `DroppedError` once its nonce went to another one. A send
+ * not seen while its nonce stays free is reported once (`unseen`) and looked for still. It always
+ * stops on `signal`.
  */
 export async function follow(client: PublicClient, first: Hex, options: FollowOptions): Promise<{ reached: Reached; receipt: TransactionReceipt }> {
   const { tick, onProgress, signal, until = "final", sent, probe } = options;
   let hash = first;
   let reorged = false;
+  // The wait is counted from here (the wallet's answer, or a reload), never from before the wallet was asked.
+  let since = options.since;
+  let unseen = false;
   for (;;) {
     // Sent: wait for the receipt of this very hash, or learn that another carried the action.
     onProgress?.({ reached: "sent", hash, ...(reorged ? { reorged } : {}) });
@@ -184,9 +247,14 @@ export async function follow(client: PublicClient, first: Hex, options: FollowOp
       stopIfAborted(signal);
       receipt = await receiptOrNothing(client, hash).catch(() => undefined);
       if (!receipt && sent) {
-        const fate = await fateOf(client, { ...sent, hash }, probe).catch((): Fate => ({ state: "waiting" }));
+        since ??= await sinceNow(client, sent.fromBlock).catch(() => undefined);
+        const fate: Fate = since ? await fateOf(client, { ...sent, hash }, probe, since).catch((): Fate => ({ state: "waiting" })) : { state: "waiting" };
         stopIfAborted(signal);
         if (fate.state === "dropped") throw new DroppedError(hash);
+        if (fate.state === "unseen" && !unseen) {
+          unseen = true;
+          onProgress?.({ reached: "sent", hash, unseen });
+        }
         if (fate.state === "landed") {
           receipt = fate.receipt;
           if (receipt.transactionHash !== hash) {

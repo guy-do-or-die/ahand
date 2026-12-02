@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { approveCall, attributionSuffix, raiseCall, thankCall, worstThankGas, PERMIT_CAP, type Hand, type SignedGive, type SignedShake } from "@ahand/sdk";
 import { encodeErrorResult, keccak256, parseAbi, size, stringToBytes, zeroAddress, zeroHash, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
 
-import { DROP_BLOCKS } from "../chain/finality";
+import { DROP_BLOCKS, DROP_SECONDS } from "../chain/finality";
 import { callGasFloor, delegatedTo, usdcRouteOf, handOver, intrinsicGas, opFateOf, prepareUserOp, refusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute } from "./userop";
 
 const USDC: Address = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
@@ -200,9 +200,10 @@ describe("handing over", () => {
 
 describe("an operation's fate", () => {
   const receipt = { transactionHash: "0xaa" as Hex, status: "success" } as TransactionReceipt;
-  const client = (tip: bigint, known: Record<string, TransactionReceipt> = { "0xaa": receipt }) =>
+  const client = (tip: bigint, known: Record<string, TransactionReceipt> = { "0xaa": receipt }, seconds = 0n) =>
     ({
       getBlockNumber: async () => tip,
+      getBlock: async () => ({ number: tip, timestamp: seconds }),
       getTransactionReceipt: async ({ hash }: { hash: Hex }) => {
         if (known[hash]) return known[hash];
         throw Object.assign(new Error("not found"), { name: "TransactionReceiptNotFoundError" });
@@ -221,13 +222,22 @@ describe("an operation's fate", () => {
     expect(await look(101n, { receipt: async () => Promise.reject(new Error("fetch failed")) }, async () => "0xaa")).toMatchObject({ state: "landed", success: true });
   });
 
-  test("dropped only once nobody holds it, its nonce stayed and enough blocks went by", async () => {
-    expect(await look(BigInt(100 + DROP_BLOCKS), {})).toEqual({ state: "dropped" });
-    expect(await look(BigInt(100 + DROP_BLOCKS - 1), {})).toEqual({ state: "waiting" });
-    expect(await look(1_000n, { known: async () => true })).toEqual({ state: "waiting" });
-    expect(await look(1_000n, { opNonce: async () => 4n })).toEqual({ state: "waiting" });
+  test("never dropped while its nonce is free: unseen once nobody holds it and the wait from the hand-over has run in blocks and by the clock", async () => {
+    // The wait began at the hand-over: block 140 at second 0, though the operation was prepared at block 100 (Privy's windows took forty blocks).
+    const since = { block: 140, at: 0 };
+    const at = (tip: bigint, now: number, over: Partial<Pick<UserOpPorts, "receipt" | "known" | "opNonce">> = {}, probe?: () => Promise<Hex | undefined>) =>
+      opFateOf(client(tip, undefined, BigInt(now)), { receipt: async () => undefined, known: async () => false, opNonce: async () => 3n, ...over }, sent, probe, since);
+    // Counted from the hand-over, not from the block the operation was prepared at.
+    expect(await at(BigInt(100 + DROP_BLOCKS), DROP_SECONDS)).toEqual({ state: "waiting" });
+    expect(await at(BigInt(140 + DROP_BLOCKS), DROP_SECONDS - 1)).toEqual({ state: "waiting" });
+    expect(await at(BigInt(140 + DROP_BLOCKS), DROP_SECONDS)).toEqual({ state: "unseen" });
+    expect(await at(1_000n, 10 * DROP_SECONDS, { known: async () => true })).toEqual({ state: "waiting" });
     // A bundler that does not answer is not "it does not hold it".
-    expect(await look(1_000n, { known: async () => Promise.reject(new Error("fetch failed")) })).toEqual({ state: "waiting" });
+    expect(await at(1_000n, 10 * DROP_SECONDS, { known: async () => Promise.reject(new Error("fetch failed")) })).toEqual({ state: "waiting" });
+    // Its nonce went past it: dropped when its effect was looked for and is not there; without a probe nothing is certain.
+    expect(await at(1_000n, 10 * DROP_SECONDS, { opNonce: async () => 4n }, async () => undefined)).toEqual({ state: "dropped" });
+    expect(await at(1_000n, 10 * DROP_SECONDS, { opNonce: async () => 4n })).toEqual({ state: "waiting" });
+    expect(await at(BigInt(140 + DROP_BLOCKS - 1), 10 * DROP_SECONDS, { opNonce: async () => 4n }, async () => undefined)).toEqual({ state: "waiting" });
   });
 });
 

@@ -485,7 +485,7 @@ export default function RaiseScreen() {
             </p>
           ) : null}
           <div data-testid={TID.raise.txRail} data-value={reached} data-offline={unreachable ? "true" : "false"}>
-            <TxRail reached={reached} local={!config.chain.hasL1} offline={unreachable} />
+            <TxRail reached={reached} local={!config.chain.hasL1} offline={unreachable} unseen={tx.state.unseen === true && tx.state.phase === "watching"} />
           </div>
           {unreachable ? (
             <p className="ah-label m-0" data-testid={TID.raise.offline}>
@@ -608,7 +608,7 @@ export default function RaiseScreen() {
           />
           {raiseSent ? (
             <div data-testid={TID.raise.txRail} data-value={reached} data-offline={unreachable ? "true" : "false"}>
-              <TxRail reached={reached} local={!config.chain.hasL1} offline={unreachable} />
+              <TxRail reached={reached} local={!config.chain.hasL1} offline={unreachable} unseen={tx.state.unseen === true && tx.state.phase === "watching"} />
             </div>
           ) : unreachable ? (
             <p className="ah-note m-0" data-testid={TID.raise.offline}>

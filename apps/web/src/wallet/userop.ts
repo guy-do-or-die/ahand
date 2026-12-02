@@ -41,7 +41,7 @@ import {
   type UserOperation,
 } from "viem/account-abstraction";
 
-import { receiptOrNothing, DROP_BLOCKS, type Probe } from "../chain/finality";
+import { receiptOrNothing, waitedEnough, type Probe, type Since } from "../chain/finality";
 import type { AppConfig } from "../config/schema";
 
 /**
@@ -383,23 +383,27 @@ export async function handOver(ports: UserOpPorts, prepared: PreparedSend): Prom
   }
 }
 
-/** What a user operation's fate is, read once: landed (with its bundle's receipt), failed inside, dropped, or not known yet. */
+/** What a user operation's fate is, read once: landed (with its bundle's receipt), failed inside, dropped, not seen, or not known yet. */
 export type OpFate =
   | { state: "waiting" }
   | { state: "landed"; receipt: TransactionReceipt; success: boolean; reason?: Hex }
+  | { state: "unseen" }
   | { state: "dropped" };
 
 /**
  * One look at an operation the bundler may hold: its receipt from the bundler; else the action's
- * own effect from `fromBlock` (`probe`), which needs no bundler; else "dropped" once the bundler
- * no longer holds it, the account's EntryPoint nonce has not passed it, and `DROP_BLOCKS` blocks
- * have gone by since it was sent. Sends nothing.
+ * own effect from `fromBlock` (`probe`), which needs no bundler. While the bundler holds it, or
+ * the wait that began at `since` (the hand-over, or a reload) has not run its course in blocks and
+ * by the clock, it is waiting. After that: "dropped" only when the account's EntryPoint nonce went
+ * past it and its effect (looked for, so `probe` is needed) is not on the chain; while the nonce
+ * is free it may still be carried, so it is "unseen", never dropped. Sends nothing.
  */
 export async function opFateOf(
   client: PublicClient,
   ports: Pick<UserOpPorts, "receipt" | "known" | "opNonce">,
   sent: { opHash: Hex; opNonce: number; fromBlock: number; from: Address },
   probe?: Probe,
+  since?: Since,
 ): Promise<OpFate> {
   const fromBundler = await ports.receipt(sent.opHash).catch(() => undefined);
   if (fromBundler) {
@@ -414,9 +418,11 @@ export async function opFateOf(
       return receipt ? { state: "landed", receipt, success: true } : { state: "waiting" };
     }
   }
-  const [held, nonce, tip] = await Promise.all([ports.known(sent.opHash).catch(() => true), ports.opNonce(), client.getBlockNumber({ cacheTime: 0 })]);
-  if (held || nonce > BigInt(sent.opNonce) || tip < BigInt(sent.fromBlock + DROP_BLOCKS)) return { state: "waiting" };
-  return { state: "dropped" };
+  const [held, nonce, block] = await Promise.all([ports.known(sent.opHash).catch(() => true), ports.opNonce(), client.getBlock({ blockTag: "latest" })]);
+  if (held || !waitedEnough({ block: Number(block.number), at: Number(block.timestamp) }, sent.fromBlock, since)) return { state: "waiting" };
+  if (nonce <= BigInt(sent.opNonce)) return { state: "unseen" };
+  // Its nonce went to another operation (or to this one, whose receipt the bundler has lost): only its effect can tell.
+  return probe ? { state: "dropped" } : { state: "waiting" };
 }
 
 /** Core's refusal in a failed operation's revert data, when it is Core's. */

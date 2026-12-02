@@ -9,7 +9,7 @@ import { resumeRaise, unfinished, type RaiseContext } from "../screens/raise/flo
 import { raisedProbe } from "../wallet/effects";
 import { resume } from "../wallet/send";
 import { testChain, type TxIn } from "../wallet/testchain";
-import { DroppedError, follow } from "./finality";
+import { DROP_BLOCKS, DROP_SECONDS, DroppedError, follow, type Progress } from "./finality";
 
 /**
  * Ported from an early review's scratch test: a raise whose hash
@@ -65,7 +65,8 @@ describe("a raise whose hash never lands", () => {
           if (m === "getTransactionReceipt") throw new TransactionReceiptNotFoundError({ hash: args.hash! });
           if (m === "getTransaction") throw new TransactionNotFoundError({ hash: args.hash! });
           if (m === "getTransactionCount") return 99; // the account's nonce is long past the raise's
-          if (m === "getBlockNumber") return 1000n;
+          if (m === "getBlockNumber") return 1000n + BigInt(ticks);
+          if (m === "getBlock") return { number: 1000n + BigInt(ticks), timestamp: 1_800_000_000n + 20n * BigInt(ticks), hash: HASH };
           if (m === "getLogs") return [];
           throw new Error("unexpected " + m);
         },
@@ -94,6 +95,44 @@ describe("a raise whose hash never lands", () => {
     // 3. The device knows: the record is dropped, and the next /raise opens on the form.
     expect((await get("hands", stored.intent))?.status).toBe("dropped");
     expect(await unfinished(ctx)).toBeUndefined();
+  });
+
+  test("its nonce still free, long after the wait: never dropped, the record and its locked copy stay, and /raise keeps looking", async () => {
+    freshDb();
+    const stored = record();
+    await put("hands", stored);
+    let ticks = 0;
+    const unseen: boolean[] = [];
+    const client = new Proxy(
+      {},
+      {
+        get: (_t, m: string) => async (args: { hash?: Hex }) => {
+          if (m === "getTransactionReceipt") throw new TransactionReceiptNotFoundError({ hash: args.hash! });
+          if (m === "getTransaction") throw new TransactionNotFoundError({ hash: args.hash! });
+          if (m === "getTransactionCount") return 1; // nothing at the raise's nonce, in a block or in the pool
+          if (m === "getBlockNumber") return 1000n + BigInt(ticks);
+          if (m === "getBlock") return { number: 1000n + BigInt(ticks), timestamp: 1_800_000_000n + 20n * BigInt(ticks), hash: HASH };
+          if (m === "getLogs") return [];
+          throw new Error("unexpected " + m);
+        },
+      },
+    );
+    const stop = new AbortController();
+    const env = {
+      client,
+      chainId: 31337,
+      signal: stop.signal,
+      tick: async () => {
+        if (++ticks >= 60) stop.abort(new Error("the screen was left"));
+      },
+    };
+    const ctx = { client, chainId: 31337, core: CORE, token: CORE, maxExpiryPeriod: 0, site: "http://x", options: {} } as unknown as RaiseContext;
+    const out = await resumeRaise(stored, ctx, (intent, options) => resume(env as never, intent, { ...options, onProgress: (p) => void unseen.push(p.unseen === true) }));
+    expect(ticks).toBe(60);
+    expect(unseen.filter(Boolean)).toHaveLength(1);
+    expect(out).toMatchObject({ ok: false, problem: { id: "raise.error.lostSight", pending: true } });
+    expect((await get("hands", stored.intent))?.status).toBe("sent");
+    expect((await unfinished(ctx))?.intent).toBe(stored.intent);
   });
 
   test("replaced by a speed-up: the page knows only the first hash; the Raised of the replacement lands it", async () => {
@@ -139,33 +178,80 @@ describe("a raise whose hash never lands", () => {
     expect(ticks).toBeLessThan(30);
   });
 
-  test("follow() on a hash nobody knows ends in DroppedError, and always stops on its signal", async () => {
-    const chain = testChain({ automine: false });
+  test("follow() on a hash nobody sees: never DroppedError while its nonce is free; unseen once the wait has run; DroppedError once another transaction takes the nonce", async () => {
+    const chain = testChain({ automine: false, blockSeconds: 15 });
     const fromBlock = chain.tip();
     const hash = chain.broadcast({ from: RAISER, to: CORE, data: "0x02" });
     chain.drop(hash);
     let ticks = 0;
+    const seen: Progress[] = [];
+    let other = false;
     const thrown = await follow(chain.client, hash, {
       tick: async () => {
         chain.mine();
         ticks++;
+        // Long after the wait: the account sends something else at the same nonce.
+        if (ticks === 60) {
+          chain.broadcast({ from: RAISER, to: CORE, data: "0x03" });
+          other = true;
+        }
       },
+      onProgress: (p) => void seen.push(p),
       sent: { from: RAISER, nonce: 0, fromBlock },
       probe: raisedProbe(CORE, { rootKey: ROOT_KEY, dataHash: DATA_HASH }),
     }).catch((error: unknown) => error);
+    expect(other).toBe(true);
     expect(thrown).toBeInstanceOf(DroppedError);
-    expect(ticks).toBeLessThan(30);
+    // Said once, and only after both the blocks and the chain's time: 10 blocks and 150 s.
+    const unseen = seen.findIndex((p) => p.unseen);
+    expect(seen.filter((p) => p.unseen)).toHaveLength(1);
+    expect(unseen).toBeGreaterThan(0);
+    expect(ticks).toBeGreaterThanOrEqual(Math.max(DROP_BLOCKS, DROP_SECONDS / 15));
 
     // Without the account's nonce (an older record), only the signal ends it.
     const stop = new AbortController();
     const stopped = await follow(chain.client, hash, {
       tick: async () => {
         chain.mine();
-        if (++ticks > 40) stop.abort(new Error("stopped by the screen"));
+        if (++ticks > 80) stop.abort(new Error("stopped by the screen"));
       },
       signal: stop.signal,
     }).catch((error: unknown) => error);
     expect((stopped as Error).message).toBe("stopped by the screen");
+  });
+
+  test("a slow wallet: the hash comes back long after the nonce was read, the page's node does not see it for a while, and it lands: never dropped", async () => {
+    // Base's pace: a block every two seconds.
+    const chain = testChain({ automine: false, blockSeconds: 2 });
+    // The nonce and the block are read before the wallet is asked...
+    const fromBlock = chain.tip();
+    // ...and the person spends forty blocks in the wallet's window. The wallet sends through its own node.
+    for (let i = 0; i < 40; i++) chain.mine();
+    const hash = chain.broadcast({ from: RAISER, to: CORE, data: "0x04" });
+    const held = { hash, tx: { from: RAISER, to: CORE, data: "0x04" as Hex } };
+    chain.drop(hash);
+    let ticks = 0;
+    let landedHash: Hex | undefined;
+    const seen: Progress[] = [];
+    const stop = new AbortController();
+    const result = await follow(chain.client, hash, {
+      tick: async () => {
+        chain.mine();
+        ticks++;
+        // Thirty blocks and a minute later the page's node sees it at last, and it lands.
+        if (ticks === 30) landedHash = chain.broadcast(held.tx);
+        if (ticks > 200) stop.abort(new Error("followed for ever"));
+      },
+      signal: stop.signal,
+      until: "in-block",
+      onProgress: (p) => void seen.push(p),
+      sent: { from: RAISER, nonce: 0, fromBlock },
+      probe: async () => (landedHash && (await chain.client.getTransactionReceipt({ hash: landedHash }).catch(() => undefined)) ? landedHash : undefined),
+    }).catch((error: unknown) => error);
+    expect(result).not.toBeInstanceOf(Error);
+    expect((result as { receipt: { transactionHash: Hex } }).receipt.transactionHash).toBe(landedHash!);
+    // A minute is less than the wait in the chain's time: not even "unseen" was said.
+    expect(seen.some((p) => p.unseen)).toBe(false);
   });
 });
 

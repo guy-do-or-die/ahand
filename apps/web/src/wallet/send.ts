@@ -1,10 +1,10 @@
 import { TX_GAS_LIMIT, decodeCoreError, type Call, type CoreRefusal } from "@ahand/sdk";
 import { createWalletClient, custom, type Account, type Address, type Chain, type EIP1193Provider, type Hex, type PublicClient, type TransactionReceipt, type Transport, type WalletClient } from "viem";
 
-import { DroppedError, fateOf, follow, type Fate, type Probe, type Progress, type Reached, type Sent } from "../chain/finality";
+import { DroppedError, fateOf, follow, sinceNow, type Fate, type Probe, type Progress, type Reached, type Sent, type Since } from "../chain/finality";
 import { stopWith } from "../lib/abort";
 import { simulateAll, simulateOne } from "../chain/simulate";
-import { handOver, opFateOf, prepareUserOp, refusalOfOp, throttled, watchPorts, type OpFailure, type Signing, type UserOpPorts, type UsdcRoute } from "./userop";
+import { handOver, opFateOf, prepareUserOp, refusalOfOp, throttled, watchPorts, type OpFailure, type OpFate, type Signing, type UserOpPorts, type UsdcRoute } from "./userop";
 
 /**
  * Sending, without React. `useSend` wraps it.
@@ -83,6 +83,8 @@ export interface SendProgress {
   reached?: Reached;
   hash?: Hex;
   reorged?: boolean;
+  /** The wait has run its course and the network has not seen the send, whose nonce is still free: it is looked for still. */
+  unseen?: boolean;
   /** Gas paid in USDC: the action is one user operation. */
   usdc?: boolean;
   /** Which of Privy's windows the person is asked in now (the lens says what it is). */
@@ -121,7 +123,7 @@ export type SendResult =
   | (Failed<"reverted"> & { hash: Hex; refusal?: CoreRefusal })
   /** Not known whether the transaction left the wallet: never "nothing was sent". */
   | (Failed<"unknown"> & { intent: Intent; message: string })
-  /** Its nonce was used by another transaction, or stayed free for good, and its effect is not on the chain: nothing from it left the account. */
+  /** Its nonce went to another transaction and its effect is not on the chain: nothing from it left the account, and nothing from it ever will. */
   | (Failed<"dropped"> & { intent: Intent })
   /** The wallet is on another network and would not switch: nothing was sent. */
   | Failed<"wrong-network">
@@ -371,7 +373,7 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
     const followed = watch(
       env,
       hash,
-      (p) => onProgress?.({ phase: "watching", step, of, atomic, reached: p.reached, hash: p.hash, ...(p.reorged ? { reorged: true } : {}) }),
+      (p) => onProgress?.({ phase: "watching", step, of, atomic, reached: p.reached, hash: p.hash, ...(p.reorged ? { reorged: true } : {}), ...(p.unseen ? { unseen: true } : {}) }),
       { sent: { from, ...before }, ...(info?.probe ? { probe: info.probe } : {}) },
     );
     let receipt: TransactionReceipt;
@@ -501,11 +503,26 @@ async function settleUserOp(
 ): Promise<SendResult> {
   const { onProgress, onIntent, probe } = options;
   onProgress?.({ phase: "watching", step: 0, of: 1, atomic: true, usdc: true, reached: "sent" });
+  // The wait is counted from the hand-over (or a reload), never from before Privy's windows opened.
+  let since: Since | undefined;
+  let unseen = false;
   for (;;) {
     if (env.signal?.aborted) return { ok: false, reason: "stopped", step: 0, sent: [], intent };
-    const fate = await opFateOf(env.client, ports, { opHash: intent.opHash, opNonce: intent.opNonce, fromBlock: intent.fromBlock ?? 0, from: intent.from! }, probe).catch(() => ({ state: "waiting" as const }));
+    since ??= await sinceNow(env.client, intent.fromBlock).catch(() => undefined);
+    // Until the wait's start is known, only the bundler's receipt and the effect are looked at.
+    const fate: OpFate = await opFateOf(env.client, ports, { opHash: intent.opHash, opNonce: intent.opNonce, fromBlock: intent.fromBlock ?? 0, from: intent.from! }, probe, since).catch(
+      (): OpFate => ({ state: "waiting" }),
+    );
+    if (!since && (fate.state === "unseen" || fate.state === "dropped")) {
+      await env.tick();
+      continue;
+    }
     if (env.signal?.aborted) return { ok: false, reason: "stopped", step: 0, sent: [], intent };
     if (fate.state === "dropped") return { ok: false, reason: "dropped", step: 0, sent: [], intent };
+    if (fate.state === "unseen" && !unseen) {
+      unseen = true;
+      onProgress?.({ phase: "watching", step: 0, of: 1, atomic: true, usdc: true, reached: "sent", unseen });
+    }
     if (fate.state === "landed") {
       const hash = fate.receipt.transactionHash;
       const found = { ...intent, hash };
@@ -559,7 +576,7 @@ async function followLast(
   const followed = watch(
     env,
     hash,
-    (p) => onProgress?.({ phase: "watching", step, of, atomic, ...usdc, reached: p.reached, hash: p.hash, ...(p.reorged ? { reorged: true } : {}) }),
+    (p) => onProgress?.({ phase: "watching", step, of, atomic, ...usdc, reached: p.reached, hash: p.hash, ...(p.reorged ? { reorged: true } : {}), ...(p.unseen ? { unseen: true } : {}) }),
     { ...(sent ? { sent } : {}), ...(probe ? { probe } : {}) },
   );
   let receipt: TransactionReceipt;
@@ -585,11 +602,19 @@ async function settleUnknown(env: SendEnv, intent: Intent, options: Pick<SendOpt
   const step = intent.kind === "tx" ? intent.step : 0;
   const atomic = intent.kind === "batch";
   onProgress(options, { phase: "watching", step, of: intent.of, atomic, reached: "sent" });
+  // The wait is counted from here: a reload, or the wallet's lost answer.
+  let since: Since | undefined;
+  let unseen = false;
   for (;;) {
     if (env.signal?.aborted) return { ok: false, reason: "stopped", step, sent: [], intent };
-    const fate = await fateOf(env.client, intent, options.probe).catch((): Fate => ({ state: "waiting" }));
+    since ??= await sinceNow(env.client, intent.fromBlock).catch(() => undefined);
+    const fate: Fate = since ? await fateOf(env.client, intent, options.probe, since).catch((): Fate => ({ state: "waiting" })) : { state: "waiting" };
     if (env.signal?.aborted) return { ok: false, reason: "stopped", step, sent: [], intent };
     if (fate.state === "dropped") return { ok: false, reason: "dropped", step, sent: [], intent };
+    if (fate.state === "unseen" && !unseen) {
+      unseen = true;
+      onProgress(options, { phase: "watching", step, of: intent.of, atomic, reached: "sent", unseen });
+    }
     if (fate.state === "landed") {
       const found = { ...intent, hash: fate.receipt.transactionHash };
       await options.onIntent?.(found);
