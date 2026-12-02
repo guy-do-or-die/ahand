@@ -1,9 +1,10 @@
 /**
  * The documentation against the tree it describes. Each test holds one promise a page makes that
- * the code can break without anyone touching the page: the recipe for contracts/lib, the test-port
- * variables, the links between pages, the paths and test titles they name, Core's names on
- * docs/core.md, the glossary's words, and the figures of the limits, defaults, deploy and
- * how-it-works pages. Run from the root: `bun run test:docs`.
+ * the code can break without anyone touching the page: the recipe for contracts/lib, the programs,
+ * test-port variables and browser suites the README names, the stand's deployment file, the links
+ * between pages, the paths and test titles they name, no test counts, Core's names on docs/core.md,
+ * the glossary's words, and the figures of the limits, defaults, deploy and how-it-works pages.
+ * Run from the root: `bun run test:docs`.
  */
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -101,6 +102,59 @@ describe("a fresh clone builds from the README alone", () => {
     }
     expect(names.size).toBeGreaterThan(5);
     expect([...names].filter((name) => !README.includes(`\`${name}\``)).sort()).toEqual([]);
+  });
+
+  test("the README names every program the checks call: Bun and Foundry at the versions CI sets up, jq and node", () => {
+    const setup = read(".github/actions/setup/action.yml");
+    const bun = /bun-version: (\S+)/.exec(setup)?.[1];
+    const foundry = /foundry-toolchain@v1\s+with:\s+version: v(\S+)/.exec(setup)?.[1];
+    expect(bun).toBeDefined();
+    expect(foundry).toBeDefined();
+    const start = README.indexOf("\n## What you need\n");
+    expect(start).toBeGreaterThan(0);
+    const need = README.slice(start, README.indexOf("\n## ", start + 1));
+    expect(need).toContain(`[Bun](https://bun.sh) ${bun}`);
+    expect(need).toContain(`[Foundry](https://getfoundry.sh) ${foundry}`);
+    expect(need).toContain("`jq`");
+    expect(need).toContain("`node`");
+    // Each is still called: jq by the exit kit's self-test, node by the test of the Vercel Function.
+    expect(read("contracts/exit/selftest.sh")).toContain("command -v jq");
+    expect(read("apps/web/tests/vercel.test.ts")).toContain("process.env.NODE_BIN");
+  });
+});
+
+describe("commands that need a deployment file", () => {
+  test("manifest and core-check against a stand name the slot's file", () => {
+    const stand = /ahand\.ts (manifest 31337|core-check --rpc http:\/\/(127\.0\.0\.1|localhost))/;
+    const lines = PAGES.flatMap((page) => codeLines(read(page)).filter((line) => stand.test(line)).map((line) => `${page}: ${line}`));
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.filter((line) => !/--deployment contracts\/deployments\/31337-slot\d+\.json|STAND_SLOT=\d+/.test(line))).toEqual([]);
+  });
+});
+
+describe("the tree", () => {
+  test("every browser suite at the top of tests/e2e is named in the README", () => {
+    const top = readdirSync(join(ROOT, "tests/e2e"), { withFileTypes: true });
+    const specs = top.filter((entry) => entry.isFile() && entry.name.endsWith(".spec.ts")).map((entry) => entry.name);
+    // lib holds the suites' helpers, not a suite.
+    const folders = top.filter((entry) => entry.isDirectory() && entry.name !== "lib" && !ignored(`tests/e2e/${entry.name}`)).map((entry) => entry.name);
+    expect(specs).toContain("shots.spec.ts");
+    expect(folders).toContain("smoke");
+    const missing = [...specs.filter((spec) => !README.includes(`\`${spec}\``)), ...folders.filter((dir) => !README.includes(`tests/e2e/${dir}`))];
+    expect(missing).toEqual([]);
+  });
+
+  test("no page carries a test count that goes stale: docs/evidence.md names the check, never its result", () => {
+    expect(read("docs/evidence.md")).toContain("Results are not written here: run the check.");
+    const counts = /\b\d[\d ]*(?:files?, \d[\d ]* )?(?:tests|specs|test files|spec files)\b/;
+    const pages = [...PAGES, ...["contracts", "packages", "apps", "infra", "tests"].flatMap((dir) => readdirSync(join(ROOT, dir)).map((name) => `${dir}/${name}/README.md`))].filter((path) => existsSync(join(ROOT, path)));
+    const stale = pages.flatMap((page) =>
+      read(page)
+        .split("\n")
+        .filter((line) => counts.test(line))
+        .map((line) => `${page}: ${counts.exec(line)![0]}`),
+    );
+    expect(stale).toEqual([]);
   });
 });
 
@@ -312,5 +366,14 @@ describe("how it works", () => {
     expect(page).toContain("| the first to pass it on | 10% | 4 |");
     expect(page).toContain("| the second | 5% | 2 |");
     expect(page).toContain("| the giver | 85% | 34 |");
+  });
+
+  test("the bundle is said to check its signatures and arithmetic with no network, and amounts to need the chain", () => {
+    const page = read("docs/how-it-works.md");
+    expect(page).toContain("The saved bundle checks its signatures and arithmetic with no network. Amounts need the chain");
+    expect(page).toContain(`the bundle's events and views read "recorded" until \`--rpc\` re-reads them`);
+    // What the SDK does: a row built on the file's events and views reads "recorded" offline, never true.
+    expect(read("docs/sdk.md")).toContain('rows built on the file\'s events and views read `"recorded"`, never `true`');
+    expect(read("packages/sdk/src/proof.ts")).toContain(`check.basis === "recorded" && check.verdict === true ? { ...check, verdict: "recorded" }`);
   });
 });
