@@ -47,19 +47,45 @@ function bareKey(word: string): boolean {
   return BARE.test(word) && word.length >= KEY_LEAST && !HEX.test(word);
 }
 
+/** Characters a message app or a hand may leave inside a word that nobody sees (U+200B, U+2060, U+00AD, U+FEFF…). */
+const INVISIBLE = /\p{Cf}/gu;
+/** `#` escaped once (`%23`) or again and again (`%2523`, `%252523`), as share addresses nest. */
+const ESCAPED_MARK = /%(?:25)*23/gi;
+/** Space between words, but not U+FEFF: that one is invisible, read as part of the word. */
+const SPACE = /([^\S\uFEFF]+)/;
+/** The first word of what a cut leaves: KEY_REMOVED has a space in it. */
+const KEY_REMOVED_HEAD = KEY_REMOVED.split(" ")[0]!;
+/** A line break: a link that runs into one may go on at the start of the next line. */
+const LINE_BREAK = /[\n\r\u2028\u2029]/;
+
 /**
  * Words with every link's key cut out, for words that leave this device (Handy's questions and
  * notes). A key is found as readPaste finds one: after `#` in an address, with or without its
- * scheme, in any case, and as `%23` when a message app escaped it; after a lone `#`; or written
- * alone, as base64url or digits at a link's length. Hex (an account, a hash) stays. Running it
- * twice changes nothing.
+ * scheme, in any case, and as `%23` (or `%2523`, escaped again) when a message app escaped it;
+ * after a lone `#`; or written alone, as base64url or digits at a link's length. Characters nobody
+ * sees (\p{Cf}) do not hide a key: a word is read without them. A key that runs to the end of a
+ * line goes on at the start of the next one when a message wraps it, so that word is cut too,
+ * whatever its length (a short word right under a key is cut with it). Hex (an account, a hash)
+ * stays. Running it twice changes nothing.
  */
 export function cutKeys(text: string): string {
+  // A key was cut that ran to the end of its word, and a line break has come since.
+  let open = false;
+  let broken = false;
   return text
-    .split(/(\s+)/)
-    .map((part) => {
-      if (part === "" || /^\s+$/.test(part)) return part;
-      const word = part.replace(/%23/gi, "#");
+    .split(SPACE)
+    .map((part, index) => {
+      // split with a group puts the space between words at odd places.
+      if (index % 2 === 1) {
+        if (LINE_BREAK.test(part)) broken = true;
+        return part;
+      }
+      const word = part.replace(INVISIBLE, "").replace(ESCAPED_MARK, "#");
+      // Nothing seen (an empty word, or invisible characters alone) neither ends nor opens a key.
+      if (word === "") return part;
+      const wrapped = open && broken;
+      open = false;
+      broken = false;
       const lead = LEADING.exec(word)?.[0] ?? "";
       const trail = TRAILING.exec(word.slice(lead.length))?.[0] ?? "";
       const core = word.slice(lead.length, word.length - trail.length);
@@ -72,10 +98,26 @@ export function cutKeys(text: string): string {
         // After `#` the key runs to the end of the word, or to where a message app's own
         // parameters go on (`&text=` in a share address).
         const key = /^[A-Za-z0-9_-]+/.exec(after)?.[0] ?? "";
-        if (key !== "" && (address || key.length >= KEY_LEAST)) return `${lead}${before}#${KEY_REMOVED}${after.slice(key.length)}${trail}`;
+        if (key !== "" && (address || key.length >= KEY_LEAST)) {
+          open = key.length === after.length && trail === "";
+          return `${lead}${before}#${KEY_REMOVED}${after.slice(key.length)}${trail}`;
+        }
+        // An address that ends at its `#`: the key, if any, is on the next line.
+        if (address && after === "" && trail === "") open = true;
         return part;
       }
-      return bareKey(core) ? `${lead}${KEY_REMOVED}${trail}` : part;
+      if (bareKey(core)) {
+        open = trail === "";
+        return `${lead}${KEY_REMOVED}${trail}`;
+      }
+      // The line goes on with the key's tail, up to where a message app's own parameters go on.
+      // What an earlier cut left is no tail, so cutting twice changes nothing.
+      const tail = wrapped && !word.includes(KEY_REMOVED_HEAD) ? (/^[A-Za-z0-9_-]+/.exec(core)?.[0] ?? "") : "";
+      if (tail !== "") {
+        open = tail.length === core.length && trail === "";
+        return `${lead}${KEY_REMOVED}${core.slice(tail.length)}${trail}`;
+      }
+      return part;
     })
     .join("");
 }
