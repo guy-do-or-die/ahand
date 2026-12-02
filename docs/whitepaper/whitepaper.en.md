@@ -689,8 +689,8 @@ Gas comes from Core's and Signals' gas snapshots of 3 December 2026, in which Co
 | each extra Shake in a thank | 45,600 | \$0.0005 | \$0.0032 | \$2.28 |
 | refund | 60,174 | \$0.0006 | \$0.0042 | \$3.01 |
 | withdraw, a payout left pending | 67,854 | \$0.0007 | \$0.0047 | \$3.40 |
-| a Hand raised and thanked to one's own second wallet, from a Hand without a reward (measured 29.11) to a rewarded Hand and a fresh wallet (Core's gas snapshot) | 214,924 to 297,622 | \$0.0022–0.0030 | \$0.0150–0.0208 | \$10.77–14.91 |
-| thank to a fresh second wallet, the Hand already raised (Core's gas snapshot) | 127,204 | \$0.0013 | \$0.0089 | \$6.37 |
+| a Hand raised and thanked to one's own second wallet, from a Hand without a reward (measured on Core, 3.12) to a rewarded Hand and a fresh wallet (Core's gas snapshot) | 237,768 to 320,454 | \$0.0024–0.0032 | \$0.0166–0.0224 | \$11.91–16.05 |
+| thank to a fresh second wallet, the Hand already raised (Core's gas snapshot) | 150,036 | \$0.0015 | \$0.0105 | \$7.52 |
 | mintThank: 🙏 and 🙌 by proof, the first Signals of both accounts | 119,845 | \$0.0012 | \$0.0084 | \$6.00 |
 | mintGive: 🙌 alone | 94,930 | \$0.0010 | \$0.0066 | \$4.76 |
 | mintThankByAuthor: 🙏 for the author the data names, and 🙌 | 123,688 | \$0.0012 | \$0.0087 | \$6.20 |
@@ -701,7 +701,7 @@ Gas comes from Core's and Signals' gas snapshots of 3 December 2026, in which Co
 | a 👍 to another, option B model, first | 76,947 | \$0.0008 | \$0.0054 | \$3.86 |
 | a 👎 from zero, model (measured 29.11) | 23,954 | \$0.0002 | \$0.0017 | \$1.20 |
 
-The prices of attacks in sections 4.6 and 4.9 come from the rounds of 29 November, before Core kept who gave. Keeping it adds 22,832 gas to each thank, \$0.0002 on Base, about \$0.0001 to each 👍 or 👎 of a farm. aHand's app appends its Builder Code to every transaction it sends (ERC-8021, 29 bytes), so that Base counts the transaction for aHand: 452 gas more, not in the rows.
+The circle of a thank to one's own wallet is priced on today's Core. The other prices of attacks in sections 4.6, 4.9 and 6 (a farm's 👍 and 👎, a ring of wallets, a sold vote) come from the rounds of 29 November, before Core kept who gave. Keeping it adds 22,832 gas to each thank, \$0.0002 on Base, about \$0.0001 to each 👍 or 👎 of a farm. aHand's app appends its Builder Code to every transaction it sends (ERC-8021, 29 bytes), so that Base counts the transaction for aHand: 452 gas more, not in the rows.
 
 ## Appendix B. Version history
 
