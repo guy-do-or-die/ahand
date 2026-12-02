@@ -1,5 +1,6 @@
 import {
   checkGiveOnChain,
+  decodeCoreError,
   getHandFor,
   giveHash,
   giverCodeGasOf,
@@ -11,6 +12,7 @@ import {
   seenGiveOf,
   worstThankGas,
   type AccountSetup,
+  type CoreRefusal,
   type GiveVerdict,
   type Hand,
   type LinkHead,
@@ -25,6 +27,7 @@ import type { Address, PublicClient } from "viem";
 
 import { config, DATA_SUFFIX } from "../../config";
 import { CLIENTS, giveOnChain, type GiveOnChain } from "../../chain";
+import { answerOf, isNetworkError } from "../../chain/errors";
 import { deviceClock, forHand, get, handKey, put, type InboxRecord } from "../../store/db";
 import type { Intent } from "../../wallet";
 import { failureOf, type CheckFailure } from "./failure";
@@ -256,12 +259,20 @@ export async function keepIntent(record: ThankRecord, intent: Intent | undefined
   Object.assign(record, next);
 }
 
-/** Between the two steps: Core is asked again, now that the account exists, with the inner signature. */
-export async function recheck(client: PublicClient, checked: Checked): Promise<boolean> {
+/**
+ * Between the two steps: Core is asked again, now that the account exists, with the inner
+ * signature. True when it agrees; Core's refusal when it refuses. A network that does not answer,
+ * or a node that turns the question away (a 429, a 503), throws, so the screen says the check could
+ * not be made instead of calling a sound confirmation bad. Anything else is a refusal by no name: false.
+ */
+export async function recheck(client: PublicClient, checked: Checked): Promise<boolean | CoreRefusal> {
   try {
     await checkGiveOnChain(client, checked.opened.head.core, checked.hand.handId, checked.signedShakes, checked.coreGive);
     return true;
-  } catch {
+  } catch (error) {
+    const refusal = decodeCoreError(error);
+    if (refusal) return refusal;
+    if (isNetworkError(error) || answerOf(error)?.status !== undefined) throw error;
     return false;
   }
 }

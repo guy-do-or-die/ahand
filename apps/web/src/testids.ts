@@ -230,6 +230,7 @@ export const TID = {
     keyFlag: "thank-key-flag",
     tooLong: "thank-too-long",
     setupBand: "thank-setup-band",
+    setupDone: "thank-setup-done",
     twoSteps: "thank-two-steps",
     predicted: "thank-predicted",
     swipe: "thank-swipe",

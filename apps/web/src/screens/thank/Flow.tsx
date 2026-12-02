@@ -112,6 +112,12 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   const [anyway, setAnyway] = useState(false);
   /** The wallet's answer was lost: the thanks is being looked for by the nonce and the Hand's `Thanked`. */
   const [unknown, setUnknown] = useState(false);
+  /**
+   * The setup step landed and the thanks did not (a failure after it, or a reload that found only
+   * the setup): the account exists, so the next swipe sends the thanks alone.
+   */
+  const [setupDone, setSetupDone] = useState(false);
+  const needsSetup = setup !== undefined && !setupDone;
   const busy = useRef(false);
   const probe = useMemo(() => thankedProbe(core, hand.handId), [core, hand.handId]);
   const keep = useCallback((intent: Intent) => keepIntent(checked.record, intent), [checked.record]);
@@ -120,8 +126,8 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
     // Sent with its worst gas, never the wallet's estimate, so no payout gets less than its limit
     // (docs/defaults.md). It is within one transaction's limit, or the screen stops at "too-long".
     const thank: Call = { ...thankCall(core, hand.handId, signedShakes, signedGive), gas: BigInt(checked.gas.gasLimit) };
-    return setup ? [setupCall(setup), thank] : [thank];
-  }, [core, hand.handId, signedShakes, signedGive, setup, checked.gas.gasLimit]);
+    return setup && needsSetup ? [setupCall(setup), thank] : [thank];
+  }, [core, hand.handId, signedShakes, signedGive, setup, needsSetup, checked.gas.gasLimit]);
 
   const payouts = useMemo(() => (view ? predictPayouts(view.reward, signedShakes, signedGive.give) : undefined), [view, signedShakes, signedGive]);
   const findings = useMemo(() => (payouts && view ? payeeFindings(payouts, { core, raiser: view.raiser, token: view.token }) : []), [payouts, view, core]);
@@ -171,12 +177,15 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
       if (!result.ok) {
         // The screen was left: the thanks may still land, and the intent stays for the next visit.
         if (result.reason === "stopped" && result.intent) return;
+        if (calls.length > 1 && result.step > 0 && result.sent.length > 0) setSetupDone(true);
         setOutcome(failureOf(result, calls.length));
         await keepIntent(checked.record, undefined).catch(() => undefined);
         return;
       }
       if (result.step < result.of - 1) {
-        // Only the setup step landed (resumed after a reload): the thanks itself was not sent.
+        // Only the setup step landed (resumed after a reload): the thanks itself was not sent, and
+        // the next swipe sends it alone.
+        setSetupDone(true);
         await keepIntent(checked.record, undefined).catch(() => undefined);
         return;
       }
@@ -232,7 +241,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
     let result = await send.send(calls, {
       onIntent: keep,
       between: () => recheck(clientOf(chainId), checked),
-      steps: setup ? [{ action: "setup" }, { action: "thank", probe }] : [{ action: "thank", probe }],
+      steps: needsSetup ? [{ action: "setup" }, { action: "thank", probe }] : [{ action: "thank", probe }],
     });
     if (!result.ok && result.reason === "unknown") {
       // Never "nothing was sent" and never a second thanks: look for this one first.
@@ -367,7 +376,13 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
         </p>
       ) : null}
 
-      {setup ? (
+      {setupDone && !outcome ? (
+        <p className="ah-note m-0" role="status" data-testid={TID.thank.setupDone}>
+          {t("thank.setupDone")}
+        </p>
+      ) : null}
+
+      {setup && needsSetup ? (
         <div className="ah-note flex flex-col gap-2" data-testid={TID.thank.setupBand}>
           <p className="m-0">{t("thank.setup")}</p>
           {/* Always two: the thanks carries its own gas, which a batch cannot say (wallet/send.ts). */}
@@ -400,7 +415,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
             ) : windowOpen ? (
               <WindowWhy>{t("thank.why.thanks")}</WindowWhy>
             ) : null}
-            <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={offline && send.state.phase === "watching"} />
+            <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={offline && send.state.phase === "watching"} unseen={send.state.unseen === true && send.state.phase === "watching"} />
             {unknown ? (
               <p className="ah-note m-0" role="status" data-testid={TID.thank.unknown}>
                 {t("common.send.unknown")}

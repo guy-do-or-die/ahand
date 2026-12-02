@@ -156,8 +156,11 @@ export interface SendOptions {
   onIntent?: (intent: Intent) => void | Promise<void>;
   /** Each call's action and effect probe, in order (a batch uses the last). */
   steps?: readonly StepInfo[];
-  /** Before each later step (1-based count of steps already done = `step`); false stops. */
-  between?: (step: number, of: number) => boolean | void | Promise<boolean | void>;
+  /**
+   * Before each later step (1-based count of steps already done = `step`): false stops; Core's
+   * refusal ends the send as "refused"; a throw (the network did not answer) ends it as "offline".
+   */
+  between?: (step: number, of: number) => boolean | void | CoreRefusal | Promise<boolean | void | CoreRefusal>;
   onProgress?: (progress: SendProgress) => void;
   /** Pay the gas in USDC: the ports (wallet/userop.ts `viemPorts`) and the route. */
   usdc?: { ports: () => Promise<UserOpPorts>; route: UsdcRoute };
@@ -322,11 +325,15 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
     const call = calls[step]!;
     if (step > 0) {
       onProgress?.({ phase: "between", step, of, atomic });
+      let answer: boolean | void | CoreRefusal;
       try {
-        if ((await between?.(step, of)) === false) return { ok: false, reason: "stopped", step, sent };
-      } catch {
-        return { ok: false, reason: "stopped", step, sent };
+        answer = await between?.(step, of);
+      } catch (error) {
+        // The check between could not be made: the earlier step stands, and nothing is said of the next one's merit.
+        return { ok: false, reason: "offline", step, sent, message: messageOf(error) };
       }
+      if (answer === false) return { ok: false, reason: "stopped", step, sent };
+      if (answer && typeof answer === "object") return { ok: false, reason: "refused", step, sent, refusal: answer };
       // The chain may have moved while the earlier step was waited for: ask again.
       onProgress?.({ phase: "checking", step, of, atomic });
       try {
