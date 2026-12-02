@@ -11,6 +11,7 @@ import { TID } from "../../testids";
 import { Addr, addrsIn, Busy, ChipRow, HandCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, routeHandsOf, shortAddress, useWords, type Picked } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
+import { useShort } from "../../short-view";
 import { useKept } from "../../tab-kept";
 import { failureOf, marginMax, makeShake, shareOf, KEEP_STEP, type Failure, type Held, type Made } from "../hand/held";
 import { Unreachable } from "../hand/Unreachable";
@@ -371,6 +372,8 @@ function seenAs(opened: OpenedAddress): Mode {
 function MadeView({ made, decimals, reward, message }: { made: Made; decimals: number; reward: bigint; message?: ReactNode }) {
   const lang = useLang();
   const { readBack } = made;
+  // The short link of the new address, made once it is on screen (short-view.tsx).
+  const short = useShort(made.address);
   const sharePct = `${percent(readBack.marginBps, lang)}${reward > 0n ? ` (${money(shareOf(reward, readBack.marginBps), decimals, lang)})` : ""}`;
   return (
     <div className="mx-auto flex w-full max-w-[620px] flex-col gap-6">
@@ -411,7 +414,7 @@ function MadeView({ made, decimals, reward, message }: { made: Made; decimals: n
       {/* The link and the ways to hand it on: the one block every screen with a ready link uses. */}
       {/* What was made, as whoever gets it will see it. */}
       {message}
-      <LinkOut address={made.address} qr={made.qr} line={t("shake.sendIt")} copyTestId={TID.shake.copy} qrTestId={TID.shake.qr} />
+      <LinkOut address={made.address} qr={made.qr} short={short} line={t("shake.sendIt")} copyTestId={TID.shake.copy} qrTestId={TID.shake.qr} />
       {/* One note, about this link: it lives on this page only. */}
       <p className="ah-label ah-label--dim m-0">{t("shake.copyNow")}</p>
     </div>

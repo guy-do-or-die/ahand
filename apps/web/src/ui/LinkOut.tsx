@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
 
+import { TID } from "../testids";
+import { useLens } from "./ambient";
 import { CopyRow } from "./CopyRow";
 import { Qr } from "./Qr";
 import { QuietButton } from "./QuietButton";
@@ -17,7 +19,19 @@ import { useWords } from "./words";
  * page as it was: a code drawn inside the list would push the list apart. The code on paper is
  * the same code in another place, so the way to print it stands under it (`onPrint`) and not as
  * a row of its own.
+ *
+ * A screen that makes a new address may hand a short link for it too (`short`, from
+ * short-view.tsx). Until that is settled the copy row waits, so what is copied never changes under
+ * the finger. Once made, the short link is what is copied and coded, with one line on when to open
+ * it, and the long address is a row in the list that opens it in a sheet: it can run to thousands
+ * of characters, and drawn in the page it would push everything apart. When none could be made,
+ * the long address is copied and coded as always, with a line saying so. Printing stays with the
+ * long address (the print page reads it itself): paper is kept longer than relays promise.
  */
+
+/** The short link of a new address: still being made, made (what it copies and what its code holds), or none. */
+export type ShortOut = { status: "making" } | { status: "made"; address: string; qr: string } | { status: "none" };
+
 export function LinkOut({
   address,
   qr,
@@ -29,6 +43,7 @@ export function LinkOut({
   onPrint,
   printTestId,
   onCopied,
+  short,
   children,
 }: {
   /** The link as text: what is copied and shared. */
@@ -37,8 +52,8 @@ export function LinkOut({
   qr?: string;
   /** One sentence over the link: who to send it to. */
   line?: ReactNode;
-  /** What "Share" sends, when it is more than the link. */
-  shareText?: string;
+  /** What "Share" sends of the link it is given, when it is more than the link. */
+  shareText?: (address: string) => string;
   /** One line under the code, for what the code is. */
   qrNote?: ReactNode;
   copyTestId?: string;
@@ -47,30 +62,60 @@ export function LinkOut({
   onPrint?: () => void;
   printTestId?: string;
   onCopied?: () => void;
+  /** The short link made beside `address`; without it the block is the long address alone. */
+  short?: ShortOut;
   /** More rows for the list under the link. */
   children?: ReactNode;
 }) {
   const words = useWords().link;
+  const lens = useLens();
   const [code, setCode] = useState(false);
+  const [long, setLong] = useState(false);
+  const made = short?.status === "made" ? short : undefined;
+  const settled = short?.status !== "making";
+  // What is copied and what the code holds: the short ones once made, else the long ones.
+  const shown = made ? made.address : address;
+  const shownQr = made ? made.qr : qr;
+  const copyRow = (value: string) => <CopyRow value={value} {...(shareText ? { shareText: shareText(value) } : {})} {...(onCopied ? { onCopied } : {})} />;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3">
         {line ? <p className="ah-label m-0">{line}</p> : null}
         <div data-testid={copyTestId}>
-          <CopyRow value={address} {...(shareText ? { shareText } : {})} {...(onCopied ? { onCopied } : {})} />
+          {short === undefined ? (
+            copyRow(address)
+          ) : !settled ? (
+            <p className="ah-meta m-0" role="status" data-testid={TID.short.making}>
+              {words.short.making}
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2" data-testid={TID.short.row} data-value={short.status}>
+              {copyRow(shown)}
+              {made ? (
+                <p className="ah-label m-0">{words.short.hint}</p>
+              ) : (
+                <p className="ah-label m-0" data-testid={TID.short.failed}>
+                  {words.short.failed}
+                </p>
+              )}
+              {made && lens ? <p className="ah-meta m-0">{words.short.lens}</p> : null}
+            </div>
+          )}
         </div>
       </div>
-      {qr || children ? (
+      {(shownQr && settled) || made || children ? (
         <Rows label={words.more}>
-          {qr ? <Row label={words.showQr} {...(qrTestId ? { testId: qrTestId } : {})} expanded={code} onPress={() => setCode(true)} /> : null}
+          {shownQr && settled ? <Row label={words.showQr} {...(qrTestId ? { testId: qrTestId } : {})} expanded={code} onPress={() => setCode(true)} /> : null}
+          {made ? <Row label={words.short.long} testId={TID.short.long} expanded={long} onPress={() => setLong(true)} /> : null}
           {children}
         </Rows>
       ) : null}
-      {qr && code ? (
+      {shownQr && code ? (
         <Sheet label={words.qrTitle} onClose={() => setCode(false)}>
           <div className="ah-qr-sheet" data-testid={qrTestId ? `${qrTestId}-code` : undefined}>
-            <Qr value={qr} />
-            {qrNote ? <p className="ah-label m-0">{qrNote}</p> : null}
+            <Qr value={shownQr} />
+            {/* The screen's line is about the long address's code; the short one's is when to open it. */}
+            {made ? <p className="ah-label m-0">{words.short.hint}</p> : qrNote ? <p className="ah-label m-0">{qrNote}</p> : null}
             {onPrint ? (
               <QuietButton
                 compact
@@ -84,6 +129,14 @@ export function LinkOut({
                 {words.print}
               </QuietButton>
             ) : null}
+          </div>
+        </Sheet>
+      ) : null}
+      {made && long ? (
+        <Sheet label={words.short.long} onClose={() => setLong(false)}>
+          <div className="flex flex-col gap-2" data-testid={TID.short.longRow}>
+            {copyRow(address)}
+            <p className="ah-label m-0">{words.short.longHint}</p>
           </div>
         </Sheet>
       ) : null}

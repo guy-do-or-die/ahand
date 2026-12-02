@@ -45,7 +45,7 @@ export type { GiveSigning, PayeeChoice, Picked } from "./payee";
 export { QR_MAX_VERSION, QR_MIN_PIXELS_PER_MODULE, QR_QUIET_MODULES, qrOf, qrSegments, type QrCode } from "./qr-code";
 export { lineLanded, receiptAmounts, receiptLines, type ReceiptAmounts, type ReceiptLine, type ReceiptLines } from "./receipt";
 export { Row, Rows } from "./Rows";
-export { LinkOut } from "./LinkOut";
+export { LinkOut, type ShortOut } from "./LinkOut";
 export { ActButton } from "./ActButton";
 export { Busy, Carried, underWay } from "./Busy";
 export { StepList, type StepItem } from "./StepList";

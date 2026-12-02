@@ -8,6 +8,7 @@ import { t } from "../../i18n";
 import { TID } from "../../testids";
 import { Disclose, ErrorBand, GestureEmoji, LinkOut, Mark, Proof, QuietButton, Row, shortAddress, TxRail, type TxReached } from "../../ui";
 import { saved, type Up } from "./flow";
+import { useShort } from "../../short-view";
 import { OnExplorer } from "../../shell/OnExplorer";
 
 /**
@@ -43,6 +44,8 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
   const [dropFailed, setDropFailed] = useState(false);
   const mustSave = locked && !gone;
   const now = useNow(chainId);
+  // The short link of the written address, made once it is on screen (short-view.tsx).
+  const short = useShort(written?.address ?? "");
 
   // The first time the link is on screen, by the chain's clock: the sweep deletes the locked copy
   // a day later at the latest, ticked or not (sweep.ts).
@@ -105,7 +108,7 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
           {/* What was made, as whoever gets it will see it, then the one thing to do with it. */}
           {message}
           {/* The link and the ways to hand it on: the one block every screen with a ready link uses. */}
-          <LinkOut address={written.address} qr={written.qr} line={t("raise.share.line")} shareText={`${t("raise.share.line")}\n${written.address}`} qrNote={<Proof>{t("raise.share.qrNote")}</Proof>} copyTestId={TID.raise.copy} qrTestId={TID.raise.qr} printTestId={TID.raise.print} {...(mustSave ? {} : { onPrint: () => go("/print") })}>
+          <LinkOut address={written.address} qr={written.qr} line={t("raise.share.line")} short={short} shareText={(address) => `${t("raise.share.line")}\n${address}`} qrNote={<Proof>{t("raise.share.qrNote")}</Proof>} copyTestId={TID.raise.copy} qrTestId={TID.raise.qr} printTestId={TID.raise.print} {...(mustSave ? {} : { onPrint: () => go("/print") })}>
             <Row label={t("raise.share.reminder")} testId={TID.raise.reminder} disabled={mustSave} onPress={() => go(`/care/${chainId}/${handId}`)} />
           </LinkOut>
           <Proof>
