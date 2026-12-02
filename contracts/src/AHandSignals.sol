@@ -206,9 +206,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     mapping(uint256 handId => Donation) public donations;
 
     /// @notice How much each account has counted, in millionths of one whole token of the measure
-    ///         each donation was measured in: half of every donation of a Hand it raised, the
-    ///         extra unit of an odd count included, and half of every donation of a Hand whose
-    ///         thanked Give it signed.
+    ///         each donation was measured in: half of every donation of a Hand it asked through,
+    ///         the extra unit of an odd count included, and half of every donation of a Hand
+    ///         whose thanked Give it signed.
     mapping(address account => uint256) public counted;
 
     /// @dev Whether a donation is running; kept only for the transaction.
@@ -277,7 +277,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error AlreadyDonated();
     /// @notice The Hand's token is not the measure.
     error TokenNotMeasure();
-    /// @notice Only the Hand's raiser may do this.
+    /// @notice Only the Hand's raiser may do this; a donation, also the one recorded as having
+    ///         asked through it.
     error NotRaiser();
     /// @notice The donee is the Hand's raiser: money that comes back to the one who gave it is
     ///         no donation.
@@ -439,28 +440,30 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         emit TransferSingle(msg.sender, address(0), give.signer, SIGNAL_GIVE, 1);
     }
 
-    /// @notice The raiser of a thanked Hand whose token is the measure gives `amount` of it to the
-    ///         donee under `doneeId`, once for the Hand: at least `MIN_DONATION_BPS` of the Hand's
-    ///         reward and never zero, and a Hand with no reward can take any amount above zero.
-    ///         The amount goes from the raiser straight to the donee; Signals is only let to move
-    ///         it, so the raiser approves Signals first. `give` is the Give the raiser thanked,
-    ///         as `mintThank` takes it: it names who signed it.
+    /// @notice The raiser of a thanked Hand whose token is the measure, or the one recorded as
+    ///         having asked through it, gives `amount` of it to the donee under `doneeId`, once for
+    ///         the Hand: at least `MIN_DONATION_BPS` of the Hand's reward and never zero, and a
+    ///         Hand with no reward can take any amount above zero. The amount goes from the caller
+    ///         straight to the donee; Signals is only let to move it, so the caller approves
+    ///         Signals first. `give` is the Give the raiser thanked, as `mintThank` takes it: it
+    ///         names who signed it.
     ///         What is counted is the amount in millionths of one whole token of the measure.
-    ///         It is shared out in `counted`: half to the raiser, with the extra unit of an odd
-    ///         count, and half to the Give's signer, and each of the two gets the 👍 its new
+    ///         It is shared out in `counted`: half to the one who asked, whoever of the two pays,
+    ///         with the extra unit of an odd count, and half to the Give's signer, and each of the two gets the 👍 its new
     ///         count gives. The Hand keeps its donee and what was counted in `donations`.
     ///         The donation also mints the Hand's `SIGNAL_THANK` and `SIGNAL_GIVE`, as `mintThank`
     ///         does, unless they were minted before: then it mints them no more and goes on, so
-    ///         that nobody can stop a donation by minting first.
+    ///         that nobody can stop a donation by minting first. While nobody is recorded as having
+    ///         asked, only the raiser donates, and is recorded so.
     function donate(uint256 handId, Give calldata give, uint256 doneeId, uint256 amount) external nonReentrant {
-        (address raiser, address token, address doneeAccount) = _checkDonation(handId, give, doneeId, amount, false);
+        (address asker, address token, address doneeAccount) = _checkDonation(handId, give, doneeId, amount, false);
 
-        _transferExact(IERC20(token), raiser, doneeAccount, amount);
+        _transferExact(IERC20(token), msg.sender, doneeAccount, amount);
 
-        _record(handId, give, raiser, doneeId, amount, amount, IERC20(token));
+        _record(handId, give, asker, doneeId, amount, amount, IERC20(token));
     }
 
-    /// @notice As `donate`, for a Hand in another token than the measure: the raiser's `amount`
+    /// @notice As `donate`, for a Hand in another token than the measure: the caller's `amount`
     ///         of the Hand's token is swapped to the measure on Uniswap v3, through the pool of
     ///         `path.fee` or, when `path.mid` is not the zero address, through `mid` by two pools,
     ///         and what comes out is paid to the donee and counted. Signals builds the path itself:
@@ -471,7 +474,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         router would pay a WETH pool with that ETH and keep the WETH, with Signals or with
     ///         itself; anyone can take that ETH out first with the router's `refundETH`. What is
     ///         counted is the less of what the swap paid and what the donee's balance grew by. The
-    ///         amount goes from the raiser to Signals and on to the pools in the same call; Signals
+    ///         amount goes from the caller to Signals and on to the pools in the same call; Signals
     ///         keeps none of it and no allowance.
     function donateV3(
         uint256 handId,
@@ -481,22 +484,22 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         V3Path calldata path,
         uint256 minOut
     ) external nonReentrant {
-        (address raiser, address token, address doneeAccount) = _checkDonation(handId, give, doneeId, amount, true);
+        (address asker, address token, address doneeAccount) = _checkDonation(handId, give, doneeId, amount, true);
         IERC20 measure_ = measure;
 
-        _transferExact(IERC20(token), raiser, address(this), amount);
+        _transferExact(IERC20(token), msg.sender, address(this), amount);
         uint256 reached = _swapV3(IERC20(token), amount, path, measure_, doneeAccount, minOut);
 
-        _record(handId, give, raiser, doneeId, amount, reached, measure_);
+        _record(handId, give, asker, doneeId, amount, reached, measure_);
     }
 
-    /// @notice As `donateV3`, through Uniswap v4's PoolManager: the raiser's `amount` of the
+    /// @notice As `donateV3`, through Uniswap v4's PoolManager: the caller's `amount` of the
     ///         Hand's token is swapped to the measure in `path.pool`, or, if `path.viaMid`, to
     ///         `path.mid` there and on to the measure in `path.midPool`; `mid` may be native ETH,
     ///         the zero address. Any hook a pool has is taken, with the bytes `path` gives it. The
     ///         pools must take exactly the whole amount, and the second pool exactly all that the
     ///         first paid, or nothing is donated. The amount goes from
-    ///         the raiser straight to the PoolManager, measured on both sides; the PoolManager
+    ///         the caller straight to the PoolManager, measured on both sides; the PoolManager
     ///         pays the measure straight to the donee, and exactly that is counted, at least
     ///         `minOut`. Signals keeps nothing: the PoolManager closes no unlock with a debt open.
     function donateV4(
@@ -507,30 +510,30 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         V4Path calldata path,
         uint256 minOut
     ) external nonReentrant {
-        (address raiser, address token, address doneeAccount) = _checkDonation(handId, give, doneeId, amount, true);
+        (address asker, address token, address doneeAccount) = _checkDonation(handId, give, doneeId, amount, true);
         IERC20 measure_ = measure;
 
-        bytes memory returned = poolManager.unlock(abi.encode(token, raiser, amount, path, doneeAccount, measure_));
+        bytes memory returned = poolManager.unlock(abi.encode(token, msg.sender, amount, path, doneeAccount, measure_));
 
         uint256 reached = abi.decode(returned, (uint256));
         if (reached < minOut) revert BelowMinOut();
 
-        _record(handId, give, raiser, doneeId, amount, reached, measure_);
+        _record(handId, give, asker, doneeId, amount, reached, measure_);
     }
 
     /// @notice Called by the PoolManager inside `donateV4`'s unlock, and by nothing else: swaps,
-    ///         pays the PoolManager the Hand's token from the raiser, and has the measure paid to
-    ///         the donee. Returns what the donee was paid.
+    ///         pays the PoolManager the Hand's token from the one who donates, and has the measure
+    ///         paid to the donee. Returns what the donee was paid.
     function unlockCallback(bytes calldata data) external returns (bytes memory) {
         if (msg.sender != address(poolManager)) revert NotPoolManager();
-        (address token, address raiser, uint256 amount, V4Path memory path, address doneeAccount, address measure_) =
+        (address token, address payer, uint256 amount, V4Path memory path, address doneeAccount, address measure_) =
             abi.decode(data, (address, address, uint256, V4Path, address, address));
 
         uint256 reached = _swapV4(token, path.viaMid ? path.mid : measure_, path.pool, amount);
         if (path.viaMid) reached = _swapV4(path.mid, measure_, path.midPool, reached);
 
         poolManager.sync(Currency.wrap(token));
-        _transferExact(IERC20(token), raiser, address(poolManager), amount);
+        _transferExact(IERC20(token), payer, address(poolManager), amount);
         poolManager.settle();
         poolManager.take(Currency.wrap(measure_), doneeAccount, reached);
 
@@ -694,25 +697,29 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     /// @dev The checks of a donation, in this order: the Hand has none yet; `give` is the Give its
     ///      raiser thanked; its token is the measure, or, when the donation is `swapped`, is not;
-    ///      the caller is its raiser; `doneeId` is listed and is not the raiser; `amount` is not
-    ///      zero and is at least `MIN_DONATION_BPS` of the reward. Returns the raiser, the Hand's
-    ///      token and the donee's account.
+    ///      the caller is its raiser or the one recorded as having asked; `doneeId` is listed and
+    ///      is not the raiser; `amount` is not zero and is at least `MIN_DONATION_BPS` of the
+    ///      reward. Returns the one who asked, the raiser while nobody is recorded yet, the
+    ///      Hand's token and the donee's account.
     function _checkDonation(
         uint256 handId,
         Give calldata give,
         uint256 doneeId,
         uint256 amount,
         bool swapped
-    ) private view returns (address raiser, address token, address doneeAccount) {
+    ) private view returns (address asker, address token, address doneeAccount) {
         if (donations[handId].doneeId != 0) revert AlreadyDonated();
 
+        address raiser;
         uint256 reward;
         (raiser, token, reward,) = _checkThankedGive(handId, give);
 
         bool inMeasure = token == address(measure);
         if (swapped && inMeasure) revert TokenIsMeasure();
         if (!swapped && !inMeasure) revert TokenNotMeasure();
-        if (msg.sender != raiser) revert NotRaiser();
+        asker = minted[handId].asker;
+        if (asker == address(0)) asker = raiser;
+        if (msg.sender != raiser && msg.sender != asker) revert NotRaiser();
 
         Donee memory donee = donees[doneeId];
         if (!donee.listed) revert UnlistedDonee();
@@ -808,12 +815,12 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     }
 
     /// @dev What a donation leaves once `reached` of `measure_` has reached the donee: the Hand's
-    ///      donation, the count of each side and its 👍, the thank's two Signals if they are not
-    ///      minted yet, and `Donated`.
+    ///      donation, the count of each side and its 👍, the asking side's half to `asker`, the
+    ///      thank's two Signals if they are not minted yet, and `Donated`.
     function _record(
         uint256 handId,
         Give calldata give,
-        address raiser,
+        address asker,
         uint256 doneeId,
         uint256 amount,
         uint256 reached,
@@ -822,10 +829,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         uint256 countedNow = reached * WHOLE / 10 ** IERC20Metadata(address(measure_)).decimals();
         donations[handId] = Donation(SafeCast.toUint128(doneeId), SafeCast.toUint128(countedNow));
 
-        _count(raiser, countedNow - countedNow / 2);
+        _count(asker, countedNow - countedNow / 2);
         _count(give.signer, countedNow / 2);
 
-        if (minted[handId].asker == address(0)) _mintThank(handId, raiser, give.signer);
+        if (minted[handId].asker == address(0)) _mintThank(handId, asker, give.signer);
 
         emit Donated(handId, doneeId, amount, countedNow);
     }

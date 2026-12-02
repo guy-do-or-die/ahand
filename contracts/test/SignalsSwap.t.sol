@@ -190,6 +190,70 @@ contract SignalsSwapTest is Test {
         assertEq(donated.data, abi.encode(uint256(0.01 ether), got));
     }
 
+    /// As `_thanked`, but the Hand's data names `asker` as its author, who mints its thank
+    /// itself, holds the `extra` and has let Signals take it; the raiser holds none.
+    function _thankedAskedBy(
+        address asker,
+        address token,
+        uint256 reward,
+        uint256 extra
+    ) internal returns (uint256 id, Give memory give) {
+        bytes32[] memory names = new bytes32[](1);
+        bytes32[] memory values = new bytes32[](1);
+        (names[0], values[0]) = ("author", bytes32(uint256(uint160(asker))));
+        bytes32 dataHash = keccak256(abi.encode(keccak256("aHand.data/1"), names, values));
+
+        deal(token, raiser, IERC20(token).balanceOf(raiser) + reward);
+        vm.startPrank(raiser);
+        IERC20(token).approve(address(core), type(uint256).max);
+        id = core.raise(token, reward, uint40(block.timestamp + 30 days), vm.addr(ROOT_PK), 200, 0, dataHash);
+        give = Give(giver, giver, 10_000, bytes32(0), keccak256("answer"));
+        bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
+        core.thank(
+            id, new SignedShake[](0), SignedGive(give, _sign(ROOT_PK, digest), _sign(GIVER_PK, digest)), bytes32(0)
+        );
+        vm.stopPrank();
+
+        deal(token, asker, extra);
+        vm.startPrank(asker);
+        signals.mintThankByAuthor(id, give, names, values, "");
+        IERC20(token).approve(address(signals), type(uint256).max);
+        vm.stopPrank();
+    }
+
+    /// The one who asked donates through v3 and pays the Hand's token itself; the raiser pays
+    /// nothing, and the asking half is counted to the one who asked.
+    function test_donateV3_theAskerPays() public {
+        address dave = makeAddr("dave");
+        (uint256 id, Give memory give) = _thankedAskedBy(dave, WETH, 1 ether, 0.01 ether);
+
+        vm.prank(dave);
+        signals.donateV3(id, give, 1, 0.01 ether, _path(500), 0);
+
+        uint256 got = USDC.balanceOf(donee);
+        assertGt(got, 10e6);
+        assertEq(IERC20(WETH).balanceOf(dave), 0);
+        assertEq(signals.counted(dave), got - got / 2);
+        assertEq(signals.counted(raiser), 0);
+    }
+
+    /// The raiser donates through v3 for a Hand someone else asked through: the raiser pays,
+    /// the one who asked pays nothing and gets the asking half.
+    function test_donateV3_theRaiserPaysForTheAsker() public {
+        address dave = makeAddr("dave");
+        (uint256 id, Give memory give) = _thankedAskedBy(dave, WETH, 1 ether, 0.01 ether);
+        deal(WETH, raiser, 0.01 ether);
+        vm.prank(raiser);
+        IERC20(WETH).approve(address(signals), type(uint256).max);
+
+        _donateV3(id, give, 0.01 ether, _path(500), 0);
+
+        uint256 got = USDC.balanceOf(donee);
+        assertEq(IERC20(WETH).balanceOf(raiser), 0);
+        assertEq(IERC20(WETH).balanceOf(dave), 0.01 ether);
+        assertEq(signals.counted(dave), got - got / 2);
+    }
+
     function _sqrtWhole(uint256 counted) internal pure returns (uint256 root) {
         uint256 whole = counted / 1e6;
         while ((root + 1) * (root + 1) <= whole) ++root;
@@ -579,6 +643,39 @@ contract SignalsSwapTest is Test {
         assertEq(IERC20(WETH).balanceOf(address(signals)), 0);
         assertEq(USDC.balanceOf(address(signals)), 0);
         assertEq(IERC20(WETH).balanceOf(raiser), 0);
+    }
+
+    /// The one who asked donates through v4 and pays the Hand's token itself; the raiser pays
+    /// nothing, and the asking half is counted to the one who asked.
+    function test_donateV4_theAskerPays() public {
+        address dave = makeAddr("dave");
+        (uint256 id, Give memory give) = _thankedAskedBy(dave, WETH, 0.5 ether, 0.005 ether);
+
+        vm.prank(dave);
+        signals.donateV4(id, give, 1, 0.005 ether, _v4OnePool(3000, 60), 0);
+
+        uint256 got = USDC.balanceOf(donee);
+        assertGt(got, 0);
+        assertEq(IERC20(WETH).balanceOf(dave), 0);
+        assertEq(signals.counted(dave), got - got / 2);
+        assertEq(signals.counted(raiser), 0);
+    }
+
+    /// The raiser donates through v4 for a Hand someone else asked through: the raiser pays,
+    /// the one who asked pays nothing and gets the asking half.
+    function test_donateV4_theRaiserPaysForTheAsker() public {
+        address dave = makeAddr("dave");
+        (uint256 id, Give memory give) = _thankedAskedBy(dave, WETH, 0.5 ether, 0.005 ether);
+        deal(WETH, raiser, 0.005 ether);
+        vm.prank(raiser);
+        IERC20(WETH).approve(address(signals), type(uint256).max);
+
+        _donateV4(id, give, 0.005 ether, _v4OnePool(3000, 60), 0);
+
+        uint256 got = USDC.balanceOf(donee);
+        assertEq(IERC20(WETH).balanceOf(raiser), 0);
+        assertEq(IERC20(WETH).balanceOf(dave), 0.005 ether);
+        assertEq(signals.counted(dave), got - got / 2);
     }
 
     /// Two pools through native ETH, the middle a v4 pool can name as the zero address: TOSHI to

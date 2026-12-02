@@ -672,6 +672,85 @@ contract SignalsTest is Test {
         }
     }
 
+    /// A Hand whose data names dave as its author, thanked, with dave's thank minted by dave:
+    /// dave is the one who asked. Dave holds USD and lets Signals move it, and donee 1 is listed.
+    function _askedByDave() internal returns (uint256 id, Give memory give, address dave) {
+        dave = makeAddr("dave");
+        (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(dave))));
+        (id, give) = _thankedWithList(names, values);
+        vm.prank(dave);
+        signals.mintThankByAuthor(id, give, names, values, "");
+        _listDoneeAndApprove(address(usd));
+        usd.mint(dave, 1_000e6);
+        vm.prank(dave);
+        usd.approve(address(signals), type(uint256).max);
+    }
+
+    /// The one who asked donates itself: the money goes from it, and the asking half is
+    /// counted to it, none to the raiser.
+    function test_donate_theAskerDonatesAndIsCounted() public {
+        (uint256 id, Give memory give, address dave) = _askedByDave();
+        uint256 aliceHeld = usd.balanceOf(alice);
+
+        vm.prank(dave);
+        signals.donate(id, give, 1, 8e6);
+
+        assertEq(usd.balanceOf(donee), 8e6);
+        assertEq(usd.balanceOf(dave), 992e6);
+        assertEq(usd.balanceOf(alice), aliceHeld);
+        assertEq(signals.counted(dave), 4e6);
+        assertEq(signals.counted(carol), 4e6);
+        assertEq(signals.counted(alice), 0);
+        assertEq(signals.balanceOf(dave, signals.SIGNAL_UP()), 2);
+    }
+
+    /// The raiser donates for a Hand someone else asked through: the raiser pays, and the asking
+    /// half is still counted to the one who asked.
+    function test_donate_theRaiserPaysTheAskerIsCounted() public {
+        (uint256 id, Give memory give, address dave) = _askedByDave();
+        uint256 aliceHeld = usd.balanceOf(alice);
+
+        _donate(id, give, 8e6);
+
+        assertEq(usd.balanceOf(alice), aliceHeld - 8e6);
+        assertEq(usd.balanceOf(dave), 1_000e6);
+        assertEq(signals.counted(dave), 4e6);
+        assertEq(signals.counted(alice), 0);
+    }
+
+    /// Before anyone is recorded as the one who asked, only the raiser donates, even when the
+    /// Hand's data names an author: the author must mint its thank first. The raiser's donation
+    /// records the raiser.
+    function test_donate_beforeAnAskerOnlyTheRaiser() public {
+        address dave = makeAddr("dave");
+        (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(dave))));
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+        _listDoneeAndApprove(address(usd));
+        usd.mint(dave, 1_000e6);
+        vm.prank(dave);
+        usd.approve(address(signals), type(uint256).max);
+
+        vm.prank(dave);
+        vm.expectRevert(AHandSignals.NotRaiser.selector);
+        signals.donate(id, give, 1, 8e6);
+
+        _donate(id, give, 8e6);
+        (address asker,) = signals.minted(id);
+        assertEq(asker, alice);
+        assertEq(signals.counted(alice), 4e6);
+    }
+
+    /// Nobody else donates once someone asked: not the giver, not a passer-by.
+    function test_donate_onlyTheRaiserOrTheAsker() public {
+        (uint256 id, Give memory give,) = _askedByDave();
+        address[2] memory others = [carol, bob];
+        for (uint256 index; index < others.length; ++index) {
+            vm.prank(others[index]);
+            vm.expectRevert(AHandSignals.NotRaiser.selector);
+            signals.donate(id, give, 1, 8e6);
+        }
+    }
+
     /// Anyone brings the Give the raiser thanked, without its route or its signatures: the raiser
     /// gets one `SIGNAL_THANK` and the Give's signer one `SIGNAL_GIVE`. The Give's payee and the
     /// one who brought it get nothing.
