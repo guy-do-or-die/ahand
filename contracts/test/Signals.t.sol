@@ -862,6 +862,230 @@ contract SignalsTest is Test {
         assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
     }
 
+    /// The Hand's data as aHand.data/1 lists it: names sorted, each 32 bytes, an author whose value
+    /// is `author` and a title.
+    function _listNaming(bytes32 author) internal pure returns (bytes32[] memory names, bytes32[] memory values) {
+        names = new bytes32[](2);
+        values = new bytes32[](2);
+        (names[0], values[0]) = ("author", author);
+        (names[1], values[1]) = ("title", keccak256("what the raiser asks for"));
+    }
+
+    /// The `dataHash` of a list, as the SDK hashes it.
+    function _dataHashOf(bytes32[] memory names, bytes32[] memory values) internal pure returns (bytes32) {
+        return keccak256(abi.encode(keccak256("aHand.data/1"), names, values));
+    }
+
+    /// Alice raises a Hand whose data is `names` and `values`, and thanks carol's Give.
+    function _thankedWithList(
+        bytes32[] memory names,
+        bytes32[] memory values
+    ) internal returns (uint256 id, Give memory give) {
+        vm.prank(alice);
+        id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, _dataHashOf(names, values));
+        give = _thankAlongTwoShakes(id);
+    }
+
+    /// The author the Hand's data names calls and shows the whole list: it gets the thank's
+    /// `SIGNAL_THANK` and is recorded as the one who asked; the raiser gets none. The giver's
+    /// `SIGNAL_GIVE` comes with it. Each is announced as a mint with the author as the operator.
+    function test_mintThankByAuthor_theAuthorGetsTheThank() public {
+        address dave = makeAddr("dave");
+        (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(dave))));
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+
+        vm.recordLogs();
+        vm.prank(dave);
+        signals.mintThankByAuthor(id, give, names, values);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        (address asker, bool giveMinted) = signals.minted(id);
+        assertEq(asker, dave);
+        assertTrue(giveMinted);
+        assertEq(signals.balanceOf(dave, signals.SIGNAL_THANK()), 1);
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 0);
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
+        assertEq(logs.length, 2);
+        _assertMintLog(logs[0], dave, dave, signals.SIGNAL_THANK());
+        _assertMintLog(logs[1], dave, carol, signals.SIGNAL_GIVE());
+    }
+
+    /// Only the author calls: not the raiser, not the giver, not a passer-by bringing the list.
+    function test_mintThankByAuthor_onlyTheAuthorCalls() public {
+        address dave = makeAddr("dave");
+        (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(dave))));
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+
+        address[3] memory others = [alice, carol, bob];
+        for (uint256 index; index < others.length; ++index) {
+            vm.prank(others[index]);
+            vm.expectRevert(AHandSignals.NotTheAuthor.selector);
+            signals.mintThankByAuthor(id, give, names, values);
+        }
+    }
+
+    /// `dave` calls `mintThankByAuthor` with `names` and `values` and is refused with `selector`.
+    function _authorMintReverts(
+        uint256 id,
+        Give memory give,
+        bytes32[] memory names,
+        bytes32[] memory values,
+        bytes4 selector
+    ) internal {
+        vm.prank(makeAddr("dave"));
+        vm.expectRevert(selector);
+        signals.mintThankByAuthor(id, give, names, values);
+    }
+
+    /// A list naming dave as the author, as `_listNaming` builds it.
+    function _listNamingDave() internal returns (bytes32[] memory names, bytes32[] memory values) {
+        return _listNaming(bytes32(uint256(uint160(makeAddr("dave")))));
+    }
+
+    /// The list must be the Hand's whole data: with one value changed, it proves nothing.
+    function test_mintThankByAuthor_aChangedListProvesNothing() public {
+        (bytes32[] memory names, bytes32[] memory values) = _listNamingDave();
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+
+        bytes32[] memory changed = new bytes32[](2);
+        (changed[0], changed[1]) = (values[0], keccak256("another title"));
+        _authorMintReverts(id, give, names, changed, AHandSignals.NotTheData.selector);
+    }
+
+    /// The list of one Hand proves nothing about another.
+    function test_mintThankByAuthor_anotherHandsListProvesNothing() public {
+        (bytes32[] memory names, bytes32[] memory values) = _listNamingDave();
+        _thankedWithList(names, values);
+
+        uint256 other = _raiseWithData();
+        Give memory otherGive = _thankAlongTwoShakes(other);
+        _authorMintReverts(other, otherGive, names, values, AHandSignals.NotTheData.selector);
+    }
+
+    /// A list not sorted by name, raised as it is, names no author: a reader could not tell it
+    /// from a list where a name stands twice.
+    function test_mintThankByAuthor_anUnsortedListIsNotTheData() public {
+        (bytes32[] memory names, bytes32[] memory values) = _listNamingDave();
+        bytes32[] memory backNames = new bytes32[](2);
+        bytes32[] memory backValues = new bytes32[](2);
+        (backNames[0], backNames[1]) = (names[1], names[0]);
+        (backValues[0], backValues[1]) = (values[1], values[0]);
+        (uint256 id, Give memory give) = _thankedWithList(backNames, backValues);
+
+        _authorMintReverts(id, give, backNames, backValues, AHandSignals.NotTheData.selector);
+    }
+
+    /// A list where the author stands twice, raised as it is, names no author.
+    function test_mintThankByAuthor_aNameTwiceIsNotTheData() public {
+        (bytes32[] memory names, bytes32[] memory values) = _listNamingDave();
+        bytes32[] memory twice = new bytes32[](2);
+        bytes32[] memory twoAuthors = new bytes32[](2);
+        (twice[0], twice[1]) = (names[0], names[0]);
+        (twoAuthors[0], twoAuthors[1]) = (values[0], bytes32(uint256(uint160(bob))));
+        (uint256 id, Give memory give) = _thankedWithList(twice, twoAuthors);
+
+        _authorMintReverts(id, give, twice, twoAuthors, AHandSignals.NotTheData.selector);
+    }
+
+    /// A list with fewer values than names, raised as it is, names no author.
+    function test_mintThankByAuthor_fewerValuesThanNamesIsNotTheData() public {
+        (bytes32[] memory names, bytes32[] memory values) = _listNamingDave();
+        bytes32[] memory one = new bytes32[](1);
+        one[0] = values[0];
+        (uint256 id, Give memory give) = _thankedWithList(names, one);
+
+        _authorMintReverts(id, give, names, one, AHandSignals.NotTheData.selector);
+    }
+
+    /// The author is found wherever its name sorts in the list: here after `answer`.
+    function test_mintThankByAuthor_theAuthorAnywhereInTheList() public {
+        address dave = makeAddr("dave");
+        bytes32[] memory names = new bytes32[](3);
+        bytes32[] memory values = new bytes32[](3);
+        (names[0], values[0]) = ("answer", keccak256("an earlier answer"));
+        (names[1], values[1]) = ("author", bytes32(uint256(uint160(dave))));
+        (names[2], values[2]) = ("title", keccak256("what the raiser asks for"));
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+
+        vm.prank(dave);
+        signals.mintThankByAuthor(id, give, names, values);
+        assertEq(signals.balanceOf(dave, signals.SIGNAL_THANK()), 1);
+    }
+
+    /// A list with no author names no one to get the thank.
+    function test_mintThankByAuthor_aListWithoutAnAuthor() public {
+        bytes32[] memory names = new bytes32[](1);
+        bytes32[] memory values = new bytes32[](1);
+        (names[0], values[0]) = ("title", keccak256("what the raiser asks for"));
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.NoAuthor.selector);
+        signals.mintThankByAuthor(id, give, names, values);
+    }
+
+    /// The author's value must be an account: not zero, and nothing above its lowest 20 bytes.
+    function test_mintThankByAuthor_theAuthorIsAnAccount() public {
+        address dave = makeAddr("dave");
+        bytes32[2] memory notAccounts = [bytes32(0), bytes32(uint256(uint160(dave)) | (1 << 160))];
+        for (uint256 index; index < notAccounts.length; ++index) {
+            (bytes32[] memory names, bytes32[] memory values) = _listNaming(notAccounts[index]);
+            (uint256 id, Give memory give) = _thankedWithList(names, values);
+            vm.prank(dave);
+            vm.expectRevert(AHandSignals.NotAnAddress.selector);
+            signals.mintThankByAuthor(id, give, names, values);
+        }
+    }
+
+    /// The giver cannot be the author: it would get the thank of its own help.
+    function test_mintThankByAuthor_theAuthorIsNotTheGiver() public {
+        (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(carol))));
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+
+        vm.prank(carol);
+        vm.expectRevert(AHandSignals.AuthorIsGiver.selector);
+        signals.mintThankByAuthor(id, give, names, values);
+    }
+
+    /// The thank goes to one who asked, once: after the raiser minted it the author cannot, and
+    /// after the author the raiser cannot. The Give must be the one the raiser thanked.
+    function test_mintThankByAuthor_onceAndForTheThankedGive() public {
+        address dave = makeAddr("dave");
+        (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(dave))));
+        (uint256 first, Give memory firstGive) = _thankedWithList(names, values);
+        vm.prank(alice);
+        signals.mintThank(first, firstGive);
+        vm.prank(dave);
+        vm.expectRevert(AHandSignals.AlreadyMinted.selector);
+        signals.mintThankByAuthor(first, firstGive, names, values);
+
+        (uint256 second, Give memory secondGive) = _thankedWithList(names, values);
+        vm.prank(dave);
+        vm.expectRevert(AHandSignals.InvalidGive.selector);
+        signals.mintThankByAuthor(second, firstGive, names, values);
+        vm.prank(dave);
+        signals.mintThankByAuthor(second, secondGive, names, values);
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.AlreadyMinted.selector);
+        signals.mintThank(second, secondGive);
+        assertEq(signals.balanceOf(dave, signals.SIGNAL_THANK()), 1);
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 1);
+    }
+
+    /// After the giver's Signal was minted alone, the author's call mints only the thank.
+    function test_mintThankByAuthor_afterMintGiveOnlyTheThank() public {
+        address dave = makeAddr("dave");
+        (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(dave))));
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+        vm.prank(bob);
+        signals.mintGive(id, give);
+
+        vm.prank(dave);
+        signals.mintThankByAuthor(id, give, names, values);
+        assertEq(signals.balanceOf(dave, signals.SIGNAL_THANK()), 1);
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
+    }
+
     /// Anyone brings the Give the raiser thanked and mints its signer's `SIGNAL_GIVE` alone,
     /// announced as a mint with the caller as the operator. The raiser's `SIGNAL_THANK` is not
     /// minted with it: the helper's Signal does not wait for the raiser's.

@@ -155,6 +155,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
     uint256 private constant BPS = 10_000;
     /// @dev One whole token of the measure, as it is counted.
     uint256 private constant WHOLE = 1e6;
+    /// @dev The tag a Hand's data is hashed under: `dataHash` is the hash of this tag, the names
+    ///      and the values, each name 32 bytes of text and the names sorted.
+    bytes32 private constant DATA_FORMAT = keccak256("aHand.data/1");
+    /// @dev The name, in a Hand's data, of the account that asks through the Hand.
+    bytes32 private constant AUTHOR = "author";
 
     /// @notice The Core this contract reads, set for good at deployment. Each chain has its own
     ///         Core and its own AHandSignals: the Hands of one, and the Signals minted for them,
@@ -248,6 +253,18 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
     /// @notice The Give is not the one the raiser thanked. A Hand that is open, was refunded or
     ///         was never raised has none.
     error InvalidGive();
+
+    // mintThankByAuthor
+    /// @notice The names and values are not the Hand's whole data, sorted by name.
+    error NotTheData();
+    /// @notice The Hand's data names no author.
+    error NoAuthor();
+    /// @notice The author the Hand's data names is not an account.
+    error NotAnAddress();
+    /// @notice Only the author the Hand's data names may do this.
+    error NotTheAuthor();
+    /// @notice The author the Hand's data names signed the Give the raiser thanked.
+    error AuthorIsGiver();
 
     // donate
     /// @notice This Hand has its donation already.
@@ -376,6 +393,26 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
         if (dataHash != bytes32(0) && msg.sender != raiser) revert NotRaiser();
 
         _mintThank(handId, raiser, give.signer);
+    }
+
+    /// @notice Mints the Signals of a Hand's thank as `mintThank` does, but its `SIGNAL_THANK` for
+    ///         the author the Hand's data names, who is recorded as the one who asked. Only that
+    ///         author may call, showing the Hand's whole data, `names` sorted and `values` in the
+    ///         same order; the author must not be the Give's signer.
+    function mintThankByAuthor(
+        uint256 handId,
+        Give calldata give,
+        bytes32[] calldata names,
+        bytes32[] calldata values
+    ) external {
+        if (minted[handId].asker != address(0)) revert AlreadyMinted();
+
+        (,,, bytes32 dataHash) = _checkThankedGive(handId, give);
+        address author = _authorOf(dataHash, names, values);
+        if (msg.sender != author) revert NotTheAuthor();
+        if (author == give.signer) revert AuthorIsGiver();
+
+        _mintThank(handId, author, give.signer);
     }
 
     /// @notice Mints the `SIGNAL_GIVE` of a Hand's thank alone, once, for the signer of `give`,
@@ -593,14 +630,40 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback {
             keccak256(abi.encode(HAND_TYPEHASH, handId, raiser, token, rootKey, payoutGasK, minClaimBps, dataHash));
     }
 
-    /// @dev Mints the Signals of Hand `handId`'s thank, for good: one `SIGNAL_THANK` for `raiser`
-    ///      and, unless it was minted already, one `SIGNAL_GIVE` for `signer`, each announced as
-    ///      ERC-1155 announces a mint, with the caller as the operator.
-    function _mintThank(uint256 handId, address raiser, address signer) private {
+    /// @dev The author a Hand's data names: `names` and `values` must hash to `dataHash` as a
+    ///      Hand's data is hashed, as many values as names and the names strictly in order, so
+    ///      that no name stands twice; the value under `AUTHOR` must be a nonzero account, written
+    ///      in its lowest 20 bytes.
+    function _authorOf(
+        bytes32 dataHash,
+        bytes32[] calldata names,
+        bytes32[] calldata values
+    ) private pure returns (address) {
+        if (names.length != values.length || keccak256(abi.encode(DATA_FORMAT, names, values)) != dataHash) {
+            revert NotTheData();
+        }
+        for (uint256 index = 1; index < names.length; ++index) {
+            if (names[index] <= names[index - 1]) revert NotTheData();
+        }
+
+        for (uint256 index; index < names.length; ++index) {
+            if (names[index] != AUTHOR) continue;
+            uint256 value = uint256(values[index]);
+            if (value == 0 || value >> 160 != 0) revert NotAnAddress();
+            return address(uint160(value));
+        }
+        revert NoAuthor();
+    }
+
+    /// @dev Mints the Signals of Hand `handId`'s thank, for good: one `SIGNAL_THANK` for `asker`,
+    ///      recorded as the one who asked, and, unless it was minted already, one `SIGNAL_GIVE`
+    ///      for `signer`, each announced as ERC-1155 announces a mint, with the caller as the
+    ///      operator.
+    function _mintThank(uint256 handId, address asker, address signer) private {
         bool giveMinted = minted[handId].give;
-        minted[handId] = Minted(raiser, true);
-        ++balanceOf[raiser][SIGNAL_THANK];
-        emit TransferSingle(msg.sender, address(0), raiser, SIGNAL_THANK, 1);
+        minted[handId] = Minted(asker, true);
+        ++balanceOf[asker][SIGNAL_THANK];
+        emit TransferSingle(msg.sender, address(0), asker, SIGNAL_THANK, 1);
 
         if (!giveMinted) {
             ++balanceOf[signer][SIGNAL_GIVE];

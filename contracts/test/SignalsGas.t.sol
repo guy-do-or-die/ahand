@@ -100,6 +100,30 @@ contract SignalsGasTest is Test {
         vm.snapshotValue("mintGive_first", vm.lastFrameGas().gasTotalUsed);
     }
 
+    /// The author a Hand's data names mints its thank, showing the list of an author and a title:
+    /// the author's first `SIGNAL_THANK` and the giver's first `SIGNAL_GIVE`.
+    function test_gas_mintThankByAuthor_first() public {
+        address author = makeAddr("author");
+        bytes32[] memory names = new bytes32[](2);
+        bytes32[] memory values = new bytes32[](2);
+        (names[0], values[0]) = ("author", bytes32(uint256(uint160(author))));
+        (names[1], values[1]) = ("title", keccak256("ask"));
+        bytes32 dataHash = keccak256(abi.encode(keccak256("aHand.data/1"), names, values));
+
+        vm.prank(raiser);
+        uint256 id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, dataHash);
+        Give memory give = Give(vm.addr(GIVER_PK), vm.addr(GIVER_PK), 10_000, bytes32(0), keccak256("answer"));
+        bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
+        vm.prank(raiser);
+        core.thank(
+            id, new SignedShake[](0), SignedGive(give, _sign(ROOT_PK, digest), _sign(GIVER_PK, digest)), bytes32(0)
+        );
+
+        vm.prank(author);
+        signals.mintThankByAuthor(id, give, names, values);
+        vm.snapshotValue("mintThankByAuthor_first", vm.lastFrameGas().gasTotalUsed);
+    }
+
     /// The owner lists a donee and the raiser lets Signals move its USD.
     function _listDonee() internal returns (address donee) {
         donee = makeAddr("donee");
