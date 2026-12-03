@@ -401,7 +401,9 @@ test("a thanked hand: the conversation stays on both sides, and both can still w
   await expect(raiser.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
 
   await raiserIn(raiser, raised);
-  await expect(raiser.getByTestId("my-answer")).toContainText("This hand is closed", { timeout: 20_000 });
+  // Closed: nothing is left to thank, and where Tip stands (the stand deploys it) the card's one action is a tip.
+  await expect(raiser.getByTestId("my-answer-tip")).toBeVisible({ timeout: 20_000 });
+  await expect(raiser.getByTestId("my-answer-thank")).toHaveCount(0);
   await expect(raiser.getByTestId("my-thread").locator("li")).toHaveCount(2, { timeout: 20_000 });
   await giverSays(giver, "Glad it helped.");
   await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(2, { timeout: 15_000 });
