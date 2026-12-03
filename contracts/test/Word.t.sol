@@ -807,4 +807,30 @@ contract WordTest is Test {
         vm.expectRevert(AHandSignals.WordTooLate.selector);
         signals.downGiver(second, secondGive, TEXT, 1);
     }
+
+    /// One word against the giver for each Hand: a second one is refused and pays nothing. The
+    /// word against the asking side of the same Hand is another word: either is said whether or
+    /// not the other was.
+    function test_downGiver_onceForEachHandAndApartFromTheOtherSide() public {
+        uint256 id = _raise();
+        Give memory give = _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+
+        vm.prank(alice);
+        signals.downGiver(id, give, TEXT, 1);
+        uint256 aliceAfter = usd.balanceOf(alice);
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.AlreadySaid.selector);
+        signals.downGiver(id, give, keccak256("another text"), 1);
+        assertEq(usd.balanceOf(alice), aliceAfter);
+
+        vm.prank(bob);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
+
+        (bool againstAsker, bool againstGiver) = signals.said(id);
+        assertTrue(againstAsker);
+        assertTrue(againstGiver);
+        assertEq(signals.balanceOf(carol, 6), 1);
+        assertEq(signals.balanceOf(alice, 6), 1);
+    }
 }
