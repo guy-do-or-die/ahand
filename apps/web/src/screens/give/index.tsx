@@ -243,8 +243,10 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const ctx = { core, raiser: opened.hand.raiser, token: opened.hand.token };
   const reply = said.reply;
   const objection = useObjection(opened, inbox, reply);
-  // An answer by a one-time key on a hand that leaves an objection: the key is wiped, so the right is lost.
-  const objectionSaid = objection === "yes" && payeeChoice?.signing.kind === "one-time" ? "oneTime" : objection;
+  // An answer by a one-time key on a hand that leaves an objection: the key is wiped, so the right is
+  // lost, unless its file is kept ("Keep this answer's key"), which can still sign the objection.
+  const oneTime = payeeChoice?.signing.kind === "one-time" && !payeeChoice.signing.keep;
+  const objectionSaid = objection === "yes" && oneTime ? "oneTime" : objection;
   const busy = phase.kind === "busy";
   const canSwipe = payeeChoice !== undefined && state === "open" && !busy;
 
