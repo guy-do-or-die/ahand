@@ -1,4 +1,4 @@
-import { checkReply, normalizeText, signReply, type ReplyFields } from "@ahand/sdk";
+import { CORE_ABI, checkReply, normalizeText, signReply, type ReplyFields } from "@ahand/sdk";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { isAddressEqual, parseAbi, type Address, type Hex, type PublicClient } from "viem";
 
@@ -31,30 +31,46 @@ export function answerWords(hook: string, gist: string): string {
 }
 
 /** Whether a Hand has an objection at all, and if not, the first reason. */
-export type Objection = "yes" | "network" | "inbox" | "token" | "history";
+export type Objection = "yes" | "network" | "inbox" | "key" | "token" | "history";
 
 /**
- * What a helper is told before writing. `history` is the raiser's own record in Signals: false
- * when it has none, undefined while it is unknown (not read yet, or not readable), and then it
- * is not a reason.
+ * What a helper is told before writing. `reply` is the address the Hand's description names under
+ * `reply.a1` (none on a Hand raised before reply keys). `history` is the raiser's own record in
+ * Signals: false when it has none, undefined while it is unknown (not read yet, or not readable),
+ * and then it is not a reason.
  */
-export function objectionOn(input: { signals: SignalsConfig | undefined; inbox: Hex | undefined; token: Address; history: boolean | undefined }): Objection {
+export function objectionOn(input: { signals: SignalsConfig | undefined; inbox: Hex | undefined; reply: Address | undefined; token: Address; history: boolean | undefined }): Objection {
   if (!input.signals) return "network";
   if (!input.inbox) return "inbox";
+  if (!input.reply) return "key";
   if (!isAddressEqual(input.token, input.signals.measure)) return "token";
   if (input.history === false) return "history";
   return "yes";
 }
 
-/** Where the newest reply's receipt stands for the helper: what decides whether the gist is offered. */
+/** Where the replies' receipts stand for the helper: what decides whether the gist is offered. */
 export type ReceiptState = "waiting" | "checking" | "good" | "missing" | "wrong";
 
+/** What a receipt is checked against: this chain's Signals, this Hand as Core keeps it now, this helper, the key the Hand names. */
+export interface ReceiptPlace {
+  signals: Address;
+  chainId: number;
+  handId: bigint;
+  helper: Address;
+  /** The address the Hand's description names under `reply.a1`. */
+  reply: Address;
+  /** The Hand's reward in Core now. */
+  reward: bigint;
+  /** The Hand's dataHash in Core. */
+  dataHash: Hex;
+}
+
 /**
- * Checks a receipt as Signals will: the Hand's inbox key, this helper, this Hand on this
- * chain's Signals, and the reward it names. A receipt that names a reward other than the Hand's
- * reward in Core now is wrong, whatever its signature: a raiser could name a smaller one.
+ * Checks a receipt as Signals will: the Hand's reply key, this helper, this Hand and its dataHash
+ * on this chain's Signals, and the reward it names. A receipt that names a reward other than the
+ * Hand's reward in Core now is wrong, whatever its signature: a raiser could name a smaller one.
  */
-export async function receiptHolds(receipt: HeardLine["receipt"], at: { signals: Address; chainId: number; handId: bigint; helper: Address; inbox: Hex; reward: bigint }): Promise<boolean> {
+export async function receiptHolds(receipt: HeardLine["receipt"], at: ReceiptPlace): Promise<boolean> {
   if (!receipt) return false;
   let named: bigint;
   try {
@@ -63,23 +79,38 @@ export async function receiptHolds(receipt: HeardLine["receipt"], at: { signals:
     return false;
   }
   if (named !== at.reward) return false;
-  const fields: ReplyFields = { chainId: at.chainId, signals: at.signals, handId: at.handId, helper: at.helper, reward: named };
-  return checkReply(at.inbox, fields, receipt.sig);
+  const fields: ReplyFields = { chainId: at.chainId, signals: at.signals, handId: at.handId, helper: at.helper, reward: named, dataHash: at.dataHash };
+  return checkReply(at.reply, fields, receipt.sig);
 }
 
 /**
- * The receipt a reply carries, signed by the inbox secret the page holds: no wallet is asked.
- * Undefined where there is nothing to sign for: no Signals on this network, a Hand in another
- * token, or a helper not known yet.
+ * The receipt a reply carries, signed by the Hand's reply secret the page holds: no wallet is
+ * asked. Undefined where there is nothing to sign for: no Signals on this network, a Hand in
+ * another token or not settled yet, a helper not known yet.
  */
 export async function receiptFor(
-  inboxSecret: Hex,
-  at: { signals: SignalsConfig | undefined; chainId: number; handId: bigint; helper: Address | undefined; token: Address | undefined; reward: bigint | undefined },
+  replySecret: Hex,
+  at: { signals: SignalsConfig | undefined; chainId: number; handId: bigint; helper: Address | undefined; token: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined; settled: boolean },
 ): Promise<{ sig: Hex; reward: string } | undefined> {
-  if (!at.signals || !at.helper || !at.token || at.reward === undefined) return undefined;
+  if (!at.signals || !at.helper || !at.token || at.reward === undefined || !at.dataHash || !at.settled) return undefined;
   if (!isAddressEqual(at.token, at.signals.measure)) return undefined;
-  const sig = await signReply(inboxSecret, { chainId: at.chainId, signals: at.signals.address, handId: at.handId, helper: at.helper, reward: at.reward });
+  const sig = await signReply(replySecret, { chainId: at.chainId, signals: at.signals.address, handId: at.handId, helper: at.helper, reward: at.reward, dataHash: at.dataHash });
   return { sig, reward: at.reward.toString() };
+}
+
+/**
+ * Whether the raise has settled: the chain's `safe` block already holds this Hand with this
+ * dataHash. Before that a reorg could give the number to another Hand, so no receipt is signed.
+ * False when it cannot be read.
+ */
+export async function raiseSettled(client: PublicClient, core: Address, handId: bigint, dataHash: Hex): Promise<boolean> {
+  try {
+    const hand = await client.readContract({ address: core, abi: CORE_ABI, functionName: "hands", args: [handId], blockTag: "safe" });
+    const [, , openedAt, , , , , , , kept] = hand as unknown as readonly [Address, number, number, number, Address, number, number, bigint, Address, Hex];
+    return openedAt !== 0 && kept.toLowerCase() === dataHash.toLowerCase();
+  } catch {
+    return false;
+  }
 }
 
 /** The id of Signals' 🙏: the account asked through a thanked Hand. */
@@ -107,7 +138,8 @@ export async function raiserHistory(client: PublicClient, signals: Address, rais
  */
 export function receiptFileOf(input: {
   held: HeldRecord;
-  inbox: Hex;
+  reply: Address;
+  dataHash: Hex;
   signals: Address;
   answerSalt?: Hex;
   receipts: { sig: Hex; reward: string; at: number; text: string }[];
@@ -115,11 +147,11 @@ export function receiptFileOf(input: {
   const { held } = input;
   return `${JSON.stringify(
     {
-      note: "The raiser's receipts for your aHand answer: each is the Hand's inbox key's signature that it replied to you. Keep this file to object if the Hand is closed past you.",
-      type: "Reply(uint256 handId,address helper,uint256 reward)",
+      note: "The raiser's receipts for your aHand answer: each is the Hand's reply key's signature that it replied to you. Keep this file to object if the Hand is closed past you.",
+      type: "Reply(uint256 handId,address helper,uint256 reward,bytes32 dataHash)",
       domain: { name: "aHand", version: "signals", chainId: held.hand.chainId, verifyingContract: input.signals },
-      hand: held.hand,
-      inbox: input.inbox,
+      hand: { ...held.hand, dataHash: input.dataHash },
+      reply: input.reply,
       helper: held.helper,
       giveLink: held.giveLink,
       ...(input.answerSalt ? { answer: { hook: held.hook ?? "", gist: held.gist ?? "", salt: input.answerSalt } } : {}),
@@ -193,16 +225,16 @@ export function useHeld(id: string | undefined): HeldRecord | undefined {
  */
 export function useReceiptState(
   replies: readonly HeardLine[],
-  at: { signals: Address | undefined; chainId: number; handId: bigint; helper: Address | undefined; inbox: Hex | undefined; reward: bigint | undefined },
+  at: { signals: Address | undefined; chainId: number; handId: bigint; helper: Address | undefined; reply: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined },
 ): { state: ReceiptState; good: HeardLine | undefined } {
   const carried = [...replies].filter((line) => line.receipt).sort((a, b) => a.pos - b.pos || a.id.localeCompare(b.id));
-  const key = `${carried.map((line) => line.id).join(",")}:${at.reward ?? ""}:${at.helper ?? ""}:${at.inbox ?? ""}`;
+  const key = `${carried.map((line) => line.id).join(",")}:${at.reward ?? ""}:${at.helper ?? ""}:${at.reply ?? ""}:${at.dataHash ?? ""}`;
   const [checked, setChecked] = useState<{ key: string; holds: string[] }>();
   useEffect(() => {
-    if (carried.length === 0 || !at.signals || !at.helper || !at.inbox || at.reward === undefined) return;
+    if (carried.length === 0 || !at.signals || !at.helper || !at.reply || at.reward === undefined || !at.dataHash) return;
     let live = true;
-    const fields = { signals: at.signals, chainId: at.chainId, handId: at.handId, helper: at.helper, inbox: at.inbox, reward: at.reward };
-    void Promise.all(carried.map(async (line) => ((await receiptHolds(line.receipt, fields)) ? line.id : undefined))).then((ids) => {
+    const place: ReceiptPlace = { signals: at.signals, chainId: at.chainId, handId: at.handId, helper: at.helper, reply: at.reply, reward: at.reward, dataHash: at.dataHash };
+    void Promise.all(carried.map(async (line) => ((await receiptHolds(line.receipt, place)) ? line.id : undefined))).then((ids) => {
       if (live) setChecked({ key, holds: ids.filter((id): id is string => id !== undefined) });
     });
     return () => {
@@ -210,7 +242,8 @@ export function useReceiptState(
     };
   }, [key, at.signals, at.chainId, at.handId]);
   if (replies.length === 0) return { state: "waiting", good: undefined };
-  if (carried.length === 0 || !at.signals) return { state: "missing", good: undefined };
+  // No Signals here, or a Hand that names no reply key: nothing a reply carries can hold.
+  if (carried.length === 0 || !at.signals || !at.reply) return { state: carried.length === 0 ? "missing" : "wrong", good: undefined };
   if (!checked || checked.key !== key) return { state: "checking", good: undefined };
   const good = carried.filter((line) => checked.holds.includes(line.id)).at(-1);
   return good ? { state: "good", good } : { state: "wrong", good: undefined };

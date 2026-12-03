@@ -92,8 +92,9 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
   const handId = BigInt(hand.handId);
   const read = useHand(hand.core as Hex, handId, hand.chainId);
   const reward = read.data?.coreHand.reward;
+  const dataHash = read.data?.coreHand.dataHash;
   const signals = config.signals;
-  const { state, good } = useReceiptState(replies, { signals: signals?.address, chainId: hand.chainId, handId, helper: held.helper, inbox, reward });
+  const { state, good } = useReceiptState(replies, { signals: signals?.address, chainId: hand.chainId, handId, helper: held.helper, reply: held.reply, reward, dataHash });
   const sent = useThreadSent(chatKey);
   const salt = sent.find((entry) => entry.envelope.kind === "give")?.answerSalt;
   const waits = Boolean(held.gist) && held.sent === undefined;
@@ -104,9 +105,9 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
   }
 
   function save() {
-    if (!signals) return;
+    if (!signals || !held.reply || !dataHash) return;
     const receipts = replies.filter((line) => line.receipt).map((line) => ({ ...line.receipt!, at: line.at, text: line.text }));
-    const file = receiptFileOf({ held, inbox, signals: signals.address, ...(salt ? { answerSalt: salt } : {}), receipts });
+    const file = receiptFileOf({ held, reply: held.reply, dataHash, signals: signals.address, ...(salt ? { answerSalt: salt } : {}), receipts });
     const url = URL.createObjectURL(new Blob([file], { type: "application/json" }));
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -153,7 +154,7 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
       ) : null}
       {good?.receipt ? (
         <Proof>
-          <p className="ah-meta ah-meta--exact m-0 break-all">{t("give.lens.receipt", { inbox, reward: good.receipt.reward, state })}</p>
+          <p className="ah-meta ah-meta--exact m-0 break-all">{t("give.lens.receipt", { key: held.reply ?? "", reward: good.receipt.reward, state })}</p>
         </Proof>
       ) : null}
     </div>

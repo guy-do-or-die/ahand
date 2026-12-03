@@ -101,7 +101,7 @@ describe("raise: how much a hand's words may weigh", () => {
       const content = "С 3 по 10 июня, до $40 за ночь. ".repeat(20).trim();
       const weighed = weigh({ title, content, mode }, where);
       const seed = newSeed();
-      const described = describeHand({ mode, title, content, inbox });
+      const described = describeHand({ mode, title, content, inbox, reply: "0x00000000000000000000000000000000000b0b01" });
       const written = await writeLinks({ site: SITE, chainId: 31337, core: CORE, hand: handOf(seed, described.dataHash, 7n), seed, described, options: where.options });
       const real = written.address.indexOf("#");
       expect(weighed.beforeHash).toBe(real + 19); // "7" is one digit of the twenty counted

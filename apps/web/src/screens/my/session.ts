@@ -1,10 +1,10 @@
-import { inboxSecretOf, rootSeedOf } from "@ahand/sdk";
+import { inboxSecretOf, replyAddressOf, replySecretOf, rootSeedOf } from "@ahand/sdk";
 import { publicKeyOf } from "@ahand/deliver";
-import type { Hex } from "viem";
+import type { Address, Hex } from "viem";
 
 import { openSeed, type HandRecord } from "../../store/db";
 import type { Unlocked } from "../../store/keys";
-import { inboxFits } from "./rebuild";
+import { inboxFits, replyFits } from "./rebuild";
 
 /**
  * "Unlock links and replies": one keys confirmation per session,
@@ -25,6 +25,12 @@ export interface HandSecrets {
   seed?: Hex;
   /** The Hand's inbox secret (a chat key) and its public key. */
   inbox?: { secret: Hex; pub: Hex };
+  /**
+   * The Hand's reply secret and its address, made or kept the way the inbox secret is. Whether the
+   * Hand names it (`reply.a1`) is a question of its own (`replyNamed`): a Hand raised before reply
+   * keys does not.
+   */
+  reply?: { secret: Hex; address: Address };
   /**
    * The inbox secret is the one the device's record carries, not one derived from the account.
    * It is whatever the device's storage says, so it is used only once `checkedSecrets` has
@@ -55,13 +61,15 @@ export async function secretsOf(record: HandRecord, session: Unlocked): Promise<
   if (session.master && record.inboxSecret === undefined) {
     if (!hasBook(record)) return { noSeed: "no-book" };
     const secret = await inboxSecretOf(session.master, record.book, record.n);
-    return { seed: await rootSeedOf(session.master, record.book, record.n), inbox: { secret, pub: publicKeyOf(secret) } };
+    const reply = await replySecretOf(session.master, record.book, record.n);
+    return { seed: await rootSeedOf(session.master, record.book, record.n), inbox: { secret, pub: publicKeyOf(secret) }, reply: { secret: reply, address: replyAddressOf(reply) } };
   }
   const out: HandSecrets = {};
   if (record.inboxSecret) {
     out.inbox = { secret: record.inboxSecret, pub: publicKeyOf(record.inboxSecret) };
     out.inboxKept = true;
   }
+  if (record.replySecret) out.reply = { secret: record.replySecret, address: replyAddressOf(record.replySecret) };
   const copy = await openSeed(record.intent).catch(() => undefined);
   if (copy) {
     out.seed = copy;
@@ -78,10 +86,21 @@ export async function secretsOf(record: HandRecord, session: Unlocked): Promise<
  * a secret that does not fit is not used at all, so the device never reads answers from, or
  * writes replies with, a key the Hand does not name.
  */
+/**
+ * Whether the Hand names this reply key: its kept words, described with the inbox key it has (or
+ * none) and the reply key's address, give the dataHash Core keeps. Only then does a reply carry a
+ * receipt: one signed by a key the Hand does not name would promise the helper nothing.
+ */
+export function replyNamed(record: HandRecord, secrets: HandSecrets | undefined, dataHash: Hex | undefined): boolean {
+  if (!secrets?.reply || !dataHash) return false;
+  const words = { mode: record.mode, title: record.title, ...(record.content !== undefined ? { content: record.content } : {}), ...(record.salt ? { salt: record.salt } : {}) };
+  return replyFits(words, secrets.inbox?.pub, dataHash, secrets.reply.address);
+}
+
 export function checkedSecrets(record: HandRecord, found: HandSecrets, dataHash: Hex | undefined): HandSecrets {
   if (!found.inbox || !found.inboxKept) return found;
   const { inbox, ...rest } = found;
   if (!dataHash) return { ...rest, checking: true };
   const words = { mode: record.mode, title: record.title, ...(record.content !== undefined ? { content: record.content } : {}), ...(record.salt ? { salt: record.salt } : {}) };
-  return inboxFits(words, inbox.pub, dataHash) ? found : { ...rest, inboxRefused: true };
+  return inboxFits(words, inbox.pub, dataHash, found.reply?.address) ? found : { ...rest, inboxRefused: true };
 }

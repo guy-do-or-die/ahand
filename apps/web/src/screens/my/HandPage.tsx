@@ -1,8 +1,8 @@
 import { readDescription, openAddress } from "@ahand/sdk";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Address, Hex } from "viem";
 
-import { useHand, useNow } from "../../chain";
+import { clientOf, useHand, useNow } from "../../chain";
 import { config } from "../../config";
 import { t } from "../../i18n";
 import { navigate } from "../../router";
@@ -21,13 +21,33 @@ import { answersLines, daysLeft, formatCode, secondsLeft, wantsCare } from "./lo
 import { GET_HAND, OPTIONS, SITE, coreOn, domainOn } from "./place";
 import { codeOf } from "../raise/link";
 import { describeKept, rebuildBare, rebuildWithWords, seedFitsRoot } from "./rebuild";
-import { hasBook, type HandSecrets } from "./session";
+import { hasBook, replyNamed, type HandSecrets } from "./session";
+import { raiseSettled } from "../give/receipt";
 import { Line, Section, Title, UnlockBar, useOpensItself } from "./parts";
 
 type Shown =
   | { status: "idle" | "building" }
   | { status: "ok"; address: string; qr?: string; words: "attached" | "mismatch" | "none" }
   | { status: "no"; id: string };
+
+/**
+ * Whether the raise is in the chain's safe block, asked again with each new block until it is.
+ * Once true it stays true for this Hand and dataHash.
+ */
+function useRaiseSettled(core: Address | undefined, handId: bigint, chainId: number, dataHash: Hex | undefined): boolean {
+  const now = useNow(chainId);
+  const [settled, setSettled] = useState<string>();
+  const key = core && dataHash ? `${chainId}:${core}:${handId}:${dataHash}` : undefined;
+  useEffect(() => {
+    if (!key || settled === key) return;
+    let live = true;
+    void raiseSettled(clientOf(chainId), core!, handId, dataHash!).then((yes) => live && yes && setSettled(key));
+    return () => {
+      live = false;
+    };
+  }, [key, now?.number, settled]);
+  return key !== undefined && settled === key;
+}
 
 /** /my/raised/<chain>/<hand>: one Hand of this device, its link again, and its answers. */
 export default function HandPage({ chainId, handId }: { chainId: number; handId: bigint }) {
@@ -40,6 +60,8 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   const read = useHand(core, handId, chainId);
   const now = useNow(chainId);
   const secrets = useSecrets(record, account, read.data?.coreHand.dataHash);
+  // A reply's receipt is signed only once the raise is in the chain's safe block (give/receipt.ts).
+  const safe = useRaiseSettled(core, handId, chainId, read.data?.coreHand.dataHash);
   const { reads: answers, settled } = useAnswers(record ? key : undefined, core ? { chainId, core, handId } : undefined, read.data?.state);
   // "Nothing has arrived yet." only after an unlocked read of the inbox; locked, it says locked.
   const opening = useOpensItself(account);
@@ -146,7 +168,9 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
               handKey={key}
               ref_={{ chainId, core, handId: handId.toString() }}
               reward={view?.reward ?? 0n}
-              {...(view ? { token: view.token } : {})}
+              {...(view ? { token: view.token, dataHash: view.dataHash } : {})}
+              {...(record && secrets?.reply && replyNamed(record, secrets, view?.dataHash) ? { replySecret: secrets.reply.secret } : {})}
+              settled={safe}
               decimals={decimals}
               listed={isListed(view?.token)}
               open={state === "open"}
@@ -200,7 +224,7 @@ function useCheckedWords(record: HandRecord | undefined, secrets: HandSecrets | 
   return useMemo(() => {
     if (!record?.title || !secrets || !dataHash) return "unknown";
     const words = { mode: record.mode, title: record.title, ...(record.content !== undefined ? { content: record.content } : {}), ...(record.salt ? { salt: record.salt } : {}) };
-    return describeKept(words, secrets.inbox?.pub, dataHash) ? "attached" : "mismatch";
+    return describeKept(words, secrets.inbox?.pub, dataHash, secrets.reply?.address) ? "attached" : "mismatch";
   }, [record, secrets, dataHash]);
 }
 
@@ -239,6 +263,7 @@ function ShowLink({
             hand,
             seed: secrets.seed,
             ...(secrets.inbox ? { inbox: secrets.inbox.pub } : {}),
+            ...(secrets.reply ? { reply: secrets.reply.address } : {}),
             words: { mode: record.mode, title: record.title, ...(record.content !== undefined ? { content: record.content } : {}), ...(record.salt ? { salt: record.salt } : {}) },
             site: SITE,
             options: OPTIONS,
