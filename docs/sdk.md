@@ -63,6 +63,25 @@ dataHash = dataHashOf([{ name: "answer", value: answer }])      (aHand.data/1, d
 
 Core never reads any of this. Tests: `packages/sdk/tests/answer.test.ts`, `apps/web/src/screens/give/flow.test.ts`, `packages/deliver/tests/outbox.test.ts` ("an answer's salt…"), and the give smoke (`tests/e2e/smoke/give.spec.ts`: the salt on the answer's page opens the Give's `dataHash` and is not in what the raiser's inbox received).
 
+## The reply receipt
+
+A raiser's reply to a helper can carry a receipt: the Hand's inbox key's signature that it replied to that helper on that Hand while the reward stood at one amount (`packages/sdk/src/reply.ts`). The helper keeps it; Signals takes it when the helper objects to a Hand that was closed past them.
+
+```text
+domain   { name: "aHand", version: "signals", chainId, verifyingContract: Signals }
+type     Reply(uint256 handId,address helper,uint256 reward)
+key      the inbox key (`inbox.n1`), named by the x of its point; the point meant has the even y
+check    the signature recovers to the last 20 bytes of keccak256(x ‖ y), x and y as 32-byte words
+```
+
+- `signReply(inboxSecret, fields)` signs it, `checkReply(inbox, fields, signature)` checks it as Signals does (a point under the field's size with the even y, 65 bytes with a low `s` and `v` 27 or 28) and never throws. `replyTypedData` is what is signed. The form lives in this one file: a change of the contract's form is a change here and in its tests.
+- **The even y.** The inbox key is named by its x alone, as Nostr names keys, and the point meant is the one with the even y. A secret whose own point has an odd y signs with its negation, n − secret (`evenSecretOf`), whose point has the same x.
+- **One secret, two schemes.** The same inbox secret signs the conversation's Nostr events by BIP-340 Schnorr. Two signatures that share a nonce give the secret away. Schnorr's nonce comes from BIP-340's tagged hash; the receipt's from RFC 6979's HMAC-DRBG of the secret and the digest (viem's `sign`, with no added entropy), so the two are drawn apart. The same secret and fields always give the same receipt.
+- **No wallet.** The page that shows the reply field already holds the inbox secret, so the receipt is signed there and no window opens.
+- **The reward.** The receipt names the reward in Core at the moment of the reply. A helper's app takes a receipt only when that amount is the Hand's reward in Core when it checks: a raiser that named a smaller one would make the objection cheaper.
+
+Tests: `packages/sdk/tests/reply.test.ts` (an odd and an even y, another Hand, another helper, another reward, another Signals or chain, another key, a high `s`, a 64-byte form, an x that is no point's).
+
 ## Gas in USDC
 
 `usdcgas.ts` holds what an app needs to let a person pay gas in USDC with no ETH, through an EIP-7702 account on their own address (Simple7702Account, ERC-4337 EntryPoint 0.8) and Circle Paymaster v0.8, whose addresses are `@ahand/abi`'s `usdcGasOf(chainId)`. Nothing here signs or sends.
