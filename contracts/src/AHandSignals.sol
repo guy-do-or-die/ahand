@@ -598,8 +598,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _record(handId, give, asker, byGiver, doneeId, amount, reached, measure_);
     }
 
-    /// @notice The signer of `signedGive` says one word against the raiser of Hand `handId`, which
-    ///         must be closed, by a thank or by a refund, no longer than `WORD_WINDOW` ago.
+    /// @notice The signer of `signedGive` says one word against the asking side of Hand `handId`:
+    ///         the account recorded as having asked through it, or its raiser while nobody is
+    ///         recorded. The Hand must be closed, by a thank or by a refund, no longer than `WORD_WINDOW` ago.
     ///         The Give comes with its route and both signatures, and must be one Core would
     ///         accept for the Hand: Core's `checkGive` is asked, and its refusal is passed on. Its
     ///         signer must not be the signer of the Give the raiser thanked, whatever Give it
@@ -608,10 +609,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         `Down(handId, giveHash, textHash)` under Signals' domain, checked as an author's
     ///         consent is, and that caller sends the word and pays. A Hand takes one word against
     ///         its asking side, whoever says it. The
-    ///         caller pays one whole token of the measure to the raiser and one to the donee
-    ///         under `doneeId`, straight from itself, so it approves Signals first. Nothing is
-    ///         counted for anyone. The raiser gets one `SIGNAL_DOWN`, announced as ERC-1155
-    ///         announces a mint, and `Down` says who said the word against whom and `textHash`.
+    ///         caller pays one whole token of the measure to the account the word is against and
+    ///         one to the donee under `doneeId`, straight from itself, so it approves Signals
+    ///         first. Nothing is counted for anyone. The account the word is against gets one
+    ///         `SIGNAL_DOWN`, announced as ERC-1155 announces a mint, and `Down` says who said the
+    ///         word against whom and `textHash`.
     function downAsker(
         uint256 handId,
         SignedShake[] calldata signedShakes,
@@ -620,19 +622,12 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         bytes32 textHash,
         uint256 doneeId
     ) external nonReentrant {
-        (address marked,,, uint40 closedAt,,,,,,) = core.hands(handId);
-        if (closedAt == 0) revert NotClosed();
-        if (block.timestamp > closedAt + WORD_WINDOW) revert WordTooLate();
-
-        bytes32 giveHash = core.checkGive(handId, signedShakes, signedGive);
-        address helper = signedGive.give.signer;
-        (,, address thanked,,) = core.thanks(handId);
-        if (helper == thanked) revert SignerThanked();
-        if (msg.sender != helper) {
-            bytes32 structHash = keccak256(abi.encode(DOWN_TYPEHASH, handId, giveHash, textHash));
-            if (!_signed(helper, _hashTypedDataV4(structHash), wordSig)) revert NotOwnWord();
-        }
+        address marked = _checkClosed(handId);
+        address helper = _checkHelper(handId, signedShakes, signedGive, wordSig, textHash);
         if (said[handId].againstAsker) revert AlreadySaid();
+
+        address asker = minted[handId].asker;
+        if (asker != address(0)) marked = asker;
 
         said[handId].againstAsker = true;
 
@@ -837,6 +832,39 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
             ++balanceOf[signer][SIGNAL_GIVE];
             emit TransferSingle(msg.sender, address(0), signer, SIGNAL_GIVE, 1);
         }
+    }
+
+    /// @dev The raiser of Hand `handId`, which must be closed, by a thank or by a refund, no
+    ///      longer than `WORD_WINDOW` ago.
+    function _checkClosed(uint256 handId) private view returns (address raiser) {
+        uint40 closedAt;
+        (raiser,,, closedAt,,,,,,) = core.hands(handId);
+
+        if (closedAt == 0) revert NotClosed();
+        if (block.timestamp > closedAt + WORD_WINDOW) revert WordTooLate();
+    }
+
+    /// @dev The checks of the one who says a word against the asking side, in this order:
+    ///      `signedGive` is a Give Core would accept for the Hand at the end of `signedShakes`;
+    ///      its signer did not sign the Give the raiser thanked; the signer calls, or `wordSig` is
+    ///      its signature of `Down(handId, giveHash, textHash)` under Signals' domain. Returns the
+    ///      signer.
+    function _checkHelper(
+        uint256 handId,
+        SignedShake[] calldata signedShakes,
+        SignedGive calldata signedGive,
+        bytes calldata wordSig,
+        bytes32 textHash
+    ) private view returns (address helper) {
+        bytes32 giveHash = core.checkGive(handId, signedShakes, signedGive);
+
+        helper = signedGive.give.signer;
+        (,, address thanked,,) = core.thanks(handId);
+        if (helper == thanked) revert SignerThanked();
+        if (msg.sender == helper) return helper;
+
+        bytes32 structHash = keccak256(abi.encode(DOWN_TYPEHASH, handId, giveHash, textHash));
+        if (!_signed(helper, _hashTypedDataV4(structHash), wordSig)) revert NotOwnWord();
     }
 
     /// @dev Mints one `SIGNAL_DOWN` for `to`, for good, announced as ERC-1155 announces a mint,

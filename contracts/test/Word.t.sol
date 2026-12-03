@@ -382,4 +382,46 @@ contract WordTest is Test {
         assertEq(signals.balanceOf(alice, 6), 1);
         assertEq(usd.balanceOf(dan), 1_000e6);
     }
+
+    /// Alice raises a Hand whose data names dave as its author and thanks carol's Give; dave
+    /// mints the thank himself, so Signals records him as the one who asked.
+    function _askedByDave() internal returns (uint256 id, Give memory give, address dave) {
+        dave = makeAddr("dave");
+        bytes32[] memory names = new bytes32[](1);
+        bytes32[] memory values = new bytes32[](1);
+        (names[0], values[0]) = ("author", bytes32(uint256(uint160(dave))));
+
+        vm.prank(alice);
+        id = core.raise(
+            address(usd),
+            REWARD,
+            expiry,
+            vm.addr(ROOT_PK),
+            GAS_K,
+            0,
+            keccak256(abi.encode(keccak256("aHand.data/1"), names, values))
+        );
+        give = _thank(id);
+        vm.prank(dave);
+        signals.mintThankByAuthor(id, give, names, values, "");
+    }
+
+    /// The word marks the one recorded as having asked through the Hand, when there is one, not
+    /// the raiser: the `SIGNAL_DOWN` and the whole token go to that account, and `Down` names it.
+    function test_downAsker_marksTheOneRecordedAsHavingAsked() public {
+        (uint256 id,, address dave) = _askedByDave();
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        uint256 aliceBefore = usd.balanceOf(alice);
+
+        vm.recordLogs();
+        vm.prank(bob);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertEq(signals.balanceOf(dave, 6), 1);
+        assertEq(signals.balanceOf(alice, 6), 0);
+        assertEq(usd.balanceOf(dave), WHOLE);
+        assertEq(usd.balanceOf(alice), aliceBefore);
+        assertEq(logs[logs.length - 1].topics[3], bytes32(uint256(uint160(dave))));
+    }
 }
