@@ -66,13 +66,13 @@ interface ISwapRouter02 {
 ///         listed donee. An account's 👍 are the whole part of the square root of the whole
 ///         tokens of the measure it has counted, so each next 👍 costs more than the one before.
 ///         `SIGNAL_DOWN`, 👎, is an objection made against an account on a closed Hand, at most
-///         one against each side of the Hand, and only against an account that got one whole
-///         token of the measure on that Hand from the other side: the one who asked makes it
-///         against the giver whom the thank left that much, and a helper that did not sign the
-///         thanked Give makes it against the Hand's raiser, who is paid that much with the
-///         objection, and only with a receipt: the signature, by the inbox key the Hand's data
-///         names, that the raiser replied to that very helper. Each objection also pays one
-///         whole token to a listed donee, counted to nobody.
+///         one against each side of the Hand. The one who asked makes it against the giver whom
+///         the thank left one whole token of the measure, and pays one whole token to a listed
+///         donee. A helper that did not sign the thanked Give makes it against the Hand's
+///         raiser, and only with a receipt: the signature, by the inbox key the Hand's data
+///         names, that the raiser replied to that very helper while the Hand's reward was a
+///         stated amount; it pays 1 % of that amount to a listed donee. Neither payment is
+///         counted to anybody, and nothing is paid to the account an objection is against.
 /// @dev    Signals only reads Core; Core never calls Signals and does not know of it. For a
 ///         thanked Hand, Core keeps in `thanks` the hash of the Give the raiser thanked. A Give
 ///         names its Hand, its signer and its route, so the Give's five fields are enough to
@@ -206,6 +206,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     /// @dev The whole reward, in hundredths of a percent.
     uint256 private constant BPS = 10_000;
+    /// @dev The whole of what an objection is priced by, in percent: the price is one of them.
+    uint256 private constant PERCENT = 100;
     /// @dev One whole token of the measure, as it is counted.
     uint256 private constant WHOLE = 1e6;
     /// @dev The tag a Hand's data is hashed under: `dataHash` is the hash of this tag, the names
@@ -429,6 +431,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error NotReplied();
     /// @notice The receipt names a reward above the Hand's reward in Core.
     error AboveReward();
+    /// @notice An objection is never zero: 1 % of what it is priced by rounds down to nothing.
+    error ZeroObjection();
 
     // downGiver
     /// @notice Only the one who asked through the Hand makes this objection: the account recorded as
@@ -670,13 +674,13 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice `helper` objects once against the raiser of Hand `handId`, whoever is recorded as
     ///         having asked through it. The Hand must be closed, by a thank or by a refund, and
     ///         no more than `WORD_WINDOW` may have passed since the thank, or since the expiry of
-    ///         a refunded Hand: a late refund does not open the window again. Its token must be the measure: a share of a
-    ///         reward in another token is not priced here. The helper brings no Give: it is an address the
-    ///         Hand's inbox key replied to, and must not be the signer of the Give the raiser
-    ///         thanked; a refunded Hand has no such signer. The objection is the helper's own: it
-    ///         calls itself, or anyone brings `wordSig`, its signature of
-    ///         `Down(handId, textHash, doneeId)` under Signals' domain, checked as an author's
-    ///         consent is, and that caller sends the objection and pays.
+    ///         a refunded Hand: a late refund does not open the window again. Its token must be
+    ///         the measure: a share of a reward in another token is not priced here. The helper
+    ///         brings no Give: it is an address the Hand's inbox key replied to, and must not be
+    ///         the signer of the Give the raiser thanked; a refunded Hand has no such signer. The
+    ///         objection is the helper's own: it calls itself, or anyone brings `wordSig`, its
+    ///         signature of `Down(handId, textHash, doneeId)` under Signals' domain, checked as
+    ///         an author's consent is, and that caller sends the objection and pays.
     ///         The objection is made only with `receipt`, which shows that the raiser replied to
     ///         this very helper: the Hand's whole data, as `mintThankByAuthor` is shown it, which
     ///         names the Hand's inbox key by the x of its point, or else names as `private` the
@@ -685,12 +689,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         `Reply(handId, helper, reward)` under Signals' domain. The key is a key and nothing
     ///         else: no account's code is asked. A receipt that fails any of this is refused, an
     ///         empty one too, and so is one that names more than the Hand's reward in Core: a
-    ///         reward only grows, so no reply named more than the Hand holds at its close. A Hand takes one objection against its asking side, whoever makes
-    ///         it: the caller pays one whole token of the measure to the raiser and one to the
-    ///         donee under `doneeId`, listed and another account than the raiser, straight from
-    ///         itself, so it approves Signals first. Nothing is counted for anyone. The raiser
-    ///         gets one `SIGNAL_DOWN`, announced as ERC-1155 announces a mint, and `Down` says
-    ///         who objected against whom and `textHash`.
+    ///         reward only grows, so no reply named more than the Hand holds at its close.
+    ///         The price is 1 % of the reward the receipt names, in the measure's smallest units,
+    ///         rounded down, and never zero. A Hand takes one objection against its asking side,
+    ///         whoever makes it: the caller pays the price to the donee under `doneeId`, listed
+    ///         and another account than the raiser, straight from itself, so it approves Signals
+    ///         first, and nothing to the raiser. Nothing is counted for anyone. The raiser gets
+    ///         one `SIGNAL_DOWN`, announced as ERC-1155 announces a mint, and `Down` says who
+    ///         objected against whom and `textHash`.
     function downAsker(
         uint256 handId,
         address helper,
@@ -705,7 +711,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _checkReceipt(dataHash, handId, helper, receipt);
         if (receipt.reward > reward) revert AboveReward();
 
-        _weigh(handId, helper, raiser, textHash, doneeId);
+        _weigh(handId, helper, raiser, textHash, doneeId, receipt.reward);
     }
 
     /// @notice The one who asked through Hand `handId`, the account recorded so or its raiser
@@ -1017,21 +1023,27 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         }
     }
 
-    /// @dev The objection of `helper` against `marked`, the raiser of Hand `handId`,
-    ///      once all about who makes it is checked: the Hand has taken none yet; the donee under
-    ///      `doneeId` is listed and is not `marked`; the Hand's objection is taken, the caller pays
-    ///      one whole token of the measure to `marked` and one to the donee, and `marked` gets
-    ///      its `SIGNAL_DOWN`.
-    function _weigh(uint256 handId, address helper, address marked, bytes32 textHash, uint256 doneeId) private {
+    /// @dev The objection of `helper` against `marked`, the raiser of Hand `handId`, priced by
+    ///      `base`, once all about who makes it is checked: the Hand has taken none yet; the donee
+    ///      under `doneeId` is listed and is not `marked`; 1 % of `base` is not zero. The Hand's
+    ///      objection is taken, the caller pays that much of the measure to the donee, and
+    ///      `marked` gets its `SIGNAL_DOWN`.
+    function _weigh(
+        uint256 handId,
+        address helper,
+        address marked,
+        bytes32 textHash,
+        uint256 doneeId,
+        uint256 base
+    ) private {
         if (said[handId].againstAsker) revert AlreadySaid();
         address doneeAccount = _checkDonee(doneeId, marked);
+        uint256 price = base / PERCENT;
+        if (price == 0) revert ZeroObjection();
 
         said[handId].againstAsker = true;
 
-        IERC20 measure_ = measure;
-        uint256 whole = _wholeOf(measure_);
-        _transferExact(measure_, msg.sender, marked, whole);
-        _transferExact(measure_, msg.sender, doneeAccount, whole);
+        _transferExact(measure, msg.sender, doneeAccount, price);
 
         _mintDown(handId, helper, marked, textHash);
     }

@@ -221,10 +221,10 @@ contract WordTest is Test {
     /// Hand, with the receipt of that reply: the Hand's whole list, which names its inbox key by
     /// the x of its point, the even y of that point, the reward the reply names, and that key's
     /// signature of `Reply(handId, helper, reward)` under Signals' domain. The helper brings no
-    /// Give. The caller pays one whole token of the measure to the raiser and one to the donee,
-    /// Signals keeps nothing and counts nothing for anyone, the raiser gets one `SIGNAL_DOWN`,
-    /// and the Hand records that the objection against its asking side was made. Signals
-    /// announces the mint as ERC-1155 does, then says `Down`.
+    /// Give. The caller pays 1 % of the reward the receipt names to the donee and nothing to the
+    /// raiser, Signals keeps nothing and counts nothing for anyone, the raiser gets one
+    /// `SIGNAL_DOWN`, and the Hand records that the objection against its asking side was made.
+    /// Signals announces the mint as ERC-1155 does, then says `Down`.
     function test_downAsker_aHelperTheRaiserRepliedToObjectsOnce() public {
         uint256 id = _raise();
         _thank(id);
@@ -239,9 +239,9 @@ contract WordTest is Test {
         assertEq(signals.REPLY_TYPEHASH(), keccak256("Reply(uint256 handId,address helper,uint256 reward)"));
         assertEq(signals.SIGNAL_DOWN(), 6);
         assertEq(signals.balanceOf(alice, 6), 1);
-        assertEq(usd.balanceOf(bob), bobBefore - 2 * WHOLE);
-        assertEq(usd.balanceOf(alice), aliceBefore + WHOLE);
-        assertEq(usd.balanceOf(donee), WHOLE);
+        assertEq(usd.balanceOf(bob), bobBefore - REWARD / 100);
+        assertEq(usd.balanceOf(alice), aliceBefore);
+        assertEq(usd.balanceOf(donee), REWARD / 100);
         assertEq(usd.balanceOf(address(signals)), 0);
         assertEq(signals.counted(alice), 0);
         assertEq(signals.counted(bob), 0);
@@ -340,19 +340,66 @@ contract WordTest is Test {
 
     /// The reward a receipt names is not more than the Hand's reward in Core: a reward only grows,
     /// so no true reply named more than the Hand holds at its close. One unit more is refused,
-    /// though the inbox key signed it; the Hand's reward itself, and less, are taken.
+    /// though the inbox key signed it; the Hand's reward itself is taken.
     function test_downAsker_theReceiptNamesNoMoreThanTheHandsReward() public {
         uint256 id = _raise();
-        uint256 other = _raise();
         _thank(id);
-        _thank(other);
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.AboveReward.selector);
         signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob, REWARD + 1));
         signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob, REWARD));
-        signals.downAsker(other, bob, "", TEXT, 1, _receipt(other, bob, REWARD - 1));
         vm.stopPrank();
+    }
+
+    /// The price is 1 % of the reward the receipt names, in the measure's smallest units, rounded
+    /// down, whatever the Hand's reward is: a receipt that names half of it costs half as much,
+    /// and one that names 12.345678 tokens costs 0.123456.
+    function test_downAsker_costsOnePercentOfTheRewardTheReceiptNames() public {
+        uint256 half = _raise();
+        uint256 odd = _raise();
+        _thank(half);
+        _thank(odd);
+        uint256 bobBefore = usd.balanceOf(bob);
+
+        vm.startPrank(bob);
+        signals.downAsker(half, bob, "", TEXT, 1, _receipt(half, bob, REWARD / 2));
+        assertEq(usd.balanceOf(donee), REWARD / 200);
+        signals.downAsker(odd, bob, "", TEXT, 1, _receipt(odd, bob, 12_345_678));
+        vm.stopPrank();
+
+        assertEq(usd.balanceOf(donee), REWARD / 200 + 123_456);
+        assertEq(usd.balanceOf(bob), bobBefore - REWARD / 200 - 123_456);
+    }
+
+    /// An objection is never zero: a receipt that names 99 units of the measure has a hundredth
+    /// that rounds down to nothing and is refused; one that names 100 units costs one unit.
+    function test_downAsker_aHundredthThatRoundsToNothingIsRefused() public {
+        uint256 id = _raise();
+        _thank(id);
+
+        vm.startPrank(bob);
+        vm.expectRevert(AHandSignals.ZeroObjection.selector);
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob, 99));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob, 100));
+        vm.stopPrank();
+
+        assertEq(usd.balanceOf(donee), 1);
+    }
+
+    /// The price follows the receipt, not the Hand: when the raiser funds the Hand up tenfold
+    /// after the reply, the objection still costs 1 % of the reward the reply named.
+    function test_downAsker_aRewardFundedUpAfterTheReplyDoesNotRaiseThePrice() public {
+        uint256 id = _raise();
+        AHandSignals.Receipt memory receipt = _receipt(id, bob);
+        vm.prank(alice);
+        core.fund(id, 9 * REWARD);
+        _thank(id);
+
+        vm.prank(bob);
+        signals.downAsker(id, bob, "", TEXT, 1, receipt);
+
+        assertEq(usd.balanceOf(donee), REWARD / 100);
     }
 
     /// The receipt shows the Hand's whole list, sorted by name, as the Hand's data hash stands
@@ -683,9 +730,9 @@ contract WordTest is Test {
         vm.stopPrank();
     }
 
-    /// The helper signs the objection with its key; then anyone sends it and pays: both whole
-    /// tokens go from the sender, the helper pays nothing, the sender is the operator of the mint
-    /// and `Down` names the helper.
+    /// The helper signs the objection with its key; then anyone sends it and pays: the price goes
+    /// from the sender, the helper pays nothing, the sender is the operator of the mint and `Down`
+    /// names the helper.
     function test_downAsker_anyoneSendsAndPaysTheHelpersSignedObjection() public {
         uint256 id = _raise();
         _thank(id);
@@ -701,7 +748,7 @@ contract WordTest is Test {
 
         assertEq(signals.balanceOf(alice, 6), 1);
         assertEq(usd.balanceOf(bob), bobBefore);
-        assertEq(usd.balanceOf(erin), erinBefore - 2 * WHOLE);
+        assertEq(usd.balanceOf(erin), erinBefore - REWARD / 100);
         assertEq(logs[logs.length - 2].topics[1], bytes32(uint256(uint160(erin))));
         assertEq(logs[logs.length - 1].topics[2], bytes32(uint256(uint160(bob))));
     }
@@ -800,11 +847,9 @@ contract WordTest is Test {
     }
 
     /// The objection marks the Hand's raiser, whoever is recorded as having asked through it: the
-    /// `SIGNAL_DOWN` and the whole token go to the raiser, `Down` names it, and the account
-    /// recorded gets neither.
+    /// `SIGNAL_DOWN` goes to the raiser, `Down` names it, and the account recorded gets none.
     function test_downAsker_marksTheRaiserWhoeverIsRecordedAsHavingAsked() public {
         (uint256 id,, address dave) = _askedByDave();
-        uint256 aliceBefore = usd.balanceOf(alice);
 
         vm.recordLogs();
         vm.prank(bob);
@@ -813,13 +858,11 @@ contract WordTest is Test {
 
         assertEq(signals.balanceOf(alice, 6), 1);
         assertEq(signals.balanceOf(dave, 6), 0);
-        assertEq(usd.balanceOf(alice), aliceBefore + WHOLE);
-        assertEq(usd.balanceOf(dave), 0);
         assertEq(logs[logs.length - 1].topics[3], bytes32(uint256(uint160(alice))));
     }
 
-    /// The second whole token goes only to a listed donee, as a donation does: number 0, a number
-    /// nobody was listed under and a donee taken off the list are refused.
+    /// The price goes only to a listed donee, as a donation does: number 0, a number nobody was
+    /// listed under and a donee taken off the list are refused.
     function test_downAsker_onlyToAListedDonee() public {
         uint256 id = _raise();
         _thank(id);
@@ -838,8 +881,8 @@ contract WordTest is Test {
         signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
     }
 
-    /// The donee is not the account the objection is against, even when the owner listed it: both
-    /// whole tokens would reach the same account.
+    /// The donee is not the account the objection is against, even when the owner listed it: the
+    /// price of an objection never reaches the account it marks.
     function test_downAsker_theDoneeIsNotTheOneMarked() public {
         uint256 id = _raise();
         _thank(id);
@@ -878,9 +921,9 @@ contract WordTest is Test {
         signals.downAsker(inUsd, bob, "", TEXT, 1, _receipt(inUsd, bob));
     }
 
-    /// What is paid is one whole token of the measure by the decimals it names: on a Hand in an
-    /// eighteen-decimal measure, 1e18 to each.
-    function test_downAsker_paysWholeTokensOfTheMeasure() public {
+    /// The price is counted in the measure's own smallest units, whatever its decimals: on a Hand
+    /// of 100 tokens of an eighteen-decimal measure it is 1e18.
+    function test_downAsker_thePriceIsInTheMeasuresOwnUnits() public {
         MockDollar18 dollar = new MockDollar18();
         uint256 id = _raiseIn(dollar, 100e18);
         _thank(id);
@@ -888,17 +931,15 @@ contract WordTest is Test {
         vm.prank(bob);
         dollar.approve(address(signals), type(uint256).max);
         _setMeasure(address(dollar));
-        uint256 aliceBefore = dollar.balanceOf(alice);
 
         vm.prank(bob);
         signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob, 100e18));
 
-        assertEq(dollar.balanceOf(alice), aliceBefore + 1e18);
         assertEq(dollar.balanceOf(donee), 1e18);
-        assertEq(dollar.balanceOf(bob), 3e18);
+        assertEq(dollar.balanceOf(bob), 4e18);
     }
 
-    /// Each payment is measured on both sides, as a donation's is: when the measure takes a fee
+    /// The payment is measured on both sides, as a donation's is: when the measure takes a fee
     /// from the sender or from the receiver, there is no objection.
     function test_downAsker_refusesAnInexactTransfer() public {
         LateReceiverFeeToken receiverFee = new LateReceiverFeeToken();
@@ -923,18 +964,6 @@ contract WordTest is Test {
         signals.downAsker(second, bob, "", TEXT, 1, _receipt(second, bob));
 
         assertEq(signals.balanceOf(alice, 6), 0);
-    }
-
-    /// The asking side cannot send a helper's signed objection against itself: a payment from an
-    /// account to itself is refused, as in a donation.
-    function test_downAsker_theOneMarkedCannotSendIt() public {
-        uint256 id = _raise();
-        _thank(id);
-        bytes memory wordSig = _sign(bobKey, _wordDigest(id, TEXT, 1));
-
-        vm.prank(alice);
-        vm.expectRevert(AHandSignals.InexactTransfer.selector);
-        signals.downAsker(id, bob, wordSig, TEXT, 1, _receipt(id, bob));
     }
 
     /// An objection cannot be entered while one runs: a measure that calls back into Signals
@@ -1393,10 +1422,9 @@ contract WordTest is Test {
         assertEq(rewardAfter, rewardBefore);
     }
 
-    /// The whole tokens an account gets from words are not all for words against it: an account
-    /// the owner listed as a donee gets one as the donee of a word on a Hand it takes no part in.
-    /// Here alice has one word against her and two whole tokens from words.
-    function test_words_anAskingSideThatIsADoneeGetsAWholeTokenWithNoWordAgainstIt() public {
+    /// A raiser the owner listed as a donee is a donee like any other on a Hand it takes no part
+    /// in: the price of an objection on erin's Hand goes to alice, and marks erin, not her.
+    function test_words_aRaiserThatIsADoneeIsPaidForAnObjectionOnAnothersHand() public {
         vm.prank(owner);
         uint256 alices = signals.addDonee(alice);
         (bytes32[] memory names, bytes32[] memory values) = _listWith(inboxX);
@@ -1406,23 +1434,19 @@ contract WordTest is Test {
         core.thank(erins, _noShakes(), _signedGive(erins, carolKey, "carol's answer"), bytes32(0));
         vm.stopPrank();
         _noted(erins, names, values);
-        uint256 own = _raise();
-        _thank(own);
         uint256 aliceBefore = usd.balanceOf(alice);
 
-        vm.startPrank(bob);
+        vm.prank(bob);
         signals.downAsker(erins, bob, "", TEXT, alices, _receipt(erins, bob));
-        signals.downAsker(own, bob, "", TEXT, 1, _receipt(own, bob));
-        vm.stopPrank();
 
-        assertEq(signals.balanceOf(alice, 6), 1);
+        assertEq(signals.balanceOf(alice, 6), 0);
         assertEq(signals.balanceOf(erin, 6), 1);
-        assertEq(usd.balanceOf(alice), aliceBefore + 2 * WHOLE);
+        assertEq(usd.balanceOf(alice), aliceBefore + REWARD / 100);
     }
 
     /// The donee is not the raiser, the account marked, whoever is recorded as having asked. The
     /// account recorded is not marked, and if the owner listed it, it is a donee like any other
-    /// and gets the word's second token.
+    /// and gets the objection's price.
     function test_downAsker_theDoneeIsNotTheRaiserButMayBeTheOneRecordedAsHavingAsked() public {
         (uint256 id,, address dave) = _askedByDave();
         vm.startPrank(owner);
@@ -1438,8 +1462,8 @@ contract WordTest is Test {
         vm.stopPrank();
 
         assertEq(signals.balanceOf(alice, 6), 1);
-        assertEq(usd.balanceOf(alice), aliceBefore + WHOLE);
-        assertEq(usd.balanceOf(dave), WHOLE);
+        assertEq(usd.balanceOf(alice), aliceBefore);
+        assertEq(usd.balanceOf(dave), REWARD / 100);
     }
 
     /// The donee of a word against a giver must not be the Give's signer, the account marked. The
