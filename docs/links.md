@@ -53,7 +53,7 @@ dataHash = keccak256(abi.encode(keccak256("aHand.data/1"), names, values))
 
 A list of named statements, each a name of 1 to 32 bytes of text (padded with zeros to 32, no zero character in it) and a 32-byte value, sorted by name; a name stands at most once. A statement about a text has the hash of the text as its value (`textValue`), the text brought to Unicode NFC with LF line ends first (`normalizeText`). A value may be the `dataHash` of another list, so lists nest. New statements are new names, which older readers skip; another arrangement would be another format tag, so a `dataHash` of one format is never read as another's. The same formula is written in Solidity in `contracts/test/SdkVectors.t.sol`, and the SDK is checked against it.
 
-This build uses `title`, `content`, `salt`, `private` and `inbox.n1` (the raiser's 32-byte inbox key for answers). A reader says `attached`, `none` or `lost` (`readDescription`); a lost description still lets the link pass.
+This build uses `title`, `content`, `salt`, `private`, `inbox.n1` (the raiser's 32-byte inbox key for answers) and `reply.a1` (the address of the Hand's reply key, which signs the receipts in the raiser's replies; always in the root list: [sdk](sdk.md#the-reply-receipt)). A reader says `attached`, `none` or `lost` (`readDescription`); a lost description still lets the link pass.
 
 ## The root key
 
