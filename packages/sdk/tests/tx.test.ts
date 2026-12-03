@@ -66,8 +66,7 @@ import {
   thankCall,
   thankCalldata,
   TIP_ABI,
-  tipGiveCall,
-  tipRouteCall,
+  tipCall,
   withdrawCall,
   type Call,
   type CoreErrorName,
@@ -631,8 +630,8 @@ describe("Core's other refusals, met through simulate", () => {
 
 /**
  * AHandTip on this file's chain, over its Core: the design's worked example, sent. Bob kept 10%,
- * Vera 5%. A tip of $3 to their route alone is $2 and $1; a tip of $10 with the Give at its end is
- * split as a thank splits a reward: $1, $0.50 and $8.50 to the Give's payee.
+ * Vera 5%. A tip of $10 to the answer and its route is split as a thank splits a reward: $1,
+ * $0.50 and $8.50 to the Give's payee.
  */
 describe("a tip beside Core (AHandTip)", () => {
   const tipperKey = ANVIL_KEYS[2]!;
@@ -644,7 +643,7 @@ describe("a tip beside Core (AHandTip)", () => {
     tip = (await client.waitForTransactionReceipt({ hash, pollingInterval: 50 })).contractAddress!;
   }, 30_000);
 
-  it("pays a route alone by its margins, and a route with its Give as a thank pays, from the tipper's own money", async () => {
+  it("pays an answer and its route as a thank pays, from the tipper's own money", async () => {
     const { handId, hand, rootKey } = await raise(raiserKey, { reward: 20n * USD });
     const bob = fresh();
     const vera = fresh();
@@ -654,19 +653,14 @@ describe("a tip beside Core (AHandTip)", () => {
       { payee: vera, keep: 500 },
     ]);
 
-    await send(tipperKey, approveCall(usd, tip, 3n * USD));
-    const routed = await send(tipperKey, tipRouteCall(tip, handId, path.signedShakes, 3n * USD));
-    expect(await balanceOf(usd, bob)).toBe(2n * USD);
-    expect(await balanceOf(usd, vera)).toBe(1n * USD);
-    const [tipped] = parseEventLogs({ abi: TIP_ABI, logs: routed.logs, eventName: "Tipped" });
-    expect(tipped!.args.amount).toBe(3n * USD);
-
     const signedGive = await giveOf(hand, path, payee);
     await send(tipperKey, approveCall(usd, tip, 10n * USD));
-    const given = await send(tipperKey, tipGiveCall(tip, handId, path.signedShakes, signedGive, 10n * USD));
-    expect(await balanceOf(usd, bob)).toBe(3n * USD);
-    expect(await balanceOf(usd, vera)).toBe(1_500_000n);
+    const given = await send(tipperKey, tipCall(tip, handId, path.signedShakes, signedGive, 10n * USD));
+    expect(await balanceOf(usd, bob)).toBe(1n * USD);
+    expect(await balanceOf(usd, vera)).toBe(500_000n);
     expect(await balanceOf(usd, payee)).toBe(8_500_000n);
+    const [tipped] = parseEventLogs({ abi: TIP_ABI, logs: given.logs, eventName: "Tipped" });
+    expect(tipped!.args.amount).toBe(10n * USD);
     const [giverTipped] = parseEventLogs({ abi: TIP_ABI, logs: given.logs, eventName: "GiverTipped" });
     expect(giverTipped!.args.payee).toBe(getAddress(payee));
 

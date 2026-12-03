@@ -109,9 +109,7 @@ function PayoutRow({ payout, written, kept, nobody, units, lang }: { payout: Pay
           <span className="ah-meta ah-meta--exact">
             {giver
               ? t("thank.lens.giveFormula", { reward: units(payout.formula.reward), paid: units(payout.formula.rest ?? 0n), amount: units(payout.amount), bps: payout.bps })
-              : payout.formula.of !== undefined
-                ? t("thank.lens.tipRouteFormula", { reward: units(payout.formula.reward), bps: payout.bps, of: payout.formula.of, amount: units(payout.amount) })
-                : t("thank.lens.shakeFormula", { reward: units(payout.formula.reward), bps: payout.bps, amount: units(payout.amount) })}
+              : t("thank.lens.shakeFormula", { reward: units(payout.formula.reward), bps: payout.bps, amount: units(payout.amount) })}
           </span>
         </Source>
       ) : null}

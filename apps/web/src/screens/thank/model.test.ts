@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { CORE_ABI, type Give, type HandLog, type SignedShake } from "@ahand/sdk";
 import { encodeAbiParameters, encodeEventTopics, zeroAddress, zeroHash, type Address, type Hex } from "viem";
 
-import { droppedMargins, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, predictTip, routeKeepsMargin, spentOf, totalSpent, usdOfWei, verifyThanked, type RawLog } from "./model";
+import { droppedMargins, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, predictTip, spentOf, totalSpent, usdOfWei, verifyThanked, type RawLog } from "./model";
 
 const CORE: Address = "0x0f0555972388151D2C187f636A0855b6eE9B9685";
 const TOKEN: Address = "0x6B867aFa284Ce84eE76424373420E1170da2eE7b";
@@ -185,18 +185,10 @@ describe("predictTip: AHandTip's arithmetic", () => {
   const route = [shake(A, 10_000, 9_000), shake(B, 9_000, 8_500, KEY2)];
   const ctx = { tipper: RAISER, tip: TIP, core: CORE };
 
-  test("a route alone shares the whole tip by the margins it kept: $3 is $2 and $1", () => {
-    const rows = predictTip(3n * USD, route, undefined, ctx);
-    expect(rows.map((row) => row.amount)).toEqual([2n * USD, 1n * USD]);
-    expect(rows.every((row) => row.kind === "passed")).toBe(true);
-    expect(rows[0]!.formula.of).toBe(1_500);
-  });
-
-  test("with the Give it is the thank's split of the tip: $10 is $1, $0.50 and $8.50", () => {
+  test("the thank's split of the tip: $10 is $1, $0.50 and $8.50", () => {
     const rows = predictTip(10n * USD, route, give(8_500), ctx);
     expect(rows.map((row) => row.amount)).toEqual([1n * USD, 500_000n, 8_500_000n]);
     expect(rows.at(-1)!.kind).toBe("helped");
-    expect(rows[0]!.formula.of).toBeUndefined();
   });
 
   test("the tipper's own share stays with the tipper and never passes to the giver", () => {
@@ -205,14 +197,8 @@ describe("predictTip: AHandTip's arithmetic", () => {
     expect(rows.at(-1)!.amount).toBe(8_500_000n);
   });
 
-  test("a share for Tip or Core is not moved", () => {
-    expect(predictTip(3n * USD, [shake(TIP, 10_000, 9_000)], undefined, ctx)[0]).toMatchObject({ amount: 0n, stays: true });
-    expect(predictTip(3n * USD, [shake(CORE, 10_000, 9_000)], undefined, ctx)[0]).toMatchObject({ amount: 0n, stays: true });
-  });
-
-  test("a route where no one kept a margin cannot be tipped alone", () => {
-    expect(routeKeepsMargin(route)).toBe(true);
-    expect(routeKeepsMargin([shake(A, 10_000, 10_000)])).toBe(false);
-    expect(routeKeepsMargin([])).toBe(false);
+  test("a share for Tip or Core is not moved, the giver's own included", () => {
+    expect(predictTip(3n * USD, [shake(TIP, 10_000, 9_000)], give(9_000), ctx)[0]).toMatchObject({ amount: 0n, stays: true });
+    expect(predictTip(3n * USD, [], give(10_000, CORE), ctx)[0]).toMatchObject({ amount: 0n, stays: true });
   });
 });

@@ -128,11 +128,6 @@ const en = {
   "thank.tip.lead": "Your own money, on top of the hand's reward. Paste the answer's link.",
   "thank.tip.amount": "How much",
   "thank.tip.balance": "You have {amount}",
-  "thank.tip.who": "Who gets it",
-  "thank.tip.who.all": "The helper and those who passed it on",
-  "thank.tip.who.route": "Only those who passed it on",
-  "thank.tip.noMargin": "Those who passed it on kept no share, so it all goes to the helper.",
-  "thank.tip.byMargins": "Split by the shares they kept. The helper gets nothing.",
   "thank.tip.public": "This answer's route will be seen on the network.",
   "thank.tip.short": "You don't have that much.",
   "thank.tip.swipe": "Tip {amount}",
@@ -148,7 +143,6 @@ const en = {
   "thank.tip.total": "The whole tip",
   "thank.tip.stays": "Stays with you",
   "thank.tip.blocked": "If the token refuses any of them, the whole tip is refused and nothing leaves you.",
-  "thank.lens.tipRouteFormula": "{reward} × {bps} / {of} = {amount}",
 };
 
 export default en;

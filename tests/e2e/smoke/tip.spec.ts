@@ -79,21 +79,6 @@ test("anyone tips an answer and its route: split as a thank splits the reward, f
   expect(hand.closedAt).toBe(0);
 });
 
-test("only those who passed it on: the shaker gets the whole tip by the margin it kept, the helper nothing", async ({ page }) => {
-  const shaker = account(2).address;
-  const payee = made.given.payee;
-  const before = { shaker: await balanceOf(chain, usd, shaker), payee: await balanceOf(chain, usd, payee) };
-
-  await tipScreen(page, "3");
-  await page.getByRole("radio", { name: "Only those who passed it on" }).click();
-  await expect(page.getByText("Split by the shares they kept. The helper gets nothing.")).toBeVisible();
-  expect(await predicted(page)).toEqual([{ kind: "passed", amount: 3n * USD }]);
-  await tipAndWait(page);
-
-  expect(await balanceOf(chain, usd, shaker)).toBe(before.shaker + 3n * USD);
-  expect(await balanceOf(chain, usd, payee)).toBe(before.payee);
-});
-
 test("in Russian: the screen speaks of a tip in plain words, and with TIP_SHOTS_DIR set it is kept there", async ({ page }) => {
   await page.goto("/tip");
   await page.getByTestId("shell-lang").click();
@@ -119,10 +104,10 @@ test("the tips a place got stand on its row: the shaker's in Shaken, the helper'
     { store: "given", value: { id: "7b0e1c52-6a3d-4f1e-9c2b-0d5e8a4f3c21", hand, giveLink: made.given.address, answerSalt: `0x${"11".repeat(32)}`, at: Math.floor(Date.now() / 1000) } },
   ]);
   await page.reload();
-  // $1 with the answer, then $3 to the route alone.
-  await expect(page.getByTestId("my-tipped")).toHaveAttribute("data-value", String(4n * USD), { timeout: 20_000 });
-  await expect(page.getByTestId("my-tipped")).toContainText("$4");
+  // $1 of the $10 tip, by the 10% the shaker kept.
+  await expect(page.getByTestId("my-tipped")).toHaveAttribute("data-value", String(1n * USD), { timeout: 20_000 });
+  await expect(page.getByTestId("my-tipped")).toContainText("$1");
   await page.goto("/my/given");
-  // $9 with the answer; the route-alone tip paid the helper nothing.
+  // The rest of the $10, $9, to the helper.
   await expect(page.getByTestId("my-tipped")).toHaveAttribute("data-value", String(9n * USD), { timeout: 20_000 });
 });

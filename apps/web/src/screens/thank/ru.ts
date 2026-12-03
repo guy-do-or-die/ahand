@@ -115,11 +115,6 @@ const ru: Record<keyof typeof en, string> = {
   "thank.tip.lead": "Ваши деньги, сверх награды руки. Вставьте ссылку ответа.",
   "thank.tip.amount": "Сколько",
   "thank.tip.balance": "У вас {amount}",
-  "thank.tip.who": "Кому",
-  "thank.tip.who.all": "Ответившему и передавшим",
-  "thank.tip.who.route": "Только передавшим",
-  "thank.tip.noMargin": "Передавшие не оставили себе доли, поэтому всё получит ответивший.",
-  "thank.tip.byMargins": "Делится по долям, которые они себе оставили. Ответивший не получит ничего.",
   "thank.tip.public": "Путь этого ответа станет виден в сети.",
   "thank.tip.short": "У вас нет такой суммы.",
   "thank.tip.swipe": "Дать {amount} чаевых",
@@ -135,7 +130,6 @@ const ru: Record<keyof typeof en, string> = {
   "thank.tip.total": "Все чаевые",
   "thank.tip.stays": "Остаётся у вас",
   "thank.tip.blocked": "Если токен не пустит кого-то из них, чаевые не уйдут целиком, и с вас ничего не спишется.",
-  "thank.lens.tipRouteFormula": "{reward} × {bps} / {of} = {amount}",
 };
 
 export default ru;

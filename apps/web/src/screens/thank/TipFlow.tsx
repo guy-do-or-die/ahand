@@ -1,4 +1,4 @@
-import { approveCall, readDescription, readThank, setupCall, TIP_ABI, tipGiveCall, tipRouteCall, type Call } from "@ahand/sdk";
+import { approveCall, readDescription, readThank, setupCall, TIP_ABI, tipCall, type Call } from "@ahand/sdk";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { erc20Abi, isAddressEqual, parseEventLogs, type Address, type TransactionReceipt } from "viem";
 
@@ -6,17 +6,15 @@ import { clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow } from
 import { config } from "../../config";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
-import { Carried, ChipRow, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, MoneyInput, QuietButton, StepList, SwipeButton, TxRail, WindowWhy, type MoneyReading } from "../../ui";
+import { Carried, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, MoneyInput, QuietButton, StepList, SwipeButton, TxRail, WindowWhy, type MoneyReading } from "../../ui";
 import { approvalProbe, ConnectSheet, ownWindow, tippedProbe, useSend, useWallet, type SendResult } from "../../wallet";
 import { exactMoney } from "../raise/exact";
 import type { Checked } from "./check";
 import { isListed, useDecimals } from "../hand/useHeld";
 import { failureOf } from "./Flow";
-import { predictTip, routeKeepsMargin, type Payout } from "./model";
+import { predictTip, type Payout } from "./model";
 import { Predicted } from "./Predicted";
 import { WithoutUs } from "./Receipt";
-
-type Who = "all" | "route";
 
 type Outcome = { kind: "done" } | { kind: "unconfirmed"; why: string } | { kind: "failed"; what: string; kept: string; code?: string };
 
@@ -25,8 +23,8 @@ type Outcome = { kind: "done" } | { kind: "unconfirmed"; why: string } | { kind:
  * a thank (check.ts), and what is shown of it is the thank's: the Hand's card, the giver's words,
  * who gets what, the steps and the rail. What differs is the money: the tipper chooses the amount
  * and pays it from their own account, beside the Hand's reward, which nothing here touches. Anyone
- * may tip, in any state of the Hand. With the Give the tip is split as a thank splits the reward;
- * "only those who passed it on" shares it by the margins the route kept and pays the giver nothing.
+ * may tip, in any state of the Hand. A tip is to an answer and the route it came by, split as a
+ * thank splits the reward: a route reaches the raiser only with an answer at its end.
  */
 export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: () => void }) {
   const lang = useLang();
@@ -47,9 +45,6 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
   const busy = useRef(false);
   const [reading, setReading] = useState<MoneyReading>({ status: "empty" });
   const amount = reading.status === "ok" && reading.amount > 0n ? reading.amount : undefined;
-  const marginKept = routeKeepsMargin(signedShakes);
-  const [chosen, setWho] = useState<Who>("all");
-  const who: Who = marginKept ? chosen : "all";
   const [asking, setAsking] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | undefined>(undefined);
   const thankedThis = useThankedThis(state, core, hand.handId, checked.giveHash);
@@ -65,22 +60,21 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
   }, chainId);
   const needsApprove = amount !== undefined && funds.data !== undefined && funds.data.allowance < amount;
 
-  const payouts = useMemo<Payout[]>(() => predictTip(amount ?? 0n, signedShakes, who === "all" ? signedGive.give : undefined, { tipper: account, tip, core }), [amount, signedShakes, signedGive, who, account, tip, core]);
+  const payouts = useMemo<Payout[]>(() => predictTip(amount ?? 0n, signedShakes, signedGive.give, { tipper: account, tip, core }), [amount, signedShakes, signedGive, account, tip, core]);
   const paid = payouts.reduce((sum, row) => sum + row.amount, 0n);
 
   const calls = useMemo<Call[] | undefined>(() => {
     if (amount === undefined || !view || !funds.data) return undefined;
-    const tipped = who === "all" ? tipGiveCall(tip, hand.handId, signedShakes, signedGive, amount) : tipRouteCall(tip, hand.handId, signedShakes, amount);
-    return [...(who === "all" && setup ? [setupCall(setup)] : []), ...(needsApprove ? [approveCall(view.token, tip, amount)] : []), tipped];
+    return [...(setup ? [setupCall(setup)] : []), ...(needsApprove ? [approveCall(view.token, tip, amount)] : []), tipCall(tip, hand.handId, signedShakes, signedGive, amount)];
     // `funds.data` is read anew on every block: only whether it arrived, and `needsApprove`, change the calls.
-  }, [amount, who, needsApprove, funds.data === undefined, view?.token, tip, hand.handId, signedShakes, signedGive, setup]);
+  }, [amount, needsApprove, funds.data === undefined, view?.token, tip, hand.handId, signedShakes, signedGive, setup]);
   const steps = useMemo(() => {
     const list: { action: "setup" | "approve" | "tip"; label: string; why: string }[] = [];
-    if (who === "all" && setup) list.push({ action: "setup", label: t("thank.step.setup"), why: t("thank.why.setup") });
+    if (setup) list.push({ action: "setup", label: t("thank.step.setup"), why: t("thank.why.setup") });
     if (needsApprove && amount !== undefined && decimals !== undefined) list.push({ action: "approve", label: t("thank.tip.step.approve"), why: t("thank.tip.why.approve", { amount: exactMoney(amount, decimals, lang) }) });
     list.push({ action: "tip", label: t("thank.tip.step.tip"), why: t("thank.tip.why.tip") });
     return list;
-  }, [who, setup, needsApprove, amount, decimals, lang]);
+  }, [setup, needsApprove, amount, decimals, lang]);
 
   const short = amount !== undefined && funds.data !== undefined && funds.data.balance < amount;
   const ready = amount !== undefined && paid > 0n && !short && checked.gas.fits && decimals !== undefined && calls !== undefined;
@@ -137,27 +131,14 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
       ) : null}
 
       {decimals !== undefined && !done ? (
-        <div className="flex flex-col gap-4">
-          <div data-testid={TID.thank.tipAmount}>
-            <MoneyInput
-              label={t("thank.tip.amount")}
-              decimals={decimals}
-              onReading={setReading}
-              disabled={sending}
-              {...(funds.data ? { max: funds.data.balance, hint: t("thank.tip.balance", { amount: sum(funds.data.balance) }) } : {})}
-            />
-          </div>
-          <ChipRow
-            label={t("thank.tip.who")}
-            testId={TID.thank.tipWho}
-            selectedKey={who}
-            onSelect={(key) => setWho(key as Who)}
-            options={[
-              { key: "all", label: t("thank.tip.who.all") },
-              { key: "route", label: t("thank.tip.who.route"), disabled: !marginKept },
-            ]}
+        <div data-testid={TID.thank.tipAmount}>
+          <MoneyInput
+            label={t("thank.tip.amount")}
+            decimals={decimals}
+            onReading={setReading}
+            disabled={sending}
+            {...(funds.data ? { max: funds.data.balance, hint: t("thank.tip.balance", { amount: sum(funds.data.balance) }) } : {})}
           />
-          {!marginKept ? <p className="ah-label m-0">{t("thank.tip.noMargin")}</p> : who === "route" ? <p className="ah-label m-0">{t("thank.tip.byMargins")}</p> : null}
         </div>
       ) : null}
 

@@ -250,7 +250,6 @@ export const TID = {
     predicted: "thank-predicted",
     swipe: "thank-swipe",
     tipAmount: "thank-tip-amount",
-    tipWho: "thank-tip-who",
     tipSwipe: "thank-tip-swipe",
     tipDone: "thank-tip-done",
     cost: "thank-cost",
