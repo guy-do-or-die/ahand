@@ -11,7 +11,7 @@ import { l1FeeOfCalls } from "./l1";
  */
 
 const from: Address = "0x830bc5551e429DDbc4E9Ac78436f8Bf13Eca8434";
-const core: Address = "0x0f0555972388151D2C187f636A0855b6eE9B9685";
+const core: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const calls: Call[] = [
   { to: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", data: "0x095ea7b3" },
   { to: core, data: "0x12345678" },

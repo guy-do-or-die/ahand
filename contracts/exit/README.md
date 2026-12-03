@@ -18,7 +18,7 @@ pays a route a giver signed). `ahand.sh` also reads a Hand (`status`), and lets 
 
 ```sh
 export RPC=https://...            # any RPC of the chain
-export CORE=0x0f0555972388151D2C187f636A0855b6eE9B9685   # aHand's Core, the same on every chain
+export CORE=0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251   # aHand's Core, the same on every chain
 bash ahand.sh status 12
 bash ahand.sh refund 12 -- --ledger
 bash ahand.sh pending <token> <payee>
@@ -68,15 +68,15 @@ tokens with no allowance approve first.
 Open the Core's address on the chain's explorer (Basescan, Etherscan, Blockscout), tab **Contract**.
 "Read Contract" needs nothing. "Write Contract" needs a connected wallet ("Connect to Web3") and a
 verified contract; if the explorer shows no form, use `ahand.sh` or `exit.html`. Check the address
-first: aHand's Core is `0x0f0555972388151D2C187f636A0855b6eE9B9685` on every chain.
+first: aHand's Core is `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251` on every chain.
 
 On Base Sepolia Core's source is published, so all three explorers show its code and both tabs:
 
 - Sourcify, an exact match of the creation code and of the code on chain:
-  <https://repo.sourcify.dev/84532/0x0f0555972388151D2C187f636A0855b6eE9B9685>
+  <https://repo.sourcify.dev/84532/0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251>
 - Blockscout, which reads Sourcify:
-  <https://base-sepolia.blockscout.com/address/0x0f0555972388151D2C187f636A0855b6eE9B9685?tab=contract>
-- BaseScan: <https://sepolia.basescan.org/address/0x0f0555972388151D2C187f636A0855b6eE9B9685#code>
+  <https://base-sepolia.blockscout.com/address/0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251?tab=contract>
+- BaseScan: <https://sepolia.basescan.org/address/0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251#code>
 
 How the source was checked and how to check it again: `docs/deploy.md`, "Published source".
 

@@ -4,7 +4,7 @@ import { encodeAbiParameters, encodeEventTopics, zeroAddress, zeroHash, type Add
 
 import { droppedMargins, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, predictTip, spentOf, totalSpent, usdOfWei, verifyThanked, type RawLog } from "./model";
 
-const CORE: Address = "0x0f0555972388151D2C187f636A0855b6eE9B9685";
+const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const TOKEN: Address = "0x6B867aFa284Ce84eE76424373420E1170da2eE7b";
 const RAISER: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const A: Address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";

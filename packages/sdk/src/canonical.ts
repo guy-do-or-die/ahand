@@ -30,7 +30,7 @@ export const CANONICAL_CORE_BUILD: CoreBuild = {
   factory: "0x4e59b44847b379578588920cA78FbF26c0B4956C",
   // keccak256("aHand.core/1"): the same salt on every chain.
   salt: "0x4f0ff848a233427c84043ed87224bdfcb9f141e864d27833ac5d1344e3a3347d",
-  initcodeHash: "0x9ccc895f301e01520380241bbf8a8a04afc8f0fed6f3b4a7d1ea9fc14ad6c47d",
+  initcodeHash: "0x9035af0b8f6d937b14a2ac5e4eb29ace1f3535ec773a7d3319ab8aeeaa0f97c8",
 };
 
 /** The address CREATE2 gives a Core built this way. */
@@ -39,4 +39,4 @@ export function coreAddressOf(build: CoreBuild): Address {
 }
 
 /** The canonical Core's address, the same on every chain (tests check it is `coreAddressOf(CANONICAL_CORE_BUILD)`). */
-export const CANONICAL_CORE: Address = "0x0f0555972388151D2C187f636A0855b6eE9B9685";
+export const CANONICAL_CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";

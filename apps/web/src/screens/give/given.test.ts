@@ -14,7 +14,7 @@ describe("the giver's record of an answer passed on by hand", () => {
   test("keeps the words and the salt: together they open the Give's dataHash", async () => {
     configureDb({ name: `ahand-given-${process.pid}-1` });
     const answer = answerData("Ask for Rosa at the bakery on Calle 8");
-    const hand = { chainId: 31337, core: "0x0f0555972388151d2c187f636a0855b6ee9b9685", handId: "7" };
+    const hand = { chainId: 31337, core: "0x62b211df8cee1b1b30e2bc0e265dd22238c78251", handId: "7" };
     const id = await keepGiven({ hand, giveLink: "https://ahand.test/#g", words: answer.words, salt: answer.salt }, () => 1_800_000_000_000);
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     const [record] = await all("given");

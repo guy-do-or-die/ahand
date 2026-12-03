@@ -27,7 +27,7 @@ export const SALT = keccak256(toBytes("aHand.core/1"));
  * not for release: the records are held against this hash instead of this tree's build, and
  * aHandCoreAbi is this tree's Core, whose `thanks` a recorded Core answers with two fields, not five.
  */
-export const RECORDED_CORE_INITCODE_HASH: Hex = "0x9ccc895f301e01520380241bbf8a8a04afc8f0fed6f3b4a7d1ea9fc14ad6c47d";
+export const RECORDED_CORE_INITCODE_HASH: Hex = "0x9035af0b8f6d937b14a2ac5e4eb29ace1f3535ec773a7d3319ab8aeeaa0f97c8";
 
 export interface DeploymentsConfig {
   /** The folder of the records, contracts/deployments. */

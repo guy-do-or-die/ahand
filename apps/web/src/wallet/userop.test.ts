@@ -7,7 +7,7 @@ import { DROP_BLOCKS, DROP_SECONDS } from "../chain/finality";
 import { callGasFloor, delegatedTo, usdcRouteOf, handOver, intrinsicGas, opFateOf, prepareUserOp, refusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, watchPorts, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
 
 const USDC: Address = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
-const CORE: Address = "0x0f0555972388151D2C187f636A0855b6eE9B9685";
+const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const ME: Address = "0xa06cAC74A502D53E1e95abA3C0ec8A879f2f18E0";
 const route: UsdcRoute = {
   chainId: 84532,
