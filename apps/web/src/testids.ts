@@ -9,6 +9,7 @@
 export const TID = {
   /** The frame. */
   shell: {
+    personSignals: "shell-person-signals", // data-value: the counts of 🙏, 🙌, 👍, 👎, in order
     ribbon: "shell-ribbon",
     header: "shell-header",
     logo: "shell-logo",

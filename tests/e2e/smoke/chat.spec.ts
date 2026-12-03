@@ -742,5 +742,20 @@ test("an objection, end to end: a helper the raiser replied to objects once the 
     await speak(giver, "ru");
     await giver.screenshot({ path: `${shots}/object-done-ru.png`, fullPage: true });
   }
+
+  // The raiser's own sheet reads the 👎, with the facts of the hands it raised beside it.
+  await raiser.reload();
+  if (!(await raiser.getByTestId("shell-person-open").isVisible())) await pickDevAccount(raiser, 1);
+  await raiser.getByTestId("shell-person-open").click();
+  const signals = raiser.getByTestId("shell-person-signals");
+  await expect(signals).toHaveAttribute("data-value", /,1$/, { timeout: 30_000 });
+  await expect(signals).toContainText(/Hands raised: \d+\. Thanked \d+, went back \d+\./);
+  if (shots) {
+    await raiser.keyboard.press("Escape");
+    await speak(raiser, "ru");
+    await raiser.getByTestId("shell-person-open").click();
+    await expect(signals).toContainText("Поднято рук");
+    await signals.screenshot({ path: `${shots}/sheet-ru.png` });
+  }
   for (const context of contexts) await context.close();
 });
