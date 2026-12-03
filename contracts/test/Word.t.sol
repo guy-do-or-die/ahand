@@ -1167,4 +1167,31 @@ contract WordTest is Test {
         assertEq(signals.balanceOf(carol, 6), 1);
         assertEq(usd.balanceOf(erin), erinBefore + WHOLE);
     }
+
+    /// The Give of the account with `key` for Hand `id` that names `payee` to be paid, with both
+    /// of its signatures.
+    function _signedGiveFor(uint256 id, uint256 key, address payee) internal view returns (SignedGive memory) {
+        Give memory give = Give(vm.addr(key), payee, 10_000, bytes32(0), "an answer");
+        bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
+        return SignedGive(give, _sign(ROOT_PK, digest), _sign(key, digest));
+    }
+
+    /// Who was thanked is read from the Give's signer, never from its payee: the signer the
+    /// raiser thanked has no word with a Give that names another payee, and a helper passed over
+    /// says its word though its Give names the thanked signer as its payee.
+    function test_downAsker_theThankedSignerIsRefusedWhateverPayeeItsGiveNames() public {
+        uint256 id = _raise();
+        _thank(id);
+        _holdsAndApproves(usd, carol);
+        SignedGive memory carolsForErin = _signedGiveFor(id, carolKey, erin);
+        SignedGive memory bobsForCarol = _signedGiveFor(id, bobKey, carol);
+
+        vm.prank(carol);
+        vm.expectRevert(AHandSignals.SignerThanked.selector);
+        signals.downAsker(id, _noShakes(), carolsForErin, "", TEXT, 1);
+        vm.prank(bob);
+        signals.downAsker(id, _noShakes(), bobsForCarol, "", TEXT, 1);
+
+        assertEq(signals.balanceOf(alice, 6), 1);
+    }
 }
