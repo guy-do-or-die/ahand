@@ -177,6 +177,18 @@ export interface AppConfig {
   handy?: HandyConfig;
   /** Paying gas in USDC for a wallet Privy keeps; absent means gas in ETH only. */
   gas?: GasConfig;
+  /**
+   * Signals on this chain, for the receipts a raiser's replies carry and a helper keeps (@ahand/sdk
+   * `signReply`). Absent means no Signals here: a reply carries no receipt, and a helper is told
+   * before answering that there is no objection on this network.
+   */
+  signals?: SignalsConfig;
+}
+
+/** Signals' address, the receipts' verifying contract, and the token it measures in (a Hand in another token has no objection). */
+export interface SignalsConfig {
+  address: Address;
+  measure: Address;
 }
 
 /**

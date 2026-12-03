@@ -173,6 +173,12 @@ export function parseConfig(input: unknown): AppConfig {
           return { handy: { origin } };
         })()),
     ...(root.gas === undefined || root.gas === null ? {} : { gas: { bundler: url(object(root.gas, "gas").bundler, "gas.bundler", ["https:"]) } }),
+    ...(root.signals === undefined || root.signals === null
+      ? {}
+      : (() => {
+          const g = object(root.signals, "signals");
+          return { signals: { address: address(g.address, "signals.address"), measure: address(g.measure, "signals.measure") } };
+        })()),
   };
 
   const localProblem = localChainProblem(config.chain);
