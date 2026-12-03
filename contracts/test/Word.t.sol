@@ -858,4 +858,56 @@ contract WordTest is Test {
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
         signals.downGiver(id, give, TEXT, 1);
     }
+
+    /// The payment of a word against a giver is measured on both sides too: when the measure
+    /// takes a fee from the sender or from the receiver, no word is said.
+    function test_downGiver_refusesAnInexactTransfer() public {
+        LateReceiverFeeToken receiverFee = new LateReceiverFeeToken();
+        LateSenderFeeToken senderFee = new LateSenderFeeToken();
+        uint256 first = _raiseIn(receiverFee, REWARD);
+        Give memory firstGive = _thank(first);
+        uint256 second = _raiseIn(senderFee, REWARD);
+        Give memory secondGive = _thank(second);
+        _holdsAndApproves(receiverFee, alice);
+        _holdsAndApproves(senderFee, alice);
+        receiverFee.setFeeOn(true);
+        senderFee.setFeeOn(true);
+
+        _setMeasure(address(receiverFee));
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.InexactTransfer.selector);
+        signals.downGiver(first, firstGive, TEXT, 1);
+
+        _setMeasure(address(senderFee));
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.InexactTransfer.selector);
+        signals.downGiver(second, secondGive, TEXT, 1);
+
+        assertEq(signals.balanceOf(carol, 6), 0);
+    }
+
+    /// Neither word is entered while the other runs: a measure that calls back into Signals
+    /// while a word against a giver pays is refused with `Reentered`, and the outer word goes on.
+    function test_downGiver_cannotBeEnteredWhileOneRuns() public {
+        HookToken hooked = new HookToken();
+        uint256 first = _raiseIn(hooked, REWARD);
+        Give memory firstGive = _thank(first);
+        uint256 second = _raiseIn(hooked, REWARD);
+        Give memory secondGive = _thank(second);
+        _holdsAndApproves(hooked, alice);
+        _setMeasure(address(hooked));
+        hooked.setReentry(
+            address(signals), abi.encodeCall(signals.downGiver, (second, secondGive, TEXT, 1)), true, false, false
+        );
+
+        vm.prank(alice);
+        signals.downGiver(first, firstGive, TEXT, 1);
+
+        assertFalse(hooked.lastReentryOk());
+        assertEq(hooked.lastReentryReturn(), abi.encodeWithSelector(AHandSignals.Reentered.selector));
+        (, bool firstSaid) = signals.said(first);
+        (, bool secondSaid) = signals.said(second);
+        assertTrue(firstSaid);
+        assertFalse(secondSaid);
+    }
 }
