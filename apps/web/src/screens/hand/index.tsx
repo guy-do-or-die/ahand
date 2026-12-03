@@ -19,7 +19,7 @@ import { arrivalOf, canRetry, failureOf, shakerStatements, proofPathOf, routeHan
 import { showPerson } from "../../shell/person";
 import { Refund } from "./Refund";
 import { Unreachable } from "./Unreachable";
-import { LINK_OPTIONS, cardDescription, getHand, peekHeld, pollNow, useDecimals, useGiveCheck, useOpening, useReread, type GiveCheck } from "./useHeld";
+import { LINK_OPTIONS, cardDescription, getHand, isListed, peekHeld, pollNow, useDecimals, useGiveCheck, useOpening, useReread, type GiveCheck } from "./useHeld";
 
 /**
  * The Hand view: the screen most people will ever see. It serves every
@@ -243,6 +243,7 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
         description={description}
         reward={view.reward}
         decimals={decimals}
+        listed={isListed(read.data?.coreHand.token)}
         expiry={view.expiry}
         {...(closed ? { closedAt: view.closedAt } : {})}
         {...(claimBps !== undefined ? { claimBps } : {})}

@@ -23,18 +23,23 @@ export function unitsText(amount: bigint, decimals: number): string {
  * Dollars for the human layer: "$40" for a whole amount, "$0.80" otherwise ("$0,80" in
  * Russian). Cents are cut, never rounded up, so the screen never promises more than the
  * chain holds. An amount above zero and under one cent reads "under $0.01".
+ *
+ * Dollars only for a token the build lists (`config.tokens`, every one a dollar token). Anyone
+ * can make a token and call it "USDC", and Core takes any: an amount of a token the build does
+ * not list (`listed: false`) is written as its units, cut the same way ("40 units"), never with "$".
  */
-export function money(amount: bigint, decimals: number, lang: Lang, opts: { cents?: boolean } = {}): string {
+export function money(amount: bigint, decimals: number, lang: Lang, opts: { cents?: boolean; listed?: boolean } = {}): string {
+  const listed = opts.listed ?? true;
   const unit = 10n ** BigInt(decimals);
   const centsTotal = (amount * 100n) / unit;
-  if (amount > 0n && centsTotal === 0n) return WORDS[lang].underCent;
+  if (amount > 0n && centsTotal === 0n) return listed ? WORDS[lang].underCent : WORDS[lang].underUnit;
   const whole = centsTotal / 100n;
   const cents = Number(centsTotal % 100n);
   const showCents = opts.cents ?? cents !== 0;
   const wholeText = new Intl.NumberFormat(LOCALE[lang], { maximumFractionDigits: 0 }).format(whole);
-  if (!showCents) return `$${wholeText}`;
   const point = lang === "ru" ? "," : ".";
-  return `$${wholeText}${point}${String(cents).padStart(2, "0")}`;
+  const text = showCents ? `${wholeText}${point}${String(cents).padStart(2, "0")}` : wholeText;
+  return listed ? `$${text}` : WORDS[lang].units(text);
 }
 
 /**
@@ -63,11 +68,12 @@ export function ethText(wei: bigint, lang: Lang): string {
  * Russian). At least two digits after the point, so it sits beside `money(…, { cents: true })`.
  * For amounts that cutting to cents would misstate: rows that must add up to their total.
  */
-export function moneyExact(amount: bigint, decimals: number, lang: Lang): string {
+export function moneyExact(amount: bigint, decimals: number, lang: Lang, listed = true): string {
   const [whole = "0", fraction = ""] = unitsText(amount, decimals).split(".");
   const wholeText = new Intl.NumberFormat(LOCALE[lang], { maximumFractionDigits: 0 }).format(BigInt(whole));
   const digits = fraction.padEnd(Math.min(2, decimals), "0");
-  return digits ? `$${wholeText}${lang === "ru" ? "," : "."}${digits}` : `$${wholeText}`;
+  const text = digits ? `${wholeText}${lang === "ru" ? "," : "."}${digits}` : wholeText;
+  return listed ? `$${text}` : WORDS[lang].units(text);
 }
 
 /**

@@ -17,6 +17,9 @@ const EN = {
   logIn: "Log in",
   /** An amount above zero and under one cent (`money` in format.ts). */
   underCent: "under $0.01",
+  /** An amount of a token this build does not list: its units, never dollars (`money` with `listed: false`). */
+  units: (amount: string) => `${amount} units`,
+  underUnit: "under 0.01 units",
   theme: { switch: "Switch between light and dark", light: "light", dark: "dark" },
   copy: {
     copy: "Copy",
@@ -234,6 +237,8 @@ const RU: Words = {
   close: "Закрыть",
   logIn: "Войти",
   underCent: "меньше $0,01",
+  units: (amount: string) => `${amount} ед.`,
+  underUnit: "меньше 0,01 ед.",
   theme: { switch: "Переключить светлую и тёмную тему", light: "светлая", dark: "тёмная" },
   copy: {
     copy: "Копировать",

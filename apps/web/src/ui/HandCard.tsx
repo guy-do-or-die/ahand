@@ -48,6 +48,12 @@ export interface HandCardProps {
   /** `hands(id).reward`, in the token's smallest units. Zero is a Hand with no reward. */
   reward: bigint;
   decimals: number;
+  /**
+   * The Hand's token is one the build lists (`config.tokens`): its amounts are dollars. False for
+   * any other token, whatever it calls itself: its amounts are written in units, never with "$".
+   * Default true.
+   */
+  listed?: boolean;
   /** `hands(id).expiry`, in seconds. */
   expiry: number;
   /** `hands(id).closedAt`, in seconds, for a thanked or refunded Hand. */
@@ -181,7 +187,7 @@ export function HandPicture({ title, content, reward, decimals, shares, classNam
   );
 }
 
-function Card({ state, description, reward, decimals, expiry, closedAt, claimBps, viewer = "shaker", short = false, giverNote, raiser, raiserName, onRaiser, handId, block, timeZone, offlineSaid, route, heading = "h2", children, className, picture = false }: HandCardProps & { picture?: boolean }) {
+function Card({ state, description, reward, decimals, listed = true, expiry, closedAt, claimBps, viewer = "shaker", short = false, giverNote, raiser, raiserName, onRaiser, handId, block, timeZone, offlineSaid, route, heading = "h2", children, className, picture = false }: HandCardProps & { picture?: boolean }) {
   const lang = useLang();
   const lens = useLens() && !picture;
   const kit = useWords();
@@ -220,9 +226,9 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
 
   const when = picture ? undefined : state === "open" ? around(words.openUntil) : state === undefined ? around(words.until) : state === "expired" ? around(words.wasOpenUntil) : undefined;
   const closedSentence = state === "thanked" ? around(words.thanked) : state === "refunded" ? around(funded ? words.refunded : words.closed) : undefined;
-  const amount = money(reward, decimals, lang);
+  const amount = money(reward, decimals, lang, { listed });
   // The least a giver gets: every digit below a cent (floorAmount), said as the floor the raiser set on their own screens.
-  const floorMoney = floor === undefined ? "" : floorAmount(floor, decimals, lang);
+  const floorMoney = floor === undefined ? "" : floorAmount(floor, decimals, lang, listed);
   const floorText = floor === undefined ? "" : own ? own.floor(floorMoney, percent(claimBps ?? 0, lang)) : words.atLeast(floorMoney);
   const ifHelp = own ? own.ifHelp : words.ifHelp;
   // Whoever holds or sees the link: the message says the amount and the screen's own lines say
@@ -263,7 +269,7 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
           {words.hiddenChars}
         </p>
       ) : null}
-      {otherAmounts.length > 0 ? <AmountFlag differing={otherAmounts} reward={reward} decimals={decimals} /> : null}
+      {otherAmounts.length > 0 ? <AmountFlag differing={otherAmounts} reward={reward} decimals={decimals} listed={listed} /> : null}
     </>
   );
   // The line over the words already says someone asked, and under the lens the address stands
@@ -282,8 +288,8 @@ function Card({ state, description, reward, decimals, expiry, closedAt, claimBps
   const giver = hands.find((hand) => hand.role === "giver" && !hand.dropped);
   // The signed route stands behind exactly these hands: under the lens each address turns over to its record.
   const signed = lens && routeFits(hands, route?.signed) ? route?.signed : undefined;
-  const kept = reaches ? floorAmount(reward - floor!, decimals, lang) : undefined;
-  const shares = route?.shares?.map((share) => (share > 0n ? floorAmount(share, decimals, lang) : undefined));
+  const kept = reaches ? floorAmount(reward - floor!, decimals, lang, listed) : undefined;
+  const shares = route?.shares?.map((share) => (share > 0n ? floorAmount(share, decimals, lang, listed) : undefined));
   // The viewer has a place on the route when they hold a link that can still be passed or answered.
   // Whoever has answered stands at the giver's beat instead: the card says there what would reach them.
   const answered = viewer === "giver";
@@ -676,14 +682,15 @@ function amountsBesides(title: string, content: string | undefined, reward: bigi
 }
 
 /** Amounts the words mention that are not the reward Core holds, said beside the words. */
-function AmountFlag({ differing, reward, decimals }: { differing: MentionedAmount[]; reward: bigint; decimals: number }) {
+function AmountFlag({ differing, reward, decimals, listed }: { differing: MentionedAmount[]; reward: bigint; decimals: number; listed: boolean }) {
   const lang = useLang();
   const words = useWords().hand;
+  // What the words said stays in their own terms (dollars, as written); only the reward Core holds follows the token.
   const shown = differing.slice(0, 3).map((found) => money(found.amount, decimals, lang));
   const list = new Intl.ListFormat(lang === "ru" ? "ru" : "en", { type: "conjunction" }).format(shown);
   return (
     <p className="ah-raiser__flag ah-raiser__flag--amount" data-testid={TID.kit.handAmountFlag} data-value={differing.map((found) => unitsText(found.amount, decimals)).join(" ")}>
-      {reward > 0n ? words.amountFlag(list, money(reward, decimals, lang)) : words.amountFlagNone(list)}
+      {reward > 0n ? words.amountFlag(list, money(reward, decimals, lang, { listed })) : words.amountFlagNone(list)}
     </p>
   );
 }
@@ -692,6 +699,6 @@ function AmountFlag({ differing, reward, decimals }: { differing: MentionedAmoun
  * The least a giver gets, as the card says it: cents when it is a cent or more (cut down, so
  * still a floor), every digit below a cent, never "at least under $0.01".
  */
-function floorAmount(floor: bigint, decimals: number, lang: Lang): string {
-  return floor > 0n && floor * 100n < 10n ** BigInt(decimals) ? moneyExact(floor, decimals, lang) : money(floor, decimals, lang);
+function floorAmount(floor: bigint, decimals: number, lang: Lang, listed = true): string {
+  return floor > 0n && floor * 100n < 10n ** BigInt(decimals) ? moneyExact(floor, decimals, lang, listed) : money(floor, decimals, lang, { listed });
 }

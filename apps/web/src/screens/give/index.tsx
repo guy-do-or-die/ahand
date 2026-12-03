@@ -47,6 +47,8 @@ import { relayCount, retryNow, sendToInbox, useEntry, useMyAnswers } from "./del
 import { keepGiven, useGiven } from "./given";
 import { claimAmount, claimText, deliveryState, keyFileOf, MAX_WORDS, onAppChain, shareText, signatureKind, wordsOf } from "./flow";
 import { LINK_OPTIONS, isOffline, useOpening } from "./open";
+import { isListed, useDecimals } from "../hand/useHeld";
+import { WORDS } from "../../ui/words";
 import { AnswerThread } from "./Thread";
 import { chainName } from "../../i18n/common/chain";
 
@@ -187,8 +189,9 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const read = useHand(core, handId);
   const view = read.data?.coreHand;
   const state = read.data?.state;
-  const token = config.tokens.find((entry) => isAddressEqual(entry.address, opened.hand.token));
-  const decimals = token?.decimals ?? 18;
+  // From the build's list, or read from the token itself; never a guess. Dollars only for a listed one.
+  const decimals = useDecimals(opened.hand.token);
+  const listed = isListed(opened.hand.token);
   const said = useMemo(() => readDescription(opened), [opened]);
   const description: HandDescription = handDescriptionOf(said);
   const inbox = said.inbox as Hex | undefined;
@@ -307,12 +310,13 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     }
   }
 
-  const handCard = view ? (
+  const handCard = view && decimals !== undefined ? (
     <HandCard
       state={state === "missing" ? undefined : state}
       description={description}
       reward={view.reward}
       decimals={decimals}
+      listed={listed}
       expiry={view.expiry}
       {...(view.closedAt ? { closedAt: view.closedAt } : {})}
       claimBps={claimBps}
@@ -335,12 +339,13 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     // The Hand the answer went to stands over the conversation, with the giver's own beat on its
     // route: it is the screen's heading, so nothing of the form (its title, its question) stays.
     const answered = (note: ReactNode) =>
-      view ? (
+      view && decimals !== undefined ? (
         <HandCard
           state={state === "missing" ? undefined : state}
           description={description}
           reward={view.reward}
           decimals={decimals}
+          listed={listed}
           expiry={view.expiry}
           {...(view.closedAt ? { closedAt: view.closedAt } : {})}
           claimBps={claimBps}
@@ -538,7 +543,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               already: what they stand to get, under their words, and where it lands, above. */}
           <Disclose label={t("give.agree.title")}>
             <div className="w-full" data-testid={TID.give.agree}>
-              <AgreeCard opened={opened} payeeChoice={payeeChoice} waitingFor={waitingFor} claim={claim} decimals={decimals} noReward={noReward} lang={lang} />
+              {decimals !== undefined ? <AgreeCard opened={opened} payeeChoice={payeeChoice} waitingFor={waitingFor} claim={claim} decimals={decimals} listed={listed} noReward={noReward} lang={lang} /> : null}
             </div>
           </Disclose>
         </Section>
@@ -564,6 +569,7 @@ function AgreeCard({
   waitingFor,
   claim,
   decimals,
+  listed,
   noReward,
   lang,
 }: {
@@ -574,13 +580,14 @@ function AgreeCard({
   waitingFor: string | undefined;
   claim: bigint;
   decimals: number;
+  listed: boolean;
   noReward: boolean;
   lang: "en" | "ru";
 }) {
   const core = opened.domain.verifyingContract;
   const claimLine = noReward
     ? t("give.agree.claimNoReward", { percent: percent(opened.end.claimBps, lang) })
-    : t("give.agree.claimMoney", { percent: percent(opened.end.claimBps, lang), amount: claimText(claim, decimals, lang, money) });
+    : t("give.agree.claimMoney", { percent: percent(opened.end.claimBps, lang), amount: claimText(claim, decimals, lang, money, listed, WORDS[lang].units) });
   const by = payeeChoice?.signing.kind === "account" ? "give.agree.byAccount" : "give.agree.byOneTime";
   return (
     <div className="flex flex-col gap-1" data-payee={payeeChoice?.payee} data-claim={String(opened.end.claimBps)}>

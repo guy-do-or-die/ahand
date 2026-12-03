@@ -203,6 +203,17 @@ describe("each fact of a Hand stands once on its card", () => {
     expect(span(at(2027, 3, 2), at(2027, 3, 1), "en", "UTC")).toBeUndefined();
   });
 
+  test("a Hand in a token this build does not list (a fake \"USDC\" at another address, a real 6-decimal token not in the list) draws no dollar sign anywhere on its card", () => {
+    const base = { description: { status: "attached" as const, title: fx.HAND_WORDS.en.title }, reward: fx.dollars(1_000_000), decimals: fx.DECIMALS, expiry: fx.EXPIRY, raiser: fx.ASKER, handId: 12n, block: fx.BLOCK, timeZone: "UTC" };
+    for (const lens of [false, true]) {
+      const card = text(draw(lens, <HandCard {...base} listed={false} state="open" claimBps={9_000} route={{ hands: route(1) }} />));
+      expect(card).not.toContain("$");
+      expect(card).toContain("1,000,000 units");
+    }
+    // Listed, as before.
+    expect(text(draw(false, <HandCard {...base} state="open" claimBps={10_000} />))).toContain("$1,000,000");
+  });
+
   test("the reward is said at the raiser only where the viewer's own beat does not show that amount; the date once, with how far off it is; the last row points back at it", () => {
     const base = { description: { status: "attached" as const, title: fx.HAND_WORDS.en.title }, reward: fx.dollars(40), decimals: fx.DECIMALS, expiry: fx.EXPIRY, raiser: fx.ASKER, handId: 12n, block: fx.BLOCK, timeZone: "UTC" };
     // Nothing was kept on the way: the amount stands once, on amber.

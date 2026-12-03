@@ -1,6 +1,7 @@
 import { getHandFor, handLogsAt, readDescription, receiptOf, type OpenedAddress, type ReceiptRow } from "@ahand/sdk";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { erc20Abi, isAddressEqual, type Address } from "viem";
+import type { Address } from "viem";
+import { isListed, useDecimals } from "../hand/useHeld";
 
 import { CLIENTS, clientOf, useHand, useNow } from "../../chain";
 import { config } from "../../config";
@@ -36,26 +37,7 @@ const RPC = config.chain.rpcUrls[0] ?? "$RPC";
 
 type Prepared = { status: "checking" } | { status: "ready"; opened: OpenedAddress; printable: Printable; code: QrCode } | { status: "failed"; id: string };
 
-function decimalsOf(token: Address | undefined): number | undefined {
-  return token ? config.tokens.find((item) => isAddressEqual(item.address, token))?.decimals : undefined;
-}
 
-/** The token's decimals, from the build's list or the token itself. */
-function useDecimals(token: Address | undefined): number | undefined {
-  const known = decimalsOf(token);
-  const [read, setRead] = useState<{ token?: Address; decimals?: number }>({});
-  useEffect(() => {
-    if (!token || known !== undefined) return;
-    let live = true;
-    clientOf(config.chain.id)
-      .readContract({ address: token, abi: erc20Abi, functionName: "decimals" })
-      .then((decimals) => live && setRead({ token, decimals }), () => undefined);
-    return () => {
-      live = false;
-    };
-  }, [token, known]);
-  return known ?? (read.token === token ? read.decimals : undefined);
-}
 
 export default function PrintScreen() {
   const place = usePlace();
@@ -187,6 +169,7 @@ function Sheets({ ready }: { ready: Extract<Prepared, { status: "ready" }> }) {
                 description={handDescriptionOf(printable.description)}
                 reward={view.reward}
                 decimals={decimals}
+                listed={isListed(view.token)}
                 expiry={view.expiry}
                 claimBps={opened.end.claimBps}
                 raiser={view.raiser}

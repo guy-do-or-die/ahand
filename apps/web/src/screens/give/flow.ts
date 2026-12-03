@@ -29,15 +29,25 @@ export function claimAmount(reward: bigint, claimBps: number): bigint {
 /**
  * The claim as the screen writes it: "$28" or "$0.80" when it is whole cents (the kit's `money`),
  * else every digit, "$0.000001", so a claim below a cent never reads "$0" or "under $0.01" next to
- * "at least". `money` is the kit's formatter, passed in to keep this file pure.
+ * "at least". `money` is the kit's formatter, passed in to keep this file pure, and so are the
+ * words for a token the build does not list (`units`), which is never written in dollars.
  */
-export function claimText(amount: bigint, decimals: number, lang: "en" | "ru", money: (amount: bigint, decimals: number, lang: "en" | "ru") => string): string {
+export function claimText(
+  amount: bigint,
+  decimals: number,
+  lang: "en" | "ru",
+  money: (amount: bigint, decimals: number, lang: "en" | "ru", opts?: { listed?: boolean }) => string,
+  listed = true,
+  units: (text: string) => string = (text) => `${text} units`,
+): string {
   const centUnit = decimals >= 2 ? 10n ** BigInt(decimals - 2) : 1n;
-  if (amount % centUnit === 0n) return money(amount, decimals, lang);
+  if (amount % centUnit === 0n) return money(amount, decimals, lang, { listed });
   const unit = 10n ** BigInt(decimals);
   const whole = new Intl.NumberFormat(lang === "ru" ? "ru-RU" : "en-GB", { maximumFractionDigits: 0 }).format(amount / unit);
   const fraction = (amount % unit).toString().padStart(decimals, "0").replace(/0+$/, "").padEnd(2, "0");
-  return `$${whole}${lang === "ru" ? "," : "."}${fraction}`;
+  const text = `${whole}${lang === "ru" ? "," : "."}${fraction}`;
+  // A token the build does not list: in its units, never dollars.
+  return listed ? `$${text}` : units(text);
 }
 
 /** What "Share" sends: the words, then the address alone on its own line, so no full stop can join it. */

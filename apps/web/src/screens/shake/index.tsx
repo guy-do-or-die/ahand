@@ -14,7 +14,7 @@ import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
 import { useKept } from "../../tab-kept";
 import { failureOf, marginMax, makeShake, shareOf, KEEP_STEP, type Failure, type Held, type Made } from "../hand/held";
 import { Unreachable } from "../hand/Unreachable";
-import { LINK_OPTIONS, cardDescription, knownToken, pollNow, useDecimals, useOpening, useReread } from "../hand/useHeld";
+import { LINK_OPTIONS, cardDescription, isListed, knownToken, pollNow, useDecimals, useOpening, useReread } from "../hand/useHeld";
 import { Unfurl } from "../raise/parts";
 import { handKey, put, type Mode } from "../../store/db";
 
@@ -186,6 +186,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
       description={cardDescription(opened)}
       reward={view.reward}
       decimals={decimals}
+      listed={isListed(view.token)}
       expiry={view.expiry}
       {...(closed ? { closedAt: view.closedAt } : {})}
       claimBps={claim}
