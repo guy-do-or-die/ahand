@@ -24,6 +24,8 @@ export interface ReceiptTableProps {
   landed?: boolean[];
   /** The token's decimals. */
   decimals: number;
+  /** The token is one the build lists: its amounts are dollars. Default true. */
+  listed?: boolean;
   /** The table's caption for a screen reader; by default "What was sent to whom…". */
   caption?: string;
   className?: string;
@@ -50,7 +52,7 @@ function label(line: ReceiptLine, words: Words): string {
  * The payees' addresses and the turning rows are proof: the calm view (lens off) says who in
  * words and how much, and the rows stay still.
  */
-export function ReceiptTable({ rows, landed, decimals, caption, className }: ReceiptTableProps) {
+export function ReceiptTable({ rows, landed, decimals, listed = true, caption, className }: ReceiptTableProps) {
   const words = useWords();
   const twist = useTwistWords();
   const lang = useLang();
@@ -62,6 +64,7 @@ export function ReceiptTable({ rows, landed, decimals, caption, className }: Rec
     total,
     decimals,
     lang,
+    listed,
   );
   const sweep = useSweep(landed ? lines.map((line) => lineLanded(line, landed)) : undefined);
   if (lines.length === 0) return null;
@@ -79,7 +82,7 @@ export function ReceiptTable({ rows, landed, decimals, caption, className }: Rec
           // Core logs a pass that kept nothing with the zero address as its payee: nobody to name.
           const payee = lens && line.payee && line.payee !== zeroAddress ? line.payee : undefined;
           const state: SweepState | undefined = sweep?.[index];
-          const back = () => <RowBack line={line} rows={rows} total={total} decimals={decimals} lang={lang} words={twist} />;
+          const back = () => <RowBack line={line} rows={rows} total={total} decimals={decimals} listed={listed} lang={lang} words={twist} />;
           const front = (
             <span className="ah-receipt__line">
               {state ? <Sweep state={state} /> : null}
@@ -149,7 +152,7 @@ function sweepSummary(states: readonly SweepState[]): string {
 }
 
 /** The back of a row: how its amount follows from Core's formula, with the numbers of this thank, then its events. */
-function RowBack({ line, rows, total, decimals, lang, words }: { line: ReceiptLine; rows: readonly ReceiptRow[]; total: bigint; decimals: number; lang: Lang; words: TwistWords }) {
+function RowBack({ line, rows, total, decimals, listed, lang, words }: { line: ReceiptLine; rows: readonly ReceiptRow[]; total: bigint; decimals: number; listed: boolean; lang: Lang; words: TwistWords }) {
   const formula = formulaOf(line, rows, total);
   return (
     <div className="ah-back" lang={lang}>
@@ -163,7 +166,7 @@ function RowBack({ line, rows, total, decimals, lang, words }: { line: ReceiptLi
           <p className="ah-back__line">{formula.rule === "margin" ? words.row.margin : formula.rule === "rest" ? words.row.rest : formula.rule === "back" ? words.row.back : words.row.logged}</p>
           <p className="ah-back__line ah-back__exact" data-testid={TID.twist.formula} data-value={formula.result.toString()}>
             {formula.text} = {count(formula.result)}
-            {formula.result > 0n ? ` · ${money(formula.result, decimals, lang, { cents: true })}` : null}
+            {formula.result > 0n ? ` · ${money(formula.result, decimals, lang, { cents: true, listed })}` : null}
           </p>
         </>
       )}

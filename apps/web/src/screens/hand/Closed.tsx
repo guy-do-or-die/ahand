@@ -51,11 +51,13 @@ export interface ClosedProps {
   closedAt: number;
   state: "thanked" | "refunded";
   decimals: number;
+  /** The token is one the build lists: its amounts are dollars. Default true. */
+  listed?: boolean;
   /** The reader holds a link of this Hand (someone sent it to them). */
   sent: boolean;
 }
 
-export function Closed({ core, handId, raiser, closedAt, state, decimals, sent }: ClosedProps) {
+export function Closed({ core, handId, raiser, closedAt, state, decimals, listed = true, sent }: ClosedProps) {
   const receipt = useReceipt(core, handId, closedAt);
   return (
     <div className="flex flex-col gap-5" data-testid={TID.hand.closed} data-value={state}>
@@ -63,7 +65,7 @@ export function Closed({ core, handId, raiser, closedAt, state, decimals, sent }
         {receipt.status === "reading" ? <p className="ah-meta m-0">{t("hand.receipt.reading")}</p> : null}
         {receipt.status === "read" ? (
           <>
-            <ReceiptTable rows={receipt.rows} decimals={decimals} />
+            <ReceiptTable rows={receipt.rows} decimals={decimals} listed={listed} />
             <Proof>
               <span className="flex flex-wrap items-center gap-2">
                 <Mark kind="chain" source={<span className="ah-meta ah-meta--exact">{`block ${receipt.endedBlock} · tx ${receipt.rows[0]!.log.transactionHash}`}</span>} />

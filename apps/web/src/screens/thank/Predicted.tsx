@@ -14,7 +14,7 @@ import { namesNoOne, type Payout } from "./model";
  * Written as the receipt writes them: a share of nothing is "kept nothing", never "$0.00",
  * and when rows cut to cents would not add up to the total, every amount has every digit.
  */
-export function Predicted({ payouts, decimals, noReward, gas }: { payouts: Payout[]; decimals: number; noReward: boolean; gas: ThankGas }) {
+export function Predicted({ payouts, decimals, listed = true, noReward, gas }: { payouts: Payout[]; decimals: number; listed?: boolean; noReward: boolean; gas: ThankGas }) {
   const lang = useLang();
   const total = payouts.reduce((sum, payout) => sum + payout.amount, 0n);
   const kept = useWords().receipt.keptNothing;
@@ -23,6 +23,7 @@ export function Predicted({ payouts, decimals, noReward, gas }: { payouts: Payou
     total,
     decimals,
     lang,
+    listed,
   );
   const units = (amount: bigint) => amount.toString();
 

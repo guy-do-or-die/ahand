@@ -20,6 +20,7 @@ export function ThankReceipt({
   receipt,
   landed,
   decimals,
+  listed = true,
   hash,
   sent,
   inHand,
@@ -30,6 +31,8 @@ export function ThankReceipt({
   receipt: Receipt;
   landed: boolean[] | undefined;
   decimals: number;
+  /** The token is one the build lists: its amounts are dollars. Default true. */
+  listed?: boolean;
   /** The transaction that carries the thanks. */
   hash: Hex;
   /** Every transaction this thanks took, in order: the thanks alone, or the set-up step before it. */
@@ -51,6 +54,7 @@ export function ThankReceipt({
     amounts.reduce((sum, amount) => sum + amount, 0n),
     decimals,
     lang,
+    listed,
   );
 
   return (
@@ -65,7 +69,7 @@ export function ThankReceipt({
       )}
 
       <div data-testid={TID.thank.receipt} data-landed={landed ? landed.map(String).join(",") : ""}>
-        <ReceiptTable rows={receipt.rows} {...(landed ? { landed } : {})} decimals={decimals} />
+        <ReceiptTable rows={receipt.rows} {...(landed ? { landed } : {})} decimals={decimals} listed={listed} />
       </div>
 
       {payouts.length === 0 ? (
