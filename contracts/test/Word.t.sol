@@ -789,4 +789,22 @@ contract WordTest is Test {
         signals.downGiver(above, aboveGive, TEXT, 1);
         vm.stopPrank();
     }
+
+    /// The word against a giver is said no later than 30 days after the thank: at the last second
+    /// it is taken, one second later it is refused.
+    function test_downGiver_noLaterThanThirtyDaysAfterTheThank() public {
+        uint256 first = _raise();
+        uint256 second = _raise();
+        Give memory firstGive = _thank(first);
+        Give memory secondGive = _thank(second);
+
+        vm.warp(block.timestamp + 30 days);
+        vm.prank(alice);
+        signals.downGiver(first, firstGive, TEXT, 1);
+
+        vm.warp(block.timestamp + 1);
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.WordTooLate.selector);
+        signals.downGiver(second, secondGive, TEXT, 1);
+    }
 }

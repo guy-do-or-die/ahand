@@ -356,7 +356,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         was sent, and its `minOut` would be read in a measure the caller did not mean.
     error MeasureChanged();
 
-    // downAsker
+    // downAsker and downGiver
     /// @notice The Hand is not closed: it is open, or was never raised.
     error NotClosed();
     /// @notice More than `WORD_WINDOW` has passed since the Hand was closed.
@@ -653,7 +653,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         while nobody is recorded, says one word against the signer of `give`; `give` is
     ///         the Give the raiser thanked, as `mintThank` takes it. The Hand's token must be the
     ///         measure, and the thank must have left the Give's payee at least one whole token
-    ///         of it, paid or pending in Core. The caller pays
+    ///         of it, paid or pending in Core. The word is said no longer than `WORD_WINDOW`
+    ///         after the thank. The caller pays
     ///         one whole token of the measure to the donee under `doneeId`, straight from itself,
     ///         so it approves Signals first. Nothing is counted for anyone. The signer gets one
     ///         `SIGNAL_DOWN`, announced as ERC-1155 announces a mint, and `Down` says who said the
@@ -670,6 +671,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         // shares add up to all but the Give's claim, and Core rounds each margin down: the payee
         // got at least this much, and exactly this much on a route of no Shake or of one.
         if (reward - Math.mulDiv(reward, BPS - give.claimBps, BPS) < whole) revert BelowWhole();
+        _checkClosed(handId);
 
         said[handId].againstGiver = true;
 
