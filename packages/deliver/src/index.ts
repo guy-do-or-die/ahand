@@ -13,7 +13,7 @@
  * Timestamps here are the machine's (Nostr's), never the chain's; nothing here reads a Hand's expiry.
  */
 
-export type { Envelope, HandRef, Hex, ChatKey } from "./envelope.ts";
+export type { Envelope, HandRef, Hex, ChatKey, Receipt } from "./envelope.ts";
 export { checkEnvelope, newChatKey, publicKeyOf, sameHand } from "./envelope.ts";
 export type { Opened } from "./wrap.ts";
 export { GIFT_WRAP_KIND, MAX_WRAP_CHARS, RUMOR_KIND, SEAL_KIND, WRAP_BACKDATE, unwrapEnvelope, verifiedWrap, wrapEnvelope } from "./wrap.ts";
