@@ -642,12 +642,15 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _mintDown(handId, helper, marked, textHash);
     }
 
-    /// @notice The caller says one word against the signer of `give` on Hand `handId`: it pays
+    /// @notice The caller says one word against the signer of `give` on Hand `handId`; `give` is
+    ///         the Give the raiser thanked, as `mintThank` takes it. The caller pays
     ///         one whole token of the measure to the donee under `doneeId`, straight from itself,
     ///         so it approves Signals first. Nothing is counted for anyone. The signer gets one
     ///         `SIGNAL_DOWN`, announced as ERC-1155 announces a mint, and `Down` says who said the
     ///         word against whom and `textHash`.
     function downGiver(uint256 handId, Give calldata give, bytes32 textHash, uint256 doneeId) external nonReentrant {
+        _checkThankedGive(handId, give);
+
         said[handId].againstGiver = true;
 
         IERC20 measure_ = measure;

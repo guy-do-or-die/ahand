@@ -606,4 +606,31 @@ contract WordTest is Test {
         assertEq(down.topics[3], bytes32(uint256(uint160(carol))));
         assertEq(down.data, abi.encode(TEXT));
     }
+
+    /// The word against a giver takes only the Give the raiser thanked: a changed one, the Give
+    /// of a helper passed over, and any Give for a Hand that is open or was refunded are refused.
+    function test_downGiver_onlyTheThankedGive() public {
+        uint256 id = _raise();
+        Give memory give = _thank(id);
+        Give memory changed = Give(give.signer, give.payee, give.claimBps, give.routeHash, "another answer");
+        Give memory bobs = _signedGive(id, bobKey, "bob's answer").give;
+        uint256 open = _raise();
+        Give memory openGive = _signedGive(open, carolKey, "carol's answer").give;
+        uint256 refunded = _raise();
+        Give memory refundedGive = _signedGive(refunded, carolKey, "carol's answer").give;
+
+        vm.startPrank(alice);
+        vm.expectRevert(AHandSignals.InvalidGive.selector);
+        signals.downGiver(id, changed, TEXT, 1);
+        vm.expectRevert(AHandSignals.InvalidGive.selector);
+        signals.downGiver(id, bobs, TEXT, 1);
+        vm.expectRevert(AHandSignals.InvalidGive.selector);
+        signals.downGiver(open, openGive, TEXT, 1);
+        vm.stopPrank();
+
+        _refund(refunded);
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.InvalidGive.selector);
+        signals.downGiver(refunded, refundedGive, TEXT, 1);
+    }
 }
