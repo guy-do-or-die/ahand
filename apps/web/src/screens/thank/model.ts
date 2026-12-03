@@ -32,8 +32,10 @@ export interface Payout {
   /** The share in basis points: a Shake's margin (`claimBps − nextClaimBps`), or the Give's claim. */
   bps: number;
   amount: bigint;
-  /** The numbers the amount is worked out from, for the row's formula. */
-  formula: { reward: bigint; bps: number; amount: bigint; rest?: bigint };
+  /** The numbers the amount is worked out from, for the row's formula. `of` is the share's whole in basis points when it is not 10 000 (a tip to a route alone). */
+  formula: { reward: bigint; bps: number; amount: bigint; rest?: bigint; of?: number };
+  /** A tip's share that is not moved: the tipper's own, or one for Tip or Core. It stays with the tipper. */
+  stays?: boolean;
 }
 
 /** What Core would pay on `thank` with this reward, row by row in Core's order. */
@@ -54,6 +56,40 @@ export function predictPayouts(reward: bigint, signedShakes: readonly SignedShak
     formula: { reward, bps: give.claimBps, amount: rest, rest: reward - rest },
   });
   return rows;
+}
+
+/**
+ * What AHandTip would move for a tip of `amount`, row by row in its order (AHandTip.sol `_shares`,
+ * `_payShakers`). With a Give (`tipGive`) it is the thank's split of the amount: each shaker its
+ * margin of 10 000, the Give's payee the rest. Without one (`tipRoute`) the shakers share the whole
+ * amount by their margins out of all the route kept, and no one gets the claim left at its end. A
+ * share for the tipper, Tip or Core is counted and not moved: it stays with the tipper, and never
+ * passes to the giver. Rounding leaves dust with the tipper on a route alone, with the giver otherwise.
+ */
+export function predictTip(amount: bigint, signedShakes: readonly SignedShake[], give: Give | undefined, ctx: { tipper: Address | undefined; tip: Address; core: Address }): Payout[] {
+  const kept = signedShakes.reduce((sum, { shake }) => sum + (shake.claimBps - shake.nextClaimBps), 0);
+  const of = give ? BPS : kept;
+  const stays = (payee: Address) => (ctx.tipper !== undefined && isAddressEqual(payee, ctx.tipper)) || isAddressEqual(payee, ctx.tip) || isAddressEqual(payee, ctx.core);
+  const rows: Payout[] = [];
+  let shares = 0n;
+  signedShakes.forEach(({ shake }, position) => {
+    const bps = shake.claimBps - shake.nextClaimBps;
+    const share = of === 0 ? 0n : (amount * BigInt(bps)) / BigInt(of);
+    shares += share;
+    const held = bps > 0 && stays(shake.payee);
+    rows.push({ kind: "passed", position, payee: shake.payee, bps, amount: held ? 0n : share, formula: { reward: amount, bps, amount: share, ...(of !== BPS ? { of } : {}) }, ...(held ? { stays: true } : {}) });
+  });
+  if (give) {
+    const rest = amount - shares;
+    const held = stays(give.payee);
+    rows.push({ kind: "helped", payee: give.payee, bps: give.claimBps, amount: held ? 0n : rest, formula: { reward: amount, bps: give.claimBps, amount: rest, rest: shares }, ...(held ? { stays: true } : {}) });
+  }
+  return rows;
+}
+
+/** Whether a route alone can be tipped: some shaker on it kept a margin (AHandTip `NoMargin`). */
+export function routeKeepsMargin(signedShakes: readonly SignedShake[]): boolean {
+  return signedShakes.some(({ shake }) => shake.claimBps > shake.nextClaimBps);
 }
 
 /** A payee the screen must speak about: refused (Core's own address) or flagged (the raiser, the token). */
