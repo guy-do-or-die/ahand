@@ -148,7 +148,7 @@ contract WordGasTest is Test {
         (uint256 id, Give memory give) = _thanked();
 
         vm.prank(raiser);
-        signals.downGiver(id, give, TEXT, 1);
+        signals.downGiver(id, give, false, 1, TEXT);
         vm.snapshotValue("downGiver", vm.lastFrameGas().gasTotalUsed);
         assertEq(signals.balanceOf(give.signer, signals.SIGNAL_DOWN()), 1);
     }

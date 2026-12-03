@@ -1173,7 +1173,7 @@ contract WordTest is Test {
 
         vm.recordLogs();
         vm.prank(alice);
-        signals.downGiver(id, give, TEXT, 1);
+        signals.downGiver(id, give, false, 1, TEXT);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(signals.balanceOf(carol, 6), 1);
@@ -1224,17 +1224,17 @@ contract WordTest is Test {
 
         vm.startPrank(alice);
         vm.expectRevert(AHandSignals.InvalidGive.selector);
-        signals.downGiver(id, changed, TEXT, 1);
+        signals.downGiver(id, changed, false, 1, TEXT);
         vm.expectRevert(AHandSignals.InvalidGive.selector);
-        signals.downGiver(id, bobs, TEXT, 1);
+        signals.downGiver(id, bobs, false, 1, TEXT);
         vm.expectRevert(AHandSignals.InvalidGive.selector);
-        signals.downGiver(open, openGive, TEXT, 1);
+        signals.downGiver(open, openGive, false, 1, TEXT);
         vm.stopPrank();
 
         _refund(refunded);
         vm.prank(alice);
         vm.expectRevert(AHandSignals.InvalidGive.selector);
-        signals.downGiver(refunded, refundedGive, TEXT, 1);
+        signals.downGiver(refunded, refundedGive, false, 1, TEXT);
     }
 
     /// While nobody is recorded as having asked, only the Hand's raiser objects against its
@@ -1248,7 +1248,7 @@ contract WordTest is Test {
         for (uint256 index; index < others.length; ++index) {
             vm.prank(others[index]);
             vm.expectRevert(AHandSignals.NotAsker.selector);
-            signals.downGiver(id, give, TEXT, 1);
+            signals.downGiver(id, give, false, 1, TEXT);
         }
     }
 
@@ -1260,11 +1260,11 @@ contract WordTest is Test {
 
         vm.prank(alice);
         vm.expectRevert(AHandSignals.NotAsker.selector);
-        signals.downGiver(id, give, TEXT, 1);
+        signals.downGiver(id, give, false, 1, TEXT);
 
         vm.recordLogs();
         vm.prank(dave);
-        signals.downGiver(id, give, TEXT, 1);
+        signals.downGiver(id, give, false, 1, TEXT);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(signals.balanceOf(carol, 6), 1);
@@ -1317,13 +1317,13 @@ contract WordTest is Test {
 
         vm.prank(alice);
         vm.expectRevert(AHandSignals.TokenNotMeasure.selector);
-        signals.downGiver(inOther, otherGive, TEXT, 1);
+        signals.downGiver(inOther, otherGive, false, 1, TEXT);
 
         _setMeasure(address(other));
         _holdsAndApproves(other, alice);
         vm.prank(alice);
         vm.expectRevert(AHandSignals.TokenNotMeasure.selector);
-        signals.downGiver(inUsd, usdGive, TEXT, 1);
+        signals.downGiver(inUsd, usdGive, false, 1, TEXT);
     }
 
     /// The price, and the weight, is 1 % of what the thank left the giver, not of the reward: on
@@ -1337,7 +1337,7 @@ contract WordTest is Test {
         uint256 aliceBefore = usd.balanceOf(alice);
 
         vm.prank(alice);
-        signals.downGiver(id, give, TEXT, 1);
+        signals.downGiver(id, give, false, 1, TEXT);
 
         assertEq(usd.balanceOf(alice), aliceBefore - 2e6);
         assertEq(usd.balanceOf(donee), 2e6);
@@ -1345,23 +1345,24 @@ contract WordTest is Test {
         assertEq(signals.balanceOf(carol, 6), 1);
     }
 
-    /// There is an objection only against a giver that got one whole token of the measure for
-    /// the thank: a reward one unit short of a whole token is refused, a reward of exactly one is
-    /// taken, costs a hundredth of a token and shows as no `SIGNAL_DOWN` yet.
-    function test_downGiver_onlyAgainstAGiverThatGotAWholeToken() public {
+    /// There is an objection against a giver whatever the thank left it, as long as its 1 % is
+    /// not zero: a giver that got one unit less than a whole token is objected against at 1 %
+    /// of that, 9 999 units, and shows as no `SIGNAL_DOWN` yet. A reward of 99 units leaves a
+    /// hundredth that rounds down to nothing, and that objection is refused.
+    function test_downGiver_anyGiverWhoseHundredthIsNotZero() public {
         uint256 short = _raiseIn(usd, WHOLE - 1);
         Give memory shortGive = _thank(short);
-        uint256 whole = _raiseIn(usd, WHOLE);
-        Give memory wholeGive = _thank(whole);
+        uint256 dust = _raiseIn(usd, 99);
+        Give memory dustGive = _thank(dust);
 
         vm.startPrank(alice);
-        vm.expectRevert(AHandSignals.BelowWhole.selector);
-        signals.downGiver(short, shortGive, TEXT, 1);
-        signals.downGiver(whole, wholeGive, TEXT, 1);
+        signals.downGiver(short, shortGive, false, 1, TEXT);
+        vm.expectRevert(AHandSignals.ZeroObjection.selector);
+        signals.downGiver(dust, dustGive, false, 1, TEXT);
         vm.stopPrank();
 
-        assertEq(usd.balanceOf(donee), WHOLE / 100);
-        assertEq(signals.objected(carol), WHOLE / 100);
+        assertEq(usd.balanceOf(donee), 9_999);
+        assertEq(signals.objected(carol), 9_999);
         assertEq(signals.balanceOf(carol, 6), 0);
     }
 
@@ -1380,52 +1381,85 @@ contract WordTest is Test {
 
         vm.startPrank(alice);
         vm.expectRevert(AHandSignals.ZeroObjection.selector);
-        signals.downGiver(short, shortGive, TEXT, 1);
-        signals.downGiver(enough, enoughGive, TEXT, 1);
+        signals.downGiver(short, shortGive, false, 1, TEXT);
+        signals.downGiver(enough, enoughGive, false, 1, TEXT);
         vm.stopPrank();
 
         assertEq(units.balanceOf(donee), 1);
         assertEq(signals.objected(carol), WHOLE);
     }
 
-    /// What the giver got is what Core paid it, not the reward: along a Shake that keeps half,
-    /// the giver of a reward of 1 999 998 units got 999 999 and there is no objection against
-    /// it; of a reward of 1 999 999 units Core rounds the shaker's half down and the giver got
-    /// the whole token, so the objection is taken.
+    /// What the giver got is what Core paid it, not the reward: along a Shake that keeps half of
+    /// 1 999 999 units, Core rounds the shaker's half down and the giver got 1 000 000, so the
+    /// objection costs 10 000.
     function test_downGiver_countsWhatCorePaidTheGiver() public {
-        uint256 short = _raiseIn(usd, 1_999_998);
+        uint256 id = _raiseIn(usd, 1_999_999);
         uint256 carolBefore = usd.balanceOf(carol);
-        Give memory shortGive = _thankAlong(short, _claims(5_000));
-        assertEq(usd.balanceOf(carol) - carolBefore, 999_999);
-        uint256 whole = _raiseIn(usd, 1_999_999);
-        Give memory wholeGive = _thankAlong(whole, _claims(5_000));
-        assertEq(usd.balanceOf(carol) - carolBefore, 999_999 + WHOLE);
+        Give memory give = _thankAlong(id, _claims(5_000));
+        assertEq(usd.balanceOf(carol) - carolBefore, WHOLE);
 
-        vm.startPrank(alice);
-        vm.expectRevert(AHandSignals.BelowWhole.selector);
-        signals.downGiver(short, shortGive, TEXT, 1);
-        signals.downGiver(whole, wholeGive, TEXT, 1);
-        vm.stopPrank();
+        vm.prank(alice);
+        signals.downGiver(id, give, false, 1, TEXT);
+        assertEq(usd.balanceOf(donee), WHOLE / 100);
     }
 
     /// Along more Shakes than one, Signals counts the least the giver can have got: it reads the
     /// Give's claim, not the route, and each further Shake may have left the giver one unit more.
     /// Two Shakes keeping a quarter each of 1 999 998 units left the giver exactly one whole
-    /// token, counted as 999 999: the objection is refused. With one unit more of reward it is
-    /// taken.
+    /// token, counted as 999 999: the objection costs 9 999, not 10 000.
     function test_downGiver_alongMoreShakesCountsTheLeastTheGiverGot() public {
-        uint256 edge = _raiseIn(usd, 1_999_998);
+        uint256 id = _raiseIn(usd, 1_999_998);
         uint256 carolBefore = usd.balanceOf(carol);
-        Give memory edgeGive = _thankAlong(edge, _claims(7_500, 5_000));
+        Give memory give = _thankAlong(id, _claims(7_500, 5_000));
         assertEq(usd.balanceOf(carol) - carolBefore, WHOLE);
-        uint256 above = _raiseIn(usd, 1_999_999);
-        Give memory aboveGive = _thankAlong(above, _claims(7_500, 5_000));
+
+        vm.prank(alice);
+        signals.downGiver(id, give, false, 1, TEXT);
+        assertEq(usd.balanceOf(donee), 9_999);
+    }
+
+    /// The one who asked may pay out of what it counted too, one unit for one: alice counted 50
+    /// whole tokens by her donation on another Hand; her objection against carol takes one whole
+    /// token out of that sum, moves no token, and still marks carol with one `SIGNAL_DOWN`.
+    /// Seven `SIGNAL_UP` stay with her, for the root of 49 is still 7. `Down` says she paid out
+    /// of counted, with no donee.
+    function test_downGiver_paysOutOfItsCountedSum() public {
+        _counts(alice, REWARD);
+        assertEq(signals.counted(alice), 50e6);
+        assertEq(signals.balanceOf(alice, 5), 7);
+        uint256 id = _raise();
+        Give memory give = _thank(id);
+        uint256 aliceBefore = usd.balanceOf(alice);
+        uint256 doneeBefore = usd.balanceOf(donee);
+
+        vm.recordLogs();
+        vm.prank(alice);
+        signals.downGiver(id, give, true, 0, TEXT);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertEq(signals.counted(alice), 49e6);
+        assertEq(signals.balanceOf(alice, 5), 7);
+        assertEq(signals.objected(carol), WHOLE);
+        assertEq(signals.balanceOf(carol, 6), 1);
+        assertEq(usd.balanceOf(alice), aliceBefore);
+        assertEq(usd.balanceOf(donee), doneeBefore);
+        assertEq(logs.length, 2);
+        assertEq(logs[1].topics[0], DOWN);
+        assertEq(logs[1].data, abi.encode(AHandSignals.Side.Giver, REWARD / 100, WHOLE, REWARD, true, 0, TEXT));
+    }
+
+    /// Paying out of counted, the one who asked cannot take more than it counted: alice, who
+    /// counted nothing, is refused, and the Hand still takes her objection in fresh units.
+    function test_downGiver_outOfCountedNeedsEnoughCounted() public {
+        uint256 id = _raise();
+        Give memory give = _thank(id);
 
         vm.startPrank(alice);
-        vm.expectRevert(AHandSignals.BelowWhole.selector);
-        signals.downGiver(edge, edgeGive, TEXT, 1);
-        signals.downGiver(above, aboveGive, TEXT, 1);
+        vm.expectRevert(AHandSignals.NotEnoughCounted.selector);
+        signals.downGiver(id, give, true, 0, TEXT);
+        signals.downGiver(id, give, false, 1, TEXT);
         vm.stopPrank();
+        assertEq(signals.objected(carol), WHOLE);
     }
 
     /// The objection against a giver is made no later than 30 days after the thank: at the last
@@ -1438,12 +1472,12 @@ contract WordTest is Test {
 
         vm.warp(block.timestamp + 30 days);
         vm.prank(alice);
-        signals.downGiver(first, firstGive, TEXT, 1);
+        signals.downGiver(first, firstGive, false, 1, TEXT);
 
         vm.warp(block.timestamp + 1);
         vm.prank(alice);
         vm.expectRevert(AHandSignals.WordTooLate.selector);
-        signals.downGiver(second, secondGive, TEXT, 1);
+        signals.downGiver(second, secondGive, false, 1, TEXT);
     }
 
     /// One objection against the giver for each Hand: a second one is refused and pays nothing.
@@ -1454,11 +1488,11 @@ contract WordTest is Test {
         Give memory give = _thank(id);
 
         vm.prank(alice);
-        signals.downGiver(id, give, TEXT, 1);
+        signals.downGiver(id, give, false, 1, TEXT);
         uint256 aliceAfter = usd.balanceOf(alice);
         vm.prank(alice);
         vm.expectRevert(AHandSignals.AlreadySaid.selector);
-        signals.downGiver(id, give, keccak256("another text"), 1);
+        signals.downGiver(id, give, false, 1, keccak256("another text"));
         assertEq(usd.balanceOf(alice), aliceAfter);
 
         vm.prank(bob);
@@ -1482,18 +1516,18 @@ contract WordTest is Test {
 
         vm.startPrank(alice);
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
-        signals.downGiver(id, give, TEXT, 0);
+        signals.downGiver(id, give, false, 0, TEXT);
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
-        signals.downGiver(id, give, TEXT, carols + 1);
+        signals.downGiver(id, give, false, carols + 1, TEXT);
         vm.expectRevert(AHandSignals.DoneeIsParty.selector);
-        signals.downGiver(id, give, TEXT, carols);
+        signals.downGiver(id, give, false, carols, TEXT);
         vm.stopPrank();
 
         vm.prank(owner);
         signals.removeDonee(1);
         vm.prank(alice);
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
-        signals.downGiver(id, give, TEXT, 1);
+        signals.downGiver(id, give, false, 1, TEXT);
     }
 
     /// The payment of an objection against a giver is measured on both sides too: when the
@@ -1513,12 +1547,12 @@ contract WordTest is Test {
         _setMeasure(address(receiverFee));
         vm.prank(alice);
         vm.expectRevert(AHandSignals.InexactTransfer.selector);
-        signals.downGiver(first, firstGive, TEXT, 1);
+        signals.downGiver(first, firstGive, false, 1, TEXT);
 
         _setMeasure(address(senderFee));
         vm.prank(alice);
         vm.expectRevert(AHandSignals.InexactTransfer.selector);
-        signals.downGiver(second, secondGive, TEXT, 1);
+        signals.downGiver(second, secondGive, false, 1, TEXT);
 
         assertEq(signals.balanceOf(carol, 6), 0);
     }
@@ -1534,11 +1568,15 @@ contract WordTest is Test {
         _holdsAndApproves(hooked, alice);
         _setMeasure(address(hooked));
         hooked.setReentry(
-            address(signals), abi.encodeCall(signals.downGiver, (second, secondGive, TEXT, 1)), true, false, false
+            address(signals),
+            abi.encodeCall(signals.downGiver, (second, secondGive, false, 1, TEXT)),
+            true,
+            false,
+            false
         );
 
         vm.prank(alice);
-        signals.downGiver(first, firstGive, TEXT, 1);
+        signals.downGiver(first, firstGive, false, 1, TEXT);
 
         assertFalse(hooked.lastReentryOk());
         assertEq(hooked.lastReentryReturn(), abi.encodeWithSelector(AHandSignals.Reentered.selector));
@@ -1584,7 +1622,7 @@ contract WordTest is Test {
         signals.downAsker(id, _receipt(id, bob), false, bobs, TEXT);
         vm.prank(alice);
         vm.expectRevert(AHandSignals.DoneeIsParty.selector);
-        signals.downGiver(id, give, TEXT, alices);
+        signals.downGiver(id, give, false, alices, TEXT);
     }
 
     /// The objection against a giver marks the Give's signer; what the thank left is read for the
@@ -1601,7 +1639,7 @@ contract WordTest is Test {
         assertEq(usd.balanceOf(erin), erinBefore + REWARD);
 
         vm.prank(alice);
-        signals.downGiver(id, give, TEXT, 1);
+        signals.downGiver(id, give, false, 1, TEXT);
         assertEq(signals.balanceOf(carol, 6), 1);
         assertEq(signals.balanceOf(erin, 6), 0);
         assertEq(usd.balanceOf(carol), 0);
@@ -1618,7 +1656,7 @@ contract WordTest is Test {
         assertEq(core.pending(address(usd), carol), REWARD);
 
         vm.prank(alice);
-        signals.downGiver(id, give, TEXT, 1);
+        signals.downGiver(id, give, false, 1, TEXT);
         assertEq(signals.balanceOf(carol, 6), 1);
         assertEq(usd.balanceOf(carol), 0);
     }
@@ -1703,8 +1741,8 @@ contract WordTest is Test {
 
         vm.startPrank(alice);
         vm.expectRevert(AHandSignals.DoneeIsParty.selector);
-        signals.downGiver(id, give, TEXT, carols);
-        signals.downGiver(id, give, TEXT, erins);
+        signals.downGiver(id, give, false, carols, TEXT);
+        signals.downGiver(id, give, false, erins, TEXT);
         vm.stopPrank();
 
         assertEq(signals.balanceOf(carol, 6), 1);
