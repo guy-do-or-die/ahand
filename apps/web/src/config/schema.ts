@@ -144,6 +144,11 @@ export interface AppConfig {
   forwarder: Address | null;
   /** The test account factory; null off the stand. */
   accountFactory: Address | null;
+  /**
+   * AHandTip beside the canonical Core: anyone tips a Hand's route from their own money. Null where
+   * none is deployed, and then the app offers no tip.
+   */
+  tip: Address | null;
   /** Relay URLs for delivering a Give; none by default. */
   relays: string[];
   /** The site's own origin, e.g. "https://ahand.example". */
@@ -212,4 +217,4 @@ export function isTestnet(chain: Pick<ChainConfig, "local" | "testnet">): boolea
 }
 
 /** A configuration as its file writes it: the chain by id with this deployment's fields, the forwarder optional. */
-export type AppConfigInput = Omit<AppConfig, "chain" | "forwarder"> & { chain: ChainInput; forwarder?: Address | null };
+export type AppConfigInput = Omit<AppConfig, "chain" | "forwarder" | "tip"> & { chain: ChainInput; forwarder?: Address | null; tip?: Address | null };

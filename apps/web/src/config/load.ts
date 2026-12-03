@@ -123,6 +123,7 @@ export function parseConfig(input: unknown): AppConfig {
     }),
     forwarder: root.forwarder === undefined ? chainFacts(chainId).multicall3 : maybeAddress(root.forwarder, "forwarder"),
     accountFactory: maybeAddress(root.accountFactory, "accountFactory"),
+    tip: maybeAddress(root.tip, "tip"),
     relays: list(root.relays, "relays", (v, at) => url(v, at, ["ws:", "wss:"])),
     site: url(root.site, "site", ["http:", "https:"]),
     prices: {
