@@ -1,0 +1,268 @@
+import { approveCall, readDescription, readThank, setupCall, TIP_ABI, tipGiveCall, tipRouteCall, type Call } from "@ahand/sdk";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { erc20Abi, parseEventLogs, type Address, type TransactionReceipt } from "viem";
+
+import { clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow } from "../../chain";
+import { config } from "../../config";
+import { t, useLang } from "../../i18n";
+import { TID } from "../../testids";
+import { Carried, ChipRow, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, MoneyInput, QuietButton, StepList, SwipeButton, TxRail, WindowWhy, type MoneyReading } from "../../ui";
+import { approvalProbe, ConnectSheet, ownWindow, tippedProbe, useSend, useWallet, type SendResult } from "../../wallet";
+import { exactMoney } from "../raise/exact";
+import type { Checked } from "./check";
+import { isListed, useDecimals } from "../hand/useHeld";
+import { failureOf } from "./Flow";
+import { predictTip, routeKeepsMargin, type Payout } from "./model";
+import { Predicted } from "./Predicted";
+import { WithoutUs } from "./Receipt";
+
+type Who = "all" | "route";
+
+type Outcome = { kind: "done" } | { kind: "unconfirmed"; why: string } | { kind: "failed"; what: string; kept: string; code?: string };
+
+/**
+ * /tip: the thank screen's own flow for a tip (AHandTip). The answer is opened and checked as for
+ * a thank (check.ts), and what is shown of it is the thank's: the Hand's card, the giver's words,
+ * who gets what, the steps and the rail. What differs is the money: the tipper chooses the amount
+ * and pays it from their own account, beside the Hand's reward, which nothing here touches. Anyone
+ * may tip, in any state of the Hand. With the Give the tip is split as a thank splits the reward;
+ * "only those who passed it on" shares it by the margins the route kept and pays the giver nothing.
+ */
+export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: () => void }) {
+  const lang = useLang();
+  const tip = config.tip!;
+  const { opened, hand, signedShakes, signedGive, setup } = checked;
+  const core = opened.head.core;
+  const chainId = opened.head.chainId;
+  const read = useHand(core, hand.handId, chainId);
+  const now = useNow(chainId);
+  const status = useChainStatus(chainId);
+  const view = read.data?.coreHand;
+  const state = read.data?.state;
+  const decimals = useDecimals(view?.token);
+  const wallet = useWallet();
+  const account = wallet.status === "connected" ? wallet.address : undefined;
+  const send = useSend();
+  const busy = useRef(false);
+  const [reading, setReading] = useState<MoneyReading>({ status: "empty" });
+  const amount = reading.status === "ok" && reading.amount > 0n ? reading.amount : undefined;
+  const marginKept = routeKeepsMargin(signedShakes);
+  const [chosen, setWho] = useState<Who>("all");
+  const who: Who = marginKept ? chosen : "all";
+  const [asking, setAsking] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome | undefined>(undefined);
+  const thankedThis = useThankedThis(state, core, hand.handId, checked.giveHash);
+
+  // What the account may already let Tip move, and holds: read again on every block.
+  const funds = useBlockRead(account && view ? `${account}:${view.token}:${tip}` : undefined, async () => {
+    const client = clientOf(chainId);
+    const [allowance, balance] = await Promise.all([
+      client.readContract({ address: view!.token, abi: erc20Abi, functionName: "allowance", args: [account!, tip] }),
+      client.readContract({ address: view!.token, abi: erc20Abi, functionName: "balanceOf", args: [account!] }),
+    ]);
+    return { allowance, balance };
+  }, chainId);
+  const needsApprove = amount !== undefined && funds.data !== undefined && funds.data.allowance < amount;
+
+  const payouts = useMemo<Payout[]>(() => predictTip(amount ?? 0n, signedShakes, who === "all" ? signedGive.give : undefined, { tipper: account, tip, core }), [amount, signedShakes, signedGive, who, account, tip, core]);
+  const paid = payouts.reduce((sum, row) => sum + row.amount, 0n);
+
+  const calls = useMemo<Call[] | undefined>(() => {
+    if (amount === undefined || !view || !funds.data) return undefined;
+    const tipped = who === "all" ? tipGiveCall(tip, hand.handId, signedShakes, signedGive, amount) : tipRouteCall(tip, hand.handId, signedShakes, amount);
+    return [...(who === "all" && setup ? [setupCall(setup)] : []), ...(needsApprove ? [approveCall(view.token, tip, amount)] : []), tipped];
+    // `funds.data` is read anew on every block: only whether it arrived, and `needsApprove`, change the calls.
+  }, [amount, who, needsApprove, funds.data === undefined, view?.token, tip, hand.handId, signedShakes, signedGive, setup]);
+  const steps = useMemo(() => {
+    const list: { action: "setup" | "approve" | "tip"; label: string; why: string }[] = [];
+    if (who === "all" && setup) list.push({ action: "setup", label: t("thank.step.setup"), why: t("thank.why.setup") });
+    if (needsApprove && amount !== undefined && decimals !== undefined) list.push({ action: "approve", label: t("thank.tip.step.approve"), why: t("thank.tip.why.approve", { amount: exactMoney(amount, decimals, lang) }) });
+    list.push({ action: "tip", label: t("thank.tip.step.tip"), why: t("thank.tip.why.tip") });
+    return list;
+  }, [who, setup, needsApprove, amount, decimals, lang]);
+
+  const short = amount !== undefined && funds.data !== undefined && funds.data.balance < amount;
+  const ready = amount !== undefined && paid > 0n && !short && checked.gas.fits && decimals !== undefined && calls !== undefined;
+  const cost = useCost(ready && !outcome ? calls : undefined, ready ? account : undefined, chainId);
+  const windowOpen = ownWindow(wallet) && send.state.phase === "asking";
+  const sending = send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed";
+
+  const settle = (result: SendResult) => {
+    if (!result.ok) {
+      setOutcome(failureOf(result, calls?.length ?? 1));
+      return;
+    }
+    if (result.step < result.of - 1) return; // only an earlier step landed (resumed after a reload)
+    setOutcome(tippedAsPredicted(result.receipt, payouts) ? { kind: "done" } : { kind: "unconfirmed", why: "Tipped" });
+  };
+
+  const sendTip = async () => {
+    if (busy.current || !ready || !calls) return;
+    busy.current = true;
+    setOutcome(undefined);
+    const probes = { setup: undefined, approve: approvalProbe(view!.token, tip), tip: tippedProbe(tip, hand.handId) };
+    settle(await send.send(calls, { steps: steps.map((step) => ({ action: step.action, ...(probes[step.action] ? { probe: probes[step.action]! } : {}) })) }));
+    busy.current = false;
+  };
+
+  const done = outcome?.kind === "done";
+  const sum = (value: bigint) => (decimals !== undefined ? exactMoney(value, decimals, lang) : "");
+
+  return (
+    <div className="flex flex-col gap-6">
+      {view && decimals !== undefined ? (
+        <HandCard
+          state={state === "missing" ? undefined : state}
+          description={handDescriptionOf(readDescription(opened))}
+          reward={view.reward}
+          decimals={decimals}
+          expiry={view.expiry}
+          {...(view.closedAt ? { closedAt: view.closedAt } : {})}
+          claimBps={view.minClaimBps}
+          viewer="raiser"
+          short
+          raiser={view.raiser}
+          handId={hand.handId}
+          {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
+        />
+      ) : (
+        <p className="ah-label m-0">{t("common.loading")}</p>
+      )}
+
+      {checked.record.words ? (
+        <Chat lines={[{ id: checked.record.id, mine: false, text: checked.record.words }]} label={t("thank.answer")} their={t("thank.answer.them")} peer="giver" testId={TID.thank.answer} />
+      ) : null}
+
+      {decimals !== undefined && !done ? (
+        <div className="flex flex-col gap-4">
+          <div data-testid={TID.thank.tipAmount}>
+            <MoneyInput
+              label={t("thank.tip.amount")}
+              decimals={decimals}
+              onReading={setReading}
+              disabled={sending}
+              {...(funds.data ? { max: funds.data.balance, hint: t("thank.tip.balance", { amount: sum(funds.data.balance) }) } : {})}
+            />
+          </div>
+          <ChipRow
+            label={t("thank.tip.who")}
+            testId={TID.thank.tipWho}
+            selectedKey={who}
+            onSelect={(key) => setWho(key as Who)}
+            options={[
+              { key: "all", label: t("thank.tip.who.all") },
+              { key: "route", label: t("thank.tip.who.route"), disabled: !marginKept },
+            ]}
+          />
+          {!marginKept ? <p className="ah-label m-0">{t("thank.tip.noMargin")}</p> : who === "route" ? <p className="ah-label m-0">{t("thank.tip.byMargins")}</p> : null}
+        </div>
+      ) : null}
+
+      {amount !== undefined && decimals !== undefined ? <Predicted payouts={payouts} decimals={decimals} listed={isListed(view?.token)} noReward={false} gas={checked.gas} tip /> : null}
+
+      {!checked.gas.fits ? (
+        <p className="ah-alert m-0" data-testid={TID.thank.tooLong}>
+          {t("thank.tooLong")}
+        </p>
+      ) : null}
+
+      {send.state.phase !== "idle" ? (
+        <Carried busy={sending} label={t("thank.tip.working")} testId={TID.thank.busy}>
+          <div className="flex flex-col gap-4" data-testid={TID.thank.txRail} data-phase={send.state.phase} data-step={send.state.step} data-of={send.state.of}>
+            {send.state.of > 1 && !send.state.atomic ? (
+              <StepList items={steps.map((step) => ({ key: step.action, label: step.label, why: step.why }))} at={send.state.phase === "done" ? steps.length : send.state.step} asking={windowOpen} />
+            ) : windowOpen ? (
+              <WindowWhy>{steps.at(-1)!.why}</WindowWhy>
+            ) : null}
+            <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={(status.offline || status.stale) && send.state.phase === "watching"} />
+          </div>
+        </Carried>
+      ) : null}
+
+      {done ? (
+        <p className="m-0 text-[length:var(--fs-body-lg)] font-semibold" role="status" data-testid={TID.thank.tipDone}>
+          {t("thank.tip.done", { amount: sum(paid) })}
+        </p>
+      ) : null}
+      {outcome?.kind === "unconfirmed" ? (
+        <div data-testid={TID.thank.error} data-value="unconfirmed">
+          <ErrorBand what={t("thank.tip.notConfirmed")} code={outcome.why} />
+        </div>
+      ) : null}
+      {outcome?.kind === "failed" ? (
+        <div data-testid={TID.thank.error} data-value={outcome.code ?? ""}>
+          <ErrorBand what={outcome.what} {...(outcome.kept ? { kept: outcome.kept } : {})} {...(outcome.code ? { code: outcome.code } : {})} />
+        </div>
+      ) : null}
+
+      {!done ? (
+        <div className="flex flex-col gap-4">
+          {short ? <p className="ah-note m-0">{t("thank.tip.short")}</p> : null}
+          {ready && !outcome ? (
+            <div data-testid={TID.thank.cost}>
+              {cost.status === "ok" ? (
+                <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
+              ) : cost.status === "refused" ? (
+                <ErrorBand what={t(`core.${cost.refusal.name}`)} kept={t("common.error.nothingSent")} code={cost.refusal.name} />
+              ) : cost.status === "offline" ? (
+                <ErrorBand what={t("common.error.offline")} />
+              ) : (
+                <p className="ah-meta m-0">{t("thank.costChecking")}</p>
+              )}
+            </div>
+          ) : null}
+          {/* A tip carries this answer's route onto the chain; a thanked answer's route is there already. */}
+          {!thankedThis ? <p className="ah-label m-0">{t("thank.tip.public")}</p> : null}
+          <SwipeButton
+            gesture="tip"
+            className="w-full"
+            data-testid={TID.thank.tipSwipe}
+            // With nobody in, the press opens the way in and sends nothing.
+            disabled={wallet.status === "connected" ? !ready || sending || cost.status === "refused" || outcome?.kind === "failed" : false}
+            onClick={() => (wallet.status === "connected" ? void sendTip() : setAsking(true))}
+          >
+            {amount !== undefined && decimals !== undefined ? t("thank.tip.swipe", { amount: sum(amount) }) : t("thank.tip.swipeEmpty")}
+          </SwipeButton>
+          {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
+        </div>
+      ) : null}
+
+      {calls ? <WithoutUs calls={calls} /> : null}
+
+      {done || outcome?.kind === "failed" || outcome?.kind === "unconfirmed" ? (
+        <QuietButton className="self-start" onClick={onAnother}>
+          {t("thank.again")}
+        </QuietButton>
+      ) : null}
+    </div>
+  );
+}
+
+/** Whether the raiser thanked this very Give: its route is on the chain already, so a tip shows nothing new. */
+function useThankedThis(state: string | undefined, core: Address, handId: bigint, giveHash: string): boolean {
+  const [thanked, setThanked] = useState(false);
+  useEffect(() => {
+    if (state !== "thanked") return;
+    let live = true;
+    readThank(clientOf(), core, handId)
+      .then((stored) => live && setThanked(stored.giveHash.toLowerCase() === giveHash.toLowerCase()))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [state, core, handId, giveHash]);
+  return thanked;
+}
+
+/**
+ * Whether the transaction's own Tip logs moved what the screen said: every row it predicted to a
+ * payee, of that amount, and nothing else. Read from the receipt, so it needs no second read.
+ */
+export function tippedAsPredicted(receipt: Pick<TransactionReceipt, "logs">, payouts: readonly Payout[]): boolean {
+  const tip = config.tip;
+  if (!tip) return false;
+  const logs = parseEventLogs({ abi: TIP_ABI, logs: receipt.logs.filter((log) => log.address.toLowerCase() === tip.toLowerCase()) });
+  const moved = logs.flatMap((log) => (log.eventName === "ShakerTipped" ? [`${log.args.payee.toLowerCase()}:${log.args.amount}`] : log.eventName === "GiverTipped" ? [`${log.args.payee.toLowerCase()}:${log.args.amount}`] : []));
+  const expected = payouts.filter((row) => row.amount > 0n).map((row) => `${row.payee.toLowerCase()}:${row.amount}`);
+  return logs.some((log) => log.eventName === "Tipped") && moved.length === expected.length && expected.every((row, index) => moved[index] === row);
+}

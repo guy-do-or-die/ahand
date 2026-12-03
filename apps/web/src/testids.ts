@@ -160,6 +160,8 @@ export const TID = {
     answer: "my-answer",
     answerRefused: "my-answer-refused",
     answerThank: "my-answer-thank",
+    answerTip: "my-answer-tip",
+    answerTipOpen: "my-answer-tip-open",
     thread: "my-thread", // the conversation under an answer; its lines carry data-from: you | giver
     threadLocked: "my-thread-locked", // messages the device keeps sealed for an account that is not in; data-value: how many
     answerKept: "my-answer-kept", // an answer Core accepted before, shown with its conversation while Core is asked again; data-value: the record's id
@@ -246,6 +248,10 @@ export const TID = {
     twoSteps: "thank-two-steps",
     predicted: "thank-predicted",
     swipe: "thank-swipe",
+    tipAmount: "thank-tip-amount",
+    tipWho: "thank-tip-who",
+    tipSwipe: "thank-tip-swipe",
+    tipDone: "thank-tip-done",
     cost: "thank-cost",
     txRail: "thank-tx-rail",
     answer: "thank-answer", // the giver's own words, when this device holds them

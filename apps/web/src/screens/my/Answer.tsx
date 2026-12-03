@@ -2,7 +2,10 @@ import type { HandRef } from "@ahand/deliver";
 import { useState } from "react";
 import type { Hex } from "viem";
 
+import { isAddressEqual } from "viem";
+
 import { useHand } from "../../chain";
+import { config } from "../../config";
 import { navigate } from "../../router";
 import type { InboxRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
@@ -97,6 +100,12 @@ export function AnswerCard(props: {
     rememberText(read.record.giveLink, "handover");
     navigate("/thank");
   };
+  // A tip, from the raiser's own money beside the reward, where AHandTip stands over this Core.
+  const tippable = config.tip !== null && config.cores.canonical !== null && isAddressEqual(opened.head.core, config.cores.canonical);
+  const tip = () => {
+    rememberText(read.record.giveLink, "handover");
+    navigate("/tip");
+  };
 
   return (
     <article className="ah-card flex flex-col gap-4 p-4 md:p-5" data-testid={TID.my.answer} data-value={judged.giveHash}>
@@ -112,6 +121,20 @@ export function AnswerCard(props: {
           {/* Who gets what, in one quiet sentence under the action: the whole split stands on /thank, where the button leads. */}
           <Line dim>{reward === 0n ? t("my.answer.gets.none") : passed === 0n ? t("my.answer.gets.all", { amount: sum(helps) }) : t("my.answer.gets.split", { giver: sum(helps), passed: sum(passed) })}</Line>
           {judged.needsSetup ? <Line dim>{t("my.answer.setup")}</Line> : null}
+          {/* Paying an answer that helped in part, and waiting on: quiet, under the one action the card has. */}
+          {tippable ? (
+            <QuietButton variant="text" className="self-start" data-testid={TID.my.answerTipOpen} onClick={tip}>
+              {t("my.answer.tipOpen")}
+            </QuietButton>
+          ) : null}
+        </div>
+      ) : tippable ? (
+        // Closed: nothing is left to thank, and a tip is the card's one action.
+        <div className="flex flex-col gap-3">
+          <SwipeButton gesture="tip" className="w-full" data-testid={TID.my.answerTip} onClick={tip}>
+            {t("my.answer.tip")}
+          </SwipeButton>
+          <Line dim>{t("my.answer.tipWhy")}</Line>
         </div>
       ) : (
         <Line>{t("my.answer.closed")}</Line>

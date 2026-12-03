@@ -39,7 +39,7 @@ export function drawsEmoji(emoji: string): boolean {
       canvas.width = canvas.height = 24;
       const context = canvas.getContext("2d", { willReadFrequently: true });
       if (context) {
-        context.fillStyle = "#000";
+        context.fillStyle = "black";
         context.textBaseline = "top";
         context.font = '20px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
         context.fillText(emoji, 0, 0);

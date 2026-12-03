@@ -109,6 +109,33 @@ const ru: Record<keyof typeof en, string> = {
   "thank.onWay": "С этого устройства уже отправлено спасибо, оно в пути: рука {id}. Второй раз ничего не отправится.",
   "thank.onWay.done": "Это спасибо прошло: рука {id}.",
   "thank.onWay.open": "Посмотреть, кому сколько отправлено",
+
+  // Чаевые (/tip): тот же экран, свои деньги платящего (AHandTip)
+  "thank.tip.title": "Дать чаевые",
+  "thank.tip.lead": "Ваши деньги, сверх награды руки. Вставьте ссылку ответа.",
+  "thank.tip.amount": "Сколько",
+  "thank.tip.balance": "У вас {amount}",
+  "thank.tip.who": "Кому",
+  "thank.tip.who.all": "Ответившему и передавшим",
+  "thank.tip.who.route": "Только передавшим",
+  "thank.tip.noMargin": "Передавшие не оставили себе доли, поэтому всё получит ответивший.",
+  "thank.tip.byMargins": "Делится по долям, которые они себе оставили. Ответивший не получит ничего.",
+  "thank.tip.public": "Путь этого ответа станет виден в сети.",
+  "thank.tip.short": "У вас нет такой суммы.",
+  "thank.tip.swipe": "Дать {amount} чаевых",
+  "thank.tip.swipeEmpty": "Дать чаевые",
+  "thank.tip.step.approve": "Разрешение на перевод",
+  "thank.tip.step.tip": "Отправка чаевых",
+  "thank.tip.why.approve": "Это подтверждение разрешает контракту чаевых перевести ровно {amount}.",
+  "thank.tip.why.tip": "Это подтверждение отправляет чаевые так, как показано выше.",
+  "thank.tip.working": "Отправляем чаевые",
+  "thank.tip.done": "Чаевые отправлены: {amount}.",
+  "thank.tip.notConfirmed": "Сеть приняла перевод, но в её записи не видно выплат, показанных выше. Проверьте доказательство, прежде чем доверять.",
+  "thank.tip.note": "Посчитано здесь по долям на пути и выбранной вами сумме.",
+  "thank.tip.total": "Все чаевые",
+  "thank.tip.stays": "Остаётся у вас",
+  "thank.tip.blocked": "Если токен не пустит кого-то из них, чаевые не уйдут целиком, и с вас ничего не спишется.",
+  "thank.lens.tipRouteFormula": "{reward} × {bps} / {of} = {amount}",
 };
 
 export default ru;

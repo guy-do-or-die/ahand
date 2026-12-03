@@ -32,7 +32,7 @@ type Outcome =
   | { kind: "failed"; what: string; kept: string; code?: string };
 
 /** The sentence for a send that did not end in a thank, and what it did not cost. */
-function failureOf(result: Exclude<SendResult, { ok: true }>, of: number): Outcome {
+export function failureOf(result: Exclude<SendResult, { ok: true }>, of: number): Extract<Outcome, { kind: "failed" }> {
   const firstLanded = of > 1 && result.sent.length > 0 && result.step > 0;
   const kept = firstLanded ? t("thank.firstStepOnly") : t("common.error.nothingLeft");
   switch (result.reason) {
