@@ -129,6 +129,8 @@ export type SendResult =
   | Failed<"wrong-network">
   /** Gas is paid in USDC and the account has too little of it for the action and about `gas` more (USDC units): nothing was sent. */
   | (Failed<"short-gas"> & { gas: bigint })
+  /** Gas is paid in ETH and the account has `have` of the about `need` the cost takes (wei): nothing was sent. */
+  | (Failed<"short-eth"> & { need: bigint; have: bigint; message?: string })
   | (Failed<"offline" | "error" | "needs-wallet"> & { message: string });
 
 export type SignedInWallet = WalletClient<Transport, Chain, Account>;
@@ -284,6 +286,27 @@ function watch(env: SendEnv, hash: Hex, report: (progress: Progress) => void, kn
   return { landed, settled, stop: () => stop.abort(new Error("stopped following")) };
 }
 
+/**
+ * What the calls should cost in ETH, and what the account has: each call's own gas, or what the
+ * check found it uses (calls it could not check count nothing), at the chain's gas price and a
+ * fifth more (what viem asks a wallet to allow), with any ETH the calls carry. "offline" when the
+ * chain does not answer: the wallet then decides, as before.
+ */
+async function ethNeeded(env: SendEnv, from: Address, calls: readonly Call[], simulated: readonly bigint[]): Promise<{ need: bigint; have: bigint } | "offline"> {
+  let price: bigint, have: bigint;
+  try {
+    [price, have] = await Promise.all([env.client.getGasPrice(), env.client.getBalance({ address: from })]);
+  } catch {
+    return "offline";
+  }
+  const fee = (price * 6n) / 5n;
+  let need = 0n;
+  calls.forEach((call, i) => {
+    need += (call.gas ?? simulated[i] ?? 0n) * fee + (call.value ?? 0n);
+  });
+  return { need, have };
+}
+
 /** Simulates, then sends `calls` from the wallet's account as a batch or as steps. */
 export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: readonly Call[], options: SendOptions = {}): Promise<SendResult> {
   const { onIntent, between, onProgress, steps } = options;
@@ -309,14 +332,19 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
       : { ok: false, reason: "failed-check", step: simulation.step, sent, message: simulation.failure };
   }
 
+  let fallback: string | undefined;
   if (options.usdc) {
     const viaOp = await sendUserOperation(env, from, calls, simulation.gas.reduce((sum, gas) => sum + gas, 0n), options);
     if (!("fallback" in viaOp)) return viaOp;
-    // The ETH way, when the account has ETH to pay with.
-    const eth = await env.client.getBalance({ address: from }).catch(() => undefined);
-    if (eth === undefined) return { ok: false, reason: "offline", step: 0, sent, message: viaOp.fallback };
-    if (eth === 0n) return { ok: false, reason: "error", step: 0, sent, message: viaOp.fallback };
+    // The ETH way, when the account has ETH to pay with (checked next).
+    fallback = viaOp.fallback;
   }
+
+  // The cost in ETH, before the wallet is asked: a wallet refuses (or fails) an account that cannot
+  // pay it, and then nothing says how much is missing.
+  const eth = await ethNeeded(env, from, calls, simulation.gas);
+  if (eth === "offline" && fallback !== undefined) return { ok: false, reason: "offline", step: 0, sent, message: fallback };
+  if (eth !== "offline" && eth.have < eth.need) return { ok: false, reason: "short-eth", step: 0, sent, ...eth, ...(fallback !== undefined ? { message: fallback } : {}) };
 
   // A call that carries its own gas goes as a step of its own: EIP-5792 lets no call of a batch
   // name its gas, and the wallet's estimate of the batch is the least with which it goes through.

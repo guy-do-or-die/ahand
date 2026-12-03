@@ -5,7 +5,7 @@
  */
 export { Ambient, useLang, useLens, type AmbientValue, type Lang } from "./ambient";
 export { WORDS, useWords, wordsOf, type Words } from "./words";
-export { atLeast, costMoney, count, day, inBothZones, minute, money, moneyExact, percent, second, shortAddress, unitsText } from "./format";
+export { atLeast, costMoney, count, ethText, day, inBothZones, minute, money, moneyExact, percent, second, shortAddress, unitsText } from "./format";
 
 export { AddressInput, type AddressInputProps } from "./AddressInput";
 export { Flip, type FlipProps } from "./Flip";

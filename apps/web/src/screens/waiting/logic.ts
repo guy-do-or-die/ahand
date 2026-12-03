@@ -106,7 +106,9 @@ export type Failure =
   | { kind: "core"; id: string; refusal: CoreRefusal }
   | { kind: "rejected" | "offline" | "needs-wallet" | "cannot-send" | "unknown" | "dropped" | "wrong-network" }
   /** Gas paid in USDC, and too little of it beside the cost: `gas` more is needed (USDC units). */
-  | { kind: "short-gas"; gas: bigint };
+  | { kind: "short-gas"; gas: bigint }
+  /** Gas paid in ETH, and `eth` (wei) more is needed for the cost. */
+  | { kind: "short-eth"; eth: bigint };
 
 /** Core's refusals that mean the token itself did not move the money. */
 const TOKEN_REFUSALS = new Set(["SafeERC20FailedOperation", "InexactTransfer"]);
@@ -116,6 +118,8 @@ interface FailedSend {
   refusal?: CoreRefusal;
   message?: string;
   gas?: bigint;
+  need?: bigint;
+  have?: bigint;
 }
 
 export function failureOf(result: FailedSend): Failure {
@@ -131,6 +135,8 @@ export function failureOf(result: FailedSend): Failure {
       return result.refusal && !TOKEN_REFUSALS.has(result.refusal.name) ? refusalFailure(result.refusal) : { kind: "token" };
     case "short-gas":
       return { kind: "short-gas", gas: result.gas ?? 0n };
+    case "short-eth":
+      return { kind: "short-eth", eth: (result.need ?? 0n) - (result.have ?? 0n) };
     case "rejected":
     case "offline":
     case "needs-wallet":

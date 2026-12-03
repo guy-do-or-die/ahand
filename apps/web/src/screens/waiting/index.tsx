@@ -17,6 +17,7 @@ import { addrsIn,
   CopyRow,
   CostLine,
   costMoney,
+  ethText,
   Disclose,
   ErrorBand,
   Identity,
@@ -160,6 +161,9 @@ function FailureBand({ failure, said }: { failure: Failure; said?: string }) {
   } else if (failure.kind === "offline") what = t("waiting.offline");
   else if (failure.kind === "short-gas") {
     what = t("common.error.shortGas", { extra: costMoney(failure.gas, 6, currentLang()) });
+    kept = "";
+  } else if (failure.kind === "short-eth") {
+    what = t("common.error.shortEth", { extra: ethText(failure.eth, currentLang()) });
     kept = "";
   }
   else what = t("waiting.failed");

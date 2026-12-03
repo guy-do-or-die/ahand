@@ -7,7 +7,7 @@ import { clientOf, useChainStatus, useCost, useHand, useNow } from "../../chain"
 import { currentLang, t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
-import { addrsIn, Chat, Carried, CostLine, costMoney, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, TxRail, WindowWhy, minute, percent, shortAddress } from "../../ui";
+import { addrsIn, Chat, Carried, CostLine, costMoney, ethText, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, TxRail, WindowWhy, minute, percent, shortAddress } from "../../ui";
 import { ConnectSheet, ownWindow, thankedProbe, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
@@ -73,6 +73,8 @@ function failureOf(result: Exclude<SendResult, { ok: true }>, of: number): Outco
       return { kind: "failed", what: t("common.error.refused"), kept: firstLanded ? kept : "" };
     case "short-gas":
       return { kind: "failed", what: t("common.error.shortGas", { extra: costMoney(result.gas, 6, currentLang()) }), kept: "" };
+    case "short-eth":
+      return { kind: "failed", what: t("common.error.shortEth", { extra: ethText(result.need - result.have, currentLang()) }), kept: "" };
     case "offline":
       return { kind: "failed", what: t("common.time.offline"), kept };
     case "stopped":

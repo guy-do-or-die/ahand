@@ -11,7 +11,7 @@ import { t, useLang, type Lang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
-import { Busy, ChipRow, CostLine, costMoney, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe } from "../../ui";
+import { Busy, ChipRow, CostLine, costMoney, ethText, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, connectedWallet, ownWindow, useSend, useTypedSigner, useWallet } from "../../wallet";
 import { exactMoney } from "./exact";
@@ -426,6 +426,7 @@ export default function RaiseScreen() {
       ...(p.values ?? {}),
       ...(p.amount !== undefined ? { amount: money(p.amount, decimals, lang) } : {}),
       ...(p.gas !== undefined ? { extra: costMoney(p.gas, decimals, lang) } : {}),
+      ...(p.eth !== undefined ? { extra: ethText(p.eth, lang) } : {}),
     });
 
   /* ── the share step ── */
@@ -619,7 +620,7 @@ export default function RaiseScreen() {
       ) : null}
       <section className="ah-sided__state flex flex-col gap-4 empty:hidden">
         {problem ? <Band problem={problem} sentence={sentence(problem)} /> : null}
-        {problem?.id === "raise.error.short" || problem?.id === "raise.error.shortUsdc" ? <Faucets /> : null}
+        {problem?.id === "raise.error.short" || problem?.id === "raise.error.shortUsdc" || problem?.id === "common.error.shortEth" ? <Faucets /> : null}
         {failed ? <ErrorBand what={t("raise.error.facts")} /> : null}
         {priced.status === "refused" && !working ? <ErrorBand what={t(`core.${priced.refusal.name}`)} code={priced.refusal.name} /> : null}
       </section>

@@ -133,3 +133,13 @@ describe("a public Hand whose address would be too long", () => {
     expect(await all("hands")).toEqual([]);
   });
 });
+
+describe("too little to pay the cost with", () => {
+  test("too little ETH says how much more, and nothing is kept; a refusal that is not Core's is never 'you need more'", async () => {
+    const short = await raise(draft(), ctx, ports(async () => ({ ok: false, reason: "short-eth", step: 0, sent: [], need: 90_000_000_000_000n, have: 20_000_000_000_000n }) as SendResult));
+    expect(short).toEqual({ ok: false, problem: { id: "common.error.shortEth", eth: 70_000_000_000_000n } });
+    expect(await all("hands")).toEqual([]);
+    const other = await raise(draft(), ctx, ports(async () => ({ ok: false, reason: "failed-check", step: 1, sent: [], message: "execution reverted: paused" }) as SendResult));
+    expect(other).toMatchObject({ ok: false, problem: { id: "common.error.unknown", code: "execution reverted: paused" } });
+  });
+});

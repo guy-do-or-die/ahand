@@ -80,6 +80,8 @@ export interface TestChain {
   effect: (tx: TxIn) => Effect;
   /** Every JSON-RPC method asked, in order. */
   asked: string[];
+  /** Each account's ETH, in wei; an account not named has 100 ETH. */
+  eth: Map<string, bigint>;
 }
 
 export function testChain(options: { effect?: (tx: TxIn) => Effect; automine?: boolean; startBlock?: number; /** Seconds between two blocks (their timestamps). Default 1. */ blockSeconds?: number } = {}): TestChain {
@@ -97,6 +99,7 @@ export function testChain(options: { effect?: (tx: TxIn) => Effect; automine?: b
 
   const chain: TestChain = {
     asked: [],
+    eth: new Map(),
     automine: options.automine ?? true,
     effect: options.effect ?? (() => ({})),
     tip: () => blocks.length - 1,
@@ -163,6 +166,8 @@ export function testChain(options: { effect?: (tx: TxIn) => Effect; automine?: b
           chain.onCall?.({ from: tx.from, to: tx.to, data: tx.data });
           return "0x";
         }
+        case "eth_getBalance":
+          return numberToHex(chain.eth.get((list[0] as string).toLowerCase()) ?? 10n ** 20n);
         case "eth_estimateGas":
           return numberToHex(60_000);
         case "eth_gasPrice":
