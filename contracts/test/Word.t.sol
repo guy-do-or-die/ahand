@@ -171,4 +171,25 @@ contract WordTest is Test {
         signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
         assertEq(signals.balanceOf(alice, 6), 1);
     }
+
+    /// The word is said no later than 30 days after the Hand was closed: at the last second it
+    /// is taken, one second later it is refused.
+    function test_downAsker_noLaterThanThirtyDaysAfterTheClose() public {
+        uint256 first = _raise();
+        uint256 second = _raise();
+        _thank(first);
+        _thank(second);
+        SignedGive memory firstGive = _signedGive(first, bobKey, "bob's answer");
+        SignedGive memory secondGive = _signedGive(second, bobKey, "bob's answer");
+        assertEq(signals.WORD_WINDOW(), 30 days);
+
+        vm.warp(block.timestamp + 30 days);
+        vm.prank(bob);
+        signals.downAsker(first, _noShakes(), firstGive, "", TEXT, 1);
+
+        vm.warp(block.timestamp + 1);
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.WordTooLate.selector);
+        signals.downAsker(second, _noShakes(), secondGive, "", TEXT, 1);
+    }
 }

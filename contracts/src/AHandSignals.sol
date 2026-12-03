@@ -170,6 +170,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The least donation, in hundredths of a percent of the Hand's reward: 1 %.
     uint256 public constant MIN_DONATION_BPS = 100;
 
+    /// @notice How long after a Hand was closed a word can be said on it.
+    uint256 public constant WORD_WINDOW = 30 days;
+
     /// @dev The whole reward, in hundredths of a percent.
     uint256 private constant BPS = 10_000;
     /// @dev One whole token of the measure, as it is counted.
@@ -351,6 +354,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     // downAsker
     /// @notice The Hand is not closed: it is open, or was never raised.
     error NotClosed();
+    /// @notice More than `WORD_WINDOW` has passed since the Hand was closed.
+    error WordTooLate();
 
     // unlockCallback
     /// @notice Only the PoolManager calls Signals back.
@@ -583,7 +588,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     }
 
     /// @notice The signer of `signedGive` says one word against the raiser of Hand `handId`, which
-    ///         must be closed, by a thank or by a refund: the
+    ///         must be closed, by a thank or by a refund, no longer than `WORD_WINDOW` ago: the
     ///         caller pays one whole token of the measure to the raiser and one to the donee
     ///         under `doneeId`, straight from itself, so it approves Signals first. Nothing is
     ///         counted for anyone. The raiser gets one `SIGNAL_DOWN`, announced as ERC-1155
@@ -598,6 +603,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ) external nonReentrant {
         (address marked,,, uint40 closedAt,,,,,,) = core.hands(handId);
         if (closedAt == 0) revert NotClosed();
+        if (block.timestamp > closedAt + WORD_WINDOW) revert WordTooLate();
 
         said[handId].againstAsker = true;
 
