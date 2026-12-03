@@ -23,9 +23,10 @@ import type { Hand, SignedGive, SignedShake } from "./types.js";
  * The four numbers are measured on Core itself (contracts/test/SdkGas.t.sol writes them to
  * contracts/test/fixtures/sdk-gas.json) under the gas prices of one set of network rules; other
  * rules are other numbers. A fifth, measured there too, is what a giver whose code answers for it
- * does not spend of the base (`giverCodeGasOf` takes it off its measure of that code). A transaction never costs less than the floor price of its calldata
- * (EIP-7623); routes signed by keys stay far above it, a contract giver's signature of several
- * thousand bytes reaches it.
+ * does not spend of the base (`giverCodeGasOf` takes it off its measure of that code).
+ *
+ * A transaction never costs less than the floor price of its calldata (EIP-7623); routes signed
+ * by keys stay far above it, a contract giver's signature of several thousand bytes reaches it.
  */
 export interface ThankGasRules {
   /**
