@@ -189,8 +189,9 @@ function newIntent(): string {
 }
 
 /**
- * A refusal or a failure before the raise was handed to the wallet: nothing is kept but the spent
- * number. Never called once the wallet gave back a hash or a batch id.
+ * A refusal or a failure before the raise was handed to the wallet, or a user operation the
+ * bundler turned down before taking it: nothing is kept but the spent number. Never called once
+ * the wallet gave back a hash or a batch id.
  */
 async function forget(record: HandRecord): Promise<void> {
   await dropSeed(record.intent).catch(() => undefined);
@@ -382,10 +383,21 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
   // The raise itself is in the wallet's hands: it gave back the raise's hash, or the id of the batch
   // that carries it. From here on the record and the locked copy stay until the chain answers.
   let handed = false;
+  // A user operation signed and about to be handed to the bundler: kept by its hash, though the
+  // bundler may still turn it down before taking it (then nothing of it ever leaves the account).
+  let opKept = false;
   const result = await ports.send(calls, {
     steps,
     between: () => sameAccount(),
     onIntent: async (intent) => {
+      if (intent.kind !== "userop" && record.userOp) {
+        // The bundler turned the operation down and the raise goes the ETH way: the record no
+        // longer stands for that operation, and only what the wallet answers now counts.
+        const { userOp: _turnedDown, ...rest } = record;
+        record = { ...rest, status: "intent" };
+        opKept = false;
+        await put("hands", record).catch(() => undefined);
+      }
       const last = intent.kind !== "tx" || intent.step === intent.of - 1;
       if (!last) {
         if (intent.hash) ports.onStep("raise", intent.of);
@@ -395,8 +407,8 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
       if (intent.kind === "userop" && !intent.hash) {
         // The operation is signed and its hash known: from here a reload follows it by that hash.
         const { opHash, opNonce, bundler, entryPoint } = intent;
-        if (!handed) ports.onStep("raise", 1);
-        handed = true;
+        if (!opKept) ports.onStep("raise", 1);
+        opKept = true;
         record = { ...record, status: "sent", userOp: { opHash, opNonce, bundler, entryPoint }, ...(intent.from ? { from: intent.from } : {}), ...(intent.fromBlock !== undefined ? { fromBlock: intent.fromBlock } : {}) };
         await put("hands", record).catch(() => undefined);
         ports.onSent(record);
@@ -415,7 +427,7 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
         return;
       }
       // One batch, or one user operation, is one step on screen, whatever it carries.
-      if (intent.kind !== "tx" && !handed) ports.onStep("raise", 1);
+      if (intent.kind !== "tx" && !handed && !opKept) ports.onStep("raise", 1);
       handed = true;
       record = { ...record, status: "sent", ...(batchId ? { batchId } : {}), ...(intent.hash ? { txHash: intent.hash } : {}) };
       // Kept before anything is waited for. If the device refuses the write now, this tab still
@@ -430,11 +442,11 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
     // its answer is not known. Only the chain's own answer ends such a raise: a receipt that says
     // "reverted", or its nonce gone to another transaction with no `Raised` of its own ("dropped").
     // A stop, a lost connection or the wallet's own word that a batch failed do not: the record
-    // waits and a reload looks again.
-    const raiseLeft =
-      handed ||
-      record.status === "sent" ||
-      (record.status === "asked" && (result.reason === "unknown" || result.reason === "stopped" || result.reason === "dropped" || result.reason === "reverted"));
+    // waits and a reload looks again. A user operation kept by its hash counts as asked: a bundler
+    // that turned it down before taking it (short of USDC, a refusal, an error) sent nothing, and
+    // such a raise ends here as one that never left, not as one still on its way.
+    const mayHaveLeft = result.reason === "unknown" || result.reason === "stopped" || result.reason === "dropped" || result.reason === "reverted";
+    const raiseLeft = handed || ((record.status === "asked" || opKept) && mayHaveLeft);
     if (raiseLeft) {
       if (result.reason === "reverted") {
         record = { ...record, status: "reverted" };
