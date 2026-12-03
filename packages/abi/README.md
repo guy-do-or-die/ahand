@@ -1,11 +1,11 @@
 # `@ahand/abi`
 
-AHandCore's ABI as forge builds it, its deployment records, and the USDC of each network aHand runs
-on with what paying gas in it takes. Exports: `src/index.ts`.
+AHandCore's and AHandSignals' ABIs as forge builds them, Core's deployment records, and the USDC of
+each network aHand runs on with what paying gas in it takes. Exports: `src/index.ts`.
 
 | Export | From |
 | --- | --- |
-| `aHandCoreAbi`, `mockUsdAbi` | forge's build in `contracts/out`, through the foundry plugin of [@wagmi/cli](https://wagmi.sh/cli) |
+| `aHandCoreAbi`, `aHandSignalsAbi`, `mockUsdAbi` | forge's build in `contracts/out`, through the foundry plugin of [@wagmi/cli](https://wagmi.sh/cli) |
 | `DEPLOYMENTS` | `contracts/deployments/<chainId>.json` (not `31337*`), through this package's wagmi plugin `plugins/deployments.ts` |
 | `parseDeployment`, `DeploymentError`, `Deployment` and its types | `src/deployment.ts`, hand-written |
 | `NETWORKS`, `networkOf`, `coreOf`, `usdcOf`, `usdcGasOf` | `src/networks.ts`, hand-written; the USDC, EntryPoint, Simple7702Account and Circle paymaster addresses are checked on chain (the dates and answers are in the file) |
@@ -15,8 +15,8 @@ The test contracts the local stand deploys (`BlacklistToken`, `Forwarder`, `KeyA
 few functions it calls with viem's `parseAbi` (`infra/stand/seed.ts`), and the SDK's tests read forge's
 artifacts in `contracts/out` directly (`packages/sdk/tests/helpers/built.ts`).
 
-`aHandCoreAbi`, `mockUsdAbi` and `DEPLOYMENTS` live in `src/generated.ts`, which @wagmi/cli writes
-from `wagmi.config.ts`; the ABIs keep the names it gives them (`<contract in camelCase>Abi`). Do not
+`aHandCoreAbi`, `aHandSignalsAbi`, `mockUsdAbi` and `DEPLOYMENTS` live in `src/generated.ts`, which
+@wagmi/cli writes from `wagmi.config.ts`; the ABIs keep the names it gives them (`<contract in camelCase>Abi`). Do not
 edit that file by hand:
 
 ```sh
@@ -31,7 +31,9 @@ The foundry plugin builds nothing: it reads `contracts/out` and calls Foundry's 
 its values against the Core this tree builds: every address in its EIP-55 checksum, the deterministic
 deployer as factory, aHand's salt, the initcode hash of `contracts/out`'s AHandCore, and
 `core = create2(factory, salt, initcodeHash)`. A record that fails stops the generation, and so
-`check:abi`.
+`check:abi`. On this branch Core differs from the recorded one (its `thanks` keep the giver for
+AHandSignals), so the records are held against the recorded Core's hash,
+`RECORDED_CORE_INITCODE_HASH` in `plugins/deployments.ts`, instead of `contracts/out`'s.
 
 `bun run check:abi` has no check mode of @wagmi/cli to rely on: `scripts/check.ts` regenerates the file
 and compares it with what git holds for it (the index; the commit, in CI), counting a file git does

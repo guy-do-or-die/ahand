@@ -6,7 +6,7 @@ import { keccak256, toHex } from "viem";
 
 import { checkRecord, readRecords, RECORDED_CORE_INITCODE_HASH } from "../plugins/deployments.js";
 import { placeholderOf } from "./deployment.js";
-import { aHandCoreAbi, DEPLOYMENTS, mockUsdAbi } from "./generated.js";
+import { aHandCoreAbi, aHandSignalsAbi, DEPLOYMENTS, mockUsdAbi } from "./generated.js";
 
 const PACKAGE = join(import.meta.dirname, "..");
 const CONTRACTS = join(PACKAGE, "../../contracts");
@@ -39,6 +39,7 @@ describe("generated.ts", () => {
 
   test("holds the ABIs of forge's build", () => {
     expect(aHandCoreAbi).toStrictEqual(JSON.parse(readFileSync(artifactOf("AHandCore"), "utf-8")).abi);
+    expect(aHandSignalsAbi).toStrictEqual(JSON.parse(readFileSync(artifactOf("AHandSignals"), "utf-8")).abi);
     expect(mockUsdAbi).toStrictEqual(JSON.parse(readFileSync(artifactOf("MockUSD"), "utf-8")).abi);
   });
 

@@ -1,5 +1,5 @@
 // @wagmi/cli's configuration of @ahand/abi: `bun run generate` (in packages/abi) writes src/generated.ts,
-//   aHandCoreAbi, mockUsdAbi   the ABIs of forge's build in contracts/out (the foundry plugin)
+//   aHandCoreAbi, aHandSignalsAbi, mockUsdAbi   the ABIs of forge's build in contracts/out (the foundry plugin)
 //   DEPLOYMENTS                the checked records of contracts/deployments (plugins/deployments.ts)
 // and `bun run check` fails when that file differs from what is committed. Build the contracts first
 // (bun run build:contracts at the root): the foundry plugin reads contracts/out and builds nothing.
@@ -25,8 +25,8 @@ export default defineConfig({
     foundry({
       project: CONTRACTS,
       artifacts: "out",
-      // Core is the protocol, AHandTip pays tips beside it. MockUSD is the 6-decimal test token of the local chain (31337).
-      include: ["AHandCore.sol/AHandCore.json", "AHandTip.sol/AHandTip.json", "MockUSD.sol/MockUSD.json"],
+      // Core is the protocol, AHandSignals reads it and AHandTip pays tips beside it. MockUSD is the 6-decimal test token of the local chain (31337).
+      include: ["AHandCore.sol/AHandCore.json", "AHandSignals.sol/AHandSignals.json", "AHandTip.sol/AHandTip.json", "MockUSD.sol/MockUSD.json"],
       // The plugin asks forge for the project's settings even when it builds nothing: name Foundry's
       // forge by path, as every script here does (a bare `forge` may be another program).
       forge: {
