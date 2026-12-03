@@ -1194,4 +1194,21 @@ contract WordTest is Test {
 
         assertEq(signals.balanceOf(alice, 6), 1);
     }
+
+    /// The word is the signer's, not the payee's: the account a helper's Give names to be paid
+    /// cannot say the word by calling, and sends it only with the helper's signature.
+    function test_downAsker_theGivesPayeeDoesNotSpeakForItsSigner() public {
+        uint256 id = _raise();
+        _thank(id);
+        SignedGive memory bobsForErin = _signedGiveFor(id, bobKey, erin);
+        bytes memory wordSig = _sign(bobKey, _wordDigest(id, bobsForErin.give, TEXT));
+
+        vm.startPrank(erin);
+        vm.expectRevert(AHandSignals.NotOwnWord.selector);
+        signals.downAsker(id, _noShakes(), bobsForErin, "", TEXT, 1);
+        signals.downAsker(id, _noShakes(), bobsForErin, wordSig, TEXT, 1);
+        vm.stopPrank();
+
+        assertEq(signals.balanceOf(alice, 6), 1);
+    }
 }
