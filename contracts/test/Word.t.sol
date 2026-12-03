@@ -1074,4 +1074,24 @@ contract WordTest is Test {
         assertEq(signals.balanceOf(carol, 6), 1);
         assertEq(usd.balanceOf(carol), 0);
     }
+
+    /// Signals takes nothing out of Core, but a word can put a token into it: if the owner lists
+    /// Core itself as a donee, the word's whole token lands in Core, pending for nobody and part
+    /// of no Hand's reward. The Hand's reward stays as it was.
+    function test_words_aDoneeThatIsCoreLeavesTheWholeTokenInCore() public {
+        uint256 id = _raise();
+        _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        vm.prank(owner);
+        uint256 cores = signals.addDonee(address(core));
+        uint256 coreBefore = usd.balanceOf(address(core));
+        (,,,,,,, uint256 rewardBefore,,) = core.hands(id);
+
+        vm.prank(bob);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, cores);
+        assertEq(usd.balanceOf(address(core)), coreBefore + WHOLE);
+        assertEq(core.pending(address(usd), address(core)), 0);
+        (,,,,,,, uint256 rewardAfter,,) = core.hands(id);
+        assertEq(rewardAfter, rewardBefore);
+    }
 }
