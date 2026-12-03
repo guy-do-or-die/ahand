@@ -186,6 +186,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         under Signals' domain (`eip712Domain`): the Hand's number and its data hash.
     bytes32 public constant AUTHOR_TYPEHASH = keccak256("Author(uint256 handId,bytes32 dataHash)");
 
+    /// @notice The EIP-712 type a helper signs to say a word against a Hand's asking side, under
+    ///         Signals' domain (`eip712Domain`): the Hand's number, the hash of the helper's Give
+    ///         as Core hashes it, and what the word commits to.
+    bytes32 public constant DOWN_TYPEHASH = keccak256("Down(uint256 handId,bytes32 giveHash,bytes32 textHash)");
+
     /// @notice The Core this contract reads, set for good at deployment. Each chain has its own
     ///         Core and its own AHandSignals: the Hands of one, and the Signals minted for them,
     ///         say nothing in another.
@@ -358,6 +363,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error WordTooLate();
     /// @notice The Give's signer is the one whose Give the raiser thanked.
     error SignerThanked();
+    /// @notice The Give's signer neither called nor signed this word.
+    error NotOwnWord();
 
     // unlockCallback
     /// @notice Only the PoolManager calls Signals back.
@@ -594,7 +601,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         The Give comes with its route and both signatures, and must be one Core would
     ///         accept for the Hand: Core's `checkGive` is asked, and its refusal is passed on. Its
     ///         signer must not be the signer of the Give the raiser thanked, whatever Give it
-    ///         brings; a refunded Hand has no such signer. The
+    ///         brings; a refunded Hand has no such signer. The word is the signer's own: it calls
+    ///         itself, or anyone brings `wordSig`, its signature of
+    ///         `Down(handId, giveHash, textHash)` under Signals' domain, checked as an author's
+    ///         consent is, and that caller sends the word and pays. The
     ///         caller pays one whole token of the measure to the raiser and one to the donee
     ///         under `doneeId`, straight from itself, so it approves Signals first. Nothing is
     ///         counted for anyone. The raiser gets one `SIGNAL_DOWN`, announced as ERC-1155
@@ -611,9 +621,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         if (closedAt == 0) revert NotClosed();
         if (block.timestamp > closedAt + WORD_WINDOW) revert WordTooLate();
 
-        core.checkGive(handId, signedShakes, signedGive);
+        bytes32 giveHash = core.checkGive(handId, signedShakes, signedGive);
+        address helper = signedGive.give.signer;
         (,, address thanked,,) = core.thanks(handId);
-        if (signedGive.give.signer == thanked) revert SignerThanked();
+        if (helper == thanked) revert SignerThanked();
+        if (msg.sender != helper) {
+            bytes32 structHash = keccak256(abi.encode(DOWN_TYPEHASH, handId, giveHash, textHash));
+            if (!_signed(helper, _hashTypedDataV4(structHash), wordSig)) revert NotOwnWord();
+        }
 
         said[handId].againstAsker = true;
 
@@ -622,7 +637,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _transferExact(measure_, msg.sender, marked, whole);
         _transferExact(measure_, msg.sender, donees[doneeId].account, whole);
 
-        _mintDown(handId, signedGive.give.signer, marked, textHash);
+        _mintDown(handId, helper, marked, textHash);
     }
 
     /// @notice Called by the PoolManager inside `donateV4`'s unlock, and by nothing else: swaps,
@@ -772,23 +787,27 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     }
 
     /// @dev Whether `consent` is `author`'s signature of `Author(handId, dataHash)` under Signals'
-    ///      domain, by the rule Core keeps for a giver: the author's own key counts while the
-    ///      protocol still lets it act for the address, with no code there or with an EIP-7702
-    ///      delegation (0xef0100 and an address, 23 bytes); otherwise, or if that key did not
-    ///      sign, the address's code decides (ERC-1271).
+    ///      domain, by the rule of `_signed`.
     function _consented(
         address author,
         uint256 handId,
         bytes32 dataHash,
         bytes calldata consent
     ) private view returns (bool) {
-        bytes32 digest = _hashTypedDataV4(keccak256(abi.encode(AUTHOR_TYPEHASH, handId, dataHash)));
-        uint256 codeSize = author.code.length;
-        if (codeSize == 0 || (codeSize == 23 && EIP7702Utils.fetchDelegate(author) != address(0))) {
-            (address recovered, ECDSA.RecoverError err,) = ECDSA.tryRecoverCalldata(digest, consent);
-            if (err == ECDSA.RecoverError.NoError && recovered == author) return true;
+        return _signed(author, _hashTypedDataV4(keccak256(abi.encode(AUTHOR_TYPEHASH, handId, dataHash))), consent);
+    }
+
+    /// @dev Whether `sig` is `account`'s signature of `digest`, by the rule Core keeps for a giver:
+    ///      the account's own key counts while the protocol still lets it act for the address,
+    ///      with no code there or with an EIP-7702 delegation (0xef0100 and an address, 23 bytes);
+    ///      otherwise, or if that key did not sign, the address's code decides (ERC-1271).
+    function _signed(address account, bytes32 digest, bytes calldata sig) private view returns (bool) {
+        uint256 codeSize = account.code.length;
+        if (codeSize == 0 || (codeSize == 23 && EIP7702Utils.fetchDelegate(account) != address(0))) {
+            (address recovered, ECDSA.RecoverError err,) = ECDSA.tryRecoverCalldata(digest, sig);
+            if (err == ECDSA.RecoverError.NoError && recovered == account) return true;
         }
-        return SignatureChecker.isValidERC1271SignatureNowCalldata(author, digest, consent);
+        return SignatureChecker.isValidERC1271SignatureNowCalldata(account, digest, sig);
     }
 
     /// @dev Mints Hand `handId`'s `SIGNAL_GIVE` alone, for good, for `signer`, announced as

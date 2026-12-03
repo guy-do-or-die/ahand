@@ -6,6 +6,7 @@ import {AHandCore, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {AHandSignals, IAHandSignalsMeta, IPoolManager, ISwapRouter02} from "../src/AHandSignals.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
+import {KeyAccount} from "./mocks/KeyAccount.sol";
 import {giveStructHash, digestOf} from "./Helpers.sol";
 
 /// The word against one side of a closed Hand, `SIGNAL_DOWN`: `downAsker` for a helper the raiser
@@ -235,6 +236,126 @@ contract WordTest is Test {
         signals.downAsker(id, _noShakes(), thanked, "", TEXT, 1);
         vm.expectRevert(AHandSignals.SignerThanked.selector);
         signals.downAsker(id, _noShakes(), another, "", TEXT, 1);
+        vm.stopPrank();
+    }
+
+    /// The digest a helper signs to say the word `textHash` on Hand `id` with `give`: the Hand's
+    /// number, the Give's hash as Core hashes it and the text's hash, under what Signals says of
+    /// its own domain (ERC-5267).
+    function _wordDigest(uint256 id, Give memory give, bytes32 textHash) internal view returns (bytes32) {
+        (, string memory name, string memory version, uint256 chainId, address verifying,,) = signals.eip712Domain();
+        bytes32 domain = keccak256(
+            abi.encode(
+                keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
+                keccak256(bytes(name)),
+                keccak256(bytes(version)),
+                chainId,
+                verifying
+            )
+        );
+        bytes32 structHash = keccak256(
+            abi.encode(
+                keccak256("Down(uint256 handId,bytes32 giveHash,bytes32 textHash)"),
+                id,
+                giveStructHash(core, id, give),
+                textHash
+            )
+        );
+        return keccak256(abi.encodePacked("\x19\x01", domain, structHash));
+    }
+
+    /// The word is the helper's own: another account that brings the helper's Give with no
+    /// signature of the word, or with its own, is refused.
+    function test_downAsker_onlyTheHelpersOwnWord() public {
+        uint256 id = _raise();
+        _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        (, uint256 erinKey) = makeAddrAndKey("erin");
+        bytes memory erins = _sign(erinKey, _wordDigest(id, bobs.give, TEXT));
+
+        vm.startPrank(erin);
+        vm.expectRevert(AHandSignals.NotOwnWord.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
+        vm.expectRevert(AHandSignals.NotOwnWord.selector);
+        signals.downAsker(id, _noShakes(), bobs, erins, TEXT, 1);
+        vm.stopPrank();
+    }
+
+    /// The helper signs the word with its key; then anyone sends it and pays: both whole tokens
+    /// go from the sender, the helper pays nothing, the sender is the operator of the mint and
+    /// `Down` names the helper.
+    function test_downAsker_anyoneSendsAndPaysTheHelpersSignedWord() public {
+        uint256 id = _raise();
+        _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        bytes memory wordSig = _sign(bobKey, _wordDigest(id, bobs.give, TEXT));
+        uint256 bobBefore = usd.balanceOf(bob);
+        uint256 erinBefore = usd.balanceOf(erin);
+        assertEq(signals.DOWN_TYPEHASH(), keccak256("Down(uint256 handId,bytes32 giveHash,bytes32 textHash)"));
+
+        vm.recordLogs();
+        vm.prank(erin);
+        signals.downAsker(id, _noShakes(), bobs, wordSig, TEXT, 1);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertEq(signals.balanceOf(alice, 6), 1);
+        assertEq(usd.balanceOf(bob), bobBefore);
+        assertEq(usd.balanceOf(erin), erinBefore - 2 * WHOLE);
+        assertEq(logs[logs.length - 2].topics[1], bytes32(uint256(uint160(erin))));
+        assertEq(logs[logs.length - 1].topics[2], bytes32(uint256(uint160(bob))));
+    }
+
+    /// A helper that is a smart account signs the word as it signed its Give: its code confirms
+    /// the signature (ERC-1271).
+    function test_downAsker_aSmartAccountSignsTheWord() public {
+        (address accountOwner, uint256 ownerKey) = makeAddrAndKey("account owner");
+        KeyAccount account = new KeyAccount(accountOwner);
+        uint256 id = _raise();
+        _thank(id);
+        Give memory give = Give(address(account), address(account), 10_000, bytes32(0), "the account's answer");
+        bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
+        SignedGive memory accounts = SignedGive(give, _sign(ROOT_PK, digest), _sign(ownerKey, digest));
+        bytes memory wordSig = _sign(ownerKey, _wordDigest(id, give, TEXT));
+
+        vm.prank(erin);
+        signals.downAsker(id, _noShakes(), accounts, wordSig, TEXT, 1);
+        assertEq(signals.balanceOf(alice, 6), 1);
+    }
+
+    /// A signed word counts for its own Hand, Give and text only: not for another text, not for
+    /// another Give of the same helper, not for a twin Hand, not under another Signals' domain.
+    function test_downAsker_aSignatureForThisWordOnly() public {
+        uint256 id = _raise();
+        uint256 twin = _raise();
+        _thank(id);
+        _thank(twin);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        SignedGive memory another = _signedGive(id, bobKey, "bob's other answer");
+        SignedGive memory twins = _signedGive(twin, bobKey, "bob's answer");
+        bytes memory wordSig = _sign(bobKey, _wordDigest(id, bobs.give, TEXT));
+        AHandSignals other = new AHandSignals(
+            core,
+            owner,
+            IERC20(address(usd)),
+            ISwapRouter02(makeAddr("swap router")),
+            IPoolManager(makeAddr("pool manager")),
+            IAHandSignalsMeta(makeAddr("metadata contract"))
+        );
+        vm.prank(owner);
+        other.addDonee(donee);
+
+        vm.startPrank(erin);
+        usd.approve(address(other), type(uint256).max);
+        vm.expectRevert(AHandSignals.NotOwnWord.selector);
+        signals.downAsker(id, _noShakes(), bobs, wordSig, keccak256("another text"), 1);
+        vm.expectRevert(AHandSignals.NotOwnWord.selector);
+        signals.downAsker(id, _noShakes(), another, wordSig, TEXT, 1);
+        vm.expectRevert(AHandSignals.NotOwnWord.selector);
+        signals.downAsker(twin, _noShakes(), twins, wordSig, TEXT, 1);
+        vm.expectRevert(AHandSignals.NotOwnWord.selector);
+        other.downAsker(id, _noShakes(), bobs, wordSig, TEXT, 1);
+
+        signals.downAsker(id, _noShakes(), bobs, wordSig, TEXT, 1);
         vm.stopPrank();
     }
 }
