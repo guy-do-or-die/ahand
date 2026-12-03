@@ -49,7 +49,7 @@ import {
   openLink,
   packAttachments,
   shake,
-  passportOf,
+  passportOf as passportOfSdk,
   raiseCall,
   readBetween,
   readBundle,
@@ -60,10 +60,11 @@ import {
   signGiveWithKey,
   thankCall,
   thankInputOf,
-  verifyBundle,
-  verifyBundleOnChain,
+  verifyBundle as verifyBundleSdk,
+  verifyBundleOnChain as verifyBundleOnChainSdk,
   type Call,
   type Check,
+  type CoreBuild,
   type Eip712Domain,
   type Give,
   type Hand,
@@ -98,6 +99,17 @@ const TOKEN_ABI = parseAbi(["function transfer(address to, uint256 amount) retur
 
 let chain: Chain;
 let client: PublicClient;
+
+/**
+ * The Core the helper chain deploys is this tree's build. On this branch it is not the canonical
+ * Core (its thanks keep the giver for AHandSignals), so the passport is told to trust this build
+ * wherever a test does not name a Core itself.
+ */
+const treeBuild = (): CoreBuild => ({ factory: chain.factory, salt: chain.salt, initcodeHash: chain.initcodeHash });
+const passportOf: typeof passportOfSdk = (record, options = {}) => passportOfSdk(record, { coreBuild: treeBuild(), ...options });
+const verifyBundle: typeof verifyBundleSdk = (json, options = {}) => verifyBundleSdk(json, { coreBuild: treeBuild(), ...options });
+const verifyBundleOnChain: typeof verifyBundleOnChainSdk = (reader, json, options = {}) =>
+  verifyBundleOnChainSdk(reader, json, { coreBuild: treeBuild(), ...options });
 let dom: Eip712Domain;
 let usd: Address;
 let blacklist: Address;
@@ -430,7 +442,7 @@ describe("a thanked Hand with two passes, one keeping nothing", () => {
 
   it("takes a Core's build, never its address, as the Core to trust", async () => {
     await expect(passportOf(record, { coreBuild: chain.core as never })).rejects.toThrow(TypeError);
-    expect(byId(await passportOf(record, { coreBuild: CANONICAL_CORE_BUILD }), "core")).toEqual(byId(checks, "core"));
+    expect(byId(await passportOfSdk(record, { coreBuild: CANONICAL_CORE_BUILD }), "core")).toEqual(byId(await passportOfSdk(record), "core"));
   });
 
   it("finds the thank in an input full of selectors in a bounded time", () => {
@@ -656,7 +668,7 @@ describe("a Hand on a twin of Core: the same code at another address", () => {
   }, 60_000);
 
   it("fails the core row against the canonical Core, and passes every row only when the caller trusts the twin", async () => {
-    const checks = await passportOf(record);
+    const checks = await passportOfSdk(record);
     expect(failed(checks).map((check) => check.id)).toEqual(["core"]);
     expect(byId(checks, "core")).toMatchObject({ expected: CANONICAL_CORE, actual: twin, verdict: false });
 
