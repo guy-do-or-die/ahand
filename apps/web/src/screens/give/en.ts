@@ -27,9 +27,10 @@ const en = {
   "give.gist.placeholder": "Names, places, contacts: what makes your answer useful.",
   "give.objection.yes": "If the asker replies to you but doesn't thank you, you can object.",
   "give.objection.network": "Objections are not open on this network yet.",
-  "give.objection.inbox": "This hand has no chat, so you could not object.",
-  "give.objection.key": "This hand was raised without a receipt key, so you could not object.",
-  "give.objection.token": "This hand's reward is not in {symbol}, so you could not object.",
+  "give.objection.inbox": "This hand has no chat, so you won't be able to object here.",
+  "give.objection.key": "The asker raised this hand without receipts, so you won't be able to object here.",
+  "give.objection.token": "This hand's reward is not in {symbol}, so you won't be able to object here.",
+  "give.objection.oneTime": "You answer with a one-time key. It is wiped, so you won't be able to object. Log in to keep that right.",
   "give.objection.history": "The asker has no history in aHand yet, so an objection would weigh little.",
   "give.payee.noReward": "There is no reward now. If the asker adds one before thanking, it lands here.",
 

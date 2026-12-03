@@ -240,6 +240,8 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const ctx = { core, raiser: opened.hand.raiser, token: opened.hand.token };
   const reply = said.reply;
   const objection = useObjection(opened, inbox, reply);
+  // An answer by a one-time key on a hand that leaves an objection: the key is wiped, so the right is lost.
+  const objectionSaid = objection === "yes" && payeeChoice?.signing.kind === "one-time" ? "oneTime" : objection;
   const busy = phase.kind === "busy";
   const canSwipe = payeeChoice !== undefined && state === "open" && !busy;
 
@@ -495,11 +497,18 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               </a>
             </div>
           ) : null}
-          {/* Whether this hand leaves the helper an objection, said before a word is written: the lens's. */}
-          <div className="empty:hidden" data-testid={TID.give.objection} data-value={objection}>
-            <Proof>
-              <p className="ah-label m-0">{t(`give.objection.${objection}`, { symbol: measureSymbol() })}</p>
-            </Proof>
+          {/* Whether this hand leaves the helper an objection, said before a word is written. What the
+              hand itself rules out (no chat, no receipts, a reward outside the measure) and an answer
+              by a one-time key, which is wiped and so could never object, stand in the calm view;
+              what is the network's or the weight's is the lens's. */}
+          <div className="empty:hidden" data-testid={TID.give.objection} data-value={objectionSaid}>
+            {objectionSaid && CALM_OBJECTION.has(objectionSaid) ? (
+              <p className="ah-label m-0">{t(`give.objection.${objectionSaid}`, { symbol: measureSymbol() })}</p>
+            ) : objectionSaid ? (
+              <Proof>
+                <p className="ah-label m-0">{t(`give.objection.${objectionSaid}`, { symbol: measureSymbol() })}</p>
+              </Proof>
+            ) : null}
           </div>
           {/* The giver's own words, typed as one thing as a Hand's are on /raise (raise/parts.tsx,
               Poster): the first line goes at once with the Give, the details under it wait for the
@@ -588,6 +597,9 @@ function measureSymbol(): string {
  * Whether this hand leaves the helper an objection (receipt.ts `objectionOn`). The raiser's record
  * in Signals is read once; until it answers, or where it cannot, it is not a reason.
  */
+/** The reasons a helper reads before writing with no lens: the hand's own, and the one-time key's. */
+const CALM_OBJECTION = new Set(["inbox", "key", "token", "oneTime"]);
+
 function useObjection(opened: OpenedAddress, inbox: Hex | undefined, reply: Address | undefined): Objection | undefined {
   const [history, setHistory] = useState<boolean>();
   const signals = config.signals;
