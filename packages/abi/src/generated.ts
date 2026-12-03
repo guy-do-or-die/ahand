@@ -777,38 +777,8 @@ export const aHandTipAbi = [
       },
       { name: 'amount', internalType: 'uint256', type: 'uint256' },
     ],
-    name: 'tipGive',
+    name: 'tip',
     outputs: [{ name: 'giveHash', internalType: 'bytes32', type: 'bytes32' }],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    inputs: [
-      { name: 'handId', internalType: 'uint256', type: 'uint256' },
-      {
-        name: 'signedShakes',
-        internalType: 'struct SignedShake[]',
-        type: 'tuple[]',
-        components: [
-          {
-            name: 'shake',
-            internalType: 'struct Shake',
-            type: 'tuple',
-            components: [
-              { name: 'nextKey', internalType: 'address', type: 'address' },
-              { name: 'payee', internalType: 'address', type: 'address' },
-              { name: 'claimBps', internalType: 'uint16', type: 'uint16' },
-              { name: 'nextClaimBps', internalType: 'uint16', type: 'uint16' },
-              { name: 'dataHash', internalType: 'bytes32', type: 'bytes32' },
-            ],
-          },
-          { name: 'keySig', internalType: 'bytes', type: 'bytes' },
-        ],
-      },
-      { name: 'amount', internalType: 'uint256', type: 'uint256' },
-    ],
-    name: 'tipRoute',
-    outputs: [{ name: 'routeHash', internalType: 'bytes32', type: 'bytes32' }],
     stateMutability: 'nonpayable',
   },
   {
@@ -929,7 +899,6 @@ export const aHandTipAbi = [
     name: 'Tipped',
   },
   { type: 'error', inputs: [], name: 'InexactTransfer' },
-  { type: 'error', inputs: [], name: 'NoMargin' },
   { type: 'error', inputs: [], name: 'NothingPaid' },
   { type: 'error', inputs: [], name: 'Reentered' },
   {
