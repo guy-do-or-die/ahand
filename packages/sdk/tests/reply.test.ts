@@ -31,7 +31,7 @@ describe("reply key", () => {
   it("stands in the root list in every mode, so reading it opens nothing hidden", async () => {
     const address = replyAddressOf(await replySecretOf(master, book, 0));
     const inbox = keccak256(stringToBytes("an inbox key"));
-    for (const mode of ["public", "unlisted", "dark"] as const) {
+    for (const mode of ["public", "unlisted", "hidden"] as const) {
       const d = describeHand({ mode, title: "A quiet café", content: "Sockets, Wi-Fi.", inbox, reply: address });
       const root = (d.publicPart ?? d.linkPart)!.statements!.find((list) => list.some((s) => s.name === "title"))!;
       expect(root.find((s) => s.name === "reply.a1")?.value).toBe(`0x${"0".repeat(24)}${address.slice(2).toLowerCase()}`);
