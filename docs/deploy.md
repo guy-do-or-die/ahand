@@ -48,7 +48,7 @@ Core's source is published for its address on Base Sepolia, built with the setti
 |---|---|---|
 | Sourcify | <https://repo.sourcify.dev/84532/0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251> | `exact_match` for the creation code and for the code on chain: the metadata hash matches too, so the published files are the very ones compiled |
 | Blockscout | <https://base-sepolia.blockscout.com/address/0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251?tab=contract> | verified, read from Sourcify; Read and Write Contract tabs |
-| BaseScan | <https://sepolia.basescan.org/address/0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251#code> | verified; Read and Write Contract tabs |
+| BaseScan | <https://sepolia.basescan.org/address/0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251#code> | not verified there yet (it needs an Etherscan key); Sourcify above is the check |
 
 Sourcify answers without a browser:
 
