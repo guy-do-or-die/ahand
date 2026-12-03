@@ -1142,4 +1142,29 @@ contract WordTest is Test {
         assertEq(usd.balanceOf(dave), WHOLE);
         assertEq(usd.balanceOf(alice), aliceBefore + WHOLE);
     }
+
+    /// The donee of a word against a giver must not be the Give's signer, the account marked. The
+    /// Give's payee is another matter: when it is another account and the owner listed it, the
+    /// word's whole token goes to it like to any donee.
+    function test_downGiver_theDoneeIsNotTheSignerButMayBeThePayee() public {
+        uint256 id = _raise();
+        Give memory give = Give(carol, erin, 10_000, bytes32(0), "carol's answer");
+        bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
+        vm.prank(alice);
+        core.thank(id, _noShakes(), SignedGive(give, _sign(ROOT_PK, digest), _sign(carolKey, digest)), bytes32(0));
+        vm.startPrank(owner);
+        uint256 carols = signals.addDonee(carol);
+        uint256 erins = signals.addDonee(erin);
+        vm.stopPrank();
+        uint256 erinBefore = usd.balanceOf(erin);
+
+        vm.startPrank(alice);
+        vm.expectRevert(AHandSignals.DoneeIsMarked.selector);
+        signals.downGiver(id, give, TEXT, carols);
+        signals.downGiver(id, give, TEXT, erins);
+        vm.stopPrank();
+
+        assertEq(signals.balanceOf(carol, 6), 1);
+        assertEq(usd.balanceOf(erin), erinBefore + WHOLE);
+    }
 }
