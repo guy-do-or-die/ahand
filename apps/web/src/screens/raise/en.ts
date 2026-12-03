@@ -21,7 +21,7 @@ const en = {
   "raise.reward.custom": "Your call",
   "raise.reward.customLabel": "Your amount, zero included",
   "raise.reward.none": "No reward: a thank-you only.",
-  "raise.reward.locked": "Locked until you thank someone — or all of it back to you after {date}.",
+  "raise.reward.locked": "Locked until you thank someone. If you don't, after {date} you or anyone can send all of it back to you with one tap.",
   "raise.reward.issuer": "Held in USDC. Its issuer can freeze addresses. Then that money waits.",
   "raise.reward.issuerTest": "Held in test USDC on {network}: it is worth nothing. Its issuer can freeze addresses. Then that money waits.",
   "raise.reward.issuerStand": "Held in test dollars, standing in for USDC. USDC's issuer can freeze addresses. Then that money waits.",

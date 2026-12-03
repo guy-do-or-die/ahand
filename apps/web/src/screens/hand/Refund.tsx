@@ -12,6 +12,8 @@ import { TID } from "../../testids";
 import { Carried, CostLine, costMoney, Disclose, ErrorBand, Mark, Proof, ActButton, TxRail, WindowWhy } from "../../ui";
 import { ConnectSheet, ownWindow, pressedNow, refundedProbe, useKeptSend, useWallet, type SendResult } from "../../wallet";
 import { OnExplorer } from "../../shell/OnExplorer";
+import { pathFor } from "../waiting/logic";
+import { refundOutcome } from "./refunded";
 
 /**
  * After the end, still open: "Time's up. Anyone can send the reward back to the
@@ -25,7 +27,7 @@ import { OnExplorer } from "../../shell/OnExplorer";
  * held, and a lost answer is settled by the account's nonce and the Hand's `Refunded`; it is never
  * offered a second time while the first may still land.
  */
-export function Refund({ core, handId, funded }: { core: Address; handId: bigint; funded: boolean }) {
+export function Refund({ core, handId, funded, raiser }: { core: Address; handId: bigint; funded: boolean; raiser: Address }) {
   const wallet = useWallet();
   const { offline, stale } = useChainStatus();
   const [result, setResult] = useState<SendResult>();
@@ -40,6 +42,7 @@ export function Refund({ core, handId, funded }: { core: Address; handId: bigint
   const ready = wallet.status === "connected" && wallet.canSend && wallet.address !== undefined;
   const busy = kept.holding || (tx.state.phase !== "idle" && tx.state.phase !== "done" && tx.state.phase !== "failed");
   const cost = useCost(ready && !busy ? [call] : undefined, wallet.address);
+  const outcome = result?.ok ? refundOutcome(result.receipt.logs, core, handId) : undefined;
 
   async function go() {
     if (busy) return;
@@ -51,8 +54,18 @@ export function Refund({ core, handId, funded }: { core: Address; handId: bigint
   return (
     <div className="flex flex-col gap-4" data-testid={TID.hand.expired}>
       {result?.ok ? (
-        <p className="m-0 flex flex-wrap items-center gap-2 font-bold" data-testid={TID.hand.refunded}>
-          {t(funded ? "hand.refund.done" : "hand.refund.doneNoReward")}
+        <p className="m-0 flex flex-wrap items-center gap-2 font-bold" data-testid={TID.hand.refunded} data-value={outcome}>
+          {/* "Went back" only for a Paid: a Pending reward is in Core still, for the raiser to take from /waiting. */}
+          {outcome === "pending" ? (
+            <>
+              {t("hand.refund.pending")}{" "}
+              <a href={pathFor(raiser)} className="underline underline-offset-4">
+                {t("hand.refund.pending.where")}
+              </a>
+            </>
+          ) : (
+            t(funded && outcome === "paid" ? "hand.refund.done" : "hand.refund.doneNoReward")
+          )}
           <Mark kind="chain" source={<span className="ah-meta ah-meta--exact">{`block ${result.receipt.blockNumber} · tx ${result.receipt.transactionHash}`}</span>} />
           <Proof>
             <OnExplorer tx={result.receipt.transactionHash} />

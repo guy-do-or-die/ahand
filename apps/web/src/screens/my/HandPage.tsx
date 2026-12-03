@@ -10,6 +10,7 @@ import { handKey, type HandRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { proofPathOf } from "../hand/held";
+import { Refund } from "../hand/Refund";
 import { Addr, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type HandDescription } from "../../ui";
 import { LogInButton, useWallet } from "../../wallet";
 import { AnswerCard } from "./Answer";
@@ -88,6 +89,8 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
         ) : (
           <Line>{read.error ? t("common.time.offline") : t("common.loading")}</Line>
         )}
+        {/* Past its end and still open: the reward goes back only when someone sends it, so the button is here as on the Hand's own page. */}
+        {view && core && state === "expired" ? <Refund core={core} handId={handId} funded={view.reward > 0n} raiser={view.raiser} /> : null}
         {view && core ? (
           // The Hand's passport, where its record and receipt check themselves:
           // a way into the proof, so only under the lens.

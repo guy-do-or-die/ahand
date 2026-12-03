@@ -211,7 +211,7 @@ describe("each fact of a Hand stands once on its card", () => {
     expect(whole.match(/\$40/g)?.length).toBe(1);
     expect(whole).toMatch(/open until 20 Dec ?, in 1 month/);
     expect(whole.match(/20 Dec/g)?.length).toBe(1);
-    expect(whole).toContain("If nobody is thanked by then the whole reward goes back");
+    expect(whole).toContain("If nobody is thanked by then anyone can send the whole reward back to the asker");
     // A share was kept: both amounts stand, each with whose it is.
     const kept = text(draw(false, <HandCard {...base} state="open" claimBps={9_000} route={{ hands: route(1) }} />));
     expect(kept).toContain("Reward $40 · open until 20 Dec");
