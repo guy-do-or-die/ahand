@@ -153,8 +153,8 @@ export interface UserOpPorts {
   receipt(opHash: Hex): Promise<OpReceipt | undefined>;
   /** Whether the bundler still holds the operation (`eth_getUserOperationByHash`). */
   known(opHash: Hex): Promise<boolean>;
-  /** The account's EntryPoint nonce (key 0) now. */
-  opNonce(): Promise<bigint>;
+  /** The account's EntryPoint nonce (key 0) at `blockNumber`, or now. */
+  opNonce(blockNumber?: bigint): Promise<bigint>;
   /**
    * The EntryPoint's own record that the operation ran (its `UserOperationEvent`) in blocks
    * `fromBlock`..`toBlock`, read from the chain, with no bundler: the bundle's transaction, and
@@ -405,8 +405,8 @@ export type OpFate =
 
 /**
  * One look at an operation the bundler may hold: its receipt from the bundler; else the action's
- * own effect from `fromBlock` (`probe`), which needs no bundler. Then the account's EntryPoint
- * nonce, and the latest block read after it.
+ * own effect from `fromBlock` (`probe`), which needs no bundler. Then the latest block, and the
+ * account's EntryPoint nonce at that block.
  *
  * While the nonce is free the operation may still run: waiting while the bundler holds it (or
  * does not answer), or until the wait that began at `since` (the hand-over, or a reload) has run
@@ -414,7 +414,7 @@ export type OpFate =
  *
  * Once the nonce went past it, no operation with its nonce can ever run again: only whether this
  * one ran is open, whoever holds it. After the same wait, that is read from the chain over the
- * whole stretch from `fromBlock` to the block read after the nonce, so the block that moved the
+ * whole stretch from `fromBlock` to the block the nonce was read at, so the block that moved the
  * nonce is in it: the EntryPoint's own record of the operation (`ran`), and the action's effect
  * (`probe`). Either found: landed. Neither found: "dropped". With neither way to look, nothing is
  * certain and it is waiting; with the probe alone, also while the bundler still lists it. A landed
@@ -437,9 +437,10 @@ export async function opFateOf(
   };
   const early = await effect();
   if (early) return early;
-  // The nonce first, then the block: whatever moved the nonce is in a block at or below this one.
-  const nonce = await ports.opNonce();
+  // The block first, then the nonce at that very block: whatever moved the nonce is in a block at
+  // or below it, even when two reads go to two nodes of one endpoint and one of them lags behind.
   const block = await client.getBlock({ blockTag: "latest" });
+  const nonce = await ports.opNonce(block.number);
   const latest = { block: Number(block.number), at: Number(block.timestamp) };
   if (nonce <= BigInt(sent.opNonce)) {
     const held = await ports.known(sent.opHash).catch(() => true);
@@ -551,8 +552,8 @@ export function watchPorts(client: PublicClient, bundler: string, entryPoint: Ad
     async known(opHash) {
       return (await raw.request({ method: "eth_getUserOperationByHash", params: [opHash] })) !== null;
     },
-    async opNonce() {
-      return client.readContract({ address: entryPoint, abi: entryPoint08Abi, functionName: "getNonce", args: [from, 0n] });
+    async opNonce(blockNumber) {
+      return client.readContract({ address: entryPoint, abi: entryPoint08Abi, functionName: "getNonce", args: [from, 0n], ...(blockNumber === undefined ? {} : { blockNumber }) });
     },
     async ran(opHash, fromBlock, toBlock) {
       // Window by window, as the probes read (wallet/effects.ts): a public node refuses a long range.

@@ -219,6 +219,15 @@ describe("an operation's fate", () => {
     expect(await look(101n, { receipt: async () => ({ success: false, txHash: "0xaa", reason: "0x" }) })).toMatchObject({ state: "landed", success: false });
   });
 
+  test("the nonce is read at the block the look then searches up to, not at a later one", async () => {
+    const asked: (bigint | undefined)[] = [];
+    let searchedTo: number | undefined;
+    const fate = await opFateOf(client(1_000n, undefined, BigInt(10 * DROP_SECONDS)), { receipt: async () => undefined, known: async () => false, opNonce: async (at) => (asked.push(at), 4n), ran: async (_hash, _from, to) => ((searchedTo = to), undefined) }, sent, async () => undefined, { block: 0, at: 0 });
+    expect(asked).toEqual([1_000n]);
+    expect(searchedTo).toBe(1_000);
+    expect(fate).toEqual({ state: "dropped" });
+  });
+
   test("no bundler: the action's own effect finds it", async () => {
     expect(await look(101n, { receipt: async () => Promise.reject(new Error("fetch failed")) }, async () => "0xaa")).toMatchObject({ state: "landed", success: true });
   });
