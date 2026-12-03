@@ -358,4 +358,28 @@ contract WordTest is Test {
         signals.downAsker(id, _noShakes(), bobs, wordSig, TEXT, 1);
         vm.stopPrank();
     }
+
+    /// One word against the asking side for each Hand: a second helper passed over on the same
+    /// Hand, and the first one again, are refused and pay nothing.
+    function test_downAsker_onceForEachHand() public {
+        uint256 id = _raise();
+        _thank(id);
+        (address dan, uint256 danKey) = makeAddrAndKey("dan");
+        _holdsAndApproves(usd, dan);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        SignedGive memory dans = _signedGive(id, danKey, "dan's answer");
+
+        vm.prank(bob);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
+
+        vm.prank(dan);
+        vm.expectRevert(AHandSignals.AlreadySaid.selector);
+        signals.downAsker(id, _noShakes(), dans, "", TEXT, 1);
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.AlreadySaid.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
+
+        assertEq(signals.balanceOf(alice, 6), 1);
+        assertEq(usd.balanceOf(dan), 1_000e6);
+    }
 }

@@ -365,6 +365,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error SignerThanked();
     /// @notice The Give's signer neither called nor signed this word.
     error NotOwnWord();
+    /// @notice The word against this side of the Hand was said already.
+    error AlreadySaid();
 
     // unlockCallback
     /// @notice Only the PoolManager calls Signals back.
@@ -604,7 +606,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         brings; a refunded Hand has no such signer. The word is the signer's own: it calls
     ///         itself, or anyone brings `wordSig`, its signature of
     ///         `Down(handId, giveHash, textHash)` under Signals' domain, checked as an author's
-    ///         consent is, and that caller sends the word and pays. The
+    ///         consent is, and that caller sends the word and pays. A Hand takes one word against
+    ///         its asking side, whoever says it. The
     ///         caller pays one whole token of the measure to the raiser and one to the donee
     ///         under `doneeId`, straight from itself, so it approves Signals first. Nothing is
     ///         counted for anyone. The raiser gets one `SIGNAL_DOWN`, announced as ERC-1155
@@ -629,6 +632,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
             bytes32 structHash = keccak256(abi.encode(DOWN_TYPEHASH, handId, giveHash, textHash));
             if (!_signed(helper, _hashTypedDataV4(structHash), wordSig)) revert NotOwnWord();
         }
+        if (said[handId].againstAsker) revert AlreadySaid();
 
         said[handId].againstAsker = true;
 
