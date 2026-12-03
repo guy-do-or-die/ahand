@@ -326,6 +326,23 @@ contract WordTest is Test {
         assertEq(signals.balanceOf(alice, 6), 1);
     }
 
+    /// The reward a receipt names is not more than the Hand's reward in Core: a reward only grows,
+    /// so no true reply named more than the Hand holds at its close. One unit more is refused,
+    /// though the inbox key signed it; the Hand's reward itself, and less, are taken.
+    function test_downAsker_theReceiptNamesNoMoreThanTheHandsReward() public {
+        uint256 id = _raise();
+        uint256 other = _raise();
+        _thank(id);
+        _thank(other);
+
+        vm.startPrank(bob);
+        vm.expectRevert(AHandSignals.AboveReward.selector);
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob, REWARD + 1));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob, REWARD));
+        signals.downAsker(other, bob, "", TEXT, 1, _receipt(other, bob, REWARD - 1));
+        vm.stopPrank();
+    }
+
     /// The receipt shows the Hand's whole list, sorted by name, as the Hand's data hash stands
     /// for it: a list with a value changed, with a statement left out, or with two names out of
     /// order is refused, and so is any list for a Hand raised with no data.

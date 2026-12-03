@@ -425,6 +425,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The receipt's signature is not the Hand's inbox key's, of a reply to this helper
     ///         on this Hand that names the receipt's reward.
     error NotReplied();
+    /// @notice The receipt names a reward above the Hand's reward in Core.
+    error AboveReward();
 
     // downGiver
     /// @notice Only the one who asked through the Hand makes this objection: the account recorded as
@@ -678,7 +680,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         Hand's reward as the reply names it; and that key's signature of
     ///         `Reply(handId, helper, reward)` under Signals' domain. The key is a key and nothing
     ///         else: no account's code is asked. A receipt that fails any of this is refused, an
-    ///         empty one too. A Hand takes one objection against its asking side, whoever makes
+    ///         empty one too, and so is one that names more than the Hand's reward in Core: a
+    ///         reward only grows, so no reply named more than the Hand holds at its close. A Hand takes one objection against its asking side, whoever makes
     ///         it: the caller pays one whole token of the measure to the raiser and one to the
     ///         donee under `doneeId`, listed and another account than the raiser, straight from
     ///         itself, so it approves Signals first. Nothing is counted for anyone. The raiser
@@ -692,9 +695,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         uint256 doneeId,
         Receipt calldata receipt
     ) external nonReentrant {
-        (address raiser, bytes32 dataHash) = _checkClosed(handId);
+        (address raiser, uint256 reward, bytes32 dataHash) = _checkClosed(handId);
         _checkHelper(handId, helper, wordSig, textHash, doneeId);
         _checkReceipt(dataHash, handId, helper, receipt);
+        if (receipt.reward > reward) revert AboveReward();
 
         _weigh(handId, helper, raiser, textHash, doneeId);
     }
@@ -941,11 +945,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         }
     }
 
-    /// @dev The raiser and the data hash of Hand `handId`, which must be closed, by a thank or by
-    ///      a refund, no longer than `WORD_WINDOW` ago.
-    function _checkClosed(uint256 handId) private view returns (address raiser, bytes32 dataHash) {
+    /// @dev The raiser, the reward and the data hash of Hand `handId`, which must be closed, by a
+    ///      thank or by a refund, no longer than `WORD_WINDOW` ago.
+    function _checkClosed(uint256 handId) private view returns (address raiser, uint256 reward, bytes32 dataHash) {
         uint40 closedAt;
-        (raiser,,, closedAt,,,,,, dataHash) = core.hands(handId);
+        (raiser,,, closedAt,,,, reward,, dataHash) = core.hands(handId);
 
         if (closedAt == 0) revert NotClosed();
         if (block.timestamp > closedAt + WORD_WINDOW) revert WordTooLate();
