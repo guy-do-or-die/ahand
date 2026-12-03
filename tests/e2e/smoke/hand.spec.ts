@@ -274,8 +274,8 @@ test("a pass that keeps nothing can name its shaker: the new link carries the ad
   await expect(readBack).toHaveAttribute("data-payee", payee);
   await expect(readBack).toHaveAttribute("data-bps", "0");
   await expect(readBack).toContainText("You are named on this link's route. It keeps no share: everything travels on.");
-  const next = await newAddress(page);
-  const opened = craft<{ ok: boolean; route: { payee: Address | null; marginBps: number }[] }>(["open", next]);
+  const long = await newLongAddress(page);
+  const opened = craft<{ ok: boolean; route: { payee: Address | null; marginBps: number }[] }>(["open", long]);
   expect(opened.ok).toBe(true);
   expect(opened.route).toEqual([expect.objectContaining({ payee, marginBps: 0 })]);
 });
