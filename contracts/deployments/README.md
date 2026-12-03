@@ -31,6 +31,7 @@ blocks. The record is kept as it was written.
 | `tokens` | on 31337: `[{address, symbol, decimals, kind}]`, kind `usd` (MockUSD) or `blacklist` (BlacklistToken); empty elsewhere |
 | `forwarder` | on 31337: the test stand-in for Multicall3's `aggregate3`, through which a smart account not deployed yet is set up without the raiser's own account making that call; `null` elsewhere |
 | `accountFactory` | on 31337: `KeyAccountFactory`, accounts not deployed yet; `null` elsewhere |
+| `tip` | optional. On 31337: `AHandTip` over this Core. Elsewhere absent or `null` until Tip is deployed there |
 | `commit`, `dirty` | from `DEPLOY_COMMIT` and `DEPLOY_DIRTY` (`script/deploy.sh` sets both from git); `null` when not given |
 | `solc`, `optimizerRuns`, `evmVersion`, `oz` | the build settings; `script/check-deployment.sh` compares them with `foundry.toml` and the OpenZeppelin package |
 

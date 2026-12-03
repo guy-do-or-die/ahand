@@ -6,7 +6,7 @@ import {
   type PublicClient,
 } from "viem";
 
-import { aHandCoreAbi } from "@ahand/abi";
+import { aHandCoreAbi, aHandTipAbi } from "@ahand/abi";
 
 import { decodeCoreError, type CoreRefusal } from "./errors.js";
 import { thankCalldata } from "./gas.js";
@@ -140,6 +140,28 @@ export function thankCall(
 ): Call {
   const written = forCore(signedShakes, signedGive);
   return { to: core, data: thankCalldata(handId, written.signedShakes, written.signedGive, dataHash) };
+}
+
+/** AHandTip: anyone tips a Hand's route from their own money, in the Hand's token, beside Core. */
+export const TIP_ABI = aHandTipAbi;
+
+/**
+ * Tips a route alone (AHandTip `tipRoute`): its shakers share `amount` by the margins they kept.
+ * The caller lets Tip move the amount first (`approveCall(token, tip, amount)`). The route is
+ * written as Core takes it (`forCore`), so Core's `checkRoute` reads the same bytes as for a thank.
+ */
+export function tipRouteCall(tip: Address, handId: bigint, signedShakes: readonly SignedShake[], amount: bigint): Call {
+  const shakes = signedShakes.map(({ shake, keySig }) => ({ shake, keySig: keySigForCore(keySig) }));
+  return { to: tip, data: encodeFunctionData({ abi: TIP_ABI, functionName: "tipRoute", args: [handId, shakes, amount] }) };
+}
+
+/**
+ * Tips a route and the Give at its end (AHandTip `tipGive`): `amount` is split as `thank` splits
+ * the reward. The caller lets Tip move the amount first. Written as `thankCall` writes them.
+ */
+export function tipGiveCall(tip: Address, handId: bigint, signedShakes: readonly SignedShake[], signedGive: SignedGive, amount: bigint): Call {
+  const written = forCore(signedShakes, signedGive);
+  return { to: tip, data: encodeFunctionData({ abi: TIP_ABI, functionName: "tipGive", args: [handId, written.signedShakes, written.signedGive, amount] }) };
 }
 
 /** Returns an expired Hand's whole reward to its raiser. Anyone may send it. */

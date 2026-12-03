@@ -139,6 +139,12 @@ if [[ $chain_id == 31337 ]]; then
     [[ $("$cast" call "$addr" "decimals()(uint8)" --rpc-url "$rpc") == "$(field ".tokens[$i].decimals")" ]] || fail "token $addr: decimals"
   done
   ok "forwarder, account factory and $count tokens have code and read back"
+  tip=$(field '.tip // null')
+  if [[ $tip != null ]]; then
+    [[ $("$cast" code "$tip" --rpc-url "$rpc") != "0x" ]] || fail "tip has no code"
+    [[ $("$cast" call "$tip" "core()(address)" --rpc-url "$rpc" | lower) == $(field .core | lower) ]] || fail "tip reads another Core"
+    ok "Tip has code and reads this Core"
+  fi
 else
   [[ $(field .forwarder) == null && $(field .accountFactory) == null ]] || fail "forwarder and accountFactory must be null off 31337"
 fi

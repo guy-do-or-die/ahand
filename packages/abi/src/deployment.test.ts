@@ -18,6 +18,7 @@ const local = {
   ],
   forwarder: "0x0C444fC20D980719592aD1154c41258ae3ECd496",
   accountFactory: "0x1C1D1265fefc5d2743f8fD1E3BD2A15f6A8d41f6",
+  tip: "0x00000000000000000000000000000000000071b0",
   commit: "d15e2fcb06c5355c763a6c5782dcb1f9d225c21b",
   dirty: true,
   solc: "0.8.35",
@@ -30,6 +31,13 @@ describe("parseDeployment", () => {
   test("reads a local deployment, as an object or as text", () => {
     expect(parseDeployment(local)).toEqual(local as never);
     expect(parseDeployment(JSON.stringify(local))).toEqual(local as never);
+  });
+
+  test("a record written before Tip, or where none is deployed, reads Tip as null", () => {
+    const { tip: _, ...before } = local;
+    expect(parseDeployment(before).tip).toBeNull();
+    expect(parseDeployment({ ...local, tip: null }).tip).toBeNull();
+    expect(() => parseDeployment({ ...local, tip: "nope" })).toThrow(DeploymentError);
   });
 
   test("returns the record frozen, its tokens too", () => {

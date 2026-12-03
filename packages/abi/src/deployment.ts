@@ -34,6 +34,8 @@ export interface Deployment {
   readonly forwarder: HexAddress | null;
   /** KeyAccountFactory on 31337; null elsewhere. */
   readonly accountFactory: HexAddress | null;
+  /** AHandTip over this Core, where one is deployed: on 31337 now. The field is optional in the file; absent reads as null. */
+  readonly tip: HexAddress | null;
   /** The git commit the Core was built from, when the deployer said so. */
   readonly commit: string | null;
   /** Whether src/ or foundry.toml differed from `commit`, when the deployer said so. */
@@ -193,6 +195,7 @@ export function parseDeployment(input: unknown): Deployment {
     tokens,
     forwarder: giver("forwarder"),
     accountFactory: giver("accountFactory"),
+    tip: raw.tip === undefined || raw.tip === null ? null : address(raw.tip, "tip"),
     commit: raw.commit as string | null,
     dirty: raw.dirty as boolean | null,
     solc: text(raw.solc, "solc"),

@@ -25,8 +25,8 @@ export default defineConfig({
     foundry({
       project: CONTRACTS,
       artifacts: "out",
-      // Core is the protocol. MockUSD is the 6-decimal test token of the local chain (31337).
-      include: ["AHandCore.sol/AHandCore.json", "MockUSD.sol/MockUSD.json"],
+      // Core is the protocol, AHandTip pays tips beside it. MockUSD is the 6-decimal test token of the local chain (31337).
+      include: ["AHandCore.sol/AHandCore.json", "AHandTip.sol/AHandTip.json", "MockUSD.sol/MockUSD.json"],
       // The plugin asks forge for the project's settings even when it builds nothing: name Foundry's
       // forge by path, as every script here does (a bare `forge` may be another program).
       forge: {
