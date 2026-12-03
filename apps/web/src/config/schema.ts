@@ -167,7 +167,7 @@ export interface AppConfig {
   /**
    * Whether the app tags what it sends with aHand's Builder Code (ERC-8021, `AHAND_BUILDER_CODE`
    * of the SDK): 29 bytes after each transaction's data, read only by Base's indexers. Absent
-   * means true. The same in every mode (public, unlisted, dark), so a tag never tells them apart.
+   * means true. The same in every mode (public, unlisted, hidden), so a tag never tells them apart.
    */
   attribution?: boolean;
   /** Logging in through Privy; absent means none (the local stand has none). */

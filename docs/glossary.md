@@ -30,7 +30,7 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Anyone else | Someone | Кто-то | `common.person.other` | an address |
 | Public | Public | Открытая | `common.word.public` | `d` with title and details |
 | Unlisted | Unlisted | По ссылке | `common.word.unlisted` | `d` with the title |
-| Dark | Hidden | Скрытая | `common.word.dark` | a bare address |
+| Hidden | Hidden | Скрытая | `common.word.hidden` | a bare address |
 | Cost | cost about | стоило около | `thank.spent` | gas |
 | Keys confirmation | Unlock links and replies | Открыть ссылки и ответы | `my.unlock` | the `Keys` message |
 | Log in | Log in | Войти | `logIn` | an account |

@@ -135,9 +135,9 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
 });
 
 test("a shaker who is logged in passes on at 0% naming nobody, as one who is not: 'No one' is the choice until asked otherwise", async ({ page }) => {
-  const dark = fixture("dark");
-  await page.goto(dark.address);
-  await expect(page.getByTestId("hand-card")).toContainText(dark.title);
+  const hidden = fixture("hidden");
+  await page.goto(hidden.address);
+  await expect(page.getByTestId("hand-card")).toContainText(hidden.title);
   await pickDevAccount(page, 3);
   await expect(page.getByTestId("shell-person-open")).toBeVisible({ timeout: 15_000 });
   await page.getByTestId("hand-shake").click();
@@ -152,9 +152,9 @@ test("a shaker who is logged in passes on at 0% naming nobody, as one who is not
 });
 
 test("a 10% share lands at a pasted address, read back from the new link; Core's own address is refused", async ({ page, browser }) => {
-  const dark = fixture("dark");
-  await page.goto(dark.address);
-  await expect(page.getByTestId("hand-card")).toContainText(dark.title);
+  const hidden = fixture("hidden");
+  await page.goto(hidden.address);
+  await expect(page.getByTestId("hand-card")).toContainText(hidden.title);
   await page.getByTestId("hand-shake").click();
 
   // Ready shares as chips, as every choice is offered; any other share is "Other", which opens the slider.
@@ -256,8 +256,8 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
 });
 
 test("a pass that keeps nothing can name its shaker: the new link carries the address with no share", async ({ page }) => {
-  const dark = fixture("dark");
-  await page.goto(dark.address);
+  const hidden = fixture("hidden");
+  await page.goto(hidden.address);
   await page.getByTestId("hand-shake").click();
   const payeeSection = page.locator("#shake-payee");
   await expect(payeeSection.getByRole("radio", { name: "No one" })).toBeChecked();
@@ -482,10 +482,10 @@ async function cutNetwork(page: Page, only?: (methods: string[]) => boolean): Pr
   return { restore: () => page.unroute(matcher, handler), failed: () => failed };
 }
 
-test("the network fails as a dark link opens: the link is kept and said so, the code is NETWORK, and the Hand appears without a reload when the network answers", async ({ page }) => {
-  const dark = fixture("dark");
+test("the network fails as a hidden link opens: the link is kept and said so, the code is NETWORK, and the Hand appears without a reload when the network answers", async ({ page }) => {
+  const hidden = fixture("hidden");
   const cut = await cutNetwork(page);
-  await page.goto(dark.address);
+  await page.goto(hidden.address);
   const band = page.getByTestId("hand-unreachable");
   await expect(band).toBeVisible();
   await expect(band).toHaveAttribute("data-held", "true");
@@ -515,7 +515,7 @@ test("the network fails as a dark link opens: the link is kept and said so, the 
   });
   await cut.restore();
   const card = page.getByTestId("hand-card");
-  await expect(card).toContainText(dark.title, { timeout: 20_000 });
+  await expect(card).toContainText(hidden.title, { timeout: 20_000 });
   await expect(card).toHaveAttribute("data-state", "open");
   await expect(band).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { stillHere?: boolean }).stillHere)).toBe(true);

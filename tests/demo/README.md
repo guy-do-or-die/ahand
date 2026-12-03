@@ -57,7 +57,7 @@ and written captions in Russian (else the verb's Russian caption stands in); a r
 ## The atlas: every screen in every state
 
 `bun tests/demo/atlas.ts` brings a fresh stand up, seeds every fixture of `infra/stand/seed.ts`
-(open by link, public, dark, a lost-and-found tag, two Shakes, an answer, a re-signed route, a
+(open by link, public, hidden, a lost-and-found tag, two Shakes, an answer, a re-signed route, a
 giver not set up yet, no reward, thanked, time's up, refunded, a margin waiting for a blocked
 payee) and takes a picture of each screen in each of those states, in Russian and English, light
 and dark, the lens off and on, phone (390) and desktop (1280): 41 states, 656 pictures, about

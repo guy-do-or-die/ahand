@@ -43,7 +43,7 @@ const en = {
   "raise.who.label": "Who can see it",
   "raise.who.public.site": "The title and the details are open to everyone. You let aHand show the hand to others and help look for an answer.",
   "raise.who.unlisted.site": "It travels only by your link. The link's preview shows the title, and the details open only with the whole link.",
-  "raise.who.dark.site": "Everything is inside the link. Nothing shows outside it: the preview has no title and does not say which hand it is.",
+  "raise.who.hidden.site": "Everything is inside the link. Nothing shows outside it: the preview has no title and does not say which hand it is.",
   "raise.who.shared": "With the whole link a person reads everything. The reward, the dates and your address are public in every mode.",
   "raise.who.halves": "How a link reads",
   "raise.who.halvesBody": "The site never receives what stands after # in the address. The code this site serves reads it in your browser, because that is how a link opens.",

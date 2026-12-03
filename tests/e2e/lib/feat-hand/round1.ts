@@ -9,7 +9,7 @@
  * chain and cannot start it again with its Hands.
  *
  * 1. The network fails as a link opens. The chain's state is saved (`anvil_dumpState`), anvil is
- *    killed, a dark link is opened in a fresh browser: the band, in English and Russian. anvil is
+ *    killed, a hidden link is opened in a fresh browser: the band, in English and Russian. anvil is
  *    started again on the same port from the saved state (`--load-state`): the Hand appears in
  *    the same document, with no reload. The same on /shake.
  * 2. The first screen of an open Hand at 390×844 with a three-line title, both languages, both
@@ -108,7 +108,7 @@ const text = async (page: Page, testid: string) => ((await page.getByTestId(test
 
 /* ------------------------------------------------------------ fixtures */
 
-const run = JSON.parse(runProgram("infra/stand/seed.ts", ["--json", "--stand", standFile, "--only", "unlisted,dark,twoShakes"]).stdout) as SeedRun;
+const run = JSON.parse(runProgram("infra/stand/seed.ts", ["--json", "--stand", standFile, "--only", "unlisted,hidden,twoShakes"]).stdout) as SeedRun;
 const fixture = (name: string) => run.fixtures[name]!;
 const threeLines: Record<Lang, { address: string; title: string }> = {
   en: craft(["raise", "--title", "Who can lend me a tent for one weekend?", "--content", "For two people, back on Monday.", "--reward", "40"]),
@@ -178,7 +178,7 @@ console.log("3. a link under an address that is not its own");
 console.log("4. the share sentence on /shake");
 for (const lang of ["en", "ru"] as const) {
   const { context, page } = await open(390, lang);
-  await page.goto(fixture("dark").address);
+  await page.goto(fixture("hidden").address);
   await page.getByTestId("hand-shake").click();
   await page.locator('[data-testid="shake-margin-chip"][data-value="500"]').click();
   const sentence = page.getByTestId("shake-margin-money");
@@ -199,7 +199,7 @@ for (const lang of ["en", "ru"] as const) {
 
 console.log("1. the chain stops as a link opens, and comes back");
 {
-  const dark = fixture("dark");
+  const hidden = fixture("hidden");
   // A second person already has the Hand open when the chain stops.
   const held = await open(390, "en");
   await held.page.goto(fixture("unlisted").address);
@@ -220,7 +220,7 @@ console.log("1. the chain stops as a link opens, and comes back");
   const views: { lang: Lang; width: number; context: BrowserContext; page: Page }[] = [];
   for (const [lang, width] of [["en", 390], ["ru", 390], ["en", 1280]] as const) {
     const { context, page } = await open(width, lang);
-    await page.goto(dark.address);
+    await page.goto(hidden.address);
     const band = page.getByTestId("hand-unreachable");
     await band.waitFor({ timeout: 20_000 });
     const words = await text(page, "hand-unreachable");
@@ -264,7 +264,7 @@ console.log("1. the chain stops as a link opens, and comes back");
   for (const { lang, width, context, page } of views) {
     const card = page.getByTestId("hand-card");
     await card.waitFor({ timeout: 30_000 });
-    await page.getByText(dark.title).first().waitFor({ timeout: 10_000 });
+    await page.getByText(hidden.title).first().waitFor({ timeout: 10_000 });
     if (!(await page.evaluate(() => (window as unknown as { stillHere?: boolean }).stillHere))) throw new Error("the page was reloaded");
     console.log(`  ${lang} ${width}: the Hand is here, state ${await card.getAttribute("data-state")}, same document, address bar ${page.url()}`);
     await shot(page, `1-after-chain-back-${lang}-${width}`);

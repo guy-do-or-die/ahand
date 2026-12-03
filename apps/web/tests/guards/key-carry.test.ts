@@ -132,7 +132,7 @@ describe("carrying a store key across a reload", () => {
     db.configureDb({ name: `ahand-key-carry-${process.pid}` });
     const hand = db.handKey(84532, "0x0f0555972388151d2c187f636a0855b6ee9b9685", 7n);
     db.setStoreKey(BY, await db.importStoreKey(KEY));
-    await db.put("hands", { intent: "raise-7", raiser: ASKER, chainId: 84532, core: "0x0f0555972388151d2c187f636a0855b6ee9b9685", book: "0x0123456789abcdef", n: 0, mode: "dark", title: "Who knows a quiet flat?", hand, handId: "7" });
+    await db.put("hands", { intent: "raise-7", raiser: ASKER, chainId: 84532, core: "0x0f0555972388151d2c187f636a0855b6ee9b9685", book: "0x0123456789abcdef", n: 0, mode: "hidden", title: "Who knows a quiet flat?", hand, handId: "7" });
     db.dropStoreKeysOf(ASKER);
     expect((await db.get("hands", "raise-7"))?.title).toBe("");
 

@@ -42,7 +42,7 @@ interface Fixture {
   inbox?: Hex;
   reward: string;
 }
-type Seeded = { fixtures: Record<"unlisted" | "dark" | "public" | "twoShakes" | "noReward" | "lost", Fixture> };
+type Seeded = { fixtures: Record<"unlisted" | "hidden" | "public" | "twoShakes" | "noReward" | "lost", Fixture> };
 
 const slot = standSlot();
 const stand = readStand(slot);
@@ -114,7 +114,7 @@ function expectSealedDataHash(give: GiveOf): void {
 }
 
 test.beforeAll(() => {
-  fixtures = seed<Seeded>(slot, ["unlisted", "dark", "public", "twoShakes", "noReward", "lost"]).fixtures;
+  fixtures = seed<Seeded>(slot, ["unlisted", "hidden", "public", "twoShakes", "noReward", "lost"]).fixtures;
 });
 
 test.afterAll(() => {
@@ -248,7 +248,7 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
 });
 
 test("dev account 4 as the wallet: it confirms and receives", async ({ page }) => {
-  const hand = fixtures.dark;
+  const hand = fixtures.hidden;
   await openGive(page, hand.address);
   await page.getByTestId("give-words").fill("I helped a friend with exactly this permit last spring.");
   await page.getByRole("radio", { name: "Me", exact: true }).click();

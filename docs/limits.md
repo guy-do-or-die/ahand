@@ -87,4 +87,4 @@ An answer goes sealed to five public Nostr relays of different operators. They c
 
 ### 19. The preview server sees what stands before `#`
 
-For a link preview the view server reads the address before `#`: the chain, the Hand's number and `d`, which for an unlisted Hand is its title and for a public Hand its title and details. Its host sees that too, with the robot's or visitor's IP address ([view server](view.md#what-it-keeps-and-logs)). A dark Hand's address carries nothing before `#`.
+For a link preview the view server reads the address before `#`: the chain, the Hand's number and `d`, which for an unlisted Hand is its title and for a public Hand its title and details. Its host sees that too, with the robot's or visitor's IP address ([view server](view.md#what-it-keeps-and-logs)). A hidden Hand's address carries nothing before `#`.

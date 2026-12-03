@@ -29,7 +29,7 @@ A live link with no Shakes carries a 16-byte pin: the first bytes of the EIP-712
 
 In the SDK the attachments in `d` are the public part (`publicPart`) and those after `#` the link part (`linkPart`): `describeHand` returns both, `toAddress` and `LinkOptions` take the public part, `openLink` returns both, and `viewOf` returns the public part matched.
 
-A link or an address that leaves Core's address out names the canonical Core, `0x0f0555972388151D2C187f636A0855b6eE9B9685`, the same on every chain (`CANONICAL_CORE`; see [the SDK](sdk.md)). With another Core, its address stands in the link and in the path: `<site>/<chainId>/<core>/<handId>`, in lower case. `d` is checked against the `dataHash` Core keeps before a word of it is shown. A shaker may keep the shape or make it darker, never lighter (`canReshape` in `packages/sdk/src/describe.ts`, test "allows the same shape or bare, never lighter"). A QR code always carries the bare address with everything inside, as decimal digits.
+A link or an address that leaves Core's address out names the canonical Core, `0x0f0555972388151D2C187f636A0855b6eE9B9685`, the same on every chain (`CANONICAL_CORE`; see [the SDK](sdk.md)). With another Core, its address stands in the link and in the path: `<site>/<chainId>/<core>/<handId>`, in lower case. `d` is checked against the `dataHash` Core keeps before a word of it is shown. A shaker may keep the shape or hide more of it, never show more (`canReshape` in `packages/sdk/src/describe.ts`, test "allows the same shape or bare, never showing more"). A QR code always carries the bare address with everything inside, as decimal digits.
 
 ## Three modes, and who sees what
 
@@ -37,7 +37,7 @@ A link or an address that leaves Core's address out names the canonical Core, `0
 |---|---|---|---|---|
 | public | described; title, details and the inbox key in `d` | Hand number, title, details | everything, and the link's secret | raiser, token, reward, dates, root key, the description's hash |
 | **unlisted** (default) | described; the title in `d`; details, salt and inbox key inside the link | Hand number, title | everything, and the link's secret | the same |
-| dark | bare; everything inside | nothing | everything, and the link's secret | the same |
+| hidden | bare; everything inside | nothing | everything, and the link's secret | the same |
 
 The server never receives what stands after `#`; **the code the site serves reads it in your browser, because that is how a link opens.** A dishonest or look-alike site could copy a link or write another payee into a Shake. Dark is not encryption. On screen the modes are called Public, Unlisted and Hidden (with their own words in each language): "dark" stays the mode's name in the code, the SDK and this document, and "Hidden" is the interface's word for it, since "dark" there already names the theme. Built by `describeHand` (`packages/sdk/src/describe.ts`, tests "public: …", "unlisted: …", "dark: …" in `describe.test.ts`). A public Hand carries its whole description in `d`, because there is no public index of Hands to read it from. How long `d` may be is the site's limit, not the format's (`PUBLIC_PART_MAX_CHARS`, 8,192 base64url characters, in `@ahand/sdk/app`).
 
@@ -85,12 +85,12 @@ From `packages/sdk/tests/sizes.test.ts`: canonical Core, Hand 1, a 68-byte title
 | unlisted | 3 | 561 | 979 | 203 | 1714 | 1733 |
 | unlisted | 6 | 819 | 1323 | 203 | 2335 | 2354 |
 | unlisted | 10 | 1163 | 1782 | 203 | 3164 | 3183 |
-| dark | 0 | 428 | 590 | 0 | 1030 | 1049 |
-| dark | 1 | 498 | 683 | 0 | 1199 | 1218 |
-| dark | 3 | 670 | 913 | 0 | 1613 | 1632 |
-| dark | 6 | 928 | 1257 | 0 | 2234 | 2253 |
-| dark | 10 | 1272 | 1715 | 0 | 3063 | 3082 |
+| hidden | 0 | 428 | 590 | 0 | 1030 | 1049 |
+| hidden | 1 | 498 | 683 | 0 | 1199 | 1218 |
+| hidden | 3 | 670 | 913 | 0 | 1613 | 1632 |
+| hidden | 6 | 928 | 1257 | 0 | 2234 | 2253 |
+| hidden | 10 | 1272 | 1715 | 0 | 3063 | 3082 |
 
-The test asserts the link bytes at 0 Shakes (37, 319, 428) and the dark QR digits (1 030); address lengths depend on the site and the Hand number and are printed, not asserted.
+The test asserts the link bytes at 0 Shakes (37, 319, 428) and the hidden QR digits (1 030); address lengths depend on the site and the Hand number and are printed, not asserted.
 
 How far a link can go: `shakesLeft` counts the passes that still fit one thank at the worst gas: 66 at `payoutGasK` 200, 55 at 250 (`packages/sdk/tests/gas.test.ts`); reading stops past 369 Shakes (`LONGEST_ROUTE` in `packages/sdk/src/gas.ts`) and past 128 KiB (`MAX_LINK_BYTES` in `packages/sdk/src/link.ts`).

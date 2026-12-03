@@ -15,7 +15,7 @@ export interface Compose {
   /** A chip ("5", "20", "50") or any amount typed after "Your call". */
   reward: "5" | "20" | "50" | { custom: string };
   days?: 7 | 30 | 90 | 180;
-  mode?: "public" | "unlisted" | "dark";
+  mode?: "public" | "unlisted" | "hidden";
 }
 
 export async function compose(page: Page, c: Compose): Promise<void> {

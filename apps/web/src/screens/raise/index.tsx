@@ -548,7 +548,7 @@ export default function RaiseScreen() {
   const untilDate = expiry !== undefined ? day(expiry, lang) : undefined;
   // The link's preview writes the expiry's day in UTC; where the reader's day is another, the
   // date's own section says which day the preview will show. A hidden Hand's preview has no date.
-  const previewDay = PREVIEWS && mode !== "dark" && expiry !== undefined ? previewDayApart(expiry, lang) : undefined;
+  const previewDay = PREVIEWS && mode !== "hidden" && expiry !== undefined ? previewDayApart(expiry, lang) : undefined;
 
   // What stands beside the sections from 1100 px and follows them on a narrower screen: the
   // example, then the swipe with what it is doing above it and what it will cost under it.

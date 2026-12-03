@@ -54,14 +54,14 @@ await shot("shake-0", f("unlisted").address, async (page) => {
   await page.getByTestId("hand-shake").click();
   await page.locator('[data-testid="shake-margin-chip"]').first().waitFor();
 });
-await shot("shake-10-payee", f("dark").address, async (page) => {
+await shot("shake-10-payee", f("hidden").address, async (page) => {
   await page.getByTestId("hand-shake").click();
   await page.locator('[data-testid="shake-margin-chip"][data-value="custom"]').click();
   await page.getByTestId("shake-slider").fill("1000");
   await page.locator('#shake-payee [role="radio"][data-value="address"]').click();
   await page.locator("#shake-payee textarea").fill(run.core);
 }, [390]);
-await shot("shake-made", f("dark").address, async (page) => {
+await shot("shake-made", f("hidden").address, async (page) => {
   await page.getByTestId("hand-shake").click();
   await page.locator('[data-testid="shake-margin-chip"][data-value="custom"]').click();
   await page.getByTestId("shake-slider").fill("1000");

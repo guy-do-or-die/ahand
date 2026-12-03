@@ -24,7 +24,7 @@ export function longChain(shakers: number, visibility: Visibility) {
     id: `long-chain-${shakers}-${visibility}`,
     title: `${shakers} walletless shakers shake a ${visibility} hand at 0%; the giver gets it all`,
     story: `Generated: ${shakers} people shake the link on and take no margin; the giver receives the whole reward.`,
-    covers: ["uc:chain", "uc:long-route", ...(visibility === "dark" ? ["uc:dark"] : [])],
+    covers: ["uc:chain", "uc:long-route", ...(visibility === "hidden" ? ["uc:hidden"] : [])],
     targets: ["stand", "fork", "site"],
     tags: ["generated", "route-length", visibility],
     personas,

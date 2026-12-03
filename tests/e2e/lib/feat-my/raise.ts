@@ -4,7 +4,7 @@
  * so a spec can write it through the app's own store functions and then ask the screen to
  * rebuild the link. Run as a child process; prints one JSON object.
  *
- *   bun tests/e2e/lib/feat-my/raise.ts --slot N [--account 1] [--mode unlisted|dark|public]
+ *   bun tests/e2e/lib/feat-my/raise.ts --slot N [--account 1] [--mode unlisted|hidden|public]
  *       [--reward 25] [--days 30] [--title T] [--content C] [--token usd|blacklist]
  *
  * Unlike the seed's fixtures (one shared test book, numbers from handsCount), this Hand's book is
