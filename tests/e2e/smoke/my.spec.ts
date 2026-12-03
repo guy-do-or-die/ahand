@@ -52,6 +52,7 @@ interface MyRaise {
   rootKey: string;
   inbox: string;
   inboxSecret: string;
+  replySecret: string;
   /** The first live link, as the raise screen hands it out. */
   address: string;
 }
@@ -108,7 +109,7 @@ async function keepOnDevice(page: Page, r: MyRaise, repeats = true): Promise<voi
         hand: handKey(r.chainId, r.core, r.handId),
         handId: r.handId,
         status: "up",
-        ...(repeats ? {} : { inboxSecret: r.inboxSecret }),
+        ...(repeats ? {} : { inboxSecret: r.inboxSecret, replySecret: r.replySecret }),
       },
     },
   ]);

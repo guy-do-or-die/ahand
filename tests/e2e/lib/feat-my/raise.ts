@@ -36,7 +36,8 @@ async function main(argv: string[]): Promise<void> {
   const rootKey = privateKeyToAddress(keyOfSeed(seed));
   const chatSecret = await inboxSecretOf(master, book, n);
   const inbox = publicKeyOf(chatSecret);
-  const reply = replyAddressOf(await replySecretOf(master, book, n));
+  const replySecret = await replySecretOf(master, book, n);
+  const reply = replyAddressOf(replySecret);
   const described = describeHand({ mode, title, content, inbox, reply });
 
   const raised = await withChainLock(world.stand.rpc, async () => {
@@ -77,6 +78,7 @@ async function main(argv: string[]): Promise<void> {
       // The Hand's inbox secret: a chat key that can sign no Shake and no Give. A device whose
       // account answers differently each time keeps exactly this in its store.
       inboxSecret: chatSecret,
+      replySecret,
       address,
     }),
   );
