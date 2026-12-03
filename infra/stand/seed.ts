@@ -63,7 +63,7 @@ import {
   expiryAfter,
   getHandFor,
   handLogs,
-  inboxSecretOf,
+  inboxSecretOf, replyAddressOf, replySecretOf,
   isErc6492,
   judgeGive,
   keyOfSeed,
@@ -459,14 +459,15 @@ export class World {
     return this.maxExpiryPeriod;
   }
 
-  /** Raises a Hand as the app does: keys, description with `inbox.n1`, expiry by the chain's clock, approve and raise. */
+  /** Raises a Hand as the app does: keys, description with `inbox.n1` and `reply.a1`, expiry by the chain's clock, approve and raise. */
   async raise(spec: RaiseSpec): Promise<Raised> {
     const n = await this.reserveN();
     const master = await this.raiserMaster();
     const seed = await rootSeedOf(master, TEST_BOOK, n);
     const rootKey = privateKeyToAddress(keyOfSeed(seed));
     const inbox = publicKeyOf(await inboxSecretOf(master, TEST_BOOK, n));
-    const described = describeHand({ mode: spec.mode, title: spec.title, content: spec.content, inbox }, { publicPartMaxChars: PUBLIC_PART_MAX_CHARS });
+    const reply = replyAddressOf(await replySecretOf(master, TEST_BOOK, n));
+    const described = describeHand({ mode: spec.mode, title: spec.title, content: spec.content, inbox, reply }, { publicPartMaxChars: PUBLIC_PART_MAX_CHARS });
     const token = this.token(spec.token ?? "usd");
 
     const now = await this.now();
