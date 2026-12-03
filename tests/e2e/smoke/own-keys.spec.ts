@@ -96,6 +96,8 @@ test("a passkey made on /my/raised opens the keys of account 5's new hands: no l
   const before = await raise(first, `Before the passkey ${Date.now() % 100000}`);
   await expect(first.getByTestId("raise-locked-copy")).toBeVisible();
   await first.getByTestId("raise-saved-tick").check();
+  // The tick has dropped the locked copy once it can no longer be changed: only then is the page left.
+  await expect(first.getByTestId("raise-saved-tick")).toBeDisabled();
 
   await inAs5(first, "/my/raised");
   await expect(first.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked", { timeout: 20_000 });

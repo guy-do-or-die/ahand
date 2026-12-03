@@ -128,7 +128,7 @@ const en = {
 
   "my.reply.locked": "{n, plural, one {# message is} other {# messages are}} kept on this device, locked with your account.",
   "my.reply.label": "Write to the helper",
-  "my.reply.objection": "Your reply lets this helper object if you close the hand past them.",
+  "my.reply.objection": "If you reply, this helper can object if you don't thank them.",
   "my.reply.sent": "Delivered to {acks} of {of, plural, one {# relay} other {# relays}}.",
   "my.reply.them": "The helper",
   "my.reply.thread": "Messages",
