@@ -316,15 +316,16 @@ export async function prepareUserOp(
   }
 
   // What the paymaster may take: what is left of the last permit, or a new one for the cap.
+  // The operation carries one permit at most, and a second one replaces the first before anything
+  // is sent, so every permit here is signed for the token's nonce as read: the first one never
+  // reached the chain, and a permit for the next nonce would fail inside the paymaster (AA33).
   let room = before.allowance;
-  let permitNonce = before.permitNonce;
   let data = circlePaymasterData(route.usdc.address);
   const permit = async (value: bigint): Promise<OpFailure | undefined> => {
-    const signed = await ask("permit", () => ports.signPermit(value, permitNonce), value);
+    const signed = await ask("permit", () => ports.signPermit(value, before.permitNonce), value);
     if (!signed.ok) return signed.failure;
     data = circlePaymasterData(route.usdc.address, { value, signature: signed.value });
     room = value;
-    permitNonce += 1n;
     return undefined;
   };
   if (room < usual * 2n) {

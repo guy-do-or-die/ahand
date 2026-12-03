@@ -29,6 +29,7 @@ const op = (maxFeePerGas = 7_700_000n): PreparedOp =>
 function ports(read: Before, overrides: Partial<UserOpPorts> = {}) {
   const signed: Signing[] = [];
   const permits: bigint[] = [];
+  const permitNonces: bigint[] = [];
   const data: Hex[] = [];
   const p: UserOpPorts = {
     read: async () => read,
@@ -36,9 +37,10 @@ function ports(read: Before, overrides: Partial<UserOpPorts> = {}) {
       signed.push("delegation");
       return { address: route.gas.account, chainId: 84532, nonce, r: zeroHash, s: zeroHash, yParity: 0 };
     },
-    signPermit: async (value) => {
+    signPermit: async (value, nonce) => {
       signed.push("permit");
       permits.push(value);
+      permitNonces.push(nonce);
       return ("0x" + "11".repeat(65)) as Hex;
     },
     prepare: async (_calls, paymasterData) => {
@@ -56,7 +58,7 @@ function ports(read: Before, overrides: Partial<UserOpPorts> = {}) {
     opNonce: async () => 3n,
     ...overrides,
   };
-  return { p, signed, permits, data };
+  return { p, signed, permits, permitNonces, data };
 }
 
 describe("before the bundler is asked", () => {
@@ -91,6 +93,8 @@ describe("before the bundler is asked", () => {
     expect(f.permits[0]).toBe(PERMIT_CAP);
     expect(f.permits[1]).toBeGreaterThan(PERMIT_CAP);
     expect(calls).toBe(2);
+    // The first permit never reached the chain: the second is signed for the same nonce, the token's.
+    expect(f.permitNonces).toEqual([4n, 4n]);
   });
 
   test("short of USDC: before any window when the usual gas does not fit, after the bundler when the prefund does not", async () => {
