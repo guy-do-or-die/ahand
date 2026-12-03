@@ -1,8 +1,8 @@
 """Recompute the whitepaper's numbers that follow from a formula or a price.
 
 Run: python3 -I docs/whitepaper/tools/numbers.py  (from the repository root). Prints one line per
-check, "ok" or "MISMATCH". Nothing here reads the network: prices are the ones the 29.11 rounds
-used, written down below. Numbers tagged [simulation] come from the models in tools/sims, each
+check, "ok" or "MISMATCH". Nothing here reads the network: prices are the ones of 3.12, written
+down below. Numbers tagged [simulation] come from the models in tools/sims, each
 saved with its output; [measured] gas is copied from the measurement rounds or Core's gas snapshot
 (contracts/snapshots/GasTest.json, SignalsGasTest.json, SignalsSwapTest.json) named in each row.
 """
@@ -21,10 +21,12 @@ def check(name, got, want, tol=0.0):
     print(f"{'ok      ' if ok else 'MISMATCH'} {name}: got {got!r}, want {want!r}")
 
 
-# Prices of 29.11.2026, as the rounds of that day used them.
-ETH_USD = 1670
+# Prices of 3.12.2026: ETH from Coinbase's spot price (Circle's paymaster on Base read $1,566.57 the
+# same hour), Base eth_gasPrice on mainnet.base.org, Ethereum the median base fee of the day's blocks
+# (one in a hundred of the last 7 200; the spot read 4.9 gwei in an afternoon spike), 30 gwei for a busy day.
+ETH_USD = 1563
 BASE_GWEI = 0.006
-ETH_GWEI_TODAY = 0.0419
+ETH_GWEI_TODAY = 0.2
 ETH_GWEI_BUSY = 30
 
 
@@ -32,21 +34,50 @@ def usd(gas, gwei):
     return gas * gwei * 1e-9 * ETH_USD
 
 
-check("100k gas on Base, $", round(usd(100_000, BASE_GWEI), 4), 0.0010)
-check("100k gas on Ethereum today, $", round(usd(100_000, ETH_GWEI_TODAY), 4), 0.0070)
-check("100k gas on Ethereum at 30 gwei, $", round(usd(100_000, ETH_GWEI_BUSY), 2), 5.01)
+check("100k gas on Base, $", round(usd(100_000, BASE_GWEI), 4), 0.0009)
+check("100k gas on Ethereum today, $", round(usd(100_000, ETH_GWEI_TODAY), 4), 0.0313)
+check("100k gas on Ethereum at 30 gwei, $", round(usd(100_000, ETH_GWEI_BUSY), 2), 4.69)
 # A Hand raised and thanked to one's own second wallet: a Hand without a reward (
 # raise 125 651 + thank 112 117, measured on Core keeping who gave, with Gas.t.sol's helpers on 3.12) up to a
 # rewarded Hand and a fresh wallet (GasTest.json, raise_nextHand 170 418 + thank_direct 150 036).
-for gas, base, eth, busy in [(125_651 + 112_117, 0.0024, 0.0166, 11.91), (170_418 + 150_036, 0.0032, 0.0224, 16.05)]:
+for gas, base, eth, busy in [(125_651 + 112_117, 0.0022, 0.0743, 11.15), (170_418 + 150_036, 0.0030, 0.1002, 15.03)]:
     check(f"self-thank circle {gas} gas on Base, $", round(usd(gas, BASE_GWEI), 4), base)
     check(f"self-thank circle {gas} gas on Ethereum today, $", round(usd(gas, ETH_GWEI_TODAY), 4), eth)
     check(f"self-thank circle {gas} gas at 30 gwei, $", round(usd(gas, ETH_GWEI_BUSY), 2), busy)
 # The thank alone to a fresh second wallet, the Hand already raised: thank_direct, 150 036 gas.
 # (thank_firstThank, 167 136, is the first thank in Core's life and happens once.)
-check("thank to one's own wallet on Base, $", round(usd(150_036, BASE_GWEI), 4), 0.0015)
-check("thank to one's own wallet on Ethereum today, $", round(usd(150_036, ETH_GWEI_TODAY), 4), 0.0105)
-check("thank to one's own wallet at 30 gwei, $", round(usd(150_036, ETH_GWEI_BUSY), 2), 7.52)
+check("thank to one's own wallet on Base, $", round(usd(150_036, BASE_GWEI), 4), 0.0014)
+check("thank to one's own wallet on Ethereum today, $", round(usd(150_036, ETH_GWEI_TODAY), 4), 0.0469)
+check("thank to one's own wallet at 30 gwei, $", round(usd(150_036, ETH_GWEI_BUSY), 2), 7.04)
+# The circle in sections 4.6 and 0: 238 to 320 thousand gas, $11-15 at 30 gwei, $0.074-0.100 today.
+check("circle at 30 gwei from, whole dollars", round(usd(237_768, ETH_GWEI_BUSY)), 11)
+check("circle at 30 gwei to, whole dollars", round(usd(320_454, ETH_GWEI_BUSY)), 15)
+# Attacks of the 29.11 rounds, their gas repriced at 3.12 (gas from knowledge/plan/research/2026-11-29-*):
+# a 👍 by a farm, word-price D: $1 + 362 841 gas; a paid 👎 by a farm: a 👍 by D, $1 to the victim and
+# 345 788 gas; an honest raiser's paid 👎: $2, donate 269 126 and downPaid 110 680; a ring of 8 wallets
+# for 12 months: $12 to donees and 6 622 854 gas per wallet ($343.81 at 30 gwei and $1,670); a friend
+# named on a route with a share of zero: the thank, 159 281 gas ($7.98 at 30 gwei and $1,670); a sold
+# vote in one EIP-7702 transaction: 155 380 gas.
+check("a farm's 👍 on Base, $", round(1 + usd(362_841, BASE_GWEI), 4), 1.0034)
+check("a farm's paid 👎 on Base, $", round(2 + usd(362_841 + 345_788, BASE_GWEI), 4), 2.0066)
+check("an honest raiser's paid 👎 on Base, $", round(2 + usd(269_126 + 110_680, BASE_GWEI), 4), 2.0036)
+check("a ring wallet's year on Base, $", round(12 + usd(6_622_854, BASE_GWEI), 2), 12.06)
+check("a friend on a route on Base, $", round(usd(159_281, BASE_GWEI), 4), 0.0015)
+check("a sold vote on Base, $", round(usd(155_380, BASE_GWEI), 4), 0.0015)
+# Signals' mints (SignalsGasTest.json): both, the 🙌 alone, the author's 🙏 with the 🙌 (124 816 to 132 957).
+check("mintThank on Base, $", round(usd(120_418, BASE_GWEI), 4), 0.0011)
+check("mintGive on Base, $", round(usd(95_346, BASE_GWEI), 4), 0.0009)
+for gas in [124_816, 132_957]:
+    check(f"mintThankByAuthor {gas} gas on Base, $", round(usd(gas, BASE_GWEI), 4), 0.0012)
+# Tip (TipGasTest.json on exp/tip 22a9ac72): a direct route, one Shake, three Shakes.
+for gas, base in [(107_750, 0.0010), (153_954, 0.0014), (245_668, 0.0023)]:
+    check(f"tip {gas} gas on Base, $", round(usd(gas, BASE_GWEI), 4), base)
+# Gas paid in USDC (knowledge/plan/research/2026-11-29-usdc-gas, the SDK's OP_OVERHEAD_GAS and
+# DELEGATION_GAS): 400 916 gas used by the operation against 220 537 for the same calls as two
+# transactions, 462 567 with the delegation.
+check("gas in USDC, added to an action", 400_916 - 220_537, 180_379)
+check("gas in USDC, the delegation", 462_567 - 400_916, 61_651)
+check("gas in USDC on Base, $", round(usd(180_400, BASE_GWEI), 4), 0.0017)
 
 # --- Whether to pass: a* = (1 - F) / (1 - F + pi F) ---------------------------------------------
 
@@ -166,12 +197,13 @@ check("Core keeping who gave on Base, $", round(usd(22_832, BASE_GWEI), 4), 0.00
 check("Signals reading who gave, gas on a donation", 289_859 - 287_314, 2_545)
 
 # --- Cost table for the whitepaper's appendix: Core's and Signals' gas snapshots (contracts/snapshots)
-# of 3.12, and the 29.11 rounds where a row says so ------
+# of 3.12 and Tip's, and the 29.11 rounds where a row says so ------
 COSTS = [
     ("raise, не первая рука (снимок газа Core)", 170_418),
     ("fund, добавить к награде", 58_845),
     ("extend, отодвинуть срок", 31_765),
     ("thank, прямой путь (снимок газа Core)", 150_036),
+    ("thank, прямой путь, на Core, который сейчас в Base Sepolia и не хранит, кто дал", 127_204),
     ("thank, три Shake'а", 287_109),
     ("каждый лишний Shake в thank", 45_600),
     ("refund", 60_174),
@@ -188,6 +220,11 @@ COSTS = [
     ("donate giver'а за себя, первый, с его 🙌", 218_195),
     ("donateV3, обмен через один пул", 427_618),
     ("donateV4, обмен через один пул", 374_554),
+    ("tip, прямой путь (снимок газа Tip)", 107_750),
+    ("tip, один Shake", 153_954),
+    ("tip, три Shake'а", 245_668),
+    ("газ в USDC через paymaster Circle: прибавка к каждому действию (замер на Base Sepolia, 29.11)", 180_400),
+    ("то же, первое действие адреса: его делегирование EIP-7702, ещё сверху", 62_000),
     ("слово 👍 другому, модель варианта Б, первое", 76_947),
     ("👎 с нулём, модель (замер 29.11)", 23_954),
 ]
