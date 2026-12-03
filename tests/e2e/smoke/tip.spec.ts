@@ -12,6 +12,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { Address } from "viem";
 
 import { account, pickDevAccount } from "../lib/accounts";
+import { devicePut, handKey } from "../lib/feat-my/store";
 import { shakenAndGiven } from "../lib/feat-thank/fixtures";
 import { balanceOf, hands, rpc, type Rpc } from "../lib/rpc";
 import { readStand, tokenOf, type StandInfo } from "../lib/stand";
@@ -108,4 +109,20 @@ test("in Russian: the screen speaks of a tip in plain words, and with TIP_SHOTS_
   await expect(page.getByTestId("thank-cost")).toBeVisible({ timeout: 20_000 });
   const shots = process.env.TIP_SHOTS_DIR;
   if (shots) await page.screenshot({ path: `${shots}/tip-ru.png`, fullPage: true });
+});
+
+test("the tips a place got stand on its row: the shaker's in Shaken, the helper's in Given, each the sum the chain moved to it", async ({ page }) => {
+  const hand = { chainId: stand.chainId, core: stand.core, handId: made.handId.toString() };
+  await page.goto("/my/shaken");
+  await devicePut(page, [
+    { store: "shaken", value: { id: `tip-${hand.handId}`, hand: handKey(hand.chainId, hand.core, hand.handId), ...hand, position: 0, payee: account(2).address } },
+    { store: "given", value: { id: "7b0e1c52-6a3d-4f1e-9c2b-0d5e8a4f3c21", hand, giveLink: made.given.address, answerSalt: `0x${"11".repeat(32)}`, at: Math.floor(Date.now() / 1000) } },
+  ]);
+  await page.reload();
+  // $1 with the answer, then $3 to the route alone.
+  await expect(page.getByTestId("my-tipped")).toHaveAttribute("data-value", String(4n * USD), { timeout: 20_000 });
+  await expect(page.getByTestId("my-tipped")).toContainText("$4");
+  await page.goto("/my/given");
+  // $9 with the answer; the route-alone tip paid the helper nothing.
+  await expect(page.getByTestId("my-tipped")).toHaveAttribute("data-value", String(9n * USD), { timeout: 20_000 });
 });

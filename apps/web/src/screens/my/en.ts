@@ -119,6 +119,7 @@ const en = {
   "my.answer.gets.split": "The helper gets {helper}, those who passed it on {passed}.",
   "my.answer.gets.none": "This hand has no reward: your thanks carry no money.",
   "my.answer.setup": "The helper's account isn't set up on this network yet. Saying thanks sets it up first.",
+  "my.tipped": "Tips: {amount}",
   "my.answer.tip": "Tip",
   "my.answer.tipOpen": "Tip without closing the hand",
   "my.answer.tipWhy": "Your own money, not the hand's reward. The helper and those who passed it on get it.",

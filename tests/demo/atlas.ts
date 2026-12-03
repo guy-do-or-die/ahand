@@ -152,6 +152,18 @@ function cards(s: Seeded): Card[] {
     thank("undeployed", "giveAddress", "a giver's account not set up yet", "аккаунт помощника не развёрнут"),
     thank("noReward", "giveAddress", "no reward", "без награды"),
     thank("thanked", "giveAddress", "already thanked", "уже поблагодарили"),
+    // A tip (AHandTip): the thank screen with the tipper's own amount. Who gets what stands once an amount is typed.
+    {
+      screen: "tip",
+      state: { en: "an answer to tip, an amount typed", ru: "ответ для чаевых, сумма введена" },
+      go: async (page) => {
+        await page.goto("/tip");
+        await page.getByTestId("thank-input").fill(f("thanked").giveAddress!);
+        await page.getByTestId("thank-open").click();
+        await page.getByTestId("thank-tip-amount").locator("input").fill("3", { timeout: 12_000 }).catch(() => undefined);
+        await page.getByTestId("thank-predicted").waitFor({ timeout: 12_000 }).catch(() => undefined);
+      },
+    },
     proof("thanked", "thanked", "поблагодарили"),
     proof("refunded", "refunded", "награда возвращена"),
     proof("expired", "time's up", "время вышло"),

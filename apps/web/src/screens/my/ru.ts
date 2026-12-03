@@ -119,6 +119,7 @@ const ru: Record<keyof typeof en, string> = {
   "my.answer.gets.split": "Помощнику {helper}, передавшим {passed}.",
   "my.answer.gets.none": "У этой руки нет награды: благодарность будет без денег.",
   "my.answer.setup": "Аккаунт помощника в этой сети ещё не настроен. Ваше спасибо сначала настроит его.",
+  "my.tipped": "Чаевые: {amount}",
   "my.answer.tip": "Дать чаевые",
   "my.answer.tipOpen": "Дать чаевые, не закрывая руку",
   "my.answer.tipWhy": "Чаевые — ваши деньги, не награда руки. Их получат ответивший и те, кто передал.",
