@@ -123,6 +123,13 @@ async function giverOpens(page: Page, address: string): Promise<void> {
   }
 }
 
+/** Switches a page's language from the header (for the kept pictures only). */
+async function speak(page: Page, lang: "en" | "ru"): Promise<void> {
+  await page.getByTestId("shell-lang").click();
+  await page.getByTestId(lang === "ru" ? "shell-lang-ru" : "shell-lang-en").click();
+  await expect(page.getByTestId("shell-lang")).toHaveAttribute("data-value", lang);
+}
+
 /** The hook, the gist if any, a pasted address, the swipe; waits until the relay has the answer. */
 async function giverSends(page: Page, words: string, gist?: string): Promise<void> {
   await page.getByTestId("give-words").fill(words);
@@ -584,6 +591,15 @@ test("hook, reply, gist: the reply carries the Hand's receipt, the giver's devic
   // Before a word is written the app knows this hand leaves an objection; the calm view does not say it.
   await expect(giver.getByTestId("give-objection")).toHaveAttribute("data-value", "yes", { timeout: 20_000 });
   await expect(giver.getByTestId("give-objection")).toBeHidden();
+  // With REPLY_SHOTS_DIR set, the three moments are kept there, in Russian (the words are the owner's to read).
+  const shots = process.env.REPLY_SHOTS_DIR;
+  if (shots) {
+    await speak(giver, "ru");
+    await giver.getByTestId("give-words").fill("Знаю кафе у вокзала, открывается в семь.");
+    await giver.getByTestId("give-gist").fill("«Люмен», переулок за второй платформой: розетки вдоль задней стены, Wi-Fi держит.");
+    await giver.locator("#give-words").locator("xpath=ancestor::section[1]").screenshot({ path: `${shots}/1-form.png` });
+    await speak(giver, "en");
+  }
   await giverSends(giver, HOOK, GIST);
 
   // The raiser reads the hook alone; the gist waits on the giver's device.
@@ -594,6 +610,14 @@ test("hook, reply, gist: the reply carries the Hand's receipt, the giver's devic
 
   // The raiser is told once what a reply gives, and replies: no window opens for it.
   await expect(raiser.getByTestId("my-reply-objection")).toBeVisible();
+  if (shots) {
+    await speak(raiser, "ru");
+    await speak(giver, "ru");
+    await raiser.getByTestId("my-answer").first().screenshot({ path: `${shots}/2-raiser.png` });
+    await giver.getByTestId("give-gist-state").locator("xpath=..").screenshot({ path: `${shots}/3-helper-waits.png` });
+    await speak(raiser, "en");
+    await speak(giver, "en");
+  }
   await raiserSays(raiser, "Which café?");
 
   // The receipt checks against the Hand's reply key, the Give's signer, the reward and the dataHash
