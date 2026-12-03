@@ -424,4 +424,39 @@ contract WordTest is Test {
         assertEq(usd.balanceOf(alice), aliceBefore);
         assertEq(logs[logs.length - 1].topics[3], bytes32(uint256(uint160(dave))));
     }
+
+    /// The second whole token goes only to a listed donee, as a donation does: number 0, a number
+    /// nobody was listed under and a donee taken off the list are refused.
+    function test_downAsker_onlyToAListedDonee() public {
+        uint256 id = _raise();
+        _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+
+        vm.startPrank(bob);
+        vm.expectRevert(AHandSignals.UnlistedDonee.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 0);
+        vm.expectRevert(AHandSignals.UnlistedDonee.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 2);
+        vm.stopPrank();
+
+        vm.prank(owner);
+        signals.removeDonee(1);
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.UnlistedDonee.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
+    }
+
+    /// The donee is not the account the word is against, even when the owner listed it: both
+    /// whole tokens would reach the same account.
+    function test_downAsker_theDoneeIsNotTheOneMarked() public {
+        uint256 id = _raise();
+        _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        vm.prank(owner);
+        uint256 alices = signals.addDonee(alice);
+
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.DoneeIsMarked.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, alices);
+    }
 }

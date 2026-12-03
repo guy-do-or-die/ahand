@@ -367,6 +367,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error NotOwnWord();
     /// @notice The word against this side of the Hand was said already.
     error AlreadySaid();
+    /// @notice The donee is the account the word is against.
+    error DoneeIsMarked();
 
     // unlockCallback
     /// @notice Only the PoolManager calls Signals back.
@@ -610,8 +612,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         consent is, and that caller sends the word and pays. A Hand takes one word against
     ///         its asking side, whoever says it. The
     ///         caller pays one whole token of the measure to the account the word is against and
-    ///         one to the donee under `doneeId`, straight from itself, so it approves Signals
-    ///         first. Nothing is counted for anyone. The account the word is against gets one
+    ///         one to the donee under `doneeId`, listed and another account than that one,
+    ///         straight from itself, so it approves Signals first. Nothing is counted for anyone. The account the word is against gets one
     ///         `SIGNAL_DOWN`, announced as ERC-1155 announces a mint, and `Down` says who said the
     ///         word against whom and `textHash`.
     function downAsker(
@@ -628,13 +630,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
         address asker = minted[handId].asker;
         if (asker != address(0)) marked = asker;
+        address doneeAccount = _checkDonee(doneeId, marked);
 
         said[handId].againstAsker = true;
 
         IERC20 measure_ = measure;
         uint256 whole = 10 ** IERC20Metadata(address(measure_)).decimals();
         _transferExact(measure_, msg.sender, marked, whole);
-        _transferExact(measure_, msg.sender, donees[doneeId].account, whole);
+        _transferExact(measure_, msg.sender, doneeAccount, whole);
 
         _mintDown(handId, helper, marked, textHash);
     }
@@ -865,6 +868,16 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
         bytes32 structHash = keccak256(abi.encode(DOWN_TYPEHASH, handId, giveHash, textHash));
         if (!_signed(helper, _hashTypedDataV4(structHash), wordSig)) revert NotOwnWord();
+    }
+
+    /// @dev The account of the donee under `doneeId`, which must be listed and not `marked`, the
+    ///      account a word is against.
+    function _checkDonee(uint256 doneeId, address marked) private view returns (address) {
+        Donee memory donee = donees[doneeId];
+        if (!donee.listed) revert UnlistedDonee();
+        if (donee.account == marked) revert DoneeIsMarked();
+
+        return donee.account;
     }
 
     /// @dev Mints one `SIGNAL_DOWN` for `to`, for good, announced as ERC-1155 announces a mint,
