@@ -54,6 +54,7 @@ const DYNAMIC: readonly { family: RegExp; file: string; template: string }[] = [
   { family: /^check\.status\.[\w-]+$/, file: "screens/check/index.tsx", template: "`check.status.${step.status}`" },
   { family: /^check\.now\.[\w-]+$/, file: "screens/check/index.tsx", template: "`check.now.${now.state}`" },
   { family: /^thank\.payee\.\w+$/, file: "screens/thank/Flow.tsx", template: "`thank.payee.${finding.problem}`" },
+  { family: /^give\.objection\.\w+$/, file: "screens/give/index.tsx", template: "`give.objection.${objection}`" },
   { family: /^core\.lens\.limit\.\d+$/, file: "screens/core/index.tsx", template: "`core.lens.limit.${n}`" },
   { family: /^core\.lens\.limit\.\d+\.body$/, file: "screens/core/index.tsx", template: "`core.lens.limit.${n}.body`" },
   { family: /^proof\.bad\.\w+$/, file: "screens/proof/index.tsx", template: "`proof.bad.${load.what}`" },

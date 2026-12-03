@@ -154,6 +154,7 @@ export const TID = {
     linkCopy: "my-link-copy", // the copy row of a link shown again
     linkQr: "my-link-qr",
     replyInput: "my-reply-input",
+    replyObjection: "my-reply-objection", // the one line that says a reply gives the helper the right to object
     replyState: "my-reply-state", // data-value: idle | waiting | sent (the newest reply)
     replySend: "my-reply-send",
     pasteAnswer: "my-paste-answer",
@@ -316,7 +317,12 @@ export const TID = {
   /** Give `/give`. */
   give: {
     nav: "give-nav", // the strip of sections; each item carries data-section
-    words: "give-words",
+    words: "give-words", // the hook: what goes at once with the Give
+    gist: "give-gist", // the gist: kept on the device until the asker replies
+    objection: "give-objection", // data-value: yes | network | inbox | token | history
+    gistState: "give-gist-state", // data-value: waiting | checking | good | missing | wrong | sent
+    gistSend: "give-gist-send",
+    receiptSave: "give-receipt-save",
     payee: "give-payee-choice", // data-value: the address the money lands at, empty until one is chosen
     agree: "give-agree", // the card of what the answer says, shown with the lens on
     swipe: "give-swipe",

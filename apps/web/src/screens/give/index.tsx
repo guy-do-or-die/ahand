@@ -1,5 +1,5 @@
 import { marginOf, newKey, raiserShakes, readDescription, readThank, walletKind, type OpenedAddress } from "@ahand/sdk";
-import type { Hex } from "@ahand/deliver";
+import { publicKeyOf, type Hex } from "@ahand/deliver";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { isAddressEqual, type Address, type TypedDataDefinition } from "viem";
 
@@ -9,6 +9,7 @@ import { t, useLang } from "../../i18n";
 import { takeCarriedDraft, useHoldsDraft, useHoldsLink } from "../../link-carry";
 import { arrivedAt, navigate } from "../../router";
 import { cameBack, useKept } from "../../tab-kept";
+import { deviceClock } from "../../store/db";
 import { useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import {
@@ -47,6 +48,7 @@ import { relayCount, retryNow, sendToInbox, useEntry, useMyAnswers } from "./del
 import { keepGiven, useGiven } from "./given";
 import { claimAmount, claimText, deliveryState, keyFileOf, MAX_WORDS, onAppChain, shareText, signatureKind, wordsOf } from "./flow";
 import { LINK_OPTIONS, isOffline, useOpening } from "./open";
+import { answerWords, keepHeld, objectionOn, raiserHistory, type Objection } from "./receipt";
 import { AnswerThread } from "./Thread";
 import { chainName } from "../../i18n/common/chain";
 
@@ -200,6 +202,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const wallet = useWallet();
   const typed = useTypedSigner();
   const [text, setText] = useState("");
+  const [gist, setGist] = useState("");
   const [payeeChoice, setPayeeChoice] = useState<PayeeChoice>();
   const [picker, setPicker] = useState({ key: 0, initial: "", hideAccount: false });
   const [connecting, setConnecting] = useState(false);
@@ -232,12 +235,17 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const isThis = (ref: { chainId: number; core: string; handId: string }) => ref.chainId === opened.domain.chainId && ref.core.toLowerCase() === core.toLowerCase() && ref.handId === handId.toString();
   const answeredBefore = mine.some((entry) => isThis(entry.envelope.hand)) || byHand.some((record) => isThis(record.hand));
   const ctx = { core, raiser: opened.hand.raiser, token: opened.hand.token };
+  const objection = useObjection(opened, inbox);
   const busy = phase.kind === "busy";
   const canSwipe = payeeChoice !== undefined && state === "open" && !busy;
 
   async function send() {
     if (!payeeChoice || !canSwipe) return;
-    const words = wordsOf(text);
+    // The hook goes now, with the Give; the gist stays here until the asker replies. The Give
+    // commits to both, so the salt kept here proves the gist was written first.
+    const hook = Array.from(wordsOf(text)).slice(0, MAX_HOOK).join("");
+    const held = wordsOf(gist);
+    const words = answerWords(hook, held);
     let confirm: Confirm;
     let signer: Address;
     let keyFile = false;
@@ -286,21 +294,27 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     const payee = payeeChoice.payee;
     // The answer is written: the choice is let go.
     setPayeeChoice(undefined);
-    keepSent({ kind: "done", result: outcome, words, payee, keyFile });
+    // With an inbox only the hook travels; passed on by hand, the whole answer does.
+    const said = inbox && relayCount() > 0 ? hook : words;
+    keepSent({ kind: "done", result: outcome, words: said, payee, keyFile });
     const ref = { chainId: opened.domain.chainId, core, handId: handId.toString() };
     // The salt stays with the giver whatever happens to delivery: where no outbox entry holds the
     // answer, the giver's own record does (given.ts), or, with storage refused, this tab only.
     const keepByHand = async () => {
       const givenKey = await keepGiven({ hand: ref, giveLink: outcome.address, words, salt: outcome.answer.salt });
-      if (givenKey) keepSent({ kind: "done", result: outcome, words, payee, keyFile, givenKey });
+      if (givenKey) keepSent({ kind: "done", result: outcome, words: said, payee, keyFile, givenKey });
     };
     if (!inbox || relayCount() === 0) {
       await keepByHand();
       return;
     }
     try {
-      const entry = await sendToInbox(inbox, { v: 1, kind: "give", hand: ref, giveLink: outcome.address, ...(words ? { text: words } : {}) }, undefined, { answerSalt: outcome.answer.salt });
-      keepSent({ kind: "done", result: outcome, words, payee, keyFile, entryKey: entry.key, chatKey: entry.chatKey });
+      const entry = await sendToInbox(inbox, { v: 1, kind: "give", hand: ref, giveLink: outcome.address, ...(hook ? { text: hook } : {}) }, undefined, { answerSalt: outcome.answer.salt });
+      if (entry.chatKey) {
+        // Who signed the Give, which a receipt must name, and the gist: the device's, beside the outbox entry.
+        await keepHeld({ id: publicKeyOf(entry.chatKey).toLowerCase(), hand: ref, giveLink: outcome.address, helper: signer, ...(hook ? { hook } : {}), ...(held ? { gist: held } : {}), at: Math.floor(deviceClock() / 1000) });
+      }
+      keepSent({ kind: "done", result: outcome, words: said, payee, keyFile, entryKey: entry.key, chatKey: entry.chatKey });
     } catch {
       // Not written down by the outbox: the fallback below still holds the link, and the giver's record the salt.
       await keepByHand();
@@ -477,27 +491,53 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               </a>
             </div>
           ) : null}
-          {/* The giver's own words: typed on the page with no frame, as the raiser's are on /raise (ui/Compose.tsx). */}
+          {/* Whether this hand leaves the helper an objection, said before a word is written. */}
+          {objection ? (
+            <p className="ah-label m-0" data-testid={TID.give.objection} data-value={objection}>
+              {t(`give.objection.${objection}`, { symbol: measureSymbol() })}
+            </p>
+          ) : null}
+          {/* The giver's own words, in two: the hook goes with the Give, the gist waits for the
+              asker's reply. Typed on the page with no frame, as the raiser's are on /raise (ui/Compose.tsx). */}
           <Compose>
             <ComposeText
               id="give-words"
               data-testid={TID.give.words}
               value={text}
-              maxLength={MAX_WORDS}
-              minRows={3}
-              placeholder={t("give.words.placeholder")}
-              aria-describedby="give-words-hint give-words-count"
+              maxLength={MAX_HOOK}
+              minRows={1}
+              placeholder={t("give.hook.placeholder")}
+              aria-describedby="give-hook-hint give-words-count"
               onChange={(event) => setText(event.target.value)}
             />
           </Compose>
           <p className="ah-label m-0 flex flex-wrap justify-between gap-x-4 gap-y-1">
-            {/* One line under the answer: who decides and who reads it. A hand with no reward says that first: a giver must not write expecting money. */}
+            <span id="give-hook-hint">{t("give.hook.line")}</span>
+            {/* The calm view counts only near the limit; the lens always counts (as on /raise). */}
+            <span id="give-words-count" className="ah-meta" hidden={!lens && typedCount < MAX_HOOK * 0.8}>
+              {t("give.words.count", { n: typedCount, max: MAX_HOOK })}
+            </span>
+          </p>
+          <Compose>
+            <ComposeText
+              id="give-gist"
+              data-testid={TID.give.gist}
+              value={gist}
+              maxLength={MAX_WORDS}
+              minRows={3}
+              placeholder={t("give.gist.placeholder")}
+              aria-label={t("give.gist.label")}
+              aria-describedby="give-words-hint give-gist-count"
+              onChange={(event) => setGist(event.target.value)}
+            />
+          </Compose>
+          <p className="ah-label m-0 flex flex-wrap justify-between gap-x-4 gap-y-1">
+            {/* One line under the gist: where it waits and who decides. A hand with no reward says that first: a giver must not write expecting money. */}
             <span id="give-words-hint">
               {t(noReward ? "give.words.line.noReward" : "give.words.line")}
             </span>
-            {/* The calm view counts only near the limit; the lens always counts (as on /raise). */}
-            <span id="give-words-count" className="ah-meta" hidden={!lens && typedCount < MAX_WORDS * 0.8}>
-              {t("give.words.count", { n: typedCount, max: MAX_WORDS })}
+            <span id="give-gist-count" className="ah-meta" hidden={!lens && Array.from(gist).length < MAX_WORDS * 0.8}>
+              {t("give.words.count", { n: Array.from(gist).length, max: MAX_WORDS })}
             </span>
           </p>
         </Section>
@@ -547,6 +587,34 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       {connecting ? <ConnectSheet onClose={() => setConnecting(false)} /> : null}
     </SectionedScreen>
   );
+}
+
+/** The longest hook: a line or two, enough to show the asker there is something to read. */
+const MAX_HOOK = 280;
+
+/** The symbol of the token objections are measured in, as this build names it. */
+function measureSymbol(): string {
+  const measure = config.signals?.measure;
+  return (measure && config.tokens.find((entry) => isAddressEqual(entry.address, measure))?.symbol) || "USDC";
+}
+
+/**
+ * Whether this hand leaves the helper an objection (receipt.ts `objectionOn`). The raiser's record
+ * in Signals is read once; until it answers, or where it cannot, it is not a reason.
+ */
+function useObjection(opened: OpenedAddress, inbox: Hex | undefined): Objection | undefined {
+  const [history, setHistory] = useState<boolean>();
+  const signals = config.signals;
+  const raiser = opened.hand.raiser;
+  useEffect(() => {
+    if (!signals) return;
+    let live = true;
+    void raiserHistory(clientOf(opened.domain.chainId), signals.address, raiser).then((found) => live && setHistory(found));
+    return () => {
+      live = false;
+    };
+  }, [signals?.address, raiser, opened.domain.chainId]);
+  return objectionOn({ signals, inbox, token: opened.hand.token, history });
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
