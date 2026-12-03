@@ -124,7 +124,6 @@ export function useReread(): [number, () => void] {
   return [again, reread];
 }
 
-/** A token this build knows: its decimals and the label people read. */
 /**
  * Whether the build lists a token: only a listed token's amounts are dollars (`money`'s `listed`).
  * A token that calls itself "USDC" at any other address is not listed.
@@ -133,6 +132,7 @@ export function isListed(address: Address | undefined): boolean {
   return knownToken(address) !== undefined;
 }
 
+/** A token this build knows: its decimals and the label people read. */
 export function knownToken(address: Address | undefined) {
   return address ? config.tokens.find((token) => isAddressEqual(token.address, address)) : undefined;
 }
