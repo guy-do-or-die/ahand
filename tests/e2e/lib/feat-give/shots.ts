@@ -22,7 +22,7 @@ const slot = Number(flag("--slot") ?? "3");
 const out = flag("--out")!;
 mkdirSync(out, { recursive: true });
 const stand = readStand(slot);
-const seeded = JSON.parse(runProgram("infra/stand/seed.ts", ["--slot", String(slot), "--json", "--only", "unlisted,dark,public,twoShakes,noReward"]).stdout) as {
+const seeded = JSON.parse(runProgram("infra/stand/seed.ts", ["--slot", String(slot), "--json", "--only", "unlisted,hidden,public,twoShakes,noReward"]).stdout) as {
   fixtures: Record<string, { address: string; n: number }>;
 };
 const fx = seeded.fixtures;
@@ -115,7 +115,7 @@ try {
   // 5. Desk, English: the form.
   {
     const p = await page(browser, 1280);
-    await openGive(p, fx.dark!.address);
+    await openGive(p, fx.hidden!.address);
     await shot(p, "give-form-en-1280");
     await p.context().close();
   }

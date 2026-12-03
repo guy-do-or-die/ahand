@@ -28,7 +28,7 @@ test("an address splits into a byte segment for the site and a numeric segment f
   expect(qrSegments("12345")).toEqual([{ data: "12345", mode: "numeric" }]);
 });
 
-test("a 428-byte dark link reports its version and draws", () => {
+test("a 428-byte hidden link reports its version and draws", () => {
   const code = qrOf(SITE + toDigits(sampleLink(428)));
   expect(code.dense).toBe(false);
   expect(code.version).toBeGreaterThanOrEqual(13);

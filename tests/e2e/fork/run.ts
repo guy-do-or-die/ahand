@@ -21,7 +21,7 @@
  *     but reading the fork; its files are gathered as Vercel gathers them (@vercel/nft and
  *     includeFiles), copied out alone, and run by Node (FORK_NODE, Node 24 as on Vercel) with a
  *     Request for each shape of a Hand's address raised here through the SDK (unlisted with d,
- *     numbered, public, dark, unknown, a d changed, another chain) and for their cards;
+ *     numbered, public, hidden, unknown, a d changed, another chain) and for their cards;
  *  8. everything is stopped and the fork's deployment file is moved out of contracts/deployments.
  *
  * It never sends anything to the forked network itself: every transaction goes to the local anvil.
@@ -265,7 +265,7 @@ async function previews(configFile: string, dist: string): Promise<void> {
   const title = "Fork check: a sublet in Yerevan for June";
   const unlisted = await raiseHand(chain, ORIGIN, key, { mode: "unlisted", title, content: "Two rooms. Hidden from robots.", reward: 5n * USD });
   const open = await raiseHand(chain, ORIGIN, key, { mode: "public", title: "Fork check: who can fix a 1978 Vespa?", content: "It stalls at idle.", reward: 0n });
-  const dark = await raiseHand(chain, ORIGIN, key, { mode: "dark", title: "Fork check: dark words", reward: USD });
+  const hidden = await raiseHand(chain, ORIGIN, key, { mode: "hidden", title: "Fork check: hidden words", reward: USD });
   const [path, d] = unlisted.before.split("?d=") as [string, string];
   const changed = fromBase64Url(d);
   changed[changed.length - 1] ^= 0x01;
@@ -274,7 +274,7 @@ async function previews(configFile: string, dist: string): Promise<void> {
     described: unlisted.before,
     numbered: path,
     public: open.before,
-    dark: `/${CHAIN_ID}/${dark.handId}`,
+    hidden: `/${CHAIN_ID}/${hidden.handId}`,
     unknown: `/${CHAIN_ID}/999999999`,
     changed: `${path}?d=${toText(changed)}`,
     otherChain: `/8453/${unlisted.handId}`,
@@ -298,11 +298,11 @@ async function previews(configFile: string, dist: string): Promise<void> {
   expectThat(by.described!.headers["cache-control"] === "no-cache" && by.described!.headers["content-type"] === "text/html; charset=utf-8", "a page is no-cache HTML", by.described!.headers);
   expectThat(titleOf("numbered") === "Someone raised a hand." && descriptionOf("numbered").startsWith("Reward $5 · "), "a numbered address shows the terms only", [titleOf("numbered"), descriptionOf("numbered")]);
   expectThat(titleOf("public") === isolate("Fork check: who can fix a 1978 Vespa?") && descriptionOf("public").includes(isolate("It stalls at idle.")), "a public Hand shows its details", descriptionOf("public"));
-  expectThat(descriptionOf("dark").startsWith("Reward $1 · ") && !by.dark!.text!.includes("dark words"), "a dark Hand's number shows terms, never words", descriptionOf("dark"));
+  expectThat(descriptionOf("hidden").startsWith("Reward $1 · ") && !by.hidden!.text!.includes("hidden words"), "a hidden Hand's number shows terms, never words", descriptionOf("hidden"));
   for (const name of ["unknown", "changed", "otherChain", "huge"]) {
     expectThat(titleOf(name) === "Someone raised a hand." && descriptionOf(name) === "Open to see.", `${name} gives the generic card`, [titleOf(name), descriptionOf(name)]);
   }
-  for (const name of ["described", "numbered", "public", "dark", "unknown", "changed"]) {
+  for (const name of ["described", "numbered", "public", "hidden", "unknown", "changed"]) {
     const untagged = by[name]!.text!.replace(/ {4}<meta (?:property|name)="[^"]*" content="[^"]*" \/>(?:\n {4}<meta (?:property|name)="[^"]*" content="[^"]*" \/>)*\n {2}(?=<\/head>)/, "").replace(/<title>[\s\S]*?<\/title>/, "<title>aHand</title>");
     expectThat(untagged === index, `${name} is index.html as built apart from the tags`, untagged.slice(0, 200));
   }
@@ -316,7 +316,7 @@ async function previews(configFile: string, dist: string): Promise<void> {
     files: files.length,
     traced: traced.length,
     resvg: binary,
-    hands: { unlisted: Number(unlisted.handId), public: Number(open.handId), dark: Number(dark.handId) },
+    hands: { unlisted: Number(unlisted.handId), public: Number(open.handId), hidden: Number(hidden.handId) },
     answers: answers.map((answer) => ({ path: answer.path.slice(0, 90), status: answer.status, ms: answer.ms, ...(answer.png ? { png: answer.png } : { title: unescape(metaOf(answer.text ?? "", "og:title")) }) })),
   };
   say(`function under Node ${node}: ${answers.length} answers as expected (pages with tags, 1200×630 cards)`);

@@ -55,7 +55,7 @@ function fresh(): void {
 }
 
 const keyOf = (n: number) => importStoreKey(`0x${n.toString(16).padStart(2, "0").repeat(32)}` as `0x${string}`);
-const hand = (): HandRecord => ({ intent: "raise-7", raiser: ASKER.toLowerCase(), chainId: CHAIN, core: CORE.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "dark", title: WORDS[0]!, content: WORDS[1]!, salt: `0x${Buffer.from(WORDS[5]!).toString("hex")}` as `0x${string}`, hand: HAND, handId: "7", status: "up" });
+const hand = (): HandRecord => ({ intent: "raise-7", raiser: ASKER.toLowerCase(), chainId: CHAIN, core: CORE.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "hidden", title: WORDS[0]!, content: WORDS[1]!, salt: `0x${Buffer.from(WORDS[5]!).toString("hex")}` as `0x${string}`, hand: HAND, handId: "7", status: "up" });
 const answer = (): InboxRecord => ({ id: "0xgive", hand: HAND, giveLink: "https://x/#g", firstSeen: 1, words: WORDS[2]!, replyTo: PEER });
 const heard = (thread: string): HeardRecord => ({ id: `${thread}:m1`, thread, text: WORDS[4]!, at: 10, pos: 10_500 });
 const reply = (extra: Record<string, unknown> = {}) => ({ key: "entry-1", to: PEER, envelope: { v: 1, kind: "note", hand: { chainId: CHAIN, core: CORE, handId: "7" }, text: WORDS[3]!, replyTo: `0x${"cd".repeat(32)}` }, wrap: { id: "w" }, at: 5, relays: {}, acks: 0, of: 1, tries: 0, ...extra });

@@ -179,8 +179,8 @@ export function Poster({
   );
 }
 
-const MODES: Mode[] = ["public", "unlisted", "dark"];
-export const MODE_WORD: Record<Mode, string> = { public: "common.word.public", unlisted: "common.word.unlisted", dark: "common.word.dark" };
+const MODES: Mode[] = ["public", "unlisted", "hidden"];
+export const MODE_WORD: Record<Mode, string> = { public: "common.word.public", unlisted: "common.word.unlisted", hidden: "common.word.hidden" };
 
 /**
  * The three visibility cards, from the most open to the most closed; which one is chosen at first
@@ -240,7 +240,7 @@ export function Unfurl({ mode, host, title, content, reward, decimals, token, ex
   expiry: number | undefined;
 }) {
   const lang = useLang() as Lang;
-  const hidden = mode === "dark";
+  const hidden = mode === "hidden";
   const facts: HandFacts | undefined = hidden
     ? { kind: "generic" }
     : expiry === undefined || reward === undefined

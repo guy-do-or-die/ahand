@@ -94,7 +94,7 @@ describe("the keys confirmation's verdict", () => {
     const hand = handKey(chain, core, 7n);
     const signIn = () => unlock(chain, core, raiser.address, async (typed: KeysTyped) => ({ ...answer(await raiser.signTypedData(typed)), kind: "key" }));
     expect((await signIn()).ok).toBe(true);
-    await put("hands", { intent: "raise-7", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "dark", title: "Who knows a quiet flat?", hand, handId: "7" });
+    await put("hands", { intent: "raise-7", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "hidden", title: "Who knows a quiet flat?", hand, handId: "7" });
     await put("inbox", { id: "0xgive", hand, giveLink: "https://x/#g", firstSeen: 1, words: "I know one near the park" });
     expect((await get("inbox", "0xgive"))?.words).toBe("I know one near the park");
 
@@ -118,7 +118,7 @@ describe("the keys confirmation's verdict", () => {
     let n = 0;
     const differs = () => unlock(chain, core, raiser.address, async () => answer(`0x${(++n).toString(16).padStart(2, "0").repeat(65)}` as Hex));
     expect(await differs()).toEqual({ ok: true, unlocked: { repeats: false } });
-    await put("hands", { intent: "raise-8", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "dark", title: "Who can lend a ladder?", hand, handId: "8" });
+    await put("hands", { intent: "raise-8", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "hidden", title: "Who can lend a ladder?", hand, handId: "8" });
     setWho(raiser.address);
     setWho(undefined);
     expect((await get("hands", "raise-8"))?.title).toBe("");
@@ -223,7 +223,7 @@ describe("the watch over an account that repeated", () => {
   test("a changed visit seals with the device's key: what was raised before stays closed on it, and both open when the earlier answer is back", async () => {
     fresh();
     const chain = 31356;
-    const record = (id: string, title: string) => ({ intent: id, raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef" as Hex, n: 0, mode: "dark" as const, title });
+    const record = (id: string, title: string) => ({ intent: id, raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef" as Hex, n: 0, mode: "hidden" as const, title });
     await visit(chain, plain);
     await put("hands", record("before", "Who knows a quiet flat?"));
 
@@ -256,7 +256,7 @@ describe("the account leaving while its keys are made", () => {
     const chain = 31342;
     const signAs = async (typed: KeysTyped) => ({ ...answer(await raiser.signTypedData(typed)), kind: "key" as const });
     expect((await unlock(chain, core, raiser.address, signAs)).ok).toBe(true);
-    await put("hands", { intent: "raise-9", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "dark", title: "Who has a bike pump?", hand: handKey(chain, core, 9n), handId: "9" });
+    await put("hands", { intent: "raise-9", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "hidden", title: "Who has a bike pump?", hand: handKey(chain, core, 9n), handId: "9" });
     forgetAccount(raiser.address);
 
     setWho(raiser.address);
@@ -286,7 +286,7 @@ describe("the account leaving while its keys are made", () => {
     await openKeptStore(chain, core, raiser.address);
     expect(storeKeyOwners()).toContain(ownerKey(chain, core, raiser.address));
     expect(unlockedFor(chain, core, raiser.address)).toBeUndefined();
-    await put("hands", { intent: "raise-10", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "dark", title: "Who can fix a zip?", hand: handKey(chain, core, 10n), handId: "10" });
+    await put("hands", { intent: "raise-10", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "hidden", title: "Who can fix a zip?", hand: handKey(chain, core, 10n), handId: "10" });
     expect((await get("hands", "raise-10"))?.title).toBe("Who can fix a zip?");
 
     setWho(undefined);
@@ -476,9 +476,9 @@ describe("keys of an account's own: a passkey of this site, or a key file", () =
     const passkeys = fakePasskeys();
     const hand = handKey(chain, core, 9n);
     await unlock(chain, core, raiser.address, notKey, passkeys.port);
-    await put("hands", { intent: "raise-9", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "dark", title: "Before the passkey", hand, handId: "9" });
+    await put("hands", { intent: "raise-9", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "hidden", title: "Before the passkey", hand, handId: "9" });
     expect((await makePasskey(chain, core, raiser.address, "label", passkeys.port)).ok).toBe(true);
-    await put("hands", { intent: "raise-10", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 1, mode: "dark", title: "After the passkey", hand: handKey(chain, core, 10n), handId: "10" });
+    await put("hands", { intent: "raise-10", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 1, mode: "hidden", title: "After the passkey", hand: handKey(chain, core, 10n), handId: "10" });
     setWho(raiser.address);
     setWho(undefined);
     expect((await get("hands", "raise-9"))?.title).toBe("");
@@ -528,7 +528,7 @@ describe("keys of its own, and the account leaving", () => {
     setWho(raiser.address);
     await unlock(chain, core, raiser.address, async () => answer(fixed), passkeys);
     expect((await makePasskey(chain, core, raiser.address, "label", passkeys)).ok).toBe(true);
-    await put("hands", { intent: "raise-11", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "dark", title: "Who has a ladder?", hand: handKey(chain, core, 11n), handId: "11" });
+    await put("hands", { intent: "raise-11", raiser: raiser.address.toLowerCase(), chainId: chain, core: core.toLowerCase(), book: "0x0123456789abcdef", n: 0, mode: "hidden", title: "Who has a ladder?", hand: handKey(chain, core, 11n), handId: "11" });
     forgetAccount(raiser.address);
 
     leave = true;

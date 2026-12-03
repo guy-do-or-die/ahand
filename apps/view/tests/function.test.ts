@@ -119,28 +119,28 @@ describe("the view function, called with Requests", () => {
     expect(metaOf(page.text, "og:description")).toEndWith(`. The asker wrote: “${isolate("It stalls at idle.")}”`);
   });
 
-  test("an unknown Hand, a mismatching d, a dark Hand, another chain and an untrusted Core: the generic card, 200", async () => {
-    const dark = await raise({ mode: "dark", title: "Dark words", reward: 5n * USD });
-    expect(dark.before).toBe("/"); // a dark Hand's address carries nothing before `#`: the host serves the static index
+  test("an unknown Hand, a mismatching d, a hidden Hand, another chain and an untrusted Core: the generic card, 200", async () => {
+    const hidden = await raise({ mode: "hidden", title: "Hidden words", reward: 5n * USD });
+    expect(hidden.before).toBe("/"); // a hidden Hand's address carries nothing before `#`: the host serves the static index
     const unlisted = await raise({ mode: "unlisted", title: "Tamper with me", reward: 2n * USD });
     const [path, d] = unlisted.before.split("?d=") as [string, string];
     const bytes = fromBase64Url(d);
     bytes[bytes.length - 1] ^= 0x01;
-    const darkNumbered = `/31337/${dark.handId}`;
-    for (const target of ["/31337/999999", `${path}?d=${toText(bytes)}`, `${darkNumbered}?d=AAAA`, `${path}?d=a&d=b`, "/84532/1", "/1/1", `/31337/0x1111111111111111111111111111111111111111/1`, `/31337/${unlisted.handId}?d=${"A".repeat(20_000)}`]) {
+    const hiddenNumbered = `/31337/${hidden.handId}`;
+    for (const target of ["/31337/999999", `${path}?d=${toText(bytes)}`, `${hiddenNumbered}?d=AAAA`, `${path}?d=a&d=b`, "/84532/1", "/1/1", `/31337/0x1111111111111111111111111111111111111111/1`, `/31337/${unlisted.handId}?d=${"A".repeat(20_000)}`]) {
       const page = await call(target);
       expect({ target: target.slice(0, 80), status: page.status }).toEqual({ target: target.slice(0, 80), status: 200 });
       expect(unescape(metaOf(page.text, "og:title"))).toBe(GENERIC_TITLE);
       expect(metaOf(page.text, "og:description")).toBe("Open to see.");
       expect(unescape(metaOf(page.text, "og:image"))).toBe(`${SITE}/og/generic.png`);
       expect(page.text).not.toContain("Tamper with me");
-      expect(page.text).not.toContain("Dark words");
+      expect(page.text).not.toContain("Hidden words");
       expect(untagged(page.text)).toBe(index);
     }
-    // The dark Hand's own number gives its terms only, never its words.
-    const terms = await call(darkNumbered);
+    // The hidden Hand's own number gives its terms only, never its words.
+    const terms = await call(hiddenNumbered);
     expect(metaOf(terms.text, "og:description")).toStartWith("Reward $5 · open until ");
-    expect(terms.text).not.toContain("Dark words");
+    expect(terms.text).not.toContain("Hidden words");
     // A card for a huge d is the generic card too.
     const huge = await call(`/og/31337/${unlisted.handId}.png?d=${"A".repeat(20_000)}`);
     expect(Buffer.from(huge.bytes).equals(Buffer.from((await call("/og/generic.png")).bytes))).toBe(true);

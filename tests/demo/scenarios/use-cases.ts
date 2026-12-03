@@ -14,7 +14,7 @@ export interface UseCase {
 export const USE_CASES: UseCase[] = [
   { id: "uc:chain", name: "Human seeks human through a chain (flagship)", reach: "browser" },
   { id: "uc:hiring", name: "Hiring / recruiting", reach: "browser" },
-  { id: "uc:lost-and-found", name: "Lost-and-found: a QR tag as a bearer link, dark, zero reward", reach: "browser" },
+  { id: "uc:lost-and-found", name: "Lost-and-found: a QR tag as a bearer link, hidden, zero reward", reach: "browser" },
   { id: "uc:household", name: "Household services: $8–150, short expiry", reach: "browser" },
   { id: "uc:agents", name: "Agents as shakers, raisers, givers (ERC-1271)", reach: "core" },
   { id: "uc:app-shaker", name: "Apps as shakers with a disclosed margin", reach: "browser" },
@@ -24,7 +24,7 @@ export const USE_CASES: UseCase[] = [
   { id: "uc:long-route", name: "Long routes", reach: "browser" },
   { id: "uc:one-give", name: "Exactly one Give: several winners means several Hands", reach: "browser" },
   { id: "uc:no-disputes", name: "No disputes: the raiser decides; anyone refunds after expiry", reach: "browser" },
-  { id: "uc:dark", name: "Private / dark asks, anonymous shakers", reach: "browser" },
+  { id: "uc:hidden", name: "Private / hidden asks, anonymous shakers", reach: "browser" },
   { id: "uc:boards", name: "Public boards and catalogues", reach: "not-built" },
   { id: "uc:smart-wallets", name: "Smart-contract wallets (Safe, Privy, 7702)", reach: "browser" },
   { id: "uc:blocking-token", name: "Hostile or pausing tokens: a blocked payee waits", reach: "browser" },

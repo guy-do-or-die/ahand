@@ -8,19 +8,19 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 
 | Use case | | Covered by | Planned |
 |---|---|---|---|
-| uc:chain Human seeks human through a chain (flagship) | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [long-chain-3-dark](#long-chain-3-dark), [long-chain-2-public](#long-chain-2-public) |  |
+| uc:chain Human seeks human through a chain (flagship) | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [long-chain-3-hidden](#long-chain-3-hidden), [long-chain-2-public](#long-chain-2-public) |  |
 | uc:hiring Hiring / recruiting | ✅ | [hiring](#hiring) |  |
-| uc:lost-and-found Lost-and-found: a QR tag as a bearer link, dark, zero reward | ✅ | [lost-and-found-tag](#lost-and-found-tag) |  |
+| uc:lost-and-found Lost-and-found: a QR tag as a bearer link, hidden, zero reward | ✅ | [lost-and-found-tag](#lost-and-found-tag) |  |
 | uc:household Household services: $8–150, short expiry | ✅ | [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver) |  |
 | uc:agents Agents as shakers, raisers, givers (ERC-1271) | ⚙️ Core/SDK |  |  |
 | uc:app-shaker Apps as shakers with a disclosed margin | ✅ | [app-shake-margin](#app-shake-margin) |  |
 | uc:contract-raisers Contract raisers, pools, DAOs | ⚙️ Core/SDK |  |  |
 | uc:zero-reward Zero-reward asks | ✅ | [life](#life), [zero-reward](#zero-reward), [lost-and-found-tag](#lost-and-found-tag) |  |
 | uc:any-token Any ERC-20 token | — not built |  |  |
-| uc:long-route Long routes | ✅ | [long-chain-3-dark](#long-chain-3-dark), [long-chain-2-public](#long-chain-2-public), [hiring](#hiring), [route-full](#route-full) |  |
+| uc:long-route Long routes | ✅ | [long-chain-3-hidden](#long-chain-3-hidden), [long-chain-2-public](#long-chain-2-public), [hiring](#hiring), [route-full](#route-full) |  |
 | uc:one-give Exactly one Give: several winners means several Hands | ✅ | [branching](#branching) |  |
 | uc:no-disputes No disputes: the raiser decides; anyone refunds after expiry | ✅ | [life](#life), [expired-refund](#expired-refund) |  |
-| uc:dark Private / dark asks, anonymous shakers | ✅ | [long-chain-3-dark](#long-chain-3-dark), [reload-forgets](#reload-forgets), [lost-and-found-tag](#lost-and-found-tag) |  |
+| uc:hidden Private / hidden asks, anonymous shakers | ✅ | [long-chain-3-hidden](#long-chain-3-hidden), [reload-forgets](#reload-forgets), [lost-and-found-tag](#lost-and-found-tag) |  |
 | uc:boards Public boards and catalogues | — not built |  |  |
 | uc:smart-wallets Smart-contract wallets (Safe, Privy, 7702) | ✅ | [not-set-up-giver](#not-set-up-giver), [entropy-signer](#entropy-signer), [privy-email](#privy-email) | give-words-survive-social-login, privy-passkey |
 | uc:blocking-token Hostile or pausing tokens: a blocked payee waits | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw) |  |
@@ -91,7 +91,7 @@ Ends of a Hand (state, Shakes, answers, top-ups, extensions): **4 of 36** reache
 | thanked p0 g1 f1 e1 | ⬜ |  | raise → answer → top up → extend → thank (`model-give-fund-extend-thank`) |
 | thanked p1 g1 f0 e1 | ⬜ |  | raise → shake → answer → extend → thank (`model-shake-give-extend-thank`) |
 | thanked p1 g1 f1 e0 | ⬜ |  | raise → shake → answer → top up → thank (`model-shake-give-fund-thank`) |
-| thanked p2 g1 f0 e0 | ✅ | [life (ladder)](#life), [long-chain-3-dark](#long-chain-3-dark), [long-chain-2-public](#long-chain-2-public), [branching](#branching), [hiring](#hiring), [route-full](#route-full) | raise → shake → shake → answer → thank (`model-shake-shake-give-thank`) |
+| thanked p2 g1 f0 e0 | ✅ | [life (ladder)](#life), [long-chain-3-hidden](#long-chain-3-hidden), [long-chain-2-public](#long-chain-2-public), [branching](#branching), [hiring](#hiring), [route-full](#route-full) | raise → shake → shake → answer → thank (`model-shake-shake-give-thank`) |
 | refunded p0 g1 f1 e1 | ⬜ |  | raise → answer → top up → extend → expire → refund (`model-give-fund-extend-expire-refund`) |
 | refunded p1 g0 f1 e1 | ⬜ |  | raise → shake → top up → extend → expire → refund (`model-shake-fund-extend-expire-refund`) |
 | refunded p1 g1 f0 e1 | ⬜ |  | raise → shake → answer → extend → expire → refund (`model-shake-give-extend-expire-refund`) |
@@ -377,13 +377,13 @@ Checked on the chain at the end:
 - Hand "tent" is refunded
 - the raiser of "tent" has the whole reward back
 
-### long-chain-3-dark
+### long-chain-3-hidden
 
-**3 walletless shakers shake a dark hand at 0%; the giver gets it all**
+**3 walletless shakers shake a hidden hand at 0%; the giver gets it all**
 
 Generated: 3 people shake the link on and take no margin; the giver receives the whole reward.
 
-Runs on: stand, fork, site · covers: uc:chain, uc:long-route, uc:dark · tags: generated, route-length, dark
+Runs on: stand, fork, site · covers: uc:chain, uc:long-route, uc:hidden · tags: generated, route-length, hidden
 
 | Persona | Role | Wallet |
 |---|---|---|
@@ -834,9 +834,9 @@ Checked on the chain at the end:
 
 **A reload forgets the link: the tab said so**
 
-Alex opens Nina's link: the page says the link lives in this tab only. He reloads anyway. The unlisted Hand still shows its public face, but shaking and giving need the link again; a dark one shows nothing at all.
+Alex opens Nina's link: the page says the link lives in this tab only. He reloads anyway. The unlisted Hand still shows its public face, but shaking and giving need the link again; a hidden one shows nothing at all.
 
-Runs on: stand, fork, site · covers: flow:hand-view, uc:dark · tags: reload, dark
+Runs on: stand, fork, site · covers: flow:hand-view, uc:hidden · tags: reload, hidden
 
 | Persona | Role | Wallet |
 |---|---|---|
@@ -851,7 +851,7 @@ Runs on: stand, fork, site · covers: flow:hand-view, uc:dark · tags: reload, d
    - screen: `hand.noLink` shows, says hand.noLink
    - screen: 0 × `hand.shake`
    - screen: 0 × `hand.give`
-4. Nina raises a hand: “Who can lend a ladder, quietly?”, 5 test dollars, dark
+4. Nina raises a hand: “Who can lend a ladder, quietly?”, 5 test dollars, hidden
 5. Alex opens the link
 6. Alex reloads the page
    - screen: `shell.main` shows, says hand.nothing.title
@@ -952,18 +952,18 @@ Checked on the chain at the end:
 
 ### lost-and-found-tag
 
-**Lost and found: a dark Hand printed as a tag; a finder scans it and answers**
+**Lost and found: a hidden Hand printed as a tag; a finder scans it and answers**
 
-Nina prints a dark Hand with no reward as a small tag for her keys. Fred finds the keys, scans the tag (the link opens the Hand; nothing about it was ever public) and answers with an address he pastes. Nina thanks him.
+Nina prints a hidden Hand with no reward as a small tag for her keys. Fred finds the keys, scans the tag (the link opens the Hand; nothing about it was ever public) and answers with an address he pastes. Nina thanks him.
 
-Runs on: stand, fork, site · covers: uc:lost-and-found, uc:zero-reward, uc:dark, flow:about-pages · tags: dark, print, zero-reward
+Runs on: stand, fork, site · covers: uc:lost-and-found, uc:zero-reward, uc:hidden, flow:about-pages · tags: hidden, print, zero-reward
 
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | raiser | dev account 1 |
 | Fred | giver | none |
 
-1. Nina raises a hand: “Found these keys? They are mine.”, 0 test dollars, dark
+1. Nina raises a hand: “Found these keys? They are mine.”, 0 test dollars, hidden
 2. Nina prints the link
    - screen: `print.tag` shows, says print.scan
    - screen: 0 × `print.tooDense`

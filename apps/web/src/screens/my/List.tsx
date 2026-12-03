@@ -228,7 +228,7 @@ function AddByNumber({ account }: { account: Address | undefined }) {
           n = found;
         }
       }
-      await put("hands", { intent: `added:${key}`, raiser: account.toLowerCase(), chainId: place.chainId, core, book, n, mode: "dark", title: "", hand: key, handId: handId.toString(), status: "up" });
+      await put("hands", { intent: `added:${key}`, raiser: account.toLowerCase(), chainId: place.chainId, core, book, n, mode: "hidden", title: "", hand: key, handId: handId.toString(), status: "up" });
       listChanged();
       setText("");
       setMessage({ id: "my.add.done", error: false, values: { id: handId.toString() } });
@@ -421,7 +421,7 @@ function RebuildFromCode({ account }: { account: Address | undefined }) {
       const existing = (await forHand("hands", key))[0];
       let kept = false;
       if (!existing || !hasBook(existing)) {
-        await put("hands", existing ? { ...existing, book, n } : { intent: `rebuilt:${key}`, raiser: account.toLowerCase(), chainId: place.chainId, core, book, n, mode: "dark", title: "", hand: key, handId: handId.toString(), status: "up" });
+        await put("hands", existing ? { ...existing, book, n } : { intent: `rebuilt:${key}`, raiser: account.toLowerCase(), chainId: place.chainId, core, book, n, mode: "hidden", title: "", hand: key, handId: handId.toString(), status: "up" });
         listChanged();
         kept = true;
       }

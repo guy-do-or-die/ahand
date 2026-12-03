@@ -147,9 +147,9 @@ describe("previews of a Hand", () => {
     expect(page.text).not.toContain("$");
   });
 
-  it("a dark Hand's bare address, the root, an unknown Hand and an untrusted Core give the generic card with 200", async () => {
-    const dark = await raise({ mode: "dark", title: "Dark words", reward: 5n * USD });
-    expect(dark.before).toBe("/");
+  it("a hidden Hand's bare address, the root, an unknown Hand and an untrusted Core give the generic card with 200", async () => {
+    const hidden = await raise({ mode: "hidden", title: "Hidden words", reward: 5n * USD });
+    expect(hidden.before).toBe("/");
     const other: Address = "0x1111111111111111111111111111111111111111";
     for (const path of ["/", "/raise", "/31337/999999", `/31337/${other.toLowerCase()}/1`, "/1/1", "/31337/1?d=AAAA", "/31337/1?d=a&d=b"]) {
       const page = await get(path);
@@ -157,7 +157,7 @@ describe("previews of a Hand", () => {
       expect(unescape(metaOf(page.text, "og:title"))).toBe("Someone raised a hand.");
       expect(metaOf(page.text, "og:description")).toBe("Open to see.");
       expect(unescape(metaOf(page.text, "og:image"))).toBe(`${SITE}/og/generic.png`);
-      expect(page.text).not.toContain("Dark words");
+      expect(page.text).not.toContain("Hidden words");
     }
   });
 

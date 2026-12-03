@@ -104,13 +104,13 @@ describe("shake", () => {
   });
 
   test("a bare address stays bare and carries its words inside", async () => {
-    const other = await raise(chain, { title: "Dark one" });
+    const other = await raise(chain, { title: "Hidden one" });
     const bare = await liveAddress(chain, other, "bare");
     const run = cli("shake", bare, "--rpc", chain.rpc);
     expect(run.status).toBe(0);
     expect(run.stdout.trim()).toMatch(/^http:\/\/127\.0\.0\.1:15299\/#[A-Za-z0-9_-]+$/);
     const opened = await openWith(chain, run.stdout.trim(), other.hand);
-    expect(opened.linkPart.texts).toEqual(["Dark one"]);
+    expect(opened.linkPart.texts).toEqual(["Hidden one"]);
   });
 
   test("refuses a share that leaves the giver less than the minimum, and a share with nowhere to land", () => {

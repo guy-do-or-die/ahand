@@ -365,7 +365,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
  * Hand, a described one its title, and its details too when they travel in the open with it.
  */
 function seenAs(opened: OpenedAddress): Mode {
-  if (opened.seen.shape !== "described") return "dark";
+  if (opened.seen.shape !== "described") return "hidden";
   return opened.publicPart.texts.length > 1 ? "public" : "unlisted";
 }
 

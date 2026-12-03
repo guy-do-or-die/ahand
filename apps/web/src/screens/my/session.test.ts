@@ -15,7 +15,7 @@ const fresh = () => configureDb({ name: `ahand-session-${process.pid}-${++run}` 
 
 const master = `0x${"11".repeat(32)}` as Hex;
 const book = "0x0123456789abcdef" as Hex;
-const record = (extra: Partial<HandRecord> = {}): HandRecord => ({ intent: "raise-1", raiser: `0x${"aa".repeat(20)}`, chainId: 31337, core: `0x${"bb".repeat(20)}`, book, n: 3, mode: "dark", title: "", ...extra });
+const record = (extra: Partial<HandRecord> = {}): HandRecord => ({ intent: "raise-1", raiser: `0x${"aa".repeat(20)}`, chainId: 31337, core: `0x${"bb".repeat(20)}`, book, n: 3, mode: "hidden", title: "", ...extra });
 
 describe("a Hand's keys are found the way they were made", () => {
   test("one raised from the master is derived from it", async () => {
@@ -45,7 +45,7 @@ describe("a reply key from the device's record is used only when it is the one t
   const own = `0x${"22".repeat(32)}` as Hex;
   const planted = `0x${"44".repeat(32)}` as Hex;
   const inboxKey = (secret: Hex) => `0x${publicKeyOf(secret).replace(/^0x/, "")}` as Hex;
-  const words = { mode: "dark" as const, title: "Who can lend a ladder?", content: "For one afternoon.", salt: `0x${"55".repeat(32)}` as Hex };
+  const words = { mode: "hidden" as const, title: "Who can lend a ladder?", content: "For one afternoon.", salt: `0x${"55".repeat(32)}` as Hex };
   // What Core keeps for the Hand: the hash of its words with the reply key it was raised with.
   const dataHash = describeHand({ ...words, inbox: inboxKey(own) }, { publicPartMaxChars: PUBLIC_PART_MAX_CHARS }).dataHash;
   const kept = (secret: Hex) => ({ inboxKept: true as const, inbox: { secret, pub: publicKeyOf(secret) } });
