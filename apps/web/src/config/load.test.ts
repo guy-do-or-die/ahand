@@ -132,7 +132,8 @@ describe("sign-in through Privy", () => {
   });
 
   test("signals: absent means none; when named, its address and the token it measures in", () => {
-    expect(parseConfig(sepolia).signals).toBeUndefined();
+    expect(parseConfig(sepolia).signals).toEqual({ address: "0xA1393468a5addD266e886045D1E45DeF01bC5441", measure: "0x036CbD53842c5426634e7929541eC2318f3dCF7e" });
+    expect(parseConfig({ ...sepolia, signals: undefined }).signals).toBeUndefined();
     const signals = { address: "0x5160000000000000000000000000000000000001", measure: "0x036CbD53842c5426634e7929541eC2318f3dCF7e" } as const;
     expect(parseConfig({ ...sepolia, signals }).signals).toEqual(signals);
     expect(parseConfig({ ...sepolia, signals: null }).signals).toBeUndefined();

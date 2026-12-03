@@ -22,6 +22,7 @@
     { "address": "0x036CbD53842c5426634e7929541eC2318f3dCF7e", "symbol": "USDC", "decimals": 6, "kind": "usdc", "label": "Test USDC" }
   ],
   "accountFactory": null,
+  "tip": "0x572fe84Bcddf0aC2c06d90899eA48f0298b050B5",
   "relays": ["wss://relay.primal.net", "wss://nos.lol", "wss://relay.nos.social", "wss://relay.ditto.pub", "wss://relay.coinos.io"],
   "site": "https://www.ahand.in",
   "previews": true,
