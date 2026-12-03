@@ -393,7 +393,7 @@ Runs on: stand, fork, site · covers: uc:chain, uc:long-route, uc:hidden · tags
 | Cem | shaker | none |
 | Gina | giver | dev account 4 |
 
-1. Nina raises a hand: “A long route, dark: who can fix an old radio?”, 50 test dollars, dark
+1. Nina raises a hand: “A long route, hidden: who can fix an old radio?”, 50 test dollars, hidden
 2. Alex opens the link
 3. Alex shakes it on with no margin
 4. Bea opens the link
