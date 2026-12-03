@@ -161,70 +161,52 @@ contract WordGasTest is Test {
 
     /// A helper's word on a fresh thanked Hand, its Give at the end of a route of `routeLength`
     /// Shakes: the helper sends it itself, or, when `signed`, another account sends the word the
-    /// helper signed with its key, and pays. With a receipt, the Hand's list of three statements
-    /// and its inbox key's signature, it is the word with weight; with an empty one, unless
-    /// `withReceipt`, the word without. The gas is written down under `name`.
-    function _helperSays(uint256 routeLength, bool signed, bool withReceipt, string memory name) internal {
+    /// helper signed with its key, and pays. It comes with its receipt: the Hand's list and its
+    /// inbox key's signature. The gas is written down under `name`.
+    function _helperSays(uint256 routeLength, bool signed, string memory name) internal {
         (uint256 id,) = _thanked();
         (SignedShake[] memory shakes, SignedGive memory signedGive) = _helpersGive(id, routeLength);
         bytes memory wordSig = signed ? _wordSig(id, signedGive.give) : bytes("");
-        AHandSignals.Receipt memory receipt;
-        if (withReceipt) receipt = _receipt(id, signedGive.give);
+        AHandSignals.Receipt memory receipt = _receipt(id, signedGive.give);
 
         vm.prank(signed ? sender : helper);
         signals.downAsker(id, shakes, signedGive, wordSig, TEXT, 1, receipt);
         vm.snapshotValue(name, vm.lastFrameGas().gasTotalUsed);
-        assertEq(signals.balanceOf(raiser, signals.SIGNAL_DOWN()), withReceipt ? 1 : 0);
-    }
-
-    function test_gas_downAsker_emptyRoute_byHelper() public {
-        _helperSays(0, false, false, "downAsker_emptyRoute_byHelper");
-    }
-
-    function test_gas_downAsker_emptyRoute_signed() public {
-        _helperSays(0, true, false, "downAsker_emptyRoute_signed");
-    }
-
-    function test_gas_downAsker_twoShakes_byHelper() public {
-        _helperSays(2, false, false, "downAsker_twoShakes_byHelper");
-    }
-
-    function test_gas_downAsker_twoShakes_signed() public {
-        _helperSays(2, true, false, "downAsker_twoShakes_signed");
+        assertEq(signals.balanceOf(raiser, signals.SIGNAL_DOWN()), 1);
     }
 
     function test_gas_downAsker_emptyRoute_byHelper_receipt() public {
-        _helperSays(0, false, true, "downAsker_emptyRoute_byHelper_receipt");
+        _helperSays(0, false, "downAsker_emptyRoute_byHelper_receipt");
     }
 
     function test_gas_downAsker_emptyRoute_signed_receipt() public {
-        _helperSays(0, true, true, "downAsker_emptyRoute_signed_receipt");
+        _helperSays(0, true, "downAsker_emptyRoute_signed_receipt");
     }
 
     function test_gas_downAsker_twoShakes_byHelper_receipt() public {
-        _helperSays(2, false, true, "downAsker_twoShakes_byHelper_receipt");
+        _helperSays(2, false, "downAsker_twoShakes_byHelper_receipt");
     }
 
     function test_gas_downAsker_twoShakes_signed_receipt() public {
-        _helperSays(2, true, true, "downAsker_twoShakes_signed_receipt");
+        _helperSays(2, true, "downAsker_twoShakes_signed_receipt");
     }
 
-    /// The word with weight on a Hand described as a dark one is: one list of four statements,
+    /// The word on a Hand described as a dark one is: one list of four statements,
     /// the salt among them.
     function test_gas_downAsker_emptyRoute_byHelper_receipt_dark() public {
         names = [bytes32("content"), "inbox.n1", "salt", "title"];
         values = [keccak256("the details"), bytes32(inboxX), keccak256("a salt"), keccak256("a title")];
-        _helperSays(0, false, true, "downAsker_emptyRoute_byHelper_receipt_dark");
+        _helperSays(0, false, "downAsker_emptyRoute_byHelper_receipt_dark");
     }
 
-    /// The word with weight on a Hand described as an unlisted one is: a list of two statements,
+    /// The word on a Hand described as an unlisted one is: a list of two statements,
     /// one of them the hash of a hidden list of three, where the inbox key stands.
     function test_gas_downAsker_emptyRoute_byHelper_receipt_unlisted() public {
         hiddenNames = [bytes32("content"), "inbox.n1", "salt"];
         hiddenValues = [keccak256("the details"), bytes32(inboxX), keccak256("a salt")];
         names = [bytes32("private"), "title"];
         values = [keccak256(abi.encode(keccak256("aHand.data/1"), hiddenNames, hiddenValues)), keccak256("a title")];
-        _helperSays(0, false, true, "downAsker_emptyRoute_byHelper_receipt_unlisted");
+        _helperSays(0, false, "downAsker_emptyRoute_byHelper_receipt_unlisted");
     }
 
     /// The raiser says the word against the giver it thanked.

@@ -260,114 +260,35 @@ contract WordTest is Test {
         assertEq(down.data, abi.encode(TEXT));
     }
 
-    /// With no receipt the word has no weight: nobody pays and nobody is paid, no Signal is minted,
-    /// the donee's number is not read, and the Hand's one word against its asking side is not
-    /// taken. Signals says `Unweighted` and nothing else.
-    function test_downAsker_withoutAReceiptTheWordHasNoWeight() public {
+    /// With no receipt nothing is said: an empty receipt is refused as one that does not show the
+    /// Hand's list, and the Hand's list with no signature as one the inbox key did not sign.
+    /// Nobody pays, no Signal is minted and no event is said.
+    function test_downAsker_withoutAReceiptNothingIsSaid() public {
         uint256 id = _raise();
         _thank(id);
         SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        uint256 aliceBefore = usd.balanceOf(alice);
         uint256 bobBefore = usd.balanceOf(bob);
 
         vm.recordLogs();
-        vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 0, _none());
-        Vm.Log[] memory logs = vm.getRecordedLogs();
+        vm.startPrank(bob);
+        vm.expectRevert(AHandSignals.NotTheData.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _none());
+        vm.expectRevert(AHandSignals.NotReplied.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receiptWith(id, ""));
+        vm.stopPrank();
 
+        assertEq(vm.getRecordedLogs().length, 0);
         assertEq(signals.balanceOf(alice, 6), 0);
         assertEq(usd.balanceOf(bob), bobBefore);
-        assertEq(usd.balanceOf(alice), aliceBefore);
-        assertEq(usd.balanceOf(donee), 0);
         (bool againstAsker,) = signals.said(id);
         assertFalse(againstAsker);
-        assertEq(logs.length, 1);
-        assertEq(logs[0].emitter, address(signals));
-        assertEq(logs[0].topics.length, 4);
-        assertEq(logs[0].topics[0], keccak256("Unweighted(uint256,address,address,bytes32)"));
-        assertEq(logs[0].topics[1], bytes32(id));
-        assertEq(logs[0].topics[2], bytes32(uint256(uint160(bob))));
-        assertEq(logs[0].topics[3], bytes32(uint256(uint160(alice))));
-        assertEq(logs[0].data, abi.encode(TEXT));
-    }
-
-    /// A word without a receipt takes no place and needs none: after it the same helper says the
-    /// word with the raiser's receipt, and after that another helper, and the first again, still
-    /// say one without.
-    function test_downAsker_aWordWithoutAReceiptTakesNoPlaceAndNeedsNone() public {
-        uint256 id = _raise();
-        _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        (address dan, uint256 danKey) = makeAddrAndKey("dan");
-        SignedGive memory dans = _signedGive(id, danKey, "dan's answer");
-
-        vm.startPrank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _none());
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
-        vm.stopPrank();
-        assertEq(signals.balanceOf(alice, 6), 1);
-
-        vm.recordLogs();
-        vm.prank(dan);
-        signals.downAsker(id, _noShakes(), dans, "", TEXT, 1, _none());
-        vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _none());
-        assertEq(vm.getRecordedLogs().length, 2);
-        assertEq(signals.balanceOf(alice, 6), 1);
-        assertEq(usd.balanceOf(dan), 0);
-    }
-
-    /// A word without a receipt names the one recorded as having asked, as the word with weight
-    /// marks it.
-    function test_downAsker_aWordWithoutAReceiptNamesTheOneRecordedAsHavingAsked() public {
-        (uint256 id,, address dave) = _askedByDave();
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-
-        vm.recordLogs();
-        vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _none());
-        Vm.Log[] memory logs = vm.getRecordedLogs();
-
-        assertEq(logs[0].topics[3], bytes32(uint256(uint160(dave))));
-    }
-
-    /// A word without a receipt is still a helper's own word on a closed Hand: an open Hand, a
-    /// Give Core would refuse, the signer the raiser thanked, another account with no signature
-    /// of the word, and a word after the thirty days are refused as with a receipt.
-    function test_downAsker_aWordWithoutAReceiptPassesEveryOtherCheck() public {
-        uint256 open = _raise();
-        SignedGive memory onOpen = _signedGive(open, bobKey, "bob's answer");
-        uint256 id = _raise();
-        _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        SignedGive memory carols = _signedGive(id, carolKey, "carol's other answer");
-        SignedGive memory notSigned = SignedGive(bobs.give, bobs.keySig, carols.giverSig);
-
-        vm.startPrank(bob);
-        vm.expectRevert(AHandSignals.NotClosed.selector);
-        signals.downAsker(open, _noShakes(), onOpen, "", TEXT, 1, _none());
-        vm.expectRevert(AHandCore.InvalidGiverSig.selector);
-        signals.downAsker(id, _noShakes(), notSigned, "", TEXT, 1, _none());
-        vm.stopPrank();
-        vm.prank(carol);
-        vm.expectRevert(AHandSignals.SignerThanked.selector);
-        signals.downAsker(id, _noShakes(), carols, "", TEXT, 1, _none());
-        vm.prank(erin);
-        vm.expectRevert(AHandSignals.NotOwnWord.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _none());
-
-        vm.warp(block.timestamp + 30 days + 1);
-        vm.prank(bob);
-        vm.expectRevert(AHandSignals.WordTooLate.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _none());
     }
 
     /// A receipt that is not empty carries the signature by the Hand's inbox key of the reply to
     /// this very Give on this very Hand, under this Signals' domain, or the word is refused: the
     /// helper's own signature, the raiser's own key's, the inbox key's for another Give of the
     /// same helper, for a twin Hand, under another Signals' domain, its signature of something
-    /// else, and bytes that are no signature all get `NotReplied`, and nothing is said, with
-    /// weight or without.
+    /// else, and bytes that are no signature all get `NotReplied`, and nothing is said.
     function test_downAsker_onlyTheInboxKeysReceiptOfThisReply() public {
         uint256 id = _raise();
         uint256 twin = _raise();
@@ -505,7 +426,7 @@ contract WordTest is Test {
 
     /// The hidden list is shown whole and sorted as the Hand's own list is, against the hash
     /// under `private`: one with a value changed, one out of order and none at all are refused,
-    /// and a hidden list that names no inbox key gives no word with weight.
+    /// and a hidden list that names no inbox key gives no word.
     function test_downAsker_theHiddenListIsTheOneTheHandsListNames() public {
         uint256 id = _raiseUnlisted(inboxX);
         _thank(id);
@@ -549,9 +470,9 @@ contract WordTest is Test {
         assertEq(signals.balanceOf(alice, 6), 1);
     }
 
-    /// A Hand whose list names no inbox key takes no word with weight, whatever the receipt
-    /// carries; the word without weight is still said.
-    function test_downAsker_noWeightOnAHandWhoseListNamesNoInbox() public {
+    /// A Hand whose list names no inbox key takes no word against its asking side, whatever the
+    /// receipt carries.
+    function test_downAsker_noWordOnAHandWhoseListNamesNoInbox() public {
         bytes32[] memory names = new bytes32[](1);
         bytes32[] memory values = new bytes32[](1);
         (names[0], values[0]) = ("title", keccak256("a title"));
@@ -560,11 +481,9 @@ contract WordTest is Test {
         SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         AHandSignals.Receipt memory receipt = _receipt(id, bobs.give);
 
-        vm.startPrank(bob);
+        vm.prank(bob);
         vm.expectRevert(AHandSignals.NoInbox.selector);
         signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, receipt);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _none());
-        vm.stopPrank();
         assertEq(signals.balanceOf(alice, 6), 0);
     }
 
