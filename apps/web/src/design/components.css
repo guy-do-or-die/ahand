@@ -161,6 +161,10 @@
   animation: ah-thank var(--dur-gesture) ease var(--gesture-turn, 0s) infinite;
   transform-origin: 50% 100%;
 }
+.ah-gesture--down {
+  animation: ah-down var(--dur-gesture) ease var(--gesture-turn, 0s) infinite;
+  transform-origin: 50% 20%;
+}
 .ah-gesture--tip {
   animation: ah-tip var(--dur-gesture) ease var(--gesture-turn, 0s) infinite;
   transform-origin: 50% 85%;
