@@ -66,6 +66,8 @@ test("anyone tips an answer and its route: split as a thank splits the reward, f
   await expect(page.getByText("This answer's route will be seen on the network.")).toBeVisible();
   // The tipper is not the raiser: the card speaks of a Hand someone raised, not of "your" Hand.
   await expect(page.getByText("You raised a hand")).toHaveCount(0);
+  // Nor is a share of the reward offered to the tipper: the card is the Hand, not an invitation to help.
+  await expect(page.getByText("It reached you")).toHaveCount(0);
   await tipAndWait(page);
 
   expect(await balanceOf(chain, usd, shaker)).toBe(before.shaker + 1n * USD);
@@ -89,4 +91,21 @@ test("only those who passed it on: the shaker gets the whole tip by the margin i
 
   expect(await balanceOf(chain, usd, shaker)).toBe(before.shaker + 3n * USD);
   expect(await balanceOf(chain, usd, payee)).toBe(before.payee);
+});
+
+test("in Russian: the screen speaks of a tip in plain words, and with TIP_SHOTS_DIR set it is kept there", async ({ page }) => {
+  await page.goto("/tip");
+  await page.getByTestId("shell-lang").click();
+  await page.getByTestId("shell-lang-ru").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Дать чаевые");
+  await page.getByTestId("thank-input").fill(made.given.address);
+  await page.getByTestId("thank-open").click();
+  await pickDevAccount(page, 3);
+  await page.getByTestId("thank-tip-amount").locator("input").fill("3");
+  await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("thank-tip-swipe")).toContainText("Дать $3 чаевых");
+  await expect(page.getByText("Путь этого ответа станет виден в сети.")).toBeVisible();
+  await expect(page.getByTestId("thank-cost")).toBeVisible({ timeout: 20_000 });
+  const shots = process.env.TIP_SHOTS_DIR;
+  if (shots) await page.screenshot({ path: `${shots}/tip-ru.png`, fullPage: true });
 });

@@ -42,6 +42,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
   const decimals = useDecimals(view?.token);
   const wallet = useWallet();
   const account = wallet.status === "connected" ? wallet.address : undefined;
+  const isRaiser = account !== undefined && view !== undefined && isAddressEqual(account, view.raiser);
   const send = useSend();
   const busy = useRef(false);
   const [reading, setReading] = useState<MoneyReading>({ status: "empty" });
@@ -118,9 +119,10 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
           decimals={decimals}
           expiry={view.expiry}
           {...(view.closedAt ? { closedAt: view.closedAt } : {})}
-          claimBps={view.minClaimBps}
-          // Anyone may tip: the card speaks to the raiser as theirs, to anyone else as a Hand they hold.
-          viewer={account && isAddressEqual(account, view.raiser) ? "raiser" : "shaker"}
+          // Anyone may tip: the card speaks to the raiser as theirs, to anyone else as a Hand someone
+          // raised. A tipper is not offered the helper's share, so the card names no claim for them.
+          {...(isRaiser ? { claimBps: view.minClaimBps } : {})}
+          viewer={isRaiser ? "raiser" : "shaker"}
           short
           raiser={view.raiser}
           handId={hand.handId}

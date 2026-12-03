@@ -22,13 +22,14 @@
  * - the giver's words are quoted “…” in English and «…» in Russian;
  * - no eth_getLogs without a handId topic is sent by these screens (every RPC request is read).
  */
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 import { privateKeyToAccount } from "viem/accounts";
 
 import { account, pickDevAccount } from "../lib/accounts";
 import { deviceAll, deviceDelete, devicePut, handKey } from "../lib/feat-my/store";
+import { jump, rpc } from "../lib/rpc";
 import { readStand, runProgram, seed, standSlot } from "../lib/stand";
 
 test.describe.configure({ mode: "serial" });
@@ -593,4 +594,42 @@ test("an account this device knew as repeating, that now answers another way: no
   await expect(page.getByTestId("my-link-refused")).toHaveAttribute("data-value", "my.link.copyDropped");
 
   expect(logs.unbounded).toEqual([]);
+});
+
+/**
+ * Last in this file, for it moves the chain's clock: an answer's card offers a tip (AHandTip).
+ * While the Hand is open, quietly under Thank; once it has run out, the tip is the card's one
+ * action, and both lead to /tip with the answer. With TIP_SHOTS_DIR set the two cards are kept there.
+ */
+test("an answer's card offers a tip: quietly under Thank while the hand is open, as its one action once it has run out", async ({ page }) => {
+  const own = myRaise("--days", "1", "--title", "An Armenian translator for a weekend", "--content", "A wedding toast and two letters, by Sunday.");
+  const give = craft<{ ok: boolean; address: string; giveHash: string }>("give", own.address, "--giver", "4");
+  expect(give.ok).toBe(true);
+  const sent = craft<{ ok: boolean }>("deliver-send", give.address, "--text", "My cousin Ani translates for the courts in Yerevan. I'll ask her tonight.");
+  expect(sent.ok).toBe(true);
+  const shots = process.env.TIP_SHOTS_DIR;
+
+  await openMine(page, own);
+  await page.goto(`/my/raised/${own.chainId}/${own.handId}`);
+  await unlock(page);
+  const answer = page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"]`);
+  await expect(answer).toBeVisible({ timeout: 20_000 });
+  await expect(answer.getByTestId("my-answer-thank")).toBeVisible();
+  await expect(answer.getByTestId("my-answer-tip-open")).toHaveText("Tip without closing the hand");
+  await expect(answer.getByTestId("my-answer-tip")).toHaveCount(0);
+  if (shots) await answer.screenshot({ path: join(shots, "card-open.png") });
+
+  const chain = rpc(stand.rpc);
+  await jump(chain, 2 * 86_400);
+  await page.reload();
+  await unlock(page);
+  await expect(answer.getByTestId("my-answer-tip")).toBeVisible({ timeout: 20_000 });
+  await expect(answer.getByTestId("my-answer-thank")).toHaveCount(0);
+  await expect(answer.getByTestId("my-answer-tip-open")).toHaveCount(0);
+  await expect(answer).toContainText("Your own money, not the hand's reward.");
+  if (shots) await answer.screenshot({ path: join(shots, "card-closed.png") });
+
+  await answer.getByTestId("my-answer-tip").click();
+  await expect(page).toHaveURL(/\/tip$/);
+  await expect(page.getByTestId("thank-tip-amount")).toBeVisible({ timeout: 20_000 });
 });
