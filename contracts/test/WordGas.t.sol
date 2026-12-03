@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.35;
 
-import {Test} from "forge-std/Test.sol";
+import {Test, Vm} from "forge-std/Test.sol";
 import {AHandCore, Shake, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
 import {AHandSignals, IAHandSignalsMeta, IPoolManager, ISwapRouter02} from "../src/AHandSignals.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
@@ -19,7 +19,9 @@ contract WordGasTest is Test {
     uint256 constant NEXT_PK = 0xB0B0; // the key the first Shake passes the Hand to; the second's is one more
     uint256 constant GIVER_PK = 0xCA401; // the giver the raiser thanks
     uint256 constant HELPER_PK = 0xCA402; // a helper the raiser passes over
-    uint256 constant RAISER_PK = 0xCA403; // the raiser
+    uint256 constant INBOX_SECRET = 0xCA403; // of the Hand's inbox key, before the sign of its point is settled
+    uint256 constant P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F; // secp256k1's field
+    uint256 constant N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141; // and its order
     uint16 constant GAS_K = 200; // payout gas, thousands
     bytes32 constant TEXT = keccak256("what the word says");
 
@@ -30,6 +32,10 @@ contract WordGasTest is Test {
     address helper;
     address sender; // sends a helper's signed word and pays
     uint40 expiry;
+    uint256 inboxY; // the even y of the inbox key's point
+    uint256 inboxKey; // the secret that signs for that point
+    bytes32[] names; // every Hand's list, as a public one is described: content, inbox key, title
+    bytes32[] values;
 
     function setUp() public {
         core = new AHandCore();
@@ -42,7 +48,12 @@ contract WordGasTest is Test {
             IPoolManager(makeAddr("pool manager")),
             IAHandSignalsMeta(makeAddr("metadata contract"))
         );
-        raiser = vm.addr(RAISER_PK);
+        raiser = makeAddr("raiser");
+        Vm.Wallet memory inbox = vm.createWallet(INBOX_SECRET);
+        (inboxY, inboxKey) = (inbox.publicKeyY, INBOX_SECRET);
+        if (inboxY % 2 == 1) (inboxY, inboxKey) = (P - inboxY, N - INBOX_SECRET);
+        names = [bytes32("content"), "inbox.n1", "title"];
+        values = [keccak256("the details"), bytes32(inbox.publicKeyX), keccak256("a title")];
         helper = vm.addr(HELPER_PK);
         sender = makeAddr("sender");
         expiry = uint40(block.timestamp + 30 days);
@@ -73,7 +84,15 @@ contract WordGasTest is Test {
     /// The raiser raises a Hand and thanks the giver's Give, with no Shakes.
     function _thanked() internal returns (uint256 id, Give memory give) {
         vm.prank(raiser);
-        id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, keccak256("ask"));
+        id = core.raise(
+            address(usd),
+            REWARD,
+            expiry,
+            vm.addr(ROOT_PK),
+            GAS_K,
+            0,
+            keccak256(abi.encode(keccak256("aHand.data/1"), names, values))
+        );
         give = Give(vm.addr(GIVER_PK), vm.addr(GIVER_PK), 10_000, bytes32(0), keccak256("answer"));
         bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
         vm.prank(raiser);
@@ -129,22 +148,24 @@ contract WordGasTest is Test {
             );
     }
 
-    /// The raiser's receipt for `give` on Hand `id`: its key's signature of the reply.
-    function _receipt(uint256 id, Give memory give) internal view returns (bytes memory) {
-        return
-            _signTyped(RAISER_PK, keccak256(abi.encode(signals.REPLY_TYPEHASH(), id, giveStructHash(core, id, give))));
+    /// The receipt for `give` on Hand `id`: the Hand's list, the even y of its inbox key, and
+    /// that key's signature of the reply.
+    function _receipt(uint256 id, Give memory give) internal view returns (AHandSignals.Receipt memory) {
+        bytes32 structHash = keccak256(abi.encode(signals.REPLY_TYPEHASH(), id, giveStructHash(core, id, give)));
+        return AHandSignals.Receipt(names, values, inboxY, _signTyped(inboxKey, structHash));
     }
 
     /// A helper's word on a fresh thanked Hand, its Give at the end of a route of `routeLength`
     /// Shakes: the helper sends it itself, or, when `signed`, another account sends the word the
-    /// helper signed with its key, and pays. With the raiser's receipt, signed by its key, it is
-    /// the word with weight; with an empty one, unless `withReceipt`, the word without. The gas
-    /// is written down under `name`.
+    /// helper signed with its key, and pays. With a receipt, the Hand's list of three statements
+    /// and its inbox key's signature, it is the word with weight; with an empty one, unless
+    /// `withReceipt`, the word without. The gas is written down under `name`.
     function _helperSays(uint256 routeLength, bool signed, bool withReceipt, string memory name) internal {
         (uint256 id,) = _thanked();
         (SignedShake[] memory shakes, SignedGive memory signedGive) = _helpersGive(id, routeLength);
         bytes memory wordSig = signed ? _wordSig(id, signedGive.give) : bytes("");
-        bytes memory receipt = withReceipt ? _receipt(id, signedGive.give) : bytes("");
+        AHandSignals.Receipt memory receipt;
+        if (withReceipt) receipt = _receipt(id, signedGive.give);
 
         vm.prank(signed ? sender : helper);
         signals.downAsker(id, shakes, signedGive, wordSig, TEXT, 1, receipt);

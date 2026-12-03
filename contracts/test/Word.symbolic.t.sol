@@ -21,7 +21,7 @@ interface SVM {
 /// The statements S1 to S7 they speak of are written out above `WordInvariantTest`.
 ///
 /// Each check starts from one world: a Hand of 100 whole tokens of the six-decimal measure,
-/// raised with no data and thanked along no Shake, nobody recorded as having asked, and three
+/// raised with a list that names its inbox key and nothing else, thanked along no Shake, nobody recorded as having asked, and three
 /// listed donees: one that takes no part, the raiser, and the giver. Halmos takes a signature
 /// made by `vm.sign` as given and lets a key's address be any address; here the giver's and the
 /// helpers' addresses are any but the raiser, the first donee, the owner and the contracts. A
@@ -39,7 +39,9 @@ contract WordSymbolic is Test {
     address constant DONEE = address(0xD0EE);
     address constant POOL_MANAGER = address(0x9001);
     uint256 constant ROOT_PK = 0xA0A0; // the link's root key
-    uint256 constant RAISER_PK = 0xA11CE0; // the raiser's key: its address is taken to be `RAISER`
+    uint256 constant INBOX_PK = 1; // the secret of the Hand's inbox key: its point is the curve's base point
+    uint256 constant INBOX_X = 0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798;
+    uint256 constant INBOX_Y = 0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8; // even
     uint256 constant GIVER_PK = 0xCA401; // the giver the raiser thanks
     uint256 constant HELPER_PK = 0xB0B; // a helper the raiser passes over
     uint256 constant OTHER_PK = 0xB0B2; // one more
@@ -99,7 +101,8 @@ contract WordSymbolic is Test {
             IPoolManager(POOL_MANAGER),
             IAHandSignalsMeta(address(0))
         );
-        vm.assume(vm.addr(RAISER_PK) == RAISER);
+        // the address of the inbox key is the one its point has
+        vm.assume(vm.addr(INBOX_PK) == address(uint160(uint256(keccak256(abi.encode(INBOX_X, INBOX_Y))))));
         giver = vm.addr(GIVER_PK);
         helper = vm.addr(HELPER_PK);
         _isAPlainKey(giver);
@@ -122,7 +125,7 @@ contract WordSymbolic is Test {
     /* ------------------------------------------------------- the word against an asking side */
 
     /// S1, S2, S6, S7 for one `downAsker`, whoever sends it, with the helper's signature of the
-    /// word or without, with the raiser's receipt or with none, whatever the text, the donee's
+    /// word or without, with the inbox key's receipt or with none, whatever the text, the donee's
     /// number and the time. If it goes through with no receipt, it left nothing: no Signal, no
     /// count, no payment, no record on the Hand, and Core as it was. If it goes through with one:
     /// the raiser holds one SIGNAL_DOWN more and any other account as many as before; no account's
@@ -146,7 +149,7 @@ contract WordSymbolic is Test {
         vm.assume(other != RAISER);
         SignedGive memory helpers = _signedGive(id, HELPER_PK, "another answer");
         bytes memory wordSig = signed ? _wordSig(id, helpers.give, text, HELPER_PK) : bytes("");
-        bytes memory receipt = replied ? _receipt(id, helpers.give) : bytes("");
+        AHandSignals.Receipt memory receipt = replied ? _receipt(id, helpers.give) : _noReceipt();
         _holdsAndApproves(caller, 2 * WHOLE);
         vm.warp(at);
         Seen memory seen = _see(caller, RAISER, other, otherId, doneeId);
@@ -170,7 +173,7 @@ contract WordSymbolic is Test {
         }
     }
 
-    /// S4 for the asking side. Once a word with the raiser's receipt against it went through, no
+    /// S4 for the asking side. Once a word with the inbox key's receipt against it went through, no
     /// other such word does: not from the same helper nor from another with a Give of its own and
     /// a receipt for it, whoever sends it, signed or not, whatever the text and the donee, at any
     /// later time. A word with no receipt may still go through. Either way the Hand's record and
@@ -187,14 +190,14 @@ contract WordSymbolic is Test {
         _isNoContract(caller);
         SignedGive memory first = _signedGive(id, HELPER_PK, "another answer");
         _holdsAndApproves(helper, 2 * WHOLE);
-        bytes memory firstReceipt = _receipt(id, first.give);
+        AHandSignals.Receipt memory firstReceipt = _receipt(id, first.give);
         vm.prank(helper);
         signals.downAsker(id, _none(), first, "", TEXT, 1, firstReceipt);
 
         uint256 key = sameHelper ? HELPER_PK : OTHER_PK;
         SignedGive memory second = _signedGive(id, key, "one more answer");
         bytes memory wordSig = signed ? _wordSig(id, second.give, text, key) : bytes("");
-        bytes memory receipt = replied ? _receipt(id, second.give) : bytes("");
+        AHandSignals.Receipt memory receipt = replied ? _receipt(id, second.give) : _noReceipt();
         _holdsAndApproves(caller, 2 * WHOLE);
         vm.assume(later >= block.timestamp);
         vm.warp(later);
@@ -239,7 +242,7 @@ contract WordSymbolic is Test {
         vm.warp(at);
 
         vm.prank(caller);
-        try signals.downAsker(id, _none(), signedGive, wordSig, text, doneeId, "") {
+        try signals.downAsker(id, _none(), signedGive, wordSig, text, doneeId, _noReceipt()) {
             assert(give.signer != giver);
         } catch {}
     }
@@ -349,7 +352,7 @@ contract WordSymbolic is Test {
     function check_noOtherCallUnsaysAWord(address caller, address holder, uint256 hand) public {
         SignedGive memory helpers = _signedGive(id, HELPER_PK, "another answer");
         _holdsAndApproves(helper, 2 * WHOLE);
-        bytes memory receipt = _receipt(id, helpers.give);
+        AHandSignals.Receipt memory receipt = _receipt(id, helpers.give);
         vm.startPrank(helper);
         signals.downAsker(id, _none(), helpers, "", TEXT, 1, receipt);
         usd.approve(address(signals), 0);
@@ -477,12 +480,21 @@ contract WordSymbolic is Test {
         vm.assume(account != address(core) && account != address(usd) && account != address(signals));
     }
 
-    /// The raiser raises a Hand of `reward` with no data, its link starting at the root key.
+    /// The raiser raises a Hand of `reward` whose list names the inbox key, its link starting at the root key.
     function _raise(uint256 reward) internal returns (uint256 hand) {
         usd.mint(RAISER, reward);
         vm.startPrank(RAISER);
         usd.approve(address(core), reward);
-        hand = core.raise(address(usd), reward, uint40(block.timestamp + 30 days), vm.addr(ROOT_PK), 200, 0, bytes32(0));
+        (bytes32[] memory names, bytes32[] memory values) = _list();
+        hand = core.raise(
+            address(usd),
+            reward,
+            uint40(block.timestamp + 30 days),
+            vm.addr(ROOT_PK),
+            200,
+            0,
+            keccak256(abi.encode(keccak256("aHand.data/1"), names, values))
+        );
         vm.stopPrank();
     }
 
@@ -510,13 +522,26 @@ contract WordSymbolic is Test {
         return _sign(key, _underSignals(structHash));
     }
 
-    /// The raiser's receipt for `give` on Hand `hand`: its key's signature of the reply.
-    function _receipt(uint256 hand, Give memory give) internal view returns (bytes memory) {
+    /// The list of every Hand here: it names the inbox key and nothing else.
+    function _list() internal pure returns (bytes32[] memory names, bytes32[] memory values) {
+        names = new bytes32[](1);
+        values = new bytes32[](1);
+        (names[0], values[0]) = ("inbox.n1", bytes32(INBOX_X));
+    }
+
+    /// The receipt for `give` on Hand `hand`: the Hand's list, the even y of its inbox key, and
+    /// that key's signature of the reply.
+    function _receipt(uint256 hand, Give memory give) internal view returns (AHandSignals.Receipt memory receipt) {
         bytes32 structHash = keccak256(
             abi.encode(keccak256("Reply(uint256 handId,bytes32 giveHash)"), hand, giveStructHash(core, hand, give))
         );
-        return _sign(RAISER_PK, _underSignals(structHash));
+        (receipt.names, receipt.values) = _list();
+        receipt.y = INBOX_Y;
+        receipt.sig = _sign(INBOX_PK, _underSignals(structHash));
     }
+
+    /// No receipt: no list, no y and no signature.
+    function _noReceipt() internal pure returns (AHandSignals.Receipt memory receipt) {}
 
     /// The digest of `structHash` under Signals' EIP-712 domain.
     function _underSignals(bytes32 structHash) internal view returns (bytes32) {

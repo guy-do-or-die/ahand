@@ -22,6 +22,9 @@ contract WordTest is Test {
     uint256 constant ROOT_PK = 0xA0A0; // the link's root key
     uint256 constant NEXT_PK = 0xB0B0; // the key the first Shake passes the Hand to; each next Shake's is one more
     bytes32 constant TEXT = keccak256("what the word says");
+    uint256 constant INBOX_SECRET = 0x1AB0C5; // of the inbox key of the Hands here, before the sign of its point is settled
+    uint256 constant P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F; // secp256k1's field
+    uint256 constant N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141; // and its order
 
     AHandCore core;
     AHandSignals signals;
@@ -37,13 +40,16 @@ contract WordTest is Test {
     address donee; // listed under number 1
     uint40 expiry;
     bytes32 replyDomain; // Signals' EIP-712 domain, read once, so that a receipt is made with no call
-    mapping(address account => uint256) keyOf; // the keys of the accounts that raise here
-    mapping(uint256 id => address) raiserOf; // noted at each raise
-    mapping(uint256 id => bytes32) handHashOf; // what a Give names the Hand by, noted at each raise
+    uint256 inboxX; // the inbox key as a Hand's list names it: the x of its point
+    uint256 inboxY; // the even y of that point
+    uint256 inboxKey; // the secret that signs for the point with the even y
+    mapping(uint256 id => bytes32[]) namesOf; // each Hand's list, noted at its raise
+    mapping(uint256 id => bytes32[]) valuesOf;
+    mapping(uint256 id => bytes32) handHashOf; // what a Give names the Hand by, noted at its raise
 
     function setUp() public {
         (alice, aliceKey) = makeAddrAndKey("alice");
-        keyOf[alice] = aliceKey;
+        (inboxX, inboxY, inboxKey) = _inboxOf(INBOX_SECRET);
         (bob, bobKey) = makeAddrAndKey("bob");
         (carol, carolKey) = makeAddrAndKey("carol");
         erin = makeAddr("erin");
@@ -84,18 +90,49 @@ contract WordTest is Test {
         return abi.encodePacked(r, s, v);
     }
 
-    /// Alice raises a Hand in USD with no data.
-    function _raise() internal returns (uint256) {
-        vm.prank(alice);
-        return _noted(core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0)));
+    /// The inbox key of the secret `secret` as a Hand's list carries it, x-only: the x of its
+    /// point, the even y that goes with it, and the secret that signs for that point, which is
+    /// `secret` itself or, when its own point has an odd y, its negation.
+    function _inboxOf(uint256 secret) internal returns (uint256 x, uint256 y, uint256 key) {
+        Vm.Wallet memory wallet = vm.createWallet(secret);
+        (x, y, key) = (wallet.publicKeyX, wallet.publicKeyY, secret);
+        if (y % 2 == 1) (y, key) = (P - y, N - secret);
     }
 
-    /// Notes the raiser of Hand `id`, just raised, and what a Give names the Hand by, and returns
-    /// `id`: a receipt for the Hand is then made from these notes with no call to Core.
-    function _noted(uint256 id) internal returns (uint256) {
-        (raiserOf[id],,,,,,,,,) = core.hands(id);
+    /// The list of a Hand described as a public one is: its content, its inbox key `inbox` and
+    /// its title, sorted by name.
+    function _listWith(uint256 inbox) internal pure returns (bytes32[] memory names, bytes32[] memory values) {
+        names = new bytes32[](3);
+        values = new bytes32[](3);
+        (names[0], values[0]) = ("content", keccak256("the details"));
+        (names[1], values[1]) = ("inbox.n1", bytes32(inbox));
+        (names[2], values[2]) = ("title", keccak256("a title"));
+    }
+
+    /// The hash a list of statements has as a Hand's data.
+    function _dataHashOf(bytes32[] memory names, bytes32[] memory values) internal pure returns (bytes32) {
+        return keccak256(abi.encode(keccak256("aHand.data/1"), names, values));
+    }
+
+    /// Alice raises a Hand in USD whose list is `names` and `values`.
+    function _raiseWith(bytes32[] memory names, bytes32[] memory values) internal returns (uint256 id) {
+        vm.prank(alice);
+        id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, _dataHashOf(names, values));
+        _noted(id, names, values);
+    }
+
+    /// Alice raises a Hand in USD described as a public one, with the inbox key kept here.
+    function _raise() internal returns (uint256) {
+        (bytes32[] memory names, bytes32[] memory values) = _listWith(inboxX);
+        return _raiseWith(names, values);
+    }
+
+    /// Notes the list of Hand `id`, just raised, and what a Give names the Hand by: a receipt for
+    /// the Hand is then made from these notes with no call to Core.
+    function _noted(uint256 id, bytes32[] memory names, bytes32[] memory values) internal {
+        namesOf[id] = names;
+        valuesOf[id] = values;
         handHashOf[id] = handStructHash(core, id);
-        return id;
     }
 
     /// What `which` says of its own EIP-712 domain (ERC-5267), hashed.
@@ -112,7 +149,7 @@ contract WordTest is Test {
         );
     }
 
-    /// The digest a raiser signs to say it replied to `give` on Hand `id`, under `domain`: the
+    /// The digest a Hand's inbox key signs to say its raiser replied to `give` on Hand `id`, under `domain`: the
     /// Hand's number and the Give's hash as Core hashes it, from the notes of the raise.
     function _replyDigest(bytes32 domain, uint256 id, Give memory give) internal view returns (bytes32) {
         bytes32 giveHash = keccak256(
@@ -132,13 +169,21 @@ contract WordTest is Test {
         return keccak256(abi.encodePacked("\x19\x01", domain, structHash));
     }
 
-    /// The receipt of the raiser of Hand `id` for `give`: its key's signature of the reply. Empty
-    /// for a Hand that was not noted or whose raiser's key is not kept here.
-    function _receipt(uint256 id, Give memory give) internal view returns (bytes memory) {
-        uint256 key = keyOf[raiserOf[id]];
-        if (key == 0) return "";
-        return _sign(key, _replyDigest(replyDomain, id, give));
+    /// A receipt for Hand `id` made of the Hand's list as it was noted, the even y of the inbox
+    /// key kept here, and `sig`.
+    function _receiptWith(uint256 id, bytes memory sig) internal view returns (AHandSignals.Receipt memory) {
+        return AHandSignals.Receipt(namesOf[id], valuesOf[id], inboxY, sig);
     }
+
+    /// The receipt for `give` on Hand `id`: the Hand's list and the signature of the reply by the
+    /// inbox key kept here. Empty for a Hand that was not noted.
+    function _receipt(uint256 id, Give memory give) internal view returns (AHandSignals.Receipt memory) {
+        if (handHashOf[id] == 0) return _none();
+        return _receiptWith(id, _sign(inboxKey, _replyDigest(replyDomain, id, give)));
+    }
+
+    /// No receipt: no list, no y and no signature.
+    function _none() internal pure returns (AHandSignals.Receipt memory receipt) {}
 
     /// No Shakes: the route every Give here ends.
     function _noShakes() internal pure returns (SignedShake[] memory) {
@@ -161,9 +206,11 @@ contract WordTest is Test {
         return carols.give;
     }
 
-    /// The helper passed over on a closed Hand, with a Give Core would accept and the raiser's
-    /// receipt, its signature of `Reply(handId, giveHash)` under Signals' domain, says one word
-    /// against the raiser: the caller pays one whole token of the measure to the raiser and one
+    /// The helper passed over on a closed Hand, with a Give Core would accept and a receipt, says
+    /// one word against the raiser. The receipt is the Hand's whole list, which names its inbox
+    /// key by the x of its point, the even y of that point, and that key's signature of
+    /// `Reply(handId, giveHash)` under Signals' domain. With it
+    /// the caller pays one whole token of the measure to the raiser and one
     /// to the donee, Signals keeps nothing and counts nothing for anyone, the raiser gets one
     /// `SIGNAL_DOWN`, and the Hand records that the word against its asking side was said.
     /// Signals announces the mint as ERC-1155 does, then says `Down`.
@@ -223,7 +270,7 @@ contract WordTest is Test {
 
         vm.recordLogs();
         vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 0, "");
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 0, _none());
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(signals.balanceOf(alice, 6), 0);
@@ -253,16 +300,16 @@ contract WordTest is Test {
         SignedGive memory dans = _signedGive(id, danKey, "dan's answer");
 
         vm.startPrank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, "");
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _none());
         signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
         vm.stopPrank();
         assertEq(signals.balanceOf(alice, 6), 1);
 
         vm.recordLogs();
         vm.prank(dan);
-        signals.downAsker(id, _noShakes(), dans, "", TEXT, 1, "");
+        signals.downAsker(id, _noShakes(), dans, "", TEXT, 1, _none());
         vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, "");
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _none());
         assertEq(vm.getRecordedLogs().length, 2);
         assertEq(signals.balanceOf(alice, 6), 1);
         assertEq(usd.balanceOf(dan), 0);
@@ -276,7 +323,7 @@ contract WordTest is Test {
 
         vm.recordLogs();
         vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, "");
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _none());
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(logs[0].topics[3], bytes32(uint256(uint160(dave))));
@@ -296,51 +343,52 @@ contract WordTest is Test {
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.NotClosed.selector);
-        signals.downAsker(open, _noShakes(), onOpen, "", TEXT, 1, "");
+        signals.downAsker(open, _noShakes(), onOpen, "", TEXT, 1, _none());
         vm.expectRevert(AHandCore.InvalidGiverSig.selector);
-        signals.downAsker(id, _noShakes(), notSigned, "", TEXT, 1, "");
+        signals.downAsker(id, _noShakes(), notSigned, "", TEXT, 1, _none());
         vm.stopPrank();
         vm.prank(carol);
         vm.expectRevert(AHandSignals.SignerThanked.selector);
-        signals.downAsker(id, _noShakes(), carols, "", TEXT, 1, "");
+        signals.downAsker(id, _noShakes(), carols, "", TEXT, 1, _none());
         vm.prank(erin);
         vm.expectRevert(AHandSignals.NotOwnWord.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, "");
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _none());
 
         vm.warp(block.timestamp + 30 days + 1);
         vm.prank(bob);
         vm.expectRevert(AHandSignals.WordTooLate.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, "");
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _none());
     }
 
-    /// A receipt that is not empty is the raiser's signature of its reply to this very Give on
-    /// this very Hand, under this Signals' domain, or the word is refused: the helper's own
-    /// signature, a passer-by's, the raiser's for another Give of the same helper, for a twin
-    /// Hand, under another Signals' domain, the raiser's signature of something else, and bytes
-    /// that are no signature all get `NotReplied`, and nothing is said, with weight or without.
-    function test_downAsker_onlyTheRaisersReceiptOfThisReply() public {
+    /// A receipt that is not empty carries the signature by the Hand's inbox key of the reply to
+    /// this very Give on this very Hand, under this Signals' domain, or the word is refused: the
+    /// helper's own signature, the raiser's own key's, the inbox key's for another Give of the
+    /// same helper, for a twin Hand, under another Signals' domain, its signature of something
+    /// else, and bytes that are no signature all get `NotReplied`, and nothing is said, with
+    /// weight or without.
+    function test_downAsker_onlyTheInboxKeysReceiptOfThisReply() public {
         uint256 id = _raise();
         uint256 twin = _raise();
         _thank(id);
         _thank(twin);
         SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         Give memory another = _signedGive(id, bobKey, "bob's other answer").give;
-        (, uint256 erinKey) = makeAddrAndKey("erin");
-        bytes[7] memory receipts = [
+        bytes[7] memory sigs = [
             _sign(bobKey, _replyDigest(replyDomain, id, bobs.give)),
-            _sign(erinKey, _replyDigest(replyDomain, id, bobs.give)),
-            _sign(aliceKey, _replyDigest(replyDomain, id, another)),
-            _sign(aliceKey, _replyDigest(replyDomain, twin, bobs.give)),
-            _sign(aliceKey, _replyDigest(keccak256("another domain"), id, bobs.give)),
-            _sign(aliceKey, _wordDigest(id, bobs.give, TEXT)),
+            _sign(aliceKey, _replyDigest(replyDomain, id, bobs.give)),
+            _sign(inboxKey, _replyDigest(replyDomain, id, another)),
+            _sign(inboxKey, _replyDigest(replyDomain, twin, bobs.give)),
+            _sign(inboxKey, _replyDigest(keccak256("another domain"), id, bobs.give)),
+            _sign(inboxKey, _wordDigest(id, bobs.give, TEXT)),
             bytes("no signature")
         ];
 
         vm.recordLogs();
         vm.startPrank(bob);
-        for (uint256 index; index < receipts.length; ++index) {
+        for (uint256 index; index < sigs.length; ++index) {
+            AHandSignals.Receipt memory receipt = _receiptWith(id, sigs[index]);
             vm.expectRevert(AHandSignals.NotReplied.selector);
-            signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, receipts[index]);
+            signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, receipt);
         }
         vm.stopPrank();
         assertEq(vm.getRecordedLogs().length, 0);
@@ -351,60 +399,133 @@ contract WordTest is Test {
         assertEq(signals.balanceOf(alice, 6), 1);
     }
 
-    /// The receipt is the raiser's even when another account is recorded as having asked: that
-    /// account's signature of the reply is refused, and with the raiser's receipt the word marks
-    /// the account recorded.
-    function test_downAsker_theReceiptIsTheRaisersWhoeverIsRecordedAsHavingAsked() public {
-        (uint256 id,, address dave) = _askedByDave();
-        (, uint256 daveKey) = makeAddrAndKey("dave");
+    /// The receipt shows the Hand's whole list, sorted by name, as the Hand's data hash stands
+    /// for it: a list with a value changed, with a statement left out, or with two names out of
+    /// order is refused, and so is any list for a Hand raised with no data.
+    function test_downAsker_theReceiptShowsTheHandsWholeList() public {
+        uint256 id = _raise();
+        _thank(id);
         SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        bytes memory daves = _sign(daveKey, _replyDigest(replyDomain, id, bobs.give));
-        bytes memory alices = _sign(aliceKey, _replyDigest(replyDomain, id, bobs.give));
+        vm.prank(alice);
+        uint256 bare = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
+        _thank(bare);
+        SignedGive memory onBare = _signedGive(bare, bobKey, "bob's answer");
+        AHandSignals.Receipt memory changed = _receipt(id, bobs.give);
+        changed.values[2] = keccak256("another title");
+        AHandSignals.Receipt memory short = _receipt(id, bobs.give);
+        (short.names, short.values) = (new bytes32[](1), new bytes32[](1));
+        (short.names[0], short.values[0]) = ("inbox.n1", bytes32(inboxX));
+        AHandSignals.Receipt memory unsorted = _receipt(id, bobs.give);
+        (unsorted.names[0], unsorted.names[1]) = (unsorted.names[1], unsorted.names[0]);
+        (unsorted.values[0], unsorted.values[1]) = (unsorted.values[1], unsorted.values[0]);
+        AHandSignals.Receipt memory forBare = _receipt(id, bobs.give);
 
         vm.startPrank(bob);
-        vm.expectRevert(AHandSignals.NotReplied.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, daves);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, alices);
+        vm.expectRevert(AHandSignals.NotTheData.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, changed);
+        vm.expectRevert(AHandSignals.NotTheData.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, short);
+        vm.expectRevert(AHandSignals.NotTheData.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, unsorted);
+        vm.expectRevert(AHandSignals.NotTheData.selector);
+        signals.downAsker(bare, _noShakes(), onBare, "", TEXT, 1, forBare);
         vm.stopPrank();
+    }
 
-        assertEq(signals.balanceOf(dave, 6), 1);
+    /// A list sorted by hand is refused all the same when its names are not in order: a raiser
+    /// cannot raise a Hand whose list names the inbox twice and have either read.
+    function test_downAsker_aListThatNamesTheInboxTwiceIsRefused() public {
+        (uint256 otherX,,) = _inboxOf(INBOX_SECRET + 1);
+        bytes32[] memory names = new bytes32[](2);
+        bytes32[] memory values = new bytes32[](2);
+        (names[0], values[0]) = ("inbox.n1", bytes32(otherX));
+        (names[1], values[1]) = ("inbox.n1", bytes32(inboxX));
+        uint256 id = _raiseWith(names, values);
+        _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        AHandSignals.Receipt memory receipt = _receipt(id, bobs.give);
+
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.NotTheData.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, receipt);
+    }
+
+    /// A Hand whose list names no inbox key takes no word with weight, whatever the receipt
+    /// carries; the word without weight is still said.
+    function test_downAsker_noWeightOnAHandWhoseListNamesNoInbox() public {
+        bytes32[] memory names = new bytes32[](1);
+        bytes32[] memory values = new bytes32[](1);
+        (names[0], values[0]) = ("title", keccak256("a title"));
+        uint256 id = _raiseWith(names, values);
+        _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        AHandSignals.Receipt memory receipt = _receipt(id, bobs.give);
+
+        vm.startPrank(bob);
+        vm.expectRevert(AHandSignals.NoInbox.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, receipt);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _none());
+        vm.stopPrank();
         assertEq(signals.balanceOf(alice, 6), 0);
     }
 
-    /// A raiser that is a smart account signs the receipt as such an account signs anything: its
-    /// code confirms the signature of its owner's key (ERC-1271), and no other key's.
-    function test_downAsker_aRaiserThatIsASmartAccountSignsTheReceipt() public {
-        (address accountOwner, uint256 ownerKey) = makeAddrAndKey("account owner");
-        KeyAccount account = new KeyAccount(accountOwner);
-        usd.mint(address(account), REWARD);
-        vm.startPrank(accountOwner);
-        account.execute(address(usd), 0, abi.encodeCall(usd.approve, (address(core), REWARD)));
-        uint256 id = abi.decode(
-            account.execute(
-                address(core),
-                0,
-                abi.encodeCall(core.raise, (address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0)))
-            ),
-            (uint256)
-        );
-        account.execute(
-            address(core),
-            0,
-            abi.encodeCall(core.thank, (id, _noShakes(), _signedGive(id, carolKey, "carol's answer"), bytes32(0)))
-        );
-        vm.stopPrank();
-        _noted(id);
+    /// The y the receipt brings is the even y of the point whose x the list names: the odd y of
+    /// the same point, a y that is on no such point, and one not under the field's size are
+    /// refused, though the signature is the inbox key's. So is every y for a list whose inbox is
+    /// the x of no point, or is not under the field's size.
+    function test_downAsker_theInboxKeyIsAPointOfTheCurveWithAnEvenY() public {
+        uint256 id = _raise();
+        _thank(id);
         SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        bytes memory bobsOwn = _sign(bobKey, _replyDigest(replyDomain, id, bobs.give));
-        bytes memory owners = _sign(ownerKey, _replyDigest(replyDomain, id, bobs.give));
+        uint256[4] memory ys = [P - inboxY, inboxY + 2, P, type(uint256).max];
+        uint256[2] memory xs = [uint256(0), type(uint256).max];
 
-        vm.startPrank(bob);
-        vm.expectRevert(AHandSignals.NotReplied.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, bobsOwn);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, owners);
-        vm.stopPrank();
+        for (uint256 index; index < ys.length; ++index) {
+            AHandSignals.Receipt memory receipt = _receipt(id, bobs.give);
+            receipt.y = ys[index];
+            vm.prank(bob);
+            vm.expectRevert(AHandSignals.NotAnInboxKey.selector);
+            signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, receipt);
+        }
+        for (uint256 index; index < xs.length; ++index) {
+            (bytes32[] memory names, bytes32[] memory values) = _listWith(xs[index]);
+            uint256 pointless = _raiseWith(names, values);
+            _thank(pointless);
+            SignedGive memory given = _signedGive(pointless, bobKey, "bob's answer");
+            AHandSignals.Receipt memory receipt = _receipt(pointless, given.give);
+            vm.prank(bob);
+            vm.expectRevert(AHandSignals.NotAnInboxKey.selector);
+            signals.downAsker(pointless, _noShakes(), given, "", TEXT, 1, receipt);
+        }
+        assertEq(signals.balanceOf(alice, 6), 0);
+    }
 
-        assertEq(signals.balanceOf(address(account), 6), 1);
+    /// An inbox key is named by its x alone, and the point read from it is the one with the even
+    /// y. A secret whose own point has the odd y signs the receipt negated, as it signs anything
+    /// under such a name; signed as it is, the receipt is refused. Both kinds of secret are tried.
+    function test_downAsker_aSecretWhosePointHasAnOddYSignsNegated() public {
+        bool[2] memory met;
+        for (uint256 secret = INBOX_SECRET; !(met[0] && met[1]); ++secret) {
+            bool odd = vm.createWallet(secret).publicKeyY % 2 == 1;
+            if (met[odd ? 1 : 0]) continue;
+            met[odd ? 1 : 0] = true;
+            (inboxX, inboxY, inboxKey) = _inboxOf(secret);
+            assertEq(inboxKey, odd ? N - secret : secret);
+            uint256 id = _raise();
+            _thank(id);
+            SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+            AHandSignals.Receipt memory asItIs =
+                _receiptWith(id, _sign(secret, _replyDigest(replyDomain, id, bobs.give)));
+            AHandSignals.Receipt memory negated =
+                _receiptWith(id, _sign(N - secret, _replyDigest(replyDomain, id, bobs.give)));
+
+            vm.startPrank(bob);
+            vm.expectRevert(AHandSignals.NotReplied.selector);
+            signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, odd ? asItIs : negated);
+            signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, odd ? negated : asItIs);
+            vm.stopPrank();
+        }
+        assertEq(signals.balanceOf(alice, 6), 2);
     }
 
     /// Anyone refunds Hand `id` once its expiry has come: it is closed with no thank.
@@ -632,25 +753,19 @@ contract WordTest is Test {
         assertEq(usd.balanceOf(dan), 1_000e6);
     }
 
-    /// Alice raises a Hand whose data names dave as its author and thanks carol's Give; dave
+    /// Alice raises a Hand whose list names dave as its author, and its inbox key, and thanks carol's Give; dave
     /// mints the thank himself, so Signals records him as the one who asked.
     function _askedByDave() internal returns (uint256 id, Give memory give, address dave) {
         dave = makeAddr("dave");
-        bytes32[] memory names = new bytes32[](1);
-        bytes32[] memory values = new bytes32[](1);
+        bytes32[] memory names = new bytes32[](2);
+        bytes32[] memory values = new bytes32[](2);
         (names[0], values[0]) = ("author", bytes32(uint256(uint160(dave))));
+        (names[1], values[1]) = ("inbox.n1", bytes32(inboxX));
 
         vm.prank(alice);
-        id = core.raise(
-            address(usd),
-            REWARD,
-            expiry,
-            vm.addr(ROOT_PK),
-            GAS_K,
-            0,
-            keccak256(abi.encode(keccak256("aHand.data/1"), names, values))
-        );
-        give = _thank(_noted(id));
+        id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, _dataHashOf(names, values));
+        _noted(id, names, values);
+        give = _thank(id);
         vm.prank(dave);
         signals.mintThankByAuthor(id, give, names, values, "");
     }
@@ -916,14 +1031,15 @@ contract WordTest is Test {
         assertEq(logs[logs.length - 1].topics[2], bytes32(uint256(uint160(dave))));
     }
 
-    /// Alice raises a Hand in `token` with `reward` and no data.
+    /// Alice raises a Hand in `token` with `reward`, described as a public one.
     function _raiseIn(MockUSD token, uint256 reward) internal returns (uint256 id) {
         token.mint(alice, reward);
         vm.startPrank(alice);
         token.approve(address(core), type(uint256).max);
-        id = core.raise(address(token), reward, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
+        (bytes32[] memory names, bytes32[] memory values) = _listWith(inboxX);
+        id = core.raise(address(token), reward, expiry, vm.addr(ROOT_PK), GAS_K, 0, _dataHashOf(names, values));
         vm.stopPrank();
-        _noted(id);
+        _noted(id, names, values);
     }
 
     /// Alice thanks carol's Give at the end of a route of Shakes: the Shake at each position
@@ -1256,13 +1372,13 @@ contract WordTest is Test {
     function test_words_anAskingSideThatIsADoneeGetsAWholeTokenWithNoWordAgainstIt() public {
         vm.prank(owner);
         uint256 alices = signals.addDonee(alice);
-        (, keyOf[erin]) = makeAddrAndKey("erin");
+        (bytes32[] memory names, bytes32[] memory values) = _listWith(inboxX);
         vm.startPrank(erin);
         usd.approve(address(core), type(uint256).max);
-        uint256 erins = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
+        uint256 erins = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, _dataHashOf(names, values));
         core.thank(erins, _noShakes(), _signedGive(erins, carolKey, "carol's answer"), bytes32(0));
         vm.stopPrank();
-        _noted(erins);
+        _noted(erins, names, values);
         uint256 own = _raise();
         _thank(own);
         uint256 aliceBefore = usd.balanceOf(alice);

@@ -1,11 +1,11 @@
 {
-  "raiser_marksTheGiverAfterBeingMarked": "117203",
-  "raiser_raiseThankAndMarkTheHelper": "502657",
-  "raiser_recordsAThrowawayAuthor": "123709",
-  "shill_marksARefundedHand": "186865",
-  "shill_marksAnHonestRaiser": "186865",
-  "shill_openHandRefused": "45003",
-  "shill_secondWordRefused": "78930",
-  "shill_wordWithoutWeight": "71080",
-  "shills_aHundredWords": "16118264"
+  "raiser_marksTheGiverAfterBeingMarked": "117221",
+  "raiser_raiseThankAndMarkTheHelper": "502675",
+  "raiser_recordsAThrowawayAuthor": "124769",
+  "shill_marksARefundedHand": "188087",
+  "shill_marksAnHonestRaiser": "188087",
+  "shill_openHandRefused": "46855",
+  "shill_secondWordRefused": "80126",
+  "shill_wordWithoutWeight": "71973",
+  "shills_aHundredWords": "16238160"
 }

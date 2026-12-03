@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.35;
 
-import {Test} from "forge-std/Test.sol";
+import {Test, Vm} from "forge-std/Test.sol";
 import {AHandCore, Shake, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -88,8 +88,9 @@ contract SaysFalseToken is MockUSD {
 /// six-decimal mock USD. The gas of the calls that matter is written to
 /// `snapshots/WordAttackTest.json`, each the gas of a whole transaction as in `WordGas.t.sol`. An
 /// attempt that goes through is kept here as a fact about the rule, not as a fault of the code.
-/// Unless a test says otherwise, every word against an asking side comes here with the raiser's
-/// receipt: the raiser replied to that Give, whoever signed it.
+/// Unless a test says otherwise, every Hand here names an inbox key in its list and every word
+/// against an asking side comes with that key's receipt: the raiser replied to that Give, whoever
+/// signed it.
 contract WordAttackTest is Test {
     uint256 constant REWARD = 100e6;
     uint256 constant WHOLE = 1e6; // one whole token of the measure
@@ -99,13 +100,15 @@ contract WordAttackTest is Test {
     uint256 constant NEXT_PK = 0xB0B0; // the key the first Shake passes the Hand to
     uint256 constant DOWN = 6;
     bytes32 constant TEXT = keccak256("what the word says");
+    uint256 constant INBOX_SECRET = 0x1AB0C5; // of the inbox key of the Hands here, before the sign of its point is settled
+    uint256 constant P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F; // secp256k1's field
+    uint256 constant N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141; // and its order
 
     AHandCore core;
     AHandSignals signals;
     address owner; // the owner of Signals: it lists the donees and names the measure
     MockUSD usd;
     address alice; // the raiser
-    uint256 aliceKey;
     address bob; // a helper alice passes over
     uint256 bobKey;
     address carol; // the giver alice thanks
@@ -116,13 +119,18 @@ contract WordAttackTest is Test {
     address donee; // listed under number 1
     uint40 expiry;
     bytes32 replyDomain; // Signals' EIP-712 domain, read once, so that a receipt is made with no call
-    mapping(address account => uint256) keyOf; // the keys that sign the receipts of those who raise here
-    mapping(uint256 id => address) raiserOf; // noted at each raise
-    mapping(uint256 id => bytes32) handHashOf; // what a Give names the Hand by, noted at each raise
+    uint256 inboxX; // the inbox key as a Hand's list names it: the x of its point
+    uint256 inboxY; // the even y of that point
+    uint256 inboxKey; // the secret that signs for the point with the even y
+    mapping(uint256 id => bytes32[]) namesOf; // each Hand's list, noted at its raise
+    mapping(uint256 id => bytes32[]) valuesOf;
+    mapping(uint256 id => bytes32) handHashOf; // what a Give names the Hand by, noted at its raise
 
     function setUp() public {
-        (alice, aliceKey) = makeAddrAndKey("alice");
-        keyOf[alice] = aliceKey;
+        alice = makeAddr("alice");
+        Vm.Wallet memory inbox = vm.createWallet(INBOX_SECRET);
+        (inboxX, inboxY, inboxKey) = (inbox.publicKeyX, inbox.publicKeyY, INBOX_SECRET);
+        if (inboxY % 2 == 1) (inboxY, inboxKey) = (P - inboxY, N - INBOX_SECRET);
         (bob, bobKey) = makeAddrAndKey("bob");
         (carol, carolKey) = makeAddrAndKey("carol");
         (shill, shillKey) = makeAddrAndKey("shill");
@@ -189,23 +197,26 @@ contract WordAttackTest is Test {
         vm.snapshotValue(name, gas);
     }
 
-    /// Alice raises a Hand of `reward` in `token`, with the data hash `dataHash`.
-    function _raise(MockUSD token, uint256 reward, bytes32 dataHash) internal returns (uint256 id) {
+    /// Alice raises a Hand of `reward` in `token` whose list names the inbox key and, unless it
+    /// is the zero address, `author` as the one who asks.
+    function _raise(MockUSD token, uint256 reward, address author) internal returns (uint256 id) {
+        (bytes32[] memory names, bytes32[] memory values, bytes32 dataHash) = _dataNaming(author);
         if (address(token) != address(usd)) {
             token.mint(alice, reward);
             vm.prank(alice);
             token.approve(address(core), type(uint256).max);
         }
         vm.prank(alice);
-        id = _noted(core.raise(address(token), reward, expiry, vm.addr(ROOT_PK), GAS_K, 0, dataHash));
+        id = core.raise(address(token), reward, expiry, vm.addr(ROOT_PK), GAS_K, 0, dataHash);
+        _noted(id, names, values);
     }
 
-    /// Notes the raiser of Hand `id`, just raised, and what a Give names the Hand by, and returns
-    /// `id`: a receipt for the Hand is then made from these notes with no call to Core.
-    function _noted(uint256 id) internal returns (uint256) {
-        (raiserOf[id],,,,,,,,,) = core.hands(id);
+    /// Notes the list of Hand `id`, just raised, and what a Give names the Hand by: a receipt for
+    /// the Hand is then made from these notes with no call to Core.
+    function _noted(uint256 id, bytes32[] memory names, bytes32[] memory values) internal {
+        namesOf[id] = names;
+        valuesOf[id] = values;
         handHashOf[id] = handStructHash(core, id);
-        return id;
     }
 
     /// The EIP-712 domain of `verifying`, named `name` in version `version`, hashed.
@@ -221,7 +232,7 @@ contract WordAttackTest is Test {
         );
     }
 
-    /// The digest a raiser signs to say it replied to `give` on Hand `id`, under Signals' domain:
+    /// The digest a Hand's inbox key signs to say its raiser replied to `give` on Hand `id`, under Signals' domain:
     /// the Hand's number and the Give's hash as Core hashes it, from the notes of the raise.
     function _replyDigest(uint256 id, Give memory give) internal view returns (bytes32) {
         bytes32 giveHash = keccak256(
@@ -241,17 +252,25 @@ contract WordAttackTest is Test {
         return keccak256(abi.encodePacked("\x19\x01", replyDomain, structHash));
     }
 
-    /// The receipt of the raiser of Hand `id` for `give`: the signature of the reply by the key
-    /// kept here for that raiser. Empty for a Hand that was not noted or a raiser with no key here.
-    function _receipt(uint256 id, Give memory give) internal view returns (bytes memory) {
-        uint256 key = keyOf[raiserOf[id]];
-        if (key == 0) return "";
-        return _sign(key, _replyDigest(id, give));
+    /// A receipt for Hand `id` made of the Hand's list as it was noted, the even y of the inbox
+    /// key kept here, and `sig`.
+    function _receiptWith(uint256 id, bytes memory sig) internal view returns (AHandSignals.Receipt memory) {
+        return AHandSignals.Receipt(namesOf[id], valuesOf[id], inboxY, sig);
     }
 
-    /// Alice raises a Hand of 100 whole tokens of USD with no data.
+    /// The receipt for `give` on Hand `id`: the Hand's list and the signature of the reply by the
+    /// inbox key kept here. Empty for a Hand that was not noted.
+    function _receipt(uint256 id, Give memory give) internal view returns (AHandSignals.Receipt memory) {
+        if (handHashOf[id] == 0) return _none();
+        return _receiptWith(id, _sign(inboxKey, _replyDigest(id, give)));
+    }
+
+    /// No receipt: no list, no y and no signature.
+    function _none() internal pure returns (AHandSignals.Receipt memory receipt) {}
+
+    /// Alice raises a Hand of 100 whole tokens of USD whose list names the inbox key alone.
     function _raise() internal returns (uint256) {
-        return _raise(usd, REWARD, bytes32(0));
+        return _raise(usd, REWARD, address(0));
     }
 
     function _noShakes() internal pure returns (SignedShake[] memory) {
@@ -317,34 +336,38 @@ contract WordAttackTest is Test {
         return _downDigest(id, give, textHash, name, version, verifying);
     }
 
-    /// The data of a Hand that names `author` as the one who asks, as names and values and hashed.
+    /// The list of a Hand that names the inbox key kept here and, unless it is the zero address,
+    /// `author` as the one who asks, as names and values and hashed.
     function _dataNaming(address author)
         internal
-        pure
+        view
         returns (bytes32[] memory names, bytes32[] memory values, bytes32 dataHash)
     {
-        names = new bytes32[](1);
-        values = new bytes32[](1);
-        (names[0], values[0]) = ("author", bytes32(uint256(uint160(author))));
+        uint256 authored = author == address(0) ? 0 : 1;
+        names = new bytes32[](authored + 1);
+        values = new bytes32[](authored + 1);
+        if (authored == 1) (names[0], values[0]) = ("author", bytes32(uint256(uint160(author))));
+        (names[authored], values[authored]) = ("inbox.n1", bytes32(inboxX));
         dataHash = keccak256(abi.encode(keccak256("aHand.data/1"), names, values));
     }
 
     /// A shill has the link and nothing else: it gave no answer, alice never replied to it, and
     /// she thanked a real helper. With the link's root key and its own it signs a Give Core would
     /// accept, but it has no receipt of hers. Its word has no weight: alice gets no 👎 and no
-    /// token, and the shill is out the gas alone. A receipt it signs itself, and alice's receipt
-    /// for the Give of a helper she did reply to, are refused with its Give.
+    /// token, and the shill is out the gas alone. The Hand's list, with the inbox key in it, is
+    /// in the public link too, but not the key's secret: a receipt the shill signs itself, and
+    /// the receipt for the Give of a helper alice did reply to, are refused with its Give.
     function test_attack_aShillWithOnlyTheLinkSaysAWordWithoutWeight() public {
         uint256 id = _raise();
         _thank(id);
         SignedGive memory made = _signedGive(id, shillKey, "no answer at all");
         SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        bytes memory forged = _sign(shillKey, _replyDigest(id, made.give));
-        bytes memory bobsReceipt = _receipt(id, bobs.give);
+        AHandSignals.Receipt memory forged = _receiptWith(id, _sign(shillKey, _replyDigest(id, made.give)));
+        AHandSignals.Receipt memory bobsReceipt = _receipt(id, bobs.give);
         uint256 aliceBefore = usd.balanceOf(alice);
 
         vm.startPrank(shill);
-        signals.downAsker(id, _noShakes(), made, "", TEXT, 1, "");
+        signals.downAsker(id, _noShakes(), made, "", TEXT, 1, _none());
         _spent("shill_wordWithoutWeight");
         vm.expectRevert(AHandSignals.NotReplied.selector);
         signals.downAsker(id, _noShakes(), made, "", TEXT, 1, forged);
@@ -359,38 +382,36 @@ contract WordAttackTest is Test {
         assertFalse(againstAsker);
     }
 
-    /// The receipt is the raiser's to give. Alice read bob's answer, used it, signed nothing and
-    /// thanked another account: bob has a Give Core would accept and no receipt, so his word has
-    /// no weight. A raiser that never signs a reply takes no 👎 from anyone.
+    /// The receipt is the raiser's to give. Alice read bob's answer, used it, signed nothing with
+    /// the inbox key and thanked another account: bob has a Give Core would accept and no
+    /// receipt, so his word has no weight. A raiser that never signs a reply takes no 👎 from
+    /// anyone; neither does one whose Hand names no inbox key, or names one nobody has.
     function test_attack_aRaiserThatSignsNoReceiptTakesNoWordWithWeight() public {
         uint256 id = _raise();
         _thank(id);
         SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
 
         vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, "");
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _none());
 
         assertEq(signals.balanceOf(alice, DOWN), 0);
         assertEq(usd.balanceOf(bob), HELD);
     }
 
-    /// A raiser that is a contract takes its receipts back: its code confirmed the reply when it
-    /// was signed, and once it is told to confirm nothing, the receipt bob holds is refused. A
-    /// raiser that is a key cannot do this.
-    function test_attack_aContractRaiserThatDisownsItsSignaturesTakesBackItsReceipts() public {
+    /// A raiser that is a contract cannot take its receipts back: the receipt is its Hand's inbox
+    /// key's, and no account's code is asked. Told to confirm no signature any more, the raiser
+    /// is marked all the same with the receipt bob holds.
+    function test_attack_aContractRaiserThatDisownsItsSignaturesKeepsItsReceiptsGiven() public {
         ContractRaiser raiser = new ContractRaiser(alice);
-        keyOf[address(raiser)] = aliceKey;
         uint256 id = _raisedAndThankedBy(raiser, usd);
         SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        bytes memory receipt = _receipt(id, bobs.give);
-        assertEq(raiser.isValidSignature(_replyDigest(id, bobs.give), receipt), raiser.isValidSignature.selector);
+        AHandSignals.Receipt memory receipt = _receipt(id, bobs.give);
 
         raiser.disown();
         vm.prank(bob);
-        vm.expectRevert(AHandSignals.NotReplied.selector);
         signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, receipt);
 
-        assertEq(signals.balanceOf(address(raiser), DOWN), 0);
+        assertEq(signals.balanceOf(address(raiser), DOWN), 1);
     }
 
     /// A shill has the link and gave no answer, but alice replied to what it sent, so it holds
@@ -707,7 +728,6 @@ contract WordAttackTest is Test {
     /// any other account.
     function test_attack_aRaiserThatIsAContractIsMarkedLikeAnyOther() public {
         ContractRaiser raiser = new ContractRaiser(alice);
-        keyOf[address(raiser)] = aliceKey;
         uint256 id = _raisedAndThankedBy(raiser, usd);
         SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         raiser.setRefuses(true);
@@ -719,18 +739,21 @@ contract WordAttackTest is Test {
         assertEq(usd.balanceOf(address(raiser)), WHOLE);
     }
 
-    /// The contract `raiser` raises a Hand of 100 whole tokens of `token` and thanks carol's Give.
+    /// The contract `raiser` raises a Hand of 100 whole tokens of `token`, whose list names the
+    /// inbox key, and thanks carol's Give.
     function _raisedAndThankedBy(ContractRaiser raiser, MockUSD token) internal returns (uint256 id) {
+        (bytes32[] memory names, bytes32[] memory values, bytes32 dataHash) = _dataNaming(address(0));
         token.mint(address(raiser), REWARD);
         raiser.run(address(token), abi.encodeCall(token.approve, (address(core), REWARD)));
         id = abi.decode(
             raiser.run(
                 address(core),
-                abi.encodeCall(core.raise, (address(token), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0)))
+                abi.encodeCall(core.raise, (address(token), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, dataHash))
             ),
             (uint256)
         );
-        SignedGive memory carols = _signedGive(_noted(id), carolKey, "carol's answer");
+        _noted(id, names, values);
+        SignedGive memory carols = _signedGive(id, carolKey, "carol's answer");
         raiser.run(address(core), abi.encodeCall(core.thank, (id, _noShakes(), carols, bytes32(0))));
     }
 
@@ -742,7 +765,6 @@ contract WordAttackTest is Test {
         vm.prank(owner);
         signals.setMeasure(IERC20(address(hooked)));
         ContractRaiser raiser = new ContractRaiser(alice);
-        keyOf[address(raiser)] = aliceKey;
         uint256 id = _raisedAndThankedBy(raiser, hooked);
         SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         _holdsAndApproves(hooked, bob);
@@ -764,8 +786,8 @@ contract WordAttackTest is Test {
         BlacklistToken listing = new BlacklistToken();
         vm.prank(owner);
         signals.setMeasure(IERC20(address(listing)));
-        uint256 id = _raise(listing, REWARD, bytes32(0));
-        uint256 late = _raise(listing, REWARD, bytes32(0));
+        uint256 id = _raise(listing, REWARD, address(0));
+        uint256 late = _raise(listing, REWARD, address(0));
         _thank(id);
         _thank(late);
         SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
@@ -1003,13 +1025,13 @@ contract WordAttackTest is Test {
         assertEq(usd.balanceOf(alice), aliceBefore - 2 * WHOLE);
         assertEq(usd.balanceOf(donee), WHOLE);
 
-        uint256 short = _raise(usd, WHOLE - 1, bytes32(0));
+        uint256 short = _raise(usd, WHOLE - 1, address(0));
         Give memory shortGive = _thank(short);
         vm.prank(alice);
         vm.expectRevert(AHandSignals.BelowWhole.selector);
         signals.downGiver(short, shortGive, TEXT, 1);
 
-        uint256 topped = _raise(usd, WHOLE - 1, bytes32(0));
+        uint256 topped = _raise(usd, WHOLE - 1, address(0));
         vm.prank(alice);
         core.fund(topped, 1);
         Give memory toppedGive = _thank(topped);
@@ -1049,8 +1071,8 @@ contract WordAttackTest is Test {
     /// would reach dave.
     function test_attack_anAuthorRecordedAfterTheWordLeavesTheMarkOnTheRaiser() public {
         address dave = makeAddr("dave");
-        (bytes32[] memory names, bytes32[] memory values, bytes32 dataHash) = _dataNaming(dave);
-        uint256 id = _raise(usd, REWARD, dataHash);
+        (bytes32[] memory names, bytes32[] memory values,) = _dataNaming(dave);
+        uint256 id = _raise(usd, REWARD, dave);
         Give memory give = _thank(id);
         SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         SignedGive memory shills = _signedGive(id, shillKey, "no answer at all");
@@ -1077,8 +1099,8 @@ contract WordAttackTest is Test {
     /// the 🙏 of this Hand, which goes to the same account.
     function test_attack_aThrowawayAuthorRecordedFirstTakesTheMarkInsteadOfTheRaiser() public {
         address throwaway = makeAddr("alice's throwaway account");
-        (bytes32[] memory names, bytes32[] memory values, bytes32 dataHash) = _dataNaming(throwaway);
-        uint256 id = _raise(usd, REWARD, dataHash);
+        (bytes32[] memory names, bytes32[] memory values,) = _dataNaming(throwaway);
+        uint256 id = _raise(usd, REWARD, throwaway);
         Give memory give = _thank(id);
         SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         uint256 aliceBefore = usd.balanceOf(alice);

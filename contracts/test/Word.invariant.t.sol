@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.35;
 
-import {Test} from "forge-std/Test.sol";
+import {Test, Vm} from "forge-std/Test.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {AHandCore, Shake, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
@@ -57,6 +57,9 @@ contract WordHandler is Test {
     uint256 constant ROOT_PK = 0xA0A0; // every Hand's link starts here
     uint256 constant NEXT_PK = 0xB0B0; // the key the first Shake passes the Hand to; the second's is one more
     uint256 constant WRONG_PK = 0xBAD;
+    uint256 constant INBOX_SECRET = 0x1AB0C5; // of the one inbox key the Hands here name, before the sign of its point is settled
+    uint256 constant P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F; // secp256k1's field
+    uint256 constant N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141; // and its order
     uint256 constant ACCOUNT_OWNER_PK = 0xACC0;
     uint256 constant ACCOUNT = 8; // the place of the contract among the people
     address constant SHAKER_A = address(0x5A01);
@@ -76,6 +79,7 @@ contract WordHandler is Test {
         uint256 shakes; // how many Shakes its route had
         uint256 credited; // what the thank left the Give's payee: paid, or pending in Core
         address author; // the author the Hand's data names, if any
+        uint256 list; // 0 its list names the inbox key, and the author if any; 1 only a title; 2 it has no data
         address asker; // the account recorded as having asked, zero while none is
         bool giveMinted;
         bool askerDonated;
@@ -98,7 +102,7 @@ contract WordHandler is Test {
         uint256 doneeId;
         bytes32 text;
         uint256 twist; // 1 the Give's link signature is by another key, 2 the helper's signature of the Give is
-        uint256 receipt; // 0 the raiser's receipt, 1 none, 2 another key's signature of the reply
+        uint256 receipt; // 0 the inbox key's receipt, 1 none, 2 another key's signature of the reply, 3 the odd y
     }
 
     /// A word against a giver, before it is sent.
@@ -140,6 +144,9 @@ contract WordHandler is Test {
     MockUSD public d18;
     MockUSD public measure; // the handler's own record of the measure
     TurningAccount public account;
+    uint256 inboxX; // the inbox key as a list names it, the even y of its point, and the secret that signs for it
+    uint256 inboxY;
+    uint256 inboxKey;
     uint256[8] keys = [0xA11CE, 0xB0B, 0xB0B2, 0xCA401, 0xDA7E, 0xA07408, 0x5111, 0x5112];
     address[9] public people;
     address[] public watched;
@@ -184,6 +191,9 @@ contract WordHandler is Test {
             IAHandSignalsMeta(address(0))
         );
         account = new TurningAccount(vm.addr(ACCOUNT_OWNER_PK), address(core));
+        Vm.Wallet memory inbox = vm.createWallet(INBOX_SECRET);
+        (inboxX, inboxY, inboxKey) = (inbox.publicKeyX, inbox.publicKeyY, INBOX_SECRET);
+        if (inboxY % 2 == 1) (inboxY, inboxKey) = (P - inboxY, N - INBOX_SECRET);
         for (uint256 index; index < 8; ++index) {
             people[index] = vm.addr(keys[index]);
         }
@@ -216,15 +226,12 @@ contract WordHandler is Test {
     function raise(uint256 who, uint256 which, uint256 rewardSeed, uint256 ahead, uint256 shape) external noWord {
         address raiser = people[who % 6];
         MockUSD token = which % 4 == 0 ? d18 : usd;
-        uint256 whole = 10 ** token.decimals();
-        uint256 class = rewardSeed % 8;
-        uint256 reward = class == 0
-            ? 0
-            : class < 4
-                ? bound(rewardSeed >> 8, whole - 2, 2 * whole + 2)
-                : bound(rewardSeed >> 8, 0, 1_000_000 * whole);
+        uint256 reward = _rewardOf(rewardSeed, 10 ** token.decimals());
         address author = shape % 3 == 0 ? people[5] : shape % 3 == 1 ? address(0) : people[3];
         if (author == raiser) author = address(0);
+        // one Hand in eight has only a title in its list and one has no data; neither names an author
+        uint256 list = (shape / 15) % 8 < 6 ? 0 : (shape / 15) % 8 - 5;
+        if (list != 0) author = address(0);
 
         token.mint(raiser, reward);
         vm.startPrank(raiser);
@@ -236,7 +243,7 @@ contract WordHandler is Test {
             vm.addr(ROOT_PK),
             shape % 5 == 0 ? 0 : 200, // with no payout gas every payout stays pending in Core
             0,
-            author == address(0) ? bytes32(0) : _dataHash(author)
+            _dataHash(list, author)
         );
         vm.stopPrank();
 
@@ -246,7 +253,16 @@ contract WordHandler is Test {
         book.token = address(token);
         book.reward = reward;
         book.author = author;
+        book.list = list;
         openIds.push(id);
+    }
+
+    /// A reward drawn from `seed`: none one time in eight, about one whole token or two three
+    /// times, and anything up to a million of them otherwise.
+    function _rewardOf(uint256 seed, uint256 whole) private pure returns (uint256) {
+        uint256 class = seed % 8;
+        if (class == 0) return 0;
+        return class < 4 ? bound(seed >> 8, whole - 2, 2 * whole + 2) : bound(seed >> 8, 0, 1_000_000 * whole);
     }
 
     /// The raiser thanks a Give at the end of a route of none, one or two Shakes. The payee is the
@@ -333,7 +349,7 @@ contract WordHandler is Test {
 
         bytes memory refusal;
         if (book.asker != address(0)) refusal = _error(AHandSignals.AlreadyMinted.selector);
-        else if (book.author != address(0) && sender != book.raiser) refusal = _error(AHandSignals.NotRaiser.selector);
+        else if (book.list != 2 && sender != book.raiser) refusal = _error(AHandSignals.NotRaiser.selector);
 
         (bool ok, bytes memory reason) = _send(sender, abi.encodeCall(signals.mintThank, (id, book.give)));
         if (!_agree(ok, reason, refusal, "a thank minted for the raiser")) return;
@@ -350,17 +366,16 @@ contract WordHandler is Test {
         address author = book.author;
         address sender = by % 2 == 0 && author != address(0) ? author : people[(by / 2) % 9];
 
-        bytes32[] memory names = new bytes32[](author == address(0) ? 0 : 1);
-        bytes32[] memory values = new bytes32[](names.length);
+        (bytes32[] memory names, bytes32[] memory values) = _list(book.list, author);
         bytes memory consent;
-        if (author != address(0)) {
-            (names[0], values[0]) = ("author", bytes32(uint256(uint160(author))));
-            if (consented % 2 == 0) consent = _sign(_keyOfPerson(author), _consentDigest(id, _dataHash(author)));
+        if (author != address(0) && consented % 2 == 0) {
+            consent = _sign(_keyOfPerson(author), _consentDigest(id, _dataHash(0, author)));
         }
 
         bytes memory refusal;
         if (book.asker != address(0)) refusal = _error(AHandSignals.AlreadyMinted.selector);
-        else if (author == address(0)) refusal = _error(AHandSignals.NotTheData.selector);
+        else if (book.list == 2) refusal = _error(AHandSignals.NotTheData.selector);
+        else if (author == address(0)) refusal = _error(AHandSignals.NoAuthor.selector);
         else if (sender != author && consent.length == 0) refusal = _error(AHandSignals.NoConsent.selector);
         else if (author == book.give.signer) refusal = _error(AHandSignals.AuthorIsGiver.selector);
 
@@ -514,11 +529,11 @@ contract WordHandler is Test {
         }
     }
 
-    /// With which receipt a word comes: five times in eight the raiser's, twice none, once
-    /// another key's signature of the reply.
+    /// With which receipt a word comes: four times in eight the inbox key's, twice none, once
+    /// another key's signature of the reply, once the inbox key's with the odd y of its point.
     function _receiptMode(uint256 seed) private pure returns (uint256) {
         uint256 pick = (seed / 8) % 8;
-        return pick < 5 ? 0 : pick < 7 ? 1 : 2;
+        return pick < 4 ? 0 : pick < 6 ? 1 : pick - 4;
     }
 
     function _downAsker(Draft memory draft) private {
@@ -579,17 +594,21 @@ contract WordHandler is Test {
         );
     }
 
-    /// The receipt a draft comes with: the signature of `Reply(handId, giveHash)` under Signals'
-    /// domain by the key of the Hand's raiser, or by another key, or nothing.
-    function _receipt(Draft memory draft, Give memory give) private view returns (bytes memory) {
-        if (draft.receipt == 1) return "";
+    /// The receipt a draft comes with, or an empty one: the Hand's list, or for a Hand with no
+    /// data a list that names the inbox key; the even y of the inbox key's point, or the odd one;
+    /// and the signature of `Reply(handId, giveHash)` under Signals' domain by the inbox key, or
+    /// by another key.
+    function _receipt(Draft memory draft, Give memory give) private view returns (AHandSignals.Receipt memory receipt) {
+        if (draft.receipt == 1) return receipt;
+        Book storage book = books[draft.id];
+        (receipt.names, receipt.values) = _list(book.list == 2 ? 0 : book.list, book.author);
+        receipt.y = draft.receipt == 3 ? P - inboxY : inboxY;
         bytes32 structHash = keccak256(
             abi.encode(
                 keccak256("Reply(uint256 handId,bytes32 giveHash)"), draft.id, giveStructHash(core, draft.id, give)
             )
         );
-        uint256 key = draft.receipt == 2 ? WRONG_PK : _keyOfPerson(books[draft.id].raiser);
-        return _sign(key, _underSignals(structHash));
+        receipt.sig = _sign(draft.receipt == 2 ? WRONG_PK : inboxKey, _underSignals(structHash));
     }
 
     /// What the handler's books say a word against an asking side gets, in the order Signals
@@ -615,6 +634,9 @@ contract WordHandler is Test {
             return _error(AHandSignals.NotOwnWord.selector);
         }
         if (draft.receipt == 1) return "";
+        if (book.list == 2) return _error(AHandSignals.NotTheData.selector);
+        if (book.list == 1) return _error(AHandSignals.NoInbox.selector);
+        if (draft.receipt == 3) return _error(AHandSignals.NotAnInboxKey.selector);
         if (draft.receipt == 2) return _error(AHandSignals.NotReplied.selector);
         if (book.wordsAgainstAsker != 0) return _error(AHandSignals.AlreadySaid.selector);
         if (!_listed(draft.doneeId)) return _error(AHandSignals.UnlistedDonee.selector);
@@ -1001,11 +1023,25 @@ contract WordHandler is Test {
         return keccak256(abi.encodePacked("\x19\x01", domain, structHash));
     }
 
-    /// The hash of a Hand's data that names `author` and nothing else.
-    function _dataHash(address author) private pure returns (bytes32) {
-        bytes32[] memory names = new bytes32[](1);
-        bytes32[] memory values = new bytes32[](1);
-        (names[0], values[0]) = ("author", bytes32(uint256(uint160(author))));
+    /// A Hand's list of the kind `list`: 0 names the inbox key and, unless it is the zero address,
+    /// `author`; 1 has only a title; 2 is what is shown for a Hand with no data, nothing.
+    function _list(
+        uint256 list,
+        address author
+    ) private view returns (bytes32[] memory names, bytes32[] memory values) {
+        uint256 authored = list == 0 && author != address(0) ? 1 : 0;
+        names = new bytes32[](list == 2 ? 0 : authored + 1);
+        values = new bytes32[](names.length);
+        if (list == 1) (names[0], values[0]) = ("title", keccak256("a title"));
+        if (authored == 1) (names[0], values[0]) = ("author", bytes32(uint256(uint160(author))));
+        if (list == 0) (names[authored], values[authored]) = ("inbox.n1", bytes32(inboxX));
+    }
+
+    /// The data hash a Hand of the kind `list` that names `author` is raised with: the hash of
+    /// its list, or nothing for a Hand with no data.
+    function _dataHash(uint256 list, address author) private view returns (bytes32) {
+        if (list == 2) return bytes32(0);
+        (bytes32[] memory names, bytes32[] memory values) = _list(list, author);
         return keccak256(abi.encode(keccak256("aHand.data/1"), names, values));
     }
 
@@ -1035,8 +1071,9 @@ contract WordHandler is Test {
 /// What must hold of the two words, `downAsker` and `downGiver`, whatever the people of
 /// `WordHandler` do and in whatever order. Seven statements:
 ///   S1. An account's SIGNAL_DOWN changes only inside one of the two words, by one, for one
-///       account a call, and in a `downAsker` only when it comes with the raiser's receipt.
-///   S2. A `downAsker` that goes through with the raiser's receipt pays the account it marks
+///       account a call, and in a `downAsker` only when it comes with the receipt of the inbox
+///       key the Hand's list names.
+///   S2. A `downAsker` that goes through with that receipt pays the account it marks
 ///       exactly one whole token of the measure from the caller, and a listed donee exactly one;
 ///       one that goes through with no receipt moves nothing. So an account has as many words
 ///       against it as an asking side as whole tokens such words paid it.
@@ -1206,7 +1243,7 @@ contract WordInvariantTest is Test {
         );
         emit log_named_uint("refused at the edge of a long route", handler.edgeRefusals());
 
-        bytes4[15] memory refusals = [
+        bytes4[18] memory refusals = [
             AHandSignals.NotClosed.selector,
             AHandSignals.WordTooLate.selector,
             AHandCore.GiverIsRaiser.selector,
@@ -1214,6 +1251,9 @@ contract WordInvariantTest is Test {
             AHandCore.InvalidGiverSig.selector,
             AHandSignals.SignerThanked.selector,
             AHandSignals.NotOwnWord.selector,
+            AHandSignals.NotTheData.selector,
+            AHandSignals.NoInbox.selector,
+            AHandSignals.NotAnInboxKey.selector,
             AHandSignals.NotReplied.selector,
             AHandSignals.AlreadySaid.selector,
             AHandSignals.UnlistedDonee.selector,
