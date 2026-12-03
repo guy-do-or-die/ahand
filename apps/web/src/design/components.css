@@ -130,7 +130,7 @@
 }
 
 /* ── Gesture emoji (ui/Gesture.tsx): each gesture moves its own way, one at a time ──
-   ✋ waves, 🤝 shakes, 🙌 cheers, 🙏 bows: once in a round of --dur-gesture, then it rests. Used
+   ✋ waves, 🤝 shakes, 🙌 cheers, 🙏 bows, 🫰 snaps: once in a round of --dur-gesture, then it rests. Used
    where the gesture is the hero of the moment (the Hand card, a screen's big emoji, the swipe
    button); a small emoji in running text stays still. --gesture-turn says when in the round a
    gesture takes its turn, so two gestures on one screen never move together: a screen's own
@@ -160,6 +160,10 @@
 .ah-gesture--thank {
   animation: ah-thank var(--dur-gesture) ease var(--gesture-turn, 0s) infinite;
   transform-origin: 50% 100%;
+}
+.ah-gesture--tip {
+  animation: ah-tip var(--dur-gesture) ease var(--gesture-turn, 0s) infinite;
+  transform-origin: 50% 85%;
 }
 /* A gesture's name behind what stands on it (ui/Gesture.tsx, `GestureWord`). Its shaker stands in
    front of it: a box of its own layer (`isolation: isolate`) that it is placed in and cut by. */

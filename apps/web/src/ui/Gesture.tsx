@@ -1,15 +1,71 @@
 import type { CSSProperties } from "react";
 import { clsx } from "../lib/clsx";
 
-/** The four gestures of a Hand: raise ✋, pass on 🤝, help 🙌, thank 🙏. */
-export type GestureKind = "raise" | "shake" | "give" | "thank";
+/**
+ * The gestures: the four a Hand is made of, raise ✋, pass on 🤝, help 🙌, thank 🙏, and the tip 🫰,
+ * which anyone gives a Hand's route from their own money beside Core (AHandTip).
+ */
+export type GestureKind = "raise" | "shake" | "give" | "thank" | "tip";
 
 export const GESTURE_EMOJI: Record<GestureKind, string> = {
   raise: "✋",
   shake: "🤝",
   give: "🙌",
   thank: "🙏",
+  tip: "🫰",
 };
+
+/**
+ * What a gesture shows where the device has no glyph for its emoji. 🫰 is Emoji 14 (2021): Windows
+ * 10 and iOS before 15.4 draw an empty box for it. A heart says the same kindness and every
+ * device has one. The other hands are old enough to be everywhere.
+ */
+const GESTURE_FALLBACK: Partial<Record<GestureKind, string>> = { tip: "❤️" };
+
+const drawn = new Map<string, boolean>();
+
+/**
+ * Whether this device draws `emoji` as a colour glyph. An emoji font draws in colour; a missing
+ * glyph is a box in the text colour. Drawn once in black on a small canvas and read back: any pixel
+ * whose channels differ is colour. Where there is no canvas (tests, the server) it is taken as drawn.
+ */
+export function drawsEmoji(emoji: string): boolean {
+  const known = drawn.get(emoji);
+  if (known !== undefined) return known;
+  let result = true;
+  try {
+    if (typeof document !== "undefined") {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 24;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (context) {
+        context.fillStyle = "#000";
+        context.textBaseline = "top";
+        context.font = '20px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+        context.fillText(emoji, 0, 0);
+        const pixels = context.getImageData(0, 0, 24, 24).data;
+        result = false;
+        for (let at = 0; at < pixels.length; at += 4) {
+          if (pixels[at + 3]! > 0 && (pixels[at] !== pixels[at + 1] || pixels[at + 1] !== pixels[at + 2])) {
+            result = true;
+            break;
+          }
+        }
+      }
+    }
+  } catch {
+    result = true;
+  }
+  drawn.set(emoji, result);
+  return result;
+}
+
+/** A gesture's emoji as this device can draw it: its own, or its fallback where its own would be a box. */
+export function gestureEmoji(kind: GestureKind): string {
+  const own = GESTURE_EMOJI[kind];
+  const fallback = GESTURE_FALLBACK[kind];
+  return fallback && !drawsEmoji(own) ? fallback : own;
+}
 
 /**
  * Each gesture's own name: the protocol's word, the same in every language, as the product's
@@ -20,10 +76,11 @@ export const GESTURE_WORD: Record<GestureKind, string> = {
   shake: "shake",
   give: "give",
   thank: "thank",
+  tip: "tip",
 };
 
 /**
- * How far under its baseline each name reaches, in ems of its own size: only "give" has a tail.
+ * How far under its baseline each name reaches, in ems of its own size: "give" and "tip" have a tail.
  * A holder that must keep the name clear of what stands under it reads it as `--word-drop`.
  */
 const GESTURE_WORD_DROP: Record<GestureKind, number> = {
@@ -31,6 +88,7 @@ const GESTURE_WORD_DROP: Record<GestureKind, number> = {
   shake: 0,
   give: 0.205,
   thank: 0,
+  tip: 0.205,
 };
 
 /** The keyframes each gesture idles with (design/tokens.css); tests read the same table. */
@@ -39,10 +97,12 @@ export const GESTURE_KEYFRAMES: Record<GestureKind, string> = {
   shake: "ah-shake",
   give: "ah-give",
   thank: "ah-thank",
+  tip: "ah-tip",
 };
 
 /**
- * A gesture emoji that moves the way its gesture does: ✋ waves, 🤝 shakes, 🙌 cheers, 🙏 bows.
+ * A gesture emoji that moves the way its gesture does: ✋ waves, 🤝 shakes, 🙌 cheers, 🙏 bows,
+ * 🫰 snaps.
  * It makes its move once in a round of five seconds and rests for the remainder
  * (design/components.css, `.ah-gesture`), so a screen is alive without flickering. It belongs
  * where the gesture is the hero of the moment: the Hand card, a screen's big emoji, the main
@@ -80,7 +140,7 @@ export function GestureEmoji({
       className={clsx("ah-gesture", `ah-gesture--${kind}`, still && "ah-gesture--still", className)}
       style={Object.keys(placed).length > 0 ? placed : undefined}
     >
-      {emoji ?? GESTURE_EMOJI[kind]}
+      {emoji ?? gestureEmoji(kind)}
     </span>
   );
 }

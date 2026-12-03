@@ -22,7 +22,7 @@ export { Figure, Source, type SourceProps } from "./Source";
 export { Addr, addrsIn } from "./Addr";
 export { useOpenOne } from "./open-one";
 export { Emoji } from "./Emoji";
-export { GESTURE_EMOJI, GESTURE_KEYFRAMES, GESTURE_WORD, GestureEmoji, GestureWord, type GestureKind } from "./Gesture";
+export { GESTURE_EMOJI, GESTURE_KEYFRAMES, GESTURE_WORD, GestureEmoji, GestureWord, gestureEmoji, type GestureKind } from "./Gesture";
 export { ErrorBand, type ErrorBandProps } from "./ErrorBand";
 export { Identity, type IdentityProps } from "./Identity";
 export { PayeePicker, payeeSummary, type PayeePickerProps } from "./PayeePicker";

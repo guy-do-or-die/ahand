@@ -23,7 +23,8 @@ import "./landing.css";
  * Hand view.
  */
 
-type Gesture = GestureKind;
+/** The four gestures a Hand is made of; the tip is given beside a Hand, not one of its own steps. */
+type Gesture = Exclude<GestureKind, "tip">;
 const GESTURES: readonly Gesture[] = ["raise", "shake", "give", "thank"];
 
 /** The three old habits the product stands on: a friend's word, a short chain of people, help that goes on. */
