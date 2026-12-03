@@ -590,7 +590,8 @@ test("hook, reply, gist: the reply carries the Hand's receipt, the giver's devic
   await raiserOpens(raiser, raised);
   await giverOpens(giver, raised.address.replace(/^https?:\/\/[^/]+/, baseURL!));
   // Before a word is written the app knows this hand leaves an objection; the calm view does not say it.
-  await expect(giver.getByTestId("give-objection")).toHaveAttribute("data-value", "yes", { timeout: 20_000 });
+  // "history" when the raiser has no thanked hand in Signals yet: the objection stands, it weighs little.
+  await expect(giver.getByTestId("give-objection")).toHaveAttribute("data-value", /^(yes|history)$/, { timeout: 20_000 });
   await expect(giver.getByTestId("give-objection")).toBeHidden();
   // With REPLY_SHOTS_DIR set, the three moments are kept there, in Russian (the words are the owner's to read).
   const shots = process.env.REPLY_SHOTS_DIR;
@@ -743,18 +744,17 @@ test("an objection, end to end: a helper the raiser replied to objects once the 
     await giver.screenshot({ path: `${shots}/object-done-ru.png`, fullPage: true });
   }
 
-  // The raiser's own sheet reads the 👎, with the facts of the hands it raised beside it.
+  // The raiser's own sheet reads the 👎 (the facts of its hands stand in others' view of it, not in its own).
   await raiser.reload();
   if (!(await raiser.getByTestId("shell-person-open").isVisible())) await pickDevAccount(raiser, 1);
   await raiser.getByTestId("shell-person-open").click();
   const signals = raiser.getByTestId("shell-person-signals");
   await expect(signals).toHaveAttribute("data-value", /,1$/, { timeout: 30_000 });
-  await expect(signals).toContainText(/Hands raised: \d+\. Thanked \d+, went back \d+\./);
   if (shots) {
     await raiser.keyboard.press("Escape");
     await speak(raiser, "ru");
     await raiser.getByTestId("shell-person-open").click();
-    await expect(signals).toContainText("Поднято рук");
+    await expect(signals).toContainText("Возражения");
     await signals.screenshot({ path: `${shots}/sheet-ru.png` });
   }
   for (const context of contexts) await context.close();
