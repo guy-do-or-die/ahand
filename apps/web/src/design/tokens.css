@@ -333,6 +333,24 @@ html {
     transform: rotate(-1.5deg);
   }
 }
+/* a thumb down: it drops once, firmly, and comes back to rest */
+@keyframes ah-down {
+  0%,
+  14%,
+  100% {
+    transform: none;
+  }
+  3% {
+    transform: translateY(-2px);
+  }
+  6.5% {
+    transform: translateY(5px) rotate(4deg);
+  }
+  10% {
+    transform: translateY(1px);
+  }
+}
+
 /* a snap: the fingers cock back, flick, and the hand settles with a small after-shake */
 @keyframes ah-tip {
   0%,

@@ -239,6 +239,15 @@ export const TID = {
     line: "object-line", // on an answer's page; data-value: the days left
     go: "object-go",
     askerRow: "object-asker-row",
+    against: "object-against", // data-value: whom the objection is against
+    said: "object-said",
+    text: "object-text",
+    pay: "object-pay",
+    fund: "object-fund",
+    price: "object-price", // data-value: what it takes, in the token's smallest units
+    cost: "object-cost",
+    swipe: "object-swipe",
+    done: "object-done", // data-value: the 👎 the other side holds after it
   },
   thank: {
     input: "thank-input",

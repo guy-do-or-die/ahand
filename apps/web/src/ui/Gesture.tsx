@@ -3,9 +3,10 @@ import { clsx } from "../lib/clsx";
 
 /**
  * The gestures: the four a Hand is made of, raise ✋, pass on 🤝, help 🙌, thank 🙏, and the tip 🫰,
- * which anyone gives a Hand's route from their own money beside Core (AHandTip).
+ * which anyone gives a Hand's route from their own money beside Core (AHandTip), and the objection 👎,
+ * which a side of an ended Hand puts on the other for a price (AHandSignals `downAsker`, `downGiver`).
  */
-export type GestureKind = "raise" | "shake" | "give" | "thank" | "tip";
+export type GestureKind = "raise" | "shake" | "give" | "thank" | "tip" | "down";
 
 export const GESTURE_EMOJI: Record<GestureKind, string> = {
   raise: "✋",
@@ -13,6 +14,7 @@ export const GESTURE_EMOJI: Record<GestureKind, string> = {
   give: "🙌",
   thank: "🙏",
   tip: "🫰",
+  down: "👎",
 };
 
 /**
@@ -77,6 +79,7 @@ export const GESTURE_WORD: Record<GestureKind, string> = {
   give: "give",
   thank: "thank",
   tip: "tip",
+  down: "down",
 };
 
 /**
@@ -89,6 +92,7 @@ const GESTURE_WORD_DROP: Record<GestureKind, number> = {
   give: 0.205,
   thank: 0,
   tip: 0.205,
+  down: 0,
 };
 
 /** The keyframes each gesture idles with (design/tokens.css); tests read the same table. */
@@ -98,6 +102,7 @@ export const GESTURE_KEYFRAMES: Record<GestureKind, string> = {
   give: "ah-give",
   thank: "ah-thank",
   tip: "ah-tip",
+  down: "ah-down",
 };
 
 /**
