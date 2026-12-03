@@ -410,7 +410,7 @@ describe("link previews: a Hand's address and its card reach the view server's V
 });
 
 describe("the view server's Vercel Function, called with Requests as Vercel's Node.js runtime calls it", () => {
-  const SITE = "https://next.ahand.in";
+  const SITE = "https://www.ahand.in";
   const raiser = ANVIL_KEYS[1]!;
   let chain: Chain;
   let handle: (request: Request) => Promise<Response>;
@@ -613,10 +613,10 @@ describe("the function as Vercel puts it together: the build's folder, traced, a
     writeFileSync(script, `
       const { default: handler } = await import(process.argv[2]);
       const out = { node: process.version };
-      const card = await handler.fetch(new Request("https://next.ahand.in/og/generic.png"));
+      const card = await handler.fetch(new Request("https://www.ahand.in/og/generic.png"));
       const png = new Uint8Array(await card.arrayBuffer());
       out.card = { status: card.status, type: card.headers.get("content-type"), cache: card.headers.get("cache-control"), width: new DataView(png.buffer).getUint32(16), height: new DataView(png.buffer).getUint32(20), bytes: png.byteLength };
-      const page = await handler.fetch(new Request("https://next.ahand.in/raise"));
+      const page = await handler.fetch(new Request("https://www.ahand.in/raise"));
       out.page = { status: page.status, text: await page.text(), csp: page.headers.get("content-security-policy") };
       console.log(JSON.stringify(out));
     `);

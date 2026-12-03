@@ -86,7 +86,7 @@ describe("short link", () => {
     const rest = restOf(long, SITE);
     expect(rest).toBe("/8453/12?d=AAAA#BBBB");
     expect(openPartOf(rest)).toBe("/8453/12?d=AAAA");
-    expect(addressFromRest("https://next.ahand.in", rest)).toBe("https://next.ahand.in/8453/12?d=AAAA#BBBB");
+    expect(addressFromRest("https://www.ahand.in", rest)).toBe("https://www.ahand.in/8453/12?d=AAAA#BBBB");
     expect(addressFromRest(SITE, "/8453/12?d=AAAA", { withLink: false })).toBe(`${SITE}/8453/12?d=AAAA`);
   });
 
