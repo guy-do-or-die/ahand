@@ -65,6 +65,12 @@ interface ISwapRouter02 {
 ///         `SIGNAL_UP`, 👍, has a price: it comes only from donations, money that leaves for a
 ///         listed donee. An account's 👍 are the whole part of the square root of the whole
 ///         tokens of the measure it has counted, so each next 👍 costs more than the one before.
+///         `SIGNAL_DOWN`, 👎, is a word said against an account on a closed Hand, at most one
+///         against each side of the Hand, and only against an account that got one whole token
+///         of the measure on that Hand from the other side: the one who asked says it against
+///         the giver whom the thank left that much, and the signer of a Give that was not the one
+///         thanked says it against the one who asked, who is paid that much with the word. Each
+///         word also pays one whole token to a listed donee, counted to nobody.
 /// @dev    Signals only reads Core; Core never calls Signals and does not know of it. For a
 ///         thanked Hand, Core keeps in `thanks` the hash of the Give the raiser thanked. A Give
 ///         names its Hand, its signer and its route, so the Give's five fields are enough to
@@ -164,7 +170,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The id of 👍: the account counted donations, and holds one for each whole step of
     ///         the square root of the whole tokens it counted.
     uint256 public constant SIGNAL_UP = 5;
-    /// @notice The id of 👎: a word was said against the account on a Hand.
+    /// @notice The id of 👎: a word was said against the account on a closed Hand.
     uint256 public constant SIGNAL_DOWN = 6;
 
     /// @notice The least donation, in hundredths of a percent of the Hand's reward: 1 %.
@@ -247,7 +253,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice Which words were said on each Hand, by the Hand's number.
     mapping(uint256 handId => Said) public said;
 
-    /// @dev Whether a donation or a mint is running; kept only for the transaction.
+    /// @dev Whether a donation, a mint or a word is running; kept only for the transaction.
     bool private transient locked;
 
     /// @notice Said once, at deployment: no Signal can be moved. The event and `defaultLocked`
@@ -339,8 +345,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error BelowMinDonation();
     /// @notice The token moved another amount than the one named, on one side or the other.
     error InexactTransfer();
-    /// @notice A donation is running: code that a token or a pool's hook runs while it is moved
-    ///         can neither donate nor mint a thank's Signals.
+    /// @notice A donation or a word is running: code that a token or a pool's hook runs while it
+    ///         is moved can neither donate, nor mint a thank's Signals, nor say a word.
     error Reentered();
 
     // donateV3
@@ -357,18 +363,20 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error MeasureChanged();
 
     // downAsker and downGiver
-    /// @notice The Hand is not closed: it is open, or was never raised.
-    error NotClosed();
     /// @notice More than `WORD_WINDOW` has passed since the Hand was closed.
     error WordTooLate();
-    /// @notice The Give's signer is the one whose Give the raiser thanked.
-    error SignerThanked();
-    /// @notice The Give's signer neither called nor signed this word.
-    error NotOwnWord();
     /// @notice The word against this side of the Hand was said already.
     error AlreadySaid();
     /// @notice The donee is the account the word is against.
     error DoneeIsMarked();
+
+    // downAsker
+    /// @notice The Hand is not closed: it is open, or was never raised.
+    error NotClosed();
+    /// @notice The Give's signer is the one whose Give the raiser thanked.
+    error SignerThanked();
+    /// @notice The Give's signer neither called nor signed this word.
+    error NotOwnWord();
 
     // downGiver
     /// @notice Only the one who asked through the Hand says this word: the account recorded as
@@ -390,9 +398,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         move it.
     error Soulbound();
 
-    /// @dev Neither a donation nor a mint can be entered while one runs: code that a token or a
-    ///      swap runs on the way cannot call back into either. Calls one after another are not
-    ///      affected.
+    /// @dev Neither a donation, nor a mint, nor a word can be entered while one runs: code that a
+    ///      token or a swap runs on the way cannot call back into any of them. Calls one after
+    ///      another are not affected.
     modifier nonReentrant() {
         if (locked) revert Reentered();
         locked = true;
@@ -609,20 +617,21 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     /// @notice The signer of `signedGive` says one word against the asking side of Hand `handId`:
     ///         the account recorded as having asked through it, or its raiser while nobody is
-    ///         recorded. The Hand must be closed, by a thank or by a refund, no longer than `WORD_WINDOW` ago.
-    ///         The Give comes with its route and both signatures, and must be one Core would
-    ///         accept for the Hand: Core's `checkGive` is asked, and its refusal is passed on. Its
-    ///         signer must not be the signer of the Give the raiser thanked, whatever Give it
-    ///         brings; a refunded Hand has no such signer. The word is the signer's own: it calls
-    ///         itself, or anyone brings `wordSig`, its signature of
+    ///         recorded. The Hand must be closed, by a thank or by a refund, no longer than
+    ///         `WORD_WINDOW` ago. The Give comes with its route and both signatures, and must be
+    ///         one Core would accept for the Hand: Core's `checkGive` is asked, and its refusal is
+    ///         passed on. Its signer must not be the signer of the Give the raiser thanked,
+    ///         whatever Give it brings; a refunded Hand has no such signer. The word is the
+    ///         signer's own: it calls itself, or anyone brings `wordSig`, its signature of
     ///         `Down(handId, giveHash, textHash)` under Signals' domain, checked as an author's
-    ///         consent is, and that caller sends the word and pays. A Hand takes one word against
-    ///         its asking side, whoever says it. The
-    ///         caller pays one whole token of the measure to the account the word is against and
-    ///         one to the donee under `doneeId`, listed and another account than that one,
-    ///         straight from itself, so it approves Signals first. Nothing is counted for anyone. The account the word is against gets one
-    ///         `SIGNAL_DOWN`, announced as ERC-1155 announces a mint, and `Down` says who said the
-    ///         word against whom and `textHash`.
+    ///         consent is, and that caller sends the word and pays. The signature names neither
+    ///         the donee nor who sends it: whoever brings it chooses the donee. A Hand takes one
+    ///         word against its asking side, whoever says it.
+    ///         The caller pays one whole token of the measure to the account the word is against
+    ///         and one to the donee under `doneeId`, listed and another account than that one,
+    ///         straight from itself, so it approves Signals first. Nothing is counted for anyone.
+    ///         The account the word is against gets one `SIGNAL_DOWN`, announced as ERC-1155
+    ///         announces a mint, and `Down` says who said the word against whom and `textHash`.
     function downAsker(
         uint256 handId,
         SignedShake[] calldata signedShakes,
@@ -654,11 +663,12 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         the Give the raiser thanked, as `mintThank` takes it. The Hand's token must be the
     ///         measure, and the thank must have left the Give's payee at least one whole token
     ///         of it, paid or pending in Core. The word is said no longer than `WORD_WINDOW`
-    ///         after the thank, and a Hand takes one word against its giver. The caller pays
-    ///         one whole token of the measure to the donee under `doneeId`, listed and another
-    ///         account than the signer, straight from itself, so it approves Signals first. Nothing is counted for anyone. The signer gets one
-    ///         `SIGNAL_DOWN`, announced as ERC-1155 announces a mint, and `Down` says who said the
-    ///         word against whom and `textHash`.
+    ///         after the thank, and a Hand takes one word against its giver.
+    ///         The caller pays one whole token of the measure to the donee under `doneeId`,
+    ///         listed and another account than the signer, straight from itself, so it approves
+    ///         Signals first, and nothing to the signer. Nothing is counted for anyone. The signer
+    ///         gets one `SIGNAL_DOWN`, announced as ERC-1155 announces a mint, and `Down` says who
+    ///         said the word against whom and `textHash`.
     function downGiver(uint256 handId, Give calldata give, bytes32 textHash, uint256 doneeId) external nonReentrant {
         (address asker, address token, uint256 reward,) = _checkThankedGive(handId, give);
         if (minted[handId].asker != address(0)) asker = minted[handId].asker;
