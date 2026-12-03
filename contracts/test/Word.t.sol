@@ -7,6 +7,9 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {AHandSignals, IAHandSignalsMeta, IPoolManager, ISwapRouter02} from "../src/AHandSignals.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
 import {KeyAccount} from "./mocks/KeyAccount.sol";
+import {HookToken} from "./mocks/HookToken.sol";
+import {MockDollar18} from "./mocks/MockDollar18.sol";
+import {LateReceiverFeeToken, LateSenderFeeToken} from "./mocks/FeeTokens.sol";
 import {giveStructHash, digestOf} from "./Helpers.sol";
 
 /// The word against one side of a closed Hand, `SIGNAL_DOWN`: `downAsker` for a helper the raiser
@@ -458,5 +461,104 @@ contract WordTest is Test {
         vm.prank(bob);
         vm.expectRevert(AHandSignals.DoneeIsMarked.selector);
         signals.downAsker(id, _noShakes(), bobs, "", TEXT, alices);
+    }
+
+    /// The owner names `token` as the measure.
+    function _setMeasure(address token) internal {
+        vm.prank(owner);
+        signals.setMeasure(IERC20(token));
+    }
+
+    /// What is paid is one whole token of the measure as it stands when the word is said,
+    /// whatever token the Hand is in: with an eighteen-decimal measure, 1e18 to each.
+    function test_downAsker_paysWholeTokensOfTheMeasure() public {
+        uint256 id = _raise();
+        _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        MockDollar18 dollar = new MockDollar18();
+        dollar.mint(bob, 5e18);
+        vm.prank(bob);
+        dollar.approve(address(signals), type(uint256).max);
+        _setMeasure(address(dollar));
+        uint256 bobUsdBefore = usd.balanceOf(bob);
+
+        vm.prank(bob);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
+
+        assertEq(dollar.balanceOf(alice), 1e18);
+        assertEq(dollar.balanceOf(donee), 1e18);
+        assertEq(dollar.balanceOf(bob), 3e18);
+        assertEq(usd.balanceOf(bob), bobUsdBefore);
+    }
+
+    /// Each payment is measured on both sides, as a donation's is: when the measure takes a fee
+    /// from the sender or from the receiver, no word is said.
+    function test_downAsker_refusesAnInexactTransfer() public {
+        uint256 id = _raise();
+        _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        LateReceiverFeeToken receiverFee = new LateReceiverFeeToken();
+        LateSenderFeeToken senderFee = new LateSenderFeeToken();
+        _holdsAndApproves(receiverFee, bob);
+        _holdsAndApproves(senderFee, bob);
+        receiverFee.setFeeOn(true);
+        senderFee.setFeeOn(true);
+
+        _setMeasure(address(receiverFee));
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.InexactTransfer.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
+
+        _setMeasure(address(senderFee));
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.InexactTransfer.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
+
+        assertEq(signals.balanceOf(alice, 6), 0);
+    }
+
+    /// The asking side cannot send a helper's signed word against itself: a payment from an
+    /// account to itself is refused, as in a donation.
+    function test_downAsker_theOneMarkedCannotSendIt() public {
+        uint256 id = _raise();
+        _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        bytes memory wordSig = _sign(bobKey, _wordDigest(id, bobs.give, TEXT));
+
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.InexactTransfer.selector);
+        signals.downAsker(id, _noShakes(), bobs, wordSig, TEXT, 1);
+    }
+
+    /// A word cannot be entered while one runs: a measure that calls back into Signals while it
+    /// is moved, as a token with hooks can, is refused with `Reentered`, and the outer word goes
+    /// on.
+    function test_downAsker_cannotBeEnteredWhileOneRuns() public {
+        uint256 first = _raise();
+        uint256 second = _raise();
+        _thank(first);
+        _thank(second);
+        SignedGive memory firstGive = _signedGive(first, bobKey, "bob's answer");
+        SignedGive memory secondGive = _signedGive(second, bobKey, "bob's answer");
+        HookToken hooked = new HookToken();
+        _holdsAndApproves(hooked, bob);
+        _setMeasure(address(hooked));
+        hooked.setReentry(
+            address(signals),
+            abi.encodeCall(signals.downAsker, (second, _noShakes(), secondGive, "", TEXT, 1)),
+            true,
+            false,
+            false
+        );
+
+        vm.prank(bob);
+        signals.downAsker(first, _noShakes(), firstGive, "", TEXT, 1);
+
+        assertFalse(hooked.lastReentryOk());
+        assertEq(hooked.lastReentryReturn(), abi.encodeWithSelector(AHandSignals.Reentered.selector));
+        (bool firstSaid,) = signals.said(first);
+        (bool secondSaid,) = signals.said(second);
+        assertTrue(firstSaid);
+        assertFalse(secondSaid);
     }
 }
