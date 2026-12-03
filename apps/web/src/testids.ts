@@ -233,6 +233,13 @@ export const TID = {
   },
 
   /** Thank `/thank`. */
+  /** The objection (screens/object): its ways in, and its screen. */
+  object: {
+    note: "object-note", // in a row of Given; data-value: the days left
+    line: "object-line", // on an answer's page; data-value: the days left
+    go: "object-go",
+    askerRow: "object-asker-row",
+  },
   thank: {
     input: "thank-input",
     open: "thank-open",

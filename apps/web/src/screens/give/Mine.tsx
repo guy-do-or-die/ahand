@@ -10,6 +10,7 @@ import { Line, Section, Title } from "../my/parts";
 import { relayCount, retryNow, useMyAnswers, useReplies } from "./deliver";
 import { deliveryState } from "./flow";
 import { useGiven } from "./given";
+import { HelperObjectionLine, HelperObjectionNote } from "../object/entry";
 import { AnswerThread } from "./Thread";
 import { TipsLine } from "../my/tips";
 
@@ -66,6 +67,7 @@ function AnswerRow({ entry }: { entry: OutboxEntry }) {
           ) : null}
           {delivery === "delivered" ? null : <span>{t("my.mine.notYet")}</span>}
           {envelope.giveLink ? <TipsLine hand={envelope.hand} place={{ kind: "giver", giveLink: envelope.giveLink }} /> : null}
+          <HelperObjectionNote chatKey={entry.chatKey} inbox={entry.to} hand={envelope.hand} />
           <span>{minute(entry.at, lang)}</span>
         </span>
         <svg className="ah-hand-row__go" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" focusable="false">
@@ -209,6 +211,7 @@ export function MyGivenPage({ entryKey }: { entryKey: string }) {
         testId={TID.my.givenThread}
         {...(delivery === "delivered" ? { answerNote: <Proof>{t("my.mine.delivered", { acks: entry.acks, of: entry.of })}</Proof> } : {})}
       />
+      <HelperObjectionLine chatKey={entry.chatKey} inbox={entry.to} hand={hand} entryKey={entry.key} />
 
       <Rows label={t("my.mine.one")}>
         <Row href={handPath(hand.chainId, hand.core, hand.handId)} label={t("my.openHand")} />
