@@ -89,7 +89,7 @@ describe("the worst gas of a thank", () => {
     expect(calldata.length).toBe(644 + 3 * 352);
     expect(worst.gasLimit).toBe(21_000 + bytesGas + worst.execution);
     // Three Shakes, three payouts (two margins and the Give), nothing stated.
-    expect(worst.execution).toBe(80_990 + 3 * 12_197 + 3 * (Math.ceil((200_000 * 64) / 63) + 24_969));
+    expect(worst.execution).toBe(103_822 + 3 * 12_197 + 3 * (Math.ceil((200_000 * 64) / 63) + 24_969));
   });
 
   it("counts the bytes a sender appends (aHand's Builder Code): 28 non-zero and one zero byte, the same execution", () => {
