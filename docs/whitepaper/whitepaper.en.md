@@ -11,7 +11,7 @@ abstract: "People have always found help through people they know, but chains of
 
 This document gathers everything aHand stands on: the studies, the models and measurements, the decisions taken on their basis, and the game-theory reasoning. It will grow with the experiment. Every version says what changed (appendix B).
 
-**How to read the labels.** **[study]** is a published result checked against its primary source (list in section 9). **[proved]** is a claim with a proof under the stated assumptions. **[measured]** is a test on the real contract. **[simulation]** is a number from our own model with chosen parameters: it shows order and direction, not a forecast. The models and their outputs are in `docs/whitepaper/tools/sims`. **[judgement]** is a conclusion without proof, or taste. **[web]** is a fact from news or public pages, not from a study. **[Core's code]** is read from Core's source. A tag may add a note after a comma: **[study, abstract]** means only the abstract was read, **[study, secondary]** that the original was not accessible and a reliable secondary account was used. Money is priced at 3 December 2026: ETH \$1,563, Base 0.006 gwei, Ethereum 0.2 gwei (the median of that day's blocks). The Base fee for L1 data is not included.
+**How to read the labels.** **[study]** is a published result checked against its primary source (list in section 9). **[proved]** is a claim with a proof under the stated assumptions. **[measured]** is a test on the real contract. **[simulation]** is a number from our own model with chosen parameters: it shows order and direction, not a forecast. The models and their outputs are in `docs/whitepaper/tools/sims`. **[judgement]** is a conclusion without proof, or taste. **[web]** is a fact from news or public pages, not from a study. **[Core's code]** and **[Signals' code]** are read from that contract's source. A tag may add a note after a comma: **[study, abstract]** means only the abstract was read, **[study, secondary]** that the original was not accessible and a reliable secondary account was used. Money is priced at 3 December 2026: ETH \$1,563, Base 0.006 gwei, Ethereum 0.2 gwei (the median of that day's blocks). The Base fee for L1 data is not included.
 
 **Terms.** This paper uses the protocol's own names. aHand's screens use plainer words, listed on the right.
 
@@ -27,7 +27,7 @@ This document gathers everything aHand stands on: the studies, the models and me
 | claim, `minClaimBps` | the fraction of the reward, in basis points, that reaches a point of the route. `minClaimBps` is the giver's minimum claim | — |
 | thank | the raiser's one transaction that pays everyone on the route | Say thanks |
 | refund | the whole reward going back to the raiser from expiry on | Send the reward back |
-| Signals 🙏 🙌 👍 👎 | the records of the Signals contract: 🙏 and 🙌 for taking part, 👍 only from a donation, 👎 against another account | — |
+| Signals 🙏 🙌 👍 👎 | the records of the Signals contract: 🙏 and 🙌 for taking part, 👍 only from a donation, 👎 from a paid objection | — |
 | tip, Tip | money anyone adds for a route and the Give at its end, from their own wallet, split as a thank splits a reward, and the add-on contract that sends it | Tip 🫰 |
 | donation, donee, measure | money a side of a thanked Hand gives away, the raiser's or the giver's, the listed address it goes to, and the token it is measured in (USDC today) | — |
 
@@ -38,7 +38,7 @@ This document gathers everything aHand stands on: the studies, the models and me
 2. **Short paths are common, but chains break.** Letter and email experiments showed that short paths between people exist, yet only a few chains reach the target: people simply stop passing them on. This is the problem aHand works on. People already pass requests on out of reciprocity, reputation and curiosity. aHand adds one more reason, a claim on the reward that pays itself, and creates no new connections.
 3. **The reward pays for the chain, not for the work.** Core, the immutable contract at the base, holds the reward and pays exactly for the introduction: each shaker gets their margin, the giver gets the rest. The work that starts after the introduction is agreed and paid separately, as in life. Add-ons built over Core serve that.
 4. **Each shaker sets their own margin.** This makes fake middlemen useless: splitting one's margin over several addresses earns not a cent more. The giver is protected by one promise the raiser makes in advance: the giver's minimum claim.
-5. **Thanks are voluntary.** A contract cannot force the raiser to pay once help is received. In a one-off meeting honesty rests on conscience. In a repeated one it pays, if the raiser values future help more than the reward: $\delta \ge R/V$. What stops a raiser from reading a Give and not paying depends on its kind. When the Give is the giver themself ("that's me": a vet, a translator, someone with a room) or a thing to return, the giver has a free lever: thanks first, then the work. When the Give is information, there is none, since what was read cannot be taken back. That case needs a commitment before work (section 3.2). In short, the reward is locked but not promised: it can leave only along the signed route or back to the raiser, and which of the two is the raiser's choice. Whether shakers take part without having to trust the raiser is the first question of the experiment (section 7).
+5. **Thanks are voluntary.** A contract cannot force the raiser to pay once help is received. In a one-off meeting honesty rests on conscience. In a repeated one it pays, if the raiser values future help more than the reward: $\delta \ge R/V$. What stops a raiser from reading a Give and not paying depends on its kind. When the Give is the giver themself ("that's me": a vet, a translator, someone with a room) or a thing to return, the giver has a free lever: thanks first, then the work. When the Give is information, there is none, since what was read cannot be taken back. That case needs a commitment before work (section 3.2). A helper the raiser replied to and passed over can leave on the raiser a 👎 it pays for (section 3.3). In short, the reward is locked but not promised: it can leave only along the signed route or back to the raiser, and which of the two is the raiser's choice. Whether shakers take part without having to trust the raiser is the first question of the experiment (section 7).
 6. **Reputation built from Core's facts alone costs less than a cent.** Any count of "how often they thanked" is inflated by a Hand raised and thanked to one's own second wallet, \$0.0022–0.0030 on Base. No design of Core can prevent this (section 4.6). Only two things resist it: a price that leaves the circle of collusion, and trust that the reader computes from people they know.
 7. **That is why 👍 in aHand cost money.** They come only from a donation to a listed donee. An address's number of 👍 is the integer part of the square root of the dollars counted for it. However many fake addresses there are, each 👍 costs at least a dollar that went to a donee.
 8. **Participation Signals are free.** 🙏 and 🙌 say "was in a thanked Hand in this role", not "a good person".
@@ -163,7 +163,7 @@ In five experiments with money and labour, Gray, Ward and Norton (2014) found th
 | 2. Rules fit local conditions | Core sets only money and signatures. Defaults, languages, channels and norms belong to the apps and people of each country |
 | 3. Those affected by the rules can change them | Core is immutable on purpose. The layers above it change: the list of donees by the owner's key, later by vote |
 | 4. Monitoring is accountable to users | All facts are on an open chain, and checking is free (`checkRoute`, `checkGive`) |
-| 5. Graduated sanctions | The contract has no sanctions. 👎 weighs what was burned, and the reader gives the weight |
+| 5. Graduated sanctions | The contract has no sanctions. 👎 weighs what its speaker paid, and the reader gives the weight |
 | 6. Cheap conflict resolution | Outside Core: disputes about work belong to add-ons of the work layer |
 | 7. People's right to set their own rules | Anyone can build their own app or add-on over Core without permission |
 | 8. Nested levels | Layers L0–L7 (section 3.2) |
@@ -201,7 +201,13 @@ Three results that aHand's game theory relies on. How deeply each source was rea
 
 ## 3. How aHand works
 
-**What runs today.** On 3 December 2026 Core runs on Base Sepolia, a test network, and aHand's app (ahand.in) works over it. It is not on Base itself yet. For an account the app keeps for a person, one made by logging in with an email, a social account or a passkey, the app can take an action's gas in USDC through Circle's paymaster, so the person needs no ether (appendix A). The rest of this section also describes projects, each marked where it comes: a Core that keeps who gave (3.2), Signals (3.3) and Tip (3.4). Their code is written and measured, and none of them is deployed on a public network.
+**What runs today.** On 3 December 2026 Core, Signals (3.3) and Tip (3.4) run on Base Sepolia, a test network, and aHand's app (ahand.in) works over them. They are not on Base itself yet. This Core keeps who gave (3.2); the one it replaced on Base Sepolia did not. Signals' list of donees is still empty, so no donation, and no objection paid to a donee, can be made there yet. For an account the app keeps for a person, one made by logging in with an email, a social account or a passkey, the app can take an action's gas in USDC through Circle's paymaster, so the person needs no ether (appendix A).
+
+| Contract | Address on Base Sepolia |
+|---|---|
+| Core | `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251` |
+| Signals | `0xA1393468a5addD266e886045D1E45DeF01bC5441` |
+| Tip | `0x572fe84Bcddf0aC2c06d90899eA48f0298b050B5` |
 
 ### 3.1 The base: Core pays for the introduction
 
@@ -266,11 +272,11 @@ The separation makes one thing clearer: a Give comes in four kinds, and the fram
 | A Give that is information | "the vet sees patients on Thursdays at such-and-such" | all the value is in the words | none: information cannot be taken back |
 | Returning a thing | found the lost camera | the work is the handover | the thing is handed over after the thank |
 
-For the first and the last kind the giver has a simple, free lever: "thanks first, then the work". Checking whose Give was thanked costs nothing: it is one read of `thanks(handId)`. Today's Core keeps the Give's hash there, which the giver compares with the Give it signed. The Core that keeps who gave, a project (section 5.1), also names the Give's signer, the claim it got and the number of Shakes on its route, so a contract can ask it too [Core's code]. For a pointer or a Give that is information there is no lever. This is Arrow's information paradox (section 2.9). Only a commitment before work closes it, an add-on of layer L3.
+For the first and the last kind the giver has a simple, free lever: "thanks first, then the work". Checking whose Give was thanked costs nothing: it is one read of `thanks(handId)`, which names the Give's signer, the claim it got and the number of Shakes on its route, Shakes rather than people [Core's code]. For a pointer or a Give that is information there is no lever. This is Arrow's information paradox (section 2.9). Only a commitment before work closes it, an add-on of layer L3.
 
 ### 3.3 Signals: a layer of records over the facts
 
-Signals is the first contract on Core's seams and an example of how to build beside it. It only reads Core and never calls it. Core does not know it exists. Signals keeps what Core lacks and without which any interpretation would be a guess. It holds no verdicts, scores or punishments. Signals is a project: its code is written and measured and is being checked, and it is not deployed. It reads who gave from Core's storage, so it needs the Core that keeps who gave.
+Signals is the first contract on Core's seams and an example of how to build beside it. It only reads Core and never calls it. Core does not know it exists. Signals keeps what Core lacks and without which any interpretation would be a guess. It holds no verdicts, scores or punishments. It reads who gave from Core's storage (section 3.2).
 
 ![Diagram 2. Signals over Core](figures/diagram-2-signals-en.svg)
 
@@ -282,7 +288,7 @@ $$
 U(a) = \left\lfloor \sqrt{D_a} \right\rfloor ,
 $$
 
-where $D_a$ is the whole dollars counted for the address: the whole part of the square root of the whole dollars counted. So the $k$-th 👍 needs $2k-1$ counted dollars, and with the half split, $2(2k-1)$ dollars of donation. The first 👍 takes \$2 of donation, the tenth another \$38.
+where $D_a$ is the whole dollars counted for the address, less what it paid out of them for objections: the whole part of the square root of the whole dollars counted. So the $k$-th 👍 needs $2k-1$ counted dollars, and with the half split, $2(2k-1)$ dollars of donation. The first 👍 takes \$2 of donation, the tenth another \$38.
 
 **Why a square root and why whole numbers.** The square root makes each next 👍 cost more than the last for whoever accumulates on one address. It does not protect against fake addresses: whoever splits money across fresh addresses pays exactly \$1 per 👍 (figure 2). What protects is something else, the floor. For any whole $x_i \ge 0$, $\lfloor\sqrt{x_i}\rfloor \le x_i$, so
 
@@ -309,11 +315,18 @@ The right side is all dollars that reached donees. However many addresses there 
 | 🙏 | the account raised a Hand and thanked a Give, or a thanked Hand's data names it as the one who asked | that help happened, that the thanked giver is another person |
 | 🙌 | the account signed a Give that a raiser thanked | that the help was good, that the raiser is another person |
 | 👍 | listed donees got at least as many dollars as the account shows 👍, by the square root of what it counted | honesty, skill, usefulness, that anyone trusts the account |
-| 👎 | someone burned this many of their own 👍 about the account, or 0 for an opinion | that the account did anything wrong |
+| 👎 | people who were in Hands with the account objected to it after those Hands ended and paid for it, at least as many dollars as the square of its 👎 | that the account did anything wrong, that those who objected were right |
 
 **Who keeps the list of donees.** The owner of Signals, later a vote. This is the main trusted party of the whole 👍 system: if a donee returns a fraction $\rho$ of a donation, the price of a 👍 falls to $(1-\rho)$ dollars, and a "donee" in a farmer's hands makes 👍 free. The owner can only keep the list, change the measure (the token donations are measured in, USDC today) and the picture contract. The owner never touches balances and can give up these rights for good.
 
-**Giving 👍 or 👎 to another account is the next step.** It will be possible only from one's own earned 👍. A 👎 weighs as much as its author burned. A 👎 from zero is a record of opinion without weight. How received 👍 add up with earned ones is still being decided (section 5.3).
+**👎 from an objection.** A 👎 is an objection against one side of a Hand that has ended, by its thank or by its expiry, made within 30 days of that end and paid by the one who makes it [Signals' code]. Two can object, each once:
+
+- the one who asked, against the giver it thanked, at 1% of the Hand's whole reward, however the route shared it;
+- a helper the raiser replied to and did not thank, against the raiser, only with a receipt: a signature, by the Hand's own reply key that the Hand's data names, that the raiser replied to that very helper while the reward stood at a stated amount. aHand's app signs one with each reply of the raiser in the chat, and the helper keeps it. The price is 1% of the amount the receipt names, and all helpers' objections on one Hand together take at most 1% of its reward, so a puppet with a tiny receipt cannot take a real helper's place.
+
+The speaker pays one unit of the measure for one: to a listed donee, or out of its own counted sum, which lowers its 👍. Nothing reaches the account the objection is against, and nothing is counted for anybody. What an objection took is its weight: an account's 👎 are the whole part of the square root of the whole dollars objected against it, as its 👍 are of the dollars it counted. Only a Hand in the measure takes objections, so a change of the measure ends the ones still open. The code does not judge who is right: it makes a false word paid and visible. Cost: 177 thousand gas against a giver and 204 thousand against a raiser when paid to a donee, 142 and 169 thousand out of counted, \$0.0017, \$0.0019, \$0.0013 and \$0.0016 on Base [measured].
+
+**Giving 👍 to another account is the next step.** It will be possible only from one's own earned 👍. How received 👍 add up with earned ones is still being decided (section 5.3).
 
 
 ### 3.4 Tip: paying a route from one's own money
@@ -322,7 +335,7 @@ Tip is a second add-on over Core, and like Signals it only reads Core. Anyone ma
 
 A tip is not a thank and not a donation: it mints no Signal and counts for no 👍. It lets money reach a route beyond the reward locked at `raise`: from a raiser who wants to pay more, from a giver who thanks the shakers who brought the Hand, from anyone else the help reached [judgement]. Like a margin, a tip pays whoever Core accepts on the route, not people proved to have helped: a key on a route can sign a branch of its own after it, as it can for a thank.
 
-Tip is a project: its code is written and tested against the attacks of an independent review, and it runs only on a local test chain. Cost: 107,750 gas on a direct route, 153,954 with one Shake and 245,668 with three, \$0.0010, \$0.0014 and \$0.0023 on Base [measured].
+Cost: 107,750 gas on a direct route, 153,954 with one Shake and 245,668 with three, \$0.0010, \$0.0014 and \$0.0023 on Base [measured].
 
 ## 4. Game theory
 
@@ -452,18 +465,19 @@ This is a special case of general theorems (section 2.8): without an authority v
 
 **A farm buys the reader's decision** [judgement]. The protocol pays a farm nothing: no pot, no inflation, no airdrop, no curators. Faking pays only if the rent $\rho$ on a fake unit exceeds its price, \$1.0034 per 👍 on Base. Today there is no rent. Rent is created by anything that reads the visible number again and again: ranking, admission, badges, airdrops. The worst rent is a vote by number of 👍 on the list of donees itself: capturing it costs as much as all honest accounts hold together. This is what Goodhart's law predicts (section 2.8).
 
-**The asymmetry of 👍 and 👎** [judgement]. A fake 👍 goes to the one who ordered it, so any requirement on the recipient costs the farm nothing. A fake 👎 goes to a victim. So without rent only someone who wants to do harm farms, and the real weak point is 👎, not 👍. The only lever found where the farm pays twice and the honest person once is **"the paid 👎"**: only a 👎 from a raiser about a giver whose Give they thanked carries weight, and no more than the dollars that reached that giver. Such a 👎 costs a farm \$2.0066, of which \$1 goes to the victim, and an honest raiser \$2.0036 [measured]. It is a narrow lever: it does not work against a dishonest raiser.
+**The asymmetry of 👍 and 👎** [judgement]. A fake 👍 goes to the one who ordered it, so any requirement on the recipient costs the farm nothing. A fake 👎 goes to a victim. So without rent only someone who wants to do harm farms, and the real weak point is 👎, not 👍. That is why a 👎 is made only from inside a Hand the victim took part in, and only for money that reaches neither side [Signals' code]: against a giver only by the one who thanked it, so the victim must have signed a Give on the farm's Hand and that Hand's reward went along its route, and a whole 👎 needs a reward of at least \$100; against a raiser only by a helper holding the raiser's receipt, so the victim must have replied to the farm, and all such objections on a Hand take at most 1% of its reward. It is a narrow lever: it does not say who is right, a fresh address sheds it, and an honest raiser who picked one of several answers is open to the others' objections, together at most 1% of its reward.
 
 **Checks of who people are** [web]. The checks people name each leave many out. World ID's Proof of Human needs a visit to an Orb that photographs the iris (World's passport and selfie credentials do not, and are weaker): World counted nearly 18 million verified people in April 2026. Passport proofs such as ZKPassport and Self read the chip of a passport or an ID card on the phone and reveal only what is asked, but they need a document with a chip. ZKPassport's identifier is tied to the document, so one person with two documents can hold two (our reading, Self publishes no rule) [judgement]. Zupass proves a ticket or a membership that someone signed, not that a person is one. Human Passport adds up stamps into a score, and its own documentation says not all fakes are caught at its threshold. BrightID rests on a graph of people who vouch for each other. As a badge in an app any of them can add weight, and none can be required without shutting most of the world out.
 
 ### 4.7 The dishonest raiser
 
-The main cheat is not a refund at expiry but **a thank to one's own second wallet**. The raiser always holds the link's root key, and a Give from a fake is signed for free. Once the Hand is raised, the thank to a fresh wallet costs 150 thousand gas, \$0.0014 on Base. The thief even gets a 🙏. On record, honestly choosing the best Give and theft look the same, byte for byte [measured]. Neither the giver's testimony "I answered, I was read" nor the giver's right to make the donation themselves gives any weight against such a raiser [measured].
+The main cheat is not a refund at expiry but **a thank to one's own second wallet**. The raiser always holds the link's root key, and a Give from a fake is signed for free. Once the Hand is raised, the thank to a fresh wallet costs 150 thousand gas, \$0.0014 on Base. The thief even gets a 🙏. On record, honestly choosing the best Give and theft look the same, byte for byte [measured]. Neither the giver's testimony "I answered, I was read" nor the giver's right to make the donation themselves gives any weight against such a raiser [measured]. A receipt of a reply does: a helper the raiser replied to can object against the raiser, and the 👎 it pays 1% of the reward for stays on the raiser's address (section 3.3). It returns nothing, and an honest raiser who chose another answer can get it too: it is a price on passing a helper over, not a verdict [judgement].
 
-Without checking identity, three things work against a dishonest raiser [judgement, on findings]:
+Without checking identity, four things work against a dishonest raiser [judgement, on findings]:
 - **Money before the work.** A commitment before work (a pledge): a raiser that is a contract, in which, once a particular Give is accepted, the reward goes to its giver or to a listed donee. It is the only mechanism we found that makes walking away costly before the work starts. Stack Overflow bounties and freelance escrows work this way. Probe: +99 thousand gas on `raise`.
 - **The frame "thanks first, then the work"** for "that's me" Gives and returned things (section 3.2).
 - **Showing facts honestly** in the app: "thanked a fresh address with an empty route".
+- **A paid objection** by a passed-over helper who holds the raiser's receipt (section 3.3).
 
 ### 4.8 People, apps, agents
 
@@ -486,7 +500,7 @@ Language models make nothing cheaper on the chain itself: there are no words the
 
 **Nobody can backdate.** On Base a block's time follows strictly from its number. This is the only free gift of time. Ageing forward is almost free: a thousand wallets acting once a month for two years cost \$52 on Base. Airdrop farmers do exactly this, starting before any announcement: Arbitrum explicitly rewarded activity in 2, 6 and 9 different months, and LayerZero flagged more than 800 thousand addresses. They were caught by money graphs and activation-date cohorts, not by age [web]. The conclusion for aHand: **expected rent acts as rent**, so aHand never promises or hints at an airdrop by 🙏, 🙌, 👍 or "months of activity". And nothing time-based goes in the contract: decaying 👍 hurts the honest seasonal worker, a fisherman in Dakar, while a farm runs any waiting period like a conveyor belt.
 
-**What works against cheap stories in practice** [web]: a checkable skeleton (Wikipedia's citations), a person at the gate who reads before paying (here, the raiser), no money for quantity (one person is thanked), and a graph of people. Text detectors do not work: people cannot tell model text from human text, and OpenAI withdrew its classifier in 2023. Recognising a specific deed works: Wikipedia barnstars increased the contributions of those who got them, and symbolic awards kept newcomers. Hence the proposal to record in every 👍 or 👎 given to another account the number of the Hand it is about.
+**What works against cheap stories in practice** [web]: a checkable skeleton (Wikipedia's citations), a person at the gate who reads before paying (here, the raiser), no money for quantity (one person is thanked), and a graph of people. Text detectors do not work: people cannot tell model text from human text, and OpenAI withdrew its classifier in 2023. Recognising a specific deed works: Wikipedia barnstars increased the contributions of those who got them, and symbolic awards kept newcomers. Hence a 👎 names the Hand it is about, and the proposal to record the same in every 👍 given to another account.
 
 **Hiding a number is useless if it sits in an open record.** YouTube hid dislikes in 2021, and a browser extension brought them back for several million users. But the app's default decides for almost everyone. So the number is not made a headline, but it is not hidden either.
 
@@ -509,12 +523,10 @@ Statuses: **adopted** means decided and recorded. **proposed** means a conclusio
 | A Give is signed by the route's key and by the giver | The giver sees their claim before signing, and the route cannot be swapped under their signature. An agent outside the route cannot sign a Give | 3.1, 4.8 | adopted |
 | No donations in Core | A donee takes no part in passing a Hand. A Shake is only a Shake | 3.3 | adopted |
 | Words never go on chain, only their hash | Words belong to people. The chain proves they were not rewritten later | 3.1 | adopted |
-| Core keeps who gave: the signer of the thanked Give, its claim and the number of Shakes, next to the Give's hash | Free nodes keep old events only for months, a storage read always works, so a contract can ask Core whose Give was thanked. +22,832 gas on `thank`, \$0.0002 on Base | 3.2, 3.3 | adopted, a project: not deployed |
-| Anyone may pay a route and its Give from their own money, split as a thank splits a reward (Tip) | The reward locked at `raise` was the only money a route could get. Tip only reads Core, holds no money and gives no Signal, so Core does not change | 3.4 | adopted, a project: not deployed |
+| Core keeps who gave: the signer of the thanked Give, its claim and the number of Shakes, next to the Give's hash | Free nodes keep old events only for months, a storage read always works, so a contract can ask Core whose Give was thanked. +22,832 gas on `thank`, \$0.0002 on Base | 3.2, 3.3 | adopted |
+| Anyone may pay a route and its Give from their own money, split as a thank splits a reward (Tip) | The reward locked at `raise` was the only money a route could get. Tip only reads Core, holds no money and gives no Signal, so Core does not change | 3.4 | adopted |
 
 ### 5.2 Signals: adopted
-
-Signals is a project (section 3.3): these decisions are in its code, which is not deployed yet.
 
 | Decision | Why | Basis | Status |
 |---|---|---|---|
@@ -529,7 +541,8 @@ Signals is a project (section 3.3): these decisions are in its code, which is no
 | The owner keeps the list of donees, later a vote. A donee is none of the raiser, the one who asked and the giver | The list is all of 👍's resistance. A donee that is a party of the Hand would return the money to itself | 3.3, 4.6 | adopted |
 | The donation's measure can change (USDC today), and a change is announced by an event. A swap donation names the measure it expects | Not to tie oneself for good to one stablecoin issue. A donation sent before a change is refused, so its least amount out is never read in a token its donor did not mean | 3.3 | adopted |
 | Signals cannot be transferred | No market for "levelled-up" addresses | 4.6 | adopted |
-| 👎 weighs what was burned. A 👎 from zero is a record without weight | A newcomer without 👍 can speak but cannot harm for free | 4.6 | adopted |
+| 👎 only from a paid objection on a Hand that ended, within 30 days: the one who asked against the giver it thanked, at 1% of the reward; a helper the raiser replied to, with a receipt, against the raiser, at 1% of the reward the receipt names, all helpers together at most 1% of the reward. Paid to a listed donee or out of one's own counted sum | The helper gets a lever against a dishonest raiser, as the raiser has one against a giver. A false word costs money that reaches nobody it is about. A shared ceiling, not a first come first served place, so a puppet with a tiny receipt cannot shut a real helper out | 3.3, 4.6, 4.7 | adopted |
+| A receipt is a signature by the Hand's own reply key, whose address the Hand's data names under `reply.a1`, of the Hand, the helper, the reward and the data hash, under Signals' domain | A key of its own for each Hand signs nothing else. A Hand without that key gives no receipt, and the helper sees so before telling what it knows | 3.3 | adopted |
 | Identity checks are a badge in the app, not in the contract | No check reaches people on every continent today (section 4.6). A mandatory check would cut off most of the world | 4.6, 6 | adopted |
 
 ### 5.3 Open and proposed
@@ -537,13 +550,12 @@ Signals is a project (section 3.3): these decisions are in its code, which is no
 | Question | Options | What the research says | Status |
 |---|---|---|---|
 | How received 👍 show in `balanceOf` | A: as the number passed. B: earned plus the root of received | B closes buying $K$ visible 👍 for $K$ dollars: they cost at least $\lceil K^2/2 \rceil$. The price: a gift is usually not visible to its recipient | open, B recommended |
-| Price of giving 👍 or 👎 to another account: 1 own 👍 or 2 | 1 for 1, or 2 for a 👎 | A farm's price rises $c^2$ times, $\lfloor\lfloor\sqrt{x}\rfloor/c\rfloor = \lfloor\sqrt{x/c^2}\rfloor$, but exactly the same for a newcomer. The farm-to-newcomer ratio does not change | proposed: 1 for 1 |
-| "The paid 👎" | role and bound written in the record of the 👎, weight given by the app | The only lever where a farm pays twice and an honest person once | proposed |
-| The Hand's number in the record of a 👍 or 👎 given to another account | yes or no | A 👍 "for this deed, from this person" reads like a Wikipedia barnstar. Cannot be added later. +256 gas | proposed |
+| Price of giving a 👍 to another account: 1 own 👍 or 2 | 1 for 1, or 2 for 1 | A farm's price rises $c^2$ times, $\lfloor\lfloor\sqrt{x}\rfloor/c\rfloor = \lfloor\sqrt{x/c^2}\rfloor$, but exactly the same for a newcomer. The farm-to-newcomer ratio does not change | proposed: 1 for 1 |
+| The Hand's number in the record of a 👍 given to another account (a 👎 names its Hand already) | yes or no | A 👍 "for this deed, from this person" reads like a Wikipedia barnstar. Cannot be added later. +256 gas | proposed |
 | A vote on the list of donees by number of 👍 | — | The worst future rent: capture costs as much as all honest accounts hold together | proposed: do not build on `balanceOf` |
 | A pledge, a commitment before work | a separate add-on | The only thing that makes walking away expensive for the raiser before the work | open |
 | Airdrops by 🙏 🙌 👍 or "months of activity" | — | Expected rent acts as rent: farmers start before any announcement | proposed: never promise |
-| A record of every 👍 or 👎 given to another account from day one | events indexed by "who", "to whom", "about which Hand", a hash of the words, a sequence number to check completeness | An indexer can hide a record but not change it. The sequence number shows a gap. Neither an index nor a number can be added later to records already made | proposed |
+| A record of every 👍 given to another account from day one (a 👎's record names who, to whom, which Hand and a hash of the words, with no sequence number) | events indexed by "who", "to whom", "about which Hand", a hash of the words, a sequence number to check completeness | An indexer can hide a record but not change it. The sequence number shows a gap. Neither an index nor a number can be added later to records already made | proposed |
 
 
 ## 6. What aHand does not solve
@@ -556,11 +568,11 @@ This is the price of an open world that does not check who people are:
 - **Once work is paid separately, the giver hardly needs the thank.** If the work is worth ten times the reward, the giver's claim on the reward is a few percent of their income, and they stop guarding the shakers [judgement].
 - **A thank to one's own second wallet** looks on record exactly like honestly choosing the best Give. The thank itself is \$0.0014 on Base [measured].
 - **A fresh address** costs \$0.0030 and washes off any record, 👎 included [measured].
-- **A newcomer's first 👎** costs a farm \$1. Without identity it cannot be made dearer [measured].
+- **A 👎 on a newcomer** costs a farm a dollar per whole 👎, to a donee or out of its counted sum, and a Hand the newcomer took part in: the farm thanked the newcomer's Give, or the newcomer as a raiser replied to the farm. Without identity it cannot be made dearer [Signals' code].
 - **False breadth.** "100 people gave one 👍 each" costs \$1 per address [proved].
 - **Bypassing the shakers** by the raiser and the giver together costs a fraction of a cent in gas. Only the last handshake holds it back: the last shaker usually knows the giver personally [measured, with judgement].
 - **Information, once revealed, cannot be taken back** (Arrow's paradox). Gives that are information need a pledge [study, secondary].
-- **Trustless deals.** Selling a 👍 or 👎 given to another account, or renting a vote, in one EIP-7702 transaction costs \$0.0015 in gas. No design of the contract can forbid it [measured].
+- **Trustless deals.** Selling a 👍 given to another account, or renting a vote, in one EIP-7702 transaction costs \$0.0015 in gas. No design of the contract can forbid it [measured].
 - **The host and the farms.** A gift culture dies of its host more often than of farms (section 4.9). An immutable Core protects against the first. Against the second, only people and apps that do not make the number a headline protect [judgement].
 
 
@@ -607,9 +619,10 @@ Below is what to measure, and which number will confirm or refute which part of 
 | A chain arrives | $q^L$ | 2.1 |
 | An address's 👍 | $U = \lfloor \sqrt{D} \rfloor$, $D$ the whole dollars counted | 3.3 |
 | Price of the $k$-th 👍 | $2k-1$ counted, $2(2k-1)$ donated | 3.3 |
+| An address's 👎 | $\lfloor \sqrt{O} \rfloor$, $O$ the whole dollars objected against it | 3.3 |
 | The floor | $\sum_a U(a) \le$ dollars that reached donees | 3.3 |
 | Option B, visible on an address | $(\lfloor\sqrt{\text{counted}}\rfloor - \text{given}) + \lfloor\sqrt{\text{received}}\rfloor$, $K$ visible $\ge \lceil K^2/2 \rceil$ | 5.3 |
-| A 👍 or 👎 given to another for $c$ own | $\lfloor \lfloor\sqrt{x}\rfloor / c \rfloor = \lfloor \sqrt{x / c^2} \rfloor$ | 5.3 |
+| A 👍 given to another for $c$ own | $\lfloor \lfloor\sqrt{x}\rfloor / c \rfloor = \lfloor \sqrt{x / c^2} \rfloor$ | 5.3 |
 | $L$ 👍 at a donated fraction $s$ | thanks worth $2L^2/s$: at 1%, 5 👍 take \$5,000 | 3.3 |
 
 Every number in this table is recomputed by one command (`docs/whitepaper/tools/numbers.py`).
@@ -691,7 +704,7 @@ The label after each work: **checked** means the primary source was read. **abst
 
 ## Appendix A. What each action costs
 
-Gas comes from the gas snapshots of Core, Signals and Tip of 3 December 2026 (`contracts/snapshots`), in which Core keeps who gave in `thanks` (a project, section 5.1): the Core now on Base Sepolia does not keep it, and its thank costs 22,832 gas less. Other rows come from our measurements of 29 November (the attacks on Signals, the models of the next step, gas paid in USDC). Rows count the whole transaction. One act differs between rows by what is written for the first time (Core's first thank, a giver who never held the token) and by the reward (a Hand without a reward moves no token). Money is priced at 3 December 2026: ETH \$1,563, Base 0.006 gwei, Ethereum 0.2 gwei (the median of that day's blocks, with a spike to about 5 gwei in the afternoon) and 30 gwei on a busy day. The Base fee for L1 data is not included. Giving 👍 or 👎 to another account is a model of the next step, not code yet.
+Gas comes from the gas snapshots of Core, Signals and Tip of 3 December 2026 (`contracts/snapshots`), in which Core keeps who gave in `thanks`, as the Core on Base Sepolia does (section 5.1). Other rows come from our measurements of 29 November (the attacks on Signals, the models of the next step, gas paid in USDC). Rows count the whole transaction. One act differs between rows by what is written for the first time (Core's first thank, a giver who never held the token) and by the reward (a Hand without a reward moves no token). Money is priced at 3 December 2026: ETH \$1,563, Base 0.006 gwei, Ethereum 0.2 gwei (the median of that day's blocks, with a spike to about 5 gwei in the afternoon) and 30 gwei on a busy day. The Base fee for L1 data is not included. Giving 👍 to another account is a model of the next step, not code yet.
 
 | Action | Gas | Base | Ethereum today | Ethereum at 30 gwei |
 |---|---|---|---|---|
@@ -699,38 +712,40 @@ Gas comes from the gas snapshots of Core, Signals and Tip of 3 December 2026 (`c
 | fund, adding to the reward | 58,845 | \$0.0006 | \$0.0184 | \$2.76 |
 | extend, moving the expiry | 31,765 | \$0.0003 | \$0.0099 | \$1.49 |
 | thank, direct route | 150,036 | \$0.0014 | \$0.0469 | \$7.04 |
-| thank, direct route, on the Core now on Base Sepolia, which does not keep who gave | 127,204 | \$0.0012 | \$0.0398 | \$5.96 |
 | thank, three Shakes | 287,109 | \$0.0027 | \$0.0898 | \$13.46 |
 | each extra Shake in a thank | 45,600 | \$0.0004 | \$0.0143 | \$2.14 |
 | refund | 60,174 | \$0.0006 | \$0.0188 | \$2.82 |
 | withdraw, a payout left pending | 67,854 | \$0.0006 | \$0.0212 | \$3.18 |
 | a Hand raised and thanked to one's own second wallet, from a Hand without a reward (measured on Core, 3.12) to a rewarded Hand and a fresh wallet (Core's gas snapshot) | 237,768 to 320,454 | \$0.0022–0.0030 | \$0.0743–0.1002 | \$11.15–15.03 |
 | thank to a fresh second wallet, the Hand already raised (Core's gas snapshot) | 150,036 | \$0.0014 | \$0.0469 | \$7.04 |
-| mintThank: 🙏 and 🙌 by proof, the first Signals of both accounts | 120,418 | \$0.0011 | \$0.0376 | \$5.65 |
-| mintGive: 🙌 alone | 95,346 | \$0.0009 | \$0.0298 | \$4.47 |
-| mintThankByAuthor: the author calls, 🙏 for it and 🙌 | 124,816 | \$0.0012 | \$0.0390 | \$5.85 |
-| mintThankByAuthor: another brings the author's signed consent | 132,957 | \$0.0012 | \$0.0416 | \$6.23 |
-| donate in USDC, first donation with 🙏🙌 | 291,486 | \$0.0027 | \$0.0911 | \$13.67 |
-| donate, the same address's next donation | 172,910 | \$0.0016 | \$0.0541 | \$8.11 |
-| donate by the giver for itself, first, with its 🙌 | 218,195 | \$0.0020 | \$0.0682 | \$10.23 |
+| mintThank: 🙏 and 🙌 by proof, the first Signals of both accounts | 120,529 | \$0.0011 | \$0.0377 | \$5.65 |
+| mintGive: 🙌 alone | 95,347 | \$0.0009 | \$0.0298 | \$4.47 |
+| mintThankByAuthor: the author calls, 🙏 for it and 🙌 | 125,039 | \$0.0012 | \$0.0391 | \$5.86 |
+| mintThankByAuthor: another brings the author's signed consent | 133,225 | \$0.0012 | \$0.0416 | \$6.25 |
+| donate in USDC, first donation with 🙏🙌 | 291,524 | \$0.0027 | \$0.0911 | \$13.67 |
+| donate, the same address's next donation | 172,948 | \$0.0016 | \$0.0541 | \$8.11 |
+| donate by the giver for itself, first, with its 🙌 | 218,217 | \$0.0020 | \$0.0682 | \$10.23 |
 | donateV3, swap through one pool | 427,618 | \$0.0040 | \$0.1337 | \$20.05 |
 | donateV4, swap through one pool | 374,554 | \$0.0035 | \$0.1171 | \$17.56 |
 | tip, direct route (Tip's gas snapshot) | 107,750 | \$0.0010 | \$0.0337 | \$5.05 |
 | tip, one Shake | 153,954 | \$0.0014 | \$0.0481 | \$7.22 |
 | tip, three Shakes | 245,668 | \$0.0023 | \$0.0768 | \$11.52 |
+| objection against the giver, paid to a donee | 176,866 | \$0.0017 | \$0.0553 | \$8.29 |
+| objection against the giver, out of counted | 141,618 | \$0.0013 | \$0.0443 | \$6.64 |
+| objection against the raiser with a receipt, paid to a donee | 204,431 | \$0.0019 | \$0.0639 | \$9.59 |
+| objection against the raiser with a receipt, out of counted | 169,182 | \$0.0016 | \$0.0529 | \$7.93 |
 | gas paid in USDC through Circle's paymaster: added to each action (measured on Base Sepolia, 29.11) | 180,400 | \$0.0017 | \$0.0564 | \$8.46 |
 | the same, an address's first action: its EIP-7702 delegation, added on top | 62,000 | \$0.0006 | \$0.0194 | \$2.91 |
 | a 👍 to another, option B model, first | 76,947 | \$0.0007 | \$0.0241 | \$3.61 |
-| a 👎 from zero, model (measured 29.11) | 23,954 | \$0.0002 | \$0.0075 | \$1.12 |
 
-The circle of a thank to one's own wallet is priced on the Core that keeps who gave. The gas of the other attacks in sections 4.6, 4.9 and 6 (a farm's 👍 and 👎, a ring of wallets, a sold vote) comes from the rounds of 29 November, on a Core that did not keep it, and is priced here at 3 December. Keeping it adds 22,832 gas to each thank, \$0.0002 on Base, about \$0.0001 to each 👍 or 👎 of a farm. Signals reads that slot too: about 2,545 gas on each mint and donation, already in the rows. Gas paid in USDC: aHand's app sends an action of an account it keeps for a person as one ERC-4337 operation from the person's own address, delegated by EIP-7702, and Circle's paymaster takes the gas in USDC under a permit. The row's gas is what the operation used beyond the same calls sent as transactions, its L1 data included, measured on Base Sepolia, where that data costs more, so on Base it is an upper bound. Circle prices gas at Chainlink's price of ether with no mark-up (on Base on 29 November and 3 December). aHand's app appends its Builder Code to every transaction and operation it sends (ERC-8021, 29 bytes), so that Base counts it for aHand: 452 gas more, not in the rows.
+The circle of a thank to one's own wallet is priced on the Core that keeps who gave. The gas of the other attacks in sections 4.6, 4.9 and 6 (a farm's 👍, a ring of wallets, a sold vote) comes from the rounds of 29 November, on a Core that did not keep it, and is priced here at 3 December. Keeping it adds 22,832 gas to each thank, \$0.0002 on Base, about \$0.0001 to each 👍 of a farm. Signals reads that slot too: about 2,545 gas on each mint and donation, already in the rows. Gas paid in USDC: aHand's app sends an action of an account it keeps for a person as one ERC-4337 operation from the person's own address, delegated by EIP-7702, and Circle's paymaster takes the gas in USDC under a permit. The row's gas is what the operation used beyond the same calls sent as transactions, its L1 data included, measured on Base Sepolia, where that data costs more, so on Base it is an upper bound. Circle prices gas at Chainlink's price of ether with no mark-up (on Base on 29 November and 3 December). aHand's app appends its Builder Code to every transaction and operation it sends (ERC-8021, 29 bytes), so that Base counts it for aHand: 452 gas more, not in the rows.
 
 ## Appendix B. Version history
 
 | Version | Date | What |
 |---|---|---|
 | 0.1 | 29.11.2026 | First draft: research, models, decisions up to 29 November, the experiment plan |
-| 0.1 | 3.12.2026 | The draft follows the code: what runs on Base Sepolia today and what is a project, the Core that keeps who gave, Signals by its code, Tip (3.4), gas paid in USDC, money at the prices of 3 December |
+| 0.1 | 3.12.2026 | The draft follows the code on Base Sepolia: the Core that keeps who gave, Signals with its paid objections and the raiser's receipts, Tip (3.4), gas paid in USDC, money at the prices of 3 December |
 
 ## Legal notice
 

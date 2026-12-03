@@ -79,8 +79,8 @@ function plainText(html: string): string {
 
 /** The first words an evidence label may start with, in both languages (the paper's "How to read the labels"). */
 const EVIDENCE_WORDS = [
-  "study", "proved", "measured", "simulation", "judgement", "conclusion", "web", "secondary", "our analysis", "names from", "from the", "from secondary", "Core's code",
-  "исследование", "доказано", "замер", "симуляция", "суждение", "вывод", "веб", "по аннотации", "по сводке", "по пересказу", "по пересказам", "наш разбор", "названия по", "код Core",
+  "study", "proved", "measured", "simulation", "judgement", "conclusion", "web", "secondary", "our analysis", "names from", "from the", "from secondary", "Core's code", "Signals' code",
+  "исследование", "доказано", "замер", "симуляция", "суждение", "вывод", "веб", "по аннотации", "по сводке", "по пересказу", "по пересказам", "наш разбор", "названия по", "код Core", "код Signals",
 ];
 const EVIDENCE_ALT = EVIDENCE_WORDS.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
 const EVIDENCE = new RegExp(`^\\[((?:${EVIDENCE_ALT})[^\\]\\n]{0,80})\\](?!\\()`);

@@ -53,22 +53,24 @@ check("thank to one's own wallet at 30 gwei, $", round(usd(150_036, ETH_GWEI_BUS
 check("circle at 30 gwei from, whole dollars", round(usd(237_768, ETH_GWEI_BUSY)), 11)
 check("circle at 30 gwei to, whole dollars", round(usd(320_454, ETH_GWEI_BUSY)), 15)
 # Attacks of the 29.11 rounds, their gas repriced at 3.12 (gas from knowledge/plan/research/2026-11-29-*):
-# a 👍 by a farm, word-price D: $1 + 362 841 gas; a paid 👎 by a farm: a 👍 by D, $1 to the victim and
-# 345 788 gas; an honest raiser's paid 👎: $2, donate 269 126 and downPaid 110 680; a ring of 8 wallets
+# a 👍 by a farm, word-price D: $1 + 362 841 gas; a ring of 8 wallets
 # for 12 months: $12 to donees and 6 622 854 gas per wallet ($343.81 at 30 gwei and $1,670); a friend
 # named on a route with a share of zero: the thank, 159 281 gas ($7.98 at 30 gwei and $1,670); a sold
 # vote in one EIP-7702 transaction: 155 380 gas.
 check("a farm's 👍 on Base, $", round(1 + usd(362_841, BASE_GWEI), 4), 1.0034)
-check("a farm's paid 👎 on Base, $", round(2 + usd(362_841 + 345_788, BASE_GWEI), 4), 2.0066)
-check("an honest raiser's paid 👎 on Base, $", round(2 + usd(269_126 + 110_680, BASE_GWEI), 4), 2.0036)
 check("a ring wallet's year on Base, $", round(12 + usd(6_622_854, BASE_GWEI), 2), 12.06)
 check("a friend on a route on Base, $", round(usd(159_281, BASE_GWEI), 4), 0.0015)
 check("a sold vote on Base, $", round(usd(155_380, BASE_GWEI), 4), 0.0015)
-# Signals' mints (SignalsGasTest.json): both, the 🙌 alone, the author's 🙏 with the 🙌 (124 816 to 132 957).
-check("mintThank on Base, $", round(usd(120_418, BASE_GWEI), 4), 0.0011)
-check("mintGive on Base, $", round(usd(95_346, BASE_GWEI), 4), 0.0009)
-for gas in [124_816, 132_957]:
+# Signals' mints (SignalsGasTest.json on exp/line-contracts): both, the 🙌 alone, the author's 🙏 with the 🙌.
+check("mintThank on Base, $", round(usd(120_529, BASE_GWEI), 4), 0.0011)
+check("mintGive on Base, $", round(usd(95_347, BASE_GWEI), 4), 0.0009)
+for gas in [125_039, 133_225]:
     check(f"mintThankByAuthor {gas} gas on Base, $", round(usd(gas, BASE_GWEI), 4), 0.0012)
+# Objections (WordGasTest.json): against the giver and the raiser, paid to a donee, then out of counted.
+for gas, base in [(176_866, 0.0017), (204_431, 0.0019), (141_618, 0.0013), (169_182, 0.0016)]:
+    check(f"objection {gas} gas on Base, $", round(usd(gas, BASE_GWEI), 4), base)
+# Whole 👎 against a giver: 1 % of a reward of $100 is one whole dollar objected.
+check("reward for one whole 👎 against a giver, $", 1 / 0.01, 100)
 # Tip (TipGasTest.json on exp/tip 22a9ac72): a direct route, one Shake, three Shakes.
 for gas, base in [(107_750, 0.0010), (153_954, 0.0014), (245_668, 0.0023)]:
     check(f"tip {gas} gas on Base, $", round(usd(gas, BASE_GWEI), 4), base)
@@ -203,7 +205,6 @@ COSTS = [
     ("fund, добавить к награде", 58_845),
     ("extend, отодвинуть срок", 31_765),
     ("thank, прямой путь (снимок газа Core)", 150_036),
-    ("thank, прямой путь, на Core, который сейчас в Base Sepolia и не хранит, кто дал", 127_204),
     ("thank, три Shake'а", 287_109),
     ("каждый лишний Shake в thank", 45_600),
     ("refund", 60_174),
@@ -211,22 +212,25 @@ COSTS = [
     ("рука без награды и thank своему второму кошельку (замер на Core, 3.12)", 125_651 + 112_117),
     ("рука с наградой и thank свежему второму кошельку (снимок газа Core)", 170_418 + 150_036),
     ("thank свежему второму кошельку, рука уже поднята (снимок газа Core)", 150_036),
-    ("mintThank: 🙏 и 🙌 по доказательству, первые Signals обоих аккаунтов (снимок газа Signals)", 120_418),
-    ("mintGive: один 🙌", 95_346),
-    ("mintThankByAuthor: автор зовёт сам, 🙏 ему и 🙌", 124_816),
-    ("mintThankByAuthor: подписанное согласие автора приносит другой", 132_957),
-    ("donate в USDC, первый взнос с 🙏🙌", 291_486),
-    ("donate, следующий взнос того же адреса", 172_910),
-    ("donate giver'а за себя, первый, с его 🙌", 218_195),
+    ("mintThank: 🙏 и 🙌 по доказательству, первые Signals обоих аккаунтов (снимок газа Signals)", 120_529),
+    ("mintGive: один 🙌", 95_347),
+    ("mintThankByAuthor: автор зовёт сам, 🙏 ему и 🙌", 125_039),
+    ("mintThankByAuthor: подписанное согласие автора приносит другой", 133_225),
+    ("donate в USDC, первый взнос с 🙏🙌", 291_524),
+    ("donate, следующий взнос того же адреса", 172_948),
+    ("donate giver'а за себя, первый, с его 🙌", 218_217),
     ("donateV3, обмен через один пул", 427_618),
     ("donateV4, обмен через один пул", 374_554),
     ("tip, прямой путь (снимок газа Tip)", 107_750),
     ("tip, один Shake", 153_954),
     ("tip, три Shake'а", 245_668),
+    ("возражение против giver'а, оплата donee", 176_866),
+    ("возражение против giver'а, из засчитанного", 141_618),
+    ("возражение против raiser'а с распиской, оплата donee", 204_431),
+    ("возражение против raiser'а с распиской, из засчитанного", 169_182),
     ("газ в USDC через paymaster Circle: прибавка к каждому действию (замер на Base Sepolia, 29.11)", 180_400),
     ("то же, первое действие адреса: его делегирование EIP-7702, ещё сверху", 62_000),
     ("слово 👍 другому, модель варианта Б, первое", 76_947),
-    ("👎 с нулём, модель (замер 29.11)", 23_954),
 ]
 print("\n| Действие | Газ | Base | Ethereum сегодня | Ethereum при 30 gwei |\n|---|---|---|---|---|")
 for name, gas in COSTS:
