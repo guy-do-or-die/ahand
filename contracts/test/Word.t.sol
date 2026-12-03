@@ -681,7 +681,9 @@ contract WordTest is Test {
     /// `checkReceipt` says, with no transaction, whether a receipt would pass: the list, the
     /// receipt key, the signature, the reward and the helper, as `downAsker` checks them. It
     /// does not look at the window: it answers on an open Hand, where the helper's application
-    /// asks it before it tells the substance, and long after the window has passed.
+    /// asks it before it tells the substance, and long after the window has passed. The zero
+    /// address is no helper, which shows on a thanked Hand, where the signer read from Core is
+    /// not zero.
     function test_checkReceipt_saysWhetherAReceiptPasses() public {
         uint256 id = _raise();
         AHandSignals.Receipt memory bobs = _receipt(id, bob);
@@ -697,11 +699,11 @@ contract WordTest is Test {
         assertFalse(_passes(id, bob, _receipt(id, bob, REWARD + 1)));
         assertFalse(_passes(id, bob, _receipt(id, bob, 0)));
         assertFalse(_passes(id, alice, _receipt(id, alice)));
-        assertFalse(_passes(id, address(0), _receipt(id, address(0))));
         assertFalse(_passes(id + 1, bob, bobs));
 
         _thank(id);
         assertFalse(_passes(id, carol, _receipt(id, carol)));
+        assertFalse(_passes(id, address(0), _receipt(id, address(0))));
         vm.warp(block.timestamp + 365 days);
         assertTrue(_passes(id, bob, bobs));
     }
