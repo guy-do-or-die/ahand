@@ -495,12 +495,12 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               </a>
             </div>
           ) : null}
-          {/* Whether this hand leaves the helper an objection, said before a word is written. */}
-          {objection ? (
-            <p className="ah-label m-0" data-testid={TID.give.objection} data-value={objection}>
-              {t(`give.objection.${objection}`, { symbol: measureSymbol() })}
-            </p>
-          ) : null}
+          {/* Whether this hand leaves the helper an objection, said before a word is written: the lens's. */}
+          <div className="empty:hidden" data-testid={TID.give.objection} data-value={objection}>
+            <Proof>
+              <p className="ah-label m-0">{t(`give.objection.${objection}`, { symbol: measureSymbol() })}</p>
+            </Proof>
+          </div>
           {/* The giver's own words, in two: the hook goes with the Give, the gist waits for the
               asker's reply. Typed on the page with no frame, as the raiser's are on /raise (ui/Compose.tsx). */}
           <Compose>

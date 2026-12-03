@@ -12,7 +12,7 @@
  */
 import { parseUnits, type Hex } from "viem";
 
-import { approveCall, describeHand, encodeLive, expiryAfter, packAttachments, toAddress, inboxSecretOf, keyOfSeed, keysTypedData, masterOf, newBook, raiseCall, readHand, readLimits, rootSeedOf, type DescribeMode } from "@ahand/sdk";
+import { approveCall, describeHand, replyAddressOf, replySecretOf, encodeLive, expiryAfter, packAttachments, toAddress, inboxSecretOf, keyOfSeed, keysTypedData, masterOf, newBook, raiseCall, readHand, readLimits, rootSeedOf, type DescribeMode } from "@ahand/sdk";
 import { publicKeyOf } from "@ahand/deliver";
 import { privateKeyToAddress } from "viem/accounts";
 
@@ -36,7 +36,8 @@ async function main(argv: string[]): Promise<void> {
   const rootKey = privateKeyToAddress(keyOfSeed(seed));
   const chatSecret = await inboxSecretOf(master, book, n);
   const inbox = publicKeyOf(chatSecret);
-  const described = describeHand({ mode, title, content, inbox });
+  const reply = replyAddressOf(await replySecretOf(master, book, n));
+  const described = describeHand({ mode, title, content, inbox, reply });
 
   const raised = await withChainLock(world.stand.rpc, async () => {
     const now = await world.now();

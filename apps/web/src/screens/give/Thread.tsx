@@ -1,5 +1,5 @@
 import { publicKeyOf, type HandRef, type Hex } from "@ahand/deliver";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useHand } from "../../chain";
 import { config } from "../../config";
@@ -83,10 +83,11 @@ export function AnswerThread(props: {
 }
 
 /**
- * The gist the helper held back, under the conversation: it waits for the asker's reply, and is
- * offered once a reply's receipt checks (receipt.ts). A reply without one, or with one that does
- * not check, is said plainly, and the gist can still be sent: the helper decides. A receipt that
- * checks can be saved as a file.
+ * The gist the helper held back, under the conversation. It waits for the asker's reply and goes
+ * by itself once a reply's receipt checks (receipt.ts): the helper chose to send it when writing.
+ * A reply without one, or with one that does not check, leaves it waiting with one quiet button:
+ * sending it then is the helper's own choice. Why, and the receipt itself (with the way to save
+ * it as a file), are the lens's: the calm view shows the gist and nothing about receipts.
  */
 function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<ReturnType<typeof useHeld>>; chatKey: Hex; inbox: Hex; hand: HandRef; replies: readonly HeardLine[] }) {
   const handId = BigInt(hand.handId);
@@ -98,11 +99,22 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
   const sent = useThreadSent(chatKey);
   const salt = sent.find((entry) => entry.envelope.kind === "give")?.answerSalt;
   const waits = Boolean(held.gist) && held.sent === undefined;
+  const going = useRef(false);
 
   function send() {
-    if (!held.gist) return;
-    void sendToInbox(inbox, { v: 1, kind: "note", hand, text: held.gist }, chatKey).then(() => keepHeld({ ...held, sent: Math.floor(deviceClock() / 1000) }));
+    if (!held.gist || going.current) return;
+    going.current = true;
+    void sendToInbox(inbox, { v: 1, kind: "note", hand, text: held.gist }, chatKey)
+      .then(() => keepHeld({ ...held, sent: Math.floor(deviceClock() / 1000) }))
+      .catch(() => {
+        going.current = false; // not written down: it waits, and can be sent again
+      });
   }
+
+  // A receipt that checks: the gist goes now, as the helper meant it to.
+  useEffect(() => {
+    if (waits && state === "good") send();
+  }, [waits, state]);
 
   function save() {
     if (!signals || !held.reply || !dataHash) return;
@@ -119,44 +131,33 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
     setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
+  const asked = state === "missing" || state === "wrong";
   return (
-    <div className="flex flex-col gap-3" data-testid={TID.give.gistState} data-value={waits ? state : "sent"}>
+    <div className="flex flex-col gap-3 empty:hidden" data-testid={TID.give.gistState} data-value={waits ? state : "sent"}>
       {waits ? (
         <>
           <p className="ah-label m-0">
             {t("give.gist.label")}: <span className="ah-label--dim">{held.gist}</span>
           </p>
-          {state === "waiting" || state === "checking" ? <p className="ah-label ah-label--dim m-0">{t("give.gist.waits")}</p> : null}
-          {state === "good" ? (
-            <>
-              <p className="ah-label m-0">{t("give.gist.good")}</p>
-              <QuietButton compact className="self-start" data-testid={TID.give.gistSend} onClick={send}>
-                {t("give.gist.send")}
-              </QuietButton>
-            </>
-          ) : null}
-          {state === "missing" || state === "wrong" ? (
-            <>
-              <p className="ah-label m-0">{t("give.gist.noWeight")}</p>
-              <QuietButton compact variant="text" className="self-start" data-testid={TID.give.gistSend} onClick={send}>
-                {t("give.gist.sendAnyway")}
-              </QuietButton>
-            </>
-          ) : null}
+          {asked ? (
+            <QuietButton compact className="self-start" data-testid={TID.give.gistSend} onClick={send}>
+              {t("give.gist.send")}
+            </QuietButton>
+          ) : (
+            <p className="ah-label ah-label--dim m-0">{t("give.gist.waits")}</p>
+          )}
         </>
-      ) : state === "missing" || state === "wrong" ? (
-        <p className="ah-label ah-label--dim m-0">{t("give.gist.noWeight")}</p>
       ) : null}
-      {state === "good" ? (
-        <QuietButton compact variant="text" className="self-start" data-testid={TID.give.receiptSave} onClick={save}>
-          {t("give.receipt.save")}
-        </QuietButton>
-      ) : null}
-      {good?.receipt ? (
-        <Proof>
-          <p className="ah-meta ah-meta--exact m-0 break-all">{t("give.lens.receipt", { key: held.reply ?? "", reward: good.receipt.reward, state })}</p>
-        </Proof>
-      ) : null}
+      <Proof>
+        {asked && replies.length > 0 ? <p className="ah-label m-0">{t("give.gist.noWeight")}</p> : null}
+        {state === "good" ? <p className="ah-label m-0">{t("give.gist.good")}</p> : null}
+        {state === "good" ? (
+          <QuietButton compact variant="text" className="self-start" data-testid={TID.give.receiptSave} onClick={save}>
+            {t("give.receipt.save")}
+          </QuietButton>
+        ) : null}
+        {good?.receipt ? <p className="ah-meta ah-meta--exact m-0 break-all">{t("give.lens.receipt", { key: held.reply ?? "", reward: good.receipt.reward, state })}</p> : null}
+      </Proof>
     </div>
   );
 }
