@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { approveCall, attributionSuffix, raiseCall, thankCall, worstThankGas, PERMIT_CAP, type Hand, type SignedGive, type SignedShake } from "@ahand/sdk";
-import { encodeErrorResult, keccak256, parseAbi, size, stringToBytes, zeroAddress, zeroHash, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
+import { createPublicClient, custom, encodeAbiParameters, encodeErrorResult, encodeEventTopics, keccak256, numberToHex, parseAbi, parseAbiParameters, size, stringToBytes, TransactionReceiptNotFoundError, zeroAddress, zeroHash, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
+import { entryPoint08Abi } from "viem/account-abstraction";
 
 import { DROP_BLOCKS, DROP_SECONDS } from "../chain/finality";
-import { callGasFloor, delegatedTo, usdcRouteOf, handOver, intrinsicGas, opFateOf, prepareUserOp, refusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute } from "./userop";
+import { callGasFloor, delegatedTo, usdcRouteOf, handOver, intrinsicGas, opFateOf, prepareUserOp, refusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, watchPorts, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
 
 const USDC: Address = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
 const CORE: Address = "0x0f0555972388151D2C187f636A0855b6eE9B9685";
@@ -206,7 +207,7 @@ describe("an operation's fate", () => {
       getBlock: async () => ({ number: tip, timestamp: seconds }),
       getTransactionReceipt: async ({ hash }: { hash: Hex }) => {
         if (known[hash]) return known[hash];
-        throw Object.assign(new Error("not found"), { name: "TransactionReceiptNotFoundError" });
+        throw new TransactionReceiptNotFoundError({ hash });
       },
     }) as unknown as PublicClient;
   const sent = { opHash: keccak256(stringToBytes("op")), opNonce: 3, fromBlock: 100, from: ME };
@@ -239,6 +240,100 @@ describe("an operation's fate", () => {
     expect(await at(1_000n, 10 * DROP_SECONDS, { opNonce: async () => 4n })).toEqual({ state: "waiting" });
     expect(await at(BigInt(140 + DROP_BLOCKS - 1), 10 * DROP_SECONDS, { opNonce: async () => 4n }, async () => undefined)).toEqual({ state: "waiting" });
   });
+
+  describe("once its nonce went past it", () => {
+    // A device kept the operation's intent, the bundler turned it down, and the account's later operations used its nonce.
+    const since = { block: 140, at: 0 };
+    const tip = BigInt(140 + DROP_BLOCKS);
+    const failed = { transactionHash: "0xbb" as Hex, status: "success" } as TransactionReceipt;
+    const at = (over: Partial<WatchPorts>, probe?: () => Promise<Hex | undefined>, now = DROP_SECONDS, block = tip) =>
+      opFateOf(client(block, { "0xaa": receipt, "0xbb": failed }, BigInt(now)), { receipt: async () => undefined, known: async () => false, opNonce: async () => 4n, ...over }, sent, probe, since);
+
+    test("the EntryPoint has no record of it over the whole stretch: dropped, with no probe and whatever the bundler says", async () => {
+      const asked: [number, number][] = [];
+      const ran = async (_opHash: Hex, from: number, to: number) => (asked.push([from, to]), undefined);
+      expect(await at({ ran })).toEqual({ state: "dropped" });
+      // From the block it was prepared at to the block read after the nonce.
+      expect(asked).toEqual([[100, 140 + DROP_BLOCKS]]);
+      // A bundler that does not answer, or still lists it, cannot keep an operation whose nonce is gone waiting for ever.
+      expect(await at({ ran, known: async () => Promise.reject(new Error("429 too many requests")) })).toEqual({ state: "dropped" });
+      expect(await at({ ran, known: async () => true })).toEqual({ state: "dropped" });
+      // Its effect looked for too, and not there.
+      expect(await at({ ran }, async () => undefined)).toEqual({ state: "dropped" });
+    });
+
+    test("never before the wait from the hand-over has run its course, in blocks and by the clock", async () => {
+      const ran = async () => undefined;
+      expect(await at({ ran }, undefined, DROP_SECONDS, tip - 1n)).toEqual({ state: "waiting" });
+      expect(await at({ ran }, undefined, DROP_SECONDS - 1)).toEqual({ state: "waiting" });
+    });
+
+    test("an operation that ran is never called dropped: the EntryPoint's record finds it though the bundler lost its receipt, failed calls and all", async () => {
+      expect(await at({ ran: async () => ({ success: true, txHash: "0xaa" }) }, async () => undefined)).toMatchObject({ state: "landed", success: true, receipt: { transactionHash: "0xaa" } });
+      // Its calls failed, so the action's effect is not on the chain: it ran all the same, and paid its gas.
+      expect(await at({ ran: async () => ({ success: false, txHash: "0xbb", reason: "0x1234" }) }, async () => undefined)).toEqual({ state: "landed", receipt: failed, success: false, reason: "0x1234" });
+      // A record whose transaction the node does not give yet: waiting, not dropped.
+      expect(await at({ ran: async () => ({ success: true, txHash: "0xcc" }) })).toEqual({ state: "waiting" });
+      // A chain that does not answer is not "no record": the look fails and its caller waits.
+      expect(at({ ran: async () => Promise.reject(new Error("block range too large")) })).rejects.toThrow("block range too large");
+    });
+
+    test("its effect is looked for again after the nonce is read: an operation that lands between the two reads is found", async () => {
+      let nonceRead = false;
+      const opNonce = async () => ((nonceRead = true), 4n);
+      const probe = async () => (nonceRead ? ("0xaa" as Hex) : undefined);
+      expect(await at({ opNonce }, probe)).toMatchObject({ state: "landed", success: true });
+      nonceRead = false;
+      expect(await at({ opNonce, ran: async () => undefined }, probe)).toMatchObject({ state: "landed", success: true });
+    });
+  });
+});
+
+describe("the EntryPoint's own record of an operation", () => {
+  test("its UserOperationEvent, looked for by the operation's hash window by window over the whole stretch, with the revert reason of failed calls", async () => {
+    const opHash = keccak256(stringToBytes("op"));
+    const other = keccak256(stringToBytes("another op"));
+    const entryPoint = route.gas.entryPoint;
+    const log = (eventName: "UserOperationEvent" | "UserOperationRevertReason", hash: Hex, block: bigint, data: Hex) => ({
+      address: entryPoint,
+      topics: encodeEventTopics({ abi: entryPoint08Abi, eventName, args: { userOpHash: hash, sender: ME, ...(eventName === "UserOperationEvent" ? { paymaster: route.gas.paymaster } : {}) } } as never),
+      data,
+      blockNumber: numberToHex(block),
+      blockHash: zeroHash,
+      transactionHash: keccak256(stringToBytes(`tx ${hash} ${block}`)),
+      transactionIndex: "0x0",
+      logIndex: "0x0",
+      removed: false,
+    });
+    const ran = (success: boolean) => encodeAbiParameters(parseAbiParameters("uint256, bool, uint256, uint256"), [3n, success, 1n, 1n]);
+    const notOpen = encodeErrorResult({ abi: parseAbi(["error NotOpen()"]), errorName: "NotOpen" });
+    const chain = [
+      log("UserOperationEvent", other, 1_500n, ran(true)),
+      log("UserOperationEvent", opHash, 4_321n, ran(false)),
+      log("UserOperationRevertReason", opHash, 4_321n, encodeAbiParameters(parseAbiParameters("uint256, bytes"), [3n, notOpen])),
+    ];
+    const asked: [bigint, bigint][] = [];
+    const client = createPublicClient({
+      transport: custom({
+        async request({ method, params }: { method: string; params: unknown[] }) {
+          if (method !== "eth_getLogs") throw new Error(`unexpected ${method}`);
+          const [filter] = params as [{ address: Address; fromBlock: Hex; toBlock: Hex; topics: (Hex | null)[] }];
+          const [from, to] = [BigInt(filter.fromBlock), BigInt(filter.toBlock)];
+          asked.push([from, to]);
+          return chain.filter((l) => l.address === filter.address && BigInt(l.blockNumber) >= from && BigInt(l.blockNumber) <= to && filter.topics.every((topic, i) => topic === null || l.topics[i] === topic));
+        },
+      }),
+    });
+    const ports = watchPorts(client, "http://127.0.0.1:1/rpc", entryPoint, ME);
+    expect(await ports.ran!(opHash, 100, 5_100)).toEqual({ success: false, txHash: chain[1]!.transactionHash, reason: notOpen });
+    // Every window from the block it was prepared at to the one asked for, then the reason in the event's own block.
+    expect(asked[0]![0]).toBe(100n);
+    expect(asked.at(-2)![1]).toBe(5_100n);
+    expect(asked.at(-1)).toEqual([4_321n, 4_321n]);
+    expect(asked.length).toBeGreaterThan(2);
+    expect(await ports.ran!(opHash, 4_322, 5_100)).toBeUndefined();
+    expect(await ports.ran!(keccak256(stringToBytes("never handed over")), 100, 5_100)).toBeUndefined();
+  });
 });
 
 describe("asking the bundler seldom", () => {
@@ -256,6 +351,16 @@ describe("asking the bundler seldom", () => {
     expect(await ports.known(op)).toBe(true);
     expect(await ports.receipt(op)).toMatchObject({ txHash: "0xaa" });
     expect(asked).toEqual(["receipt", "known", "receipt"]);
+  });
+
+  test("the EntryPoint's record is the chain's, not the bundler's: read on every look", async () => {
+    let reads = 0;
+    const ports = throttled({ receipt: async () => undefined, known: async () => false, opNonce: async () => 3n, ran: async () => (reads++, undefined) });
+    const op = keccak256(stringToBytes("op"));
+    await ports.ran!(op, 100, 200);
+    await ports.ran!(op, 100, 201);
+    expect(reads).toBe(2);
+    expect(throttled({ receipt: async () => undefined, known: async () => false, opNonce: async () => 3n }).ran).toBeUndefined();
   });
 });
 
