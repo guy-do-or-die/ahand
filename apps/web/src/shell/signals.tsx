@@ -13,7 +13,8 @@ import { TID } from "../testids";
  *
  * Next to 👎 stand the facts of the hands the person raised, read from Core: how many, how many
  * thanked, how many went back. An honest refund then does not read as theft. They stand only when
- * there is a 👎 to read them against. In the calm view a row stands only for what is held; the
+ * there is a 👎 to read them against, and only in someone else's sheet: they are for a reader
+ * judging a person, and a person knows their own hands. In the calm view a row stands only for what is held; the
  * lens shows every row, zeros too.
  */
 export const SIGNAL_ROWS = [
@@ -31,9 +32,9 @@ export interface SignalsRead {
 
 const RAISED = getAbiItem({ abi: CORE_ABI, name: "Raised" }) as AbiEvent;
 
-export async function readSignals(client: PublicClient, signals: Address, core: Address, account: Address, fromBlock: bigint): Promise<SignalsRead> {
+export async function readSignals(client: PublicClient, signals: Address, core: Address, account: Address, fromBlock: bigint, facts: boolean): Promise<SignalsRead> {
   const counts = (await client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "balanceOfBatch", args: [SIGNAL_ROWS.map(() => account), SIGNAL_ROWS.map((row) => row.id)] })) as bigint[];
-  if ((counts[3] ?? 0n) === 0n) return { counts };
+  if (!facts || (counts[3] ?? 0n) === 0n) return { counts };
   const head = await client.getBlockNumber();
   const logs = await readLogWindows(client, { fromBlock, toBlock: head }, (from, to) => client.getLogs({ address: core, event: RAISED, args: { raiser: account }, fromBlock: from, toBlock: to, strict: true } as never) as unknown as Promise<{ args: { handId: bigint } }[]>);
   const states = await Promise.all(
