@@ -833,4 +833,29 @@ contract WordTest is Test {
         assertEq(signals.balanceOf(carol, 6), 1);
         assertEq(signals.balanceOf(alice, 6), 1);
     }
+
+    /// The whole token of a word against a giver goes only to a listed donee that is not the
+    /// giver: number 0, a number nobody was listed under, the giver's own number and a donee
+    /// taken off the list are refused.
+    function test_downGiver_onlyToAListedDoneeThatIsNotTheGiver() public {
+        uint256 id = _raise();
+        Give memory give = _thank(id);
+        vm.prank(owner);
+        uint256 carols = signals.addDonee(carol);
+
+        vm.startPrank(alice);
+        vm.expectRevert(AHandSignals.UnlistedDonee.selector);
+        signals.downGiver(id, give, TEXT, 0);
+        vm.expectRevert(AHandSignals.UnlistedDonee.selector);
+        signals.downGiver(id, give, TEXT, carols + 1);
+        vm.expectRevert(AHandSignals.DoneeIsMarked.selector);
+        signals.downGiver(id, give, TEXT, carols);
+        vm.stopPrank();
+
+        vm.prank(owner);
+        signals.removeDonee(1);
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.UnlistedDonee.selector);
+        signals.downGiver(id, give, TEXT, 1);
+    }
 }

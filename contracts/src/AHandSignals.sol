@@ -655,8 +655,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         measure, and the thank must have left the Give's payee at least one whole token
     ///         of it, paid or pending in Core. The word is said no longer than `WORD_WINDOW`
     ///         after the thank, and a Hand takes one word against its giver. The caller pays
-    ///         one whole token of the measure to the donee under `doneeId`, straight from itself,
-    ///         so it approves Signals first. Nothing is counted for anyone. The signer gets one
+    ///         one whole token of the measure to the donee under `doneeId`, listed and another
+    ///         account than the signer, straight from itself, so it approves Signals first. Nothing is counted for anyone. The signer gets one
     ///         `SIGNAL_DOWN`, announced as ERC-1155 announces a mint, and `Down` says who said the
     ///         word against whom and `textHash`.
     function downGiver(uint256 handId, Give calldata give, bytes32 textHash, uint256 doneeId) external nonReentrant {
@@ -673,10 +673,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         if (reward - Math.mulDiv(reward, BPS - give.claimBps, BPS) < whole) revert BelowWhole();
         _checkClosed(handId);
         if (said[handId].againstGiver) revert AlreadySaid();
+        address doneeAccount = _checkDonee(doneeId, give.signer);
 
         said[handId].againstGiver = true;
 
-        _transferExact(measure_, msg.sender, donees[doneeId].account, whole);
+        _transferExact(measure_, msg.sender, doneeAccount, whole);
 
         _mintDown(handId, msg.sender, give.signer, textHash);
     }
