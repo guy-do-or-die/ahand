@@ -718,7 +718,9 @@ describe("gas in USDC: the action as one user operation", () => {
     try {
       const poor = walletDouble(raiserKey);
       const without = await sendCalls(env(), poor.wallet, [approveCall(usd, chain.core, 4n)], { usdc: { route, ports: async () => fake.ports } });
-      expect(without).toMatchObject({ ok: false, reason: "error", sent: [] });
+      // How much ETH it lacks, and why the USDC way did not go.
+      expect(without).toMatchObject({ ok: false, reason: "short-eth", sent: [], have: 0n, message: expect.stringContaining("fetch failed") });
+      if (!without.ok && without.reason === "short-eth") expect(without.need).toBeGreaterThan(0n);
       expect(poor.sendTransactions()).toBe(0);
     } finally {
       await rpc("anvil_setBalance", [raiser, numberToHex(balance)]);

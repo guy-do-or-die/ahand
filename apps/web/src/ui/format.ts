@@ -1,4 +1,5 @@
 import { usdText } from "@ahand/sdk";
+import { formatEther } from "viem";
 
 import type { Lang } from "./ambient";
 import { WORDS } from "./words";
@@ -43,6 +44,18 @@ export function money(amount: bigint, decimals: number, lang: Lang, opts: { cent
 export function costMoney(amount: bigint, decimals: number, lang: Lang): string {
   const text = usdText(Number(amount) / 10 ** decimals);
   return `$${lang === "ru" ? text.replace(".", ",") : text}`;
+}
+
+/**
+ * An amount of ETH (wei) as a sentence writes what is missing: two significant figures, rounded up
+ * so that topping up by it is enough ("0.000072", "0,000072" in Russian).
+ */
+export function ethText(wei: bigint, lang: Lang): string {
+  if (wei <= 0n) return "0";
+  const drop = Math.max(0, wei.toString().length - 2);
+  const unit = 10n ** BigInt(drop);
+  const text = formatEther(((wei + unit - 1n) / unit) * unit);
+  return lang === "ru" ? text.replace(".", ",") : text;
 }
 
 /**

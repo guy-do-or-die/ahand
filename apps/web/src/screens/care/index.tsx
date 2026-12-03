@@ -10,7 +10,7 @@ import type { ScreenProps } from "../../routes";
 import { handKey } from "../../store/db";
 import { useMyHand } from "../my/hooks";
 import { TID } from "../../testids";
-import { RaiserText, Carried, CopyRow, CostLine, costMoney, StepList, TermPick, WindowWhy, HandCard, handDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, TxRail, day, money, type HandDescription, type MoneyReading, type TxReached } from "../../ui";
+import { RaiserText, Carried, CopyRow, CostLine, costMoney, ethText, StepList, TermPick, WindowWhy, HandCard, handDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, TxRail, day, money, type HandDescription, type MoneyReading, type TxReached } from "../../ui";
 import { approvalProbe, LogInButton, extendedProbe, fundedProbe, ownWindow, pressedNow, useKeptSend, useWallet, type KeptSend, type SendResult } from "../../wallet";
 import { exactMoney } from "../raise/exact";
 import { UnlockBar } from "../my/parts";
@@ -86,6 +86,8 @@ function sentenceOf(result: SendResult): { what: string; code?: string } | undef
       return { what: t("common.error.refused") };
     case "short-gas":
       return { what: t("common.error.shortGas", { extra: costMoney(result.gas, 6, currentLang()) }) };
+    case "short-eth":
+      return { what: t("common.error.shortEth", { extra: ethText(result.need - result.have, currentLang()) }) };
     case "offline":
       return { what: t("common.error.offline") };
     case "needs-wallet":

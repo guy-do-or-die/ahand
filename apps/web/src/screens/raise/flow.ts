@@ -90,6 +90,8 @@ export interface Problem {
   connect?: boolean;
   /** The cost in USDC that does not fit beside `amount` (gas paid in USDC), in the token's units. */
   gas?: bigint;
+  /** The ETH (wei) the account lacks for the cost (gas paid in ETH). */
+  eth?: bigint;
   /** Values for the sentence besides `amount` (counts and caps, account addresses, sizes). */
   values?: Record<string, string>;
   /** The sentence itself does not say it, so the band adds "Nothing was sent." */
@@ -468,6 +470,8 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
         return { ok: false, problem: { id: "common.error.refused" } };
       case "short-gas":
         return { ok: false, problem: { id: "raise.error.shortUsdc", amount: draft.reward, gas: result.gas } };
+      case "short-eth":
+        return { ok: false, problem: { id: "common.error.shortEth", eth: result.need - result.have } };
       case "cannot-send":
         return { ok: false, problem: { id: "raise.error.cannotSend" } };
       case "offline":
@@ -475,7 +479,8 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
       case "wrong-network":
         return { ok: false, problem: { id: "common.error.wrongNetwork" } };
       case "failed-check":
-        return { ok: false, problem: { id: "raise.error.short", amount: draft.reward, code: result.message } };
+        // The chain refused it with an error that is not Core's (balances were checked first): said as such, never as "you need more".
+        return { ok: false, problem: { id: "common.error.unknown", code: result.message } };
       default:
         return { ok: false, problem: { id: "common.error.unknown", ...("message" in result ? { code: result.message } : {}) } };
     }

@@ -227,3 +227,28 @@ describe("a wallet Privy keeps", () => {
     expect(asked).toBe(1);
   });
 });
+
+describe("an account with too little ETH for the cost", () => {
+  test("is told how much ETH more it needs, before the wallet is asked; a Core refusal or a token's own error never reads as that", async () => {
+    const chain = testChain();
+    effects(chain, { pending: 0n });
+    const wallet = testWallet(chain, ACCOUNT);
+    // The test chain's gas: 60 000 a call at 1 gwei, and a fifth more for the wallet's fee: 72 000 gwei.
+    chain.eth.set(ACCOUNT.toLowerCase(), 50_000n * 10n ** 9n);
+    const short = await sendCalls(envOf(chain), wallet.wallet, [approveCall(TOKEN, CORE, 1n)]);
+    expect(short).toMatchObject({ ok: false, reason: "short-eth", step: 0, sent: [] });
+    if (!short.ok && short.reason === "short-eth") {
+      expect(short.need).toBe(72_000n * 10n ** 9n);
+      expect(short.have).toBe(50_000n * 10n ** 9n);
+    }
+    expect(wallet.sends()).toBe(0);
+    // Enough: it goes.
+    chain.eth.set(ACCOUNT.toLowerCase(), 72_000n * 10n ** 9n);
+    expect((await sendCalls(envOf(chain), wallet.wallet, [approveCall(TOKEN, CORE, 3n)])).ok).toBe(true);
+    // A refusal by the token itself stays what it is.
+    chain.onCall = () => {
+      throw Object.assign(new Error("execution reverted: BLACKLISTED"), { code: 3, data: "0x" });
+    };
+    expect(await sendCalls(envOf(chain), wallet.wallet, [approveCall(TOKEN, CORE, 4n)])).toMatchObject({ ok: false, reason: "failed-check" });
+  });
+});

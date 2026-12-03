@@ -9,7 +9,7 @@ import { currentLang, t } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { handKey } from "../../store/db";
 import { TID } from "../../testids";
-import { Carried, CostLine, costMoney, Disclose, ErrorBand, Mark, Proof, ActButton, TxRail, WindowWhy } from "../../ui";
+import { Carried, CostLine, costMoney, ethText, Disclose, ErrorBand, Mark, Proof, ActButton, TxRail, WindowWhy } from "../../ui";
 import { ConnectSheet, ownWindow, pressedNow, refundedProbe, useKeptSend, useWallet, type SendResult } from "../../wallet";
 import { OnExplorer } from "../../shell/OnExplorer";
 import { pathFor } from "../waiting/logic";
@@ -129,6 +129,8 @@ function failureSentence(result: Exclude<SendResult, { ok: true }>): string {
       return t("common.error.refused");
     case "short-gas":
       return t("common.error.shortGas", { extra: costMoney(result.gas, 6, currentLang()) });
+    case "short-eth":
+      return t("common.error.shortEth", { extra: ethText(result.need - result.have, currentLang()) });
     case "offline":
       return t("common.error.offline");
     case "cannot-send":

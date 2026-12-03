@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { atLeast, money, moneyExact } from "./format";
+import { atLeast, ethText, money, moneyExact } from "./format";
 import { receiptAmounts } from "./receipt";
 import { WORDS } from "./words";
 
@@ -52,4 +52,11 @@ test("receipt rows that would not add up in cents are written with every digit",
 test("a zero share is written one way in each language", () => {
   expect(WORDS.en.receipt.keptNothing).toBe("kept nothing");
   expect(WORDS.ru.receipt.keptNothing).toBe("не оставили себе ничего");
+});
+
+test("ETH that is missing: two significant figures, rounded up so that topping up by it is enough", () => {
+  expect(ethText(72_000_000_000_000n, "en")).toBe("0.000072");
+  expect(ethText(72_000_000_000_001n, "en")).toBe("0.000073");
+  expect(ethText(1_234_000_000_000_000_000n, "ru")).toBe("1,3");
+  expect(ethText(0n, "en")).toBe("0");
 });
