@@ -633,4 +633,38 @@ contract WordTest is Test {
         vm.expectRevert(AHandSignals.InvalidGive.selector);
         signals.downGiver(refunded, refundedGive, TEXT, 1);
     }
+
+    /// While nobody is recorded as having asked, only the Hand's raiser says the word against
+    /// its giver: the giver itself, a helper passed over and a passer-by are refused.
+    function test_downGiver_onlyTheRaiserWhileNobodyIsRecorded() public {
+        uint256 id = _raise();
+        Give memory give = _thank(id);
+        _holdsAndApproves(usd, carol);
+
+        address[3] memory others = [carol, bob, erin];
+        for (uint256 index; index < others.length; ++index) {
+            vm.prank(others[index]);
+            vm.expectRevert(AHandSignals.NotAsker.selector);
+            signals.downGiver(id, give, TEXT, 1);
+        }
+    }
+
+    /// Once an account is recorded as having asked through the Hand, the word against the giver
+    /// is its own to say: the raiser is refused, and `Down` names the one who asked.
+    function test_downGiver_theOneRecordedAsHavingAskedSaysIt() public {
+        (uint256 id, Give memory give, address dave) = _askedByDave();
+        _holdsAndApproves(usd, dave);
+
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.NotAsker.selector);
+        signals.downGiver(id, give, TEXT, 1);
+
+        vm.recordLogs();
+        vm.prank(dave);
+        signals.downGiver(id, give, TEXT, 1);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertEq(signals.balanceOf(carol, 6), 1);
+        assertEq(logs[logs.length - 1].topics[2], bytes32(uint256(uint160(dave))));
+    }
 }
