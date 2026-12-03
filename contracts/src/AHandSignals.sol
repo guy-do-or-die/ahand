@@ -368,6 +368,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice A payment cannot reach this address: nothing can be paid to the zero address, and
     ///         Uniswap's SwapRouter02 reads address 1 as its caller, Signals, and address 2 as
     ///         itself, so what a swap paid there would stay with Signals or with the router.
+    ///         Signals itself cannot pay anything on either: what reached it would stay there.
     error UnpayableDonee();
 
     // removeDonee
@@ -543,9 +544,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     /// @notice Lists `account` as a donee under the next number, from 1, and returns the number.
     ///         Only the owner may call. The same address can be listed again: it gets a new
-    ///         number. Addresses 0, 1 and 2 are refused: a payment cannot reach them.
+    ///         number. Addresses 0, 1 and 2 and Signals itself are refused: a payment cannot
+    ///         reach them, or would stay in Signals.
     function addDonee(address account) external onlyOwner returns (uint256 doneeId) {
-        if (account <= address(2)) revert UnpayableDonee();
+        if (account <= address(2) || account == address(this)) revert UnpayableDonee();
 
         doneeId = ++doneesCount;
         ++listedDonees;

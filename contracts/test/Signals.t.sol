@@ -1921,6 +1921,18 @@ contract SignalsTest is Test {
         vm.stopPrank();
     }
 
+    /// Signals itself is never listed: it has no way to pay anything on, so a donation or an
+    /// objection paid to it would stay in Signals for good. Found by the objection's invariant run,
+    /// where the owner listed Signals and a donation's measure stayed in it.
+    function test_addDonee_neverSignalsItself() public {
+        vm.prank(owner);
+        vm.expectRevert(AHandSignals.UnpayableDonee.selector);
+        signals.addDonee(address(signals));
+
+        assertEq(signals.doneesCount(), 0);
+        assertEq(signals.listedDonees(), 0);
+    }
+
     /// Nobody but the owner lists a donee.
     function testFuzz_addDonee_onlyTheOwner(address caller, address account) public {
         vm.assume(caller != owner);
