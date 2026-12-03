@@ -17,6 +17,7 @@ auto_detect_remappings = false
 remappings = [
     "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
     "forge-std/=lib/forge-std/src/",
+    "@uniswap/v4-core/=lib/v4-core/",
 ]
 fs_permissions = [
     { access = "read-write", path = "./test/fixtures" }, # the fixtures Core writes for the SDK
