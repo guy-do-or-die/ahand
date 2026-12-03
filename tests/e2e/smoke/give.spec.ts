@@ -375,7 +375,7 @@ test("back from a social login: the answer typed before it is in the field again
   await page.goto(returning);
   await expect(page.getByTestId("give-words")).toHaveValue(words, { timeout: 20_000 });
   // The count follows the text; in the calm view it shows only near the limit, as on /raise.
-  await expect(page.locator("#give-words-count")).toHaveText(`${Array.from(words).length} of 1000 characters`);
+  await expect(page.locator("#give-words-count")).toHaveText(`${Array.from(words).length} of 280 characters`);
   await expect(page.locator("#give-words-count")).toBeHidden();
   expect(await left()).toEqual([null, null]);
 
