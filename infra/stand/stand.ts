@@ -35,7 +35,7 @@ import { join } from "node:path";
 
 import { parseDeployment } from "@ahand/abi";
 import { PRICES } from "@ahand/sdk/app";
-import { getContractAddress } from "viem";
+import { encodeFunctionData, getContractAddress } from "viem";
 
 import { viewTokensOf } from "../../apps/view/src/config.ts";
 import type { AppConfigInput } from "../../apps/web/src/config/schema.ts";
@@ -175,14 +175,19 @@ export const siteUrl = (ports: SlotPorts) => `http://${HOST}:${ports.site}`;
 export const devUrl = (ports: SlotPorts) => `http://${HOST}:${ports.dev}`;
 
 /**
- * The address the stand names as Signals. No Signals contract is deployed on a stand: a reply's
- * receipt is signed and checked for this address all the same (it only enters the receipt's
- * EIP-712 domain), and a raiser's record in Signals reads as unknown.
+ * The address the stand names as Signals when none was deployed beside its Core (an older
+ * deployment file): a reply's receipt is signed and checked for this address all the same, and a
+ * raiser's record in Signals reads as unknown. A fresh stand deploys Signals and names it instead.
  */
 export const STAND_SIGNALS = "0x0000000000000000000000000000000051690000";
 
 /** The app's configuration for a slot, from its deployment file. */
-export function configOf(deployment: DeploymentIn, ports: SlotPorts, site: string, options: { keep?: boolean } = {}): AppConfigInput {
+export function configOf(
+  deployment: DeploymentIn,
+  ports: SlotPorts,
+  site: string,
+  options: { keep?: boolean; signals?: Hex } = {},
+): AppConfigInput {
   const prices: AppConfigInput["prices"] = { ...PRICES };
   const usd = deployment.tokens.find((t) => t.kind === "usd");
   return {
@@ -206,7 +211,7 @@ export function configOf(deployment: DeploymentIn, ports: SlotPorts, site: strin
     // the giver gets at least 70%, room for each payout 250 thousand gas, 30 days.
     defaults: { minClaimBps: 7000, payoutGasK: 250, expiryDays: 30 },
     // Receipts measured in the stand's test dollars, as Signals measures in USDC.
-    ...(usd ? { signals: { address: STAND_SIGNALS, measure: usd.address } } : {}),
+    ...(usd ? { signals: { address: options.signals ?? STAND_SIGNALS, measure: usd.address } } : {}),
     ...(options.keep ? { keep: true } : {}),
   };
 }
@@ -542,6 +547,43 @@ async function deploy(slot: number): Promise<{ deployment: DeploymentIn; sha256:
   return { deployment, sha256: createHash("sha256").update(bytes).digest("hex") };
 }
 
+/**
+ * DeploySignals.s.sol beside the slot's Core, measured in its test USD, owned by the chain's first
+ * account, with one listed donee (the chain's ninth account), so objections can be paid on the
+ * stand. A local chain has no Uniswap: the swap router and pool manager are named by addresses
+ * with no code, and only the swap donations fail on a stand.
+ */
+async function deploySignals(slot: number, deployment: DeploymentIn): Promise<Hex | undefined> {
+  const ports = slotPorts(slot);
+  const paths = pathsOf(slot);
+  const usd = deployment.tokens.find((t) => t.kind === "usd");
+  if (!usd) return undefined;
+  const out = paths.deployOut.replace(/\.json$/, "-signals.json");
+  const env: Record<string, string> = {
+    DEPLOY_OUT: out,
+    SIGNALS_CORE: deployment.core,
+    SIGNALS_MEASURE: usd.address,
+    SIGNALS_SWAP_ROUTER: "0x0000000000000000000000000000000000005a01",
+    SIGNALS_POOL_MANAGER: "0x0000000000000000000000000000000000005a02",
+  };
+  // DeploySignals wants code at the two Uniswap addresses: one STOP byte stands in for each.
+  for (const at of [env.SIGNALS_SWAP_ROUTER, env.SIGNALS_POOL_MANAGER]) await rpcCall(rpcUrl(ports), "anvil_setCode", [at, "0x00"]);
+  const result = await forge(["script", "script/DeploySignals.s.sol", "--rpc-url", rpcUrl(ports), "--broadcast"], { env });
+  const log = join(paths.logs, "deploy-signals.log");
+  writeFileSync(log, `${result.stdout}\n${result.stderr}`);
+  if (result.code !== 0) throw new Error(`DeploySignals.s.sol failed (exit ${result.code}); its output is in ${log}:\n${tail(log)}`);
+  const file = join(REPO_ROOT, "contracts", out);
+  const signals = (JSON.parse(readFileSync(file, "utf8")) as { signals: Hex }).signals;
+  const donee = (await rpcCall<Hex[]>(rpcUrl(ports), "eth_accounts"))[8];
+  const owner = (await rpcCall<Hex[]>(rpcUrl(ports), "eth_accounts"))[0];
+  if (donee && owner) {
+    const data = encodeFunctionData({ abi: [{ type: "function", name: "addDonee", stateMutability: "nonpayable", inputs: [{ name: "account", type: "address" }], outputs: [{ name: "", type: "uint256" }] }], functionName: "addDonee", args: [donee] });
+    await rpcCall<Hex>(rpcUrl(ports), "eth_sendTransaction", [{ from: owner, to: signals, data }]);
+  }
+  rmSync(file, { force: true });
+  return signals;
+}
+
 /** The file's Core is at its CREATE2 address, and every contract it names has code on this chain. */
 async function checkOnChain(rpc: string, d: DeploymentIn): Promise<void> {
   const derived = getContractAddress({ opcode: "CREATE2", from: d.factory, salt: d.salt, bytecodeHash: d.initcodeHash });
@@ -712,11 +754,13 @@ export async function up(args: Args, say: (line: string) => void = console.log):
     step(`chain: anvil on ${rpcUrl(ports)}, clock ${args.ahead} s ahead, a block a second`);
     const { deployment, sha256 } = await deploy(slot);
     step(`deploy: Core ${deployment.core}, ${deployment.tokens.length} tokens, forwarder, account factory (read from ${paths.deployOut})`);
+    const signals = await deploySignals(slot, deployment);
+    step(signals ? `deploy: Signals ${signals}, one donee listed` : "deploy: no test USD, so no Signals");
 
     const mode = args.dev ? "dev" : "built";
     const site = args.dev ? devUrl(ports) : siteUrl(ports);
     if (args.keep && args.dev) throw new Error("--keep is for a built site: a dev server has no build to keep");
-    writeJson(paths.config, configOf(deployment, ports, site, { keep: args.keep }));
+    writeJson(paths.config, configOf(deployment, ports, site, { keep: args.keep, ...(signals ? { signals } : {}) }));
     const record = standOf({ slot, mode, site, ports, deployment, aheadSeconds: args.ahead, server: null, serverNote: "", deploymentFile: paths.deployment, deploymentSha256: sha256 });
     writeJson(paths.stand, record);
 
