@@ -1058,4 +1058,20 @@ contract WordTest is Test {
         assertEq(signals.balanceOf(erin, 6), 0);
         assertEq(usd.balanceOf(carol), 0);
     }
+
+    /// What the thank left the payee counts whether Core paid it or keeps it pending for it. On a
+    /// Hand raised with no payout gas the giver holds nothing after the thank, the whole reward
+    /// waits in Core, and the word against the giver is taken all the same.
+    function test_downGiver_countsWhatCoreKeepsPendingForThePayee() public {
+        vm.prank(alice);
+        uint256 id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), 0, 0, bytes32(0));
+        Give memory give = _thank(id);
+        assertEq(usd.balanceOf(carol), 0);
+        assertEq(core.pending(address(usd), carol), REWARD);
+
+        vm.prank(alice);
+        signals.downGiver(id, give, TEXT, 1);
+        assertEq(signals.balanceOf(carol, 6), 1);
+        assertEq(usd.balanceOf(carol), 0);
+    }
 }
