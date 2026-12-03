@@ -34,6 +34,12 @@ export function AnswerCard(props: {
   reward: bigint;
   /** The Hand's token, once Core has been read: a receipt is signed only for a Hand in Signals' measure. */
   token?: Address;
+  /** The Hand's dataHash in Core, which a receipt names. */
+  dataHash?: Hex;
+  /** The Hand's reply secret, given only when the Hand names it (`reply.a1`): it signs the receipts. */
+  replySecret?: Hex;
+  /** The raise is in the chain's safe block: only then is a receipt signed. */
+  settled?: boolean;
   decimals: number;
   open: boolean;
   /** The Hand's inbox secret, to reply from; none while locked. */
@@ -49,7 +55,7 @@ export function AnswerCard(props: {
   // Who signed the Give: Core's answer names it; until then (a kept answer asked again) the link does.
   const judgedSigner = judged?.verdict === "answer" ? judged.opened.signedGive?.give.signer : undefined;
   const helper = useSigner(read.record.giveLink, judgedSigner);
-  const receiptAt = { helper, token: props.token, reward: props.token ? reward : undefined };
+  const receiptAt = { helper, token: props.token, reward: props.token ? reward : undefined, dataHash: props.dataHash, settled: props.settled === true, replySecret: props.replySecret };
 
   if ((!judged || judged.verdict === "offline") && read.record.accepted) {
     // Core said yes to this Give on an earlier visit and is being asked again. The conversation
@@ -186,8 +192,8 @@ function Thread({
   sealed: boolean;
   /** The lock is opening by itself (parts.tsx `useOpensItself`). */
   opening: boolean;
-  /** What a receipt names: the Give's signer, and the Hand's token and reward in Core now. */
-  receiptAt: { helper: Address | undefined; token: Address | undefined; reward: bigint | undefined };
+  /** What a receipt names (the Give's signer, the Hand's reward and dataHash in Core now), what it is signed with, and whether it may be yet. */
+  receiptAt: { helper: Address | undefined; token: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined; settled: boolean; replySecret: Hex | undefined };
 }) {
   const thread = peer ? threadKey(handKey, peer) : undefined;
   const heard = useHeard(thread);
@@ -215,7 +221,7 @@ function Thread({
   // A reply leaves this helper a receipt (give/receipt.ts) where Signals stands on this network and
   // the Hand is in its measure. The raiser is told so once, over the field, until a reply has gone.
   const signals = config.signals;
-  const receipts = Boolean(signals && receiptAt.token && isAddressEqual(receiptAt.token, signals.measure));
+  const receipts = Boolean(signals && receiptAt.replySecret && receiptAt.token && isAddressEqual(receiptAt.token, signals.measure));
   const said = useReceiptSaid();
   const send = () => {
     const words = text.trim();
@@ -224,7 +230,8 @@ function Thread({
     // written down, with its mark, and is tried again by itself until it is delivered.
     setText("");
     const handId = BigInt(ref_.handId);
-    receiptFor(secret, { signals, chainId: ref_.chainId, handId, ...receiptAt })
+    const { replySecret, ...at } = receiptAt;
+    (replySecret ? receiptFor(replySecret, { signals, chainId: ref_.chainId, handId, ...at }) : Promise.resolve(undefined))
       .catch(() => undefined) // a receipt that could not be made leaves the reply as it was
       .then(async (receipt) => {
         await reply(ref_, secret, peer, words, receipt);

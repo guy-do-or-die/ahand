@@ -238,7 +238,8 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const isThis = (ref: { chainId: number; core: string; handId: string }) => ref.chainId === opened.domain.chainId && ref.core.toLowerCase() === core.toLowerCase() && ref.handId === handId.toString();
   const answeredBefore = mine.some((entry) => isThis(entry.envelope.hand)) || byHand.some((record) => isThis(record.hand));
   const ctx = { core, raiser: opened.hand.raiser, token: opened.hand.token };
-  const objection = useObjection(opened, inbox);
+  const reply = said.reply;
+  const objection = useObjection(opened, inbox, reply);
   const busy = phase.kind === "busy";
   const canSwipe = payeeChoice !== undefined && state === "open" && !busy;
 
@@ -315,7 +316,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       const entry = await sendToInbox(inbox, { v: 1, kind: "give", hand: ref, giveLink: outcome.address, ...(hook ? { text: hook } : {}) }, undefined, { answerSalt: outcome.answer.salt });
       if (entry.chatKey) {
         // Who signed the Give, which a receipt must name, and the gist: the device's, beside the outbox entry.
-        await keepHeld({ id: publicKeyOf(entry.chatKey).toLowerCase(), hand: ref, giveLink: outcome.address, helper: signer, ...(hook ? { hook } : {}), ...(held ? { gist: held } : {}), at: Math.floor(deviceClock() / 1000) });
+        await keepHeld({ id: publicKeyOf(entry.chatKey).toLowerCase(), hand: ref, giveLink: outcome.address, helper: signer, ...(reply ? { reply } : {}), ...(hook ? { hook } : {}), ...(held ? { gist: held } : {}), at: Math.floor(deviceClock() / 1000) });
       }
       keepSent({ kind: "done", result: outcome, words: said, payee, keyFile, entryKey: entry.key, chatKey: entry.chatKey });
     } catch {
@@ -602,7 +603,7 @@ function measureSymbol(): string {
  * Whether this hand leaves the helper an objection (receipt.ts `objectionOn`). The raiser's record
  * in Signals is read once; until it answers, or where it cannot, it is not a reason.
  */
-function useObjection(opened: OpenedAddress, inbox: Hex | undefined): Objection | undefined {
+function useObjection(opened: OpenedAddress, inbox: Hex | undefined, reply: Address | undefined): Objection | undefined {
   const [history, setHistory] = useState<boolean>();
   const signals = config.signals;
   const raiser = opened.hand.raiser;
@@ -614,7 +615,7 @@ function useObjection(opened: OpenedAddress, inbox: Hex | undefined): Objection 
       live = false;
     };
   }, [signals?.address, raiser, opened.domain.chainId]);
-  return objectionOn({ signals, inbox, token: opened.hand.token, history });
+  return objectionOn({ signals, inbox, reply, token: opened.hand.token, history });
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {

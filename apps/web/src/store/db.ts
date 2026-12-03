@@ -104,6 +104,8 @@ export interface HandRecord {
   userOp?: { opHash: Hex; opNonce: number; bundler: string; entryPoint: Address };
   /** For a signer that does not repeat only: the Hand's inbox secret, a chat key. */
   inboxSecret?: Hex;
+  /** For a signer that does not repeat only: the Hand's reply secret, which signs reply receipts. */
+  replySecret?: Hex;
   /**
    * "asked" once the wallet is asked for the raise (its nonce kept, no hash yet); "sent" while the
    * raise waits for its receipt; "up" once it is in a block; "reverted"; "dropped" when nothing
@@ -232,6 +234,8 @@ export interface HeldRecord {
   giveLink: string;
   /** The signer of the Give: the helper a receipt names. */
   helper: Address;
+  /** The address the Hand's description names under `reply.a1`, the key a receipt must be signed by; none on a Hand raised before reply keys. */
+  reply?: Address;
   hook?: string;
   gist?: string;
   /** When the gist was written into the outbox (seconds, this device's clock); absent while it waits. */

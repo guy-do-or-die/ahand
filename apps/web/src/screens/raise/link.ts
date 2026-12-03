@@ -125,7 +125,7 @@ export function weigh(draft: { title: string; content: string; mode: "public" | 
     const path = canonical ? `${where.chainId}/` : `${where.chainId}/${where.core}/`;
     let shown: number;
     try {
-      const described = describeHand({ mode: draft.mode, title: draft.title, ...(content ? { content } : {}), inbox: pad("0x01", { size: 32 }) }, { publicPartMaxChars: PUBLIC_PART_MAX_CHARS });
+      const described = describeHand({ mode: draft.mode, title: draft.title, ...(content ? { content } : {}), inbox: pad("0x01", { size: 32 }), reply: "0x0000000000000000000000000000000000000001" }, { publicPartMaxChars: PUBLIC_PART_MAX_CHARS });
       shown = described.publicPart ? toText(packAttachments(described.publicPart)).length : 0;
     } catch (error) {
       // The SDK itself refuses a public description past its limit of `d`: it is counted at what it would take.

@@ -72,6 +72,6 @@ export function useCareWords(args: {
 
   if (link.status === "attached") return { from: "link", description: link };
   if (!record?.title || !dataHash) return { from: "none" };
-  const check = checkKept(record, secrets?.inbox?.pub, secrets !== undefined, dataHash);
+  const check = checkKept(record, secrets?.inbox?.pub, secrets !== undefined, dataHash, secrets?.reply?.address);
   return { from: "device", check, title: record.title, ...(record.content ? { content: record.content } : {}), raiser: record.raiser as Address };
 }
