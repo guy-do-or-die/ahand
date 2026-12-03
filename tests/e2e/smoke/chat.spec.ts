@@ -24,11 +24,18 @@
  * - logging out: the same, at once and in the same tab, and the tab stops reading the inbox;
  * - a chain slow to answer: an answer Core accepted on an earlier visit shows its conversation at
  *   once while Core is asked again, with nothing to act on until Core has answered.
+ * - hook, reply, gist: the answer's hook goes with the Give, the raiser's reply carries the inbox
+ *   key's receipt (told once what it gives), the giver's device checks it, keeps it across a
+ *   reload and saves it as a file, and only then offers the gist;
+ * - a Hand outside Signals' measure: the giver is told before answering that there is no
+ *   objection, the reply carries no receipt, and the gist is the giver's to send anyway.
  */
+import { checkReply } from "@ahand/sdk";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 import { account, pickDevAccount } from "../lib/accounts";
-import { devicePut, handKey } from "../lib/feat-my/store";
+import { deviceAll, devicePut, handKey } from "../lib/feat-my/store";
 import { readStand, runProgram, standSlot, startService, stopService } from "../lib/stand";
 
 
@@ -91,7 +98,13 @@ async function raiserIn(page: Page, raised: MyRaise): Promise<void> {
 }
 
 /** A giver opens the link, answers to a pasted address, and waits until the relay has the answer. */
-async function giverAnswers(page: Page, address: string, words: string): Promise<void> {
+async function giverAnswers(page: Page, address: string, words: string, gist?: string): Promise<void> {
+  await giverOpens(page, address);
+  await giverSends(page, words, gist);
+}
+
+/** A giver opens the link and comes to the answer's form. */
+async function giverOpens(page: Page, address: string): Promise<void> {
   for (let attempt = 1; ; attempt++) {
     try {
       await page.goto(address, { waitUntil: "networkidle" });
@@ -107,7 +120,12 @@ async function giverAnswers(page: Page, address: string, words: string): Promise
       if (attempt >= 3) throw error;
     }
   }
+}
+
+/** The hook, the gist if any, a pasted address, the swipe; waits until the relay has the answer. */
+async function giverSends(page: Page, words: string, gist?: string): Promise<void> {
   await page.getByTestId("give-words").fill(words);
+  if (gist) await page.getByTestId("give-gist").fill(gist);
   await page.getByRole("radio", { name: "Someone else" }).click();
   await page.getByLabel("The address", { exact: true }).fill(PASTED);
   await page.getByTestId("give-swipe").click();
@@ -551,5 +569,92 @@ test("while the chain is slow to answer, an answer Core accepted before shows it
   await expect(raiser.getByTestId("my-answer-thank")).toBeVisible({ timeout: 40_000 });
   await expect(raiser.getByTestId("my-answer-kept")).toHaveCount(0);
   expect(await linesOf(raiser, "my-thread")).toEqual([`giver: ${ANSWER}`, "you: Is it open before nine?"]);
+  await close(contexts);
+});
+
+const HOOK = "I know a café that opens at seven.";
+const GIST = "Café Lumen, the side street behind platform 2: sockets along the back wall.";
+
+test("hook, reply, gist: the reply carries the inbox key's receipt, the giver keeps it, and only then is the gist offered", async ({ browser, baseURL }) => {
+  const raised = myRaise();
+  const { raiser, giver, contexts } = await two(browser);
+  await raiserOpens(raiser, raised);
+  await giverOpens(giver, raised.address.replace(/^https?:\/\/[^/]+/, baseURL!));
+  // Before a word is written: this hand leaves an objection.
+  await expect(giver.getByTestId("give-objection")).toHaveAttribute("data-value", "yes", { timeout: 20_000 });
+  await giverSends(giver, HOOK, GIST);
+
+  // The raiser reads the hook alone; the gist waits on the giver's device.
+  await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(1, { timeout: 20_000 });
+  expect(await linesOf(raiser, "my-thread")).toEqual([`giver: ${HOOK}`]);
+  await expect(giver.getByTestId("give-gist-state")).toHaveAttribute("data-value", "waiting");
+  await expect(giver.getByTestId("give-gist-send")).toHaveCount(0);
+
+  // The raiser is told once what a reply gives, and replies: no window opens for it.
+  await expect(raiser.getByTestId("my-reply-objection")).toBeVisible();
+  await raiserSays(raiser, "Which café?");
+
+  // The giver's device checks the receipt against the Hand's inbox key, the Give's signer and the reward in Core.
+  await expect(giver.getByTestId("give-gist-state")).toHaveAttribute("data-value", "good", { timeout: 20_000 });
+  await expect(giver.getByTestId("give-gist-send")).toBeVisible();
+
+  // It is the device's: a reload finds the reply with its receipt in the store, and the same offer.
+  await giver.reload();
+  await expect(giver.getByTestId("give-gist-state")).toHaveAttribute("data-value", "good", { timeout: 20_000 });
+  const heard = await deviceAll<{ text: string; receipt?: { sig: `0x${string}`; reward: string } }>(giver, "heard");
+  expect(heard.map((line) => line.text)).toEqual(["Which café?"]);
+  expect(heard[0]!.receipt?.sig).toMatch(/^0x[0-9a-f]{130}$/);
+  expect(await deviceAll(giver, "held")).toHaveLength(1);
+
+  // The receipt leaves the device as a file, and checks there as Signals will check it.
+  const [download] = await Promise.all([giver.waitForEvent("download"), giver.getByTestId("give-receipt-save").click()]);
+  const file = JSON.parse(readFileSync((await download.path())!, "utf8")) as {
+    inbox: `0x${string}`;
+    helper: `0x${string}`;
+    domain: { chainId: number; verifyingContract: `0x${string}` };
+    receipts: { sig: `0x${string}`; reward: string }[];
+    answer: { hook: string; gist: string };
+  };
+  expect(file.receipts).toHaveLength(1);
+  expect(file.answer).toMatchObject({ hook: HOOK, gist: GIST });
+  const fields = { chainId: file.domain.chainId, signals: file.domain.verifyingContract, handId: BigInt(raised.handId), helper: file.helper, reward: BigInt(file.receipts[0]!.reward) };
+  expect(await checkReply(file.inbox, fields, file.receipts[0]!.sig)).toBe(true);
+  expect(await checkReply(file.inbox, { ...fields, reward: fields.reward / 2n }, file.receipts[0]!.sig)).toBe(false);
+
+  // The gist goes now, and reaches the raiser after the reply.
+  await giver.getByTestId("give-gist-send").click();
+  await expect(giver.getByTestId("give-gist-state")).toHaveAttribute("data-value", "sent");
+  await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(2, { timeout: 20_000 });
+  expect(await linesOf(raiser, "my-thread")).toEqual([`giver: ${HOOK}`, "you: Which café?", `giver: ${GIST}`]);
+
+  // Told once: on the next visit the line is not there.
+  await raiser.reload();
+  await pickDevAccount(raiser, 1);
+  await expect(raiser.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked", { timeout: 20_000 });
+  await expect(raiser.getByTestId("my-reply-input")).toBeVisible({ timeout: 20_000 });
+  await expect(raiser.getByTestId("my-reply-objection")).toHaveCount(0);
+  await close(contexts);
+});
+
+test("a hand outside Signals' measure: no objection, said first; the reply carries no receipt; the gist is the giver's to send", async ({ browser, baseURL }) => {
+  const raised = myRaise("--token", "blacklist");
+  const { raiser, giver, contexts } = await two(browser);
+  await raiserOpens(raiser, raised);
+  await giverOpens(giver, raised.address.replace(/^https?:\/\/[^/]+/, baseURL!));
+  await expect(giver.getByTestId("give-objection")).toHaveAttribute("data-value", "token", { timeout: 20_000 });
+  await giverSends(giver, HOOK, GIST);
+  await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(1, { timeout: 20_000 });
+
+  // Nothing to be told: the reply gives no right here.
+  await expect(raiser.getByTestId("my-reply-input")).toBeVisible();
+  await expect(raiser.getByTestId("my-reply-objection")).toHaveCount(0);
+  await raiserSays(raiser, "Which café?");
+
+  await expect(giver.getByTestId("give-gist-state")).toHaveAttribute("data-value", "missing", { timeout: 20_000 });
+  await expect(giver.getByTestId("give-gist-state")).toContainText("no objection with weight");
+  await expect(giver.getByTestId("give-receipt-save")).toHaveCount(0);
+  await giver.getByTestId("give-gist-send").click();
+  await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(2, { timeout: 20_000 });
+  expect(await linesOf(raiser, "my-thread")).toEqual([`giver: ${HOOK}`, "you: Which café?", `giver: ${GIST}`]);
   await close(contexts);
 });
