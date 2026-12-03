@@ -181,7 +181,9 @@ contract WordGasTest is Test {
         uint256 id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, _dataHash());
         AHandSignals.Receipt memory receipt = _receipt(id);
 
-        assertTrue(signals.checkReceipt(id, helper, receipt.reward, receipt.sig, receipt.names, receipt.values));
+        assertEq(
+            signals.checkReceipt(id, helper, receipt.reward, receipt.sig, receipt.names, receipt.values), bytes4(0)
+        );
         vm.snapshotValue("checkReceipt", vm.lastFrameGas().gasTotalUsed);
     }
 
