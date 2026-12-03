@@ -69,8 +69,8 @@ interface ISwapRouter02 {
 ///         one against each side of the Hand. The one who asked makes it against the giver whom
 ///         the thank left one whole token of the measure, and pays 1 % of what the thank left
 ///         it to a listed donee. A helper that did not sign the thanked Give makes it against
-///         the Hand's raiser, and only with a receipt: the signature, by the inbox key the
-///         Hand's data names, that the raiser replied to that very helper while the Hand's
+///         the Hand's raiser, and only with a receipt: the signature, by the receipt key the
+///         Hand's list names, that the raiser replied to that very helper while the Hand's
 ///         reward was a stated amount; it pays 1 % of that amount to a listed donee. Neither
 ///         payment is counted to anybody, and nothing is paid to the account an objection is
 ///         against. What an objection pays is its weight: an account's 👎 are the whole part of
@@ -162,23 +162,25 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice What shows that a Hand's raiser replied to a helper, and what the Hand's reward
     ///         was said to be then.
     struct Receipt {
-        /// @notice The names of the Hand's whole data, sorted, as `mintThankByAuthor` is shown
-        ///         them.
+        /// @notice The Hand's reward as the reply names it, in the smallest units of its token.
+        uint256 reward;
+        /// @notice The receipt key's signature of `Reply(handId, helper, reward, dataHash)` under
+        ///         Signals' domain.
+        bytes sig;
+        /// @notice The names of the Hand's whole list, the one its data hash stands for, sorted.
         bytes32[] names;
         /// @notice The values, in the same order.
         bytes32[] values;
-        /// @notice Read only when that data names no inbox key and has a statement `private`: the
-        ///         names of the whole hidden list whose hash that statement is, sorted.
-        bytes32[] hiddenNames;
-        /// @notice The hidden list's values, in the same order.
-        bytes32[] hiddenValues;
-        /// @notice The even y of the point whose x the data, or the hidden list, names as the
-        ///         Hand's inbox key.
-        uint256 y;
-        /// @notice The Hand's reward as the reply names it.
+    }
+
+    /// @dev What an objection reads of a Hand in Core, read once.
+    struct Facts {
+        address raiser;
+        uint40 expiry;
+        uint40 closedAt;
+        address token;
         uint256 reward;
-        /// @notice That key's signature of `Reply(handId, helper, reward)` under Signals' domain.
-        bytes sig;
+        bytes32 dataHash;
     }
 
     /// @notice Which objections were made on a Hand, in one slot: at most one against each side.
@@ -219,29 +221,19 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     bytes32 private constant DATA_FORMAT = keccak256("aHand.data/1");
     /// @dev The name, in a Hand's data, of the account that asks through the Hand.
     bytes32 private constant AUTHOR = "author";
-    /// @dev The name, in a Hand's data, of its inbox key: a secp256k1 key the raiser signs its
-    ///      replies with, named by the x of its point alone; the point meant is the one with the
-    ///      even y.
-    bytes32 private constant INBOX = "inbox.n1";
-    /// @dev The name, in a Hand's data, of the hash of a second list, hashed as a Hand's data is
-    ///      and not shown with the Hand: the inbox key may stand there.
-    bytes32 private constant PRIVATE = "private";
-    /// @dev The size of the field secp256k1 is over.
-    uint256 private constant FIELD = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F;
+    /// @dev The name, in a Hand's data, of its receipt key: the address whose signature of a
+    ///      `Reply` is a receipt, written in the value's lowest 20 bytes.
+    bytes32 private constant RECEIPT_KEY = "reply.a1";
     /// @notice The EIP-712 type the author a Hand's data names signs to consent to get its thank,
     ///         under Signals' domain (`eip712Domain`): the Hand's number and its data hash.
     bytes32 public constant AUTHOR_TYPEHASH = keccak256("Author(uint256 handId,bytes32 dataHash)");
 
-    /// @notice The EIP-712 type a helper signs to object against a Hand's asking side, under
-    ///         Signals' domain (`eip712Domain`): the Hand's number, what the objection commits
-    ///         to, and the number of the donee it pays.
-    bytes32 public constant DOWN_TYPEHASH = keccak256("Down(uint256 handId,bytes32 textHash,uint256 doneeId)");
-
-    /// @notice The EIP-712 type a Hand's inbox key signs to say the raiser replied to a helper,
-    ///         under Signals' domain (`eip712Domain`): the Hand's number, the helper's address
-    ///         and the Hand's reward at the time of the reply. A helper keeps the signature as
-    ///         its receipt.
-    bytes32 public constant REPLY_TYPEHASH = keccak256("Reply(uint256 handId,address helper,uint256 reward)");
+    /// @notice The EIP-712 type a Hand's receipt key signs to say the raiser replied to a helper,
+    ///         under Signals' domain (`eip712Domain`): the Hand's number, the helper's address,
+    ///         the Hand's reward at the time of the reply and the Hand's data hash. A helper keeps
+    ///         the signature as its receipt.
+    bytes32 public constant REPLY_TYPEHASH =
+        keccak256("Reply(uint256 handId,address helper,uint256 reward,bytes32 dataHash)");
 
     /// @notice The Core this contract reads, set for good at deployment. Each chain has its own
     ///         Core and its own AHandSignals: the Hands of one, and the Signals minted for them,
@@ -361,7 +353,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     // mintThankByAuthor
     /// @notice The names and values are not the Hand's whole data, sorted by name. Also said by
-    ///         `downAsker` of the data a receipt shows, and of its hidden list.
+    ///         `downAsker` of the list a receipt shows.
     error NotTheData();
     /// @notice The Hand's data names no author.
     error NoAuthor();
@@ -427,20 +419,18 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     // downAsker
     /// @notice The Hand is not closed: it is open, or was never raised.
     error NotClosed();
-    /// @notice The helper signed the Give the raiser thanked.
-    error SignerThanked();
-    /// @notice The helper neither called nor signed this objection.
-    error NotOwnWord();
-    /// @notice Neither the Hand's data nor the hidden list it names has an inbox key.
-    error NoInbox();
-    /// @notice The inbox key the Hand's data names and the y the receipt brings are not a point
-    ///         of secp256k1 with an even y.
-    error NotAnInboxKey();
-    /// @notice The receipt's signature is not the Hand's inbox key's, of a reply to this helper
-    ///         on this Hand that names the receipt's reward.
+    /// @notice The helper is the zero address, the Hand's raiser, or the signer of the Give the
+    ///         raiser thanked.
+    error NotAHelper();
+    /// @notice The Hand's list names no receipt key under `reply.a1`, or names there a value that
+    ///         is not an address.
+    error NoReceiptKey();
+    /// @notice The receipt's signature is not the Hand's receipt key's, of a reply to this helper
+    ///         on this Hand that names the receipt's reward and the Hand's data hash.
     error NotReplied();
-    /// @notice The receipt names a reward above the Hand's reward in Core.
-    error AboveReward();
+    /// @notice The receipt names a reward the Hand never held: zero, or more than its reward in
+    ///         Core, which only grows.
+    error ImpossibleReward();
     /// @notice An objection is never zero: 1 % of what it is priced by rounds down to nothing, or
     ///         to less than a millionth of one whole token of the measure.
     error ZeroObjection();
@@ -682,51 +672,43 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _record(handId, give, asker, byGiver, doneeId, amount, reached, measure_);
     }
 
-    /// @notice `helper` objects once against the raiser of Hand `handId`, whoever is recorded as
-    ///         having asked through it. The Hand must be closed, by a thank or by a refund, and
-    ///         no more than `WORD_WINDOW` may have passed since the thank, or since the expiry of
-    ///         a refunded Hand: a late refund does not open the window again. Its token must be
-    ///         the measure: a share of a reward in another token is not priced here. The helper
-    ///         brings no Give: it is an address the Hand's inbox key replied to, and must not be
-    ///         the signer of the Give the raiser thanked; a refunded Hand has no such signer. The
-    ///         objection is the helper's own: it calls itself, or anyone brings `wordSig`, its
-    ///         signature of `Down(handId, textHash, doneeId)` under Signals' domain, checked as
-    ///         an author's consent is, and that caller sends the objection and pays.
+    /// @notice The caller, a helper the Hand's raiser replied to, objects once against the raiser
+    ///         of Hand `handId`, whoever is recorded as having asked through it. The Hand must be
+    ///         closed, by a thank or by a refund, and no more than `WORD_WINDOW` may have passed
+    ///         since the thank, or since the expiry of a refunded Hand. Its token must be the
+    ///         measure: a share of a reward in another token is not priced here. The caller sends
+    ///         the objection itself and pays; sending it for someone else is not supported.
     ///         The objection is made only with `receipt`, which shows that the raiser replied to
-    ///         this very helper: the Hand's whole data, as `mintThankByAuthor` is shown it, which
-    ///         names the Hand's inbox key by the x of its point, or else names as `private` the
-    ///         hash of a hidden list, shown whole too, that does; the even y of that point; the
-    ///         Hand's reward as the reply names it; and that key's signature of
-    ///         `Reply(handId, helper, reward)` under Signals' domain. The key is a key and nothing
-    ///         else: no account's code is asked. A receipt that fails any of this is refused, an
-    ///         empty one too, and so is one that names more than the Hand's reward in Core: a
-    ///         reward only grows, so no reply named more than the Hand holds at its close.
+    ///         this very caller: the Hand's whole list, as `mintThankByAuthor` is shown it, which
+    ///         names the Hand's receipt key under `reply.a1`; the Hand's reward as the reply names
+    ///         it; and that key's signature of `Reply(handId, helper, reward, dataHash)` under
+    ///         Signals' domain, `dataHash` being the Hand's in Core. The key is read from that
+    ///         list only, never from a list it names, and checked by `ecrecover` alone: no
+    ///         account's code is asked. The reward is not zero and not more than the Hand's reward
+    ///         in Core: a reward only grows, so no reply named more than the Hand holds at its
+    ///         end. The caller is not the raiser and did not sign the Give the raiser thanked.
+    ///         A receipt that fails any of this is refused, an empty one too.
     ///         The price is 1 % of the reward the receipt names, in the measure's smallest units,
-    ///         rounded down. A Hand takes one objection against its asking side, whoever makes
-    ///         it: the caller pays the price to the donee under `doneeId`, listed and another
-    ///         account than the raiser, straight from itself, so it approves Signals first, and
-    ///         nothing to the raiser. Nothing is counted for anyone.
+    ///         rounded down. A Hand takes one objection against its raiser: the caller pays the
+    ///         price to the donee under `doneeId`, listed and another account than the raiser,
+    ///         straight from itself, so it approves Signals first. Nothing is counted for anyone.
     ///         The price is also the objection's weight: in millionths of one whole token of the
     ///         measure, rounded down and never zero, it is added to `objected` of the raiser,
-    ///         who gets the `SIGNAL_DOWN` its new sum gives, as `counted` gives `SIGNAL_UP`: the
-    ///         square root of the whole tokens objected, less what it held. A mint is announced
-    ///         as ERC-1155 announces it, and none when the number does not grow. `Down` says who
-    ///         objected against whom, `textHash` and the weight.
+    ///         who gets the `SIGNAL_DOWN` its new sum gives, as `counted` gives `SIGNAL_UP`.
     function downAsker(
         uint256 handId,
-        address helper,
-        bytes calldata wordSig,
-        bytes32 textHash,
+        Receipt calldata receipt,
         uint256 doneeId,
-        Receipt calldata receipt
+        bytes32 textHash
     ) external nonReentrant {
-        (address raiser, address token, uint256 reward, bytes32 dataHash) = _checkClosed(handId);
-        _checkHelper(handId, helper, wordSig, textHash, doneeId);
-        if (token != address(measure)) revert TokenNotMeasure();
-        _checkReceipt(dataHash, handId, helper, receipt);
-        if (receipt.reward > reward) revert AboveReward();
+        Facts memory hand = _facts(handId);
+        _checkClosed(hand);
+        if (hand.token != address(measure)) revert TokenNotMeasure();
+        bytes4 refusal =
+            _receiptRefusal(handId, msg.sender, hand, receipt.reward, receipt.sig, receipt.names, receipt.values);
+        if (refusal != 0) _refuse(refusal);
 
-        _weigh(handId, helper, raiser, textHash, doneeId, receipt.reward, _wholeOf(IERC20(token)), false);
+        _weigh(handId, msg.sender, hand.raiser, textHash, doneeId, receipt.reward, _wholeOf(measure), false);
     }
 
     /// @notice The one who asked through Hand `handId`, the account recorded so or its raiser
@@ -756,7 +738,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         uint256 got = reward - Math.mulDiv(reward, BPS - give.claimBps, BPS);
         uint256 whole = _wholeOf(IERC20(token));
         if (got < whole) revert BelowWhole();
-        _checkClosed(handId);
+        _checkClosed(_facts(handId));
 
         _weigh(handId, msg.sender, give.signer, textHash, doneeId, got, whole, true);
     }
@@ -897,18 +879,28 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         return address(uint160(value));
     }
 
-    /// @dev `names` and `values` must hash to `dataHash` as a Hand's data is hashed, as many
-    ///      values as names and the names strictly in order, so that no name stands twice.
+    /// @dev Refuses with `NotTheData` the list `names` and `values` unless `_isList` takes it.
     function _checkList(bytes32 dataHash, bytes32[] calldata names, bytes32[] calldata values) private pure {
-        if (names.length != values.length || keccak256(abi.encode(DATA_FORMAT, names, values)) != dataHash) {
-            revert NotTheData();
-        }
-        for (uint256 index = 1; index < names.length; ++index) {
-            if (names[index] <= names[index - 1]) revert NotTheData();
-        }
+        if (!_isList(dataHash, names, values)) revert NotTheData();
     }
 
-    /// @dev Whether a list checked by `_checkList` has a statement named `name`, and its value.
+    /// @dev Whether `names` and `values` hash to `dataHash` as a Hand's data is hashed, as many
+    ///      values as names and the names strictly in order, so that no name stands twice.
+    function _isList(
+        bytes32 dataHash,
+        bytes32[] calldata names,
+        bytes32[] calldata values
+    ) private pure returns (bool) {
+        if (names.length != values.length || keccak256(abi.encode(DATA_FORMAT, names, values)) != dataHash) {
+            return false;
+        }
+        for (uint256 index = 1; index < names.length; ++index) {
+            if (names[index] <= names[index - 1]) return false;
+        }
+        return true;
+    }
+
+    /// @dev Whether a list taken by `_isList` has a statement named `name`, and its value.
     function _find(
         bytes32[] calldata names,
         bytes32[] calldata values,
@@ -969,70 +961,66 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         }
     }
 
-    /// @dev The raiser, the token, the reward and the data hash of Hand `handId`, which must be
-    ///      closed, by a thank or by a refund, and no more than `WORD_WINDOW` past its close or
-    ///      its expiry, whichever came first. A thank comes before the expiry and a refund never
-    ///      does, so the window of a thanked Hand runs from its thank, and of a refunded one from
-    ///      its expiry.
-    function _checkClosed(uint256 handId)
-        private
-        view
-        returns (address raiser, address token, uint256 reward, bytes32 dataHash)
-    {
-        uint40 expiry;
-        uint40 closedAt;
-        (raiser, expiry,, closedAt, token,,, reward,, dataHash) = core.hands(handId);
-
-        if (closedAt == 0) revert NotClosed();
-        if (block.timestamp > Math.min(closedAt, expiry) + WORD_WINDOW) revert WordTooLate();
+    /// @dev What an objection reads of Hand `handId` in Core: its raiser, expiry, close, token,
+    ///      reward and data hash. A Hand never raised reads as all zeros.
+    function _facts(uint256 handId) private view returns (Facts memory hand) {
+        (hand.raiser, hand.expiry,, hand.closedAt, hand.token,,, hand.reward,, hand.dataHash) = core.hands(handId);
     }
 
-    /// @dev The checks of the one who objects against the asking side, in this order: `helper`
-    ///      did not sign the Give the raiser thanked; it calls, or `wordSig` is its signature of
-    ///      `Down(handId, textHash, doneeId)` under Signals' domain.
-    function _checkHelper(
+    /// @dev Refuses an objection on `hand` unless it is closed, by a thank or by a refund, and no
+    ///      more than `WORD_WINDOW` past its close or its expiry, whichever came first. A thank
+    ///      comes before the expiry and a refund never does, so the window of a thanked Hand runs
+    ///      from its thank, and of a refunded one from its expiry.
+    function _checkClosed(Facts memory hand) private view {
+        if (hand.closedAt == 0) revert NotClosed();
+        if (block.timestamp > Math.min(hand.closedAt, hand.expiry) + WORD_WINDOW) revert WordTooLate();
+    }
+
+    /// @dev Why the receipt of a reply to `helper` on Hand `handId`, `hand` as Core has it, is
+    ///      refused, or zero when it passes, checked in this order: `names` and `values` are the
+    ///      Hand's whole list by `_isList`; the list names a receipt key under `reply.a1`, an
+    ///      address; `sig` is that key's signature of `Reply(handId, helper, reward, dataHash)`;
+    ///      `reward` is not zero and not above the Hand's reward; `helper` is not the zero
+    ///      address, not the raiser and not the signer of the Give the raiser thanked.
+    function _receiptRefusal(
         uint256 handId,
         address helper,
-        bytes calldata wordSig,
-        bytes32 textHash,
-        uint256 doneeId
-    ) private view {
+        Facts memory hand,
+        uint256 reward,
+        bytes calldata sig,
+        bytes32[] calldata names,
+        bytes32[] calldata values
+    ) private view returns (bytes4) {
+        if (!_isList(hand.dataHash, names, values)) return NotTheData.selector;
+        (bool found, uint256 key) = _find(names, values, RECEIPT_KEY);
+        if (!found || key >> 160 != 0) return NoReceiptKey.selector;
+        if (!_replied(handId, helper, reward, hand.dataHash, address(uint160(key)), sig)) return NotReplied.selector;
+        if (reward == 0 || reward > hand.reward) return ImpossibleReward.selector;
         (,, address thanked,,) = core.thanks(handId);
-        if (helper == thanked) revert SignerThanked();
-        if (msg.sender == helper) return;
-
-        bytes32 structHash = keccak256(abi.encode(DOWN_TYPEHASH, handId, textHash, doneeId));
-        if (!_signed(helper, _hashTypedDataV4(structHash), wordSig)) revert NotOwnWord();
+        if (helper == address(0) || helper == hand.raiser || helper == thanked) return NotAHelper.selector;
+        return 0;
     }
 
-    /// @dev The checks of the receipt `helper`'s objection on Hand `handId` comes with, in this order:
-    ///      the names and
-    ///      values of `receipt` are the Hand's whole data, which hashes to `dataHash`, and name an
-    ///      inbox key, or name under `PRIVATE` the hash of the hidden list of `receipt`, which
-    ///      names one; that x and the y of `receipt` are under the field's size and a point of
-    ///      secp256k1, y² = x³ + 7, with y even, so that the y is the only one the x allows; the
-    ///      signature is that key's, of `Reply(handId, helper, receipt.reward)` under Signals' domain: it
-    ///      recovers to the address of the point, the last 20 bytes of the hash of x and y.
-    function _checkReceipt(bytes32 dataHash, uint256 handId, address helper, Receipt calldata receipt) private view {
-        _checkList(dataHash, receipt.names, receipt.values);
-        (bool found, uint256 x) = _find(receipt.names, receipt.values, INBOX);
-        if (!found) {
-            (found, x) = _find(receipt.names, receipt.values, PRIVATE);
-            if (!found) revert NoInbox();
-            _checkList(bytes32(x), receipt.hiddenNames, receipt.hiddenValues);
-            (found, x) = _find(receipt.hiddenNames, receipt.hiddenValues, INBOX);
-            if (!found) revert NoInbox();
-        }
-        uint256 y = receipt.y;
-        if (
-            x >= FIELD || y >= FIELD || y & 1 != 0
-                || mulmod(y, y, FIELD) != addmod(mulmod(mulmod(x, x, FIELD), x, FIELD), 7, FIELD)
-        ) revert NotAnInboxKey();
+    /// @dev Whether `sig` is `key`'s signature of `Reply(handId, helper, reward, dataHash)` under
+    ///      Signals' domain. A signature that cannot be read never counts.
+    function _replied(
+        uint256 handId,
+        address helper,
+        uint256 reward,
+        bytes32 dataHash,
+        address key,
+        bytes calldata sig
+    ) private view returns (bool) {
+        bytes32 digest = _hashTypedDataV4(keccak256(abi.encode(REPLY_TYPEHASH, handId, helper, reward, dataHash)));
+        (address recovered, ECDSA.RecoverError err,) = ECDSA.tryRecoverCalldata(digest, sig);
+        return err == ECDSA.RecoverError.NoError && recovered == key;
+    }
 
-        bytes32 digest = _hashTypedDataV4(keccak256(abi.encode(REPLY_TYPEHASH, handId, helper, receipt.reward)));
-        (address recovered, ECDSA.RecoverError err,) = ECDSA.tryRecoverCalldata(digest, receipt.sig);
-        if (err != ECDSA.RecoverError.NoError || recovered != address(uint160(uint256(keccak256(abi.encode(x, y)))))) {
-            revert NotReplied();
+    /// @dev Reverts with the error whose selector is `refusal`, as if it were said here.
+    function _refuse(bytes4 refusal) private pure {
+        assembly ("memory-safe") {
+            mstore(0, refusal)
+            revert(0, 4)
         }
     }
 

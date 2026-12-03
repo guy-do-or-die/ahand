@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.35;
 
-import {Test, Vm} from "forge-std/Test.sol";
+import {Test} from "forge-std/Test.sol";
 import {AHandCore, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
 import {AHandSignals, IAHandSignalsMeta, IPoolManager, ISwapRouter02} from "../src/AHandSignals.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
@@ -19,9 +19,7 @@ contract WordGasTest is Test {
     uint256 constant ROOT_PK = 0xA0A0; // the link's root key
     uint256 constant GIVER_PK = 0xCA401; // the giver the raiser thanks
     uint256 constant HELPER_PK = 0xCA402; // a helper the raiser replies to and passes over
-    uint256 constant INBOX_SECRET = 0xCA403; // of the Hand's inbox key, before the sign of its point is settled
-    uint256 constant P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F; // secp256k1's field
-    uint256 constant N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141; // and its order
+    uint256 constant RECEIPT_PK = 0xCA403; // the Hand's receipt key
     uint16 constant GAS_K = 200; // payout gas, thousands
     bytes32 constant TEXT = keccak256("what the objection says");
 
@@ -30,15 +28,9 @@ contract WordGasTest is Test {
     MockUSD usd;
     address raiser;
     address helper;
-    address sender; // sends a helper's signed objection and pays
     uint40 expiry;
-    uint256 inboxY; // the even y of the inbox key's point
-    uint256 inboxKey; // the secret that signs for that point
-    uint256 inboxX; // the x of that point: the inbox key as a list names it
-    bytes32[] names; // every Hand's list; as a public one is described unless a test says otherwise: content, inbox key, title
+    bytes32[] names; // every Hand's list; as a public one is described unless a test says otherwise
     bytes32[] values;
-    bytes32[] hiddenNames; // the hidden list of a Hand described as an unlisted one is
-    bytes32[] hiddenValues;
 
     function setUp() public {
         core = new AHandCore();
@@ -52,14 +44,14 @@ contract WordGasTest is Test {
             IAHandSignalsMeta(makeAddr("metadata contract"))
         );
         raiser = makeAddr("raiser");
-        Vm.Wallet memory inbox = vm.createWallet(INBOX_SECRET);
-        (inboxY, inboxKey) = (inbox.publicKeyY, INBOX_SECRET);
-        if (inboxY % 2 == 1) (inboxY, inboxKey) = (P - inboxY, N - INBOX_SECRET);
-        inboxX = inbox.publicKeyX;
-        names = [bytes32("content"), "inbox.n1", "title"];
-        values = [keccak256("the details"), bytes32(inboxX), keccak256("a title")];
+        names = [bytes32("content"), "inbox.n1", "reply.a1", "title"];
+        values = [
+            keccak256("the details"),
+            keccak256("an x-only inbox key"),
+            bytes32(uint256(uint160(vm.addr(RECEIPT_PK)))),
+            keccak256("a title")
+        ];
         helper = vm.addr(HELPER_PK);
-        sender = makeAddr("sender");
         expiry = uint40(block.timestamp + 30 days);
         vm.prank(signals.owner());
         signals.addDonee(makeAddr("donee"));
@@ -70,8 +62,6 @@ contract WordGasTest is Test {
         _approves(raiser);
         usd.mint(helper, 100e6);
         _approves(helper);
-        usd.mint(sender, 100e6);
-        _approves(sender);
     }
 
     /// `account` lets Signals move its USD.
@@ -85,18 +75,14 @@ contract WordGasTest is Test {
         return abi.encodePacked(r, s, v);
     }
 
+    function _dataHash() internal view returns (bytes32) {
+        return keccak256(abi.encode(keccak256("aHand.data/1"), names, values));
+    }
+
     /// The raiser raises a Hand and thanks the giver's Give, with no Shakes.
     function _thanked() internal returns (uint256 id, Give memory give) {
         vm.prank(raiser);
-        id = core.raise(
-            address(usd),
-            REWARD,
-            expiry,
-            vm.addr(ROOT_PK),
-            GAS_K,
-            0,
-            keccak256(abi.encode(keccak256("aHand.data/1"), names, values))
-        );
+        id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, _dataHash());
         give = Give(vm.addr(GIVER_PK), vm.addr(GIVER_PK), 10_000, bytes32(0), keccak256("answer"));
         bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
         vm.prank(raiser);
@@ -120,74 +106,41 @@ contract WordGasTest is Test {
         return _sign(key, keccak256(abi.encodePacked("\x19\x01", domain, structHash)));
     }
 
-    /// The helper's signature of its objection on Hand `id`, paying the donee under number 1.
-    function _wordSig(uint256 id) internal view returns (bytes memory) {
-        return _signTyped(HELPER_PK, keccak256(abi.encode(signals.DOWN_TYPEHASH(), id, TEXT, uint256(1))));
-    }
-
-    /// The receipt of the reply to the helper on Hand `id`: the Hand's list, its hidden list if
-    /// it has one, the even y of its inbox key, the Hand's reward, and that key's signature of
-    /// the reply.
+    /// The receipt of the reply to the helper on Hand `id`: the Hand's reward, the receipt key's
+    /// signature of the reply, and the Hand's list.
     function _receipt(uint256 id) internal view returns (AHandSignals.Receipt memory) {
-        bytes32 structHash = keccak256(abi.encode(signals.REPLY_TYPEHASH(), id, helper, REWARD));
-        return AHandSignals.Receipt(
-            names, values, hiddenNames, hiddenValues, inboxY, REWARD, _signTyped(inboxKey, structHash)
-        );
+        bytes32 structHash = keccak256(abi.encode(signals.REPLY_TYPEHASH(), id, helper, REWARD, _dataHash()));
+        return AHandSignals.Receipt(REWARD, _signTyped(RECEIPT_PK, structHash), names, values);
     }
 
-    /// A helper's objection on a fresh thanked Hand, with its receipt: the helper sends it
-    /// itself, or, when `signed`, another account sends the objection the helper signed with its
-    /// key, and pays. The gas is written down under `name`.
-    function _helperObjects(bool signed, string memory name) internal {
+    /// The helper objects on a fresh thanked Hand with its receipt, and pays the donee. The gas
+    /// is written down under `name`.
+    function _helperObjects(string memory name) internal {
         (uint256 id,) = _thanked();
-        bytes memory wordSig = signed ? _wordSig(id) : bytes("");
         AHandSignals.Receipt memory receipt = _receipt(id);
 
-        vm.prank(signed ? sender : helper);
-        signals.downAsker(id, helper, wordSig, TEXT, 1, receipt);
+        vm.prank(helper);
+        signals.downAsker(id, receipt, 1, TEXT);
         vm.snapshotValue(name, vm.lastFrameGas().gasTotalUsed);
         assertEq(signals.balanceOf(raiser, signals.SIGNAL_DOWN()), 1);
     }
 
-    /// On a Hand described as a public one is: one list of three statements.
+    /// On a Hand described as a public one is: one list of four statements.
     function test_gas_downAsker_byHelper() public {
-        _helperObjects(false, "downAsker_byHelper");
+        _helperObjects("downAsker_byHelper");
     }
 
-    function test_gas_downAsker_signed() public {
-        _helperObjects(true, "downAsker_signed");
-    }
-
-    /// On a Hand described as a dark one is: one list of four statements, the salt among them.
+    /// On a Hand described as a dark one is: one list of five statements, the salt among them.
     function test_gas_downAsker_byHelper_dark() public {
-        names = [bytes32("content"), "inbox.n1", "salt", "title"];
-        values = [keccak256("the details"), bytes32(inboxX), keccak256("a salt"), keccak256("a title")];
-        _helperObjects(false, "downAsker_byHelper_dark");
-    }
-
-    function test_gas_downAsker_signed_dark() public {
-        names = [bytes32("content"), "inbox.n1", "salt", "title"];
-        values = [keccak256("the details"), bytes32(inboxX), keccak256("a salt"), keccak256("a title")];
-        _helperObjects(true, "downAsker_signed_dark");
-    }
-
-    /// The lists of a Hand described as an unlisted one is: a list of two statements, one of them
-    /// the hash of a hidden list of three, where the inbox key stands.
-    function _unlisted() internal {
-        hiddenNames = [bytes32("content"), "inbox.n1", "salt"];
-        hiddenValues = [keccak256("the details"), bytes32(inboxX), keccak256("a salt")];
-        names = [bytes32("private"), "title"];
-        values = [keccak256(abi.encode(keccak256("aHand.data/1"), hiddenNames, hiddenValues)), keccak256("a title")];
-    }
-
-    function test_gas_downAsker_byHelper_unlisted() public {
-        _unlisted();
-        _helperObjects(false, "downAsker_byHelper_unlisted");
-    }
-
-    function test_gas_downAsker_signed_unlisted() public {
-        _unlisted();
-        _helperObjects(true, "downAsker_signed_unlisted");
+        names = [bytes32("content"), "inbox.n1", "reply.a1", "salt", "title"];
+        values = [
+            keccak256("the details"),
+            keccak256("an x-only inbox key"),
+            bytes32(uint256(uint160(vm.addr(RECEIPT_PK)))),
+            keccak256("a salt"),
+            keccak256("a title")
+        ];
+        _helperObjects("downAsker_byHelper_dark");
     }
 
     /// The raiser objects against the giver it thanked.
