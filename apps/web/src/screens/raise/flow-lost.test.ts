@@ -143,3 +143,66 @@ describe("too little to pay the cost with", () => {
     expect(other).toMatchObject({ ok: false, problem: { id: "common.error.unknown", code: "execution reverted: paused" } });
   });
 });
+
+const OP_HASH = `0x${"0e".repeat(32)}` as Hex;
+const kept: Intent = { kind: "userop", chainId: 31337, of: 1, from: RAISER, fromBlock: 100, opHash: OP_HASH, opNonce: 4, bundler: "https://bundler.example/rpc", entryPoint: "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108", action: "raise" };
+
+/** A send that keeps the signed operation's intent, as wallet/send.ts does before the bundler is asked, then ends with `result`. */
+const afterHandOver = (result: SendResult, then?: (options: Parameters<Ports["send"]>[1]) => Promise<void>): Ports["send"] =>
+  async (_calls, options) => {
+    await options.onIntent(kept);
+    await then?.(options);
+    return result;
+  };
+
+describe("a user operation the bundler turned down before taking it", () => {
+  test("short of USDC: said as such, and the record and the locked copy go, so /raise does not open on it again", async () => {
+    const sent: unknown[] = [];
+    const out = await raise(draft(), ctx, ports(afterHandOver({ ok: false, reason: "short-gas", step: 0, sent: [], gas: 59_000n }), { onSent: (record) => void sent.push(record) }));
+    expect(sent).toHaveLength(1);
+    expect(out).toEqual({ ok: false, problem: { id: "raise.error.shortUsdc", amount: 20_000_000n, gas: 59_000n } });
+    expect(await all("hands")).toEqual([]);
+    expect(await lockedIntents()).toEqual([]);
+    expect(await unfinished(ctx)).toBeUndefined();
+  });
+
+  test("the person's no and any other error end the same way: nothing kept, nothing pending", async () => {
+    const no = await raise(draft(), ctx, ports(afterHandOver({ ok: false, reason: "rejected", step: 0, sent: [] })));
+    expect(no).toEqual({ ok: false, problem: { id: "common.error.refused" } });
+    expect(await all("hands")).toEqual([]);
+    const error = await raise(draft(), ctx, ports(afterHandOver({ ok: false, reason: "error", step: 0, sent: [], message: "the bundler: aa21 didn't pay prefund" })));
+    expect(error).toMatchObject({ ok: false, problem: { id: "common.error.unknown", code: "the bundler: aa21 didn't pay prefund" } });
+    expect(error).not.toMatchObject({ problem: { pending: true } });
+    expect(await all("hands")).toEqual([]);
+    expect(await lockedIntents()).toEqual([]);
+  });
+
+  test("an answer that may have come after the bundler took it is still looked for by the operation's hash", async () => {
+    const out = await raise(draft(), ctx, ports(afterHandOver({ ok: false, reason: "unknown", step: 0, sent: [], intent: kept, message: "fetch failed" } as SendResult)));
+    expect(out).toMatchObject({ ok: false, problem: { id: "raise.error.unknown", pending: true } });
+    const [record] = await all("hands");
+    expect(record).toMatchObject({ status: "sent", userOp: { opHash: OP_HASH, opNonce: 4 }, from: RAISER, fromBlock: 100 });
+    expect(await lockedIntents()).toEqual([record!.intent]);
+    expect((await unfinished(ctx))?.intent).toBe(record!.intent);
+  });
+
+  test("then the ETH way: the record follows the transaction, not the operation, and a no to the wallet keeps nothing", async () => {
+    const no = await raise(
+      draft(),
+      ctx,
+      ports(afterHandOver({ ok: false, reason: "rejected", step: 0, sent: [] }, async (options) => void (await options.onIntent(asked(1, 0))))),
+    );
+    expect(no).toEqual({ ok: false, problem: { id: "common.error.refused" } });
+    expect(await all("hands")).toEqual([]);
+
+    const lost = await raise(
+      draft(),
+      ctx,
+      ports(afterHandOver({ ok: false, reason: "unknown", step: 0, sent: [], intent: asked(1, 0), message: "HTTP request failed." } as SendResult, async (options) => void (await options.onIntent(asked(1, 0))))),
+    );
+    expect(lost).toMatchObject({ ok: false, problem: { id: "raise.error.unknown", pending: true } });
+    const [record] = await all("hands");
+    expect(record).toMatchObject({ status: "asked", nonce: 7, from: RAISER });
+    expect(record!.userOp).toBeUndefined();
+  });
+});
