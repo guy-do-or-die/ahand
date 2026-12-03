@@ -434,13 +434,14 @@ describe("the answer draft on /give: with the link, for its own Hand, once", () 
     }
   });
 
-  test("the longest draft the field allows fits: 1000 characters, 2000 UTF-16 units at most", async () => {
-    const { MAX_WORDS } = await import("../../src/screens/give/flow");
-    expect(carry.DRAFT_MAX_UNITS).toBe(2 * MAX_WORDS);
-    const longest = "😀".repeat(MAX_WORDS);
+  test("the longest draft the fields allow fits: a hook of 280 characters and a gist of 1000, two UTF-16 units each at most", async () => {
+    const { MAX_HOOK, MAX_WORDS, draftOf, fromDraft } = await import("../../src/screens/give/flow");
+    expect(carry.DRAFT_MAX_UNITS).toBe(2 * (MAX_HOOK + MAX_WORDS) + 1);
+    const longest = draftOf("😀".repeat(MAX_HOOK), "😀".repeat(MAX_WORDS));
     leaveAndReturn(longest);
     expect(carry.restoreCarriedLink(true, T0 + 1)).toBe(true);
-    expect(carry.takeCarriedDraft(HAND)).toBe(longest);
+    expect(fromDraft(carry.takeCarriedDraft(HAND)!)).toEqual({ hook: "😀".repeat(MAX_HOOK), gist: "😀".repeat(MAX_WORDS) });
+    expect(fromDraft("typed before the gist was a field")).toEqual({ hook: "typed before the gist was a field", gist: "" });
   });
 
   test("storage refusing only the draft (full): the link still goes, the field comes back empty", () => {
