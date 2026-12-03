@@ -1,12 +1,16 @@
-import type { HandRef, Hex } from "@ahand/deliver";
+import { publicKeyOf, type HandRef, type Hex } from "@ahand/deliver";
 import { useState, type ReactNode } from "react";
 
+import { useHand } from "../../chain";
+import { config } from "../../config";
+import { deviceClock } from "../../store/db";
 import { t } from "../../i18n";
 import { TID } from "../../testids";
-import { Chat, ChatBox } from "../../ui";
-import { conversation, msOf } from "./conversation";
+import { Chat, ChatBox, Proof, QuietButton } from "../../ui";
+import { conversation, msOf, type HeardLine } from "./conversation";
 import { relayCount, sendToInbox, useReplies, useRepliesReady, useThreadSent } from "./deliver";
 import { awaitsDelivery, MAX_WORDS, wordsOf } from "./flow";
+import { keepHeld, receiptFileOf, useHeld, useReceiptState } from "./receipt";
 
 /**
  * The giver's conversation with the raiser (ui/Chat.tsx): the giver's own words and notes, read
@@ -32,6 +36,8 @@ export function AnswerThread(props: {
   // Drawn once both sides are read from the device, so the conversation appears whole.
   const ready = useRepliesReady(chatKey);
   const [draft, setDraft] = useState("");
+  const thread = chatKey ? publicKeyOf(chatKey).toLowerCase() : undefined;
+  const held = useHeld(thread);
 
   if (!inbox || relayCount() === 0) {
     return <p className="ah-label ah-label--dim m-0">{t("give.thread.noInbox")}</p>;
@@ -69,8 +75,87 @@ export function AnswerThread(props: {
       {wordless && props.answerNote ? <p className="ah-label m-0">{props.answerNote}</p> : null}
       <Chat lines={ready ? lines : []} label={t("give.thread.title")} their={t("give.thread.raiser")} peer="raiser" testId={props.testId} replies={replies.length} />
       {ready && replies.length === 0 ? <p className="ah-label ah-label--dim m-0">{t("give.thread.empty")}</p> : null}
+      {held && chatKey ? <Gist held={held} chatKey={chatKey} inbox={inbox} hand={hand} replies={replies} /> : null}
       {/* A reply is the giver's own words. Enter sends it. */}
       {chatKey ? <ChatBox value={draft} onChange={setDraft} onSend={answer} label={t("give.thread.reply")} maxLength={MAX_WORDS} inputTestId={TID.give.replyInput} sendTestId={TID.give.replySend} /> : null}
+    </div>
+  );
+}
+
+/**
+ * The gist the helper held back, under the conversation: it waits for the asker's reply, and is
+ * offered once a reply's receipt checks (receipt.ts). A reply without one, or with one that does
+ * not check, is said plainly, and the gist can still be sent: the helper decides. A receipt that
+ * checks can be saved as a file.
+ */
+function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<ReturnType<typeof useHeld>>; chatKey: Hex; inbox: Hex; hand: HandRef; replies: readonly HeardLine[] }) {
+  const handId = BigInt(hand.handId);
+  const read = useHand(hand.core as Hex, handId, hand.chainId);
+  const reward = read.data?.coreHand.reward;
+  const signals = config.signals;
+  const { state, good } = useReceiptState(replies, { signals: signals?.address, chainId: hand.chainId, handId, helper: held.helper, inbox, reward });
+  const sent = useThreadSent(chatKey);
+  const salt = sent.find((entry) => entry.envelope.kind === "give")?.answerSalt;
+  const waits = Boolean(held.gist) && held.sent === undefined;
+
+  function send() {
+    if (!held.gist) return;
+    void sendToInbox(inbox, { v: 1, kind: "note", hand, text: held.gist }, chatKey).then(() => keepHeld({ ...held, sent: Math.floor(deviceClock() / 1000) }));
+  }
+
+  function save() {
+    if (!signals) return;
+    const receipts = replies.filter((line) => line.receipt).map((line) => ({ ...line.receipt!, at: line.at, text: line.text }));
+    const file = receiptFileOf({ held, inbox, signals: signals.address, ...(salt ? { answerSalt: salt } : {}), receipts });
+    const url = URL.createObjectURL(new Blob([file], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `ahand-receipt-${hand.handId}.json`;
+    anchor.rel = "noopener";
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  return (
+    <div className="flex flex-col gap-3" data-testid={TID.give.gistState} data-value={waits ? state : "sent"}>
+      {waits ? (
+        <>
+          <p className="ah-label m-0">
+            {t("give.gist.label")}: <span className="ah-label--dim">{held.gist}</span>
+          </p>
+          {state === "waiting" || state === "checking" ? <p className="ah-label ah-label--dim m-0">{t("give.gist.waits")}</p> : null}
+          {state === "good" ? (
+            <>
+              <p className="ah-label m-0">{t("give.gist.good")}</p>
+              <QuietButton compact className="self-start" data-testid={TID.give.gistSend} onClick={send}>
+                {t("give.gist.send")}
+              </QuietButton>
+            </>
+          ) : null}
+          {state === "missing" || state === "wrong" ? (
+            <>
+              <p className="ah-label m-0">{t("give.gist.noWeight")}</p>
+              <QuietButton compact variant="text" className="self-start" data-testid={TID.give.gistSend} onClick={send}>
+                {t("give.gist.sendAnyway")}
+              </QuietButton>
+            </>
+          ) : null}
+        </>
+      ) : state === "missing" || state === "wrong" ? (
+        <p className="ah-label ah-label--dim m-0">{t("give.gist.noWeight")}</p>
+      ) : null}
+      {state === "good" ? (
+        <QuietButton compact variant="text" className="self-start" data-testid={TID.give.receiptSave} onClick={save}>
+          {t("give.receipt.save")}
+        </QuietButton>
+      ) : null}
+      {good?.receipt ? (
+        <Proof>
+          <p className="ah-meta ah-meta--exact m-0 break-all">{t("give.lens.receipt", { inbox, reward: good.receipt.reward, state })}</p>
+        </Proof>
+      ) : null}
     </div>
   );
 }
