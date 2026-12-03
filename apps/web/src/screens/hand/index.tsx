@@ -293,7 +293,7 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
         {kind === "addressed" && state === "open" ? <p className="ah-note m-0">{t("hand.addressed")}</p> : null}
         {kind === "give" && !closed ? <GiveArrived raiser={isRaiser} check={giveCheck} /> : null}
         {state === "expired" ? <Refund core={core} handId={view.handId} funded={funded} raiser={view.raiser} /> : null}
-        {closed ? <Closed core={core} handId={view.handId} raiser={view.raiser} closedAt={view.closedAt} state={state} decimals={decimals} sent={opened !== undefined} /> : null}
+        {closed ? <Closed core={core} handId={view.handId} raiser={view.raiser} closedAt={view.closedAt} state={state} decimals={decimals} listed={isListed(view.token)} sent={opened !== undefined} /> : null}
         {/* Said while the link can still do something: on a Hand whose time is up or that is closed it opens nothing more. */}
         {opened && state === "open" ? (
           <p className="ah-label ah-label--dim m-0" data-testid={TID.hand.tabOnly}>

@@ -330,7 +330,7 @@ function ReceiptPrint({ chainId, handId }: { chainId: number; handId: bigint }) 
                   {t("print.receipt.mark", { chain: chainId })} · CORE <span className="normal-case">{CORE}</span>
                 </p>
               </header>
-              {rows ? <ReceiptTable rows={rows} decimals={decimals} /> : <p className="ah-label m-0">{t("print.checking")}</p>}
+              {rows ? <ReceiptTable rows={rows} decimals={decimals} listed={isListed(view?.token)} /> : <p className="ah-label m-0">{t("print.checking")}</p>}
               <div className="ah-print-receipt__foot">
                 <Code code={code} format="receipt" label={passport} />
                 <div className="flex min-w-0 flex-col gap-2">

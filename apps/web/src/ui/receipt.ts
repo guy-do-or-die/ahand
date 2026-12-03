@@ -105,11 +105,12 @@ export interface ReceiptAmounts {
  *
  * Shared by the receipt, the thank screen's prediction and the passport.
  */
-export function receiptAmounts(amounts: readonly bigint[], total: bigint, decimals: number, lang: Lang): ReceiptAmounts {
+export function receiptAmounts(amounts: readonly bigint[], total: bigint, decimals: number, lang: Lang, listed = true): ReceiptAmounts {
   const unit = 10n ** BigInt(decimals);
   const cents = (amount: bigint) => (amount * 100n) / unit;
   const cutSum = amounts.reduce((sum, amount) => sum + cents(amount), 0n);
   const exact = cutSum !== cents(total) || amounts.some((amount) => amount > 0n && cents(amount) === 0n);
-  const write = (amount: bigint) => (exact ? moneyExact(amount, decimals, lang) : money(amount, decimals, lang, { cents: true }));
+  // A token the build does not list is written in its units, never dollars (`money`).
+  const write = (amount: bigint) => (exact ? moneyExact(amount, decimals, lang, listed) : money(amount, decimals, lang, { cents: true, listed }));
   return { rows: amounts.map(write), total: write(total), exact };
 }

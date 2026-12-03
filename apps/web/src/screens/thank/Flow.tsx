@@ -375,7 +375,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
         </div>
       ) : null}
 
-      {payouts && decimals !== undefined && !done ? <Predicted payouts={payouts} decimals={decimals} noReward={noReward} gas={checked.gas} /> : null}
+      {payouts && decimals !== undefined && !done ? <Predicted payouts={payouts} decimals={decimals} listed={isListed(view?.token)} noReward={noReward} gas={checked.gas} /> : null}
 
       {/* The thanks on its way: over the page while it is carried out, in the page once it has ended
           (or while a lost answer is looked for, which is said in words and may take long). */}
@@ -409,6 +409,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
           receipt={outcome.receipt}
           landed={landed}
           decimals={decimals}
+          listed={isListed(view?.token)}
           hash={outcome.hash}
           sent={outcome.sent}
           {...(outcome.inHand ? { inHand: outcome.inHand } : {})}

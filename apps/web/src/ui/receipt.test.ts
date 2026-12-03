@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import type { HandEventName, ReceiptRow } from "@ahand/sdk";
 import type { Address } from "viem";
 
-import { lineLanded, receiptLines } from "./receipt";
+import { lineLanded, receiptAmounts, receiptLines } from "./receipt";
 
 const A = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8" as Address;
 const B = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC" as Address;
@@ -76,4 +76,12 @@ test("a line has landed when every row behind it has", () => {
   expect(lineLanded(line, [true, true, false])).toBe(false);
   expect(lineLanded(line, [false, true, true])).toBe(true);
   expect(lineLanded(line, [true, true])).toBe(false);
+});
+
+test("the payouts of a token the build does not list are written in its units, cut or whole, never in dollars", () => {
+  const cut = receiptAmounts([30_000_000n, 10_000_000n], 40_000_000n, 6, "en", false);
+  expect(cut.rows).toEqual(["30.00 units", "10.00 units"]);
+  expect(cut.total).toBe("40.00 units");
+  const whole = receiptAmounts([1n, 39_999_999n], 40_000_000n, 6, "en", false);
+  expect([...whole.rows, whole.total].join(" ")).not.toContain("$");
 });
