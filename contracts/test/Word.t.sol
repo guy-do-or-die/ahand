@@ -219,4 +219,22 @@ contract WordTest is Test {
 
         assertEq(signals.balanceOf(alice, 6), 0);
     }
+
+    /// The giver the raiser thanked has no word against the asking side: not with the Give that
+    /// was thanked, and not with another Give of its own for the same Hand, which Core would
+    /// accept as well. Signers are compared, not Gives.
+    function test_downAsker_notTheGiverThatWasThanked() public {
+        uint256 id = _raise();
+        _thank(id);
+        _holdsAndApproves(usd, carol);
+        SignedGive memory thanked = _signedGive(id, carolKey, "carol's answer");
+        SignedGive memory another = _signedGive(id, carolKey, "carol's other answer");
+
+        vm.startPrank(carol);
+        vm.expectRevert(AHandSignals.SignerThanked.selector);
+        signals.downAsker(id, _noShakes(), thanked, "", TEXT, 1);
+        vm.expectRevert(AHandSignals.SignerThanked.selector);
+        signals.downAsker(id, _noShakes(), another, "", TEXT, 1);
+        vm.stopPrank();
+    }
 }

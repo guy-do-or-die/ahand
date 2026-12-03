@@ -356,6 +356,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error NotClosed();
     /// @notice More than `WORD_WINDOW` has passed since the Hand was closed.
     error WordTooLate();
+    /// @notice The Give's signer is the one whose Give the raiser thanked.
+    error SignerThanked();
 
     // unlockCallback
     /// @notice Only the PoolManager calls Signals back.
@@ -590,7 +592,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The signer of `signedGive` says one word against the raiser of Hand `handId`, which
     ///         must be closed, by a thank or by a refund, no longer than `WORD_WINDOW` ago.
     ///         The Give comes with its route and both signatures, and must be one Core would
-    ///         accept for the Hand: Core's `checkGive` is asked, and its refusal is passed on. The
+    ///         accept for the Hand: Core's `checkGive` is asked, and its refusal is passed on. Its
+    ///         signer must not be the signer of the Give the raiser thanked, whatever Give it
+    ///         brings; a refunded Hand has no such signer. The
     ///         caller pays one whole token of the measure to the raiser and one to the donee
     ///         under `doneeId`, straight from itself, so it approves Signals first. Nothing is
     ///         counted for anyone. The raiser gets one `SIGNAL_DOWN`, announced as ERC-1155
@@ -608,6 +612,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         if (block.timestamp > closedAt + WORD_WINDOW) revert WordTooLate();
 
         core.checkGive(handId, signedShakes, signedGive);
+        (,, address thanked,,) = core.thanks(handId);
+        if (signedGive.give.signer == thanked) revert SignerThanked();
 
         said[handId].againstAsker = true;
 
