@@ -6,6 +6,7 @@ import {console} from "forge-std/console.sol";
 import {VmSafe} from "forge-std/Vm.sol";
 
 import {AHandCore} from "../src/AHandCore.sol";
+import {AHandTip} from "../src/AHandTip.sol";
 import {MockUSD} from "../test/mocks/MockUSD.sol";
 import {BlacklistToken} from "../test/mocks/BlacklistToken.sol";
 import {KeyAccountFactory} from "../test/mocks/KeyAccount.sol";
@@ -67,6 +68,8 @@ contract Deploy is Script {
         address blacklist;
         address forwarder;
         address accountFactory;
+        /// @dev AHandTip over this Core, on 31337 only for now: where else it goes is its own step.
+        address tip;
     }
 
     function run() external returns (Deployment memory d) {
@@ -135,6 +138,7 @@ contract Deploy is Script {
         d.blacklist = _deployOnce(keccak256("aHand.test/BlacklistToken"), type(BlacklistToken).creationCode);
         d.forwarder = _deployOnce(keccak256("aHand.test/Forwarder"), type(Forwarder).creationCode);
         d.accountFactory = _deployOnce(keccak256("aHand.test/KeyAccountFactory"), type(KeyAccountFactory).creationCode);
+        d.tip = _deployOnce(keccak256("aHand/AHandTip"), abi.encodePacked(type(AHandTip).creationCode, abi.encode(d.core)));
     }
 
     /// @dev CREATE2 through the same deployer, so the test contracts too sit at one address on
@@ -187,6 +191,8 @@ contract Deploy is Script {
             _addressOrNull(d.forwarder),
             ',"accountFactory":',
             _addressOrNull(d.accountFactory),
+            ',"tip":',
+            _addressOrNull(d.tip),
             ',"commit":',
             _commit(commit),
             ',"dirty":',

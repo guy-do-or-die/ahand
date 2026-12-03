@@ -163,6 +163,8 @@ export interface DeploymentIn {
   tokens: readonly { address: Hex; symbol: string; decimals: number; kind: string }[];
   forwarder: Hex | null;
   accountFactory: Hex | null;
+  /** AHandTip over this Core; absent in a file written before Tip. */
+  tip?: Hex | null;
   commit: string | null;
   dirty: boolean | null;
 }
@@ -189,6 +191,7 @@ export function configOf(deployment: DeploymentIn, ports: SlotPorts, site: strin
     tokens: deployment.tokens.map((t) => ({ address: t.address, symbol: t.symbol, decimals: t.decimals, kind: t.kind, label: TOKEN_LABELS[t.kind] ?? t.symbol })),
     forwarder: deployment.forwarder,
     accountFactory: deployment.accountFactory,
+    tip: deployment.tip ?? null,
     relays: [relayUrl(ports)],
     site,
     prices,

@@ -710,6 +710,236 @@ export const aHandCoreAbi = [
 ] as const
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// AHandTip
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+export const aHandTipAbi = [
+  {
+    type: 'constructor',
+    inputs: [
+      { name: 'core_', internalType: 'contract AHandCore', type: 'address' },
+    ],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'core',
+    outputs: [
+      { name: '', internalType: 'contract AHandCore', type: 'address' },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [
+      { name: 'handId', internalType: 'uint256', type: 'uint256' },
+      {
+        name: 'signedShakes',
+        internalType: 'struct SignedShake[]',
+        type: 'tuple[]',
+        components: [
+          {
+            name: 'shake',
+            internalType: 'struct Shake',
+            type: 'tuple',
+            components: [
+              { name: 'nextKey', internalType: 'address', type: 'address' },
+              { name: 'payee', internalType: 'address', type: 'address' },
+              { name: 'claimBps', internalType: 'uint16', type: 'uint16' },
+              { name: 'nextClaimBps', internalType: 'uint16', type: 'uint16' },
+              { name: 'dataHash', internalType: 'bytes32', type: 'bytes32' },
+            ],
+          },
+          { name: 'keySig', internalType: 'bytes', type: 'bytes' },
+        ],
+      },
+      {
+        name: 'signedGive',
+        internalType: 'struct SignedGive',
+        type: 'tuple',
+        components: [
+          {
+            name: 'give',
+            internalType: 'struct Give',
+            type: 'tuple',
+            components: [
+              { name: 'signer', internalType: 'address', type: 'address' },
+              { name: 'payee', internalType: 'address', type: 'address' },
+              { name: 'claimBps', internalType: 'uint16', type: 'uint16' },
+              { name: 'routeHash', internalType: 'bytes32', type: 'bytes32' },
+              { name: 'dataHash', internalType: 'bytes32', type: 'bytes32' },
+            ],
+          },
+          { name: 'keySig', internalType: 'bytes', type: 'bytes' },
+          { name: 'giverSig', internalType: 'bytes', type: 'bytes' },
+        ],
+      },
+      { name: 'amount', internalType: 'uint256', type: 'uint256' },
+    ],
+    name: 'tipGive',
+    outputs: [{ name: 'giveHash', internalType: 'bytes32', type: 'bytes32' }],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [
+      { name: 'handId', internalType: 'uint256', type: 'uint256' },
+      {
+        name: 'signedShakes',
+        internalType: 'struct SignedShake[]',
+        type: 'tuple[]',
+        components: [
+          {
+            name: 'shake',
+            internalType: 'struct Shake',
+            type: 'tuple',
+            components: [
+              { name: 'nextKey', internalType: 'address', type: 'address' },
+              { name: 'payee', internalType: 'address', type: 'address' },
+              { name: 'claimBps', internalType: 'uint16', type: 'uint16' },
+              { name: 'nextClaimBps', internalType: 'uint16', type: 'uint16' },
+              { name: 'dataHash', internalType: 'bytes32', type: 'bytes32' },
+            ],
+          },
+          { name: 'keySig', internalType: 'bytes', type: 'bytes' },
+        ],
+      },
+      { name: 'amount', internalType: 'uint256', type: 'uint256' },
+    ],
+    name: 'tipRoute',
+    outputs: [{ name: 'routeHash', internalType: 'bytes32', type: 'bytes32' }],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
+      {
+        name: 'handId',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: true,
+      },
+      {
+        name: 'signer',
+        internalType: 'address',
+        type: 'address',
+        indexed: true,
+      },
+      {
+        name: 'tipper',
+        internalType: 'address',
+        type: 'address',
+        indexed: true,
+      },
+      {
+        name: 'payee',
+        internalType: 'address',
+        type: 'address',
+        indexed: false,
+      },
+      {
+        name: 'amount',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: false,
+      },
+      {
+        name: 'giveHash',
+        internalType: 'bytes32',
+        type: 'bytes32',
+        indexed: false,
+      },
+    ],
+    name: 'GiverTipped',
+  },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
+      {
+        name: 'handId',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: true,
+      },
+      {
+        name: 'payee',
+        internalType: 'address',
+        type: 'address',
+        indexed: true,
+      },
+      {
+        name: 'tipper',
+        internalType: 'address',
+        type: 'address',
+        indexed: true,
+      },
+      {
+        name: 'position',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: false,
+      },
+      {
+        name: 'amount',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: false,
+      },
+    ],
+    name: 'ShakerTipped',
+  },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
+      {
+        name: 'handId',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: true,
+      },
+      {
+        name: 'tipper',
+        internalType: 'address',
+        type: 'address',
+        indexed: true,
+      },
+      {
+        name: 'token',
+        internalType: 'address',
+        type: 'address',
+        indexed: true,
+      },
+      {
+        name: 'amount',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: false,
+      },
+      {
+        name: 'routeHash',
+        internalType: 'bytes32',
+        type: 'bytes32',
+        indexed: false,
+      },
+    ],
+    name: 'Tipped',
+  },
+  { type: 'error', inputs: [], name: 'InexactTransfer' },
+  { type: 'error', inputs: [], name: 'NoMargin' },
+  { type: 'error', inputs: [], name: 'NothingPaid' },
+  { type: 'error', inputs: [], name: 'Reentered' },
+  {
+    type: 'error',
+    inputs: [{ name: 'token', internalType: 'address', type: 'address' }],
+    name: 'SafeERC20FailedOperation',
+  },
+] as const
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // MockUSD
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -867,6 +1097,7 @@ export const DEPLOYMENTS: {
     tokens: [],
     forwarder: null,
     accountFactory: null,
+    tip: null,
     commit: '9b40850276c7a99732bbaa45fe83d02ee6daf5f0',
     dirty: false,
     solc: '0.8.35',

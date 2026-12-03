@@ -65,6 +65,9 @@ import {
   simulate,
   thankCall,
   thankCalldata,
+  TIP_ABI,
+  tipGiveCall,
+  tipRouteCall,
   withdrawCall,
   type Call,
   type CoreErrorName,
@@ -623,5 +626,53 @@ describe("Core's other refusals, met through simulate", () => {
     expect(thrown).toBeInstanceOf(Error);
     expect(thrown).not.toBeInstanceOf(CoreRefused);
     expect(() => new CoreRefused({ name: "NotOpen" })).not.toThrow();
+  });
+});
+
+/**
+ * AHandTip on this file's chain, over its Core: the design's worked example, sent. Bob kept 10%,
+ * Vera 5%. A tip of $3 to their route alone is $2 and $1; a tip of $10 with the Give at its end is
+ * split as a thank splits a reward: $1, $0.50 and $8.50 to the Give's payee.
+ */
+describe("a tip beside Core (AHandTip)", () => {
+  const tipperKey = ANVIL_KEYS[2]!;
+  let tip: Address;
+
+  beforeAll(async () => {
+    const json = JSON.parse(readFileSync(join(REPO_ROOT, "contracts/out/AHandTip.sol/AHandTip.json"), "utf8"));
+    const hash = await walletOf(tipperKey).deployContract({ abi: json.abi, bytecode: json.bytecode.object, args: [chain.core] });
+    tip = (await client.waitForTransactionReceipt({ hash, pollingInterval: 50 })).contractAddress!;
+  }, 30_000);
+
+  it("pays a route alone by its margins, and a route with its Give as a thank pays, from the tipper's own money", async () => {
+    const { handId, hand, rootKey } = await raise(raiserKey, { reward: 20n * USD });
+    const bob = fresh();
+    const vera = fresh();
+    const payee = fresh();
+    const path = await route(hand, rootKey, [
+      { payee: bob, keep: 1_000 },
+      { payee: vera, keep: 500 },
+    ]);
+
+    await send(tipperKey, approveCall(usd, tip, 3n * USD));
+    const routed = await send(tipperKey, tipRouteCall(tip, handId, path.signedShakes, 3n * USD));
+    expect(await balanceOf(usd, bob)).toBe(2n * USD);
+    expect(await balanceOf(usd, vera)).toBe(1n * USD);
+    const [tipped] = parseEventLogs({ abi: TIP_ABI, logs: routed.logs, eventName: "Tipped" });
+    expect(tipped!.args.amount).toBe(3n * USD);
+
+    const signedGive = await giveOf(hand, path, payee);
+    await send(tipperKey, approveCall(usd, tip, 10n * USD));
+    const given = await send(tipperKey, tipGiveCall(tip, handId, path.signedShakes, signedGive, 10n * USD));
+    expect(await balanceOf(usd, bob)).toBe(3n * USD);
+    expect(await balanceOf(usd, vera)).toBe(1_500_000n);
+    expect(await balanceOf(usd, payee)).toBe(8_500_000n);
+    const [giverTipped] = parseEventLogs({ abi: TIP_ABI, logs: given.logs, eventName: "GiverTipped" });
+    expect(giverTipped!.args.payee).toBe(getAddress(payee));
+
+    // The Hand itself is untouched: still open, its reward still whole.
+    const { coreHand } = await readHand(client, chain.core, handId);
+    expect(coreHand.reward).toBe(20n * USD);
+    expect(coreHand.closedAt).toBe(0);
   });
 });

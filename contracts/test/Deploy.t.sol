@@ -4,6 +4,7 @@ pragma solidity 0.8.35;
 import {Test} from "forge-std/Test.sol";
 
 import {AHandCore, Shake, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
+import {AHandTip} from "../src/AHandTip.sol";
 import {Deploy} from "../script/Deploy.s.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
 import {KeyAccount, KeyAccountFactory} from "./mocks/KeyAccount.sol";
@@ -46,6 +47,8 @@ contract DeployTest is Test, Deploy {
         }
         assertGt(d.forwarder.code.length, 0);
         assertGt(d.accountFactory.code.length, 0);
+        assertGt(d.tip.code.length, 0);
+        assertEq(address(AHandTip(d.tip).core()), address(d.core), "Tip reads this Core");
     }
 
     function test_secondRunKeepsWhatIsThere() public {
@@ -70,11 +73,12 @@ contract DeployTest is Test, Deploy {
         assertEq(d.usd, address(0));
         assertEq(d.forwarder, address(0));
         assertEq(d.accountFactory, address(0));
+        assertEq(d.tip, address(0));
 
         string memory json = toJson(d, "", "");
         assertEq(vm.parseJsonUint(json, ".chainId"), 8453);
         assertTrue(vm.indexOf(json, '"tokens":[]') != type(uint256).max, "no tokens");
-        assertTrue(vm.indexOf(json, '"forwarder":null,"accountFactory":null') != type(uint256).max, "both null");
+        assertTrue(vm.indexOf(json, '"forwarder":null,"accountFactory":null,"tip":null') != type(uint256).max, "all three null");
     }
 
     function test_jsonHasEveryField() public {
@@ -89,7 +93,7 @@ contract DeployTest is Test, Deploy {
         string memory json = vm.readFile(OUT);
         vm.removeFile(OUT);
 
-        string[18] memory fields = [
+        string[19] memory fields = [
             "chainId",
             "core",
             "factory",
@@ -100,6 +104,7 @@ contract DeployTest is Test, Deploy {
             "tokens",
             "forwarder",
             "accountFactory",
+            "tip",
             "commit",
             "dirty",
             "solc",
@@ -127,6 +132,7 @@ contract DeployTest is Test, Deploy {
         );
         assertEq(vm.parseJsonAddress(json, ".forwarder"), d.forwarder);
         assertEq(vm.parseJsonAddress(json, ".accountFactory"), d.accountFactory);
+        assertEq(vm.parseJsonAddress(json, ".tip"), d.tip);
         assertEq(vm.parseJsonAddress(json, ".tokens[0].address"), d.usd);
         assertEq(vm.parseJsonString(json, ".tokens[0].symbol"), "mUSD");
         assertEq(vm.parseJsonUint(json, ".tokens[0].decimals"), 6);
