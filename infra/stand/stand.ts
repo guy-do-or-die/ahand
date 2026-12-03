@@ -174,9 +174,17 @@ export const relayUrl = (ports: SlotPorts) => `ws://${HOST}:${ports.relay}`;
 export const siteUrl = (ports: SlotPorts) => `http://${HOST}:${ports.site}`;
 export const devUrl = (ports: SlotPorts) => `http://${HOST}:${ports.dev}`;
 
+/**
+ * The address the stand names as Signals. No Signals contract is deployed on a stand: a reply's
+ * receipt is signed and checked for this address all the same (it only enters the receipt's
+ * EIP-712 domain), and a raiser's record in Signals reads as unknown.
+ */
+export const STAND_SIGNALS = "0x0000000000000000000000000000000051690000";
+
 /** The app's configuration for a slot, from its deployment file. */
 export function configOf(deployment: DeploymentIn, ports: SlotPorts, site: string, options: { keep?: boolean } = {}): AppConfigInput {
   const prices: AppConfigInput["prices"] = { ...PRICES };
+  const usd = deployment.tokens.find((t) => t.kind === "usd");
   return {
     chain: { id: deployment.chainId, rpcUrls: [rpcUrl(ports)], local: true },
     cores: { trusted: [{ chainId: deployment.chainId, core: deployment.core }], canonical: deployment.core },
@@ -197,6 +205,8 @@ export function configOf(deployment: DeploymentIn, ports: SlotPorts, site: strin
     prices,
     // the giver gets at least 70%, room for each payout 250 thousand gas, 30 days.
     defaults: { minClaimBps: 7000, payoutGasK: 250, expiryDays: 30 },
+    // Receipts measured in the stand's test dollars, as Signals measures in USDC.
+    ...(usd ? { signals: { address: STAND_SIGNALS, measure: usd.address } } : {}),
     ...(options.keep ? { keep: true } : {}),
   };
 }
