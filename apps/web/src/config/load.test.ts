@@ -131,6 +131,15 @@ describe("sign-in through Privy", () => {
     expect(parseConfig({ ...sepolia, privy: null, gas: null }).privy).toBeUndefined();
   });
 
+  test("signals: absent means none; when named, its address and the token it measures in", () => {
+    expect(parseConfig(sepolia).signals).toBeUndefined();
+    const signals = { address: "0x5160000000000000000000000000000000000001", measure: "0x036CbD53842c5426634e7929541eC2318f3dCF7e" };
+    expect(parseConfig({ ...sepolia, signals }).signals).toEqual(signals);
+    expect(parseConfig({ ...sepolia, signals: null }).signals).toBeUndefined();
+    expect(() => parseConfig({ ...sepolia, signals: { address: signals.address } })).toThrow(/signals.measure/);
+    expect(() => parseConfig({ ...sepolia, signals: { ...signals, address: "0x12" } })).toThrow(/signals.address/);
+  });
+
   test("gas in USDC: base-sepolia.json names Pimlico's public bundler; it needs Privy and a network @ahand/abi has the paymaster of", () => {
     expect(parseConfig(sepolia).gas).toEqual({ bundler: "https://public.pimlico.io/v2/84532/rpc" });
     expect(parseConfig({ ...sepolia, gas: { bundler: "https://bundler.example/rpc" } }).gas).toEqual({ bundler: "https://bundler.example/rpc" });
