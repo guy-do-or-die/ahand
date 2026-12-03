@@ -14,7 +14,8 @@ import { Compose, ComposeText } from "../../ui/Compose";
 import { ConnectSheet, ownWindow, useSend, useWallet } from "../../wallet";
 import { useMyAnswers, useReplies } from "../give/deliver";
 import { useHeld, useReceiptState } from "../give/receipt";
-import { decimalsOf, GET_HAND, OPTIONS } from "../my/place";
+import { GET_HAND, OPTIONS } from "../my/place";
+import { isListed, useDecimals } from "../hand/useHeld";
 import { askerTakes, downAskerCall, downGiverCall, helperTakes, readObjection, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, visible, type Side } from "./model";
 import { objectionWindow } from "./window";
 
@@ -160,8 +161,8 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
   const [outcome, setOutcome] = useState<{ kind: "done"; down: bigint } | { kind: "failed"; what: string; code?: string }>();
 
   const reads = useBlockRead(prepared && signals ? `${prepared.handId}:${account ?? ""}` : undefined, () => readObjection(clientOf(prepared!.chainId), signals!.address, prepared!.handId, account), prepared?.chainId);
-  const decimals = coreHand ? decimalsOf(coreHand.token) : 6;
-  const sum = (value: bigint) => money(value, decimals, lang);
+  const decimals = useDecimals(coreHand?.token, prepared?.chainId) ?? 6;
+  const sum = (value: bigint) => money(value, decimals, lang, { listed: isListed(coreHand?.token) });
   const window = coreHand && now ? objectionWindow({ state: state as never, expiry: coreHand.expiry, closedAt: coreHand.closedAt }, now.timestamp) : undefined;
   const r = reads.data;
   const shape = prepared && coreHand && r ? (prepared.side === "asker" ? helperTakes(prepared.base, coreHand.reward, r.againstRaiser) : { price: askerTakes(prepared.base), takes: askerTakes(prepared.base), room: askerTakes(prepared.base) }) : undefined;
