@@ -194,7 +194,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice What the objections on a Hand took, in one slot.
     struct Said {
         /// @notice What the objections against the Hand's raiser took together, in the smallest
-        ///         units of the Hand's token: at most 1 % of its reward in Core.
+        ///         units of the Hand's token: at most 1 % of its reward in Core. An objection that
+        ///         would carry it past what 128 bits hold is refused.
         uint128 againstRaiser;
         /// @notice Whether the objection against the signer of its thanked Give was made.
         bool againstGiver;
@@ -206,10 +207,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         author its data names.
     uint256 public constant SIGNAL_THANK = 4;
     /// @notice The id of 👍: the account counted donations, and holds one for each whole step of
-    ///         the square root of the whole tokens it counted.
+    ///         the square root of the whole tokens it counted, less what it paid out of them.
     uint256 public constant SIGNAL_UP = 5;
-    /// @notice The id of 👎: objections were made against the account on closed Hands, and it
-    ///         holds one for each whole step of the square root of the whole tokens objected.
+    /// @notice The id of 👎: objections were made against the account on Hands that ended, and
+    ///         it holds one for each whole step of the square root of the whole tokens objected.
     uint256 public constant SIGNAL_DOWN = 6;
 
     /// @notice The least donation, in hundredths of a percent of the Hand's reward: 1 %.
@@ -450,6 +451,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error AlreadySaid();
     /// @notice The donee is the account the objection is against, or the one who makes it.
     error DoneeIsParty();
+    /// @notice The caller pays out of its counted sum, and counted less than the objection takes.
+    error NotEnoughCounted();
+    /// @notice An objection is never zero: 1 % of what it is priced by rounds down to nothing, or
+    ///         to less than a millionth of one whole token of the measure.
+    error ZeroObjection();
 
     // downAsker
     /// @notice The Hand has not ended: it is open before its expiry, or was never raised.
@@ -466,14 +472,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The receipt names a reward the Hand never held: zero, or more than its reward in
     ///         Core, which only grows.
     error ImpossibleReward();
-    /// @notice The caller pays out of its counted sum, and counted less than the objection takes.
-    error NotEnoughCounted();
     /// @notice The objections against the Hand's raiser took all its room already, 1 % of its
     ///         reward in Core, or that 1 % rounds down to nothing.
     error NoRoom();
-    /// @notice An objection is never zero: 1 % of what it is priced by rounds down to nothing, or
-    ///         to less than a millionth of one whole token of the measure.
-    error ZeroObjection();
 
     // downGiver
     /// @notice Only the one who asked through the Hand makes this objection: the account recorded as
@@ -721,8 +722,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The caller, a helper the Hand's raiser replied to, objects once against the raiser
     ///         of Hand `handId`, whoever is recorded as having asked through it. The Hand must have
     ///         ended, by its thank or by its expiry, refunded or not, and no more than
-    ///         `WORD_WINDOW` may have passed since that end. Its token must be the
-    ///         measure: a share of a reward in another token is not priced here. The caller sends
+    ///         `WORD_WINDOW` may have passed since that end. Its token must be the measure now:
+    ///         the price and the room are read in the units of the Hand's token and paid and
+    ///         weighed in the measure's, and Signals reads no price that turns one into the
+    ///         other, so a Hand in another token has no objection. The caller sends
     ///         the objection itself and pays; sending it for someone else is not supported.
     ///         The objection is made only with `receipt`, which shows that the raiser replied to
     ///         this very caller: the Hand's whole list, as `mintThankByAuthor` is shown it, which
@@ -780,8 +783,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The one who asked through Hand `handId`, the account recorded so or its raiser
     ///         while nobody is recorded, objects once against the signer of `give`; `give` is
     ///         the Give the raiser thanked, as `mintThank` takes it. The caller sends the
-    ///         objection itself and pays. The Hand's token must be the measure: a share of a
-    ///         reward in another token is not priced here. The objection is priced by what the
+    ///         objection itself and pays. The Hand's token must be the measure now, for the reason
+    ///         `downAsker` gives. The objection is priced by what the
     ///         thank left the Give's payee, paid or pending in Core, read as the least it can be
     ///         from the reward and the Give's claim. It is made from the thank, the Hand's end, to
     ///         `WORD_WINDOW` after it, and a Hand takes one objection against its giver.
