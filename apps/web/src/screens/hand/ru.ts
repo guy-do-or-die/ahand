@@ -44,6 +44,8 @@ const ru: Record<keyof typeof en, string> = {
   "hand.refund.cannot": "Этот аккаунт пока ничего не может отправить. Войдите в другой.",
   "hand.refund.checking": "Сначала пробуем это в сети…",
   "hand.refund.done": "Награда вернулась автору.",
+  "hand.refund.pending": "Рука закрыта. Перевод автору не прошёл, поэтому награда ждёт его в контракте.",
+  "hand.refund.pending.where": "Где она ждёт",
   "hand.refund.doneNoReward": "Эта рука закрыта.",
   "hand.refund.working": "Возвращаем награду",
   "hand.refund.working.noReward": "Закрываем руку",

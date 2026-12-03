@@ -44,6 +44,8 @@ const en = {
   "hand.refund.cannot": "This account can't send anything yet. Log in with another one.",
   "hand.refund.checking": "Trying it against the network first…",
   "hand.refund.done": "The reward went back.",
+  "hand.refund.pending": "The hand is closed. The transfer to the asker didn't go through, so the reward waits in the contract for them.",
+  "hand.refund.pending.where": "Where it waits",
   "hand.refund.doneNoReward": "This hand is closed.",
   "hand.refund.working": "Sending the reward back",
   "hand.refund.working.noReward": "Closing the hand",
