@@ -348,6 +348,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         was sent, and its `minOut` would be read in a measure the caller did not mean.
     error MeasureChanged();
 
+    // downAsker
+    /// @notice The Hand is not closed: it is open, or was never raised.
+    error NotClosed();
+
     // unlockCallback
     /// @notice Only the PoolManager calls Signals back.
     error NotPoolManager();
@@ -578,7 +582,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _record(handId, give, asker, byGiver, doneeId, amount, reached, measure_);
     }
 
-    /// @notice The signer of `signedGive` says one word against the raiser of Hand `handId`: the
+    /// @notice The signer of `signedGive` says one word against the raiser of Hand `handId`, which
+    ///         must be closed, by a thank or by a refund: the
     ///         caller pays one whole token of the measure to the raiser and one to the donee
     ///         under `doneeId`, straight from itself, so it approves Signals first. Nothing is
     ///         counted for anyone. The raiser gets one `SIGNAL_DOWN`, announced as ERC-1155
@@ -591,7 +596,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         bytes32 textHash,
         uint256 doneeId
     ) external nonReentrant {
-        (address marked,,,,,,,,,) = core.hands(handId);
+        (address marked,,, uint40 closedAt,,,,,,) = core.hands(handId);
+        if (closedAt == 0) revert NotClosed();
 
         said[handId].againstAsker = true;
 

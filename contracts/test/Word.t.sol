@@ -146,4 +146,29 @@ contract WordTest is Test {
         assertEq(down.topics[3], bytes32(uint256(uint160(alice))));
         assertEq(down.data, abi.encode(TEXT));
     }
+
+    /// Anyone refunds Hand `id` once its expiry has come: it is closed with no thank.
+    function _refund(uint256 id) internal {
+        vm.warp(expiry);
+        core.refund(id);
+    }
+
+    /// A word is said only on a closed Hand: one that is open, or was never raised, takes none.
+    /// A Hand closed by a refund takes it as one closed by a thank does.
+    function test_downAsker_onlyOnAClosedHand() public {
+        uint256 id = _raise();
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+
+        vm.startPrank(bob);
+        vm.expectRevert(AHandSignals.NotClosed.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
+        vm.expectRevert(AHandSignals.NotClosed.selector);
+        signals.downAsker(id + 1, _noShakes(), bobs, "", TEXT, 1);
+        vm.stopPrank();
+
+        _refund(id);
+        vm.prank(bob);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
+        assertEq(signals.balanceOf(alice, 6), 1);
+    }
 }
