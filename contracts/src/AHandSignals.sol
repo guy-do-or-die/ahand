@@ -363,7 +363,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     // donate
     /// @notice This side of the Hand has its donation already.
     error AlreadyDonated();
-    /// @notice The Hand's token is not the measure.
+    /// @notice The Hand's token is not the measure. Also said by `downAsker` and `downGiver`.
     error TokenNotMeasure();
     /// @notice Only the Hand's raiser may do this.
     error NotRaiser();
@@ -667,7 +667,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     /// @notice `helper` objects once against the raiser of Hand `handId`, whoever is recorded as
     ///         having asked through it. The Hand must be closed, by a thank or by a refund, no
-    ///         longer than `WORD_WINDOW` ago. The helper brings no Give: it is an address the
+    ///         longer than `WORD_WINDOW` ago, and its token must be the measure: a share of a
+    ///         reward in another token is not priced here. The helper brings no Give: it is an address the
     ///         Hand's inbox key replied to, and must not be the signer of the Give the raiser
     ///         thanked; a refunded Hand has no such signer. The objection is the helper's own: it
     ///         calls itself, or anyone brings `wordSig`, its signature of
@@ -695,8 +696,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         uint256 doneeId,
         Receipt calldata receipt
     ) external nonReentrant {
-        (address raiser, uint256 reward, bytes32 dataHash) = _checkClosed(handId);
+        (address raiser, address token, uint256 reward, bytes32 dataHash) = _checkClosed(handId);
         _checkHelper(handId, helper, wordSig, textHash, doneeId);
+        if (token != address(measure)) revert TokenNotMeasure();
         _checkReceipt(dataHash, handId, helper, receipt);
         if (receipt.reward > reward) revert AboveReward();
 
@@ -945,11 +947,15 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         }
     }
 
-    /// @dev The raiser, the reward and the data hash of Hand `handId`, which must be closed, by a
-    ///      thank or by a refund, no longer than `WORD_WINDOW` ago.
-    function _checkClosed(uint256 handId) private view returns (address raiser, uint256 reward, bytes32 dataHash) {
+    /// @dev The raiser, the token, the reward and the data hash of Hand `handId`, which must be
+    ///      closed, by a thank or by a refund, no longer than `WORD_WINDOW` ago.
+    function _checkClosed(uint256 handId)
+        private
+        view
+        returns (address raiser, address token, uint256 reward, bytes32 dataHash)
+    {
         uint40 closedAt;
-        (raiser,,, closedAt,,,, reward,, dataHash) = core.hands(handId);
+        (raiser,,, closedAt, token,,, reward,, dataHash) = core.hands(handId);
 
         if (closedAt == 0) revert NotClosed();
         if (block.timestamp > closedAt + WORD_WINDOW) revert WordTooLate();

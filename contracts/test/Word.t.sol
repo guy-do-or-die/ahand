@@ -5,6 +5,7 @@ import {Test, Vm} from "forge-std/Test.sol";
 import {AHandCore, Shake, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {AHandSignals, IAHandSignalsMeta, IPoolManager, ISwapRouter02} from "../src/AHandSignals.sol";
+import {BasicToken} from "./mocks/BasicToken.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
 import {KeyAccount} from "./mocks/KeyAccount.sol";
 import {HookToken} from "./mocks/HookToken.sol";
@@ -80,7 +81,7 @@ contract WordTest is Test {
     }
 
     /// `account` holds 1 000 whole tokens of `token` and lets Signals move them.
-    function _holdsAndApproves(MockUSD token, address account) internal {
+    function _holdsAndApproves(BasicToken token, address account) internal {
         token.mint(account, 1_000e6);
         vm.prank(account);
         token.approve(address(signals), type(uint256).max);
@@ -126,6 +127,17 @@ contract WordTest is Test {
     function _raise() internal returns (uint256) {
         (bytes32[] memory names, bytes32[] memory values) = _listWith(inboxX);
         return _raiseWith(names, values);
+    }
+
+    /// Alice raises a Hand in `token` with `reward`, described as a public one.
+    function _raiseIn(BasicToken token, uint256 reward) internal returns (uint256 id) {
+        token.mint(alice, reward);
+        vm.startPrank(alice);
+        token.approve(address(core), type(uint256).max);
+        (bytes32[] memory names, bytes32[] memory values) = _listWith(inboxX);
+        id = core.raise(address(token), reward, expiry, vm.addr(ROOT_PK), GAS_K, 0, _dataHashOf(names, values));
+        vm.stopPrank();
+        _noted(id, names, values);
     }
 
     /// Notes the list of Hand `id`, just raised: a receipt for the Hand is then made from the
@@ -825,34 +837,56 @@ contract WordTest is Test {
         signals.setMeasure(IERC20(token));
     }
 
-    /// What is paid is one whole token of the measure as it stands when the objection is made,
-    /// whatever token the Hand is in: with an eighteen-decimal measure, 1e18 to each.
+    /// The objection against an asking side is made only on a Hand whose token is the measure: a
+    /// Hand in another token is refused, and so is a Hand in a token that was the measure when
+    /// it was closed, once the owner has named another.
+    function test_downAsker_onlyAHandInTheMeasure() public {
+        MockUSD other = new MockUSD();
+        uint256 inOther = _raiseIn(other, REWARD);
+        _thank(inOther);
+        uint256 inUsd = _raise();
+        _thank(inUsd);
+
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.TokenNotMeasure.selector);
+        signals.downAsker(inOther, bob, "", TEXT, 1, _receipt(inOther, bob));
+
+        _setMeasure(address(other));
+        _holdsAndApproves(other, bob);
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.TokenNotMeasure.selector);
+        signals.downAsker(inUsd, bob, "", TEXT, 1, _receipt(inUsd, bob));
+    }
+
+    /// What is paid is one whole token of the measure by the decimals it names: on a Hand in an
+    /// eighteen-decimal measure, 1e18 to each.
     function test_downAsker_paysWholeTokensOfTheMeasure() public {
-        uint256 id = _raise();
-        _thank(id);
         MockDollar18 dollar = new MockDollar18();
+        uint256 id = _raiseIn(dollar, 100e18);
+        _thank(id);
         dollar.mint(bob, 5e18);
         vm.prank(bob);
         dollar.approve(address(signals), type(uint256).max);
         _setMeasure(address(dollar));
-        uint256 bobUsdBefore = usd.balanceOf(bob);
+        uint256 aliceBefore = dollar.balanceOf(alice);
 
         vm.prank(bob);
-        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob, 100e18));
 
-        assertEq(dollar.balanceOf(alice), 1e18);
+        assertEq(dollar.balanceOf(alice), aliceBefore + 1e18);
         assertEq(dollar.balanceOf(donee), 1e18);
         assertEq(dollar.balanceOf(bob), 3e18);
-        assertEq(usd.balanceOf(bob), bobUsdBefore);
     }
 
     /// Each payment is measured on both sides, as a donation's is: when the measure takes a fee
     /// from the sender or from the receiver, there is no objection.
     function test_downAsker_refusesAnInexactTransfer() public {
-        uint256 id = _raise();
-        _thank(id);
         LateReceiverFeeToken receiverFee = new LateReceiverFeeToken();
         LateSenderFeeToken senderFee = new LateSenderFeeToken();
+        uint256 first = _raiseIn(receiverFee, REWARD);
+        _thank(first);
+        uint256 second = _raiseIn(senderFee, REWARD);
+        _thank(second);
         _holdsAndApproves(receiverFee, bob);
         _holdsAndApproves(senderFee, bob);
         receiverFee.setFeeOn(true);
@@ -861,12 +895,12 @@ contract WordTest is Test {
         _setMeasure(address(receiverFee));
         vm.prank(bob);
         vm.expectRevert(AHandSignals.InexactTransfer.selector);
-        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
+        signals.downAsker(first, bob, "", TEXT, 1, _receipt(first, bob));
 
         _setMeasure(address(senderFee));
         vm.prank(bob);
         vm.expectRevert(AHandSignals.InexactTransfer.selector);
-        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
+        signals.downAsker(second, bob, "", TEXT, 1, _receipt(second, bob));
 
         assertEq(signals.balanceOf(alice, 6), 0);
     }
@@ -887,11 +921,11 @@ contract WordTest is Test {
     /// while it is moved, as a token with hooks can, is refused with `Reentered`, and the outer
     /// objection goes on.
     function test_downAsker_cannotBeEnteredWhileOneRuns() public {
-        uint256 first = _raise();
-        uint256 second = _raise();
+        HookToken hooked = new HookToken();
+        uint256 first = _raiseIn(hooked, REWARD);
+        uint256 second = _raiseIn(hooked, REWARD);
         _thank(first);
         _thank(second);
-        HookToken hooked = new HookToken();
         _holdsAndApproves(hooked, bob);
         _setMeasure(address(hooked));
         hooked.setReentry(
@@ -1017,17 +1051,6 @@ contract WordTest is Test {
 
         assertEq(signals.balanceOf(carol, 6), 1);
         assertEq(logs[logs.length - 1].topics[2], bytes32(uint256(uint160(dave))));
-    }
-
-    /// Alice raises a Hand in `token` with `reward`, described as a public one.
-    function _raiseIn(MockUSD token, uint256 reward) internal returns (uint256 id) {
-        token.mint(alice, reward);
-        vm.startPrank(alice);
-        token.approve(address(core), type(uint256).max);
-        (bytes32[] memory names, bytes32[] memory values) = _listWith(inboxX);
-        id = core.raise(address(token), reward, expiry, vm.addr(ROOT_PK), GAS_K, 0, _dataHashOf(names, values));
-        vm.stopPrank();
-        _noted(id, names, values);
     }
 
     /// Alice thanks carol's Give at the end of a route of Shakes: the Shake at each position
