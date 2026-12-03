@@ -396,19 +396,23 @@ contract WordTest is Test {
 
     /// The reward a receipt names is not zero and not more than the Hand's reward in Core: a
     /// reward only grows, so no true reply named more than the Hand holds at its end. Zero and
-    /// one unit more are refused, though the receipt key signed them; the Hand's reward itself is
-    /// taken.
+    /// one unit more are refused, though the receipt key signed them. A receipt that names a
+    /// quarter of the reward is taken, at the smaller price: a quarter of 1 %.
     function test_downAsker_theReceiptNamesARewardTheHandHeld() public {
         uint256 id = _raise();
         _thank(id);
+        uint256 bobBefore = usd.balanceOf(bob);
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.ImpossibleReward.selector);
         signals.downAsker(id, _receipt(id, bob, REWARD + 1), 1, TEXT);
         vm.expectRevert(AHandSignals.ImpossibleReward.selector);
         signals.downAsker(id, _receipt(id, bob, 0), 1, TEXT);
-        signals.downAsker(id, _receipt(id, bob, REWARD), 1, TEXT);
+        signals.downAsker(id, _receipt(id, bob, REWARD / 4), 1, TEXT);
         vm.stopPrank();
+
+        assertEq(usd.balanceOf(bob), bobBefore - REWARD / 400);
+        assertEq(signals.objected(alice), REWARD / 400);
     }
 
     /// The price is 1 % of the reward the receipt names, in the measure's smallest units, rounded
@@ -447,19 +451,89 @@ contract WordTest is Test {
         assertEq(usd.balanceOf(donee), 1);
     }
 
-    /// The price follows the receipt, not the Hand: when the raiser funds the Hand up tenfold
-    /// after the reply, the objection still costs 1 % of the reward the reply named.
-    function test_downAsker_aRewardFundedUpAfterTheReplyDoesNotRaiseThePrice() public {
+    /// The price follows the receipt, the room follows the Hand. Bob's reply came while the
+    /// reward was 100 tokens; the raiser then funds the Hand up to 200 and thanks. Bob still pays
+    /// 1 % of 100, one token; the room against the raiser is 1 % of 200, so dan, replied to after
+    /// the funding, takes one more token, which the Hand's first reward had no room for.
+    function test_downAsker_fundingAfterAReplyKeepsItsPriceAndRaisesTheRoom() public {
         uint256 id = _raise();
-        AHandSignals.Receipt memory receipt = _receipt(id, bob);
+        address dan = makeAddr("dan");
+        _holdsAndApproves(usd, dan);
+        AHandSignals.Receipt memory bobs = _receipt(id, bob);
         vm.prank(alice);
-        core.fund(id, 9 * REWARD);
+        core.fund(id, REWARD);
+        AHandSignals.Receipt memory dans = _receipt(id, dan, 2 * REWARD);
         _thank(id);
 
         vm.prank(bob);
-        signals.downAsker(id, receipt, 1, TEXT);
+        signals.downAsker(id, bobs, 1, TEXT);
+        assertEq(usd.balanceOf(donee), REWARD / 100);
+        vm.prank(dan);
+        signals.downAsker(id, dans, 1, TEXT);
+
+        assertEq(usd.balanceOf(donee), 2 * REWARD / 100);
+        assertEq(signals.objected(alice), 2 * WHOLE);
+        (uint128 againstRaiser,) = signals.said(id);
+        assertEq(againstRaiser, 2 * REWARD / 100);
+    }
+
+    /// All the objections against a Hand's raiser together weigh at most 1 % of the Hand's
+    /// reward in Core. Bob's receipt names half the reward: he takes half the room. Dan's names
+    /// the whole reward, whose 1 % is more than is left: he takes the rest and pays only that.
+    /// Erin, replied to as well, finds no room and is refused.
+    function test_downAsker_threeHelpersShareTheRoom() public {
+        uint256 id = _raise();
+        _thank(id);
+        address dan = makeAddr("dan");
+        _holdsAndApproves(usd, dan);
+        uint256 danBefore = usd.balanceOf(dan);
+        uint256 erinBefore = usd.balanceOf(erin);
+
+        vm.prank(bob);
+        signals.downAsker(id, _receipt(id, bob, REWARD / 2), 1, TEXT);
+        (uint128 againstRaiser,) = signals.said(id);
+        assertEq(againstRaiser, REWARD / 200);
+        vm.prank(dan);
+        signals.downAsker(id, _receipt(id, dan), 1, TEXT);
+        (againstRaiser,) = signals.said(id);
+        assertEq(againstRaiser, REWARD / 100);
+        assertEq(usd.balanceOf(dan), danBefore - REWARD / 200);
+        vm.prank(erin);
+        vm.expectRevert(AHandSignals.NoRoom.selector);
+        signals.downAsker(id, _receipt(id, erin), 1, TEXT);
+
+        assertEq(usd.balanceOf(erin), erinBefore);
+        assertEq(usd.balanceOf(donee), REWARD / 100);
+        assertEq(signals.objected(alice), WHOLE);
+    }
+
+    /// A puppet cannot take the room: a raiser that signs its own puppet a receipt for 100 units
+    /// lets it take one unit of the room, and bob, the helper it passed over, takes all the rest.
+    function test_downAsker_aPuppetWithATinyReceiptTakesATinyPart() public {
+        uint256 id = _raise();
+        _thank(id);
+        address puppet = makeAddr("puppet");
+        _holdsAndApproves(usd, puppet);
+
+        vm.prank(puppet);
+        signals.downAsker(id, _receipt(id, puppet, 100), 1, TEXT);
+        vm.prank(bob);
+        signals.downAsker(id, _receipt(id, bob), 1, TEXT);
 
         assertEq(usd.balanceOf(donee), REWARD / 100);
+        assertEq(signals.objected(alice), WHOLE);
+        assertEq(usd.balanceOf(bob), 1_000e6 - (REWARD / 100 - 1));
+    }
+
+    /// A Hand whose reward is under 100 units has no room against its raiser: 1 % of it rounds
+    /// down to nothing.
+    function test_downAsker_noRoomOnAHandOfUnderAHundredUnits() public {
+        uint256 id = _raiseIn(usd, 99);
+        _thank(id);
+
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.NoRoom.selector);
+        signals.downAsker(id, _receipt(id, bob, 99), 1, TEXT);
     }
 
     /// The receipt shows the Hand's whole list, sorted by name, as the Hand's data hash stands
@@ -754,26 +828,26 @@ contract WordTest is Test {
         signals.downAsker(id, _receipt(id, alice), 1, TEXT);
     }
 
-    /// One objection against the asking side for each Hand: a second helper the raiser replied to
-    /// on the same Hand, and the first one again, are refused and pay nothing.
-    function test_downAsker_onceForEachHand() public {
+    /// Each helper objects against a Hand's raiser once: bob's receipt names a tenth of the
+    /// reward and leaves room, yet bob is refused a second time, and `checkReceipt` no longer
+    /// passes his receipt. Dan, another helper, takes the room bob left.
+    function test_downAsker_eachHelperOnceForEachHand() public {
         uint256 id = _raise();
         _thank(id);
         address dan = makeAddr("dan");
         _holdsAndApproves(usd, dan);
 
         vm.prank(bob);
-        signals.downAsker(id, _receipt(id, bob), 1, TEXT);
-
-        vm.prank(dan);
-        vm.expectRevert(AHandSignals.AlreadySaid.selector);
-        signals.downAsker(id, _receipt(id, dan), 1, TEXT);
+        signals.downAsker(id, _receipt(id, bob, REWARD / 10), 1, TEXT);
+        assertTrue(signals.objectedBy(id, bob));
+        assertFalse(_passes(id, bob, _receipt(id, bob)));
         vm.prank(bob);
         vm.expectRevert(AHandSignals.AlreadySaid.selector);
         signals.downAsker(id, _receipt(id, bob), 1, TEXT);
 
-        assertEq(signals.balanceOf(alice, 6), 1);
-        assertEq(usd.balanceOf(dan), 1_000e6);
+        vm.prank(dan);
+        signals.downAsker(id, _receipt(id, dan), 1, TEXT);
+        assertEq(signals.objected(alice), WHOLE);
     }
 
     /// Alice raises a Hand whose list names dave as its author, and its receipt key, and thanks
@@ -989,8 +1063,8 @@ contract WordTest is Test {
         assertEq(signals.objected(alice), 0);
         assertEq(signals.counted(alice), 0);
         assertEq(signals.counted(carol), 0);
-        (bool againstAsker, bool againstGiver) = signals.said(id);
-        assertFalse(againstAsker);
+        (uint128 againstRaiser, bool againstGiver) = signals.said(id);
+        assertEq(againstRaiser, 0);
         assertTrue(againstGiver);
 
         Vm.Log memory mint = logs[logs.length - 2];
@@ -1266,8 +1340,8 @@ contract WordTest is Test {
         vm.prank(bob);
         signals.downAsker(id, _receipt(id, bob), 1, TEXT);
 
-        (bool againstAsker, bool againstGiver) = signals.said(id);
-        assertTrue(againstAsker);
+        (uint128 againstRaiser, bool againstGiver) = signals.said(id);
+        assertEq(againstRaiser, REWARD / 100);
         assertTrue(againstGiver);
         assertEq(signals.balanceOf(carol, 6), 1);
         assertEq(signals.balanceOf(alice, 6), 1);
