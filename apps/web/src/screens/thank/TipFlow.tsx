@@ -1,6 +1,6 @@
 import { approveCall, readDescription, readThank, setupCall, TIP_ABI, tipGiveCall, tipRouteCall, type Call } from "@ahand/sdk";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { erc20Abi, parseEventLogs, type Address, type TransactionReceipt } from "viem";
+import { erc20Abi, isAddressEqual, parseEventLogs, type Address, type TransactionReceipt } from "viem";
 
 import { clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow } from "../../chain";
 import { config } from "../../config";
@@ -119,7 +119,8 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
           expiry={view.expiry}
           {...(view.closedAt ? { closedAt: view.closedAt } : {})}
           claimBps={view.minClaimBps}
-          viewer="raiser"
+          // Anyone may tip: the card speaks to the raiser as theirs, to anyone else as a Hand they hold.
+          viewer={account && isAddressEqual(account, view.raiser) ? "raiser" : "shaker"}
           short
           raiser={view.raiser}
           handId={hand.handId}
