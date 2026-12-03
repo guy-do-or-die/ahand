@@ -120,7 +120,7 @@ test("the Hand card shows each state in words, and a hand with no reward never s
     await expect(card("expired").locator('[data-role="end"]')).toContainText("Time's up.");
     await expect(card("expired").locator('[data-role="you"]')).toHaveCount(0);
     await expect(card("thanked").locator('[data-role="end"]')).toContainText("Thanked on 3 Dec.");
-    await expect(card("open")).toContainText("the whole reward goes back");
+    await expect(card("open")).toContainText("anyone can send the whole reward back to the asker");
     await expect(card("expired")).toContainText("Time's up.");
     await expect(card("expired")).not.toContainText("If you help");
     await expect(card("thanked")).toContainText("Thanked on 3 Dec.");
@@ -176,7 +176,7 @@ test("the raiser's own card speaks about whoever helps and calls the 70% the flo
   await expect(card).toContainText("at least $35 (the floor you set: 70%)");
   await expect(card).toContainText("Whoever passes it on");
   await expect(card).toContainText("If you thank nobody by then");
-  await expect(card).toContainText("the whole reward comes back to you");
+  await expect(card).toContainText("you, or anyone, can send the whole reward back to you");
   await expect(card).not.toContainText("If you help");
   await expect(card).not.toContainText("If you pass it on");
   await expect(card).not.toContainText("Someone raised a hand");
