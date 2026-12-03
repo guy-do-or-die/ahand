@@ -9,6 +9,7 @@ import {
   circlePermit,
   circlePrefund,
   readCirclePrice,
+  readLogWindows,
   refusalOfData,
   usdcGasEstimate,
   type Call,
@@ -19,11 +20,13 @@ import {
   decodeErrorResult,
   decodeFunctionData,
   erc20Abi,
+  getAbiItem,
   getTypesForEIP712Domain,
   http,
   isAddressEqual,
   parseAbi,
   stringify,
+  type AbiEvent,
   type Address,
   type EIP1193Provider,
   type Hex,
@@ -62,7 +65,8 @@ import type { AppConfig } from "../config/schema";
  * else's delegation, a paused paymaster, a bundler that does not answer or turns the operation
  * down before taking it. Once the bundler has the operation, nothing is ever sent again: an answer
  * that may have come after it took it is "unknown" and is settled by the operation's hash, its
- * EntryPoint nonce and the action's own effect, like a transaction (`settleUserOp`).
+ * EntryPoint nonce, the EntryPoint's own record of it and the action's own effect, like a
+ * transaction (`settleUserOp`, `opFateOf`).
  *
  * The steps run on ports (`UserOpPorts`): `viemPorts` reaches the chain, the bundler and Privy;
  * tests give their own.
@@ -151,7 +155,16 @@ export interface UserOpPorts {
   known(opHash: Hex): Promise<boolean>;
   /** The account's EntryPoint nonce (key 0) now. */
   opNonce(): Promise<bigint>;
+  /**
+   * The EntryPoint's own record that the operation ran (its `UserOperationEvent`) in blocks
+   * `fromBlock`..`toBlock`, read from the chain, with no bundler: the bundle's transaction, and
+   * whether the calls went through. Undefined when it did not run in those blocks.
+   */
+  ran?(opHash: Hex, fromBlock: number, toBlock: number): Promise<OpReceipt | undefined>;
 }
+
+/** What following a handed-over operation reads: the bundler's two answers and the chain's. */
+export type WatchPorts = Pick<UserOpPorts, "receipt" | "known" | "opNonce" | "ran">;
 
 /** A send that did not go: why, as `send.ts` says it, or a reason to take the ETH way instead. */
 export type OpFailure =
@@ -392,37 +405,65 @@ export type OpFate =
 
 /**
  * One look at an operation the bundler may hold: its receipt from the bundler; else the action's
- * own effect from `fromBlock` (`probe`), which needs no bundler. While the bundler holds it, or
- * the wait that began at `since` (the hand-over, or a reload) has not run its course in blocks and
- * by the clock, it is waiting. After that: "dropped" only when the account's EntryPoint nonce went
- * past it and its effect (looked for, so `probe` is needed) is not on the chain; while the nonce
- * is free it may still be carried, so it is "unseen", never dropped. Sends nothing.
+ * own effect from `fromBlock` (`probe`), which needs no bundler. Then the account's EntryPoint
+ * nonce, and the latest block read after it.
+ *
+ * While the nonce is free the operation may still run: waiting while the bundler holds it (or
+ * does not answer), or until the wait that began at `since` (the hand-over, or a reload) has run
+ * its course in blocks and by the clock; after that "unseen", never dropped.
+ *
+ * Once the nonce went past it, no operation with its nonce can ever run again: only whether this
+ * one ran is open, whoever holds it. After the same wait, that is read from the chain over the
+ * whole stretch from `fromBlock` to the block read after the nonce, so the block that moved the
+ * nonce is in it: the EntryPoint's own record of the operation (`ran`), and the action's effect
+ * (`probe`). Either found: landed. Neither found: "dropped". With neither way to look, nothing is
+ * certain and it is waiting; with the probe alone, also while the bundler still lists it. A landed
+ * operation is never called dropped. Sends nothing.
  */
 export async function opFateOf(
   client: PublicClient,
-  ports: Pick<UserOpPorts, "receipt" | "known" | "opNonce">,
+  ports: WatchPorts,
   sent: { opHash: Hex; opNonce: number; fromBlock: number; from: Address },
   probe?: Probe,
   since?: Since,
 ): Promise<OpFate> {
   const fromBundler = await ports.receipt(sent.opHash).catch(() => undefined);
-  if (fromBundler) {
-    const receipt = await receiptOrNothing(client, fromBundler.txHash);
-    if (receipt) return { state: "landed", receipt, success: fromBundler.success, ...(fromBundler.reason ? { reason: fromBundler.reason } : {}) };
-    return { state: "waiting" };
+  if (fromBundler) return landedAs(client, fromBundler);
+  const effect = async (): Promise<OpFate | undefined> => {
+    const found = probe ? await probe(client, { fromBlock: BigInt(sent.fromBlock), from: sent.from }) : undefined;
+    if (!found) return undefined;
+    const receipt = await receiptOrNothing(client, found);
+    return receipt ? { state: "landed", receipt, success: true } : { state: "waiting" };
+  };
+  const early = await effect();
+  if (early) return early;
+  // The nonce first, then the block: whatever moved the nonce is in a block at or below this one.
+  const nonce = await ports.opNonce();
+  const block = await client.getBlock({ blockTag: "latest" });
+  const latest = { block: Number(block.number), at: Number(block.timestamp) };
+  if (nonce <= BigInt(sent.opNonce)) {
+    const held = await ports.known(sent.opHash).catch(() => true);
+    if (held || !waitedEnough(latest, sent.fromBlock, since)) return { state: "waiting" };
+    return { state: "unseen" };
   }
-  if (probe) {
-    const found = await probe(client, { fromBlock: BigInt(sent.fromBlock), from: sent.from });
-    if (found) {
-      const receipt = await receiptOrNothing(client, found);
-      return receipt ? { state: "landed", receipt, success: true } : { state: "waiting" };
-    }
+  if (!waitedEnough(latest, sent.fromBlock, since)) return { state: "waiting" };
+  if (!ports.ran) {
+    // Without the EntryPoint's record, a bundler that still lists the operation may list it
+    // because it ran (its receipt not asked on this look), and with no probe nothing is certain.
+    if (!probe || (await ports.known(sent.opHash).catch(() => true))) return { state: "waiting" };
+  } else {
+    const ran = await ports.ran(sent.opHash, sent.fromBlock, latest.block);
+    if (ran) return landedAs(client, ran);
   }
-  const [held, nonce, block] = await Promise.all([ports.known(sent.opHash).catch(() => true), ports.opNonce(), client.getBlock({ blockTag: "latest" })]);
-  if (held || !waitedEnough({ block: Number(block.number), at: Number(block.timestamp) }, sent.fromBlock, since)) return { state: "waiting" };
-  if (nonce <= BigInt(sent.opNonce)) return { state: "unseen" };
-  // Its nonce went to another operation (or to this one, whose receipt the bundler has lost): only its effect can tell.
-  return probe ? { state: "dropped" } : { state: "waiting" };
+  // Looked for again, now up to a block at or past the one the nonce was read at.
+  return (await effect()) ?? { state: "dropped" };
+}
+
+/** An operation the bundler or the EntryPoint says ran: landed once its transaction's receipt is read. */
+async function landedAs(client: PublicClient, ran: OpReceipt): Promise<OpFate> {
+  const receipt = await receiptOrNothing(client, ran.txHash);
+  if (!receipt) return { state: "waiting" };
+  return { state: "landed", receipt, success: ran.success, ...(ran.reason ? { reason: ran.reason } : {}) };
 }
 
 /** Core's refusal in a failed operation's revert data, when it is Core's. */
@@ -477,7 +518,7 @@ export const BUNDLER_EVERY = 2;
  * receipt is "none yet" and the operation counts as still held, so a skipped ask never reads as
  * "dropped".
  */
-export function throttled(ports: Pick<UserOpPorts, "receipt" | "known" | "opNonce">, every = BUNDLER_EVERY): Pick<UserOpPorts, "receipt" | "known" | "opNonce"> {
+export function throttled(ports: WatchPorts, every = BUNDLER_EVERY): WatchPorts {
   const looks = { receipt: 0, known: 0 };
   return {
     async receipt(opHash) {
@@ -489,11 +530,17 @@ export function throttled(ports: Pick<UserOpPorts, "receipt" | "known" | "opNonc
       return ports.known(opHash);
     },
     opNonce: () => ports.opNonce(),
+    ...(ports.ran ? { ran: ports.ran } : {}),
   };
 }
 
-/** What following a sent operation needs, and no wallet: the bundler's receipt and holding, and the account's EntryPoint nonce. */
-export function watchPorts(client: PublicClient, bundler: string, entryPoint: Address, from: Address): Pick<UserOpPorts, "receipt" | "known" | "opNonce"> {
+const USER_OPERATION_EVENT = getAbiItem({ abi: entryPoint08Abi, name: "UserOperationEvent" }) as AbiEvent;
+const USER_OPERATION_REVERT_REASON = getAbiItem({ abi: entryPoint08Abi, name: "UserOperationRevertReason" }) as AbiEvent;
+
+type EntryPointLog = { transactionHash: Hex; blockNumber: bigint; args: Record<string, unknown> };
+
+/** What following a sent operation needs, and no wallet: the bundler's receipt and holding, the account's EntryPoint nonce, and the EntryPoint's own record. */
+export function watchPorts(client: PublicClient, bundler: string, entryPoint: Address, from: Address): WatchPorts {
   const raw = createBundlerClient({ client, transport: http(bundler, { retryCount: 0, timeout: 15_000 }) });
   return {
     async receipt(opHash) {
@@ -506,6 +553,17 @@ export function watchPorts(client: PublicClient, bundler: string, entryPoint: Ad
     },
     async opNonce() {
       return client.readContract({ address: entryPoint, abi: entryPoint08Abi, functionName: "getNonce", args: [from, 0n] });
+    },
+    async ran(opHash, fromBlock, toBlock) {
+      // Window by window, as the probes read (wallet/effects.ts): a public node refuses a long range.
+      const logsOf = (event: AbiEvent, start: bigint, end: bigint) =>
+        client.getLogs({ address: entryPoint, event, args: { userOpHash: opHash }, fromBlock: start, toBlock: end, strict: true } as never) as unknown as Promise<EntryPointLog[]>;
+      const found = await readLogWindows(client, { fromBlock: BigInt(fromBlock), toBlock: BigInt(toBlock) }, (start, end) => logsOf(USER_OPERATION_EVENT, start, end));
+      const event = found[0];
+      if (!event) return undefined;
+      const success = event.args.success === true;
+      const reason = success ? undefined : ((await logsOf(USER_OPERATION_REVERT_REASON, event.blockNumber, event.blockNumber))[0]?.args.revertReason as Hex | undefined);
+      return { success, txHash: event.transactionHash, ...(reason && reason !== "0x" ? { reason } : {}) };
     },
   };
 }

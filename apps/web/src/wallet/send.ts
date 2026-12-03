@@ -4,7 +4,7 @@ import { createWalletClient, custom, type Account, type Address, type Chain, typ
 import { DroppedError, fateOf, follow, sinceNow, type Fate, type Probe, type Progress, type Reached, type Sent, type Since } from "../chain/finality";
 import { stopWith } from "../lib/abort";
 import { simulateAll, simulateOne } from "../chain/simulate";
-import { handOver, opFateOf, prepareUserOp, refusalOfOp, throttled, watchPorts, type OpFailure, type OpFate, type Signing, type UserOpPorts, type UsdcRoute } from "./userop";
+import { handOver, opFateOf, prepareUserOp, refusalOfOp, throttled, watchPorts, type OpFailure, type OpFate, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
 
 /**
  * Sending, without React. `useSend` wraps it.
@@ -535,7 +535,7 @@ async function sendUserOperation(env: SendEnv, from: Address, calls: readonly Ca
 async function settleUserOp(
   env: SendEnv,
   intent: Extract<Intent, { kind: "userop" }>,
-  ports: Pick<UserOpPorts, "receipt" | "known" | "opNonce">,
+  ports: WatchPorts,
   options: Pick<SendOptions, "onIntent" | "onProgress"> & { probe?: Probe },
 ): Promise<SendResult> {
   const { onProgress, onIntent, probe } = options;
