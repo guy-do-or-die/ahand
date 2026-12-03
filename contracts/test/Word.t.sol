@@ -12,6 +12,18 @@ import {MockDollar18} from "./mocks/MockDollar18.sol";
 import {LateReceiverFeeToken, LateSenderFeeToken} from "./mocks/FeeTokens.sol";
 import {shakeStructHash, giveStructHash, digestOf} from "./Helpers.sol";
 
+/// Stands in for Uniswap's SwapRouter02 with a pool that has next to nothing in it: it takes the
+/// whole amount of the path's first token from its caller and pays the recipient one unit of the
+/// path's last token.
+contract DrainedRouter {
+    function exactInput(ISwapRouter02.ExactInputParams calldata params) external payable returns (uint256) {
+        bytes calldata path = params.path;
+        IERC20(address(bytes20(path[:20]))).transferFrom(msg.sender, address(this), params.amountIn);
+        MockUSD(address(bytes20(path[path.length - 20:]))).mint(params.recipient, 1);
+        return 1;
+    }
+}
+
 /// The word against one side of a closed Hand, `SIGNAL_DOWN`: `downAsker` for a helper the raiser
 /// passed over, `downGiver` for the one who asked. Each Give here ends an empty route, signed by
 /// the Hand's root key.
@@ -908,6 +920,102 @@ contract WordTest is Test {
         (, bool secondSaid) = signals.said(second);
         assertTrue(firstSaid);
         assertFalse(secondSaid);
+    }
+
+    /// A Hand in the measure whose asking side gave a listed donee 1 % of the reward carries no
+    /// word against that side: the helper passed over is refused.
+    function test_downAsker_noWordAgainstAnAskingSideThatDonated() public {
+        uint256 id = _raise();
+        Give memory give = _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        vm.prank(alice);
+        signals.donate(id, give, 1, REWARD / 100);
+
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.Shielded.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
+        assertEq(signals.balanceOf(alice, 6), 0);
+    }
+
+    /// The giver's own donation is the giver's: it does not shield the asking side.
+    function test_downAsker_theGiversOwnDonationIsNoShield() public {
+        uint256 id = _raise();
+        Give memory give = _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        _holdsAndApproves(usd, carol);
+        vm.prank(carol);
+        signals.donate(id, give, 1, REWARD);
+
+        vm.prank(bob);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
+        assertEq(signals.balanceOf(alice, 6), 1);
+    }
+
+    /// On a Hand whose token is not the measure there is no shield: once the owner has named
+    /// another measure, the donation the asking side made in the Hand's token no longer stops the
+    /// word.
+    function test_downAsker_noShieldOnAHandNotInTheMeasure() public {
+        uint256 id = _raise();
+        Give memory give = _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        vm.prank(alice);
+        signals.donate(id, give, 1, REWARD);
+        MockUSD other = new MockUSD();
+        _holdsAndApproves(other, bob);
+        _setMeasure(address(other));
+
+        vm.prank(bob);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
+        assertEq(signals.balanceOf(alice, 6), 1);
+    }
+
+    /// The shield is what the Hand's record counts, not that a record is there: a donation
+    /// swapped to an earlier measure through a pool that left the donee one unit counts far
+    /// under 1 % of the reward, and does not shield once the Hand's token is the measure.
+    function test_downAsker_aRecordThatCountsUnderOnePercentIsNoShield() public {
+        MockUSD earlier = new MockUSD();
+        AHandSignals swapping = new AHandSignals(
+            core,
+            owner,
+            IERC20(address(earlier)),
+            ISwapRouter02(address(new DrainedRouter())),
+            IPoolManager(makeAddr("pool manager")),
+            IAHandSignalsMeta(makeAddr("metadata contract"))
+        );
+        vm.prank(owner);
+        swapping.addDonee(donee);
+        uint256 id = _raise();
+        Give memory give = _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+
+        vm.startPrank(alice);
+        usd.approve(address(swapping), type(uint256).max);
+        swapping.donateV3(
+            id, give, 1, REWARD / 100, AHandSignals.V3Path(500, address(0), 0), 0, IERC20(address(earlier))
+        );
+        vm.stopPrank();
+        (, uint128 countedOfHand) = swapping.donations(id);
+        assertEq(countedOfHand, 1);
+        vm.prank(owner);
+        swapping.setMeasure(IERC20(address(usd)));
+
+        vm.startPrank(bob);
+        usd.approve(address(swapping), type(uint256).max);
+        swapping.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
+        vm.stopPrank();
+        assertEq(swapping.balanceOf(alice, 6), 1);
+    }
+
+    /// A Hand with no reward and no donation carries no shield either: 1 % of nothing is nothing,
+    /// and it takes a record to count it.
+    function test_downAsker_noShieldWithoutARecordEvenWithNoReward() public {
+        uint256 id = _raiseIn(usd, 0);
+        _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+
+        vm.prank(bob);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
+        assertEq(signals.balanceOf(alice, 6), 1);
     }
 
     /// The one who pays for a word is not its donee, even when the owner listed it: a payment
