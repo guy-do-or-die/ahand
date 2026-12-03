@@ -7,7 +7,7 @@ import type { Reached } from "../chain/finality";
 import { clientOf, watcherOf } from "../chain/hooks";
 import { resume as resumeIntent, sendCalls, type Intent, type Probe, type SendEnv, type SendOptions, type SendProgress, type SendResult } from "./send";
 import { usdcRoute } from "./route";
-import { connectedGasOwner, connectedWallet, switchToAppChain } from "./state";
+import { connectedGasOwner, connectedKeptByPrivy, connectedWallet, switchToAppChain } from "./state";
 import { viemPorts, type Signing } from "./userop";
 import { setOpenWindow } from "./window-note";
 
@@ -122,7 +122,9 @@ export function useSend(): UseSend {
       const owner = await connectedGasOwner();
       const route = usdcRoute();
       const usdc = owner && route ? { route, ports: () => viemPorts(env.client, owner, route) } : undefined;
-      return finish(await sendCalls(env, wallet, calls, { ...options, onProgress, ...(usdc ? { usdc } : {}) }));
+      // A wallet Privy keeps takes no batches: it is not asked, so no failed request shows in the console.
+      const noBatches = owner !== undefined || (await connectedKeptByPrivy().catch(() => false));
+      return finish(await sendCalls(env, wallet, calls, { ...options, onProgress, ...(usdc ? { usdc } : {}), ...(noBatches ? { noBatches } : {}) }));
     },
     [begin, finish, onProgress],
   );

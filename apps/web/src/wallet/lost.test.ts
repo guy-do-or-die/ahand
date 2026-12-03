@@ -207,3 +207,23 @@ describe("the check between two steps", () => {
     }
   });
 });
+
+describe("a wallet Privy keeps", () => {
+  test("is not asked whether it takes batches: its RPC has no EIP-5792, and the question only failed in the console", async () => {
+    const chain = testChain();
+    effects(chain, { pending: 0n });
+    const wallet = testWallet(chain, ACCOUNT);
+    let asked = 0;
+    wallet.wallet.getCapabilities = (async () => {
+      asked++;
+      throw Object.assign(new Error("Method not found"), { code: -32601 });
+    }) as never;
+    const result = await sendCalls(envOf(chain), wallet.wallet, [approveCall(TOKEN, CORE, 1n), approveCall(TOKEN, CORE, 2n)], { noBatches: true });
+    expect(result.ok).toBe(true);
+    expect(asked).toBe(0);
+    expect(wallet.sends()).toBe(2);
+    // Any other wallet is asked.
+    await sendCalls(envOf(chain), wallet.wallet, [approveCall(TOKEN, CORE, 3n), approveCall(TOKEN, CORE, 4n)]);
+    expect(asked).toBe(1);
+  });
+});

@@ -162,6 +162,8 @@ export interface SendOptions {
    */
   between?: (step: number, of: number) => boolean | void | CoreRefusal | Promise<boolean | void | CoreRefusal>;
   onProgress?: (progress: SendProgress) => void;
+  /** The wallet takes no batches and is not asked (a wallet Privy keeps: its RPC has no EIP-5792). */
+  noBatches?: boolean;
   /** Pay the gas in USDC: the ports (wallet/userop.ts `viemPorts`) and the route. */
   usdc?: { ports: () => Promise<UserOpPorts>; route: UsdcRoute };
 }
@@ -318,7 +320,7 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
 
   // A call that carries its own gas goes as a step of its own: EIP-5792 lets no call of a batch
   // name its gas, and the wallet's estimate of the batch is the least with which it goes through.
-  const atomic = of > 1 && calls.every((call) => call.gas === undefined) && (await canBatch(wallet, env.chainId));
+  const atomic = of > 1 && !options.noBatches && calls.every((call) => call.gas === undefined) && (await canBatch(wallet, env.chainId));
   if (atomic) return sendBatch(env, wallet, calls, options);
 
   for (let step = 0; step < of; step++) {

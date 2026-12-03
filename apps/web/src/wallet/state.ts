@@ -274,6 +274,13 @@ export async function connectedGasOwner(): Promise<GasOwner | undefined> {
   return privyGasOwnerOf(connection.connector);
 }
 
+/** Whether the connected wallet is one Privy keeps, whatever the build pays gas with. */
+export async function connectedKeptByPrivy(): Promise<boolean> {
+  const config = await start();
+  const connection = getConnection(config);
+  return connection.status === "connected" && privyGasOwnerOf(connection.connector) !== undefined;
+}
+
 /** The address a dev account answers for (read from its own provider), or undefined for other wallets. */
 export async function optionAddress(id: string): Promise<Address | undefined> {
   const config = await start();
