@@ -14,6 +14,19 @@ export interface HandRef {
   handId: string;
 }
 
+/**
+ * The raiser's receipt in a reply (the SDK's `signReply`): the Hand's inbox key's signature that
+ * it replied to the helper who signed the Give, while the Hand's reward stood at `reward`. Only a
+ * note carries one. Its shape is checked here; whether it is that key's, for that helper and that
+ * reward, is the reader's to check against the chain.
+ */
+export interface Receipt {
+  /** 65 bytes, r ‖ s ‖ v. */
+  sig: Hex;
+  /** The reward it names, in the token's smallest unit, as decimal digits. */
+  reward: string;
+}
+
 /** What travels inside a gift wrap. A give link holds no secret by format. */
 export interface Envelope {
   v: 1;
@@ -21,6 +34,11 @@ export interface Envelope {
   hand: HandRef;
   giveLink?: string;
   text?: string;
+  /**
+   * Optional, and added after the first readers: a reader built before it drops it with every
+   * other field it does not know, and reads the note as it always did.
+   */
+  receipt?: Receipt;
   /** The x-only public key that answers reach: the sender's own chat key (checked on arrival). */
   replyTo: Hex;
 }
@@ -34,6 +52,7 @@ export interface ChatKey {
 const HEX32 = /^(0x)?[0-9a-fA-F]{64}$/;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const HAND_ID = /^[0-9]{1,78}$/;
+const SIGNATURE = /^0x[0-9a-fA-F]{130}$/;
 
 /** A 32-byte key as Nostr writes it: 64 lowercase hex digits, no prefix. Throws on anything else. */
 export function bare(key: string, what = "key"): string {
@@ -75,8 +94,21 @@ export function sameHand(a: HandRef, b: HandRef): boolean {
 }
 
 /**
+ * A clean copy of a receipt, or undefined when it is not one: a receipt is never a reason to refuse
+ * the note it rides in, whose words are read with or without it.
+ */
+function receiptOf(value: unknown): Receipt | undefined {
+  const r = value as Partial<Receipt> | null;
+  if (!r || typeof r !== "object") return undefined;
+  if (typeof r.sig !== "string" || !SIGNATURE.test(r.sig)) return undefined;
+  if (typeof r.reward !== "string" || !HAND_ID.test(r.reward)) return undefined;
+  return { sig: r.sig.toLowerCase() as Hex, reward: BigInt(r.reward).toString() };
+}
+
+/**
  * Returns a clean copy of `value` if it is a well-formed envelope, or throws saying what is wrong.
- * Unknown fields are dropped, so what reaches the app is exactly the documented shape.
+ * Unknown fields are dropped, so what reaches the app is exactly the documented shape. A receipt
+ * that is malformed, or rides in anything but a note, is dropped too and refuses nothing.
  */
 export function checkEnvelope(value: unknown): Envelope {
   const e = value as Partial<Envelope> | null;
@@ -101,5 +133,7 @@ export function checkEnvelope(value: unknown): Envelope {
   };
   if (e.giveLink !== undefined) out.giveLink = e.giveLink;
   if (e.text !== undefined) out.text = e.text;
+  const receipt = e.kind === "note" ? receiptOf(e.receipt) : undefined;
+  if (receipt) out.receipt = receipt;
   return out;
 }
