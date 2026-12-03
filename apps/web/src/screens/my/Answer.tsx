@@ -242,10 +242,12 @@ function Thread({
   const last = notes[notes.length - 1];
   const waiting = last ? awaitsDelivery(peer, relays, last) : false;
   // A reply leaves this helper a receipt (give/receipt.ts) where Signals stands on this network and
-  // the Hand is in its measure. The raiser is told so once, over the field, until a reply has gone.
+  // the Hand is in its measure. The raiser is told so over the field before the first such reply on
+  // this device, and only while nothing has been replied to this helper: once it goes, the line goes.
   const signals = config.signals;
   const receipts = Boolean(signals && receiptAt.replySecret && receiptAt.token && isAddressEqual(receiptAt.token, signals.measure));
   const said = useReceiptSaid();
+  const [replied, setReplied] = useState(false);
   const send = () => {
     const words = text.trim();
     if (!words || !secret || !peer) return;
@@ -258,7 +260,10 @@ function Thread({
       .catch(() => undefined) // a receipt that could not be made leaves the reply as it was
       .then(async (receipt) => {
         await reply(ref_, secret, peer, words, receipt);
-        if (receipt) await setPref("receiptSaid", true).catch(() => undefined);
+        if (receipt) {
+          setReplied(true);
+          await setPref("receiptSaid", true).catch(() => undefined);
+        }
       })
       .catch(() => setText((now) => now || words)); // not written down: the words go back
   };
@@ -270,7 +275,7 @@ function Thread({
         </p>
       ) : null}
       {ready && lines.length > 0 ? <Chat lines={lines} label={t("my.reply.thread")} their={t("my.reply.them")} peer="giver" testId={TID.my.thread} /> : null}
-      {secret && peer && receipts && said === false ? (
+      {secret && peer && receipts && said === false && !replied && notes.length === 0 ? (
         <p className="ah-label m-0" data-testid={TID.my.replyObjection}>
           {t("my.reply.objection")}
         </p>
