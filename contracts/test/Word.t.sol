@@ -192,4 +192,31 @@ contract WordTest is Test {
         vm.expectRevert(AHandSignals.WordTooLate.selector);
         signals.downAsker(second, _noShakes(), secondGive, "", TEXT, 1);
     }
+
+    /// The Give is one Core would accept, and Core's own refusal is passed on: a Give the link's
+    /// last key did not sign, one its signer did not sign, and one that claims another share than
+    /// its route leaves are refused as Core refuses them.
+    function test_downAsker_onlyAGiveCoreWouldAccept() public {
+        uint256 id = _raise();
+        _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        bytes32 digest = digestOf(address(core), giveStructHash(core, id, bobs.give));
+
+        SignedGive memory noLink = SignedGive(bobs.give, _sign(bobKey, digest), bobs.giverSig);
+        SignedGive memory notSigned = SignedGive(bobs.give, bobs.keySig, _sign(carolKey, digest));
+        SignedGive memory changed = SignedGive(
+            Give(bob, bob, 9_999, bytes32(0), bobs.give.dataHash), bobs.keySig, bobs.giverSig
+        );
+
+        vm.startPrank(bob);
+        vm.expectRevert(abi.encodeWithSelector(AHandCore.InvalidKeySig.selector, 0));
+        signals.downAsker(id, _noShakes(), noLink, "", TEXT, 1);
+        vm.expectRevert(AHandCore.InvalidGiverSig.selector);
+        signals.downAsker(id, _noShakes(), notSigned, "", TEXT, 1);
+        vm.expectRevert(abi.encodeWithSelector(AHandCore.InvalidClaim.selector, 0));
+        signals.downAsker(id, _noShakes(), changed, "", TEXT, 1);
+        vm.stopPrank();
+
+        assertEq(signals.balanceOf(alice, 6), 0);
+    }
 }

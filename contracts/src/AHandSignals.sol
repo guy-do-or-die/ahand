@@ -588,7 +588,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     }
 
     /// @notice The signer of `signedGive` says one word against the raiser of Hand `handId`, which
-    ///         must be closed, by a thank or by a refund, no longer than `WORD_WINDOW` ago: the
+    ///         must be closed, by a thank or by a refund, no longer than `WORD_WINDOW` ago.
+    ///         The Give comes with its route and both signatures, and must be one Core would
+    ///         accept for the Hand: Core's `checkGive` is asked, and its refusal is passed on. The
     ///         caller pays one whole token of the measure to the raiser and one to the donee
     ///         under `doneeId`, straight from itself, so it approves Signals first. Nothing is
     ///         counted for anyone. The raiser gets one `SIGNAL_DOWN`, announced as ERC-1155
@@ -604,6 +606,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         (address marked,,, uint40 closedAt,,,,,,) = core.hands(handId);
         if (closedAt == 0) revert NotClosed();
         if (block.timestamp > closedAt + WORD_WINDOW) revert WordTooLate();
+
+        core.checkGive(handId, signedShakes, signedGive);
 
         said[handId].againstAsker = true;
 
