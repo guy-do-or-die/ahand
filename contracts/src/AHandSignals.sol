@@ -183,6 +183,13 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         bytes32 dataHash;
     }
 
+    /// @notice The side of a Hand an objection is against: its raiser, or the signer of the Give
+    ///         its raiser thanked.
+    enum Side {
+        Raiser,
+        Giver
+    }
+
     /// @notice What the objections on a Hand took, in one slot.
     struct Said {
         /// @notice What the objections against the Hand's raiser took together, in the smallest
@@ -330,10 +337,26 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         first, and `counted` reached it.
     event Donated(uint256 indexed handId, uint256 indexed doneeId, uint256 amount, uint256 counted, address payer);
 
-    /// @notice `from` objected against `to` on Hand `handId`; `textHash` is what the objection
-    ///         commits to, and Signals never interprets it. `amount` is the objection's weight:
-    ///         what it added to `objected`.
-    event Down(uint256 indexed handId, address indexed from, address indexed to, bytes32 textHash, uint256 amount);
+    /// @notice `from` objected against `to` on Hand `handId`, against its `side`: its raiser or
+    ///         the signer of its thanked Give. `amount` is what the objection took, in the
+    ///         smallest units of the measure, and `weight` what it added to `objected` of `to`, in
+    ///         millionths of one whole token. `base` is what the price is 1 % of: the reward the
+    ///         receipt names, or what the thank left the giver. `byCounted` says that `from` paid
+    ///         out of its counted sum; otherwise it paid `amount` to the donee under `doneeId`,
+    ///         which is 0 when it paid out of counted. `textHash` is what the objection commits
+    ///         to, and Signals never interprets it.
+    event Down(
+        uint256 indexed handId,
+        address indexed from,
+        address indexed to,
+        Side side,
+        uint256 amount,
+        uint256 weight,
+        uint256 base,
+        bool byCounted,
+        uint256 doneeId,
+        bytes32 textHash
+    );
 
     // addDonee
     /// @notice A payment cannot reach this address: nothing can be paid to the zero address, and
@@ -727,7 +750,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         uint256 amount = Math.min(receipt.reward / PERCENT, room);
         saidOn.againstRaiser = SafeCast.toUint128(saidOn.againstRaiser + amount);
 
-        _weigh(handId, hand.raiser, amount, textHash, doneeId);
+        _weigh(handId, hand.raiser, Side.Raiser, amount, receipt.reward, doneeId, textHash);
     }
 
     /// @notice The one who asked through Hand `handId`, the account recorded so or its raiser
@@ -762,7 +785,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         if (saidOn.againstGiver) revert AlreadySaid();
         saidOn.againstGiver = true;
 
-        _weigh(handId, give.signer, got / PERCENT, textHash, doneeId);
+        _weigh(handId, give.signer, Side.Giver, got / PERCENT, got, doneeId, textHash);
     }
 
     /// @notice Called by the PoolManager inside `donateV4`'s unlock, and by nothing else: swaps,
@@ -1069,19 +1092,29 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         }
     }
 
-    /// @dev The caller's objection against `marked` on Hand `handId`, which takes `amount` of the
-    ///      measure, in its smallest units, once the room for it is taken: the donee under
-    ///      `doneeId` is listed and is not `marked`; `amount` in millionths of one whole token of
-    ///      the measure, rounded down, is not zero. The caller pays `amount` to the donee, and
-    ///      that weight is objected against `marked`.
-    function _weigh(uint256 handId, address marked, uint256 amount, bytes32 textHash, uint256 doneeId) private {
+    /// @dev The caller's objection against `marked`, the `side` of Hand `handId`, which takes
+    ///      `amount` of the measure, in its smallest units, priced as 1 % of `base`, once the
+    ///      room for it is taken: the donee under `doneeId` is listed and is not `marked`;
+    ///      `amount` in millionths of one whole token of the measure, rounded down, is not zero.
+    ///      That weight is objected against `marked`, the caller pays `amount` to the donee, and
+    ///      `Down` is said.
+    function _weigh(
+        uint256 handId,
+        address marked,
+        Side side,
+        uint256 amount,
+        uint256 base,
+        uint256 doneeId,
+        bytes32 textHash
+    ) private {
         address doneeAccount = _checkDonee(doneeId, marked);
         uint256 weight = amount * WHOLE / _wholeOf(measure);
         if (weight == 0) revert ZeroObjection();
 
+        _add(objected, SIGNAL_DOWN, marked, weight);
         _transferExact(measure, msg.sender, doneeAccount, amount);
 
-        _object(handId, msg.sender, marked, textHash, weight);
+        emit Down(handId, msg.sender, marked, side, amount, weight, base, false, doneeId, textHash);
     }
 
     /// @dev The account of the donee under `doneeId`, which must be listed and not `marked`, the
@@ -1097,14 +1130,6 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @dev One whole token of `token`, in its own units, by the decimals it names.
     function _wholeOf(IERC20 token) private view returns (uint256) {
         return 10 ** IERC20Metadata(address(token)).decimals();
-    }
-
-    /// @dev Adds `weight` to what is objected against `to`, mints the `SIGNAL_DOWN` that this
-    ///      gives, and says `Down`.
-    function _object(uint256 handId, address from, address to, bytes32 textHash, uint256 weight) private {
-        _add(objected, SIGNAL_DOWN, to, weight);
-
-        emit Down(handId, from, to, textHash, weight);
     }
 
     /// @dev The checks of a donation, in this order: the caller's side of the Hand, the giver's or

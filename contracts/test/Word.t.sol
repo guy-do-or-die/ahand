@@ -25,6 +25,8 @@ contract WordTest is Test {
     bytes32 constant TEXT = keccak256("what the objection says");
     bytes32 constant MINT = keccak256("TransferSingle(address,address,address,uint256,uint256)"); // how ERC-1155 announces a mint
     bytes32 constant REPLY = keccak256("Reply(uint256 handId,address helper,uint256 reward,bytes32 dataHash)");
+    bytes32 constant DOWN =
+        keccak256("Down(uint256,address,address,uint8,uint256,uint256,uint256,bool,uint256,bytes32)");
 
     AHandCore core;
     AHandSignals signals;
@@ -253,13 +255,24 @@ contract WordTest is Test {
         assertEq(signals.counted(bob), 0);
         assertEq(signals.balanceOf(alice, 5), 0);
 
-        Vm.Log memory mint = logs[logs.length - 2];
+        assertEq(logs.length, 3);
+        Vm.Log memory mint = logs[0];
         assertEq(mint.emitter, address(signals));
         assertEq(mint.topics[0], MINT);
         assertEq(mint.topics[1], _word(bob));
         assertEq(mint.topics[2], bytes32(0));
         assertEq(mint.topics[3], _word(alice));
         assertEq(mint.data, abi.encode(uint256(6), uint256(1)));
+        assertEq(logs[1].emitter, address(usd));
+
+        Vm.Log memory down = logs[2];
+        assertEq(down.emitter, address(signals));
+        assertEq(down.topics.length, 4);
+        assertEq(down.topics[0], DOWN);
+        assertEq(down.topics[1], bytes32(id));
+        assertEq(down.topics[2], _word(bob));
+        assertEq(down.topics[3], _word(alice));
+        assertEq(down.data, abi.encode(AHandSignals.Side.Raiser, REWARD / 100, WHOLE, REWARD, false, uint256(1), TEXT));
     }
 
     /// Alice raises a Hand of `reward` in USD and thanks carol's Give; bob objects on it with
@@ -1067,22 +1080,24 @@ contract WordTest is Test {
         assertEq(againstRaiser, 0);
         assertTrue(againstGiver);
 
-        Vm.Log memory mint = logs[logs.length - 2];
+        assertEq(logs.length, 3);
+        Vm.Log memory mint = logs[0];
         assertEq(mint.emitter, address(signals));
         assertEq(mint.topics[0], MINT);
-        assertEq(mint.topics[1], bytes32(uint256(uint160(alice))));
+        assertEq(mint.topics[1], _word(alice));
         assertEq(mint.topics[2], bytes32(0));
-        assertEq(mint.topics[3], bytes32(uint256(uint160(carol))));
+        assertEq(mint.topics[3], _word(carol));
         assertEq(mint.data, abi.encode(uint256(6), uint256(1)));
+        assertEq(logs[1].emitter, address(usd));
 
-        Vm.Log memory down = logs[logs.length - 1];
+        Vm.Log memory down = logs[2];
         assertEq(down.emitter, address(signals));
         assertEq(down.topics.length, 4);
-        assertEq(down.topics[0], keccak256("Down(uint256,address,address,bytes32,uint256)"));
+        assertEq(down.topics[0], DOWN);
         assertEq(down.topics[1], bytes32(id));
-        assertEq(down.topics[2], bytes32(uint256(uint160(alice))));
-        assertEq(down.topics[3], bytes32(uint256(uint160(carol))));
-        assertEq(down.data, abi.encode(TEXT, WHOLE));
+        assertEq(down.topics[2], _word(alice));
+        assertEq(down.topics[3], _word(carol));
+        assertEq(down.data, abi.encode(AHandSignals.Side.Giver, REWARD / 100, WHOLE, REWARD, false, uint256(1), TEXT));
     }
 
     /// The objection against a giver takes only the Give the raiser thanked: a changed one, the
