@@ -293,7 +293,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         Hand it asked through, the extra unit of an odd count included, and half of every
     ///         donation of a Hand whose thanked Give it signed, its own donations too. Of a
     ///         donation the giver made for itself, the other half, with its extra unit, is counted
-    ///         to nobody.
+    ///         to nobody. An objection the account paid out of counted is taken from it.
     mapping(address account => uint256) public counted;
 
     /// @notice How much was objected against each account, in millionths of one whole token of
@@ -459,6 +459,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The receipt names a reward the Hand never held: zero, or more than its reward in
     ///         Core, which only grows.
     error ImpossibleReward();
+    /// @notice The caller pays out of its counted sum, and counted less than the objection takes.
+    error NotEnoughCounted();
     /// @notice The objections against the Hand's raiser took all its room already, 1 % of its
     ///         reward in Core, or that 1 % rounds down to nothing.
     error NoRoom();
@@ -723,15 +725,24 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         rounded down. Each helper objects once against a Hand's raiser, and all of them
     ///         together take at most 1 % of the Hand's reward in Core, rounded down: its room.
     ///         The objection takes its price, or what is left of the room when that is less, and
-    ///         is refused when nothing is left. The caller pays what it takes to the donee under
-    ///         `doneeId`, listed and another account than the raiser, straight from itself, so it
-    ///         approves Signals first. Nothing is counted for anyone.
-    ///         What it takes is also the objection's weight: in millionths of one whole token of the
-    ///         measure, rounded down and never zero, it is added to `objected` of the raiser,
-    ///         who gets the `SIGNAL_DOWN` its new sum gives, as `counted` gives `SIGNAL_UP`.
+    ///         is refused when nothing is left. In a measure of more than six decimals, what it
+    ///         takes is rounded down to whole millionths of a whole token (`_measured`).
+    ///         The caller pays what it takes, one unit for one, in one of two ways. In fresh units,
+    ///         `byCounted` false: to the donee under `doneeId`, listed and another account than
+    ///         the raiser, straight from itself, so it approves Signals first. Out of counted,
+    ///         `byCounted` true: what it takes, in millionths of a whole token, comes off its own
+    ///         `counted`, which must hold that much, and it holds the `SIGNAL_UP` its smaller sum
+    ///         gives, the ones its sum no longer gives burned as ERC-1155 announces a burn; no
+    ///         token moves, and `doneeId` is not read. The counted sum is in millionths of a whole
+    ///         token of whichever measure each donation was made in, and is taken from as one
+    ///         sum. Nothing is counted for anyone.
+    ///         What it takes is also the objection's weight: in millionths of one whole token of
+    ///         the measure, never zero, it is added to `objected` of the raiser, who gets the
+    ///         `SIGNAL_DOWN` its new sum gives, as `counted` gives `SIGNAL_UP`. `Down` says it.
     function downAsker(
         uint256 handId,
         Receipt calldata receipt,
+        bool byCounted,
         uint256 doneeId,
         bytes32 textHash
     ) external nonReentrant {
@@ -747,10 +758,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         Said storage saidOn = said[handId];
         uint256 room = hand.reward / PERCENT - saidOn.againstRaiser;
         if (room == 0) revert NoRoom();
-        uint256 amount = Math.min(receipt.reward / PERCENT, room);
+        (uint256 amount, uint256 weight) = _measured(Math.min(receipt.reward / PERCENT, room));
         saidOn.againstRaiser = SafeCast.toUint128(saidOn.againstRaiser + amount);
 
-        _weigh(handId, hand.raiser, Side.Raiser, amount, receipt.reward, doneeId, textHash);
+        _object(handId, hand.raiser, Side.Raiser, amount, weight, receipt.reward, byCounted, doneeId, textHash);
     }
 
     /// @notice The one who asked through Hand `handId`, the account recorded so or its raiser
@@ -769,23 +780,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         `SIGNAL_DOWN` its new sum gives, and `Down` says who objected against whom,
     ///         `textHash` and the weight.
     function downGiver(uint256 handId, Give calldata give, bytes32 textHash, uint256 doneeId) external nonReentrant {
-        (address asker, address token, uint256 reward,) = _checkThankedGive(handId, give);
-        if (minted[handId].asker != address(0)) asker = minted[handId].asker;
-        if (msg.sender != asker) revert NotAsker();
+        uint256 got = _checkGiverObjection(handId, give);
+        (uint256 amount, uint256 weight) = _measured(got / PERCENT);
 
-        if (token != address(measure)) revert TokenNotMeasure();
-        // Core's thank leaves the Give's payee the reward less every Shake's margin. The margins'
-        // shares add up to all but the Give's claim, and Core rounds each margin down: the payee
-        // got at least this much, and exactly this much on a route of no Shake or of one.
-        uint256 got = reward - Math.mulDiv(reward, BPS - give.claimBps, BPS);
-        uint256 whole = _wholeOf(IERC20(token));
-        if (got < whole) revert BelowWhole();
-        _checkWindow(_facts(handId));
-        Said storage saidOn = said[handId];
-        if (saidOn.againstGiver) revert AlreadySaid();
-        saidOn.againstGiver = true;
-
-        _weigh(handId, give.signer, Side.Giver, got / PERCENT, got, doneeId, textHash);
+        _object(handId, give.signer, Side.Giver, amount, weight, got, false, doneeId, textHash);
     }
 
     /// @notice Called by the PoolManager inside `donateV4`'s unlock, and by nothing else: swaps,
@@ -1026,6 +1024,29 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         }
     }
 
+    /// @dev The checks of the objection against the giver of Hand `handId`, in this order: `give`
+    ///      is the Give the raiser thanked; the caller is the one who asked, the account recorded
+    ///      so or the raiser while nobody is recorded; the Hand's token is the measure; what the
+    ///      thank left the Give's payee is at least one whole token; the window is open; the
+    ///      Hand has taken no objection against its giver, and now it has. Returns what the thank
+    ///      left the payee.
+    function _checkGiverObjection(uint256 handId, Give calldata give) private returns (uint256 got) {
+        (address asker, address token, uint256 reward,) = _checkThankedGive(handId, give);
+        if (minted[handId].asker != address(0)) asker = minted[handId].asker;
+        if (msg.sender != asker) revert NotAsker();
+
+        if (token != address(measure)) revert TokenNotMeasure();
+        // Core's thank leaves the Give's payee the reward less every Shake's margin. The margins'
+        // shares add up to all but the Give's claim, and Core rounds each margin down: the payee
+        // got at least this much, and exactly this much on a route of no Shake or of one.
+        got = reward - Math.mulDiv(reward, BPS - give.claimBps, BPS);
+        if (got < _wholeOf(IERC20(token))) revert BelowWhole();
+        _checkWindow(_facts(handId));
+        Said storage saidOn = said[handId];
+        if (saidOn.againstGiver) revert AlreadySaid();
+        saidOn.againstGiver = true;
+    }
+
     /// @dev What an objection reads of Hand `handId` in Core: its raiser, expiry, close, token,
     ///      reward and data hash. A Hand never raised reads as all zeros.
     function _facts(uint256 handId) private view returns (Facts memory hand) {
@@ -1092,29 +1113,44 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         }
     }
 
-    /// @dev The caller's objection against `marked`, the `side` of Hand `handId`, which takes
-    ///      `amount` of the measure, in its smallest units, priced as 1 % of `base`, once the
-    ///      room for it is taken: the donee under `doneeId` is listed and is not `marked`;
-    ///      `amount` in millionths of one whole token of the measure, rounded down, is not zero.
-    ///      That weight is objected against `marked`, the caller pays `amount` to the donee, and
-    ///      `Down` is said.
-    function _weigh(
+    /// @dev What an objection priced at `price` units of the measure takes, and weighs: `price`
+    ///      rounded down to whole millionths of one whole token of the measure, the unit of
+    ///      `counted` and `objected`, and that many millionths. In a measure of six decimals or
+    ///      fewer nothing is rounded off; in one of more, the part under a millionth is neither
+    ///      paid nor weighed nor taken from the room. A weight of zero is refused.
+    function _measured(uint256 price) private view returns (uint256 amount, uint256 weight) {
+        uint256 whole = _wholeOf(measure);
+        weight = price * WHOLE / whole;
+        if (weight == 0) revert ZeroObjection();
+        amount = weight * whole / WHOLE;
+    }
+
+    /// @dev The caller's objection against `marked`, the `side` of Hand `handId`, once the room
+    ///      for it is taken: it takes `amount` of the measure, in its smallest units, which is
+    ///      `weight` millionths of one whole token, priced as 1 % of `base`. Out of counted,
+    ///      `byCounted`, the weight is taken from the caller's `counted`, which must hold it, and
+    ///      no token moves. Otherwise the donee under `doneeId` must be listed and not `marked`,
+    ///      and the caller pays it `amount`. Either way the weight is objected against `marked`
+    ///      and `Down` is said.
+    function _object(
         uint256 handId,
         address marked,
         Side side,
         uint256 amount,
+        uint256 weight,
         uint256 base,
+        bool byCounted,
         uint256 doneeId,
         bytes32 textHash
     ) private {
-        address doneeAccount = _checkDonee(doneeId, marked);
-        uint256 weight = amount * WHOLE / _wholeOf(measure);
-        if (weight == 0) revert ZeroObjection();
-
+        if (byCounted) {
+            _spend(msg.sender, weight);
+            doneeId = 0;
+        }
         _add(objected, SIGNAL_DOWN, marked, weight);
-        _transferExact(measure, msg.sender, doneeAccount, amount);
+        if (!byCounted) _transferExact(measure, msg.sender, _checkDonee(doneeId, marked), amount);
 
-        emit Down(handId, msg.sender, marked, side, amount, weight, base, false, doneeId, textHash);
+        emit Down(handId, msg.sender, marked, side, amount, weight, base, byCounted, doneeId, textHash);
     }
 
     /// @dev The account of the donee under `doneeId`, which must be listed and not `marked`, the
@@ -1301,5 +1337,23 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
         balanceOf[account][id] += grown;
         emit TransferSingle(msg.sender, address(0), account, id, grown);
+    }
+
+    /// @dev Takes `less` from what `account` counted, which must be at least that, and burns the
+    ///      `SIGNAL_UP` its sum no longer gives, as `_add` mints them: the square root of the
+    ///      whole tokens of the sum before, less the one of the sum now. The burn is announced
+    ///      as ERC-1155 announces it, with the caller as the operator; nothing is announced when
+    ///      no Signal is taken.
+    function _spend(address account, uint256 less) private {
+        uint256 before = counted[account];
+        if (before < less) revert NotEnoughCounted();
+        uint256 total = before - less;
+        counted[account] = total;
+
+        uint256 dropped = Math.sqrt(before / WHOLE) - Math.sqrt(total / WHOLE);
+        if (dropped == 0) return;
+
+        balanceOf[account][SIGNAL_UP] -= dropped;
+        emit TransferSingle(msg.sender, account, address(0), SIGNAL_UP, dropped);
     }
 }

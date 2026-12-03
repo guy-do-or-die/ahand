@@ -120,7 +120,7 @@ contract WordGasTest is Test {
         AHandSignals.Receipt memory receipt = _receipt(id);
 
         vm.prank(helper);
-        signals.downAsker(id, receipt, 1, TEXT);
+        signals.downAsker(id, receipt, false, 1, TEXT);
         vm.snapshotValue(name, vm.lastFrameGas().gasTotalUsed);
         assertEq(signals.balanceOf(raiser, signals.SIGNAL_DOWN()), 1);
     }
