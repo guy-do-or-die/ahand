@@ -1,4 +1,4 @@
-import { bytesToHex, keccak256, size, stringToBytes, zeroHash, type Hex } from "viem";
+import { bytesToHex, getAddress, keccak256, pad, size, stringToBytes, zeroHash, type Address, type Hex } from "viem";
 
 import type { AddressShape, OpenedAddress } from "./address.js";
 import { dataHashOf, isDataOf, normalizeText, type Statement } from "./data.js";
@@ -14,13 +14,15 @@ import type { Hand } from "./types.js";
  *   salt       32 random bytes: the dataHash on the chain then confirms no guess of the words
  *   private    the dataHash of a second, hidden list (unlisted Hands)
  *   inbox.n1   the Hand's inbox: a 32-byte x-only public key replies are wrapped to (NIP-17)
+ *   reply.a1   the address of the Hand's reply key, which signs the raiser's receipts (reply.ts),
+ *              as a 32-byte word; always in the root list, so checking a receipt opens nothing
  *
  * Three ways to arrange them, by what stands before `#` (docs/links.md):
  *
- *   public    {title, content, inbox.n1}; the list and both texts in `d`        described address
- *   unlisted  {title, private} and the title in `d`;
+ *   public    {title, content, inbox.n1, reply.a1}; the list and both texts in `d`   described address
+ *   unlisted  {title, private, reply.a1} and the title in `d`;
  *             private = dataHash {content, salt, inbox.n1}, carried with the details inside the link
- *   dark      {title, content, salt, inbox.n1} and both texts inside the link   bare address
+ *   dark      {title, content, salt, inbox.n1, reply.a1}, both texts inside the link  bare address
  *
  * A writer of an unlisted (or public) link passes the public part to the encoder as
  * `options.publicPart`, because a link proves its attachments against the Hand together with them:
@@ -37,6 +39,7 @@ export const STATEMENT = {
   salt: "salt",
   private: "private",
   inbox: "inbox.n1",
+  reply: "reply.a1",
 } as const;
 
 /**
@@ -70,6 +73,8 @@ export interface Description {
   content?: string;
   /** The Hand's inbox: a 32-byte x-only public key (`inbox.n1`). */
   inbox?: Hex;
+  /** The address of the Hand's reply key (`reply.a1`), in the root list whatever the mode. */
+  reply?: Address;
   /** Unlisted and dark only; a fresh random one when left out. A public Hand takes none. */
   salt?: Hex;
 }
@@ -128,12 +133,13 @@ export function describeHand(d: Description, limits: DescribeLimits = {}): Descr
   const titled: Statement = { name: STATEMENT.title, value: textHash(title) };
   const detailed: Statement[] = told === undefined ? [] : [{ name: STATEMENT.content, value: textHash(told) }];
   const inboxed: Statement[] = inbox === undefined ? [] : [{ name: STATEMENT.inbox, value: inbox }];
+  const replied: Statement[] = d.reply === undefined ? [] : [{ name: STATEMENT.reply, value: replyWord(d.reply) }];
   const texts = (...list: (string | undefined)[]) => list.filter((text): text is string => text !== undefined);
 
   if (d.mode === "public") {
     // Everything is public, so there is nothing for a salt to hide.
     if (d.salt !== undefined) throw new Error("a public Hand takes no salt");
-    const list = [titled, ...detailed, ...inboxed];
+    const list = [titled, ...detailed, ...inboxed, ...replied];
     const publicPart: Attachments = { statements: [list], texts: texts(title, told) };
     const chars = base64UrlLength(packAttachments(publicPart).length);
     if (limits.publicPartMaxChars !== undefined && chars > limits.publicPartMaxChars) throw new DescriptionTooLarge(chars, limits.publicPartMaxChars);
@@ -144,7 +150,7 @@ export function describeHand(d: Description, limits: DescribeLimits = {}): Descr
   const salted: Statement = { name: STATEMENT.salt, value: salt };
   if (d.mode === "unlisted") {
     const hidden = [...detailed, salted, ...inboxed];
-    const shown: Statement[] = [titled, { name: STATEMENT.private, value: dataHashOf(hidden) }];
+    const shown: Statement[] = [titled, { name: STATEMENT.private, value: dataHashOf(hidden) }, ...replied];
     return {
       dataHash: dataHashOf(shown),
       shape: "described",
@@ -154,7 +160,7 @@ export function describeHand(d: Description, limits: DescribeLimits = {}): Descr
     };
   }
   if (d.mode === "dark") {
-    const list = [titled, ...detailed, salted, ...inboxed];
+    const list = [titled, ...detailed, salted, ...inboxed, ...replied];
     return { dataHash: dataHashOf(list), shape: "bare", linkPart: { statements: [list], texts: texts(title, told) }, salt };
   }
   throw new Error(`no such mode: ${String((d as { mode: unknown }).mode)}`);
@@ -170,6 +176,19 @@ export interface ReadDescription {
   title?: string;
   content?: string;
   inbox?: Hex;
+  /** The address of the Hand's reply key, read from the root list only. */
+  reply?: Address;
+}
+
+/** An address as a statement's 32-byte word: its 20 bytes, left-padded with zeros. */
+function replyWord(address: Address): Hex {
+  if (!/^0x[0-9a-fA-F]{40}$/.test(address)) throw new Error("a reply key's address is 20 bytes");
+  return pad(address.toLowerCase() as Hex, { size: 32 });
+}
+
+/** The address a `reply.a1` word holds, or undefined when its first 12 bytes are not zero. */
+function replyAddressOf(word: Hex): Address | undefined {
+  return /^0x0{24}[0-9a-fA-F]{40}$/.test(word) ? getAddress(`0x${word.slice(26)}`) : undefined;
 }
 
 function valueIn(lists: readonly Statement[][], name: string): Hex | undefined {
@@ -213,6 +232,8 @@ function readOfHand(dataHash: Hex, ofHand: MatchedData): ReadDescription {
   const title = textOf(titleValue);
   const content = textOf(contentValue);
   const inbox = valueIn(lists, STATEMENT.inbox);
+  const replyValue = valueIn([root], STATEMENT.reply);
+  const reply = replyValue === undefined ? undefined : replyAddressOf(replyValue);
 
   const whole =
     (hiddenHash === undefined || hidden !== undefined) &&
@@ -222,6 +243,7 @@ function readOfHand(dataHash: Hex, ofHand: MatchedData): ReadDescription {
   if (title !== undefined) result.title = title;
   if (content !== undefined) result.content = content;
   if (inbox !== undefined) result.inbox = inbox;
+  if (reply !== undefined) result.reply = reply;
   return result;
 }
 

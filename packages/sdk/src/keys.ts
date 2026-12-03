@@ -57,6 +57,7 @@ export const KEYS_TYPES = {
 const EXTRACT_SALT = "aHand.keys/1";
 const ROOT_INFO = "aHand.root/1";
 const INBOX_INFO = "aHand.inbox/1";
+const REPLY_INFO = "aHand.reply/1";
 const STORE_INFO = "aHand.store/1";
 const MARK_INFO = "aHand.mark/1";
 const OWN_SALT = "aHand.keys.own/1";
@@ -153,6 +154,16 @@ export async function rootSeedOf(master: Hex, book: Hex, n: number): Promise<Hex
 /** The inbox secret of the raiser's Hand number `n` in `book`: 32 bytes, another HKDF info. */
 export async function inboxSecretOf(master: Hex, book: Hex, n: number): Promise<Hex> {
   return expand(master, infoOf(INBOX_INFO, book, n), 32);
+}
+
+/**
+ * The reply secret of the raiser's Hand number `n` in `book`: 32 bytes, another HKDF info. It signs
+ * the receipts the raiser's replies carry (reply.ts) and nothing else; its address stands in the
+ * Hand's description as `reply.a1`. Kept apart from the inbox secret, which reads and signs the
+ * conversation, so a leak of one is not a leak of the other.
+ */
+export async function replySecretOf(master: Hex, book: Hex, n: number): Promise<Hex> {
+  return expand(master, infoOf(REPLY_INFO, book, n), 32);
 }
 
 /**
