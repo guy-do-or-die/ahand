@@ -46,7 +46,7 @@ import { ConnectSheet, LinkAgain, ownWindow, switchToAppChain, useTypedSigner, u
 import { answerLink, confirmWithKey, confirmWithWallet, type AnswerOutcome, type AnswerStep, type Confirm } from "./answer";
 import { relayCount, retryNow, sendToInbox, useEntry, useMyAnswers } from "./deliver";
 import { keepGiven, useGiven } from "./given";
-import { claimAmount, claimText, deliveryState, keyFileOf, MAX_WORDS, onAppChain, shareText, signatureKind, wordsOf } from "./flow";
+import { claimAmount, claimText, deliveryState, draftOf, fromDraft, keyFileOf, MAX_HOOK, MAX_WORDS, onAppChain, shareText, signatureKind, wordsOf } from "./flow";
 import { LINK_OPTIONS, isOffline, useOpening } from "./open";
 import { answerWords, keepHeld, objectionOn, raiserHistory, type Objection } from "./receipt";
 import { AnswerThread } from "./Thread";
@@ -223,9 +223,12 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const draftHand = useMemo(() => ({ chainId, core: core.toLowerCase(), handId: handId.toString() }), [chainId, core, handId]);
   useEffect(() => {
     const back = takeCarriedDraft(draftHand);
-    if (back) setText((typed) => typed || back);
+    if (!back) return;
+    const { hook, gist: held } = fromDraft(back);
+    setText((typed) => typed || hook);
+    setGist((typed) => typed || held);
   }, [draftHand]);
-  useHoldsDraft(phase.kind === "done" ? undefined : draftHand, text);
+  useHoldsDraft(phase.kind === "done" ? undefined : draftHand, draftOf(text, gist));
 
   const account = wallet.status === "connected" && !picker.hideAccount ? wallet.address : undefined;
   // An answer this device already sent to this Hand (a reload loses the tab's link, not the outbox):
@@ -588,9 +591,6 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     </SectionedScreen>
   );
 }
-
-/** The longest hook: a line or two, enough to show the asker there is something to read. */
-const MAX_HOOK = 280;
 
 /** The symbol of the token objections are measured in, as this build names it. */
 function measureSymbol(): string {

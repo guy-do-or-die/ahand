@@ -8,8 +8,25 @@ import { size, type Address, type Hex } from "viem";
  * entry; a reply in the thread counts only when it comes from the Hand's inbox key.
  */
 
-/** The longest answer a giver types: a few paragraphs, far below what one gift wrap carries. */
+/** The longest gist a giver types: a few paragraphs, far below what one gift wrap carries. */
 export const MAX_WORDS = 1000;
+
+/** The longest hook: a line or two, enough to show the asker there is something to read. */
+export const MAX_HOOK = 280;
+
+/** What stands between the hook and the gist in a draft carried across a social login. */
+const DRAFT_GAP = "\u0000";
+
+/** The two fields as one draft (link-carry.ts carries one text). */
+export function draftOf(hook: string, gist: string): string {
+  return gist ? `${hook}${DRAFT_GAP}${gist}` : hook;
+}
+
+/** A carried draft back in its two fields; a draft from before the gist is all hook. */
+export function fromDraft(text: string): { hook: string; gist: string } {
+  const at = text.indexOf(DRAFT_GAP);
+  return at < 0 ? { hook: text, gist: "" } : { hook: text.slice(0, at), gist: text.slice(at + 1) };
+}
 
 /** What the giver typed, as it travels: NFC, LF line ends, no white space around, at most MAX_WORDS. */
 export function wordsOf(input: string): string {

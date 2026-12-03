@@ -91,10 +91,10 @@ export interface CarriedDraft extends DraftHand {
 export type TakenCarry = Carried & { draft?: CarriedDraft };
 
 /**
- * The longest draft taken back, in UTF-16 units: the answer field stops at 1000 characters
- * (screens/give/flow.ts `MAX_WORDS`), which is at most 2000 units.
+ * The longest draft taken back, in UTF-16 units: the hook stops at 280 characters and the gist at
+ * 1000 (screens/give/flow.ts `MAX_HOOK`, `MAX_WORDS`), at most two units each, with one between.
  */
-export const DRAFT_MAX_UNITS = 2000;
+export const DRAFT_MAX_UNITS = 2 * (280 + 1000) + 1;
 
 /* ────────────────────────────────────────────────── screens that hold a link ── */
 
