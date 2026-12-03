@@ -113,25 +113,41 @@ contract WordGasTest is Test {
         return AHandSignals.Receipt(REWARD, _signTyped(RECEIPT_PK, structHash), names, values);
     }
 
-    /// The helper objects on a fresh thanked Hand with its receipt, and pays the donee. The gas
-    /// is written down under `name`.
-    function _helperObjects(string memory name) internal {
+    /// `who` raises a Hand of `donation` in USD, thanks the giver's Give and donates `donation`
+    /// to the donee: half of it is counted to `who`.
+    function _counts(address who, uint256 donation) internal {
+        usd.mint(who, 2 * donation);
+        vm.startPrank(who);
+        usd.approve(address(core), type(uint256).max);
+        uint256 id = core.raise(address(usd), donation, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
+        Give memory give = Give(vm.addr(GIVER_PK), vm.addr(GIVER_PK), 10_000, bytes32(0), keccak256("answer"));
+        bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
+        core.thank(
+            id, new SignedShake[](0), SignedGive(give, _sign(ROOT_PK, digest), _sign(GIVER_PK, digest)), bytes32(0)
+        );
+        signals.donate(id, give, 1, donation);
+        vm.stopPrank();
+    }
+
+    /// The helper objects on a fresh thanked Hand with its receipt, and pays the donee in fresh
+    /// units or, when `byCounted`, out of its counted sum. The gas is written down under `name`.
+    function _helperObjects(bool byCounted, string memory name) internal {
         (uint256 id,) = _thanked();
         AHandSignals.Receipt memory receipt = _receipt(id);
 
         vm.prank(helper);
-        signals.downAsker(id, receipt, false, 1, TEXT);
+        signals.downAsker(id, receipt, byCounted, 1, TEXT);
         vm.snapshotValue(name, vm.lastFrameGas().gasTotalUsed);
         assertEq(signals.balanceOf(raiser, signals.SIGNAL_DOWN()), 1);
     }
 
     /// On a Hand described as a public one is: one list of four statements.
-    function test_gas_downAsker_byHelper() public {
-        _helperObjects("downAsker_byHelper");
+    function test_gas_downAsker_fresh() public {
+        _helperObjects(false, "downAsker_fresh");
     }
 
     /// On a Hand described as a dark one is: one list of five statements, the salt among them.
-    function test_gas_downAsker_byHelper_dark() public {
+    function test_gas_downAsker_fresh_dark() public {
         names = [bytes32("content"), "inbox.n1", "reply.a1", "salt", "title"];
         values = [
             keccak256("the details"),
@@ -140,16 +156,52 @@ contract WordGasTest is Test {
             keccak256("a salt"),
             keccak256("a title")
         ];
-        _helperObjects("downAsker_byHelper_dark");
+        _helperObjects(false, "downAsker_fresh_dark");
     }
 
-    /// The raiser objects against the giver it thanked.
-    function test_gas_downGiver() public {
+    /// Out of counted: the helper counted 50 whole tokens, and its 7 `SIGNAL_UP` stay 7.
+    function test_gas_downAsker_outOfCounted() public {
+        _counts(helper, 100e6);
+        _helperObjects(true, "downAsker_outOfCounted");
+        assertEq(signals.balanceOf(helper, signals.SIGNAL_UP()), 7);
+    }
+
+    /// Out of counted, when the helper's `SIGNAL_UP` drop: it counted 4 whole tokens, 2 of them,
+    /// and one is burned.
+    function test_gas_downAsker_outOfCounted_upDrops() public {
+        _counts(helper, 8e6);
+        _helperObjects(true, "downAsker_outOfCounted_upDrops");
+        assertEq(signals.balanceOf(helper, signals.SIGNAL_UP()), 1);
+    }
+
+    /// What the helper's application pays nothing for: the receipt checked by `eth_call` on an
+    /// open Hand, its gas as a call would use it.
+    function test_gas_checkReceipt() public {
+        vm.prank(raiser);
+        uint256 id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, _dataHash());
+        AHandSignals.Receipt memory receipt = _receipt(id);
+
+        assertTrue(signals.checkReceipt(id, helper, receipt.reward, receipt.sig, receipt.names, receipt.values));
+        vm.snapshotValue("checkReceipt", vm.lastFrameGas().gasTotalUsed);
+    }
+
+    /// The raiser objects against the giver it thanked, in fresh units or, when `byCounted`, out
+    /// of the 50 whole tokens it counted.
+    function _raiserObjects(bool byCounted, string memory name) internal {
         (uint256 id, Give memory give) = _thanked();
 
         vm.prank(raiser);
-        signals.downGiver(id, give, false, 1, TEXT);
-        vm.snapshotValue("downGiver", vm.lastFrameGas().gasTotalUsed);
+        signals.downGiver(id, give, byCounted, 1, TEXT);
+        vm.snapshotValue(name, vm.lastFrameGas().gasTotalUsed);
         assertEq(signals.balanceOf(give.signer, signals.SIGNAL_DOWN()), 1);
+    }
+
+    function test_gas_downGiver_fresh() public {
+        _raiserObjects(false, "downGiver_fresh");
+    }
+
+    function test_gas_downGiver_outOfCounted() public {
+        _counts(raiser, 100e6);
+        _raiserObjects(true, "downGiver_outOfCounted");
     }
 }

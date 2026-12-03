@@ -1,5 +1,9 @@
 {
-  "downAsker_byHelper": "204435",
-  "downAsker_byHelper_dark": "205381",
-  "downGiver": "177410"
+  "checkReceipt": "33295",
+  "downAsker_fresh": "204435",
+  "downAsker_fresh_dark": "205381",
+  "downAsker_outOfCounted": "169186",
+  "downAsker_outOfCounted_upDrops": "176919",
+  "downGiver_fresh": "177410",
+  "downGiver_outOfCounted": "142162"
 }
