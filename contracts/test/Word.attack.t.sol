@@ -255,7 +255,7 @@ contract WordAttackTest is Test {
     /// A receipt for Hand `id` made of the Hand's list as it was noted, the even y of the inbox
     /// key kept here, and `sig`.
     function _receiptWith(uint256 id, bytes memory sig) internal view returns (AHandSignals.Receipt memory) {
-        return AHandSignals.Receipt(namesOf[id], valuesOf[id], inboxY, sig);
+        return AHandSignals.Receipt(namesOf[id], valuesOf[id], new bytes32[](0), new bytes32[](0), inboxY, sig);
     }
 
     /// The receipt for `give` on Hand `id`: the Hand's list and the signature of the reply by the

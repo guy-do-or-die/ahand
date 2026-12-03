@@ -45,6 +45,8 @@ contract WordTest is Test {
     uint256 inboxKey; // the secret that signs for the point with the even y
     mapping(uint256 id => bytes32[]) namesOf; // each Hand's list, noted at its raise
     mapping(uint256 id => bytes32[]) valuesOf;
+    mapping(uint256 id => bytes32[]) hiddenNamesOf; // the hidden list of an unlisted Hand, noted in the test that raises it
+    mapping(uint256 id => bytes32[]) hiddenValuesOf;
     mapping(uint256 id => bytes32) handHashOf; // what a Give names the Hand by, noted at its raise
 
     function setUp() public {
@@ -169,10 +171,10 @@ contract WordTest is Test {
         return keccak256(abi.encodePacked("\x19\x01", domain, structHash));
     }
 
-    /// A receipt for Hand `id` made of the Hand's list as it was noted, the even y of the inbox
-    /// key kept here, and `sig`.
+    /// A receipt for Hand `id` made of the Hand's list as it was noted, with its hidden list if
+    /// one was, the even y of the inbox key kept here, and `sig`.
     function _receiptWith(uint256 id, bytes memory sig) internal view returns (AHandSignals.Receipt memory) {
-        return AHandSignals.Receipt(namesOf[id], valuesOf[id], inboxY, sig);
+        return AHandSignals.Receipt(namesOf[id], valuesOf[id], hiddenNamesOf[id], hiddenValuesOf[id], inboxY, sig);
     }
 
     /// The receipt for `give` on Hand `id`: the Hand's list and the signature of the reply by the
@@ -448,6 +450,103 @@ contract WordTest is Test {
         vm.prank(bob);
         vm.expectRevert(AHandSignals.NotTheData.selector);
         signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, receipt);
+    }
+
+    /// A Hand described as a dark one is has one list too, with a salt in it: its receipt shows
+    /// that list, salt and all, and nothing more.
+    function test_downAsker_aDarkHandShowsItsOneListWithTheSalt() public {
+        bytes32[] memory names = new bytes32[](4);
+        bytes32[] memory values = new bytes32[](4);
+        (names[0], values[0]) = ("content", keccak256("the details"));
+        (names[1], values[1]) = ("inbox.n1", bytes32(inboxX));
+        (names[2], values[2]) = ("salt", keccak256("thirty-two random bytes"));
+        (names[3], values[3]) = ("title", keccak256("a title"));
+        uint256 id = _raiseWith(names, values);
+        _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+
+        vm.prank(bob);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
+        assertEq(signals.balanceOf(alice, 6), 1);
+    }
+
+    /// Alice raises a Hand described as an unlisted one is: its list has the title and, under
+    /// `private`, the hash of a hidden list with the content, a salt and the inbox key `inbox`,
+    /// or with no inbox key when `inbox` is zero. Both lists are noted.
+    function _raiseUnlisted(uint256 inbox) internal returns (uint256 id) {
+        bytes32[] memory hiddenNames = new bytes32[](inbox == 0 ? 2 : 3);
+        bytes32[] memory hiddenValues = new bytes32[](hiddenNames.length);
+        (hiddenNames[0], hiddenValues[0]) = ("content", keccak256("the details"));
+        if (inbox != 0) (hiddenNames[1], hiddenValues[1]) = ("inbox.n1", bytes32(inbox));
+        (hiddenNames[hiddenNames.length - 1], hiddenValues[hiddenNames.length - 1]) =
+        ("salt", keccak256("thirty-two random bytes"));
+        bytes32[] memory names = new bytes32[](2);
+        bytes32[] memory values = new bytes32[](2);
+        (names[0], values[0]) = ("private", _dataHashOf(hiddenNames, hiddenValues));
+        (names[1], values[1]) = ("title", keccak256("a title"));
+
+        id = _raiseWith(names, values);
+        hiddenNamesOf[id] = hiddenNames;
+        hiddenValuesOf[id] = hiddenValues;
+    }
+
+    /// A Hand described as an unlisted one is keeps its inbox key in a hidden list whose hash its
+    /// own list names as `private`: the receipt shows both lists, and the key is read from the
+    /// hidden one.
+    function test_downAsker_anUnlistedHandShowsItsHiddenListToo() public {
+        uint256 id = _raiseUnlisted(inboxX);
+        _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+
+        vm.prank(bob);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
+        assertEq(signals.balanceOf(alice, 6), 1);
+    }
+
+    /// The hidden list is shown whole and sorted as the Hand's own list is, against the hash
+    /// under `private`: one with a value changed, one out of order and none at all are refused,
+    /// and a hidden list that names no inbox key gives no word with weight.
+    function test_downAsker_theHiddenListIsTheOneTheHandsListNames() public {
+        uint256 id = _raiseUnlisted(inboxX);
+        _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        uint256 keyless = _raiseUnlisted(0);
+        _thank(keyless);
+        SignedGive memory onKeyless = _signedGive(keyless, bobKey, "bob's answer");
+        AHandSignals.Receipt memory changed = _receipt(id, bobs.give);
+        changed.hiddenValues[2] = keccak256("another salt");
+        AHandSignals.Receipt memory unsorted = _receipt(id, bobs.give);
+        (unsorted.hiddenNames[0], unsorted.hiddenNames[1]) = (unsorted.hiddenNames[1], unsorted.hiddenNames[0]);
+        (unsorted.hiddenValues[0], unsorted.hiddenValues[1]) = (unsorted.hiddenValues[1], unsorted.hiddenValues[0]);
+        AHandSignals.Receipt memory none = _receipt(id, bobs.give);
+        (none.hiddenNames, none.hiddenValues) = (new bytes32[](0), new bytes32[](0));
+        AHandSignals.Receipt memory noKey = _receipt(keyless, onKeyless.give);
+
+        vm.startPrank(bob);
+        vm.expectRevert(AHandSignals.NotTheData.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, changed);
+        vm.expectRevert(AHandSignals.NotTheData.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, unsorted);
+        vm.expectRevert(AHandSignals.NotTheData.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, none);
+        vm.expectRevert(AHandSignals.NoInbox.selector);
+        signals.downAsker(keyless, _noShakes(), onKeyless, "", TEXT, 1, noKey);
+        vm.stopPrank();
+    }
+
+    /// When the Hand's own list names the inbox key, no hidden list is read: whatever the receipt
+    /// brings in its place is passed over.
+    function test_downAsker_noHiddenListIsReadWhenTheHandsListNamesTheInbox() public {
+        uint256 id = _raise();
+        _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        AHandSignals.Receipt memory receipt = _receipt(id, bobs.give);
+        receipt.hiddenNames = new bytes32[](2);
+        receipt.hiddenValues = new bytes32[](1);
+
+        vm.prank(bob);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, receipt);
+        assertEq(signals.balanceOf(alice, 6), 1);
     }
 
     /// A Hand whose list names no inbox key takes no word with weight, whatever the receipt

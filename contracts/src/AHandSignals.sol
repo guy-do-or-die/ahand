@@ -164,7 +164,13 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         bytes32[] names;
         /// @notice The values, in the same order.
         bytes32[] values;
-        /// @notice The even y of the point whose x the data names as the Hand's inbox key.
+        /// @notice Read only when that data names no inbox key and has a statement `private`: the
+        ///         names of the whole hidden list whose hash that statement is, sorted.
+        bytes32[] hiddenNames;
+        /// @notice The hidden list's values, in the same order.
+        bytes32[] hiddenValues;
+        /// @notice The even y of the point whose x the data, or the hidden list, names as the
+        ///         Hand's inbox key.
         uint256 y;
         /// @notice That key's signature of `Reply(handId, giveHash)` under Signals' domain; empty
         ///         in an empty receipt, of which nothing else is read.
@@ -209,6 +215,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///      replies with, named by the x of its point alone; the point meant is the one with the
     ///      even y.
     bytes32 private constant INBOX = "inbox.n1";
+    /// @dev The name, in a Hand's data, of the hash of a second list, hashed as a Hand's data is
+    ///      and not shown with the Hand: the inbox key may stand there.
+    bytes32 private constant PRIVATE = "private";
     /// @dev The size of the field secp256k1 is over.
     uint256 private constant FIELD = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F;
     /// @notice The EIP-712 type the author a Hand's data names signs to consent to get its thank,
@@ -342,7 +351,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     // mintThankByAuthor
     /// @notice The names and values are not the Hand's whole data, sorted by name. Also said by
-    ///         `downAsker` of the data a receipt shows.
+    ///         `downAsker` of the data a receipt shows, and of its hidden list.
     error NotTheData();
     /// @notice The Hand's data names no author.
     error NoAuthor();
@@ -411,7 +420,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error SignerThanked();
     /// @notice The Give's signer neither called nor signed this word.
     error NotOwnWord();
-    /// @notice The Hand's data names no inbox key.
+    /// @notice Neither the Hand's data nor the hidden list it names has an inbox key.
     error NoInbox();
     /// @notice The inbox key the Hand's data names and the y the receipt brings are not a point
     ///         of secp256k1 with an even y.
@@ -670,7 +679,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         the donee nor who sends it: whoever brings it chooses the donee.
     ///         The word has weight only with `receipt`, which shows that the raiser replied to
     ///         this very Give: the Hand's whole data, as `mintThankByAuthor` is shown it, which
-    ///         names the Hand's inbox key by the x of its point; the even y of that point; and
+    ///         names the Hand's inbox key by the x of its point, or else names as `private` the
+    ///         hash of a hidden list, shown whole too, that does; the even y of that point; and
     ///         that key's signature of `Reply(handId, giveHash)` under Signals' domain. The key
     ///         is a key and nothing else: no account's code is asked. A receipt whose signature
     ///         is not empty and that fails any of this is refused. A Hand takes one word with
@@ -865,35 +875,38 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
             keccak256(abi.encode(HAND_TYPEHASH, handId, raiser, token, rootKey, payoutGasK, minClaimBps, dataHash));
     }
 
-    /// @dev The author a Hand's data names, read by `_valueOf`: the value under `AUTHOR` must be
-    ///      a nonzero account, written in its lowest 20 bytes.
+    /// @dev The author a Hand's data names: `names` and `values` must be the list `dataHash`
+    ///      stands for, by `_checkList`, and the value under `AUTHOR` a nonzero account, written
+    ///      in its lowest 20 bytes.
     function _authorOf(
         bytes32 dataHash,
         bytes32[] calldata names,
         bytes32[] calldata values
     ) private pure returns (address) {
-        (bool found, uint256 value) = _valueOf(dataHash, names, values, AUTHOR);
+        _checkList(dataHash, names, values);
+        (bool found, uint256 value) = _find(names, values, AUTHOR);
         if (!found) revert NoAuthor();
         if (value == 0 || value >> 160 != 0) revert NotAnAddress();
         return address(uint160(value));
     }
 
-    /// @dev Whether a Hand's data has a statement named `name`, and its value: `names` and
-    ///      `values` must hash to `dataHash` as a Hand's data is hashed, as many values as names
-    ///      and the names strictly in order, so that no name stands twice.
-    function _valueOf(
-        bytes32 dataHash,
-        bytes32[] calldata names,
-        bytes32[] calldata values,
-        bytes32 name
-    ) private pure returns (bool, uint256) {
+    /// @dev `names` and `values` must hash to `dataHash` as a Hand's data is hashed, as many
+    ///      values as names and the names strictly in order, so that no name stands twice.
+    function _checkList(bytes32 dataHash, bytes32[] calldata names, bytes32[] calldata values) private pure {
         if (names.length != values.length || keccak256(abi.encode(DATA_FORMAT, names, values)) != dataHash) {
             revert NotTheData();
         }
         for (uint256 index = 1; index < names.length; ++index) {
             if (names[index] <= names[index - 1]) revert NotTheData();
         }
+    }
 
+    /// @dev Whether a list checked by `_checkList` has a statement named `name`, and its value.
+    function _find(
+        bytes32[] calldata names,
+        bytes32[] calldata values,
+        bytes32 name
+    ) private pure returns (bool, uint256) {
         for (uint256 index; index < names.length; ++index) {
             if (names[index] == name) return (true, uint256(values[index]));
         }
@@ -985,7 +998,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @dev Whether a helper's word on Hand `handId` has weight: false when the signature in
     ///      `receipt` is empty. Otherwise true, after these checks, in this order: the names and
     ///      values of `receipt` are the Hand's whole data, which hashes to `dataHash`, and name an
-    ///      inbox key; that x and the y of `receipt` are under the field's size and a point of
+    ///      inbox key, or name under `PRIVATE` the hash of the hidden list of `receipt`, which
+    ///      names one; that x and the y of `receipt` are under the field's size and a point of
     ///      secp256k1, y² = x³ + 7, with y even, so that the y is the only one the x allows; the
     ///      signature is that key's, of `Reply(handId, giveHash)` under Signals' domain: it
     ///      recovers to the address of the point, the last 20 bytes of the hash of x and y.
@@ -997,8 +1011,15 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ) private view returns (bool) {
         if (receipt.sig.length == 0) return false;
 
-        (bool found, uint256 x) = _valueOf(dataHash, receipt.names, receipt.values, INBOX);
-        if (!found) revert NoInbox();
+        _checkList(dataHash, receipt.names, receipt.values);
+        (bool found, uint256 x) = _find(receipt.names, receipt.values, INBOX);
+        if (!found) {
+            (found, x) = _find(receipt.names, receipt.values, PRIVATE);
+            if (!found) revert NoInbox();
+            _checkList(bytes32(x), receipt.hiddenNames, receipt.hiddenValues);
+            (found, x) = _find(receipt.hiddenNames, receipt.hiddenValues, INBOX);
+            if (!found) revert NoInbox();
+        }
         uint256 y = receipt.y;
         if (
             x >= FIELD || y >= FIELD || y & 1 != 0

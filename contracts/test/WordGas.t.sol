@@ -34,8 +34,11 @@ contract WordGasTest is Test {
     uint40 expiry;
     uint256 inboxY; // the even y of the inbox key's point
     uint256 inboxKey; // the secret that signs for that point
-    bytes32[] names; // every Hand's list, as a public one is described: content, inbox key, title
+    uint256 inboxX; // the x of that point: the inbox key as a list names it
+    bytes32[] names; // every Hand's list; as a public one is described unless a test says otherwise: content, inbox key, title
     bytes32[] values;
+    bytes32[] hiddenNames; // the hidden list of a Hand described as an unlisted one is
+    bytes32[] hiddenValues;
 
     function setUp() public {
         core = new AHandCore();
@@ -52,8 +55,9 @@ contract WordGasTest is Test {
         Vm.Wallet memory inbox = vm.createWallet(INBOX_SECRET);
         (inboxY, inboxKey) = (inbox.publicKeyY, INBOX_SECRET);
         if (inboxY % 2 == 1) (inboxY, inboxKey) = (P - inboxY, N - INBOX_SECRET);
+        inboxX = inbox.publicKeyX;
         names = [bytes32("content"), "inbox.n1", "title"];
-        values = [keccak256("the details"), bytes32(inbox.publicKeyX), keccak256("a title")];
+        values = [keccak256("the details"), bytes32(inboxX), keccak256("a title")];
         helper = vm.addr(HELPER_PK);
         sender = makeAddr("sender");
         expiry = uint40(block.timestamp + 30 days);
@@ -148,11 +152,11 @@ contract WordGasTest is Test {
             );
     }
 
-    /// The receipt for `give` on Hand `id`: the Hand's list, the even y of its inbox key, and
-    /// that key's signature of the reply.
+    /// The receipt for `give` on Hand `id`: the Hand's list, its hidden list if it has one, the
+    /// even y of its inbox key, and that key's signature of the reply.
     function _receipt(uint256 id, Give memory give) internal view returns (AHandSignals.Receipt memory) {
         bytes32 structHash = keccak256(abi.encode(signals.REPLY_TYPEHASH(), id, giveStructHash(core, id, give)));
-        return AHandSignals.Receipt(names, values, inboxY, _signTyped(inboxKey, structHash));
+        return AHandSignals.Receipt(names, values, hiddenNames, hiddenValues, inboxY, _signTyped(inboxKey, structHash));
     }
 
     /// A helper's word on a fresh thanked Hand, its Give at the end of a route of `routeLength`
@@ -203,6 +207,24 @@ contract WordGasTest is Test {
 
     function test_gas_downAsker_twoShakes_signed_receipt() public {
         _helperSays(2, true, true, "downAsker_twoShakes_signed_receipt");
+    }
+
+    /// The word with weight on a Hand described as a dark one is: one list of four statements,
+    /// the salt among them.
+    function test_gas_downAsker_emptyRoute_byHelper_receipt_dark() public {
+        names = [bytes32("content"), "inbox.n1", "salt", "title"];
+        values = [keccak256("the details"), bytes32(inboxX), keccak256("a salt"), keccak256("a title")];
+        _helperSays(0, false, true, "downAsker_emptyRoute_byHelper_receipt_dark");
+    }
+
+    /// The word with weight on a Hand described as an unlisted one is: a list of two statements,
+    /// one of them the hash of a hidden list of three, where the inbox key stands.
+    function test_gas_downAsker_emptyRoute_byHelper_receipt_unlisted() public {
+        hiddenNames = [bytes32("content"), "inbox.n1", "salt"];
+        hiddenValues = [keccak256("the details"), bytes32(inboxX), keccak256("a salt")];
+        names = [bytes32("private"), "title"];
+        values = [keccak256(abi.encode(keccak256("aHand.data/1"), hiddenNames, hiddenValues)), keccak256("a title")];
+        _helperSays(0, false, true, "downAsker_emptyRoute_byHelper_receipt_unlisted");
     }
 
     /// The raiser says the word against the giver it thanked.
