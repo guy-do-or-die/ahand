@@ -561,4 +561,49 @@ contract WordTest is Test {
         assertTrue(firstSaid);
         assertFalse(secondSaid);
     }
+
+    /// The raiser of a thanked Hand in the measure, whose giver got the whole reward, says one
+    /// word against that giver: the raiser pays one whole token of the measure to the donee and
+    /// nothing to the giver, Signals keeps nothing and counts nothing for anyone, the giver gets
+    /// one `SIGNAL_DOWN`, and the Hand records that the word against its giver was said. Signals
+    /// announces the mint as ERC-1155 does, then says `Down`.
+    function test_downGiver_theRaiserSaysOneWordAgainstTheGiverItThanked() public {
+        uint256 id = _raise();
+        Give memory give = _thank(id);
+        uint256 aliceBefore = usd.balanceOf(alice);
+        uint256 carolBefore = usd.balanceOf(carol);
+
+        vm.recordLogs();
+        vm.prank(alice);
+        signals.downGiver(id, give, TEXT, 1);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertEq(signals.balanceOf(carol, 6), 1);
+        assertEq(usd.balanceOf(alice), aliceBefore - WHOLE);
+        assertEq(usd.balanceOf(donee), WHOLE);
+        assertEq(usd.balanceOf(carol), carolBefore);
+        assertEq(usd.balanceOf(address(signals)), 0);
+        assertEq(signals.counted(alice), 0);
+        assertEq(signals.counted(carol), 0);
+        (bool againstAsker, bool againstGiver) = signals.said(id);
+        assertFalse(againstAsker);
+        assertTrue(againstGiver);
+
+        Vm.Log memory mint = logs[logs.length - 2];
+        assertEq(mint.emitter, address(signals));
+        assertEq(mint.topics[0], keccak256("TransferSingle(address,address,address,uint256,uint256)"));
+        assertEq(mint.topics[1], bytes32(uint256(uint160(alice))));
+        assertEq(mint.topics[2], bytes32(0));
+        assertEq(mint.topics[3], bytes32(uint256(uint160(carol))));
+        assertEq(mint.data, abi.encode(uint256(6), uint256(1)));
+
+        Vm.Log memory down = logs[logs.length - 1];
+        assertEq(down.emitter, address(signals));
+        assertEq(down.topics.length, 4);
+        assertEq(down.topics[0], keccak256("Down(uint256,address,address,bytes32)"));
+        assertEq(down.topics[1], bytes32(id));
+        assertEq(down.topics[2], bytes32(uint256(uint160(alice))));
+        assertEq(down.topics[3], bytes32(uint256(uint160(carol))));
+        assertEq(down.data, abi.encode(TEXT));
+    }
 }

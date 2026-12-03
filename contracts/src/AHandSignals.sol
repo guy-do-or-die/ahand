@@ -635,11 +635,25 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         said[handId].againstAsker = true;
 
         IERC20 measure_ = measure;
-        uint256 whole = 10 ** IERC20Metadata(address(measure_)).decimals();
+        uint256 whole = _wholeOf(measure_);
         _transferExact(measure_, msg.sender, marked, whole);
         _transferExact(measure_, msg.sender, doneeAccount, whole);
 
         _mintDown(handId, helper, marked, textHash);
+    }
+
+    /// @notice The caller says one word against the signer of `give` on Hand `handId`: it pays
+    ///         one whole token of the measure to the donee under `doneeId`, straight from itself,
+    ///         so it approves Signals first. Nothing is counted for anyone. The signer gets one
+    ///         `SIGNAL_DOWN`, announced as ERC-1155 announces a mint, and `Down` says who said the
+    ///         word against whom and `textHash`.
+    function downGiver(uint256 handId, Give calldata give, bytes32 textHash, uint256 doneeId) external nonReentrant {
+        said[handId].againstGiver = true;
+
+        IERC20 measure_ = measure;
+        _transferExact(measure_, msg.sender, donees[doneeId].account, _wholeOf(measure_));
+
+        _mintDown(handId, msg.sender, give.signer, textHash);
     }
 
     /// @notice Called by the PoolManager inside `donateV4`'s unlock, and by nothing else: swaps,
@@ -878,6 +892,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         if (donee.account == marked) revert DoneeIsMarked();
 
         return donee.account;
+    }
+
+    /// @dev One whole token of `token`, in its own units, by the decimals it names.
+    function _wholeOf(IERC20 token) private view returns (uint256) {
+        return 10 ** IERC20Metadata(address(token)).decimals();
     }
 
     /// @dev Mints one `SIGNAL_DOWN` for `to`, for good, announced as ERC-1155 announces a mint,
