@@ -139,6 +139,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
               handKey={key}
               ref_={{ chainId, core, handId: handId.toString() }}
               reward={view?.reward ?? 0n}
+              {...(view ? { token: view.token } : {})}
               decimals={decimals}
               open={state === "open"}
               // Another account's own lock opens nothing here: to it the messages are locked, and said so.
