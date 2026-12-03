@@ -281,6 +281,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         One more is given at each listing, so a number fits a Hand's `Donation`.
     uint64 public doneesCount;
 
+    /// @notice How many donees are listed now: one more at each listing, one less at each
+    ///         removal, and never less than one once the first is listed.
+    uint64 public listedDonees;
+
     /// @notice Each Hand's donation by its asking side, the raiser or the one who asked, by the
     ///         Hand's number.
     mapping(uint256 handId => Donation) public donations;
@@ -369,6 +373,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice No donee is listed under this number: it was taken off already, or nobody was
     ///         listed under it.
     error UnlistedDonee();
+    /// @notice The donee is the last one listed: the owner lists another before taking it off.
+    error LastDonee();
 
     // mintThank
     /// @notice The Signal this call would mint for the Hand was minted already: its
@@ -517,7 +523,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     }
 
     /// @notice Names the token donations are measured in from now on. Only the owner may call.
-    ///         The address is not checked in any way.
+    ///         The address is not checked in any way. An objection is made only on a Hand in the
+    ///         measure of the moment, so a Hand in the old measure whose objection window is still
+    ///         open loses its objections, on both sides.
     function setMeasure(IERC20 measure_) external onlyOwner {
         measure = measure_;
 
@@ -539,6 +547,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         if (account <= address(2)) revert UnpayableDonee();
 
         doneeId = ++doneesCount;
+        ++listedDonees;
         donees[doneeId] = Donee(account, true);
 
         emit DoneeAdded(doneeId, account);
@@ -546,10 +555,15 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     /// @notice Takes the donee under `doneeId` off the list: no donation can go to it from now
     ///         on, and the number keeps its address. Only the owner may call. A donee taken off
-    ///         is not listed again under its number: the owner can list its address anew.
+    ///         is not listed again under its number: the owner can list its address anew. The
+    ///         last listed donee is never taken off, so while there is an owner the list does not
+    ///         empty and an objection in fresh units always has a donee to pay; the owner lists
+    ///         another first.
     function removeDonee(uint256 doneeId) external onlyOwner {
         if (!donees[doneeId].listed) revert UnlistedDonee();
+        if (listedDonees == 1) revert LastDonee();
 
+        --listedDonees;
         donees[doneeId].listed = false;
 
         emit DoneeRemoved(doneeId);

@@ -268,8 +268,10 @@ contract SignalsTest is Test {
         signals.donate(id, give, 2, 1e6);
         vm.stopPrank();
 
-        vm.prank(owner);
+        vm.startPrank(owner);
+        signals.addDonee(makeAddr("another donee"));
         signals.removeDonee(1);
+        vm.stopPrank();
         vm.prank(alice);
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
         signals.donate(id, give, 1, 1e6);
@@ -1965,6 +1967,7 @@ contract SignalsTest is Test {
     function test_removeDonee_onlyAListedDonee() public {
         vm.startPrank(owner);
         signals.addDonee(makeAddr("donee"));
+        signals.addDonee(makeAddr("another donee"));
         signals.removeDonee(1);
 
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
@@ -1972,8 +1975,30 @@ contract SignalsTest is Test {
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
         signals.removeDonee(0);
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
+        signals.removeDonee(3);
+        vm.stopPrank();
+    }
+
+    /// The list of donees never empties while the owner keeps it: the last listed donee is not
+    /// taken off, whether it is the only one ever listed or the one left after others were
+    /// taken off. Listing another lets the owner take the old one off. `listedDonees` counts
+    /// the donees listed now.
+    function test_removeDonee_neverTheLastListedDonee() public {
+        vm.startPrank(owner);
+        signals.addDonee(makeAddr("donee"));
+        vm.expectRevert(AHandSignals.LastDonee.selector);
+        signals.removeDonee(1);
+
+        signals.addDonee(makeAddr("another donee"));
+        assertEq(signals.listedDonees(), 2);
+        signals.removeDonee(1);
+        assertEq(signals.listedDonees(), 1);
+        vm.expectRevert(AHandSignals.LastDonee.selector);
         signals.removeDonee(2);
         vm.stopPrank();
+
+        (, bool listed) = signals.donees(2);
+        assertTrue(listed);
     }
 
     /// Nobody but the owner takes a donee off the list.
