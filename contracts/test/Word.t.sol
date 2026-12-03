@@ -1094,4 +1094,29 @@ contract WordTest is Test {
         (,,,,,,, uint256 rewardAfter,,) = core.hands(id);
         assertEq(rewardAfter, rewardBefore);
     }
+
+    /// The whole tokens an account gets from words are not all for words against it: an account
+    /// the owner listed as a donee gets one as the donee of a word on a Hand it takes no part in.
+    /// Here alice has one word against her and two whole tokens from words.
+    function test_words_anAskingSideThatIsADoneeGetsAWholeTokenWithNoWordAgainstIt() public {
+        vm.prank(owner);
+        uint256 alices = signals.addDonee(alice);
+        vm.startPrank(erin);
+        usd.approve(address(core), type(uint256).max);
+        uint256 erins = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
+        core.thank(erins, _noShakes(), _signedGive(erins, carolKey, "carol's answer"), bytes32(0));
+        vm.stopPrank();
+        uint256 own = _raise();
+        _thank(own);
+        uint256 aliceBefore = usd.balanceOf(alice);
+
+        vm.startPrank(bob);
+        signals.downAsker(erins, _noShakes(), _signedGive(erins, bobKey, "bob's answer"), "", TEXT, alices);
+        signals.downAsker(own, _noShakes(), _signedGive(own, bobKey, "bob's answer"), "", TEXT, 1);
+        vm.stopPrank();
+
+        assertEq(signals.balanceOf(alice, 6), 1);
+        assertEq(signals.balanceOf(erin, 6), 1);
+        assertEq(usd.balanceOf(alice), aliceBefore + 2 * WHOLE);
+    }
 }
