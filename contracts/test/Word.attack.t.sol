@@ -1161,4 +1161,35 @@ contract WordAttackTest is Test {
         assertEq(usd.balanceOf(carol), REWARD);
         assertEq(usd.balanceOf(donee), 2 * WHOLE);
     }
+
+    /// 1 % of a reward that does not divide by a hundred is rounded down: on a Hand of
+    /// 100 000 050 units, a swapped donation that left the donee 1 000 000 units is a shield once
+    /// the Hand's token is the measure.
+    function test_attack_aSwappedDonationShieldsFromOnePercentRoundedDown() public {
+        MockUSD earlier = new MockUSD();
+        ToldRouter router = new ToldRouter();
+        AHandSignals swapping = _signalsWith(ISwapRouter02(address(router)));
+        vm.prank(owner);
+        swapping.setMeasure(IERC20(address(earlier)));
+        uint256 id = _raise(usd, REWARD + 50, bytes32(0));
+        Give memory give = _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+
+        vm.startPrank(alice);
+        usd.approve(address(swapping), type(uint256).max);
+        router.setPays(REWARD / 100);
+        swapping.donateV3(
+            id, give, 1, REWARD / 100 + 1, AHandSignals.V3Path(500, address(0), 0), 0, IERC20(address(earlier))
+        );
+        vm.stopPrank();
+        vm.prank(owner);
+        swapping.setMeasure(IERC20(address(usd)));
+
+        vm.startPrank(bob);
+        usd.approve(address(swapping), type(uint256).max);
+        vm.expectRevert(AHandSignals.Shielded.selector);
+        swapping.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
+        vm.stopPrank();
+        assertEq(swapping.balanceOf(alice, DOWN), 0);
+    }
 }
