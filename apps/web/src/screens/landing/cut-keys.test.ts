@@ -18,7 +18,7 @@ describe("cutKeys: a link's key never leaves in words", () => {
 
   test("an address without its scheme, as messengers show it", () => {
     expect(cutKeys(`ahand.in/#${KEY}`)).toBe(`ahand.in/#${CUT}`);
-    expect(cutKeys(`(next.ahand.in/84532/7#${KEY}).`)).toBe(`(next.ahand.in/84532/7#${CUT}).`);
+    expect(cutKeys(`(www.ahand.in/84532/7#${KEY}).`)).toBe(`(www.ahand.in/84532/7#${CUT}).`);
   });
 
   test("a lone # before a key, and a bare key, base64url or digits", () => {
