@@ -22,6 +22,7 @@ import type { Intent } from "../wallet/send";
  * | sends   | a money action on its way from this device (care, /waiting, refund) | action + place |
  * | heard   | the other person's messages in a conversation, as they reached here    | thread + message |
  * | given   | an answer this device wrote that no outbox entry holds: words and salt | id             |
+ * | held    | a helper's gist, kept here until it is sent, and who signed the Give  | chat key       |
  *
  * A conversation's own side is in `outbox` (each message written down before it is sent); the
  * other person's side is in `heard`.
@@ -37,8 +38,8 @@ import type { Intent } from "../wallet/send";
  */
 
 export const DB_NAME = "ahand";
-export const DB_VERSION = 5;
-export const STORES = ["books", "hands", "inbox", "outbox", "shaken", "prefs", "vault", "escrow", "sends", "heard", "given"] as const;
+export const DB_VERSION = 6;
+export const STORES = ["books", "hands", "inbox", "outbox", "shaken", "prefs", "vault", "escrow", "sends", "heard", "given", "held"] as const;
 export type StoreName = (typeof STORES)[number];
 
 export type Mode = "public" | "unlisted" | "dark";
@@ -190,6 +191,11 @@ export interface HeardRecord {
    * than the moment it was first read here.
    */
   pos: number;
+  /**
+   * On the giver's device, the raiser's receipt the message carried (@ahand/deliver `Receipt`):
+   * kept as it came, checked when it is shown. A giver's side is plain.
+   */
+  receipt?: { sig: Hex; reward: string };
   /** `text` as ciphertext; then `text` is "". */
   sealed?: Sealed;
 }
@@ -213,6 +219,27 @@ export interface GivenRecord {
   at: number;
 }
 
+/**
+ * What a helper holds back of an answer that was sent: the gist, which leaves the device only when
+ * the helper sends it, and the Give's signer, whom a receipt must name. Keyed by the Give's chat
+ * key's public half, the conversation's id on the giver's device (`HeardRecord.thread`). The
+ * hook went with the Give; the Give's dataHash commits to hook and gist together (screens/give
+ * `answerWords`), under the salt the outbox entry keeps. A giver has no account, so it is plain.
+ */
+export interface HeldRecord {
+  id: string;
+  hand: { chainId: number; core: string; handId: string };
+  giveLink: string;
+  /** The signer of the Give: the helper a receipt names. */
+  helper: Address;
+  hook?: string;
+  gist?: string;
+  /** When the gist was written into the outbox (seconds, this device's clock); absent while it waits. */
+  sent?: number;
+  /** When it was written (seconds, this device's clock). */
+  at: number;
+}
+
 export interface ShakenRecord {
   id: string;
   hand: string;
@@ -230,6 +257,8 @@ export interface Prefs {
   theme?: "light" | "dark";
   /** The raise form while a social login through Privy leaves the page and comes back (screens/raise/kept.ts). */
   raiseForm?: KeptRaise;
+  /** The raiser has sent a reply that carried a receipt, under the line that says what it gives (screens/my/Answer.tsx). */
+  receiptSaid?: boolean;
 }
 
 /**
@@ -323,6 +352,7 @@ function upgrade(db: IDBDatabase): void {
   if (!has("sends")) db.createObjectStore("sends", { keyPath: "id" });
   if (!has("heard")) db.createObjectStore("heard", { keyPath: "id" }).createIndex("thread", "thread");
   if (!has("given")) db.createObjectStore("given", { keyPath: "id" });
+  if (!has("held")) db.createObjectStore("held", { keyPath: "id" });
 }
 
 /** The open database. Rejects where storage is refused (some private windows): callers carry on without it. */
@@ -387,6 +417,7 @@ interface Records {
   sends: SendRecord;
   heard: HeardRecord;
   given: GivenRecord;
+  held: HeldRecord;
 }
 type Keyed = keyof Records;
 
@@ -649,7 +680,7 @@ async function fromStored<S extends Keyed>(store: S, stored: Records[S] | undefi
 
 const fromStoredAll = <S extends Keyed>(store: S, stored: Records[S][]): Promise<Records[S][]> => Promise.all(stored.map((one) => fromStored(store, one)));
 
-/** Writes one record of a keyed store (books, hands, inbox, shaken, sends, heard, given), sealing what is its account's. */
+/** Writes one record of a keyed store (books, hands, inbox, shaken, sends, heard, given, held), sealing what is its account's. */
 export async function put<S extends Keyed>(store: S, value: Records[S]): Promise<void> {
   const stored = await toStored(store, value);
   await single(store, "readwrite", (s) => s.put(stored));
