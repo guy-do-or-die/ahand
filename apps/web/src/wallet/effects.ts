@@ -1,4 +1,4 @@
-import { CORE_ABI, readLogWindows } from "@ahand/sdk";
+import { CORE_ABI, TIP_ABI, readLogWindows } from "@ahand/sdk";
 import { erc20Abi, getAbiItem, isAddressEqual, type AbiEvent, type Address, type Hex, type Log, type PublicClient } from "viem";
 
 import type { Probe } from "../chain/finality";
@@ -96,6 +96,11 @@ export function refundedProbe(core: Address, handId: bigint): Probe {
 /** A `Thanked` for this Hand: only its raiser can thank it, and it closes once. */
 export function thankedProbe(core: Address, handId: bigint): Probe {
   return probeOf(core, coreEvent("Thanked"), () => ({ handId }));
+}
+
+/** A `Tipped` by this account for this Hand on AHandTip: anyone may tip, so the sender is part of the match. */
+export function tippedProbe(tip: Address, handId: bigint): Probe {
+  return probeOf(tip, getAbiItem({ abi: TIP_ABI, name: "Tipped" }) as AbiEvent, (from) => ({ handId, tipper: from }));
 }
 
 /** An `Approval` by this account for this spender: the permission step of a raise or a fund. */

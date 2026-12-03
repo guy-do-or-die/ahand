@@ -19,7 +19,7 @@ export {
   type SignedInWallet,
   type StepInfo,
 } from "./send";
-export { approvalProbe, extendedProbe, fundedProbe, raisedProbe, refundedProbe, thankedProbe, withdrawnProbe } from "./effects";
+export { approvalProbe, extendedProbe, fundedProbe, raisedProbe, refundedProbe, thankedProbe, tippedProbe, withdrawnProbe } from "./effects";
 export { pressedNow, useKeptSend, type KeptSend } from "./useKeptSend";
 export {
   addMoneyByCard,

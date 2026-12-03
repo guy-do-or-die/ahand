@@ -122,6 +122,33 @@ const en = {
   "thank.onWay": "A thanks sent from this device is on its way: hand {id}. Nothing is sent again.",
   "thank.onWay.done": "That thanks went through: hand {id}.",
   "thank.onWay.open": "See what was sent to whom",
+
+  // A tip (/tip): the same screen, the tipper's own money (AHandTip)
+  "thank.tip.title": "Tip",
+  "thank.tip.lead": "Your own money, on top of the hand's reward. Paste the answer's link.",
+  "thank.tip.amount": "How much",
+  "thank.tip.balance": "You have {amount}",
+  "thank.tip.who": "Who gets it",
+  "thank.tip.who.all": "The helper and those who passed it on",
+  "thank.tip.who.route": "Only those who passed it on",
+  "thank.tip.noMargin": "Those who passed it on kept no share, so it all goes to the helper.",
+  "thank.tip.byMargins": "Split by the shares they kept. The helper gets nothing.",
+  "thank.tip.public": "This answer's route will be seen on the network.",
+  "thank.tip.short": "You don't have that much.",
+  "thank.tip.swipe": "Tip {amount}",
+  "thank.tip.swipeEmpty": "Tip",
+  "thank.tip.step.approve": "Letting the tip go",
+  "thank.tip.step.tip": "Sending the tip",
+  "thank.tip.why.approve": "This confirmation lets the tip contract move exactly {amount}.",
+  "thank.tip.why.tip": "This confirmation sends the tip as shown above.",
+  "thank.tip.working": "Sending the tip",
+  "thank.tip.done": "Tip sent: {amount}.",
+  "thank.tip.notConfirmed": "The network took it, but its record doesn't show the payments shown above. Look at the proof before you trust it.",
+  "thank.tip.note": "Worked out here from the shares on the route and the amount you chose.",
+  "thank.tip.total": "The whole tip",
+  "thank.tip.stays": "Stays with you",
+  "thank.tip.blocked": "If the token refuses any of them, the whole tip is refused and nothing leaves you.",
+  "thank.lens.tipRouteFormula": "{reward} × {bps} / {of} = {amount}",
 };
 
 export default en;
