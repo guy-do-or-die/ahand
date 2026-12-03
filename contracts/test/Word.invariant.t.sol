@@ -558,7 +558,6 @@ contract WordHandler is Test {
 
         if (book.closedAt == 0) return _error(AHandSignals.NotClosed.selector);
         if (block.timestamp > book.closedAt + WORD_WINDOW) return _error(AHandSignals.WordTooLate.selector);
-        if (book.askerDonated && book.token == address(measure)) return _error(AHandSignals.Shielded.selector);
         if (helper == book.raiser) return _error(AHandCore.GiverIsRaiser.selector);
         if (draft.twist == 1) return abi.encodeWithSelector(AHandCore.InvalidKeySig.selector, routeLength);
         if (draft.twist == 2 || !confirmsToCore) return _error(AHandCore.InvalidGiverSig.selector);
@@ -1153,10 +1152,9 @@ contract WordInvariantTest is Test {
         );
         emit log_named_uint("refused at the edge of a long route", handler.edgeRefusals());
 
-        bytes4[15] memory refusals = [
+        bytes4[14] memory refusals = [
             AHandSignals.NotClosed.selector,
             AHandSignals.WordTooLate.selector,
-            AHandSignals.Shielded.selector,
             AHandCore.GiverIsRaiser.selector,
             AHandCore.InvalidKeySig.selector,
             AHandCore.InvalidGiverSig.selector,

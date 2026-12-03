@@ -65,24 +65,6 @@ contract SaysFalseToken is MockUSD {
     }
 }
 
-/// Stands in for Uniswap's SwapRouter02 with a pool that pays what it is told to: it takes the
-/// whole amount of the path's first token from its caller and pays the recipient `pays` units of
-/// the path's last token.
-contract ToldRouter {
-    uint256 public pays;
-
-    function setPays(uint256 pays_) external {
-        pays = pays_;
-    }
-
-    function exactInput(ISwapRouter02.ExactInputParams calldata params) external payable returns (uint256) {
-        bytes calldata path = params.path;
-        IERC20(address(bytes20(path[:20]))).transferFrom(msg.sender, address(this), params.amountIn);
-        MockUSD(address(bytes20(path[path.length - 20:]))).mint(params.recipient, pays);
-        return pays;
-    }
-}
-
 /// What someone who does not play fair gets out of the two words, `downAsker` and `downGiver`.
 /// Each test is one attempt and pins what happens: the attempt is refused, or it goes through and
 /// the test says what it cost and what the other side got, in whole tokens of the measure, the
@@ -547,18 +529,13 @@ contract WordAttackTest is Test {
     }
 
     /// Nobody gave alice a good answer, the Hand ran out and was refunded. The shill with the
-    /// link marks her all the same, for the same two whole tokens. And a refunded Hand never has
-    /// a shield: a donation takes a thanked Give, and there is none.
-    function test_attack_aRefundedHandWithNoGoodAnswerTakesAWordAndHasNoShield() public {
+    /// link marks her all the same, for the same two whole tokens.
+    function test_attack_aRefundedHandWithNoGoodAnswerTakesAWord() public {
         uint256 id = _raise();
         SignedGive memory made = _signedGive(id, shillKey, "no answer at all");
         vm.warp(expiry);
         core.refund(id);
         uint256 aliceBefore = usd.balanceOf(alice);
-
-        vm.prank(alice);
-        vm.expectRevert(AHandSignals.InvalidGive.selector);
-        signals.donate(id, made.give, 1, REWARD);
 
         vm.prank(shill);
         signals.downAsker(id, _noShakes(), made, "", TEXT, 1);
@@ -750,19 +727,13 @@ contract WordAttackTest is Test {
         signals.setMeasure(IERC20(token));
     }
 
-    /// The owner names another measure between the thank and the words. The shield alice paid
-    /// for is gone: bob's word goes through and is paid in the new measure, one whole token of it
-    /// to each side whatever it is worth. And alice has lost her word against carol: the Hand is
-    /// not in the measure any more.
-    function test_attack_aMeasureNamedAfterTheThankDropsTheShieldAndTheWordAgainstTheGiver() public {
+    /// The owner names another measure between the thank and the words. Bob's word is paid in
+    /// the new measure, one whole token of it to each side whatever it is worth. And alice has
+    /// lost her word against carol: the Hand is not in the measure any more.
+    function test_attack_aMeasureNamedAfterTheThankDropsTheWordAgainstTheGiver() public {
         uint256 id = _raise();
         Give memory give = _thank(id);
         SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        vm.prank(alice);
-        signals.donate(id, give, 1, REWARD / 100);
-        vm.prank(bob);
-        vm.expectRevert(AHandSignals.Shielded.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
 
         MockDollar18 dollar = new MockDollar18();
         dollar.mint(bob, 2e18);
@@ -872,116 +843,6 @@ contract WordAttackTest is Test {
         assertEq(usd.balanceOf(donee), 0);
         assertEq(usd.balanceOf(erin), HELD - 2 * WHOLE);
         assertEq(usd.balanceOf(bob), HELD);
-    }
-
-    /// Alice took bob's answer and thanked another account. She sees bob's word waiting to be
-    /// mined and donates 1 % of the reward first: bob's word is refused, and bob is out the gas of
-    /// a refused call. The shield cost alice one whole token on this Hand of a hundred, half as
-    /// much as the word would have cost bob, and her donation is counted to her and to the giver
-    /// she thanked.
-    function test_attack_theRaiserSeesTheWordComingAndBuysTheShieldFirst() public {
-        uint256 id = _raise();
-        Give memory give = _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        uint256 aliceBefore = usd.balanceOf(alice);
-
-        vm.prank(alice);
-        signals.donate(id, give, 1, REWARD / 100);
-        _spent("raiser_buysTheShield");
-        _refused(
-            bob,
-            abi.encodeCall(signals.downAsker, (id, _noShakes(), bobs, "", TEXT, 1)),
-            AHandSignals.Shielded.selector,
-            "helper_wordRefusedByTheShield"
-        );
-
-        assertEq(signals.balanceOf(alice, DOWN), 0);
-        assertEq(usd.balanceOf(alice), aliceBefore - WHOLE);
-        assertEq(usd.balanceOf(bob), HELD);
-        assertEq(signals.counted(alice), WHOLE / 2);
-        assertEq(signals.counted(carol), WHOLE / 2);
-    }
-
-    /// The shield is priced by the reward and the word is not: on a Hand of one whole token the
-    /// shield costs a hundredth of one, and on a Hand with no reward one millionth. Either stops a
-    /// word that would have cost its sender two whole tokens.
-    function test_attack_theShieldOfASmallHandCostsAHundredthOfATokenOrLess() public {
-        uint256 small = _raise(usd, WHOLE, bytes32(0));
-        uint256 empty = _raise(usd, 0, bytes32(0));
-        Give memory smallGive = _thank(small);
-        Give memory emptyGive = _thank(empty);
-        SignedGive memory bobsSmall = _signedGive(small, bobKey, "bob's answer");
-        SignedGive memory bobsEmpty = _signedGive(empty, bobKey, "bob's answer");
-        uint256 aliceBefore = usd.balanceOf(alice);
-
-        vm.startPrank(alice);
-        signals.donate(small, smallGive, 1, WHOLE / 100);
-        signals.donate(empty, emptyGive, 1, 1);
-        vm.stopPrank();
-        assertEq(aliceBefore - usd.balanceOf(alice), WHOLE / 100 + 1);
-
-        vm.startPrank(bob);
-        vm.expectRevert(AHandSignals.Shielded.selector);
-        signals.downAsker(small, _noShakes(), bobsSmall, "", TEXT, 1);
-        vm.expectRevert(AHandSignals.Shielded.selector);
-        signals.downAsker(empty, _noShakes(), bobsEmpty, "", TEXT, 1);
-        vm.stopPrank();
-        assertEq(signals.balanceOf(alice, DOWN), 0);
-    }
-
-    /// A shield bought after the word takes nothing back: the 👎 stays, and the donation is
-    /// counted as any other.
-    function test_attack_aShieldBoughtAfterTheWordUnsaysNothing() public {
-        uint256 id = _raise();
-        Give memory give = _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-
-        vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
-        vm.prank(alice);
-        signals.donate(id, give, 1, REWARD);
-
-        assertEq(signals.balanceOf(alice, DOWN), 1);
-        (bool againstAsker,) = signals.said(id);
-        assertTrue(againstAsker);
-    }
-
-    /// What a donation reached is compared with 1 % of the reward to the unit: a swapped donation
-    /// that left the donee one unit under 1 % is no shield once the Hand's token is the measure,
-    /// and one that left exactly 1 % is.
-    function test_attack_aSwappedDonationShieldsOnlyFromExactlyOnePercent() public {
-        MockUSD earlier = new MockUSD();
-        ToldRouter router = new ToldRouter();
-        AHandSignals swapping = _signalsWith(ISwapRouter02(address(router)));
-        vm.prank(owner);
-        swapping.setMeasure(IERC20(address(earlier)));
-        uint256 under = _raise();
-        uint256 exact = _raise();
-        Give memory underGive = _thank(under);
-        Give memory exactGive = _thank(exact);
-
-        vm.startPrank(alice);
-        usd.approve(address(swapping), type(uint256).max);
-        router.setPays(REWARD / 100 - 1);
-        swapping.donateV3(
-            under, underGive, 1, REWARD / 100, AHandSignals.V3Path(500, address(0), 0), 0, IERC20(address(earlier))
-        );
-        router.setPays(REWARD / 100);
-        swapping.donateV3(
-            exact, exactGive, 1, REWARD / 100, AHandSignals.V3Path(500, address(0), 0), 0, IERC20(address(earlier))
-        );
-        vm.stopPrank();
-        vm.prank(owner);
-        swapping.setMeasure(IERC20(address(usd)));
-
-        vm.startPrank(bob);
-        usd.approve(address(swapping), type(uint256).max);
-        swapping.downAsker(under, _noShakes(), _signedGive(under, bobKey, "bob's answer"), "", TEXT, 1);
-        SignedGive memory bobsExact = _signedGive(exact, bobKey, "bob's answer");
-        vm.expectRevert(AHandSignals.Shielded.selector);
-        swapping.downAsker(exact, _noShakes(), bobsExact, "", TEXT, 1);
-        vm.stopPrank();
-        assertEq(swapping.balanceOf(alice, DOWN), 1);
     }
 
     /// A raiser marks an honest helper for a thank of exactly one whole token: the reward, one
@@ -1160,36 +1021,5 @@ contract WordAttackTest is Test {
         assertEq(usd.balanceOf(alice), aliceBefore);
         assertEq(usd.balanceOf(carol), REWARD);
         assertEq(usd.balanceOf(donee), 2 * WHOLE);
-    }
-
-    /// 1 % of a reward that does not divide by a hundred is rounded down: on a Hand of
-    /// 100 000 050 units, a swapped donation that left the donee 1 000 000 units is a shield once
-    /// the Hand's token is the measure.
-    function test_attack_aSwappedDonationShieldsFromOnePercentRoundedDown() public {
-        MockUSD earlier = new MockUSD();
-        ToldRouter router = new ToldRouter();
-        AHandSignals swapping = _signalsWith(ISwapRouter02(address(router)));
-        vm.prank(owner);
-        swapping.setMeasure(IERC20(address(earlier)));
-        uint256 id = _raise(usd, REWARD + 50, bytes32(0));
-        Give memory give = _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-
-        vm.startPrank(alice);
-        usd.approve(address(swapping), type(uint256).max);
-        router.setPays(REWARD / 100);
-        swapping.donateV3(
-            id, give, 1, REWARD / 100 + 1, AHandSignals.V3Path(500, address(0), 0), 0, IERC20(address(earlier))
-        );
-        vm.stopPrank();
-        vm.prank(owner);
-        swapping.setMeasure(IERC20(address(usd)));
-
-        vm.startPrank(bob);
-        usd.approve(address(swapping), type(uint256).max);
-        vm.expectRevert(AHandSignals.Shielded.selector);
-        swapping.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
-        vm.stopPrank();
-        assertEq(swapping.balanceOf(alice, DOWN), 0);
     }
 }

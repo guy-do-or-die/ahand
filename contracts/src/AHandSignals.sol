@@ -377,9 +377,6 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error SignerThanked();
     /// @notice The Give's signer neither called nor signed this word.
     error NotOwnWord();
-    /// @notice The Hand's asking side gave a donee at least `MIN_DONATION_BPS` of the reward: no
-    ///         word is said against it on this Hand.
-    error Shielded();
 
     // downGiver
     /// @notice Only the one who asked through the Hand says this word: the account recorded as
@@ -635,11 +632,6 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         straight from itself, so it approves Signals first. Nothing is counted for anyone.
     ///         The account the word is against gets one `SIGNAL_DOWN`, announced as ERC-1155
     ///         announces a mint, and `Down` says who said the word against whom and `textHash`.
-    ///         No word is said against an asking side that carries a shield: on a Hand whose
-    ///         token is the measure, the donation recorded for that side in `donations` counts at
-    ///         least `MIN_DONATION_BPS` of the reward. A Hand in another token has no shield: its
-    ///         donation is counted in the measure and its reward is not, and nothing here compares
-    ///         the two. The giver's own donation shields nobody.
     function downAsker(
         uint256 handId,
         SignedShake[] calldata signedShakes,
@@ -648,7 +640,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         bytes32 textHash,
         uint256 doneeId
     ) external nonReentrant {
-        address marked = _checkUnshielded(handId);
+        address marked = _checkClosed(handId);
         address helper = _checkHelper(handId, signedShakes, signedGive, wordSig, textHash);
         if (said[handId].againstAsker) revert AlreadySaid();
 
@@ -895,32 +887,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         }
     }
 
-    /// @dev The raiser, the token and the reward of Hand `handId`, which must be closed, by a
-    ///      thank or by a refund, no longer than `WORD_WINDOW` ago.
-    function _checkClosed(uint256 handId) private view returns (address raiser, address token, uint256 reward) {
+    /// @dev The raiser of Hand `handId`, which must be closed, by a thank or by a refund, no
+    ///      longer than `WORD_WINDOW` ago.
+    function _checkClosed(uint256 handId) private view returns (address raiser) {
         uint40 closedAt;
-        (raiser,,, closedAt, token,,, reward,,) = core.hands(handId);
+        (raiser,,, closedAt,,,,,,) = core.hands(handId);
 
         if (closedAt == 0) revert NotClosed();
         if (block.timestamp > closedAt + WORD_WINDOW) revert WordTooLate();
-    }
-
-    /// @dev As `_checkClosed`, and the Hand's asking side carries no shield: no donation is
-    ///      recorded for it, or the Hand's token is not the measure, or what the record counts,
-    ///      in millionths of a whole token, is less than `MIN_DONATION_BPS` of the reward read in
-    ///      the same millionths, rounded down. Returns the Hand's raiser.
-    function _checkUnshielded(uint256 handId) private view returns (address raiser) {
-        address token;
-        uint256 reward;
-        (raiser, token, reward) = _checkClosed(handId);
-
-        Donation memory donation = donations[handId];
-        if (donation.doneeId == 0) return raiser;
-        IERC20 measure_ = measure;
-        if (token != address(measure_)) return raiser;
-        if (donation.counted >= Math.mulDiv(reward, WHOLE * MIN_DONATION_BPS, _wholeOf(measure_) * BPS)) {
-            revert Shielded();
-        }
     }
 
     /// @dev The checks of the one who says a word against the asking side, in this order:

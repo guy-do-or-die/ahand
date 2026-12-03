@@ -30,7 +30,7 @@ interface SVM {
 ///
 /// Left to those tests and runs, not checked here: a route with Shakes, so the rounding of what a
 /// thank leaves a giver along it (S3) and the signers at its end (S5); a Hand with an account
-/// recorded as having asked; a refunded Hand; a measure of other decimals; the shield; more than
+/// recorded as having asked; a refunded Hand; a measure of other decimals; more than
 /// two words in a row, so the sum of S2 over many Hands; and a donation that goes through.
 contract WordSymbolic is Test {
     SVM constant svm = SVM(0xF3993A62377BCd56AE39D773740A5390411E8BC9);
