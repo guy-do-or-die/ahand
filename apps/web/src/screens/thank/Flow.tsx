@@ -1,6 +1,6 @@
 import { handLogs, handLogsAt, raiserShakes, readDescription, readThank, setupCall, thankCall, type Call, type Receipt } from "@ahand/sdk";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isAddressEqual, parseAbi, type Address, type Hex, type TransactionReceipt } from "viem";
+import { isAddressEqual, type Hex, type TransactionReceipt } from "viem";
 
 import { config } from "../../config";
 import { clientOf, useChainStatus, useCost, useHand, useNow } from "../../chain";
@@ -13,6 +13,7 @@ import { keepIntent, recheck, type Checked } from "./check";
 import { handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
 import { Predicted } from "./Predicted";
 import { ThankReceipt, WithoutUs } from "./Receipt";
+import { isListed, useDecimals } from "../hand/useHeld";
 
 /** What the screen shows after the swipe. */
 type Outcome =
@@ -29,31 +30,6 @@ type Outcome =
     }
   | { kind: "unconfirmed"; hash: Hex; why: string }
   | { kind: "failed"; what: string; kept: string; code?: string };
-
-const ERC20 = parseAbi(["function decimals() view returns (uint8)"]);
-
-function tokenDecimals(token: Address | undefined): number | undefined {
-  if (!token) return undefined;
-  return config.tokens.find((entry) => isAddressEqual(entry.address, token))?.decimals;
-}
-
-/** The token's decimals: from the build's configuration, or asked of the token once. */
-function useDecimals(token: Address | undefined): number | undefined {
-  const known = tokenDecimals(token);
-  const [asked, setAsked] = useState<number | undefined>(undefined);
-  useEffect(() => {
-    if (!token || known !== undefined) return;
-    let live = true;
-    clientOf()
-      .readContract({ address: token, abi: ERC20, functionName: "decimals" })
-      .then((value) => live && setAsked(Number(value)))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [token, known]);
-  return known ?? asked;
-}
 
 /** The sentence for a send that did not end in a thank, and what it did not cost. */
 function failureOf(result: Exclude<SendResult, { ok: true }>, of: number): Outcome {
@@ -269,6 +245,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
           description={handDescriptionOf(description)}
           reward={view.reward}
           decimals={decimals}
+          listed={isListed(view.token)}
           expiry={view.expiry}
           {...(view.closedAt ? { closedAt: view.closedAt } : {})}
           claimBps={view.minClaimBps}

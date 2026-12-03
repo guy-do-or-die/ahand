@@ -31,7 +31,3 @@ export function domainOn(chainId: number, core: Address): Eip712Domain {
   return domain(chainId, core);
 }
 
-/** The token's decimals from the build's list; 18 for a token this build does not list. */
-export function decimalsOf(token: Address): number {
-  return config.tokens.find((entry) => entry.address.toLowerCase() === token.toLowerCase())?.decimals ?? 18;
-}

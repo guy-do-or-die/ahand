@@ -30,14 +30,17 @@ export function AnswerCard(props: {
   handKey: string;
   ref_: HandRef;
   reward: bigint;
-  decimals: number;
+  /** Undefined until the token's own answer is read; no amount is written before then. */
+  decimals: number | undefined;
+  /** The token is one the build lists: only then are amounts dollars. */
+  listed: boolean;
   open: boolean;
   /** The Hand's inbox secret, to reply from; none while locked. */
   inboxSecret?: Hex;
   /** The lock is opening by itself: what is sealed is about to open, so the card does not call it locked. */
   opening?: boolean;
 }) {
-  const { read, reward, decimals, open } = props;
+  const { read, reward, decimals, listed, open } = props;
   const lang = useLang();
   const lens = useLens();
   const judged = read.judged;
@@ -89,7 +92,7 @@ export function AnswerCard(props: {
   const hands: RouteHand[] = routeHandsOf(opened, { giver: "signer" });
   const helps = rows[rows.length - 1]!.amount;
   const passed = reward - helps;
-  const sum = (amount: bigint) => money(amount, decimals, lang);
+  const sum = (amount: bigint) => (decimals === undefined ? "…" : money(amount, decimals, lang, { listed }));
   const thank = () => {
     rememberText(read.record.giveLink, "handover");
     navigate("/thank");

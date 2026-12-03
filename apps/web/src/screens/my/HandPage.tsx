@@ -10,6 +10,7 @@ import { handKey, type HandRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { proofPathOf } from "../hand/held";
+import { isListed, useDecimals } from "../hand/useHeld";
 import { Refund } from "../hand/Refund";
 import { Addr, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type HandDescription } from "../../ui";
 import { LogInButton, useWallet } from "../../wallet";
@@ -17,7 +18,7 @@ import { AnswerCard } from "./Answer";
 import { useAnswers, useInboxSight, useMyHand, useSecrets } from "./hooks";
 import { readOf } from "./inbox";
 import { answersLines, daysLeft, formatCode, secondsLeft, wantsCare } from "./logic";
-import { GET_HAND, OPTIONS, SITE, coreOn, decimalsOf, domainOn } from "./place";
+import { GET_HAND, OPTIONS, SITE, coreOn, domainOn } from "./place";
 import { codeOf } from "../raise/link";
 import { describeKept, rebuildBare, rebuildWithWords, seedFitsRoot } from "./rebuild";
 import { hasBook, type HandSecrets } from "./session";
@@ -47,7 +48,8 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
 
   const view = read.data?.coreHand;
   const state = read.data?.state;
-  const decimals = view ? decimalsOf(view.token) : 18;
+  // Read from the token itself when the build does not list it; never a guess.
+  const decimals = useDecimals(view?.token, chainId);
   const left = view ? secondsLeft(view.expiry, now?.timestamp) : undefined;
   const words = useCheckedWords(record, secrets, view?.dataHash);
 
@@ -69,13 +71,14 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
           </div>
         ) : null}
         {!record?.title ? <Title>{t("my.added", { id: handId.toString() })}</Title> : null}
-        {view && read.data ? (
+        {view && read.data && decimals !== undefined ? (
           <div data-testid={TID.hand.card}>
             <HandCard
               state={state === "missing" ? undefined : state}
               description={description}
               reward={view.reward}
               decimals={decimals}
+              listed={isListed(view.token)}
               expiry={view.expiry}
               closedAt={view.closedAt}
               claimBps={view.minClaimBps}
@@ -143,6 +146,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
               ref_={{ chainId, core, handId: handId.toString() }}
               reward={view?.reward ?? 0n}
               decimals={decimals}
+              listed={isListed(view?.token)}
               open={state === "open"}
               // Another account's own lock opens nothing here: to it the messages are locked, and said so.
               opening={opening && sight !== "other"}

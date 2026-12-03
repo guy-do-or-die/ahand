@@ -1,6 +1,7 @@
 import { approveCall, castLine, CORE_ABI, extendCall, fundCall, getHandFor, readLimits, type Call, type CoreHand } from "@ahand/sdk";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { erc20Abi, isAddressEqual, parseEventLogs, type Address, type TransactionReceipt } from "viem";
+import { isListed, useDecimals } from "../hand/useHeld";
 
 import { CLIENTS, clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow, type CostRead, type Now } from "../../chain";
 import { config } from "../../config";
@@ -49,22 +50,6 @@ function useCap(): number | undefined {
   return cap;
 }
 
-/** The token's decimals: from the build's list, or read once from the token. */
-function useDecimals(token: Address | undefined): number | undefined {
-  const known = token ? config.tokens.find((item) => isAddressEqual(item.address, token))?.decimals : undefined;
-  const [read, setRead] = useState<{ token?: Address; decimals?: number }>({});
-  useEffect(() => {
-    if (!token || known !== undefined) return;
-    let live = true;
-    clientOf(config.chain.id)
-      .readContract({ address: token, abi: erc20Abi, functionName: "decimals" })
-      .then((decimals) => live && setRead({ token, decimals }), () => undefined);
-    return () => {
-      live = false;
-    };
-  }, [token, known]);
-  return known ?? (read.token === token ? read.decimals : undefined);
-}
 
 /** A send's outcome as one sentence and Core's name for the lens; undefined when there is nothing to say. */
 function sentenceOf(result: SendResult): { what: string; code?: string } | undefined {
@@ -152,6 +137,7 @@ export default function CareScreen({ params }: ScreenProps) {
           description={description}
           reward={view.reward}
           decimals={decimals}
+          listed={isListed(view.token)}
           expiry={view.expiry}
           closedAt={view.closedAt}
           claimBps={view.minClaimBps}

@@ -60,3 +60,14 @@ test("ETH that is missing: two significant figures, rounded up so that topping u
   expect(ethText(1_234_000_000_000_000_000n, "ru")).toBe("1,3");
   expect(ethText(0n, "en")).toBe("0");
 });
+
+test("a token this build does not list is never written in dollars: its units, cut as dollars are", () => {
+  expect(money(40_000_000n, 6, "en", { listed: false })).toBe("40 units");
+  expect(money(1_000_000_000_000n, 6, "ru", { listed: false })).toBe("1\u00a0000\u00a0000 ед.");
+  expect(money(1_234_567n, 6, "en", { listed: false })).toBe("1.23 units");
+  expect(money(1n, 6, "en", { listed: false })).toBe("under 0.01 units");
+  expect(money(40n * 10n ** 18n, 18, "en", { listed: false })).toBe("40 units");
+  expect(moneyExact(1_234_567n, 6, "en", false)).toBe("1.234567 units");
+  // A listed token, as before.
+  expect(money(40_000_000n, 6, "en")).toBe("$40");
+});
