@@ -408,8 +408,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error MeasureChanged();
 
     // downAsker and downGiver
-    /// @notice More than `WORD_WINDOW` has passed since the Hand's thank, or since the expiry of
-    ///         a refunded Hand.
+    /// @notice More than `WORD_WINDOW` has passed since the Hand's end: its thank, or the expiry
+    ///         of a Hand nobody thanked.
     error WordTooLate();
     /// @notice The objection against this side of the Hand was made already.
     error AlreadySaid();
@@ -417,7 +417,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error DoneeIsMarked();
 
     // downAsker
-    /// @notice The Hand is not closed: it is open, or was never raised.
+    /// @notice The Hand has not ended: it is open before its expiry, or was never raised.
     error NotClosed();
     /// @notice The helper is the zero address, the Hand's raiser, or the signer of the Give the
     ///         raiser thanked.
@@ -673,9 +673,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     }
 
     /// @notice The caller, a helper the Hand's raiser replied to, objects once against the raiser
-    ///         of Hand `handId`, whoever is recorded as having asked through it. The Hand must be
-    ///         closed, by a thank or by a refund, and no more than `WORD_WINDOW` may have passed
-    ///         since the thank, or since the expiry of a refunded Hand. Its token must be the
+    ///         of Hand `handId`, whoever is recorded as having asked through it. The Hand must have
+    ///         ended, by its thank or by its expiry, refunded or not, and no more than
+    ///         `WORD_WINDOW` may have passed since that end. Its token must be the
     ///         measure: a share of a reward in another token is not priced here. The caller sends
     ///         the objection itself and pays; sending it for someone else is not supported.
     ///         The objection is made only with `receipt`, which shows that the raiser replied to
@@ -702,7 +702,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         bytes32 textHash
     ) external nonReentrant {
         Facts memory hand = _facts(handId);
-        _checkClosed(hand);
+        _checkWindow(hand);
         if (hand.token != address(measure)) revert TokenNotMeasure();
         bytes4 refusal =
             _receiptRefusal(handId, msg.sender, hand, receipt.reward, receipt.sig, receipt.names, receipt.values);
@@ -738,7 +738,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         uint256 got = reward - Math.mulDiv(reward, BPS - give.claimBps, BPS);
         uint256 whole = _wholeOf(IERC20(token));
         if (got < whole) revert BelowWhole();
-        _checkClosed(_facts(handId));
+        _checkWindow(_facts(handId));
 
         _weigh(handId, msg.sender, give.signer, textHash, doneeId, got, whole, true);
     }
@@ -987,13 +987,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         (hand.raiser, hand.expiry,, hand.closedAt, hand.token,,, hand.reward,, hand.dataHash) = core.hands(handId);
     }
 
-    /// @dev Refuses an objection on `hand` unless it is closed, by a thank or by a refund, and no
-    ///      more than `WORD_WINDOW` past its close or its expiry, whichever came first. A thank
-    ///      comes before the expiry and a refund never does, so the window of a thanked Hand runs
-    ///      from its thank, and of a refunded one from its expiry.
-    function _checkClosed(Facts memory hand) private view {
-        if (hand.closedAt == 0) revert NotClosed();
-        if (block.timestamp > Math.min(hand.closedAt, hand.expiry) + WORD_WINDOW) revert WordTooLate();
+    /// @dev Refuses an objection on `hand` outside its window. The Hand's end is its thank if it
+    ///      was thanked, which Core allows only before the expiry, and its expiry otherwise,
+    ///      refunded or not: from its expiry on, nobody can thank it. The window is from the end
+    ///      to `WORD_WINDOW` after it, both seconds included. A Hand never raised has no end.
+    function _checkWindow(Facts memory hand) private view {
+        uint256 end = hand.closedAt != 0 && hand.closedAt < hand.expiry ? hand.closedAt : hand.expiry;
+        if (hand.expiry == 0 || block.timestamp < end) revert NotClosed();
+        if (block.timestamp > end + WORD_WINDOW) revert WordTooLate();
     }
 
     /// @dev Why the receipt of a reply to `helper` on Hand `handId`, `hand` as Core has it, is

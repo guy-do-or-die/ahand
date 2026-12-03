@@ -625,9 +625,10 @@ contract WordTest is Test {
         core.refund(id);
     }
 
-    /// An objection is made only on a closed Hand: one that is open, or was never raised, takes
-    /// none. A Hand closed by a refund takes it as one closed by a thank does.
-    function test_downAsker_onlyOnAClosedHand() public {
+    /// An objection is made only on a Hand that has ended: one that is open before its expiry,
+    /// or was never raised, takes none. A Hand closed by a refund takes it as one closed by a
+    /// thank does.
+    function test_downAsker_onlyOnAHandThatHasEnded() public {
         uint256 id = _raise();
         AHandSignals.Receipt memory receipt = _receipt(id, bob);
 
@@ -644,9 +645,41 @@ contract WordTest is Test {
         assertEq(signals.balanceOf(alice, 6), 1);
     }
 
-    /// The objection is made no later than 30 days after the Hand was closed: at the last second
-    /// it is taken, one second later it is refused.
-    function test_downAsker_noLaterThanThirtyDaysAfterTheClose() public {
+    /// A Hand that nobody thanked ends at its expiry, refunded or not: the objection waits for
+    /// no refund. One second before the expiry it is refused, at the expiry it is taken on a
+    /// Hand nobody refunded, at the expiry's thirtieth day it is still taken, and one second
+    /// later it is refused.
+    function test_downAsker_anExpiredHandNobodyRefundedEndsAtItsExpiry() public {
+        uint256 first = _raise();
+        uint256 second = _raise();
+        uint256 third = _raise();
+
+        vm.warp(expiry - 1);
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.NotClosed.selector);
+        signals.downAsker(first, _receipt(first, bob), 1, TEXT);
+
+        vm.warp(expiry);
+        vm.prank(bob);
+        signals.downAsker(first, _receipt(first, bob), 1, TEXT);
+
+        vm.warp(expiry + 30 days);
+        vm.prank(bob);
+        signals.downAsker(second, _receipt(second, bob), 1, TEXT);
+
+        vm.warp(expiry + 30 days + 1);
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.WordTooLate.selector);
+        signals.downAsker(third, _receipt(third, bob), 1, TEXT);
+
+        (,,, uint40 closedAt,,,,,,) = core.hands(first);
+        assertEq(closedAt, 0);
+        assertEq(signals.objected(alice), 2 * WHOLE);
+    }
+
+    /// The objection is made no later than 30 days after the thank: at the last second it is
+    /// taken, one second later it is refused.
+    function test_downAsker_noLaterThanThirtyDaysAfterTheThank() public {
         uint256 first = _raise();
         uint256 second = _raise();
         _thank(first);
