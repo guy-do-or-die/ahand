@@ -40,7 +40,7 @@ import {
   useLens,
   useWords,
 } from "../../ui";
-import { Compose, ComposeText } from "../../ui/Compose";
+import { Poster } from "../raise/parts";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, ownWindow, switchToAppChain, useTypedSigner, useWallet } from "../../wallet";
 import { answerLink, confirmWithKey, confirmWithWallet, type AnswerOutcome, type AnswerStep, type Confirm } from "./answer";
@@ -501,44 +501,29 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               <p className="ah-label m-0">{t(`give.objection.${objection}`, { symbol: measureSymbol() })}</p>
             </Proof>
           </div>
-          {/* The giver's own words, in two: the hook goes with the Give, the gist waits for the
-              asker's reply. Typed on the page with no frame, as the raiser's are on /raise (ui/Compose.tsx). */}
-          <Compose>
-            <ComposeText
-              id="give-words"
-              data-testid={TID.give.words}
-              value={text}
-              maxLength={MAX_HOOK}
-              minRows={1}
-              placeholder={t("give.hook.placeholder")}
-              aria-describedby="give-hook-hint give-words-count"
-              onChange={(event) => setText(event.target.value)}
-            />
-          </Compose>
+          {/* The giver's own words, typed as one thing as a Hand's are on /raise (raise/parts.tsx,
+              Poster): the first line goes at once with the Give, the details under it wait for the
+              asker's reply. One line under the block says both, so no hint stands between the two. */}
+          <Poster
+            title={text}
+            details={gist}
+            onTitle={setText}
+            onDetails={setGist}
+            titleMax={MAX_HOOK}
+            detailsMax={MAX_WORDS}
+            titleOver={false}
+            detailsOver={false}
+            fields={{
+              head: { id: "give-words", testId: TID.give.words, describedBy: "give-words-hint give-words-count", placeholder: "give.hook.placeholder", face: "text" },
+              body: { id: "give-gist", testId: TID.give.gist, describedBy: "give-words-hint give-gist-count", placeholder: "give.gist.placeholder", label: "give.gist.label", minRows: 3 },
+            }}
+          />
           <p className="ah-label m-0 flex flex-wrap justify-between gap-x-4 gap-y-1">
-            <span id="give-hook-hint">{t("give.hook.line")}</span>
+            {/* One line under the block: what goes now, what waits, and who decides. A hand with no reward says that first: a giver must not write expecting money. */}
+            <span id="give-words-hint">{t(noReward ? "give.words.line.noReward" : "give.words.line")}</span>
             {/* The calm view counts only near the limit; the lens always counts (as on /raise). */}
             <span id="give-words-count" className="ah-meta" hidden={!lens && typedCount < MAX_HOOK * 0.8}>
               {t("give.words.count", { n: typedCount, max: MAX_HOOK })}
-            </span>
-          </p>
-          <Compose>
-            <ComposeText
-              id="give-gist"
-              data-testid={TID.give.gist}
-              value={gist}
-              maxLength={MAX_WORDS}
-              minRows={3}
-              placeholder={t("give.gist.placeholder")}
-              aria-label={t("give.gist.label")}
-              aria-describedby="give-words-hint give-gist-count"
-              onChange={(event) => setGist(event.target.value)}
-            />
-          </Compose>
-          <p className="ah-label m-0 flex flex-wrap justify-between gap-x-4 gap-y-1">
-            {/* One line under the gist: where it waits and who decides. A hand with no reward says that first: a giver must not write expecting money. */}
-            <span id="give-words-hint">
-              {t(noReward ? "give.words.line.noReward" : "give.words.line")}
             </span>
             <span id="give-gist-count" className="ah-meta" hidden={!lens && Array.from(gist).length < MAX_WORDS * 0.8}>
               {t("give.words.count", { n: Array.from(gist).length, max: MAX_WORDS })}

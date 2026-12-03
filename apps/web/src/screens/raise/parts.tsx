@@ -39,7 +39,21 @@ const EXAMPLE_FADE_MS = 180;
  * saw there goes on here and one more place cannot drift from it. The turn waits while the title
  * has the focus (a hint that changes under the caret is in the way) and ends once something is
  * typed. The empty title is as tall as the tallest example, so a change of example moves nothing.
+ *
+ * An answer is typed the same way on /give (`fields`): its first line, which goes at once with the
+ * Give, and the details under it, which wait for the asker's reply. There the first line is plain
+ * text with one fixed hint, and the ids and the words are the answer's own.
  */
+export interface PosterFields {
+  head: { id: string; testId: string; describedBy: string; placeholder: string; face: "title" | "text" };
+  body: { id: string; testId: string; describedBy: string; placeholder: string; label: string; minRows?: number };
+}
+
+const RAISE_FIELDS: PosterFields = {
+  head: { id: "raise-what", testId: TID.raise.what, describedBy: "raise-what-hint raise-what-count", placeholder: "", face: "title" },
+  body: { id: "raise-details", testId: TID.raise.details, describedBy: "raise-what-hint raise-details-count", placeholder: "raise.details.placeholder", label: "raise.details.label" },
+};
+
 export function Poster({
   title,
   details,
@@ -49,6 +63,7 @@ export function Poster({
   detailsMax,
   titleOver,
   detailsOver,
+  fields,
 }: {
   title: string;
   details: string;
@@ -59,11 +74,15 @@ export function Poster({
   detailsMax: number;
   titleOver: boolean;
   detailsOver: boolean;
+  /** Another form's own ids and words (an answer on /give); a Hand's, with its turning examples, by default. */
+  fields?: PosterFields;
 }) {
+  const look = fields ?? RAISE_FIELDS;
+  const examples = fields === undefined;
   const head = useRef<HTMLTextAreaElement>(null);
   const body = useRef<HTMLTextAreaElement>(null);
   const [focused, setFocused] = useState(false);
-  const [turn] = useTurns(EXAMPLES.length, EXAMPLE_MS, title === "" && !focused);
+  const [turn] = useTurns(EXAMPLES.length, EXAMPLE_MS, examples && title === "" && !focused);
   const [at, leaving] = useLate(turn, EXAMPLE_FADE_MS);
   // Where the caret goes once the parts are drawn again after a move between them.
   const going = useRef<"head-end" | "body-start">(undefined);
@@ -98,18 +117,18 @@ export function Poster({
   return (
     <Compose over={titleOver || detailsOver}>
       <ComposeText
-        face="title"
+        face={look.head.face}
         // The empty title has room for every example, so a change of example moves nothing.
-        room={EXAMPLES.map((example) => t(titleKey(example)))}
+        {...(examples ? { room: EXAMPLES.map((example) => t(titleKey(example))) } : {})}
           ref={head}
-          id="raise-what"
-          data-testid={TID.raise.what}
+          id={look.head.id}
+          data-testid={look.head.testId}
           value={title}
           maxLength={titleMax}
-          placeholder={t(titleKey(EXAMPLES[at]!))}
-          data-example={EXAMPLES[at]!.id}
-          data-leaving={leaving ? "" : undefined}
-          aria-describedby="raise-what-hint raise-what-count"
+          placeholder={examples ? t(titleKey(EXAMPLES[at]!)) : t(look.head.placeholder)}
+          data-example={examples ? EXAMPLES[at]!.id : undefined}
+          data-leaving={examples && leaving ? "" : undefined}
+          aria-describedby={look.head.describedBy}
           aria-invalid={titleOver || undefined}
           enterKeyHint="next"
           onFocus={() => setFocused(true)}
@@ -137,13 +156,14 @@ export function Poster({
         />
       <ComposeText
           ref={body}
-          id="raise-details"
-          data-testid={TID.raise.details}
+          id={look.body.id}
+          data-testid={look.body.testId}
           value={details}
           maxLength={detailsMax}
-          placeholder={t("raise.details.placeholder")}
-          aria-label={t("raise.details.label")}
-          aria-describedby="raise-what-hint raise-details-count"
+          {...(look.body.minRows ? { minRows: look.body.minRows } : {})}
+          placeholder={t(look.body.placeholder)}
+          aria-label={t(look.body.label)}
+          aria-describedby={look.body.describedBy}
           aria-invalid={detailsOver || undefined}
           onChange={(event) => onDetails(event.target.value)}
           onKeyDown={(event) => {
