@@ -1,6 +1,6 @@
 import { describeHand, encodeLive, keyOfSeed, packAttachments, toAddress, type DescribeMode, type Described, type Eip712Domain, type Hand, type LinkOptions } from "@ahand/sdk";
 import { PUBLIC_PART_MAX_CHARS } from "@ahand/sdk/app";
-import { isAddressEqual, type Hex } from "viem";
+import { isAddressEqual, type Address, type Hex } from "viem";
 import { privateKeyToAddress } from "viem/accounts";
 
 /**
@@ -49,12 +49,14 @@ export async function rebuildWithWords(args: {
   seed: Hex;
   /** The Hand's inbox key (x-only, 32 bytes), when this device can derive or keeps it. */
   inbox?: Hex;
+  /** The address of the Hand's reply key, likewise. */
+  reply?: Address;
   words: KeptWords;
   site: string;
   options: LinkOptions;
 }): Promise<Rebuilt> {
   const { domain, hand, seed, words, site, options } = args;
-  const described = describeKept(words, args.inbox, hand.dataHash);
+  const described = describeKept(words, args.inbox, hand.dataHash, args.reply);
   if (described) {
     const publicPart = described.publicPart && packAttachments(described.publicPart);
     const link = await encodeLive(
@@ -69,42 +71,49 @@ export async function rebuildWithWords(args: {
 
 /**
  * The kept words described as the Hand was raised, if they give the dataHash Core keeps: tried
- * with the Hand's inbox key, then without one (a Hand raised where no relay was set up). A salt is
+ * with the Hand's inbox key, then without one (a Hand raised where no relay was set up), each with
+ * the Hand's reply key's address and without it (a Hand raised before reply keys). A salt is
  * random when none was kept, so an unlisted or dark Hand without its salt never matches.
  */
-export function describeKept(words: KeptWords, inbox: Hex | undefined, dataHash: Hex): Described | undefined {
+export function describeKept(words: KeptWords, inbox: Hex | undefined, dataHash: Hex, reply?: Address): Described | undefined {
   for (const key of inbox ? [inbox, undefined] : [undefined]) {
-    try {
-      const described = describeHand({
-        mode: words.mode,
-        title: words.title,
-        ...(words.content !== undefined ? { content: words.content } : {}),
-        ...(key ? { inbox: key } : {}),
-        ...(words.mode !== "public" && words.salt ? { salt: words.salt } : {}),
-      }, { publicPartMaxChars: PUBLIC_PART_MAX_CHARS });
-      if (described.dataHash.toLowerCase() === dataHash.toLowerCase()) return described;
-    } catch {
-      // words that cannot describe a Hand (an empty title) cannot match either
+    for (const replyKey of reply ? [reply, undefined] : [undefined]) {
+      const described = describeWith(words, key, replyKey);
+      if (described && described.dataHash.toLowerCase() === dataHash.toLowerCase()) return described;
     }
   }
   return undefined;
 }
 
-/**
- * Whether a reply key is the one the Hand names: the kept words, described with it, give the
- * dataHash Core keeps. Stricter than `describeKept`, which also takes a Hand that names no key.
- */
-export function inboxFits(words: KeptWords, inbox: Hex, dataHash: Hex): boolean {
+function describeWith(words: KeptWords, inbox: Hex | undefined, reply: Address | undefined): Described | undefined {
   try {
-    const described = describeHand({
+    return describeHand({
       mode: words.mode,
       title: words.title,
       ...(words.content !== undefined ? { content: words.content } : {}),
-      inbox,
+      ...(inbox ? { inbox } : {}),
+      ...(reply ? { reply } : {}),
       ...(words.mode !== "public" && words.salt ? { salt: words.salt } : {}),
     }, { publicPartMaxChars: PUBLIC_PART_MAX_CHARS });
-    return described.dataHash.toLowerCase() === dataHash.toLowerCase();
   } catch {
-    return false;
+    return undefined; // words that cannot describe a Hand (an empty title) cannot match either
   }
+}
+
+/**
+ * Whether an inbox key is the one the Hand names: the kept words, described with it, give the
+ * dataHash Core keeps, with the Hand's reply key's address when one is given, or without it.
+ * Stricter than `describeKept`, which also takes a Hand that names no inbox.
+ */
+export function inboxFits(words: KeptWords, inbox: Hex, dataHash: Hex, reply?: Address): boolean {
+  return (reply !== undefined && fits(describeWith(words, inbox, reply), dataHash)) || fits(describeWith(words, inbox, undefined), dataHash);
+}
+
+/** Whether the Hand names this reply key: the kept words, described with it and the inbox key (or none), give Core's dataHash. */
+export function replyFits(words: KeptWords, inbox: Hex | undefined, dataHash: Hex, reply: Address): boolean {
+  return fits(describeWith(words, inbox, reply), dataHash);
+}
+
+function fits(described: Described | undefined, dataHash: Hex): boolean {
+  return described !== undefined && described.dataHash.toLowerCase() === dataHash.toLowerCase();
 }

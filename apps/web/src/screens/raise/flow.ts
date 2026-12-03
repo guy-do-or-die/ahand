@@ -1,4 +1,4 @@
-import { approveCall, chainNow, DescriptionTooLarge, describeHand, inboxSecretOf, keyOfSeed, newSeed, normalizeText, raiseCall, readHand, rootKeyOf, rootSeedOf, type Call, type CoreRefusal, type Described, type LinkOptions } from "@ahand/sdk";
+import { approveCall, chainNow, DescriptionTooLarge, describeHand, inboxSecretOf, replyAddressOf, replySecretOf, keyOfSeed, newSeed, normalizeText, raiseCall, readHand, rootKeyOf, rootSeedOf, type Call, type CoreRefusal, type Described, type LinkOptions } from "@ahand/sdk";
 import { messageIdOf, PUBLIC_PART_MAX_CHARS } from "@ahand/sdk/app";
 import { erc20Abi, getAddress, isAddressEqual, type Address, type Hex, type PublicClient } from "viem";
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
@@ -296,6 +296,9 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
   const locked = keys.master === undefined;
   const seed = keys.master ? await rootSeedOf(keys.master, book, n) : newSeed();
   const secret = keys.master ? await inboxSecretOf(keys.master, book, n) : generatePrivateKey();
+  // The reply key, made the same way: its address goes into the description (`reply.a1`).
+  const replySecret = keys.master ? await replySecretOf(keys.master, book, n) : generatePrivateKey();
+  const reply = replyAddressOf(replySecret);
   const rootKey = privateKeyToAddress(keyOfSeed(seed));
 
   // 5. New on this device.
@@ -310,7 +313,7 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
   const content = draft.content.trim() ? normalizeText(draft.content) : undefined;
   let described: Described;
   try {
-    described = describeHand({ mode: draft.mode, title, ...(content ? { content } : {}), inbox: inboxKeyOf(secret) }, { publicPartMaxChars: PUBLIC_PART_MAX_CHARS });
+    described = describeHand({ mode: draft.mode, title, ...(content ? { content } : {}), inbox: inboxKeyOf(secret), reply }, { publicPartMaxChars: PUBLIC_PART_MAX_CHARS });
   } catch (error) {
     if (error instanceof DescriptionTooLarge) return { ok: false, problem: { id: "raise.error.tooLarge", values: { bytes: String(error.chars), max: String(error.max) } } };
     throw error;
@@ -328,7 +331,7 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
     title,
     ...(content ? { content } : {}),
     ...(described.salt ? { salt: described.salt } : {}),
-    ...(locked ? { inboxSecret: secret } : {}),
+    ...(locked ? { inboxSecret: secret, replySecret } : {}),
     rootKey,
     dataHash: described.dataHash,
     status: "intent",
@@ -575,13 +578,14 @@ export async function droppedSeen(ctx: RaiseContext): Promise<void> {
 }
 
 /** The description again, from what the device kept: the same salt and inbox give the same dataHash. */
-function describedAgain(record: HandRecord, secret: Hex): Described {
+function describedAgain(record: HandRecord, secret: Hex, replySecret?: Hex): Described {
   return describeHand({
     mode: record.mode,
     title: record.title,
     ...(record.content ? { content: record.content } : {}),
     ...(record.salt ? { salt: record.salt } : {}),
     inbox: inboxKeyOf(secret),
+    ...(replySecret ? { reply: replyAddressOf(replySecret) } : {}),
   }, { publicPartMaxChars: PUBLIC_PART_MAX_CHARS });
 }
 
@@ -651,7 +655,7 @@ async function fromLockedCopy(kept: RaiseRecord, raised: Raised, ctx: RaiseConte
     record = ((await get("hands", kept.intent).catch(() => undefined)) as RaiseRecord | undefined) ?? kept;
   }
   if (record.inboxSecret === undefined) return { ok: false, problem: { id: "raise.error.copyLost" } };
-  const described = describedAgain(record, record.inboxSecret);
+  const described = describedAgain(record, record.inboxSecret, record.replySecret);
   if (described.dataHash !== raised.hand.dataHash || !isAddressEqual(privateKeyToAddress(keyOfSeed(seed)), raised.hand.rootKey)) {
     return { ok: false, problem: { id: "raise.error.otherTerms" } };
   }
@@ -668,7 +672,9 @@ export async function rebuild(up: Up, ctx: RaiseContext, ports: Pick<Ports, "rai
   // The record was read before the confirmation, when its words were still sealed: read it again.
   const record = ((await get("hands", up.record.intent).catch(() => undefined)) as RaiseRecord | undefined) ?? up.record;
   const seed = await rootSeedOf(keys.master, record.book, record.n);
-  const described = describedAgain(record, await inboxSecretOf(keys.master, record.book, record.n));
+  let described = describedAgain(record, await inboxSecretOf(keys.master, record.book, record.n), await replySecretOf(keys.master, record.book, record.n));
+  // A Hand raised before reply keys names none.
+  if (described.dataHash !== raised.hand.dataHash) described = describedAgain(record, await inboxSecretOf(keys.master, record.book, record.n));
   if (described.dataHash !== raised.hand.dataHash || !isAddressEqual(privateKeyToAddress(keyOfSeed(seed)), raised.hand.rootKey)) {
     return { ok: false, problem: { id: "raise.error.otherTerms" } };
   }
