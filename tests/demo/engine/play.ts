@@ -130,6 +130,8 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
     await director.finish(keepVideo ? info.outputPath("director.png") : undefined);
     await director.caption(pages, DIRECTOR_WORDS.done);
     marks.push({ t: Date.now(), caption: DIRECTOR_WORDS.done });
+    // Who acts when, next to the videos: stitch.ts dims the windows of the personas who wait.
+    if (keepVideo) writeFileSync(info.outputPath("marks.json"), `${JSON.stringify(marks)}\n`);
     await director.beat(3_000);
     failed = false;
     if (domOn()) info.annotations.push({ type: "dom", description: saveDom(written.id, world.stand.site ?? "", Object.fromEntries(Object.entries(dom).map(([k, d]) => [k, { ...d, name: nameIn(d.name), role: roleIn(d.role) }])), marks) });

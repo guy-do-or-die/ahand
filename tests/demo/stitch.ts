@@ -5,11 +5,14 @@
  *
  *   bun tests/demo/stitch.ts <test result folder> [out.mp4]
  *
- * The folder is the one Playwright wrote for a test run with DEMO_VIDEO=1; it holds video-<persona>/.
+ * The folder is the one Playwright wrote for a test run with DEMO_VIDEO=1; it holds video-<persona>/
+ * and marks.json, when each step began and whose it was. A persona's window is dimmed while another
+ * persona's step runs, so the eye goes to the one that acts; a step of nobody's lights them all.
+ * A thin dark gap parts the windows.
  * Needs a full ffmpeg on PATH (Playwright's own build only encodes VP8/VP9).
  */
 import { spawnSync } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const dir = resolve(process.argv[2] ?? "");
@@ -49,6 +52,32 @@ function startOf(folder: string): number {
   return clipsOf(folder)[0]?.start ?? 0;
 }
 
+/** When each step began (ms) and whose it was; the last mark is the end of the steps. */
+interface Mark {
+  t: number;
+  who?: string;
+}
+const marksFile = join(dir, "marks.json");
+const marks: Mark[] = existsSync(marksFile) ? JSON.parse(readFileSync(marksFile, "utf8")) : [];
+
+/** The spans, in seconds from that persona's first frame, while another persona's step runs. */
+function waiting(key: string, first: number): [number, number][] {
+  const spans: [number, number][] = [];
+  marks.slice(0, -1).forEach((mark, i) => {
+    if (mark.who === undefined || mark.who === key) return;
+    const from = mark.t / 1000 - first;
+    const to = marks[i + 1]!.t / 1000 - first;
+    const last = spans[spans.length - 1];
+    if (last && Math.abs(last[1] - from) < 0.001) last[1] = to;
+    else spans.push([from, to]);
+  });
+  return spans;
+}
+
+const DIM = "black@0.55";
+const GAP = 16;
+const GAP_COLOR = "0x101014";
+
 const inputs: string[] = [];
 const chains: string[] = [];
 const outs: string[] = [];
@@ -66,6 +95,16 @@ folders.forEach((folder, p) => {
       label = `p${p}o${j}`;
     }
   });
+  const spans = waiting(folder.slice("video-".length), first);
+  if (spans.length) {
+    const when = spans.map(([a, b]) => `between(t,${a.toFixed(3)},${b.toFixed(3)})`).join("+");
+    chains.push(`[${label}]drawbox=x=0:y=0:w=iw:h=ih:color=${DIM}:t=fill:enable='${when}'[p${p}d]`);
+    label = `p${p}d`;
+  }
+  if (p < folders.length - 1) {
+    chains.push(`[${label}]pad=iw+${GAP}:ih:0:0:color=${GAP_COLOR}[p${p}g]`);
+    label = `p${p}g`;
+  }
   outs.push(`[${label}]`);
 });
 const filter = [...chains, outs.length > 1 ? `${outs.join("")}hstack=inputs=${outs.length}[v]` : `${outs[0]}copy[v]`].join(";");
