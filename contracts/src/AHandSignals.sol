@@ -762,6 +762,26 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         return abi.encode(reached);
     }
 
+    /// @notice Whether a receipt of a reply to `helper` on Hand `handId` would pass the checks
+    ///         `downAsker` makes of the receipt and of the helper: `names` and `values` are the
+    ///         Hand's whole list and name its receipt key under `reply.a1`; `sig` is that key's
+    ///         signature of `Reply(handId, helper, reward, dataHash)` under Signals' domain;
+    ///         `reward` is not zero and not above the Hand's reward in Core now; `helper` is not
+    ///         the zero address, not the raiser and not the signer of the Give the raiser thanked.
+    ///         Whether the Hand has ended, its window, its token and what room is left against
+    ///         its raiser are not looked at: a helper's application can ask while the Hand is
+    ///         open, before it tells what it knows. Anyone may ask; nothing changes.
+    function checkReceipt(
+        uint256 handId,
+        address helper,
+        uint256 reward,
+        bytes calldata sig,
+        bytes32[] calldata names,
+        bytes32[] calldata values
+    ) external view returns (bool) {
+        return _receiptRefusal(handId, helper, _facts(handId), reward, sig, names, values) == 0;
+    }
+
     /// @notice How many Signals each of `accounts` holds of the id at the same place in `ids`, in
     ///         the order asked: many balances in one call, as ERC-1155 names it.
     function balanceOfBatch(

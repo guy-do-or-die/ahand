@@ -586,6 +586,39 @@ contract WordTest is Test {
         assertEq(signals.balanceOf(alice, 6), 1);
     }
 
+    /// Whether `receipt` for Hand `id` passes `checkReceipt` for `helper`.
+    function _passes(uint256 id, address helper, AHandSignals.Receipt memory receipt) internal view returns (bool) {
+        return signals.checkReceipt(id, helper, receipt.reward, receipt.sig, receipt.names, receipt.values);
+    }
+
+    /// `checkReceipt` says, with no transaction, whether a receipt would pass: the list, the
+    /// receipt key, the signature, the reward and the helper, as `downAsker` checks them. It
+    /// does not look at the window: it answers on an open Hand, where the helper's application
+    /// asks it before it tells the substance, and long after the window has passed.
+    function test_checkReceipt_saysWhetherAReceiptPasses() public {
+        uint256 id = _raise();
+        AHandSignals.Receipt memory bobs = _receipt(id, bob);
+        AHandSignals.Receipt memory forged =
+            _receiptWith(id, REWARD, _sign(bobKey, _replyDigest(replyDomain, id, bob, REWARD, _dataHash(id))));
+        AHandSignals.Receipt memory changed = _receipt(id, bob);
+        changed.values[3] = keccak256("another title");
+
+        assertTrue(_passes(id, bob, bobs));
+        assertFalse(_passes(id, erin, bobs));
+        assertFalse(_passes(id, bob, forged));
+        assertFalse(_passes(id, bob, changed));
+        assertFalse(_passes(id, bob, _receipt(id, bob, REWARD + 1)));
+        assertFalse(_passes(id, bob, _receipt(id, bob, 0)));
+        assertFalse(_passes(id, alice, _receipt(id, alice)));
+        assertFalse(_passes(id, address(0), _receipt(id, address(0))));
+        assertFalse(_passes(id + 1, bob, bobs));
+
+        _thank(id);
+        assertFalse(_passes(id, carol, _receipt(id, carol)));
+        vm.warp(block.timestamp + 365 days);
+        assertTrue(_passes(id, bob, bobs));
+    }
+
     /// Anyone refunds Hand `id` once its expiry has come: it is closed with no thank.
     function _refund(uint256 id) internal {
         vm.warp(expiry);
