@@ -6,7 +6,8 @@ import { config } from "../../config";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
 import { Emoji, gestureEmoji, money } from "../../ui";
-import { decimalsOf, GET_HAND, OPTIONS } from "./place";
+import { isListed, useDecimals } from "../hand/useHeld";
+import { GET_HAND, OPTIONS } from "./place";
 
 /**
  * What tips reached this device's place on a Hand (AHandTip): read from Tip's own events, so a
@@ -50,8 +51,9 @@ export function TipsLine({ hand, place }: { hand: { chainId: number; core: strin
   const read = useHand(hand.core as Address, BigInt(hand.handId), hand.chainId);
   const sum = useTipsTo(hand, place);
   const token = read.data?.coreHand.token;
-  if (!sum || !token) return null;
-  const amount = money(sum, decimalsOf(token), lang);
+  const decimals = useDecimals(token, hand.chainId);
+  if (!sum || !token || decimals === undefined) return null;
+  const amount = money(sum, decimals, lang, { listed: isListed(token) });
   return (
     <span data-testid={TID.my.tipped} data-value={sum.toString()} aria-label={t("my.tipped", { amount })}>
       <Emoji>{gestureEmoji("tip")}</Emoji> {amount}
