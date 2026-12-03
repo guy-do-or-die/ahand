@@ -788,9 +788,10 @@ contract WordTest is Test {
         signals.mintThankByAuthor(id, give, names, values, "");
     }
 
-    /// The word marks the one recorded as having asked through the Hand, when there is one, not
-    /// the raiser: the `SIGNAL_DOWN` and the whole token go to that account, and `Down` names it.
-    function test_downAsker_marksTheOneRecordedAsHavingAsked() public {
+    /// The word marks the Hand's raiser, whoever is recorded as having asked through it: the
+    /// `SIGNAL_DOWN` and the whole token go to the raiser, `Down` names it, and the account
+    /// recorded gets neither.
+    function test_downAsker_marksTheRaiserWhoeverIsRecordedAsHavingAsked() public {
         (uint256 id,, address dave) = _askedByDave();
         SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         uint256 aliceBefore = usd.balanceOf(alice);
@@ -800,11 +801,11 @@ contract WordTest is Test {
         signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
-        assertEq(signals.balanceOf(dave, 6), 1);
-        assertEq(signals.balanceOf(alice, 6), 0);
-        assertEq(usd.balanceOf(dave), WHOLE);
-        assertEq(usd.balanceOf(alice), aliceBefore);
-        assertEq(logs[logs.length - 1].topics[3], bytes32(uint256(uint160(dave))));
+        assertEq(signals.balanceOf(alice, 6), 1);
+        assertEq(signals.balanceOf(dave, 6), 0);
+        assertEq(usd.balanceOf(alice), aliceBefore + WHOLE);
+        assertEq(usd.balanceOf(dave), 0);
+        assertEq(logs[logs.length - 1].topics[3], bytes32(uint256(uint160(alice))));
     }
 
     /// The second whole token goes only to a listed donee, as a donation does: number 0, a number
@@ -1413,10 +1414,10 @@ contract WordTest is Test {
         assertEq(usd.balanceOf(alice), aliceBefore + 2 * WHOLE);
     }
 
-    /// When another account than the raiser is recorded as having asked, it is that account the
-    /// donee must not be: its own number is refused. The raiser is not the one marked then, and
-    /// if the owner listed it, it is a donee like any other and gets the word's second token.
-    function test_downAsker_theDoneeIsNotTheRecordedAskerButMayBeTheRaiser() public {
+    /// The donee is not the raiser, the account marked, whoever is recorded as having asked. The
+    /// account recorded is not marked, and if the owner listed it, it is a donee like any other
+    /// and gets the word's second token.
+    function test_downAsker_theDoneeIsNotTheRaiserButMayBeTheOneRecordedAsHavingAsked() public {
         (uint256 id,, address dave) = _askedByDave();
         SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         vm.startPrank(owner);
@@ -1427,13 +1428,13 @@ contract WordTest is Test {
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.DoneeIsMarked.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, daves, _receipt(id, bobs.give));
         signals.downAsker(id, _noShakes(), bobs, "", TEXT, alices, _receipt(id, bobs.give));
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, daves, _receipt(id, bobs.give));
         vm.stopPrank();
 
-        assertEq(signals.balanceOf(dave, 6), 1);
-        assertEq(usd.balanceOf(dave), WHOLE);
+        assertEq(signals.balanceOf(alice, 6), 1);
         assertEq(usd.balanceOf(alice), aliceBefore + WHOLE);
+        assertEq(usd.balanceOf(dave), WHOLE);
     }
 
     /// The donee of a word against a giver must not be the Give's signer, the account marked. The

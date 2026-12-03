@@ -69,7 +69,7 @@ interface ISwapRouter02 {
 ///         against each side of the Hand, and only against an account that got one whole token
 ///         of the measure on that Hand from the other side: the one who asked says it against
 ///         the giver whom the thank left that much, and the signer of a Give that was not the one
-///         thanked says it against the one who asked, who is paid that much with the word, and
+///         thanked says it against the Hand's raiser, who is paid that much with the word, and
 ///         only with a receipt: the signature, by the inbox key the Hand's data names, that the
 ///         raiser replied to that very Give. Each word also pays one whole token to a listed
 ///         donee, counted to nobody.
@@ -659,9 +659,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _record(handId, give, asker, byGiver, doneeId, amount, reached, measure_);
     }
 
-    /// @notice The signer of `signedGive` says one word against the asking side of Hand `handId`:
-    ///         the account recorded as having asked through it, or its raiser while nobody is
-    ///         recorded. The Hand must be closed, by a thank or by a refund, no longer than
+    /// @notice The signer of `signedGive` says one word against the raiser of Hand `handId`,
+    ///         whoever is recorded as having asked through it. The Hand must be closed, by a thank or by a refund, no longer than
     ///         `WORD_WINDOW` ago. The Give comes with its route and both signatures, and must be
     ///         one Core would accept for the Hand: Core's `checkGive` is asked, and its refusal is
     ///         passed on. Its signer must not be the signer of the Give the raiser thanked,
@@ -695,10 +694,6 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         (address marked, bytes32 dataHash) = _checkClosed(handId);
         (address helper, bytes32 giveHash) = _checkHelper(handId, signedShakes, signedGive, wordSig, textHash);
         _checkReceipt(dataHash, handId, giveHash, receipt);
-        {
-            address asker = minted[handId].asker;
-            if (asker != address(0)) marked = asker;
-        }
 
         _weigh(handId, helper, marked, textHash, doneeId);
     }
@@ -1009,7 +1004,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         }
     }
 
-    /// @dev The word of `helper` against `marked`, the asking side of Hand `handId`,
+    /// @dev The word of `helper` against `marked`, the raiser of Hand `handId`,
     ///      once all about who says it is checked: the Hand has taken none yet; the donee under
     ///      `doneeId` is listed and is not `marked`; the Hand's word is taken, the caller pays
     ///      one whole token of the measure to `marked` and one to the donee, and `marked` gets
