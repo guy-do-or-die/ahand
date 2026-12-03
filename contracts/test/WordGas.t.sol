@@ -117,8 +117,7 @@ contract WordGasTest is Test {
                 verifying
             )
         );
-        bytes32 structHash =
-            keccak256(abi.encode(signals.DOWN_TYPEHASH(), id, giveStructHash(core, id, give), TEXT));
+        bytes32 structHash = keccak256(abi.encode(signals.DOWN_TYPEHASH(), id, giveStructHash(core, id, give), TEXT));
         return _sign(HELPER_PK, keccak256(abi.encodePacked("\x19\x01", domain, structHash)));
     }
 

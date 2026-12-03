@@ -209,9 +209,8 @@ contract WordTest is Test {
 
         SignedGive memory noLink = SignedGive(bobs.give, _sign(bobKey, digest), bobs.giverSig);
         SignedGive memory notSigned = SignedGive(bobs.give, bobs.keySig, _sign(carolKey, digest));
-        SignedGive memory changed = SignedGive(
-            Give(bob, bob, 9_999, bytes32(0), bobs.give.dataHash), bobs.keySig, bobs.giverSig
-        );
+        SignedGive memory changed =
+            SignedGive(Give(bob, bob, 9_999, bytes32(0), bobs.give.dataHash), bobs.keySig, bobs.giverSig);
 
         vm.startPrank(bob);
         vm.expectRevert(abi.encodeWithSelector(AHandCore.InvalidKeySig.selector, 0));
@@ -909,5 +908,26 @@ contract WordTest is Test {
         (, bool secondSaid) = signals.said(second);
         assertTrue(firstSaid);
         assertFalse(secondSaid);
+    }
+
+    /// The one who pays for a word is not its donee, even when the owner listed it: a payment
+    /// from an account to itself is refused, for a helper's signed word that a donee sends and
+    /// for the word of a raiser that is a donee.
+    function test_words_theOneWhoPaysIsNotTheDonee() public {
+        uint256 id = _raise();
+        Give memory give = _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        bytes memory wordSig = _sign(bobKey, _wordDigest(id, bobs.give, TEXT));
+        vm.startPrank(owner);
+        uint256 erins = signals.addDonee(erin);
+        uint256 alices = signals.addDonee(alice);
+        vm.stopPrank();
+
+        vm.prank(erin);
+        vm.expectRevert(AHandSignals.InexactTransfer.selector);
+        signals.downAsker(id, _noShakes(), bobs, wordSig, TEXT, erins);
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.InexactTransfer.selector);
+        signals.downGiver(id, give, TEXT, alices);
     }
 }
