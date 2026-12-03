@@ -9,7 +9,7 @@ What travels here is a **give link** (the giver's signed Give, which carries no 
 Messages are Nostr direct messages in the NIP-17 form, published to a configured list of public relays and read back from all of them. No relay is built into the package: the app's configuration names them, and [the recommended list](#recommended-relays) is where that configuration starts.
 
 ```
-envelope (JSON)                     {v, kind: "give" | "note", hand, giveLink?, text?, replyTo}
+envelope (JSON)                     {v, kind: "give" | "note", hand, giveLink?, text?, receipt?, replyTo}
  └ kind 14  rumor     unsigned      content = the envelope; tag p = recipient; created_at = the message's time
     └ kind 13  seal   signed by the sender's chat key; content = the rumor, NIP-44 v2 encrypted to the recipient
        └ kind 1059  gift wrap       signed by a throwaway key made for this wrap; content = the seal, NIP-44 v2
@@ -27,6 +27,8 @@ envelope (JSON)                     {v, kind: "give" | "note", hand, giveLink?, 
 | throwaway key | nobody | made for each gift wrap and forgotten | every relay the wrap reaches |
 
 Neither the inbox key nor a chat key can sign a Shake or a Give. The raiser answers to `replyTo`, signing with the inbox key; the giver reads answers with the chat key.
+
+**A reply's receipt.** A note from the raiser may carry `receipt: {sig, reward}`: the inbox key's signature that the raiser replied to the helper who signed the Give, with the reward it names in the token's smallest unit as decimal digits ([sdk](sdk.md#the-reply-receipt)). It is optional and came after the first readers: `checkEnvelope` keeps a well-formed one on a note, drops a malformed one or one on a give without refusing the message, and a reader built before it drops it with every other field it does not know, reading the note as it always did. Tests: `packages/deliver/tests/receipt.test.ts`, which keeps the reader as it stood before as a fixture.
 
 ## What a relay sees
 
