@@ -1119,4 +1119,27 @@ contract WordTest is Test {
         assertEq(signals.balanceOf(erin, 6), 1);
         assertEq(usd.balanceOf(alice), aliceBefore + 2 * WHOLE);
     }
+
+    /// When another account than the raiser is recorded as having asked, it is that account the
+    /// donee must not be: its own number is refused. The raiser is not the one marked then, and
+    /// if the owner listed it, it is a donee like any other and gets the word's second token.
+    function test_downAsker_theDoneeIsNotTheRecordedAskerButMayBeTheRaiser() public {
+        (uint256 id,, address dave) = _askedByDave();
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        vm.startPrank(owner);
+        uint256 daves = signals.addDonee(dave);
+        uint256 alices = signals.addDonee(alice);
+        vm.stopPrank();
+        uint256 aliceBefore = usd.balanceOf(alice);
+
+        vm.startPrank(bob);
+        vm.expectRevert(AHandSignals.DoneeIsMarked.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, daves);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, alices);
+        vm.stopPrank();
+
+        assertEq(signals.balanceOf(dave, 6), 1);
+        assertEq(usd.balanceOf(dave), WHOLE);
+        assertEq(usd.balanceOf(alice), aliceBefore + WHOLE);
+    }
 }
