@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { keccak256, toHex } from "viem";
 
-import { checkRecord, readRecords } from "../plugins/deployments.js";
+import { checkRecord, readRecords, RECORDED_CORE_INITCODE_HASH } from "../plugins/deployments.js";
 import { placeholderOf } from "./deployment.js";
 import { aHandCoreAbi, DEPLOYMENTS, mockUsdAbi } from "./generated.js";
 
@@ -43,7 +43,7 @@ describe("generated.ts", () => {
   });
 
   test("holds the deployment records, as parseDeployment reads them, and frozen", () => {
-    const records = readRecords({ records: join(CONTRACTS, "deployments"), artifact: artifactOf("AHandCore") });
+    const records = readRecords({ records: join(CONTRACTS, "deployments"), artifact: artifactOf("AHandCore"), initcodeHash: RECORDED_CORE_INITCODE_HASH });
     expect(records.size).toBeGreaterThan(0);
     expect(DEPLOYMENTS).toStrictEqual(Object.fromEntries(records) as unknown as typeof DEPLOYMENTS);
     for (const record of Object.values(DEPLOYMENTS)) expect(Object.isFrozen(record)).toBe(true);
@@ -78,7 +78,7 @@ describe("a placeholder among the records", () => {
     const dir = mkdtempSync(join(PACKAGE, "node_modules/.cache/records-"));
     for (const [name, value] of Object.entries(files)) writeFileSync(join(dir, name), JSON.stringify(value, null, 2));
     try {
-      return readRecords({ records: dir, artifact: artifactOf("AHandCore") });
+      return readRecords({ records: dir, artifact: artifactOf("AHandCore"), initcodeHash: RECORDED_CORE_INITCODE_HASH });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
