@@ -1038,4 +1038,24 @@ contract WordTest is Test {
         vm.expectRevert(AHandSignals.InexactTransfer.selector);
         signals.downGiver(id, give, TEXT, alices);
     }
+
+    /// The word against a giver marks the Give's signer, and what the thank left is read for the
+    /// Give's payee. When the Give names another payee, the signer is marked though the whole
+    /// reward went to that payee and the signer's own balance never moved.
+    function test_downGiver_marksTheSignerThoughAnotherPayeeGotTheReward() public {
+        uint256 id = _raise();
+        Give memory give = Give(carol, erin, 10_000, bytes32(0), "carol's answer");
+        bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
+        uint256 erinBefore = usd.balanceOf(erin);
+        vm.prank(alice);
+        core.thank(id, _noShakes(), SignedGive(give, _sign(ROOT_PK, digest), _sign(carolKey, digest)), bytes32(0));
+        assertEq(usd.balanceOf(carol), 0);
+        assertEq(usd.balanceOf(erin), erinBefore + REWARD);
+
+        vm.prank(alice);
+        signals.downGiver(id, give, TEXT, 1);
+        assertEq(signals.balanceOf(carol, 6), 1);
+        assertEq(signals.balanceOf(erin, 6), 0);
+        assertEq(usd.balanceOf(carol), 0);
+    }
 }
