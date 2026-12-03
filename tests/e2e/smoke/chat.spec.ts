@@ -37,6 +37,7 @@ import { readFileSync } from "node:fs";
 import { account, pickDevAccount } from "../lib/accounts";
 import { deviceAll, devicePut, handKey } from "../lib/feat-my/store";
 import { lensOn } from "../lib/lens";
+import { jump, rpc } from "../lib/rpc";
 import { readStand, runProgram, standSlot, startService, stopService } from "../lib/stand";
 
 
@@ -688,4 +689,58 @@ test("a hand outside Signals' measure: no objection; the reply carries no receip
   await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(2, { timeout: 20_000 });
   expect(await linesOf(raiser, "my-thread")).toEqual([`giver: ${HOOK}`, "you: Which café?", `giver: ${GIST}`]);
   await close(contexts);
+});
+
+/**
+ * Last in this file, for it moves the chain's clock: an objection, made in the app end to end. A
+ * helper answers as its own account, the raiser replies (a receipt rides with the reply), the hand
+ * runs out without a thank, and the helper objects from its answer's page: it pays 1 % of the
+ * reward to the stand's listed fund, and the raiser holds one 👎. With OBJECT_SHOTS_DIR set, the
+ * screen is kept there in Russian.
+ */
+test("an objection, end to end: a helper the raiser replied to objects once the hand ran out, pays 1 % to the fund, and the raiser holds 👎", async ({ browser, baseURL }) => {
+  const raised = myRaise("--days", "1", "--reward", "100");
+  const { raiser, giver, contexts } = await two(browser);
+  await raiserOpens(raiser, raised);
+  await giverOpens(giver, raised.address.replace(/^https?:\/\/[^/]+/, baseURL!));
+  await giver.getByTestId("give-words").fill(HOOK);
+  await giver.getByTestId("give-gist").fill(GIST);
+  await giver.getByRole("radio", { name: "Me", exact: true }).click();
+  await pickDevAccount(giver, 4);
+  await giver.getByTestId("give-swipe").click();
+  await expect(giver.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
+
+  await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(1, { timeout: 20_000 });
+  await raiserSays(raiser, "Which café?");
+  await expect(giver.getByTestId("give-gist-state")).toHaveAttribute("data-value", "sent", { timeout: 20_000 });
+
+  // The hand runs out, nobody thanked: the helper may object for 30 days.
+  const chain = rpc(readStand().rpc);
+  await jump(chain, 2 * 86_400);
+  await giver.goto("/my/given");
+  await expect(giver.getByTestId("object-note")).toBeVisible({ timeout: 30_000 });
+  await giver.getByTestId("my-given-item").first().locator("a").click();
+  await expect(giver.getByTestId("object-line")).toBeVisible({ timeout: 30_000 });
+  await giver.getByTestId("object-go").click();
+  await expect(giver).toHaveURL(/\/object\/given\//);
+  await expect(giver.getByTestId("object-against")).toHaveAttribute("data-value", new RegExp(raised.raiser, "i"), { timeout: 30_000 });
+  await giver.getByTestId("object-text").fill("Replied to me, then let the hand run out.");
+  await expect(giver.getByTestId("object-price")).toHaveAttribute("data-value", "1000000", { timeout: 20_000 });
+  const shots = process.env.OBJECT_SHOTS_DIR;
+  if (shots) {
+    await speak(giver, "ru");
+    await giver.screenshot({ path: `${shots}/object-ru.png`, fullPage: true });
+    await speak(giver, "en");
+  }
+  // The page was opened anew: the helper logs in again, as the account that signed its answer.
+  if (!(await giver.getByTestId("shell-person-open").isVisible())) await pickDevAccount(giver, 4);
+  await expect(giver.getByTestId("shell-person-open")).toHaveAttribute("data-value", account(4).address);
+  await expect(giver.getByTestId("object-swipe")).toBeEnabled({ timeout: 30_000 });
+  await giver.getByTestId("object-swipe").click();
+  await expect(giver.getByTestId("object-done")).toHaveAttribute("data-value", "1", { timeout: 45_000 });
+  if (shots) {
+    await speak(giver, "ru");
+    await giver.screenshot({ path: `${shots}/object-done-ru.png`, fullPage: true });
+  }
+  for (const context of contexts) await context.close();
 });
