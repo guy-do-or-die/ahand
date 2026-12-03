@@ -25,7 +25,7 @@ import {IUnlockCallback} from "@uniswap/v4-core/src/interfaces/callback/IUnlockC
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 
-import {AHandCore, Give, HAND_TYPEHASH, GIVE_TYPEHASH} from "./AHandCore.sol";
+import {AHandCore, Give, SignedShake, SignedGive, HAND_TYPEHASH, GIVE_TYPEHASH} from "./AHandCore.sol";
 
 /// @notice What a metadata contract answers: how the Signals look to a wallet or a marketplace.
 ///         Signals asks the one its owner names and passes the answers on.
@@ -148,6 +148,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         uint128 counted;
     }
 
+    /// @notice Which words were said on a Hand, in one slot: at most one against each side.
+    struct Said {
+        /// @notice Whether the word against the Hand's asking side was said.
+        bool againstAsker;
+        /// @notice Whether the word against the signer of its thanked Give was said.
+        bool againstGiver;
+    }
+
     /// @notice The id of 🙌: the account signed the Give the raiser thanked.
     uint256 public constant SIGNAL_GIVE = 3;
     /// @notice The id of 🙏: the account asked through a thanked Hand, as its raiser or as the
@@ -156,6 +164,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The id of 👍: the account counted donations, and holds one for each whole step of
     ///         the square root of the whole tokens it counted.
     uint256 public constant SIGNAL_UP = 5;
+    /// @notice The id of 👎: a word was said against the account on a Hand.
+    uint256 public constant SIGNAL_DOWN = 6;
 
     /// @notice The least donation, in hundredths of a percent of the Hand's reward: 1 %.
     uint256 public constant MIN_DONATION_BPS = 100;
@@ -226,6 +236,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         to nobody.
     mapping(address account => uint256) public counted;
 
+    /// @notice Which words were said on each Hand, by the Hand's number.
+    mapping(uint256 handId => Said) public said;
+
     /// @dev Whether a donation or a mint is running; kept only for the transaction.
     bool private transient locked;
 
@@ -255,6 +268,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         paid to it as it was when the token is the measure or swapped to the measure
     ///         first, and `counted` reached it.
     event Donated(uint256 indexed handId, uint256 indexed doneeId, uint256 amount, uint256 counted, address payer);
+
+    /// @notice `from` said a word against `to` on Hand `handId`; `textHash` is what the word
+    ///         commits to, and Signals never interprets it.
+    event Down(uint256 indexed handId, address indexed from, address indexed to, bytes32 textHash);
 
     // addDonee
     /// @notice A payment cannot reach this address: nothing can be paid to the zero address, and
@@ -561,6 +578,31 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _record(handId, give, asker, byGiver, doneeId, amount, reached, measure_);
     }
 
+    /// @notice The signer of `signedGive` says one word against the raiser of Hand `handId`: the
+    ///         caller pays one whole token of the measure to the raiser and one to the donee
+    ///         under `doneeId`, straight from itself, so it approves Signals first. Nothing is
+    ///         counted for anyone. The raiser gets one `SIGNAL_DOWN`, announced as ERC-1155
+    ///         announces a mint, and `Down` says who said the word against whom and `textHash`.
+    function downAsker(
+        uint256 handId,
+        SignedShake[] calldata signedShakes,
+        SignedGive calldata signedGive,
+        bytes calldata wordSig,
+        bytes32 textHash,
+        uint256 doneeId
+    ) external nonReentrant {
+        (address marked,,,,,,,,,) = core.hands(handId);
+
+        said[handId].againstAsker = true;
+
+        IERC20 measure_ = measure;
+        uint256 whole = 10 ** IERC20Metadata(address(measure_)).decimals();
+        _transferExact(measure_, msg.sender, marked, whole);
+        _transferExact(measure_, msg.sender, donees[doneeId].account, whole);
+
+        _mintDown(handId, signedGive.give.signer, marked, textHash);
+    }
+
     /// @notice Called by the PoolManager inside `donateV4`'s unlock, and by nothing else: swaps,
     ///         pays the PoolManager the Hand's token from the one who donates, and has the measure
     ///         paid to the donee. Returns what the donee was paid.
@@ -750,6 +792,15 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
             ++balanceOf[signer][SIGNAL_GIVE];
             emit TransferSingle(msg.sender, address(0), signer, SIGNAL_GIVE, 1);
         }
+    }
+
+    /// @dev Mints one `SIGNAL_DOWN` for `to`, for good, announced as ERC-1155 announces a mint,
+    ///      with the caller as the operator, and says `Down`.
+    function _mintDown(uint256 handId, address from, address to, bytes32 textHash) private {
+        ++balanceOf[to][SIGNAL_DOWN];
+
+        emit TransferSingle(msg.sender, address(0), to, SIGNAL_DOWN, 1);
+        emit Down(handId, from, to, textHash);
     }
 
     /// @dev The checks of a donation, in this order: the caller's side of the Hand, the giver's or
