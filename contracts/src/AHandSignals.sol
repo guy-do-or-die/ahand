@@ -441,8 +441,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The objection was made already: the caller's against this Hand's raiser, or the
     ///         one against its giver.
     error AlreadySaid();
-    /// @notice The donee is the account the objection is against.
-    error DoneeIsMarked();
+    /// @notice The donee is the account the objection is against, or the one who makes it.
+    error DoneeIsParty();
 
     // downAsker
     /// @notice The Hand has not ended: it is open before its expiry, or was never raised.
@@ -728,8 +728,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         is refused when nothing is left. In a measure of more than six decimals, what it
     ///         takes is rounded down to whole millionths of a whole token (`_measured`).
     ///         The caller pays what it takes, one unit for one, in one of two ways. In fresh units,
-    ///         `byCounted` false: to the donee under `doneeId`, listed and another account than
-    ///         the raiser, straight from itself, so it approves Signals first. Out of counted,
+    ///         `byCounted` false: to the donee under `doneeId`, listed and neither the raiser
+    ///         nor the caller, straight from itself, so it approves Signals first. Out of counted,
     ///         `byCounted` true: what it takes, in millionths of a whole token, comes off its own
     ///         `counted`, which must hold that much, and it holds the `SIGNAL_UP` its smaller sum
     ///         gives, the ones its sum no longer gives burned as ERC-1155 announces a burn; no
@@ -1153,12 +1153,12 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         emit Down(handId, msg.sender, marked, side, amount, weight, base, byCounted, doneeId, textHash);
     }
 
-    /// @dev The account of the donee under `doneeId`, which must be listed and not `marked`, the
-    ///      account an objection is against.
+    /// @dev The account of the donee under `doneeId`, which must be listed and be neither
+    ///      `marked`, the account an objection is against, nor the caller, who makes it.
     function _checkDonee(uint256 doneeId, address marked) private view returns (address) {
         Donee memory donee = donees[doneeId];
         if (!donee.listed) revert UnlistedDonee();
-        if (donee.account == marked) revert DoneeIsMarked();
+        if (donee.account == marked || donee.account == msg.sender) revert DoneeIsParty();
 
         return donee.account;
     }

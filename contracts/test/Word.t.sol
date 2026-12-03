@@ -922,7 +922,7 @@ contract WordTest is Test {
         uint256 alices = signals.addDonee(alice);
 
         vm.prank(bob);
-        vm.expectRevert(AHandSignals.DoneeIsMarked.selector);
+        vm.expectRevert(AHandSignals.DoneeIsParty.selector);
         signals.downAsker(id, _receipt(id, bob), false, alices, TEXT);
     }
 
@@ -1485,7 +1485,7 @@ contract WordTest is Test {
         signals.downGiver(id, give, TEXT, 0);
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
         signals.downGiver(id, give, TEXT, carols + 1);
-        vm.expectRevert(AHandSignals.DoneeIsMarked.selector);
+        vm.expectRevert(AHandSignals.DoneeIsParty.selector);
         signals.downGiver(id, give, TEXT, carols);
         vm.stopPrank();
 
@@ -1569,10 +1569,9 @@ contract WordTest is Test {
         assertEq(signals.balanceOf(alice, 5), upsBefore);
     }
 
-    /// The one who pays for an objection is not its donee, even when the owner listed it: a
-    /// payment from an account to itself is refused, for a helper that is a donee and for a
-    /// raiser that is one.
-    function test_objections_theOneWhoPaysIsNotTheDonee() public {
+    /// The one who objects is not its donee, even when the owner listed it: a helper that is a
+    /// donee and a raiser that is one are refused with `DoneeIsParty`, before any token moves.
+    function test_objections_theOneWhoObjectsIsNotTheDonee() public {
         uint256 id = _raise();
         Give memory give = _thank(id);
         vm.startPrank(owner);
@@ -1581,10 +1580,10 @@ contract WordTest is Test {
         vm.stopPrank();
 
         vm.prank(bob);
-        vm.expectRevert(AHandSignals.InexactTransfer.selector);
+        vm.expectRevert(AHandSignals.DoneeIsParty.selector);
         signals.downAsker(id, _receipt(id, bob), false, bobs, TEXT);
         vm.prank(alice);
-        vm.expectRevert(AHandSignals.InexactTransfer.selector);
+        vm.expectRevert(AHandSignals.DoneeIsParty.selector);
         signals.downGiver(id, give, TEXT, alices);
     }
 
@@ -1677,7 +1676,7 @@ contract WordTest is Test {
         uint256 aliceBefore = usd.balanceOf(alice);
 
         vm.startPrank(bob);
-        vm.expectRevert(AHandSignals.DoneeIsMarked.selector);
+        vm.expectRevert(AHandSignals.DoneeIsParty.selector);
         signals.downAsker(id, _receipt(id, bob), false, alices, TEXT);
         signals.downAsker(id, _receipt(id, bob), false, daves, TEXT);
         vm.stopPrank();
@@ -1703,7 +1702,7 @@ contract WordTest is Test {
         uint256 erinBefore = usd.balanceOf(erin);
 
         vm.startPrank(alice);
-        vm.expectRevert(AHandSignals.DoneeIsMarked.selector);
+        vm.expectRevert(AHandSignals.DoneeIsParty.selector);
         signals.downGiver(id, give, TEXT, carols);
         signals.downGiver(id, give, TEXT, erins);
         vm.stopPrank();
