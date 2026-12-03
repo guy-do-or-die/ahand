@@ -21,7 +21,7 @@ cast call $CORE "hands(uint256)(address,uint40,uint40,uint40,address,uint16,uint
 | `withdraw(token, payee, to)` | anyone to the payee, only the payee elsewhere | Sends what waits for `payee` in `token` |
 | `checkRoute(handId, signedShakes) → (lastKey, claimBps, routeHash)` | anyone, a view | The route check of `thank` |
 | `checkGive(handId, signedShakes, signedGive) → giveHash` | anyone, a view | The route and Give check of `thank`. It does not look at the expiry, the caller or whether the Hand is closed |
-| `hands(id)`, `thanks(id)`, `pending(token, payee)` | views | The Hand's ten fields, the `giveHash` and `dataHash` of a thank, waiting money |
+| `hands(id)`, `thanks(id)`, `pending(token, payee)` | views | The Hand's ten fields; of a thank the `giveHash` and `dataHash`, the Give's signer `giver`, its `claimBps` and the route's `shakesCount` (signatures, not people); waiting money |
 | `handsCount`, `thanksCount`, `refundsCount` | views | Counters. Not a reputation: anyone can raise them |
 | `MAX_EXPIRY_PERIOD`, `eip712Domain()` | views | 180 days; the signing domain `aHand`, `core` |
 | `handTypeHash()`, `shakeTypeHash()`, `giveTypeHash()` | anyone, pure | The EIP-712 type hashes of a Hand, a Shake and a Give. A type string written out elsewhere is Core's if it hashes to these. Solidity code can import `HAND_TYPEHASH`, `SHAKE_TYPEHASH` and `GIVE_TYPEHASH` from `AHandCore.sol` instead |

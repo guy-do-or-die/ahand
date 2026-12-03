@@ -44,7 +44,7 @@ contract FactsReader {
         Give calldata give
     ) external view returns (address raiser, address giver, Payout[] memory payouts) {
         HandView memory hand = handOf(core, handId);
-        (bytes32 thankedGive,) = core.thanks(handId);
+        (bytes32 thankedGive,,,,) = core.thanks(handId);
         if (thankedGive == bytes32(0)) revert NotThanked();
         bytes32 handHash = keccak256(
             abi.encode(

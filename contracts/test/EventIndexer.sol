@@ -166,6 +166,9 @@ contract EventIndexer {
         require(amount == rest, "the giver gets what the Shakes left");
         thanks[handId].giveHash =
             keccak256(abi.encode(GIVE_TYPEHASH, _handHash(handId), signer, payee, claimBps, routeHash, dataHash));
+        thanks[handId].giver = signer;
+        thanks[handId].claimBps = claimBps;
+        thanks[handId].shakesCount = uint32(nextPosition);
         thanking = 0;
         _owe(handId, payee, amount);
     }

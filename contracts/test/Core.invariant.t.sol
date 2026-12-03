@@ -106,7 +106,9 @@ contract Handler is Test {
     }
 
     /// `via` odd: one Shake first, its margin to one of the actors (the raiser included).
-    /// `to` odd: the raiser states something with the thank.
+    /// `to` odd: the raiser states something with the thank. Every other `to` pair names another
+    /// actor as the payee than the signer, so that what Core keeps as the giver is told apart from
+    /// who was paid.
     function thank(uint256 seed, uint256 to, uint256 via, uint256 next) external logged {
         if (openIds.length == 0) return;
         uint256 id = openIds[seed % openIds.length];
@@ -128,7 +130,13 @@ contract Handler is Test {
             routeHash = keccak256(abi.encode(bytes32(0), shakeHash));
             lastKey = NEXT_PK;
         }
-        Give memory give = Give(actors[pick], actors[pick], claim, routeHash, keccak256(abi.encode(seed)));
+        Give memory give = Give(
+            actors[pick],
+            (to / 2) % 2 == 0 ? actors[pick] : actors[(pick + 1) % 3],
+            claim,
+            routeHash,
+            keccak256(abi.encode(seed))
+        );
         bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
         bytes memory keySig = _sign(lastKey, digest);
         bytes memory giverSig = _sign(keys[pick], digest);
