@@ -6,6 +6,7 @@ import type { ShakenRecord } from "../../store/db";
 import { TID } from "../../testids";
 import { useShaken } from "./hooks";
 import { StateLine } from "./List";
+import { TipsLine } from "./tips";
 import { Line, Title } from "./parts";
 
 /** /my/shaken: the Hands this device passed on, each with its place on the route and where the Hand stands now. */
@@ -38,6 +39,7 @@ function ShakenItem({ record }: { record: ShakenRecord }) {
       {coreHand ? (
         <span className="ah-hand-row__state">
           <StateLine state={read.data?.state} expiry={coreHand.expiry} closedAt={coreHand.closedAt} funded={coreHand.reward > 0n} />
+          {record.payee ? <TipsLine hand={record} place={{ kind: "shaker", payee: record.payee as Address }} /> : null}
         </span>
       ) : null}
     </li>

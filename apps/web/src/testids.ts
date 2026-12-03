@@ -194,6 +194,7 @@ export const TID = {
     proofLink: "my-proof-link",
     givenList: "my-given-list",
     givenItem: "my-given-item",
+    tipped: "my-tipped", // data-value: the sum of the tips this place got
     givenThread: "my-given-thread",
     givenPage: "my-given-page", // one answer this device sent, on its own page; data-value: its give link
     givenSalt: "my-given-salt", // under the lens on that page: the salt of its words; data-value: the salt

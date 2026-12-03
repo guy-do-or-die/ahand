@@ -11,6 +11,7 @@ import { relayCount, retryNow, useMyAnswers, useReplies } from "./deliver";
 import { deliveryState } from "./flow";
 import { useGiven } from "./given";
 import { AnswerThread } from "./Thread";
+import { TipsLine } from "../my/tips";
 
 /**
  * "Your answers" on /my: every answer this device sent, read from the giver's outbox, which keeps
@@ -64,6 +65,7 @@ function AnswerRow({ entry }: { entry: OutboxEntry }) {
             </span>
           ) : null}
           {delivery === "delivered" ? null : <span>{t("my.mine.notYet")}</span>}
+          {envelope.giveLink ? <TipsLine hand={envelope.hand} place={{ kind: "giver", giveLink: envelope.giveLink }} /> : null}
           <span>{minute(entry.at, lang)}</span>
         </span>
         <svg className="ah-hand-row__go" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" focusable="false">
@@ -83,6 +85,7 @@ function GivenRow({ record }: { record: GivenRecord }) {
         <span className="ah-hand-row__title ah-hand-row__title--words">{record.words || t("my.mine.noWords")}</span>
         <span className="ah-hand-row__state">
           <span>{t("my.mine.byHand")}</span>
+          <TipsLine hand={record.hand} place={{ kind: "giver", giveLink: record.giveLink }} />
           <span>{minute(record.at, lang)}</span>
         </span>
         <svg className="ah-hand-row__go" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" focusable="false">
