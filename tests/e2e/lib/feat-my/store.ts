@@ -8,7 +8,7 @@
  */
 import type { Page } from "@playwright/test";
 
-export type DeviceStore = "books" | "hands" | "inbox" | "shaken" | "given";
+export type DeviceStore = "books" | "hands" | "inbox" | "shaken" | "given" | "heard" | "held";
 
 /** `chainId:core:handId`, the store's one spelling of a Hand (db.ts handKey). */
 export function handKey(chainId: number, core: string, handId: string | bigint | number): string {

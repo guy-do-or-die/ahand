@@ -5,7 +5,7 @@
  * rebuild the link. Run as a child process; prints one JSON object.
  *
  *   bun tests/e2e/lib/feat-my/raise.ts --slot N [--account 1] [--mode unlisted|dark|public]
- *       [--reward 25] [--days 30] [--title T] [--content C]
+ *       [--reward 25] [--days 30] [--title T] [--content C] [--token usd|blacklist]
  *
  * Unlike the seed's fixtures (one shared test book, numbers from handsCount), this Hand's book is
  * known to nobody but the spec, as a real device's would be. Time is read from the chain only.
@@ -25,7 +25,7 @@ async function main(argv: string[]): Promise<void> {
   const title = flagValue(argv, "--title") ?? "Who knows a quiet café to work from near the station?";
   const content = flagValue(argv, "--content") ?? "Wi-Fi that holds, a socket by the table, open before nine.";
   const days = Number(flagValue(argv, "--days") ?? "30");
-  const token = world.token("usd");
+  const token = world.token(flagValue(argv, "--token") ?? "usd");
   const reward = parseUnits(flagValue(argv, "--reward") ?? "25", token.decimals);
 
   const raiser = world.account(index);
