@@ -81,7 +81,7 @@ describe("tags", () => {
   const hand: Preview = {
     kind: "hand",
     chainId: 31337,
-    core: "0x0f0555972388151D2C187f636A0855b6eE9B9685",
+    core: "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251",
     handId: 7n,
     path: "/31337/7",
     d: "AQID",
@@ -131,7 +131,7 @@ describe("the chain's terms apart from the raiser's words", () => {
   const hostile: Preview = {
     kind: "hand",
     chainId: 31337,
-    core: "0x0f0555972388151D2C187f636A0855b6eE9B9685",
+    core: "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251",
     handId: 14n,
     path: "/31337/14",
     d: "AQID",
@@ -287,8 +287,8 @@ describe("configuration", () => {
     VIEW_DIST: "/tmp/x",
     VIEW_RPC: "http://127.0.0.1:18545",
     VIEW_CHAIN: "31337",
-    VIEW_CORES: "0x0f0555972388151d2c187f636a0855b6ee9b9685",
-    VIEW_CANONICAL: "0x0f0555972388151D2C187f636A0855b6eE9B9685",
+    VIEW_CORES: "0x62b211df8cee1b1b30e2bc0e265dd22238c78251",
+    VIEW_CANONICAL: "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251",
     VIEW_SITE: "http://127.0.0.1:18300/",
   };
 
@@ -296,8 +296,8 @@ describe("configuration", () => {
     const config = configFromEnv(env);
     expect(config.port).toBe(16199);
     expect(config.chainId).toBe(31337);
-    expect(config.trusted).toEqual(["0x0f0555972388151D2C187f636A0855b6eE9B9685"]);
-    expect(config.canonical).toBe("0x0f0555972388151D2C187f636A0855b6eE9B9685");
+    expect(config.trusted).toEqual(["0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251"]);
+    expect(config.canonical).toBe("0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251");
     expect(config.site).toBe("http://127.0.0.1:18300");
     expect(config.relays).toEqual([]);
   });
@@ -413,7 +413,7 @@ describe("compression and caches", () => {
 
   it("remembers a reading for its time, then reads again", async () => {
     let now = 1_000;
-    const config = { rpc: "http://127.0.0.1:1", chainId: 31337, trusted: ["0x0f0555972388151D2C187f636A0855b6eE9B9685"], canonical: "0x0f0555972388151D2C187f636A0855b6eE9B9685", site: "http://x", relays: [], tokens: [], port: 0, dist: "/" };
+    const config = { rpc: "http://127.0.0.1:1", chainId: 31337, trusted: ["0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251"], canonical: "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251", site: "http://x", relays: [], tokens: [], port: 0, dist: "/" };
     const reader = readerFor(config as never, undefined, { ttlMs: 5_000, now: () => now });
     // Nothing listens on port 1: the reading is the generic card, never an error.
     const first = reader.preview("/31337/7", "d=AQID&l=ru");
@@ -425,7 +425,7 @@ describe("compression and caches", () => {
   });
 
   it("gives up on a chain that never answers at the deadline, with the generic card", async () => {
-    const config = { rpc: "http://127.0.0.1:1", chainId: 31337, trusted: ["0x0f0555972388151D2C187f636A0855b6eE9B9685"], canonical: "0x0f0555972388151D2C187f636A0855b6eE9B9685", site: "http://x", relays: [], tokens: [], port: 0, dist: "/" };
+    const config = { rpc: "http://127.0.0.1:1", chainId: 31337, trusted: ["0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251"], canonical: "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251", site: "http://x", relays: [], tokens: [], port: 0, dist: "/" };
     const silent = createPublicClient({ transport: custom({ request: () => new Promise(() => undefined) }) }) as PublicClient;
     const reader = readerFor(config as never, silent, { ttlMs: 0, deadlineMs: 50 });
     const started = performance.now();

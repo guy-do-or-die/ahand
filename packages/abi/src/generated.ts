@@ -2039,14 +2039,14 @@ export const DEPLOYMENTS: {
 } = Object.freeze({
   84532: freezeDeployment({
     chainId: 84532,
-    core: '0x0f0555972388151D2C187f636A0855b6eE9B9685',
+    core: '0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251',
     factory: '0x4e59b44847b379578588920cA78FbF26c0B4956C',
     salt: '0x4f0ff848a233427c84043ed87224bdfcb9f141e864d27833ac5d1344e3a3347d',
     initcodeHash:
-      '0x9ccc895f301e01520380241bbf8a8a04afc8f0fed6f3b4a7d1ea9fc14ad6c47d',
+      '0x9035af0b8f6d937b14a2ac5e4eb29ace1f3535ec773a7d3319ab8aeeaa0f97c8',
     runtimeHash:
-      '0x7fac6757a738f88ebc50fdcfc3b5aad3354a21164dd51682d95b204a9ba8d711',
-    deployBlock: 64476156,
+      '0x364cede126600e9d3dd9f9edfb02c9311e10b8593066162b1c0755d6b60ddb57',
+    deployBlock: 66960607,
     tokens: [],
     forwarder: null,
     accountFactory: null,

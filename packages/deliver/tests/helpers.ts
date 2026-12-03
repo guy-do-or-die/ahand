@@ -86,7 +86,7 @@ export async function until(pred: () => boolean, ms = 5000, what = "condition"):
   }
 }
 
-export const HAND = { chainId: 31337, core: "0x0f0555972388151D2C187f636A0855b6eE9B9685", handId: "7" } as const;
+export const HAND = { chainId: 31337, core: "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251", handId: "7" } as const;
 
 /** A string shaped like a give address, exactly `bytes` characters long. */
 export function longGiveLink(bytes: number): string {

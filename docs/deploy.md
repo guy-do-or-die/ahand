@@ -46,14 +46,14 @@ Core's source is published for its address on Base Sepolia, built with the setti
 
 | Explorer | Core's page | What it says |
 |---|---|---|
-| Sourcify | <https://repo.sourcify.dev/84532/0x0f0555972388151D2C187f636A0855b6eE9B9685> | `exact_match` for the creation code and for the code on chain: the metadata hash matches too, so the published files are the very ones compiled |
-| Blockscout | <https://base-sepolia.blockscout.com/address/0x0f0555972388151D2C187f636A0855b6eE9B9685?tab=contract> | verified, read from Sourcify; Read and Write Contract tabs |
-| BaseScan | <https://sepolia.basescan.org/address/0x0f0555972388151D2C187f636A0855b6eE9B9685#code> | verified; Read and Write Contract tabs |
+| Sourcify | <https://repo.sourcify.dev/84532/0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251> | `exact_match` for the creation code and for the code on chain: the metadata hash matches too, so the published files are the very ones compiled |
+| Blockscout | <https://base-sepolia.blockscout.com/address/0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251?tab=contract> | verified, read from Sourcify; Read and Write Contract tabs |
+| BaseScan | <https://sepolia.basescan.org/address/0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251#code> | verified; Read and Write Contract tabs |
 
 Sourcify answers without a browser:
 
 ```sh
-curl -s https://sourcify.dev/server/v2/contract/84532/0x0f0555972388151D2C187f636A0855b6eE9B9685 | jq -r .match
+curl -s https://sourcify.dev/server/v2/contract/84532/0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251 | jq -r .match
 # exact_match
 ```
 
@@ -93,7 +93,7 @@ diff <(jq -S '{hash, files}' apps/web/dist/build.json) <(curl -s https://<the si
 
 ## Genesis on Base
 
-Core goes to Base (chain 8453) the way it went to Base Sepolia: the same initcode through the same deterministic deployer, so to the same address, `0x0f0555972388151D2C187f636A0855b6eE9B9685`. The deployment needs no admin key, no constructor argument and no fund list, and leaves the deployer with no rights: once Core is there, losing that key changes nothing. Anyone may send the deployment; whoever does, the code at the address is the same.
+Core goes to Base (chain 8453) the way it went to Base Sepolia: the same initcode through the same deterministic deployer, so to the same address, `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251`. The deployment needs no admin key, no constructor argument and no fund list, and leaves the deployer with no rights: once Core is there, losing that key changes nothing. Anyone may send the deployment; whoever does, the code at the address is the same.
 
 `contracts/deployments/8453.json` stands ready as a placeholder (above); the deploy writes the real record over it.
 
@@ -109,14 +109,14 @@ Core goes to Base (chain 8453) the way it went to Base Sepolia: the same initcod
    "${FOUNDRY_BIN:-$HOME/.foundry/bin}/cast" keccak "$(jq -r .bytecode.object out/AHandCore.sol/AHandCore.json)"
    # equals initcodeHash of deployments/84532.json
    "${FOUNDRY_BIN:-$HOME/.foundry/bin}/cast" compute-address 0x4e59b44847b379578588920cA78FbF26c0B4956C --salt "$(jq -r .salt deployments/84532.json)" --init-code-hash "$(jq -r .initcodeHash deployments/84532.json)"
-   # Computed Address: 0x0f0555972388151D2C187f636A0855b6eE9B9685
+   # Computed Address: 0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251
    ```
 
 5. **The chain.** The deterministic deployer has code on Base, and Core's address has none yet (if it has, someone already deployed this very Core, and the script only records it):
 
    ```sh
    "${FOUNDRY_BIN:-$HOME/.foundry/bin}/cast" code 0x4e59b44847b379578588920cA78FbF26c0B4956C --rpc-url https://mainnet.base.org
-   "${FOUNDRY_BIN:-$HOME/.foundry/bin}/cast" code 0x0f0555972388151D2C187f636A0855b6eE9B9685 --rpc-url https://mainnet.base.org
+   "${FOUNDRY_BIN:-$HOME/.foundry/bin}/cast" code 0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251 --rpc-url https://mainnet.base.org
    ```
 
 6. **A dry run**, which needs no key, sends nothing and prints the record it would write: `"${FOUNDRY_BIN:-$HOME/.foundry/bin}/forge" script script/Deploy.s.sol --rpc-url https://mainnet.base.org --sender <the account's address>`.

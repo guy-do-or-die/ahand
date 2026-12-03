@@ -26,7 +26,7 @@ import { stillDelivering } from "./waiting";
 const SITE = "https://ahand.test";
 const WORDS = "Ask for Rosa at the bakery on Calle 8, she fixes them";
 const SALT: Hex = `0x${"5a".repeat(32)}`;
-const CORE = getAddress("0x0f0555972388151d2c187f636a0855b6ee9b9685");
+const CORE = getAddress("0x62b211df8cee1b1b30e2bc0e265dd22238c78251");
 const RAISER = getAddress("0x70997970c51812dc3a010c7d01b50e0d17dc79c8");
 const TOKEN = getAddress("0x6b867afa284ce84ee76424373420e1170da2ee7b");
 const PAYEE = getAddress("0x14dc79964da2c08b23698b3d3cc7ca32193d9955");

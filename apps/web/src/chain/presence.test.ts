@@ -4,7 +4,7 @@ import { createPublicClient, custom, HttpRequestError, type Address } from "viem
 
 import { isNoDataError, presenceOf, PresenceStore, readFailureOf } from "./presence";
 
-const CORE: Address = "0x0f0555972388151D2C187f636A0855b6eE9B9685";
+const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 
 /** A client whose RPC answers every method from `answer`; viem does the rest, as in the app. */
 function clientAnswering(answer: (method: string) => unknown) {

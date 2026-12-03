@@ -22,7 +22,7 @@ import {
   type CirclePrice,
 } from "../src/index.js";
 
-const CORE: Address = "0x0f0555972388151D2C187f636A0855b6eE9B9685";
+const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const USDC = usdcOf(84532)!;
 const GAS = usdcGasOf(84532)!;
 const terms = { token: USDC.address, reward: 100_000n, expiry: 1_900_000_000, rootKey: "0x1111111111111111111111111111111111111111" as Address, payoutGasK: 100, minClaimBps: 7000, dataHash: zeroHash };

@@ -28,7 +28,7 @@ import { readerFor } from "../src/preview.ts";
  * URL a contract names.
  */
 
-const CORE: Address = "0x0f0555972388151D2C187f636A0855b6eE9B9685";
+const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const DOLLAR: Address = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
 const BLOCK_TIME = 1_797_724_800;
 

@@ -191,7 +191,7 @@ async function walletClientOf(connector: ReturnType<typeof wagmiWith>["connector
 const noCode = { getCode: async () => undefined } as unknown as PublicClient;
 
 const GIVE: TypedDataDefinition = {
-  domain: { name: "aHand", version: "1", chainId: 84532, verifyingContract: "0x0f0555972388151D2C187f636A0855b6eE9B9685" },
+  domain: { name: "aHand", version: "1", chainId: 84532, verifyingContract: "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251" },
   types: { Give: [{ name: "handId", type: "uint256" }, { name: "to", type: "address" }, { name: "note", type: "string" }] },
   primaryType: "Give",
   message: { handId: 7n, to: "0x00000000000000000000000000000000000000aa", note: "for the ladder" },

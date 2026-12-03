@@ -13,7 +13,7 @@ import type { PasskeyPort } from "./passkey";
 
 // anvil's first public test key: never a real key.
 const raiser = privateKeyToAccount("0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80");
-const core = getAddress("0x0f0555972388151d2c187f636a0855b6ee9b9685");
+const core = getAddress("0x62b211df8cee1b1b30e2bc0e265dd22238c78251");
 
 let run = 0;
 afterEach(() => closeDb());

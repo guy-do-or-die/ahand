@@ -14,7 +14,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test
 const SITE = "http://127.0.0.1:18313";
 const ASKER = "0x70997970c51812dc3a010c7d01b50e0d17dc79c8";
 const OTHER = "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc";
-const BY = `84532:0x0f0555972388151d2c187f636a0855b6ee9b9685:${ASKER}`;
+const BY = `84532:0x62b211df8cee1b1b30e2bc0e265dd22238c78251:${ASKER}`;
 const KEY = `0x${"a7".repeat(32)}` as const;
 const SLOT = "ahand-key-carry"; // the key store/key-carry.ts writes under
 const T0 = 1_800_000_000_000;
@@ -130,9 +130,9 @@ describe("carrying a store key across a reload", () => {
 
   test("a carried key opens the store at once, and is dropped when nobody, or another account, turns out to be in", async () => {
     db.configureDb({ name: `ahand-key-carry-${process.pid}` });
-    const hand = db.handKey(84532, "0x0f0555972388151d2c187f636a0855b6ee9b9685", 7n);
+    const hand = db.handKey(84532, "0x62b211df8cee1b1b30e2bc0e265dd22238c78251", 7n);
     db.setStoreKey(BY, await db.importStoreKey(KEY));
-    await db.put("hands", { intent: "raise-7", raiser: ASKER, chainId: 84532, core: "0x0f0555972388151d2c187f636a0855b6ee9b9685", book: "0x0123456789abcdef", n: 0, mode: "hidden", title: "Who knows a quiet flat?", hand, handId: "7" });
+    await db.put("hands", { intent: "raise-7", raiser: ASKER, chainId: 84532, core: "0x62b211df8cee1b1b30e2bc0e265dd22238c78251", book: "0x0123456789abcdef", n: 0, mode: "hidden", title: "Who knows a quiet flat?", hand, handId: "7" });
     db.dropStoreKeysOf(ASKER);
     expect((await db.get("hands", "raise-7"))?.title).toBe("");
 

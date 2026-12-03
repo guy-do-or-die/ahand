@@ -25,7 +25,7 @@ const { recheck } = await import("./check");
 
 const SIG = `0x${"11".repeat(65)}` as Hex;
 const checked = {
-  opened: { head: { core: "0x0f0555972388151D2C187f636A0855b6eE9B9685" } },
+  opened: { head: { core: "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251" } },
   hand: { handId: 7n },
   signedShakes: [],
   coreGive: { give: { handId: 7n }, keySig: SIG, giverSig: SIG },

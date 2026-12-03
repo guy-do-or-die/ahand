@@ -18,7 +18,7 @@ import { DROP_BLOCKS, DROP_SECONDS, DroppedError, follow, type Progress } from "
  * form, on every visit. Now the account's nonce and the raise's own `Raised` log decide.
  */
 
-const CORE: Address = "0x0f0555972388151D2C187f636A0855b6eE9B9685";
+const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const RAISER: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const HASH: Hex = "0x161f7a8163430dd3a20d52ea21294bdfa65dceb29b8fabc8b152275646886059";
 const ROOT_KEY: Address = "0x00000000000000000000000000000000000000ab";

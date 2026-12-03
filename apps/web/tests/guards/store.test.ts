@@ -185,9 +185,9 @@ describe("store: the app's stores", () => {
 
   test("records are found by their Hand", async () => {
     fresh();
-    const hand = handKey(31337, "0x0f0555972388151D2C187f636A0855b6eE9B9685", 7n);
-    expect(hand).toBe("31337:0x0f0555972388151d2c187f636a0855b6ee9b9685:7");
-    await put("shaken", { id: "a", hand, chainId: 31337, core: "0x0f0555972388151d2c187f636a0855b6ee9b9685", handId: "7", position: 1 });
+    const hand = handKey(31337, "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251", 7n);
+    expect(hand).toBe("31337:0x62b211df8cee1b1b30e2bc0e265dd22238c78251:7");
+    await put("shaken", { id: "a", hand, chainId: 31337, core: "0x62b211df8cee1b1b30e2bc0e265dd22238c78251", handId: "7", position: 1 });
     await put("shaken", { id: "b", hand: handKey(31337, "0x01", 8), chainId: 31337, core: "0x01", handId: "8", position: 0 });
     expect((await forHand("shaken", hand)).map((r) => r.id)).toEqual(["a"]);
   });

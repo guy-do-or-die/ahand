@@ -13,7 +13,7 @@ bun infra/stand/drill.ts --slot 3 --reuse    # on a stand that is up: each serve
 A stand proves the exits on a local chain. On a live network nothing can be switched off, so the drill leaves the site, the relays and the app's RPC out instead: no browser, and an RPC other than the one in the build's configuration. It needs Hands in the right state on that network first: one past its expiry, a payout waiting in Core, and a Hand the signer raised, with a give address for it.
 
 ```sh
-export RPC=<an RPC of the chain, not the app's> CORE=0x0f0555972388151D2C187f636A0855b6eE9B9685
+export RPC=<an RPC of the chain, not the app's> CORE=0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251
 bash contracts/exit/ahand.sh refund <expired handId> -- --account <name>      # anyone may send it
 bash contracts/exit/ahand.sh withdraw <token> <payee> -- --account <name>     # to the payee: anyone may send it
 bun tools/ahand.ts thank-calldata - --rpc "$RPC" --out thank.hex < give.txt   # the give address, read from a file
