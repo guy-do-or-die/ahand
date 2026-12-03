@@ -98,6 +98,7 @@ contract WordHandler is Test {
         uint256 doneeId;
         bytes32 text;
         uint256 twist; // 1 the Give's link signature is by another key, 2 the helper's signature of the Give is
+        uint256 receipt; // 0 the raiser's receipt, 1 none, 2 another key's signature of the reply
     }
 
     /// A word against a giver, before it is sent.
@@ -158,6 +159,7 @@ contract WordHandler is Test {
     mapping(address => uint256) public unitsAsMarked; // whole tokens of the measure a word against it paid it
     uint256 public unitsToDonees;
     uint256 public selfWords; // words that went through against their own speaker
+    uint256 public wordsWithoutWeight; // words against an asking side that came with no receipt and went through
     uint256 public wordsAgainstUnpaidSigners; // words against a giver whose Give named another payee
     uint256 public edgeRefusals; // words against a giver refused though a long route left it just a whole token
     mapping(bytes4 => uint256) public refusedWith;
@@ -430,7 +432,19 @@ contract WordHandler is Test {
     ) external {
         uint256 id = _pickForWord(seed);
         uint256 helper = who % 12 < 9 ? who % 12 : _placeOf(books[id].give.signer);
-        _downAsker(Draft(id, helper, people[helper], 0, routeSeed, _doneeId(doneePick), bytes32(text), twist % 8));
+        _downAsker(
+            Draft(
+                id,
+                helper,
+                people[helper],
+                0,
+                routeSeed,
+                _doneeId(doneePick),
+                bytes32(text),
+                twist % 8,
+                _receiptMode(twist)
+            )
+        );
     }
 
     /// Someone signs a Give for a Hand, and another sends the word and pays: with the signer's
@@ -467,7 +481,8 @@ contract WordHandler is Test {
                 routeSeed,
                 _doneeId(doneePick),
                 bytes32(text),
-                twist % 8
+                twist % 8,
+                _receiptMode(twist)
             )
         );
     }
@@ -495,8 +510,15 @@ contract WordHandler is Test {
         }
         if (book.wordsAgainstAsker != 0) {
             uint256 helper = who % 2 == 0 ? 6 : 7;
-            _downAsker(Draft(id, helper, people[helper], 0, routeSeed, _doneeId(1), bytes32(text), 0));
+            _downAsker(Draft(id, helper, people[helper], 0, routeSeed, _doneeId(1), bytes32(text), 0, 0));
         }
+    }
+
+    /// With which receipt a word comes: five times in eight the raiser's, twice none, once
+    /// another key's signature of the reply.
+    function _receiptMode(uint256 seed) private pure returns (uint256) {
+        uint256 pick = (seed / 8) % 8;
+        return pick < 5 ? 0 : pick < 7 ? 1 : 2;
     }
 
     function _downAsker(Draft memory draft) private {
@@ -511,6 +533,17 @@ contract WordHandler is Test {
         (bool ok, bytes memory reason) = _send(draft.sender, data);
         if (!_agree(ok, reason, refusal, "a word against an asking side")) {
             if (!ok) _nothingChanged(seen);
+            return;
+        }
+        // S1, S2, S6, S7: a word with no receipt has no weight: it goes through and changes nothing.
+        if (draft.receipt == 1) {
+            _nothingChanged(seen);
+            if (
+                measure.balanceOf(purses.sender) != purses.senderHeld
+                    || measure.balanceOf(purses.marked) != purses.markedHeld
+                    || measure.balanceOf(purses.donee) != purses.doneeHeld
+            ) _breach(2, "a word with no receipt moved the measure");
+            ++wordsWithoutWeight;
             return;
         }
         _onlyThisDown(seen, marked);
@@ -540,7 +573,23 @@ contract WordHandler is Test {
         if (draft.twist == 2) signedGive.giverSig = _sign(WRONG_PK, digest);
         bytes memory wordSig = _wordSig(draft, signedGive.give);
         routeLength = shakes.length;
-        data = abi.encodeCall(signals.downAsker, (draft.id, shakes, signedGive, wordSig, draft.text, draft.doneeId, ""));
+        data = abi.encodeCall(
+            signals.downAsker,
+            (draft.id, shakes, signedGive, wordSig, draft.text, draft.doneeId, _receipt(draft, signedGive.give))
+        );
+    }
+
+    /// The receipt a draft comes with: the signature of `Reply(handId, giveHash)` under Signals'
+    /// domain by the key of the Hand's raiser, or by another key, or nothing.
+    function _receipt(Draft memory draft, Give memory give) private view returns (bytes memory) {
+        if (draft.receipt == 1) return "";
+        bytes32 structHash = keccak256(
+            abi.encode(
+                keccak256("Reply(uint256 handId,bytes32 giveHash)"), draft.id, giveStructHash(core, draft.id, give)
+            )
+        );
+        uint256 key = draft.receipt == 2 ? WRONG_PK : _keyOfPerson(books[draft.id].raiser);
+        return _sign(key, _underSignals(structHash));
     }
 
     /// What the handler's books say a word against an asking side gets, in the order Signals
@@ -565,6 +614,8 @@ contract WordHandler is Test {
         if (draft.sender != helper && !(draft.sigMode == 1 && confirmsToSignals)) {
             return _error(AHandSignals.NotOwnWord.selector);
         }
+        if (draft.receipt == 1) return "";
+        if (draft.receipt == 2) return _error(AHandSignals.NotReplied.selector);
         if (book.wordsAgainstAsker != 0) return _error(AHandSignals.AlreadySaid.selector);
         if (!_listed(draft.doneeId)) return _error(AHandSignals.UnlistedDonee.selector);
         if (doneeAccount == marked) return _error(AHandSignals.DoneeIsMarked.selector);
@@ -984,10 +1035,11 @@ contract WordHandler is Test {
 /// What must hold of the two words, `downAsker` and `downGiver`, whatever the people of
 /// `WordHandler` do and in whatever order. Seven statements:
 ///   S1. An account's SIGNAL_DOWN changes only inside one of the two words, by one, for one
-///       account a call.
-///   S2. A `downAsker` that goes through pays the account it marks exactly one whole token of
-///       the measure from the caller, and a listed donee exactly one. So an account has as many
-///       words against it as an asking side as whole tokens such words paid it.
+///       account a call, and in a `downAsker` only when it comes with the raiser's receipt.
+///   S2. A `downAsker` that goes through with the raiser's receipt pays the account it marks
+///       exactly one whole token of the measure from the caller, and a listed donee exactly one;
+///       one that goes through with no receipt moves nothing. So an account has as many words
+///       against it as an asking side as whole tokens such words paid it.
 ///   S3. A `downGiver` that goes through follows a thank, on a Hand in the measure, that left
 ///       the payee of the marked signer's Give at least one whole token, paid or pending in Core.
 ///   S4. A Hand takes at most one word against its asking side and one against its giver, for
@@ -1147,12 +1199,14 @@ contract WordInvariantTest is Test {
         emit log_named_uint("words against a giver", giverWords);
         assertGt(handler.selfWords(), 0);
         emit log_named_uint("words against the speaker itself", handler.selfWords());
+        assertGt(handler.wordsWithoutWeight(), 0);
+        emit log_named_uint("words with no receipt, without weight", handler.wordsWithoutWeight());
         emit log_named_uint(
             "words against a signer whose Give named another payee", handler.wordsAgainstUnpaidSigners()
         );
         emit log_named_uint("refused at the edge of a long route", handler.edgeRefusals());
 
-        bytes4[14] memory refusals = [
+        bytes4[15] memory refusals = [
             AHandSignals.NotClosed.selector,
             AHandSignals.WordTooLate.selector,
             AHandCore.GiverIsRaiser.selector,
@@ -1160,6 +1214,7 @@ contract WordInvariantTest is Test {
             AHandCore.InvalidGiverSig.selector,
             AHandSignals.SignerThanked.selector,
             AHandSignals.NotOwnWord.selector,
+            AHandSignals.NotReplied.selector,
             AHandSignals.AlreadySaid.selector,
             AHandSignals.UnlistedDonee.selector,
             AHandSignals.DoneeIsMarked.selector,

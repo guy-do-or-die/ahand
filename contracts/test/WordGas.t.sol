@@ -106,8 +106,8 @@ contract WordGasTest is Test {
         signedGive = SignedGive(give, _sign(key, digest), _sign(HELPER_PK, digest));
     }
 
-    /// The helper's signature of the word on Hand `id` with `give`, under Signals' domain.
-    function _wordSig(uint256 id, Give memory give) internal view returns (bytes memory) {
+    /// The signature by `key` of `structHash` under Signals' domain.
+    function _signTyped(uint256 key, bytes32 structHash) internal view returns (bytes memory) {
         (, string memory name, string memory version, uint256 chainId, address verifying,,) = signals.eip712Domain();
         bytes32 domain = keccak256(
             abi.encode(
@@ -118,24 +118,38 @@ contract WordGasTest is Test {
                 verifying
             )
         );
-        bytes32 structHash = keccak256(abi.encode(signals.DOWN_TYPEHASH(), id, giveStructHash(core, id, give), TEXT));
-        return _sign(HELPER_PK, keccak256(abi.encodePacked("\x19\x01", domain, structHash)));
+        return _sign(key, keccak256(abi.encodePacked("\x19\x01", domain, structHash)));
+    }
+
+    /// The helper's signature of the word on Hand `id` with `give`.
+    function _wordSig(uint256 id, Give memory give) internal view returns (bytes memory) {
+        return
+            _signTyped(
+                HELPER_PK, keccak256(abi.encode(signals.DOWN_TYPEHASH(), id, giveStructHash(core, id, give), TEXT))
+            );
+    }
+
+    /// The raiser's receipt for `give` on Hand `id`: its key's signature of the reply.
+    function _receipt(uint256 id, Give memory give) internal view returns (bytes memory) {
+        return
+            _signTyped(RAISER_PK, keccak256(abi.encode(signals.REPLY_TYPEHASH(), id, giveStructHash(core, id, give))));
     }
 
     /// A helper's word on a fresh thanked Hand, its Give at the end of a route of `routeLength`
     /// Shakes: the helper sends it itself, or, when `signed`, another account sends the word the
-    /// helper signed with its key, and pays. It carries a receipt of 65 bytes, as long as a
-    /// signature, or, unless `withReceipt`, an empty one. The gas is written down under `name`.
+    /// helper signed with its key, and pays. With the raiser's receipt, signed by its key, it is
+    /// the word with weight; with an empty one, unless `withReceipt`, the word without. The gas
+    /// is written down under `name`.
     function _helperSays(uint256 routeLength, bool signed, bool withReceipt, string memory name) internal {
         (uint256 id,) = _thanked();
         (SignedShake[] memory shakes, SignedGive memory signedGive) = _helpersGive(id, routeLength);
         bytes memory wordSig = signed ? _wordSig(id, signedGive.give) : bytes("");
-        bytes memory receipt = withReceipt ? _sign(RAISER_PK, keccak256("as long as a signature")) : bytes("");
+        bytes memory receipt = withReceipt ? _receipt(id, signedGive.give) : bytes("");
 
         vm.prank(signed ? sender : helper);
         signals.downAsker(id, shakes, signedGive, wordSig, TEXT, 1, receipt);
         vm.snapshotValue(name, vm.lastFrameGas().gasTotalUsed);
-        assertEq(signals.balanceOf(raiser, signals.SIGNAL_DOWN()), 1);
+        assertEq(signals.balanceOf(raiser, signals.SIGNAL_DOWN()), withReceipt ? 1 : 0);
     }
 
     function test_gas_downAsker_emptyRoute_byHelper() public {

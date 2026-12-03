@@ -39,6 +39,7 @@ contract WordSymbolic is Test {
     address constant DONEE = address(0xD0EE);
     address constant POOL_MANAGER = address(0x9001);
     uint256 constant ROOT_PK = 0xA0A0; // the link's root key
+    uint256 constant RAISER_PK = 0xA11CE0; // the raiser's key: its address is taken to be `RAISER`
     uint256 constant GIVER_PK = 0xCA401; // the giver the raiser thanks
     uint256 constant HELPER_PK = 0xB0B; // a helper the raiser passes over
     uint256 constant OTHER_PK = 0xB0B2; // one more
@@ -98,6 +99,7 @@ contract WordSymbolic is Test {
             IPoolManager(POOL_MANAGER),
             IAHandSignalsMeta(address(0))
         );
+        vm.assume(vm.addr(RAISER_PK) == RAISER);
         giver = vm.addr(GIVER_PK);
         helper = vm.addr(HELPER_PK);
         _isAPlainKey(giver);
@@ -120,7 +122,9 @@ contract WordSymbolic is Test {
     /* ------------------------------------------------------- the word against an asking side */
 
     /// S1, S2, S6, S7 for one `downAsker`, whoever sends it, with the helper's signature of the
-    /// word or without, whatever the text, the donee's number and the time. If it goes through:
+    /// word or without, with the raiser's receipt or with none, whatever the text, the donee's
+    /// number and the time. If it goes through with no receipt, it left nothing: no Signal, no
+    /// count, no payment, no record on the Hand, and Core as it was. If it goes through with one:
     /// the raiser holds one SIGNAL_DOWN more and any other account as many as before; no account's
     /// count and no Signal of another id moved; the caller paid exactly one whole token to the
     /// raiser and one to a listed donee that is not the raiser, and Signals kept none; Core holds
@@ -130,6 +134,7 @@ contract WordSymbolic is Test {
     function check_downAsker_whatAWordThatGoesThroughDoes(
         address caller,
         bool signed,
+        bool replied,
         bytes32 text,
         uint256 doneeId,
         uint40 at,
@@ -141,17 +146,23 @@ contract WordSymbolic is Test {
         vm.assume(other != RAISER);
         SignedGive memory helpers = _signedGive(id, HELPER_PK, "another answer");
         bytes memory wordSig = signed ? _wordSig(id, helpers.give, text, HELPER_PK) : bytes("");
+        bytes memory receipt = replied ? _receipt(id, helpers.give) : bytes("");
         _holdsAndApproves(caller, 2 * WHOLE);
         vm.warp(at);
         Seen memory seen = _see(caller, RAISER, other, otherId, doneeId);
 
         vm.prank(caller);
-        try signals.downAsker(id, _none(), helpers, wordSig, text, doneeId, "") {
-            _aWordLeft(seen, caller, RAISER, other, otherId, 1);
-            (bool againstAsker, bool againstGiver) = signals.said(id);
-            assert(againstAsker && !againstGiver);
+        try signals.downAsker(id, _none(), helpers, wordSig, text, doneeId, receipt) {
             assert(caller == helper || signed);
             assert(at <= closedAt + WORD_WINDOW);
+            (bool againstAsker, bool againstGiver) = signals.said(id);
+            if (!replied) {
+                _aWordWithoutWeightLeft(seen, caller, RAISER, other, otherId);
+                assert(!againstAsker && !againstGiver);
+                return;
+            }
+            _aWordLeft(seen, caller, RAISER, other, otherId, 1);
+            assert(againstAsker && !againstGiver);
             assert(doneeId == 1 || doneeId == 3);
         } catch {
             (bool againstAsker,) = signals.said(id);
@@ -159,14 +170,16 @@ contract WordSymbolic is Test {
         }
     }
 
-    /// S4 for the asking side. Once a word against it went through, no other does: not from the
-    /// same helper nor from another with a Give of its own, whoever sends it, signed or not,
-    /// whatever the text and the donee, at any later time. The Hand's record and the raiser's one
-    /// SIGNAL_DOWN stay.
+    /// S4 for the asking side. Once a word with the raiser's receipt against it went through, no
+    /// other such word does: not from the same helper nor from another with a Give of its own and
+    /// a receipt for it, whoever sends it, signed or not, whatever the text and the donee, at any
+    /// later time. A word with no receipt may still go through. Either way the Hand's record and
+    /// the raiser's one SIGNAL_DOWN stay.
     function check_downAsker_aHandTakesOneWordAgainstItsAskingSide(
         address caller,
         bool sameHelper,
         bool signed,
+        bool replied,
         bytes32 text,
         uint256 doneeId,
         uint40 later
@@ -174,29 +187,32 @@ contract WordSymbolic is Test {
         _isNoContract(caller);
         SignedGive memory first = _signedGive(id, HELPER_PK, "another answer");
         _holdsAndApproves(helper, 2 * WHOLE);
+        bytes memory firstReceipt = _receipt(id, first.give);
         vm.prank(helper);
-        signals.downAsker(id, _none(), first, "", TEXT, 1, "");
+        signals.downAsker(id, _none(), first, "", TEXT, 1, firstReceipt);
 
         uint256 key = sameHelper ? HELPER_PK : OTHER_PK;
         SignedGive memory second = _signedGive(id, key, "one more answer");
         bytes memory wordSig = signed ? _wordSig(id, second.give, text, key) : bytes("");
+        bytes memory receipt = replied ? _receipt(id, second.give) : bytes("");
         _holdsAndApproves(caller, 2 * WHOLE);
         vm.assume(later >= block.timestamp);
         vm.warp(later);
 
         vm.prank(caller);
-        try signals.downAsker(id, _none(), second, wordSig, text, doneeId, "") {
-            assert(false);
+        try signals.downAsker(id, _none(), second, wordSig, text, doneeId, receipt) {
+            assert(!replied);
         } catch {}
         (bool againstAsker, bool againstGiver) = signals.said(id);
         assert(againstAsker && !againstGiver);
         assert(signals.balanceOf(RAISER, 6) == 1);
     }
 
-    /// S5, from the helper's side. No `downAsker` goes through with a Give that names the signer
-    /// the raiser thanked, whatever else the Give says and whatever the three signatures are,
-    /// made by any key or by none, whoever sends it and whenever: before the word against that
-    /// signer or after it. Along no Shake.
+    /// S5, from the helper's side. No `downAsker` goes through, even without weight, with a Give
+    /// that names the signer the raiser thanked, whatever else the Give says and whatever the
+    /// three signatures are, made by any key or by none, whoever sends it and whenever: before the
+    /// word against that signer or after it. Along no Shake, and with no receipt: the signer is
+    /// refused before a receipt is read.
     function check_downAsker_theSignerTheRaiserThankedNeverSpeaks(
         address caller,
         Give memory give,
@@ -333,8 +349,9 @@ contract WordSymbolic is Test {
     function check_noOtherCallUnsaysAWord(address caller, address holder, uint256 hand) public {
         SignedGive memory helpers = _signedGive(id, HELPER_PK, "another answer");
         _holdsAndApproves(helper, 2 * WHOLE);
+        bytes memory receipt = _receipt(id, helpers.give);
         vm.startPrank(helper);
-        signals.downAsker(id, _none(), helpers, "", TEXT, 1, "");
+        signals.downAsker(id, _none(), helpers, "", TEXT, 1, receipt);
         usd.approve(address(signals), 0);
         vm.stopPrank();
         _holdsAndApproves(RAISER, WHOLE);
@@ -421,6 +438,33 @@ contract WordSymbolic is Test {
         assert(core.pending(address(usd), marked) == seen.corePending);
     }
 
+    /// What a word with no receipt that went through left: nothing. No SIGNAL_DOWN and no other
+    /// Signal moved, no count, no balance of the caller, of `marked`, of the donee whose number
+    /// was read or of Signals, and Core as it was.
+    function _aWordWithoutWeightLeft(
+        Seen memory seen,
+        address caller,
+        address marked,
+        address other,
+        uint256 otherId
+    ) internal view {
+        assert(signals.balanceOf(marked, 6) == seen.markedDowns);
+        assert(signals.balanceOf(other, 6) == seen.otherDowns);
+        assert(signals.balanceOf(marked, otherId) == seen.markedSignals);
+        assert(signals.balanceOf(other, otherId) == seen.otherSignals);
+        assert(signals.counted(marked) == seen.markedCounted);
+        assert(signals.counted(other) == seen.otherCounted);
+
+        assert(usd.balanceOf(marked) == seen.markedUsd);
+        assert(usd.balanceOf(seen.donee) == seen.doneeUsd);
+        assert(usd.balanceOf(caller) == seen.callerUsd);
+        assert(usd.balanceOf(address(signals)) == 0);
+
+        assert(usd.balanceOf(address(core)) == seen.coreUsd);
+        assert(keccak256(abi.encode(handOf(core, id), thankOf(core, id))) == seen.coreHand);
+        assert(core.pending(address(usd), marked) == seen.corePending);
+    }
+
     /// The address of a key is none of the accounts the checks name and none of the contracts.
     function _isAPlainKey(address account) internal view {
         vm.assume(account != RAISER && account != DONEE && account != OWNER && account != POOL_MANAGER);
@@ -455,6 +499,27 @@ contract WordSymbolic is Test {
 
     /// The key's signature of the word `text` on Hand `hand` with `give`, under Signals' domain.
     function _wordSig(uint256 hand, Give memory give, bytes32 text, uint256 key) internal view returns (bytes memory) {
+        bytes32 structHash = keccak256(
+            abi.encode(
+                keccak256("Down(uint256 handId,bytes32 giveHash,bytes32 textHash)"),
+                hand,
+                giveStructHash(core, hand, give),
+                text
+            )
+        );
+        return _sign(key, _underSignals(structHash));
+    }
+
+    /// The raiser's receipt for `give` on Hand `hand`: its key's signature of the reply.
+    function _receipt(uint256 hand, Give memory give) internal view returns (bytes memory) {
+        bytes32 structHash = keccak256(
+            abi.encode(keccak256("Reply(uint256 handId,bytes32 giveHash)"), hand, giveStructHash(core, hand, give))
+        );
+        return _sign(RAISER_PK, _underSignals(structHash));
+    }
+
+    /// The digest of `structHash` under Signals' EIP-712 domain.
+    function _underSignals(bytes32 structHash) internal view returns (bytes32) {
         bytes32 domain = keccak256(
             abi.encode(
                 keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
@@ -464,15 +529,7 @@ contract WordSymbolic is Test {
                 address(signals)
             )
         );
-        bytes32 structHash = keccak256(
-            abi.encode(
-                keccak256("Down(uint256 handId,bytes32 giveHash,bytes32 textHash)"),
-                hand,
-                giveStructHash(core, hand, give),
-                text
-            )
-        );
-        return _sign(key, keccak256(abi.encodePacked("\x19\x01", domain, structHash)));
+        return keccak256(abi.encodePacked("\x19\x01", domain, structHash));
     }
 
     /// `account` holds `amount` more of the measure and lets Signals move it.
