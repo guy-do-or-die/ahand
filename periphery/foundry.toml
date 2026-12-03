@@ -1,0 +1,13 @@
+# Periphery beside Core: its own Foundry project, so contracts/foundry.toml and Core's CREATE2 address stay untouched.
+[profile.default]
+src = "src"
+script = "script"
+test = "test"
+out = "out"
+libs = ["../contracts/lib"]
+solc_version = "0.8.28"
+evm_version = "cancun"
+remappings = ["forge-std/=../contracts/lib/forge-std/src/"]
+
+[rpc_endpoints]
+sepolia = "https://ethereum-sepolia-rpc.publicnode.com"
