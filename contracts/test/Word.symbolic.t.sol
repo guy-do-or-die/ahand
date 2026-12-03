@@ -146,7 +146,7 @@ contract WordSymbolic is Test {
         Seen memory seen = _see(caller, RAISER, other, otherId, doneeId);
 
         vm.prank(caller);
-        try signals.downAsker(id, _none(), helpers, wordSig, text, doneeId) {
+        try signals.downAsker(id, _none(), helpers, wordSig, text, doneeId, "") {
             _aWordLeft(seen, caller, RAISER, other, otherId, 1);
             (bool againstAsker, bool againstGiver) = signals.said(id);
             assert(againstAsker && !againstGiver);
@@ -175,7 +175,7 @@ contract WordSymbolic is Test {
         SignedGive memory first = _signedGive(id, HELPER_PK, "another answer");
         _holdsAndApproves(helper, 2 * WHOLE);
         vm.prank(helper);
-        signals.downAsker(id, _none(), first, "", TEXT, 1);
+        signals.downAsker(id, _none(), first, "", TEXT, 1, "");
 
         uint256 key = sameHelper ? HELPER_PK : OTHER_PK;
         SignedGive memory second = _signedGive(id, key, "one more answer");
@@ -185,7 +185,7 @@ contract WordSymbolic is Test {
         vm.warp(later);
 
         vm.prank(caller);
-        try signals.downAsker(id, _none(), second, wordSig, text, doneeId) {
+        try signals.downAsker(id, _none(), second, wordSig, text, doneeId, "") {
             assert(false);
         } catch {}
         (bool againstAsker, bool againstGiver) = signals.said(id);
@@ -223,7 +223,7 @@ contract WordSymbolic is Test {
         vm.warp(at);
 
         vm.prank(caller);
-        try signals.downAsker(id, _none(), signedGive, wordSig, text, doneeId) {
+        try signals.downAsker(id, _none(), signedGive, wordSig, text, doneeId, "") {
             assert(give.signer != giver);
         } catch {}
     }
@@ -334,7 +334,7 @@ contract WordSymbolic is Test {
         SignedGive memory helpers = _signedGive(id, HELPER_PK, "another answer");
         _holdsAndApproves(helper, 2 * WHOLE);
         vm.startPrank(helper);
-        signals.downAsker(id, _none(), helpers, "", TEXT, 1);
+        signals.downAsker(id, _none(), helpers, "", TEXT, 1, "");
         usd.approve(address(signals), 0);
         vm.stopPrank();
         _holdsAndApproves(RAISER, WHOLE);

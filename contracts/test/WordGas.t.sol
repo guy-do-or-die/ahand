@@ -19,6 +19,7 @@ contract WordGasTest is Test {
     uint256 constant NEXT_PK = 0xB0B0; // the key the first Shake passes the Hand to; the second's is one more
     uint256 constant GIVER_PK = 0xCA401; // the giver the raiser thanks
     uint256 constant HELPER_PK = 0xCA402; // a helper the raiser passes over
+    uint256 constant RAISER_PK = 0xCA403; // the raiser
     uint16 constant GAS_K = 200; // payout gas, thousands
     bytes32 constant TEXT = keccak256("what the word says");
 
@@ -41,7 +42,7 @@ contract WordGasTest is Test {
             IPoolManager(makeAddr("pool manager")),
             IAHandSignalsMeta(makeAddr("metadata contract"))
         );
-        raiser = makeAddr("raiser");
+        raiser = vm.addr(RAISER_PK);
         helper = vm.addr(HELPER_PK);
         sender = makeAddr("sender");
         expiry = uint40(block.timestamp + 30 days);
@@ -121,50 +122,52 @@ contract WordGasTest is Test {
         return _sign(HELPER_PK, keccak256(abi.encodePacked("\x19\x01", domain, structHash)));
     }
 
-    /// The helper sends its own word, its Give at the end of an empty route.
+    /// A helper's word on a fresh thanked Hand, its Give at the end of a route of `routeLength`
+    /// Shakes: the helper sends it itself, or, when `signed`, another account sends the word the
+    /// helper signed with its key, and pays. It carries a receipt of 65 bytes, as long as a
+    /// signature, or, unless `withReceipt`, an empty one. The gas is written down under `name`.
+    function _helperSays(uint256 routeLength, bool signed, bool withReceipt, string memory name) internal {
+        (uint256 id,) = _thanked();
+        (SignedShake[] memory shakes, SignedGive memory signedGive) = _helpersGive(id, routeLength);
+        bytes memory wordSig = signed ? _wordSig(id, signedGive.give) : bytes("");
+        bytes memory receipt = withReceipt ? _sign(RAISER_PK, keccak256("as long as a signature")) : bytes("");
+
+        vm.prank(signed ? sender : helper);
+        signals.downAsker(id, shakes, signedGive, wordSig, TEXT, 1, receipt);
+        vm.snapshotValue(name, vm.lastFrameGas().gasTotalUsed);
+        assertEq(signals.balanceOf(raiser, signals.SIGNAL_DOWN()), 1);
+    }
+
     function test_gas_downAsker_emptyRoute_byHelper() public {
-        (uint256 id,) = _thanked();
-        (SignedShake[] memory shakes, SignedGive memory signedGive) = _helpersGive(id, 0);
-
-        vm.prank(helper);
-        signals.downAsker(id, shakes, signedGive, "", TEXT, 1);
-        vm.snapshotValue("downAsker_emptyRoute_byHelper", vm.lastFrameGas().gasTotalUsed);
-        assertEq(signals.balanceOf(raiser, signals.SIGNAL_DOWN()), 1);
+        _helperSays(0, false, false, "downAsker_emptyRoute_byHelper");
     }
 
-    /// Another account sends the word the helper signed with its key, and pays.
     function test_gas_downAsker_emptyRoute_signed() public {
-        (uint256 id,) = _thanked();
-        (SignedShake[] memory shakes, SignedGive memory signedGive) = _helpersGive(id, 0);
-        bytes memory wordSig = _wordSig(id, signedGive.give);
-
-        vm.prank(sender);
-        signals.downAsker(id, shakes, signedGive, wordSig, TEXT, 1);
-        vm.snapshotValue("downAsker_emptyRoute_signed", vm.lastFrameGas().gasTotalUsed);
-        assertEq(signals.balanceOf(raiser, signals.SIGNAL_DOWN()), 1);
+        _helperSays(0, true, false, "downAsker_emptyRoute_signed");
     }
 
-    /// The helper sends its own word, its Give at the end of a route of two Shakes.
     function test_gas_downAsker_twoShakes_byHelper() public {
-        (uint256 id,) = _thanked();
-        (SignedShake[] memory shakes, SignedGive memory signedGive) = _helpersGive(id, 2);
-
-        vm.prank(helper);
-        signals.downAsker(id, shakes, signedGive, "", TEXT, 1);
-        vm.snapshotValue("downAsker_twoShakes_byHelper", vm.lastFrameGas().gasTotalUsed);
-        assertEq(signals.balanceOf(raiser, signals.SIGNAL_DOWN()), 1);
+        _helperSays(2, false, false, "downAsker_twoShakes_byHelper");
     }
 
-    /// Another account sends the signed word of a helper at the end of a route of two Shakes.
     function test_gas_downAsker_twoShakes_signed() public {
-        (uint256 id,) = _thanked();
-        (SignedShake[] memory shakes, SignedGive memory signedGive) = _helpersGive(id, 2);
-        bytes memory wordSig = _wordSig(id, signedGive.give);
+        _helperSays(2, true, false, "downAsker_twoShakes_signed");
+    }
 
-        vm.prank(sender);
-        signals.downAsker(id, shakes, signedGive, wordSig, TEXT, 1);
-        vm.snapshotValue("downAsker_twoShakes_signed", vm.lastFrameGas().gasTotalUsed);
-        assertEq(signals.balanceOf(raiser, signals.SIGNAL_DOWN()), 1);
+    function test_gas_downAsker_emptyRoute_byHelper_receipt() public {
+        _helperSays(0, false, true, "downAsker_emptyRoute_byHelper_receipt");
+    }
+
+    function test_gas_downAsker_emptyRoute_signed_receipt() public {
+        _helperSays(0, true, true, "downAsker_emptyRoute_signed_receipt");
+    }
+
+    function test_gas_downAsker_twoShakes_byHelper_receipt() public {
+        _helperSays(2, false, true, "downAsker_twoShakes_byHelper_receipt");
+    }
+
+    function test_gas_downAsker_twoShakes_signed_receipt() public {
+        _helperSays(2, true, true, "downAsker_twoShakes_signed_receipt");
     }
 
     /// The raiser says the word against the giver it thanked.

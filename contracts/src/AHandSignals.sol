@@ -284,8 +284,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     event Donated(uint256 indexed handId, uint256 indexed doneeId, uint256 amount, uint256 counted, address payer);
 
     /// @notice `from` said a word against `to` on Hand `handId`; `textHash` is what the word
-    ///         commits to, and Signals never interprets it.
-    event Down(uint256 indexed handId, address indexed from, address indexed to, bytes32 textHash);
+    ///         commits to, and Signals never interprets it. `receipt` is what the word against
+    ///         an asking side was sent with, unchanged and never read by Signals; the word
+    ///         against a giver has an empty one.
+    event Down(uint256 indexed handId, address indexed from, address indexed to, bytes32 textHash, bytes receipt);
 
     // addDonee
     /// @notice A payment cannot reach this address: nothing can be paid to the zero address, and
@@ -632,20 +634,26 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         straight from itself, so it approves Signals first. Nothing is counted for anyone.
     ///         The account the word is against gets one `SIGNAL_DOWN`, announced as ERC-1155
     ///         announces a mint, and `Down` says who said the word against whom and `textHash`.
+    ///         The word carries `receipt`, any bytes or none: Signals checks nothing about it
+    ///         and `Down` says it as it came. What it shows is for whoever reads the event to
+    ///         judge.
     function downAsker(
         uint256 handId,
         SignedShake[] calldata signedShakes,
         SignedGive calldata signedGive,
         bytes calldata wordSig,
         bytes32 textHash,
-        uint256 doneeId
+        uint256 doneeId,
+        bytes calldata receipt
     ) external nonReentrant {
         address marked = _checkClosed(handId);
         address helper = _checkHelper(handId, signedShakes, signedGive, wordSig, textHash);
         if (said[handId].againstAsker) revert AlreadySaid();
 
-        address asker = minted[handId].asker;
-        if (asker != address(0)) marked = asker;
+        {
+            address asker = minted[handId].asker;
+            if (asker != address(0)) marked = asker;
+        }
         address doneeAccount = _checkDonee(doneeId, marked);
 
         said[handId].againstAsker = true;
@@ -655,7 +663,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _transferExact(measure_, msg.sender, marked, whole);
         _transferExact(measure_, msg.sender, doneeAccount, whole);
 
-        _mintDown(handId, helper, marked, textHash);
+        _mintDown(handId, helper, marked, textHash, receipt);
     }
 
     /// @notice The one who asked through Hand `handId`, the account recorded so or its raiser
@@ -689,7 +697,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
         _transferExact(measure_, msg.sender, doneeAccount, whole);
 
-        _mintDown(handId, msg.sender, give.signer, textHash);
+        _mintDown(handId, msg.sender, give.signer, textHash, msg.data[:0]);
     }
 
     /// @notice Called by the PoolManager inside `donateV4`'s unlock, and by nothing else: swaps,
@@ -936,12 +944,12 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     }
 
     /// @dev Mints one `SIGNAL_DOWN` for `to`, for good, announced as ERC-1155 announces a mint,
-    ///      with the caller as the operator, and says `Down`.
-    function _mintDown(uint256 handId, address from, address to, bytes32 textHash) private {
+    ///      with the caller as the operator, and says `Down` with `receipt`.
+    function _mintDown(uint256 handId, address from, address to, bytes32 textHash, bytes calldata receipt) private {
         ++balanceOf[to][SIGNAL_DOWN];
 
         emit TransferSingle(msg.sender, address(0), to, SIGNAL_DOWN, 1);
-        emit Down(handId, from, to, textHash);
+        emit Down(handId, from, to, textHash, receipt);
     }
 
     /// @dev The checks of a donation, in this order: the caller's side of the Hand, the giver's or
