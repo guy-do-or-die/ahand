@@ -67,12 +67,15 @@ interface ISwapRouter02 {
 ///         tokens of the measure it has counted, so each next 👍 costs more than the one before.
 ///         `SIGNAL_DOWN`, 👎, is an objection made against an account on a closed Hand, at most
 ///         one against each side of the Hand. The one who asked makes it against the giver whom
-///         the thank left one whole token of the measure, and pays one whole token to a listed
-///         donee. A helper that did not sign the thanked Give makes it against the Hand's
-///         raiser, and only with a receipt: the signature, by the inbox key the Hand's data
-///         names, that the raiser replied to that very helper while the Hand's reward was a
-///         stated amount; it pays 1 % of that amount to a listed donee. Neither payment is
-///         counted to anybody, and nothing is paid to the account an objection is against.
+///         the thank left one whole token of the measure, and pays 1 % of what the thank left
+///         it to a listed donee. A helper that did not sign the thanked Give makes it against
+///         the Hand's raiser, and only with a receipt: the signature, by the inbox key the
+///         Hand's data names, that the raiser replied to that very helper while the Hand's
+///         reward was a stated amount; it pays 1 % of that amount to a listed donee. Neither
+///         payment is counted to anybody, and nothing is paid to the account an objection is
+///         against. What an objection pays is its weight: an account's 👎 are the whole part of
+///         the square root of the whole tokens objected against it, as its 👍 are of those it
+///         counted.
 /// @dev    Signals only reads Core; Core never calls Signals and does not know of it. For a
 ///         thanked Hand, Core keeps in `thanks` the hash of the Give the raiser thanked. A Give
 ///         names its Hand, its signer and its route, so the Give's five fields are enough to
@@ -723,42 +726,39 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _checkReceipt(dataHash, handId, helper, receipt);
         if (receipt.reward > reward) revert AboveReward();
 
-        _weigh(handId, helper, raiser, textHash, doneeId, receipt.reward);
+        _weigh(handId, helper, raiser, textHash, doneeId, receipt.reward, _wholeOf(IERC20(token)), false);
     }
 
     /// @notice The one who asked through Hand `handId`, the account recorded so or its raiser
     ///         while nobody is recorded, objects once against the signer of `give`; `give` is
     ///         the Give the raiser thanked, as `mintThank` takes it. The Hand's token must be the
-    ///         measure, and the thank must have left the Give's payee at least one whole token
-    ///         of it, paid or pending in Core. The objection is made no longer than `WORD_WINDOW`
+    ///         measure: a share of a reward in another token is not priced here. The objection
+    ///         is priced by what the thank left the Give's payee, paid or pending in Core, read
+    ///         as the least it can be from the reward and the Give's claim, and that must be at
+    ///         least one whole token of the measure. It is made no longer than `WORD_WINDOW`
     ///         after the thank, and a Hand takes one objection against its giver.
-    ///         The caller pays one whole token of the measure to the donee under `doneeId`,
-    ///         listed and another account than the signer, straight from itself, so it approves
-    ///         Signals first, and nothing to the signer. Nothing is counted for anyone. The whole
-    ///         token is the objection's weight: it is added to `objected` of the signer, who gets
-    ///         the `SIGNAL_DOWN` its new sum gives, as in `downAsker`, and `Down` says who
-    ///         objected against whom, `textHash` and the weight.
+    ///         The price is 1 % of what the payee got, in the measure's smallest units, rounded
+    ///         down. The caller pays it to the donee under `doneeId`, listed and another account
+    ///         than the signer, straight from itself, so it approves Signals first, and nothing
+    ///         to the signer. Nothing is counted for anyone. The price is the objection's
+    ///         weight, as in `downAsker`: it is added to `objected` of the signer, who gets the
+    ///         `SIGNAL_DOWN` its new sum gives, and `Down` says who objected against whom,
+    ///         `textHash` and the weight.
     function downGiver(uint256 handId, Give calldata give, bytes32 textHash, uint256 doneeId) external nonReentrant {
         (address asker, address token, uint256 reward,) = _checkThankedGive(handId, give);
         if (minted[handId].asker != address(0)) asker = minted[handId].asker;
         if (msg.sender != asker) revert NotAsker();
 
-        IERC20 measure_ = measure;
-        if (token != address(measure_)) revert TokenNotMeasure();
-        uint256 whole = _wholeOf(measure_);
+        if (token != address(measure)) revert TokenNotMeasure();
         // Core's thank leaves the Give's payee the reward less every Shake's margin. The margins'
         // shares add up to all but the Give's claim, and Core rounds each margin down: the payee
         // got at least this much, and exactly this much on a route of no Shake or of one.
-        if (reward - Math.mulDiv(reward, BPS - give.claimBps, BPS) < whole) revert BelowWhole();
+        uint256 got = reward - Math.mulDiv(reward, BPS - give.claimBps, BPS);
+        uint256 whole = _wholeOf(IERC20(token));
+        if (got < whole) revert BelowWhole();
         _checkClosed(handId);
-        if (said[handId].againstGiver) revert AlreadySaid();
-        address doneeAccount = _checkDonee(doneeId, give.signer);
 
-        said[handId].againstGiver = true;
-
-        _transferExact(measure_, msg.sender, doneeAccount, whole);
-
-        _object(handId, msg.sender, give.signer, textHash, WHOLE);
+        _weigh(handId, msg.sender, give.signer, textHash, doneeId, got, whole, true);
     }
 
     /// @notice Called by the PoolManager inside `donateV4`'s unlock, and by nothing else: swaps,
@@ -1036,31 +1036,36 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         }
     }
 
-    /// @dev The objection of `helper` against `marked`, the raiser of Hand `handId`, priced by
-    ///      `base`, once all about who makes it is checked: the Hand has taken none yet; the donee
-    ///      under `doneeId` is listed and is not `marked`; 1 % of `base`, in millionths of one
-    ///      whole token of the measure, is not zero. The Hand's objection is taken, the caller
-    ///      pays 1 % of `base` to the donee, and that much is objected against `marked`.
+    /// @dev The objection of `from` against `marked` on Hand `handId`, against its giver when
+    ///      `againstGiver` and against its asking side otherwise, priced by `base` in a measure
+    ///      whose whole token is `whole` of its units, once all about who makes it is checked:
+    ///      the Hand has taken none against that side yet; the donee under `doneeId` is listed
+    ///      and is not `marked`; 1 % of `base`, in millionths of one whole token of the measure,
+    ///      is not zero. The Hand's objection against that side is taken, the caller pays 1 % of
+    ///      `base` to the donee, and that much is objected against `marked`.
     function _weigh(
         uint256 handId,
-        address helper,
+        address from,
         address marked,
         bytes32 textHash,
         uint256 doneeId,
-        uint256 base
+        uint256 base,
+        uint256 whole,
+        bool againstGiver
     ) private {
-        if (said[handId].againstAsker) revert AlreadySaid();
+        Said storage saidOn = said[handId];
+        if (againstGiver ? saidOn.againstGiver : saidOn.againstAsker) revert AlreadySaid();
         address doneeAccount = _checkDonee(doneeId, marked);
-        IERC20 measure_ = measure;
         uint256 price = base / PERCENT;
-        uint256 weight = price * WHOLE / _wholeOf(measure_);
+        uint256 weight = price * WHOLE / whole;
         if (weight == 0) revert ZeroObjection();
 
-        said[handId].againstAsker = true;
+        if (againstGiver) saidOn.againstGiver = true;
+        else saidOn.againstAsker = true;
 
-        _transferExact(measure_, msg.sender, doneeAccount, price);
+        _transferExact(measure, msg.sender, doneeAccount, price);
 
-        _object(handId, helper, marked, textHash, weight);
+        _object(handId, from, marked, textHash, weight);
     }
 
     /// @dev The account of the donee under `doneeId`, which must be listed and not `marked`, the
