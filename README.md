@@ -26,13 +26,15 @@ them is needed to get money out.
 
 ## The contract libraries
 
-`contracts/lib` is not in the repository. Fetch the two libraries Core and its tests build against,
-pinned as the CI gate (`.github/actions/setup/action.yml`) pins them:
+`contracts/lib` is not in the repository. Fetch the three libraries, pinned as the CI gate
+(`.github/actions/setup/action.yml`) pins them: the two Core and its tests build against, and
+Uniswap v4-core, whose types AHandSignals imports (Core does not):
 
 ```sh
 mkdir -p contracts/lib
 git clone --depth 1 --branch v1.16.2 https://github.com/foundry-rs/forge-std contracts/lib/forge-std
 git clone --depth 1 --branch v5.6.1 https://github.com/OpenZeppelin/openzeppelin-contracts contracts/lib/openzeppelin-contracts
+git clone --depth 1 --branch v4.0.0 https://github.com/Uniswap/v4-core contracts/lib/v4-core
 ```
 
 `contracts/lib/` is ignored by git, and nothing under it is ever staged or committed.

@@ -13,7 +13,8 @@
 # stand and are run by hand.
 # It needs no secret and deploys nothing: every chain it writes to is an anvil it starts itself. One
 # job, chain, reads Base Sepolia through its public RPC: the recorded Core and the replaced ones are
-# there, as the records and the history say.
+# there, as the records and the history say. The Signals swap tests read Base mainnet at a pinned
+# block through its public node.
 #
 # The checks run as parallel jobs, each on a runner of its own; the run passes when every job does.
 # Each job sets up only what it needs (.github/actions/setup) and checks that Core is unchanged
@@ -70,11 +71,23 @@ jobs:
         working-directory: contracts
         run: '"$FOUNDRY_BIN/forge" test --match-contract DeploymentRecordTest'
 
+      # What the Signals swap tests read from Base mainnet at their pinned block, kept between runs.
+      # The key names the block and the swap tests, so changed tests build a fresh cache; a cache
+      # missing something only sends that read to the public node.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.foundry/cache/rpc/base/63479000
+          key: foundry-fork-base-63479000-${{ hashFiles('contracts/test/SignalsSwap.t.sol') }}
+          restore-keys: foundry-fork-base-63479000-
+
       # WRITE_VECTORS=true: SdkVectors and SdkGas rewrite the fixtures from Core before comparing.
+      # BASE_RPC_URL: the Signals swap tests run on a copy of Base mainnet; without it they are
+      # skipped, and with it a node that does not answer fails them instead.
       - name: Test
         working-directory: contracts
         env:
           WRITE_VECTORS: "true"
+          BASE_RPC_URL: https://mainnet.base.org
         run: '"$FOUNDRY_BIN/forge" test'
 
       # The tests above rewrote these files from Core; a difference means Core and the committed
