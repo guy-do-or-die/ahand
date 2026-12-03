@@ -675,11 +675,16 @@ contract WordTest is Test {
 
     /// Whether `receipt` for Hand `id` passes `checkReceipt` for `helper`.
     function _passes(uint256 id, address helper, AHandSignals.Receipt memory receipt) internal view returns (bool) {
+        return _refusal(id, helper, receipt) == bytes4(0);
+    }
+
+    /// What `checkReceipt` says of `receipt` for Hand `id` and `helper`: zero, or why not.
+    function _refusal(uint256 id, address helper, AHandSignals.Receipt memory receipt) internal view returns (bytes4) {
         return signals.checkReceipt(id, helper, receipt.reward, receipt.sig, receipt.names, receipt.values);
     }
 
-    /// `checkReceipt` says, with no transaction, whether a receipt would pass: the list, the
-    /// receipt key, the signature, the reward and the helper, as `downAsker` checks them. It
+    /// `checkReceipt` says, with no transaction, whether a receipt would pass, and if not why: the
+    /// list, the receipt key, the signature, the reward and the helper, as `downAsker` checks them. It
     /// does not look at the window: it answers on an open Hand, where the helper's application
     /// asks it before it tells the substance, and long after the window has passed. The zero
     /// address is no helper, which shows on a thanked Hand, where the signer read from Core is
@@ -693,12 +698,12 @@ contract WordTest is Test {
         changed.values[3] = keccak256("another title");
 
         assertTrue(_passes(id, bob, bobs));
-        assertFalse(_passes(id, erin, bobs));
-        assertFalse(_passes(id, bob, forged));
-        assertFalse(_passes(id, bob, changed));
-        assertFalse(_passes(id, bob, _receipt(id, bob, REWARD + 1)));
-        assertFalse(_passes(id, bob, _receipt(id, bob, 0)));
-        assertFalse(_passes(id, alice, _receipt(id, alice)));
+        assertEq(_refusal(id, erin, bobs), AHandSignals.NotReplied.selector);
+        assertEq(_refusal(id, bob, forged), AHandSignals.NotReplied.selector);
+        assertEq(_refusal(id, bob, changed), AHandSignals.NotTheData.selector);
+        assertEq(_refusal(id, bob, _receipt(id, bob, REWARD + 1)), AHandSignals.ImpossibleReward.selector);
+        assertEq(_refusal(id, bob, _receipt(id, bob, 0)), AHandSignals.ImpossibleReward.selector);
+        assertEq(_refusal(id, alice, _receipt(id, alice)), AHandSignals.NotAHelper.selector);
         assertFalse(_passes(id + 1, bob, bobs));
 
         _thank(id);
@@ -1328,10 +1333,10 @@ contract WordTest is Test {
         signals.downGiver(inUsd, usdGive, false, 1, TEXT);
     }
 
-    /// The price, and the weight, is 1 % of what the thank left the giver, not of the reward: on
-    /// a Hand of 250 tokens along a Shake that keeps a fifth, the giver got 200 tokens and the
-    /// objection costs 2, which weigh 2 whole tokens against the giver.
-    function test_downGiver_costsOnePercentOfWhatTheThankLeftTheGiver() public {
+    /// The price, and the weight, is 1 % of the Hand's whole reward, not of what the route left
+    /// the giver: on a Hand of 250 tokens along a Shake that keeps a fifth, the giver got 200
+    /// tokens and the objection still costs 2.5, which weigh 2.5 whole tokens against the giver.
+    function test_downGiver_costsOnePercentOfTheWholeReward() public {
         uint256 id = _raiseIn(usd, 250e6);
         uint256 carolBefore = usd.balanceOf(carol);
         Give memory give = _thankAlong(id, _claims(8_000));
@@ -1341,9 +1346,9 @@ contract WordTest is Test {
         vm.prank(alice);
         signals.downGiver(id, give, false, 1, TEXT);
 
-        assertEq(usd.balanceOf(alice), aliceBefore - 2e6);
-        assertEq(usd.balanceOf(donee), 2e6);
-        assertEq(signals.objected(carol), 2e6);
+        assertEq(usd.balanceOf(alice), aliceBefore - 2.5e6);
+        assertEq(usd.balanceOf(donee), 2.5e6);
+        assertEq(signals.objected(carol), 2.5e6);
         assertEq(signals.balanceOf(carol, 6), 1);
     }
 
@@ -1391,33 +1396,21 @@ contract WordTest is Test {
         assertEq(signals.objected(carol), WHOLE);
     }
 
-    /// What the giver got is what Core paid it, not the reward: along a Shake that keeps half of
-    /// 1 999 999 units, Core rounds the shaker's half down and the giver got 1 000 000, so the
-    /// objection costs 10 000.
-    function test_downGiver_countsWhatCorePaidTheGiver() public {
-        uint256 id = _raiseIn(usd, 1_999_999);
-        uint256 carolBefore = usd.balanceOf(carol);
-        Give memory give = _thankAlong(id, _claims(5_000));
-        assertEq(usd.balanceOf(carol) - carolBefore, WHOLE);
+    /// A giver cannot lower the price by the route it signs: along one Shake keeping half, and
+    /// along two Shakes keeping a quarter each, the objection on a Hand of 1 999 998 units costs
+    /// 19 999, 1 % of the reward, whatever reached the giver.
+    function test_downGiver_theRouteDoesNotLowerThePrice() public {
+        uint256 one = _raiseIn(usd, 1_999_998);
+        Give memory oneGive = _thankAlong(one, _claims(5_000));
+        uint256 two = _raiseIn(usd, 1_999_998);
+        Give memory twoGive = _thankAlong(two, _claims(7_500, 5_000));
 
-        vm.prank(alice);
-        signals.downGiver(id, give, false, 1, TEXT);
-        assertEq(usd.balanceOf(donee), WHOLE / 100);
-    }
-
-    /// Along more Shakes than one, Signals counts the least the giver can have got: it reads the
-    /// Give's claim, not the route, and each further Shake may have left the giver one unit more.
-    /// Two Shakes keeping a quarter each of 1 999 998 units left the giver exactly one whole
-    /// token, counted as 999 999: the objection costs 9 999, not 10 000.
-    function test_downGiver_alongMoreShakesCountsTheLeastTheGiverGot() public {
-        uint256 id = _raiseIn(usd, 1_999_998);
-        uint256 carolBefore = usd.balanceOf(carol);
-        Give memory give = _thankAlong(id, _claims(7_500, 5_000));
-        assertEq(usd.balanceOf(carol) - carolBefore, WHOLE);
-
-        vm.prank(alice);
-        signals.downGiver(id, give, false, 1, TEXT);
-        assertEq(usd.balanceOf(donee), 9_999);
+        vm.startPrank(alice);
+        signals.downGiver(one, oneGive, false, 1, TEXT);
+        assertEq(usd.balanceOf(donee), 19_999);
+        signals.downGiver(two, twoGive, false, 1, TEXT);
+        vm.stopPrank();
+        assertEq(usd.balanceOf(donee), 2 * 19_999);
     }
 
     /// The one who asked may pay out of what it counted too, one unit for one: alice counted 50

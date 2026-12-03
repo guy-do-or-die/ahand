@@ -786,11 +786,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         while nobody is recorded, objects once against the signer of `give`; `give` is
     ///         the Give the raiser thanked, as `mintThank` takes it. The caller sends the
     ///         objection itself and pays. The Hand's token must be the measure now, for the reason
-    ///         `downAsker` gives. The objection is priced by what the
-    ///         thank left the Give's payee, paid or pending in Core, read as the least it can be
-    ///         from the reward and the Give's claim. It is made from the thank, the Hand's end, to
-    ///         `WORD_WINDOW` after it, and a Hand takes one objection against its giver.
-    ///         The price is 1 % of what the payee got, in the measure's smallest units, rounded
+    ///         `downAsker` gives. The objection is priced by the Hand's whole reward in Core, as an
+    ///         objection against a raiser is: how the route shared the reward out does not lower
+    ///         it. It is made from the thank, the Hand's end, to `WORD_WINDOW` after it, and a Hand
+    ///         takes one objection against its giver.
+    ///         The price is 1 % of the Hand's reward, in the measure's smallest units, rounded
     ///         down, and in a measure of more than six decimals to whole millionths of a whole
     ///         token; an objection whose price is zero is refused. The caller pays it as in
     ///         `downAsker`: in fresh units to the donee under `doneeId`, listed and neither the
@@ -836,9 +836,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         signature of `Reply(handId, helper, reward, dataHash)` under Signals' domain;
     ///         `reward` is not zero and not above the Hand's reward in Core now; `helper` is not
     ///         the zero address, not the raiser and not the signer of the Give the raiser thanked,
-    ///         and has not objected against this Hand's raiser yet. Whether the Hand has ended, its window, its token and what room is left against
-    ///         its raiser are not looked at: a helper's application can ask while the Hand is
-    ///         open, before it tells what it knows. Anyone may ask; nothing changes.
+    ///         and has not objected against this Hand's raiser yet. Returns zero if all of it holds,
+    ///         else the selector of the error `downAsker` would give for the first that fails.
+    ///         Whether the Hand has ended, its window, its token and what room is left against its
+    ///         raiser are not looked at: a helper's application can ask while the Hand is open,
+    ///         before it tells what it knows. Anyone may ask; nothing changes.
     function checkReceipt(
         uint256 handId,
         address helper,
@@ -846,8 +848,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         bytes calldata sig,
         bytes32[] calldata names,
         bytes32[] calldata values
-    ) external view returns (bool) {
-        return _receiptRefusal(handId, helper, _facts(handId), reward, sig, names, values) == 0;
+    ) external view returns (bytes4 refusal) {
+        return _receiptRefusal(handId, helper, _facts(handId), reward, sig, names, values);
     }
 
     /// @notice How many Signals each of `accounts` holds of the id at the same place in `ids`, in
@@ -1060,10 +1062,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         if (msg.sender != asker) revert NotAsker();
 
         if (token != address(measure)) revert TokenNotMeasure();
-        // Core's thank leaves the Give's payee the reward less every Shake's margin. The margins'
-        // shares add up to all but the Give's claim, and Core rounds each margin down: the payee
-        // got at least this much, and exactly this much on a route of no Shake or of one.
-        got = reward - Math.mulDiv(reward, BPS - give.claimBps, BPS);
+        // The base is the Hand's whole reward, as for an objection against a raiser: how the
+        // route shared it out does not lower it.
+        got = reward;
         _checkWindow(_facts(handId));
         Said storage saidOn = said[handId];
         if (saidOn.againstGiver) revert AlreadySaid();
