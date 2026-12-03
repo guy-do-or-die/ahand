@@ -146,6 +146,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
               handKey={key}
               ref_={{ chainId, core, handId: handId.toString() }}
               reward={view?.reward ?? 0n}
+              {...(view ? { token: view.token } : {})}
               decimals={decimals}
               listed={isListed(view?.token)}
               open={state === "open"}

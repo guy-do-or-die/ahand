@@ -1,7 +1,7 @@
-import { nostrTransport, publicKeyOf, type Envelope, type GiveTransport, type HandRef } from "@ahand/deliver";
+import { nostrTransport, publicKeyOf, type Envelope, type GiveTransport, type HandRef, type Receipt } from "@ahand/deliver";
 import { fromText, getHandFor, giveHash, openAddress, openLink, type Hand, type LinkHead, type OpenedLink } from "@ahand/sdk";
 import { useSyncExternalStore } from "react";
-import { keccak256, stringToBytes, type Hex } from "viem";
+import { keccak256, stringToBytes, type Address, type Hex } from "viem";
 
 import { CLIENTS } from "../../chain";
 import { config } from "../../config";
@@ -108,6 +108,15 @@ let intakes: Promise<unknown> = Promise.resolve();
 function defaultGetHand(): GetHand {
   handTerms ??= cachedGetHand();
   return handTerms;
+}
+
+/** Who signed the Give a kept give link carries, read with the Hand's terms this tab holds; undefined where it does not open. */
+export async function signerOf(giveLink: string): Promise<Address | undefined> {
+  try {
+    return (await openGiveLink(giveLink, defaultGetHand())).signedGive?.give.signer;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Opens a give link as it travels: a whole address (with `#`) or the bare link text. */
@@ -322,7 +331,10 @@ export function readOf(hand: string): { read: number; failed: number; storing: b
  * written down (`keepKey: false`): the entry holds the wrap, and a retry needs no key, so it goes
  * on while the Hand is locked. Resolves once it is written down and tried once; rejects when it
  * could not be written down.
+ *
+ * With `receipt` (give/receipt.ts `receiptFor`) the note carries the inbox key's receipt that the
+ * raiser replied to this helper: signed in the page with the key it already holds, no wallet asked.
  */
-export async function reply(ref: HandRef, secret: Hex, to: Hex, text: string): Promise<void> {
-  await sendToInbox(to, { v: 1, kind: "note", hand: ref, text }, secret, { keepKey: false });
+export async function reply(ref: HandRef, secret: Hex, to: Hex, text: string, receipt?: Receipt): Promise<void> {
+  await sendToInbox(to, { v: 1, kind: "note", hand: ref, text, ...(receipt ? { receipt } : {}) }, secret, { keepKey: false });
 }
