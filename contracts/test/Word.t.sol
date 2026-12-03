@@ -609,6 +609,26 @@ contract WordTest is Test {
         signals.downAsker(second, bob, "", TEXT, 1, _receipt(second, bob));
     }
 
+    /// On a refunded Hand the thirty days run from its expiry, not from the refund: a Hand
+    /// refunded twenty-nine days after its expiry takes the objection for one more day, at the
+    /// last second of it, and one second later it is refused, though the refund is two days old.
+    function test_downAsker_theWindowOfARefundedHandRunsFromItsExpiry() public {
+        uint256 first = _raise();
+        uint256 second = _raise();
+        vm.warp(expiry + 29 days);
+        core.refund(first);
+        core.refund(second);
+
+        vm.warp(expiry + 30 days);
+        vm.prank(bob);
+        signals.downAsker(first, bob, "", TEXT, 1, _receipt(first, bob));
+
+        vm.warp(expiry + 30 days + 1);
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.WordTooLate.selector);
+        signals.downAsker(second, bob, "", TEXT, 1, _receipt(second, bob));
+    }
+
     /// The giver the raiser thanked has no objection against the asking side, though the Hand's
     /// inbox key replied to it as to any helper: who was thanked is read from the signer of the
     /// thanked Give, not from its payee, so a helper the thanked Give does not name as its signer

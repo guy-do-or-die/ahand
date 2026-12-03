@@ -200,7 +200,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The least donation, in hundredths of a percent of the Hand's reward: 1 %.
     uint256 public constant MIN_DONATION_BPS = 100;
 
-    /// @notice How long after a Hand was closed an objection can be made on it.
+    /// @notice How long an objection can be made on a Hand: after its thank, or after the expiry
+    ///         of a Hand that was refunded.
     uint256 public constant WORD_WINDOW = 30 days;
 
     /// @dev The whole reward, in hundredths of a percent.
@@ -403,7 +404,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error MeasureChanged();
 
     // downAsker and downGiver
-    /// @notice More than `WORD_WINDOW` has passed since the Hand was closed.
+    /// @notice More than `WORD_WINDOW` has passed since the Hand's thank, or since the expiry of
+    ///         a refunded Hand.
     error WordTooLate();
     /// @notice The objection against this side of the Hand was made already.
     error AlreadySaid();
@@ -666,8 +668,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     }
 
     /// @notice `helper` objects once against the raiser of Hand `handId`, whoever is recorded as
-    ///         having asked through it. The Hand must be closed, by a thank or by a refund, no
-    ///         longer than `WORD_WINDOW` ago, and its token must be the measure: a share of a
+    ///         having asked through it. The Hand must be closed, by a thank or by a refund, and
+    ///         no more than `WORD_WINDOW` may have passed since the thank, or since the expiry of
+    ///         a refunded Hand: a late refund does not open the window again. Its token must be the measure: a share of a
     ///         reward in another token is not priced here. The helper brings no Give: it is an address the
     ///         Hand's inbox key replied to, and must not be the signer of the Give the raiser
     ///         thanked; a refunded Hand has no such signer. The objection is the helper's own: it
@@ -948,17 +951,21 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     }
 
     /// @dev The raiser, the token, the reward and the data hash of Hand `handId`, which must be
-    ///      closed, by a thank or by a refund, no longer than `WORD_WINDOW` ago.
+    ///      closed, by a thank or by a refund, and no more than `WORD_WINDOW` past its close or
+    ///      its expiry, whichever came first. A thank comes before the expiry and a refund never
+    ///      does, so the window of a thanked Hand runs from its thank, and of a refunded one from
+    ///      its expiry.
     function _checkClosed(uint256 handId)
         private
         view
         returns (address raiser, address token, uint256 reward, bytes32 dataHash)
     {
+        uint40 expiry;
         uint40 closedAt;
-        (raiser,,, closedAt, token,,, reward,, dataHash) = core.hands(handId);
+        (raiser, expiry,, closedAt, token,,, reward,, dataHash) = core.hands(handId);
 
         if (closedAt == 0) revert NotClosed();
-        if (block.timestamp > closedAt + WORD_WINDOW) revert WordTooLate();
+        if (block.timestamp > Math.min(closedAt, expiry) + WORD_WINDOW) revert WordTooLate();
     }
 
     /// @dev The checks of the one who objects against the asking side, in this order: `helper`
