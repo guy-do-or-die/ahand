@@ -1211,4 +1211,29 @@ contract WordTest is Test {
 
         assertEq(signals.balanceOf(alice, 6), 1);
     }
+
+    /// The shield reads the reward in the measure's own decimals: on a Hand in an
+    /// eighteen-decimal measure, a donation of 1 % of the reward by the asking side stops the word.
+    function test_downAsker_theShieldReadsTheRewardInTheMeasuresOwnDecimals() public {
+        MockDollar18 dollar = new MockDollar18();
+        _setMeasure(address(dollar));
+        dollar.mint(alice, 101e18);
+        dollar.mint(bob, 2e18);
+        vm.prank(bob);
+        dollar.approve(address(signals), type(uint256).max);
+        vm.startPrank(alice);
+        dollar.approve(address(core), type(uint256).max);
+        dollar.approve(address(signals), type(uint256).max);
+        uint256 id = core.raise(address(dollar), 100e18, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
+        vm.stopPrank();
+        Give memory give = _thank(id);
+        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
+        vm.prank(alice);
+        signals.donate(id, give, 1, 1e18);
+
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.Shielded.selector);
+        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1);
+        assertEq(signals.balanceOf(alice, 6), 0);
+    }
 }
