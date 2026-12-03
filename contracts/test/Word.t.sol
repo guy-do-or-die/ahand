@@ -10,18 +10,18 @@ import {KeyAccount} from "./mocks/KeyAccount.sol";
 import {HookToken} from "./mocks/HookToken.sol";
 import {MockDollar18} from "./mocks/MockDollar18.sol";
 import {LateReceiverFeeToken, LateSenderFeeToken} from "./mocks/FeeTokens.sol";
-import {shakeStructHash, giveStructHash, handStructHash, digestOf} from "./Helpers.sol";
+import {shakeStructHash, giveStructHash, digestOf} from "./Helpers.sol";
 
-/// The word against one side of a closed Hand, `SIGNAL_DOWN`: `downAsker` for a helper the raiser
-/// passed over, `downGiver` for the one who asked. Each Give here ends an empty route, signed by
-/// the Hand's root key.
+/// The objection against one side of a closed Hand, `SIGNAL_DOWN`: `downAsker` for a helper the
+/// Hand's inbox key replied to, `downGiver` for the one who asked. Each Give here ends an empty
+/// route, signed by the Hand's root key.
 contract WordTest is Test {
     uint256 constant REWARD = 100e6;
     uint256 constant WHOLE = 1e6; // one whole token of the measure, the six-decimal mock USD
     uint16 constant GAS_K = 200; // payout gas, thousands
     uint256 constant ROOT_PK = 0xA0A0; // the link's root key
     uint256 constant NEXT_PK = 0xB0B0; // the key the first Shake passes the Hand to; each next Shake's is one more
-    bytes32 constant TEXT = keccak256("what the word says");
+    bytes32 constant TEXT = keccak256("what the objection says");
     uint256 constant INBOX_SECRET = 0x1AB0C5; // of the inbox key of the Hands here, before the sign of its point is settled
     uint256 constant P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F; // secp256k1's field
     uint256 constant N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141; // and its order
@@ -32,7 +32,7 @@ contract WordTest is Test {
     MockUSD usd;
     address alice; // the raiser
     uint256 aliceKey;
-    address bob; // a helper alice passes over
+    address bob; // a helper alice replies to and passes over
     uint256 bobKey;
     address carol; // the giver alice thanks
     uint256 carolKey;
@@ -47,7 +47,6 @@ contract WordTest is Test {
     mapping(uint256 id => bytes32[]) valuesOf;
     mapping(uint256 id => bytes32[]) hiddenNamesOf; // the hidden list of an unlisted Hand, noted in the test that raises it
     mapping(uint256 id => bytes32[]) hiddenValuesOf;
-    mapping(uint256 id => bytes32) handHashOf; // what a Give names the Hand by, noted at its raise
 
     function setUp() public {
         (alice, aliceKey) = makeAddrAndKey("alice");
@@ -129,12 +128,11 @@ contract WordTest is Test {
         return _raiseWith(names, values);
     }
 
-    /// Notes the list of Hand `id`, just raised, and what a Give names the Hand by: a receipt for
-    /// the Hand is then made from these notes with no call to Core.
+    /// Notes the list of Hand `id`, just raised: a receipt for the Hand is then made from the
+    /// notes with no call to Core.
     function _noted(uint256 id, bytes32[] memory names, bytes32[] memory values) internal {
         namesOf[id] = names;
         valuesOf[id] = values;
-        handHashOf[id] = handStructHash(core, id);
     }
 
     /// What `which` says of its own EIP-712 domain (ERC-5267), hashed.
@@ -151,40 +149,39 @@ contract WordTest is Test {
         );
     }
 
-    /// The digest a Hand's inbox key signs to say its raiser replied to `give` on Hand `id`, under `domain`: the
-    /// Hand's number and the Give's hash as Core hashes it, from the notes of the raise.
-    function _replyDigest(bytes32 domain, uint256 id, Give memory give) internal view returns (bytes32) {
-        bytes32 giveHash = keccak256(
-            abi.encode(
-                keccak256(
-                    "Give(Hand hand,address signer,address payee,uint16 claimBps,bytes32 routeHash,bytes32 dataHash)Hand(uint256 handId,address raiser,address token,address rootKey,uint16 payoutGasK,uint16 minClaimBps,bytes32 dataHash)"
-                ),
-                handHashOf[id],
-                give.signer,
-                give.payee,
-                give.claimBps,
-                give.routeHash,
-                give.dataHash
-            )
-        );
-        bytes32 structHash = keccak256(abi.encode(keccak256("Reply(uint256 handId,bytes32 giveHash)"), id, giveHash));
+    /// The digest a Hand's inbox key signs to say its raiser replied to `helper` on Hand `id`
+    /// while the Hand's reward was `reward`, under `domain`.
+    function _replyDigest(bytes32 domain, uint256 id, address helper, uint256 reward) internal pure returns (bytes32) {
+        bytes32 structHash =
+            keccak256(abi.encode(keccak256("Reply(uint256 handId,address helper,uint256 reward)"), id, helper, reward));
         return keccak256(abi.encodePacked("\x19\x01", domain, structHash));
     }
 
     /// A receipt for Hand `id` made of the Hand's list as it was noted, with its hidden list if
-    /// one was, the even y of the inbox key kept here, and `sig`.
-    function _receiptWith(uint256 id, bytes memory sig) internal view returns (AHandSignals.Receipt memory) {
-        return AHandSignals.Receipt(namesOf[id], valuesOf[id], hiddenNamesOf[id], hiddenValuesOf[id], inboxY, sig);
+    /// one was, the even y of the inbox key kept here, `reward` and `sig`.
+    function _receiptWith(
+        uint256 id,
+        uint256 reward,
+        bytes memory sig
+    ) internal view returns (AHandSignals.Receipt memory) {
+        return AHandSignals.Receipt(
+            namesOf[id], valuesOf[id], hiddenNamesOf[id], hiddenValuesOf[id], inboxY, reward, sig
+        );
     }
 
-    /// The receipt for `give` on Hand `id`: the Hand's list and the signature of the reply by the
-    /// inbox key kept here. Empty for a Hand that was not noted.
-    function _receipt(uint256 id, Give memory give) internal view returns (AHandSignals.Receipt memory) {
-        if (handHashOf[id] == 0) return _none();
-        return _receiptWith(id, _sign(inboxKey, _replyDigest(replyDomain, id, give)));
+    /// The receipt of the reply to `helper` on Hand `id` that names the reward `reward`: the
+    /// Hand's list and the signature of the reply by the inbox key kept here.
+    function _receipt(uint256 id, address helper, uint256 reward) internal view returns (AHandSignals.Receipt memory) {
+        return _receiptWith(id, reward, _sign(inboxKey, _replyDigest(replyDomain, id, helper, reward)));
     }
 
-    /// No receipt: no list, no y and no signature.
+    /// The receipt of the reply to `helper` on Hand `id` while its reward was the one every Hand
+    /// here is raised with.
+    function _receipt(uint256 id, address helper) internal view returns (AHandSignals.Receipt memory) {
+        return _receipt(id, helper, REWARD);
+    }
+
+    /// No receipt: no list, no y, no reward and no signature.
     function _none() internal pure returns (AHandSignals.Receipt memory receipt) {}
 
     /// No Shakes: the route every Give here ends.
@@ -208,27 +205,26 @@ contract WordTest is Test {
         return carols.give;
     }
 
-    /// The helper passed over on a closed Hand, with a Give Core would accept and a receipt, says
-    /// one word against the raiser. The receipt is the Hand's whole list, which names its inbox
-    /// key by the x of its point, the even y of that point, and that key's signature of
-    /// `Reply(handId, giveHash)` under Signals' domain. With it
-    /// the caller pays one whole token of the measure to the raiser and one
-    /// to the donee, Signals keeps nothing and counts nothing for anyone, the raiser gets one
-    /// `SIGNAL_DOWN`, and the Hand records that the word against its asking side was said.
-    /// Signals announces the mint as ERC-1155 does, then says `Down`.
-    function test_downAsker_theHelperPassedOverSaysOneWord() public {
+    /// A helper the Hand's inbox key replied to objects once against the raiser of the closed
+    /// Hand, with the receipt of that reply: the Hand's whole list, which names its inbox key by
+    /// the x of its point, the even y of that point, the reward the reply names, and that key's
+    /// signature of `Reply(handId, helper, reward)` under Signals' domain. The helper brings no
+    /// Give. The caller pays one whole token of the measure to the raiser and one to the donee,
+    /// Signals keeps nothing and counts nothing for anyone, the raiser gets one `SIGNAL_DOWN`,
+    /// and the Hand records that the objection against its asking side was made. Signals
+    /// announces the mint as ERC-1155 does, then says `Down`.
+    function test_downAsker_aHelperTheRaiserRepliedToObjectsOnce() public {
         uint256 id = _raise();
         _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         uint256 aliceBefore = usd.balanceOf(alice);
         uint256 bobBefore = usd.balanceOf(bob);
 
         vm.recordLogs();
         vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
-        assertEq(signals.REPLY_TYPEHASH(), keccak256("Reply(uint256 handId,bytes32 giveHash)"));
+        assertEq(signals.REPLY_TYPEHASH(), keccak256("Reply(uint256 handId,address helper,uint256 reward)"));
         assertEq(signals.SIGNAL_DOWN(), 6);
         assertEq(signals.balanceOf(alice, 6), 1);
         assertEq(usd.balanceOf(bob), bobBefore - 2 * WHOLE);
@@ -260,21 +256,20 @@ contract WordTest is Test {
         assertEq(down.data, abi.encode(TEXT));
     }
 
-    /// With no receipt nothing is said: an empty receipt is refused as one that does not show the
-    /// Hand's list, and the Hand's list with no signature as one the inbox key did not sign.
-    /// Nobody pays, no Signal is minted and no event is said.
-    function test_downAsker_withoutAReceiptNothingIsSaid() public {
+    /// With no receipt there is no objection: an empty receipt is refused as one that does not
+    /// show the Hand's list, and the Hand's list with no signature as one the inbox key did not
+    /// sign. Nobody pays, no Signal is minted and no event is said.
+    function test_downAsker_withoutAReceiptThereIsNoObjection() public {
         uint256 id = _raise();
         _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         uint256 bobBefore = usd.balanceOf(bob);
 
         vm.recordLogs();
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.NotTheData.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _none());
+        signals.downAsker(id, bob, "", TEXT, 1, _none());
         vm.expectRevert(AHandSignals.NotReplied.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receiptWith(id, ""));
+        signals.downAsker(id, bob, "", TEXT, 1, _receiptWith(id, REWARD, ""));
         vm.stopPrank();
 
         assertEq(vm.getRecordedLogs().length, 0);
@@ -284,41 +279,50 @@ contract WordTest is Test {
         assertFalse(againstAsker);
     }
 
-    /// A receipt that is not empty carries the signature by the Hand's inbox key of the reply to
-    /// this very Give on this very Hand, under this Signals' domain, or the word is refused: the
-    /// helper's own signature, the raiser's own key's, the inbox key's for another Give of the
-    /// same helper, for a twin Hand, under another Signals' domain, its signature of something
-    /// else, and bytes that are no signature all get `NotReplied`, and nothing is said.
+    /// The receipt carries the signature by the Hand's inbox key of the reply to this very helper
+    /// on this very Hand that names this very reward, under this Signals' domain, or the
+    /// objection is refused: the helper's own signature, the raiser's own key's, the inbox key's
+    /// of a reply to another helper, on a twin Hand, that names another reward, under another
+    /// Signals' domain, its signature of something else, and bytes that are no signature all get
+    /// `NotReplied`. So does a true signature in a receipt that names another reward than the
+    /// one signed, and one brought for another helper than the one replied to.
     function test_downAsker_onlyTheInboxKeysReceiptOfThisReply() public {
         uint256 id = _raise();
         uint256 twin = _raise();
         _thank(id);
         _thank(twin);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        Give memory another = _signedGive(id, bobKey, "bob's other answer").give;
-        bytes[7] memory sigs = [
-            _sign(bobKey, _replyDigest(replyDomain, id, bobs.give)),
-            _sign(aliceKey, _replyDigest(replyDomain, id, bobs.give)),
-            _sign(inboxKey, _replyDigest(replyDomain, id, another)),
-            _sign(inboxKey, _replyDigest(replyDomain, twin, bobs.give)),
-            _sign(inboxKey, _replyDigest(keccak256("another domain"), id, bobs.give)),
-            _sign(inboxKey, _wordDigest(id, bobs.give, TEXT)),
+        bytes memory replied = _sign(inboxKey, _replyDigest(replyDomain, id, bob, REWARD));
+        bytes[8] memory sigs = [
+            _sign(bobKey, _replyDigest(replyDomain, id, bob, REWARD)),
+            _sign(aliceKey, _replyDigest(replyDomain, id, bob, REWARD)),
+            _sign(inboxKey, _replyDigest(replyDomain, id, erin, REWARD)),
+            _sign(inboxKey, _replyDigest(replyDomain, twin, bob, REWARD)),
+            _sign(inboxKey, _replyDigest(replyDomain, id, bob, REWARD - 1)),
+            _sign(inboxKey, _replyDigest(keccak256("another domain"), id, bob, REWARD)),
+            _sign(inboxKey, _wordDigest(id, TEXT, 1)),
             bytes("no signature")
         ];
 
         vm.recordLogs();
         vm.startPrank(bob);
         for (uint256 index; index < sigs.length; ++index) {
-            AHandSignals.Receipt memory receipt = _receiptWith(id, sigs[index]);
+            AHandSignals.Receipt memory receipt = _receiptWith(id, REWARD, sigs[index]);
             vm.expectRevert(AHandSignals.NotReplied.selector);
-            signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, receipt);
+            signals.downAsker(id, bob, "", TEXT, 1, receipt);
         }
+        AHandSignals.Receipt memory anotherReward = _receiptWith(id, REWARD - 1, replied);
+        vm.expectRevert(AHandSignals.NotReplied.selector);
+        signals.downAsker(id, bob, "", TEXT, 1, anotherReward);
         vm.stopPrank();
+        AHandSignals.Receipt memory bobsReceipt = _receiptWith(id, REWARD, replied);
+        vm.prank(erin);
+        vm.expectRevert(AHandSignals.NotReplied.selector);
+        signals.downAsker(id, erin, "", TEXT, 1, bobsReceipt);
         assertEq(vm.getRecordedLogs().length, 0);
         assertEq(signals.balanceOf(alice, 6), 0);
 
         vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, 1, bobsReceipt);
         assertEq(signals.balanceOf(alice, 6), 1);
     }
 
@@ -328,30 +332,28 @@ contract WordTest is Test {
     function test_downAsker_theReceiptShowsTheHandsWholeList() public {
         uint256 id = _raise();
         _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         vm.prank(alice);
         uint256 bare = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
         _thank(bare);
-        SignedGive memory onBare = _signedGive(bare, bobKey, "bob's answer");
-        AHandSignals.Receipt memory changed = _receipt(id, bobs.give);
+        AHandSignals.Receipt memory changed = _receipt(id, bob);
         changed.values[2] = keccak256("another title");
-        AHandSignals.Receipt memory short = _receipt(id, bobs.give);
+        AHandSignals.Receipt memory short = _receipt(id, bob);
         (short.names, short.values) = (new bytes32[](1), new bytes32[](1));
         (short.names[0], short.values[0]) = ("inbox.n1", bytes32(inboxX));
-        AHandSignals.Receipt memory unsorted = _receipt(id, bobs.give);
+        AHandSignals.Receipt memory unsorted = _receipt(id, bob);
         (unsorted.names[0], unsorted.names[1]) = (unsorted.names[1], unsorted.names[0]);
         (unsorted.values[0], unsorted.values[1]) = (unsorted.values[1], unsorted.values[0]);
-        AHandSignals.Receipt memory forBare = _receipt(id, bobs.give);
+        AHandSignals.Receipt memory forBare = _receipt(id, bob);
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.NotTheData.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, changed);
+        signals.downAsker(id, bob, "", TEXT, 1, changed);
         vm.expectRevert(AHandSignals.NotTheData.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, short);
+        signals.downAsker(id, bob, "", TEXT, 1, short);
         vm.expectRevert(AHandSignals.NotTheData.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, unsorted);
+        signals.downAsker(id, bob, "", TEXT, 1, unsorted);
         vm.expectRevert(AHandSignals.NotTheData.selector);
-        signals.downAsker(bare, _noShakes(), onBare, "", TEXT, 1, forBare);
+        signals.downAsker(bare, bob, "", TEXT, 1, forBare);
         vm.stopPrank();
     }
 
@@ -365,12 +367,11 @@ contract WordTest is Test {
         (names[1], values[1]) = ("inbox.n1", bytes32(inboxX));
         uint256 id = _raiseWith(names, values);
         _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        AHandSignals.Receipt memory receipt = _receipt(id, bobs.give);
+        AHandSignals.Receipt memory receipt = _receipt(id, bob);
 
         vm.prank(bob);
         vm.expectRevert(AHandSignals.NotTheData.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, receipt);
+        signals.downAsker(id, bob, "", TEXT, 1, receipt);
     }
 
     /// A Hand described as a dark one is has one list too, with a salt in it: its receipt shows
@@ -384,10 +385,9 @@ contract WordTest is Test {
         (names[3], values[3]) = ("title", keccak256("a title"));
         uint256 id = _raiseWith(names, values);
         _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
 
         vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
         assertEq(signals.balanceOf(alice, 6), 1);
     }
 
@@ -417,41 +417,38 @@ contract WordTest is Test {
     function test_downAsker_anUnlistedHandShowsItsHiddenListToo() public {
         uint256 id = _raiseUnlisted(inboxX);
         _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
 
         vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
         assertEq(signals.balanceOf(alice, 6), 1);
     }
 
     /// The hidden list is shown whole and sorted as the Hand's own list is, against the hash
     /// under `private`: one with a value changed, one out of order and none at all are refused,
-    /// and a hidden list that names no inbox key gives no word.
+    /// and a hidden list that names no inbox key gives no objection.
     function test_downAsker_theHiddenListIsTheOneTheHandsListNames() public {
         uint256 id = _raiseUnlisted(inboxX);
         _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         uint256 keyless = _raiseUnlisted(0);
         _thank(keyless);
-        SignedGive memory onKeyless = _signedGive(keyless, bobKey, "bob's answer");
-        AHandSignals.Receipt memory changed = _receipt(id, bobs.give);
+        AHandSignals.Receipt memory changed = _receipt(id, bob);
         changed.hiddenValues[2] = keccak256("another salt");
-        AHandSignals.Receipt memory unsorted = _receipt(id, bobs.give);
+        AHandSignals.Receipt memory unsorted = _receipt(id, bob);
         (unsorted.hiddenNames[0], unsorted.hiddenNames[1]) = (unsorted.hiddenNames[1], unsorted.hiddenNames[0]);
         (unsorted.hiddenValues[0], unsorted.hiddenValues[1]) = (unsorted.hiddenValues[1], unsorted.hiddenValues[0]);
-        AHandSignals.Receipt memory none = _receipt(id, bobs.give);
+        AHandSignals.Receipt memory none = _receipt(id, bob);
         (none.hiddenNames, none.hiddenValues) = (new bytes32[](0), new bytes32[](0));
-        AHandSignals.Receipt memory noKey = _receipt(keyless, onKeyless.give);
+        AHandSignals.Receipt memory noKey = _receipt(keyless, bob);
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.NotTheData.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, changed);
+        signals.downAsker(id, bob, "", TEXT, 1, changed);
         vm.expectRevert(AHandSignals.NotTheData.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, unsorted);
+        signals.downAsker(id, bob, "", TEXT, 1, unsorted);
         vm.expectRevert(AHandSignals.NotTheData.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, none);
+        signals.downAsker(id, bob, "", TEXT, 1, none);
         vm.expectRevert(AHandSignals.NoInbox.selector);
-        signals.downAsker(keyless, _noShakes(), onKeyless, "", TEXT, 1, noKey);
+        signals.downAsker(keyless, bob, "", TEXT, 1, noKey);
         vm.stopPrank();
     }
 
@@ -460,30 +457,28 @@ contract WordTest is Test {
     function test_downAsker_noHiddenListIsReadWhenTheHandsListNamesTheInbox() public {
         uint256 id = _raise();
         _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        AHandSignals.Receipt memory receipt = _receipt(id, bobs.give);
+        AHandSignals.Receipt memory receipt = _receipt(id, bob);
         receipt.hiddenNames = new bytes32[](2);
         receipt.hiddenValues = new bytes32[](1);
 
         vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, receipt);
+        signals.downAsker(id, bob, "", TEXT, 1, receipt);
         assertEq(signals.balanceOf(alice, 6), 1);
     }
 
-    /// A Hand whose list names no inbox key takes no word against its asking side, whatever the
-    /// receipt carries.
-    function test_downAsker_noWordOnAHandWhoseListNamesNoInbox() public {
+    /// A Hand whose list names no inbox key takes no objection against its asking side, whatever
+    /// the receipt carries.
+    function test_downAsker_noObjectionOnAHandWhoseListNamesNoInbox() public {
         bytes32[] memory names = new bytes32[](1);
         bytes32[] memory values = new bytes32[](1);
         (names[0], values[0]) = ("title", keccak256("a title"));
         uint256 id = _raiseWith(names, values);
         _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        AHandSignals.Receipt memory receipt = _receipt(id, bobs.give);
+        AHandSignals.Receipt memory receipt = _receipt(id, bob);
 
         vm.prank(bob);
         vm.expectRevert(AHandSignals.NoInbox.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, receipt);
+        signals.downAsker(id, bob, "", TEXT, 1, receipt);
         assertEq(signals.balanceOf(alice, 6), 0);
     }
 
@@ -494,26 +489,24 @@ contract WordTest is Test {
     function test_downAsker_theInboxKeyIsAPointOfTheCurveWithAnEvenY() public {
         uint256 id = _raise();
         _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         uint256[4] memory ys = [P - inboxY, inboxY + 2, P, type(uint256).max];
         uint256[2] memory xs = [uint256(0), type(uint256).max];
 
         for (uint256 index; index < ys.length; ++index) {
-            AHandSignals.Receipt memory receipt = _receipt(id, bobs.give);
+            AHandSignals.Receipt memory receipt = _receipt(id, bob);
             receipt.y = ys[index];
             vm.prank(bob);
             vm.expectRevert(AHandSignals.NotAnInboxKey.selector);
-            signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, receipt);
+            signals.downAsker(id, bob, "", TEXT, 1, receipt);
         }
         for (uint256 index; index < xs.length; ++index) {
             (bytes32[] memory names, bytes32[] memory values) = _listWith(xs[index]);
             uint256 pointless = _raiseWith(names, values);
             _thank(pointless);
-            SignedGive memory given = _signedGive(pointless, bobKey, "bob's answer");
-            AHandSignals.Receipt memory receipt = _receipt(pointless, given.give);
+            AHandSignals.Receipt memory receipt = _receipt(pointless, bob);
             vm.prank(bob);
             vm.expectRevert(AHandSignals.NotAnInboxKey.selector);
-            signals.downAsker(pointless, _noShakes(), given, "", TEXT, 1, receipt);
+            signals.downAsker(pointless, bob, "", TEXT, 1, receipt);
         }
         assertEq(signals.balanceOf(alice, 6), 0);
     }
@@ -531,16 +524,14 @@ contract WordTest is Test {
             assertEq(inboxKey, odd ? N - secret : secret);
             uint256 id = _raise();
             _thank(id);
-            SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-            AHandSignals.Receipt memory asItIs =
-                _receiptWith(id, _sign(secret, _replyDigest(replyDomain, id, bobs.give)));
-            AHandSignals.Receipt memory negated =
-                _receiptWith(id, _sign(N - secret, _replyDigest(replyDomain, id, bobs.give)));
+            bytes32 digest = _replyDigest(replyDomain, id, bob, REWARD);
+            AHandSignals.Receipt memory asItIs = _receiptWith(id, REWARD, _sign(secret, digest));
+            AHandSignals.Receipt memory negated = _receiptWith(id, REWARD, _sign(N - secret, digest));
 
             vm.startPrank(bob);
             vm.expectRevert(AHandSignals.NotReplied.selector);
-            signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, odd ? asItIs : negated);
-            signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, odd ? negated : asItIs);
+            signals.downAsker(id, bob, "", TEXT, 1, odd ? asItIs : negated);
+            signals.downAsker(id, bob, "", TEXT, 1, odd ? negated : asItIs);
             vm.stopPrank();
         }
         assertEq(signals.balanceOf(alice, 6), 2);
@@ -552,138 +543,111 @@ contract WordTest is Test {
         core.refund(id);
     }
 
-    /// A word is said only on a closed Hand: one that is open, or was never raised, takes none.
-    /// A Hand closed by a refund takes it as one closed by a thank does.
+    /// An objection is made only on a closed Hand: one that is open, or was never raised, takes
+    /// none. A Hand closed by a refund takes it as one closed by a thank does.
     function test_downAsker_onlyOnAClosedHand() public {
         uint256 id = _raise();
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.NotClosed.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
         vm.expectRevert(AHandSignals.NotClosed.selector);
-        signals.downAsker(id + 1, _noShakes(), bobs, "", TEXT, 1, _receipt(id + 1, bobs.give));
+        signals.downAsker(id + 1, bob, "", TEXT, 1, _receipt(id + 1, bob));
         vm.stopPrank();
 
         _refund(id);
         vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
         assertEq(signals.balanceOf(alice, 6), 1);
     }
 
-    /// The word is said no later than 30 days after the Hand was closed: at the last second it
-    /// is taken, one second later it is refused.
+    /// The objection is made no later than 30 days after the Hand was closed: at the last second
+    /// it is taken, one second later it is refused.
     function test_downAsker_noLaterThanThirtyDaysAfterTheClose() public {
         uint256 first = _raise();
         uint256 second = _raise();
         _thank(first);
         _thank(second);
-        SignedGive memory firstGive = _signedGive(first, bobKey, "bob's answer");
-        SignedGive memory secondGive = _signedGive(second, bobKey, "bob's answer");
         assertEq(signals.WORD_WINDOW(), 30 days);
 
         vm.warp(block.timestamp + 30 days);
         vm.prank(bob);
-        signals.downAsker(first, _noShakes(), firstGive, "", TEXT, 1, _receipt(first, firstGive.give));
+        signals.downAsker(first, bob, "", TEXT, 1, _receipt(first, bob));
 
         vm.warp(block.timestamp + 1);
         vm.prank(bob);
         vm.expectRevert(AHandSignals.WordTooLate.selector);
-        signals.downAsker(second, _noShakes(), secondGive, "", TEXT, 1, _receipt(second, secondGive.give));
+        signals.downAsker(second, bob, "", TEXT, 1, _receipt(second, bob));
     }
 
-    /// The Give is one Core would accept, and Core's own refusal is passed on: a Give the link's
-    /// last key did not sign, one its signer did not sign, and one that claims another share than
-    /// its route leaves are refused as Core refuses them.
-    function test_downAsker_onlyAGiveCoreWouldAccept() public {
-        uint256 id = _raise();
-        _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        bytes32 digest = digestOf(address(core), giveStructHash(core, id, bobs.give));
-
-        SignedGive memory noLink = SignedGive(bobs.give, _sign(bobKey, digest), bobs.giverSig);
-        SignedGive memory notSigned = SignedGive(bobs.give, bobs.keySig, _sign(carolKey, digest));
-        SignedGive memory changed =
-            SignedGive(Give(bob, bob, 9_999, bytes32(0), bobs.give.dataHash), bobs.keySig, bobs.giverSig);
-
-        vm.startPrank(bob);
-        vm.expectRevert(abi.encodeWithSelector(AHandCore.InvalidKeySig.selector, 0));
-        signals.downAsker(id, _noShakes(), noLink, "", TEXT, 1, _receipt(id, noLink.give));
-        vm.expectRevert(AHandCore.InvalidGiverSig.selector);
-        signals.downAsker(id, _noShakes(), notSigned, "", TEXT, 1, _receipt(id, notSigned.give));
-        vm.expectRevert(abi.encodeWithSelector(AHandCore.InvalidClaim.selector, 0));
-        signals.downAsker(id, _noShakes(), changed, "", TEXT, 1, _receipt(id, changed.give));
-        vm.stopPrank();
-
-        assertEq(signals.balanceOf(alice, 6), 0);
-    }
-
-    /// The giver the raiser thanked has no word against the asking side: not with the Give that
-    /// was thanked, and not with another Give of its own for the same Hand, which Core would
-    /// accept as well. Signers are compared, not Gives.
+    /// The giver the raiser thanked has no objection against the asking side, though the Hand's
+    /// inbox key replied to it as to any helper: who was thanked is read from the signer of the
+    /// thanked Give, not from its payee, so a helper the thanked Give does not name as its signer
+    /// objects even when another's thanked Give paid it.
     function test_downAsker_notTheGiverThatWasThanked() public {
         uint256 id = _raise();
         _thank(id);
         _holdsAndApproves(usd, carol);
-        SignedGive memory thanked = _signedGive(id, carolKey, "carol's answer");
-        SignedGive memory another = _signedGive(id, carolKey, "carol's other answer");
+        uint256 paidToBob = _raise();
+        Give memory give = Give(carol, bob, 10_000, bytes32(0), "carol's answer");
+        bytes32 digest = digestOf(address(core), giveStructHash(core, paidToBob, give));
+        vm.prank(alice);
+        core.thank(
+            paidToBob, _noShakes(), SignedGive(give, _sign(ROOT_PK, digest), _sign(carolKey, digest)), bytes32(0)
+        );
 
         vm.startPrank(carol);
         vm.expectRevert(AHandSignals.SignerThanked.selector);
-        signals.downAsker(id, _noShakes(), thanked, "", TEXT, 1, _receipt(id, thanked.give));
+        signals.downAsker(id, carol, "", TEXT, 1, _receipt(id, carol));
         vm.expectRevert(AHandSignals.SignerThanked.selector);
-        signals.downAsker(id, _noShakes(), another, "", TEXT, 1, _receipt(id, another.give));
+        signals.downAsker(paidToBob, carol, "", TEXT, 1, _receipt(paidToBob, carol));
         vm.stopPrank();
+        vm.prank(bob);
+        signals.downAsker(paidToBob, bob, "", TEXT, 1, _receipt(paidToBob, bob));
+
+        assertEq(signals.balanceOf(alice, 6), 1);
     }
 
-    /// The digest a helper signs to say the word `textHash` on Hand `id` with `give`: the Hand's
-    /// number, the Give's hash as Core hashes it and the text's hash, under what Signals says of
-    /// its own domain (ERC-5267).
-    function _wordDigest(uint256 id, Give memory give, bytes32 textHash) internal view returns (bytes32) {
-        bytes32 domain = _domainOf(signals);
+    /// The digest a helper signs to object with `textHash` on Hand `id`, paying the donee under
+    /// `doneeId`: the Hand's number, the text's hash and the donee's number, under what Signals
+    /// says of its own domain (ERC-5267).
+    function _wordDigest(uint256 id, bytes32 textHash, uint256 doneeId) internal view returns (bytes32) {
         bytes32 structHash = keccak256(
-            abi.encode(
-                keccak256("Down(uint256 handId,bytes32 giveHash,bytes32 textHash)"),
-                id,
-                giveStructHash(core, id, give),
-                textHash
-            )
+            abi.encode(keccak256("Down(uint256 handId,bytes32 textHash,uint256 doneeId)"), id, textHash, doneeId)
         );
-        return keccak256(abi.encodePacked("\x19\x01", domain, structHash));
+        return keccak256(abi.encodePacked("\x19\x01", _domainOf(signals), structHash));
     }
 
-    /// The word is the helper's own: another account that brings the helper's Give with no
-    /// signature of the word, or with its own, is refused.
-    function test_downAsker_onlyTheHelpersOwnWord() public {
+    /// The objection is the helper's own: another account that brings the helper's receipt with
+    /// no signature of the objection, or with its own, is refused.
+    function test_downAsker_onlyTheHelpersOwnObjection() public {
         uint256 id = _raise();
         _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         (, uint256 erinKey) = makeAddrAndKey("erin");
-        bytes memory erins = _sign(erinKey, _wordDigest(id, bobs.give, TEXT));
+        bytes memory erins = _sign(erinKey, _wordDigest(id, TEXT, 1));
 
         vm.startPrank(erin);
         vm.expectRevert(AHandSignals.NotOwnWord.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
         vm.expectRevert(AHandSignals.NotOwnWord.selector);
-        signals.downAsker(id, _noShakes(), bobs, erins, TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, erins, TEXT, 1, _receipt(id, bob));
         vm.stopPrank();
     }
 
-    /// The helper signs the word with its key; then anyone sends it and pays: both whole tokens
-    /// go from the sender, the helper pays nothing, the sender is the operator of the mint and
-    /// `Down` names the helper.
-    function test_downAsker_anyoneSendsAndPaysTheHelpersSignedWord() public {
+    /// The helper signs the objection with its key; then anyone sends it and pays: both whole
+    /// tokens go from the sender, the helper pays nothing, the sender is the operator of the mint
+    /// and `Down` names the helper.
+    function test_downAsker_anyoneSendsAndPaysTheHelpersSignedObjection() public {
         uint256 id = _raise();
         _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        bytes memory wordSig = _sign(bobKey, _wordDigest(id, bobs.give, TEXT));
+        bytes memory wordSig = _sign(bobKey, _wordDigest(id, TEXT, 1));
         uint256 bobBefore = usd.balanceOf(bob);
         uint256 erinBefore = usd.balanceOf(erin);
-        assertEq(signals.DOWN_TYPEHASH(), keccak256("Down(uint256 handId,bytes32 giveHash,bytes32 textHash)"));
+        assertEq(signals.DOWN_TYPEHASH(), keccak256("Down(uint256 handId,bytes32 textHash,uint256 doneeId)"));
 
         vm.recordLogs();
         vm.prank(erin);
-        signals.downAsker(id, _noShakes(), bobs, wordSig, TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, wordSig, TEXT, 1, _receipt(id, bob));
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(signals.balanceOf(alice, 6), 1);
@@ -693,34 +657,30 @@ contract WordTest is Test {
         assertEq(logs[logs.length - 1].topics[2], bytes32(uint256(uint160(bob))));
     }
 
-    /// A helper that is a smart account signs the word as it signed its Give: its code confirms
+    /// A helper that is a smart account signs the objection as it signs a Give: its code confirms
     /// the signature (ERC-1271).
-    function test_downAsker_aSmartAccountSignsTheWord() public {
+    function test_downAsker_aSmartAccountSignsTheObjection() public {
         (address accountOwner, uint256 ownerKey) = makeAddrAndKey("account owner");
         KeyAccount account = new KeyAccount(accountOwner);
         uint256 id = _raise();
         _thank(id);
-        Give memory give = Give(address(account), address(account), 10_000, bytes32(0), "the account's answer");
-        bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
-        SignedGive memory accounts = SignedGive(give, _sign(ROOT_PK, digest), _sign(ownerKey, digest));
-        bytes memory wordSig = _sign(ownerKey, _wordDigest(id, give, TEXT));
+        bytes memory wordSig = _sign(ownerKey, _wordDigest(id, TEXT, 1));
 
         vm.prank(erin);
-        signals.downAsker(id, _noShakes(), accounts, wordSig, TEXT, 1, _receipt(id, accounts.give));
+        signals.downAsker(id, address(account), wordSig, TEXT, 1, _receipt(id, address(account)));
         assertEq(signals.balanceOf(alice, 6), 1);
     }
 
-    /// A signed word counts for its own Hand, Give and text only: not for another text, not for
-    /// another Give of the same helper, not for a twin Hand, not under another Signals' domain.
-    function test_downAsker_aSignatureForThisWordOnly() public {
+    /// A signed objection counts for its own Hand, text and donee only, and for the helper that
+    /// signed it: not for another text, not for another donee, not for a twin Hand, not for
+    /// another helper the raiser replied to, not under another Signals' domain.
+    function test_downAsker_aSignatureForThisObjectionOnly() public {
         uint256 id = _raise();
         uint256 twin = _raise();
         _thank(id);
         _thank(twin);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        SignedGive memory another = _signedGive(id, bobKey, "bob's other answer");
-        SignedGive memory twins = _signedGive(twin, bobKey, "bob's answer");
-        bytes memory wordSig = _sign(bobKey, _wordDigest(id, bobs.give, TEXT));
+        bytes memory wordSig = _sign(bobKey, _wordDigest(id, TEXT, 1));
+        address dan = makeAddr("dan");
         AHandSignals other = new AHandSignals(
             core,
             owner,
@@ -729,43 +689,47 @@ contract WordTest is Test {
             IPoolManager(makeAddr("pool manager")),
             IAHandSignalsMeta(makeAddr("metadata contract"))
         );
-        vm.prank(owner);
+        vm.startPrank(owner);
         other.addDonee(donee);
+        uint256 second = signals.addDonee(makeAddr("another donee"));
+        vm.stopPrank();
+        AHandSignals.Receipt memory underOther =
+            _receiptWith(id, REWARD, _sign(inboxKey, _replyDigest(_domainOf(other), id, bob, REWARD)));
 
         vm.startPrank(erin);
         usd.approve(address(other), type(uint256).max);
         vm.expectRevert(AHandSignals.NotOwnWord.selector);
-        signals.downAsker(id, _noShakes(), bobs, wordSig, keccak256("another text"), 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, wordSig, keccak256("another text"), 1, _receipt(id, bob));
         vm.expectRevert(AHandSignals.NotOwnWord.selector);
-        signals.downAsker(id, _noShakes(), another, wordSig, TEXT, 1, _receipt(id, another.give));
+        signals.downAsker(id, bob, wordSig, TEXT, second, _receipt(id, bob));
         vm.expectRevert(AHandSignals.NotOwnWord.selector);
-        signals.downAsker(twin, _noShakes(), twins, wordSig, TEXT, 1, _receipt(twin, twins.give));
+        signals.downAsker(twin, bob, wordSig, TEXT, 1, _receipt(twin, bob));
         vm.expectRevert(AHandSignals.NotOwnWord.selector);
-        other.downAsker(id, _noShakes(), bobs, wordSig, TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, dan, wordSig, TEXT, 1, _receipt(id, dan));
+        vm.expectRevert(AHandSignals.NotOwnWord.selector);
+        other.downAsker(id, bob, wordSig, TEXT, 1, underOther);
 
-        signals.downAsker(id, _noShakes(), bobs, wordSig, TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, wordSig, TEXT, 1, _receipt(id, bob));
         vm.stopPrank();
     }
 
-    /// One word against the asking side for each Hand: a second helper passed over on the same
-    /// Hand, and the first one again, are refused and pay nothing.
+    /// One objection against the asking side for each Hand: a second helper the raiser replied to
+    /// on the same Hand, and the first one again, are refused and pay nothing.
     function test_downAsker_onceForEachHand() public {
         uint256 id = _raise();
         _thank(id);
-        (address dan, uint256 danKey) = makeAddrAndKey("dan");
+        address dan = makeAddr("dan");
         _holdsAndApproves(usd, dan);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        SignedGive memory dans = _signedGive(id, danKey, "dan's answer");
 
         vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
 
         vm.prank(dan);
         vm.expectRevert(AHandSignals.AlreadySaid.selector);
-        signals.downAsker(id, _noShakes(), dans, "", TEXT, 1, _receipt(id, dans.give));
+        signals.downAsker(id, dan, "", TEXT, 1, _receipt(id, dan));
         vm.prank(bob);
         vm.expectRevert(AHandSignals.AlreadySaid.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
 
         assertEq(signals.balanceOf(alice, 6), 1);
         assertEq(usd.balanceOf(dan), 1_000e6);
@@ -780,25 +744,22 @@ contract WordTest is Test {
         (names[0], values[0]) = ("author", bytes32(uint256(uint160(dave))));
         (names[1], values[1]) = ("inbox.n1", bytes32(inboxX));
 
-        vm.prank(alice);
-        id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, _dataHashOf(names, values));
-        _noted(id, names, values);
+        id = _raiseWith(names, values);
         give = _thank(id);
         vm.prank(dave);
         signals.mintThankByAuthor(id, give, names, values, "");
     }
 
-    /// The word marks the Hand's raiser, whoever is recorded as having asked through it: the
+    /// The objection marks the Hand's raiser, whoever is recorded as having asked through it: the
     /// `SIGNAL_DOWN` and the whole token go to the raiser, `Down` names it, and the account
     /// recorded gets neither.
     function test_downAsker_marksTheRaiserWhoeverIsRecordedAsHavingAsked() public {
         (uint256 id,, address dave) = _askedByDave();
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         uint256 aliceBefore = usd.balanceOf(alice);
 
         vm.recordLogs();
         vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(signals.balanceOf(alice, 6), 1);
@@ -813,34 +774,32 @@ contract WordTest is Test {
     function test_downAsker_onlyToAListedDonee() public {
         uint256 id = _raise();
         _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 0, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, 0, _receipt(id, bob));
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 2, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, 2, _receipt(id, bob));
         vm.stopPrank();
 
         vm.prank(owner);
         signals.removeDonee(1);
         vm.prank(bob);
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
     }
 
-    /// The donee is not the account the word is against, even when the owner listed it: both
+    /// The donee is not the account the objection is against, even when the owner listed it: both
     /// whole tokens would reach the same account.
     function test_downAsker_theDoneeIsNotTheOneMarked() public {
         uint256 id = _raise();
         _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         vm.prank(owner);
         uint256 alices = signals.addDonee(alice);
 
         vm.prank(bob);
         vm.expectRevert(AHandSignals.DoneeIsMarked.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, alices, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, alices, _receipt(id, bob));
     }
 
     /// The owner names `token` as the measure.
@@ -849,12 +808,11 @@ contract WordTest is Test {
         signals.setMeasure(IERC20(token));
     }
 
-    /// What is paid is one whole token of the measure as it stands when the word is said,
+    /// What is paid is one whole token of the measure as it stands when the objection is made,
     /// whatever token the Hand is in: with an eighteen-decimal measure, 1e18 to each.
     function test_downAsker_paysWholeTokensOfTheMeasure() public {
         uint256 id = _raise();
         _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         MockDollar18 dollar = new MockDollar18();
         dollar.mint(bob, 5e18);
         vm.prank(bob);
@@ -863,7 +821,7 @@ contract WordTest is Test {
         uint256 bobUsdBefore = usd.balanceOf(bob);
 
         vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
 
         assertEq(dollar.balanceOf(alice), 1e18);
         assertEq(dollar.balanceOf(donee), 1e18);
@@ -872,11 +830,10 @@ contract WordTest is Test {
     }
 
     /// Each payment is measured on both sides, as a donation's is: when the measure takes a fee
-    /// from the sender or from the receiver, no word is said.
+    /// from the sender or from the receiver, there is no objection.
     function test_downAsker_refusesAnInexactTransfer() public {
         uint256 id = _raise();
         _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         LateReceiverFeeToken receiverFee = new LateReceiverFeeToken();
         LateSenderFeeToken senderFee = new LateSenderFeeToken();
         _holdsAndApproves(receiverFee, bob);
@@ -887,54 +844,49 @@ contract WordTest is Test {
         _setMeasure(address(receiverFee));
         vm.prank(bob);
         vm.expectRevert(AHandSignals.InexactTransfer.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
 
         _setMeasure(address(senderFee));
         vm.prank(bob);
         vm.expectRevert(AHandSignals.InexactTransfer.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
 
         assertEq(signals.balanceOf(alice, 6), 0);
     }
 
-    /// The asking side cannot send a helper's signed word against itself: a payment from an
+    /// The asking side cannot send a helper's signed objection against itself: a payment from an
     /// account to itself is refused, as in a donation.
     function test_downAsker_theOneMarkedCannotSendIt() public {
         uint256 id = _raise();
         _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        bytes memory wordSig = _sign(bobKey, _wordDigest(id, bobs.give, TEXT));
+        bytes memory wordSig = _sign(bobKey, _wordDigest(id, TEXT, 1));
 
         vm.prank(alice);
         vm.expectRevert(AHandSignals.InexactTransfer.selector);
-        signals.downAsker(id, _noShakes(), bobs, wordSig, TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, wordSig, TEXT, 1, _receipt(id, bob));
     }
 
-    /// A word cannot be entered while one runs: a measure that calls back into Signals while it
-    /// is moved, as a token with hooks can, is refused with `Reentered`, and the outer word goes
-    /// on.
+    /// An objection cannot be entered while one runs: a measure that calls back into Signals
+    /// while it is moved, as a token with hooks can, is refused with `Reentered`, and the outer
+    /// objection goes on.
     function test_downAsker_cannotBeEnteredWhileOneRuns() public {
         uint256 first = _raise();
         uint256 second = _raise();
         _thank(first);
         _thank(second);
-        SignedGive memory firstGive = _signedGive(first, bobKey, "bob's answer");
-        SignedGive memory secondGive = _signedGive(second, bobKey, "bob's answer");
         HookToken hooked = new HookToken();
         _holdsAndApproves(hooked, bob);
         _setMeasure(address(hooked));
         hooked.setReentry(
             address(signals),
-            abi.encodeCall(
-                signals.downAsker, (second, _noShakes(), secondGive, "", TEXT, 1, _receipt(second, secondGive.give))
-            ),
+            abi.encodeCall(signals.downAsker, (second, bob, "", TEXT, 1, _receipt(second, bob))),
             true,
             false,
             false
         );
 
         vm.prank(bob);
-        signals.downAsker(first, _noShakes(), firstGive, "", TEXT, 1, _receipt(first, firstGive.give));
+        signals.downAsker(first, bob, "", TEXT, 1, _receipt(first, bob));
 
         assertFalse(hooked.lastReentryOk());
         assertEq(hooked.lastReentryReturn(), abi.encodeWithSelector(AHandSignals.Reentered.selector));
@@ -1197,7 +1149,6 @@ contract WordTest is Test {
     function test_downGiver_onceForEachHandAndApartFromTheOtherSide() public {
         uint256 id = _raise();
         Give memory give = _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
 
         vm.prank(alice);
         signals.downGiver(id, give, TEXT, 1);
@@ -1208,7 +1159,7 @@ contract WordTest is Test {
         assertEq(usd.balanceOf(alice), aliceAfter);
 
         vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
 
         (bool againstAsker, bool againstGiver) = signals.said(id);
         assertTrue(againstAsker);
@@ -1299,12 +1250,11 @@ contract WordTest is Test {
     function test_downAsker_aDonationByTheAskingSideDoesNotStopTheWord() public {
         uint256 id = _raise();
         Give memory give = _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         vm.prank(alice);
         signals.donate(id, give, 1, REWARD);
 
         vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, 1, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
         assertEq(signals.balanceOf(alice, 6), 1);
     }
 
@@ -1314,16 +1264,15 @@ contract WordTest is Test {
     function test_words_theOneWhoPaysIsNotTheDonee() public {
         uint256 id = _raise();
         Give memory give = _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
-        bytes memory wordSig = _sign(bobKey, _wordDigest(id, bobs.give, TEXT));
         vm.startPrank(owner);
         uint256 erins = signals.addDonee(erin);
         uint256 alices = signals.addDonee(alice);
         vm.stopPrank();
+        bytes memory wordSig = _sign(bobKey, _wordDigest(id, TEXT, erins));
 
         vm.prank(erin);
         vm.expectRevert(AHandSignals.InexactTransfer.selector);
-        signals.downAsker(id, _noShakes(), bobs, wordSig, TEXT, erins, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, wordSig, TEXT, erins, _receipt(id, bob));
         vm.prank(alice);
         vm.expectRevert(AHandSignals.InexactTransfer.selector);
         signals.downGiver(id, give, TEXT, alices);
@@ -1371,14 +1320,13 @@ contract WordTest is Test {
     function test_words_aDoneeThatIsCoreLeavesTheWholeTokenInCore() public {
         uint256 id = _raise();
         _thank(id);
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         vm.prank(owner);
         uint256 cores = signals.addDonee(address(core));
         uint256 coreBefore = usd.balanceOf(address(core));
         (,,,,,,, uint256 rewardBefore,,) = core.hands(id);
 
         vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, cores, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, cores, _receipt(id, bob));
         assertEq(usd.balanceOf(address(core)), coreBefore + WHOLE);
         assertEq(core.pending(address(usd), address(core)), 0);
         (,,,,,,, uint256 rewardAfter,,) = core.hands(id);
@@ -1401,12 +1349,10 @@ contract WordTest is Test {
         uint256 own = _raise();
         _thank(own);
         uint256 aliceBefore = usd.balanceOf(alice);
-        SignedGive memory onErins = _signedGive(erins, bobKey, "bob's answer");
-        SignedGive memory onOwn = _signedGive(own, bobKey, "bob's answer");
 
         vm.startPrank(bob);
-        signals.downAsker(erins, _noShakes(), onErins, "", TEXT, alices, _receipt(erins, onErins.give));
-        signals.downAsker(own, _noShakes(), onOwn, "", TEXT, 1, _receipt(own, onOwn.give));
+        signals.downAsker(erins, bob, "", TEXT, alices, _receipt(erins, bob));
+        signals.downAsker(own, bob, "", TEXT, 1, _receipt(own, bob));
         vm.stopPrank();
 
         assertEq(signals.balanceOf(alice, 6), 1);
@@ -1419,7 +1365,6 @@ contract WordTest is Test {
     /// and gets the word's second token.
     function test_downAsker_theDoneeIsNotTheRaiserButMayBeTheOneRecordedAsHavingAsked() public {
         (uint256 id,, address dave) = _askedByDave();
-        SignedGive memory bobs = _signedGive(id, bobKey, "bob's answer");
         vm.startPrank(owner);
         uint256 daves = signals.addDonee(dave);
         uint256 alices = signals.addDonee(alice);
@@ -1428,8 +1373,8 @@ contract WordTest is Test {
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.DoneeIsMarked.selector);
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, alices, _receipt(id, bobs.give));
-        signals.downAsker(id, _noShakes(), bobs, "", TEXT, daves, _receipt(id, bobs.give));
+        signals.downAsker(id, bob, "", TEXT, alices, _receipt(id, bob));
+        signals.downAsker(id, bob, "", TEXT, daves, _receipt(id, bob));
         vm.stopPrank();
 
         assertEq(signals.balanceOf(alice, 6), 1);
@@ -1460,49 +1405,5 @@ contract WordTest is Test {
 
         assertEq(signals.balanceOf(carol, 6), 1);
         assertEq(usd.balanceOf(erin), erinBefore + WHOLE);
-    }
-
-    /// The Give of the account with `key` for Hand `id` that names `payee` to be paid, with both
-    /// of its signatures.
-    function _signedGiveFor(uint256 id, uint256 key, address payee) internal view returns (SignedGive memory) {
-        Give memory give = Give(vm.addr(key), payee, 10_000, bytes32(0), "an answer");
-        bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
-        return SignedGive(give, _sign(ROOT_PK, digest), _sign(key, digest));
-    }
-
-    /// Who was thanked is read from the Give's signer, never from its payee: the signer the
-    /// raiser thanked has no word with a Give that names another payee, and a helper passed over
-    /// says its word though its Give names the thanked signer as its payee.
-    function test_downAsker_theThankedSignerIsRefusedWhateverPayeeItsGiveNames() public {
-        uint256 id = _raise();
-        _thank(id);
-        _holdsAndApproves(usd, carol);
-        SignedGive memory carolsForErin = _signedGiveFor(id, carolKey, erin);
-        SignedGive memory bobsForCarol = _signedGiveFor(id, bobKey, carol);
-
-        vm.prank(carol);
-        vm.expectRevert(AHandSignals.SignerThanked.selector);
-        signals.downAsker(id, _noShakes(), carolsForErin, "", TEXT, 1, _receipt(id, carolsForErin.give));
-        vm.prank(bob);
-        signals.downAsker(id, _noShakes(), bobsForCarol, "", TEXT, 1, _receipt(id, bobsForCarol.give));
-
-        assertEq(signals.balanceOf(alice, 6), 1);
-    }
-
-    /// The word is the signer's, not the payee's: the account a helper's Give names to be paid
-    /// cannot say the word by calling, and sends it only with the helper's signature.
-    function test_downAsker_theGivesPayeeDoesNotSpeakForItsSigner() public {
-        uint256 id = _raise();
-        _thank(id);
-        SignedGive memory bobsForErin = _signedGiveFor(id, bobKey, erin);
-        bytes memory wordSig = _sign(bobKey, _wordDigest(id, bobsForErin.give, TEXT));
-
-        vm.startPrank(erin);
-        vm.expectRevert(AHandSignals.NotOwnWord.selector);
-        signals.downAsker(id, _noShakes(), bobsForErin, "", TEXT, 1, _receipt(id, bobsForErin.give));
-        signals.downAsker(id, _noShakes(), bobsForErin, wordSig, TEXT, 1, _receipt(id, bobsForErin.give));
-        vm.stopPrank();
-
-        assertEq(signals.balanceOf(alice, 6), 1);
     }
 }

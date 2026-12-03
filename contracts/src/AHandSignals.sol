@@ -25,7 +25,7 @@ import {IUnlockCallback} from "@uniswap/v4-core/src/interfaces/callback/IUnlockC
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 
-import {AHandCore, Give, SignedShake, SignedGive, HAND_TYPEHASH, GIVE_TYPEHASH} from "./AHandCore.sol";
+import {AHandCore, Give, HAND_TYPEHASH, GIVE_TYPEHASH} from "./AHandCore.sol";
 
 /// @notice What a metadata contract answers: how the Signals look to a wallet or a marketplace.
 ///         Signals asks the one its owner names and passes the answers on.
@@ -65,14 +65,14 @@ interface ISwapRouter02 {
 ///         `SIGNAL_UP`, 👍, has a price: it comes only from donations, money that leaves for a
 ///         listed donee. An account's 👍 are the whole part of the square root of the whole
 ///         tokens of the measure it has counted, so each next 👍 costs more than the one before.
-///         `SIGNAL_DOWN`, 👎, is a word said against an account on a closed Hand, at most one
-///         against each side of the Hand, and only against an account that got one whole token
-///         of the measure on that Hand from the other side: the one who asked says it against
-///         the giver whom the thank left that much, and the signer of a Give that was not the one
-///         thanked says it against the Hand's raiser, who is paid that much with the word, and
-///         only with a receipt: the signature, by the inbox key the Hand's data names, that the
-///         raiser replied to that very Give. Each word also pays one whole token to a listed
-///         donee, counted to nobody.
+///         `SIGNAL_DOWN`, 👎, is an objection made against an account on a closed Hand, at most
+///         one against each side of the Hand, and only against an account that got one whole
+///         token of the measure on that Hand from the other side: the one who asked makes it
+///         against the giver whom the thank left that much, and a helper that did not sign the
+///         thanked Give makes it against the Hand's raiser, who is paid that much with the
+///         objection, and only with a receipt: the signature, by the inbox key the Hand's data
+///         names, that the raiser replied to that very helper. Each objection also pays one
+///         whole token to a listed donee, counted to nobody.
 /// @dev    Signals only reads Core; Core never calls Signals and does not know of it. For a
 ///         thanked Hand, Core keeps in `thanks` the hash of the Give the raiser thanked. A Give
 ///         names its Hand, its signer and its route, so the Give's five fields are enough to
@@ -156,7 +156,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         uint128 counted;
     }
 
-    /// @notice What shows that a Hand's raiser replied to a helper.
+    /// @notice What shows that a Hand's raiser replied to a helper, and what the Hand's reward
+    ///         was said to be then.
     struct Receipt {
         /// @notice The names of the Hand's whole data, sorted, as `mintThankByAuthor` is shown
         ///         them.
@@ -171,15 +172,17 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         /// @notice The even y of the point whose x the data, or the hidden list, names as the
         ///         Hand's inbox key.
         uint256 y;
-        /// @notice That key's signature of `Reply(handId, giveHash)` under Signals' domain.
+        /// @notice The Hand's reward as the reply names it.
+        uint256 reward;
+        /// @notice That key's signature of `Reply(handId, helper, reward)` under Signals' domain.
         bytes sig;
     }
 
-    /// @notice Which words were said on a Hand, in one slot: at most one against each side.
+    /// @notice Which objections were made on a Hand, in one slot: at most one against each side.
     struct Said {
-        /// @notice Whether the word against the Hand's asking side was said.
+        /// @notice Whether the objection against the Hand's asking side was made.
         bool againstAsker;
-        /// @notice Whether the word against the signer of its thanked Give was said.
+        /// @notice Whether the objection against the signer of its thanked Give was made.
         bool againstGiver;
     }
 
@@ -191,13 +194,13 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The id of 👍: the account counted donations, and holds one for each whole step of
     ///         the square root of the whole tokens it counted.
     uint256 public constant SIGNAL_UP = 5;
-    /// @notice The id of 👎: a word was said against the account on a closed Hand.
+    /// @notice The id of 👎: an objection was made against the account on a closed Hand.
     uint256 public constant SIGNAL_DOWN = 6;
 
     /// @notice The least donation, in hundredths of a percent of the Hand's reward: 1 %.
     uint256 public constant MIN_DONATION_BPS = 100;
 
-    /// @notice How long after a Hand was closed a word can be said on it.
+    /// @notice How long after a Hand was closed an objection can be made on it.
     uint256 public constant WORD_WINDOW = 30 days;
 
     /// @dev The whole reward, in hundredths of a percent.
@@ -222,15 +225,16 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         under Signals' domain (`eip712Domain`): the Hand's number and its data hash.
     bytes32 public constant AUTHOR_TYPEHASH = keccak256("Author(uint256 handId,bytes32 dataHash)");
 
-    /// @notice The EIP-712 type a helper signs to say a word against a Hand's asking side, under
-    ///         Signals' domain (`eip712Domain`): the Hand's number, the hash of the helper's Give
-    ///         as Core hashes it, and what the word commits to.
-    bytes32 public constant DOWN_TYPEHASH = keccak256("Down(uint256 handId,bytes32 giveHash,bytes32 textHash)");
+    /// @notice The EIP-712 type a helper signs to object against a Hand's asking side, under
+    ///         Signals' domain (`eip712Domain`): the Hand's number, what the objection commits
+    ///         to, and the number of the donee it pays.
+    bytes32 public constant DOWN_TYPEHASH = keccak256("Down(uint256 handId,bytes32 textHash,uint256 doneeId)");
 
     /// @notice The EIP-712 type a Hand's inbox key signs to say the raiser replied to a helper,
-    ///         under Signals' domain (`eip712Domain`): the Hand's number and the hash of the
-    ///         helper's Give as Core hashes it. A helper keeps the signature as its receipt.
-    bytes32 public constant REPLY_TYPEHASH = keccak256("Reply(uint256 handId,bytes32 giveHash)");
+    ///         under Signals' domain (`eip712Domain`): the Hand's number, the helper's address
+    ///         and the Hand's reward at the time of the reply. A helper keeps the signature as
+    ///         its receipt.
+    bytes32 public constant REPLY_TYPEHASH = keccak256("Reply(uint256 handId,address helper,uint256 reward)");
 
     /// @notice The Core this contract reads, set for good at deployment. Each chain has its own
     ///         Core and its own AHandSignals: the Hands of one, and the Signals minted for them,
@@ -285,10 +289,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         to nobody.
     mapping(address account => uint256) public counted;
 
-    /// @notice Which words were said on each Hand, by the Hand's number.
+    /// @notice Which objections were made on each Hand, by the Hand's number.
     mapping(uint256 handId => Said) public said;
 
-    /// @dev Whether a donation, a mint or a word is running; kept only for the transaction.
+    /// @dev Whether a donation, a mint or an objection is running; kept only for the transaction.
     bool private transient locked;
 
     /// @notice Said once, at deployment: no Signal can be moved. The event and `defaultLocked`
@@ -318,7 +322,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         first, and `counted` reached it.
     event Donated(uint256 indexed handId, uint256 indexed doneeId, uint256 amount, uint256 counted, address payer);
 
-    /// @notice `from` said a word against `to` on Hand `handId`; `textHash` is what the word
+    /// @notice `from` objected against `to` on Hand `handId`; `textHash` is what the objection
     ///         commits to, and Signals never interprets it.
     event Down(uint256 indexed handId, address indexed from, address indexed to, bytes32 textHash);
 
@@ -381,8 +385,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error BelowMinDonation();
     /// @notice The token moved another amount than the one named, on one side or the other.
     error InexactTransfer();
-    /// @notice A donation or a word is running: code that a token or a pool's hook runs while it
-    ///         is moved can neither donate, nor mint a thank's Signals, nor say a word.
+    /// @notice A donation or an objection is running: code that a token or a pool's hook runs
+    ///         while it is moved can neither donate, nor mint a thank's Signals, nor object.
     error Reentered();
 
     // donateV3
@@ -401,29 +405,29 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     // downAsker and downGiver
     /// @notice More than `WORD_WINDOW` has passed since the Hand was closed.
     error WordTooLate();
-    /// @notice The word against this side of the Hand was said already.
+    /// @notice The objection against this side of the Hand was made already.
     error AlreadySaid();
-    /// @notice The donee is the account the word is against.
+    /// @notice The donee is the account the objection is against.
     error DoneeIsMarked();
 
     // downAsker
     /// @notice The Hand is not closed: it is open, or was never raised.
     error NotClosed();
-    /// @notice The Give's signer is the one whose Give the raiser thanked.
+    /// @notice The helper signed the Give the raiser thanked.
     error SignerThanked();
-    /// @notice The Give's signer neither called nor signed this word.
+    /// @notice The helper neither called nor signed this objection.
     error NotOwnWord();
     /// @notice Neither the Hand's data nor the hidden list it names has an inbox key.
     error NoInbox();
     /// @notice The inbox key the Hand's data names and the y the receipt brings are not a point
     ///         of secp256k1 with an even y.
     error NotAnInboxKey();
-    /// @notice The receipt's signature is not the Hand's inbox key's, of the reply to this Give
-    ///         on this Hand.
+    /// @notice The receipt's signature is not the Hand's inbox key's, of a reply to this helper
+    ///         on this Hand that names the receipt's reward.
     error NotReplied();
 
     // downGiver
-    /// @notice Only the one who asked through the Hand says this word: the account recorded as
+    /// @notice Only the one who asked through the Hand makes this objection: the account recorded as
     ///         having asked, or the Hand's raiser while nobody is recorded.
     error NotAsker();
     /// @notice The Give's payee got less than one whole token of the measure for the thank.
@@ -442,7 +446,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         move it.
     error Soulbound();
 
-    /// @dev Neither a donation, nor a mint, nor a word can be entered while one runs: code that a
+    /// @dev Neither a donation, nor a mint, nor an objection can be entered while one runs: code that a
     ///      token or a swap runs on the way cannot call back into any of them. Calls one after
     ///      another are not affected.
     modifier nonReentrant() {
@@ -659,56 +663,53 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _record(handId, give, asker, byGiver, doneeId, amount, reached, measure_);
     }
 
-    /// @notice The signer of `signedGive` says one word against the raiser of Hand `handId`,
-    ///         whoever is recorded as having asked through it. The Hand must be closed, by a thank or by a refund, no longer than
-    ///         `WORD_WINDOW` ago. The Give comes with its route and both signatures, and must be
-    ///         one Core would accept for the Hand: Core's `checkGive` is asked, and its refusal is
-    ///         passed on. Its signer must not be the signer of the Give the raiser thanked,
-    ///         whatever Give it brings; a refunded Hand has no such signer. The word is the
-    ///         signer's own: it calls itself, or anyone brings `wordSig`, its signature of
-    ///         `Down(handId, giveHash, textHash)` under Signals' domain, checked as an author's
-    ///         consent is, and that caller sends the word and pays. The signature names neither
-    ///         the donee nor who sends it: whoever brings it chooses the donee.
-    ///         The word is said only with `receipt`, which shows that the raiser replied to
-    ///         this very Give: the Hand's whole data, as `mintThankByAuthor` is shown it, which
+    /// @notice `helper` objects once against the raiser of Hand `handId`, whoever is recorded as
+    ///         having asked through it. The Hand must be closed, by a thank or by a refund, no
+    ///         longer than `WORD_WINDOW` ago. The helper brings no Give: it is an address the
+    ///         Hand's inbox key replied to, and must not be the signer of the Give the raiser
+    ///         thanked; a refunded Hand has no such signer. The objection is the helper's own: it
+    ///         calls itself, or anyone brings `wordSig`, its signature of
+    ///         `Down(handId, textHash, doneeId)` under Signals' domain, checked as an author's
+    ///         consent is, and that caller sends the objection and pays.
+    ///         The objection is made only with `receipt`, which shows that the raiser replied to
+    ///         this very helper: the Hand's whole data, as `mintThankByAuthor` is shown it, which
     ///         names the Hand's inbox key by the x of its point, or else names as `private` the
-    ///         hash of a hidden list, shown whole too, that does; the even y of that point; and
-    ///         that key's signature of `Reply(handId, giveHash)` under Signals' domain. The key
-    ///         is a key and nothing else: no account's code is asked. A receipt that fails any of
-    ///         this is refused, an empty one too. A Hand takes one word against its asking side,
-    ///         whoever says it: the caller pays one whole token
-    ///         of the measure to the account the word is against and one to the donee under
-    ///         `doneeId`, listed and another account than that one, straight from itself, so it
-    ///         approves Signals first. Nothing is counted for anyone. The account the word is
-    ///         against gets one `SIGNAL_DOWN`, announced as ERC-1155 announces a mint, and `Down`
-    ///         says who said the word against whom and `textHash`.
+    ///         hash of a hidden list, shown whole too, that does; the even y of that point; the
+    ///         Hand's reward as the reply names it; and that key's signature of
+    ///         `Reply(handId, helper, reward)` under Signals' domain. The key is a key and nothing
+    ///         else: no account's code is asked. A receipt that fails any of this is refused, an
+    ///         empty one too. A Hand takes one objection against its asking side, whoever makes
+    ///         it: the caller pays one whole token of the measure to the raiser and one to the
+    ///         donee under `doneeId`, listed and another account than the raiser, straight from
+    ///         itself, so it approves Signals first. Nothing is counted for anyone. The raiser
+    ///         gets one `SIGNAL_DOWN`, announced as ERC-1155 announces a mint, and `Down` says
+    ///         who objected against whom and `textHash`.
     function downAsker(
         uint256 handId,
-        SignedShake[] calldata signedShakes,
-        SignedGive calldata signedGive,
+        address helper,
         bytes calldata wordSig,
         bytes32 textHash,
         uint256 doneeId,
         Receipt calldata receipt
     ) external nonReentrant {
-        (address marked, bytes32 dataHash) = _checkClosed(handId);
-        (address helper, bytes32 giveHash) = _checkHelper(handId, signedShakes, signedGive, wordSig, textHash);
-        _checkReceipt(dataHash, handId, giveHash, receipt);
+        (address raiser, bytes32 dataHash) = _checkClosed(handId);
+        _checkHelper(handId, helper, wordSig, textHash, doneeId);
+        _checkReceipt(dataHash, handId, helper, receipt);
 
-        _weigh(handId, helper, marked, textHash, doneeId);
+        _weigh(handId, helper, raiser, textHash, doneeId);
     }
 
     /// @notice The one who asked through Hand `handId`, the account recorded so or its raiser
-    ///         while nobody is recorded, says one word against the signer of `give`; `give` is
+    ///         while nobody is recorded, objects once against the signer of `give`; `give` is
     ///         the Give the raiser thanked, as `mintThank` takes it. The Hand's token must be the
     ///         measure, and the thank must have left the Give's payee at least one whole token
-    ///         of it, paid or pending in Core. The word is said no longer than `WORD_WINDOW`
-    ///         after the thank, and a Hand takes one word against its giver.
+    ///         of it, paid or pending in Core. The objection is made no longer than `WORD_WINDOW`
+    ///         after the thank, and a Hand takes one objection against its giver.
     ///         The caller pays one whole token of the measure to the donee under `doneeId`,
     ///         listed and another account than the signer, straight from itself, so it approves
     ///         Signals first, and nothing to the signer. Nothing is counted for anyone. The signer
     ///         gets one `SIGNAL_DOWN`, announced as ERC-1155 announces a mint, and `Down` says who
-    ///         said the word against whom and `textHash`.
+    ///         objected against whom and `textHash`.
     function downGiver(uint256 handId, Give calldata give, bytes32 textHash, uint256 doneeId) external nonReentrant {
         (address asker, address token, uint256 reward,) = _checkThankedGive(handId, give);
         if (minted[handId].asker != address(0)) asker = minted[handId].asker;
@@ -950,38 +951,33 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         if (block.timestamp > closedAt + WORD_WINDOW) revert WordTooLate();
     }
 
-    /// @dev The checks of the one who says a word against the asking side, in this order:
-    ///      `signedGive` is a Give Core would accept for the Hand at the end of `signedShakes`;
-    ///      its signer did not sign the Give the raiser thanked; the signer calls, or `wordSig` is
-    ///      its signature of `Down(handId, giveHash, textHash)` under Signals' domain. Returns the
-    ///      signer and the Give's hash as Core hashes it.
+    /// @dev The checks of the one who objects against the asking side, in this order: `helper`
+    ///      did not sign the Give the raiser thanked; it calls, or `wordSig` is its signature of
+    ///      `Down(handId, textHash, doneeId)` under Signals' domain.
     function _checkHelper(
         uint256 handId,
-        SignedShake[] calldata signedShakes,
-        SignedGive calldata signedGive,
+        address helper,
         bytes calldata wordSig,
-        bytes32 textHash
-    ) private view returns (address helper, bytes32 giveHash) {
-        giveHash = core.checkGive(handId, signedShakes, signedGive);
-
-        helper = signedGive.give.signer;
+        bytes32 textHash,
+        uint256 doneeId
+    ) private view {
         (,, address thanked,,) = core.thanks(handId);
         if (helper == thanked) revert SignerThanked();
-        if (msg.sender == helper) return (helper, giveHash);
+        if (msg.sender == helper) return;
 
-        bytes32 structHash = keccak256(abi.encode(DOWN_TYPEHASH, handId, giveHash, textHash));
+        bytes32 structHash = keccak256(abi.encode(DOWN_TYPEHASH, handId, textHash, doneeId));
         if (!_signed(helper, _hashTypedDataV4(structHash), wordSig)) revert NotOwnWord();
     }
 
-    /// @dev The checks of the receipt a helper's word on Hand `handId` comes with, in this order:
+    /// @dev The checks of the receipt `helper`'s objection on Hand `handId` comes with, in this order:
     ///      the names and
     ///      values of `receipt` are the Hand's whole data, which hashes to `dataHash`, and name an
     ///      inbox key, or name under `PRIVATE` the hash of the hidden list of `receipt`, which
     ///      names one; that x and the y of `receipt` are under the field's size and a point of
     ///      secp256k1, y² = x³ + 7, with y even, so that the y is the only one the x allows; the
-    ///      signature is that key's, of `Reply(handId, giveHash)` under Signals' domain: it
+    ///      signature is that key's, of `Reply(handId, helper, receipt.reward)` under Signals' domain: it
     ///      recovers to the address of the point, the last 20 bytes of the hash of x and y.
-    function _checkReceipt(bytes32 dataHash, uint256 handId, bytes32 giveHash, Receipt calldata receipt) private view {
+    function _checkReceipt(bytes32 dataHash, uint256 handId, address helper, Receipt calldata receipt) private view {
         _checkList(dataHash, receipt.names, receipt.values);
         (bool found, uint256 x) = _find(receipt.names, receipt.values, INBOX);
         if (!found) {
@@ -997,16 +993,16 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
                 || mulmod(y, y, FIELD) != addmod(mulmod(mulmod(x, x, FIELD), x, FIELD), 7, FIELD)
         ) revert NotAnInboxKey();
 
-        bytes32 digest = _hashTypedDataV4(keccak256(abi.encode(REPLY_TYPEHASH, handId, giveHash)));
+        bytes32 digest = _hashTypedDataV4(keccak256(abi.encode(REPLY_TYPEHASH, handId, helper, receipt.reward)));
         (address recovered, ECDSA.RecoverError err,) = ECDSA.tryRecoverCalldata(digest, receipt.sig);
         if (err != ECDSA.RecoverError.NoError || recovered != address(uint160(uint256(keccak256(abi.encode(x, y)))))) {
             revert NotReplied();
         }
     }
 
-    /// @dev The word of `helper` against `marked`, the raiser of Hand `handId`,
-    ///      once all about who says it is checked: the Hand has taken none yet; the donee under
-    ///      `doneeId` is listed and is not `marked`; the Hand's word is taken, the caller pays
+    /// @dev The objection of `helper` against `marked`, the raiser of Hand `handId`,
+    ///      once all about who makes it is checked: the Hand has taken none yet; the donee under
+    ///      `doneeId` is listed and is not `marked`; the Hand's objection is taken, the caller pays
     ///      one whole token of the measure to `marked` and one to the donee, and `marked` gets
     ///      its `SIGNAL_DOWN`.
     function _weigh(uint256 handId, address helper, address marked, bytes32 textHash, uint256 doneeId) private {
@@ -1024,7 +1020,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     }
 
     /// @dev The account of the donee under `doneeId`, which must be listed and not `marked`, the
-    ///      account a word is against.
+    ///      account an objection is against.
     function _checkDonee(uint256 doneeId, address marked) private view returns (address) {
         Donee memory donee = donees[doneeId];
         if (!donee.listed) revert UnlistedDonee();

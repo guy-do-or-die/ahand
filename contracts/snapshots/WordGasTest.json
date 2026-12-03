@@ -1,9 +1,9 @@
 {
-  "downAsker_emptyRoute_byHelper_receipt": "188728",
-  "downAsker_emptyRoute_byHelper_receipt_dark": "189686",
-  "downAsker_emptyRoute_byHelper_receipt_unlisted": "192957",
-  "downAsker_emptyRoute_signed_receipt": "196895",
-  "downAsker_twoShakes_byHelper_receipt": "209844",
-  "downAsker_twoShakes_signed_receipt": "217989",
+  "downAsker_byHelper": "169651",
+  "downAsker_byHelper_dark": "170609",
+  "downAsker_byHelper_unlisted": "173892",
+  "downAsker_signed": "177817",
+  "downAsker_signed_dark": "178776",
+  "downAsker_signed_unlisted": "182059",
   "downGiver": "151637"
 }
