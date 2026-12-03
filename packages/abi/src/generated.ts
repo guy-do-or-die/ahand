@@ -275,6 +275,9 @@ export const aHandCoreAbi = [
     outputs: [
       { name: 'giveHash', internalType: 'bytes32', type: 'bytes32' },
       { name: 'dataHash', internalType: 'bytes32', type: 'bytes32' },
+      { name: 'giver', internalType: 'address', type: 'address' },
+      { name: 'claimBps', internalType: 'uint16', type: 'uint16' },
+      { name: 'shakesCount', internalType: 'uint32', type: 'uint32' },
     ],
     stateMutability: 'view',
   },

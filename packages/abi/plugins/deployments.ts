@@ -20,11 +20,22 @@ export const FACTORY = "0x4e59b44847b379578588920cA78FbF26c0B4956C";
 /** The salt of aHand's Core on every chain. */
 export const SALT = keccak256(toBytes("aHand.core/1"));
 
+/**
+ * The initcode hash of the AHandCore the records name. Core on this branch is not that Core: its
+ * thanks also keep the Give's signer, its claim and the Shake count, which AHandSignals reads, and
+ * foundry.toml's remapping of Uniswap v4-core enters its metadata. The branch is for a demo stand,
+ * not for release: the records are held against this hash instead of this tree's build, and
+ * aHandCoreAbi is this tree's Core, whose `thanks` a recorded Core answers with two fields, not five.
+ */
+export const RECORDED_CORE_INITCODE_HASH: Hex = "0x9ccc895f301e01520380241bbf8a8a04afc8f0fed6f3b4a7d1ea9fc14ad6c47d";
+
 export interface DeploymentsConfig {
   /** The folder of the records, contracts/deployments. */
   records: string;
   /** The forge artifact of the AHandCore this tree builds, contracts/out/AHandCore.sol/AHandCore.json. */
   artifact: string;
+  /** The initcode hash the records must name, when it is not the artifact's (RECORDED_CORE_INITCODE_HASH). */
+  initcodeHash?: Hex;
 }
 
 /** keccak256 of the creation code in a forge artifact. */
@@ -64,7 +75,7 @@ export function checkRecord(file: string, deployment: Deployment, initcodeHash: 
 
 /** The checked records, by chain id in ascending order, from <records>/<chainId>.json. */
 export function readRecords(config: DeploymentsConfig): Map<number, Deployment> {
-  const initcodeHash = initcodeHashOf(config.artifact);
+  const initcodeHash = config.initcodeHash ?? initcodeHashOf(config.artifact);
   const found = new Map<number, Deployment>();
   const files = readdirSync(config.records)
     .map((file) => ({ file, match: /^(\d+)\.json$/.exec(file) }))
