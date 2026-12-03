@@ -23,6 +23,7 @@ contract WordTest is Test {
     uint256 constant ROOT_PK = 0xA0A0; // the link's root key
     uint256 constant NEXT_PK = 0xB0B0; // the key the first Shake passes the Hand to; each next Shake's is one more
     bytes32 constant TEXT = keccak256("what the objection says");
+    bytes32 constant MINT = keccak256("TransferSingle(address,address,address,uint256,uint256)"); // how ERC-1155 announces a mint
     uint256 constant INBOX_SECRET = 0x1AB0C5; // of the inbox key of the Hands here, before the sign of its point is settled
     uint256 constant P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F; // secp256k1's field
     uint256 constant N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141; // and its order
@@ -222,9 +223,12 @@ contract WordTest is Test {
     /// the x of its point, the even y of that point, the reward the reply names, and that key's
     /// signature of `Reply(handId, helper, reward)` under Signals' domain. The helper brings no
     /// Give. The caller pays 1 % of the reward the receipt names to the donee and nothing to the
-    /// raiser, Signals keeps nothing and counts nothing for anyone, the raiser gets one
-    /// `SIGNAL_DOWN`, and the Hand records that the objection against its asking side was made.
-    /// Signals announces the mint as ERC-1155 does, then says `Down`.
+    /// raiser, Signals keeps nothing and counts nothing toward anyone's `SIGNAL_UP`, and the Hand
+    /// records that the objection against its asking side was made. What was paid is the
+    /// objection's weight: it is added to what is objected against the raiser, in millionths of a
+    /// whole token, and the raiser's `SIGNAL_DOWN` are the whole part of the square root of the
+    /// whole tokens of that sum: here one whole token, and one `SIGNAL_DOWN`. Signals announces
+    /// the mint as ERC-1155 does, then says `Down` with the weight.
     function test_downAsker_aHelperTheRaiserRepliedToObjectsOnce() public {
         uint256 id = _raise();
         _thank(id);
@@ -243,16 +247,20 @@ contract WordTest is Test {
         assertEq(usd.balanceOf(alice), aliceBefore);
         assertEq(usd.balanceOf(donee), REWARD / 100);
         assertEq(usd.balanceOf(address(signals)), 0);
+        assertEq(signals.objected(alice), WHOLE);
+        assertEq(signals.objected(bob), 0);
+        assertEq(signals.objected(carol), 0);
         assertEq(signals.counted(alice), 0);
         assertEq(signals.counted(bob), 0);
         assertEq(signals.counted(carol), 0);
+        assertEq(signals.balanceOf(alice, 5), 0);
         (bool againstAsker, bool againstGiver) = signals.said(id);
         assertTrue(againstAsker);
         assertFalse(againstGiver);
 
         Vm.Log memory mint = logs[logs.length - 2];
         assertEq(mint.emitter, address(signals));
-        assertEq(mint.topics[0], keccak256("TransferSingle(address,address,address,uint256,uint256)"));
+        assertEq(mint.topics[0], MINT);
         assertEq(mint.topics[1], bytes32(uint256(uint160(bob))));
         assertEq(mint.topics[2], bytes32(0));
         assertEq(mint.topics[3], bytes32(uint256(uint160(alice))));
@@ -261,11 +269,70 @@ contract WordTest is Test {
         Vm.Log memory down = logs[logs.length - 1];
         assertEq(down.emitter, address(signals));
         assertEq(down.topics.length, 4);
-        assertEq(down.topics[0], keccak256("Down(uint256,address,address,bytes32)"));
+        assertEq(down.topics[0], keccak256("Down(uint256,address,address,bytes32,uint256)"));
         assertEq(down.topics[1], bytes32(id));
         assertEq(down.topics[2], bytes32(uint256(uint160(bob))));
         assertEq(down.topics[3], bytes32(uint256(uint160(alice))));
-        assertEq(down.data, abi.encode(TEXT));
+        assertEq(down.data, abi.encode(TEXT, WHOLE));
+    }
+
+    /// Alice raises a Hand of `reward` in USD and thanks carol's Give; bob objects on it with
+    /// the receipt of a reply that names that reward. Returns how many mints of a Signal the
+    /// objection announced.
+    function _bobObjectsOnAHandOf(uint256 reward) internal returns (uint256 mints) {
+        uint256 id = _raiseIn(usd, reward);
+        _thank(id);
+
+        vm.recordLogs();
+        vm.prank(bob);
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob, reward));
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        for (uint256 index; index < logs.length; ++index) {
+            if (logs[index].topics[0] == MINT) ++mints;
+        }
+    }
+
+    /// An objection on a small Hand is dust: on a Hand of 10 tokens it weighs a tenth of a token,
+    /// which is added to the sum and shows as no `SIGNAL_DOWN`, and no mint is announced. Ten
+    /// such objections on ten Hands add up to one whole token: the tenth announces the mint of
+    /// one `SIGNAL_DOWN`.
+    function test_downAsker_dustAddsUpToASignal() public {
+        for (uint256 count = 1; count < 10; ++count) {
+            assertEq(_bobObjectsOnAHandOf(10e6), 0);
+            assertEq(signals.objected(alice), count * WHOLE / 10);
+            assertEq(signals.balanceOf(alice, 6), 0);
+        }
+
+        assertEq(_bobObjectsOnAHandOf(10e6), 1);
+        assertEq(signals.objected(alice), WHOLE);
+        assertEq(signals.balanceOf(alice, 6), 1);
+    }
+
+    /// The `SIGNAL_DOWN` of an account are the whole part of the square root of the whole tokens
+    /// objected against it, as its `SIGNAL_UP` are of those it counted: with one whole token it
+    /// holds one, with three still one, with four two, and a mint is announced only when the
+    /// number grows. An objection that weighs twelve more whole tokens brings the sum to sixteen
+    /// and mints two at once.
+    function test_downAsker_theSignalsAreTheRootOfTheWholeTokensObjected() public {
+        assertEq(_bobObjectsOnAHandOf(REWARD), 1);
+        assertEq(_bobObjectsOnAHandOf(REWARD), 0);
+        assertEq(_bobObjectsOnAHandOf(REWARD), 0);
+        assertEq(signals.balanceOf(alice, 6), 1);
+        assertEq(_bobObjectsOnAHandOf(REWARD), 1);
+        assertEq(signals.balanceOf(alice, 6), 2);
+
+        uint256 id = _raiseIn(usd, 12 * REWARD);
+        _thank(id);
+        vm.recordLogs();
+        vm.prank(bob);
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob, 12 * REWARD));
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertEq(logs[logs.length - 2].topics[0], MINT);
+        assertEq(logs[logs.length - 2].data, abi.encode(uint256(6), uint256(2)));
+        assertEq(signals.objected(alice), 16 * WHOLE);
+        assertEq(signals.balanceOf(alice, 6), 4);
     }
 
     /// With no receipt there is no objection: an empty receipt is refused as one that does not
@@ -610,7 +677,7 @@ contract WordTest is Test {
             signals.downAsker(id, bob, "", TEXT, 1, odd ? negated : asItIs);
             vm.stopPrank();
         }
-        assertEq(signals.balanceOf(alice, 6), 2);
+        assertEq(signals.objected(alice), 2 * WHOLE);
     }
 
     /// Anyone refunds Hand `id` once its expiry has come: it is closed with no thank.
@@ -921,8 +988,9 @@ contract WordTest is Test {
         signals.downAsker(inUsd, bob, "", TEXT, 1, _receipt(inUsd, bob));
     }
 
-    /// The price is counted in the measure's own smallest units, whatever its decimals: on a Hand
-    /// of 100 tokens of an eighteen-decimal measure it is 1e18.
+    /// The price is counted in the measure's own smallest units, whatever its decimals, and the
+    /// weight in millionths of a whole token: on a Hand of 100 tokens of an eighteen-decimal
+    /// measure the price is 1e18 and the weight one whole token, 1e6.
     function test_downAsker_thePriceIsInTheMeasuresOwnUnits() public {
         MockDollar18 dollar = new MockDollar18();
         uint256 id = _raiseIn(dollar, 100e18);
@@ -937,6 +1005,29 @@ contract WordTest is Test {
 
         assertEq(dollar.balanceOf(donee), 1e18);
         assertEq(dollar.balanceOf(bob), 4e18);
+        assertEq(signals.objected(alice), WHOLE);
+    }
+
+    /// A weight is never zero either: in an eighteen-decimal measure a price under a millionth of
+    /// a whole token would weigh nothing, and is refused; a price of exactly a millionth weighs
+    /// one unit of the sum.
+    function test_downAsker_aPriceUnderAMillionthOfATokenIsRefused() public {
+        MockDollar18 dollar = new MockDollar18();
+        uint256 id = _raiseIn(dollar, 100e18);
+        _thank(id);
+        dollar.mint(bob, 5e18);
+        vm.prank(bob);
+        dollar.approve(address(signals), type(uint256).max);
+        _setMeasure(address(dollar));
+
+        vm.startPrank(bob);
+        vm.expectRevert(AHandSignals.ZeroObjection.selector);
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob, 1e14 - 1));
+        signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob, 1e14));
+        vm.stopPrank();
+
+        assertEq(dollar.balanceOf(donee), 1e12);
+        assertEq(signals.objected(alice), 1);
     }
 
     /// The payment is measured on both sides, as a donation's is: when the measure takes a fee
@@ -1017,6 +1108,8 @@ contract WordTest is Test {
         assertEq(usd.balanceOf(donee), WHOLE);
         assertEq(usd.balanceOf(carol), carolBefore);
         assertEq(usd.balanceOf(address(signals)), 0);
+        assertEq(signals.objected(carol), WHOLE);
+        assertEq(signals.objected(alice), 0);
         assertEq(signals.counted(alice), 0);
         assertEq(signals.counted(carol), 0);
         (bool againstAsker, bool againstGiver) = signals.said(id);
@@ -1025,7 +1118,7 @@ contract WordTest is Test {
 
         Vm.Log memory mint = logs[logs.length - 2];
         assertEq(mint.emitter, address(signals));
-        assertEq(mint.topics[0], keccak256("TransferSingle(address,address,address,uint256,uint256)"));
+        assertEq(mint.topics[0], MINT);
         assertEq(mint.topics[1], bytes32(uint256(uint160(alice))));
         assertEq(mint.topics[2], bytes32(0));
         assertEq(mint.topics[3], bytes32(uint256(uint160(carol))));
@@ -1034,11 +1127,11 @@ contract WordTest is Test {
         Vm.Log memory down = logs[logs.length - 1];
         assertEq(down.emitter, address(signals));
         assertEq(down.topics.length, 4);
-        assertEq(down.topics[0], keccak256("Down(uint256,address,address,bytes32)"));
+        assertEq(down.topics[0], keccak256("Down(uint256,address,address,bytes32,uint256)"));
         assertEq(down.topics[1], bytes32(id));
         assertEq(down.topics[2], bytes32(uint256(uint160(alice))));
         assertEq(down.topics[3], bytes32(uint256(uint160(carol))));
-        assertEq(down.data, abi.encode(TEXT));
+        assertEq(down.data, abi.encode(TEXT, WHOLE));
     }
 
     /// The word against a giver takes only the Give the raiser thanked: a changed one, the Give
@@ -1334,17 +1427,25 @@ contract WordTest is Test {
         assertFalse(secondSaid);
     }
 
-    /// A donation by the asking side does not stop the word against it: on a Hand in the measure
-    /// whose raiser gave a listed donee the whole reward again, the helper passed over says it.
-    function test_downAsker_aDonationByTheAskingSideDoesNotStopTheWord() public {
+    /// A donation and an objection are kept apart. A donation by the asking side does not stop
+    /// the objection against it and adds nothing to what is objected: on a Hand whose raiser gave
+    /// a listed donee the whole reward again, a helper objects, and the objection adds nothing to
+    /// what the raiser counted nor to its `SIGNAL_UP`.
+    function test_downAsker_aDonationAndAnObjectionAreKeptApart() public {
         uint256 id = _raise();
         Give memory give = _thank(id);
         vm.prank(alice);
         signals.donate(id, give, 1, REWARD);
 
+        uint256 countedBefore = signals.counted(alice);
+        uint256 upsBefore = signals.balanceOf(alice, 5);
+        assertEq(signals.objected(alice), 0);
+
         vm.prank(bob);
         signals.downAsker(id, bob, "", TEXT, 1, _receipt(id, bob));
         assertEq(signals.balanceOf(alice, 6), 1);
+        assertEq(signals.counted(alice), countedBefore);
+        assertEq(signals.balanceOf(alice, 5), upsBefore);
     }
 
     /// The one who pays for a word is not its donee, even when the owner listed it: a payment

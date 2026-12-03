@@ -194,7 +194,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The id of 👍: the account counted donations, and holds one for each whole step of
     ///         the square root of the whole tokens it counted.
     uint256 public constant SIGNAL_UP = 5;
-    /// @notice The id of 👎: an objection was made against the account on a closed Hand.
+    /// @notice The id of 👎: objections were made against the account on closed Hands, and it
+    ///         holds one for each whole step of the square root of the whole tokens objected.
     uint256 public constant SIGNAL_DOWN = 6;
 
     /// @notice The least donation, in hundredths of a percent of the Hand's reward: 1 %.
@@ -292,6 +293,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         to nobody.
     mapping(address account => uint256) public counted;
 
+    /// @notice How much was objected against each account, in millionths of one whole token of
+    ///         the measure each objection was priced in: the weights of all objections against
+    ///         it, kept and read as `counted` is.
+    mapping(address account => uint256) public objected;
+
     /// @notice Which objections were made on each Hand, by the Hand's number.
     mapping(uint256 handId => Said) public said;
 
@@ -326,8 +332,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     event Donated(uint256 indexed handId, uint256 indexed doneeId, uint256 amount, uint256 counted, address payer);
 
     /// @notice `from` objected against `to` on Hand `handId`; `textHash` is what the objection
-    ///         commits to, and Signals never interprets it.
-    event Down(uint256 indexed handId, address indexed from, address indexed to, bytes32 textHash);
+    ///         commits to, and Signals never interprets it. `amount` is the objection's weight:
+    ///         what it added to `objected`.
+    event Down(uint256 indexed handId, address indexed from, address indexed to, bytes32 textHash, uint256 amount);
 
     // addDonee
     /// @notice A payment cannot reach this address: nothing can be paid to the zero address, and
@@ -431,7 +438,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error NotReplied();
     /// @notice The receipt names a reward above the Hand's reward in Core.
     error AboveReward();
-    /// @notice An objection is never zero: 1 % of what it is priced by rounds down to nothing.
+    /// @notice An objection is never zero: 1 % of what it is priced by rounds down to nothing, or
+    ///         to less than a millionth of one whole token of the measure.
     error ZeroObjection();
 
     // downGiver
@@ -691,12 +699,16 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         empty one too, and so is one that names more than the Hand's reward in Core: a
     ///         reward only grows, so no reply named more than the Hand holds at its close.
     ///         The price is 1 % of the reward the receipt names, in the measure's smallest units,
-    ///         rounded down, and never zero. A Hand takes one objection against its asking side,
-    ///         whoever makes it: the caller pays the price to the donee under `doneeId`, listed
-    ///         and another account than the raiser, straight from itself, so it approves Signals
-    ///         first, and nothing to the raiser. Nothing is counted for anyone. The raiser gets
-    ///         one `SIGNAL_DOWN`, announced as ERC-1155 announces a mint, and `Down` says who
-    ///         objected against whom and `textHash`.
+    ///         rounded down. A Hand takes one objection against its asking side, whoever makes
+    ///         it: the caller pays the price to the donee under `doneeId`, listed and another
+    ///         account than the raiser, straight from itself, so it approves Signals first, and
+    ///         nothing to the raiser. Nothing is counted for anyone.
+    ///         The price is also the objection's weight: in millionths of one whole token of the
+    ///         measure, rounded down and never zero, it is added to `objected` of the raiser,
+    ///         who gets the `SIGNAL_DOWN` its new sum gives, as `counted` gives `SIGNAL_UP`: the
+    ///         square root of the whole tokens objected, less what it held. A mint is announced
+    ///         as ERC-1155 announces it, and none when the number does not grow. `Down` says who
+    ///         objected against whom, `textHash` and the weight.
     function downAsker(
         uint256 handId,
         address helper,
@@ -722,9 +734,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         after the thank, and a Hand takes one objection against its giver.
     ///         The caller pays one whole token of the measure to the donee under `doneeId`,
     ///         listed and another account than the signer, straight from itself, so it approves
-    ///         Signals first, and nothing to the signer. Nothing is counted for anyone. The signer
-    ///         gets one `SIGNAL_DOWN`, announced as ERC-1155 announces a mint, and `Down` says who
-    ///         objected against whom and `textHash`.
+    ///         Signals first, and nothing to the signer. Nothing is counted for anyone. The whole
+    ///         token is the objection's weight: it is added to `objected` of the signer, who gets
+    ///         the `SIGNAL_DOWN` its new sum gives, as in `downAsker`, and `Down` says who
+    ///         objected against whom, `textHash` and the weight.
     function downGiver(uint256 handId, Give calldata give, bytes32 textHash, uint256 doneeId) external nonReentrant {
         (address asker, address token, uint256 reward,) = _checkThankedGive(handId, give);
         if (minted[handId].asker != address(0)) asker = minted[handId].asker;
@@ -745,7 +758,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
         _transferExact(measure_, msg.sender, doneeAccount, whole);
 
-        _mintDown(handId, msg.sender, give.signer, textHash);
+        _object(handId, msg.sender, give.signer, textHash, WHOLE);
     }
 
     /// @notice Called by the PoolManager inside `donateV4`'s unlock, and by nothing else: swaps,
@@ -1025,9 +1038,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     /// @dev The objection of `helper` against `marked`, the raiser of Hand `handId`, priced by
     ///      `base`, once all about who makes it is checked: the Hand has taken none yet; the donee
-    ///      under `doneeId` is listed and is not `marked`; 1 % of `base` is not zero. The Hand's
-    ///      objection is taken, the caller pays that much of the measure to the donee, and
-    ///      `marked` gets its `SIGNAL_DOWN`.
+    ///      under `doneeId` is listed and is not `marked`; 1 % of `base`, in millionths of one
+    ///      whole token of the measure, is not zero. The Hand's objection is taken, the caller
+    ///      pays 1 % of `base` to the donee, and that much is objected against `marked`.
     function _weigh(
         uint256 handId,
         address helper,
@@ -1038,14 +1051,16 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ) private {
         if (said[handId].againstAsker) revert AlreadySaid();
         address doneeAccount = _checkDonee(doneeId, marked);
+        IERC20 measure_ = measure;
         uint256 price = base / PERCENT;
-        if (price == 0) revert ZeroObjection();
+        uint256 weight = price * WHOLE / _wholeOf(measure_);
+        if (weight == 0) revert ZeroObjection();
 
         said[handId].againstAsker = true;
 
-        _transferExact(measure, msg.sender, doneeAccount, price);
+        _transferExact(measure_, msg.sender, doneeAccount, price);
 
-        _mintDown(handId, helper, marked, textHash);
+        _object(handId, helper, marked, textHash, weight);
     }
 
     /// @dev The account of the donee under `doneeId`, which must be listed and not `marked`, the
@@ -1063,13 +1078,12 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         return 10 ** IERC20Metadata(address(token)).decimals();
     }
 
-    /// @dev Mints one `SIGNAL_DOWN` for `to`, for good, announced as ERC-1155 announces a mint,
-    ///      with the caller as the operator, and says `Down`.
-    function _mintDown(uint256 handId, address from, address to, bytes32 textHash) private {
-        ++balanceOf[to][SIGNAL_DOWN];
+    /// @dev Adds `weight` to what is objected against `to`, mints the `SIGNAL_DOWN` that this
+    ///      gives, and says `Down`.
+    function _object(uint256 handId, address from, address to, bytes32 textHash, uint256 weight) private {
+        _add(objected, SIGNAL_DOWN, to, weight);
 
-        emit TransferSingle(msg.sender, address(0), to, SIGNAL_DOWN, 1);
-        emit Down(handId, from, to, textHash);
+        emit Down(handId, from, to, textHash, weight);
     }
 
     /// @dev The checks of a donation, in this order: the caller's side of the Hand, the giver's or
@@ -1215,30 +1229,31 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         // a listed number is at most `doneesCount`, which is a uint64
         (byGiver ? giverDonations : donations)[handId] = Donation(uint64(doneeId), SafeCast.toUint128(countedNow));
 
-        _count(give.signer, countedNow / 2);
+        _add(counted, SIGNAL_UP, give.signer, countedNow / 2);
         if (byGiver) {
             if (!minted[handId].give) _mintGive(handId, give.signer);
         } else {
-            _count(asker, countedNow - countedNow / 2);
+            _add(counted, SIGNAL_UP, asker, countedNow - countedNow / 2);
             if (minted[handId].asker == address(0)) _mintThank(handId, asker, give.signer);
         }
 
         emit Donated(handId, doneeId, amount, countedNow, msg.sender);
     }
 
-    /// @dev Adds `more` to what `account` has counted and mints the 👍 that this gives: the
-    ///      square root of the whole tokens counted now, less the one of those counted before.
-    ///      Each 👍 is announced as ERC-1155 announces a mint, with the caller as the operator;
-    ///      nothing is announced when no 👍 is added.
-    function _count(address account, uint256 more) private {
-        uint256 before = counted[account];
+    /// @dev Adds `more` to what `sums` keeps for `account`, `counted` or `objected`, and mints
+    ///      the Signals of `id` that this gives, 👍 or 👎: the square root of the whole tokens of
+    ///      the sum now, less the one of the sum before. The mint is announced as ERC-1155
+    ///      announces it, with the caller as the operator; nothing is announced when no Signal
+    ///      is added.
+    function _add(mapping(address account => uint256) storage sums, uint256 id, address account, uint256 more) private {
+        uint256 before = sums[account];
         uint256 total = before + more;
-        counted[account] = total;
+        sums[account] = total;
 
-        uint256 ups = Math.sqrt(total / WHOLE) - Math.sqrt(before / WHOLE);
-        if (ups == 0) return;
+        uint256 grown = Math.sqrt(total / WHOLE) - Math.sqrt(before / WHOLE);
+        if (grown == 0) return;
 
-        balanceOf[account][SIGNAL_UP] += ups;
-        emit TransferSingle(msg.sender, address(0), account, SIGNAL_UP, ups);
+        balanceOf[account][id] += grown;
+        emit TransferSingle(msg.sender, address(0), account, id, grown);
     }
 }
