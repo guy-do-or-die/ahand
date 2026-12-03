@@ -60,10 +60,15 @@ function HelperObjection({ entryKey }: { entryKey: string }) {
   const signals = config.signals;
   const { good } = useReceiptState(replies, { signals: signals?.address, chainId: hand?.chainId ?? 0, handId: handId ?? 0n, helper: held?.helper, reply: held?.reply, reward: coreHand?.reward, dataHash: coreHand?.dataHash });
   const [list, setList] = useState<{ names: Hex[]; values: Hex[] }>();
+  const [described, setDescribed] = useState<ReturnType<typeof readDescription>>();
   useEffect(() => {
     if (!entry?.envelope.giveLink || !coreHand) return;
     let live = true;
-    void openAddress(entry.envelope.giveLink, GET_HAND, OPTIONS).then((opened) => live && setList(rootListOf(coreHand.dataHash, opened.ofHand)));
+    void openAddress(entry.envelope.giveLink, GET_HAND, OPTIONS).then((opened) => {
+      if (!live) return;
+      setList(rootListOf(coreHand.dataHash, opened.ofHand));
+      setDescribed(readDescription(opened));
+    });
     return () => {
       live = false;
     };
@@ -86,7 +91,7 @@ function HelperObjection({ entryKey }: { entryKey: string }) {
   }, [hand, handId, coreHand, held, signals, good, list]);
 
   if (!entry) return <Frame><p className="ah-label m-0">{t("common.loading")}</p></Frame>;
-  return <ObjectionFlow prepared={prepared} state={read.data?.state} coreHand={coreHand} description={undefined} />;
+  return <ObjectionFlow prepared={prepared} state={read.data?.state} coreHand={coreHand} description={described} />;
 }
 
 function AskerObjection({ chainId, handId }: { chainId: number; handId: bigint }) {
@@ -139,7 +144,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ObjectionFlow({ prepared, state, coreHand }: { prepared: Prepared | undefined; state: string | undefined; coreHand: ReturnType<typeof useHand>["data"] extends infer R ? (R extends { coreHand: infer C } ? C | undefined : undefined) : undefined; description: undefined }) {
+function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: Prepared | undefined; state: string | undefined; coreHand: ReturnType<typeof useHand>["data"] extends infer R ? (R extends { coreHand: infer C } ? C | undefined : undefined) : undefined; description: ReturnType<typeof readDescription> | undefined }) {
   const lang = useLang();
   const wallet = useWallet();
   const account = wallet.status === "connected" ? wallet.address : undefined;
@@ -204,14 +209,14 @@ function ObjectionFlow({ prepared, state, coreHand }: { prepared: Prepared | und
 
   return (
     <Frame>
-      <HandCard state={state === "missing" ? undefined : (state as never)} description={handDescriptionOf(undefined)} reward={coreHand.reward} decimals={decimals} expiry={coreHand.expiry} {...(coreHand.closedAt ? { closedAt: coreHand.closedAt } : {})} viewer={prepared.side === "giver" ? "raiser" : "shaker"} short raiser={coreHand.raiser} handId={prepared.handId} />
+      <HandCard state={state === "missing" ? undefined : (state as never)} description={handDescriptionOf(description)} reward={coreHand.reward} decimals={decimals} expiry={coreHand.expiry} {...(coreHand.closedAt ? { closedAt: coreHand.closedAt } : {})} viewer={prepared.side === "giver" ? "raiser" : "shaker"} short raiser={coreHand.raiser} handId={prepared.handId} />
       <p className="m-0 text-[length:var(--fs-body-lg)]" data-testid={TID.object.against} data-value={prepared.against}>
         {t(prepared.side === "asker" ? "object.against.asker" : "object.against.giver")}
         <Proof> <Addr address={prepared.against} inline /></Proof>
       </p>
 
       {prepared.none ? <ErrorBand what={prepared.none} /> : null}
-      {said ? <p className="ah-note m-0" data-testid={TID.object.said}>{t("object.said")}</p> : null}
+      {said && outcome?.kind !== "done" ? <p className="ah-note m-0" data-testid={TID.object.said}>{t("object.said")}</p> : null}
       {!window ? <p className="ah-note m-0">{t("object.closedWindow")}</p> : null}
 
       {outcome?.kind === "done" ? (

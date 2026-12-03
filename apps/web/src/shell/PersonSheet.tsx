@@ -19,6 +19,7 @@ import { clearCardLine, MoneyWays } from "./PersonMoney";
 import { useLens } from "./lens";
 import { LensToggle } from "./LensToggle";
 import { hidePerson, type PersonShown } from "./person";
+import { readSignals, SignalRows, signalsShown } from "./signals";
 
 /**
  * The sheet of a person: the viewer's own, opened from the header at any time, or anyone else's,
@@ -124,6 +125,7 @@ function Me({ address }: { address: Address | undefined }) {
 
       {address ? <Money address={address} /> : null}
       <Hands address={address} />
+      {address ? <Signals address={address} /> : null}
       <Settings />
 
       {address ? (
@@ -259,7 +261,25 @@ function Other({ address, name, role }: { address: Address; name?: string | unde
         <OnExplorer address={address} />
         <p className="ah-label m-0">{t("common.person.onlyAddress")}</p>
       </Section>
+      <Signals address={address} />
     </>
+  );
+}
+
+/**
+ * What Signals holds of a person (signals.tsx), read on every block while the sheet is open: in the
+ * viewer's own sheet and in anyone's. A build that names no Signals draws nothing here.
+ */
+function Signals({ address }: { address: Address }) {
+  const lens = useLens();
+  const signals = config.signals?.address;
+  const core = CANONICAL_CORE;
+  const read = useBlockRead(signals && core ? `signals:${config.chain.id}:${signals}:${address}` : undefined, () => readSignals(clientOf(config.chain.id), signals!, core!, address, BigInt(config.deployment?.deployBlock ?? 0)));
+  if (!signals || !signalsShown(read.data, lens)) return null;
+  return (
+    <Section title={t("common.person.signals")}>
+      <SignalRows read={read.data} lens={lens} />
+    </Section>
   );
 }
 
