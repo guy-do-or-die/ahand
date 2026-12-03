@@ -2,7 +2,7 @@
 pragma solidity 0.8.35;
 
 import {Test, Vm} from "forge-std/Test.sol";
-import {AHandCore, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
+import {AHandCore, Shake, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {AHandSignals, IAHandSignalsMeta, IPoolManager, ISwapRouter02} from "../src/AHandSignals.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
@@ -10,7 +10,7 @@ import {KeyAccount} from "./mocks/KeyAccount.sol";
 import {HookToken} from "./mocks/HookToken.sol";
 import {MockDollar18} from "./mocks/MockDollar18.sol";
 import {LateReceiverFeeToken, LateSenderFeeToken} from "./mocks/FeeTokens.sol";
-import {giveStructHash, digestOf} from "./Helpers.sol";
+import {shakeStructHash, giveStructHash, digestOf} from "./Helpers.sol";
 
 /// The word against one side of a closed Hand, `SIGNAL_DOWN`: `downAsker` for a helper the raiser
 /// passed over, `downGiver` for the one who asked. Each Give here ends an empty route, signed by
@@ -20,6 +20,7 @@ contract WordTest is Test {
     uint256 constant WHOLE = 1e6; // one whole token of the measure, the six-decimal mock USD
     uint16 constant GAS_K = 200; // payout gas, thousands
     uint256 constant ROOT_PK = 0xA0A0; // the link's root key
+    uint256 constant NEXT_PK = 0xB0B0; // the key the first Shake passes the Hand to; each next Shake's is one more
     bytes32 constant TEXT = keccak256("what the word says");
 
     AHandCore core;
@@ -666,5 +667,126 @@ contract WordTest is Test {
 
         assertEq(signals.balanceOf(carol, 6), 1);
         assertEq(logs[logs.length - 1].topics[2], bytes32(uint256(uint160(dave))));
+    }
+
+    /// Alice raises a Hand in `token` with `reward` and no data.
+    function _raiseIn(MockUSD token, uint256 reward) internal returns (uint256 id) {
+        token.mint(alice, reward);
+        vm.startPrank(alice);
+        token.approve(address(core), type(uint256).max);
+        id = core.raise(address(token), reward, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
+        vm.stopPrank();
+    }
+
+    /// Alice thanks carol's Give at the end of a route of Shakes: the Shake at each position
+    /// passes on the claim `claims[position]` and keeps the rest of what reached it for a shaker.
+    function _thankAlong(uint256 id, uint16[] memory claims) internal returns (Give memory give) {
+        SignedShake[] memory shakes = new SignedShake[](claims.length);
+        uint16 claim = 10_000;
+        uint256 key = ROOT_PK;
+        for (uint256 position; position < claims.length; ++position) {
+            shakes[position].shake =
+                Shake(vm.addr(NEXT_PK + position), makeAddr("shaker"), claim, claims[position], bytes32(0));
+            shakes[position].keySig =
+                _sign(key, digestOf(address(core), shakeStructHash(core, id, shakes[position].shake)));
+            claim = claims[position];
+            key = NEXT_PK + position;
+        }
+        (,, bytes32 routeHash) = core.checkRoute(id, shakes);
+
+        give = Give(carol, carol, claim, routeHash, "carol's answer");
+        bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
+        vm.prank(alice);
+        core.thank(id, shakes, SignedGive(give, _sign(key, digest), _sign(carolKey, digest)), bytes32(0));
+    }
+
+    /// The claims two Shakes pass on, in order.
+    function _claims(uint16 first, uint16 second) internal pure returns (uint16[] memory claims) {
+        claims = new uint16[](2);
+        (claims[0], claims[1]) = (first, second);
+    }
+
+    /// The claim one Shake passes on.
+    function _claims(uint16 only) internal pure returns (uint16[] memory claims) {
+        claims = new uint16[](1);
+        claims[0] = only;
+    }
+
+    /// The word against a giver is said only on a Hand whose token is the measure: a Hand in
+    /// another token is refused, and so is a Hand in a token that was the measure when it was
+    /// thanked, once the owner has named another.
+    function test_downGiver_onlyAHandInTheMeasure() public {
+        MockUSD other = new MockUSD();
+        uint256 inOther = _raiseIn(other, REWARD);
+        Give memory otherGive = _thank(inOther);
+        uint256 inUsd = _raise();
+        Give memory usdGive = _thank(inUsd);
+
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.TokenNotMeasure.selector);
+        signals.downGiver(inOther, otherGive, TEXT, 1);
+
+        _setMeasure(address(other));
+        _holdsAndApproves(other, alice);
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.TokenNotMeasure.selector);
+        signals.downGiver(inUsd, usdGive, TEXT, 1);
+    }
+
+    /// The word weighs only against a giver that got one whole token of the measure for the
+    /// thank: a reward one unit short of a whole token is refused, a reward of exactly one is
+    /// taken.
+    function test_downGiver_onlyAgainstAGiverThatGotAWholeToken() public {
+        uint256 short = _raiseIn(usd, WHOLE - 1);
+        Give memory shortGive = _thank(short);
+        uint256 whole = _raiseIn(usd, WHOLE);
+        Give memory wholeGive = _thank(whole);
+
+        vm.startPrank(alice);
+        vm.expectRevert(AHandSignals.BelowWhole.selector);
+        signals.downGiver(short, shortGive, TEXT, 1);
+        signals.downGiver(whole, wholeGive, TEXT, 1);
+        vm.stopPrank();
+
+        assertEq(signals.balanceOf(carol, 6), 1);
+    }
+
+    /// What the giver got is what Core paid it, not the reward: along a Shake that keeps half,
+    /// the giver of a reward of 1 999 998 units got 999 999 and no word weighs against it; of a
+    /// reward of 1 999 999 units Core rounds the shaker's half down and the giver got the whole
+    /// token, so the word is taken.
+    function test_downGiver_countsWhatCorePaidTheGiver() public {
+        uint256 short = _raiseIn(usd, 1_999_998);
+        uint256 carolBefore = usd.balanceOf(carol);
+        Give memory shortGive = _thankAlong(short, _claims(5_000));
+        assertEq(usd.balanceOf(carol) - carolBefore, 999_999);
+        uint256 whole = _raiseIn(usd, 1_999_999);
+        Give memory wholeGive = _thankAlong(whole, _claims(5_000));
+        assertEq(usd.balanceOf(carol) - carolBefore, 999_999 + WHOLE);
+
+        vm.startPrank(alice);
+        vm.expectRevert(AHandSignals.BelowWhole.selector);
+        signals.downGiver(short, shortGive, TEXT, 1);
+        signals.downGiver(whole, wholeGive, TEXT, 1);
+        vm.stopPrank();
+    }
+
+    /// Along more Shakes than one, Signals counts the least the giver can have got: it reads the
+    /// Give's claim, not the route, and each further Shake may have left the giver one unit more.
+    /// Two Shakes keeping a quarter each of 1 999 998 units left the giver exactly one whole
+    /// token, counted as 999 999: the word is refused. With one unit more of reward it is taken.
+    function test_downGiver_alongMoreShakesCountsTheLeastTheGiverGot() public {
+        uint256 edge = _raiseIn(usd, 1_999_998);
+        uint256 carolBefore = usd.balanceOf(carol);
+        Give memory edgeGive = _thankAlong(edge, _claims(7_500, 5_000));
+        assertEq(usd.balanceOf(carol) - carolBefore, WHOLE);
+        uint256 above = _raiseIn(usd, 1_999_999);
+        Give memory aboveGive = _thankAlong(above, _claims(7_500, 5_000));
+
+        vm.startPrank(alice);
+        vm.expectRevert(AHandSignals.BelowWhole.selector);
+        signals.downGiver(edge, edgeGive, TEXT, 1);
+        signals.downGiver(above, aboveGive, TEXT, 1);
+        vm.stopPrank();
     }
 }

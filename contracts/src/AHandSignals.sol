@@ -374,6 +374,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice Only the one who asked through the Hand says this word: the account recorded as
     ///         having asked, or the Hand's raiser while nobody is recorded.
     error NotAsker();
+    /// @notice The Give's payee got less than one whole token of the measure for the thank.
+    error BelowWhole();
 
     // unlockCallback
     /// @notice Only the PoolManager calls Signals back.
@@ -649,20 +651,29 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     /// @notice The one who asked through Hand `handId`, the account recorded so or its raiser
     ///         while nobody is recorded, says one word against the signer of `give`; `give` is
-    ///         the Give the raiser thanked, as `mintThank` takes it. The caller pays
+    ///         the Give the raiser thanked, as `mintThank` takes it. The Hand's token must be the
+    ///         measure, and the thank must have left the Give's payee at least one whole token
+    ///         of it, paid or pending in Core. The caller pays
     ///         one whole token of the measure to the donee under `doneeId`, straight from itself,
     ///         so it approves Signals first. Nothing is counted for anyone. The signer gets one
     ///         `SIGNAL_DOWN`, announced as ERC-1155 announces a mint, and `Down` says who said the
     ///         word against whom and `textHash`.
     function downGiver(uint256 handId, Give calldata give, bytes32 textHash, uint256 doneeId) external nonReentrant {
-        (address asker,,,) = _checkThankedGive(handId, give);
+        (address asker, address token, uint256 reward,) = _checkThankedGive(handId, give);
         if (minted[handId].asker != address(0)) asker = minted[handId].asker;
         if (msg.sender != asker) revert NotAsker();
 
+        IERC20 measure_ = measure;
+        if (token != address(measure_)) revert TokenNotMeasure();
+        uint256 whole = _wholeOf(measure_);
+        // Core's thank leaves the Give's payee the reward less every Shake's margin. The margins'
+        // shares add up to all but the Give's claim, and Core rounds each margin down: the payee
+        // got at least this much, and exactly this much on a route of no Shake or of one.
+        if (reward - Math.mulDiv(reward, BPS - give.claimBps, BPS) < whole) revert BelowWhole();
+
         said[handId].againstGiver = true;
 
-        IERC20 measure_ = measure;
-        _transferExact(measure_, msg.sender, donees[doneeId].account, _wholeOf(measure_));
+        _transferExact(measure_, msg.sender, donees[doneeId].account, whole);
 
         _mintDown(handId, msg.sender, give.signer, textHash);
     }
