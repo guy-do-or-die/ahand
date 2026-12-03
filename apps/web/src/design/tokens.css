@@ -333,6 +333,26 @@ html {
     transform: rotate(-1.5deg);
   }
 }
+/* a snap: the fingers cock back, flick, and the hand settles with a small after-shake */
+@keyframes ah-tip {
+  0%,
+  15%,
+  100% {
+    transform: none;
+  }
+  2.4% {
+    transform: rotate(-10deg) scale(0.95);
+  }
+  4.4% {
+    transform: rotate(7deg) scale(1.07);
+  }
+  7.2% {
+    transform: rotate(-3deg) scale(1.01);
+  }
+  10.4% {
+    transform: rotate(1.5deg);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   * {

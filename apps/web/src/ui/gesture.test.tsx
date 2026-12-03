@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { GESTURE_EMOJI, GESTURE_KEYFRAMES, GestureEmoji, type GestureKind } from "./Gesture";
+import { GESTURE_EMOJI, GESTURE_KEYFRAMES, GestureEmoji, gestureEmoji, type GestureKind } from "./Gesture";
 import { SwipeButton } from "./SwipeButton";
 
 /**
@@ -195,5 +195,17 @@ describe("the swipe button's fill", () => {
   test("a press is held on the button itself, and a disabled button never shows one", () => {
     expect(renderToStaticMarkup(<SwipeButton gesture="give">Go</SwipeButton>)).not.toContain("data-pressed");
     expect(renderToStaticMarkup(<SwipeButton gesture="give" disabled>Go</SwipeButton>)).not.toContain("data-pressed");
+  });
+});
+
+describe("the tip's hand where the device has no 🫰", () => {
+  test("drawn where the device draws it: in tests there is no canvas, so the own emoji stands", () => {
+    expect(gestureEmoji("tip")).toBe("🫰");
+    expect(renderToStaticMarkup(<GestureEmoji kind="tip" />)).toContain("🫰");
+  });
+
+  test("only the tip has a fallback, and it is a heart every device draws", () => {
+    const source = readFileSync(join(import.meta.dir, "Gesture.tsx"), "utf8");
+    expect(source).toMatch(/GESTURE_FALLBACK[^=]*=\s*\{\s*tip:\s*"❤️"\s*\}/);
   });
 });
