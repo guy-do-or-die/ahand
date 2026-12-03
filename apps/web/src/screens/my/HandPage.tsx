@@ -14,6 +14,7 @@ import { isListed, useDecimals } from "../hand/useHeld";
 import { Refund } from "../hand/Refund";
 import { Addr, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type HandDescription } from "../../ui";
 import { LogInButton, useWallet } from "../../wallet";
+import { AskerObjectionRow } from "../object/entry";
 import { AnswerCard } from "./Answer";
 import { useAnswers, useInboxSight, useMyHand, useSecrets } from "./hooks";
 import { readOf } from "./inbox";
@@ -186,6 +187,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
       <Rows label={t("my.hand.more")}>
         {record && view ? <ShowLink record={record} secrets={secrets} rootKey={view.rootKey} chainId={chainId} core={core!} handId={handId} /> : null}
         <Row href={`/care/${chainId}/${handId}`} label={t("my.addReward")} testId={TID.my.addReward} />
+        {view ? <AskerObjectionRow hand={{ chainId, handId }} state={state} expiry={view.expiry} closedAt={view.closedAt} /> : null}
         <Row
           href={`/care/${chainId}/${handId}`}
           label={t("my.keepOpen")}
