@@ -595,7 +595,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         caller shows the Hand's whole list, `names` sorted and `values` in the same order,
     ///         as `mintThankByAuthor` is shown it, and the list must not hold the name `author`,
     ///         whatever its value: a Hand whose data names an author gives its thank to that
-    ///         author alone, and nobody, the raiser included, records the raiser in its place.
+    ///         author alone, and nobody, the raiser included, records the raiser in its place. A
+    ///         Hand whose list holds `author` with a value that is not an account
+    ///         (`mintThankByAuthor` refuses it) has no one recorded as having asked, ever.
     ///         Once the list shows that no author is named, nobody else can ever be recorded, so
     ///         who calls changes nothing. For a Hand raised with no data, `names` and `values` are
     ///         not read. `give` comes alone, without its signatures or its route: Core checked
