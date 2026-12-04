@@ -31,7 +31,7 @@ Core takes in exactly the reward or refuses the raise (`InexactTransfer`), and a
 
 ### 6. Money for a blocked address waits
 
-A payout that fails for any reason stays in `pending` for that payee, and the rest of the route is paid. Anyone may `withdraw` it to the payee, and only the payee may send it to another address.
+A payout that fails for any reason stays in `pending` for that payee, and the rest of the route is paid. Anyone may `withdraw` all of it to the payee, and only the payee may send it to another address or take a part, as when a token will not move the whole sum in one transfer.
 
 ### 7. A Shake or an answer can't be taken back
 
