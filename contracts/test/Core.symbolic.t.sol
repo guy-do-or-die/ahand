@@ -41,9 +41,10 @@ contract CoreSymbolic is Test {
         token.setBlocked(who, false);
     }
 
-    /// `withdraw` moves exactly `amount` of what is pending for the payee to `to` and lowers only
-    /// that; a destination other than the payee needs the payee itself, whatever the amount, and
-    /// the zero address is never a destination. A failed call changes nothing.
+    /// `withdraw` moves exactly `amount` of what is pending for the payee to `to`, or all of it when
+    /// `amount` is more, and lowers only that; a destination other than the payee needs the payee
+    /// itself, whatever the amount, and the zero address is never a destination. A failed call
+    /// changes nothing.
     function check_withdraw(uint128 mine, uint128 others, address caller, address to, uint256 amount) public {
         vm.assume(mine > 0 && others > 0);
         _leavePending(RAISER, mine);
@@ -53,13 +54,14 @@ contract CoreSymbolic is Test {
 
         vm.prank(caller);
         try core.withdraw(address(token), RAISER, to, amount) {
+            uint256 taken = amount < mine ? amount : mine;
             assert(to == RAISER || caller == RAISER);
             assert(to != address(0));
-            assert(amount != 0 && amount <= mine);
-            assert(core.pending(address(token), RAISER) == mine - amount);
+            assert(amount != 0);
+            assert(core.pending(address(token), RAISER) == mine - taken);
             assert(core.pending(address(token), OTHER) == others);
-            assert(token.balanceOf(address(core)) == coreBefore - amount);
-            assert(token.balanceOf(to) == toBefore + amount);
+            assert(token.balanceOf(address(core)) == coreBefore - taken);
+            assert(token.balanceOf(to) == toBefore + taken);
         } catch {
             assert(core.pending(address(token), RAISER) == mine);
             assert(core.pending(address(token), OTHER) == others);
