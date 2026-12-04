@@ -2,11 +2,12 @@
 # A stand-in for Foundry's cast, for selftest.sh's first part: it answers only what ahand.sh asks in
 # withdraw and fund, from the environment (PENDING, ALLOWANCE), logs every call to $CAST_LOG and
 # sends nothing. No chain is needed. It reproduces an earlier bug: amounts past 64 bits wrapped in
-# bash's arithmetic.
+# bash's arithmetic. With SEND_REVERTS a send is refused with that data, and with PENDING_AFTER
+# every read of pending after the first answers that sum, as if a payout landed in between.
 echo "cast $*" >>"$CAST_LOG"
 case $1 in
   code) echo 0x6080 ;;
-  sig) echo 0x12345678 ;;
+  sig) printf '%s' "$2" | cksum | awk '{printf "0x%08x\n", $1}' ;; # four bytes of its own for each signature
   block) echo 1800000000 ;;
   compute-address) echo 0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251 ;; # the pinned Core; selftest.sh checks the real one on its chain
   parse-units) # whole tokens to units, exactly: "10" at 18 decimals is 10 followed by 18 zeros
@@ -16,11 +17,21 @@ case $1 in
     units=$whole$fraction units=${units#"${units%%[!0]*}"}
     echo "${units:-0}" ;;
   format-units) echo "$2" ;;
-  send) printf 'transactionHash 0xabc\nstatus 1 (success)\nblockNumber 5\n' ;;
+  send)
+    if [[ -n ${SEND_REVERTS:-} ]]; then
+      echo "Error: server returned an error response: execution reverted, data: \"$SEND_REVERTS\"" >&2
+      exit 1
+    fi
+    printf 'transactionHash 0xabc\nstatus 1 (success)\nblockNumber 5\n' ;;
   call)
     case $3 in
       eip712Domain*) printf '0x0f\n"aHand"\n"core"\n31337\n0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251\n0x00\n[]\n' ;;
-      pending*) echo "$PENDING [x]" ;;
+      pending*)
+        if [[ -n ${PENDING_AFTER:-} ]] && (($(grep -c ' pending(' "$CAST_LOG") > 1)); then
+          echo "$PENDING_AFTER [x]"
+        else
+          echo "$PENDING [x]"
+        fi ;;
       allowance*) echo "$ALLOWANCE [x]" ;;
       decimals*) echo 18 ;;
       symbol*) echo '"DAI"' ;;

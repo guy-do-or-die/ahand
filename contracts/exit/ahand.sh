@@ -117,7 +117,7 @@ explain() {
     "BelowMinClaim()|The route leaves the giver less than the raiser's guaranteed minimum."
     "InvalidGiverSig()|The giver's signature doesn't check out: wrong key, or the smart wallet refused or isn't deployed."
     "NotExpired()|It's too early to refund. The Hand is still running."
-    "NotPayee()|Only the payee can send their waiting money somewhere else, or take only a part of it."
+    "NotPayee()|Only the payee can send their waiting money somewhere else, or take only a part of it: anyone else sends all that waits, to the payee."
     "ZeroDestination()|Can't send to the zero address."
     "NothingPending()|Nothing is waiting for this address in this token."
     "ZeroAmount()|The amount is zero."
@@ -133,13 +133,28 @@ explain() {
       found=1
     fi
   done
-  ((found)) && return 0
+  if ((found)); then
+    pending_moved || true
+    return 0
+  fi
   token_refused && return 0
   echo "$out" >&2
 }
 
-# Set by withdraw: what it moves, so that a refusal Core does not name can be traced to the token.
-W_TOKEN="" W_PAYEE="" W_TO="" W_RAW=""
+# Set by withdraw: what it moves, so that a refusal Core does not name can be traced to the token,
+# and what it read as waiting.
+W_TOKEN="" W_PAYEE="" W_TO="" W_RAW="" W_WAITING=""
+
+# During a withdraw, after a refusal: when what waits for the payee is no longer what the kit read,
+# says so. A stranger's delivery names all that waits, so a payout that waited since, or the
+# payee's own part, refuses it; running the command again reads the sum anew. False otherwise.
+pending_moved() {
+  local now
+  [[ -n $W_TOKEN ]] || return 1
+  now=$(call "pending(address,address)(uint256)" "$W_TOKEN" "$W_PAYEE" 2>/dev/null | first) || return 1
+  is_uint "$now" && [[ $now != "$W_WAITING" ]] || return 1
+  echo "ahand: what waits for $W_PAYEE changed while this was sent: $(amount "$W_TOKEN" "$W_WAITING") when read, $(amount "$W_TOKEN" "$now") now. Nothing moved; run the command again" >&2
+}
 
 # During a withdraw, asks the token itself whether it would move the amount from Core to the
 # destination; when it would not, says so in one plain line and names the way out. False otherwise.
@@ -172,6 +187,8 @@ replay() {
   [[ $block -gt 0 ]] || return 0
   if ! out=$(c call --from "$from" "$to" "$input" --block $((block - 1)) 2>&1); then
     explain "$out"
+  else
+    pending_moved || true
   fi
 }
 
@@ -384,7 +401,7 @@ cmd_withdraw() {
     echo "note: taking a part: only the payee's own account may do that; the rest waits"
     echo "withdrawing $(amount "$token" "$raw") of the $(amount "$token" "$waiting") waiting for $payee to $to"
   fi
-  W_TOKEN=$token W_PAYEE=$payee W_TO=$to W_RAW=$raw
+  W_TOKEN=$token W_PAYEE=$payee W_TO=$to W_RAW=$raw W_WAITING=$waiting
   send "$CORE" "withdraw(address,address,address,uint256)" "$token" "$payee" "$to" "$raw"
 }
 
