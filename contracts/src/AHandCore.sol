@@ -197,7 +197,7 @@ contract AHandCore is EIP712 {
     event Paid(uint256 indexed handId, address indexed token, address indexed payee, uint256 amount);
     /// @notice `amount` in `token` could not leave Core for `payee` and waits for `withdraw`.
     event Pending(uint256 indexed handId, address indexed token, address indexed payee, uint256 amount);
-    /// @notice What waited for `payee` in `token` left for `to`.
+    /// @notice `amount` of what waited for `payee` in `token` left for `to`; the rest waits on.
     event Withdrawn(address indexed token, address indexed payee, uint256 amount, address to);
 
     // raise and extend
@@ -249,12 +249,17 @@ contract AHandCore is EIP712 {
     error NotExpired();
 
     // withdraw
-    /// @notice Only the payee may send what waits for it anywhere but to itself.
+    /// @notice Only the payee may send what waits for it anywhere but to itself, or name another
+    ///         amount than all of it.
     error NotPayee();
     /// @notice `to` is the zero address.
     error ZeroDestination();
     /// @notice Nothing waits for this payee in this token.
     error NothingPending();
+    /// @notice `amount` is zero.
+    error ZeroAmount();
+    /// @notice `amount` is more than waits for this payee in this token.
+    error AmountTooHigh();
 
     // token transfers
     /// @notice The token moved another amount than asked.
@@ -424,17 +429,21 @@ contract AHandCore is EIP712 {
         _pay(handId, hand.token, hand.raiser, hand.reward, hand.payoutGasK);
     }
 
-    /// @notice Sends what is pending for `payee` in `token` to `to`. Anyone may send it to
-    ///         the payee; only the payee may send it elsewhere. Never to the zero address, where
-    ///         a token that accepts the transfer would burn the amount.
-    function withdraw(address token, address payee, address to) external nonReentrant {
+    /// @notice Sends `amount` of what is pending for `payee` in `token` to `to`. Anyone may send
+    ///         all of it to the payee; only the payee may send it elsewhere or take a part, so a
+    ///         sum that the token will not move in one transfer can leave in parts. Never to the
+    ///         zero address, where a token that accepts the transfer would burn the amount.
+    function withdraw(address token, address payee, address to, uint256 amount) external nonReentrant {
         if (to != payee && msg.sender != payee) revert NotPayee();
         if (to == address(0)) revert ZeroDestination();
 
-        uint256 amount = pending[token][payee];
-        if (amount == 0) revert NothingPending();
+        uint256 waiting = pending[token][payee];
+        if (waiting == 0) revert NothingPending();
+        if (amount == 0) revert ZeroAmount();
+        if (amount > waiting) revert AmountTooHigh();
+        if (amount != waiting && msg.sender != payee) revert NotPayee();
 
-        pending[token][payee] = 0;
+        pending[token][payee] = waiting - amount;
 
         emit Withdrawn(token, payee, amount, to);
 

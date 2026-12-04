@@ -41,10 +41,11 @@ contract CoreSymbolic is Test {
         token.setBlocked(who, false);
     }
 
-    /// `withdraw` moves exactly what is pending for the payee to `to` and clears only that;
-    /// a destination other than the payee needs the payee itself, and the zero address is
-    /// never one. A failed call changes nothing.
-    function check_withdraw(uint128 mine, uint128 others, address caller, address to) public {
+    /// `withdraw` moves exactly `amount` of what is pending for the payee to `to` and lowers only
+    /// that; a destination other than the payee, or an amount other than all that is pending,
+    /// needs the payee itself, and the zero address is never a destination. A failed call
+    /// changes nothing.
+    function check_withdraw(uint128 mine, uint128 others, address caller, address to, uint256 amount) public {
         vm.assume(mine > 0 && others > 0);
         _leavePending(RAISER, mine);
         _leavePending(OTHER, others);
@@ -52,13 +53,15 @@ contract CoreSymbolic is Test {
         uint256 toBefore = token.balanceOf(to);
 
         vm.prank(caller);
-        try core.withdraw(address(token), RAISER, to) {
+        try core.withdraw(address(token), RAISER, to, amount) {
             assert(to == RAISER || caller == RAISER);
+            assert(amount == mine || caller == RAISER);
             assert(to != address(0));
-            assert(core.pending(address(token), RAISER) == 0);
+            assert(amount != 0 && amount <= mine);
+            assert(core.pending(address(token), RAISER) == mine - amount);
             assert(core.pending(address(token), OTHER) == others);
-            assert(token.balanceOf(address(core)) == coreBefore - mine);
-            assert(token.balanceOf(to) == toBefore + mine);
+            assert(token.balanceOf(address(core)) == coreBefore - amount);
+            assert(token.balanceOf(to) == toBefore + amount);
         } catch {
             assert(core.pending(address(token), RAISER) == mine);
             assert(core.pending(address(token), OTHER) == others);

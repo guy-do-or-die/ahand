@@ -187,18 +187,22 @@ contract Handler is Test {
         BlacklistToken(address(tokens[1])).setBlocked(actors[who % 3], blocked);
     }
 
-    /// The first (token, payee) pair with something pending, from a random start.
-    function withdraw_(uint256 who, uint256 dest, uint256 by) external logged {
+    /// The first (token, payee) pair with something pending, from a random start: all of it, or
+    /// a random part.
+    function withdraw_(uint256 who, uint256 dest, uint256 by, uint256 part) external logged {
         for (uint256 step; step < 6; ++step) {
             uint256 pair = (who % 6 + step) % 6;
             MockUSD token = tokens[pair % 2];
             address payee = actors[pair / 2];
-            if (core.pending(address(token), payee) == 0) continue;
+            uint256 waiting = core.pending(address(token), payee);
+            if (waiting == 0) continue;
             address to = actors[dest % 3];
             if (pair % 2 == 1 && BlacklistToken(address(token)).blocked(to)) return;
-            // anyone may send what is pending to its payee; only the payee may send it elsewhere
-            vm.prank(to == payee ? actors[by % 3] : payee);
-            core.withdraw(address(token), payee, to);
+            uint256 amount = part % 2 == 0 ? waiting : bound(part, 1, waiting);
+            // anyone may send all that is pending to its payee; only the payee may send it
+            // elsewhere or take a part
+            vm.prank(to == payee && amount == waiting ? actors[by % 3] : payee);
+            core.withdraw(address(token), payee, to, amount);
             return;
         }
     }
@@ -223,7 +227,8 @@ contract Handler is Test {
         for (uint256 pair; pair < 6; ++pair) {
             address token = address(tokens[pair % 2]);
             address payee = actors[pair / 2];
-            if (core.pending(token, payee) > 0) core.withdraw(token, payee, payee);
+            uint256 waiting = core.pending(token, payee);
+            if (waiting > 0) core.withdraw(token, payee, payee, waiting);
         }
     }
 

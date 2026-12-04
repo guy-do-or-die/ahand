@@ -193,7 +193,20 @@ contract GasTest is Test {
         token.setBlocked(giver, true);
         _thank(id, 0, bytes32(0));
         token.setBlocked(giver, false);
-        core.withdraw(address(token), giver, giver);
+        core.withdraw(address(token), giver, giver, REWARD);
         vm.snapshotValue("withdraw", vm.lastFrameGas().gasTotalUsed);
+    }
+
+    /// The same, the giver taking a part: the rest stays pending.
+    function test_gas_withdrawPart() public {
+        BlacklistToken token = new BlacklistToken();
+        _fund(token);
+        uint256 id = _raise(token, REWARD);
+        token.setBlocked(giver, true);
+        _thank(id, 0, bytes32(0));
+        token.setBlocked(giver, false);
+        vm.prank(giver);
+        core.withdraw(address(token), giver, giver, REWARD / 2);
+        vm.snapshotValue("withdraw_part", vm.lastFrameGas().gasTotalUsed);
     }
 }

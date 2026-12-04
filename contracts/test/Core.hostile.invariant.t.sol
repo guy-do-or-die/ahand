@@ -145,7 +145,7 @@ contract Adversary is Test {
             abi.encodeCall(core.fund, (id, 0)),
             abi.encodeCall(core.thank, (id, none, signedGive, bytes32(0))),
             abi.encodeCall(core.refund, (id)),
-            abi.encodeCall(core.withdraw, (tokens[record % 2], actor, actor)),
+            abi.encodeCall(core.withdraw, (tokens[record % 2], actor, actor, 1)),
             abi.encodeCall(core.transferOut, (tokens[0], actor, 1))
         ];
         for (uint256 index; index < 7; ++index) {
@@ -386,22 +386,38 @@ contract Adversary is Test {
 
     /* ------------------------------------------------------ withdraw, transferOut, raise */
 
-    /// What waits for one payee is sent elsewhere by another, or to nobody, or is not there at all.
+    /// What waits for one payee is sent elsewhere by another, or to nobody, or is not there at all,
+    /// or a stranger sends the payee only a part of it, or the payee asks for none of it or for more.
     function grabsPending(uint256 who, uint256 thief, uint256 which, uint256 what) external {
         address payee = actors[who % 3];
         address token = tokens[which % 2];
-        what %= 3;
+        uint256 waiting = core.pending(token, payee);
+        what %= 6;
         if (what == 0) {
             address other = thief % 4 == 3 || actors[thief % 3] == payee ? STRANGER : actors[thief % 3];
-            bytes memory data = abi.encodeCall(core.withdraw, (token, payee, other));
+            bytes memory data = abi.encodeCall(core.withdraw, (token, payee, other, waiting));
             _try(other, data, abi.encodeWithSelector(AHandCore.NotPayee.selector), "another's pending payout taken");
         } else if (what == 1) {
-            bytes memory data = abi.encodeCall(core.withdraw, (token, payee, address(0)));
+            bytes memory data = abi.encodeCall(core.withdraw, (token, payee, address(0), waiting));
             _try(payee, data, abi.encodeWithSelector(AHandCore.ZeroDestination.selector), "a withdrawal to nobody");
-        } else {
-            if (core.pending(token, payee) != 0) return;
-            bytes memory data = abi.encodeCall(core.withdraw, (token, payee, payee));
+        } else if (what == 2) {
+            if (waiting != 0) return;
+            bytes memory data = abi.encodeCall(core.withdraw, (token, payee, payee, 0));
             _try(STRANGER, data, abi.encodeWithSelector(AHandCore.NothingPending.selector), "a withdrawal of nothing");
+        } else if (what == 3) {
+            if (waiting < 2) return;
+            bytes memory data = abi.encodeCall(core.withdraw, (token, payee, payee, thief % (waiting - 1) + 1));
+            _try(
+                STRANGER, data, abi.encodeWithSelector(AHandCore.NotPayee.selector), "a part of another's payout moved"
+            );
+        } else if (what == 4) {
+            if (waiting == 0) return;
+            bytes memory data = abi.encodeCall(core.withdraw, (token, payee, payee, 0));
+            _try(payee, data, abi.encodeWithSelector(AHandCore.ZeroAmount.selector), "a withdrawal of zero");
+        } else {
+            if (waiting == 0) return;
+            bytes memory data = abi.encodeCall(core.withdraw, (token, payee, payee, waiting + 1 + thief % 1e30));
+            _try(payee, data, abi.encodeWithSelector(AHandCore.AmountTooHigh.selector), "more than waits taken");
         }
     }
 
@@ -608,10 +624,17 @@ contract CoreHostileInvariantTest is CoreInvariantTest {
             handler.thank(1, 0, 0, 0);
             assertEq(core.pending(address(hookToken), handler.actors(0)), waits + 1_000e6);
         }
+        // What now waits for the first actor: none of it and more than all of it are refused, and
+        // only the payee takes a part.
+        for (uint256 what = 3; what < 6; ++what) {
+            triedBefore = adversary.tried();
+            adversary.grabsPending(0, 0, 0, what);
+            assertEq(adversary.tried(), triedBefore + 1);
+        }
         invariant_noHostileCallGoesThrough();
 
         // Every refusal Core has for a caller was met at least once.
-        bytes4[19] memory errors = [
+        bytes4[21] memory errors = [
             AHandCore.NotOpen.selector,
             AHandCore.NotRaiser.selector,
             AHandCore.Expired.selector,
@@ -626,6 +649,8 @@ contract CoreHostileInvariantTest is CoreInvariantTest {
             AHandCore.NotPayee.selector,
             AHandCore.ZeroDestination.selector,
             AHandCore.NothingPending.selector,
+            AHandCore.ZeroAmount.selector,
+            AHandCore.AmountTooHigh.selector,
             AHandCore.NotCore.selector,
             AHandCore.ExpiryTooEarly.selector,
             AHandCore.ExpiryTooLate.selector,

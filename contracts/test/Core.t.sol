@@ -2644,7 +2644,7 @@ contract CoreTest is Test {
         assertEq(core.pending(address(token), alice), REWARD);
 
         token.setRefuses(alice, false);
-        core.withdraw(address(token), alice, alice);
+        core.withdraw(address(token), alice, alice, REWARD);
         assertEq(token.balanceOf(address(core)), 0);
     }
 
@@ -2664,7 +2664,7 @@ contract CoreTest is Test {
         assertEq(token.balanceOf(address(core)), REWARD);
 
         token.setBlocked(alice, false);
-        core.withdraw(address(token), alice, alice);
+        core.withdraw(address(token), alice, alice, REWARD);
         assertEq(token.balanceOf(address(core)), 0);
     }
 
@@ -2683,10 +2683,10 @@ contract CoreTest is Test {
         assertEq(token.balanceOf(address(core)), 2 * REWARD);
 
         vm.expectRevert(AHandCore.InexactTransfer.selector); // what is pending waits too
-        core.withdraw(address(token), alice, alice);
+        core.withdraw(address(token), alice, alice, REWARD);
 
         token.setFeeOn(false);
-        core.withdraw(address(token), alice, alice);
+        core.withdraw(address(token), alice, alice, REWARD);
         assertEq(token.balanceOf(address(core)), REWARD);
     }
 
@@ -2762,11 +2762,11 @@ contract CoreTest is Test {
         assertEq(core.pending(address(token), alice), REWARD);
         assertEq(token.balanceOf(address(core)), REWARD);
         vm.expectRevert(AHandCore.InexactTransfer.selector);
-        core.withdraw(address(token), alice, alice);
+        core.withdraw(address(token), alice, alice, REWARD);
         assertEq(core.pending(address(token), alice), REWARD);
 
         token.setIdle(false);
-        core.withdraw(address(token), alice, alice);
+        core.withdraw(address(token), alice, alice, REWARD);
         assertEq(token.balanceOf(address(core)), 0);
         assertEq(core.pending(address(token), alice), 0);
     }
@@ -2830,10 +2830,10 @@ contract CoreTest is Test {
         assertEq(token.balanceOf(payee), 0);
         assertEq(token.balanceOf(address(core)), REWARD);
         vm.expectRevert(AHandCore.InexactTransfer.selector);
-        core.withdraw(address(token), payee, payee);
+        core.withdraw(address(token), payee, payee, REWARD);
 
         token.setHooked(payee, false);
-        core.withdraw(address(token), payee, payee);
+        core.withdraw(address(token), payee, payee, REWARD);
         assertEq(token.balanceOf(payee), REWARD);
         assertEq(token.balanceOf(address(core)), 0);
     }
@@ -2954,10 +2954,10 @@ contract CoreTest is Test {
         assertEq(core.pending(address(usd), address(core)), REWARD);
 
         vm.expectRevert(AHandCore.InexactTransfer.selector);
-        core.withdraw(address(usd), address(core), address(core));
+        core.withdraw(address(usd), address(core), address(core), REWARD);
         vm.prank(carol);
         vm.expectRevert(AHandCore.NotPayee.selector);
-        core.withdraw(address(usd), address(core), carol);
+        core.withdraw(address(usd), address(core), carol, REWARD);
 
         _thank(bob, other, carolKey);
         assertEq(usd.balanceOf(carol), REWARD);
@@ -2989,7 +2989,7 @@ contract CoreTest is Test {
         core.refund(second);
         assertEq(core.pending(address(usd), alice), REWARD);
 
-        core.withdraw(address(usd), carol, carol);
+        core.withdraw(address(usd), carol, carol, REWARD);
         assertEq(usd.balanceOf(carol), REWARD);
     }
 
@@ -3081,7 +3081,7 @@ contract CoreTest is Test {
         assertEq(core.pending(address(token), carol), 3 * REWARD);
 
         token.setBlocked(carol, false);
-        core.withdraw(address(token), carol, carol);
+        core.withdraw(address(token), carol, carol, 3 * REWARD);
         assertEq(token.balanceOf(carol), 3 * REWARD);
     }
 
@@ -3111,7 +3111,7 @@ contract CoreTest is Test {
         vm.expectEmit(address(core));
         emit Withdrawn(address(token), carol, REWARD, carol);
         vm.prank(bob);
-        core.withdraw(address(token), carol, carol);
+        core.withdraw(address(token), carol, carol, REWARD);
         assertEq(token.balanceOf(carol), REWARD);
         assertEq(core.pending(address(token), carol), 0);
     }
@@ -3122,12 +3122,12 @@ contract CoreTest is Test {
         address fresh = makeAddr("carol second address");
         vm.prank(bob);
         vm.expectRevert(AHandCore.NotPayee.selector);
-        core.withdraw(address(token), carol, bob);
+        core.withdraw(address(token), carol, bob, REWARD);
 
         vm.expectEmit(address(core));
         emit Withdrawn(address(token), carol, REWARD, fresh);
         vm.prank(carol);
-        core.withdraw(address(token), carol, fresh);
+        core.withdraw(address(token), carol, fresh, REWARD);
         assertEq(token.balanceOf(fresh), REWARD);
         assertEq(core.pending(address(token), carol), 0);
     }
@@ -3138,7 +3138,7 @@ contract CoreTest is Test {
         BlacklistToken token = _leavePending(carol);
         vm.expectRevert(AHandCore.NotPayee.selector);
         vm.prank(caller);
-        core.withdraw(address(token), carol, to);
+        core.withdraw(address(token), carol, to, REWARD);
     }
 
     /// Not even the payee may send it to the zero address: a token that accepts the transfer
@@ -3147,7 +3147,7 @@ contract CoreTest is Test {
         BlacklistToken token = _leavePending(carol);
         vm.expectRevert(AHandCore.ZeroDestination.selector);
         vm.prank(carol);
-        core.withdraw(address(token), carol, address(0));
+        core.withdraw(address(token), carol, address(0), REWARD);
         assertEq(core.pending(address(token), carol), REWARD);
     }
 
@@ -3157,7 +3157,7 @@ contract CoreTest is Test {
         BlacklistToken token = _leavePending(carol);
         vm.prank(bob);
         vm.expectRevert(AHandCore.NotPayee.selector);
-        core.withdraw(address(token), carol, address(0)); // to the zero address too
+        core.withdraw(address(token), carol, address(0), REWARD); // to the zero address too
         assertEq(core.pending(address(token), carol), REWARD);
     }
 
@@ -3171,30 +3171,96 @@ contract CoreTest is Test {
 
         token.setBlocked(bob, false);
         vm.prank(carol);
-        core.withdraw(address(token), carol, bob); // carol sends hers to bob, who has some pending too
+        core.withdraw(address(token), carol, bob, REWARD); // carol sends hers to bob, who has some pending too
         assertEq(token.balanceOf(bob), REWARD);
         assertEq(core.pending(address(token), carol), 0);
         assertEq(core.pending(address(token), bob), REWARD);
     }
 
+    /// With nothing pending, a stranger delivering all of it and the payee asking for some are
+    /// both told so.
     function test_withdraw_nothingPending() public {
         vm.expectRevert(AHandCore.NothingPending.selector);
-        core.withdraw(address(usd), carol, carol);
+        core.withdraw(address(usd), carol, carol, 0);
+        vm.prank(carol);
+        vm.expectRevert(AHandCore.NothingPending.selector);
+        core.withdraw(address(usd), carol, carol, 1);
+    }
+
+    /// The payee takes a part, to an address of its own; the rest waits, and anyone may then
+    /// deliver all of that rest to the payee.
+    function test_withdraw_payeeTakesAPartThenTheRestIsDelivered() public {
+        BlacklistToken token = _leavePending(carol);
+        address fresh = makeAddr("carol second address");
+        vm.expectEmit(address(core));
+        emit Withdrawn(address(token), carol, 30e6, fresh);
+        vm.prank(carol);
+        core.withdraw(address(token), carol, fresh, 30e6);
+        assertEq(token.balanceOf(fresh), 30e6);
+        assertEq(core.pending(address(token), carol), REWARD - 30e6);
+        assertEq(token.balanceOf(address(core)), REWARD - 30e6);
+
+        token.setBlocked(carol, false);
+        vm.expectEmit(address(core));
+        emit Withdrawn(address(token), carol, REWARD - 30e6, carol);
+        vm.prank(bob);
+        core.withdraw(address(token), carol, carol, REWARD - 30e6);
+        assertEq(token.balanceOf(carol), REWARD - 30e6);
+        assertEq(core.pending(address(token), carol), 0);
+        assertEq(token.balanceOf(address(core)), 0);
+    }
+
+    /// Nobody else sends the payee only a part, whatever the part: a stranger moves all of it or
+    /// nothing, as before parts existed.
+    function testFuzz_withdraw_nobodyElseTakesAPart(address caller, uint256 amount) public {
+        vm.assume(caller != carol);
+        amount = bound(amount, 1, REWARD - 1);
+        BlacklistToken token = _leavePending(carol);
+        token.setBlocked(carol, false);
+        vm.expectRevert(AHandCore.NotPayee.selector);
+        vm.prank(caller);
+        core.withdraw(address(token), carol, carol, amount);
+        assertEq(core.pending(address(token), carol), REWARD);
+    }
+
+    /// An amount of zero is refused, from the payee as from anyone else; it stays pending.
+    function test_withdraw_zeroAmount() public {
+        BlacklistToken token = _leavePending(carol);
+        vm.expectRevert(AHandCore.ZeroAmount.selector);
+        vm.prank(carol);
+        core.withdraw(address(token), carol, carol, 0);
+        vm.expectRevert(AHandCore.ZeroAmount.selector);
+        vm.prank(bob);
+        core.withdraw(address(token), carol, carol, 0);
+        assertEq(core.pending(address(token), carol), REWARD);
+    }
+
+    /// More than waits is refused, from the payee as from anyone else; it stays pending, and what
+    /// waits for others is never reached.
+    function testFuzz_withdraw_neverMoreThanPending(address caller, uint256 amount) public {
+        amount = bound(amount, REWARD + 1, type(uint256).max);
+        BlacklistToken token = _leavePending(carol);
+        _raise(alice, address(token), REWARD); // an open Hand: Core holds more than waits for carol
+        token.setBlocked(carol, false);
+        vm.expectRevert(AHandCore.AmountTooHigh.selector);
+        vm.prank(caller);
+        core.withdraw(address(token), carol, carol, amount);
+        assertEq(core.pending(address(token), carol), REWARD);
     }
 
     function test_withdraw_onlyOnce() public {
         BlacklistToken token = _leavePending(carol);
         token.setBlocked(carol, false);
-        core.withdraw(address(token), carol, carol);
+        core.withdraw(address(token), carol, carol, REWARD);
         vm.expectRevert(AHandCore.NothingPending.selector);
-        core.withdraw(address(token), carol, carol);
+        core.withdraw(address(token), carol, carol, REWARD);
     }
 
     /// A failed withdraw keeps it pending.
     function test_withdraw_failureKeepsItPending() public {
         BlacklistToken token = _leavePending(carol);
         vm.expectRevert();
-        core.withdraw(address(token), carol, carol); // still blocked
+        core.withdraw(address(token), carol, carol, REWARD); // still blocked
         assertEq(core.pending(address(token), carol), REWARD);
     }
 
@@ -3216,10 +3282,10 @@ contract CoreTest is Test {
         token.setHooked(payeeA, false);
         token.setHooked(payeeB, false);
         token.setReentry(
-            address(core), abi.encodeCall(core.withdraw, (address(token), payeeB, payeeB)), false, true, false
+            address(core), abi.encodeCall(core.withdraw, (address(token), payeeB, payeeB, REWARD)), false, true, false
         );
 
-        core.withdraw(address(token), payeeA, payeeA);
+        core.withdraw(address(token), payeeA, payeeA, REWARD);
 
         assertFalse(token.lastReentryOk());
         assertEq(bytes4(token.lastReentryReturn()), AHandCore.Reentered.selector);
