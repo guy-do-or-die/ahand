@@ -216,7 +216,7 @@ contract Oda1280SwapTest is Test {
     }
 
     // ---------------------------------------------------------------------------------------
-    // M-1 (1278 M-1): a swapped donation that counts nothing would close the asking side
+    // M1 (1278 M1): a swapped donation that counts nothing would close the asking side
 
     /// The raiser opens a v4 pool of WETH and USDC that nobody else uses, at the price of `tick`,
     /// with liquidity `amount` of its own below it, and tries to donate 1 % of the reward through
@@ -265,7 +265,7 @@ contract Oda1280SwapTest is Test {
     }
 
     // ---------------------------------------------------------------------------------------
-    // L-5 (1278 L-6): swapped donations carry no deadline
+    // L5 (1278 L6): swapped donations carry no deadline
 
     /// The raiser quotes a v3 donation and sets `minOut` 5 % under the quote. The transaction is
     /// held for a week; meanwhile someone pushes the pool's price down. The donation still goes
@@ -312,7 +312,7 @@ contract Oda1280SwapTest is Test {
     }
 
     // ---------------------------------------------------------------------------------------
-    // L-6: addDonee takes addresses a donor can take the donation back from
+    // L6: addDonee takes addresses a donor can take the donation back from
 
     /// If the owner lists the PoolManager as a donee, a raiser that is a contract donates to it
     /// inside an unlock and takes the same amount back before the unlock ends: it is counted
@@ -339,7 +339,7 @@ contract Oda1280SwapTest is Test {
     }
 
     // ---------------------------------------------------------------------------------------
-    // L-8 (1278 L-7): donateV4 counts what it asks the PoolManager to send
+    // L8 (1278 L7): donateV4 counts what it asks the PoolManager to send
 
     /// With a measure that takes a fee from what reaches the donee, v4 counts what reached the
     /// donee, not the amount it asked the PoolManager to pay, as v3 does; and `minOut` holds for
@@ -379,7 +379,7 @@ contract Oda1280SwapTest is Test {
     }
 
     // ---------------------------------------------------------------------------------------
-    // 1278 I-3: unlockCallback is tied to the PoolManager's address only
+    // 1278 I3: unlockCallback is tied to the PoolManager's address only
 
     /// The PoolManager calls back only the one that opened the unlock: a contract that opens its
     /// own and calls Signals' callback, naming a payer who let Signals take its WETH, is refused

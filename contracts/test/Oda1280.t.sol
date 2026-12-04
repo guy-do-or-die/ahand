@@ -165,7 +165,7 @@ contract Oda1280Test is Test {
     }
 
     // ---------------------------------------------------------------------------------------
-    // L-1: downGiver is priced on the whole reward
+    // L1: downGiver is priced on the whole reward
 
     /// The giver signed a claim of one basis point; the raiser funded the Hand tenfold after the
     /// Give was signed and kept the rest through its own Shake. The objection against the giver
@@ -196,7 +196,7 @@ contract Oda1280Test is Test {
     }
 
     // ---------------------------------------------------------------------------------------
-    // L-2: the price of an objection against a raiser is the reward its receipt names
+    // L2: the price of an objection against a raiser is the reward its receipt names
 
     /// A receipt naming 99 units checks as valid, and can never carry weight: `downAsker`
     /// refuses it with `ZeroObjection`. `checkReceipt` is not asked about the price, as its
@@ -215,7 +215,7 @@ contract Oda1280Test is Test {
     }
 
     // ---------------------------------------------------------------------------------------
-    // L-3: the asker is first-come
+    // L3: the asker is first-come
 
     /// Anyone holding the author's consent records the author before the raiser's donation and
     /// objection land: the raiser's donation is refused `NotADonor` and its objection against
@@ -245,7 +245,7 @@ contract Oda1280Test is Test {
     }
 
     // ---------------------------------------------------------------------------------------
-    // L-4: Author and Reply name the Hand by number and data hash only
+    // L4: Author and Reply name the Hand by number and data hash only
 
     /// The author signs its consent for Hand N with data D, raised by alice. The raise is undone
     /// by a reorg; erin copies D and gets N, thanks a Give of her own and relays the consent. The
@@ -271,7 +271,7 @@ contract Oda1280Test is Test {
         assertEq(asker, address(0));
     }
 
-    /// The other side of L-4: the consent dave signs for erin's own Hand, by the same type,
+    /// The other side of L4: the consent dave signs for erin's own Hand, by the same type,
     /// passes there, relayed by anyone, and records dave.
     function test_oda1280_L4_authorConsentPassesOnItsOwnHand() public {
         (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(RECEIPT_PK));
@@ -289,7 +289,7 @@ contract Oda1280Test is Test {
         assertEq(signals.balanceOf(dave, 4), 1);
     }
 
-    /// The receipt half of L-4: a receipt carried to a twin with the same number and data passes
+    /// The receipt half of L4: a receipt carried to a twin with the same number and data passes
     /// there, but it marks only the twin's raiser, who copied the whole list, the receipt key of
     /// another raiser included. Nobody else is marked.
     function test_oda1280_L4_aReceiptOnATwinMarksOnlyTheCopier() public {
@@ -310,7 +310,7 @@ contract Oda1280Test is Test {
     }
 
     // ---------------------------------------------------------------------------------------
-    // L-7: setMeasure is instant; sums mix units across measures
+    // L7: setMeasure is instant; sums mix units across measures
 
     /// Alice counted 1 whole token of the six-decimal measure. The owner names an eighteen-decimal
     /// measure; alice, the raiser of a Hand of 100 whole tokens in it, objects against its giver
@@ -342,7 +342,7 @@ contract Oda1280Test is Test {
     // ---------------------------------------------------------------------------------------
     // Informational
 
-    /// I-1 (1278 I-6): the raiser signs its own puppet a receipt for the whole reward and takes
+    /// I1 (1278 I6): the raiser signs its own puppet a receipt for the whole reward and takes
     /// the whole room the moment the Hand ends; the helper it passed over is refused `NoRoom`.
     /// The full 1 % still marks the raiser.
     function test_oda1280_I1_theRaiserFillsTheRoomWithItsOwnReceipt_pinned() public {
@@ -364,7 +364,7 @@ contract Oda1280Test is Test {
         assertEq(signals.objected(alice), 1e6);
     }
 
-    /// I-2: a list whose receipt key is zero takes no receipt. An empty signature, one that does
+    /// I2: a list whose receipt key is zero takes no receipt. An empty signature, one that does
     /// not read and real signatures by other keys are all refused `NotReplied`: ECDSA never
     /// recovers the zero address without an error.
     function test_oda1280_I2_aZeroReceiptKeyTakesNoReceipt() public {
@@ -384,7 +384,7 @@ contract Oda1280Test is Test {
         }
     }
 
-    /// I-3: a metadata address with no code makes `uri` and `name` revert, and nothing else.
+    /// I3: a metadata address with no code makes `uri` and `name` revert, and nothing else.
     function test_oda1280_I3_aMetadataAddressWithNoCodeStopsOnlyTheViews_pinned() public {
         vm.prank(owner);
         signals.setMeta(IAHandSignalsMeta(makeAddr("no code")));
@@ -399,7 +399,7 @@ contract Oda1280Test is Test {
         signals.name();
     }
 
-    /// I-4: tokens sent to Signals by mistake stay there: donations neither use nor move them.
+    /// I4: tokens sent to Signals by mistake stay there: donations neither use nor move them.
     function test_oda1280_I4_tokensSentToSignalsStay_pinned() public {
         vm.prank(bob);
         usd.transfer(address(signals), 5e6);
@@ -412,7 +412,7 @@ contract Oda1280Test is Test {
         assertEq(usd.balanceOf(address(signals)), 5e6);
     }
 
-    /// I-5 (1278 L-8): a contract that confirms any digest can be named a giver by a raiser
+    /// I5 (1278 L8): a contract that confirms any digest can be named a giver by a raiser
     /// that holds the root key, and marked by that raiser; once thanked, Signals never asks it
     /// again, so its later "no" changes nothing.
     function test_oda1280_I5_aPermissiveContractGiverIsMarked_pinned() public {
@@ -429,7 +429,7 @@ contract Oda1280Test is Test {
         assertEq(signals.balanceOf(address(yes), 6), 1);
     }
 
-    /// I-6 (1280): the giver donates to a listed donee that the Hand's data names as its author;
+    /// I6 (1280): the giver donates to a listed donee that the Hand's data names as its author;
     /// the author is recorded afterwards, so the giver's money went to the one who asked.
     function test_oda1280_I6_theGiversDonationReachesALaterAsker_pinned() public {
         vm.prank(owner);
@@ -450,7 +450,7 @@ contract Oda1280Test is Test {
         assertEq(signals.counted(carol), 4e6);
     }
 
-    /// I-7: an account that counted 120 whole tokens pays a 20-token objection out of counted and
+    /// I7: an account that counted 120 whole tokens pays a 20-token objection out of counted and
     /// keeps all its 10 👍, while the giver gets 4 👎.
     function test_oda1280_I7_squareRootSteps_pinned() public {
         uint256 first = _raise(alice, address(usd), 0, bytes32(0));
@@ -470,7 +470,7 @@ contract Oda1280Test is Test {
         assertEq(signals.balanceOf(frank, 6), 4);
     }
 
-    /// I-10 (a) (1278 I-2): a Hand whose reward is beyond 2^256 / 100, possible only in a token
+    /// I10 (a) (1278 I2): a Hand whose reward is beyond 2^256 / 100, possible only in a token
     /// with no real supply behind it, panics in the 1 % floor instead of `BelowMinDonation`. It
     /// takes no donation; nothing else is touched.
     function test_oda1280_I10_aHugeRewardPanicsInTheFloor_pinned() public {
@@ -487,7 +487,7 @@ contract Oda1280Test is Test {
         signals.donateV3(id, give, 1, 1, AHandSignals.V3Path(500, address(0), 0), 0, IERC20(address(usd)));
     }
 
-    /// I-10 (b): a Hand with no reward never touches its token, so its token may be an address
+    /// I10 (b): a Hand with no reward never touches its token, so its token may be an address
     /// with no code. Every donation path for it reverts at the first call to the token.
     function test_oda1280_I10_aRewardlessHandInNoTokenTakesNoDonation_pinned() public {
         address nothing = makeAddr("no token");
@@ -502,7 +502,7 @@ contract Oda1280Test is Test {
         signals.donateV3(id, give, 1, 1, AHandSignals.V3Path(500, address(0), 0), 0, IERC20(address(usd)));
     }
 
-    /// 1278 I-5: when the only listed donee is a party of a Hand, that Hand takes no donation
+    /// 1278 I5: when the only listed donee is a party of a Hand, that Hand takes no donation
     /// until the owner lists another; after `renounceOwnership`, for good.
     function test_oda1278_I5_theOnlyDoneeAPartyFreezesTheHand_pinned() public {
         AHandSignals lone = new AHandSignals(
@@ -522,7 +522,7 @@ contract Oda1280Test is Test {
         lone.donate(id, give, 1, 1e6);
     }
 
-    /// 1278 I-10: in a measure of more than six decimals, a room left under one millionth of a
+    /// 1278 I10: in a measure of more than six decimals, a room left under one millionth of a
     /// whole token is refused `ZeroObjection`, where `NoRoom` is meant.
     function test_oda1278_I10_aRoomUnderAMillionthIsZeroObjection_pinned() public {
         MockDollar18 dollar = new MockDollar18();

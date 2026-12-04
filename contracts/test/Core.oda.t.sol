@@ -196,7 +196,7 @@ contract CoreOdaTest is Test {
 
     /*//////////////////////////// oda 1279: Core ////////////////////////////*/
 
-    /// L-1. A Give whose payee is Core itself: the payout cannot lower Core's own balance, so it
+    /// L1. A Give whose payee is Core itself: the payout cannot lower Core's own balance, so it
     /// waits for Core, which never calls `withdraw`, and nobody else may send it elsewhere. It is
     /// locked for good. By design on this Core: its NatSpec says Core never checks who a payee is,
     /// `test_payout_coreAsThePayeeWaitsForGood` pins the same, and refusing Core as a payee is an
@@ -216,7 +216,7 @@ contract CoreOdaTest is Test {
         assertEq(usd.balanceOf(address(core)), REWARD);
     }
 
-    /// L-2. A Shake signs nothing of the route before it, so the holder of an earlier key can put
+    /// L2. A Shake signs nothing of the route before it, so the holder of an earlier key can put
     /// a new first Shake in front of a later shaker's signed Shake (a splice). It still needs a new
     /// Give from the giver, signed with the last key and by the giver, and it gives the root holder
     /// nothing a fresh, shorter branch from its own key would not: that one cuts both shakers out.
@@ -259,7 +259,7 @@ contract CoreOdaTest is Test {
         assertEq(usd.balanceOf(carol), 80e6);
     }
 
-    /// L-3. With a token that caps a single transfer, a stranger can push someone's pending sum
+    /// L3. With a token that caps a single transfer, a stranger can push someone's pending sum
     /// over the cap by naming them payee of a Hand of his own, with payout gas 0 so that it
     /// waits. A withdrawal of all of it then reverts with the token's `OVER CAP`. The payee takes
     /// it in parts under the cap; a stranger may only deliver all of it, never a part, so he can
@@ -305,7 +305,7 @@ contract CoreOdaTest is Test {
         assertEq(token.balanceOf(address(core)), 0);
     }
 
-    /// L-3, what is left. A payee that cannot call Core itself, such as a split or a charity's
+    /// L3, what is left. A payee that cannot call Core itself, such as a split or a charity's
     /// contract, cannot take a part: with a token that caps a single transfer, a sum a stranger
     /// pushed over the cap stays in Core for good, and every later payout that waits for that
     /// payee joins it. A payout paid straight still reaches it. By design: only the payee takes a
@@ -345,7 +345,7 @@ contract CoreOdaTest is Test {
         assertEq(core.pending(address(token), split), 105e6 + 1);
     }
 
-    /// L-4. Shakes and Gives carry no deadline and cannot be revoked; the raiser can keep the Hand,
+    /// L4. Shakes and Gives carry no deadline and cannot be revoked; the raiser can keep the Hand,
     /// and every signature collected for it, alive by extending it again and again. Here a Shake
     /// and a Give signed on day 0 are thanked two years later. `docs/limits.md` #7 lists this.
     function test_oda1279_L4_signaturesLiveAsLongAsTheRaiserExtends_pinned() public {
@@ -368,7 +368,7 @@ contract CoreOdaTest is Test {
         assertEq(usd.balanceOf(shaker), 10e6);
     }
 
-    /// L-5. A giver with code is asked with all the gas left, and its answer is its own at each
+    /// L5. A giver with code is asked with all the gas left, and its answer is its own at each
     /// call: it can pass `checkGive` and fail the thank, or the reverse, also after the thank. A
     /// check that burns its gas costs the raiser nearly all the gas it sent. The Hand stays open,
     /// nothing moves. A contract that accepts any digest is recorded as `thanks.giver` like a
@@ -414,7 +414,7 @@ contract CoreOdaTest is Test {
         assertEq(thankOf(core, third).giver, yes);
     }
 
-    /// I-1. The raiser holds the root key, so it can thank a second address of its own and take
+    /// I1. The raiser holds the root key, so it can thank a second address of its own and take
     /// the reward back before expiry, with a thank on record. `docs/limits.md` #2 and #3.
     function test_oda1279_I1_raiserThanksItsSecondAddress_pinned() public {
         (address aliceAlt, uint256 aliceAltKey) = makeAddrAndKey("alice second address");
@@ -430,7 +430,7 @@ contract CoreOdaTest is Test {
         assertEq(thankOf(core, id).giver, aliceAlt);
     }
 
-    /// I-2. No gas floor before the payout frame: whoever sends the refund picks the gas. With an
+    /// I2. No gas floor before the payout frame: whoever sends the refund picks the gas. With an
     /// ordinary token that only decides between paying and reverting (`test_payout_underGassingPaysOrReverts`).
     /// A payout that itself needs about two million gas can be pushed into waiting, but only with
     /// more than half a million gas sent: what each nested frame keeps back (a 64th of Core's, of
@@ -469,7 +469,7 @@ contract CoreOdaTest is Test {
         assertGt(lowestSteered, 500_000);
     }
 
-    /// I-3. Core bounds no route length: a key may pass the Hand to itself with no margin, any
+    /// I3. Core bounds no route length: a key may pass the Hand to itself with no margin, any
     /// number of times, and each entry counts in `shakesCount`. Nothing moves to anyone else.
     /// The numbered docs folders that still say `MAX_SHAKES = 6` describe the earlier Core and
     /// `docs/README.md` says so.
@@ -485,7 +485,7 @@ contract CoreOdaTest is Test {
         assertEq(usd.balanceOf(carol), REWARD);
     }
 
-    /// I-4 (and 1278 I-8). One balance per token serves every Hand in it. A token that takes units
+    /// I4 (and 1278 I8). One balance per token serves every Hand in it. A token that takes units
     /// from Core without a transfer leaves the last payout short: the first Hand is paid in full,
     /// the second waits and cannot be withdrawn while the shortfall lasts. Units sent to Core
     /// directly belong to nobody. `docs/limits.md` #5, #13 and the NatSpec of `_transferOut`.
@@ -515,7 +515,7 @@ contract CoreOdaTest is Test {
         assertEq(token.balanceOf(address(core)), 5);
     }
 
-    /// I-5. A Hand with no reward never calls its token: any address stands as the token, one with
+    /// I5. A Hand with no reward never calls its token: any address stands as the token, one with
     /// no code too, and the Hand is raised and thanked with full events and a thank on record.
     /// Readers learn from `reward`, not from the token, whether value moved.
     function test_oda1279_I5_zeroRewardHandNeverTouchesItsToken_pinned() public {
@@ -539,7 +539,7 @@ contract CoreOdaTest is Test {
         id = core.raise(token, reward, expiry, root, GAS_K, 0, ASK);
     }
 
-    /// I-6. The payout gas is any uint16: from zero, where every payout waits, to 65 535 thousand,
+    /// I6. The payout gas is any uint16: from zero, where every payout waits, to 65 535 thousand,
     /// above what one transaction may use. It is a ceiling, not a demand
     /// (`test_payout_largestGasLimitNeedsNoMoreGas`), and part of the signed Hand.
     function test_oda1279_I6_payoutGasIsACeilingFromZeroToAboveTheTxCap_pinned() public {
@@ -556,7 +556,7 @@ contract CoreOdaTest is Test {
         assertEq(usd.balanceOf(carol), 2 * REWARD);
     }
 
-    /// I-7 (and 1278 I-9). The thank window and the refund window meet at one second with no grace:
+    /// I7 (and 1278 I9). The thank window and the refund window meet at one second with no grace:
     /// a thank that lands at the expiry, for instance after a sequencer stop, is refused and only
     /// the refund remains; `extend` is refused there too. `docs/runbook.md` names the sequencer case.
     function test_oda1279_I7_expiryIsAHardSecond_pinned() public {
@@ -580,7 +580,7 @@ contract CoreOdaTest is Test {
         assertEq(usd.balanceOf(carol), 0);
     }
 
-    /// I-8. Core has no ERC-6492: a smart account that has no code yet cannot be thanked with its
+    /// I8. Core has no ERC-6492: a smart account that has no code yet cannot be thanked with its
     /// owner's signature; once its code is there, the same signature passes. `docs/core.md`.
     function test_oda1279_I8_accountWithoutCodeIsThankedOnceSetUp_pinned() public {
         uint256 id = _raise(alice, address(usd), REWARD, GAS_K);
@@ -596,7 +596,7 @@ contract CoreOdaTest is Test {
         assertEq(usd.balanceOf(account), REWARD);
     }
 
-    /// I-9. Signatures are bound to the chain and to this Core by the EIP-712 domain, so they do
+    /// I9. Signatures are bound to the chain and to this Core by the EIP-712 domain, so they do
     /// not pass on another chain. A payee address is not: what it is on another chain is the
     /// signer's to check, not Core's.
     function test_oda1279_I9_signaturesDoNotCrossChains_pinned() public {
@@ -611,7 +611,7 @@ contract CoreOdaTest is Test {
         _thank(alice, id, _none(), give);
     }
 
-    /// I-10. Anyone may deliver what waits to its own payee, and so can get there before the payee
+    /// I10. Anyone may deliver what waits to its own payee, and so can get there before the payee
     /// sends it elsewhere. While the payee's address cannot take it, that delivery reverts and the
     /// payee can still send it elsewhere. `docs/limits.md` #6.
     function test_oda1279_I10_anyoneDeliversToThePayee_pinned() public {
@@ -639,7 +639,7 @@ contract CoreOdaTest is Test {
         assertEq(token.balanceOf(carol), REWARD);
     }
 
-    /// I-11. Each margin is rounded down and the giver gets the rest, so the payouts add up to the
+    /// I11. Each margin is rounded down and the giver gets the rest, so the payouts add up to the
     /// reward exactly; a margin that rounds to zero is not paid or logged.
     /// forge-config: default.fuzz.runs = 256
     function testFuzz_oda1279_I11_marginsRoundDownTheRestToTheGiver_pinned(
@@ -667,7 +667,7 @@ contract CoreOdaTest is Test {
         assertEq(usd.balanceOf(address(core)), 0);
     }
 
-    /// I-11, the smallest case: 3 units, a 1 bps margin rounds to nothing and is not logged.
+    /// I11, the smallest case: 3 units, a 1 bps margin rounds to nothing and is not logged.
     function test_oda1279_I11_zeroMarginIsNotPaid_pinned() public {
         address a = makeAddr("first shaker");
         uint256 id = _raise(alice, address(usd), 3, GAS_K);
@@ -683,7 +683,7 @@ contract CoreOdaTest is Test {
         assertEq(paidLogs, 1); // the giver's only
     }
 
-    /// I-12. Checked additions on amounts revert with a panic instead of a named error: here a
+    /// I12. Checked additions on amounts revert with a panic instead of a named error: here a
     /// `fund` toward 2^256. Nothing changes; only a token with such a supply could get there.
     function test_oda1279_I12_overflowRevertsWithAPanic_pinned() public {
         uint256 id = _raise(alice, address(usd), REWARD, GAS_K);
@@ -695,9 +695,9 @@ contract CoreOdaTest is Test {
 
     /*//////////////////////////// oda 1278: the seams, Core's part ////////////////////////////*/
 
-    /// L-4. The same lock through a Shake: a margin whose payee is Core waits for Core for good.
+    /// L4. The same lock through a Shake: a margin whose payee is Core waits for Core for good.
     /// `checkGive` passes the route, while AHandTip skips Core as a payee. By design on this Core,
-    /// as for 1279 L-1; the existing tests pin only the Give's payee, this pins the Shake's.
+    /// as for 1279 L1; the existing tests pin only the Give's payee, this pins the Shake's.
     function test_oda1278_L4_coreAsShakePayeeIsLockedForGood_pinned() public {
         uint256 id = _raise(alice, address(usd), REWARD, GAS_K);
         SignedShake[] memory route = _one(_shake(id, ROOT_PK, vm.addr(K1_PK), address(core), 10_000, 9_000));
@@ -712,7 +712,7 @@ contract CoreOdaTest is Test {
         assertEq(usd.balanceOf(address(core)), 10e6);
     }
 
-    /// L-5, the part not in `docs/limits.md`. With the largest payout gas and a token that calls its
+    /// L5, the part not in `docs/limits.md`. With the largest payout gas and a token that calls its
     /// payees, one payee that burns its gas takes 63/64 of what the thank has left, not the Hand's
     /// payout gas: a one-shaker route that 400 thousand gas thanks under 200 thousand per payout
     /// fails with the same gas under the largest, and goes through only with more, nearly all of it
@@ -776,7 +776,7 @@ contract CoreOdaTest is Test {
         } catch {}
     }
 
-    /// I-10, Core's items. What the raiser states with the thank is its word alone: no signature
+    /// I10, Core's items. What the raiser states with the thank is its word alone: no signature
     /// covers it (NatSpec of `thank`). `shakesCount` is a uint32 of the route's length, which no
     /// transaction can bring near 2^32 (369 Shakes fill one, `test_route_longestAcceptedRouteFitsTheGasCap`).
     function test_oda1278_I10_thankStatementIsTheRaisersAlone_pinned() public {
