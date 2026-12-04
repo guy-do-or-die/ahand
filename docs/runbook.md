@@ -56,7 +56,7 @@ On Base a sequencer outage can stop blocks. A thank sent in the last minutes may
 
 See [limits](limits.md#the-token).
 
-- A frozen or refusing **payee**: that payout becomes `Pending`, and the rest of the route is paid. The payee takes it out later, to another address if need be, with `withdraw`: on `/waiting`, or with `ahand.sh pending` and `ahand.sh withdraw`.
+- A frozen or refusing **payee**: that payout becomes `Pending`, and the rest of the route is paid. The payee takes it out later, to another address if need be, with `withdraw`: all of it on `/waiting`, or with `ahand.sh pending` and `ahand.sh withdraw`, which also takes a part when the token will not move the whole sum in one transfer.
 - A frozen **Core** or a token that stopped: nothing can move it. Say so, and promise no date.
 - A token that takes a cut: `Paid` means the amount left Core, not that the payee received it all.
 

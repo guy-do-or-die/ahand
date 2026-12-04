@@ -1,6 +1,6 @@
 # What it can't promise
 
-Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and no switch, so every limit below holds for every Hand, and nobody can lift one for a single Hand. The first twelve are Core's own, the twelve that `/core` lists. Then two risks of the token, and five of this site.
+Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and no switch, so every limit below holds for every Hand, and nobody can lift one for a single Hand. The first twelve are Core's own, the twelve that `/core` lists. Then two risks of the token, five of this site, and two of Signals (`contracts/src/AHandSignals.sol`), the contract beside Core that keeps 🙏, 🙌, 👍 and 👎.
 
 ## Core
 
@@ -88,3 +88,13 @@ An answer goes sealed to five public Nostr relays of different operators. They c
 ### 19. The preview server sees what stands before `#`
 
 For a link preview the view server reads the address before `#`: the chain, the Hand's number and `d`, which for an unlisted Hand is its title and for a public Hand its title and details. Its host sees that too, with the robot's or visitor's IP address ([view server](view.md#what-it-keeps-and-logs)). A hidden Hand's address carries nothing before `#`.
+
+## Signals
+
+### 20. Only the one recorded as having asked speaks for the asking side
+
+Signals records one account as the one who asked through a thanked Hand, and only that account donates on the Hand's asking side and objects against its giver. On a Hand without data it is the raiser. On a Hand with data nobody is recorded until someone shows the Hand's whole root list: `mintThank` records the raiser of a list that names no author, `mintThankByAuthor` the author a list names, with that author's consent. Until then nobody donates on that side and nobody objects against the giver (`AskerNotRecorded`), so the raiser sends the mint first. A Hand whose root list is lost, or whose list names an author that is not an account or is the giver, has nobody on its asking side, for good. Showing the list puts it on the chain: for a hidden Hand that is the hashes of its title and details, against which anyone can check a guess of the words.
+
+### 21. The donees are the owner's word
+
+Signals' owner keeps the list of donees, and a 👍 is worth what reaches them. Signals refuses only addresses a payment can never reach. A donee that can hand a donation back, such as a Uniswap pool or the PoolManager, a router, Core, the measure itself or any contract a donor can draw from, makes 👍 cheap or free (`test_oda1280_L6_aPoolManagerDoneeGivesFreeUps_pinned` in `contracts/test/Oda1280Swap.t.sol`). The owner lists only plain accounts of known recipients, or a recipient's own wallet that many people have confirmed, never a pool, a router, Core or the measure.

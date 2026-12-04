@@ -4,7 +4,7 @@ Core has no owner and no switch, so every Hand's money can be moved by calling C
 
 - **thank**: the raiser pays a route, before the expiry;
 - **refund**: from the expiry on, anyone, and the reward goes back to the raiser;
-- **withdraw**: waiting money to its payee, which anyone may send, or elsewhere, which only the payee may.
+- **withdraw**: all the money waiting for a payee, to that payee, which anyone may send, or elsewhere or only a part, which only the payee may.
 
 The app's `/without-us` shows the three ways for this site's network and Core. `bun infra/stand/drill.ts` turns the stand's servers off in turn and moves money these ways ([runbook](runbook.md)).
 
