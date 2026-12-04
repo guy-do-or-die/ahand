@@ -1655,6 +1655,52 @@ contract SignalsTest is Test {
         signals.mintThankByAuthor(id, give, names, values, "");
     }
 
+    /// A Hand whose data names as its author the signer of the Give the raiser thanked has no one
+    /// recorded as having asked, ever: the author is refused `AuthorIsGiver`, `mintThank` with
+    /// the list is refused `AuthorNamed` whoever calls, so on its asking side nobody donates and
+    /// nobody objects against its giver, `AskerNotRecorded`, for the whole window. The giver
+    /// still donates for itself, once, and records nobody.
+    function test_mintThankByAuthor_theAuthorIsTheGiver_nobodyEverAsks() public {
+        (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(carol))));
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+        _giverCanPay();
+
+        vm.prank(carol);
+        vm.expectRevert(AHandSignals.AuthorIsGiver.selector);
+        signals.mintThankByAuthor(id, give, names, values, "");
+        address[2] memory others = [alice, bob];
+        for (uint256 index; index < others.length; ++index) {
+            vm.prank(others[index]);
+            vm.expectRevert(AHandSignals.AuthorNamed.selector);
+            signals.mintThank(id, give, names, values);
+        }
+
+        vm.startPrank(alice);
+        vm.expectRevert(AHandSignals.AskerNotRecorded.selector);
+        signals.donate(id, give, 1, 8e6);
+        vm.expectRevert(AHandSignals.AskerNotRecorded.selector);
+        signals.downGiver(id, give, false, 1, bytes32(0));
+        vm.stopPrank();
+
+        vm.startPrank(carol);
+        signals.donate(id, give, 1, 8e6);
+        vm.expectRevert(AHandSignals.AlreadyDonated.selector);
+        signals.donate(id, give, 1, 8e6);
+        vm.stopPrank();
+        (address asker,) = signals.minted(id);
+        assertEq(asker, address(0));
+        (uint64 doneeId,) = signals.donations(id);
+        assertEq(doneeId, 0);
+
+        vm.warp(block.timestamp + 1 days);
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.AskerNotRecorded.selector);
+        signals.downGiver(id, give, false, 1, bytes32(0));
+        vm.prank(carol);
+        vm.expectRevert(AHandSignals.AuthorIsGiver.selector);
+        signals.mintThankByAuthor(id, give, names, values, "");
+    }
+
     /// The thank goes to one who asked, once: after the author minted it, neither the author
     /// nor `mintThank` mints it again. The Give must be the one the raiser thanked.
     function test_mintThankByAuthor_onceAndForTheThankedGive() public {
