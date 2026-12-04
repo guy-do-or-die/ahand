@@ -43,7 +43,10 @@ export function pressedNow(kept: KeptSend): boolean {
   return !kept.resumed && !kept.unknown && phase !== "idle" && phase !== "done" && phase !== "failed";
 }
 
-export function useKeptSend(id: string | undefined, probes: Partial<Record<SendAction, Probe>>, onResumed?: (result: SendResult) => void): KeptSend {
+/** An action's probe, or one built from the kept intent (its `effect`) when the effect must match the send's own call. */
+export type KeptProbe = Probe | { ofIntent: (intent: Intent) => Probe | undefined };
+
+export function useKeptSend(id: string | undefined, probes: Partial<Record<SendAction, KeptProbe>>, onResumed?: (result: SendResult) => void): KeptSend {
   const tx = useSend();
   const [holding, setHolding] = useState(id !== undefined);
   const [unknown, setUnknown] = useState(false);
@@ -57,7 +60,10 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
     },
     [id],
   );
-  const probeOf = (intent: Intent) => (intent.action ? latest.current.probes[intent.action] : undefined);
+  const probeOf = (intent: Intent): Probe | undefined => {
+    const kept = intent.action ? latest.current.probes[intent.action] : undefined;
+    return typeof kept === "object" ? kept.ofIntent(intent) : kept;
+  };
 
   const settle = useCallback(
     async (intent: Intent): Promise<SendResult> => {

@@ -37,9 +37,16 @@ import { handOver, opFateOf, prepareUserOp, refusalOfOp, throttled, watchPorts, 
 /** What a send does, kept with its intent so a reload knows which effect to look for. */
 export type SendAction = "raise" | "approve" | "fund" | "extend" | "withdraw" | "refund" | "thank" | "setup" | "tip" | "mint" | "down";
 
+/**
+ * What a send's effect carries beyond its action and place (a withdraw's destination and amount),
+ * kept with its intent as strings so a reload's probe knows its own send by them too.
+ */
+export type SendEffect = Readonly<Record<string, string>>;
+
 /** One call's action and the probe of its effect (see wallet/effects.ts). */
 export interface StepInfo {
   action: SendAction;
+  effect?: SendEffect;
   probe?: Probe;
 }
 
@@ -52,6 +59,8 @@ interface Known {
   /** The latest block then: the effect of this send is looked for from here on. */
   fromBlock?: number;
   action?: SendAction;
+  /** The step's `effect`, for the probe a reload builds. */
+  effect?: SendEffect;
 }
 
 export type Intent =
@@ -386,7 +395,7 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
       return { ok: false, reason: "offline", step, sent, message: messageOf(error) };
     }
     const info = steps?.[step];
-    const asked: Intent = { kind: "tx", chainId: env.chainId, step, of, from, ...before, ...(info ? { action: info.action } : {}) };
+    const asked: Intent = { kind: "tx", chainId: env.chainId, step, of, from, ...before, ...(info ? { action: info.action, ...(info.effect ? { effect: info.effect } : {}) } : {}) };
     await onIntent?.(asked);
 
     onProgress?.({ phase: "asking", step, of, atomic });
@@ -449,7 +458,7 @@ async function sendBatch(env: SendEnv, wallet: SignedInWallet, calls: readonly C
     return { ok: false, reason: "offline", step: 0, sent, message: messageOf(error) };
   }
   const last = steps?.[of - 1];
-  const asked: Intent = { kind: "batch", chainId: env.chainId, of, from, ...before, ...(last ? { action: last.action } : {}) };
+  const asked: Intent = { kind: "batch", chainId: env.chainId, of, from, ...before, ...(last ? { action: last.action, ...(last.effect ? { effect: last.effect } : {}) } : {}) };
   await onIntent?.(asked);
   onProgress?.({ phase: "asking", step: 0, of, atomic: true });
   let id: string;
@@ -516,7 +525,7 @@ async function sendUserOperation(env: SendEnv, from: Address, calls: readonly Ca
     opNonce: Number(prepared.op.nonce),
     bundler: route.bundler,
     entryPoint: route.gas.entryPoint,
-    ...(last ? { action: last.action } : {}),
+    ...(last ? { action: last.action, ...(last.effect ? { effect: last.effect } : {}) } : {}),
   };
   await onIntent?.(asked);
   const answer = await handOver(ports, prepared);
