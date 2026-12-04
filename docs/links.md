@@ -23,13 +23,15 @@ A live link with no Shakes carries a 16-byte pin: the first bytes of the EIP-712
 
 | Shape | Address | A server sees |
 |---|---|---|
-| bare | `<site>/#<link>` | nothing |
-| numbered | `<site>/<chainId>/<handId>#<link>` | which Hand |
-| described | `<site>/<chainId>/<handId>?d=<data>#<link>` | which Hand and the public part of its description |
+| bare | `<site>/h/#<link>` | that it is a Hand, not which |
+| numbered | `<site>/<handId>#<link>` | which Hand |
+| described | `<site>/<handId>?d=<data>#<link>` | which Hand and the public part of its description |
+
+The site's own root, `<site>/`, is the site and no Hand: a server or a preview robot, which never sees what follows `#`, tells a Hand's address from the site's by its path. A bare address stands under `/h/` for that, and its preview is the generic card, while the site's own pages get the site's card. A Hand on the site's own chain leaves the chain's number out of its path, as a link leaves out the canonical Core: `LinkOptions.siteChain` names the site's chain, and the same Hand on another chain is written with its chain first, `<site>/<chainId>/<handId>`. A site keeps its chain for good, so an address written once never comes to name another chain's Hand. Writing the site's own chain is refused as non-canonical, so each address has one spelling, and a reader that knows no site chain refuses an address that leaves it out (`no-site-chain`); the tools take the chain their RPC serves (`packages/sdk/tests/address.test.ts`, "the site's chain").
 
 In the SDK the attachments in `d` are the public part (`publicPart`) and those after `#` the link part (`linkPart`): `describeHand` returns both, `toAddress` and `LinkOptions` take the public part, `openLink` returns both, and `viewOf` returns the public part matched.
 
-A link or an address that leaves Core's address out names the canonical Core, `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251`, the same on every chain (`CANONICAL_CORE`; see [the SDK](sdk.md)). With another Core, its address stands in the link and in the path: `<site>/<chainId>/<core>/<handId>`, in lower case. `d` is checked against the `dataHash` Core keeps before a word of it is shown. A shaker may keep the shape or hide more of it, never show more (`canReshape` in `packages/sdk/src/describe.ts`, test "allows the same shape or bare, never showing more"). A QR code always carries the bare address with everything inside, as decimal digits.
+A link or an address that leaves Core's address out names the canonical Core, `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251`, the same on every chain (`CANONICAL_CORE`; see [the SDK](sdk.md)). With another Core, its address stands in the link and in the path before the number: `<site>/<core>/<handId>` (and `<site>/<chainId>/<core>/<handId>` on another chain), in lower case. `d` is checked against the `dataHash` Core keeps before a word of it is shown. A shaker may keep the shape or hide more of it, never show more (`canReshape` in `packages/sdk/src/describe.ts`, test "allows the same shape or bare, never showing more"). A QR code always carries the bare address with everything inside, as decimal digits.
 
 ## Three modes, and who sees what
 

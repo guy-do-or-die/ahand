@@ -10,17 +10,19 @@ The card itself (its words, its model and its drawing) is `@ahand/card` (`packag
 
 | Request | Answer |
 |---|---|
-| `GET /<chain>/<hand>[?d=…]`, `GET /<chain>/<core>/<hand>[?d=…]` | the app's `index.html` with the preview tags added before `</head>`; when `d` matched, the Hand's title as `<title>` too. `Cache-Control: no-cache`, `Vary: Accept-Language` |
-| `GET /og/<chain>[/<core>]/<hand>.png[?d=…&th=d&l=ru]` | the card as a PNG; `th=d` for dark, `l=ru` or `Accept-Language` for Russian. `public, max-age=300`, or `no-store` when the reading failed or took too long |
-| `GET /og/generic.png` | the generic card ("Someone raised a hand. Open to see.") |
+| `GET /<hand>[?d=…]`, with another chain (`/<chain>/<hand>`) and another Core (`/<core>/<hand>`) as an address writes them ([links](links.md)) | the app's `index.html` with the preview tags added before `</head>`; when `d` matched, the Hand's title as `<title>` too. `Cache-Control: no-cache`, `Vary: Accept-Language` |
+| `GET /<open key>` | the same for a short link with a card: its open part read from the relays |
+| `GET /h/` | a bare link's page: `index.html` with the generic card's tags |
+| `GET /og/<the Hand's path>.png[?d=…&th=d&l=ru]` | the card as a PNG; `th=d` for dark, `l=ru` or `Accept-Language` for Russian. `public, max-age=300`, or `no-store` when the reading failed or took too long |
+| `GET /og/generic.png`, `GET /og/site.png` | the generic card ("Someone raised a hand. Open to see."), the site's card ("Raise a hand. Your people take it from there.") |
 | `GET /healthz` (standalone only) | `ok` |
-| anything else | standalone: the built file when it exists, else `index.html`; as a function: `index.html` as built |
+| anything else | standalone: the built file when it exists, else `index.html` with the site's card in the reader's language; as a function: `index.html` as built, which carries the site's card in English (the app's build writes it, `apps/web/vite.shared.ts` `siteCard`) |
 
-Only `GET` and `HEAD` are accepted (`405` otherwise); no request body is read. A `d` that does not match, an unknown chain, Core or Hand, a reading that failed or took too long: each gives the generic card with `200`, never an error page. A bare address gets the generic card's tags from the standalone server; as a function it is the host's static `index.html`, untouched.
+Only `GET` and `HEAD` are accepted (`405` otherwise); no request body is read. A `d` that does not match, an unknown chain, Core or Hand, a reading that failed or took too long: each gives the generic card with `200`, never an error page. A bare address (`/h/`) gets the generic card's tags, from the standalone server and from the function alike; the site's own pages get the site's card.
 
 ## What it reads
 
-The address before `#`, and nothing after it: a browser never sends the fragment, so the link itself never reaches the server. From the address it reads the chain, the Hand's number, the Core when one is named, and `d`, the public part of the description (see [links](links.md)).
+The address before `#`, and nothing after it: a browser never sends the fragment, so the link itself never reaches the server. From the address it reads the Hand's number, the chain when it is not `VIEW_CHAIN` (an address leaves the site's own chain out), the Core when one is named, and `d`, the public part of the description (see [links](links.md)).
 
 From the chain, for one Hand: `hands(id)` and the latest block, sent together as one JSON-RPC batch to `VIEW_RPC` (a closed Hand adds `thanks(id)`). The reading has one deadline of 2.5 seconds, after which the answer is the generic card. CCIP-Read is off, so no contract can send the server to a URL of its choosing. Every state (open, time's up, thanked, refunded) is judged by the latest block's timestamp, never by the server's clock. The title and details are shown only after the SDK's `viewOf` matched `d` against the `dataHash` Core keeps; only Cores listed in `VIEW_CORES` on `VIEW_CHAIN` are read at all.
 
