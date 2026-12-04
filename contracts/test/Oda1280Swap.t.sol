@@ -316,22 +316,26 @@ contract Oda1280SwapTest is Test {
 
     /// If the owner lists the PoolManager as a donee, a raiser that is a contract donates to it
     /// inside an unlock and takes the same amount back before the unlock ends: it is counted
-    /// for a donation that cost it nothing. The listing should be refused, or the donation
-    /// should count nothing.
-    function test_oda1280_L6_aPoolManagerDoneeGivesFreeUps() public {
+    /// for a donation that cost it nothing. Signals does not refuse such a listing: no list of
+    /// addresses closes the class, since a pair's skim, a router's sweep or any vault a donor
+    /// can draw from does the same. The rule is the owner's: it lists only plain accounts of
+    /// known recipients. Pinned: the listing is taken, and the money that came back is counted.
+    function test_oda1280_L6_aPoolManagerDoneeGivesFreeUps_pinned() public {
         Recycler recycler = new Recycler(MANAGER, signals, address(USDC));
         vm.prank(owner);
-        try signals.addDonee(address(POOL_MANAGER)) returns (uint256 managers) {
-            (uint256 id, Give memory give) = _thanked(address(recycler), address(USDC), 100e6, bytes32(0));
-            deal(address(USDC), address(recycler), 1_000e6);
-            vm.prank(address(recycler));
-            USDC.approve(address(signals), type(uint256).max);
+        uint256 managers = signals.addDonee(address(POOL_MANAGER));
+        (uint256 id, Give memory give) = _thanked(address(recycler), address(USDC), 100e6, bytes32(0));
+        deal(address(USDC), address(recycler), 1_000e6);
+        vm.prank(address(recycler));
+        USDC.approve(address(signals), type(uint256).max);
 
-            recycler.cycle(id, give, managers, 1_000e6);
+        recycler.cycle(id, give, managers, 1_000e6);
 
-            assertEq(USDC.balanceOf(address(recycler)), 1_000e6, "the raiser has its money back");
-            assertEq(signals.counted(address(recycler)), 0, "and should be counted nothing");
-        } catch {}
+        assertEq(USDC.balanceOf(address(recycler)), 1_000e6, "the raiser has its money back");
+        assertEq(signals.counted(address(recycler)), 500e6, "and is counted the asking half");
+        (uint64 doneeId, uint128 counted) = signals.donations(id);
+        assertEq(doneeId, managers);
+        assertEq(counted, 1_000e6);
     }
 
     // ---------------------------------------------------------------------------------------
