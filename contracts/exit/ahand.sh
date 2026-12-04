@@ -158,7 +158,7 @@ pending_moved() {
 }
 
 # During a withdraw, asks the token itself whether it would move the amount from Core to the
-# destination; when it would not, says so in one plain line and names the way out. False otherwise.
+# destination; when it would not, says so in one plain line and names the ways out. False otherwise.
 token_refused() {
   local said reason
   [[ -n $W_TOKEN ]] || return 1
@@ -170,7 +170,7 @@ token_refused() {
   reason=$(sed -nE 's/.*execution reverted: ([^,]+), data.*/\1/p' <<<"$said" | head -1)
   reason=${reason:+ (it says: $reason)}
   if [[ $(lower <<<"$W_TO") == $(lower <<<"$W_PAYEE") ]]; then
-    echo "ahand: the token refused to send to this payee$reason; the money still waits in Core, and the payee can send it elsewhere, or a part of it, with: ahand.sh withdraw $W_TOKEN $W_PAYEE <to> [amount] -- <the payee's signer>" >&2
+    echo "ahand: the token refused to send to this payee$reason; the money still waits in Core: if the token will not move that much at once, anyone can send a smaller amount to the payee with: ahand.sh withdraw $W_TOKEN $W_PAYEE $W_PAYEE <amount>; the payee can also send it elsewhere, or a part of it, with: ahand.sh withdraw $W_TOKEN $W_PAYEE <to> [amount] -- <the payee's signer>" >&2
   else
     echo "ahand: the token refused to send to $W_TO$reason; the money still waits in Core: name another <to>, or a smaller [amount]" >&2
   fi
