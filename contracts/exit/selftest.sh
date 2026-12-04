@@ -7,8 +7,9 @@
 # 0. uint256  with a stand-in cast and no chain: a pending 10e18 is withdrawn, an unlimited
 #             allowance (2^256-1) sends no approve, and 10e18 with allowance 0 approves first: amounts
 #             past bash's signed 64 bits are compared as uint256. Without --from the allowance is not
-#             read and fund approves first. A delivery refused because a payout landed after the
-#             kit read the sum says that the sum changed and to run the command again.
+#             read and fund approves first. A delivery refused because a part left after the kit
+#             read the sum says that the sum changed and to run the command again; a payout landing
+#             in between is not named as the cause.
 # P. pin      Core deploys here to the same address as on every chain; ahand.sh refuses any other
 #             CORE, and AHAND_UNPINNED_CORE=1 lets it through with a warning.
 # 1. refund   a Hand is extended, funded, refused a refund while it runs, then refunded by a
@@ -16,9 +17,9 @@
 # 2. pending  a refund to a blocked payee (BlacklistToken: a token that refuses chosen addresses)
 #             waits in Core, and the refund says so and how to withdraw it; a withdraw to the
 #             payee itself is refused in one plain line naming the way out (estimated, and mined
-#             with --gas-limit); a stranger may not send it elsewhere, nor a part of it to the payee; the payee
-#             withdraws a part, then the rest, to another address; a second one is withdrawn by a stranger
-#             to the payee once unblocked.
+#             with --gas-limit); a stranger may not send it elsewhere, whole or a part; the payee
+#             withdraws a part, then the rest, to another address; a second one is delivered by a
+#             stranger to the payee once unblocked, a part, then the rest.
 # 3. thank    a Give signed with cast (EIP-712 typed data) is thanked from calldata in a file; a
 #             stranger's thank is refused; the giver is paid.
 #
@@ -96,15 +97,22 @@ standin_kit "$standin/4.log" ALLOWANCE=10000000000000000000 -- fund 7 10 -- --fr
 expect_eq "$(sends "$standin/4.log")" "fund(uint256,uint256)" "an allowance equal to 10e18 sends no approve"
 standin_kit "$standin/5.log" ALLOWANCE=9999999999999999999 -- fund 7 10 -- --from $F || fail "fund with an allowance one unit short failed"
 expect_eq "$(sends "$standin/5.log")" "approve(address,uint256) fund(uint256,uint256)" "an allowance one unit short of 10e18 approves first"
-notPayee=$(CAST_LOG=/dev/null "$standin/cast" sig "NotPayee()")
+tooHigh=$(CAST_LOG=/dev/null "$standin/cast" sig "AmountTooHigh()")
 if said=$(env FOUNDRY_BIN="$standin" RPC=http://127.0.0.1:1 CORE=0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251 CAST_LOG="$standin/10.log" \
-  SEND_REVERTS="$notPayee" PENDING=10000000000000000000 PENDING_AFTER=10000000000000000001 \
+  SEND_REVERTS="$tooHigh" PENDING=10000000000000000000 PENDING_AFTER=9999999999999999999 \
   bash "$kit" withdraw $T $P -- --from $F 2>&1 >/dev/null); then
   fail "a refused delivery was reported as sent"
 fi
-grep -q "Core refused: NotPayee" <<<"$said" || fail "the refusal is not named: $said"
+grep -q "Core refused: AmountTooHigh" <<<"$said" || fail "the refusal is not named: $said"
 grep -q "changed while this was sent: .*run the command again" <<<"$said" || fail "the changed sum is not named: $said"
-pass "a delivery refused because the sum changed since it was read says so and to run it again"
+pass "a delivery refused because a part left since the sum was read says so and to run it again"
+if said=$(env FOUNDRY_BIN="$standin" RPC=http://127.0.0.1:1 CORE=0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251 CAST_LOG="$standin/11.log" \
+  SEND_REVERTS="$tooHigh" PENDING=10000000000000000000 PENDING_AFTER=10000000000000000001 \
+  bash "$kit" withdraw $T $P -- --from $F 2>&1 >/dev/null); then
+  fail "a refused delivery was reported as sent"
+fi
+grep -q "changed while this was sent" <<<"$said" && fail "a payout landing in between was named as the cause: $said"
+pass "a payout landing in between is not named as the cause of a refusal"
 if standin_kit "$standin/6.log" PENDING=0 -- withdraw $T $P -- --from $F; then fail "a pending 0 was withdrawn"; fi
 expect_eq "$(sends "$standin/6.log")" "" "a pending 0 sends nothing"
 standin_kit "$standin/7.log" ALLOWANCE=115792089237316195423570985008687907853269984665640564039457584007913129639935 -- fund 7 1 -- --ledger ||
@@ -255,7 +263,7 @@ plain "a withdraw to the blocked payee itself" kit withdraw "$BL" "$B" -- --priv
 plain "the same, mined with --gas-limit and replayed" kit withdraw "$BL" "$B" -- --private-key $KEY3 --gas-limit 200000
 expect_eq "$(pending "$BL" "$B")" 3000000 "the refused withdraws left pending() as it was"
 refused "a stranger sending it elsewhere" "NotPayee" kit withdraw "$BL" "$B" "$S" -- --private-key $KEY3
-refused "a stranger sending the payee a part" "NotPayee" kit withdraw "$BL" "$B" "$B" 1 -- --private-key $KEY3
+refused "a stranger sending a part elsewhere" "NotPayee" kit withdraw "$BL" "$B" "$S" 1 -- --private-key $KEY3
 s_before=$(balance "$BL" "$S")
 kit withdraw "$BL" "$B" "$S" 1 -- --private-key $KEY2 >/dev/null
 expect_eq "$(pending "$BL" "$B")" 2000000 "pending() is 2 mUSD after the payee took 1"
@@ -270,8 +278,10 @@ kit refund "$h" -- --private-key $KEY3 >/dev/null
 expect_eq "$(pending "$BL" "$B")" 2000000 "a second refund waits"
 tx $KEY3 "$BL" "setBlocked(address,bool)" "$B" false
 before=$(balance "$BL" "$B")
+kit withdraw "$BL" "$B" "$B" 0.5 -- --private-key $KEY3 >/dev/null
+expect_eq "$(pending "$BL" "$B")" 1500000 "pending() is 1.5 mUSD after a stranger delivered a part to the payee"
 kit withdraw "$BL" "$B" -- --private-key $KEY3 >/dev/null
-expect_eq "$(pending "$BL" "$B")" 0 "pending() is 0 after a stranger's withdraw to the payee"
+expect_eq "$(pending "$BL" "$B")" 0 "pending() is 0 after a stranger's withdraw of the rest to the payee"
 expect_eq "$(balance "$BL" "$B")" $((before + 2000000)) "the unblocked payee received it"
 
 # ---- 3. thank ----

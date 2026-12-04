@@ -9,8 +9,8 @@
 #   refund   <handId>                     return an expired Hand's reward to its raiser (anyone may send it)
 #   pending  <token> <payee>              what waits for <payee> in <token> (a payout that could not be delivered)
 #   withdraw <token> <payee> [to] [amount]
-#                                         send all of it to <payee> (anyone may), or to <to>, or only <amount>
-#                                         in whole tokens, e.g. 12.5 (only the payee may): a token that will not
+#                                         send all of it, or only <amount> in whole tokens, e.g. 12.5, to <payee>
+#                                         (anyone may) or to <to> (only the payee may): a token that will not
 #                                         move all of it at once lets it leave in parts
 #   extend   <handId> <expiry>            move the expiry later: unix seconds, or +30d, +12h, +90m from the latest block (raiser only)
 #   fund     <handId> <amount>            add <amount> in whole tokens, e.g. 12.5 (raiser only); approves exactly that
@@ -117,7 +117,7 @@ explain() {
     "BelowMinClaim()|The route leaves the giver less than the raiser's guaranteed minimum."
     "InvalidGiverSig()|The giver's signature doesn't check out: wrong key, or the smart wallet refused or isn't deployed."
     "NotExpired()|It's too early to refund. The Hand is still running."
-    "NotPayee()|Only the payee can send their waiting money somewhere else, or take only a part of it: anyone else sends all that waits, to the payee."
+    "NotPayee()|Only the payee can send their waiting money somewhere else. Anyone can send it, all or a part, to the payee."
     "ZeroDestination()|Can't send to the zero address."
     "NothingPending()|Nothing is waiting for this address in this token."
     "ZeroAmount()|The amount is zero."
@@ -145,14 +145,15 @@ explain() {
 # and what it read as waiting.
 W_TOKEN="" W_PAYEE="" W_TO="" W_RAW="" W_WAITING=""
 
-# During a withdraw, after a refusal: when what waits for the payee is no longer what the kit read,
-# says so. A stranger's delivery names all that waits, so a payout that waited since, or the
-# payee's own part, refuses it; running the command again reads the sum anew. False otherwise.
+# During a withdraw, after a refusal: when less waits for the payee than the kit read and sent, says
+# so. A part that left in between, the payee's own or one anyone delivered, can leave less than the
+# amount named; running the command again reads the sum anew. A payout that lands in between only
+# adds to what waits and refuses nothing. False otherwise.
 pending_moved() {
   local now
   [[ -n $W_TOKEN ]] || return 1
   now=$(call "pending(address,address)(uint256)" "$W_TOKEN" "$W_PAYEE" 2>/dev/null | first) || return 1
-  is_uint "$now" && [[ $now != "$W_WAITING" ]] || return 1
+  is_uint "$now" && uint_lt "$now" "$W_RAW" || return 1
   echo "ahand: what waits for $W_PAYEE changed while this was sent: $(amount "$W_TOKEN" "$W_WAITING") when read, $(amount "$W_TOKEN" "$now") now. Nothing moved; run the command again" >&2
 }
 
@@ -398,7 +399,7 @@ cmd_withdraw() {
   if [[ $raw == "$waiting" ]]; then
     echo "withdrawing $(amount "$token" "$raw") for $payee to $to"
   else
-    echo "note: taking a part: only the payee's own account may do that; the rest waits"
+    echo "note: sending a part; the rest waits"
     echo "withdrawing $(amount "$token" "$raw") of the $(amount "$token" "$waiting") waiting for $payee to $to"
   fi
   W_TOKEN=$token W_PAYEE=$payee W_TO=$to W_RAW=$raw W_WAITING=$waiting

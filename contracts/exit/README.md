@@ -47,9 +47,9 @@ a state where the call can pass, judged by the latest block's time, never your c
 If Core still refuses, the script names Core's error in plain words. When a withdraw fails because the
 token itself will not send to the destination (a blocked address, say), it asks the token, says so in one
 line, and names the way out: the payee sends it, or a part of it, to another address of theirs
-(`withdraw <token> <payee> <to> [amount] -- <the payee's signer>`). When a delivery is refused
-because what waits changed after the script read it (a new payout, or the payee's own part), it says
-so: running the command again reads the sum anew. After a refund or a thank it reads the transaction's logs and says
+(`withdraw <token> <payee> <to> [amount] -- <the payee's signer>`). When a withdraw is refused
+because less waits than it read (a part left in between), it says so: running the command again reads
+the sum anew. A payout landing in between only adds to what waits. After a refund or a thank it reads the transaction's logs and says
 whether every payout was delivered; a payout the token did not take waits in Core, and the script
 prints the `withdraw` that moves it later. `fund` reads the sender's allowance only when `--from` names
 the sender; otherwise it approves exactly the amount first. `ahand.sh` needs only bash (3.2 or later)
@@ -63,8 +63,8 @@ builds it from a give link (after asking Core's `checkGive`) and prints the `aha
 too), and that the Core it deploys there sits at the pinned address. Before that, with a stand-in
 `cast` (`selftest-cast.sh`) and no chain, it checks that amounts past 64 bits are compared as uint256:
 a pending 10 tokens of 18 decimals is withdrawn, an unlimited allowance sends no approve, and 10
-tokens with no allowance approve first; and that a delivery refused because the sum changed since it
-was read says so.
+tokens with no allowance approve first; and that a withdraw refused because a part left since the
+sum was read says so, while a payout landing in between is not named as the cause.
 
 ## 2. On a block explorer
 
@@ -120,14 +120,14 @@ First read `pending(token, payee)`: the amount waiting, in smallest units. Then:
 | `token (address)` | the token it waits in |
 | `payee (address)` | the address it waits for |
 | `to (address)` | where to send it: the payee itself (anyone may send this), or another address (only the payee's own account may) |
-| `amount (uint256)` | how much, in smallest units: all of `pending` (anyone may send this to the payee), or a part (only the payee's own account may) |
+| `amount (uint256)` | how much, in smallest units: all of `pending`, or a part (to the payee anyone may send either) |
 
-Never the zero address, never zero, never more than waits. A part leaves the rest waiting. Anyone but
-the payee names all that waits when the call runs: if a payout lands after you read `pending`, the call
-is refused and nothing moves; read `pending` again and send again.
+Never the zero address, never zero, never more than waits. A part leaves the rest waiting. A payout
+that lands after you read `pending` only adds to what waits; a part that left in between can leave
+less than you name, and then the call is refused and nothing moves: read `pending` again and send again.
 If the token refuses to send to the payee itself, nothing moves and it keeps waiting; the payee then
-sends it to another address of theirs. If the token refuses to move that much at once, the payee takes
-it in parts.
+sends it to another address of theirs. If the token refuses to move that much at once, it leaves in
+parts, which anyone may deliver to the payee.
 
 ### Exit 3: `thank`
 
@@ -165,7 +165,7 @@ name. Then thank with the inner signature as `giverSig`.
 | `NotExpired` | too early to refund: the Hand still runs |
 | `Expired` | time is up: it can only be refunded now |
 | `NotRaiser` | only the raiser may do this |
-| `NotPayee` | only the payee may send its pending money elsewhere, or a part of it; anyone else names all that waits |
+| `NotPayee` | only the payee may send its pending money elsewhere; anyone may send it, all or a part, to the payee |
 | `NothingPending` | nothing waits for this payee in this token |
 | `ZeroAmount` | the amount is zero |
 | `AmountTooHigh` | the amount is more than waits |
