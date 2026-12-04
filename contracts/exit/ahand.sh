@@ -8,7 +8,10 @@
 #   status   <handId>                     open, time's up, or closed (thanked or refunded), by the latest block's time
 #   refund   <handId>                     return an expired Hand's reward to its raiser (anyone may send it)
 #   pending  <token> <payee>              what waits for <payee> in <token> (a payout that could not be delivered)
-#   withdraw <token> <payee> [to]         send it to <payee> (anyone may), or to <to> (only the payee may)
+#   withdraw <token> <payee> [to] [amount]
+#                                         send all of it to <payee> (anyone may), or to <to>, or only <amount>
+#                                         in whole tokens, e.g. 12.5 (only the payee may): a token that will not
+#                                         move all of it at once lets it leave in parts
 #   extend   <handId> <expiry>            move the expiry later: unix seconds, or +30d, +12h, +90m from the latest block (raiser only)
 #   fund     <handId> <amount>            add <amount> in whole tokens, e.g. 12.5 (raiser only); approves exactly that
 #                                         first unless --from names the sender and its allowance already covers it
@@ -44,7 +47,7 @@ PENDING_EVENT="Pending(uint256,address,address,uint256)"
 THANK_SIG="thank(uint256,((address,address,uint16,uint16,bytes32),bytes)[],((address,address,uint16,bytes32,bytes32),bytes,bytes),bytes32)"
 
 die() { echo "ahand: $*" >&2; exit 1; }
-usage() { sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,33p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 # ---- arguments: the command's own, then everything after -- for cast send ----
 ARGS=()
@@ -114,9 +117,11 @@ explain() {
     "BelowMinClaim()|The route leaves the giver less than the raiser's guaranteed minimum."
     "InvalidGiverSig()|The giver's signature doesn't check out: wrong key, or the smart wallet refused or isn't deployed."
     "NotExpired()|It's too early to refund. The Hand is still running."
-    "NotPayee()|Only the payee can send their waiting money somewhere else."
+    "NotPayee()|Only the payee can send their waiting money somewhere else, or take only a part of it."
     "ZeroDestination()|Can't send to the zero address."
     "NothingPending()|Nothing is waiting for this address in this token."
+    "ZeroAmount()|The amount is zero."
+    "AmountTooHigh()|The amount is more than is waiting."
     "InexactTransfer()|The token moved a different amount than asked."
     "Reentered()|A token or wallet tried to call back in mid-operation. Refused."
   )
@@ -149,9 +154,9 @@ token_refused() {
   reason=$(sed -nE 's/.*execution reverted: ([^,]+), data.*/\1/p' <<<"$said" | head -1)
   reason=${reason:+ (it says: $reason)}
   if [[ $(lower <<<"$W_TO") == $(lower <<<"$W_PAYEE") ]]; then
-    echo "ahand: the token refused to send to this payee$reason; the money still waits in Core, and the payee can send it elsewhere with: ahand.sh withdraw $W_TOKEN $W_PAYEE <to> -- <the payee's signer>" >&2
+    echo "ahand: the token refused to send to this payee$reason; the money still waits in Core, and the payee can send it elsewhere, or a part of it, with: ahand.sh withdraw $W_TOKEN $W_PAYEE <to> [amount] -- <the payee's signer>" >&2
   else
-    echo "ahand: the token refused to send to $W_TO$reason; the money still waits in Core: name another <to>" >&2
+    echo "ahand: the token refused to send to $W_TO$reason; the money still waits in Core: name another <to>, or a smaller [amount]" >&2
   fi
 }
 
@@ -253,7 +258,7 @@ report_pending() {
     raw=$("$CAST" to-dec "${BASH_REMATCH[5]}")
     echo "NOT DELIVERED: the token did not take the payout to $payee; $(amount "$token" "$raw") waits in Core for it."
     echo "  Withdraw it later (anyone may send it to the payee, only the payee elsewhere):"
-    echo "  ahand.sh withdraw $token $payee [to] -- <cast send options>"
+    echo "  ahand.sh withdraw $token $payee [to] [amount] -- <cast send options>"
     found=1
   done
   ((found)) && return 0
@@ -355,17 +360,32 @@ cmd_pending() {
 }
 
 cmd_withdraw() {
-  [[ ${#ARGS[@]} -ge 2 && ${#ARGS[@]} -le 3 ]] || die "usage: withdraw <token> <payee> [to] -- <cast send options>"
-  local token=${ARGS[0]} payee=${ARGS[1]} to=${ARGS[2]:-${ARGS[1]}} raw
+  [[ ${#ARGS[@]} -ge 2 && ${#ARGS[@]} -le 4 ]] || die "usage: withdraw <token> <payee> [to] [amount in whole tokens] -- <cast send options>"
+  local token=${ARGS[0]} payee=${ARGS[1]} to=${ARGS[2]:-${ARGS[1]}} human=${ARGS[3]:-} waiting raw dec
   is_address "$token" && is_address "$payee" && is_address "$to" || die "token, payee and to are addresses"
+  [[ -z $human || $human =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "amount is a number like 12.5"
   core_check
-  raw=$(call "pending(address,address)(uint256)" "$token" "$payee" | first)
-  is_uint "$raw" || die "could not read what is waiting for $payee in $token"
-  [[ ! $raw =~ ^0+$ ]] || die "nothing is waiting for $payee in $token"
+  waiting=$(call "pending(address,address)(uint256)" "$token" "$payee" | first)
+  is_uint "$waiting" || die "could not read what is waiting for $payee in $token"
+  [[ ! $waiting =~ ^0+$ ]] || die "nothing is waiting for $payee in $token"
+  raw=$waiting
+  if [[ -n $human ]]; then
+    dec=$(token_decimals "$token")
+    [[ -n $dec ]] || die "the token $token does not tell its decimals"
+    raw=$("$CAST" parse-units "$human" "$dec")
+    is_uint "$raw" || die "could not read $human in units of $token"
+    [[ ! $raw =~ ^0+$ ]] || die "the amount is zero"
+    uint_lt "$waiting" "$raw" && die "only $(amount "$token" "$waiting") is waiting for $payee"
+  fi
   [[ $(lower <<<"$to") == $(lower <<<"$payee") ]] || echo "note: sending elsewhere than the payee: only the payee's own account may do that"
-  echo "withdrawing $(amount "$token" "$raw") for $payee to $to"
+  if [[ $raw == "$waiting" ]]; then
+    echo "withdrawing $(amount "$token" "$raw") for $payee to $to"
+  else
+    echo "note: taking a part: only the payee's own account may do that; the rest waits"
+    echo "withdrawing $(amount "$token" "$raw") of the $(amount "$token" "$waiting") waiting for $payee to $to"
+  fi
   W_TOKEN=$token W_PAYEE=$payee W_TO=$to W_RAW=$raw
-  send "$CORE" "withdraw(address,address,address)" "$token" "$payee" "$to"
+  send "$CORE" "withdraw(address,address,address,uint256)" "$token" "$payee" "$to" "$raw"
 }
 
 cmd_extend() {

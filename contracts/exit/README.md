@@ -22,7 +22,7 @@ export CORE=0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251   # aHand's Core, the sam
 bash ahand.sh status 12
 bash ahand.sh refund 12 -- --ledger
 bash ahand.sh pending <token> <payee>
-bash ahand.sh withdraw <token> <payee> [to] -- --account my-key
+bash ahand.sh withdraw <token> <payee> [to] [amount] -- --account my-key
 bash ahand.sh extend 12 +30d -- --account my-key
 bash ahand.sh fund 12 25.5 -- --account my-key --from 0x...   # --from: skip an approve the allowance covers
 bash ahand.sh thank thank.hex -- --trezor
@@ -46,8 +46,8 @@ a state where the call can pass, judged by the latest block's time, never your c
 
 If Core still refuses, the script names Core's error in plain words. When a withdraw fails because the
 token itself will not send to the destination (a blocked address, say), it asks the token, says so in one
-line, and names the way out: the payee sends it to another address of theirs (`withdraw <token> <payee>
-<to> -- <the payee's signer>`). After a refund or a thank it reads the transaction's logs and says
+line, and names the way out: the payee sends it, or a part of it, to another address of theirs
+(`withdraw <token> <payee> <to> [amount] -- <the payee's signer>`). After a refund or a thank it reads the transaction's logs and says
 whether every payout was delivered; a payout the token did not take waits in Core, and the script
 prints the `withdraw` that moves it later. `fund` reads the sender's allowance only when `--from` names
 the sender; otherwise it approves exactly the amount first. `ahand.sh` needs only bash (3.2 or later)
@@ -117,10 +117,12 @@ First read `pending(token, payee)`: the amount waiting, in smallest units. Then:
 | `token (address)` | the token it waits in |
 | `payee (address)` | the address it waits for |
 | `to (address)` | where to send it: the payee itself (anyone may send this), or another address (only the payee's own account may) |
+| `amount (uint256)` | how much, in smallest units: all of `pending` (anyone may send this to the payee), or a part (only the payee's own account may) |
 
-Never the zero address. The whole pending amount moves at once.
+Never the zero address, never zero, never more than waits. A part leaves the rest waiting.
 If the token refuses to send to the payee itself, nothing moves and it keeps waiting; the payee then
-sends it to another address of theirs.
+sends it to another address of theirs. If the token refuses to move that much at once, the payee takes
+it in parts.
 
 ### Exit 3: `thank`
 
