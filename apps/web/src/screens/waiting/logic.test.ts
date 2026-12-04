@@ -119,4 +119,18 @@ describe("the Withdrawn event from a receipt", () => {
     const found = withdrawnIn({ logs: [foreign, log] }, CORE);
     expect(found).toEqual([{ token: TOKEN, payee: PAYEE, amount: 5_000_000n, to: OTHER, blockNumber: 12n, transactionHash: log.transactionHash, logIndex: 3 }]);
   });
+
+  test("of one token and payee, skips the others a batched transaction carried", () => {
+    const own = encodeEventTopics({ abi: CORE_ABI, eventName: "Withdrawn", args: { token: TOKEN, payee: PAYEE } }) as Hex[];
+    const theirs = encodeEventTopics({ abi: CORE_ABI, eventName: "Withdrawn", args: { token: TOKEN, payee: OTHER } }) as Hex[];
+    const data = encodeAbiParameters([{ type: "uint256" }, { type: "address" }], [1n, OTHER]);
+    const hash = `0x${"cd".repeat(32)}` as Hex;
+    const logs = [
+      { address: CORE, topics: theirs, data, blockNumber: 12n, transactionHash: hash, logIndex: 0 },
+      { address: CORE, topics: own, data, blockNumber: 12n, transactionHash: hash, logIndex: 1 },
+    ];
+    expect(withdrawnIn({ logs }, CORE)).toHaveLength(2);
+    expect(withdrawnIn({ logs }, CORE, { token: TOKEN, payee: PAYEE }).map((event) => event.logIndex)).toEqual([1]);
+    expect(withdrawnIn({ logs }, CORE, { token: OTHER, payee: PAYEE })).toEqual([]);
+  });
 });

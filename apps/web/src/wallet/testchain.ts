@@ -49,6 +49,8 @@ interface PooledTx extends TxIn {
 interface Mined extends PooledTx {
   blockNumber: number;
   index: number;
+  /** The block-wide index of its first log, as a node numbers logs. */
+  firstLog: number;
   status: "0x1" | "0x0";
   logs: LogOut[];
 }
@@ -74,8 +76,8 @@ export interface TestChain {
   replace(hash: Hex): Hex;
   tip(): number;
   automine: boolean;
-  /** What a call would do (eth_call): throw to refuse it. */
-  onCall?: (tx: TxIn) => void;
+  /** What a call would do (eth_call) at the block asked: throw to refuse it, return its answer (else "0x"). */
+  onCall?: (tx: TxIn, block: number) => Hex | void;
   /** What a mined transaction does. */
   effect: (tx: TxIn) => Effect;
   /** Every JSON-RPC method asked, in order. */
@@ -114,12 +116,15 @@ export function testChain(options: { effect?: (tx: TxIn) => Effect; automine?: b
       const number = blocks.length;
       const txs: Hex[] = [];
       let index = 0;
+      let logs = 0;
       for (;;) {
         const next = pool.findIndex((tx) => tx.nonce === countOf(tx.from));
         if (next < 0) break;
         const [tx] = pool.splice(next, 1);
         const effect = chain.effect(tx!);
-        mined.set(tx!.hash, { ...tx!, blockNumber: number, index: index++, status: effect.reverted ? "0x0" : "0x1", logs: effect.reverted ? [] : (effect.logs ?? []) });
+        const out = effect.reverted ? [] : (effect.logs ?? []);
+        mined.set(tx!.hash, { ...tx!, blockNumber: number, index: index++, firstLog: logs, status: effect.reverted ? "0x0" : "0x1", logs: out });
+        logs += out.length;
         minedCount.set(tx!.from.toLowerCase(), countOf(tx!.from) + 1);
         txs.push(tx!.hash);
       }
@@ -162,9 +167,10 @@ export function testChain(options: { effect?: (tx: TxIn) => Effect; automine?: b
           return numberToHex(tag === "pending" ? pendingOf(address) : countOf(address));
         }
         case "eth_call": {
-          const [tx] = list as [{ from: Address; to: Address; data: Hex }];
-          chain.onCall?.({ from: tx.from, to: tx.to, data: tx.data });
-          return "0x";
+          const [tx, tag] = list as [{ from: Address; to: Address; data: Hex }, string | undefined];
+          const tip = chain.tip();
+          const block = tag === undefined || tag === "latest" || tag === "pending" ? tip : tag === "safe" ? tip - 1 : tag === "finalized" ? tip - 2 : tag === "earliest" ? 0 : Number(tag);
+          return chain.onCall?.({ from: tx.from, to: tx.to, data: tx.data }, block) ?? "0x";
         }
         case "eth_getBalance":
           return numberToHex(chain.eth.get((list[0] as string).toLowerCase()) ?? 10n ** 20n);
@@ -261,7 +267,7 @@ function rpcLog(log: LogOut, tx: Mined, block: Block, logIndex: number) {
     blockHash: block.hash,
     transactionHash: tx.hash,
     transactionIndex: numberToHex(tx.index),
-    logIndex: numberToHex(logIndex),
+    logIndex: numberToHex(tx.firstLog + logIndex),
     removed: false,
   };
 }

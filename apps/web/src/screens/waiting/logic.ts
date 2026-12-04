@@ -183,7 +183,12 @@ interface ReceiptLike {
   logs: readonly { address: Address; topics: readonly Hex[]; data: Hex; blockNumber: bigint | null; transactionHash: Hex | null; logIndex: number | null }[];
 }
 
-export function withdrawnIn(receipt: ReceiptLike, core: Address): WithdrawnEvent[] {
+/**
+ * The receipt's `Withdrawn` events from Core, only those of this token for this payee when `of` is
+ * given: a transaction found by the effect probe may be someone else's that carried other payees'
+ * sums too, and the page tells only its own row's.
+ */
+export function withdrawnIn(receipt: ReceiptLike, core: Address, of?: { token: Address; payee: Address }): WithdrawnEvent[] {
   const found: WithdrawnEvent[] = [];
   for (const log of receipt.logs) {
     if (!isAddressEqual(log.address, core) || log.topics.length === 0) continue;
@@ -191,6 +196,7 @@ export function withdrawnIn(receipt: ReceiptLike, core: Address): WithdrawnEvent
       const decoded = decodeEventLog({ abi: CORE_ABI, data: log.data, topics: log.topics as [Hex, ...Hex[]] });
       if (decoded.eventName !== "Withdrawn") continue;
       const args = decoded.args as { token: Address; payee: Address; amount: bigint; to: Address };
+      if (of && !(isAddressEqual(args.token, of.token) && isAddressEqual(args.payee, of.payee))) continue;
       found.push({
         token: args.token,
         payee: args.payee,
