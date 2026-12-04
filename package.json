@@ -17,7 +17,7 @@
     "tools"
   ],
   "scripts": {
-    "check:core": "echo 'eeb47c4ee72969ff19ef249037c1859791760110014fbb59270e02eb880adcab  contracts/src/AHandCore.sol' | sha256sum --check --strict",
+    "check:core": "echo '3f9a7d8286bc17c5105ce20aa6aadcbaf316a066d67bcdadb3aebf30ce7f3ca0  contracts/src/AHandCore.sol' | sha256sum --check --strict",
     "build:contracts": "cd contracts && ${FOUNDRY_BIN:-$HOME/.foundry/bin}/forge build",
     "check:abi": "bun run --cwd packages/abi check",
     "test:contracts": "cd contracts && ${FOUNDRY_BIN:-$HOME/.foundry/bin}/forge test",

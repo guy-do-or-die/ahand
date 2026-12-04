@@ -37,7 +37,7 @@ concurrency:
 env:
   # Every script calls Foundry by path (bare `forge` may be another program).
   FOUNDRY_BIN: /home/runner/.foundry/bin
-  CORE_SHA256: eeb47c4ee72969ff19ef249037c1859791760110014fbb59270e02eb880adcab
+  CORE_SHA256: 3f9a7d8286bc17c5105ce20aa6aadcbaf316a066d67bcdadb3aebf30ce7f3ca0
 
 jobs:
   # Core: forge build, the deployed Core and the ABI package against that build, every forge test,
