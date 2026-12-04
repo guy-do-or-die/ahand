@@ -31,7 +31,7 @@ Core takes in exactly the reward or refuses the raise (`InexactTransfer`), and a
 
 ### 6. Money for a blocked address waits
 
-A payout that fails for any reason stays in `pending` for that payee, and the rest of the route is paid. Anyone may `withdraw` all of it to the payee, and only the payee may send it to another address or take a part, as when a token will not move the whole sum in one transfer. A payee that cannot call Core itself, such as a split or a charity's contract, cannot take a part: with a token that caps a single transfer, a sum pushed over the cap stays in Core for good (`test_oda1279_L3_payeeThatCannotCallCoreStaysOverTheCap_pinned` in `contracts/test/Core.oda.t.sol`).
+A payout that fails for any reason stays in `pending` for that payee, and the rest of the route is paid. Anyone may `withdraw` it to the payee, all of it or a part, and only the payee may send it to another address. So a sum a token will not move in one transfer leaves in parts, even for a payee that cannot call Core itself, such as a split or a charity's contract (`test_oda1279_L3_strangerDeliversInPartsToAPayeeThatCannotCallCore` in `contracts/test/Core.oda.t.sol`). A stranger may deliver it a unit at a time. Every unit still reaches the payee and the stranger pays the gas, but the payee's own call naming all that waits fails `AmountTooHigh` when such a unit lands first, and a call naming a little less goes through (`test_withdraw_aStrangersDustOnlyCostsTheStrangerGas` in `contracts/test/Core.t.sol`).
 
 ### 7. A Shake or an answer can't be taken back
 
