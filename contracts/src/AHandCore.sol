@@ -431,8 +431,10 @@ contract AHandCore is EIP712 {
 
     /// @notice Sends `amount` of what is pending for `payee` in `token` to `to`. Anyone may send
     ///         all of it to the payee; only the payee may send it elsewhere or take a part, so a
-    ///         sum that the token will not move in one transfer can leave in parts. Never to the
-    ///         zero address, where a token that accepts the transfer would burn the amount.
+    ///         sum that the token will not move in one transfer can leave in parts. A payee that
+    ///         cannot call Core itself, such as a split or a charity's contract, cannot take a
+    ///         part: such a sum stays in Core for good. Never to the zero address, where a token
+    ///         that accepts the transfer would burn the amount.
     function withdraw(address token, address payee, address to, uint256 amount) external nonReentrant {
         if (to != payee && msg.sender != payee) revert NotPayee();
         if (to == address(0)) revert ZeroDestination();
