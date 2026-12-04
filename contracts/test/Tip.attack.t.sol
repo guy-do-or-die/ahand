@@ -78,6 +78,30 @@ contract BombFromToken is MockUSD {
     }
 }
 
+/// A token that takes one unit more from the sender on a move to `dearer` and one unit less on a
+/// move to `cheaper`; every receiver is credited the whole amount.
+contract SkewToken is MockUSD {
+    address public dearer;
+    address public cheaper;
+
+    function setSkew(address dearer_, address cheaper_) external {
+        dearer = dearer_;
+        cheaper = cheaper_;
+    }
+
+    function _move(address from, address to, uint256 amount) internal override {
+        super._move(from, to, amount);
+        if (to == dearer) {
+            balanceOf[from] -= 1;
+            totalSupply -= 1;
+        }
+        if (to == cheaper) {
+            balanceOf[from] += 1;
+            totalSupply += 1;
+        }
+    }
+}
+
 /// A stand-in Core that accepts any route and Give and names any token: what an AHandTip deployed
 /// by someone else over a Core of its own reads.
 contract FakeCore {
@@ -185,6 +209,15 @@ contract TipAttackTest is Test {
         shakes[0].shake = Shake(vm.addr(NEXT_PK), firstShaker, 10_000, 9_000, bytes32(0));
         shakes[0].keySig = _signShake(ROOT_PK, id, shakes[0].shake);
         shakes[1].shake = Shake(vm.addr(LAST_PK), secondShaker, 9_000, 8_500, bytes32(0));
+        shakes[1].keySig = _signShake(NEXT_PK, id, shakes[1].shake);
+    }
+
+    /// `_route` with its two shakers' payees named: `first` keeps 10 %, `second` 5 %.
+    function _routeTo(uint256 id, address first, address second) internal view returns (SignedShake[] memory shakes) {
+        shakes = new SignedShake[](2);
+        shakes[0].shake = Shake(vm.addr(NEXT_PK), first, 10_000, 9_000, bytes32(0));
+        shakes[0].keySig = _signShake(ROOT_PK, id, shakes[0].shake);
+        shakes[1].shake = Shake(vm.addr(LAST_PK), second, 9_000, 8_500, bytes32(0));
         shakes[1].keySig = _signShake(NEXT_PK, id, shakes[1].shake);
     }
 
@@ -1091,6 +1124,109 @@ contract TipAttackTest is Test {
         vm.prank(dave);
         tip.tip(id, shakes, signedGive, 30e6);
         assertEq(token.balanceOf(dave), 1_000_000e6);
+    }
+
+    /// ATTACK: a payee's receipt hook moves the tipper's balance while the tip runs, after its own
+    /// share is measured and before the shares that follow: it pulls from the tipper by an
+    /// allowance the tipper gave, or sends the tipper a unit, hoping the tipper's single
+    /// measurement takes it for the tip.
+    /// VERDICT: HOLDS. The tipper is measured once, before the first share and after the last, so
+    /// a change between the shares is seen: InexactTransfer either way, and nobody is paid.
+    function test_holds_aPayeeHookMovingTheTippersBalanceIsRefused() public {
+        HookToken token = new HookToken();
+        _fund(token);
+        HookPayee hooker = new HookPayee();
+        token.setHooked(address(hooker), true);
+        uint256 id = _raiseIn(address(token), 0);
+        SignedShake[] memory shakes = _routeTo(id, address(hooker), secondShaker);
+        SignedGive memory signedGive = _carolsGive(id, shakes);
+        address elsewhere = makeAddr("elsewhere");
+        token.mint(elsewhere, 1);
+        vm.prank(dave);
+        token.approve(address(hooker), 1); // an allowance dave gave the payee for something else
+        vm.prank(elsewhere);
+        token.approve(address(hooker), 1);
+
+        bytes[2] memory hooks = [
+            abi.encodeCall(token.transferFrom, (dave, elsewhere, 1)),
+            abi.encodeCall(token.transferFrom, (elsewhere, dave, 1))
+        ];
+        for (uint256 i; i < 2; ++i) {
+            hooker.set(address(token), hooks[i], false);
+            vm.expectRevert(AHandTip.InexactTransfer.selector);
+            vm.prank(dave);
+            tip.tip(id, shakes, signedGive, 30e6);
+            assertEq(token.balanceOf(dave), 1_000_000e6);
+            assertEq(token.balanceOf(address(hooker)), 0);
+            assertEq(token.balanceOf(secondShaker), 0);
+            assertEq(token.balanceOf(payee), 0);
+        }
+    }
+
+    /// ATTACK: the tipper is a shaker on the route, and one payee is named for two shares: the
+    /// first shaker's payee is also the Give's, hoping the one measurement of the tipper takes the
+    /// tipper's own share for a share paid, or the second receipt of a payee for its first.
+    /// VERDICT: HOLDS. The tipper's share is not moved and not counted as paid, each share is
+    /// measured on its own receipt, and the tipper loses exactly the shares moved.
+    function test_holds_theTipperOnTheRouteAndAPayeeNamedTwiceAreMeasuredShareByShare() public {
+        uint256 id = _raise();
+        SignedShake[] memory shakes = _routeTo(id, firstShaker, dave);
+        SignedGive memory signedGive = _give(id, shakes, LAST_PK, carol, carolKey, firstShaker);
+
+        vm.recordLogs();
+        vm.prank(dave);
+        tip.tip(id, shakes, signedGive, 100e6);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        assertEq(usd.balanceOf(dave), 1_000_000e6 - 95e6);
+        assertEq(usd.balanceOf(firstShaker), 10e6 + 85e6);
+        assertEq(_tippedAmount(logs), 95e6);
+        assertEq(_countTransfers(logs, address(usd)), 2);
+    }
+
+    /// ATTACK: a token that takes one unit more from the tipper than it moves, on one share of
+    /// the route only, the first, a middle or the last.
+    /// VERDICT: HOLDS. The tipper's one measurement is over every share: InexactTransfer wherever
+    /// the unit is taken, and nobody is paid.
+    function test_holds_aTokenTakingMoreOnAnyOneShareIsRefused() public {
+        SkewToken token = new SkewToken();
+        _fund(token);
+        uint256 id = _raiseIn(address(token), 0);
+        SignedShake[] memory shakes = _route(id);
+        SignedGive memory signedGive = _carolsGive(id, shakes);
+
+        address[3] memory payees = [firstShaker, secondShaker, payee];
+        for (uint256 i; i < 3; ++i) {
+            token.setSkew(payees[i], address(0));
+            vm.expectRevert(AHandTip.InexactTransfer.selector);
+            vm.prank(dave);
+            tip.tip(id, shakes, signedGive, 30e6);
+            assertEq(token.balanceOf(dave), 1_000_000e6);
+            assertEq(token.balanceOf(firstShaker), 0);
+            assertEq(token.balanceOf(secondShaker), 0);
+            assertEq(token.balanceOf(payee), 0);
+        }
+    }
+
+    /// ATTACK: a token that takes one unit more from the tipper on one share and one unit less on
+    /// another, so the tipper's debits are uneven share by share but add up to the tip.
+    /// VERDICT: ACCEPTED. What is measured is what the tip ends with: the tipper loses exactly the
+    /// shares moved, added up, and each payee gets exactly its share; how the token spread the
+    /// debits among the shares is not looked at. Measuring the tipper on every share would refuse
+    /// it, but costs about 1.9k gas a share and makes some routes a thank fits too heavy to tip.
+    function test_accepted_aTokenTakingUnevenlyButExactlyInAllPasses() public {
+        SkewToken token = new SkewToken();
+        _fund(token);
+        uint256 id = _raiseIn(address(token), 0);
+        SignedShake[] memory shakes = _route(id);
+        SignedGive memory signedGive = _carolsGive(id, shakes);
+        token.setSkew(firstShaker, payee);
+
+        vm.prank(dave);
+        tip.tip(id, shakes, signedGive, 30e6);
+        assertEq(token.balanceOf(dave), 1_000_000e6 - 30e6);
+        assertEq(token.balanceOf(firstShaker), 3e6);
+        assertEq(token.balanceOf(secondShaker), 1.5e6);
+        assertEq(token.balanceOf(payee), 25.5e6);
     }
 
     // ============================================================ holds: odd tokens
