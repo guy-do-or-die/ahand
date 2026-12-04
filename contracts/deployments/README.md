@@ -62,3 +62,9 @@ finished: it is deployed on a test network only, and each later build sits at an
 tree. `owner`, `meta` and `measure` are what the constructor was given: the owner can hand
 Signals over and name another metadata contract or measure, so the check only warns when the
 chain says otherwise today.
+
+The owner also lists the donees (`addDonee`), and Signals checks next to nothing: it refuses
+only the addresses a payment can never reach. A donee that can hand a donation back makes 👍
+cheap or free, so the owner lists only plain accounts of known recipients, or a recipient's own
+wallet that many people have confirmed, and never a Uniswap pool or the PoolManager, a router,
+Core or the measure ([limits](../../docs/limits.md#21-the-donees-are-the-owners-word)).
