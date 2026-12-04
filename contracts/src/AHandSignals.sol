@@ -428,8 +428,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         asking side nobody donates, and nobody objects against its giver, until its
     ///         author is recorded by `mintThankByAuthor`, or its raiser by `mintThank` with the
     ///         Hand's list showing that it names no author. A Hand whose author is not an account
-    ///         or is the signer of the Give the raiser thanked stays so for good. Also said by
-    ///         `downGiver`.
+    ///         or is the signer of the Give the raiser thanked stays so for good, and so does a
+    ///         Hand whose data is no list in the form `mintThank` reads, or whose list nobody can
+    ///         show. Also said by `downGiver`.
     error AskerNotRecorded();
     /// @notice The donee is the Hand's raiser. A donation goes to none of the raiser, the one
     ///         recorded as having asked when it is made, and the Give's signer, whoever pays:
@@ -603,7 +604,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         Hand whose list holds `author` with a value that is not an account, or with the
     ///         signer of the Give the raiser thanked (`mintThankByAuthor` refuses both), has no
     ///         one recorded as having asked, ever: on its asking side nobody donates and nobody
-    ///         objects against its giver.
+    ///         objects against its giver. So has a Hand whose `dataHash` is not the hash of such a
+    ///         list, names sorted and hashed under `aHand.data/1`, or whose list nobody can show
+    ///         any more: every list shown is refused `NotTheData`, though Core takes any
+    ///         `dataHash` at the raise.
     ///         Once the list shows that no author is named, nobody else can ever be recorded, so
     ///         who calls changes nothing. For a Hand raised with no data, `names` and `values` are
     ///         not read. `give` comes alone, without its signatures or its route: Core checked
@@ -686,10 +690,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         recorded, `AskerNotRecorded`: its author by `mintThankByAuthor`, or its raiser by
     ///         `mintThank` once the Hand's list shows that it names no author; a donation never
     ///         records the raiser in the place of an author, and a Hand whose author is not an
-    ///         account or is the Give's signer takes none on its asking side, ever. Once someone
-    ///         is recorded, only that account donates on the asking side, the raiser too being
-    ///         refused when another asked: the side's one donation is made by the one it is
-    ///         counted to, and nobody else can spend it on a swap that counts next to nothing.
+    ///         account or is the Give's signer, or whose list nobody can show as `mintThank` reads
+    ///         it, takes none on its asking side, ever. Once someone is recorded, only that
+    ///         account donates on the asking side, the raiser too being refused when another
+    ///         asked: the side's one donation is made by the one it is counted to, and nobody
+    ///         else can spend it on a swap that counts next to nothing.
     ///         The Give's signer may donate for itself too: it pays, its half is counted to it as
     ///         a donation by the asking side would count it, nothing is counted on the asking side,
     ///         only its `SIGNAL_GIVE` is minted, and nobody is recorded as having asked. Each side
@@ -833,7 +838,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         `give`; `give` is the Give the raiser thanked, as `mintThank` takes it. On a Hand
     ///         with data nobody objects against its giver until someone is recorded as having
     ///         asked, `AskerNotRecorded`, as on its asking side nobody donates: never, on a Hand
-    ///         whose author is not an account or is the Give's signer. The caller sends
+    ///         whose author is not an account or is the Give's signer, or whose list nobody can
+    ///         show as `mintThank` reads it. The caller sends
     ///         the objection itself and pays. The Hand's token must be the measure now, for the
     ///         reason `downAsker` gives. The objection is priced by the Hand's whole reward in
     ///         Core, as an objection against a raiser is: how the route shared the reward out does

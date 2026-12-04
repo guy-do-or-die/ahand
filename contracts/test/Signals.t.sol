@@ -1261,6 +1261,44 @@ contract SignalsTest is Test {
         assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 0);
     }
 
+    /// Core takes any `dataHash` at the raise. A Hand whose data is no list in the form Signals
+    /// reads, here a hash of words, has no one recorded as having asked, ever: every list shown
+    /// is refused `NotTheData`, by `mintThank` and `mintThankByAuthor` alike, so on its asking
+    /// side nobody donates and nobody objects against its giver, `AskerNotRecorded`, for the
+    /// whole window. The helper's Signal is still minted.
+    function test_mintThank_handWithData_dataThatIsNoListRecordsNobody() public {
+        uint256 id = _raiseWithData();
+        Give memory give = _thankAlongTwoShakes(id);
+        _listDoneeAndApprove(address(usd));
+        (bytes32[] memory names, bytes32[] memory values) = _listWithoutAuthor();
+        (bytes32[] memory authorNames, bytes32[] memory authorValues) = _listNaming(bytes32(uint256(uint160(bob))));
+
+        vm.startPrank(alice);
+        vm.expectRevert(AHandSignals.NotTheData.selector);
+        signals.mintThank(id, give, none, none);
+        vm.expectRevert(AHandSignals.NotTheData.selector);
+        signals.mintThank(id, give, names, values);
+        vm.stopPrank();
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.NotTheData.selector);
+        signals.mintThankByAuthor(id, give, authorNames, authorValues, "");
+
+        for (uint256 day; day < 30; day += 14) {
+            vm.startPrank(alice);
+            vm.expectRevert(AHandSignals.AskerNotRecorded.selector);
+            signals.donate(id, give, 1, 8e6);
+            vm.expectRevert(AHandSignals.AskerNotRecorded.selector);
+            signals.downGiver(id, give, false, 1, bytes32(0));
+            vm.stopPrank();
+            vm.warp(block.timestamp + 14 days);
+        }
+        (address asker,) = signals.minted(id);
+        assertEq(asker, address(0));
+
+        signals.mintGive(id, give);
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
+    }
+
     /// For a Hand raised with no data, the list `mintThank` is shown is not read: any list
     /// mints, the raiser is recorded.
     function test_mintThank_handWithoutData_theListIsNotRead() public {
