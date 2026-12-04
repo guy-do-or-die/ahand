@@ -15,8 +15,9 @@
 # 2. pending  a refund to a blocked payee (BlacklistToken: a token that refuses chosen addresses)
 #             waits in Core, and the refund says so and how to withdraw it; a withdraw to the
 #             payee itself is refused in one plain line naming the way out (estimated, and mined
-#             with --gas-limit); a stranger may not send it elsewhere; the payee withdraws it to another address; a second one is
-#             withdrawn by a stranger to the payee once unblocked.
+#             with --gas-limit); a stranger may not send it elsewhere, nor a part of it to the payee; the payee
+#             withdraws a part, then the rest, to another address; a second one is withdrawn by a stranger
+#             to the payee once unblocked.
 # 3. thank    a Give signed with cast (EIP-712 typed data) is thanked from calldata in a file; a
 #             stranger's thank is refused; the giver is paid.
 #
@@ -73,7 +74,18 @@ F=0x1111111111111111111111111111111111111111 # the sender the stand-in signs for
 sends() { grep '^cast send' "$1" | awk '{print $6}' | paste -sd' ' -; }
 step "0. uint256 amounts past 64 bits, with a stand-in cast"
 standin_kit "$standin/1.log" PENDING=10000000000000000000 -- withdraw $T $P -- --from $F || fail "withdraw of a pending 10e18 failed"
-expect_eq "$(sends "$standin/1.log")" "withdraw(address,address,address)" "a pending 10e18 (past 2^63) is seen and withdrawn"
+expect_eq "$(sends "$standin/1.log")" "withdraw(address,address,address,uint256)" "a pending 10e18 (past 2^63) is seen and withdrawn"
+grep -q "^cast send .* withdraw(address,address,address,uint256) $T $P $P 10000000000000000000 " "$standin/1.log" ||
+  fail "the withdraw did not name all 10e18: $(grep '^cast send' "$standin/1.log")"
+pass "the withdraw names all that waits, 10e18"
+standin_kit "$standin/8.log" PENDING=10000000000000000000 -- withdraw $T $P $P 2.5 -- --from $F || fail "withdraw of a part failed"
+grep -q "^cast send .* withdraw(address,address,address,uint256) $T $P $P 2500000000000000000 " "$standin/8.log" ||
+  fail "a part of 2.5 was not sent as 2.5e18: $(grep '^cast send' "$standin/8.log")"
+pass "a part of 2.5 is sent as 2.5e18"
+if standin_kit "$standin/9.log" PENDING=10000000000000000000 -- withdraw $T $P $P 10.000000000000000001 -- --from $F; then
+  fail "more than waits was withdrawn"
+fi
+expect_eq "$(sends "$standin/9.log")" "" "one unit more than the pending 10e18 sends nothing"
 standin_kit "$standin/2.log" ALLOWANCE=115792089237316195423570985008687907853269984665640564039457584007913129639935 -- fund 7 1 -- --from $F ||
   fail "fund with an unlimited allowance failed"
 expect_eq "$(sends "$standin/2.log")" "fund(uint256,uint256)" "an unlimited allowance (2^256-1) sends no approve"
@@ -225,7 +237,7 @@ plain() { # plain <what> <command...>: refused with the token's plain line and n
   shift
   if output=$("$@" 2>&1); then fail "$what: it was not refused"; fi
   grep -q "the token refused to send to this payee" <<<"$output" || fail "$what: no plain line: $output"
-  grep -q "ahand.sh withdraw $BL $B <to> -- <the payee's signer>" <<<"$output" || fail "$what: the remedy is not named: $output"
+  grep -q "ahand.sh withdraw $BL $B <to> \[amount\] -- <the payee's signer>" <<<"$output" || fail "$what: the remedy is not named: $output"
   grep -qiE "Failed to estimate gas|0x08c379a0|server returned" <<<"$output" && fail "$what: cast's raw error leaked: $output"
   pass "$what (refused: $(grep -m1 "the token refused" <<<"$output"))"
 }
@@ -233,10 +245,13 @@ plain "a withdraw to the blocked payee itself" kit withdraw "$BL" "$B" -- --priv
 plain "the same, mined with --gas-limit and replayed" kit withdraw "$BL" "$B" -- --private-key $KEY3 --gas-limit 200000
 expect_eq "$(pending "$BL" "$B")" 3000000 "the refused withdraws left pending() as it was"
 refused "a stranger sending it elsewhere" "NotPayee" kit withdraw "$BL" "$B" "$S" -- --private-key $KEY3
+refused "a stranger sending the payee a part" "NotPayee" kit withdraw "$BL" "$B" "$B" 1 -- --private-key $KEY3
 s_before=$(balance "$BL" "$S")
+kit withdraw "$BL" "$B" "$S" 1 -- --private-key $KEY2 >/dev/null
+expect_eq "$(pending "$BL" "$B")" 2000000 "pending() is 2 mUSD after the payee took 1"
 kit withdraw "$BL" "$B" "$S" -- --private-key $KEY2 >/dev/null
-expect_eq "$(pending "$BL" "$B")" 0 "pending() is 0 after the payee's withdraw"
-expect_eq "$(balance "$BL" "$S")" $((s_before + 3000000)) "the payee sent it to another address"
+expect_eq "$(pending "$BL" "$B")" 0 "pending() is 0 after the payee's withdraw of the rest"
+expect_eq "$(balance "$BL" "$S")" $((s_before + 3000000)) "the payee sent it to another address in two parts"
 refused "withdrawing nothing" "nothing is waiting" kit withdraw "$BL" "$B" -- --private-key $KEY3
 
 h=$(raise $KEY2 "$BL" 2000000 600)
