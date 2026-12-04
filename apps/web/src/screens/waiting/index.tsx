@@ -252,7 +252,7 @@ function Actions({ token, amount, payee, offer, from, kept, onDone }: { token: T
     if (!call || !to || busy) return;
     setFailure(undefined);
     const result = await kept.send([call], { steps: [{ action: "withdraw", effect: withdrawnEffect(to, amount), probe: withdrawnProbe(CORE, token.address, payee, { to, amount }) }] });
-    if (result.ok) onDone({ token: token.address, events: withdrawnIn(result.receipt, CORE) });
+    if (result.ok) onDone({ token: token.address, events: withdrawnIn(result.receipt, CORE, { token: token.address, payee }) });
     else if (result.reason !== "stopped") setFailure({ failure: failureOf(result), ...("message" in result && result.reason === "failed-check" ? { said: result.message } : {}) });
   }
 
@@ -394,7 +394,7 @@ function TokenRow({
 }) {
   const [resumedFailure, setResumedFailure] = useState<Failure | undefined>();
   const kept = useKeptSend(`withdraw:${config.chain.id}:${payee.toLowerCase()}:${token.address.toLowerCase()}`, { withdraw: { ofIntent: withdrawnProbeOfIntent(CORE, token.address, payee) } }, (result: SendResult) => {
-    if (result.ok) onDone({ token: token.address, events: withdrawnIn(result.receipt, CORE) });
+    if (result.ok) onDone({ token: token.address, events: withdrawnIn(result.receipt, CORE, { token: token.address, payee }) });
     else if (result.reason !== "stopped") setResumedFailure(failureOf(result));
   });
   const reached = kept.tx.state.reached;

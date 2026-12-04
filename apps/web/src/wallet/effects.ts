@@ -30,14 +30,19 @@ export const PROBE_REREAD = 64n;
 
 /** Thrown out of a read once the effect is found, so the rest of the range is not read. */
 const FOUND = Symbol("found");
+/** Thrown out of a read when a match's own read failed: never taken for a node refusing the window's range. */
+const MATCH_FAILED = Symbol("match failed");
+
+/** Whether a log is the action's effect, asked with its window's other logs and the client. */
+type Matches = (log: Found, logs: readonly Found[], client: PublicClient) => boolean | Promise<boolean>;
 
 /**
  * A probe of one event: reads its logs from the send's block to the tip and returns the first
- * transaction whose log `matches`. It keeps, for the send it was last asked about (its block and
- * sender), the block it has read up to with nothing found, less `PROBE_REREAD`, and the next call
- * for the same send starts there. A window that fails leaves the memory at the last window read.
+ * transaction whose log `matches`; a match's own read that fails fails the probe. It keeps, for
+ * the send it was last asked about (its block and sender), the block it has read up to with
+ * nothing found, less `PROBE_REREAD`, and the next call for the same send starts there. A window that fails leaves the memory at the last window read.
  */
-function probeOf(address: Address, event: AbiEvent, argsFor: (from: Address) => Record<string, unknown> | undefined, matches: (log: Found) => boolean = () => true): Probe {
+function probeOf(address: Address, event: AbiEvent, argsFor: (from: Address) => Record<string, unknown> | undefined, matches: Matches = () => true): Probe {
   let sent: string | undefined;
   let next = 0n;
   return async (client: PublicClient, { fromBlock, from }) => {
@@ -49,15 +54,28 @@ function probeOf(address: Address, event: AbiEvent, argsFor: (from: Address) => 
     const toBlock = await client.getBlockNumber({ cacheTime: 0 });
     const args = argsFor(from);
     let hit: Hex | undefined;
+    let failure: { error: unknown } | undefined;
     try {
       await readLogWindows(client, { fromBlock: next, toBlock }, async (start, end) => {
         const logs = (await client.getLogs({ address, event, ...(args ? { args } : {}), fromBlock: start, toBlock: end, strict: true } as never)) as unknown as Found[];
-        hit = logs.find(matches)?.transactionHash;
-        if (hit) throw FOUND;
+        for (const log of logs) {
+          let matched: boolean;
+          try {
+            matched = await matches(log, logs, client);
+          } catch (error) {
+            failure = { error };
+            throw MATCH_FAILED;
+          }
+          if (matched) {
+            hit = log.transactionHash;
+            throw FOUND;
+          }
+        }
         if (end - PROBE_REREAD + 1n > next) next = end - PROBE_REREAD + 1n;
         return [];
       });
     } catch (error) {
+      if (error === MATCH_FAILED) throw failure!.error;
       if (error !== FOUND) throw error;
     }
     return hit;
@@ -90,20 +108,29 @@ export function withdrawnEffect(to: Address, amount: bigint): SendEffect {
 }
 
 /**
- * A `Withdrawn` of this token for this payee, to this address, of at most this amount: the send's
- * own call. Core takes all that is left when less waits than the call names, so a part that left
- * before the send, whoever sent it, leaves its `Withdrawn` carrying less than it asked; never more.
- * Anyone may deliver a part of what waits to the payee, so token, payee and amount alone would take
- * a stranger's delivery for this send. Sent elsewhere, only the payee's own call can match (Core
- * refuses anyone else's with `NotPayee`). Sent to the payee, a stranger's delivery to the same
- * payee is the same effect and counts as this send: the account is not part of the match, since a
- * user operation's bundle comes from the bundler, not the account. A `Withdrawn` says only that its
- * amount left Core: the rest may still wait, and what waits is read again from `pending`.
+ * A `Withdrawn` of this token for this payee, to this address: the send's own call. Of this very
+ * amount, it is the send. Of more, it is not. Of less, it is the send only when Core could have
+ * taken all that was left for it: a part that left before the send, whoever sent it, makes Core
+ * take what remains, so the send's `Withdrawn` carries less than it asked and leaves nothing
+ * waiting. Sent elsewhere, only the payee's own call can log it (Core refuses anyone else's with
+ * `NotPayee`), so a smaller one is the clamped send. Sent to the payee, anyone may deliver any part
+ * there, so a smaller one counts only when it emptied what waits: it is the last `Withdrawn` for
+ * this token and payee in its block, and `pending` read at that block is 0. A stranger's smaller
+ * delivery leaves the rest waiting and is never taken for this send. A stranger's delivery to the
+ * payee of the same amount is the same effect and counts: the account is not part of the match,
+ * since a user operation's bundle comes from the bundler, not the account. A `Withdrawn` says only
+ * that its amount left Core: the rest may still wait, and what waits is read again from `pending`.
+ * A read of `pending` that fails fails the probe, and the send is looked for again on the next tick.
  */
 export function withdrawnProbe(core: Address, token: Address, payee: Address, sent: { to: Address; amount: bigint }): Probe {
-  return probeOf(core, coreEvent("Withdrawn"), () => ({ token, payee }), (log) => {
+  return probeOf(core, coreEvent("Withdrawn"), () => ({ token, payee }), async (log, logs, client) => {
     const args = argsOf(log);
-    return (args.amount as bigint) <= sent.amount && isAddressEqual(args.to as Address, sent.to);
+    const amount = args.amount as bigint;
+    if (!isAddressEqual(args.to as Address, sent.to) || amount > sent.amount) return false;
+    if (amount === sent.amount || !isAddressEqual(sent.to, payee)) return true;
+    if (logs.some((other) => other.blockNumber === log.blockNumber && other.logIndex > log.logIndex)) return false;
+    const left = await client.readContract({ address: core, abi: CORE_ABI, functionName: "pending", args: [token, payee], blockNumber: log.blockNumber });
+    return left === 0n;
   });
 }
 
