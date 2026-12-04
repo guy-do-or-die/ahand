@@ -81,8 +81,8 @@ contract Furnace is IHookRecipient {
 }
 
 /// The findings of two automated reviews of Core, one test each. A `_pinned` test passes and pins
-/// a behaviour that is Core's by design or a limit it states; any other test here fails on this
-/// Core and shows the harm.
+/// a behaviour that is Core's by design or a limit it states; any other test here passes when the
+/// harm does not happen and fails while it does.
 contract CoreOdaTest is Test {
     event Thanked(uint256 indexed handId, address indexed token, uint256 reward, bytes32 dataHash);
     event Paid(uint256 indexed handId, address indexed token, address indexed payee, uint256 amount);
@@ -205,9 +205,9 @@ contract CoreOdaTest is Test {
 
         vm.prank(carol);
         vm.expectRevert(AHandCore.NotPayee.selector);
-        core.withdraw(address(usd), address(core), carol);
+        core.withdraw(address(usd), address(core), carol, REWARD);
         vm.expectRevert(AHandCore.InexactTransfer.selector);
-        core.withdraw(address(usd), address(core), address(core));
+        core.withdraw(address(usd), address(core), address(core), REWARD);
         assertEq(core.pending(address(usd), address(core)), REWARD);
         assertEq(usd.balanceOf(address(core)), REWARD);
     }
@@ -255,32 +255,50 @@ contract CoreOdaTest is Test {
         assertEq(usd.balanceOf(carol), 80e6);
     }
 
-    /// L-3. `withdraw` takes the whole pending sum in one transfer. With a token that caps a single
-    /// transfer, a stranger can push someone's pending sum over the cap by naming them payee of a
-    /// Hand of his own, with payout gas 0 so that it waits: then none of it can leave, also what
-    /// waited there before. The payee's withdrawal reverts with the token's `OVER CAP`.
-    function test_oda1279_L3_strangerFreezesPendingAboveTokenCap() public {
+    /// L-3. With a token that caps a single transfer, a stranger can push someone's pending sum
+    /// over the cap by naming them payee of a Hand of his own, with payout gas 0 so that it
+    /// waits. A withdrawal of all of it then reverts with the token's `OVER CAP`. The payee takes
+    /// it in parts under the cap; a stranger may only deliver all of it, never a part, so he can
+    /// neither drain it in pieces nor do more than before.
+    function test_oda1279_L3_payeeTakesInPartsWhatAStrangerPushedOverTheCap() public {
         CappedToken token = new CappedToken(100e6);
         _fund(address(token), alice);
         _fund(address(token), bob);
         (address bobAlt, uint256 bobAltKey) = makeAddrAndKey("bob second address");
 
-        // Carol's 40 wait for her (payout gas 0: every payout waits), and she could take them now.
+        // Carol's 40 wait for her (payout gas 0: every payout waits).
         uint256 first = _raise(alice, address(token), 40e6, 0);
         _thank(alice, first, _none(), _give(first, _none(), ROOT_PK, carol, carol, carolKey));
-        uint256 snap = vm.snapshotState();
-        core.withdraw(address(token), carol, carol);
-        assertEq(token.balanceOf(carol), 40e6);
-        vm.revertToState(snap);
 
         // Bob pays 60 and one unit to carol through his own Hand, his second address the giver.
         uint256 second = _raise(bob, address(token), 60e6 + 1, 0);
         _thank(bob, second, _none(), _give(second, _none(), ROOT_PK, bobAlt, carol, bobAltKey));
         assertEq(core.pending(address(token), carol), 100e6 + 1);
 
-        vm.prank(carol);
-        core.withdraw(address(token), carol, carol);
-        assertEq(token.balanceOf(carol), 100e6 + 1, "the payee can take what waits for her");
+        // All of it is over the cap; a stranger may move all of it or nothing.
+        vm.prank(bob);
+        vm.expectRevert("OVER CAP");
+        core.withdraw(address(token), carol, carol, 100e6 + 1);
+        vm.prank(bob);
+        vm.expectRevert(AHandCore.NotPayee.selector);
+        core.withdraw(address(token), carol, carol, 100e6);
+
+        // The payee asks for none of it or for more than waits: refused.
+        vm.startPrank(carol);
+        vm.expectRevert(AHandCore.ZeroAmount.selector);
+        core.withdraw(address(token), carol, carol, 0);
+        vm.expectRevert(AHandCore.AmountTooHigh.selector);
+        core.withdraw(address(token), carol, carol, 100e6 + 2);
+
+        // She takes the cap's worth, and the unit left is a whole that anyone may deliver to her.
+        core.withdraw(address(token), carol, carol, 100e6);
+        vm.stopPrank();
+        assertEq(core.pending(address(token), carol), 1);
+        vm.prank(bob);
+        core.withdraw(address(token), carol, carol, 1);
+        assertEq(token.balanceOf(carol), 100e6 + 1, "the payee has what waited for her");
+        assertEq(core.pending(address(token), carol), 0);
+        assertEq(token.balanceOf(address(core)), 0);
     }
 
     /// L-4. Shakes and Gives carry no deadline and cannot be revoked; the raiser can keep the Hand,
@@ -393,7 +411,7 @@ contract CoreOdaTest is Test {
                 if (core.pending(address(token), heavy) == REWARD) {
                     if (txGas < lowestSteered) lowestSteered = txGas;
                     vm.prank(bob);
-                    core.withdraw(address(token), heavy, heavy);
+                    core.withdraw(address(token), heavy, heavy, REWARD);
                     assertEq(token.balanceOf(heavy), before + REWARD);
                 } else {
                     assertEq(token.balanceOf(heavy), before + REWARD);
@@ -441,15 +459,15 @@ contract CoreOdaTest is Test {
         _thank(bob, second, _none(), _give(second, _none(), ROOT_PK, dave, dave, daveKey));
         assertEq(core.pending(address(token), dave), REWARD);
         vm.expectRevert(stdError.arithmeticError);
-        core.withdraw(address(token), dave, dave);
+        core.withdraw(address(token), dave, dave, REWARD);
 
         token.mint(address(core), 1); // the shortfall is made good from outside
-        core.withdraw(address(token), dave, dave);
+        core.withdraw(address(token), dave, dave, REWARD);
         assertEq(token.balanceOf(dave), REWARD);
 
         token.mint(address(core), 5); // sent to Core directly
         vm.expectRevert(AHandCore.NothingPending.selector);
-        core.withdraw(address(token), address(this), address(this));
+        core.withdraw(address(token), address(this), address(this), 5);
         assertEq(token.balanceOf(address(core)), 5);
     }
 
@@ -487,7 +505,7 @@ contract CoreOdaTest is Test {
 
         _thank(alice, none, _none(), _give(none, _none(), ROOT_PK, carol, carol, carolKey));
         assertEq(core.pending(address(usd), carol), REWARD);
-        core.withdraw(address(usd), carol, carol);
+        core.withdraw(address(usd), carol, carol, REWARD);
         assertEq(usd.balanceOf(carol), REWARD);
 
         _thank(alice, most, _none(), _give(most, _none(), ROOT_PK, carol, carol, carolKey));
@@ -562,18 +580,18 @@ contract CoreOdaTest is Test {
 
         vm.prank(bob);
         vm.expectRevert("BLACKLISTED");
-        core.withdraw(address(token), carol, carol);
+        core.withdraw(address(token), carol, carol, REWARD);
 
         uint256 snap = vm.snapshotState();
         address fresh = makeAddr("carol fresh address");
         vm.prank(carol);
-        core.withdraw(address(token), carol, fresh);
+        core.withdraw(address(token), carol, fresh, REWARD);
         assertEq(token.balanceOf(fresh), REWARD);
         vm.revertToState(snap);
 
         token.setBlocked(carol, false);
         vm.prank(bob);
-        core.withdraw(address(token), carol, carol);
+        core.withdraw(address(token), carol, carol, REWARD);
         assertEq(token.balanceOf(carol), REWARD);
     }
 
@@ -646,7 +664,7 @@ contract CoreOdaTest is Test {
         assertEq(core.pending(address(usd), address(core)), 10e6);
         assertEq(usd.balanceOf(carol), 90e6);
         vm.expectRevert(AHandCore.InexactTransfer.selector);
-        core.withdraw(address(usd), address(core), address(core));
+        core.withdraw(address(usd), address(core), address(core), 10e6);
         assertEq(usd.balanceOf(address(core)), 10e6);
     }
 

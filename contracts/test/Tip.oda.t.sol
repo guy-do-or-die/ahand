@@ -289,7 +289,7 @@ contract TipOdaTest is Test {
 
         address elsewhere = makeAddr("second shaker's other address");
         vm.prank(secondShaker);
-        core.withdraw(address(token), secondShaker, elsewhere);
+        core.withdraw(address(token), secondShaker, elsewhere, 5e6);
         assertEq(token.balanceOf(elsewhere), 5e6);
 
         // After the thank, the route still cannot be tipped.

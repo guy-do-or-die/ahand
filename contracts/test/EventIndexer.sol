@@ -192,8 +192,8 @@ contract EventIndexer {
         address token = _address(log.topics[1]);
         address payee = _address(log.topics[2]);
         (uint256 amount, address to) = abi.decode(log.data, (uint256, address));
-        require(amount == pending[token][payee], "withdraw sends everything that waits");
-        pending[token][payee] = 0;
+        require(amount != 0 && amount <= pending[token][payee], "withdraw sends a part of what waits, or all of it");
+        pending[token][payee] -= amount;
         received[token][to] += amount;
     }
 

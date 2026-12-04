@@ -121,7 +121,7 @@ contract OverlayTest is Test {
         assertEq(core.pending(address(overlay), carol), REWARD);
         assertEq(overlay.redeemed(carol), 0);
 
-        core.withdraw(address(overlay), carol, carol);
+        core.withdraw(address(overlay), carol, carol, REWARD);
 
         assertEq(overlay.redeemed(carol), REWARD);
         assertEq(overlay.balanceOf(carol), 0);

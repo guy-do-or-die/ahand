@@ -1067,7 +1067,9 @@ contract TipAttackTest is Test {
         assertEq(core.pending(address(token), address(hooker)), 10e6);
 
         hooker.set(
-            address(core), abi.encodeCall(core.withdraw, (address(token), address(hooker), address(hooker))), false
+            address(core),
+            abi.encodeCall(core.withdraw, (address(token), address(hooker), address(hooker), 10e6)),
+            false
         );
         vm.expectRevert(AHandTip.InexactTransfer.selector);
         vm.prank(dave);
