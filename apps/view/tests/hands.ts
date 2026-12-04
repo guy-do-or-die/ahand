@@ -78,7 +78,8 @@ export async function raiseHand(chain: RaiseChain, site: string, key: Hex, opts:
   const [raised] = parseEventLogs({ abi: aHandCoreAbi, logs: receipt.logs, eventName: "Raised" });
   const handId = raised!.args.handId;
   const { hand } = await readHand(chain.client, chain.core, handId);
-  const options = { canonicalCore: chain.core };
+  // Written as the site writes them: its chain (the view server's VIEW_CHAIN) left out.
+  const options = { canonicalCore: chain.core, siteChain: chain.chainId };
   const publicPart = described.publicPart && packAttachments(described.publicPart);
   const link = await encodeLive(
     { domain: domain(chain.chainId, chain.core), hand, signedShakes: [], seed, attachments: described.linkPart },

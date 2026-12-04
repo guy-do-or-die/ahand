@@ -4,7 +4,7 @@ import type { ViewConfig } from "./config.ts";
 import { baseHeaders, cspFor, inlineScriptHashes } from "./headers.ts";
 import { cardOf, withCard } from "./meta.ts";
 import type { CardModel } from "./og.tsx";
-import { GENERIC, isCardPath, isTransient, readerFor, type Preview, type Reader } from "./preview.ts";
+import { GENERIC, SITE, isHandPath, isTransient, readerFor, type Preview, type Reader } from "./preview.ts";
 import { langOf, type Lang } from "./words.ts";
 
 /**
@@ -12,11 +12,13 @@ import { langOf, type Lang } from "./words.ts";
  * for a host that serves the built app's files itself and hands the view server only the addresses
  * that need it: a serverless function in front of a static host (function-entry.ts is its entry).
  *
- *   GET /<chain>/<hand>[?d=…]                   index.html with the Hand's card (server.ts's answer)
- *   GET /<chain>/<core>/<hand>[?d=…]            the same, for a Core named in the path
- *   GET /og/<chain>[/<core>]/<hand>.png[?d=…]   the card as a PNG; th=d for dark
- *   GET /og/generic.png                         the generic card
- *   GET anything else                           index.html as built, without tags
+ *   GET /<hand>[?d=…]                           index.html with the Hand's card (server.ts's answer);
+ *                                               another chain and Core before the number as in an address
+ *   GET /<open key>                             the same, for a short link with a card
+ *   GET /h/                                     index.html with the generic card: a bare link's
+ *   GET /og/<the Hand's path>.png[?d=…]         the card as a PNG; th=d for dark
+ *   GET /og/generic.png, /og/site.png           the generic card, the site's card
+ *   GET anything else                           index.html as built, which carries the site's card
  *
  * What it says and why is server.ts's: the same reader (preview.ts), the same tags (meta.ts), the
  * same card (og.tsx), the same headers (headers.ts) and Cache-Control. What differs is where it runs:
@@ -105,7 +107,7 @@ export function viewFunction(config: FunctionConfig, indexHtml: string, options:
     const og = OG_PATH.exec(pathname);
     if (og) {
       try {
-        const preview = og[1] === "/generic" ? GENERIC : await reader.preview(og[1]!, rawQuery);
+        const preview = og[1] === "/generic" ? GENERIC : og[1] === "/site" ? SITE : await reader.preview(og[1]!, rawQuery);
         const { modelOf, draw } = await drawer();
         const png = await draw(modelOf(preview, lang, dark))!;
         // A generic card that stands for a failed or late reading is not this Hand's: nobody keeps it.
@@ -117,7 +119,8 @@ export function viewFunction(config: FunctionConfig, indexHtml: string, options:
       }
     }
 
-    if (!isCardPath(pathname)) return asBuilt(head);
+    // Any other path is the site's: index.html as built, which carries the site's own card.
+    if (!isHandPath(pathname)) return asBuilt(head);
     try {
       const preview = await reader.preview(pathname, rawQuery);
       const page = withCard(indexHtml, cardOf(preview, config.site ?? siteOf(request), lang, dark, pathname));

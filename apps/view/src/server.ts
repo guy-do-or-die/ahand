@@ -8,7 +8,7 @@ import { baseHeaders, cspFor, inlineScriptHashes } from "./headers.ts";
 import { cardOf, withCard } from "./meta.ts";
 import { codingFor, compress, compressible, fileCompressor, type Coding } from "./compress.ts";
 import { cardCache, modelOf } from "./og.tsx";
-import { GENERIC, isTransient, readerFor, type Reader } from "./preview.ts";
+import { GENERIC, SITE, isTransient, readerFor, type Reader } from "./preview.ts";
 import { cacheControlOf, fileIn, readDist, typeOf } from "./static.ts";
 import { renderPool } from "./render-pool.ts";
 import { LANGS, langOf, type Lang } from "./words.ts";
@@ -24,17 +24,21 @@ import { LANGS, langOf, type Lang } from "./words.ts";
  * Core keeps. Anything it cannot check gives the generic card, never an error page.
  *
  *   GET /healthz                                200 "ok"
- *   GET /<chain>/<hand>[?d=…]                   index.html with the Hand's card
- *   GET /<chain>/<core>/<hand>[?d=…]            the same, for a Core named in the path
- *   GET /og/<chain>[/<core>]/<hand>.png[?d=…]   the card as a PNG; th=d for dark
- *   GET /og/generic.png                         the generic card
- *   GET anything else                           the file when it exists, else index.html
+ *   GET /<hand>[?d=…]                           index.html with the Hand's card; another chain and
+ *                                               Core before the number as in an address
+ *   GET /<open key>                             the same, for a short link with a card
+ *   GET /og/<the Hand's path>.png[?d=…]         the card as a PNG; th=d for dark
+ *   GET /og/generic.png, /og/site.png           the generic card, the site's card
+ *   GET anything else                           the file when it exists, else index.html with the
+ *                                               generic card on /h/ (a bare link's) and the site's
+ *                                               card on every other page
  *
  * Cards are drawn by a small pool of worker threads (render-pool.ts), so a burst of cold cards
  * never holds up any other answer; beyond the pool's queue a card request gets the generic card
  * (no-store) or 503 at once. Text is sent in brotli or gzip when the request accepts it
  * (compress.ts). GET /index.html is the built file byte for byte; every app path that is not a
- * file (/, /raise, a Hand's address) carries the added tags: the Hand's, or the generic card's.
+ * file (/, /raise, a Hand's address) carries the added tags: the Hand's, a bare link's generic card on
+ * /h/, or the site's card.
  *
  * It logs one line at the start (the address and port it listens on), then one line per request:
  * method, path without the query, status. Nothing else.
@@ -129,7 +133,7 @@ export function createView(config: ViewConfig, options: ViewOptions = {}): Serve
 
     const og = OG_PATH.exec(pathname);
     if (og) {
-      const preview = og[1] === "/generic" ? GENERIC : await reader.preview(og[1]!, rawQuery);
+      const preview = og[1] === "/generic" ? GENERIC : og[1] === "/site" ? SITE : await reader.preview(og[1]!, rawQuery);
       const ready = preview.kind === "generic" ? generic.get(genericKey(lang, dark)) : undefined;
       const drawing = ready ? Promise.resolve(ready) : render(modelOf(preview, lang, dark));
       if (drawing) {

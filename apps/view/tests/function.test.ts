@@ -58,7 +58,7 @@ describe("the view function, called with Requests", () => {
   test("an unlisted Hand's address: index.html as built with the Hand's tags, the app's headers, no-cache", async () => {
     const title = "Looking for a sublet in Yerevan for June";
     const { before } = await raise({ mode: "unlisted", title, content: "Two rooms, near the metro. Hidden from robots.", reward: 40n * USD });
-    expect(before).toMatch(/^\/31337\/\d+\?d=[A-Za-z0-9_-]+$/);
+    expect(before).toMatch(/^\/\d+\?d=[A-Za-z0-9_-]+$/);
     const page = await call(before);
     expect(page.status).toBe(200);
     expect(unescape(metaOf(page.text, "og:title"))).toBe(isolate(title));
@@ -101,7 +101,7 @@ describe("the view function, called with Requests", () => {
     expect(Buffer.from(dark.bytes).equals(Buffer.from(card.bytes))).toBe(false);
     const generic = await call("/og/generic.png");
     expect(pngSize(generic.bytes)).toMatchObject({ width: 1200, height: 630 });
-    const wrong = await call(`/og/31337/999999.png?d=AAAA`);
+    const wrong = await call(`/og/999999.png?d=AAAA`);
     expect(Buffer.from(wrong.bytes).equals(Buffer.from(generic.bytes))).toBe(true);
   });
 
@@ -121,13 +121,13 @@ describe("the view function, called with Requests", () => {
 
   test("an unknown Hand, a mismatching d, a hidden Hand, another chain and an untrusted Core: the generic card, 200", async () => {
     const hidden = await raise({ mode: "hidden", title: "Hidden words", reward: 5n * USD });
-    expect(hidden.before).toBe("/"); // a hidden Hand's address carries nothing before `#`: the host serves the static index
+    expect(hidden.before).toBe("/h/"); // a hidden Hand's address says only that it is a Hand
     const unlisted = await raise({ mode: "unlisted", title: "Tamper with me", reward: 2n * USD });
     const [path, d] = unlisted.before.split("?d=") as [string, string];
     const bytes = fromBase64Url(d);
     bytes[bytes.length - 1] ^= 0x01;
-    const hiddenNumbered = `/31337/${hidden.handId}`;
-    for (const target of ["/31337/999999", `${path}?d=${toText(bytes)}`, `${hiddenNumbered}?d=AAAA`, `${path}?d=a&d=b`, "/84532/1", "/1/1", `/31337/0x1111111111111111111111111111111111111111/1`, `/31337/${unlisted.handId}?d=${"A".repeat(20_000)}`]) {
+    const hiddenNumbered = `/${hidden.handId}`;
+    for (const target of ["/h/", "/999999", `${path}?d=${toText(bytes)}`, `${hiddenNumbered}?d=AAAA`, `${path}?d=a&d=b`, "/84532/1", "/1/1", `/0x1111111111111111111111111111111111111111/1`, `/${unlisted.handId}?d=${"A".repeat(20_000)}`]) {
       const page = await call(target);
       expect({ target: target.slice(0, 80), status: page.status }).toEqual({ target: target.slice(0, 80), status: 200 });
       expect(unescape(metaOf(page.text, "og:title"))).toBe(GENERIC_TITLE);
@@ -142,7 +142,7 @@ describe("the view function, called with Requests", () => {
     expect(metaOf(terms.text, "og:description")).toStartWith("Reward $5 · open until ");
     expect(terms.text).not.toContain("Hidden words");
     // A card for a huge d is the generic card too.
-    const huge = await call(`/og/31337/${unlisted.handId}.png?d=${"A".repeat(20_000)}`);
+    const huge = await call(`/og/${unlisted.handId}.png?d=${"A".repeat(20_000)}`);
     expect(Buffer.from(huge.bytes).equals(Buffer.from((await call("/og/generic.png")).bytes))).toBe(true);
   });
 
@@ -210,7 +210,7 @@ describe("the view function, called with Requests", () => {
 
   test("a card for a reading that failed is the generic card, and nobody may keep it", async () => {
     const down = viewFunction({ ...config, rpc: "http://127.0.0.1:1", chainId: 31337, trusted: [chain.core], canonical: chain.core, tokens: [] }, index, { previewTtlMs: 0 });
-    const card = await down(new Request(`${SITE}/og/31337/1.png`));
+    const card = await down(new Request(`${SITE}/og/1.png`));
     expect(card.status).toBe(200);
     expect(card.headers.get("cache-control")).toBe("no-store");
     const generic = await call("/og/generic.png");

@@ -158,7 +158,7 @@ describe("the reader's own client", () => {
   it("reads hands(id) and the latest block in one HTTP request, and calls nothing else", async () => {
     node.mode = "hand";
     node.requests.length = 0;
-    const preview = await readerFor(config, undefined, { ttlMs: 0 }).preview("/31337/7", "");
+    const preview = await readerFor(config, undefined, { ttlMs: 0 }).preview("/7", "");
     expect(preview).toMatchObject({ kind: "hand", handId: 7n, state: "open", block: 12n, reward: { amount: 40_000_000n, token: { symbol: "USDC", dollar: true } } });
     expect(node.requests).toHaveLength(1);
     expect(node.requests[0]!.toSorted()).toEqual(["eth_call", "eth_getBlockByNumber"]);
@@ -167,7 +167,7 @@ describe("the reader's own client", () => {
   it("has CCIP-Read off: an OffchainLookup revert sends nothing to the URL it names, and the answer is the generic card", async () => {
     node.mode = "lookup";
     lookup.hits.length = 0;
-    const preview = await readerFor(config, undefined, { ttlMs: 0 }).preview("/31337/7", "");
+    const preview = await readerFor(config, undefined, { ttlMs: 0 }).preview("/7", "");
     // A revert of hands() is a reading that failed, not an answer about the Hand: transient.
     expect(preview).toEqual({ kind: "generic", transient: true });
     expect(lookup.hits).toEqual([]);
@@ -183,7 +183,7 @@ describe("the reader's own client", () => {
   it("gives up on a node that never answers at its deadline, with the generic card", async () => {
     node.mode = "silent";
     const started = performance.now();
-    const preview = await readerFor(config, undefined, { ttlMs: 0, deadlineMs: 200 }).preview("/31337/7", "");
+    const preview = await readerFor(config, undefined, { ttlMs: 0, deadlineMs: 200 }).preview("/7", "");
     const took = performance.now() - started;
     expect(preview).toEqual({ kind: "generic", transient: true });
     expect(took).toBeGreaterThanOrEqual(150);
@@ -196,11 +196,11 @@ describe("the reader's own client", () => {
     const reader = readerFor(config, undefined, { ttlMs: 60_000 });
     // A backslash, white space or a control character anywhere in an address makes the SDK refuse
     // it whole; the reader never hands it the parameters that are not `d`.
-    expect(await reader.preview("/31337/7", "x=\\")).toMatchObject({ kind: "hand", handId: 7n });
-    expect(await reader.preview("/31337/7", "")).toMatchObject({ kind: "hand", handId: 7n });
-    expect(await reader.preview("/31337/8", "x=%20&y= \t")).toMatchObject({ kind: "hand", handId: 8n });
+    expect(await reader.preview("/7", "x=\\")).toMatchObject({ kind: "hand", handId: 7n });
+    expect(await reader.preview("/7", "")).toMatchObject({ kind: "hand", handId: 7n });
+    expect(await reader.preview("/8", "x=%20&y= \t")).toMatchObject({ kind: "hand", handId: 8n });
     // In `d` itself it is refused, as the SDK refuses it: an answer about that address only.
-    expect(await reader.preview("/31337/9", "d=AQ\\")).toEqual({ kind: "generic" });
+    expect(await reader.preview("/9", "d=AQ\\")).toEqual({ kind: "generic" });
   });
 
   it("with no canonical Core configured, assumes none: an address must name its Core", async () => {
@@ -208,29 +208,29 @@ describe("the reader's own client", () => {
     const { canonical: _, ...none } = config;
     const reader = readerFor(none, undefined, { ttlMs: 0 });
     node.requests.length = 0;
-    expect(await reader.preview("/31337/7", "")).toEqual({ kind: "generic" });
+    expect(await reader.preview("/7", "")).toEqual({ kind: "generic" });
     expect(node.requests).toEqual([]);
-    expect(await reader.preview(`/31337/${CORE.toLowerCase()}/7`, "")).toMatchObject({ kind: "hand", core: CORE, handId: 7n });
+    expect(await reader.preview(`/${CORE.toLowerCase()}/7`, "")).toMatchObject({ kind: "hand", core: CORE, handId: 7n });
     // With it configured, the same Core is named by leaving its address out, and only so.
     const canonical = readerFor(config, undefined, { ttlMs: 0 });
-    expect(await canonical.preview("/31337/7", "")).toMatchObject({ kind: "hand", core: CORE });
-    expect(await canonical.preview(`/31337/${CORE.toLowerCase()}/7`, "")).toEqual({ kind: "generic" });
+    expect(await canonical.preview("/7", "")).toMatchObject({ kind: "hand", core: CORE });
+    expect(await canonical.preview(`/${CORE.toLowerCase()}/7`, "")).toEqual({ kind: "generic" });
   });
 
   it("remembers at most `entries` addresses, the least recently used forgotten first", async () => {
     node.mode = "hand";
     const reader = readerFor(config, undefined, { ttlMs: 60_000, entries: 2 });
-    const one = reader.preview("/31337/1", "");
-    const two = reader.preview("/31337/2", "");
-    expect(reader.preview("/31337/1", "")).toBe(one);
-    reader.preview("/31337/3", ""); // forgets /31337/2, the least recently used
-    expect(reader.preview("/31337/1", "")).toBe(one);
-    expect(reader.preview("/31337/2", "")).not.toBe(two);
+    const one = reader.preview("/1", "");
+    const two = reader.preview("/2", "");
+    expect(reader.preview("/1", "")).toBe(one);
+    reader.preview("/3", ""); // forgets /2, the least recently used
+    expect(reader.preview("/1", "")).toBe(one);
+    expect(reader.preview("/2", "")).not.toBe(two);
     await Promise.all([one, two]);
   });
 });
 
-describe("a short link's card (/p/<open key>)", () => {
+describe("a short link's card (/<open key>)", () => {
   const OPEN = "AAECAwQFBgcICQoLDA0ODw";
 
   it("reads the open part from the relays once, and cards the Hand it names under its own path", async () => {
@@ -240,32 +240,32 @@ describe("a short link's card (/p/<open key>)", () => {
       ttlMs: 0,
       fetchOpen: async (relays) => {
         asked.push([...relays]);
-        return "/31337/7";
+        return "/7";
       },
     });
-    const preview = await reader.preview(`/p/${OPEN}`, "");
-    expect(preview).toMatchObject({ kind: "hand", handId: 7n, path: `/p/${OPEN}`, state: "open" });
+    const preview = await reader.preview(`/${OPEN}`, "");
+    expect(preview).toMatchObject({ kind: "hand", handId: 7n, path: `/${OPEN}`, state: "open" });
     expect(preview.kind === "hand" && preview.d).toBeUndefined();
-    await reader.preview(`/p/${OPEN}`, "l=ru");
+    await reader.preview(`/${OPEN}`, "l=ru");
     expect(asked).toEqual([["wss://relay.test"]]);
   });
 
   it("is the generic card, kept by nobody, when no relay gives the open part", async () => {
     const reader = readerFor({ ...config, relays: ["wss://relay.test"] }, undefined, { ttlMs: 0, fetchOpen: async () => undefined });
-    expect(await reader.preview(`/p/${OPEN}`, "")).toEqual({ kind: "generic", transient: true });
+    expect(await reader.preview(`/${OPEN}`, "")).toEqual({ kind: "generic", transient: true });
   });
 
   it("never cards what the open part names unless it is a Hand's address", async () => {
-    for (const text of ["/raise", "//evil.example/31337/7", "/31337/7#link", "/31337/7 x"]) {
+    for (const text of ["/raise", "//evil.example/7", "/7#link", "/7 x"]) {
       const reader = readerFor({ ...config, relays: ["wss://relay.test"] }, undefined, { ttlMs: 0, fetchOpen: async () => text });
-      expect(await reader.preview(`/p/${OPEN}`, "")).toEqual({ kind: "generic", transient: true });
+      expect(await reader.preview(`/${OPEN}`, "")).toEqual({ kind: "generic", transient: true });
     }
   });
 
   it("reads nothing without relays", async () => {
     let asked = false;
-    const reader = readerFor(config, undefined, { ttlMs: 0, fetchOpen: async () => ((asked = true), "/31337/7") });
-    expect(await reader.preview(`/p/${OPEN}`, "")).toEqual({ kind: "generic", transient: true });
+    const reader = readerFor(config, undefined, { ttlMs: 0, fetchOpen: async () => ((asked = true), "/7") });
+    expect(await reader.preview(`/${OPEN}`, "")).toEqual({ kind: "generic", transient: true });
     expect(asked).toBe(false);
   });
 });

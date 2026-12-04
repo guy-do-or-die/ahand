@@ -3,6 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { WORDS as CARD } from "@ahand/card";
 
 import { WORDS as APP } from "../src/ui/words";
+import LANDING_EN from "../src/screens/landing/en";
+import LANDING_RU from "../src/screens/landing/ru";
 
 /**
  * The link's preview speaks with the receiver's card's own sentences (packages/card/src/words.ts
@@ -26,6 +28,23 @@ describe("the preview card and the receiver's card say the same sentences", () =
       expect(card.closed(date)).toBe(app.hand.closed(date));
       const reward = card.reward("$40");
       expect(`${reward.before}${reward.amount}${reward.after}`).toBe(app.route.reward("$40"));
+    });
+  }
+});
+
+/**
+ * The site's own card (its start page and every page that is not a Hand's) says what the start
+ * page says first: its lead and its line, and the paragraph under them. The landing marks a word
+ * to stand out with asterisks; a card draws no marks.
+ */
+describe("the site's card and the start page say the same sentences", () => {
+  const plain = (text: string) => text.replace(/\*/g, "");
+  for (const [lang, landing] of [["en", LANDING_EN], ["ru", LANDING_RU]] as const) {
+    test(lang, () => {
+      const site = CARD[lang].site;
+      expect(site.heading).toBe(plain(landing["landing.hero.lead"]!));
+      expect(site.line).toBe(plain(landing["landing.hero.line"]!));
+      expect(site.about).toBe(plain(landing["landing.lead"]!));
     });
   }
 });

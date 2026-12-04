@@ -178,7 +178,7 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
     // The stand's server has no Privy: without it, the policy is the stand's word for word.
     expect(appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, bundler: config.gas.bundler })["Content-Security-Policy"]).toBe(contentSecurityPolicy(connect));
     const app = appOf();
-    for (const path of ["/", "/raise", "/84532/12/proof", "/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12/proof", "/84532/abc", "/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12", "/84532/12/", "/my/raised", "/my/84532/3", "/shake", "/give", "/thank", "/waiting", "/check", "/core", "/care/84532/1", "/print", "/limits", "/defaults", "/without-us", "/nowhere/at/all"]) {
+    for (const path of ["/", "/raise", "/84532/12/proof", "/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12/proof", "/84532/abc", "/84532/12/", "/my/raised", "/my/84532/3", "/shake", "/give", "/thank", "/waiting", "/check", "/core", "/care/84532/1", "/print", "/limits", "/defaults", "/without-us", "/nowhere/at/all"]) {
       const answer = serve(path);
       expect({ path, status: answer.status, file: answer.file }).toEqual({ path, status: 200, file: join(dist, "index.html") });
       expect(answer.headers).toEqual(app);
@@ -340,8 +340,9 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
 });
 
 describe("link previews: a Hand's address and its card reach the view server's Vercel Function", () => {
-  const HANDS = ["/84532/12", "/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12", "/84532/0x62B211DF8CEE1B1B30E2BC0E265DD22238C78251/12", "/31337/1", "/1/99"];
-  const CARDS = ["/og/generic.png", "/og/84532/12.png", "/og/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12.png"];
+  // A Hand's number alone (the site's chain), after another chain, after a Core; a bare link's /h/; a short link's open key.
+  const HANDS = ["/12", "/84532/12", "/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12", "/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12", "/84532/0x62B211DF8CEE1B1B30E2BC0E265DD22238C78251/12", "/31337/1", "/1/99", "/h", "/h/", "/R5xvXBaJ0tHSHinF5R4riw"];
+  const CARDS = ["/og/generic.png", "/og/site.png", "/og/12.png", "/og/84532/12.png", "/og/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12.png", "/og/R5xvXBaJ0tHSHinF5R4riw.png"];
 
   test("the function's files are exactly what the generator writes, and the configuration says previews", () => {
     for (const [path, text] of Object.entries(functionFiles())) expect(readFileSync(join(VERCEL_ROOT, path), "utf8")).toBe(text);
@@ -359,7 +360,7 @@ describe("link previews: a Hand's address and its card reach the view server's V
       expect(answer.headers).toEqual(app);
     }
     // Not a Hand's address: the app as built, or a 404 for a file that is not there.
-    for (const path of ["/84532/12/proof", "/84532/12/", "/84532/0x65ac/12", "/84532/-1", "/og", "/og/84532/12"]) {
+    for (const path of ["/", "/raise", "/84532/12/proof", "/84532/12/", "/84532/0x65ac/12", "/84532/-1", "/og", "/og/84532/12", "/h/x"]) {
       expect({ path, ...serve(path) }).toMatchObject({ path, status: 200, file: join(dist, "index.html") });
     }
     for (const path of ["/og/84532/12.jpg", "/og/whatever.png", "/og/84532/12/proof.png", "/og/generic.png.map"]) expect({ path, status: serve(path).status }).toEqual({ path, status: 404 });
@@ -421,7 +422,10 @@ describe("the view server's Vercel Function, called with Requests as Vercel's No
     const bytes = new Uint8Array(await response.arrayBuffer());
     return { response, status: response.status, bytes, text: new TextDecoder().decode(bytes), header: (name: string) => response.headers.get(name) };
   };
-  /** The page with the view server's tags taken out and the built title put back: must be index.html byte for byte. */
+  /**
+   * The page with the preview tags taken out and the built title put back: must be index.html
+   * byte for byte once the site's own card the build wrote into it is taken out the same way.
+   */
   const untagged = (page: string) =>
     page.replace(/ {4}<meta (?:property|name)="[^"]*" content="[^"]*" \/>(?:\n {4}<meta (?:property|name)="[^"]*" content="[^"]*" \/>)*\n {2}(?=<\/head>)/, "").replace(/<title>[\s\S]*?<\/title>/, "<title>aHand</title>");
   const GENERIC_TITLE = "Someone raised a hand.";
@@ -439,10 +443,17 @@ describe("the view server's Vercel Function, called with Requests as Vercel's No
     await chain?.stop();
   });
 
+  test("index.html as built carries the site's own card, which the function replaces on a Hand's address", () => {
+    expect(metaOf(index, "og:title")).toBe("aHand");
+    expect(metaOf(index, "og:description")).toStartWith("Ask for what you need and put a reward on it.");
+    expect(metaOf(index, "og:image")).toBe(`${config.site}/og/site.png`);
+    expect(index.match(/property="og:title"/g)).toHaveLength(1);
+  });
+
   test("an unlisted Hand's address: index.html as built with the Hand's tags, the static site's headers, no-cache", async () => {
     const title = "Looking for a sublet in Yerevan for June";
     const { before } = await raise({ mode: "unlisted", title, content: "Two rooms, near the metro. Hidden from robots.", reward: 40n * USD });
-    expect(before).toMatch(/^\/31337\/\d+\?d=[A-Za-z0-9_-]+$/);
+    expect(before).toMatch(/^\/\d+\?d=[A-Za-z0-9_-]+$/);
     const page = await call(before);
     expect(page.status).toBe(200);
     expect(unescape(metaOf(page.text, "og:title"))).toBe(isolate(title));
@@ -451,7 +462,7 @@ describe("the view server's Vercel Function, called with Requests as Vercel's No
     expect(unescape(metaOf(page.text, "og:image"))).toBe(`${SITE}/og${before.replace("?", ".png?")}`);
     expect(unescape(metaOf(page.text, "og:url"))).toBe(`${SITE}${before}`);
     expect(page.text).toContain(`<title>${isolate(title)} · aHand</title>`);
-    expect(untagged(page.text)).toBe(index);
+    expect(untagged(page.text)).toBe(untagged(index));
     expect(page.header("content-type")).toBe("text/html; charset=utf-8");
     expect(page.header("cache-control")).toBe("no-cache");
     expect(page.header("vary")).toBe("Accept-Language");
@@ -483,7 +494,7 @@ describe("the view server's Vercel Function, called with Requests as Vercel's No
     expect(Buffer.from(dark.bytes).equals(Buffer.from(card.bytes))).toBe(false);
     const generic = await call("/og/generic.png");
     expect(pngSize(generic.bytes)).toMatchObject({ width: 1200, height: 630 });
-    const wrong = await call(`/og/31337/999999.png?d=AAAA`);
+    const wrong = await call(`/og/999999.png?d=AAAA`);
     expect(Buffer.from(wrong.bytes).equals(Buffer.from(generic.bytes))).toBe(true);
   });
 
@@ -503,13 +514,13 @@ describe("the view server's Vercel Function, called with Requests as Vercel's No
 
   test("an unknown Hand, a mismatching d, a hidden Hand, another chain and an untrusted Core: the generic card, 200", async () => {
     const hidden = await raise({ mode: "hidden", title: "Hidden words", reward: 5n * USD });
-    expect(hidden.before).toBe("/"); // a hidden Hand's address carries nothing before `#`: Vercel serves the static index
+    expect(hidden.before).toBe("/h/"); // a hidden Hand's address says only that it is a Hand: the function gives the generic card
     const unlisted = await raise({ mode: "unlisted", title: "Tamper with me", reward: 2n * USD });
     const [path, d] = unlisted.before.split("?d=") as [string, string];
     const bytes = fromBase64Url(d);
     bytes[bytes.length - 1] ^= 0x01;
-    const hiddenNumbered = `/31337/${hidden.handId}`;
-    for (const target of ["/31337/999999", `${path}?d=${toText(bytes)}`, `${hiddenNumbered}?d=AAAA`, `${path}?d=a&d=b`, "/84532/1", "/1/1", `/31337/0x1111111111111111111111111111111111111111/1`, `/31337/${unlisted.handId}?d=${"A".repeat(20_000)}`]) {
+    const hiddenNumbered = `/${hidden.handId}`;
+    for (const target of ["/h/", "/999999", `${path}?d=${toText(bytes)}`, `${hiddenNumbered}?d=AAAA`, `${path}?d=a&d=b`, "/84532/1", "/1/1", `/0x1111111111111111111111111111111111111111/1`, `/${unlisted.handId}?d=${"A".repeat(20_000)}`]) {
       const page = await call(target);
       expect({ target: target.slice(0, 80), status: page.status }).toEqual({ target: target.slice(0, 80), status: 200 });
       expect(unescape(metaOf(page.text, "og:title"))).toBe(GENERIC_TITLE);
@@ -517,14 +528,14 @@ describe("the view server's Vercel Function, called with Requests as Vercel's No
       expect(unescape(metaOf(page.text, "og:image"))).toBe(`${SITE}/og/generic.png`);
       expect(page.text).not.toContain("Tamper with me");
       expect(page.text).not.toContain("Hidden words");
-      expect(untagged(page.text)).toBe(index);
+      expect(untagged(page.text)).toBe(untagged(index));
     }
     // The hidden Hand's own number gives its terms only, never its words.
     const terms = await call(hiddenNumbered);
     expect(metaOf(terms.text, "og:description")).toStartWith("Reward $5 · open until ");
     expect(terms.text).not.toContain("Hidden words");
     // A card for a huge d is the generic card too.
-    const huge = await call(`/og/31337/${unlisted.handId}.png?d=${"A".repeat(20_000)}`);
+    const huge = await call(`/og/${unlisted.handId}.png?d=${"A".repeat(20_000)}`);
     expect(Buffer.from(huge.bytes).equals(Buffer.from((await call("/og/generic.png")).bytes))).toBe(true);
   });
 
@@ -541,7 +552,7 @@ describe("the view server's Vercel Function, called with Requests as Vercel's No
     expect(unescape(metaOf(page.text, "og:title"))).toStartWith("⁨</title><script>");
     expect(unescape(metaOf(page.text, "og:title"))).toEndWith("⁩");
     expect(page.header("content-security-policy")).toBe(serve(before.split("?")[0]!).headers["Content-Security-Policy"]!);
-    expect(untagged(page.text)).toBe(index);
+    expect(untagged(page.text)).toBe(untagged(index));
     const card = await call(`/og${before.replace("?", ".png?")}`);
     expect(pngSize(card.bytes)).toMatchObject({ width: 1200, height: 630 });
   });

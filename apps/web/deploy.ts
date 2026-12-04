@@ -62,12 +62,14 @@ export const VERCEL_OUT = "dist";
 export const APP_PATHS = "/((?:[^/]*/)*[^/.]*)";
 
 /**
- * A Hand's address or a short link's `/p/<open key>` as the view server reads them (apps/view/src/preview.ts
- * HAND_PATH, SHORT_PATH), and its card (server.ts
- * OG_PATH, generic.png too). Unnamed groups, so Vercel adds nothing to the query: `d` arrives as written.
+ * A Hand's address, a short link's `/<open key>` and a bare link's `/h/` as the view server reads
+ * them (apps/view/src/preview.ts HAND_PATH, SHORT_PATH, BARE_PATH), and their cards (server.ts
+ * OG_PATH, generic.png and site.png too). Every other page is index.html as built, which carries
+ * the site's own card (vite.shared.ts `siteCard`). Unnamed groups, so Vercel adds nothing to the
+ * query: `d` arrives as written.
  */
-export const HAND_PATHS = "/([0-9]+/(?:0x[0-9a-fA-F]{40}/)?[0-9]+|p/[A-Za-z0-9_-]{22})";
-export const CARD_PATHS = "/og/(generic|[0-9]+/(?:0x[0-9a-fA-F]{40}/)?[0-9]+|p/[A-Za-z0-9_-]{22})\\.png";
+export const HAND_PATHS = "/(h/?|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{22})";
+export const CARD_PATHS = "/og/(generic|site|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{22})\\.png";
 
 /** The Vercel Function (Root Directory relative), the URL it answers on, and the folder the build fills for it. */
 export const FUNCTION_ENTRY = "api/view.mjs";

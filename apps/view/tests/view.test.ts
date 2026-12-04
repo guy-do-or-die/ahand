@@ -92,7 +92,7 @@ describe("previews of a Hand", () => {
   it("an unlisted Hand shows its title and reward; one byte of d changed shows the generic card", async () => {
     const title = "Looking for a sublet in Yerevan for June";
     const { before } = await raise({ mode: "unlisted", title, content: "Two rooms, near the metro. Hidden from robots.", reward: 40n * USD });
-    expect(before).toMatch(/^\/31337\/\d+\?d=[A-Za-z0-9_-]+$/);
+    expect(before).toMatch(/^\/\d+\?d=[A-Za-z0-9_-]+$/);
 
     const page = await get(before);
     expect(page.status).toBe(200);
@@ -147,11 +147,21 @@ describe("previews of a Hand", () => {
     expect(page.text).not.toContain("$");
   });
 
-  it("a hidden Hand's bare address, the root, an unknown Hand and an untrusted Core give the generic card with 200", async () => {
+  it("the site's own pages give the site's card, and the root is one of them", async () => {
+    for (const path of ["/", "/raise", "/paper"]) {
+      const page = await get(path);
+      expect(page.status).toBe(200);
+      expect(unescape(metaOf(page.text, "og:title"))).toBe("aHand");
+      expect(metaOf(page.text, "og:description")).toStartWith("Ask for what you need and put a reward on it.");
+      expect(unescape(metaOf(page.text, "og:image"))).toBe(`${SITE}/og/site.png`);
+    }
+  });
+
+  it("a hidden Hand's bare address, an unknown Hand and an untrusted Core give the generic card with 200", async () => {
     const hidden = await raise({ mode: "hidden", title: "Hidden words", reward: 5n * USD });
-    expect(hidden.before).toBe("/");
+    expect(hidden.before).toBe("/h/");
     const other: Address = "0x1111111111111111111111111111111111111111";
-    for (const path of ["/", "/raise", "/31337/999999", `/31337/${other.toLowerCase()}/1`, "/1/1", "/31337/1?d=AAAA", "/31337/1?d=a&d=b"]) {
+    for (const path of ["/h/", "/999999", `/${other.toLowerCase()}/1`, "/1/1", "/1?d=AAAA", "/1?d=a&d=b"]) {
       const page = await get(path);
       expect(page.status).toBe(200);
       expect(unescape(metaOf(page.text, "og:title"))).toBe("Someone raised a hand.");
@@ -200,10 +210,10 @@ describe("the card image", () => {
 
     // Without d, or with a wrong one, it is a card all the same, never an error.
     const generic = await get("/og/generic.png");
-    const wrong = await get("/og/31337/999999.png?d=AAAA");
+    const wrong = await get("/og/999999.png?d=AAAA");
     expect(generic.status).toBe(200);
     expect(Buffer.from(wrong.bytes).equals(Buffer.from(generic.bytes))).toBe(true);
-    const untrusted = await get("/og/31337/0x1111111111111111111111111111111111111111/1.png");
+    const untrusted = await get("/og/0x1111111111111111111111111111111111111111/1.png");
     expect(Buffer.from(untrusted.bytes).equals(Buffer.from(generic.bytes))).toBe(true);
     // An answer about the address, so as cacheable as any card.
     expect(untrusted.response.headers.get("cache-control")).toBe("public, max-age=300");
@@ -231,10 +241,10 @@ describe("the card image", () => {
     const port = await freePort();
     const down = await startView({ port, rpc: "http://127.0.0.1:1" });
     try {
-      const card = await raw(port, "/og/31337/1.png");
+      const card = await raw(port, "/og/1.png");
       expect(card.status).toBe(200);
       expect(card.headers["cache-control"]).toBe("no-store");
-      const page = await raw(port, "/31337/1");
+      const page = await raw(port, "/1");
       expect(page.headers["cache-control"]).toBe("no-cache");
     } finally {
       await down.stop();
@@ -271,7 +281,7 @@ describe("files, headers and the log", () => {
     const asset = await get("/assets/index-abc.js");
     expect(asset.response.headers.get("cache-control")).toContain("immutable");
 
-    for (const path of ["/nowhere", "/../../etc/passwd", "/assets", "/31337/1/proof"]) {
+    for (const path of ["/nowhere", "/../../etc/passwd", "/assets", "/1/proof"]) {
       const page = await get(path);
       expect(page.status).toBe(200);
       expect(page.text).toContain('<div id="root"></div>');

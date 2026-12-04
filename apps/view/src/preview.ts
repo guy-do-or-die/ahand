@@ -18,13 +18,15 @@ import { amountText, type CardState, type HandFacts, type Lang, type Terms } fro
  * Every state is judged by the latest block's timestamp (the chain's clock), never this server's.
  */
 export type Preview =
+  /** The site's own pages: its start page and every page that is not a Hand's. */
+  | { kind: "site" }
   | { kind: "generic"; transient?: true }
   | {
       kind: "hand";
       chainId: number;
       core: Address;
       handId: bigint;
-      /** The address's own path, e.g. `/31337/12` or `/31337/0x…/12`. */
+      /** The address's own path, e.g. `/12`, `/8453/12` or `/0x…/12`. */
       path: string;
       /** `d` exactly as the address carried it, only when it matched. */
       d?: string;
@@ -45,6 +47,9 @@ export type Preview =
 
 export const GENERIC: Preview = { kind: "generic" };
 
+/** The site's own card. */
+export const SITE: Preview = { kind: "site" };
+
 /** The generic card standing in for a reading that failed or ran out of time. */
 export const UNREAD: Preview = { kind: "generic", transient: true };
 
@@ -53,19 +58,32 @@ export function isTransient(preview: Preview): boolean {
   return preview.kind === "generic" && preview.transient === true;
 }
 
-/** A path the view server reads as a Hand's address: `/<chain>/<hand>` or `/<chain>/<core>/<hand>`. */
-export const HAND_PATH = /^\/([0-9]+)\/(?:(0x[0-9a-fA-F]{40})\/)?([0-9]+)$/;
+/**
+ * A path the view server reads as a Hand's address (packages/sdk address.ts): the Hand's number,
+ * after its chain when that is not the site's (VIEW_CHAIN) and after its Core when that is not the
+ * canonical one: `/12`, `/8453/12`, `/0x…/12`, `/8453/0x…/12`.
+ */
+export const HAND_PATH = /^\/(?:([0-9]+)\/)?(?:(0x[0-9a-fA-F]{40})\/)?([0-9]+)$/;
 
 /**
- * A short link's path with a card (`@ahand/sdk` short.ts): `/p/<open key>`. The open part it
- * names (what stood before `#` in the long address: the Hand's path and `d`) is read from the
- * relays (VIEW_RELAYS), and the card is that address's, under this path.
+ * A short link's path with a card (`@ahand/sdk` short.ts): `/<open key>`, 22 characters of
+ * base64url, never digits only. The open part it names (what stood before `#` in the long
+ * address: the Hand's path and `d`) is read from the relays (VIEW_RELAYS), and the card is that
+ * address's, under this path.
  */
-export const SHORT_PATH = /^\/p\/[A-Za-z0-9_-]{22}$/;
+export const SHORT_PATH = /^\/(?![0-9]+$)[A-Za-z0-9_-]{22}$/;
+
+/** A bare link's path, `/h/`: an address that says it is a Hand and not which. Its card is the generic one. */
+export const BARE_PATH = /^\/h\/?$/;
 
 /** Whether a page at this path gets a Hand's card: a Hand's address, or a short link's. */
 export function isCardPath(pathname: string): boolean {
   return HAND_PATH.test(pathname) || SHORT_PATH.test(pathname);
+}
+
+/** Whether a page at this path gets a card other than the site's: a Hand's, a short link's or a bare link's. */
+export function isHandPath(pathname: string): boolean {
+  return isCardPath(pathname) || BARE_PATH.test(pathname);
 }
 
 /** How long a short link's open part may take to arrive from the relays. */
@@ -166,7 +184,9 @@ export function readerFor(config: ViewConfig, client?: PublicClient, options: Re
     return { ...rest, path: pathname };
   }
   return {
-    preview: (pathname, rawQuery) => (SHORT_PATH.test(pathname) ? shortPreview(pathname) : hands.preview(pathname, rawQuery)),
+    // The site's own pages get the site's card, a bare link's the generic one, a Hand's its own.
+    preview: (pathname, rawQuery) =>
+      SHORT_PATH.test(pathname) ? shortPreview(pathname) : HAND_PATH.test(pathname) ? hands.preview(pathname, rawQuery) : Promise.resolve(BARE_PATH.test(pathname) ? GENERIC : SITE),
   };
 }
 
@@ -213,7 +233,8 @@ function chainReaderFor(config: ViewConfig, client: PublicClient | undefined, de
     }) as PublicClient);
   // No VIEW_CANONICAL means no canonical Core: an address that leaves Core's address out is then
   // the generic card. The SDK's own default (its CANONICAL_CORE) is never assumed here.
-  const options = { canonicalCore: config.canonical ?? null };
+  // The site's chain is VIEW_CHAIN: an address leaves it out of its path.
+  const options = { canonicalCore: config.canonical ?? null, siteChain: config.chainId };
   const listed = (token: Address) => config.tokens.find((t) => isAddressEqual(t.address, token));
 
   async function read(pathname: string, query: string): Promise<Preview> {
@@ -303,6 +324,7 @@ export function termsOf(preview: Extract<Preview, { kind: "hand" }>, lang: Lang)
 
 /** What the preview may say of an address, as the shared card reads it. */
 export function factsOf(preview: Preview, lang: Lang): HandFacts {
+  if (preview.kind === "site") return { kind: "site" };
   if (preview.kind === "generic") return { kind: "generic" };
   return {
     kind: "hand",

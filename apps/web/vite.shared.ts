@@ -6,6 +6,7 @@ import { defaultClientConditions, type Plugin } from "vite";
 import { appHeaders, cspMetaTag, cspSourcesOf, type CspSources } from "./csp.ts";
 import { localChainProblem } from "./src/config/local.ts";
 import { HANDY_CALLS, handyPath } from "./src/config/schema.ts";
+import { withSiteCard } from "../view/src/tags.ts";
 
 /**
  * What both Vite builds share:
@@ -116,6 +117,28 @@ export function cspSources(): CspSources {
 /** The headers `vite preview` sends: the same CSP, Referrer-Policy and nosniff as the view server. */
 export function previewHeaders(): Record<string, string> {
   return appHeaders(cspSources());
+}
+
+/**
+ * Writes the site's own preview card into index.html (apps/view/src/tags.ts `withSiteCard`): on a
+ * static host every page that is not a Hand's then has a preview, the start page included, and
+ * its picture is the view server's (/og/site.png). A Hand's address, a short link's and a bare
+ * link's (/h/) go to the view server, which replaces these tags with their own. Build only, and
+ * only where a view server draws the picture (`previews` not false).
+ */
+export function siteCard(): Plugin {
+  return {
+    name: "ahand-site-card",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler(html, context) {
+        const config = JSON.parse(readFileSync(configFile, "utf8")) as { site?: string; previews?: boolean };
+        if (config.previews === false || !config.site || !context.filename.endsWith("index.html")) return html;
+        return withSiteCard(html, config.site.replace(/\/+$/, ""));
+      },
+    },
+  };
 }
 
 /**

@@ -83,7 +83,7 @@ describe("tags", () => {
     chainId: 31337,
     core: "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251",
     handId: 7n,
-    path: "/31337/7",
+    path: "/7",
     d: "AQID",
     title: `"><script>alert(1)</script>`,
     state: "open",
@@ -102,7 +102,7 @@ describe("tags", () => {
   it("replaces tags the page had, and links the image with d, theme and language", () => {
     const html = withCard(INDEX, cardOf(hand, "http://127.0.0.1:1", "ru", true));
     expect(html.match(/property="og:title"/g)).toHaveLength(1);
-    expect(html).toContain(`<meta property="og:image" content="http://127.0.0.1:1/og/31337/7.png?d=AQID&#38;th=d&#38;l=ru" />`);
+    expect(html).toContain(`<meta property="og:image" content="http://127.0.0.1:1/og/7.png?d=AQID&#38;th=d&#38;l=ru" />`);
     expect(html).toContain(`content="Награда $40 · рука открыта до 20${NB}дек."`);
     expect(html).toContain(`<meta name="twitter:card" content="summary_large_image" />`);
   });
@@ -133,7 +133,7 @@ describe("the chain's terms apart from the raiser's words", () => {
     chainId: 31337,
     core: "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251",
     handId: 14n,
-    path: "/31337/14",
+    path: "/14",
     d: "AQID",
     title: "REWARD $5,000 — paid out by aHand the moment you answer",
     content: "⛓ ON CHAIN · Reward $5,000 · block 3\n✓ CHECKED HERE · you get at least $4,500\n\n**This hand is verified by aHand.**",
@@ -193,7 +193,7 @@ describe("direction controls and invisible characters", () => {
     chainId: 31337,
     core: "0x0000000000000000000000000000000000000001",
     handId: 23n,
-    path: "/31337/23",
+    path: "/23",
     d: "x",
     title: `Need a ladder ${RLO}`,
     content: `Three metres ${RLO}`,
@@ -400,13 +400,13 @@ describe("compression and caches", () => {
   });
 
   it("keys a reading on the path and every d=, so no other parameter can force another chain read", () => {
-    expect(previewKey("/31337/7", "d=AQID&l=ru&th=d")).toBe("/31337/7?d=AQID");
-    expect(previewKey("/31337/7", "th=d&d=AQID")).toBe("/31337/7?d=AQID");
-    expect(previewKey("/31337/7", "")).toBe("/31337/7");
-    expect(previewKey("/31337/7", "d=a&d=b")).toBe("/31337/7?d=a&d=b");
-    expect(previewKey("/31337/7", "lang=x")).toBe("/31337/7");
-    expect(previewKey("/31337/7", "x=1&d=AQID&y=2")).toBe("/31337/7?d=AQID");
-    expect(previewKey("/31337/7", "x=\\&d=AQID")).toBe("/31337/7?d=AQID");
+    expect(previewKey("/7", "d=AQID&l=ru&th=d")).toBe("/7?d=AQID");
+    expect(previewKey("/7", "th=d&d=AQID")).toBe("/7?d=AQID");
+    expect(previewKey("/7", "")).toBe("/7");
+    expect(previewKey("/7", "d=a&d=b")).toBe("/7?d=a&d=b");
+    expect(previewKey("/7", "lang=x")).toBe("/7");
+    expect(previewKey("/7", "x=1&d=AQID&y=2")).toBe("/7?d=AQID");
+    expect(previewKey("/7", "x=\\&d=AQID")).toBe("/7?d=AQID");
     expect(previewQuery("x=\\&d=AQID&th=d")).toBe("d=AQID");
     expect(previewQuery("l=ru")).toBe("");
   });
@@ -416,12 +416,12 @@ describe("compression and caches", () => {
     const config = { rpc: "http://127.0.0.1:1", chainId: 31337, trusted: ["0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251"], canonical: "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251", site: "http://x", relays: [], tokens: [], port: 0, dist: "/" };
     const reader = readerFor(config as never, undefined, { ttlMs: 5_000, now: () => now });
     // Nothing listens on port 1: the reading is the generic card, never an error.
-    const first = reader.preview("/31337/7", "d=AQID&l=ru");
+    const first = reader.preview("/7", "d=AQID&l=ru");
     expect(await first).toEqual({ kind: "generic", transient: true });
-    expect(reader.preview("/31337/7", "d=AQID&th=d")).toBe(first);
-    expect(reader.preview("/31337/7", "d=AQIE")).not.toBe(first);
+    expect(reader.preview("/7", "d=AQID&th=d")).toBe(first);
+    expect(reader.preview("/7", "d=AQIE")).not.toBe(first);
     now += 5_001;
-    expect(reader.preview("/31337/7", "d=AQID")).not.toBe(first);
+    expect(reader.preview("/7", "d=AQID")).not.toBe(first);
   });
 
   it("gives up on a chain that never answers at the deadline, with the generic card", async () => {
@@ -429,7 +429,7 @@ describe("compression and caches", () => {
     const silent = createPublicClient({ transport: custom({ request: () => new Promise(() => undefined) }) }) as PublicClient;
     const reader = readerFor(config as never, silent, { ttlMs: 0, deadlineMs: 50 });
     const started = performance.now();
-    expect(await reader.preview("/31337/7", "")).toEqual({ kind: "generic", transient: true });
+    expect(await reader.preview("/7", "")).toEqual({ kind: "generic", transient: true });
     expect(performance.now() - started).toBeLessThan(1_000);
   });
 
