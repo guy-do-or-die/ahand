@@ -390,7 +390,7 @@ test("back from a social login: the answer typed before it is in the field again
   await leave(hand.handId);
   await page.goto("/give");
   // With no link in the tab, /give hands over to the Hand view on "/", which says so.
-  await expect.poll(() => page.evaluate(() => window.location.pathname), { timeout: 20_000 }).toBe("/");
+  await expect.poll(() => page.evaluate(() => window.location.pathname), { timeout: 20_000 }).toBe("/h/");
   await expect(page.getByTestId("give-words")).toHaveCount(0);
   expect(await left()).toEqual([null, null]);
 });

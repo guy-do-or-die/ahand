@@ -207,7 +207,7 @@ test("10b. Core's own address as the payee on /give is refused, and no answer is
 
 test("11. an address made for another site, pasted on the landing page: the sentence names that host, and nothing goes to it", async ({ page }) => {
   const hidden = fixtureOf(run, "hidden");
-  const foreign = `https://other.example${hidden.address.slice(hidden.address.indexOf("/#"))}`;
+  const foreign = `https://other.example${hidden.address.slice(hidden.address.indexOf("/h/#"))}`;
   const elsewhere: string[] = [];
   page.on("request", (request) => {
     if (new URL(request.url()).hostname === "other.example") elsewhere.push(request.url());

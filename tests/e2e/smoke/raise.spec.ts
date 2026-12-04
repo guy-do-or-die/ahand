@@ -98,7 +98,7 @@ test("an unlisted hand of 50 test dollars: up, on chain with the network's 30 da
   expect(row.expiry).toBeLessThanOrEqual(row.openedAt + 30 * DAY);
 
   const address = await copied(page);
-  expect(address).toMatch(new RegExp(`/31337/${handId}\\?d=[A-Za-z0-9_-]+#[A-Za-z0-9_-]+$`));
+  expect(address).toMatch(new RegExp(`/${handId}\\?d=[A-Za-z0-9_-]+#[A-Za-z0-9_-]+$`));
   const opened = craft<{ ok: boolean; handId: string; shape: string; description: { status: string; title: string; content: string } }>("open", address);
   expect(opened.shape).toBe("described");
   expect(opened.description.status).toBe("attached");

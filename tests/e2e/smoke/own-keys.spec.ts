@@ -119,7 +119,7 @@ test("a passkey made on /my/raised opens the keys of account 5's new hands: no l
   await expect(first.getByTestId("raise-locked-copy")).toHaveCount(0);
 
   // A reload: the passkey opens the keys again, and the link is rebuilt from them.
-  await inAs5(first, `/my/raised/31337/${keyed.handId}`);
+  await inAs5(first, `/my/raised/${keyed.handId}`);
   await expect(first.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked", { timeout: 20_000 });
   await first.getByTestId("my-show-link").click();
   const row = first.getByTestId("my-link-row");
@@ -131,7 +131,7 @@ test("a passkey made on /my/raised opens the keys of account 5's new hands: no l
   expect(opened.description.title).toContain("After the passkey");
 
   // The hand raised before the passkey still opens from what the device kept for it.
-  await inAs5(first, `/my/raised/31337/${before.handId}`);
+  await inAs5(first, `/my/raised/${before.handId}`);
   await expect(first.getByText("Before the passkey")).toBeVisible({ timeout: 20_000 });
 });
 

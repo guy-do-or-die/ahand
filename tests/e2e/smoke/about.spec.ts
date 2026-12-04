@@ -144,7 +144,7 @@ test("the QR digits of a seeded link, pasted alone, open the Hand", async ({ pag
   await page.goto("/");
   await paste(page, digits);
   await expect(page.getByTestId("hand-card")).toContainText(hidden.title);
-  expect(new URL(page.url()).pathname).toBe("/");
+  expect(new URL(page.url()).pathname).toBe("/h/");
   expect(page.url()).not.toContain(digits);
 });
 

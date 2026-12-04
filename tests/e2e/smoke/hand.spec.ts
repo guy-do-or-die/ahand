@@ -102,7 +102,6 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   await expect(readBack).not.toContainText("checked here", { ignoreCase: true });
   // What is copied is the short link, with the open key before # for the card; the long one is a press away.
   const next = await newAddress(page);
-  expect(next).toMatch(/\/p\/[A-Za-z0-9_-]{22}#[A-Za-z0-9_-]{23}$/);
   expect(next).toMatch(new RegExp(`^${stand.site}/[A-Za-z0-9_-]{22}#`));
   await page.getByTestId("short-long").click();
   const long = ((await page.getByTestId("short-long-row").locator(".ah-linkrow__value").textContent()) ?? "").trim();
@@ -117,7 +116,7 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   // Only when the stand serves through the view server (stand.json "server"), not static.ts.
   if ((stand as unknown as { server?: string }).server === "view") {
     expect(meta("og:title")).toContain(unlisted.title);
-    expect(meta("og:image")).toMatch(/\/og\/p\/[A-Za-z0-9_-]{22}\.png/);
+    expect(meta("og:image")).toMatch(/\/og\/[A-Za-z0-9_-]{22}\.png/);
     const image = await page.request.get(meta("og:image").replaceAll("&amp;", "&"), { headers: robot });
     expect(image.headers()["content-type"]).toBe("image/png");
   }
