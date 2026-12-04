@@ -191,16 +191,15 @@ contract SignalsSwapTest is Test {
         assertEq(donated.data, abi.encode(uint256(0.01 ether), got, raiser));
     }
 
-    /// As `_thanked`, but the Hand's data names `asker` as its author, who mints its thank
-    /// itself, holds the `extra` and has let Signals take it; the raiser holds none.
-    function _thankedAskedBy(
+    /// The raiser raises a Hand in `token` with `reward` whose data names `asker` as its author,
+    /// and thanks the giver's Give with no Shakes. Nobody is recorded as having asked yet.
+    function _thankedNaming(
         address asker,
         address token,
-        uint256 reward,
-        uint256 extra
-    ) internal returns (uint256 id, Give memory give) {
-        bytes32[] memory names = new bytes32[](1);
-        bytes32[] memory values = new bytes32[](1);
+        uint256 reward
+    ) internal returns (uint256 id, Give memory give, bytes32[] memory names, bytes32[] memory values) {
+        names = new bytes32[](1);
+        values = new bytes32[](1);
         (names[0], values[0]) = ("author", bytes32(uint256(uint160(asker))));
         bytes32 dataHash = keccak256(abi.encode(keccak256("aHand.data/1"), names, values));
 
@@ -214,6 +213,19 @@ contract SignalsSwapTest is Test {
             id, new SignedShake[](0), SignedGive(give, _sign(ROOT_PK, digest), _sign(GIVER_PK, digest)), bytes32(0)
         );
         vm.stopPrank();
+    }
+
+    /// As `_thanked`, but the Hand's data names `asker` as its author, who mints its thank
+    /// itself, holds the `extra` and has let Signals take it; the raiser holds none.
+    function _thankedAskedBy(
+        address asker,
+        address token,
+        uint256 reward,
+        uint256 extra
+    ) internal returns (uint256 id, Give memory give) {
+        bytes32[] memory names;
+        bytes32[] memory values;
+        (id, give, names, values) = _thankedNaming(asker, token, reward);
 
         deal(token, asker, extra);
         vm.startPrank(asker);
@@ -255,6 +267,41 @@ contract SignalsSwapTest is Test {
         assertEq(USDC.balanceOf(donee), 0);
         (uint64 doneeId,) = signals.donations(id);
         assertEq(doneeId, 0);
+    }
+
+    /// Before the author the Hand's data names mints its thank, nobody donates on the asking side
+    /// through a swap, as through `donate`: the raiser and the author are refused
+    /// `AskerNotRecorded` by `donateV3` and `donateV4` alike, before anything moves, and the
+    /// raiser is not recorded in the author's place. The giver still swaps a donation for itself.
+    function test_donateSwapped_handWithData_nobodyOnTheAskingSideBeforeAnAsker() public {
+        address dave = makeAddr("dave");
+        (uint256 id, Give memory give,,) = _thankedNaming(dave, WETH, 1 ether);
+        address[2] memory callers = [raiser, dave];
+        for (uint256 index; index < callers.length; ++index) {
+            deal(WETH, callers[index], 0.01 ether);
+            vm.startPrank(callers[index]);
+            IERC20(WETH).approve(address(signals), type(uint256).max);
+            vm.expectRevert(AHandSignals.AskerNotRecorded.selector);
+            signals.donateV3(id, give, 1, 0.01 ether, _path(500), 0, USDC);
+            vm.expectRevert(AHandSignals.AskerNotRecorded.selector);
+            signals.donateV4(id, give, 1, 0.01 ether, _v4OnePool(3000, 60), 0, USDC);
+            vm.stopPrank();
+            assertEq(IERC20(WETH).balanceOf(callers[index]), 0.01 ether);
+        }
+        assertEq(USDC.balanceOf(donee), 0);
+        (address asker,) = signals.minted(id);
+        assertEq(asker, address(0));
+        (uint64 doneeId,) = signals.donations(id);
+        assertEq(doneeId, 0);
+
+        deal(WETH, giver, 0.01 ether);
+        vm.startPrank(giver);
+        IERC20(WETH).approve(address(signals), type(uint256).max);
+        signals.donateV3(id, give, 1, 0.01 ether, _path(500), 0, USDC);
+        vm.stopPrank();
+        assertGt(USDC.balanceOf(donee), 10e6);
+        (asker,) = signals.minted(id);
+        assertEq(asker, address(0));
     }
 
     /// The giver donates through v3 for itself: it pays the Hand's token, and only its half is
