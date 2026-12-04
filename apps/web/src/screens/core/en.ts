@@ -69,7 +69,7 @@ const en = {
   "core.lens.limit.5": "Tokens that change balances by themselves.",
   "core.lens.limit.5.body": "Rebasing, fee-switching and share tokens can leave the last payees short, or keep a payout pending until transfers become exact again. Positive surplus and tokens sent to Core directly stay in Core forever.",
   "core.lens.limit.6": "Blocked payees wait.",
-  "core.lens.limit.6.body": "A blacklisted or refusing payee's share stays pending. Only that payee can redirect it or take it in parts.",
+  "core.lens.limit.6.body": "A blacklisted or refusing payee's share stays pending. Only that payee can redirect it. Anyone can deliver it to them, whole or in parts.",
   "core.lens.limit.7": "No deadline and no revocation",
   "core.lens.limit.7.body": "on Shakes or Gives. They live while the Hand is open, including after `extend`.",
   "core.lens.limit.8": "Expiry cap.",

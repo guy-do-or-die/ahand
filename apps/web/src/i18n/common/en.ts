@@ -227,7 +227,7 @@ const en = {
   "core.BelowMinClaim": "This route leaves the helper less than the asker promised. It can't go further.",
   "core.InvalidGiverSig": "The helper's confirmation doesn't check out.",
   "core.NotExpired": "Too early to send it back. The hand is still open.",
-  "core.NotPayee": "Only the address the money waits for can send it elsewhere or take a part of it. Anyone can still deliver all of it there.",
+  "core.NotPayee": "Only the address the money waits for can send it elsewhere. Anyone can still deliver it there, all of it or a part.",
   "core.ZeroDestination": "That is the zero address: money sent there is lost. Nothing was sent.",
   "core.NothingPending": "Nothing is waiting for this address.",
   "core.ZeroAmount": "The amount is zero. Nothing was sent.",

@@ -85,7 +85,7 @@ export function extendedProbe(core: Address, handId: bigint, expiry?: number): P
 
 /**
  * A `Withdrawn` of this token for this payee, whoever sent it (of this amount, when it is known).
- * A `Withdrawn` says only that its amount left Core: the payee may take a part, so the rest may
+ * A `Withdrawn` says only that its amount left Core: a withdraw may send a part, so the rest may
  * still wait, and what waits is read again from `pending`.
  */
 export function withdrawnProbe(core: Address, token: Address, payee: Address, amount?: bigint): Probe {
