@@ -98,6 +98,7 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
     for (const [i, step] of scenario.steps.entries()) {
       await director.gate(i);
       const actor = step.who ? actors.get(step.who) : undefined;
+      await director.focus([...actors.values()].map((a) => a.page), actor ? [actor.page] : undefined);
       await director.caption(actor ? [actor.page] : pages, captions[i]!);
       marks.push({ t: Date.now(), caption: captions[i]!, ...(step.who ? { who: step.who } : {}) });
       await test.step(`${i + 1}. ${captions[i]}`, async () => {
@@ -108,6 +109,7 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
       });
       await director.caption(actor ? [actor.page] : pages, "");
     }
+    await director.focus([...actors.values()].map((a) => a.page), undefined);
     await director.gate(scenario.steps.length);
     await test.step("checks on the chain", async () => {
       for (const check of scenario.checks) await verify(world, check);

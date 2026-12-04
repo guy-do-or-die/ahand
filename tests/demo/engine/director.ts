@@ -33,7 +33,7 @@ const COLORS = ["#d9480f", "#1971c2", "#2f9e44", "#9c36b5", "#e67700", "#0c8599"
 
 /** Installed before the app's scripts in every page of a persona's context. Draws nothing until called. */
 function overlayScript(me: { name: string; role: string; color: string }): void {
-  type Api = { caption(text: string): void; ring(box: { x: number; y: number; width: number; height: number } | null): void };
+  type Api = { caption(text: string): void; dim(on: boolean): void; ring(box: { x: number; y: number; width: number; height: number } | null): void };
   const host = document.createElement("ahand-demo-overlay");
   const root = host.attachShadow({ mode: "closed" });
   root.innerHTML = `
@@ -47,15 +47,23 @@ function overlayScript(me: { name: string; role: string; color: string }): void 
         font: var(--fw-medium, 500) 15px/1.35 var(--font-display, system-ui), sans-serif; color: var(--paper, #fafaf7); background: var(--ink, #101014);
         box-shadow: inset 4px 0 0 ${me.color}; padding: 10px 12px 10px 16px; border-radius: var(--r-card-sm, 12px); opacity: 0; transition: opacity .25s; }
       .caption.on { opacity: 1; }
+      /* Over the page of someone who is not acting in this step, under the badge, so the eye goes to whoever acts. */
+      .veil { position: fixed; inset: 0; z-index: 2147483645; pointer-events: none; background: #101014; opacity: 0; transition: opacity .3s; }
+      .veil.on { opacity: .5; }
       .ring { position: fixed; z-index: 2147483646; pointer-events: none; border: 3px solid ${me.color};
         border-radius: 10px; box-shadow: 0 0 0 4px ${me.color}44; transition: all .2s; display: none; }
     </style>
     <div class="badge">${me.name} · ${me.role}</div>
+    <div class="veil"></div>
     <div class="caption"></div>
     <div class="ring"></div>`;
   const caption = root.querySelector(".caption") as HTMLElement;
   const ring = root.querySelector(".ring") as HTMLElement;
+  const veil = root.querySelector(".veil") as HTMLElement;
   const api: Api = {
+    dim(on) {
+      veil.classList.toggle("on", on);
+    },
     caption(text) {
       caption.textContent = text;
       caption.classList.toggle("on", text !== "");
@@ -219,19 +227,37 @@ export class Director {
     await new Promise((r) => setTimeout(r, ms / this.options.speed));
   }
 
-  private readonly shown = new Map<Page, string>();
+  /** What each page shows: its caption and whether it is dimmed, kept across its navigations. */
+  private readonly shown = new Map<Page, { text: string; dim: boolean }>();
+
+  private async draw(p: Page, change: Partial<{ text: string; dim: boolean }>): Promise<void> {
+    if (!this.shown.has(p)) p.on("domcontentloaded", () => void this.paint(p));
+    this.shown.set(p, { text: "", dim: false, ...this.shown.get(p), ...change });
+    await this.paint(p);
+  }
+
+  private paint(p: Page): Promise<void> {
+    const state = this.shown.get(p) ?? { text: "", dim: false };
+    type Api = { caption(t: string): void; dim(on: boolean): void };
+    return p
+      .evaluate((s) => {
+        const api = (window as unknown as { __ahandDemo?: Api }).__ahandDemo;
+        api?.caption(s.text);
+        api?.dim(s.dim);
+      }, state)
+      .catch(() => undefined);
+  }
 
   /** Shows a caption on these pages and keeps it there across their navigations until replaced. */
   async caption(pages: Page[], text: string): Promise<void> {
     if (!this.options.on) return;
-    const show = (p: Page, t: string) => p.evaluate((x) => (window as unknown as { __ahandDemo?: { caption(t: string): void } }).__ahandDemo?.caption(x), t).catch(() => undefined);
-    await Promise.all(
-      pages.map((p) => {
-        if (!this.shown.has(p)) p.on("domcontentloaded", () => void show(p, this.shown.get(p) ?? ""));
-        this.shown.set(p, text);
-        return show(p, text);
-      }),
-    );
+    await Promise.all(pages.map((p) => this.draw(p, { text })));
+  }
+
+  /** Dims every page but the acting ones; with none acting (a narrator's line, the checks), nothing is dimmed. */
+  async focus(pages: Page[], acting: Page[] | undefined): Promise<void> {
+    if (!this.options.on) return;
+    await Promise.all(pages.map((p) => this.draw(p, { dim: acting !== undefined && !acting.includes(p) })));
   }
 
   /** Closes the director's own window (a show of several scenarios opens one per scenario). */
