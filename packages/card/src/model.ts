@@ -10,7 +10,9 @@ import { WORDS, endLine, lineText, termsLine, type Lang, type Line, type Terms }
  * read Hand, the raise screen from the draft, and both hand it to the same `cardModelOf` and `metaOf`.
  */
 export type HandFacts =
-  /** A bare address, a mismatched `d`, an unknown Core or Hand: nothing is said about any Hand. */
+  /** The site's own pages (its start page and every page that is not a Hand's): what aHand is. */
+  | { kind: "site" }
+  /** A bare address (`/h/`), a mismatched `d`, an unknown Core or Hand: that it is a Hand, not which. */
   | { kind: "generic" }
   | {
       kind: "hand";
@@ -53,6 +55,7 @@ export const DETAILS_MAX = 140;
 
 export function cardModelOf(facts: HandFacts, lang: Lang, dark: boolean): CardModel {
   const w = WORDS[lang];
+  if (facts.kind === "site") return { lang, dark, heading: w.site.heading, end: w.site.line };
   if (facts.kind === "generic") return { lang, dark, heading: w.bare, end: w.genericLine };
   const title = facts.title === undefined ? "" : oneLine(drawable(facts.title), TITLE_MAX);
   const details = facts.details === undefined ? "" : oneLine(drawable(facts.details), DETAILS_MAX);
@@ -75,6 +78,7 @@ export function cardModelOf(facts: HandFacts, lang: Lang, dark: boolean): CardMo
  */
 export function metaOf(facts: HandFacts, lang: Lang): MetaText {
   const w = WORDS[lang];
+  if (facts.kind === "site") return { title: w.siteName, description: w.site.about, imageAlt: `${w.site.heading} ${w.site.line.replace(/\.$/, "")} · ${w.siteName}` };
   if (facts.kind === "generic") return { title: w.bare, description: w.genericLine, imageAlt: `${w.bare} ${w.genericLine.replace(/\.$/, "")} · ${w.siteName}` };
   const title = facts.title === undefined ? undefined : isolate(oneLine(facts.title, 160));
   const terms = lineText(termsLine(facts.terms, lang));

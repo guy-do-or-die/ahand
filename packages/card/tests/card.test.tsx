@@ -49,6 +49,17 @@ describe("the model: what the card says for each visibility", () => {
     }
   });
 
+  it("the site's own pages: what aHand is, in the start page's words, and no Hand", () => {
+    for (const lang of LANGS) {
+      const model = cardModelOf({ kind: "site" }, lang, false);
+      expect(model).toEqual({ lang, dark: false, heading: WORDS[lang].site.heading, end: WORDS[lang].site.line });
+      const meta = metaOf({ kind: "site" }, lang);
+      expect(meta.title).toBe("aHand");
+      expect(meta.description).toBe(WORDS[lang].site.about);
+      expect(meta.description).not.toContain(";");
+    }
+  });
+
   it("a numbered address with no words: the bare line, then the terms", () => {
     const model = cardModelOf(hand({ title: undefined }), "ru", false);
     expect(model.intro).toBeUndefined();

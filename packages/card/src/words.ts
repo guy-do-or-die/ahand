@@ -96,6 +96,8 @@ export interface CardWords {
   bare: string;
   /** An address that says nothing about any Hand. */
   genericLine: string;
+  /** The site's own card (its start page and every page that is not a Hand's): the landing's own words. */
+  site: { heading: string; line: string; about: string };
   /** At the foot of an open Hand's card: what opening the link is for. Words, not a button: a picture in a chat cannot be pressed, and the whole preview opens the link. */
   invite: string;
   /** The whole reward (`route.reward`), the amount on amber. */
@@ -120,6 +122,11 @@ export const WORDS: Record<Lang, CardWords> = {
     intro: "Someone raised a hand:",
     bare: "Someone raised a hand.",
     genericLine: "Open to see.",
+    site: {
+      heading: "Raise a hand.",
+      line: "Your people take it from there.",
+      about: "Ask for what you need and put a reward on it. The link goes from person to person until it reaches someone who can help.",
+    },
     invite: "Open it to help or pass it on.",
     reward: (amount) => ({ before: "Reward ", amount, after: "" }),
     noReward: "No reward: a thank-you only",
@@ -138,6 +145,11 @@ export const WORDS: Record<Lang, CardWords> = {
     intro: "Кто-то поднял руку:",
     bare: "Кто-то поднял руку.",
     genericLine: "Откройте и посмотрите.",
+    site: {
+      heading: "Поднимите руку.",
+      line: "Дальше — ваши люди.",
+      about: "Попросите о том, что нужно, и предложите награду. Ссылка идёт от человека к человеку, пока не дойдёт до того, кто может помочь.",
+    },
     invite: "Откройте, чтобы помочь или передать дальше.",
     reward: (amount) => ({ before: "Награда ", amount, after: "" }),
     noReward: "Без награды: только спасибо",
