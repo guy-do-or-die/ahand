@@ -20,13 +20,14 @@ import {AHandCore, Shake, Give, SignedShake, SignedGive} from "./AHandCore.sol";
 ///         the root key included, can sign a branch of its own after it, as it can for a thank:
 ///         a tip says that the tipper paid the payees Core accepts on that route, not that they
 ///         were people who helped.
-///         Each share goes straight from the tipper to its payee, measured on both sides: Tip
-///         holds no money, keeps no state and has nothing pending. A share the token refuses, or
-///         moves another amount of, refuses the whole tip, and the tipper keeps all of it: one
-///         payee the token will not pay, a blocked address for example, stops every tip of a route
-///         through it. A share for the tipper itself, for Tip or for Core is not moved: it stays
-///         with the tipper. Paid to Tip it could never leave, and paid to Core no Hand and nothing
-///         pending would account for it.
+///         Each share goes straight from the tipper to its payee: Tip holds no money, keeps no
+///         state and has nothing pending. Each payee's balance is measured around its own share,
+///         and the tipper's once around the whole tip, which must take from it exactly the shares
+///         moved, added up. A share the token refuses, or moves another amount of, refuses the
+///         whole tip, and the tipper keeps all of it: one payee the token will not pay, a blocked
+///         address for example, stops every tip of a route through it. A share for the tipper
+///         itself, for Tip or for Core is not moved: it stays with the tipper. Paid to Tip it
+///         could never leave, and paid to Core no Hand and nothing pending would account for it.
 ///         Only the Hand's token is paid: every Shake and Give signs the Hand's terms, its token
 ///         among them, so that is the token their payees agreed to be paid in.
 contract AHandTip {
@@ -71,7 +72,8 @@ contract AHandTip {
     /// @notice Nothing of the tip would reach anyone but the tipper: the amount is zero, or each
     ///         payee with a share is the tipper, Tip or Core.
     error NothingPaid();
-    /// @notice The token moved another amount than asked, on one side or the other.
+    /// @notice The token credited a payee another amount than its share, or took from the tipper
+    ///         another amount than the shares moved, added up.
     error InexactTransfer();
     /// @notice Called again while a tip runs.
     error Reentered();
@@ -118,16 +120,19 @@ contract AHandTip {
         if (paid == 0) revert NothingPaid();
 
         IERC20 token = _tokenOf(handId);
+        uint256 tipperBefore = token.balanceOf(msg.sender);
 
         emit Tipped(handId, msg.sender, address(token), paid, give.routeHash);
 
         _payShakers(handId, token, signedShakes, amount);
 
-        if (!payGiver) return giveHash;
+        if (payGiver) {
+            emit GiverTipped(handId, give.signer, msg.sender, give.payee, rest, giveHash);
 
-        emit GiverTipped(handId, give.signer, msg.sender, give.payee, rest, giveHash);
+            _transferExact(token, give.payee, rest);
+        }
 
-        _transferExact(token, give.payee, rest);
+        if (token.balanceOf(msg.sender) + paid != tipperBefore) revert InexactTransfer();
     }
 
     /// @dev The Hand's token, read from Core's `hands`, in storage order.
@@ -175,16 +180,15 @@ contract AHandTip {
         }
     }
 
-    /// @dev Moves exactly `amount` of `token` from the caller to `to`, Tip being the one let to
-    ///      move it. Both sides are measured, as Core measures its own: a token that moves any
-    ///      other amount is refused.
+    /// @dev Moves `amount` of `token` from the caller to `to`, Tip being the one let to move it.
+    ///      Only `to` is measured here, afresh on each call, so a payee named twice is measured share
+    ///      by share: a token that credits it any other amount is refused. The caller is measured
+    ///      once for the whole tip, in `tip`.
     function _transferExact(IERC20 token, address to, uint256 amount) private {
-        uint256 fromBefore = token.balanceOf(msg.sender);
         uint256 toBefore = token.balanceOf(to);
 
         token.safeTransferFrom(msg.sender, to, amount);
 
-        if (token.balanceOf(msg.sender) + amount != fromBefore) revert InexactTransfer();
         if (token.balanceOf(to) != toBefore + amount) revert InexactTransfer();
     }
 }
