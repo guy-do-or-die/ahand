@@ -43,7 +43,7 @@ describe("each action's own calls", () => {
   it("fund: the same rule; extend, refund and withdraw: one call each, to Core", () => {
     expect(fundCalls(CORE, USDC.address, 7n, 5n).calls.map((c) => nameOf(c.data))).toEqual(["approve", "fund"]);
     expect(fundCalls(CORE, USDC.address, 7n, 5n, { allowance: 5n }).calls.map((c) => nameOf(c.data))).toEqual(["fund"]);
-    for (const { action, calls } of [extendCalls(CORE, 7n, 1_900_000_000), refundCalls(CORE, 7n), withdrawCalls(CORE, USDC.address, CORE, CORE)]) {
+    for (const { action, calls } of [extendCalls(CORE, 7n, 1_900_000_000), refundCalls(CORE, 7n), withdrawCalls(CORE, USDC.address, CORE, CORE, 1n)]) {
       expect(calls).toHaveLength(1);
       expect(calls[0]!.to).toBe(CORE);
       expect(nameOf(calls[0]!.data)).toBe(action);

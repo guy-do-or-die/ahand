@@ -218,7 +218,7 @@ function WithoutUs({ call }: { call: ReturnType<typeof withdrawCall> }) {
   );
 }
 
-function Actions({ token, payee, offer, from, kept, onDone }: { token: TokenConfig; payee: Address; offer: Offer; from: Address | undefined; kept: KeptSend; onDone: (done: Done) => void }) {
+function Actions({ token, amount, payee, offer, from, kept, onDone }: { token: TokenConfig; amount: bigint; payee: Address; offer: Offer; from: Address | undefined; kept: KeptSend; onDone: (done: Done) => void }) {
   const [where, setWhere] = useState<"here" | "elsewhere">("here");
   const [reading, setReading] = useState<AddressReading>({ status: "empty" });
   const [failure, setFailure] = useState<{ failure: Failure; said?: string } | undefined>();
@@ -240,7 +240,8 @@ function Actions({ token, payee, offer, from, kept, onDone }: { token: TokenConf
   const busy = kept.holding || (tx.state.phase !== "idle" && tx.state.phase !== "done" && tx.state.phase !== "failed");
 
   const to: Address | undefined = offer.withdraw ? (where === "here" ? payee : payeeOf(reading)) : payee;
-  const call = useMemo(() => (to ? withdrawCall(CORE, token.address, payee, to) : undefined), [to, token.address, payee]);
+  // All that waits, as read at the last block: anyone may deliver that to the payee.
+  const call = useMemo(() => (to && amount > 0n ? withdrawCall(CORE, token.address, payee, to, amount) : undefined), [to, token.address, payee, amount]);
   // Nothing is priced for a visitor (there is no account yet to ask the chain as), nor while a send is on its way.
   const cost = useCost(call && !visitor && !busy ? [call] : undefined, from);
   const ahead: Failure | undefined =
@@ -249,7 +250,7 @@ function Actions({ token, payee, offer, from, kept, onDone }: { token: TokenConf
   async function go() {
     if (!call || busy) return;
     setFailure(undefined);
-    const result = await kept.send([call], { steps: [{ action: "withdraw", probe: withdrawnProbe(CORE, token.address, payee) }] });
+    const result = await kept.send([call], { steps: [{ action: "withdraw", probe: withdrawnProbe(CORE, token.address, payee, amount) }] });
     if (result.ok) onDone({ token: token.address, events: withdrawnIn(result.receipt, CORE) });
     else if (result.reason !== "stopped") setFailure({ failure: failureOf(result), ...("message" in result && result.reason === "failed-check" ? { said: result.message } : {}) });
   }
@@ -418,7 +419,7 @@ function TokenRow({
       ) : null}
       {resumedFailure ? <FailureBand failure={resumedFailure} /> : null}
       {/* A visitor's Deliver is on the row too: its press opens "Connect a wallet" first. */}
-      {offer ? <Actions token={token} payee={payee} offer={offer} from={connected} kept={kept} onDone={onDone} /> : null}
+      {offer ? <Actions token={token} amount={amount} payee={payee} offer={offer} from={connected} kept={kept} onDone={onDone} /> : null}
       {offer?.withdrawToPayee && !offer.connectFirst ? (
         <Proof>
           <p className="ah-label ah-label--dim m-0">{t("waiting.withdraw.only")}</p>

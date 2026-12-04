@@ -83,9 +83,13 @@ export function extendedProbe(core: Address, handId: bigint, expiry?: number): P
   return probeOf(core, coreEvent("Extended"), () => ({ handId }), (log) => expiry === undefined || Number(argsOf(log).expiry) === expiry);
 }
 
-/** A `Withdrawn` of this token for this payee: whoever sent it, the money left Core for the payee. */
-export function withdrawnProbe(core: Address, token: Address, payee: Address): Probe {
-  return probeOf(core, coreEvent("Withdrawn"), () => ({ token, payee }));
+/**
+ * A `Withdrawn` of this token for this payee, whoever sent it (of this amount, when it is known).
+ * A `Withdrawn` says only that its amount left Core: the payee may take a part, so the rest may
+ * still wait, and what waits is read again from `pending`.
+ */
+export function withdrawnProbe(core: Address, token: Address, payee: Address, amount?: bigint): Probe {
+  return probeOf(core, coreEvent("Withdrawn"), () => ({ token, payee }), (log) => amount === undefined || argsOf(log).amount === amount);
 }
 
 /** A `Refunded` for this Hand: it closes once, whoever sent it. */

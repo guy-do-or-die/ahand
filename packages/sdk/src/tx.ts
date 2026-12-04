@@ -160,11 +160,15 @@ export function refundCall(core: Address, handId: bigint): Call {
   return { to: core, data: encodeFunctionData({ abi: CORE_ABI, functionName: "refund", args: [handId] }) };
 }
 
-/** Sends what waits for `payee` in `token` to `to`. Anyone may send it to the payee; only the payee elsewhere. */
-export function withdrawCall(core: Address, token: Address, payee: Address, to: Address): Call {
+/**
+ * Sends `amount` of what waits for `payee` in `token` to `to`. Anyone may send all of it to the
+ * payee, naming exactly what waits when the call runs (`readPending`); only the payee sends it
+ * elsewhere or takes a part, as when the token will not move the whole sum in one transfer.
+ */
+export function withdrawCall(core: Address, token: Address, payee: Address, to: Address, amount: bigint): Call {
   return {
     to: core,
-    data: encodeFunctionData({ abi: CORE_ABI, functionName: "withdraw", args: [token, payee, to] }),
+    data: encodeFunctionData({ abi: CORE_ABI, functionName: "withdraw", args: [token, payee, to, amount] }),
   };
 }
 

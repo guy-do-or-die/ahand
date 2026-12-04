@@ -5,9 +5,9 @@ import { decodeErrorResult, isHex, type Hex } from "viem";
  * Core's refusals, read out of whatever a call to the chain threw. The message id a screen shows
  * for each failure is the application's (`messageIdOf` in `@ahand/sdk/app`).
  *
- * Core has 23 errors of its own. Three more can reach a caller from the OpenZeppelin code Core is
+ * Core has 25 errors of its own. Three more can reach a caller from the OpenZeppelin code Core is
  * built on: `SafeERC20FailedOperation(token)` when a token answers a transfer with `false`, and
- * the two `ShortStrings` errors, which only a constructor can raise. All 26 are decoded.
+ * the two `ShortStrings` errors, which only a constructor can raise. All 28 are decoded.
  */
 
 
@@ -16,7 +16,7 @@ type CoreAbiItem = (typeof aHandCoreAbi)[number];
 /** Every custom error AHandCore.sol can revert with: the names of the errors in its ABI. */
 export type CoreErrorName = Extract<CoreAbiItem, { type: "error" }>["name"];
 
-/** Core's 26 errors as forge builds its ABI (`@ahand/abi`), in that ABI's order: by name. */
+/** Core's 28 errors as forge builds its ABI (`@ahand/abi`), in that ABI's order: by name. */
 export const CORE_ERRORS_ABI = aHandCoreAbi.filter(
   (item): item is Extract<CoreAbiItem, { type: "error" }> => item.type === "error",
 );
@@ -24,7 +24,7 @@ export const CORE_ERRORS_ABI = aHandCoreAbi.filter(
 /** The three errors that come from the OpenZeppelin code Core is built on. */
 const OPENZEPPELIN_ERRORS = new Set<string>(["SafeERC20FailedOperation", "InvalidShortString", "StringTooLong"]);
 
-/** The names of the 23 errors Core itself declares, in the ABI's order (by name, not AHandCore.sol's). */
+/** The names of the 25 errors Core itself declares, in the ABI's order (by name, not AHandCore.sol's). */
 export const CORE_OWN_ERRORS: readonly CoreErrorName[] = CORE_ERRORS_ABI.map((item) => item.name).filter(
   (name) => !OPENZEPPELIN_ERRORS.has(name),
 );

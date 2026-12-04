@@ -75,6 +75,7 @@ import {
   raiseCall,
   readDescription,
   readHand,
+  readPending,
   readLimits,
   receiptOf,
   refundCall,
@@ -935,7 +936,7 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
     const waiting = thanked.rows.rows.find((row) => row.eventName === "Pending");
     check(waiting && waiting.payee && isAddressEqual(waiting.payee, shaker), "no Pending for the blocked payee");
     const unblock = world.blockCall(token.address, shaker, false);
-    const withdraw = withdrawCall(world.core, token.address, shaker, shaker);
+    const withdraw = withdrawCall(world.core, token.address, shaker, shaker, await readPending(world.client, world.core, token.address, shaker));
     out.blocked = {
       ...handJson(raised),
       address: raised.address,

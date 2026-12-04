@@ -356,7 +356,7 @@ describe("a Hand's whole way, proven from its logs", () => {
         args: [blocked, false],
       }),
     });
-    await send(giverKey, withdrawCall(chain.core, blacklist, blocked, blocked));
+    await send(giverKey, withdrawCall(chain.core, blacklist, blocked, blocked, 10n * USD));
     expect(await readPending(client, chain.core, blacklist, blocked)).toBe(0n);
     expect(await balanceOf(blacklist, blocked)).toBe(10n * USD);
   });
