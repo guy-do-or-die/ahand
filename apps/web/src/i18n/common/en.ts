@@ -231,7 +231,6 @@ const en = {
   "core.ZeroDestination": "That is the zero address: money sent there is lost. Nothing was sent.",
   "core.NothingPending": "Nothing is waiting for this address.",
   "core.ZeroAmount": "The amount is zero. Nothing was sent.",
-  "core.AmountTooHigh": "That is more than waits for this address now. Nothing was sent.",
   "core.InexactTransfer": "The token moved a different amount than asked. Nothing was sent.",
   "core.NotCore": "Only the contract itself can do that.",
   "core.Reentered": "The contract refused a call made from inside another. Nothing was sent.",

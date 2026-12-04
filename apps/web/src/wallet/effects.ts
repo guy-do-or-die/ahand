@@ -90,19 +90,20 @@ export function withdrawnEffect(to: Address, amount: bigint): SendEffect {
 }
 
 /**
- * A `Withdrawn` of this token for this payee, to this address, of this amount: the send's own call.
+ * A `Withdrawn` of this token for this payee, to this address, of at most this amount: the send's
+ * own call. Core takes all that is left when less waits than the call names, so a part that left
+ * before the send, whoever sent it, leaves its `Withdrawn` carrying less than it asked; never more.
  * Anyone may deliver a part of what waits to the payee, so token, payee and amount alone would take
  * a stranger's delivery for this send. Sent elsewhere, only the payee's own call can match (Core
- * refuses anyone else's with `NotPayee`). Sent to the payee, a stranger's delivery of the same
- * amount to the same payee is the same effect and counts as this send: the account is not part of
- * the match, since a user operation's bundle comes from the bundler, not the account. A `Withdrawn`
- * says only that its amount left Core: the rest may still wait, and what waits is read again from
- * `pending`.
+ * refuses anyone else's with `NotPayee`). Sent to the payee, a stranger's delivery to the same
+ * payee is the same effect and counts as this send: the account is not part of the match, since a
+ * user operation's bundle comes from the bundler, not the account. A `Withdrawn` says only that its
+ * amount left Core: the rest may still wait, and what waits is read again from `pending`.
  */
 export function withdrawnProbe(core: Address, token: Address, payee: Address, sent: { to: Address; amount: bigint }): Probe {
   return probeOf(core, coreEvent("Withdrawn"), () => ({ token, payee }), (log) => {
     const args = argsOf(log);
-    return args.amount === sent.amount && isAddressEqual(args.to as Address, sent.to);
+    return (args.amount as bigint) <= sent.amount && isAddressEqual(args.to as Address, sent.to);
   });
 }
 

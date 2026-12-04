@@ -240,7 +240,8 @@ function Actions({ token, amount, payee, offer, from, kept, onDone }: { token: T
   const busy = kept.holding || (tx.state.phase !== "idle" && tx.state.phase !== "done" && tx.state.phase !== "failed");
 
   const to: Address | undefined = offer.withdraw ? (where === "here" ? payee : payeeOf(reading)) : payee;
-  // All that waits, as read at the last block: anyone may deliver that to the payee.
+  // All that waits, as read at the last block: anyone may deliver that to the payee. A part that
+  // left since then only makes Core take all that is left; the receipt's Withdrawn says how much.
   const call = useMemo(() => (to && amount > 0n ? withdrawCall(CORE, token.address, payee, to, amount) : undefined), [to, token.address, payee, amount]);
   // Nothing is priced for a visitor (there is no account yet to ask the chain as), nor while a send is on its way.
   const cost = useCost(call && !visitor && !busy ? [call] : undefined, from);
