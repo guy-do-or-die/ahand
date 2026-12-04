@@ -239,7 +239,7 @@ contract TipOdaTest is Test {
 
     // ============================================================ job 1281 (Tip)
 
-    /// L-1: the constructor takes any address as Core. A Tip over a contract that is not Core, or
+    /// L1: the constructor takes any address as Core. A Tip over a contract that is not Core, or
     /// over no code at all, deploys and names it as its `core`.
     /// Pinned: Tip has no way to know which Core is the right one; its address is what binds it.
     function test_oda1281_L1_constructorTakesAnyCore_pinned() public {
@@ -249,7 +249,7 @@ contract TipOdaTest is Test {
         assertEq(address(overUsd.core()), address(usd));
     }
 
-    /// L-1: the Tip that the Base Sepolia record names is the CREATE2 address of this build of
+    /// L1: the Tip that the Base Sepolia record names is the CREATE2 address of this build of
     /// AHandTip over the Core the same record names, through the same deployer and salt that
     /// script/Deploy.s.sol uses on the local chain: anyone can recompute that the address reads
     /// that Core and runs this code. Holds for the record as it is; only the check script does not
@@ -263,7 +263,7 @@ contract TipOdaTest is Test {
         assertEq(vm.computeCreate2Address(keccak256("aHand/AHandTip"), initcodeHash, factory), recordedTip);
     }
 
-    /// L-2: one shaker payee that a USDC-like token blocks refuses every tip of a route through
+    /// L2: one shaker payee that a USDC-like token blocks refuses every tip of a route through
     /// it, while the raiser's thank of the same route pays everyone else and keeps that share
     /// pending for the blocked payee, who can send it elsewhere.
     /// Pinned: said in Tip's NatSpec; the tipper keeps all of it and may pay the giver directly.
@@ -298,7 +298,7 @@ contract TipOdaTest is Test {
         tip.tip(id, shakes, signedGive, 30e6);
     }
 
-    /// L-3: Tip bounds neither the route nor the gas, and a paid Shake costs a tip more gas than a
+    /// L3: Tip bounds neither the route nor the gas, and a paid Shake costs a tip more gas than a
     /// thank (four balance reads and a transferFrom against two reads and a transfer). The test
     /// finds the longest route, of fresh payees, that a thank fits in one transaction (16 777 216
     /// gas, EIP-7825, less the calldata), within the 369 Shakes its size allows, and tips that
@@ -352,7 +352,7 @@ contract TipOdaTest is Test {
         vm.revertToState(snapshot);
     }
 
-    /// L-4: a giver that is a contract is asked on every tip with all the gas left. Thanked and
+    /// L4: a giver that is a contract is asked on every tip with all the gas left. Thanked and
     /// tipped in the block a wallet simulates in, it can spend everything in the next: the tip is
     /// refused after burning nearly all of the tipper's gas limit; no money moves.
     /// Pinned: Tip asks again by design (NatSpec of `tip`); the tipper loses the fee of the gas
@@ -383,7 +383,7 @@ contract TipOdaTest is Test {
         assertEq(usd.balanceOf(dave), daveBefore);
     }
 
-    /// I-1: a key on a thanked route signs a branch of its own after the thank and the Hand's
+    /// I1: a key on a thanked route signs a branch of its own after the thank and the Hand's
     /// expiry; it is tipped like the thanked one. What a reader needs to tell them apart is
     /// in the record: `tip` returns, and `GiverTipped` logs, the Give's hash, which differs from
     /// `thanks(handId).giveHash`.
@@ -419,7 +419,7 @@ contract TipOdaTest is Test {
         }
     }
 
-    /// I-2: Tip moves only the caller's money. A tipper who let Tip move exactly the amount keeps
+    /// I2: Tip moves only the caller's money. A tipper who let Tip move exactly the amount keeps
     /// an allowance for the share that was not moved (its own); and a contract that anyone may
     /// drive, holding an allowance to Tip, has its money tipped to whoever drives it.
     /// Pinned: the allowance left is spendable only by that tipper through Tip; an open executor
@@ -451,7 +451,7 @@ contract TipOdaTest is Test {
         assertEq(usd.balanceOf(address(executor)), 0);
     }
 
-    /// I-3: a tip of 99 units over a 1 % margin gives the shaker nothing and the giver all 99, as
+    /// I3: a tip of 99 units over a 1 % margin gives the shaker nothing and the giver all 99, as
     /// a thank of a 99-unit reward does.
     /// Pinned: the same rounding as `thank`, said in the NatSpec of `tip`.
     function test_oda1281_I3_smallTipsRoundShakerSharesToZero_pinned() public {
@@ -472,7 +472,7 @@ contract TipOdaTest is Test {
         assertEq(usd.balanceOf(payee), 198);
     }
 
-    /// I-4: anyone can raise a Hand with no reward in a token of their own making, which Core never
+    /// I4: anyone can raise a Hand with no reward in a token of their own making, which Core never
     /// calls, and have the deployed Tip log `Tipped` for any amount of it.
     /// Pinned: Tip's events say which token moved; what it is worth is the reader's question.
     function test_oda1281_I4_aTokenOfOnesOwnIsLoggedAsTipped_pinned() public {
@@ -499,7 +499,7 @@ contract TipOdaTest is Test {
         assertTrue(found);
     }
 
-    /// I-5: a token that credits one unit less is refused with `InexactTransfer`; a token that
+    /// I5: a token that credits one unit less is refused with `InexactTransfer`; a token that
     /// reports the largest balance for the payee is refused with an arithmetic panic. Either way
     /// the tip is refused whole and the tipper keeps everything.
     /// Pinned: exact transfers are the design; the panic only changes which error is given.
@@ -526,7 +526,7 @@ contract TipOdaTest is Test {
         assertEq(huge.balanceOf(dave), 100e6);
     }
 
-    /// I-6: tokens sent to Tip stay there for good, and Tip takes no ETH; a tip never reads or
+    /// I6: tokens sent to Tip stay there for good, and Tip takes no ETH; a tip never reads or
     /// moves Tip's own balance.
     /// Pinned: Tip has no owner and no way out, by design (NatSpec of the contract).
     function test_oda1281_I6_tokensSentToTipAreStranded_pinned() public {
@@ -545,7 +545,7 @@ contract TipOdaTest is Test {
         assertFalse(ok);
     }
 
-    /// I-7: Tip's code uses TLOAD and TSTORE (EIP-1153) for its lock.
+    /// I7: Tip's code uses TLOAD and TSTORE (EIP-1153) for its lock.
     /// Pinned: Base and Ethereum run them; a new chain must too.
     function test_oda1281_I7_theCodeUsesTransientStorage_pinned() public view {
         bytes memory code = address(tip).code;
@@ -561,7 +561,7 @@ contract TipOdaTest is Test {
         assertTrue(tload && tstore);
     }
 
-    /// I-8: a token that refuses a blocked spender, as USDC does, stops every tip in it once Tip
+    /// I8: a token that refuses a blocked spender, as USDC does, stops every tip in it once Tip
     /// itself is blocked, for every tipper; a blocked tipper stops only its own tips.
     /// Pinned: Tip holds nothing, so only liveness is lost; a new Tip would need new approvals.
     function test_oda1281_I8_aBlockedTipOrTipperStopsTips_pinned() public {
@@ -597,7 +597,7 @@ contract TipOdaTest is Test {
 
     // ============================================================ job 1278 (seams), Tip's part
 
-    /// L-8, Tip's part: after the thank, Tip still asks a contract giver, with all the gas left,
+    /// L8, Tip's part: after the thank, Tip still asks a contract giver, with all the gas left,
     /// instead of reading the thanked hash as Signals does.
     /// Pinned: `tip` says so in its NatSpec; the gas burn is test_oda1281_L4_….
     function test_oda1278_L8_tipAsksAThankedContractGiverAgain_pinned() public {
@@ -613,7 +613,7 @@ contract TipOdaTest is Test {
         tip.tip(id, shakes, signedGive, 10e6);
     }
 
-    /// I-7: the same Give's payee, blocked by the token: the thank pays the shakers and keeps the
+    /// I7: the same Give's payee, blocked by the token: the thank pays the shakers and keeps the
     /// giver's amount pending; every tip of that Give is refused whole.
     /// Pinned: as test_oda1281_L2_…, for the giver's side.
     function test_oda1278_I7_coreParksABlockedGiverPayeeTipRefusesTheTip_pinned() public {
