@@ -665,7 +665,6 @@ export const aHandCoreAbi = [
     ],
     name: 'Withdrawn',
   },
-  { type: 'error', inputs: [], name: 'AmountTooHigh' },
   {
     type: 'error',
     inputs: [{ name: 'position', internalType: 'uint256', type: 'uint256' }],
