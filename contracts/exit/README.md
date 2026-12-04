@@ -46,8 +46,9 @@ a state where the call can pass, judged by the latest block's time, never your c
 
 If Core still refuses, the script names Core's error in plain words. When a withdraw fails because the
 token itself will not send to the destination (a blocked address, say), it asks the token, says so in one
-line, and names the way out: the payee sends it, or a part of it, to another address of theirs
-(`withdraw <token> <payee> <to> [amount] -- <the payee's signer>`). When a withdraw is refused
+line, and names the ways out: anyone sends a smaller amount to the payee, when the token will not move
+that much at once (`withdraw <token> <payee> <payee> <amount>`), or the payee sends it, or a part of
+it, to another address of theirs (`withdraw <token> <payee> <to> [amount] -- <the payee's signer>`). When a withdraw is refused
 because less waits than it read (a part left in between), it says so: running the command again reads
 the sum anew. A payout landing in between only adds to what waits. After a refund or a thank it reads the transaction's logs and says
 whether every payout was delivered; a payout the token did not take waits in Core, and the script

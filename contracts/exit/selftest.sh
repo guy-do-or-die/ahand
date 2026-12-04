@@ -16,7 +16,7 @@
 #             stranger after a time jump; the raiser gets the whole reward back.
 # 2. pending  a refund to a blocked payee (BlacklistToken: a token that refuses chosen addresses)
 #             waits in Core, and the refund says so and how to withdraw it; a withdraw to the
-#             payee itself is refused in one plain line naming the way out (estimated, and mined
+#             payee itself is refused in one plain line naming the ways out (estimated, and mined
 #             with --gas-limit); a stranger may not send it elsewhere, whole or a part; the payee
 #             withdraws a part, then the rest, to another address; a second one is delivered by a
 #             stranger to the payee once unblocked, a part, then the rest.
@@ -256,6 +256,7 @@ plain() { # plain <what> <command...>: refused with the token's plain line and n
   if output=$("$@" 2>&1); then fail "$what: it was not refused"; fi
   grep -q "the token refused to send to this payee" <<<"$output" || fail "$what: no plain line: $output"
   grep -q "ahand.sh withdraw $BL $B <to> \[amount\] -- <the payee's signer>" <<<"$output" || fail "$what: the remedy is not named: $output"
+  grep -q "anyone can send a smaller amount to the payee with: ahand.sh withdraw $BL $B $B <amount>" <<<"$output" || fail "$what: the delivery in parts is not named: $output"
   grep -qiE "Failed to estimate gas|0x08c379a0|server returned" <<<"$output" && fail "$what: cast's raw error leaked: $output"
   pass "$what (refused: $(grep -m1 "the token refused" <<<"$output"))"
 }
