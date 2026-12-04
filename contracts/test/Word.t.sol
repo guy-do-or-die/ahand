@@ -1430,9 +1430,9 @@ contract WordTest is Test {
         assertEq(signals.balanceOf(carol, 6), 1);
     }
 
-    /// There is an objection against a giver whatever the thank left it, as long as its 1 % is
-    /// not zero: a giver that got one unit less than a whole token is objected against at 1 %
-    /// of that, 9 999 units, and shows as no `SIGNAL_DOWN` yet. A reward of 99 units leaves a
+    /// There is an objection against a giver whatever the Hand's reward, as long as its 1 % is
+    /// not zero: on a reward one unit less than a whole token the giver is objected against at
+    /// 1 % of that, 9 999 units, and shows as no `SIGNAL_DOWN` yet. A reward of 99 units leaves a
     /// hundredth that rounds down to nothing, and that objection is refused.
     function test_downGiver_anyGiverWhoseHundredthIsNotZero() public {
         uint256 short = _raiseIn(usd, WHOLE - 1);
@@ -1451,8 +1451,8 @@ contract WordTest is Test {
         assertEq(signals.balanceOf(carol, 6), 0);
     }
 
-    /// An objection against a giver is never zero either. With six decimals a giver that got a
-    /// whole token always leaves a hundredth to pay; in a measure with no decimals 99 units are
+    /// An objection against a giver is never zero either. With six decimals a reward of a whole
+    /// token always leaves a hundredth to pay; in a measure with no decimals 99 units are
     /// 99 whole tokens and their hundredth rounds down to nothing, so the objection is refused,
     /// and for 100 units it costs one.
     function test_downGiver_aHundredthThatRoundsToNothingIsRefused() public {
@@ -1698,9 +1698,9 @@ contract WordTest is Test {
         signals.downGiver(id, give, false, alices, TEXT);
     }
 
-    /// The objection against a giver marks the Give's signer; what the thank left is read for the
-    /// Give's payee. When the Give names another payee, the signer is marked though the whole
-    /// reward went to that payee and the signer's own balance never moved.
+    /// The objection against a giver marks the Give's signer, whoever the Give paid. When the
+    /// Give names another payee, the signer is marked though the whole reward went to that payee
+    /// and the signer's own balance never moved.
     function test_downGiver_marksTheSignerThoughAnotherPayeeGotTheReward() public {
         uint256 id = _raise();
         Give memory give = Give(carol, erin, 10_000, bytes32(0), "carol's answer");
@@ -1719,9 +1719,10 @@ contract WordTest is Test {
         assertEq(usd.balanceOf(carol), 0);
     }
 
-    /// What the thank left the payee counts whether Core paid it or keeps it pending for it. On a
-    /// Hand raised with no payout gas the giver holds nothing after the thank, the whole reward
-    /// waits in Core, and the objection against the giver is taken all the same.
+    /// The objection is priced by the Hand's reward whether Core paid the payee or keeps its
+    /// share pending for it. On a Hand raised with no payout gas the giver holds nothing after
+    /// the thank, the whole reward waits in Core, and the objection against the giver is taken
+    /// all the same.
     function test_downGiver_countsWhatCoreKeepsPendingForThePayee() public {
         vm.prank(alice);
         uint256 id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), 0, 0, bytes32(0));

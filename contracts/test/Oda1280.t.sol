@@ -170,8 +170,8 @@ contract Oda1280Test is Test {
     /// The giver signed a claim of one basis point; the raiser funded the Hand tenfold after the
     /// Give was signed and kept the rest through its own Shake. The objection against the giver
     /// still costs, and weighs, 1 % of the whole reward: a hundred times what the thank left it.
-    /// The whitepaper and the NatSpec of `downGiver` say this; the contract header, `Down`'s
-    /// `base` and `_checkGiverObjection`'s @dev still say "what the thank left the giver".
+    /// The whitepaper and the NatSpec of `downGiver` say this, and so do the contract header,
+    /// `Down`'s `base` and the notes of `_checkGiverObjection`.
     function test_oda1280_L1_downGiverPricedOnTheWholeReward_pinned() public {
         uint256 id = _raise(alice, address(usd), REWARD, bytes32(0));
         SignedShake[] memory shakes = new SignedShake[](1);
