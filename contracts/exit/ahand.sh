@@ -159,10 +159,14 @@ pending_moved() {
 
 # During a withdraw, asks the token itself whether it would move the amount from Core to the
 # destination; when it would not, says so in one plain line and names the ways out. False otherwise.
+# The amount asked is what Core moves: the sum sent, or all that waits now when less waits (a part
+# left in between and Core takes all that is left), so the token's answer is about that transfer.
 token_refused() {
-  local said reason
+  local said reason moved=$W_RAW now
   [[ -n $W_TOKEN ]] || return 1
-  if said=$(c call --from "$CORE" "$W_TOKEN" "transfer(address,uint256)(bool)" "$W_TO" "$W_RAW" 2>&1); then
+  now=$(call "pending(address,address)(uint256)" "$W_TOKEN" "$W_PAYEE" 2>/dev/null | first) || now=""
+  if is_uint "$now" && [[ ! $now =~ ^0+$ ]] && uint_lt "$now" "$W_RAW"; then moved=$now; fi
+  if said=$(c call --from "$CORE" "$W_TOKEN" "transfer(address,uint256)(bool)" "$W_TO" "$moved" 2>&1); then
     [[ $said == false ]] || return 1 # the token would move it: the refusal came from elsewhere
   else
     grep -qi revert <<<"$said" || return 1 # the RPC failed, not the token

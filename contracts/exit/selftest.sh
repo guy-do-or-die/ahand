@@ -9,7 +9,8 @@
 #             past bash's signed 64 bits are compared as uint256. Without --from the allowance is not
 #             read and fund approves first. A delivery refused because all of it left after the
 #             kit read the sum says so; a part that left in between is not named as the cause of a
-#             refusal, since Core then takes all that is left.
+#             refusal, since Core then takes all that is left, and a token's refusal then is asked
+#             of what Core moves, all that waits now.
 # P. pin      Core deploys here to the same address as on every chain; ahand.sh refuses any other
 #             CORE, and AHAND_UNPINNED_CORE=1 lets it through with a warning.
 # 1. refund   a Hand is extended, funded, refused a refund while it runs, then refunded by a
@@ -115,6 +116,15 @@ fi
 grep -q "Core refused: Reentered" <<<"$said" || fail "the refusal is not named: $said"
 grep -q "left while this was sent" <<<"$said" && fail "a part that left in between was named as the cause: $said"
 pass "a part that left in between is not named as the cause of a refusal"
+if said=$(env FOUNDRY_BIN="$standin" RPC=http://127.0.0.1:1 CORE=0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251 CAST_LOG="$standin/12.log" \
+  SEND_REVERTS=0x08c379a0 TRANSFER_REVERTS=BLACKLISTED PENDING=10000000000000000000 PENDING_AFTER=9999999999999999999 \
+  bash "$kit" withdraw $T $P -- --from $F 2>&1 >/dev/null); then
+  fail "a refused delivery was reported as sent"
+fi
+grep -q "^cast call --from 0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251 $T transfer(address,uint256)(bool) $P 9999999999999999999 " "$standin/12.log" ||
+  fail "the token was not asked about what Core moves after a part left: $(grep 'transfer(' "$standin/12.log")"
+grep -q "the token refused to send to this payee (it says: BLACKLISTED)" <<<"$said" || fail "the token's reason is not told: $said"
+pass "a token's refusal after a part left is asked of all that waits now, the sum Core moves"
 if standin_kit "$standin/6.log" PENDING=0 -- withdraw $T $P -- --from $F; then fail "a pending 0 was withdrawn"; fi
 expect_eq "$(sends "$standin/6.log")" "" "a pending 0 sends nothing"
 standin_kit "$standin/7.log" ALLOWANCE=115792089237316195423570985008687907853269984665640564039457584007913129639935 -- fund 7 1 -- --ledger ||
