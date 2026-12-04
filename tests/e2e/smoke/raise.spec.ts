@@ -110,7 +110,7 @@ test("an unlisted hand of 50 test dollars: up, on chain with the network's 30 da
 
   // The short link that is copied first: the open key before # for a card, K after it; it opens the same Hand.
   const short = await copiedShort(page);
-  expect(short).toMatch(/\/p\/[A-Za-z0-9_-]{22}#[A-Za-z0-9_-]{23}$/);
+  expect(short).toMatch(/\/[A-Za-z0-9_-]{22}#[A-Za-z0-9_-]{23}$/);
   const shownShort = await openedTitle(browser, short);
   expect(shownShort).toContain(title);
   expect(shownShort).toContain("$50");
@@ -133,7 +133,7 @@ test("hidden at 180 days, public, and one with no reward (no approve); each hold
   expect(row.expiry).toBeGreaterThan(row.openedAt + cap - 700);
   rootKeys.push(row.rootKey);
   const hidden = await copied(page);
-  expect(hidden).toMatch(/\/#[A-Za-z0-9_-]+$/);
+  expect(hidden).toMatch(/\/h\/#[A-Za-z0-9_-]+$/);
   expect(craft<{ description: { title: string } }>("open", hidden).description.title).toBe("Someone who repairs film cameras");
 
   // Public.
@@ -463,7 +463,7 @@ test("the hand that is up stays on its history entry: Back from the card and the
   await expect(up).toHaveAttribute("data-hand-id", handId.toString());
   await expect(page.getByTestId("raise-what")).toHaveCount(0);
   await page.getByTestId("raise-reminder").click();
-  await expect(page).toHaveURL(new RegExp(`/care/${stand.chainId}/${handId}$`));
+  await expect(page).toHaveURL(new RegExp(`/care/${handId}$`));
   await page.goBack();
   await expect(up).toHaveAttribute("data-hand-id", handId.toString());
 
@@ -489,7 +489,7 @@ test("the hand that is up stays on its history entry: Back from the card and the
 
   // A reload empties the tab's memory: the entry leads to the hand's own page, where it is found again.
   await page.reload();
-  await expect(page).toHaveURL(new RegExp(`/my/raised/${stand.chainId}/${handId}$`));
+  await expect(page).toHaveURL(new RegExp(`/my/raised/${handId}$`));
   await context.close();
 });
 

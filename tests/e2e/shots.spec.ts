@@ -63,7 +63,7 @@ const SCREENS: Shot[] = [
   { slug: "hand-thanked", go: (page) => visit(page, fixtureOf(run, "thanked").address) },
   { slug: "hand-expired", go: (page) => visit(page, fixtureOf(run, "expired").address) },
   { slug: "hand-give-link", go: (page) => visit(page, fixtureOf(run, "give").giveAddress!) },
-  { slug: "hand-public-no-link", go: (page) => at(`/${run.chainId}/${fixtureOf(run, "thanked").handId}`)(page) },
+  { slug: "hand-public-no-link", go: (page) => at(`/${fixtureOf(run, "thanked").handId}`)(page) },
   {
     slug: "shake",
     go: async (page) => {
@@ -82,7 +82,7 @@ const SCREENS: Shot[] = [
   },
   { slug: "raise", go: at("/raise") },
   { slug: "my", go: at("/my/raised") },
-  { slug: "my-hand", go: (page) => at(`/my/raised/${run.chainId}/${fixtureOf(run, "unlisted").handId}`)(page) },
+  { slug: "my-hand", go: (page) => at(`/my/raised/${fixtureOf(run, "unlisted").handId}`)(page) },
   { slug: "thank-empty", go: at("/thank") },
   {
     slug: "thank-answer",
@@ -94,12 +94,12 @@ const SCREENS: Shot[] = [
     },
   },
   { slug: "waiting", go: at(`/waiting?for=${account(2).address}`) },
-  { slug: "care", go: (page) => at(`/care/${run.chainId}/${fixtureOf(run, "unlisted").handId}`)(page) },
+  { slug: "care", go: (page) => at(`/care/${fixtureOf(run, "unlisted").handId}`)(page) },
   { slug: "print", go: at("/print") },
   {
     slug: "passport",
     go: async (page) => {
-      await page.goto(`/${run.chainId}/${fixtureOf(run, "thanked").handId}/proof`, { waitUntil: "networkidle" });
+      await page.goto(`/${fixtureOf(run, "thanked").handId}/proof`, { waitUntil: "networkidle" });
     },
   },
   { slug: "check", go: at("/check") },

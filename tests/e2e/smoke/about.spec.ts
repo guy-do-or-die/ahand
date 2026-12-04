@@ -109,7 +109,7 @@ test("a seeded address pasted into “Got a link? Paste it” opens the Hand vie
   const unlisted = fixture("unlisted");
   await page.goto("/");
   await paste(page, `  ${unlisted.address}\n`);
-  await expect(page).toHaveURL(new RegExp(`/${run.chainId}/${unlisted.handId}\\?d=`));
+  await expect(page).toHaveURL(new RegExp(`/${unlisted.handId}\\?d=`));
   expect(page.url()).not.toContain("#");
   const card = page.getByTestId("hand-card");
   await expect(card).toBeVisible();
@@ -127,7 +127,7 @@ test("the same link under another host shows the other-site sentence first, then
   );
   await expect(page).toHaveURL(/\/$/);
   await said.getByRole("button", { name: "Open it here" }).click();
-  await expect(page).toHaveURL(new RegExp(`/${run.chainId}/${unlisted.handId}\\?d=`));
+  await expect(page).toHaveURL(new RegExp(`/${unlisted.handId}\\?d=`));
   await expect(page.getByTestId("hand-card")).toContainText(unlisted.title);
 
   await page.goto("/");

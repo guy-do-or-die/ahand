@@ -89,7 +89,7 @@ function cards(s: Seeded): Card[] {
       await page.getByTestId("thank-predicted").waitFor({ timeout: 12_000 }).catch(() => undefined);
     },
   });
-  const proof = (name: string, en: string, ru: string): Card => ({ screen: "proof", state: { en, ru }, go: at(`/${s.chainId}/${f(name).handId}/proof`), live: `/${s.chainId}/${f(name).handId}/proof` });
+  const proof = (name: string, en: string, ru: string): Card => ({ screen: "proof", state: { en, ru }, go: at(`/${f(name).handId}/proof`), live: `/${f(name).handId}/proof` });
   const plain = (screen: string, path: string, en: string, ru: string, ready?: Card["ready"]): Card => ({ screen, state: { en, ru }, go: at(path), live: path, ...(ready ? { ready } : {}) });
   const form = (screen: "shake" | "give", en: string, ru: string): Card => ({
     screen,
@@ -143,7 +143,7 @@ function cards(s: Seeded): Card[] {
     hand("expired", "time's up", "время вышло"),
     hand("refunded", "refunded", "награда возвращена"),
     hand("blocked", "thanked, a margin waiting for a blocked payee", "поблагодарили, доля ждёт заблокированного"),
-    { screen: "hand", state: { en: "by number, no link", ru: "по номеру, без ссылки" }, go: at(`/${s.chainId}/${f("thanked").handId}`), live: `/${s.chainId}/${f("thanked").handId}` },
+    { screen: "hand", state: { en: "by number, no link", ru: "по номеру, без ссылки" }, go: at(`/${f("thanked").handId}`), live: `/${f("thanked").handId}` },
     form("shake", "shaking it on", "передать дальше"),
     form("give", "answering", "ответить"),
     plain("thank", "/thank", "empty", "пусто"),
@@ -171,8 +171,8 @@ function cards(s: Seeded): Card[] {
     proof("unlisted", "open", "открыта"),
     plain("waiting", `/waiting?for=${(f("blocked") as unknown as { pending: { payee: string } }).pending.payee}`, "money waiting for a blocked payee", "деньги ждут заблокированного"),
     plain("waiting", `/waiting?for=${s.accounts.shakerA}`, "nothing waiting", "ничего не ждёт"),
-    plain("care", `/care/${s.chainId}/${f("unlisted").handId}`, "open: top up, extend", "открыта: пополнить, продлить"),
-    plain("care", `/care/${s.chainId}/${f("expired").handId}`, "time's up", "время вышло"),
+    plain("care", `/care/${f("unlisted").handId}`, "open: top up, extend", "открыта: пополнить, продлить"),
+    plain("care", `/care/${f("expired").handId}`, "time's up", "время вышло"),
     plain("my", "/my/raised", "no wallet", "без кошелька"),
     person("money: add money", "деньги: добавить", "add", { account: 2 }),
     person("money: take out, filled in", "деньги: вывести, форма заполнена", "out", { account: 2, fill: true }),

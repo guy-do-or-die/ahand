@@ -157,8 +157,8 @@ console.log("3. a link under an address that is not its own");
   const cases: [string, Lang, string, string][] = [
     ["another-hand", "en", `${other.address.split("#")[0]}#${link}`, "link.another-hand"],
     ["another-number", "ru", `${numbered.slice(0, numbered.lastIndexOf("/"))}/${other.handId}#${link}`, "link.another-hand"],
-    ["another-chain", "en", `${before.replace(`/${run.chainId}/`, "/8453/")}#${link}`, "link.untrusted"],
-    ["another-chain", "ru", `${before.replace(`/${run.chainId}/`, "/8453/")}#${link}`, "link.untrusted"],
+    ["another-chain", "en", `${before.replace(/\/([0-9]+)(\?|$)/, "/8453/$1$2")}#${link}`, "link.untrusted"],
+    ["another-chain", "ru", `${before.replace(/\/([0-9]+)(\?|$)/, "/8453/$1$2")}#${link}`, "link.untrusted"],
   ];
   for (const [name, lang, address, id] of cases) {
     const { context, page } = await open(390, lang);

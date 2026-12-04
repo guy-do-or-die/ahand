@@ -87,7 +87,8 @@ export async function raise(chain: Chain, options: { raiser?: number; reward?: b
 
 /** The first live address of a Hand: described (its words in `d`) or bare (its words inside the link). */
 export async function liveAddress(chain: Chain, raised: Raised, shape: AddressShape = "described"): Promise<string> {
-  const options = { canonicalCore: chain.core };
+  // Written for a site on the chain the tool reads, as a site writes them: its chain left out.
+  const options = { canonicalCore: chain.core, siteChain: chain.chainId };
   const route = { domain: domain(chain.chainId, chain.core), hand: raised.hand, signedShakes: [], seed: raised.seed };
   if (shape === "described") {
     const publicPart = packAttachments(raised.words);
@@ -101,7 +102,7 @@ export async function liveAddress(chain: Chain, raised: Raised, shape: AddressSh
 /** Opens an address with the Hand given directly (what a shaker's browser does after reading Core). */
 export async function openWith(chain: Chain, address: string, hand: Hand): Promise<OpenedLink> {
   const { openAddress } = await import("../../packages/sdk/src/address.ts");
-  return openAddress(address, async () => hand, { canonicalCore: chain.core });
+  return openAddress(address, async () => hand, { canonicalCore: chain.core, siteChain: chain.chainId });
 }
 
 /** A give address that ends `opened`: signed by the link key and by `giverSig(digest)`. */
@@ -116,10 +117,10 @@ export async function giveAddress(
   const keySig = await signGiveWithKey(opened.linkKey!, opened.domain, hand, give);
   const giverSig = await giver.sign(give);
   const seen = (opened as OpenedLink & { seen: { shape: AddressShape; publicPart?: Uint8Array } }).seen;
-  const options = { canonicalCore: chain.core, publicPart: seen.publicPart };
+  const options = { canonicalCore: chain.core, siteChain: chain.chainId, publicPart: seen.publicPart };
   const link = await encodeGive({ domain: opened.domain, hand, signedShakes: opened.signedShakes, signedGive: { give, keySig, giverSig }, attachments: opened.linkPart }, options);
   const publicPart = seen.shape === "described" ? { statements: opened.publicPart.statements, texts: opened.publicPart.texts } : undefined;
-  return toAddress({ site: SITE, link, shape: seen.shape, publicPart }, { canonicalCore: chain.core });
+  return toAddress({ site: SITE, link, shape: seen.shape, publicPart }, { canonicalCore: chain.core, siteChain: chain.chainId });
 }
 
 /** A giver that signs with a plain key. */

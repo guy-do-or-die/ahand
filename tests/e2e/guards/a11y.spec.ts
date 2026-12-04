@@ -44,7 +44,7 @@ const ROUTES: Route[] = [
   { name: "hand view, thanked", go: (page) => visit(page, fixtureOf(run, "thanked").address) },
   { name: "hand view, time's up", go: (page) => visit(page, fixtureOf(run, "expired").address) },
   { name: "hand view, a give link", go: (page) => visit(page, fixtureOf(run, "give").giveAddress!) },
-  { name: "hand view, public (no link)", go: (page) => at(`/${run.chainId}/${fixtureOf(run, "thanked").handId}`)(page) },
+  { name: "hand view, public (no link)", go: (page) => at(`/${fixtureOf(run, "thanked").handId}`)(page) },
   {
     name: "/shake",
     go: async (page) => {
@@ -63,7 +63,7 @@ const ROUTES: Route[] = [
   },
   { name: "/raise", go: at("/raise") },
   { name: "/my/raised", go: at("/my/raised") },
-  { name: "/my/raised/<chain>/<hand>", go: (page) => at(`/my/raised/${run.chainId}/${fixtureOf(run, "unlisted").handId}`)(page) },
+  { name: "/my/raised/<chain>/<hand>", go: (page) => at(`/my/raised/${fixtureOf(run, "unlisted").handId}`)(page) },
   { name: "/thank", go: at("/thank") },
   {
     name: "/thank with an answer",
@@ -75,9 +75,9 @@ const ROUTES: Route[] = [
     },
   },
   { name: "/waiting", go: at(`/waiting?for=${account(2).address}`) },
-  { name: "/care/<chain>/<hand>", go: (page) => at(`/care/${run.chainId}/${fixtureOf(run, "unlisted").handId}`)(page) },
+  { name: "/care/<chain>/<hand>", go: (page) => at(`/care/${fixtureOf(run, "unlisted").handId}`)(page) },
   { name: "/print", go: at("/print") },
-  { name: "/<chain>/<hand>/proof", go: (page) => at(`/${run.chainId}/${fixtureOf(run, "thanked").handId}/proof`)(page) },
+  { name: "/<chain>/<hand>/proof", go: (page) => at(`/${fixtureOf(run, "thanked").handId}/proof`)(page) },
   { name: "/check", go: at("/check") },
   { name: "/core", go: at("/core") },
   { name: "/without-us", go: at("/without-us") },

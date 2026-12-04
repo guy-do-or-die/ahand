@@ -92,10 +92,10 @@ for (const [name, viewport, lang] of [
   await page.locator('[data-testid="my-answer-count"][data-state="read"][data-value="1"]').waitFor({ timeout: 20_000 });
   await page.locator('[data-testid="my-answer-count"][data-state="read"][data-value="0"]').waitFor();
   await page.screenshot({ path: join(out, `${name}-list.png`), fullPage: true });
-  await page.goto(`${site}/my/raised/${quiet.chainId}/${quiet.handId}`);
+  await page.goto(`${site}/my/raised/${quiet.handId}`);
   await page.locator('[data-testid="my-answers"][data-state="locked"]').waitFor();
   await page.screenshot({ path: join(out, `${name}-hand-locked.png`), fullPage: true });
-  await page.goto(`${site}/my/raised/${raised.chainId}/${raised.handId}`);
+  await page.goto(`${site}/my/raised/${raised.handId}`);
   await connect(page);
   await page.getByTestId("my-answer").first().waitFor({ timeout: 20_000 });
   await page.getByTestId("my-answer-refused").first().waitFor();

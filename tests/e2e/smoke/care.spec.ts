@@ -37,7 +37,7 @@ test("add 10 test dollars: the reward grows by exactly that, and a link made bef
   const before = await hands(chain, stand.core, id);
 
   const { context, page } = await phone(browser);
-  await page.goto(`/care/${stand.chainId}/${id}`);
+  await page.goto(`/care/${id}`);
   // The forms are the raiser's: they stand once their account is in.
   await expect(page.getByTestId("kit-hand-card")).toBeVisible({ timeout: 20_000 });
   await connectAs(page, 1, ASKER.address);
@@ -84,7 +84,7 @@ test("keep it open: +30 days from the end exactly, then 'up to 180 days from tod
   const before = await hands(chain, stand.core, id);
 
   const { context, page } = await phone(browser);
-  await page.goto(`/care/${stand.chainId}/${id}`);
+  await page.goto(`/care/${id}`);
   await expect(page.getByTestId("kit-hand-card")).toBeVisible({ timeout: 20_000 });
   await connectAs(page, 1, ASKER.address);
   await expect(page.locator('[data-testid="care-extend-chip"][data-value="30"]')).toBeVisible({ timeout: 20_000 });
@@ -140,7 +140,7 @@ test("the reminder is a calendar file made in the page: one VEVENT at the end, a
   const { context, page } = await phone(browser);
   const requests: string[] = [];
   page.on("request", (request) => requests.push(request.url()));
-  await page.goto(`/care/${stand.chainId}/${id}`);
+  await page.goto(`/care/${id}`);
   await expect(page.getByTestId("care-reminder")).toBeVisible({ timeout: 20_000 });
   const asked = requests.length;
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("care-reminder").click()]);
@@ -150,7 +150,7 @@ test("the reminder is a calendar file made in the page: one VEVENT at the end, a
   expect(icsSeconds(ics.event.DTSTART!)).toBe(row.expiry);
   expect(ics.alarm["TRIGGER;RELATED=START"]).toBe("-P3D");
   expect(ics.alarm.ACTION).toBe("DISPLAY");
-  expect(ics.event.URL).toMatch(new RegExp(`/care/${stand.chainId}/${id}$`));
+  expect(ics.event.URL).toMatch(new RegExp(`/care/${id}$`));
   // Made in the page: pressing the button asked no server for anything but the chain's blocks.
   expect(requests.slice(asked).filter((url) => !url.startsWith(stand.rpc) && !url.startsWith("blob:"))).toEqual([]);
   await context.close();
@@ -159,7 +159,7 @@ test("the reminder is a calendar file made in the page: one VEVENT at the end, a
 test("a second account sees the NotRaiser sentence and no send button", async ({ browser }) => {
   const made = raise("--mode", "unlisted", "--reward", "5");
   const { context, page } = await phone(browser);
-  await page.goto(`/care/${stand.chainId}/${made.handId}`);
+  await page.goto(`/care/${made.handId}`);
   // Nobody is in: one line on who may do this, the way in, and nothing to fill in.
   await expect(page.getByTestId("shell-main")).toContainText("Only the account that raised this hand can add to it or keep it open.", { timeout: 20_000 });
   await expect(page.getByTestId("shell-main")).not.toContainText("Your hand");
@@ -185,7 +185,7 @@ test("the raiser's own device: /care shows the kept words framed as this device'
   const { context, page } = await phone(browser);
   await page.goto("/my/raised");
   await keepOnDevice(page, raised);
-  await page.goto(`/care/${stand.chainId}/${raised.handId}`);
+  await page.goto(`/care/${raised.handId}`);
 
   // Locked (nobody is in yet): the words are this device's, said so, and the card claims nothing.
   const words = page.getByTestId("care-words");
@@ -266,7 +266,7 @@ test("print the receipt: the table from Core's events, a code to the passport an
 test("in Russian at 390 px: /care and /print speak Russian and nothing runs past the column", async ({ browser }) => {
   const made = raise("--mode", "hidden", "--reward", "5", "--title", "Кто одолжит палатку на выходные?", "--content", "");
   const { context, page } = await phone(browser, "ru");
-  await page.goto(`/care/${stand.chainId}/${made.handId}`);
+  await page.goto(`/care/${made.handId}`);
   await expect(page.getByText("Позаботиться о руке")).toBeVisible({ timeout: 20_000 });
   await connectAs(page, 1, ASKER.address);
   await expect(page.getByText("Все уже разосланные ссылки остаются в силе.").first()).toBeVisible();

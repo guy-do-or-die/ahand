@@ -54,7 +54,7 @@ describe("recover", () => {
     expect(run.status).toBe(0);
     expect(run.stderr).toMatch(/WARNING: the next line is this Hand's live link/);
     const address = run.stdout.trim().split("\n").at(-1)!;
-    expect(address).toMatch(/^http:\/\/127\.0\.0\.1:18399\/#[A-Za-z0-9_-]+$/);
+    expect(address).toMatch(/^http:\/\/127\.0\.0\.1:18399\/h\/#[A-Za-z0-9_-]+$/);
     const opened = await openLink(fromText(address.split("#")[1]!), async () => raised.hand, { canonicalCore: chain.core });
     expect(opened.seed).toBe(raised.seed);
     expect(secretsIn(run.stderr)).toEqual(none);

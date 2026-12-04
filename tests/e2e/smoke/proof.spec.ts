@@ -79,7 +79,7 @@ async function checkLink(page: Page, text: string, state = "done"): Promise<void
 
 /** Opens a passport and waits until every line has ticked in. */
 async function openPassport(page: Page, handId: string): Promise<Line[]> {
-  await page.goto(`/${stand.chainId}/${handId}/proof`);
+  await page.goto(`/${handId}/proof`);
   await expect(page.getByTestId("proof-tally")).toHaveAttribute("data-done", "true", { timeout: 30_000 });
   return linesOf(page);
 }
@@ -331,7 +331,7 @@ test("/check says what the Hand itself is: Core accepting an answer never reads 
   await expect(now).toHaveAttribute("data-state", "thanked-this");
   await expect(now).toContainText("This is the answer that was thanked");
   await expect(core).not.toContainText(/can thank|asker thanks/i);
-  await expect(page.getByTestId("check-passport")).toHaveAttribute("href", `/${stand.chainId}/${fixtures.thanked.handId}/proof`);
+  await expect(page.getByTestId("check-passport")).toHaveAttribute("href", `/${fixtures.thanked.handId}/proof`);
   // The state is read at the block Core answered at, and the chain agrees: closed, with this Give kept.
   const chain = rpc(stand.rpc);
   const block = BigInt((await now.getAttribute("data-block")) ?? "0");
@@ -356,7 +356,7 @@ test("/check says what the Hand itself is: Core accepting an answer never reads 
   await checkLink(page, fixtures.refunded.address);
   await expect(now).toHaveAttribute("data-state", "refunded");
   await expect(now).toContainText("the reward went back to the asker");
-  await expect(page.getByTestId("check-passport")).toHaveAttribute("href", `/${stand.chainId}/${fixtures.refunded.handId}/proof`);
+  await expect(page.getByTestId("check-passport")).toHaveAttribute("href", `/${fixtures.refunded.handId}/proof`);
 
   // Past its time by the network's clock, still open in the contract.
   await checkLink(page, fixtures.expired.address);
@@ -544,7 +544,7 @@ test("the passport names a route position as a pass and says the words are the r
 test("the printed receipt says what was asked, how and when the hand closed and who asked; on paper the amounts stand in one column", async ({ page }) => {
   await page.goto(fixtures.thanked.address);
   await expect(page.getByTestId("hand-card")).toBeVisible({ timeout: 20_000 });
-  await inApp(page, `/${stand.chainId}/${fixtures.thanked.handId}/proof`);
+  await inApp(page, `/${fixtures.thanked.handId}/proof`);
   await expect(page.getByTestId("proof-tally")).toHaveAttribute("data-done", "true", { timeout: 30_000 });
   await page.getByTestId("proof-print").click();
   const head = page.getByTestId("print-header");

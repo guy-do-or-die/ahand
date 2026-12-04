@@ -299,7 +299,7 @@ async function tamper(world: World, argv: string[]) {
         ? Uint8Array.from([...bytes.slice(0, chainEnd), ...core, ...bytes.slice(chainEnd + 20)])
         : Uint8Array.from([bytes[0]! | 0x04, ...bytes.slice(1, chainEnd), ...core, ...bytes.slice(chainEnd)]);
       // Written bare: a numbered path would name the canonical Core and contradict the link.
-      return { ok: true, how, core: other, address: `${world.site}/#${toText(out)}` };
+      return { ok: true, how, core: other, address: `${world.site}/h/#${toText(out)}` };
     }
     case "version": {
       const out = Uint8Array.from(bytes);

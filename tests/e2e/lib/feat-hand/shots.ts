@@ -82,7 +82,7 @@ await shot("refunded-newer", f("refunded").address, async (page) => {
   await page.getByTestId("hand-newer-found").waitFor();
 });
 await shot("thanked", f("thanked").address, undefined, [390]);
-await shot("public", `${stand.site}/${run.chainId}/${f("public").handId}`, undefined, [390]);
+await shot("public", `${stand.site}/${f("public").handId}`, undefined, [390]);
 await shot("public-described", f("public").address.slice(0, f("public").address.indexOf("#")), undefined, [390]);
 const { address: other } = craft<{ address: string }>(["tamper", f("unlisted").address, "--how", "other-core"]);
 await shot("error-untrusted", other, undefined, [390]);

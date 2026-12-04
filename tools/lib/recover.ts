@@ -98,7 +98,7 @@ export async function recoverCommand(args: Args): Promise<number> {
 
   const seed = await rootSeedOf(master, book, n);
   const link = await encodeLive({ domain: domain(chain.chainId, trusted.core), hand, signedShakes: [], seed }, { canonicalCore: trusted.core });
-  const written = site ? toAddress({ site, link, shape: "bare" }, { canonicalCore: trusted.core }) : toText(link);
+  const written = site ? toAddress({ site, link, shape: "bare" }, { canonicalCore: trusted.core, siteChain: chain.chainId }) : toText(link);
   console.log(out.join("\n"));
   console.error("");
   console.error("WARNING: the next line is this Hand's live link. Whoever has it can pass the Hand on and sign as its first shaker.");

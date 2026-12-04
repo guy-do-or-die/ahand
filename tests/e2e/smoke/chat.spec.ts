@@ -94,7 +94,7 @@ async function raiserOpens(page: Page, raised: MyRaise): Promise<void> {
 
 /** The Hand's page with account 1 in: the lock opens by itself for the stand's accounts. */
 async function raiserIn(page: Page, raised: MyRaise): Promise<void> {
-  await page.goto(`/my/raised/${raised.chainId}/${raised.handId}`);
+  await page.goto(`/my/raised/${raised.handId}`);
   await pickDevAccount(page, 1);
   await expect(page.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked", { timeout: 20_000 });
 }

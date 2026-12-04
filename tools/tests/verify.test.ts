@@ -55,7 +55,7 @@ describe("verify --rpc", () => {
     const opened = give.indexOf("#");
     const record = await collectRecord(chain.client, chain.core, thanked.hand.handId, {
       giveLink: fromText(give.slice(opened + 1)),
-      publicPart: seenIn(give.slice(0, opened), { canonicalCore: chain.core }).publicPart,
+      publicPart: seenIn(give.slice(0, opened), { canonicalCore: chain.core, siteChain: chain.chainId }).publicPart,
     });
     const checks = await passportOf(record);
     expect(printed.map((row) => row.id)).toEqual(checks.map((check) => check.id));

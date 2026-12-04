@@ -103,10 +103,10 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   // What is copied is the short link, with the open key before # for the card; the long one is a press away.
   const next = await newAddress(page);
   expect(next).toMatch(/\/p\/[A-Za-z0-9_-]{22}#[A-Za-z0-9_-]{23}$/);
-  expect(next.startsWith(`${stand.site}/p/`)).toBe(true);
+  expect(next).toMatch(new RegExp(`^${stand.site}/[A-Za-z0-9_-]{22}#`));
   await page.getByTestId("short-long").click();
   const long = ((await page.getByTestId("short-long-row").locator(".ah-linkrow__value").textContent()) ?? "").trim();
-  expect(long.startsWith(`${stand.site}/${run.chainId}/${unlisted.handId}?d=`)).toBe(true);
+  expect(long.startsWith(`${stand.site}/${unlisted.handId}?d=`)).toBe(true);
 
   // A preview robot asks for the short link's page (what stands before #): the view server reads the
   // open part from the relay and writes the Hand's card, its title included, and draws its image.
@@ -236,7 +236,7 @@ test("a 10% share lands at a pasted address, read back from the new link; Core's
   await expect(readBack).toHaveAttribute("data-bps", "1000");
   await expect(readBack).toContainText("10%");
   const next = await newAddress(page);
-  expect(next.startsWith(`${stand.site}/#`)).toBe(true);
+  expect(next.startsWith(`${stand.site}/h/#`)).toBe(true);
   const long = await newLongAddress(page);
 
   // The SDK, run outside the browser, reads the same pass out of the new link.
@@ -315,11 +315,11 @@ test("a lost description still passes; a damaged link, another Core and a newer 
   const twoShakes = fixture("twoShakes");
   expect(twoShakes.handId).not.toBe(unlisted.handId);
   const numbered = before.slice(0, before.indexOf("?d="));
-  expect(numbered.endsWith(`/${run.chainId}/${unlisted.handId}`)).toBe(true);
+  expect(numbered.endsWith(`/${unlisted.handId}`)).toBe(true);
   const misplaced: [string, string, string, string][] = [
     ["another Hand's address", `${twoShakes.address.split("#")[0]}#${link}`, "link.another-hand", "The address shows one hand and the link is for another."],
     ["another number", `${numbered.slice(0, numbered.lastIndexOf("/"))}/${twoShakes.handId}#${link}`, "link.another-hand", "The address shows one hand and the link is for another."],
-    ["another chain", `${before.replace(`/${run.chainId}/`, "/8453/")}#${link}`, "link.untrusted", "This link names a contract this site doesn't read. Nothing was opened."],
+    ["another chain", `${before.replace(/\/([0-9]+)(\?|$)/, "/8453/$1$2")}#${link}`, "link.untrusted", "This link names a contract this site doesn't read. Nothing was opened."],
   ];
   for (const [what, address, id, sentence] of misplaced) {
     await page.goto("about:blank");
@@ -362,7 +362,7 @@ test("past its end by the network's clock (the browser's two years behind) it re
   await expect(page.getByTestId("hand-card")).toContainText("The reward went back on");
   await expect(page.getByTestId("hand-closed").locator("table")).toContainText("$15.00");
   // Under the receipt, the way to the Hand's passport.
-  await expect(page.getByTestId("hand-proof-link")).toHaveAttribute("href", `/${run.chainId}/${expired.handId}/proof`);
+  await expect(page.getByTestId("hand-proof-link")).toHaveAttribute("href", `/${expired.handId}/proof`);
 
   const row = await hands(chain, run.core, BigInt(expired.handId));
   expect(Number(row.closedAt)).toBeGreaterThan(0);
@@ -402,7 +402,7 @@ test("a refunded hand looks for a newer one by the same raiser by hand numbers, 
   const later = fixture("thanked").handId;
   expect(ids).toContain(later);
   await page.getByRole("button", { name: `Hand ${later}`, exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/${run.chainId}/${later}$`));
+  await expect(page).toHaveURL(new RegExp(`/${later}$`));
   await expect(page.locator('[data-screen="hand"]')).toHaveAttribute("data-arrival", "public");
   await expect(page.getByTestId("hand-card")).toBeVisible();
   await expect(page.getByTestId("hand-shake")).toHaveCount(0);
@@ -736,18 +736,18 @@ test("every Hand leads to its passport by a quiet row under the page, with no co
   await expect(page.getByTestId("hand-closed")).toHaveAttribute("data-value", "thanked");
   // One row to the passport on the page, whatever state the Hand is in.
   await expect(page.getByTestId("hand-proof-link")).toHaveCount(1);
-  await expect(page.getByTestId("hand-proof-link")).toHaveAttribute("href", `/${run.chainId}/${thanked.handId}/proof`);
+  await expect(page.getByTestId("hand-proof-link")).toHaveAttribute("href", `/${thanked.handId}/proof`);
   // No count of the hands it went through ("So far: the raiser and 2 more.", "3 hands so far.").
   await expect(page.locator("main")).not.toContainText(/\bso far\b/i);
   await page.getByTestId("hand-proof-link").click();
-  await expect(page).toHaveURL(new RegExp(`/${run.chainId}/${thanked.handId}/proof$`));
+  await expect(page).toHaveURL(new RegExp(`/${thanked.handId}/proof$`));
   await expect(page.locator('[data-screen="proof"]')).toBeVisible();
 
   const unlisted = fixture("unlisted");
   await page.goto("about:blank");
   await page.goto(unlisted.address);
   // The two rows stand shut under the Hand; the first opens in place, as one source block.
-  await expect(page.getByTestId("hand-proof-link")).toHaveAttribute("href", `/${run.chainId}/${unlisted.handId}/proof`);
+  await expect(page.getByTestId("hand-proof-link")).toHaveAttribute("href", `/${unlisted.handId}/proof`);
   await expect(page.getByTestId("hand-proof-link")).toHaveText("The hand's passport");
   await expect(page.getByTestId("hand-check-link")).toHaveCount(0);
   await page.getByTestId("hand-evidence").click();

@@ -342,7 +342,11 @@ function readInput(text: string | undefined, options: LinkOptions): Input {
   const hash = text.indexOf("#");
   try {
     if (hash < 0) return { bytes: fromText(text.trim()) };
-    return { address: text, seen: seenIn(text.slice(0, hash), options), bytes: fromText(text.slice(hash + 1)) };
+    const bytes = fromText(text.slice(hash + 1));
+    // Offline the tool knows no site: the address leaves out its site's chain, so the link's own is
+    // taken, and the address must still name the link's Hand (openAddress checks the two agree).
+    const siteChain = options.siteChain ?? peekLink(bytes, options).chainId;
+    return { address: text, seen: seenIn(text.slice(0, hash), { ...options, siteChain }), bytes };
   } catch (error) {
     throw linkFailure(error);
   }
@@ -355,6 +359,7 @@ function linkFailure(error: unknown): Error {
       malformed: "this is not an aHand link",
       unsupported: "this link uses a format this tool does not read",
       "no-canonical-core": "this link names the main contract by leaving its address out, and no Core is known here (give --core or --rpc)",
+      "no-site-chain": "this address leaves its site's chain out, and no chain is known here (give --rpc)",
       "non-canonical": "this link is written in a way the format does not allow",
       "too-long": "this link is longer than any route one transaction can thank",
       "another-hand": "the address and the link name different Hands",
@@ -379,7 +384,8 @@ async function openOn(chain: Chain, trusted: TrustedCore, input: Input): Promise
     view = await readHand(chain, head.core, head.handId);
     return view.hand;
   };
-  const options: LinkOptions = { canonicalCore: trusted.core };
+  // An address leaves out its site's chain: the tool reads the chain its RPC serves.
+  const options: LinkOptions = { canonicalCore: trusted.core, siteChain: chain.chainId };
   try {
     const opened = input.address !== undefined ? await openAddress(input.address, getHand, options) : await openLink(input.bytes, getHand, options);
     return { opened, view: view! };
@@ -409,7 +415,7 @@ async function inspect(args: Args): Promise<void> {
     const clone = cloneCore();
     canonical = "core" in clone ? clone.core : undefined;
   }
-  const options: LinkOptions = { canonicalCore: canonical ?? null };
+  const options: LinkOptions = { canonicalCore: canonical ?? null, ...(chain ? { siteChain: chain.chainId } : {}) };
   const typed = await inputText(args);
   const input = readInput(typed.text, options);
   let head: LinkHead;
@@ -569,7 +575,7 @@ const CHECK_GIVE = "checkGive" as const;
 async function thankCalldataCommand(args: Args): Promise<void> {
   const chain = (await connect(args, true))!;
   const trusted = trustedCore(args, chain.chainId);
-  const input = readInput((await inputText(args)).text, { canonicalCore: trusted.core });
+  const input = readInput((await inputText(args)).text, { canonicalCore: trusted.core, siteChain: chain.chainId });
   const { opened, view } = await openOn(chain, trusted, input);
   if (!opened.signedGive) {
     throw new Fail(`this is a ${opened.head.kind} link, not a give link: only a Give can be thanked`);
@@ -679,18 +685,18 @@ function forwarderOf(args: Args, chainId: number): { address: Address; from: str
 
 /* --------------------------------------------------------------------- shake */
 
-/** The site an address was written on: what stands before the Hand's number, or before `/#`. */
+/** The site an address was written on: what stands before the Hand's path (its chain, Core and number), or before `/h/#`. */
 function siteOf(address: string, shape: AddressShape): string {
   const before = address.slice(0, address.indexOf("#"));
   const path = before.includes("?") ? before.slice(0, before.indexOf("?")) : before;
-  if (shape === "bare") return path.slice(0, -1);
-  return path.replace(/\/[0-9]+\/(?:0x[0-9a-fA-F]{40}\/)?[0-9]+$/, "");
+  if (shape === "bare") return path.slice(0, -"/h/".length);
+  return path.replace(/\/(?:[0-9]+\/)?(?:0x[0-9a-fA-F]{40}\/)?[0-9]+$/, "");
 }
 
 async function shakeCommand(args: Args): Promise<void> {
   const chain = (await connect(args, true))!;
   const trusted = trustedCore(args, chain.chainId);
-  const options: LinkOptions = { canonicalCore: trusted.core };
+  const options: LinkOptions = { canonicalCore: trusted.core, siteChain: chain.chainId };
   const given = await inputText(args);
   const input = readInput(given.text, options);
   const { opened, view } = await openOn(chain, trusted, input);

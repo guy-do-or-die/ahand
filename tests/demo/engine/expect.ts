@@ -165,7 +165,7 @@ async function check(ctx: Ctx, actor: Actor | undefined, e: Expectation, base: M
   if ("link" in e) {
     const site = new URL(world.stand.site!).origin;
     const id = world.handId(e.link);
-    expect(world.link(e.link)).toMatch(new RegExp(`^${site}/${world.chainId}/${id}\\?d=[A-Za-z0-9_-]+#[A-Za-z0-9_-]+$`));
+    expect(world.link(e.link)).toMatch(new RegExp(`^${site}/${id}\\?d=[A-Za-z0-9_-]+#[A-Za-z0-9_-]+$`));
     return;
   }
   return named(ctx, actorOf(ctx, actor, e.on), e.assert, e.arg);

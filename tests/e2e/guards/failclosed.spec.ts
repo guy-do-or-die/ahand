@@ -91,7 +91,7 @@ test("3b. the part before # is another Hand's own, or names a chain this site do
   await visit(page, `${numbered.slice(0, numbered.lastIndexOf("/"))}/${twoShakes.handId}#${link}`);
   await refused(page, "link.another-hand", SENTENCE.anotherHand);
   // The path's chain replaced by Base (8453), which this build does not read.
-  await visit(page, `${before.replace(`/${run.chainId}/`, "/8453/")}#${link}`);
+  await visit(page, `${before.replace(/\/([0-9]+)(\?|$)/, "/8453/$1$2")}#${link}`);
   await refused(page, "link.untrusted", SENTENCE.untrusted);
 });
 

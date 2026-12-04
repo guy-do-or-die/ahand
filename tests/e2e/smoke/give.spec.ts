@@ -100,7 +100,7 @@ async function produced(page: Page): Promise<string> {
   const copy = page.getByTestId("give-copy");
   await expect(copy).toHaveAttribute("data-value", /#/, { timeout: 20_000 });
   const address = (await copy.getAttribute("data-value"))!;
-  expect(address.startsWith(`${stand.site}/#`)).toBe(true);
+  expect(address.startsWith(`${stand.site}/h/#`)).toBe(true);
   return address;
 }
 

@@ -79,7 +79,7 @@ describe("shake", () => {
     expect(first.status).toBe(0);
     const next = first.stdout.trim();
     expect(next.split("\n")).toHaveLength(1);
-    expect(next).toMatch(/^http:\/\/127\.0\.0\.1:15299\/31337\/\d+\?d=[A-Za-z0-9_-]+#[A-Za-z0-9_-]+$/);
+    expect(next).toMatch(/^http:\/\/127\.0\.0\.1:15299\/\d+\?d=[A-Za-z0-9_-]+#[A-Za-z0-9_-]+$/);
     expect(first.stderr).toContain(`pays ${payee} 10% if its route is thanked`);
     expect(leaks(next, raised.seed)).toEqual([]);
 
@@ -108,7 +108,7 @@ describe("shake", () => {
     const bare = await liveAddress(chain, other, "bare");
     const run = cli("shake", bare, "--rpc", chain.rpc);
     expect(run.status).toBe(0);
-    expect(run.stdout.trim()).toMatch(/^http:\/\/127\.0\.0\.1:15299\/#[A-Za-z0-9_-]+$/);
+    expect(run.stdout.trim()).toMatch(/^http:\/\/127\.0\.0\.1:15299\/h\/#[A-Za-z0-9_-]+$/);
     const opened = await openWith(chain, run.stdout.trim(), other.hand);
     expect(opened.linkPart.texts).toEqual(["Hidden one"]);
   });

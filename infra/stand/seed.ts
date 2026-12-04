@@ -358,7 +358,8 @@ export class World {
     this.test = createTestClient({ chain: this.chain, mode: "anvil", transport });
     this.domain = domainOf(stand.chainId, stand.core);
     // The stand's Core is the canonical one of its configuration (giver's configOf, stand's config.json).
-    this.options = { canonicalCore: stand.core };
+    // The stand's Core is canonical and its chain is the site's: addresses leave both out.
+    this.options = { canonicalCore: stand.core, siteChain: stand.chainId };
     this.site = (site ?? stand.site ?? "http://127.0.0.1").replace(/\/+$/, "");
     this.getHand = getHandFor({ [stand.chainId]: this.client }, [{ chainId: stand.chainId, core: stand.core }]);
   }

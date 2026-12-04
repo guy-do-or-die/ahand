@@ -307,7 +307,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
     case "read-answers": {
       const actor = who!;
       const { page } = actor;
-      await page.goto(`/my/raised/${world.chainId}/${world.handId(action.hand)}`);
+      await page.goto(`/my/raised/${world.handId(action.hand)}`);
       const unlock = page.getByTestId(TID.my.unlock);
       const way = page.getByTestId(TID.wallet.connect).first();
       // The page asks for the account first, unless this tab is still connected. The lock then
@@ -441,7 +441,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const { page } = actor;
       const id = world.handId(action.hand);
       ctx.notes.expiryBefore = { hand: action.hand, expiry: (await hands(world.chain, world.core, id)).expiry };
-      await page.goto(`/care/${world.chainId}/${id}`);
+      await page.goto(`/care/${id}`);
       // Adding and extending are offered to the account that raised the Hand only, once it is in.
       await connected(actor);
       await expect(page.getByTestId(action.do === "fund" ? TID.care.fundInput : TID.care.extendChip).first()).toBeVisible({ timeout: 20_000 });

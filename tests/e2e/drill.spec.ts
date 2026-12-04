@@ -167,7 +167,7 @@ test("relay off: the giver sees the fallback sentence, and the raiser thanks fro
   );
   const copy = giver.page.getByTestId("give-copy");
   const giveAddress = (await copy.getAttribute("data-value"))!;
-  expect(giveAddress.startsWith(`${stand.site}/#`)).toBe(true);
+  expect(giveAddress.startsWith(`${stand.site}/h/#`)).toBe(true);
   await shot(giver.page, "2-relay-off-fallback-390-en");
   await giver.page.getByTestId("shell-lang").click();
   await giver.page.getByTestId("shell-lang-ru").click();

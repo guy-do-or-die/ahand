@@ -179,10 +179,10 @@ test.describe("the life on the fork", () => {
       await expect(page.getByTestId("raise-reward-later")).toHaveText("You can add to it later.");
       await expect(page.getByTestId("raise-issuer-line")).toContainText("Base Sepolia (test network)");
       await compose(page, { title, reward: "5", days: 7, mode: "unlisted" });
-      // The preview of a link names this chain and shows what the view server's function writes for it.
+      // The preview of a link leaves the site's own chain out, as its address does, and shows what the view server's function writes for it.
       const unfurl = page.getByTestId("raise-unfurl");
       await expect(unfurl).toHaveAttribute("data-previews", "true");
-      await expect(unfurl).toContainText(`/${CHAIN}/…?d=…#E…`);
+      await expect(unfurl).toContainText("/…?d=…#E…");
       await expect(unfurl).not.toContainText("/31337/");
       await expect(unfurl).not.toContainText("On this test site a chat's link preview shows only the site's name.");
       await swipeWith(page, FORK_WALLET_NAME);
@@ -228,7 +228,7 @@ test.describe("the life on the fork", () => {
       const copy = page.getByTestId("give-copy");
       await expect(copy).toHaveAttribute("data-value", /#/, { timeout: 60_000 });
       given = (await copy.getAttribute("data-value"))!;
-      expect(given.startsWith(`${SITE}/#`)).toBe(true);
+      expect(given.startsWith(`${SITE}/h/#`)).toBe(true);
       expect(bob.watch.prompt).toBe(false);
     });
 

@@ -160,11 +160,11 @@ test("raised on this device, reloaded, unlocked: Show the link again writes an a
 
   await unlock(page);
   await item.getByRole("link", { name: mine.title }).click();
-  await expect(page).toHaveURL(new RegExp(`/my/raised/${mine.chainId}/${mine.handId}$`));
+  await expect(page).toHaveURL(new RegExp(`/my/raised/${mine.handId}$`));
   await expect(page.getByTestId("hand-card")).toContainText(mine.title); // the kept words matched Core's dataHash
   // The page is the hand, its answers and a short list of what else can be done: the days left stand
   // on the row that keeps it open longer, and nothing leads back but the header.
-  await expect(page.getByTestId("my-keep-open")).toHaveAttribute("href", `/care/${mine.chainId}/${mine.handId}`);
+  await expect(page.getByTestId("my-keep-open")).toHaveAttribute("href", `/care/${mine.handId}`);
   await expect(page.getByTestId("my-care-band")).toHaveText(/2 days left|3 days left/);
   await expect(page.getByRole("link", { name: /All my hands/ })).toHaveCount(0);
 
@@ -172,7 +172,7 @@ test("raised on this device, reloaded, unlocked: Show the link again writes an a
   const row = page.getByTestId("my-link-row");
   await expect(row).toHaveAttribute("data-words", "attached");
   liveAddress = (await row.getAttribute("data-value"))!;
-  expect(liveAddress.startsWith(`${stand.site}/${mine.chainId}/${mine.handId}?d=`)).toBe(true);
+  expect(liveAddress.startsWith(`${stand.site}/${mine.handId}?d=`)).toBe(true);
 
   const opened = craft<{ ok: boolean; handId: string; state: string; description: { status: string; title?: string; content?: string } }>("open", liveAddress);
   expect(opened.ok).toBe(true);
@@ -185,7 +185,7 @@ test("raised on this device, reloaded, unlocked: Show the link again writes an a
   const origin = new URL(page.url()).origin;
   const fresh = await page.context().newPage();
   await fresh.goto(`${origin}${liveAddress.slice(new URL(liveAddress).origin.length)}`);
-  await expect(fresh).toHaveURL(`${origin}/${mine.chainId}/${mine.handId}${new URL(liveAddress).search}`);
+  await expect(fresh).toHaveURL(`${origin}/${mine.handId}${new URL(liveAddress).search}`);
   await fresh.close();
 
   expect(logs.unbounded).toEqual([]);
@@ -205,7 +205,7 @@ test("a give in the inbox is an answer only after Core's checkGive; a broken one
   expect(sentBroken.ok).toBe(true);
 
   await openMine(page, mine);
-  await page.goto(`/my/raised/${mine.chainId}/${mine.handId}`);
+  await page.goto(`/my/raised/${mine.handId}`);
   await pickDevAccount(page, 1);
   await unlock(page);
 
@@ -255,7 +255,7 @@ test("a give in the inbox is an answer only after Core's checkGive; a broken one
   await expect(page.locator(`[data-testid="my-item"][data-value="${keyOf(mine)}"] [data-testid="my-answer-count"]`)).toHaveAttribute("data-value", "1");
 
   // Thank hands the give address to /thank through the tab's memory.
-  await page.goto(`/my/raised/${mine.chainId}/${mine.handId}`);
+  await page.goto(`/my/raised/${mine.handId}`);
   await page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"] [data-testid="my-answer-thank"]`).click();
   await expect(page).toHaveURL(/\/thank$/);
   // /thank takes the handed-over give link from the tab's memory: Core's check runs and the table shows.
@@ -313,7 +313,7 @@ test("locked, the screen says the answers are locked and never that there are no
   await expect(countOf(page, quiet)).toHaveText("No answers yet");
 
   // The quiet hand's page, locked again by the reload: the same sentence, and not "Nothing has arrived yet."
-  await page.goto(`/my/raised/${quiet.chainId}/${quiet.handId}`);
+  await page.goto(`/my/raised/${quiet.handId}`);
   const section = page.getByTestId("my-answers");
   await expect(section).toHaveAttribute("data-state", "locked");
   await expect(section).toContainText("Answers are locked — unlock to check.");
@@ -330,7 +330,7 @@ test("locked, the screen says the answers are locked and never that there are no
 
   // The answered hand's page, locked: the answer this device already holds is shown, with the
   // note that more may wait; unlocked, the relay is read again.
-  await page.goto(`/my/raised/${answered.chainId}/${answered.handId}`);
+  await page.goto(`/my/raised/${answered.handId}`);
   await expect(section).toHaveAttribute("data-state", "locked");
   // The answer's words are sealed for the raiser's account: locked, the card says only that one message is kept.
   const lockedCard = page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"]`);
@@ -357,7 +357,7 @@ test("locked, the screen says the answers are locked and never that there are no
   await expect(page.locator(`[data-testid="my-item"][data-value="${keyOf(quiet)}"]`)).toHaveCount(0);
   await expect(page.locator(`[data-testid="my-item"][data-value="${keyOf(answered)}"]`)).toHaveCount(0);
   // Opening an address loads the page afresh, and on the stand nobody is in after that: in again.
-  await page.goto(`/my/raised/${quiet.chainId}/${quiet.handId}`);
+  await page.goto(`/my/raised/${quiet.handId}`);
   await pickDevAccount(page, 2);
   await expect(page.getByTestId("my-other-account")).toContainText("This hand was raised with another account.", { timeout: 15_000 });
   await expect(section).toHaveAttribute("data-state", "other");
@@ -380,7 +380,7 @@ test("with no relay in reach the screen says it can't check, not that there are 
   await expect(countOf(page, quiet)).toHaveText("No relay can be reached right now, so answers can't be checked.");
   await expect(page.getByTestId("my-list")).not.toContainText("No answers yet");
 
-  await page.goto(`/my/raised/${quiet.chainId}/${quiet.handId}`);
+  await page.goto(`/my/raised/${quiet.handId}`);
   await pickDevAccount(page, 1);
   await unlock(page);
   const section = page.getByTestId("my-answers");
@@ -396,7 +396,7 @@ test("one Give is one inbox record under its giveHash: sent twice through the re
   for (let i = 0; i < 2; i++) expect(craft<{ ok: boolean }>("deliver-send", give.address, "--text", words).ok).toBe(true);
 
   await openMine(page, mine);
-  await page.goto(`/my/raised/${mine.chainId}/${mine.handId}`);
+  await page.goto(`/my/raised/${mine.handId}`);
   await pickDevAccount(page, 1);
   await unlock(page);
   const card = page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"]`);
@@ -447,7 +447,7 @@ test("the seed's test book rebuilds a seeded hand's link on this device; it open
   await expect(result).toBeVisible({ timeout: 30_000 });
   await expect(result).toContainText("they are never on the chain");
   const address = (await result.getAttribute("data-value"))!;
-  expect(address.startsWith(`${stand.site}/#`)).toBe(true);
+  expect(address.startsWith(`${stand.site}/h/#`)).toBe(true);
 
   const opened = craft<{ ok: boolean; handId: string; description: { status: string } }>("open", address);
   expect(opened).toMatchObject({ ok: true, handId: String(seeded.handId), description: { status: "lost" } });
@@ -534,7 +534,7 @@ test("an account that answers differently each time: replies still open from the
   const differs = myRaise("--account", "5", "--title", "Who can fix a bicycle wheel this week?");
   await page.goto("/my/raised");
   await keepOnDevice(page, differs, false);
-  await page.goto(`/my/raised/${differs.chainId}/${differs.handId}`);
+  await page.goto(`/my/raised/${differs.handId}`);
   await unlock(page, 5);
   await expect(page.getByTestId("my-unlock")).toContainText("answers differently each time");
 
@@ -561,7 +561,7 @@ test("a reply key put into the device's record in place of the Hand's own is not
 
   await page.goto("/my/raised");
   await keepOnDevice(page, { ...hand, inboxSecret: planted }, false);
-  await page.goto(`/my/raised/${hand.chainId}/${hand.handId}`);
+  await page.goto(`/my/raised/${hand.handId}`);
   await unlock(page, 5);
   await expect(page.getByText("This device doesn't hold this hand's reply key")).toBeVisible({ timeout: 20_000 });
   expect(asked.filter((frame) => frame.includes(plantedKey))).toEqual([]);
@@ -580,7 +580,7 @@ test("an account this device knew as repeating, that now answers another way: no
   const changed = myRaise("--account", "5", "--title", "Who has a spare bicycle pump?");
   await page.goto("/my/raised");
   await keepOnDevice(page, changed);
-  await page.goto(`/my/raised/${changed.chainId}/${changed.handId}`);
+  await page.goto(`/my/raised/${changed.handId}`);
   await unlock(page, 5);
   await expect(page.getByTestId("my-unlock")).toContainText("answered differently than it did on this device before");
 
@@ -611,7 +611,7 @@ test("an answer's card offers a tip: quietly under Thank while the hand is open,
   const shots = process.env.TIP_SHOTS_DIR;
 
   await openMine(page, own);
-  await page.goto(`/my/raised/${own.chainId}/${own.handId}`);
+  await page.goto(`/my/raised/${own.handId}`);
   await unlock(page);
   const answer = page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"]`);
   await expect(answer).toBeVisible({ timeout: 20_000 });

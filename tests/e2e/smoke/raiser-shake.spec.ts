@@ -79,7 +79,7 @@ test("thanked: the passport notes the route line and the share line that name th
   expect(receipt.status).toBe("success");
   expect((await hands(chain, stand.core as Address, BigInt(handId))).closedAt).toBeGreaterThan(0);
 
-  await page.goto(`/${stand.chainId}/${handId}/proof`);
+  await page.goto(`/${handId}/proof`);
   await expect(page.getByTestId("proof-tally")).toHaveAttribute("data-done", "true", { timeout: 30_000 });
   const notes = page.getByTestId("proof-raiser-shake");
   await expect(notes).toHaveCount(2);

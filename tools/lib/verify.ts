@@ -70,7 +70,8 @@ function giveOf(text: string, canonicalCore: Address): { giveLink: Uint8Array; p
   let publicPart: Uint8Array | undefined;
   try {
     bytes = fromText((hash < 0 ? text : text.slice(hash + 1)).trim());
-    if (hash >= 0) publicPart = seenIn(text.slice(0, hash), { canonicalCore }).publicPart;
+    // Only its public part is taken here: the address leaves out its site's chain, so the link's own is read.
+    if (hash >= 0) publicPart = seenIn(text.slice(0, hash), { canonicalCore, siteChain: peekLink(bytes, { canonicalCore }).chainId }).publicPart;
   } catch (error) {
     throw new Fail(`--give is not an aHand address or link (${clean(error instanceof Error ? error.message : String(error))})`, 2);
   }
