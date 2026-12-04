@@ -76,8 +76,8 @@ export function refundCalls(core: Address, handId: bigint): ActionCalls {
   return { action: "refund", calls: [refundCall(core, handId)] };
 }
 
-export function withdrawCalls(core: Address, token: Address, payee: Address, to: Address): ActionCalls {
-  return { action: "withdraw", calls: [withdrawCall(core, token, payee, to)] };
+export function withdrawCalls(core: Address, token: Address, payee: Address, to: Address, amount: bigint): ActionCalls {
+  return { action: "withdraw", calls: [withdrawCall(core, token, payee, to, amount)] };
 }
 
 /** What Circle Paymaster v0.8 answers about its price; the rest of its ABI is not needed here. */

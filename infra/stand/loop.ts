@@ -168,7 +168,7 @@ async function pending(world: World): Promise<string> {
   // While blocked, the token refuses the delivery: Core keeps the amount waiting.
   let refused = false;
   try {
-    await world.send(ROLE.anyone, withdrawCall(world.core, token.address, shaker, shaker));
+    await world.send(ROLE.anyone, withdrawCall(world.core, token.address, shaker, shaker, waiting));
   } catch {
     refused = true;
   }
@@ -177,7 +177,7 @@ async function pending(world: World): Promise<string> {
 
   await world.send(ROLE.anyone, world.blockCall(token.address, shaker, false));
   const balanceBefore = await world.balance(token.address, shaker);
-  const receipt = await world.send(ROLE.anyone, withdrawCall(world.core, token.address, shaker, shaker));
+  const receipt = await world.send(ROLE.anyone, withdrawCall(world.core, token.address, shaker, shaker, waiting));
   check(eventsIn(receipt, world).includes("Withdrawn"), "no Withdrawn event");
   check((await readPending(world.client, world.core, token.address, shaker)) === 0n, "pending() is not zero after withdraw");
   check((await world.balance(token.address, shaker)) - balanceBefore === waiting, "the payee did not receive what waited");

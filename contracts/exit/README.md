@@ -165,8 +165,10 @@ name. Then thank with the inner signature as `giverSig`.
 | `NotExpired` | too early to refund: the Hand still runs |
 | `Expired` | time is up: it can only be refunded now |
 | `NotRaiser` | only the raiser may do this |
-| `NotPayee` | only the payee may send its pending money elsewhere |
+| `NotPayee` | only the payee may send its pending money elsewhere, or a part of it; anyone else names all that waits |
 | `NothingPending` | nothing waits for this payee in this token |
+| `ZeroAmount` | the amount is zero |
+| `AmountTooHigh` | the amount is more than waits |
 | `ZeroDestination` | not to the zero address |
 | `InvalidGiverSig` | the giver's signature does not check out (wrong key, or the smart account refused or is not deployed) |
 | `InvalidKeySig(i)`, `InvalidClaim(i)`, `InvalidRouteHash`, `BelowMinClaim` | the route or the Give was changed after signing, or does not meet the Hand's terms |

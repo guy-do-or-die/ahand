@@ -220,7 +220,7 @@ describe("the calls as bytes", () => {
     expect(read(extendCall(core, 7n, 1_900_000_000))).toEqual({ functionName: "extend", args: [7n, 1_900_000_000] });
     expect(read(refundCall(core, 7n))).toEqual({ functionName: "refund", args: [7n] });
     const payee = fresh();
-    expect(read(withdrawCall(core, usd, payee, payee))).toEqual({ functionName: "withdraw", args: [usd, payee, payee] });
+    expect(read(withdrawCall(core, usd, payee, payee, 5n))).toEqual({ functionName: "withdraw", args: [usd, payee, payee, 5n] });
     for (const call of [raiseCall(core, terms), fundCall(core, 1n, 1n), extendCall(core, 1n, 1), refundCall(core, 1n)]) {
       expect(call.to).toBe(core);
       expect(call.value).toBeUndefined();
@@ -594,11 +594,11 @@ describe("Core's other refusals, met through simulate", () => {
     expect((await refusalOf(refundCall(chain.core, 999_999n), giver)).name).toBe("NotOpen");
   });
 
-  it("withdraw and transferOut: NotPayee, ZeroDestination, NothingPending, NotCore, SafeERC20FailedOperation", async () => {
+  it("withdraw and transferOut: NotPayee, ZeroDestination, NothingPending, ZeroAmount, AmountTooHigh, NotCore, SafeERC20FailedOperation", async () => {
     const payee = fresh();
-    expect((await refusalOf(withdrawCall(chain.core, usd, payee, fresh()), giver)).name).toBe("NotPayee");
-    expect((await refusalOf(withdrawCall(chain.core, usd, zeroAddress, zeroAddress), giver)).name).toBe("ZeroDestination");
-    expect((await refusalOf(withdrawCall(chain.core, usd, payee, payee), giver)).name).toBe("NothingPending");
+    expect((await refusalOf(withdrawCall(chain.core, usd, payee, fresh(), 1n), giver)).name).toBe("NotPayee");
+    expect((await refusalOf(withdrawCall(chain.core, usd, zeroAddress, zeroAddress, 1n), giver)).name).toBe("ZeroDestination");
+    expect((await refusalOf(withdrawCall(chain.core, usd, payee, payee, 1n), giver)).name).toBe("NothingPending");
     const transferOut = encodeFunctionData({ abi: parseAbi(["function transferOut(address token, address to, uint256 amount)"]), functionName: "transferOut", args: [usd, giver, 1n] });
     expect((await refusalOf({ to: chain.core, data: transferOut }, giver)).name).toBe("NotCore");
 
@@ -611,7 +611,10 @@ describe("Core's other refusals, met through simulate", () => {
     const path = await route(raised.hand, raised.rootKey, []);
     await send(raiserKey, thankCall(chain.core, raised.handId, [], await giveOf(raised.hand, path, refusing)));
     expect(await readPending(client, chain.core, quiet.address, refusing)).toBe(4n * USD);
-    expect(await refusalOf(withdrawCall(chain.core, quiet.address, refusing, refusing), giver)).toEqual({
+    expect((await refusalOf(withdrawCall(chain.core, quiet.address, refusing, refusing, 0n), refusing)).name).toBe("ZeroAmount");
+    expect((await refusalOf(withdrawCall(chain.core, quiet.address, refusing, refusing, 4n * USD + 1n), refusing)).name).toBe("AmountTooHigh");
+    expect((await refusalOf(withdrawCall(chain.core, quiet.address, refusing, refusing, USD), giver)).name).toBe("NotPayee");
+    expect(await refusalOf(withdrawCall(chain.core, quiet.address, refusing, refusing, 4n * USD), giver)).toEqual({
       name: "SafeERC20FailedOperation",
       args: [getAddress(quiet.address)],
     });

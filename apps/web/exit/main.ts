@@ -707,7 +707,8 @@ function waitCard(): HTMLElement {
     if (pending.amount === 0n && !done) {
       body.push(h("p", { class: "x-mono", style: "text-transform:none" }, T("wait.nothing")));
     } else {
-      const call = withdrawCall(coreAddress(), pending.token.address, pending.payee, to);
+      // All that waits, as read: anyone may deliver that to the payee.
+      const call = withdrawCall(coreAddress(), pending.token.address, pending.payee, to, pending.amount);
       const elsewhere = !isAddressEqual(to, pending.payee);
       body.push(
         actionBlock({
@@ -719,6 +720,7 @@ function waitCard(): HTMLElement {
             ["token (address)", pending.token.address],
             ["payee (address)", pending.payee],
             ["to (address)", to],
+            ["amount (uint256)", String(pending.amount)],
           ],
           enabled: pending.amount > 0n && (!elsewhere || (!!S.account && isAddressEqual(S.account, pending.payee))),
           why: elsewhere ? T("core.NotPayee") : undefined,

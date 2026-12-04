@@ -106,8 +106,8 @@ describe("the withdraw's answer is lost", () => {
         throw lost.rpc();
       },
     });
-    const call = withdrawCall(CORE, TOKEN, PAYEE, PAYEE);
-    const probe = withdrawnProbe(CORE, TOKEN, PAYEE);
+    const call = withdrawCall(CORE, TOKEN, PAYEE, PAYEE, state.pending);
+    const probe = withdrawnProbe(CORE, TOKEN, PAYEE, state.pending);
     const first = await sendCalls(envOf(chain), wallet.wallet, [call], { steps: [{ action: "withdraw", probe }] });
     expect(state.pending).toBe(0n); // the money left Core
     expect(first).toMatchObject({ ok: false, reason: "unknown" });
@@ -116,6 +116,21 @@ describe("the withdraw's answer is lost", () => {
     expect(found.ok).toBe(true);
     if (found.ok) expect(found.receipt.logs).toHaveLength(1);
     expect(wallet.sends()).toBe(1);
+  });
+});
+
+describe("the withdraw's probe", () => {
+  test("knows its own send by the amount: a Withdrawn of another amount for the same payee is not it", async () => {
+    const chain = testChain();
+    const state = { pending: 5_000_000n };
+    effects(chain, state);
+    const wallet = testWallet(chain, PAYEE);
+    const sent = await sendCalls(envOf(chain), wallet.wallet, [withdrawCall(CORE, TOKEN, PAYEE, PAYEE, 5_000_000n)], {});
+    expect(sent.ok).toBe(true);
+    const since = { fromBlock: 0n, from: PAYEE };
+    expect(await withdrawnProbe(CORE, TOKEN, PAYEE, 5_000_000n)(chain.client, since)).toBeDefined();
+    expect(await withdrawnProbe(CORE, TOKEN, PAYEE)(chain.client, since)).toBeDefined();
+    expect(await withdrawnProbe(CORE, TOKEN, PAYEE, 2_000_000n)(chain.client, since)).toBeUndefined();
   });
 });
 
