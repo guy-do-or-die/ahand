@@ -734,9 +734,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         `path.mid` there and on to the measure in `path.midPool`; `mid` may be native ETH,
     ///         the zero address. Any hook a pool has is taken, with the bytes `path` gives it. The
     ///         pools must take exactly the whole amount, and the second pool exactly all that the
-    ///         first paid, or nothing is donated. The amount goes from
-    ///         the caller straight to the PoolManager, measured on both sides; the PoolManager
-    ///         pays the measure straight to the donee, and exactly that is counted, at least
+    ///         first paid, or nothing is donated. The amount goes from the caller straight to the
+    ///         PoolManager, measured on both sides, and the PoolManager pays the measure straight
+    ///         to the donee. What is counted is the less of what the PoolManager was told to pay
+    ///         and what the donee's balance of the measure grew by, as in `donateV3`, at least
     ///         `minOut`, in the measure the caller names as `measure_`, as `donateV3` takes it.
     ///         Signals keeps nothing: the PoolManager closes no unlock with a debt open.
     function donateV4(
@@ -752,10 +753,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
             _checkDonation(handId, give, doneeId, amount, true);
         if (measure_ != measure) revert MeasureChanged();
 
-        bytes memory returned = poolManager.unlock(abi.encode(token, msg.sender, amount, path, doneeAccount, measure_));
-
-        uint256 reached = abi.decode(returned, (uint256));
-        if (reached < minOut) revert BelowMinOut();
+        uint256 reached = _unlockV4(token, amount, path, measure_, doneeAccount, minOut);
 
         _record(handId, give, asker, byGiver, doneeId, amount, reached, measure_);
     }
@@ -854,7 +852,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     /// @notice Called by the PoolManager inside `donateV4`'s unlock, and by nothing else: swaps,
     ///         pays the PoolManager the Hand's token from the one who donates, and has the measure
-    ///         paid to the donee. Returns what the donee was paid.
+    ///         paid to the donee. Returns what the PoolManager was told to pay the donee.
     function unlockCallback(bytes calldata data) external returns (bytes memory) {
         if (msg.sender != address(poolManager)) revert NotPoolManager();
         (address token, address payer, uint256 amount, V4Path memory path, address doneeAccount, address measure_) =
@@ -1321,6 +1319,25 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         reached = measure_.balanceOf(doneeAccount) - before;
 
         if (paid < reached) reached = paid;
+        if (reached < minOut) revert BelowMinOut();
+    }
+
+    /// @dev Opens the PoolManager's unlock for a `donateV4` of `amount` of `token` from the caller
+    ///      along `path`, paid to `doneeAccount` in `measure_` (`unlockCallback`), and returns what
+    ///      is counted: the less of what the PoolManager was told to pay and what the donee's
+    ///      balance grew by, at least `minOut`.
+    function _unlockV4(
+        address token,
+        uint256 amount,
+        V4Path calldata path,
+        IERC20 measure_,
+        address doneeAccount,
+        uint256 minOut
+    ) private returns (uint256 reached) {
+        uint256 before = measure_.balanceOf(doneeAccount);
+        bytes memory returned = poolManager.unlock(abi.encode(token, msg.sender, amount, path, doneeAccount, measure_));
+
+        reached = Math.min(abi.decode(returned, (uint256)), measure_.balanceOf(doneeAccount) - before);
         if (reached < minOut) revert BelowMinOut();
     }
 

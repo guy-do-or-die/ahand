@@ -337,10 +337,11 @@ contract Oda1280SwapTest is Test {
     // ---------------------------------------------------------------------------------------
     // L-8 (1278 L-7): donateV4 counts what it asks the PoolManager to send
 
-    /// With a measure that takes a fee from what reaches the donee, v4 counts the amount it asked
-    /// the PoolManager to pay, not what reached the donee. It should count no more than the donee
-    /// got, as v3 does.
-    function test_oda1280_L8_v4CountsWhatItAsked() public {
+    /// With a measure that takes a fee from what reaches the donee, v4 counts what reached the
+    /// donee, not the amount it asked the PoolManager to pay, as v3 does; and `minOut` holds for
+    /// what is counted: a `minOut` one unit above what reaches the donee is refused, though the
+    /// PoolManager was told to pay more.
+    function test_oda1280_L8_v4CountsWhatReachedTheDonee() public {
         PoolToken hand = new PoolToken();
         PoolToken measure = new PoolToken();
         hand.mint(address(this), 1e30);
@@ -358,12 +359,19 @@ contract Oda1280SwapTest is Test {
         hand.approve(address(signals), type(uint256).max);
         measure.setFee(1_000, donee); // a tenth of what reaches the donee is burned
 
+        uint256 snapshot = vm.snapshotState();
         vm.prank(raiser);
         signals.donateV4(id, give, 1, 10e18, _v4Path(10_000, 200), 0, IERC20(address(measure)));
 
+        uint256 reached = measure.balanceOf(donee);
         (, uint128 counted) = signals.donations(id);
         assertGt(counted, 0);
-        assertEq(counted, measure.balanceOf(donee) / 1e12, "counted no more than reached the donee");
+        assertEq(counted, reached / 1e12, "counted no more than reached the donee");
+
+        vm.revertToState(snapshot);
+        vm.prank(raiser);
+        vm.expectRevert(AHandSignals.BelowMinOut.selector);
+        signals.donateV4(id, give, 1, 10e18, _v4Path(10_000, 200), reached + 1, IERC20(address(measure)));
     }
 
     // ---------------------------------------------------------------------------------------
