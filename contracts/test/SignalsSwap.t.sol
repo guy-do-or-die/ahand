@@ -237,21 +237,23 @@ contract SignalsSwapTest is Test {
         assertEq(signals.counted(raiser), 0);
     }
 
-    /// The raiser donates through v3 for a Hand someone else asked through: the raiser pays,
-    /// the one who asked pays nothing and gets the asking half.
-    function test_donateV3_theRaiserPaysForTheAsker() public {
+    /// The raiser does not donate through v3 for a Hand someone else asked through: it is
+    /// refused `NotADonor` before anything moves, and the asking side stays open.
+    function test_donateV3_theRaiserDoesNotDonateForTheAsker() public {
         address dave = makeAddr("dave");
         (uint256 id, Give memory give) = _thankedAskedBy(dave, WETH, 1 ether, 0.01 ether);
         deal(WETH, raiser, 0.01 ether);
         vm.prank(raiser);
         IERC20(WETH).approve(address(signals), type(uint256).max);
 
-        _donateV3(id, give, 0.01 ether, _path(500), 0);
+        vm.prank(raiser);
+        vm.expectRevert(AHandSignals.NotADonor.selector);
+        signals.donateV3(id, give, 1, 0.01 ether, _path(500), 0, USDC);
 
-        uint256 got = USDC.balanceOf(donee);
-        assertEq(IERC20(WETH).balanceOf(raiser), 0);
-        assertEq(IERC20(WETH).balanceOf(dave), 0.01 ether);
-        assertEq(signals.counted(dave), got - got / 2);
+        assertEq(IERC20(WETH).balanceOf(raiser), 0.01 ether);
+        assertEq(USDC.balanceOf(donee), 0);
+        (uint64 doneeId,) = signals.donations(id);
+        assertEq(doneeId, 0);
     }
 
     /// The giver donates through v3 for itself: it pays the Hand's token, and only its half is
@@ -698,21 +700,23 @@ contract SignalsSwapTest is Test {
         assertEq(signals.counted(raiser), 0);
     }
 
-    /// The raiser donates through v4 for a Hand someone else asked through: the raiser pays,
-    /// the one who asked pays nothing and gets the asking half.
-    function test_donateV4_theRaiserPaysForTheAsker() public {
+    /// Nor through v4: the raiser is refused `NotADonor` before anything moves, and the asking
+    /// side stays open.
+    function test_donateV4_theRaiserDoesNotDonateForTheAsker() public {
         address dave = makeAddr("dave");
         (uint256 id, Give memory give) = _thankedAskedBy(dave, WETH, 0.5 ether, 0.005 ether);
         deal(WETH, raiser, 0.005 ether);
         vm.prank(raiser);
         IERC20(WETH).approve(address(signals), type(uint256).max);
 
-        _donateV4(id, give, 0.005 ether, _v4OnePool(3000, 60), 0);
+        vm.prank(raiser);
+        vm.expectRevert(AHandSignals.NotADonor.selector);
+        signals.donateV4(id, give, 1, 0.005 ether, _v4OnePool(3000, 60), 0, USDC);
 
-        uint256 got = USDC.balanceOf(donee);
-        assertEq(IERC20(WETH).balanceOf(raiser), 0);
-        assertEq(IERC20(WETH).balanceOf(dave), 0.005 ether);
-        assertEq(signals.counted(dave), got - got / 2);
+        assertEq(IERC20(WETH).balanceOf(raiser), 0.005 ether);
+        assertEq(USDC.balanceOf(donee), 0);
+        (uint64 doneeId,) = signals.donations(id);
+        assertEq(doneeId, 0);
     }
 
     /// The giver donates through v4 for itself: it pays the Hand's token, and only its half is

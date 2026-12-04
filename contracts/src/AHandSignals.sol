@@ -286,8 +286,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         removal, and never less than one once the first is listed.
     uint64 public listedDonees;
 
-    /// @notice Each Hand's donation by its asking side, the raiser or the one who asked, by the
-    ///         Hand's number.
+    /// @notice Each Hand's donation by its asking side, made by the one who asked through it, by
+    ///         the Hand's number.
     mapping(uint256 handId => Donation) public donations;
 
     /// @notice Each Hand's donation by the signer of its thanked Give, for itself, by the Hand's
@@ -408,8 +408,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error TokenNotMeasure();
     /// @notice Only the Hand's raiser may do this.
     error NotRaiser();
-    /// @notice Only the Hand's raiser, the one recorded as having asked through it, or the signer
-    ///         of its thanked Give donates for it.
+    /// @notice Only the one recorded as having asked through the Hand, its raiser while nobody is
+    ///         recorded, or the signer of its thanked Give donates for it.
     error NotADonor();
     /// @notice The donee is the Hand's raiser. A donation goes to none of the raiser, the one
     ///         recorded as having asked when it is made, and the Give's signer, whoever pays:
@@ -627,21 +627,24 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _mintGive(handId, give.signer);
     }
 
-    /// @notice The raiser of a thanked Hand whose token is the measure, or the one recorded as
-    ///         having asked through it, gives `amount` of it to the donee under `doneeId`, once for
-    ///         the Hand: at least `MIN_DONATION_BPS` of the Hand's reward and never zero, and a
-    ///         Hand with no reward can take any amount above zero. The amount goes from the caller
-    ///         straight to the donee; Signals is only let to move it, so the caller approves
-    ///         Signals first. `give` is the Give the raiser thanked, as `mintThank` takes it: it
-    ///         names who signed it.
+    /// @notice The one recorded as having asked through a thanked Hand whose token is the measure,
+    ///         or its raiser while nobody is recorded, gives `amount` of it to the donee under
+    ///         `doneeId`, once for the Hand: at least `MIN_DONATION_BPS` of the Hand's reward and
+    ///         never zero, and a Hand with no reward can take any amount above zero. The amount
+    ///         goes from the caller straight to the donee; Signals is only let to move it, so the
+    ///         caller approves Signals first. `give` is the Give the raiser thanked, as `mintThank`
+    ///         takes it: it names who signed it.
     ///         What is counted is the amount in millionths of one whole token of the measure.
-    ///         It is shared out in `counted`: half to the one who asked, whoever of the two pays,
-    ///         with the extra unit of an odd count, and half to the Give's signer, and each of the two gets the 👍 its new
+    ///         It is shared out in `counted`: half to the one who asked, with the extra unit of an
+    ///         odd count, and half to the Give's signer, and each of the two gets the 👍 its new
     ///         count gives. The Hand keeps its donee and what reached it in `donations`.
     ///         The donation also mints the Hand's `SIGNAL_THANK` and `SIGNAL_GIVE`, as `mintThank`
     ///         does, unless they were minted before: then it mints them no more and goes on, so
     ///         that nobody can stop a donation by minting first. While nobody is recorded as having
-    ///         asked, only the raiser donates on the asking side, and is recorded so.
+    ///         asked, only the raiser donates on the asking side, and is recorded so. Once someone
+    ///         is recorded, only that account donates on the asking side, the raiser too being
+    ///         refused when another asked: the one side's only donation is made by the one it is
+    ///         counted to, and nobody else can spend it on a swap that counts next to nothing.
     ///         The Give's signer may donate for itself too: it pays, its half is counted to it as
     ///         a donation by the asking side would count it, nothing is counted on the asking side,
     ///         only its `SIGNAL_GIVE` is minted, and nobody is recorded as having asked. Each side
@@ -1194,8 +1197,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     /// @dev The checks of a donation, in this order: the caller's side of the Hand, the giver's or
     ///      the asking side, has none yet; `give` is the Give its raiser thanked; its token is the
-    ///      measure, or, when the donation is `swapped`, is not; the caller is its raiser, the one
-    ///      recorded as having asked, or the Give's signer;
+    ///      measure, or, when the donation is `swapped`, is not; the caller is the one recorded as
+    ///      having asked, the raiser while nobody is recorded, or the Give's signer;
     ///      `doneeId` is listed and is none of the raiser, the one who asked and the Give's
     ///      signer; `amount` is not zero and is at least `MIN_DONATION_BPS` of the reward.
     ///      Returns the one who asked, the raiser while nobody is recorded yet, the Hand's token,
@@ -1219,7 +1222,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         if (!swapped && !inMeasure) revert TokenNotMeasure();
         asker = minted[handId].asker;
         if (asker == address(0)) asker = raiser;
-        if (msg.sender != raiser && msg.sender != asker && !byGiver) revert NotADonor();
+        if (msg.sender != asker && !byGiver) revert NotADonor();
 
         Donee memory donee = donees[doneeId];
         if (!donee.listed) revert UnlistedDonee();

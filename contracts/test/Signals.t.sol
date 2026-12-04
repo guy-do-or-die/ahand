@@ -494,15 +494,12 @@ contract SignalsTest is Test {
     }
 
     /// Nor to the one recorded as having asked: the asking half would be counted to the account
-    /// the money went to. The raiser pays here, and is refused all the same.
+    /// the money went to.
     function test_donate_notToTheOneWhoAsked() public {
         (uint256 id, Give memory give, address dave) = _askedByDave();
         vm.prank(owner);
         uint256 daveAsDonee = signals.addDonee(dave);
 
-        vm.prank(alice);
-        vm.expectRevert(AHandSignals.DoneeIsAsker.selector);
-        signals.donate(id, give, daveAsDonee, 8e6);
         vm.prank(dave);
         vm.expectRevert(AHandSignals.DoneeIsAsker.selector);
         signals.donate(id, give, daveAsDonee, 8e6);
@@ -752,16 +749,22 @@ contract SignalsTest is Test {
         assertEq(signals.balanceOf(dave, signals.SIGNAL_UP()), 2);
     }
 
-    /// The raiser donates for a Hand someone else asked through: the raiser pays, and the asking
-    /// half is still counted to the one who asked.
-    function test_donate_theRaiserPaysTheAskerIsCounted() public {
+    /// Once someone else is recorded as having asked, the raiser no longer donates on the asking
+    /// side: it is refused `NotADonor`, nothing moves and the side stays open for the one who
+    /// asked, who then donates and is counted.
+    function test_donate_theRaiserDoesNotDonateForTheAsker() public {
         (uint256 id, Give memory give, address dave) = _askedByDave();
         uint256 aliceHeld = usd.balanceOf(alice);
 
-        _donate(id, give, 8e6);
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.NotADonor.selector);
+        signals.donate(id, give, 1, 8e6);
+        assertEq(usd.balanceOf(alice), aliceHeld);
+        (uint64 doneeId,) = signals.donations(id);
+        assertEq(doneeId, 0);
 
-        assertEq(usd.balanceOf(alice), aliceHeld - 8e6);
-        assertEq(usd.balanceOf(dave), 1_000e6);
+        vm.prank(dave);
+        signals.donate(id, give, 1, 8e6);
         assertEq(signals.counted(dave), 4e6);
         assertEq(signals.counted(alice), 0);
     }
@@ -788,8 +791,8 @@ contract SignalsTest is Test {
         assertEq(signals.counted(alice), 4e6);
     }
 
-    /// Nobody else donates: a passer-by is refused, even once someone asked.
-    function test_donate_onlyTheRaiserTheAskerOrTheGiver() public {
+    /// Nobody else donates: a passer-by is refused, once someone asked as before.
+    function test_donate_onlyTheAskerOrTheGiver() public {
         (uint256 id, Give memory give,) = _askedByDave();
         vm.prank(bob);
         vm.expectRevert(AHandSignals.NotADonor.selector);

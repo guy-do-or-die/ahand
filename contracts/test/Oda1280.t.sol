@@ -217,9 +217,10 @@ contract Oda1280Test is Test {
     // L-3: the asker is first-come
 
     /// Anyone holding the author's consent records the author before the raiser's donation and
-    /// objection land: the raiser's donation still goes through and its asking half is counted
-    /// to the author, and the raiser's objection against the giver is refused. The Hand's data
-    /// named the author, and the author consented: the raiser chose this.
+    /// objection land: the raiser's donation is refused `NotADonor` and its objection against
+    /// the giver `NotAsker`, and the asking side waits for the author, who donates and is
+    /// counted. The Hand's data named the author, and the author consented: the raiser chose
+    /// this.
     function test_oda1280_L3_theAuthorIsRecordedFirst_pinned() public {
         (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(RECEIPT_PK));
         uint256 id = _raise(alice, address(usd), REWARD, _dataHashOf(names, values));
@@ -230,10 +231,13 @@ contract Oda1280Test is Test {
         signals.mintThankByAuthor(id, give, names, values, consent);
 
         vm.startPrank(alice);
+        vm.expectRevert(AHandSignals.NotADonor.selector);
         signals.donate(id, give, 1, 8e6);
         vm.expectRevert(AHandSignals.NotAsker.selector);
         signals.downGiver(id, give, false, 1, TEXT);
         vm.stopPrank();
+        vm.prank(dave);
+        signals.donate(id, give, 1, 8e6);
 
         assertEq(signals.counted(dave), 4e6);
         assertEq(signals.counted(alice), 0);

@@ -216,37 +216,27 @@ contract Oda1280SwapTest is Test {
     }
 
     // ---------------------------------------------------------------------------------------
-    // M-1 (1278 M-1): a swapped donation that counts nothing closes the asking side
+    // M-1 (1278 M-1): a swapped donation that counts nothing would close the asking side
 
     /// The raiser opens a v4 pool of WETH and USDC that nobody else uses, at the price of `tick`,
-    /// with liquidity `amount` of its own below it, and donates 1 % of the reward through it with
-    /// `minOut` zero: the 1 % floor holds on what goes in, and what reaches the donee is what the
-    /// raiser's pool lets out. When Signals takes the donation, it costs the raiser at most
-    /// `usdcCost` units of USDC, and the raiser takes nearly all its WETH back out of the pool.
-    /// Returns what was counted, or none when the donation was refused.
-    function _raiserDonatesThroughItsOwnPool(
-        uint256 id,
-        Give memory give,
-        int24 tick,
-        int256 amount,
-        uint256 usdcCost
-    ) internal returns (bool recorded, uint256 counted) {
+    /// with liquidity `amount` of its own below it, and tries to donate 1 % of the reward through
+    /// it with `minOut` zero: the 1 % floor holds on what goes in, and what would reach the donee
+    /// is what the raiser's pool lets out. Dave is recorded as the one who asked, so the raiser
+    /// is refused `NotADonor` and the asking side's one donation stays open.
+    function _raiserTriesItsOwnPool(uint256 id, Give memory give, int24 tick, int256 amount) internal {
         deal(WETH, address(this), 1 ether);
         deal(address(USDC), address(this), 1e6);
         key = IManager.Key(WETH, address(USDC), 4321, 200, address(0)); // WETH sorts first
         MANAGER.initialize(key, TickMath.getSqrtPriceAtTick(tick));
-        uint256 usdcBefore = USDC.balanceOf(address(this));
         _modify(-887_200, tick, amount);
-        try this.donateAs(raiser, id, give, _v4Path(4321, 200)) {
-            uint64 doneeId;
-            (doneeId, counted) = signals.donations(id);
-            recorded = doneeId == 1;
-            assertEq(USDC.balanceOf(donee), counted, "what reached the donee is what is counted");
-            uint256 wethBefore = IERC20(WETH).balanceOf(address(this));
-            _modify(-887_200, tick, -amount);
-            assertLe(usdcBefore - USDC.balanceOf(address(this)), usdcCost, "the pool cost the raiser next to nothing");
-            assertGe(IERC20(WETH).balanceOf(address(this)) - wethBefore, 0.0099 ether, "and gave its WETH back");
-        } catch {}
+
+        vm.prank(raiser);
+        vm.expectRevert(AHandSignals.NotADonor.selector);
+        signals.donateV4(id, give, 1, 0.01 ether, _v4Path(4321, 200), 0, USDC);
+
+        (uint64 doneeId,) = signals.donations(id);
+        assertEq(doneeId, 0, "the asking side stays open");
+        assertEq(USDC.balanceOf(donee), 0);
     }
 
     function _daveDonates(uint256 id, Give memory give) internal {
@@ -255,30 +245,23 @@ contract Oda1280SwapTest is Test {
         assertGt(signals.counted(dave), 0, "the one who asked donates and is counted");
     }
 
-    /// The raiser's pool prices WETH at nothing: the donee gets nothing, and the donation is
-    /// recorded, counting nothing. Dave, the one who asked, can no longer donate for the Hand:
-    /// that should not be so.
-    function test_oda1280_M1_zeroSwapClosesTheSlot() public {
+    /// The raiser's pool prices WETH at nothing: a donation through it would count nothing and
+    /// close the asking side. Only the one who asked donates there, so the raiser is refused and
+    /// dave, the one who asked, still donates for the Hand.
+    function test_oda1280_M1_aZeroSwapCannotCloseTheAskersSide() public {
         (uint256 id, Give memory give) = _askedByDave(WETH, 1 ether, 0.01 ether);
-        (bool recorded, uint256 counted) = _raiserDonatesThroughItsOwnPool(id, give, -600_000, 1e12, 1);
-        if (recorded) assertEq(counted, 0);
+        _raiserTriesItsOwnPool(id, give, -600_000, 1e12);
 
         _daveDonates(id, give);
     }
 
-    /// The same with a pool that lets two units of USDC out: refusing a donation that counts
-    /// nothing is not enough, a donation of two millionths of a dollar closes the slot as well.
-    function test_oda1280_M1_dustSwapClosesTheSlot() public {
+    /// The same with a pool that would let two units of USDC out: refusing a donation that counts
+    /// nothing would not be enough, and the raiser is refused whatever its pool pays.
+    function test_oda1280_M1_aDustSwapCannotCloseTheAskersSide() public {
         (uint256 id, Give memory give) = _askedByDave(WETH, 1 ether, 0.01 ether);
-        (bool recorded, uint256 counted) = _raiserDonatesThroughItsOwnPool(id, give, -360_000, 1e10, 1_000);
-        if (recorded) assertLe(counted, 10);
+        _raiserTriesItsOwnPool(id, give, -360_000, 1e10);
 
         _daveDonates(id, give);
-    }
-
-    function donateAs(address who, uint256 id, Give memory give, AHandSignals.V4Path memory path) external {
-        vm.prank(who);
-        signals.donateV4(id, give, 1, 0.01 ether, path, 0, USDC);
     }
 
     // ---------------------------------------------------------------------------------------
