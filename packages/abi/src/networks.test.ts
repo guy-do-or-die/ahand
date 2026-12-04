@@ -50,8 +50,8 @@ describe("networks", () => {
     expect(coreOf(84532)).toBe("0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251");
   });
 
-  test("Core's ABI is the protocol's: 20 functions, 11 events, 26 errors", () => {
+  test("Core's ABI is the protocol's: 20 functions, 11 events, 28 errors", () => {
     const count = (type: string) => aHandCoreAbi.filter((item) => item.type === type).length;
-    expect([count("function"), count("event"), count("error")]).toEqual([20, 11, 26]);
+    expect([count("function"), count("event"), count("error")]).toEqual([20, 11, 28]);
   });
 });
