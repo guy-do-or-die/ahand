@@ -21,7 +21,8 @@ import type { Director } from "./director";
 import type { Action, Payee, Persona } from "./scenario";
 import { walletOf } from "./wallets";
 import type { Watched } from "./watch";
-import { LANG, LENS } from "./lang";
+import { LANG, LENS, nameIn } from "./lang";
+import { showChat } from "./messenger";
 import { phrase } from "./words";
 import type { World } from "./world";
 import { HOLD_PRESS_MS } from "../../e2e/lib/ways";
@@ -55,6 +56,20 @@ export interface Ctx {
   notes: Notes;
   /** Runs the step's `form` checks; a verb calls it right before its last press. */
   form: () => Promise<void>;
+}
+
+/** The raise a link comes from: the link itself, or the link a Shake was made on, back to the raise. */
+function raiseOf(world: World, link: string): Extract<Action, { do: "raise" }> {
+  const steps = world.scenario.steps;
+  for (const [i, step] of steps.entries()) {
+    if (!("as" in step) || step.as !== link) continue;
+    if (step.do === "raise") return step;
+    if ("link" in step && typeof step.link === "string") return raiseOf(world, step.link);
+    // A Shake on the screens is made on the link its shaker opened last.
+    const opened = steps.slice(0, i).reverse().find((s) => s.do === "open" && s.who === step.who);
+    if (opened && opened.do === "open") return raiseOf(world, opened.link);
+  }
+  throw new Error(`no raise in this scenario makes or leads to the link "${link}"`);
 }
 
 /** Presses a button as a person does; `hold` keeps the press down as a button held to confirm wants (apps/web/src/ui/hold.ts). */
@@ -249,7 +264,24 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
 
     case "open": {
       const { page } = who!;
-      await page.goto(world.link(action.link));
+      if (action.from) {
+        const sender = ctx.actors.get(action.from);
+        if (!sender) throw new Error(`open: no persona "${action.from}" sent ${action.link}`);
+        // The sender copies the link on their own screen, as one does before pasting it in a chat.
+        const copy = sender.page.getByTestId(TID.raise.copy).or(sender.page.getByTestId(TID.shake.copy)).first();
+        if (await copy.isVisible().catch(() => false)) await press(ctx, copy);
+        const root = raiseOf(world, action.link);
+        const reward = typeof root.reward === "string" ? root.reward : root.reward.custom;
+        await showChat(page, world.stand.site!, {
+          from: nameIn(sender.persona.name),
+          color: sender.persona.color ?? "#868e96",
+          link: world.link(action.link),
+          title: LANG === "ru" ? (root.titleRu ?? root.title) : root.title,
+          reward,
+        });
+        await ctx.director.beat(1_500);
+        await press(ctx, page.locator('[data-demo="chat-link"]'));
+      } else await page.goto(world.link(action.link));
       await expect(page.getByTestId(TID.hand.card)).toBeVisible({ timeout: 30_000 });
       // The fragment is taken into the tab and leaves the address bar.
       await expect.poll(() => page.evaluate(() => location.href)).not.toContain("#");
@@ -275,10 +307,15 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
         }
         await expect(page.getByTestId(TID.shake.marginMoney)).toHaveAttribute("data-value", String(bps));
         const choice: Payee = action.payee ?? "fresh-address";
-        // "wallet": the shaker pastes their own wallet's address (no connection is needed to shake).
         payee = payeeAddress(ctx, actor, choice);
-        if (!payee) throw new Error(`shake: ${actor.persona.name} has no wallet address to paste`);
-        await payeeAt(ctx, actor, payee!);
+        if (choice === "wallet" && actor.persona.wallet.kind !== "none") {
+          // "Me", as a person does: with no account in it opens the way in, and the margin goes to the account.
+          await press(ctx, page.getByRole("radio", { name: phrase("kit.payee.me"), exact: true }));
+          if ((await page.getByTestId(TID.shell.personOpen).count()) === 0) await choose(actor);
+        } else {
+          if (!payee) throw new Error(`shake: ${actor.persona.name} has no address to paste`);
+          await payeeAt(ctx, actor, payee);
+        }
       }
       await ctx.form();
       await press(ctx, page.getByTestId(TID.shake.swipe));

@@ -87,19 +87,19 @@ export const hiring = defineScenario({
   title: "A referral chain for a job: three shakers take margins",
   story:
     "Nina looks for a senior engineer with 50 test dollars. Alex and Bea each take a 5% margin as they shake it on, Cem takes 10%; Gina knows the candidate. Nina's thank pays all four in one transaction: 2.5, 2.5, 5 and 40.",
-  covers: ["uc:hiring", "uc:long-route", "uc:walletless-shake"],
+  covers: ["uc:hiring", "uc:long-route"],
   targets: ["stand", "fork", "site"],
   tags: ["margins", "route-length"],
-  personas: { nina, alex: walletless("Alex"), bea: walletless("Bea"), cem: walletless("Cem"), gina },
+  personas: { nina, alex: { name: "Alex", role: "shaker", wallet: { kind: "dev", account: 2 } }, bea: { name: "Bea", role: "shaker", wallet: { kind: "dev", account: 3 } }, cem: { name: "Cem", role: "shaker", wallet: { kind: "dev", account: 5 } }, gina },
   steps: [
     { who: "nina", do: "raise", title: "Who knows a senior Rust engineer open to a move to Tbilisi?", titleRu: "Кто знает старшего Rust-инженера, готового переехать в Тбилиси?", reward: "50", as: "job" },
-    { who: "alex", do: "open", link: "job" },
-    { who: "alex", do: "shake", marginBps: 500, payee: { fresh: "alex-margin" }, as: "job-1" },
-    { who: "bea", do: "open", link: "job-1" },
-    { who: "bea", do: "shake", marginBps: 500, payee: { fresh: "bea-margin" }, as: "job-2" },
-    { who: "cem", do: "open", link: "job-2" },
-    { who: "cem", do: "shake", marginBps: 1000, payee: { fresh: "cem-margin" }, as: "job-3" },
-    { who: "gina", do: "open", link: "job-3", expect: [{ see: "hand.route", attr: { "data-value": "4" } }] },
+    { who: "alex", do: "open", link: "job", from: "nina", caption: "Nina sends Alex the link in a messenger, and he opens it", captionRu: "Нина отправляет Алексу ссылку в мессенджере, он её открывает" },
+    { who: "alex", do: "shake", marginBps: 500, payee: "wallet", as: "job-1" },
+    { who: "bea", do: "open", link: "job-1", from: "alex", caption: "Alex sends the link on to Bea", captionRu: "Алекс пересылает ссылку Беа" },
+    { who: "bea", do: "shake", marginBps: 500, payee: "wallet", as: "job-2" },
+    { who: "cem", do: "open", link: "job-2", from: "bea", caption: "Bea sends the link on to Cem", captionRu: "Беа пересылает ссылку Джему" },
+    { who: "cem", do: "shake", marginBps: 1000, payee: "wallet", as: "job-3" },
+    { who: "gina", do: "open", link: "job-3", from: "cem", caption: "Cem sends the link on to Gina: four hands on the route", captionRu: "Джем пересылает ссылку Гине: на пути четыре руки", expect: [{ see: "hand.route", attr: { "data-value": "4" } }] },
     {
       who: "gina",
       do: "give",
@@ -109,7 +109,7 @@ export const hiring = defineScenario({
       as: "job-give",
       expect: [
         { give: "job-give", core: "accepted", payee: "@gina", claimBps: 8000 },
-        { route: "job-give", is: [{ payee: "@alex-margin", marginBps: 500 }, { payee: "@bea-margin", marginBps: 500 }, { payee: "@cem-margin", marginBps: 1000 }] },
+        { route: "job-give", is: [{ payee: "@alex", marginBps: 500 }, { payee: "@bea", marginBps: 500 }, { payee: "@cem", marginBps: 1000 }] },
       ],
     },
     {
@@ -121,9 +121,9 @@ export const hiring = defineScenario({
         {
           tx: {
             payouts: [
-              { kind: "paid", payee: "@alex-margin", amount: "2.5" },
-              { kind: "paid", payee: "@bea-margin", amount: "2.5" },
-              { kind: "paid", payee: "@cem-margin", amount: "5" },
+              { kind: "paid", payee: "@alex", amount: "2.5" },
+              { kind: "paid", payee: "@bea", amount: "2.5" },
+              { kind: "paid", payee: "@cem", amount: "5" },
               { kind: "paid", payee: "@gina", amount: "40" },
             ],
           },
@@ -131,7 +131,7 @@ export const hiring = defineScenario({
       ],
     },
   ],
-  checks: [{ hand: "job", state: "thanked" }, { received: "@alex-margin", amount: "2.5" }, { received: "@bea-margin", amount: "2.5" }, { received: "@cem-margin", amount: "5" }, { received: "gina", amount: "40" }],
+  checks: [{ hand: "job", state: "thanked" }, { received: "@alex", amount: "2.5" }, { received: "@bea", amount: "2.5" }, { received: "@cem", amount: "5" }, { received: "gina", amount: "40" }],
 });
 
 export const appShake = defineScenario({

@@ -193,7 +193,12 @@ export type Action =
    * (`<as>-second`); A's and B's addresses are named `<as>-a` and `<as>-b`.
    */
   | { do: "seed"; fixture: "resigned"; as: string }
-  | { do: "open"; link: string }
+  /**
+   * Opens a link. With `from` (a persona's key) the link comes in a messenger: the sender copies it
+   * on their screen, the persona's phone shows the chat with the message and its preview, and the
+   * persona taps it.
+   */
+  | { do: "open"; link: string; from?: string }
   | { do: "shake"; marginBps?: number; payee?: Payee; as: string }
   /**
    * `delivery: "by-hand"` when no relay can take the answer: the page says to send it back to

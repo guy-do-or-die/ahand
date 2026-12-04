@@ -35,7 +35,7 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | uc:replay Chain fork / cross-core replay | ⚙️ Core/SDK |  |  |
 | uc:branching Leaked capability key, truncated route: branching | ✅ | [branching](#branching), [resigned-route](#resigned-route) |  |
 | uc:cross-language Cross-language SDK signing | ⚙️ Core/SDK |  |  |
-| uc:walletless-shake Walletless paid shake | ✅ | [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [hiring](#hiring) |  |
+| uc:walletless-shake Walletless paid shake | ✅ | [life](#life) |  |
 | flow:raise Raise: compose, steps, share | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [zero-reward](#zero-reward), [entropy-signer](#entropy-signer) |  |
 | flow:my-hands My hands: unlock, answers, rebuild on another device | ✅ | [first-loop](#first-loop), [life](#life), [branching](#branching), [rebuild-other-device](#rebuild-other-device) | answers-on-a-new-device |
 | flow:care Care: add to the reward, extend | ✅ | [care-fund-extend](#care-fund-extend) |  |
@@ -302,21 +302,21 @@ Every persona's browser: local-only, no-errors, no-fragment-after-load.
 
 **Raise, shake with a margin, give, thank**
 
-Nina has just moved to a new city, a tooth hurts, and she needs a dentist who speaks English. She raises a hand with 20 test dollars and sends the link to Alex. Alex has no wallet; he shakes it on with a 10% margin for himself, paid to an address he pastes. Gina opens Alex's link, answers with her wallet, and Nina thanks her: one transaction pays Gina and Alex.
+Nina has just moved to a new city, a tooth hurts, and she needs a dentist who speaks English. She raises a hand with 20 test dollars and sends the link to Alex. Alex shakes it on with a 10% margin for himself and logs in to be paid. Gina opens Alex's link, answers with her wallet, and Nina thanks her: one transaction pays Gina and Alex.
 
-Runs on: stand, fork, site · covers: uc:chain, uc:household, uc:walletless-shake, flow:raise, flow:shake, flow:give, flow:thank · tags: core-loop, unlisted, walletless-shake
+Runs on: stand, fork, site · covers: uc:chain, uc:household, flow:raise, flow:shake, flow:give, flow:thank · tags: core-loop, unlisted
 
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | raiser | dev account 1 |
-| Alex | shaker | none |
+| Alex | shaker | dev account 2 |
 | Gina | giver | dev account 4 |
 
 1. Three people, three phones. Nobody shares anything but a link.
 2. Nina raises a hand: “Who knows an English-speaking dentist who can see me this weekend?”, 20 test dollars, unlisted
-3. Alex opens the link Nina sent him
+3. Nina sends Alex the link in a messenger, and he opens it
 4. Alex shakes it on with a 10% margin
-5. Gina opens the link Alex shook on: two hands on the route
+5. Alex sends the link on to Gina, and she opens it: two hands on the route
 6. Gina can help and answers
 7. Nina thanks the answer: one transaction pays everyone
    - tx-builder-code
@@ -333,19 +333,19 @@ Checked on the chain at the end:
 
 As first-thanks, but Gina's wallet is announced to the page through EIP-6963 and signs in the test process, as on a fork or a branch site.
 
-Runs on: stand, fork · covers: uc:chain, uc:household, uc:walletless-shake, flow:raise, flow:shake, flow:give, flow:thank · tags: core-loop, wallet-kind
+Runs on: stand, fork · covers: uc:chain, uc:household, flow:raise, flow:shake, flow:give, flow:thank · tags: core-loop, wallet-kind
 
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | raiser | dev account 1 |
-| Alex | shaker | none |
+| Alex | shaker | dev account 2 |
 | Gina | giver | injected key 7 |
 
 1. Three people, three phones. Nobody shares anything but a link.
 2. Nina raises a hand: “Who knows an English-speaking dentist who can see me this weekend?”, 20 test dollars, unlisted
-3. Alex opens the link Nina sent him
+3. Nina sends Alex the link in a messenger, and he opens it
 4. Alex shakes it on with a 10% margin
-5. Gina opens the link Alex shook on: two hands on the route
+5. Alex sends the link on to Gina, and she opens it: two hands on the route
 6. Gina can help and answers
 7. Nina thanks the answer: one transaction pays everyone
    - tx-builder-code
@@ -560,38 +560,38 @@ Checked on the chain at the end:
 
 Nina looks for a senior engineer with 50 test dollars. Alex and Bea each take a 5% margin as they shake it on, Cem takes 10%; Gina knows the candidate. Nina's thank pays all four in one transaction: 2.5, 2.5, 5 and 40.
 
-Runs on: stand, fork, site · covers: uc:hiring, uc:long-route, uc:walletless-shake · tags: margins, route-length
+Runs on: stand, fork, site · covers: uc:hiring, uc:long-route · tags: margins, route-length
 
 | Persona | Role | Wallet |
 |---|---|---|
 | Nina | raiser | dev account 1 |
-| Alex | shaker | none |
-| Bea | shaker | none |
-| Cem | shaker | none |
+| Alex | shaker | dev account 2 |
+| Bea | shaker | dev account 3 |
+| Cem | shaker | dev account 5 |
 | Gina | giver | dev account 4 |
 
 1. Nina raises a hand: “Who knows a senior Rust engineer open to a move to Tbilisi?”, 50 test dollars, unlisted
-2. Alex opens the link
+2. Nina sends Alex the link in a messenger, and he opens it
 3. Alex shakes it on with a 5% margin
-4. Bea opens the link
+4. Alex sends the link on to Bea
 5. Bea shakes it on with a 5% margin
-6. Cem opens the link
+6. Bea sends the link on to Cem
 7. Cem shakes it on with a 10% margin
-8. Gina opens the link
+8. Cem sends the link on to Gina: four hands on the route
    - screen: `hand.route` shows, data-value=4
 9. Gina can help and answers
    - Core's checkGive on job-give: accepted, pays @gina, claims 80%
-   - Core's checkRoute on job-give: @alex-margin with a 5% margin, then @bea-margin with a 5% margin, then @cem-margin with a 10% margin
+   - Core's checkRoute on job-give: @alex with a 5% margin, then @bea with a 5% margin, then @cem with a 10% margin
 10. Nina thanks the answer: one transaction pays everyone
    - receipt-is-prediction
-   - the transaction: payouts 2.5 paid to @alex-margin, 2.5 paid to @bea-margin, 5 paid to @cem-margin, 40 paid to @gina
+   - the transaction: payouts 2.5 paid to @alex, 2.5 paid to @bea, 5 paid to @cem, 40 paid to @gina
 
 Checked on the chain at the end:
 
 - Hand "job" is thanked
-- the address “alex-margin” received 2.5 test dollars
-- the address “bea-margin” received 2.5 test dollars
-- the address “cem-margin” received 5 test dollars
+- Alex received 2.5 test dollars
+- Bea received 2.5 test dollars
+- Cem received 5 test dollars
 - Gina received 40 test dollars
 
 ### app-shake-margin
