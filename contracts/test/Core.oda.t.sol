@@ -23,6 +23,10 @@ contract CappedToken is MockUSD {
     }
 }
 
+/// A contract that holds tokens and never calls anything: a split, a charity's contract or a
+/// deposit address with no way to call Core.
+contract MutePayee {}
+
 /// A token whose admin can take units from any holder without a transfer: a seizure, a burn by
 /// the issuer, a negative rebase.
 contract SeizableToken is MockUSD {
@@ -299,6 +303,46 @@ contract CoreOdaTest is Test {
         assertEq(token.balanceOf(carol), 100e6 + 1, "the payee has what waited for her");
         assertEq(core.pending(address(token), carol), 0);
         assertEq(token.balanceOf(address(core)), 0);
+    }
+
+    /// L-3, what is left. A payee that cannot call Core itself, such as a split or a charity's
+    /// contract, cannot take a part: with a token that caps a single transfer, a sum a stranger
+    /// pushed over the cap stays in Core for good, and every later payout that waits for that
+    /// payee joins it. A payout paid straight still reaches it. By design: only the payee takes a
+    /// part, as `withdraw` and `docs/limits.md` #6 say.
+    function test_oda1279_L3_payeeThatCannotCallCoreStaysOverTheCap_pinned() public {
+        CappedToken token = new CappedToken(100e6);
+        _fund(address(token), alice);
+        _fund(address(token), bob);
+        (address bobAlt, uint256 bobAltKey) = makeAddrAndKey("bob second address");
+        address split = address(new MutePayee());
+
+        uint256 first = _raise(alice, address(token), 40e6, 0);
+        _thank(alice, first, _none(), _give(first, _none(), ROOT_PK, carol, split, carolKey));
+        uint256 second = _raise(bob, address(token), 60e6 + 1, 0);
+        _thank(bob, second, _none(), _give(second, _none(), ROOT_PK, bobAlt, split, bobAltKey));
+        assertEq(core.pending(address(token), split), 100e6 + 1);
+
+        vm.prank(carol);
+        vm.expectRevert("OVER CAP");
+        core.withdraw(address(token), split, split, 100e6 + 1);
+        vm.prank(carol);
+        vm.expectRevert(AHandCore.NotPayee.selector);
+        core.withdraw(address(token), split, split, 100e6);
+        vm.prank(alice);
+        vm.expectRevert(AHandCore.NotPayee.selector);
+        core.withdraw(address(token), split, split, 1);
+
+        uint256 third = _raise(alice, address(token), 5e6, 0);
+        _thank(alice, third, _none(), _give(third, _none(), ROOT_PK, carol, split, carolKey));
+        assertEq(core.pending(address(token), split), 105e6 + 1);
+        vm.expectRevert("OVER CAP");
+        core.withdraw(address(token), split, split, 105e6 + 1);
+
+        uint256 fourth = _raise(alice, address(token), 10e6, GAS_K);
+        _thank(alice, fourth, _none(), _give(fourth, _none(), ROOT_PK, carol, split, carolKey));
+        assertEq(token.balanceOf(split), 10e6, "a payout paid straight still reaches it");
+        assertEq(core.pending(address(token), split), 105e6 + 1);
     }
 
     /// L-4. Shakes and Gives carry no deadline and cannot be revoked; the raiser can keep the Hand,
