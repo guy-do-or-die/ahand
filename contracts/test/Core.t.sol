@@ -3223,6 +3223,35 @@ contract CoreTest is Test {
         assertEq(core.pending(address(token), carol), REWARD);
     }
 
+    /// A stranger's delivery names all that waits when it runs. A payout that waits for the same
+    /// payee after the stranger read the sum makes it fail `NotPayee`, and the payee's own part
+    /// makes it fail `AmountTooHigh`; nothing moves, and the stranger reads the sum again and
+    /// delivers all of it. The payee's own call never depends on the sum it read.
+    function test_withdraw_aStrangersDeliveryNamesAllThatWaitsWhenItRuns() public {
+        BlacklistToken token = _leavePending(carol);
+        uint256 read = core.pending(address(token), carol);
+
+        _thank(alice, _raise(alice, address(token), REWARD), carolKey); // carol is still blocked
+        token.setBlocked(carol, false);
+        vm.prank(bob);
+        vm.expectRevert(AHandCore.NotPayee.selector);
+        core.withdraw(address(token), carol, carol, read);
+        assertEq(core.pending(address(token), carol), 2 * REWARD);
+
+        read = core.pending(address(token), carol);
+        vm.prank(carol);
+        core.withdraw(address(token), carol, carol, 30e6);
+        vm.prank(bob);
+        vm.expectRevert(AHandCore.AmountTooHigh.selector);
+        core.withdraw(address(token), carol, carol, read);
+
+        read = core.pending(address(token), carol);
+        vm.prank(bob);
+        core.withdraw(address(token), carol, carol, read);
+        assertEq(token.balanceOf(carol), 2 * REWARD);
+        assertEq(core.pending(address(token), carol), 0);
+    }
+
     /// An amount of zero is refused, from the payee as from anyone else; it stays pending.
     function test_withdraw_zeroAmount() public {
         BlacklistToken token = _leavePending(carol);
