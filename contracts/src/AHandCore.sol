@@ -249,8 +249,7 @@ contract AHandCore is EIP712 {
     error NotExpired();
 
     // withdraw
-    /// @notice Only the payee may send what waits for it anywhere but to itself, or name another
-    ///         amount than all of it.
+    /// @notice Only the payee may send what waits for it anywhere but to itself.
     error NotPayee();
     /// @notice `to` is the zero address.
     error ZeroDestination();
@@ -429,14 +428,13 @@ contract AHandCore is EIP712 {
         _pay(handId, hand.token, hand.raiser, hand.reward, hand.payoutGasK);
     }
 
-    /// @notice Sends `amount` of what is pending for `payee` in `token` to `to`. Anyone may send
-    ///         all of it to the payee; only the payee may send it elsewhere or take a part, so a
-    ///         sum that the token will not move in one transfer can leave in parts. A payee that
-    ///         cannot call Core itself, such as a split or a charity's contract, cannot take a
-    ///         part: such a sum stays in Core for good. Anyone else names all that waits when the
-    ///         call runs, so a payout that waits for the payee, or the payee's own part, between
-    ///         the read and the call refuses it, and it is sent again. Never to the zero address,
-    ///         where a token that accepts the transfer would burn the amount.
+    /// @notice Sends `amount` of what is pending for `payee` in `token` to `to`, all of it or a
+    ///         part. Anyone may send it to the payee; only the payee may send it elsewhere. So a
+    ///         sum that the token will not move in one transfer leaves in parts, even for a payee
+    ///         that cannot call Core itself, such as a split or a charity's contract. A part
+    ///         leaves the rest waiting, and a payout that lands between the read and the call only
+    ///         adds to that rest. Never to the zero address, where a token that accepts the
+    ///         transfer would burn the amount.
     function withdraw(address token, address payee, address to, uint256 amount) external nonReentrant {
         if (to != payee && msg.sender != payee) revert NotPayee();
         if (to == address(0)) revert ZeroDestination();
@@ -445,7 +443,6 @@ contract AHandCore is EIP712 {
         if (waiting == 0) revert NothingPending();
         if (amount == 0) revert ZeroAmount();
         if (amount > waiting) revert AmountTooHigh();
-        if (amount != waiting && msg.sender != payee) revert NotPayee();
 
         pending[token][payee] = waiting - amount;
 

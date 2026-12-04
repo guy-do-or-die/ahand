@@ -199,9 +199,9 @@ contract Handler is Test {
             address to = actors[dest % 3];
             if (pair % 2 == 1 && BlacklistToken(address(token)).blocked(to)) return;
             uint256 amount = part % 2 == 0 ? waiting : bound(part, 1, waiting);
-            // anyone may send all that is pending to its payee; only the payee may send it
-            // elsewhere or take a part
-            vm.prank(to == payee && amount == waiting ? actors[by % 3] : payee);
+            // anyone may send all that is pending to its payee, or a part; only the payee may
+            // send it elsewhere
+            vm.prank(to == payee ? actors[by % 3] : payee);
             core.withdraw(address(token), payee, to, amount);
             return;
         }

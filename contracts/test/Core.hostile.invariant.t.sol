@@ -387,7 +387,7 @@ contract Adversary is Test {
     /* ------------------------------------------------------ withdraw, transferOut, raise */
 
     /// What waits for one payee is sent elsewhere by another, or to nobody, or is not there at all,
-    /// or a stranger sends the payee only a part of it, or the payee asks for none of it or for more.
+    /// or a stranger sends a part of it to himself, or the payee asks for none of it or for more.
     function grabsPending(uint256 who, uint256 thief, uint256 which, uint256 what) external {
         address payee = actors[who % 3];
         address token = tokens[which % 2];
@@ -406,9 +406,9 @@ contract Adversary is Test {
             _try(STRANGER, data, abi.encodeWithSelector(AHandCore.NothingPending.selector), "a withdrawal of nothing");
         } else if (what == 3) {
             if (waiting < 2) return;
-            bytes memory data = abi.encodeCall(core.withdraw, (token, payee, payee, thief % (waiting - 1) + 1));
+            bytes memory data = abi.encodeCall(core.withdraw, (token, payee, STRANGER, thief % (waiting - 1) + 1));
             _try(
-                STRANGER, data, abi.encodeWithSelector(AHandCore.NotPayee.selector), "a part of another's payout moved"
+                STRANGER, data, abi.encodeWithSelector(AHandCore.NotPayee.selector), "a part of another's payout taken"
             );
         } else if (what == 4) {
             if (waiting == 0) return;
@@ -625,7 +625,7 @@ contract CoreHostileInvariantTest is CoreInvariantTest {
             assertEq(core.pending(address(hookToken), handler.actors(0)), waits + 1_000e6);
         }
         // What now waits for the first actor: none of it and more than all of it are refused, and
-        // only the payee takes a part.
+        // nobody but the payee sends a part elsewhere.
         for (uint256 what = 3; what < 6; ++what) {
             triedBefore = adversary.tried();
             adversary.grabsPending(0, 0, 0, what);
