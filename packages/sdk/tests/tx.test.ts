@@ -613,7 +613,11 @@ describe("Core's other refusals, met through simulate", () => {
     expect(await readPending(client, chain.core, quiet.address, refusing)).toBe(4n * USD);
     expect((await refusalOf(withdrawCall(chain.core, quiet.address, refusing, refusing, 0n), refusing)).name).toBe("ZeroAmount");
     expect((await refusalOf(withdrawCall(chain.core, quiet.address, refusing, refusing, 4n * USD + 1n), refusing)).name).toBe("AmountTooHigh");
-    expect((await refusalOf(withdrawCall(chain.core, quiet.address, refusing, refusing, USD), giver)).name).toBe("NotPayee");
+    expect((await refusalOf(withdrawCall(chain.core, quiet.address, refusing, giver, USD), giver)).name).toBe("NotPayee");
+    expect(await refusalOf(withdrawCall(chain.core, quiet.address, refusing, refusing, USD), giver)).toEqual({
+      name: "SafeERC20FailedOperation",
+      args: [getAddress(quiet.address)],
+    }); // a part from anyone to the payee: Core lets it through, the token refuses it
     expect(await refusalOf(withdrawCall(chain.core, quiet.address, refusing, refusing, 4n * USD), giver)).toEqual({
       name: "SafeERC20FailedOperation",
       args: [getAddress(quiet.address)],
