@@ -170,7 +170,7 @@ const REFUSALS: Record<string, string> = {
   BelowMinClaim: "The route leaves the giver less than the raiser's guaranteed minimum.",
   InvalidGiverSig: "The giver's signature doesn't check out: wrong key, or the smart wallet refused or isn't deployed.",
   NotExpired: "It's too early to refund. The Hand is still running.",
-  NotPayee: "Only the payee can send their waiting money somewhere else, or take only a part of it: anyone else sends all that waits, to the payee.",
+  NotPayee: "Only the payee can send their waiting money somewhere else. Anyone can send it, all or a part, to the payee.",
   ZeroDestination: "Can't send to the zero address.",
   NothingPending: "Nothing is waiting for this address in this token.",
   ZeroAmount: "The amount is zero.",
