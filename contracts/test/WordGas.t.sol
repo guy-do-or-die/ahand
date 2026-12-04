@@ -188,9 +188,12 @@ contract WordGasTest is Test {
     }
 
     /// The raiser objects against the giver it thanked, in fresh units or, when `byCounted`, out
-    /// of the 50 whole tokens it counted.
+    /// of the 50 whole tokens it counted. It is recorded as the one who asked first, by
+    /// `mintThank` shown the Hand's list, which names no author: a Hand with data takes no
+    /// objection against its giver before someone is recorded.
     function _raiserObjects(bool byCounted, string memory name) internal {
         (uint256 id, Give memory give) = _thanked();
+        signals.mintThank(id, give, names, values);
 
         vm.prank(raiser);
         signals.downGiver(id, give, byCounted, 1, TEXT);

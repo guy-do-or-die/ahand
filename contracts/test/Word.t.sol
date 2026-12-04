@@ -221,6 +221,19 @@ contract WordTest is Test {
         return carols.give;
     }
 
+    /// Records alice as the one who asked through Hand `id`, thanked with `give`: `mintThank` is
+    /// shown the Hand's list, which names no author. A Hand with data takes no objection against
+    /// its giver until someone is recorded.
+    function _recordRaiser(uint256 id, Give memory give) internal {
+        signals.mintThank(id, give, namesOf[id], valuesOf[id]);
+    }
+
+    /// As `_thank`, and alice is recorded as the one who asked.
+    function _thankAsked(uint256 id) internal returns (Give memory give) {
+        give = _thank(id);
+        _recordRaiser(id, give);
+    }
+
     /// A helper the Hand's receipt key replied to objects against the raiser of the closed Hand,
     /// with the receipt of that reply: the reward the reply names, the receipt key's signature of
     /// `Reply(handId, helper, reward, dataHash)` under Signals' domain, and the Hand's whole list,
@@ -1174,7 +1187,7 @@ contract WordTest is Test {
     /// the weight.
     function test_downGiver_theRaiserObjectsOnceAgainstTheGiverItThanked() public {
         uint256 id = _raise();
-        Give memory give = _thank(id);
+        Give memory give = _thankAsked(id);
         uint256 aliceBefore = usd.balanceOf(alice);
         uint256 carolBefore = usd.balanceOf(carol);
 
@@ -1244,10 +1257,12 @@ contract WordTest is Test {
         signals.downGiver(refunded, refundedGive, false, 1, TEXT);
     }
 
-    /// While nobody is recorded as having asked, only the Hand's raiser objects against its
-    /// giver: the giver itself, a helper passed over and a passer-by are refused.
-    function test_downGiver_onlyTheRaiserWhileNobodyIsRecorded() public {
-        uint256 id = _raise();
+    /// On a Hand without data, while nobody is recorded as having asked, only the Hand's raiser
+    /// objects against its giver: the giver itself, a helper passed over and a passer-by are
+    /// refused, and the raiser's objection is taken.
+    function test_downGiver_handWithoutData_onlyTheRaiserWhileNobodyIsRecorded() public {
+        vm.prank(alice);
+        uint256 id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
         Give memory give = _thank(id);
         _holdsAndApproves(usd, carol);
 
@@ -1257,6 +1272,63 @@ contract WordTest is Test {
             vm.expectRevert(AHandSignals.NotAsker.selector);
             signals.downGiver(id, give, false, 1, TEXT);
         }
+        vm.prank(alice);
+        signals.downGiver(id, give, false, 1, TEXT);
+        assertEq(signals.balanceOf(carol, 6), 1);
+    }
+
+    /// On a Hand with data, nobody objects against its giver until someone is recorded as having
+    /// asked: the raiser, the giver, a helper and a passer-by are refused `AskerNotRecorded`.
+    /// Once `mintThank`, shown the list that names no author, records the raiser, the raiser
+    /// objects and everyone else is refused `NotAsker`.
+    function test_downGiver_handWithData_nobodyBeforeAnAsker() public {
+        uint256 id = _raise();
+        Give memory give = _thank(id);
+        _holdsAndApproves(usd, carol);
+
+        address[4] memory callers = [alice, carol, bob, erin];
+        for (uint256 index; index < callers.length; ++index) {
+            vm.prank(callers[index]);
+            vm.expectRevert(AHandSignals.AskerNotRecorded.selector);
+            signals.downGiver(id, give, false, 1, TEXT);
+        }
+
+        _recordRaiser(id, give);
+        for (uint256 index = 1; index < callers.length; ++index) {
+            vm.prank(callers[index]);
+            vm.expectRevert(AHandSignals.NotAsker.selector);
+            signals.downGiver(id, give, false, 1, TEXT);
+        }
+        vm.prank(alice);
+        signals.downGiver(id, give, false, 1, TEXT);
+        assertEq(signals.balanceOf(carol, 6), 1);
+    }
+
+    /// On a Hand whose data names an author, the raiser never objects in the author's place:
+    /// before the author is recorded it is refused `AskerNotRecorded`, and it cannot record
+    /// itself by `mintThank`, `AuthorNamed`. The author, once recorded with its consent, objects.
+    function test_downGiver_authorsHand_theRaiserNeverInTheAuthorsPlace() public {
+        address dave = makeAddr("dave");
+        bytes32[] memory names = new bytes32[](2);
+        bytes32[] memory values = new bytes32[](2);
+        (names[0], values[0]) = ("author", _word(dave));
+        (names[1], values[1]) = ("reply.a1", _word(vm.addr(RECEIPT_PK)));
+        uint256 id = _raiseWith(names, values);
+        Give memory give = _thank(id);
+        _holdsAndApproves(usd, dave);
+
+        vm.startPrank(alice);
+        vm.expectRevert(AHandSignals.AskerNotRecorded.selector);
+        signals.downGiver(id, give, false, 1, TEXT);
+        vm.expectRevert(AHandSignals.AuthorNamed.selector);
+        signals.mintThank(id, give, names, values);
+        vm.stopPrank();
+
+        vm.startPrank(dave);
+        signals.mintThankByAuthor(id, give, names, values, "");
+        signals.downGiver(id, give, false, 1, TEXT);
+        vm.stopPrank();
+        assertEq(signals.balanceOf(carol, 6), 1);
     }
 
     /// Once an account is recorded as having asked through the Hand, the objection against the
@@ -1300,6 +1372,12 @@ contract WordTest is Test {
         core.thank(id, shakes, SignedGive(give, _sign(key, digest), _sign(carolKey, digest)), bytes32(0));
     }
 
+    /// As `_thankAlong`, and alice is recorded as the one who asked.
+    function _thankAlongAsked(uint256 id, uint16[] memory claims) internal returns (Give memory give) {
+        give = _thankAlong(id, claims);
+        _recordRaiser(id, give);
+    }
+
     /// The claims two Shakes pass on, in order.
     function _claims(uint16 first, uint16 second) internal pure returns (uint16[] memory claims) {
         claims = new uint16[](2);
@@ -1318,9 +1396,9 @@ contract WordTest is Test {
     function test_downGiver_onlyAHandInTheMeasure() public {
         MockUSD other = new MockUSD();
         uint256 inOther = _raiseIn(other, REWARD);
-        Give memory otherGive = _thank(inOther);
+        Give memory otherGive = _thankAsked(inOther);
         uint256 inUsd = _raise();
-        Give memory usdGive = _thank(inUsd);
+        Give memory usdGive = _thankAsked(inUsd);
 
         vm.prank(alice);
         vm.expectRevert(AHandSignals.TokenNotMeasure.selector);
@@ -1339,7 +1417,7 @@ contract WordTest is Test {
     function test_downGiver_costsOnePercentOfTheWholeReward() public {
         uint256 id = _raiseIn(usd, 250e6);
         uint256 carolBefore = usd.balanceOf(carol);
-        Give memory give = _thankAlong(id, _claims(8_000));
+        Give memory give = _thankAlongAsked(id, _claims(8_000));
         assertEq(usd.balanceOf(carol) - carolBefore, 200e6);
         uint256 aliceBefore = usd.balanceOf(alice);
 
@@ -1358,9 +1436,9 @@ contract WordTest is Test {
     /// hundredth that rounds down to nothing, and that objection is refused.
     function test_downGiver_anyGiverWhoseHundredthIsNotZero() public {
         uint256 short = _raiseIn(usd, WHOLE - 1);
-        Give memory shortGive = _thank(short);
+        Give memory shortGive = _thankAsked(short);
         uint256 dust = _raiseIn(usd, 99);
-        Give memory dustGive = _thank(dust);
+        Give memory dustGive = _thankAsked(dust);
 
         vm.startPrank(alice);
         signals.downGiver(short, shortGive, false, 1, TEXT);
@@ -1380,9 +1458,9 @@ contract WordTest is Test {
     function test_downGiver_aHundredthThatRoundsToNothingIsRefused() public {
         WholeUnitToken units = new WholeUnitToken();
         uint256 short = _raiseIn(units, 99);
-        Give memory shortGive = _thank(short);
+        Give memory shortGive = _thankAsked(short);
         uint256 enough = _raiseIn(units, 100);
-        Give memory enoughGive = _thank(enough);
+        Give memory enoughGive = _thankAsked(enough);
         _holdsAndApproves(units, alice);
         _setMeasure(address(units));
 
@@ -1401,9 +1479,9 @@ contract WordTest is Test {
     /// 19 999, 1 % of the reward, whatever reached the giver.
     function test_downGiver_theRouteDoesNotLowerThePrice() public {
         uint256 one = _raiseIn(usd, 1_999_998);
-        Give memory oneGive = _thankAlong(one, _claims(5_000));
+        Give memory oneGive = _thankAlongAsked(one, _claims(5_000));
         uint256 two = _raiseIn(usd, 1_999_998);
-        Give memory twoGive = _thankAlong(two, _claims(7_500, 5_000));
+        Give memory twoGive = _thankAlongAsked(two, _claims(7_500, 5_000));
 
         vm.startPrank(alice);
         signals.downGiver(one, oneGive, false, 1, TEXT);
@@ -1423,7 +1501,7 @@ contract WordTest is Test {
         assertEq(signals.counted(alice), 50e6);
         assertEq(signals.balanceOf(alice, 5), 7);
         uint256 id = _raise();
-        Give memory give = _thank(id);
+        Give memory give = _thankAsked(id);
         uint256 aliceBefore = usd.balanceOf(alice);
         uint256 doneeBefore = usd.balanceOf(donee);
 
@@ -1447,7 +1525,7 @@ contract WordTest is Test {
     /// counted nothing, is refused, and the Hand still takes her objection in fresh units.
     function test_downGiver_outOfCountedNeedsEnoughCounted() public {
         uint256 id = _raise();
-        Give memory give = _thank(id);
+        Give memory give = _thankAsked(id);
 
         vm.startPrank(alice);
         vm.expectRevert(AHandSignals.NotEnoughCounted.selector);
@@ -1462,8 +1540,8 @@ contract WordTest is Test {
     function test_downGiver_noLaterThanThirtyDaysAfterTheThank() public {
         uint256 first = _raise();
         uint256 second = _raise();
-        Give memory firstGive = _thank(first);
-        Give memory secondGive = _thank(second);
+        Give memory firstGive = _thankAsked(first);
+        Give memory secondGive = _thankAsked(second);
 
         vm.warp(block.timestamp + 30 days);
         vm.prank(alice);
@@ -1480,7 +1558,7 @@ contract WordTest is Test {
     /// whether or not the other was.
     function test_downGiver_onceForEachHandAndApartFromTheOtherSide() public {
         uint256 id = _raise();
-        Give memory give = _thank(id);
+        Give memory give = _thankAsked(id);
 
         vm.prank(alice);
         signals.downGiver(id, give, false, 1, TEXT);
@@ -1505,7 +1583,7 @@ contract WordTest is Test {
     /// taken off the list are refused.
     function test_downGiver_onlyToAListedDoneeThatIsNotTheGiver() public {
         uint256 id = _raise();
-        Give memory give = _thank(id);
+        Give memory give = _thankAsked(id);
         vm.prank(owner);
         uint256 carols = signals.addDonee(carol);
 
@@ -1531,9 +1609,9 @@ contract WordTest is Test {
         LateReceiverFeeToken receiverFee = new LateReceiverFeeToken();
         LateSenderFeeToken senderFee = new LateSenderFeeToken();
         uint256 first = _raiseIn(receiverFee, REWARD);
-        Give memory firstGive = _thank(first);
+        Give memory firstGive = _thankAsked(first);
         uint256 second = _raiseIn(senderFee, REWARD);
-        Give memory secondGive = _thank(second);
+        Give memory secondGive = _thankAsked(second);
         _holdsAndApproves(receiverFee, alice);
         _holdsAndApproves(senderFee, alice);
         receiverFee.setFeeOn(true);
@@ -1557,9 +1635,9 @@ contract WordTest is Test {
     function test_downGiver_cannotBeEnteredWhileOneRuns() public {
         HookToken hooked = new HookToken();
         uint256 first = _raiseIn(hooked, REWARD);
-        Give memory firstGive = _thank(first);
+        Give memory firstGive = _thankAsked(first);
         uint256 second = _raiseIn(hooked, REWARD);
-        Give memory secondGive = _thank(second);
+        Give memory secondGive = _thankAsked(second);
         _holdsAndApproves(hooked, alice);
         _setMeasure(address(hooked));
         hooked.setReentry(
@@ -1587,7 +1665,7 @@ contract WordTest is Test {
     /// what the raiser counted nor to its `SIGNAL_UP`.
     function test_downAsker_aDonationAndAnObjectionAreKeptApart() public {
         uint256 id = _raise();
-        Give memory give = _thank(id);
+        Give memory give = _thankAsked(id);
         vm.prank(alice);
         signals.donate(id, give, 1, REWARD);
 
@@ -1606,7 +1684,7 @@ contract WordTest is Test {
     /// donee and a raiser that is one are refused with `DoneeIsParty`, before any token moves.
     function test_objections_theOneWhoObjectsIsNotTheDonee() public {
         uint256 id = _raise();
-        Give memory give = _thank(id);
+        Give memory give = _thankAsked(id);
         vm.startPrank(owner);
         uint256 bobs = signals.addDonee(bob);
         uint256 alices = signals.addDonee(alice);
@@ -1630,6 +1708,7 @@ contract WordTest is Test {
         uint256 erinBefore = usd.balanceOf(erin);
         vm.prank(alice);
         core.thank(id, _noShakes(), SignedGive(give, _sign(ROOT_PK, digest), _sign(carolKey, digest)), bytes32(0));
+        _recordRaiser(id, give);
         assertEq(usd.balanceOf(carol), 0);
         assertEq(usd.balanceOf(erin), erinBefore + REWARD);
 
@@ -1728,6 +1807,7 @@ contract WordTest is Test {
         bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
         vm.prank(alice);
         core.thank(id, _noShakes(), SignedGive(give, _sign(ROOT_PK, digest), _sign(carolKey, digest)), bytes32(0));
+        _recordRaiser(id, give);
         vm.startPrank(owner);
         uint256 carols = signals.addDonee(carol);
         uint256 erins = signals.addDonee(erin);

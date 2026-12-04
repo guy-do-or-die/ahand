@@ -42,6 +42,7 @@ contract SignalsTest is Test {
     ISwapRouter02 swapRouter = ISwapRouter02(makeAddr("swap router")); // not called here: no Hand swaps
     IPoolManager poolManager = IPoolManager(makeAddr("pool manager"));
     uint40 expiry;
+    bytes32[] none; // no list: what `mintThank` is shown for a Hand without data
 
     function setUp() public {
         alice = makeAddr("alice");
@@ -104,12 +105,12 @@ contract SignalsTest is Test {
         return id == signal;
     }
 
-    /// Alice raises a Hand in `token` with `reward`, the same way `_raise` does.
+    /// Alice raises a Hand in `token` with `reward`, the same way `_raise` does: with no data.
     function _raiseIn(MockUSD token, uint256 reward) internal returns (uint256) {
         token.mint(alice, reward + 1_000_000e6);
         vm.startPrank(alice);
         token.approve(address(core), type(uint256).max);
-        uint256 id = core.raise(address(token), reward, expiry, vm.addr(ROOT_PK), GAS_K, 0, ASK);
+        uint256 id = core.raise(address(token), reward, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
         vm.stopPrank();
         return id;
     }
@@ -131,7 +132,7 @@ contract SignalsTest is Test {
     /// `mintThank` refuses `give` for the Hand as not the Give its raiser thanked.
     function _mintThankReverts(uint256 id, Give memory give) internal {
         vm.expectRevert(AHandSignals.InvalidGive.selector);
-        signals.mintThank(id, give);
+        signals.mintThank(id, give, none, none);
     }
 
     /// The raiser of a thanked Hand in the measure donates to a listed donee: the amount goes from
@@ -445,7 +446,7 @@ contract SignalsTest is Test {
         dollar.mint(alice, 10e18);
         vm.startPrank(alice);
         dollar.approve(address(core), type(uint256).max);
-        uint256 id = core.raise(address(dollar), 0, expiry, vm.addr(ROOT_PK), GAS_K, 0, ASK);
+        uint256 id = core.raise(address(dollar), 0, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
         vm.stopPrank();
         Give memory give = _thankAlongTwoShakes(id);
         vm.prank(owner);
@@ -530,7 +531,7 @@ contract SignalsTest is Test {
         dollar.mint(alice, 1_000e18);
         vm.startPrank(alice);
         dollar.approve(address(core), type(uint256).max);
-        uint256 id = core.raise(address(dollar), 100e18, expiry, vm.addr(ROOT_PK), GAS_K, 0, ASK);
+        uint256 id = core.raise(address(dollar), 100e18, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
         vm.stopPrank();
         Give memory give = _thankAlongTwoShakes(id);
         vm.prank(owner);
@@ -646,7 +647,7 @@ contract SignalsTest is Test {
         whole.mint(alice, amount);
         vm.startPrank(alice);
         whole.approve(address(core), type(uint256).max);
-        uint256 id = core.raise(address(whole), 0, expiry, vm.addr(ROOT_PK), GAS_K, 0, ASK);
+        uint256 id = core.raise(address(whole), 0, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
         vm.stopPrank();
         Give memory give = _thankAlongTwoShakes(id);
         vm.prank(owner);
@@ -692,7 +693,7 @@ contract SignalsTest is Test {
         assertEq(gives, 1);
 
         vm.expectRevert(AHandSignals.AlreadyMinted.selector);
-        signals.mintThank(id, give);
+        signals.mintThank(id, give, none, none);
     }
 
     /// When the two Signals of the thank were minted before, a donation goes through and mints
@@ -702,7 +703,7 @@ contract SignalsTest is Test {
         Give memory give = _thankAlongTwoShakes(id);
         _listDoneeAndApprove(address(usd));
         vm.prank(bob);
-        signals.mintThank(id, give);
+        signals.mintThank(id, give, none, none);
 
         vm.recordLogs();
         _donate(id, give, 4e6);
@@ -769,26 +770,53 @@ contract SignalsTest is Test {
         assertEq(signals.counted(alice), 0);
     }
 
-    /// Before anyone is recorded as the one who asked, only the raiser donates, even when the
-    /// Hand's data names an author: the author must mint its thank first. The raiser's donation
-    /// records the raiser.
-    function test_donate_beforeAnAskerOnlyTheRaiser() public {
+    /// Before anyone is recorded as the one who asked through a Hand with data, nobody donates on
+    /// its asking side: the author, the raiser and a passer-by are refused `AskerNotRecorded`,
+    /// and the raiser is not recorded in the author's place. The giver still donates for itself.
+    /// Once the author mints its thank, the author donates and is counted.
+    function test_donate_handWithData_nobodyOnTheAskingSideBeforeAnAsker() public {
         address dave = makeAddr("dave");
         (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(dave))));
         (uint256 id, Give memory give) = _thankedWithList(names, values);
-        _listDoneeAndApprove(address(usd));
+        _giverCanPay();
         usd.mint(dave, 1_000e6);
         vm.prank(dave);
         usd.approve(address(signals), type(uint256).max);
 
-        vm.prank(dave);
-        vm.expectRevert(AHandSignals.NotADonor.selector);
+        address[3] memory callers = [dave, alice, bob];
+        for (uint256 index; index < callers.length; ++index) {
+            vm.prank(callers[index]);
+            vm.expectRevert(AHandSignals.AskerNotRecorded.selector);
+            signals.donate(id, give, 1, 8e6);
+        }
+        vm.prank(carol);
+        signals.donate(id, give, 1, 8e6);
+        (address asker,) = signals.minted(id);
+        assertEq(asker, address(0));
+
+        vm.startPrank(dave);
+        signals.mintThankByAuthor(id, give, names, values, "");
+        signals.donate(id, give, 1, 8e6);
+        vm.stopPrank();
+        assertEq(signals.counted(dave), 4e6);
+        assertEq(signals.counted(alice), 0);
+    }
+
+    /// The same holds for a Hand whose data names no author until its raiser is recorded by
+    /// `mintThank` with the list: then the raiser donates and is counted.
+    function test_donate_handWithData_theRaiserAfterMintThankWithTheList() public {
+        (bytes32[] memory names, bytes32[] memory values) = _listWithoutAuthor();
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+        _listDoneeAndApprove(address(usd));
+
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.AskerNotRecorded.selector);
         signals.donate(id, give, 1, 8e6);
 
+        signals.mintThank(id, give, names, values);
         _donate(id, give, 8e6);
-        (address asker,) = signals.minted(id);
-        assertEq(asker, alice);
         assertEq(signals.counted(alice), 4e6);
+        assertEq(signals.counted(carol), 4e6);
     }
 
     /// Nobody else donates: a passer-by is refused, once someone asked as before.
@@ -949,10 +977,12 @@ contract SignalsTest is Test {
     /// the token in the middle of a donation are refused, and the donation mints each Signal
     /// once itself.
     function test_mints_refusedWhileADonationRuns() public {
-        bytes4[2] memory mints = [AHandSignals.mintThank.selector, AHandSignals.mintGive.selector];
-        for (uint256 index; index < mints.length; ++index) {
+        for (uint256 index; index < 2; ++index) {
             (uint256 id, Give memory give, HookToken token) = _hookedHand(bytes32(0));
-            token.setReentry(address(signals), abi.encodeWithSelector(mints[index], id, give), true, false, false);
+            bytes memory mint = index == 0
+                ? abi.encodeCall(AHandSignals.mintThank, (id, give, none, none))
+                : abi.encodeCall(AHandSignals.mintGive, (id, give));
+            token.setReentry(address(signals), mint, true, false, false);
 
             vm.recordLogs();
             _donate(id, give, 4e6);
@@ -971,14 +1001,17 @@ contract SignalsTest is Test {
         }
     }
 
-    /// Nor can the author be recorded while the raiser's donation runs: the asking half and the
-    /// thank stay with one account, the raiser here.
+    /// Nor can the author be recorded while a donation runs, the giver's here: the token's call
+    /// is refused `Reentered`, and the author mints its thank afterwards.
     function test_mintThankByAuthor_refusedWhileADonationRuns() public {
         (address dave, uint256 daveKey) = makeAddrAndKey("dave");
         (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(dave))));
         bytes32 dataHash = _dataHashOf(names, values);
         (uint256 id, Give memory give, HookToken token) = _hookedHand(dataHash);
         bytes memory consent = _sign(daveKey, _consentDigest(id, dataHash));
+        token.mint(carol, 1_000e6);
+        vm.prank(carol);
+        token.approve(address(signals), type(uint256).max);
         token.setReentry(
             address(signals),
             abi.encodeCall(AHandSignals.mintThankByAuthor, (id, give, names, values, consent)),
@@ -987,13 +1020,18 @@ contract SignalsTest is Test {
             false
         );
 
-        _donate(id, give, 4e6);
+        vm.prank(carol);
+        signals.donate(id, give, 1, 4e6);
 
         assertFalse(token.lastReentryOk());
+        assertEq(token.lastReentryReturn(), abi.encodeWithSelector(AHandSignals.Reentered.selector));
         (address asker,) = signals.minted(id);
-        assertEq(asker, alice);
-        assertEq(signals.counted(alice), 2e6);
+        assertEq(asker, address(0));
         assertEq(signals.balanceOf(dave, signals.SIGNAL_THANK()), 0);
+
+        signals.mintThankByAuthor(id, give, names, values, consent);
+        (asker,) = signals.minted(id);
+        assertEq(asker, dave);
     }
 
     /// Anyone brings the Give the raiser thanked, without its route or its signatures: the raiser
@@ -1004,7 +1042,7 @@ contract SignalsTest is Test {
         Give memory give = _thankAlongTwoShakes(id);
 
         vm.prank(bob);
-        signals.mintThank(id, give);
+        signals.mintThank(id, give, none, none);
 
         assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 1);
         assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
@@ -1026,7 +1064,7 @@ contract SignalsTest is Test {
 
             vm.recordLogs();
             vm.prank(bob);
-            signals.mintThank(id, give);
+            signals.mintThank(id, give, none, none);
             Vm.Log[] memory logs = vm.getRecordedLogs();
 
             assertEq(logs.length, 2);
@@ -1051,13 +1089,13 @@ contract SignalsTest is Test {
     function test_mintThank_onceForEachHand() public {
         uint256 first = _raise();
         Give memory give = _thankAlongTwoShakes(first);
-        signals.mintThank(first, give);
+        signals.mintThank(first, give, none, none);
 
         vm.expectRevert(AHandSignals.AlreadyMinted.selector);
-        signals.mintThank(first, give);
+        signals.mintThank(first, give, none, none);
 
         uint256 second = _raise();
-        signals.mintThank(second, _thankAlongTwoShakes(second));
+        signals.mintThank(second, _thankAlongTwoShakes(second), none, none);
         assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 2);
         assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 2);
     }
@@ -1080,7 +1118,7 @@ contract SignalsTest is Test {
         _mintThankReverts(other, give);
 
         // unchanged, it is still the Give the raiser thanked
-        signals.mintThank(id, give);
+        signals.mintThank(id, give, none, none);
     }
 
     /// Core keeps a second hash for a thanked Hand: whatever the raiser stated with the thank.
@@ -1098,7 +1136,7 @@ contract SignalsTest is Test {
         );
 
         _mintThankReverts(id, forged);
-        signals.mintThank(id, give);
+        signals.mintThank(id, give, none, none);
         assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
         assertEq(signals.balanceOf(bob, signals.SIGNAL_GIVE()), 0);
     }
@@ -1111,7 +1149,7 @@ contract SignalsTest is Test {
         vm.etch(alice, hex"fe");
         vm.etch(carol, hex"fe");
 
-        signals.mintThank(id, give);
+        signals.mintThank(id, give, none, none);
         assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 1);
         assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
     }
@@ -1121,10 +1159,10 @@ contract SignalsTest is Test {
     function test_mintThank_firstWrongThingIsNamed() public {
         uint256 id = _raise();
         Give memory give = _thankAlongTwoShakes(id);
-        signals.mintThank(id, give);
+        signals.mintThank(id, give, none, none);
 
         vm.expectRevert(AHandSignals.AlreadyMinted.selector);
-        signals.mintThank(id, Give(bob, give.payee, give.claimBps, give.routeHash, give.dataHash));
+        signals.mintThank(id, Give(bob, give.payee, give.claimBps, give.routeHash, give.dataHash), none, none);
     }
 
     /// A Hand that was never raised, is still open or was refunded has no Give its raiser thanked.
@@ -1140,27 +1178,100 @@ contract SignalsTest is Test {
         _mintThankReverts(id, give);
     }
 
-    /// A Hand raised with data: only its raiser mints the thank's Signals, and is recorded as the
-    /// one who asked. Anyone else is refused, the giver too: nobody fixes who asked for good
-    /// before the author the data names can come.
-    function test_mintThank_handWithData_onlyItsRaiser() public {
-        uint256 id = _raiseWithData();
-        Give memory give = _thankAlongTwoShakes(id);
+    /// A list of a title alone, sorted: a Hand's data that names no author.
+    function _listWithoutAuthor() internal pure returns (bytes32[] memory names, bytes32[] memory values) {
+        names = new bytes32[](1);
+        values = new bytes32[](1);
+        (names[0], values[0]) = ("title", keccak256("what the raiser asks for"));
+    }
 
-        vm.prank(bob);
-        vm.expectRevert(AHandSignals.NotRaiser.selector);
-        signals.mintThank(id, give);
+    /// A Hand raised with data that names no author: anyone who shows its whole list mints the
+    /// thank's Signals, the giver too, and the raiser is recorded as the one who asked, as for a
+    /// Hand without data. No author can come later: the list shows there is none.
+    function test_mintThank_handWithData_aListWithoutAnAuthor() public {
+        (bytes32[] memory names, bytes32[] memory values) = _listWithoutAuthor();
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+
         vm.prank(carol);
-        vm.expectRevert(AHandSignals.NotRaiser.selector);
-        signals.mintThank(id, give);
-
-        vm.prank(alice);
-        signals.mintThank(id, give);
+        signals.mintThank(id, give, names, values);
         (address asker, bool giveMinted) = signals.minted(id);
         assertEq(asker, alice);
         assertTrue(giveMinted);
         assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 1);
         assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_THANK()), 0);
+    }
+
+    /// On a Hand with data, `mintThank` reads the Hand's whole list: no list, a changed one, the
+    /// list of another Hand and an unsorted one are all refused `NotTheData`.
+    function test_mintThank_handWithData_onlyItsWholeList() public {
+        (bytes32[] memory names, bytes32[] memory values) = _listWithoutAuthor();
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+        bytes32[] memory changed = new bytes32[](1);
+        changed[0] = keccak256("another title");
+        uint256 asked = _raiseWithData();
+        Give memory askedGive = _thankAlongTwoShakes(asked);
+
+        vm.startPrank(alice);
+        vm.expectRevert(AHandSignals.NotTheData.selector);
+        signals.mintThank(id, give, none, none);
+        vm.expectRevert(AHandSignals.NotTheData.selector);
+        signals.mintThank(id, give, names, changed);
+        vm.expectRevert(AHandSignals.NotTheData.selector);
+        signals.mintThank(asked, askedGive, names, values);
+        vm.stopPrank();
+
+        (bytes32[] memory twoNames, bytes32[] memory twoValues) = _listNaming(keccak256("no account"));
+        (twoNames[0], twoNames[1]) = (twoNames[1], twoNames[0]);
+        (twoValues[0], twoValues[1]) = (twoValues[1], twoValues[0]);
+        (uint256 unsorted, Give memory unsortedGive) = _thankedWithList(twoNames, twoValues);
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.NotTheData.selector);
+        signals.mintThank(unsorted, unsortedGive, twoNames, twoValues);
+    }
+
+    /// A Hand whose data names an author gives its thank to that author alone: the raiser, the
+    /// giver and a passer-by showing the whole list are refused `AuthorNamed`, and nobody is
+    /// recorded. The name refuses whatever its value, an account or not. The author then mints
+    /// with its consent and is recorded.
+    function test_mintThank_handWithData_neverTheRaiserInTheAuthorsPlace() public {
+        address dave = makeAddr("dave");
+        (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(dave))));
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+
+        address[3] memory others = [alice, carol, bob];
+        for (uint256 index; index < others.length; ++index) {
+            vm.prank(others[index]);
+            vm.expectRevert(AHandSignals.AuthorNamed.selector);
+            signals.mintThank(id, give, names, values);
+        }
+        (address asker,) = signals.minted(id);
+        assertEq(asker, address(0));
+
+        (bytes32[] memory zeroNames, bytes32[] memory zeroValues) = _listNaming(bytes32(0));
+        (uint256 zero, Give memory zeroGive) = _thankedWithList(zeroNames, zeroValues);
+        vm.prank(alice);
+        vm.expectRevert(AHandSignals.AuthorNamed.selector);
+        signals.mintThank(zero, zeroGive, zeroNames, zeroValues);
+
+        vm.prank(dave);
+        signals.mintThankByAuthor(id, give, names, values, "");
+        (asker,) = signals.minted(id);
+        assertEq(asker, dave);
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 0);
+    }
+
+    /// For a Hand raised with no data, the list `mintThank` is shown is not read: any list
+    /// mints, the raiser is recorded.
+    function test_mintThank_handWithoutData_theListIsNotRead() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
+        (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(bob))));
+
+        vm.prank(bob);
+        signals.mintThank(id, give, names, values);
+        (address asker,) = signals.minted(id);
+        assertEq(asker, alice);
     }
 
     /// A Hand raised with no data names no author: anyone mints the thank's Signals, and the
@@ -1170,7 +1281,7 @@ contract SignalsTest is Test {
         Give memory give = _thankAlongTwoShakes(id);
 
         vm.prank(bob);
-        signals.mintThank(id, give);
+        signals.mintThank(id, give, none, none);
         (address asker,) = signals.minted(id);
         assertEq(asker, alice);
         assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 1);
@@ -1494,29 +1605,29 @@ contract SignalsTest is Test {
         signals.mintThankByAuthor(id, give, names, values, "");
     }
 
-    /// The thank goes to one who asked, once: after the raiser minted it the author cannot, and
-    /// after the author the raiser cannot. The Give must be the one the raiser thanked.
+    /// The thank goes to one who asked, once: after the author minted it, neither the author
+    /// nor `mintThank` mints it again. The Give must be the one the raiser thanked.
     function test_mintThankByAuthor_onceAndForTheThankedGive() public {
         address dave = makeAddr("dave");
         (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(dave))));
         (uint256 first, Give memory firstGive) = _thankedWithList(names, values);
-        vm.prank(alice);
-        signals.mintThank(first, firstGive);
-        vm.prank(dave);
-        vm.expectRevert(AHandSignals.AlreadyMinted.selector);
-        signals.mintThankByAuthor(first, firstGive, names, values, "");
-
         (uint256 second, Give memory secondGive) = _thankedWithList(names, values);
-        vm.prank(dave);
+
+        vm.startPrank(dave);
         vm.expectRevert(AHandSignals.InvalidGive.selector);
         signals.mintThankByAuthor(second, firstGive, names, values, "");
-        vm.prank(dave);
         signals.mintThankByAuthor(second, secondGive, names, values, "");
+        vm.expectRevert(AHandSignals.AlreadyMinted.selector);
+        signals.mintThankByAuthor(second, secondGive, names, values, "");
+        vm.stopPrank();
         vm.prank(alice);
         vm.expectRevert(AHandSignals.AlreadyMinted.selector);
-        signals.mintThank(second, secondGive);
-        assertEq(signals.balanceOf(dave, signals.SIGNAL_THANK()), 1);
-        assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 1);
+        signals.mintThank(second, secondGive, names, values);
+
+        vm.prank(dave);
+        signals.mintThankByAuthor(first, firstGive, names, values, "");
+        assertEq(signals.balanceOf(dave, signals.SIGNAL_THANK()), 2);
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 0);
     }
 
     /// After the giver's Signal was minted alone, the author's call mints only the thank.
@@ -1565,7 +1676,7 @@ contract SignalsTest is Test {
 
         uint256 other = _raise();
         Give memory otherGive = _thankAlongTwoShakes(other);
-        signals.mintThank(other, otherGive);
+        signals.mintThank(other, otherGive, none, none);
         vm.expectRevert(AHandSignals.AlreadyMinted.selector);
         signals.mintGive(other, otherGive);
 
@@ -1581,7 +1692,7 @@ contract SignalsTest is Test {
 
         vm.recordLogs();
         vm.prank(bob);
-        signals.mintThank(id, give);
+        signals.mintThank(id, give, none, none);
         Vm.Log[] memory logs = vm.getRecordedLogs();
         assertEq(logs.length, 1);
         _assertMintLog(logs[0], bob, alice, signals.SIGNAL_THANK());
@@ -1615,7 +1726,7 @@ contract SignalsTest is Test {
     function test_balanceOfBatch_answersEachPairInOrder() public {
         for (uint256 hand; hand < 2; ++hand) {
             uint256 id = _raise();
-            signals.mintThank(id, _thankAlongTwoShakes(id));
+            signals.mintThank(id, _thankAlongTwoShakes(id), none, none);
         }
         uint256 thankId = signals.SIGNAL_THANK();
         uint256 giveId = signals.SIGNAL_GIVE();
@@ -1652,7 +1763,7 @@ contract SignalsTest is Test {
     /// else, and for an amount of zero, and no balance changes.
     function test_transfers_areRefused() public {
         uint256 id = _raise();
-        signals.mintThank(id, _thankAlongTwoShakes(id));
+        signals.mintThank(id, _thankAlongTwoShakes(id), none, none);
         uint256 thankId = signals.SIGNAL_THANK();
         uint256[] memory ids = new uint256[](1);
         uint256[] memory values = new uint256[](1);
@@ -1738,7 +1849,7 @@ contract SignalsTest is Test {
     /// names is there, or this would not build.
     function test_interface_signalsIsReadAsERC1155() public {
         uint256 id = _raise();
-        signals.mintThank(id, _thankAlongTwoShakes(id));
+        signals.mintThank(id, _thankAlongTwoShakes(id), none, none);
 
         IERC1155 token = signals;
 
@@ -1797,7 +1908,7 @@ contract SignalsTest is Test {
         );
 
         uint256 id = _raise();
-        signals.mintThank(id, _thankAlongTwoShakes(id));
+        signals.mintThank(id, _thankAlongTwoShakes(id), none, none);
         assertTrue(signals.defaultLocked());
     }
 
@@ -2081,7 +2192,7 @@ contract SignalsTest is Test {
         signals.setMeta(IAHandSignalsMeta(broken));
 
         uint256 first = _raise();
-        signals.mintThank(first, _thankAlongTwoShakes(first));
+        signals.mintThank(first, _thankAlongTwoShakes(first), none, none);
         vm.expectRevert();
         signals.uri(3);
         vm.expectRevert();
@@ -2093,7 +2204,7 @@ contract SignalsTest is Test {
         bytes32 metaSlot = bytes32(uint256(5)); // where `meta` is kept: checked here, so it cannot go stale
         assertEq(vm.load(address(signals), metaSlot), bytes32(uint256(uint160(broken))));
         vm.record();
-        signals.mintThank(second, give);
+        signals.mintThank(second, give, none, none);
         (bytes32[] memory reads,) = vm.accesses(address(signals));
         for (uint256 position; position < reads.length; ++position) {
             assertTrue(reads[position] != metaSlot);

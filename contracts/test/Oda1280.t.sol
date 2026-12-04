@@ -55,6 +55,7 @@ contract Oda1280Test is Test {
     ISwapRouter02 swapRouter = ISwapRouter02(makeAddr("swap router"));
     IPoolManager poolManager = IPoolManager(makeAddr("pool manager"));
     uint40 expiry;
+    bytes32[] none; // no list: what `mintThank` is shown for a Hand without data
 
     function setUp() public {
         alice = makeAddr("alice");
@@ -370,7 +371,7 @@ contract Oda1280Test is Test {
         uint256 id = _raise(alice, address(usd), REWARD, bytes32(0));
         Give memory give = _thank(alice, id, carol, carolKey, carol);
 
-        signals.mintThank(id, give);
+        signals.mintThank(id, give, none, none);
         assertEq(signals.balanceOf(alice, 4), 1);
         vm.expectRevert();
         signals.uri(4);

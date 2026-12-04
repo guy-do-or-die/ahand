@@ -56,12 +56,14 @@ interface ISwapRouter02 {
 
 /// @title  AHandSignals
 /// @notice An account holds Signals beside Core. `SIGNAL_THANK` and `SIGNAL_GIVE` say that it took
-///         part in a thanked Hand: `SIGNAL_THANK` for the one who asked through it, the raiser or
-///         the author the Hand's data names with that author's consent; `SIGNAL_GIVE` for the
-///         signer of the Give the raiser thanked. They cost gas alone: the giver's is read from
-///         Core and anyone may mint it; the thank of a Hand with data is minted by its raiser or
-///         its author, and of a Hand without data by anyone. A raiser can thank an address of
-///         its own, so either number counts Hands, not people, money or merit.
+///         part in a thanked Hand: `SIGNAL_THANK` for the one who asked through it, the author
+///         the Hand's data names, with that author's consent, or else the raiser; `SIGNAL_GIVE`
+///         for the signer of the Give the raiser thanked. They cost gas alone: the giver's is read
+///         from Core and anyone may mint it; anyone may mint the raiser's thank of a Hand without
+///         data, or of a Hand whose whole list shows that it names no author, and the thank of a
+///         Hand whose data names an author goes to that author alone, never to the raiser. A
+///         raiser can thank an address of its own, so either number counts Hands, not people,
+///         money or merit.
 ///         `SIGNAL_UP`, 👍, has a price: it comes only from donations, money that leaves for a
 ///         listed donee. An account's 👍 are the whole part of the square root of the whole
 ///         tokens of the measure it has counted, so each next 👍 costs more than the one before.
@@ -386,10 +388,13 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The Give is not the one the raiser thanked. A Hand that is open, was refunded or
     ///         was never raised has none.
     error InvalidGive();
+    /// @notice The Hand's list names an author: its thank goes to that author alone, by
+    ///         `mintThankByAuthor`, and the raiser is never recorded as the one who asked.
+    error AuthorNamed();
 
     // mintThankByAuthor
     /// @notice The names and values are not the Hand's whole data, sorted by name. Also said by
-    ///         `downAsker` of the list a receipt shows.
+    ///         `mintThank` of a Hand with data, and by `downAsker` of the list a receipt shows.
     error NotTheData();
     /// @notice The Hand's data names no author.
     error NoAuthor();
@@ -406,11 +411,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error AlreadyDonated();
     /// @notice The Hand's token is not the measure. Also said by `downAsker` and `downGiver`.
     error TokenNotMeasure();
-    /// @notice Only the Hand's raiser may do this.
-    error NotRaiser();
-    /// @notice Only the one recorded as having asked through the Hand, its raiser while nobody is
-    ///         recorded, or the signer of its thanked Give donates for it.
+    /// @notice Only the one recorded as having asked through the Hand, the raiser of a Hand without
+    ///         data while nobody is recorded, or the signer of its thanked Give donates for it.
     error NotADonor();
+    /// @notice The Hand has data and nobody is recorded as having asked through it yet: on its
+    ///         asking side nobody donates, and nobody objects against its giver, until its
+    ///         author is recorded by `mintThankByAuthor`, or its raiser by `mintThank` with the
+    ///         Hand's list showing that it names no author. Also said by `downGiver`.
+    error AskerNotRecorded();
     /// @notice The donee is the Hand's raiser. A donation goes to none of the raiser, the one
     ///         recorded as having asked when it is made, and the Give's signer, whoever pays:
     ///         money that stays with them is no donation.
@@ -479,7 +487,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     // downGiver
     /// @notice Only the one who asked through the Hand makes this objection: the account recorded as
-    ///         having asked, or the Hand's raiser while nobody is recorded.
+    ///         having asked, or the raiser of a Hand without data while nobody is recorded.
     error NotAsker();
 
     // unlockCallback
@@ -575,19 +583,33 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice Mints the Signals of a Hand's thank, once: one `SIGNAL_THANK` for the Hand's raiser
     ///         and, unless `mintGive` minted it, one `SIGNAL_GIVE` for the signer of `give`, which
     ///         must be the Give the raiser thanked, and records the raiser as the one who asked.
-    ///         At any time after the thank, anyone may call for a Hand raised with no data, and
-    ///         only its raiser for a Hand with data: no one else fixes who asked before the author
-    ///         the data names can come. `give` comes alone, without its signatures or its route:
-    ///         Core checked both at the thank and keeps the Give's hash in `thanks`. Nothing is
-    ///         minted for the Give's payee, and no account is called: neither the raiser nor the
-    ///         giver can stop the other's Signal. Each Signal is announced as ERC-1155 announces a
-    ///         mint: `TransferSingle` from the zero address to its account, with the caller as the
+    ///         Anyone may call, at any time after the thank. For a Hand raised with data, the
+    ///         caller shows the Hand's whole list, `names` sorted and `values` in the same order,
+    ///         as `mintThankByAuthor` is shown it, and the list must not hold the name `author`,
+    ///         whatever its value: a Hand whose data names an author gives its thank to that
+    ///         author alone, and nobody, the raiser included, records the raiser in its place.
+    ///         Once the list shows that no author is named, nobody else can ever be recorded, so
+    ///         who calls changes nothing. For a Hand raised with no data, `names` and `values` are
+    ///         not read. `give` comes alone, without its signatures or its route: Core checked
+    ///         both at the thank and keeps the Give's hash in `thanks`. Nothing is minted for the
+    ///         Give's payee, and no account is called: neither the raiser nor the giver can stop
+    ///         the other's Signal. Each Signal is announced as ERC-1155 announces a mint:
+    ///         `TransferSingle` from the zero address to its account, with the caller as the
     ///         operator.
-    function mintThank(uint256 handId, Give calldata give) external nonReentrant {
+    function mintThank(
+        uint256 handId,
+        Give calldata give,
+        bytes32[] calldata names,
+        bytes32[] calldata values
+    ) external nonReentrant {
         if (minted[handId].asker != address(0)) revert AlreadyMinted();
 
         (address raiser,,, bytes32 dataHash) = _checkThankedGive(handId, give);
-        if (dataHash != bytes32(0) && msg.sender != raiser) revert NotRaiser();
+        if (dataHash != bytes32(0)) {
+            _checkList(dataHash, names, values);
+            (bool named,) = _find(names, values, AUTHOR);
+            if (named) revert AuthorNamed();
+        }
 
         _mintThank(handId, raiser, give.signer);
     }
@@ -597,7 +619,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         shows the Hand's whole data, `names` sorted and `values` in the same order. The
     ///         author consents: it calls itself, or anyone brings its `consent`, its signature of
     ///         `Author(handId, dataHash)` under Signals' domain, made with its key or confirmed
-    ///         by its account (ERC-1271). The author must not be the Give's signer.
+    ///         by its account (ERC-1271). The author must not be the Give's signer. On a Hand
+    ///         whose data names an author this is the only way anybody is recorded as having
+    ///         asked: neither `mintThank` nor a donation records anybody there.
     function mintThankByAuthor(
         uint256 handId,
         Give calldata give,
@@ -628,12 +652,12 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     }
 
     /// @notice The one recorded as having asked through a thanked Hand whose token is the measure,
-    ///         or its raiser while nobody is recorded, gives `amount` of it to the donee under
-    ///         `doneeId`, once for the Hand: at least `MIN_DONATION_BPS` of the Hand's reward and
-    ///         never zero, and a Hand with no reward can take any amount above zero. The amount
-    ///         goes from the caller straight to the donee; Signals is only let to move it, so the
-    ///         caller approves Signals first. `give` is the Give the raiser thanked, as `mintThank`
-    ///         takes it: it names who signed it.
+    ///         or the raiser of a Hand without data while nobody is recorded, gives `amount` of
+    ///         it to the donee under `doneeId`, once for the Hand: at least `MIN_DONATION_BPS` of
+    ///         the Hand's reward and never zero, and a Hand with no reward can take any amount
+    ///         above zero. The amount goes from the caller straight to the donee; Signals is only
+    ///         let to move it, so the caller approves Signals first. `give` is the Give the raiser
+    ///         thanked, as `mintThank` takes it: it names who signed it.
     ///         What is counted is the amount in millionths of one whole token of the measure.
     ///         It is shared out in `counted`: half to the one who asked, with the extra unit of an
     ///         odd count, and half to the Give's signer, and each of the two gets the 👍 its new
@@ -641,10 +665,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         The donation also mints the Hand's `SIGNAL_THANK` and `SIGNAL_GIVE`, as `mintThank`
     ///         does, unless they were minted before: then it mints them no more and goes on, so
     ///         that nobody can stop a donation by minting first. While nobody is recorded as having
-    ///         asked, only the raiser donates on the asking side, and is recorded so. Once someone
-    ///         is recorded, only that account donates on the asking side, the raiser too being
-    ///         refused when another asked: the one side's only donation is made by the one it is
-    ///         counted to, and nobody else can spend it on a swap that counts next to nothing.
+    ///         asked, only the raiser of a Hand without data donates on the asking side, and is
+    ///         recorded so. A Hand with data takes no donation on its asking side until someone is
+    ///         recorded, `AskerNotRecorded`: its author by `mintThankByAuthor`, or its raiser by
+    ///         `mintThank` once the Hand's list shows that it names no author; a donation never
+    ///         records the raiser in the place of an author. Once someone is recorded, only that
+    ///         account donates on the asking side, the raiser too being refused when another
+    ///         asked: the side's one donation is made by the one it is counted to, and nobody
+    ///         else can spend it on a swap that counts next to nothing.
     ///         The Give's signer may donate for itself too: it pays, its half is counted to it as
     ///         a donation by the asking side would count it, nothing is counted on the asking side,
     ///         only its `SIGNAL_GIVE` is minted, and nobody is recorded as having asked. Each side
@@ -785,14 +813,16 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _object(handId, hand.raiser, Side.Raiser, amount, weight, receipt.reward, byCounted, doneeId, textHash);
     }
 
-    /// @notice The one who asked through Hand `handId`, the account recorded so or its raiser
-    ///         while nobody is recorded, objects once against the signer of `give`; `give` is
-    ///         the Give the raiser thanked, as `mintThank` takes it. The caller sends the
-    ///         objection itself and pays. The Hand's token must be the measure now, for the reason
-    ///         `downAsker` gives. The objection is priced by the Hand's whole reward in Core, as an
-    ///         objection against a raiser is: how the route shared the reward out does not lower
-    ///         it. It is made from the thank, the Hand's end, to `WORD_WINDOW` after it, and a Hand
-    ///         takes one objection against its giver.
+    /// @notice The one who asked through Hand `handId`, the account recorded so or the raiser of
+    ///         a Hand without data while nobody is recorded, objects once against the signer of
+    ///         `give`; `give` is the Give the raiser thanked, as `mintThank` takes it. On a Hand
+    ///         with data nobody objects against its giver until someone is recorded as having
+    ///         asked, `AskerNotRecorded`, as on its asking side nobody donates. The caller sends
+    ///         the objection itself and pays. The Hand's token must be the measure now, for the
+    ///         reason `downAsker` gives. The objection is priced by the Hand's whole reward in
+    ///         Core, as an objection against a raiser is: how the route shared the reward out does
+    ///         not lower it. It is made from the thank, the Hand's end, to `WORD_WINDOW` after it,
+    ///         and a Hand takes one objection against its giver.
     ///         The price is 1 % of the Hand's reward, in the measure's smallest units, rounded
     ///         down, and in a measure of more than six decimals to whole millionths of a whole
     ///         token; an objection whose price is zero is refused. The caller pays it as in
@@ -1055,13 +1085,18 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     }
 
     /// @dev The checks of the objection against the giver of Hand `handId`, in this order: `give`
-    ///      is the Give the raiser thanked; the caller is the one who asked, the account recorded
-    ///      so or the raiser while nobody is recorded; the Hand's token is the measure; the
+    ///      is the Give the raiser thanked; somebody is recorded as having asked unless the Hand
+    ///      has no data; the caller is the one who asked, the account recorded so or the raiser
+    ///      of a Hand without data while nobody is recorded; the Hand's token is the measure; the
     ///      window is open; the Hand has taken no objection against its giver, and now it has.
     ///      Returns what the thank left the payee, at the least.
     function _checkGiverObjection(uint256 handId, Give calldata give) private returns (uint256 got) {
-        (address asker, address token, uint256 reward,) = _checkThankedGive(handId, give);
-        if (minted[handId].asker != address(0)) asker = minted[handId].asker;
+        (address raiser, address token, uint256 reward, bytes32 dataHash) = _checkThankedGive(handId, give);
+        address asker = minted[handId].asker;
+        if (asker == address(0)) {
+            if (dataHash != bytes32(0)) revert AskerNotRecorded();
+            asker = raiser;
+        }
         if (msg.sender != asker) revert NotAsker();
 
         if (token != address(measure)) revert TokenNotMeasure();
@@ -1197,8 +1232,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     /// @dev The checks of a donation, in this order: the caller's side of the Hand, the giver's or
     ///      the asking side, has none yet; `give` is the Give its raiser thanked; its token is the
-    ///      measure, or, when the donation is `swapped`, is not; the caller is the one recorded as
-    ///      having asked, the raiser while nobody is recorded, or the Give's signer;
+    ///      measure, or, when the donation is `swapped`, is not; on the asking side, somebody is
+    ///      recorded as having asked unless the Hand has no data; the caller is the one recorded
+    ///      as having asked, the raiser while nobody is recorded, or the Give's signer;
     ///      `doneeId` is listed and is none of the raiser, the one who asked and the Give's
     ///      signer; `amount` is not zero and is at least `MIN_DONATION_BPS` of the reward.
     ///      Returns the one who asked, the raiser while nobody is recorded yet, the Hand's token,
@@ -1215,13 +1251,17 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
         address raiser;
         uint256 reward;
-        (raiser, token, reward,) = _checkThankedGive(handId, give);
+        bytes32 dataHash;
+        (raiser, token, reward, dataHash) = _checkThankedGive(handId, give);
 
         bool inMeasure = token == address(measure);
         if (swapped && inMeasure) revert TokenIsMeasure();
         if (!swapped && !inMeasure) revert TokenNotMeasure();
         asker = minted[handId].asker;
-        if (asker == address(0)) asker = raiser;
+        if (asker == address(0)) {
+            if (dataHash != bytes32(0) && !byGiver) revert AskerNotRecorded();
+            asker = raiser;
+        }
         if (msg.sender != asker && !byGiver) revert NotADonor();
 
         Donee memory donee = donees[doneeId];

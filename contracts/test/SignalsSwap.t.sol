@@ -95,14 +95,15 @@ contract SignalsSwapTest is Test {
         return abi.encodePacked(r, s, v);
     }
 
-    /// The raiser raises a Hand in `token` with `reward` and thanks the giver's Give with no
-    /// Shakes. It holds `extra` more of the token for the donation and has let Signals take it.
+    /// The raiser raises a Hand in `token` with `reward` and no data, so that its donation records
+    /// it as the one who asked, and thanks the giver's Give with no Shakes. It holds `extra` more
+    /// of the token for the donation and has let Signals take it.
     function _thanked(address token, uint256 reward, uint256 extra) internal returns (uint256 id, Give memory give) {
         deal(token, raiser, IERC20(token).balanceOf(raiser) + reward + extra);
         vm.startPrank(raiser);
         IERC20(token).approve(address(core), type(uint256).max);
         IERC20(token).approve(address(signals), type(uint256).max);
-        id = core.raise(token, reward, uint40(block.timestamp + 30 days), vm.addr(ROOT_PK), 200, 0, keccak256("ask"));
+        id = core.raise(token, reward, uint40(block.timestamp + 30 days), vm.addr(ROOT_PK), 200, 0, bytes32(0));
         give = Give(giver, giver, 10_000, bytes32(0), keccak256("answer"));
         bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
         core.thank(

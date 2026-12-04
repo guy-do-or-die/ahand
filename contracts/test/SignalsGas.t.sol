@@ -10,9 +10,10 @@ import {giveStructHash, digestOf} from "./Helpers.sol";
 
 /// Signals' gas price list, kept as Core's is (`Gas.t.sol`): each number is written to
 /// `snapshots/SignalsGasTest.json`, and `forge test --gas-snapshot-check true` fails on any change.
-/// Each number is the gas of a whole transaction: 21 000, the calldata and the execution. The
-/// calldata of `mintThank` is 196 bytes whatever the length of the route. Each Hand here is
-/// raised with data, so its raiser mints the thank's Signals.
+/// Each number is the gas of a whole transaction: 21 000, the calldata and the execution. A Hand
+/// whose thank `mintThank` mints is raised with data that names no author, a list of one title,
+/// and the call shows that list: 388 bytes of calldata whatever the length of the route. A Hand
+/// donated for is raised with no data, so the raiser's donation records it as the one who asked.
 contract SignalsGasTest is Test {
     uint256 constant REWARD = 100e6;
     uint256 constant ROOT_PK = 0xA0A0; // the link's root key
@@ -25,6 +26,8 @@ contract SignalsGasTest is Test {
     MockUSD usd;
     address raiser;
     uint40 expiry;
+    bytes32[] names; // the list of each Hand `_thankWithList` raises: one title, no author
+    bytes32[] values;
 
     function setUp() public {
         core = new AHandCore();
@@ -42,6 +45,8 @@ contract SignalsGasTest is Test {
         usd.mint(raiser, 1e30);
         vm.prank(raiser);
         usd.approve(address(core), type(uint256).max);
+        names.push("title");
+        values.push(keccak256("ask"));
     }
 
     function _sign(uint256 key, bytes32 digest) internal pure returns (bytes memory) {
@@ -49,10 +54,21 @@ contract SignalsGasTest is Test {
         return abi.encodePacked(r, s, v);
     }
 
-    /// The raiser raises a Hand and thanks the Give of the giver with `giverKey`, with no Shakes.
+    /// The raiser raises a Hand with no data and thanks the Give of the giver with `giverKey`,
+    /// with no Shakes.
     function _thank(uint256 giverKey) internal returns (uint256 id, Give memory give) {
+        return _thank(giverKey, bytes32(0));
+    }
+
+    /// As `_thank`, the Hand raised with the list `names` and `values`: one title, no author.
+    function _thankWithList(uint256 giverKey) internal returns (uint256 id, Give memory give) {
+        return _thank(giverKey, keccak256(abi.encode(keccak256("aHand.data/1"), names, values)));
+    }
+
+    /// The raiser raises a Hand with `dataHash` and thanks the Give of the giver with `giverKey`.
+    function _thank(uint256 giverKey, bytes32 dataHash) internal returns (uint256 id, Give memory give) {
         vm.prank(raiser);
-        id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, keccak256("ask"));
+        id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, dataHash);
         give = Give(vm.addr(giverKey), vm.addr(giverKey), 10_000, bytes32(0), keccak256("answer"));
         bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
         vm.prank(raiser);
@@ -64,31 +80,31 @@ contract SignalsGasTest is Test {
     /// The raiser's first `SIGNAL_THANK` and the giver's first `SIGNAL_GIVE`: two balances are
     /// written for the first time.
     function test_gas_mintThank_firstSignals() public {
-        (uint256 id, Give memory give) = _thank(GIVER_PK);
+        (uint256 id, Give memory give) = _thankWithList(GIVER_PK);
         vm.prank(raiser);
-        signals.mintThank(id, give);
+        signals.mintThank(id, give, names, values);
         vm.snapshotValue("mintThank_firstSignals", vm.lastFrameGas().gasTotalUsed);
     }
 
     /// The raiser holds a `SIGNAL_THANK` already, the giver is new.
     function test_gas_mintThank_newGiver() public {
-        (uint256 first, Give memory firstGive) = _thank(GIVER_PK);
+        (uint256 first, Give memory firstGive) = _thankWithList(GIVER_PK);
         vm.prank(raiser);
-        signals.mintThank(first, firstGive);
-        (uint256 id, Give memory give) = _thank(NEW_GIVER_PK);
+        signals.mintThank(first, firstGive, names, values);
+        (uint256 id, Give memory give) = _thankWithList(NEW_GIVER_PK);
         vm.prank(raiser);
-        signals.mintThank(id, give);
+        signals.mintThank(id, give, names, values);
         vm.snapshotValue("mintThank_newGiver", vm.lastFrameGas().gasTotalUsed);
     }
 
     /// Both hold theirs already: two balances go from one to two.
     function test_gas_mintThank_nextSignals() public {
-        (uint256 first, Give memory firstGive) = _thank(GIVER_PK);
+        (uint256 first, Give memory firstGive) = _thankWithList(GIVER_PK);
         vm.prank(raiser);
-        signals.mintThank(first, firstGive);
-        (uint256 id, Give memory give) = _thank(GIVER_PK);
+        signals.mintThank(first, firstGive, names, values);
+        (uint256 id, Give memory give) = _thankWithList(GIVER_PK);
         vm.prank(raiser);
-        signals.mintThank(id, give);
+        signals.mintThank(id, give, names, values);
         vm.snapshotValue("mintThank_nextSignals", vm.lastFrameGas().gasTotalUsed);
     }
 
