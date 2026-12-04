@@ -6,15 +6,15 @@
  */
 import { defineScenario } from "../engine/scenario";
 
-const nina = { name: "Nina", role: "raiser", wallet: { kind: "dev", account: 1 } } as const;
-const gina = { name: "Gina", role: "giver", wallet: { kind: "dev", account: 4 } } as const;
+const nina = { name: "Maya", role: "raiser", wallet: { kind: "dev", account: 1 } } as const;
+const gina = { name: "Aiko", role: "giver", wallet: { kind: "dev", account: 4 } } as const;
 const walletless = (name: string, role: "shaker" | "giver" | "visitor" = "shaker") => ({ name, role, wallet: { kind: "none" } }) as const;
 
 export const withdraw = defineScenario({
   id: "withdraw",
   title: "A blocked payee takes what waits for it out to another address",
   story:
-    "Alex takes a 10% margin for his own wallet as he shakes Nina's link on, in the token that can block. The token blocks Alex before the thank, so his 2 wait in Core. Alex does not wait for the token: on Waiting he takes them out to another address of his, which the token does not block.",
+    "Alex takes a 10% margin for his own wallet as he shakes Maya's link on, in the token that can block. The token blocks Alex before the thank, so his 2 wait in Core. Alex does not wait for the token: on Waiting he takes them out to another address of his, which the token does not block.",
   covers: ["uc:blocking-token", "flow:waiting"],
   targets: ["stand"],
   tags: ["pending", "withdraw", "blocked-payee"],
@@ -47,7 +47,7 @@ export const withdraw = defineScenario({
 export const care = defineScenario({
   id: "care-fund-extend",
   title: "The raiser adds to the reward and keeps the Hand open longer; nobody else can",
-  story: "Nina's hand gets no answer in the first days. On Care she adds 10 test dollars to the reward (every link already out there stays good) and keeps it open 30 days longer. Vic opens the same Care page: only the account that raised a hand can do that.",
+  story: "Maya's hand gets no answer in the first days. On Care she adds 10 test dollars to the reward (every link already out there stays good) and keeps it open 30 days longer. Vic opens the same Care page: only the account that raised a hand can do that.",
   covers: ["flow:care"],
   targets: ["stand", "fork", "site"],
   tags: ["care", "fund", "extend"],
@@ -66,20 +66,20 @@ export const resigned = defineScenario({
   id: "resigned-route",
   title: "A shorter route re-signed to leave a shaker out: the raiser must tick them before thanking",
   story:
-    "Nina's hand was shaken by A (with a 5% margin) and B (with a 5% margin), and the giver answered. Then A signed a shorter route straight to the giver, leaving B out, and the giver answered again. Nina saw the first answer on this device, so Thank shows the second as re-signed and names B; nothing can be sent until Nina ticks that she knows B is left out. She thanks it anyway: A gets 4, the giver 76, B nothing.",
+    "Maya's hand was shaken by A (with a 5% margin) and B (with a 5% margin), and the giver answered. Then A signed a shorter route straight to the giver, leaving B out, and the giver answered again. Maya saw the first answer on this device, so Thank shows the second as re-signed and names B; nothing can be sent until Maya ticks that she knows B is left out. She thanks it anyway: A gets 4, the giver 76, B nothing.",
   covers: ["uc:branching", "flow:thank"],
   targets: ["stand", "fork"],
   tags: ["resigned", "branching"],
   personas: { nina },
   steps: [
     { do: "seed", fixture: "resigned", as: "kite" },
-    { who: "nina", do: "review-thank", link: "kite-first", caption: "Nina pastes the first answer: this device remembers it", expect: [{ see: "thank.resigned", count: 0 }] },
+    { who: "nina", do: "review-thank", link: "kite-first", caption: "Maya pastes the first answer: this device remembers it", expect: [{ see: "thank.resigned", count: 0 }] },
     {
       who: "nina",
       do: "thank",
       link: "kite-second",
       anyway: true,
-      caption: "Nina pastes the second answer: a shorter route that leaves B out",
+      caption: "Maya pastes the second answer: a shorter route that leaves B out",
       form: [
         { see: "thank.resigned", says: "thank.resigned" },
         { see: "thank.dropped", count: 1 },
@@ -100,7 +100,7 @@ export const notSetUp = defineScenario({
   id: "not-set-up-giver",
   title: "A giver whose smart account is not set up yet; the thank sets it up first",
   story:
-    "Gina answers from a smart account that has no code on this network yet (ERC-6492). Core accepts her answer with its setup. Nina's Thank says so: two steps, the first sets up Gina's account, the second says thanks, with one swipe. Afterwards the account exists and holds the reward.",
+    "Aiko answers from a smart account that has no code on this network yet (ERC-6492). Core accepts her answer with its setup. Maya's Thank says so: two steps, the first sets up Aiko's account, the second says thanks, with one swipe. Afterwards the account exists and holds the reward.",
   covers: ["uc:smart-wallets", "flow:thank"],
   targets: ["stand"],
   tags: ["erc-6492", "smart-account"],
@@ -109,7 +109,7 @@ export const notSetUp = defineScenario({
     { who: "nina", do: "raise", title: "Who can lend a projector for Friday night?", reward: "20", as: "tv" },
     { who: "alex", do: "open", link: "tv" },
     { who: "alex", do: "shake", as: "tv-via-alex" },
-    { do: "give-sdk", link: "tv-via-alex", undeployed: true, as: "gina-account", caption: "Gina answers from a smart account nobody has set up yet", expect: [{ assert: "no-code", arg: "@gina-account", on: "nina" }] },
+    { do: "give-sdk", link: "tv-via-alex", undeployed: true, as: "gina-account", caption: "Aiko answers from a smart account nobody has set up yet", expect: [{ assert: "no-code", arg: "@gina-account", on: "nina" }] },
     {
       who: "nina",
       do: "thank",
@@ -140,11 +140,11 @@ export const entropySigner = defineScenario({
 export const rebuild = defineScenario({
   id: "rebuild-other-device",
   title: "My hands on a second device: the link rebuilt from the device code",
-  story: "Nina raised on her laptop. On her phone, with the same wallet, she enters the laptop's device code and the Hand's number: My hands rebuilds the link (without its words, which are never on the chain), and it opens the Hand.",
+  story: "Maya raised on her laptop. On her phone, with the same wallet, she enters the laptop's device code and the Hand's number: My hands rebuilds the link (without its words, which are never on the chain), and it opens the Hand.",
   covers: ["flow:my-hands"],
   targets: ["stand", "fork", "site"],
   tags: ["devices", "my-hands"],
-  personas: { nina, phone: { name: "Nina's phone", role: "raiser", wallet: { kind: "dev", account: 1 } } },
+  personas: { nina, phone: { name: "Maya's phone", role: "raiser", wallet: { kind: "dev", account: 1 } } },
   steps: [
     { who: "nina", do: "raise", title: "Who can lend a tent for the mountains?", reward: "5", as: "tent" },
     { who: "nina", do: "device-code", as: "laptop-code" },
@@ -157,7 +157,7 @@ export const rebuild = defineScenario({
 export const reloadForgets = defineScenario({
   id: "reload-forgets",
   title: "A reload forgets the link: the tab said so",
-  story: "Alex opens Nina's link: the page says the link lives in this tab only. He reloads anyway. The unlisted Hand still shows its public face, but shaking and giving need the link again; a hidden one shows nothing at all.",
+  story: "Alex opens Maya's link: the page says the link lives in this tab only. He reloads anyway. The unlisted Hand still shows its public face, but shaking and giving need the link again; a hidden one shows nothing at all.",
   covers: ["flow:hand-view", "uc:hidden"],
   targets: ["stand", "fork", "site"],
   tags: ["reload", "hidden"],
@@ -176,7 +176,7 @@ export const reloadForgets = defineScenario({
 export const offline = defineScenario({
   id: "offline-rpc",
   title: "The network drops: the Hand claims nothing, offers nothing, and comes back by itself",
-  story: "Alex has Nina's Hand open when his network drops. The page says when it last read the chain and that things may have changed, and it greys out shaking and giving. When the network is back, the Hand is open again without a reload.",
+  story: "Alex has Maya's Hand open when his network drops. The page says when it last read the chain and that things may have changed, and it greys out shaking and giving. When the network is back, the Hand is open again without a reload.",
   covers: ["flow:hand-view"],
   targets: ["stand", "fork", "site"],
   tags: ["offline", "fail-closed"],
@@ -193,7 +193,7 @@ export const offline = defineScenario({
 export const proofAndCheck = defineScenario({
   id: "proof-and-check",
   title: "A stranger checks a thanked Hand's passport and the answer's link",
-  story: "After Nina thanked Gina, Sam, who took no part, opens the Hand's passport: every line checks against Core, and the giveHash matches. Then he pastes Gina's answer on Check and sees, step by step, what Core says of it.",
+  story: "After Maya thanked Aiko, Sam, who took no part, opens the Hand's passport: every line checks against Core, and the giveHash matches. Then he pastes Aiko's answer on Check and sees, step by step, what Core says of it.",
   covers: ["flow:proof"],
   targets: ["stand", "fork", "site"],
   tags: ["proof", "check", "evidence"],
@@ -215,7 +215,7 @@ export const routeFull = defineScenario({
   id: "route-full",
   title: "A route at its length limit: no more shakes, but anyone on it can still give",
   story:
-    "Nina's Hand is raised with a high payout gas setting, so few shakes fit one thank. The link travels until the route is full. Gina, at the end of it, reads that it can't go further; shaking is greyed out, giving is not. She gives, and Nina's thank fits.",
+    "Maya's Hand is raised with a high payout gas setting, so few shakes fit one thank. The link travels until the route is full. Aiko, at the end of it, reads that it can't go further; shaking is greyed out, giving is not. She gives, and Maya's thank fits.",
   covers: ["uc:long-route"],
   targets: ["stand", "fork"],
   tags: ["route-length", "gas"],
@@ -233,7 +233,7 @@ export const routeFull = defineScenario({
 export const lostAndFound = defineScenario({
   id: "lost-and-found-tag",
   title: "Lost and found: a hidden Hand printed as a tag; a finder scans it and answers",
-  story: "Nina prints a hidden Hand with no reward as a small tag for her keys. Fred finds the keys, scans the tag (the link opens the Hand; nothing about it was ever public) and answers with an address he pastes. Nina thanks him.",
+  story: "Maya prints a hidden Hand with no reward as a small tag for her keys. Fred finds the keys, scans the tag (the link opens the Hand; nothing about it was ever public) and answers with an address he pastes. Maya thanks him.",
   covers: ["uc:lost-and-found", "uc:zero-reward", "uc:hidden", "flow:about-pages"],
   targets: ["stand", "fork", "site"],
   tags: ["hidden", "print", "zero-reward"],
@@ -251,11 +251,11 @@ export const lostAndFound = defineScenario({
 export const exitWithoutSite = defineScenario({
   id: "site-down-exit",
   title: "The site is down: the raiser thanks from the exit page opened as a file",
-  story: "Nina's Hand was answered. Then the site goes down. Nina opens exit.html, the one-file page she saved, straight from disk with her wallet; she pastes Gina's answer and thanks. Gina is paid without the site.",
+  story: "Maya's Hand was answered. Then the site goes down. Maya opens exit.html, the one-file page she saved, straight from disk with her wallet; she pastes Aiko's answer and thanks. Aiko is paid without the site.",
   covers: ["uc:exit"],
   targets: ["stand"],
   tags: ["exit", "fault", "site"],
-  personas: { nina: { name: "Nina", role: "raiser", wallet: { kind: "injected", account: 1 } }, alex: walletless("Alex"), gina },
+  personas: { nina: { name: "Maya", role: "raiser", wallet: { kind: "injected", account: 1 } }, alex: walletless("Alex"), gina },
   steps: [
     { who: "nina", do: "raise", title: "Who can lend a drill for an hour?", reward: "20", as: "drill" },
     { who: "alex", do: "open", link: "drill" },

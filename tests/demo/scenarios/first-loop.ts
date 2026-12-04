@@ -10,14 +10,14 @@ const WORDS = "I have a three-metre ladder near the boulevard; text me and I'll 
 export default defineScenario({
   id: "first-loop",
   title: "The first loop: raise, shake at 0%, give with a wallet, thank",
-  story: "Nina raises 50 test dollars. Alex, with no wallet, shakes the link on for nothing. Gina answers with her wallet, and Nina thanks her from My hands: all 50 land at Gina's address.",
+  story: "Maya raises 50 test dollars. Alex, with no wallet, shakes the link on for nothing. Aiko answers with her wallet, and Maya thanks her from My hands: all 50 land at Aiko's address.",
   covers: ["uc:chain", "flow:raise", "flow:my-hands", "flow:shake", "flow:give", "flow:thank"],
   targets: ["stand", "fork", "site"],
   tags: ["core-loop", "gate"],
   personas: {
-    nina: { name: "Nina", role: "raiser", wallet: { kind: "dev", account: 1 } },
+    nina: { name: "Maya", role: "raiser", wallet: { kind: "dev", account: 1 } },
     alex: { name: "Alex", role: "shaker", wallet: { kind: "none" } },
-    gina: { name: "Gina", role: "giver", wallet: { kind: "dev", account: 4 } },
+    gina: { name: "Aiko", role: "giver", wallet: { kind: "dev", account: 4 } },
   },
   steps: [
     { who: "nina", do: "raise", title: TITLE, details: "Three metres is enough. I can pick it up.", reward: "50", visibility: "unlisted", as: "ladder", expect: [{ link: "ladder", shape: "unlisted" }] },
@@ -40,7 +40,7 @@ export default defineScenario({
         { balance: "@gina", change: "50" },
       ],
     },
-    { who: "gina", do: "look", caption: "Gina's tab, still open, hears that her answer was thanked", expect: [{ see: "give.thanked", says: "give.thanked" }] },
+    { who: "gina", do: "look", caption: "Aiko's tab, still open, hears that her answer was thanked", expect: [{ see: "give.thanked", says: "give.thanked" }] },
   ],
   checks: [{ hand: "ladder", state: "thanked" }, { received: "gina", amount: "50" }],
 });

@@ -406,6 +406,20 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       return ctx.director.beat(1_000);
     }
 
+    case "write": {
+      const { page } = who!;
+      const words = LANG === "ru" ? (action.wordsRu ?? action.words) : action.words;
+      ctx.notes.said[action.words] = words;
+      const thread = page.getByTestId(TID.give.thread);
+      // The raiser's reply reached the giver's tab first; the giver answers it there.
+      await expect(thread.locator('[data-from="raiser"]').first()).toBeVisible({ timeout: 30_000 });
+      await ctx.director.point(thread.locator('[data-from="raiser"]').last());
+      await type(ctx, page.getByTestId(TID.give.replyInput), words);
+      await press(ctx, page.getByTestId(TID.give.replySend));
+      await expect(thread.locator('[data-from="you"]').filter({ hasText: words })).toBeVisible({ timeout: 20_000 });
+      return ctx.director.beat(1_000);
+    }
+
     case "thank": {
       const actor = who!;
       const { page } = actor;
@@ -687,6 +701,8 @@ export function captionOf(action: Action, name: string | undefined): string {
       return `${name} opens My hands on the device that raised it and reads the answer`;
     case "reply":
       return `${name} replies: “${action.words}”`;
+    case "write":
+      return `${name} writes back: “${action.words}”`;
     case "thank":
       return `${name} thanks the answer: one transaction pays everyone`;
     case "refund":

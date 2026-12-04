@@ -3,14 +3,14 @@
  * one or two steps, and the model's own prediction as the checks: the Hand's state after every
  * step that touches the chain, and at the end who received what.
  *
- *   RAISE     Nina raises 5 test dollars for 7 days, unlisted
+ *   RAISE     Maya raises 5 test dollars for 7 days, unlisted
  *   SHAKE      the next shaker (Alex, then Bea) opens the latest link and shakes it on with a 10% margin
- *   GIVE      Gina opens the latest link and answers with her wallet
- *   FUND      Nina adds 5 on Care
- *   EXTEND    Nina keeps it open 30 days longer on Care
+ *   GIVE      Aiko opens the latest link and answers with her wallet
+ *   FUND      Maya adds 5 on Care
+ *   EXTEND    Maya keeps it open 30 days longer on Care
  *   EXPIRE   the chain's clock moves a day past the end
- *   THANK     Nina thanks from My hands
- *   REFUND Vic, a stranger, opens Nina's link and refunds the reward
+ *   THANK     Maya thanks from My hands
+ *   REFUND Vic, a stranger, opens Maya's link and refunds the reward
  */
 import { defineScenario, type Persona, type Scenario, type Step } from "../engine/scenario";
 import type { ModelPath } from "./paths";
@@ -30,7 +30,7 @@ function dollars(n: number): string {
 
 export function scenarioOf(path: ModelPath): Scenario {
   const id = `model-${path.events.slice(1).map((e) => e.toLowerCase().replace("_", "-")).join("-")}`;
-  const personas: Record<string, Persona> = { nina: { name: "Nina", role: "raiser", wallet: { kind: "dev", account: 1 } } };
+  const personas: Record<string, Persona> = { nina: { name: "Maya", role: "raiser", wallet: { kind: "dev", account: 1 } } };
   const steps: Step[] = [];
   let link = "h";
   let shakes = 0;
@@ -50,7 +50,7 @@ export function scenarioOf(path: ModelPath): Scenario {
         break;
       }
       case "GIVE":
-        personas.gina = { name: "Gina", role: "giver", wallet: { kind: "dev", account: 4 } };
+        personas.gina = { name: "Aiko", role: "giver", wallet: { kind: "dev", account: 4 } };
         steps.push({ who: "gina", do: "open", link }, { who: "gina", do: "give", words: "I can help with this; message me.", payee: "wallet" });
         break;
       case "FUND":

@@ -134,6 +134,8 @@ export type NamedCheck =
   | "reply-reached-giver"
   /** The last transaction a step sent carries aHand's Builder Code (ERC-8021), as everything the app sends does. */
   | "tx-builder-code"
+  /** The raiser's tab (the acting persona, or `on`) shows the giver's message `arg` in the conversation under the answer. */
+  | "giver-reached-raiser"
   /** The raise sent one transaction only: no approve (a Hand with no reward). */
   | "raise-sent-one-transaction"
   /** The passport's every line is done and none failed. */
@@ -217,6 +219,8 @@ export type Action =
   | { do: "read-answers"; hand: string; words?: string; total?: number }
   /** The raiser replies to the answer open on /my. */
   | { do: "reply"; words: string; wordsRu?: string }
+  /** The giver writes back on their Give's page, once the raiser's reply has reached them. */
+  | { do: "write"; words: string; wordsRu?: string }
   /**
    * The raiser thanks: from the answer open on /my, else from /my of `hand`, else by pasting `link`
    * on /thank. `anyway`: the route was re-signed shorter; tick every dropped shaker and thank it anyway.

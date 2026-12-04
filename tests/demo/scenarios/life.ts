@@ -14,16 +14,16 @@ export default defineScenario({
   id: "life",
   title: "The whole life: shake at 0% and 10%, give, reply, thank, waiting money delivered, time's up, no reward",
   story:
-    "Nina raises a ladder hand. Alice shakes it for nothing, Bob takes a 10% margin for an address he pastes, Gina helps with a pasted address, and Nina replies and thanks: Bob gets 5, Gina 45. A second hand in the token that can block: Alice's margin waits while her address is blocked, and Dora, a stranger, delivers it once it is unblocked. A third hand runs out of time and Vic refunds it. A fourth carries no reward and pays nothing. No browser reaches anything but this machine.",
+    "Maya raises a ladder hand. Alice shakes it for nothing, Bob takes a 10% margin for an address he pastes, Aiko helps with a pasted address, and Maya replies and thanks: Bob gets 5, Aiko 45. A second hand in the token that can block: Alice's margin waits while her address is blocked, and Dora, a stranger, delivers it once it is unblocked. A third hand runs out of time and Vic refunds it. A fourth carries no reward and pays nothing. No browser reaches anything but this machine.",
   covers: ["uc:chain", "uc:household", "uc:zero-reward", "uc:no-disputes", "uc:blocking-token", "uc:permissionless", "uc:walletless-shake", "flow:raise", "flow:my-hands", "flow:thank", "flow:hand-view", "flow:shake", "flow:give", "flow:waiting"],
   targets: ["stand"],
   tags: ["life", "core-loop", "refund", "blocked-payee", "zero-reward", "clock"],
   watch: ["local-only", "no-errors", "no-fragment-after-load"],
   personas: {
-    nina: { name: "Nina", role: "raiser", wallet: { kind: "dev", account: 1 } },
+    nina: { name: "Maya", role: "raiser", wallet: { kind: "dev", account: 1 } },
     alice: { name: "Alice", role: "shaker", wallet: { kind: "none" } },
     bob: { name: "Bob", role: "shaker", wallet: { kind: "none" } },
-    gina: { name: "Gina", role: "giver", wallet: { kind: "none" } },
+    gina: { name: "Aiko", role: "giver", wallet: { kind: "none" } },
     dora: { name: "Dora", role: "visitor", wallet: { kind: "dev", account: 3 } },
     vic: { name: "Vic", role: "visitor", wallet: { kind: "dev", account: 5 } },
   },
@@ -87,7 +87,7 @@ export default defineScenario({
         { balance: "@bob-margin", is: "0" },
       ],
     },
-    // 4. Gina, no wallet, helps with a pasted address: delivered to 1 of 1 relay; Core accepts the give.
+    // 4. Aiko, no wallet, helps with a pasted address: delivered to 1 of 1 relay; Core accepts the give.
     { who: "gina", do: "open", link: "ladder-via-bob", expect: [{ see: "hand.route", attr: { "data-value": "3" } }] },
     {
       who: "gina",
@@ -104,7 +104,7 @@ export default defineScenario({
         { hand: "ladder", state: "open" },
       ],
     },
-    // 5. Nina unlocks My hands, reads Gina's words, replies and thanks; the receipt is the prediction and the chain.
+    // 5. Maya unlocks My hands, reads Aiko's words, replies and thanks; the receipt is the prediction and the chain.
     { who: "nina", do: "read-answers", hand: "ladder", words: WORDS, total: 1, expect: [{ assert: "answer-is-the-give", arg: "gina-give" }] },
     { who: "nina", do: "reply", words: REPLY },
     {
@@ -131,8 +131,8 @@ export default defineScenario({
         { sdk: "ladder", state: "thanked" },
       ],
     },
-    // 6. Gina's tab shows the reply.
-    { who: "gina", do: "look", caption: "Gina's tab shows Nina's reply", expect: [{ assert: "reply-reached-giver", arg: REPLY }, { see: "give.thread", text: WORDS }, { see: "give.thanked", says: "give.thanked" }, { balance: "@gina-pay", is: "45" }] },
+    // 6. Aiko's tab shows the reply.
+    { who: "gina", do: "look", caption: "Aiko's tab shows Maya's reply", expect: [{ assert: "reply-reached-giver", arg: REPLY }, { see: "give.thread", text: WORDS }, { see: "give.thanked", says: "give.thanked" }, { balance: "@gina-pay", is: "45" }] },
     // 7. A hand in the token that can block: the blocked margin waits; unblocked, a stranger delivers it.
     { who: "nina", do: "raise-sdk", token: "blacklist", reward: "20", title: "Who can find me a used cargo bike?", as: "bike" },
     { who: "alice", do: "open", link: "bike" },

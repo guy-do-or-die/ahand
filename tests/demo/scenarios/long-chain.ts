@@ -7,16 +7,16 @@ import { defineScenario, type Persona, type Step, type Visibility } from "../eng
 export function longChain(shakers: number, visibility: Visibility) {
   const names = ["Alex", "Bea", "Cem", "Dana", "Emil", "Fay", "Gus", "Hana"];
   if (shakers < 1 || shakers > names.length) throw new Error(`1 to ${names.length} shakers`);
-  const personas: Record<string, Persona> = { nina: { name: "Nina", role: "raiser", wallet: { kind: "dev", account: 1 } } };
+  const personas: Record<string, Persona> = { nina: { name: "Maya", role: "raiser", wallet: { kind: "dev", account: 1 } } };
   const steps: Step[] = [{ who: "nina", do: "raise", title: `A long route, ${visibility}: who can fix an old radio?`, reward: "50", visibility, as: "radio-0" }];
   for (let i = 0; i < shakers; i++) {
     const key = names[i]!.toLowerCase();
     personas[key] = { name: names[i]!, role: "shaker", wallet: { kind: "none" } };
     steps.push({ who: key, do: "open", link: `radio-${i}` }, { who: key, do: "shake", as: `radio-${i + 1}` });
   }
-  personas.gina = { name: "Gina", role: "giver", wallet: { kind: "dev", account: 4 } };
+  personas.gina = { name: "Aiko", role: "giver", wallet: { kind: "dev", account: 4 } };
   steps.push(
-    { who: "gina", do: "open", link: `radio-${shakers}`, caption: `Gina opens the link: ${shakers + 1} hands on the route` },
+    { who: "gina", do: "open", link: `radio-${shakers}`, caption: `Aiko opens the link: ${shakers + 1} hands on the route` },
     { who: "gina", do: "give", words: "I repair valve radios; bring it on Saturday.", payee: "wallet" },
     { who: "nina", do: "thank", hand: "radio-0" },
   );

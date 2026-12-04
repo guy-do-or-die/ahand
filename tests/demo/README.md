@@ -198,9 +198,9 @@ closes once; a link is shaken on and answered while the Hand is open. Its contex
 - `model/paths.ts` lists the paths (one shortest path to each of the 36 ends, or all 153 simple
   paths), and reads every written scenario back as a path (a step the model forbids is an error,
   so the model and the scenarios cannot drift apart);
-- `model/generate.ts` turns a path into a scenario: Nina raises 5 for 7 days; Alex and Bea Shake
-  it on with a 10% margin; Gina answers; Nina tops up 5 or extends 30 days; the clock runs a day past
-  the end; Nina thanks, or Vic refunds it. Its checks are the model's prediction: the Hand's
+- `model/generate.ts` turns a path into a scenario: Maya raises 5 for 7 days; Alex and Bea Shake
+  it on with a 10% margin; Aiko answers; Maya tops up 5 or extends 30 days; the clock runs a day past
+  the end; Maya thanks, or Vic refunds it. Its checks are the model's prediction: the Hand's
   state after each step on the chain, and who received what;
 - CATALOGUE.md shows the machine as a diagram and which ends the written scenarios reach.
 

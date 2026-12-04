@@ -5,12 +5,12 @@ export default defineScenario({
   id: "expired-refund",
   title: "Time's up: a stranger refunds the reward",
   story:
-    "Nina raises a hand for 7 days with 5 test dollars. Nobody helps. A week and a day later Vic, a stranger with a wallet, opens the link, sees Time's up and refunds the reward. Nina has all of it again, and Vic paid only gas.",
+    "Maya raises a hand for 7 days with 5 test dollars. Nobody helps. A week and a day later Vic, a stranger with a wallet, opens the link, sees Time's up and refunds the reward. Maya has all of it again, and Vic paid only gas.",
   covers: ["uc:no-disputes", "uc:permissionless", "flow:hand-view"],
   targets: ["stand", "fork"],
   tags: ["expiry", "refund", "permissionless", "clock"],
   personas: {
-    nina: { name: "Nina", role: "raiser", wallet: { kind: "dev", account: 1 } },
+    nina: { name: "Maya", role: "raiser", wallet: { kind: "dev", account: 1 } },
     vic: { name: "Vic", role: "visitor", wallet: { kind: "dev", account: 5 } },
   },
   steps: [

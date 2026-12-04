@@ -263,6 +263,11 @@ async function named(ctx: Ctx, actor: Actor, name: NamedCheck, arg: string | und
       expect(code !== undefined && code !== "0x", `${arg} has code`).toBe(name === "has-code");
       return;
     }
+    case "giver-reached-raiser": {
+      const thread = page.getByTestId(TID.my.thread);
+      await expect(thread.locator('[data-from="giver"]').filter({ hasText: notes.said[arg!] ?? arg! }), "the giver's message in the raiser's tab").toBeVisible({ timeout: 30_000 });
+      return;
+    }
     case "reply-reached-giver": {
       const thread = page.getByTestId(TID.give.thread);
       await expect(thread.locator('[data-from="raiser"]'), "the raiser's reply in the giver's tab").toContainText(notes.said[arg!] ?? arg!, { timeout: 30_000 });

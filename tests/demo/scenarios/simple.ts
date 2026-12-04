@@ -4,14 +4,14 @@
  */
 import { defineScenario } from "../engine/scenario";
 
-const nina = { name: "Nina", role: "raiser", wallet: { kind: "dev", account: 1 } } as const;
-const gina = { name: "Gina", role: "giver", wallet: { kind: "dev", account: 4 } } as const;
+const nina = { name: "Maya", role: "raiser", wallet: { kind: "dev", account: 1 } } as const;
+const gina = { name: "Aiko", role: "giver", wallet: { kind: "dev", account: 4 } } as const;
 const walletless = (name: string) => ({ name, role: "shaker", wallet: { kind: "none" } }) as const;
 
 export const zeroReward = defineScenario({
   id: "zero-reward",
   title: "A thank-you only: no reward, shaken, answered, thanked; nothing is paid",
-  story: "Nina asks for a book tip with no reward: one transaction, no approve. Alex shakes it on (there is no margin to take), Gina answers, and Nina's thank records the answer and pays nothing.",
+  story: "Maya asks for a book tip with no reward: one transaction, no approve. Alex shakes it on (there is no margin to take), Aiko answers, and Maya's thank records the answer and pays nothing.",
   covers: ["uc:zero-reward", "flow:raise", "flow:thank"],
   targets: ["stand", "fork", "site"],
   tags: ["zero-reward"],
@@ -43,7 +43,7 @@ export const branching = defineScenario({
   id: "branching",
   title: "Two shakers shake the same link, two givers answer, one is thanked",
   story:
-    "Nina sends her link to Alex and to Bea. Each shakes it on: Alex for nothing, Bea with a 5% margin. Gina answers through Alex's branch, Hana through Bea's. Nina sees two answers and thanks Gina's: Gina gets everything, Bea's branch nothing, and the Hand is closed for Hana's answer.",
+    "Maya sends her link to Alex and to Bea. Each shakes it on: Alex for nothing, Bea with a 5% margin. Aiko answers through Alex's branch, Hana through Bea's. Maya sees two answers and thanks Aiko's: Aiko gets everything, Bea's branch nothing, and the Hand is closed for Hana's answer.",
   covers: ["uc:one-give", "uc:branching", "flow:my-hands"],
   targets: ["stand", "fork", "site"],
   tags: ["branching", "one-give"],
@@ -52,7 +52,7 @@ export const branching = defineScenario({
     { who: "nina", do: "raise", title: "Who can fix a fridge that hums all night?", reward: "20", as: "fridge" },
     { who: "alex", do: "open", link: "fridge" },
     { who: "alex", do: "shake", as: "via-alex" },
-    { who: "bea", do: "open", link: "fridge", caption: "Bea opens the same link Nina sent her" },
+    { who: "bea", do: "open", link: "fridge", caption: "Bea opens the same link Maya sent her" },
     { who: "bea", do: "shake", marginBps: 500, payee: { fresh: "bea-margin" }, as: "via-bea" },
     { who: "gina", do: "open", link: "via-alex", expect: [{ see: "hand.route", attr: { "data-value": "2" } }] },
     { who: "gina", do: "give", words: "I repair fridges; it is the fan. Tomorrow at nine?", payee: "wallet", as: "gina-give" },
@@ -63,14 +63,14 @@ export const branching = defineScenario({
       do: "read-answers",
       hand: "fridge",
       words: "I repair fridges",
-      caption: "Nina sees both answers on My hands",
+      caption: "Maya sees both answers on My hands",
       expect: [{ see: "my.answer", count: 2 }, { give: "gina-give", core: "accepted" }, { give: "hana-give", core: "accepted", claimBps: 9500 }],
     },
     {
       who: "nina",
       do: "thank",
       hand: "fridge",
-      caption: "Nina thanks Gina's answer: one Give per Hand",
+      caption: "Maya thanks Aiko's answer: one Give per Hand",
       expect: [
         { tx: { payouts: [{ kind: "paid", payee: "@gina", amount: "20" }] } },
         { hand: "fridge", state: "thanked", givenBy: "gina-give" },
@@ -86,20 +86,20 @@ export const hiring = defineScenario({
   id: "hiring",
   title: "A referral chain for a job: three shakers take margins",
   story:
-    "Nina looks for a senior engineer with 50 test dollars. Alex and Bea each take a 5% margin as they shake it on, Cem takes 10%; Gina knows the candidate. Nina's thank pays all four in one transaction: 2.5, 2.5, 5 and 40.",
+    "Maya looks for a senior engineer with 50 test dollars. Alex and Bea each take a 5% margin as they shake it on, Cem takes 10%; Aiko knows the candidate and puts Maya in touch with her in the app's chat. Maya's thank pays all four in one transaction: 2.5, 2.5, 5 and 40.",
   covers: ["uc:hiring", "uc:long-route"],
   targets: ["stand", "fork", "site"],
   tags: ["margins", "route-length"],
   personas: { nina, alex: { name: "Alex", role: "shaker", wallet: { kind: "dev", account: 2 } }, bea: { name: "Bea", role: "shaker", wallet: { kind: "dev", account: 3 } }, cem: { name: "Cem", role: "shaker", wallet: { kind: "dev", account: 5 } }, gina },
   steps: [
     { who: "nina", do: "raise", title: "Who knows a senior Rust engineer open to a move to Tbilisi?", titleRu: "Кто знает старшего Rust-инженера, готового переехать в Тбилиси?", reward: "50", as: "job" },
-    { who: "alex", do: "open", link: "job", from: "nina", caption: "Nina sends Alex the link in a messenger, and he opens it", captionRu: "Нина отправляет Алексу ссылку в мессенджере, он её открывает" },
+    { who: "alex", do: "open", link: "job", from: "nina", caption: "Maya sends Alex the link in a messenger, and he opens it", captionRu: "Майя отправляет Алексу ссылку в мессенджере, он её открывает" },
     { who: "alex", do: "shake", marginBps: 500, payee: "wallet", as: "job-1" },
     { who: "bea", do: "open", link: "job-1", from: "alex", caption: "Alex sends the link on to Bea", captionRu: "Алекс пересылает ссылку Беа" },
     { who: "bea", do: "shake", marginBps: 500, payee: "wallet", as: "job-2" },
     { who: "cem", do: "open", link: "job-2", from: "bea", caption: "Bea sends the link on to Cem", captionRu: "Беа пересылает ссылку Джему" },
     { who: "cem", do: "shake", marginBps: 1000, payee: "wallet", as: "job-3" },
-    { who: "gina", do: "open", link: "job-3", from: "cem", caption: "Cem sends the link on to Gina: four hands on the route", captionRu: "Джем пересылает ссылку Гине: на пути четыре руки", expect: [{ see: "hand.route", attr: { "data-value": "4" } }] },
+    { who: "gina", do: "open", link: "job-3", from: "cem", caption: "Cem sends the link on to Aiko: four hands on the route", captionRu: "Джем пересылает ссылку Айко: на пути четыре руки", expect: [{ see: "hand.route", attr: { "data-value": "4" } }] },
     {
       who: "gina",
       do: "give",
@@ -111,6 +111,15 @@ export const hiring = defineScenario({
         { give: "job-give", core: "accepted", payee: "@gina", claimBps: 8000 },
         { route: "job-give", is: [{ payee: "@alex", marginBps: 500 }, { payee: "@bea", marginBps: 500 }, { payee: "@cem", marginBps: 1000 }] },
       ],
+    },
+    { who: "nina", do: "read-answers", hand: "job" },
+    { who: "nina", do: "reply", words: "Thank you! Could you introduce us? My email is maya@example.com.", wordsRu: "Спасибо! Познакомите нас? Моя почта: maya@example.com." },
+    {
+      who: "gina",
+      do: "write",
+      words: "Done: I wrote to her. She is anna@example.com and will write to you today.",
+      wordsRu: "Готово, я ей написала. Её почта anna@example.com, она напишет вам сегодня.",
+      expect: [{ assert: "giver-reached-raiser", on: "nina", arg: "Done: I wrote to her. She is anna@example.com and will write to you today." }],
     },
     {
       who: "nina",
@@ -137,7 +146,7 @@ export const hiring = defineScenario({
 export const appShake = defineScenario({
   id: "app-shake-margin",
   title: "An app shaker shakes the link on with a disclosed 3% margin",
-  story: "A board app, Boardly, is a shaker like any person: it shakes Nina's link on with a 3% margin, which the next person sees on the route. Gina answers; the thank pays Boardly 0.6 and Gina 19.4.",
+  story: "A board app, Boardly, is a shaker like any person: it shakes Maya's link on with a 3% margin, which the next person sees on the route. Aiko answers; the thank pays Boardly 0.6 and Aiko 19.4.",
   covers: ["uc:app-shaker"],
   targets: ["stand", "fork", "site"],
   tags: ["margins", "app"],
@@ -157,7 +166,7 @@ export const blockedPayee = defineScenario({
   id: "blocked-payee-waits",
   title: "A blocked payee's margin waits in Core; a stranger delivers it once unblocked",
   story:
-    "A Hand in the test token that can block addresses. Alex takes a 10% margin for an address the token blocks before the thank. The thank does not fail: Alex's 2 wait in Core and Gina is paid. When the token unblocks the address, Dora, a stranger, delivers what waits, and it lands at Alex's address, never anywhere else.",
+    "A Hand in the test token that can block addresses. Alex takes a 10% margin for an address the token blocks before the thank. The thank does not fail: Alex's 2 wait in Core and Aiko is paid. When the token unblocks the address, Dora, a stranger, delivers what waits, and it lands at Alex's address, never anywhere else.",
   covers: ["uc:blocking-token", "uc:permissionless", "flow:waiting"],
   targets: ["stand"],
   tags: ["blocked-payee", "pending", "permissionless"],

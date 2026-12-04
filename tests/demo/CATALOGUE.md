@@ -115,29 +115,29 @@ Ends of a Hand (state, Shakes, answers, top-ups, extensions): **4 of 36** reache
 
 **The first loop: raise, shake at 0%, give with a wallet, thank**
 
-Nina raises 50 test dollars. Alex, with no wallet, shakes the link on for nothing. Gina answers with her wallet, and Nina thanks her from My hands: all 50 land at Gina's address.
+Maya raises 50 test dollars. Alex, with no wallet, shakes the link on for nothing. Aiko answers with her wallet, and Maya thanks her from My hands: all 50 land at Aiko's address.
 
 Runs on: stand, fork, site · covers: uc:chain, flow:raise, flow:my-hands, flow:shake, flow:give, flow:thank · tags: core-loop, gate
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Alex | shaker | none |
-| Gina | giver | dev account 4 |
+| Aiko | giver | dev account 4 |
 
-1. Nina raises a hand: “Who can lend a ladder in Batumi this weekend?”, 50 test dollars, unlisted
+1. Maya raises a hand: “Who can lend a ladder in Batumi this weekend?”, 50 test dollars, unlisted
    - the address of ladder has the unlisted shape
 2. Alex opens the link
    - screen: `hand.card` shows, “Who can lend a ladder in Batumi this weekend?”
    - screen: `hand.route` shows, data-value=1
 3. Alex shakes it on with no margin
-4. Gina opens the link
+4. Aiko opens the link
    - screen: `hand.card` shows, “Who can lend a ladder in Batumi this weekend?”
    - screen: `hand.route` shows, data-value=2
-5. Gina can help and answers
+5. Aiko can help and answers
    - screen: `give.delivered` shows, says give.delivered.one (acks=1)
-6. Nina opens My hands on the device that raised it and reads the answer
-7. Nina thanks the answer: one transaction pays everyone
+6. Maya opens My hands on the device that raised it and reads the answer
+7. Maya thanks the answer: one transaction pays everyone
    - before the swipe: screen: `shell.personOpen` shows, data-value=@nina
    - before the swipe: screen: `thank.cost` shows, says kit.cost.line
    - Core: Hand "ladder" state thanked
@@ -146,32 +146,32 @@ Runs on: stand, fork, site · covers: uc:chain, flow:raise, flow:my-hands, flow:
    - screen: `thank.payout` shows, data-kind=paid, data-payee=@gina, data-amount=50000000
    - receipt-is-prediction
    - balance of @gina: changes by 50
-8. Gina's tab, still open, hears that her answer was thanked
+8. Aiko's tab, still open, hears that her answer was thanked
    - screen: `give.thanked` shows, says give.thanked
 
 Checked on the chain at the end:
 
 - Hand "ladder" is thanked
-- Gina received 50 test dollars
+- Aiko received 50 test dollars
 
 ### life
 
 **The whole life: shake at 0% and 10%, give, reply, thank, waiting money delivered, time's up, no reward**
 
-Nina raises a ladder hand. Alice shakes it for nothing, Bob takes a 10% margin for an address he pastes, Gina helps with a pasted address, and Nina replies and thanks: Bob gets 5, Gina 45. A second hand in the token that can block: Alice's margin waits while her address is blocked, and Dora, a stranger, delivers it once it is unblocked. A third hand runs out of time and Vic refunds it. A fourth carries no reward and pays nothing. No browser reaches anything but this machine.
+Maya raises a ladder hand. Alice shakes it for nothing, Bob takes a 10% margin for an address he pastes, Aiko helps with a pasted address, and Maya replies and thanks: Bob gets 5, Aiko 45. A second hand in the token that can block: Alice's margin waits while her address is blocked, and Dora, a stranger, delivers it once it is unblocked. A third hand runs out of time and Vic refunds it. A fourth carries no reward and pays nothing. No browser reaches anything but this machine.
 
 Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes, uc:blocking-token, uc:permissionless, uc:walletless-shake, flow:raise, flow:my-hands, flow:thank, flow:hand-view, flow:shake, flow:give, flow:waiting · tags: life, core-loop, refund, blocked-payee, zero-reward, clock
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Alice | shaker | none |
 | Bob | shaker | none |
-| Gina | giver | none |
+| Aiko | giver | none |
 | Dora | visitor | dev account 3 |
 | Vic | visitor | dev account 5 |
 
-1. Nina raises a hand: “Who can lend a ladder in Batumi this weekend?”, 50 test dollars, unlisted
+1. Maya raises a hand: “Who can lend a ladder in Batumi this weekend?”, 50 test dollars, unlisted
    - before the swipe: screen: `raise.minClaim` shows, data-value=7000
    - screen: `raise.up` shows, says raise.up
    - raise-rail-four-states
@@ -195,19 +195,19 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
    - no-wallet-asked
    - Core's checkRoute on ladder-via-bob: a Shake with no payee, 0%, then @bob-margin with a 10% margin
    - balance of @bob-margin: is 0
-6. Gina opens the link
+6. Aiko opens the link
    - screen: `hand.route` shows, data-value=3
-7. Gina can help and answers
+7. Aiko can help and answers
    - screen: `give.delivered` shows, says give.delivered.one (acks=1), data-value=1/1
    - no-wallet-asked
    - Core's checkGive on gina-give: accepted, pays @gina-pay, claims 90%
    - Core's checkRoute on gina-give: a Shake with no payee, 0%, then @bob-margin with a 10% margin
    - the browser reached only: rpc, site, relay
    - Core: Hand "ladder" state open
-8. Nina opens My hands on the device that raised it and reads the answer
+8. Maya opens My hands on the device that raised it and reads the answer
    - answer-is-the-give (gina-give)
-9. Nina replies: “Thank you! Saturday at ten, by the cathedral?”
-10. Nina thanks the answer: one transaction pays everyone
+9. Maya replies: “Thank you! Saturday at ten, by the cathedral?”
+10. Maya thanks the answer: one transaction pays everyone
    - screen: `thank.done` shows, says thank.done
    - receipt-is-prediction
    - the transaction: events Thanked → Shaken → Shaken → Paid → Given → Paid; payouts 5 paid to @bob-margin, 45 paid to @gina-pay
@@ -216,19 +216,19 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
    - balance of @nina: changes by 0
    - Core: Hand "ladder" state thanked, givenBy gina-give
    - the SDK reads ladder as thanked
-11. Gina's tab shows Nina's reply
+11. Aiko's tab shows Maya's reply
    - reply-reached-giver (Thank you! Saturday at ten, by the cathe…)
    - screen: `give.thread` shows, “I have a three-metre ladder near the boulevard; text me and I'll bring it.”
    - screen: `give.thanked` shows, says give.thanked
    - balance of @gina-pay: is 45
-12. Nina raises a hand in the token that can block through the SDK: “Who can find me a used cargo bike?”, 20 test dollars
+12. Maya raises a hand in the token that can block through the SDK: “Who can find me a used cargo bike?”, 20 test dollars
 13. Alice opens the link
 14. Alice shakes it on with a 10% margin
 15. Bob opens the link
 16. Bob can help and answers
    - screen: `give.delivered` shows, says give.delivered.one (acks=1), data-value=1/1
 17. The token blocks blocked
-18. Nina thanks the answer: one transaction pays everyone
+18. Maya thanks the answer: one transaction pays everyone
    - screen: 1 × `thank.payout`, says thank.waiting
    - screen: `thank.payout` shows, says thank.waiting, data-kind=waiting, data-payee=@blocked, data-amount=2000000
    - the transaction: payouts 2 waiting to @blocked, 18 paid to @giver2
@@ -244,7 +244,7 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
    - Core holds 0 for @blocked
    - balance of @blocked (token that can block): is 2
    - Core emitted Withdrawn for @blocked 1 time(s)
-21. Nina raises a hand: “Who has a spare tent for one night?”, 5 test dollars, unlisted
+21. Maya raises a hand: “Who has a spare tent for one night?”, 5 test dollars, unlisted
    - balance of @nina: changes by -5
 22. Vic opens the link
    - screen: `hand.card` shows, data-state=open
@@ -263,7 +263,7 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
    - screen: `hand.card` shows, says kit.hand.refunded
    - Core: Hand "tent" state refunded
    - balance of @nina: changes by 5
-26. Nina raises a hand: “A thank-you for a good book tip”, 0 test dollars, unlisted
+26. Maya raises a hand: “A thank-you for a good book tip”, 0 test dollars, unlisted
    - raise-sent-one-transaction
    - Core: Hand "book" reward 0
 27. Alice opens the link
@@ -271,12 +271,12 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
 28. Alice shakes it on with no margin
    - before the swipe: screen: `shake.noReward` shows
    - before the swipe: screen: 0 × `shake.slider`
-29. Gina opens the link
-30. Gina can help and answers
+29. Aiko opens the link
+30. Aiko can help and answers
    - Core's checkGive on book-give: accepted
    - screen: `give.delivered` shows, says give.delivered.one (acks=1), data-value=1/1
-31. Nina opens My hands on the device that raised it and reads the answer
-32. Nina thanks the answer: one transaction pays everyone
+31. Maya opens My hands on the device that raised it and reads the answer
+32. Maya thanks the answer: one transaction pays everyone
    - before the swipe: screen: `thank.noReward` shows
    - receipt-events-are-chain
    - screen: 0 × `thank.payout`
@@ -302,74 +302,82 @@ Every persona's browser: local-only, no-errors, no-fragment-after-load.
 
 **Raise, shake with a margin, give, thank**
 
-Nina has just moved to a new city, a tooth hurts, and she needs a dentist who speaks English. She raises a hand with 20 test dollars and sends the link to Alex. Alex shakes it on with a 10% margin for himself and logs in to be paid. Gina opens Alex's link, answers with her wallet, and Nina thanks her: one transaction pays Gina and Alex.
+Maya has just moved to a new city, a tooth hurts, and she needs a dentist who speaks English. She raises a hand with 20 test dollars and sends the link to Alex. Alex shakes it on with a 10% margin for himself and logs in to be paid. Aiko opens Alex's link and answers. Maya and Aiko trade numbers in the app's chat, and Maya thanks her: one transaction pays Aiko and Alex.
 
 Runs on: stand, fork, site · covers: uc:chain, uc:household, flow:raise, flow:shake, flow:give, flow:thank · tags: core-loop, unlisted
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Alex | shaker | dev account 2 |
-| Gina | giver | dev account 4 |
+| Aiko | giver | dev account 4 |
 
 1. Three people, three phones. Nobody shares anything but a link.
-2. Nina raises a hand: “Who knows an English-speaking dentist who can see me this weekend?”, 20 test dollars, unlisted
-3. Nina sends Alex the link in a messenger, and he opens it
+2. Maya raises a hand: “Who knows an English-speaking dentist who can see me this weekend?”, 20 test dollars, unlisted
+3. Maya sends Alex the link in a messenger, and he opens it
 4. Alex shakes it on with a 10% margin
-5. Alex sends the link on to Gina, and she opens it: two hands on the route
-6. Gina can help and answers
-7. Nina thanks the answer: one transaction pays everyone
+5. Alex sends the link on to Aiko, and she opens it: two hands on the route
+6. Aiko can help and answers
+7. Maya opens My hands on the device that raised it and reads the answer
+8. Maya replies: “Thank you! Could you send me her number? Mine is +1 555 0134.”
+9. Aiko writes back: “Dr. Lee: +1 555 0187, Saturdays 10 to 2. Mine is +1 555 0162.”
+   - giver-reached-raiser (Dr. Lee: +1 555 0187, Saturdays 10 to 2.…)
+10. Maya thanks the answer: one transaction pays everyone
    - tx-builder-code
 
 Checked on the chain at the end:
 
 - Hand "dentist" is thanked
 - Alex received 2 test dollars
-- Gina received 18 test dollars
+- Aiko received 18 test dollars
 
 ### first-thanks-injected-giver
 
 **The same loop, the giver on an injected EIP-6963 wallet**
 
-As first-thanks, but Gina's wallet is announced to the page through EIP-6963 and signs in the test process, as on a fork or a branch site.
+As first-thanks, but Aiko's wallet is announced to the page through EIP-6963 and signs in the test process, as on a fork or a branch site.
 
 Runs on: stand, fork · covers: uc:chain, uc:household, flow:raise, flow:shake, flow:give, flow:thank · tags: core-loop, wallet-kind
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Alex | shaker | dev account 2 |
-| Gina | giver | injected key 7 |
+| Aiko | giver | injected key 7 |
 
 1. Three people, three phones. Nobody shares anything but a link.
-2. Nina raises a hand: “Who knows an English-speaking dentist who can see me this weekend?”, 20 test dollars, unlisted
-3. Nina sends Alex the link in a messenger, and he opens it
+2. Maya raises a hand: “Who knows an English-speaking dentist who can see me this weekend?”, 20 test dollars, unlisted
+3. Maya sends Alex the link in a messenger, and he opens it
 4. Alex shakes it on with a 10% margin
-5. Alex sends the link on to Gina, and she opens it: two hands on the route
-6. Gina can help and answers
-7. Nina thanks the answer: one transaction pays everyone
+5. Alex sends the link on to Aiko, and she opens it: two hands on the route
+6. Aiko can help and answers
+7. Maya opens My hands on the device that raised it and reads the answer
+8. Maya replies: “Thank you! Could you send me her number? Mine is +1 555 0134.”
+9. Aiko writes back: “Dr. Lee: +1 555 0187, Saturdays 10 to 2. Mine is +1 555 0162.”
+   - giver-reached-raiser (Dr. Lee: +1 555 0187, Saturdays 10 to 2.…)
+10. Maya thanks the answer: one transaction pays everyone
    - tx-builder-code
 
 Checked on the chain at the end:
 
 - Hand "dentist" is thanked
 - Alex received 2 test dollars
-- Gina received 18 test dollars
+- Aiko received 18 test dollars
 
 ### expired-refund
 
 **Time's up: a stranger refunds the reward**
 
-Nina raises a hand for 7 days with 5 test dollars. Nobody helps. A week and a day later Vic, a stranger with a wallet, opens the link, sees Time's up and refunds the reward. Nina has all of it again, and Vic paid only gas.
+Maya raises a hand for 7 days with 5 test dollars. Nobody helps. A week and a day later Vic, a stranger with a wallet, opens the link, sees Time's up and refunds the reward. Maya has all of it again, and Vic paid only gas.
 
 Runs on: stand, fork · covers: uc:no-disputes, uc:permissionless, flow:hand-view · tags: expiry, refund, permissionless, clock
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Vic | visitor | dev account 5 |
 
-1. Nina raises a hand: “Who has a spare tent for one night?”, 5 test dollars, unlisted
+1. Maya raises a hand: “Who has a spare tent for one night?”, 5 test dollars, unlisted
 2. Vic opens the link: the hand is open
 3. The network's clock moves 8 days ahead
 4. The page follows the network's clock: Time's up. Vic refunds the reward
@@ -389,27 +397,27 @@ Runs on: stand, fork, site · covers: uc:chain, uc:long-route, uc:hidden · tags
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Alex | shaker | none |
 | Bea | shaker | none |
 | Cem | shaker | none |
-| Gina | giver | dev account 4 |
+| Aiko | giver | dev account 4 |
 
-1. Nina raises a hand: “A long route, hidden: who can fix an old radio?”, 50 test dollars, hidden
+1. Maya raises a hand: “A long route, hidden: who can fix an old radio?”, 50 test dollars, hidden
 2. Alex opens the link
 3. Alex shakes it on with no margin
 4. Bea opens the link
 5. Bea shakes it on with no margin
 6. Cem opens the link
 7. Cem shakes it on with no margin
-8. Gina opens the link: 4 hands on the route
-9. Gina can help and answers
-10. Nina thanks the answer: one transaction pays everyone
+8. Aiko opens the link: 4 hands on the route
+9. Aiko can help and answers
+10. Maya thanks the answer: one transaction pays everyone
 
 Checked on the chain at the end:
 
 - Hand "radio-0" is thanked
-- Gina received 50 test dollars
+- Aiko received 50 test dollars
 
 ### long-chain-2-public
 
@@ -421,49 +429,49 @@ Runs on: stand, fork, site · covers: uc:chain, uc:long-route · tags: generated
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Alex | shaker | none |
 | Bea | shaker | none |
-| Gina | giver | dev account 4 |
+| Aiko | giver | dev account 4 |
 
-1. Nina raises a hand: “A long route, public: who can fix an old radio?”, 50 test dollars, public
+1. Maya raises a hand: “A long route, public: who can fix an old radio?”, 50 test dollars, public
 2. Alex opens the link
 3. Alex shakes it on with no margin
 4. Bea opens the link
 5. Bea shakes it on with no margin
-6. Gina opens the link: 3 hands on the route
-7. Gina can help and answers
-8. Nina thanks the answer: one transaction pays everyone
+6. Aiko opens the link: 3 hands on the route
+7. Aiko can help and answers
+8. Maya thanks the answer: one transaction pays everyone
 
 Checked on the chain at the end:
 
 - Hand "radio-0" is thanked
-- Gina received 50 test dollars
+- Aiko received 50 test dollars
 
 ### relay-down
 
 **The relay is down: the answer goes back by hand, and the thank still pays**
 
-Nina raises a hand and Alex shakes it on. Then the stand's relay goes down. Gina answers; her page says it could not reach the raiser and asks her to send the answer back to whoever sent her the link. The address travels back by hand, Nina pastes it on Thank, and Gina is paid. No server was needed for the money.
+Maya raises a hand and Alex shakes it on. Then the stand's relay goes down. Aiko answers; her page says it could not reach the raiser and asks her to send the answer back to whoever sent her the link. The address travels back by hand, Maya pastes it on Thank, and Aiko is paid. No server was needed for the money.
 
 Runs on: stand · covers: uc:exit, flow:give, flow:thank · tags: fault, relay, exit
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Alex | shaker | none |
-| Gina | giver | dev account 4 |
+| Aiko | giver | dev account 4 |
 
-1. Nina raises a hand: “Who can tune a piano in Kutaisi?”, 20 test dollars, unlisted
+1. Maya raises a hand: “Who can tune a piano in Kutaisi?”, 20 test dollars, unlisted
 2. Alex opens the link
 3. Alex shakes it on with no margin
 4. The stand's relay goes down
-5. Gina opens the link
-6. Gina answers; no relay takes it, so the page gives her the answer to send back by hand
+5. Aiko opens the link
+6. Aiko answers; no relay takes it, so the page gives her the answer to send back by hand
    - screen: `give.fallback` shows, says give.fallback
    - screen: 0 × `give.delivered`
    - Core's checkGive on gina-give: accepted, pays @gina
-7. Alex hands Gina's answer back to Nina; she pastes it on Thank
+7. Alex hands Aiko's answer back to Maya; she pastes it on Thank
    - the transaction: payouts 20 paid to @gina
    - Core: Hand "piano" state thanked, givenBy gina-give
 8. The relay is back
@@ -471,7 +479,7 @@ Runs on: stand · covers: uc:exit, flow:give, flow:thank · tags: fault, relay, 
 Checked on the chain at the end:
 
 - Hand "piano" is thanked
-- Gina received 20 test dollars
+- Aiko received 20 test dollars
 
 Every persona's browser: no-fragment-after-load.
 
@@ -479,17 +487,17 @@ Every persona's browser: no-fragment-after-load.
 
 **A thank-you only: no reward, shaken, answered, thanked; nothing is paid**
 
-Nina asks for a book tip with no reward: one transaction, no approve. Alex shakes it on (there is no margin to take), Gina answers, and Nina's thank records the answer and pays nothing.
+Maya asks for a book tip with no reward: one transaction, no approve. Alex shakes it on (there is no margin to take), Aiko answers, and Maya's thank records the answer and pays nothing.
 
 Runs on: stand, fork, site · covers: uc:zero-reward, flow:raise, flow:thank · tags: zero-reward
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Alex | shaker | none |
-| Gina | giver | dev account 4 |
+| Aiko | giver | dev account 4 |
 
-1. Nina raises a hand: “A good novel about how a commune might work?”, 0 test dollars, unlisted
+1. Maya raises a hand: “A good novel about how a commune might work?”, 0 test dollars, unlisted
    - raise-sent-one-transaction
    - Core: Hand "book" reward 0
 2. Alex opens the link
@@ -497,9 +505,9 @@ Runs on: stand, fork, site · covers: uc:zero-reward, flow:raise, flow:thank · 
 3. Alex shakes it on with no margin
    - before the swipe: screen: `shake.noReward` shows
    - before the swipe: screen: 0 × `shake.slider`
-4. Gina opens the link
-5. Gina can help and answers
-6. Nina thanks the answer: one transaction pays everyone
+4. Aiko opens the link
+5. Aiko can help and answers
+6. Maya thanks the answer: one transaction pays everyone
    - before the swipe: screen: `thank.noReward` shows
    - receipt-events-are-chain
    - screen: 0 × `thank.payout`
@@ -510,40 +518,40 @@ Runs on: stand, fork, site · covers: uc:zero-reward, flow:raise, flow:thank · 
 Checked on the chain at the end:
 
 - Hand "book" is thanked
-- Gina received 0 test dollars
+- Aiko received 0 test dollars
 
 ### branching
 
 **Two shakers shake the same link, two givers answer, one is thanked**
 
-Nina sends her link to Alex and to Bea. Each shakes it on: Alex for nothing, Bea with a 5% margin. Gina answers through Alex's branch, Hana through Bea's. Nina sees two answers and thanks Gina's: Gina gets everything, Bea's branch nothing, and the Hand is closed for Hana's answer.
+Maya sends her link to Alex and to Bea. Each shakes it on: Alex for nothing, Bea with a 5% margin. Aiko answers through Alex's branch, Hana through Bea's. Maya sees two answers and thanks Aiko's: Aiko gets everything, Bea's branch nothing, and the Hand is closed for Hana's answer.
 
 Runs on: stand, fork, site · covers: uc:one-give, uc:branching, flow:my-hands · tags: branching, one-give
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Alex | shaker | none |
 | Bea | shaker | none |
-| Gina | giver | dev account 4 |
+| Aiko | giver | dev account 4 |
 | Hana | giver | none |
 
-1. Nina raises a hand: “Who can fix a fridge that hums all night?”, 20 test dollars, unlisted
+1. Maya raises a hand: “Who can fix a fridge that hums all night?”, 20 test dollars, unlisted
 2. Alex opens the link
 3. Alex shakes it on with no margin
-4. Bea opens the same link Nina sent her
+4. Bea opens the same link Maya sent her
 5. Bea shakes it on with a 5% margin
-6. Gina opens the link
+6. Aiko opens the link
    - screen: `hand.route` shows, data-value=2
-7. Gina can help and answers
+7. Aiko can help and answers
 8. Hana opens the link
    - screen: `hand.route` shows, data-value=2
 9. Hana can help and answers
-10. Nina sees both answers on My hands
+10. Maya sees both answers on My hands
    - screen: 2 × `my.answer`
    - Core's checkGive on gina-give: accepted
    - Core's checkGive on hana-give: accepted, claims 95%
-11. Nina thanks Gina's answer: one Give per Hand
+11. Maya thanks Aiko's answer: one Give per Hand
    - the transaction: payouts 20 paid to @gina
    - Core: Hand "fridge" state thanked, givenBy gina-give
    - balance of @bea-margin: is 0
@@ -552,37 +560,41 @@ Runs on: stand, fork, site · covers: uc:one-give, uc:branching, flow:my-hands �
 Checked on the chain at the end:
 
 - Hand "fridge" is thanked
-- Gina received 20 test dollars
+- Aiko received 20 test dollars
 
 ### hiring
 
 **A referral chain for a job: three shakers take margins**
 
-Nina looks for a senior engineer with 50 test dollars. Alex and Bea each take a 5% margin as they shake it on, Cem takes 10%; Gina knows the candidate. Nina's thank pays all four in one transaction: 2.5, 2.5, 5 and 40.
+Maya looks for a senior engineer with 50 test dollars. Alex and Bea each take a 5% margin as they shake it on, Cem takes 10%; Aiko knows the candidate and puts Maya in touch with her in the app's chat. Maya's thank pays all four in one transaction: 2.5, 2.5, 5 and 40.
 
 Runs on: stand, fork, site · covers: uc:hiring, uc:long-route · tags: margins, route-length
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Alex | shaker | dev account 2 |
 | Bea | shaker | dev account 3 |
 | Cem | shaker | dev account 5 |
-| Gina | giver | dev account 4 |
+| Aiko | giver | dev account 4 |
 
-1. Nina raises a hand: “Who knows a senior Rust engineer open to a move to Tbilisi?”, 50 test dollars, unlisted
-2. Nina sends Alex the link in a messenger, and he opens it
+1. Maya raises a hand: “Who knows a senior Rust engineer open to a move to Tbilisi?”, 50 test dollars, unlisted
+2. Maya sends Alex the link in a messenger, and he opens it
 3. Alex shakes it on with a 5% margin
 4. Alex sends the link on to Bea
 5. Bea shakes it on with a 5% margin
 6. Bea sends the link on to Cem
 7. Cem shakes it on with a 10% margin
-8. Cem sends the link on to Gina: four hands on the route
+8. Cem sends the link on to Aiko: four hands on the route
    - screen: `hand.route` shows, data-value=4
-9. Gina can help and answers
+9. Aiko can help and answers
    - Core's checkGive on job-give: accepted, pays @gina, claims 80%
    - Core's checkRoute on job-give: @alex with a 5% margin, then @bea with a 5% margin, then @cem with a 10% margin
-10. Nina thanks the answer: one transaction pays everyone
+10. Maya opens My hands on the device that raised it and reads the answer
+11. Maya replies: “Thank you! Could you introduce us? My email is maya@example.com.”
+12. Aiko writes back: “Done: I wrote to her. She is anna@example.com and will write to you today.”
+   - giver-reached-raiser (Done: I wrote to her. She is anna@exampl…)
+13. Maya thanks the answer: one transaction pays everyone
    - receipt-is-prediction
    - the transaction: payouts 2.5 paid to @alex, 2.5 paid to @bea, 5 paid to @cem, 40 paid to @gina
 
@@ -592,59 +604,59 @@ Checked on the chain at the end:
 - Alex received 2.5 test dollars
 - Bea received 2.5 test dollars
 - Cem received 5 test dollars
-- Gina received 40 test dollars
+- Aiko received 40 test dollars
 
 ### app-shake-margin
 
 **An app shaker shakes the link on with a disclosed 3% margin**
 
-A board app, Boardly, is a shaker like any person: it shakes Nina's link on with a 3% margin, which the next person sees on the route. Gina answers; the thank pays Boardly 0.6 and Gina 19.4.
+A board app, Boardly, is a shaker like any person: it shakes Maya's link on with a 3% margin, which the next person sees on the route. Aiko answers; the thank pays Boardly 0.6 and Aiko 19.4.
 
 Runs on: stand, fork, site · covers: uc:app-shaker · tags: margins, app
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Boardly | shaker | none |
-| Gina | giver | dev account 4 |
+| Aiko | giver | dev account 4 |
 
-1. Nina raises a hand: “Who can walk my dog on weekday mornings?”, 20 test dollars, unlisted
+1. Maya raises a hand: “Who can walk my dog on weekday mornings?”, 20 test dollars, unlisted
 2. Boardly opens the link
 3. Boardly shakes it on with a 3% margin
-4. Gina opens the link
+4. Aiko opens the link
    - Core's checkRoute on dog-via-board: @board-margin with a 3% margin
-5. Gina can help and answers
-6. Nina thanks the answer: one transaction pays everyone
+5. Aiko can help and answers
+6. Maya thanks the answer: one transaction pays everyone
    - the transaction: payouts 0.6 paid to @board-margin, 19.4 paid to @gina
 
 Checked on the chain at the end:
 
 - Hand "dog" is thanked
 - the address “board-margin” received 0.6 test dollars
-- Gina received 19.4 test dollars
+- Aiko received 19.4 test dollars
 
 ### blocked-payee-waits
 
 **A blocked payee's margin waits in Core; a stranger delivers it once unblocked**
 
-A Hand in the test token that can block addresses. Alex takes a 10% margin for an address the token blocks before the thank. The thank does not fail: Alex's 2 wait in Core and Gina is paid. When the token unblocks the address, Dora, a stranger, delivers what waits, and it lands at Alex's address, never anywhere else.
+A Hand in the test token that can block addresses. Alex takes a 10% margin for an address the token blocks before the thank. The thank does not fail: Alex's 2 wait in Core and Aiko is paid. When the token unblocks the address, Dora, a stranger, delivers what waits, and it lands at Alex's address, never anywhere else.
 
 Runs on: stand · covers: uc:blocking-token, uc:permissionless, flow:waiting · tags: blocked-payee, pending, permissionless
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Alex | shaker | none |
-| Gina | giver | dev account 4 |
+| Aiko | giver | dev account 4 |
 | Dora | visitor | dev account 3 |
 
-1. Nina raises a hand in the token that can block through the SDK: “Who can find me a used cargo bike?”, 20 test dollars
+1. Maya raises a hand in the token that can block through the SDK: “Who can find me a used cargo bike?”, 20 test dollars
 2. Alex opens the link
 3. Alex shakes it on with a 10% margin
-4. Gina opens the link
-5. Gina can help and answers
+4. Aiko opens the link
+5. Aiko can help and answers
 6. The token blocks alex-margin
-7. Nina thanks the answer: one transaction pays everyone
+7. Maya thanks the answer: one transaction pays everyone
    - screen: 1 × `thank.payout`, says thank.waiting
    - the transaction: payouts 2 waiting to @alex-margin, 18 paid to @gina
    - Core holds 2 for @alex-margin
@@ -659,29 +671,29 @@ Checked on the chain at the end:
 
 - Hand "bike" is thanked
 - the address “alex-margin” received 2 test dollars that can block
-- Gina received 18 test dollars that can block
+- Aiko received 18 test dollars that can block
 
 ### withdraw
 
 **A blocked payee takes what waits for it out to another address**
 
-Alex takes a 10% margin for his own wallet as he shakes Nina's link on, in the token that can block. The token blocks Alex before the thank, so his 2 wait in Core. Alex does not wait for the token: on Waiting he takes them out to another address of his, which the token does not block.
+Alex takes a 10% margin for his own wallet as he shakes Maya's link on, in the token that can block. The token blocks Alex before the thank, so his 2 wait in Core. Alex does not wait for the token: on Waiting he takes them out to another address of his, which the token does not block.
 
 Runs on: stand · covers: uc:blocking-token, flow:waiting · tags: pending, withdraw, blocked-payee
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Alex | shaker | dev account 2 |
-| Gina | giver | dev account 4 |
+| Aiko | giver | dev account 4 |
 
-1. Nina raises a hand in the token that can block through the SDK: “Who can repair a desk lamp from the sixties?”, 20 test dollars
+1. Maya raises a hand in the token that can block through the SDK: “Who can repair a desk lamp from the sixties?”, 20 test dollars
 2. Alex opens the link
 3. Alex shakes it on with a 10% margin for his own address
-4. Gina opens the link
-5. Gina can help and answers
+4. Aiko opens the link
+5. Aiko can help and answers
 6. The token blocks alex
-7. Nina thanks the answer: one transaction pays everyone
+7. Maya thanks the answer: one transaction pays everyone
    - Core holds 2 for @alex
    - the transaction: payouts 2 waiting to @alex, 18 paid to @gina
 8. Alex takes what waits out to another address
@@ -700,21 +712,21 @@ Checked on the chain at the end:
 
 **The raiser adds to the reward and keeps the Hand open longer; nobody else can**
 
-Nina's hand gets no answer in the first days. On Care she adds 10 test dollars to the reward (every link already out there stays good) and keeps it open 30 days longer. Vic opens the same Care page: only the account that raised a hand can do that.
+Maya's hand gets no answer in the first days. On Care she adds 10 test dollars to the reward (every link already out there stays good) and keeps it open 30 days longer. Vic opens the same Care page: only the account that raised a hand can do that.
 
 Runs on: stand, fork, site · covers: flow:care · tags: care, fund, extend
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Vic | visitor | dev account 5 |
 
-1. Nina raises a hand: “Who can take a boat to the islands on Sunday?”, 20 test dollars, unlisted
-2. Nina adds 10 test dollars to the reward
+1. Maya raises a hand: “Who can take a boat to the islands on Sunday?”, 20 test dollars, unlisted
+2. Maya adds 10 test dollars to the reward
    - Core: Hand "boat" reward 30, state open
    - balance of @nina: changes by -10
    - screen: `care.fundSwipe` shows, disabled
-3. Nina keeps it open 30 days longer
+3. Maya keeps it open 30 days longer
    - expiry-moved (30)
    - Core: Hand "boat" reward 30
 4. Vic opens the same Care page
@@ -731,18 +743,18 @@ Checked on the chain at the end:
 
 **A shorter route re-signed to leave a shaker out: the raiser must tick them before thanking**
 
-Nina's hand was shaken by A (with a 5% margin) and B (with a 5% margin), and the giver answered. Then A signed a shorter route straight to the giver, leaving B out, and the giver answered again. Nina saw the first answer on this device, so Thank shows the second as re-signed and names B; nothing can be sent until Nina ticks that she knows B is left out. She thanks it anyway: A gets 4, the giver 76, B nothing.
+Maya's hand was shaken by A (with a 5% margin) and B (with a 5% margin), and the giver answered. Then A signed a shorter route straight to the giver, leaving B out, and the giver answered again. Maya saw the first answer on this device, so Thank shows the second as re-signed and names B; nothing can be sent until Maya ticks that she knows B is left out. She thanks it anyway: A gets 4, the giver 76, B nothing.
 
 Runs on: stand, fork · covers: uc:branching, flow:thank · tags: resigned, branching
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 
 1. The stand prepares a Hand answered twice: once by a route, once by a shorter route re-signed to leave a shaker out
-2. Nina pastes the first answer: this device remembers it
+2. Maya pastes the first answer: this device remembers it
    - screen: 0 × `thank.resigned`
-3. Nina pastes the second answer: a shorter route that leaves B out
+3. Maya pastes the second answer: a shorter route that leaves B out
    - before the swipe: screen: `thank.resigned` shows, says thank.resigned
    - before the swipe: screen: 1 × `thank.dropped`
    - before the swipe: screen: `thank.dropped` shows, data-payee=@kite-b
@@ -759,21 +771,21 @@ Checked on the chain at the end:
 
 **A giver whose smart account is not set up yet; the thank sets it up first**
 
-Gina answers from a smart account that has no code on this network yet (ERC-6492). Core accepts her answer with its setup. Nina's Thank says so: two steps, the first sets up Gina's account, the second says thanks, with one swipe. Afterwards the account exists and holds the reward.
+Aiko answers from a smart account that has no code on this network yet (ERC-6492). Core accepts her answer with its setup. Maya's Thank says so: two steps, the first sets up Aiko's account, the second says thanks, with one swipe. Afterwards the account exists and holds the reward.
 
 Runs on: stand · covers: uc:smart-wallets, flow:thank · tags: erc-6492, smart-account
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Alex | shaker | none |
 
-1. Nina raises a hand: “Who can lend a projector for Friday night?”, 20 test dollars, unlisted
+1. Maya raises a hand: “Who can lend a projector for Friday night?”, 20 test dollars, unlisted
 2. Alex opens the link
 3. Alex shakes it on with no margin
-4. Gina answers from a smart account nobody has set up yet
+4. Aiko answers from a smart account nobody has set up yet
    - no-code (@gina-account)
-5. Nina thanks the answer: one transaction pays everyone
+5. Maya thanks the answer: one transaction pays everyone
    - before the swipe: screen: `thank.setupBand` shows, says thank.setup
    - before the swipe: screen: `thank.twoSteps` shows
    - screen: `thank.spent` shows, data-status=read, data-count=2
@@ -812,20 +824,20 @@ Checked on the chain at the end:
 
 **My hands on a second device: the link rebuilt from the device code**
 
-Nina raised on her laptop. On her phone, with the same wallet, she enters the laptop's device code and the Hand's number: My hands rebuilds the link (without its words, which are never on the chain), and it opens the Hand.
+Maya raised on her laptop. On her phone, with the same wallet, she enters the laptop's device code and the Hand's number: My hands rebuilds the link (without its words, which are never on the chain), and it opens the Hand.
 
 Runs on: stand, fork, site · covers: flow:my-hands · tags: devices, my-hands
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
-| Nina's phone | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
+| Maya's phone | raiser | dev account 1 |
 
-1. Nina raises a hand: “Who can lend a tent for the mountains?”, 5 test dollars, unlisted
-2. Nina reads this device's code on My hands
-3. Nina's phone, on another device, rebuilds the link from the code
+1. Maya raises a hand: “Who can lend a tent for the mountains?”, 5 test dollars, unlisted
+2. Maya reads this device's code on My hands
+3. Maya's phone, on another device, rebuilds the link from the code
    - screen: `my.rebuildResult` shows, says my.lens.rebuildWhy
-4. Nina's phone opens the link
+4. Maya's phone opens the link
    - Core's checkRoute on tent-rebuilt: no Shakes
 
 Checked on the chain at the end:
@@ -836,16 +848,16 @@ Checked on the chain at the end:
 
 **A reload forgets the link: the tab said so**
 
-Alex opens Nina's link: the page says the link lives in this tab only. He reloads anyway. The unlisted Hand still shows its public face, but shaking and giving need the link again; a hidden one shows nothing at all.
+Alex opens Maya's link: the page says the link lives in this tab only. He reloads anyway. The unlisted Hand still shows its public face, but shaking and giving need the link again; a hidden one shows nothing at all.
 
 Runs on: stand, fork, site · covers: flow:hand-view, uc:hidden · tags: reload, hidden
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Alex | shaker | none |
 
-1. Nina raises a hand: “Who can lend a bike pump today?”, 5 test dollars, unlisted
+1. Maya raises a hand: “Who can lend a bike pump today?”, 5 test dollars, unlisted
 2. Alex opens the link
    - screen: `hand.tabOnly` shows
    - screen: `hand.shake` shows, enabled
@@ -853,7 +865,7 @@ Runs on: stand, fork, site · covers: flow:hand-view, uc:hidden · tags: reload,
    - screen: `hand.noLink` shows, says hand.noLink
    - screen: 0 × `hand.shake`
    - screen: 0 × `hand.give`
-4. Nina raises a hand: “Who can lend a ladder, quietly?”, 5 test dollars, hidden
+4. Maya raises a hand: “Who can lend a ladder, quietly?”, 5 test dollars, hidden
 5. Alex opens the link
 6. Alex reloads the page
    - screen: `shell.main` shows, says hand.nothing.title
@@ -867,16 +879,16 @@ Checked on the chain at the end:
 
 **The network drops: the Hand claims nothing, offers nothing, and comes back by itself**
 
-Alex has Nina's Hand open when his network drops. The page says when it last read the chain and that things may have changed, and it greys out shaking and giving. When the network is back, the Hand is open again without a reload.
+Alex has Maya's Hand open when his network drops. The page says when it last read the chain and that things may have changed, and it greys out shaking and giving. When the network is back, the Hand is open again without a reload.
 
 Runs on: stand, fork, site · covers: flow:hand-view · tags: offline, fail-closed
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Alex | shaker | none |
 
-1. Nina raises a hand: “Who has a spare umbrella near the station?”, 5 test dollars, unlisted
+1. Maya raises a hand: “Who has a spare umbrella near the station?”, 5 test dollars, unlisted
 2. Alex opens the link
    - screen: `hand.card` shows, data-state=open
 3. Alex loses the network
@@ -896,23 +908,23 @@ Checked on the chain at the end:
 
 **A stranger checks a thanked Hand's passport and the answer's link**
 
-After Nina thanked Gina, Sam, who took no part, opens the Hand's passport: every line checks against Core, and the giveHash matches. Then he pastes Gina's answer on Check and sees, step by step, what Core says of it.
+After Maya thanked Aiko, Sam, who took no part, opens the Hand's passport: every line checks against Core, and the giveHash matches. Then he pastes Aiko's answer on Check and sees, step by step, what Core says of it.
 
 Runs on: stand, fork, site · covers: flow:proof · tags: proof, check, evidence
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Alex | shaker | none |
-| Gina | giver | dev account 4 |
+| Aiko | giver | dev account 4 |
 | Sam | visitor | none |
 
-1. Nina raises a hand: “Who can recommend a vet for a cat?”, 20 test dollars, unlisted
+1. Maya raises a hand: “Who can recommend a vet for a cat?”, 20 test dollars, unlisted
 2. Alex opens the link
 3. Alex shakes it on with a 5% margin
-4. Gina opens the link
-5. Gina can help and answers
-6. Nina thanks the answer: one transaction pays everyone
+4. Aiko opens the link
+5. Aiko can help and answers
+6. Maya thanks the answer: one transaction pays everyone
 7. Sam opens the Hand's passport
    - passport-all-ok
    - screen: `proof.givehashMatches` shows
@@ -928,23 +940,23 @@ Checked on the chain at the end:
 
 **A route at its length limit: no more shakes, but anyone on it can still give**
 
-Nina's Hand is raised with a high payout gas setting, so few shakes fit one thank. The link travels until the route is full. Gina, at the end of it, reads that it can't go further; shaking is greyed out, giving is not. She gives, and Nina's thank fits.
+Maya's Hand is raised with a high payout gas setting, so few shakes fit one thank. The link travels until the route is full. Aiko, at the end of it, reads that it can't go further; shaking is greyed out, giving is not. She gives, and Maya's thank fits.
 
 Runs on: stand, fork · covers: uc:long-route · tags: route-length, gas
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
-| Gina | giver | dev account 4 |
+| Maya | raiser | dev account 1 |
+| Aiko | giver | dev account 4 |
 
-1. Nina raises a hand in the dollar token through the SDK: “Who can carry a sofa up four floors?”, 20 test dollars
+1. Maya raises a hand in the dollar token through the SDK: “Who can carry a sofa up four floors?”, 20 test dollars
 2. The link is shaken on until the route is full
-3. Gina opens the link
+3. Aiko opens the link
    - screen: `hand.shakesLeft` shows, says hand.shakesNone, data-value=0
    - screen: `hand.shake` shows, disabled
    - screen: `hand.give` shows, enabled
-4. Gina can help and answers
-5. Nina thanks the answer: one transaction pays everyone
+4. Aiko can help and answers
+5. Maya thanks the answer: one transaction pays everyone
    - Core: Hand "sofa" state thanked
    - receipt-is-prediction
 
@@ -956,23 +968,23 @@ Checked on the chain at the end:
 
 **Lost and found: a hidden Hand printed as a tag; a finder scans it and answers**
 
-Nina prints a hidden Hand with no reward as a small tag for her keys. Fred finds the keys, scans the tag (the link opens the Hand; nothing about it was ever public) and answers with an address he pastes. Nina thanks him.
+Maya prints a hidden Hand with no reward as a small tag for her keys. Fred finds the keys, scans the tag (the link opens the Hand; nothing about it was ever public) and answers with an address he pastes. Maya thanks him.
 
 Runs on: stand, fork, site · covers: uc:lost-and-found, uc:zero-reward, uc:hidden, flow:about-pages · tags: hidden, print, zero-reward
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Fred | giver | none |
 
-1. Nina raises a hand: “Found these keys? They are mine.”, 0 test dollars, hidden
-2. Nina prints the link
+1. Maya raises a hand: “Found these keys? They are mine.”, 0 test dollars, hidden
+2. Maya prints the link
    - screen: `print.tag` shows, says print.scan
    - screen: 0 × `print.tooDense`
 3. Fred scans the tag
    - screen: `hand.card` shows, says kit.hand.noReward
 4. Fred can help and answers
-5. Nina thanks the answer: one transaction pays everyone
+5. Maya thanks the answer: one transaction pays everyone
    - the transaction: events Thanked → Given; no payouts
 
 Checked on the chain at the end:
@@ -983,23 +995,23 @@ Checked on the chain at the end:
 
 **The site is down: the raiser thanks from the exit page opened as a file**
 
-Nina's Hand was answered. Then the site goes down. Nina opens exit.html, the one-file page she saved, straight from disk with her wallet; she pastes Gina's answer and thanks. Gina is paid without the site.
+Maya's Hand was answered. Then the site goes down. Maya opens exit.html, the one-file page she saved, straight from disk with her wallet; she pastes Aiko's answer and thanks. Aiko is paid without the site.
 
 Runs on: stand · covers: uc:exit · tags: exit, fault, site
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | injected key 1 |
+| Maya | raiser | injected key 1 |
 | Alex | shaker | none |
-| Gina | giver | dev account 4 |
+| Aiko | giver | dev account 4 |
 
-1. Nina raises a hand: “Who can lend a drill for an hour?”, 20 test dollars, unlisted
+1. Maya raises a hand: “Who can lend a drill for an hour?”, 20 test dollars, unlisted
 2. Alex opens the link
 3. Alex shakes it on with no margin
-4. Gina opens the link
-5. Gina can help and answers
+4. Aiko opens the link
+5. Aiko can help and answers
 6. The site goes down
-7. Nina thanks from the exit page, opened as a file: no site needed
+7. Maya thanks from the exit page, opened as a file: no site needed
    - the transaction: payouts 20 paid to @gina
    - Core: Hand "drill" state thanked, givenBy drill-give
 8. The site is back
@@ -1007,7 +1019,7 @@ Runs on: stand · covers: uc:exit · tags: exit, fault, site
 Checked on the chain at the end:
 
 - Hand "drill" is thanked
-- Gina received 20 test dollars
+- Aiko received 20 test dollars
 
 ### public-pages
 
@@ -1034,25 +1046,25 @@ Checked on the chain at the end:
 
 **A giver with no crypto app signs in by email (Privy) and gets paid**
 
-Nina raises 20 test dollars for a lost cat and sends the link to Gina. Gina has no crypto app: on Give she presses Log in, types her email in Privy's window and the code it sends, and Privy makes her a wallet. Her answer is signed by it without a window of its own. Nina thanks it, and the 20 land in Gina's Privy wallet.
+Maya raises 20 test dollars for a lost cat and sends the link to Aiko. Aiko has no crypto app: on Give she presses Log in, types her email in Privy's window and the code it sends, and Privy makes her a wallet. Her answer is signed by it without a window of its own. Maya thanks it, and the 20 land in Aiko's Privy wallet.
 
 Runs on: fork · covers: uc:smart-wallets, flow:shake · tags: privy, email, walletless-giver
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Nina | raiser | dev account 1 |
-| Gina | giver | Privy test account 1 |
+| Maya | raiser | dev account 1 |
+| Aiko | giver | Privy test account 1 |
 
-1. Nina raises a hand in the dollar token through the SDK: “Has anyone seen a grey cat near the old market?”, 20 test dollars
-2. Gina opens Nina's link: no wallet, no app
-3. Gina answers and logs in to get paid: her email, the code, a wallet Privy keeps for her
+1. Maya raises a hand in the dollar token through the SDK: “Has anyone seen a grey cat near the old market?”, 20 test dollars
+2. Aiko opens Maya's link: no wallet, no app
+3. Aiko answers and logs in to get paid: her email, the code, a wallet Privy keeps for her
    - Core's checkGive on gina-answer: accepted, pays @gina, claims 100%
-4. Nina thanks the answer with her own wallet
+4. Maya thanks the answer with her own wallet
 
 Checked on the chain at the end:
 
 - Hand "cat" is thanked
-- Gina received 20 test dollars
+- Aiko received 20 test dollars
 
 ## Planned
 

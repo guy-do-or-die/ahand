@@ -15,8 +15,8 @@ export const LANG: Lang = process.env.DEMO_LANG === "ru" ? "ru" : "en";
 export const LOCALE = LANG === "ru" ? "ru-RU" : "en-US";
 
 const NAMES: Record<string, string> = {
-  Nina: "Нина", Alex: "Алекс", Gina: "Гина", Vic: "Вик", Bea: "Беа", Bob: "Боб", Cem: "Джем", Dana: "Дана", Emil: "Эмиль",
-  Fay: "Фэй", Gus: "Гас", Hana: "Хана", Alice: "Алиса", Board: "Доска", Finder: "Нашедший", Max: "Макс", Sam: "Сэм", Dora: "Дора", Fred: "Фред", Boardly: "Boardly", "Nina's phone": "Телефон Нины",
+  Maya: "Майя", Alex: "Алекс", Aiko: "Айко", Vic: "Вик", Bea: "Беа", Bob: "Боб", Cem: "Джем", Dana: "Дана", Emil: "Эмиль",
+  Fay: "Фэй", Gus: "Гас", Hana: "Хана", Alice: "Алиса", Board: "Доска", Finder: "Нашедший", Max: "Макс", Sam: "Сэм", Dora: "Дора", Fred: "Фред", Boardly: "Boardly", "Maya's phone": "Телефон Майи",
 };
 
 /** A persona's name in the show's language. */
@@ -66,6 +66,8 @@ export function captionRu(action: Action, name: string | undefined): string {
       return `${name} открывает «Мои руки» на том же устройстве и читает ответ`;
     case "reply":
       return `${name} отвечает: «${action.wordsRu ?? action.words}»`;
+    case "write":
+      return `${name} пишет в ответ: «${action.wordsRu ?? action.words}»`;
     case "thank":
       return `${name} благодарит за ответ: одна транзакция платит всем`;
     case "refund":

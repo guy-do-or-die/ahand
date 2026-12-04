@@ -10,27 +10,27 @@ export const privyEmail = defineScenario({
   id: "privy-email",
   title: "A giver with no crypto app signs in by email (Privy) and gets paid",
   story:
-    "Nina raises 20 test dollars for a lost cat and sends the link to Gina. Gina has no crypto app: on Give she presses Log in, types her email in Privy's window and the code it sends, and Privy makes her a wallet. Her answer is signed by it without a window of its own. Nina thanks it, and the 20 land in Gina's Privy wallet.",
+    "Maya raises 20 test dollars for a lost cat and sends the link to Aiko. Aiko has no crypto app: on Give she presses Log in, types her email in Privy's window and the code it sends, and Privy makes her a wallet. Her answer is signed by it without a window of its own. Maya thanks it, and the 20 land in Aiko's Privy wallet.",
   covers: ["uc:smart-wallets", "flow:shake"],
   targets: ["fork"],
   tags: ["privy", "email", "walletless-giver"],
   personas: {
-    nina: { name: "Nina", role: "raiser", wallet: { kind: "dev", account: 1 } },
-    gina: { name: "Gina", role: "giver", wallet: { kind: "privy-test", account: 1 } },
+    nina: { name: "Maya", role: "raiser", wallet: { kind: "dev", account: 1 } },
+    gina: { name: "Aiko", role: "giver", wallet: { kind: "privy-test", account: 1 } },
   },
   steps: [
     { who: "nina", do: "raise-sdk", reward: "20", title: "Has anyone seen a grey cat near the old market?", as: "cat" },
-    { who: "gina", do: "open", link: "cat", caption: "Gina opens Nina's link: no wallet, no app" },
+    { who: "gina", do: "open", link: "cat", caption: "Aiko opens Maya's link: no wallet, no app" },
     {
       who: "gina",
       do: "give",
       words: "I saw a grey cat on the market's roof this morning; I can show you where.",
       payee: "wallet",
       as: "gina-answer",
-      caption: "Gina answers and logs in to get paid: her email, the code, a wallet Privy keeps for her",
+      caption: "Aiko answers and logs in to get paid: her email, the code, a wallet Privy keeps for her",
       expect: [{ give: "gina-answer", core: "accepted", payee: "@gina", claimBps: 10000 }],
     },
-    { who: "nina", do: "exit-thank", link: "gina-answer", caption: "Nina thanks the answer with her own wallet" },
+    { who: "nina", do: "exit-thank", link: "gina-answer", caption: "Maya thanks the answer with her own wallet" },
   ],
   checks: [
     { hand: "cat", state: "thanked" },
