@@ -5,6 +5,7 @@ import {
   keccak256,
   slice,
   stringToBytes,
+  zeroAddress,
   zeroHash,
   type Address,
   type Hex,
@@ -13,8 +14,9 @@ import {
 
 import { nameOf, type Statement } from "./data.js";
 import { readLogWindows } from "./chain.js";
+import { SIGNALS_DOMAIN } from "./reply.js";
 import { approveCall, CORE_ABI, type Call } from "./tx.js";
-import type { Give } from "./types.js";
+import { GIVE_TYPES, type Give, type Hand } from "./types.js";
 
 /**
  * Objections in AHandSignals: what a screen reads before one is made, and the calls that make it.
@@ -26,6 +28,12 @@ import type { Give } from "./types.js";
  *              them on a Hand together take at most 1 % of the Hand's reward in Core (its room).
  *   downGiver  the one who asked through a thanked Hand, against the signer of the Give it
  *              thanked. Priced at 1 % of the Hand's whole reward. Once per Hand.
+ *
+ * The one who asked is the account Signals records so (`minted(handId).asker`): the raiser of a
+ * Hand without data while nobody is recorded; on a Hand with data nobody, until `mintThank` is
+ * shown the Hand's whole root list and it names no author (the raiser is recorded), or
+ * `mintThankByAuthor` records the author the list names. Until then Signals refuses `downGiver` and a
+ * donation on the asking side with `AskerNotRecorded`, so there the objection comes after the mint.
  *
  * Both are made from the Hand's end (its thank before the expiry, else the expiry) for 30 days,
  * only on a Hand whose token is Signals' measure now. Each is paid in fresh units of the measure to
@@ -294,24 +302,32 @@ export async function readAccountSignals(client: PublicClient, signals: Address,
   return { counted, objected, give, thank, up, down };
 }
 
-/** A receipt as Signals takes it: the reward the reply names, the reply key's signature, and the Hand's whole list. */
-export interface SignalsReceipt {
-  reward: bigint;
-  sig: Hex;
+/** A Hand's whole root list as Signals is shown it: the names padded to 32 bytes and sorted, the values in the same order. */
+export interface SignalsList {
   names: Hex[];
   values: Hex[];
 }
 
-/**
- * The receipt Signals takes, from the reply key's signature (reply.ts `signReply`) and the Hand's
- * whole root list: its names padded to 32 bytes and sorted, the values in the same order, as the
- * Hand's dataHash hashes them (data.ts).
- */
-export function signalsReceiptOf(input: { reward: bigint; sig: Hex; statements: readonly Statement[] }): SignalsReceipt {
-  const sorted = input.statements
+/** The list Signals is shown, from the statements of the Hand's root list, in any order, as the Hand's dataHash hashes them (data.ts). */
+export function signalsListOf(statements: readonly Statement[]): SignalsList {
+  const sorted = statements
     .map(({ name, value }) => ({ name: nameOf(name), value }))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  return { reward: input.reward, sig: input.sig, names: sorted.map((s) => s.name), values: sorted.map((s) => s.value) };
+  return { names: sorted.map((s) => s.name), values: sorted.map((s) => s.value) };
+}
+
+/** A receipt as Signals takes it: the reward the reply names, the reply key's signature, and the Hand's whole list. */
+export interface SignalsReceipt extends SignalsList {
+  reward: bigint;
+  sig: Hex;
+}
+
+/**
+ * The receipt Signals takes, from the reply key's signature (reply.ts `signReply`) and the Hand's
+ * whole root list, as `signalsListOf` gives it.
+ */
+export function signalsReceiptOf(input: { reward: bigint; sig: Hex; statements: readonly Statement[] }): SignalsReceipt {
+  return { reward: input.reward, sig: input.sig, ...signalsListOf(input.statements) };
 }
 
 /** What `checkReceipt` says: the receipt holds, or the name of the error `downAsker` would give. */
@@ -439,4 +455,68 @@ export function objectionApprovalCall(measure: Address, signals: Address, amount
 /** The calls of one objection in order: the approval when it is paid in fresh units, then the objection. */
 export function objectionCalls(input: { measure: Address; signals: Address; amount: bigint; payment: ObjectionPayment; objection: Call }): Call[] {
   return input.payment.byCounted ? [input.objection] : [objectionApprovalCall(input.measure, input.signals, input.amount), input.objection];
+}
+
+/* ---------------------------------------------------------------- the one who asked */
+
+/** The name under which a Hand's root list names its author (Signals' `AUTHOR`). */
+export const AUTHOR_NAME: Hex = nameOf("author");
+
+/**
+ * Whether a list holds the name `author`, whatever its value. Then only that author is ever
+ * recorded as having asked, by `mintThankByAuthor`, and `mintThank` refuses the list (`AuthorNamed`);
+ * when the value is not an account, or is the signer of the Give the raiser thanked, nobody ever is.
+ */
+export function namesAuthor(list: SignalsList): boolean {
+  return list.names.some((name) => name.toLowerCase() === AUTHOR_NAME.toLowerCase());
+}
+
+/** The account Signals records as having asked through Hand `handId` (`minted(handId).asker`); undefined while nobody is. */
+export async function readAsker(client: PublicClient, signals: Address, handId: bigint): Promise<Address | undefined> {
+  const [asker] = await client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "minted", args: [handId] });
+  return asker === zeroAddress ? undefined : asker;
+}
+
+/**
+ * Who donates on a thanked Hand's asking side and objects against its giver, as Signals decides it:
+ * the account recorded as having asked (`readAsker`), else the raiser of a Hand without data. On a
+ * Hand with data and nobody recorded, nobody does (undefined): Signals says `AskerNotRecorded` until
+ * a mint records someone.
+ */
+export function askingSideOf(hand: { raiser: Address; dataHash: Hex }, asker: Address | undefined): Address | undefined {
+  if (asker) return asker;
+  return hand.dataHash === zeroHash ? hand.raiser : undefined;
+}
+
+/**
+ * Mints a thanked Hand's 🙏 for its raiser and its 🙌 for the Give's signer, unless `mintGive` did,
+ * and records the raiser as the one who asked (`mintThank`). `give` is the Give the raiser thanked.
+ * A Hand with data needs `list`, its whole root list (`signalsListOf`), and it must not name an
+ * author (`namesAuthor`); a Hand without data needs none. Anyone may send it.
+ */
+export function mintThankCall(signals: Address, handId: bigint, give: Give, list: SignalsList = { names: [], values: [] }): Call {
+  return {
+    to: signals,
+    data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "mintThank", args: [handId, give, list.names, list.values] }),
+  };
+}
+
+/**
+ * The EIP-712 type of an author's consent (Signals' `AUTHOR_TYPEHASH`): the Hand itself, by Core's
+ * Hand type, so a consent for one Hand does not pass on another raised under its number and data by
+ * another raiser.
+ */
+export const AUTHOR_TYPES = {
+  Author: [{ name: "hand", type: "Hand" }],
+  Hand: GIVE_TYPES.Hand,
+} as const;
+
+/** What an author signs to let anyone record it as the one who asked through `hand` (`mintThankByAuthor`), under Signals' domain. */
+export function authorTypedData(at: { chainId: number; signals: Address }, hand: Hand) {
+  return {
+    domain: { ...SIGNALS_DOMAIN, chainId: at.chainId, verifyingContract: at.signals },
+    types: AUTHOR_TYPES,
+    primaryType: "Author" as const,
+    message: { hand },
+  };
 }

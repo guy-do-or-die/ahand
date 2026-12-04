@@ -8,6 +8,7 @@ import {
   encodeAbiParameters,
   encodeFunctionData,
   getAddress,
+  hashStruct,
   http,
   keccak256,
   pad,
@@ -23,9 +24,17 @@ import { foundry } from "viem/chains";
 
 import { DATA_FORMAT, dataHashOf, textValue, type Statement } from "../src/data.js";
 import {
+  AUTHOR_NAME,
+  AUTHOR_TYPES,
   OBJECTION_WINDOW,
   SIGNALS_ABI,
+  askingSideOf,
+  authorTypedData,
+  mintThankCall,
+  namesAuthor,
   raiserObjectionTakes,
+  readAsker,
+  signalsListOf,
   checkReceiptOnChain,
   decodeSignalsError,
   downAskerCall,
@@ -125,6 +134,41 @@ describe("the receipt and the calls", () => {
       encodeAbiParameters([{ type: "bytes32" }, { type: "bytes32[]" }, { type: "bytes32[]" }], [DATA_FORMAT, receipt.names, receipt.values]),
     );
     expect(hashed).toBe(dataHashOf(statements));
+  });
+
+  it("show Signals the list a receipt shows, and say whether it names an author", () => {
+    const list = signalsListOf(statements);
+    expect(list).toEqual({ names: signalsReceiptOf({ reward: 5n, sig: "0x01", statements }).names, values: signalsReceiptOf({ reward: 5n, sig: "0x01", statements }).values });
+    expect(namesAuthor(list)).toBe(false);
+    const authored = signalsListOf([...statements, { name: "author", value: pad("0x00000000000000000000000000000000000000a3", { size: 32 }) }]);
+    expect(namesAuthor(authored)).toBe(true);
+    // Any value under the name counts, as it does for mintThank: the name alone keeps the raiser out.
+    expect(namesAuthor(signalsListOf([{ name: "author", value: textValue("not an account") }]))).toBe(true);
+    expect(AUTHOR_NAME).toBe(`0x${Buffer.from("author").toString("hex").padEnd(64, "0")}`);
+  });
+
+  it("name who asked: the one recorded, else the raiser of a Hand without data, else nobody until a mint", () => {
+    const raiser = getAddress("0x00000000000000000000000000000000000000a1");
+    const author = getAddress("0x00000000000000000000000000000000000000a3");
+    expect(askingSideOf({ raiser, dataHash: zeroHash }, undefined)).toBe(raiser);
+    expect(askingSideOf({ raiser, dataHash: dataHashOf(statements) }, undefined)).toBeUndefined();
+    expect(askingSideOf({ raiser, dataHash: dataHashOf(statements) }, author)).toBe(author);
+    expect(askingSideOf({ raiser, dataHash: zeroHash }, author)).toBe(author);
+  });
+
+  it("mint the thank with the Hand's list, and none for a Hand without data", () => {
+    const give: Give = { signer: getAddress("0x00000000000000000000000000000000000000a1"), payee: getAddress("0x00000000000000000000000000000000000000a2"), claimBps: 9_000, routeHash: zeroHash, dataHash: zeroHash };
+    const list = signalsListOf(statements);
+    expect(decodeFunctionData({ abi: SIGNALS_ABI, data: mintThankCall(SIGNALS, 7n, give, list).data })).toEqual({ functionName: "mintThank", args: [7n, give, list.names, list.values] });
+    expect(decodeFunctionData({ abi: SIGNALS_ABI, data: mintThankCall(SIGNALS, 7n, give).data })).toEqual({ functionName: "mintThank", args: [7n, give, [], []] });
+  });
+
+  it("sign an author's consent to the Hand itself, by Core's Hand type, as Signals' AUTHOR_TYPEHASH has it", () => {
+    const hand: Hand = { handId: 7n, raiser: getAddress("0x00000000000000000000000000000000000000a1"), token: USD, rootKey: getAddress("0x00000000000000000000000000000000000000a4"), payoutGasK: 200, minClaimBps: 5_000, dataHash: dataHashOf(statements) };
+    const typehash = keccak256(stringToBytes("Author(Hand hand)Hand(uint256 handId,address raiser,address token,address rootKey,uint16 payoutGasK,uint16 minClaimBps,bytes32 dataHash)"));
+    const handHash = hashStruct({ data: hand, primaryType: "Hand", types: AUTHOR_TYPES });
+    expect(hashStruct({ data: { hand }, primaryType: "Author", types: AUTHOR_TYPES })).toBe(keccak256(encodeAbiParameters([{ type: "bytes32" }, { type: "bytes32" }], [typehash, handHash])));
+    expect(authorTypedData({ chainId: 8453, signals: SIGNALS }, hand).domain).toEqual({ name: "aHand", version: "signals", chainId: 8453, verifyingContract: SIGNALS });
   });
 
   it("are Signals' downAsker and downGiver, with the approval first only when paid in fresh units", () => {
@@ -273,17 +317,69 @@ describe.skipIf(!existsSync(signalsBuilt))("objections on a running Signals besi
     expect(downs[0]).toMatchObject({ from: helper.address, to: raiser.address, side: "raiser", amount: 250_000n, weight: 250_000n, base: 25_000_000n, byCounted: false, doneeId: 1n });
   });
 
+  it("records nobody as having asked on a Hand with data until its list is shown, then the raiser", async () => {
+    expect(await readAsker(chain.client, signals, handId)).toBeUndefined();
+    expect(askingSideOf(hand, undefined)).toBeUndefined();
+    const objection = downGiverCall(signals, handId, give, { payment: { byCounted: true }, textHash: zeroHash });
+    const refused = await chain.client
+      .call({ account: raiser.address, to: objection.to, data: objection.data })
+      .then(() => undefined, (error: unknown) => decodeSignalsError(error));
+    expect(refused).toBe("AskerNotRecorded");
+
+    // Anyone shows the list; it names no author, so the raiser is recorded.
+    await send(helper, mintThankCall(signals, handId, give, signalsListOf(statements)));
+    expect(await readAsker(chain.client, signals, handId)).toBe(raiser.address);
+    expect(await readAccountSignals(chain.client, signals, raiser.address)).toMatchObject({ thank: 1n });
+  });
+
   it("takes the asker's objection against the giver at 1 % of the reward, once", async () => {
     const price = thankedObjectionPrice(REWARD, 6)!;
     const payment = { byCounted: false, doneeId: 1n } as const;
+    expect(askingSideOf(hand, await readAsker(chain.client, signals, handId))).toBe(raiser.address);
     const objection = downGiverCall(signals, handId, give, { payment, textHash: zeroHash });
     for (const call of objectionCalls({ measure: usd, signals, amount: price.amount, payment, objection })) await send(raiser, call);
 
     expect(await readSaid(chain.client, signals, handId)).toEqual({ againstRaiser: 250_000n, againstGiver: true });
-    expect(await readAccountSignals(chain.client, signals, giver.address)).toEqual({ counted: 0n, objected: 1_000_000n, give: 0n, thank: 0n, up: 0n, down: 1n });
+    // The mint before it gave the giver its 🙌.
+    expect(await readAccountSignals(chain.client, signals, giver.address)).toEqual({ counted: 0n, objected: 1_000_000n, give: 1n, thank: 0n, up: 0n, down: 1n });
     const downs = await readDowns(chain.client, signals, handId, { fromBlock: 0n });
     expect(downs.map((down) => down.side)).toEqual(["raiser", "giver"]);
     expect(downs[1]).toMatchObject({ from: raiser.address, to: giver.address, amount: 1_000_000n, base: REWARD });
+  });
+
+  it("records the author a Hand's list names, by its consent signed to the Hand, never the raiser", async () => {
+    const author = privateKeyToAccount(ANVIL_KEYS[3]!);
+    const root = newKey();
+    const authored: Statement[] = [
+      { name: "content", value: textValue("Asked for a friend: a ride to Nairobi on Friday.") },
+      { name: "author", value: pad(author.address, { size: 32 }) },
+    ];
+    const dataHash = dataHashOf(authored);
+    const { timestamp } = await chain.client.getBlock();
+    await send(raiser, approveCall(usd, chain.core, REWARD));
+    await send(raiser, { to: chain.core, data: encodeCore("raise", [usd, REWARD, Number(timestamp) + 86_400, root.address, 200, 5_000, dataHash]) });
+    const id = await chain.client.readContract({ address: chain.core, abi: CORE_ABI, functionName: "handsCount" });
+    const second: Hand = { handId: id, raiser: raiser.address, token: usd, rootKey: root.address, payoutGasK: 200, minClaimBps: 5_000, dataHash };
+    const at = domain(foundry.id, chain.core);
+    const signedGive = { give, keySig: await signGiveWithKey(root.privateKey, at, second, give), giverSig: toCoreSignature(await signGiveWithWallet(giver, at, second, give)) };
+    await send(raiser, { to: chain.core, data: encodeCore("thank", [id, [], signedGive, zeroHash]) });
+
+    const list = signalsListOf(authored);
+    expect(namesAuthor(list)).toBe(true);
+    const byRaiser = mintThankCall(signals, id, give, list);
+    const refused = await chain.client
+      .call({ account: raiser.address, to: byRaiser.to, data: byRaiser.data })
+      .then(() => undefined, (error: unknown) => decodeSignalsError(error));
+    expect(refused).toBe("AuthorNamed");
+
+    // The author signs once; the helper brings the consent and pays the gas.
+    const consent = await author.signTypedData(authorTypedData({ chainId: foundry.id, signals }, second));
+    await send(helper, {
+      to: signals,
+      data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "mintThankByAuthor", args: [id, give, list.names, list.values, consent] }),
+    });
+    expect(await readAsker(chain.client, signals, id)).toBe(author.address);
+    expect(askingSideOf(second, author.address)).toBe(author.address);
   });
 });
 
