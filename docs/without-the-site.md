@@ -51,7 +51,7 @@ Open Core's address on the chain's explorer, tab Contract. Read Contract needs n
 | Action | Fields |
 |---|---|
 | `refund` | `handId` |
-| `withdraw` | `token`, `payee`, `to`: the payee itself (anyone may send) or elsewhere (only the payee); `amount`: all of `pending` or a part |
+| `withdraw` | `token`, `payee`, `to`: the payee itself (anyone may send) or elsewhere (only the payee); `amount`: all of `pending` or a part. More than waits when the call runs takes all that waits |
 | `thank` | `handId`, `signedShakes`, `signedGive`, `dataHash` (zero for nothing). Decode them from the calldata with the line below |
 
 ```sh
