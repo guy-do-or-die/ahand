@@ -9,6 +9,7 @@ import { t, useLang } from "../../i18n";
 import { navigate } from "../../router";
 import { TID } from "../../testids";
 import { day, QuietButton, Row } from "../../ui";
+import { handPath } from "../../chain/paths";
 import { useReplies } from "../give/deliver";
 import { useHeld, useReceiptState } from "../give/receipt";
 import { GET_HAND, OPTIONS } from "../my/place";
@@ -94,5 +95,5 @@ export function AskerObjectionRow({ hand, state, expiry, closedAt }: { hand: { c
   if (!config.signals || state !== "thanked" || !now) return null;
   const window = objectionWindow({ state, expiry, closedAt }, now.timestamp);
   if (!window) return null;
-  return <Row href={`/object/raised/${hand.chainId}/${hand.handId}`} label={t("object.asker.row")} value={t("object.note.short", { n: window.daysLeft })} testId={TID.object.askerRow} />;
+  return <Row href={`/object/raised${handPath(hand)}`} label={t("object.asker.row")} value={t("object.note.short", { n: window.daysLeft })} testId={TID.object.askerRow} />;
 }

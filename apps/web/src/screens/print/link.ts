@@ -13,6 +13,7 @@ import {
   type OpenedAddress,
   type ReadDescription,
 } from "@ahand/sdk";
+import { pathOfHand, type HandAt, type SiteOwn } from "../../chain/hand-path";
 
 /**
  * The link to print, free of React and of the configuration so it is tested offline
@@ -88,8 +89,7 @@ export function receiptOfSearch(search: string): { chainId: number; handId: bigi
   return { chainId: Number(match[1]), handId: BigInt(match[2]!) };
 }
 
-/** The passport's address, the one the printed receipt's code leads to. */
-export function passportAddress(site: string, chainId: number, core: string, handId: bigint, canonical?: string): string {
-  const named = canonical && canonical.toLowerCase() === core.toLowerCase() ? "" : `${core.toLowerCase()}/`;
-  return `${site}/${chainId}/${named}${handId}/proof`;
+/** The passport's address, the one the printed receipt's code leads to: the Hand's path (chain/hand-path.ts) and `/proof`. */
+export function passportAddress(site: string, hand: HandAt, own: SiteOwn): string {
+  return `${site}${pathOfHand(hand, own)}/proof`;
 }

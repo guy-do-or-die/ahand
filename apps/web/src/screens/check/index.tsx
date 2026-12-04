@@ -1,7 +1,7 @@
 import { CoreRefused, LinkError, UntrustedCore, chainNow, checkGiveOnChain, checkRouteOnChain, decodeCoreError, fromText, getHandFor, giveHash, isKeySignature, openAddress, openLink, peekLink, readHand, readThank, runSteps, unwrapErc6492, type AccountSetup, type LinkHead, type OpenedLink, type StepResult } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { isAddressEqual, type PublicClient } from "viem";
+import type { PublicClient } from "viem";
 
 import { CLIENTS, clientOf, isNetworkError } from "../../chain";
 import { config } from "../../config";
@@ -10,6 +10,7 @@ import { TID } from "../../testids";
 import { ccipReadIsHere } from "../../chain/ccip";
 import { addressOf, openedLink } from "../../store/memory";
 import { addrsIn, ProofPage, RaiserText, ErrorBand, Mark, QuietButton, count, day, minute, percent, shortAddress, useLang, type Lang } from "../../ui";
+import { handPath, LINK_OPTIONS } from "../../chain/paths";
 import { agree, answerName, canStillThank, coreSentences, handNow, hereAnswer, standingOf, stepKey, type CoreAnswer, type HandNow, type HereAnswer, type Standing } from "./model";
 import { readOffline, type OfflineReading, type OfflineWords } from "./offline";
 import { outsideLength, rulerOf, splitPasted, type Ruler } from "./ruler";
@@ -41,8 +42,7 @@ import "./check.css";
  * at once, read from memory the same way: nothing is pasted, written to the address or stored.
  */
 
-const CANONICAL = config.cores.canonical ?? undefined;
-const OPTIONS = { canonicalCore: CANONICAL ?? null };
+const OPTIONS = LINK_OPTIONS;
 const TRUSTED = config.cores.trusted;
 const TICK_MS = 140;
 const OFFLINE = "common.error.offline";
@@ -461,8 +461,7 @@ function CheckScreenBody() {
         ...(opened.signedGive ? { pastedGiveHash: giveHash(opened.hand, opened.signedGive.give) } : {}),
       });
       const standing = standingOf(now, coreHand);
-      const canonical = CANONICAL !== undefined && isAddressEqual(CANONICAL, address);
-      const proofPath = canonical ? `/${chainId}/${handId}/proof` : `/${chainId}/${address.toLowerCase()}/${handId}/proof`;
+      const proofPath = `${handPath({ chainId, core: address, handId })}/proof`;
       setCore({ state: "done", answer, block: tip.number, time: tip.timestamp, ...(share === undefined ? {} : { share }), now, ...(standing ? { standing } : {}), proofPath });
     } catch (error) {
       if (current()) setCore({ state: isNetworkError(error) ? "offline" : "failed" });

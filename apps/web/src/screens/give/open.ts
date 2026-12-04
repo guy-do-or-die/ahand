@@ -1,10 +1,11 @@
-import { CoreRefused, getHandFor, LinkError, openAddress, UntrustedCore, type LinkOptions, type OpenedAddress } from "@ahand/sdk";
+import { CoreRefused, getHandFor, LinkError, openAddress, UntrustedCore, type OpenedAddress } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
 import { useCallback, useEffect, useState } from "react";
 
 import { CLIENTS } from "../../chain";
 import { config } from "../../config";
 import { isNetworkError } from "../../chain/errors";
+import { LINK_OPTIONS } from "../../chain/paths";
 import type { OpenedLink } from "../../store/memory";
 
 /**
@@ -13,7 +14,7 @@ import type { OpenedLink } from "../../store/memory";
  * error. A link pasted without the address before it is read as a bare address of this site.
  */
 
-export const LINK_OPTIONS: LinkOptions = { canonicalCore: config.cores.canonical ?? null };
+export { LINK_OPTIONS };
 
 export type Opening = { status: "none" } | { status: "opening" } | { status: "open"; opened: OpenedAddress } | { status: "error"; messageId: string };
 

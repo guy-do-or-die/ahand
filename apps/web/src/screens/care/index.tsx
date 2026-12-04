@@ -13,6 +13,7 @@ import { useMyHand } from "../my/hooks";
 import { TID } from "../../testids";
 import { RaiserText, Carried, CopyRow, CostLine, costMoney, ethText, StepList, TermPick, WindowWhy, HandCard, handDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, TxRail, day, money, type HandDescription, type MoneyReading, type TxReached } from "../../ui";
 import { approvalProbe, LogInButton, extendedProbe, fundedProbe, ownWindow, pressedNow, useKeptSend, useWallet, type KeptSend, type SendResult } from "../../wallet";
+import { handPath, LINK_OPTIONS } from "../../chain/paths";
 import { exactMoney } from "../raise/exact";
 import { UnlockBar } from "../my/parts";
 import { reminderIcs, reminderName, alarmLead } from "./calendar";
@@ -33,7 +34,6 @@ import { useCareWords, type CareWords } from "./words";
  */
 
 const CORE: Address = config.cores.canonical ?? config.cores.trusted[0]!.core;
-const LINK_OPTIONS = { canonicalCore: config.cores.canonical ?? null };
 const getHand = getHandFor(CLIENTS, config.cores.trusted);
 const RPC = config.chain.rpcUrls[0] ?? "$RPC";
 
@@ -176,7 +176,7 @@ export default function CareScreen({ params }: ScreenProps) {
 
       {!closed && now ? <Reminder view={view} now={now} chainId={chainId} handId={handId} lang={lang} /> : null}
 
-      <a href={`/my/raised/${chainId}/${handId}`} className="ah-quiet ah-quiet--compact self-start">
+      <a href={`/my/raised${handPath({ chainId, handId })}`} className="ah-quiet ah-quiet--compact self-start">
         {t("care.back")}
       </a>
     </Frame>
@@ -465,7 +465,7 @@ function Extend({ view, now, cap, raiser, handId }: { view: CoreHand; now: Now |
 function Reminder({ view, now, chainId, handId, lang }: { view: CoreHand; now: Now; chainId: number; handId: bigint; lang: string }) {
   const lead = alarmLead(view.openedAt, view.expiry) / DAY;
   const download = () => {
-    const url = `${config.site}/care/${chainId}/${handId}`;
+    const url = `${config.site}/care${handPath({ chainId, handId })}`;
     const ics = reminderIcs({
       chainId,
       core: CORE,

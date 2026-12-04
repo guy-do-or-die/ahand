@@ -20,11 +20,11 @@ const split = (address: string) => {
   return { before: address.slice(0, mark), fragment: address.slice(mark + 1) };
 };
 
-test("a bare address: /#K, read back into the same address, which opens", async () => {
-  const long = `${SITE}/#${LINK}`;
+test("a bare address: /h/#K, read back into the same address, which opens", async () => {
+  const long = `${SITE}/h/#${LINK}`;
   const short = await makeShort(long, SITE, [relay.url]);
   expect(short).toBeDefined();
-  expect(short!.link).toMatch(new RegExp(`^${SITE}/#[A-Za-z0-9_-]{23}$`));
+  expect(short!.link).toMatch(new RegExp(`^${SITE}/h/#[A-Za-z0-9_-]{23}$`));
   const { before, fragment } = split(short!.link);
   const seen = seenShort(before, fragment)!;
   expect(seen.card).toBe(false);
@@ -37,11 +37,11 @@ test("a bare address: /#K, read back into the same address, which opens", async 
   expect(await openShort(seenShort(qr.before, qr.fragment)!, qr.before, SITE, [relay.url])).toEqual(back);
 });
 
-test("an address with a path: /p/<open key>#K, and K's open key only", async () => {
+test("an address with a path: /<open key>#K, and K's open key only", async () => {
   const long = `${SITE}/31337/7#${LINK}`;
   const short = await makeShort(long, SITE, [relay.url]);
   const { before, fragment } = split(short!.link);
-  expect(before).toMatch(new RegExp(`^${SITE}/p/[A-Za-z0-9_-]{22}$`));
+  expect(before).toMatch(new RegExp(`^${SITE}/[A-Za-z0-9_-]{22}$`));
   const back = await openShort(seenShort(before, fragment)!, before, SITE, [relay.url]);
   expect(`${back.before}#${back.fragment}`).toBe(long);
   const other = split((await makeShort(long, SITE, [relay.url]))!.link);

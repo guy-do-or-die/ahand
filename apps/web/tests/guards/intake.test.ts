@@ -30,16 +30,22 @@ afterAll(async () => {
 });
 
 describe("link intake", () => {
-  test("opening /#<text>: the address loses its fragment, memory holds the text", () => {
+  test("text after # on the start page: taken as a link pasted alone, and the page moves to /h/", () => {
     expect(window.location.href).toBe(`${SITE}/#${TEXT}`);
     const stop = intake.startIntake();
-    expect(window.location.href).toBe(`${SITE}/`);
+    expect(window.location.href).toBe(`${SITE}/h/`);
     expect(window.location.hash).toBe("");
-    expect(memory.openedLink()).toEqual({ before: `${SITE}/`, fragment: TEXT, via: "address" });
-    expect(memory.addressOf()).toBe(`${SITE}/#${TEXT}`);
-    expect(window.history.state).toEqual({ view: "hand" });
+    expect(memory.openedLink()).toEqual({ before: "", fragment: TEXT, via: "address" });
     router.refresh();
     stop();
+  });
+
+  test("a bare address (/h/#<text>): the address loses its fragment and keeps its path", () => {
+    window.history.replaceState(null, "", `/h/#${TEXT}`);
+    expect(intake.intake()).toBe(true);
+    expect(window.location.href).toBe(`${SITE}/h/`);
+    expect(memory.openedLink()).toEqual({ before: `${SITE}/h/`, fragment: TEXT, via: "address" });
+    expect(memory.addressOf()).toBe(`${SITE}/h/#${TEXT}`);
   });
 
   test("a numbered or described address keeps its path and ?d=, loses only the fragment", () => {
@@ -60,9 +66,9 @@ describe("link intake", () => {
   });
 
   test("an address with no fragment is left alone", () => {
-    window.history.replaceState({ view: "hand" }, "", "/");
+    window.history.replaceState({ kept: "x" }, "", "/h/");
     expect(intake.intake()).toBe(false);
-    expect(window.history.state).toEqual({ view: "hand" });
+    expect(window.history.state).toEqual({ kept: "x" });
   });
 
   test("nothing of the link reached the console or storage", () => {

@@ -159,11 +159,11 @@ type Said = { kind: "empty" } | { kind: "bad" } | { kind: "foreign"; paste: Extr
 function openPaste(paste: Paste): void {
   const site = originHere();
   if (paste.kind === "link") {
-    remember({ before: `${site}/`, fragment: paste.fragment, via: "paste" });
-    navigate("/", { state: { view: "hand" } });
+    remember({ before: `${site}/h/`, fragment: paste.fragment, via: "paste" });
+    navigate("/h/");
   } else if (paste.kind === "address") {
     remember({ before: paste.before, fragment: paste.fragment, via: "paste" });
-    navigate(paste.to, paste.to === "/" ? { state: { view: "hand" } } : {});
+    navigate(paste.to);
   } else if (paste.kind === "public") {
     navigate(paste.to);
   }

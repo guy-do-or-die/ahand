@@ -22,7 +22,7 @@ import { ContractFunctionExecutionError, ContractFunctionRevertedError, HttpRequ
 import { privateKeyToAddress } from "viem/accounts";
 
 import en from "./en";
-import { LINK_CODES, NETWORK, RETRY_MS, arrivalOf, canRetry, failureOf, shakerStatements, marginMax, makeShake, openHeld, pathOf, proofPathOf, readBackOf, retryWhileVisible, routeHands, shareOf } from "./held";
+import { LINK_CODES, NETWORK, RETRY_MS, arrivalOf, canRetry, failureOf, shakerStatements, marginMax, makeShake, openHeld, pathOf, readBackOf, retryWhileVisible, routeHands, shareOf } from "./held";
 import ru from "./ru";
 
 /**
@@ -66,10 +66,10 @@ describe("arrivalOf: which link a place shows", () => {
     expect(arrivalOf({ path: "/31337/7", search: "?d=x", params: { chain: "31337", hand: "7" } }, held).kind).toBe("link");
   });
 
-  test("a short link with a card belongs to the /p/ path it arrived on, and to no other", () => {
-    const held = { before: "https://ahand.in/p/AAAAAAAAAAAAAAAAAAAAAA", fragment: "IAECAwQFBgcICQoLDA0ODxA" };
-    expect(arrivalOf({ path: "/p/AAAAAAAAAAAAAAAAAAAAAA", search: "", params: { open: "AAAAAAAAAAAAAAAAAAAAAA" } }, held).kind).toBe("link");
-    expect(arrivalOf({ path: "/p/BBBBBBBBBBBBBBBBBBBBBB", search: "", params: { open: "BBBBBBBBBBBBBBBBBBBBBB" } }, held).kind).toBe("nothing");
+  test("a short link with a card belongs to the open key's path it arrived on, and to no other", () => {
+    const held = { before: "https://ahand.in/AAAAAAAAAAAAAAAAAAAAAA", fragment: "IAECAwQFBgcICQoLDA0ODxA" };
+    expect(arrivalOf({ path: "/AAAAAAAAAAAAAAAAAAAAAA", search: "", params: { open: "AAAAAAAAAAAAAAAAAAAAAA" } }, held).kind).toBe("link");
+    expect(arrivalOf({ path: "/BBBBBBBBBBBBBBBBBBBBBB", search: "", params: { open: "BBBBBBBBBBBBBBBBBBBBBB" } }, held).kind).toBe("nothing");
   });
 
   test("a short link no relay gave is its own sentence, and may be tried again", () => {
@@ -119,7 +119,7 @@ describe("openHeld and failureOf: every way a link fails has its own sentence", 
     const hand = await made("hidden");
     const bytes = hand.link.slice();
     bytes[3] ^= 0x7f;
-    const error = await openHeld({ before: `${SITE}/`, fragment: toText(bytes) }, hand.getHand, OPTIONS).catch((e: unknown) => e);
+    const error = await openHeld({ before: `${SITE}/h/`, fragment: toText(bytes) }, hand.getHand, OPTIONS).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(LinkError);
     expect(failureOf(error).id).toMatch(/^link\.(malformed|invalid|not-this-hand|non-canonical)$/);
   });
@@ -128,7 +128,7 @@ describe("openHeld and failureOf: every way a link fails has its own sentence", 
     const hand = await made("hidden");
     const bytes = hand.link.slice();
     bytes[0] = (2 << 4) | (bytes[0]! & 0x0f);
-    const error = await openHeld({ before: `${SITE}/`, fragment: toText(bytes) }, hand.getHand, OPTIONS).catch((e: unknown) => e);
+    const error = await openHeld({ before: `${SITE}/h/`, fragment: toText(bytes) }, hand.getHand, OPTIONS).catch((e: unknown) => e);
     expect(failureOf(error).id).toBe("link.unsupported");
   });
 
@@ -210,12 +210,6 @@ describe("openHeld and failureOf: every way a link fails has its own sentence", 
     expect(ru["hand.code.belowMinClaim"]).toContain("BelowMinClaim");
     const core = failureOf(new CoreRefused({ name: "NotRaised" }));
     expect(core).toEqual({ id: "core.NotRaised", code: "CORE · NotRaised" });
-  });
-
-  test("the passport's path names the Core only when it is not the main contract", () => {
-    expect(proofPathOf(31337, CORE, 3n, CORE)).toBe("/31337/3/proof");
-    expect(proofPathOf(31337, OTHER, 3n, CORE)).toBe(`/31337/${OTHER.toLowerCase()}/3/proof`);
-    expect(proofPathOf(31337, CORE, 3n, null)).toBe(`/31337/${CORE.toLowerCase()}/3/proof`);
   });
 
   test("the network's failure is said as NETWORK, never by a library's class name, and only it may be tried again", () => {

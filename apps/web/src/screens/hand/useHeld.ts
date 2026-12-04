@@ -18,6 +18,7 @@ import { erc20Abi, isAddressEqual, type Address } from "viem";
 
 import { CLIENTS, clientOf, useBlockRead, watcherOf } from "../../chain";
 import { config } from "../../config";
+import { LINK_OPTIONS } from "../../chain/paths";
 import { navigate } from "../../router";
 import { openShort, shortHeld } from "../../short";
 import { openedLink, remember } from "../../store/memory";
@@ -30,8 +31,8 @@ import { failureOf, openHeld, type Failure, type Held, type Trusts } from "./hel
  * fails closed on any other chain or Core), and a hook that opens the link this tab holds.
  */
 
-/** The link format's options for this build: the main contract, when the build names one. */
-export const LINK_OPTIONS: LinkOptions = { canonicalCore: config.cores.canonical ?? null };
+/** The link format's options for this build (chain/paths.ts): the main contract and the site's chain. */
+export { LINK_OPTIONS };
 
 /** `hands(id)` of a trusted Core only; anything else throws `UntrustedCore`. */
 export const getHand = getHandFor(CLIENTS, config.cores.trusted);

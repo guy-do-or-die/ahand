@@ -20,6 +20,7 @@ import { hasBook, unlock, unlockedFor, useSessionVersion } from "./session";
 import { keyFileLineFor, makeKeyFile, openWithKeyFile, type OwnProblem } from "../../store/keys";
 import { Line, Section, Title, UnlockBar, keysPlace, ownProblem, saveKeyFile, useOpensItself } from "./parts";
 import { useTypedSigner } from "../../wallet";
+import { handPath } from "../../chain/paths";
 
 /** /my: the Hands raised on this device. The one source of the list is the device's store. The Hands it passed on are /my/shaken (Passed.tsx). */
 export default function MyList() {
@@ -103,7 +104,7 @@ function useSettleStuck(record: HandRecord): "checking" | undefined {
       token: record.core as Address,
       maxExpiryPeriod: 0,
       site: config.site,
-      options: { canonicalCore: config.cores.canonical ?? null },
+      options: OPTIONS,
     } as RaiseContext;
     const env = { client, chainId: record.chainId, signal: stop.signal, tick: () => watcherOf(record.chainId).nextTip().then(() => undefined) };
     setChecking(true);
@@ -165,7 +166,7 @@ function ListItem({ record, account }: { record: HandRecord; account: Address | 
 
   const coreHand = read.data?.coreHand;
   const state = read.data?.state;
-  const href = `/my/raised/${record.chainId}/${handId}`;
+  const href = `/my/raised${handPath({ chainId: record.chainId, handId })}`;
   // A closed Hand has nothing left to do: its row says only how it ended.
   const closed = state === "thanked" || state === "refunded";
 

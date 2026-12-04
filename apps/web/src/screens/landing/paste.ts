@@ -14,7 +14,7 @@ export type Paste =
   | { kind: "empty" }
   /** Not an aHand address or link: nothing is kept. */
   | { kind: "bad" }
-  /** A bare link (base64url or digits): opened on "/" as the Hand view. */
+  /** A bare link (base64url or digits): opened on "/h/", the Hand view of a bare link. */
   | { kind: "link"; fragment: string }
   /** An address with its link; `before` is rebuilt on this site, `to` is where the router goes. */
   | { kind: "address"; before: string; fragment: string; to: string; host: string; foreign: boolean }
@@ -23,8 +23,13 @@ export type Paste =
 
 /** A link written alone: base64url, or the decimal digits a QR code carries. */
 const BARE = /^[A-Za-z0-9_-]+$/;
-/** The Hand's part of a path: /<chain>/<hand> or /<chain>/<core>/<hand>, at its end. */
-const HAND_PATH = /\/[0-9]+\/(?:0x[0-9a-fA-F]{40}\/)?[0-9]+$/;
+/**
+ * The Hand's part of a path, at its end: its number, after the chain when that is not the site's
+ * and after the Core when that is not the canonical one (packages/sdk address.ts).
+ */
+const HAND_PATH = /\/(?:[0-9]+\/)?(?:0x[0-9a-fA-F]{40}\/)?[0-9]+$/;
+/** A short link's open key, its path's last segment: 22 characters of base64url, never digits only. */
+const OPEN_KEY_PATH = /\/(?![0-9]+$)[A-Za-z0-9_-]{22}$/;
 /** A bracket or a quote a sentence opens right before an address. */
 const LEADING = /^[(\[«"'“‘]+/u;
 /** Punctuation a sentence puts right after an address. */
@@ -168,7 +173,7 @@ export function readPaste(text: string, here: string): Paste {
   }
 
   const numbered = HAND_PATH.exec(url.pathname)?.[0];
-  const path = numbered ?? (url.pathname.endsWith("/") ? "/" : undefined);
+  const path = numbered ?? OPEN_KEY_PATH.exec(url.pathname)?.[0] ?? (url.pathname.endsWith("/h/") ? "/h/" : undefined);
   if (!path) return { kind: "bad" };
   // Only `d` is the Hand's; any other parameter is someone else's and stays behind. `d` is kept as written.
   const data = url.search.slice(1).split("&").filter((part) => part.startsWith("d="));

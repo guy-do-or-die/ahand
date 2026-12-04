@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { addressOf, navigate, placeNow } from "./router";
+import { addressOf } from "./router";
 import { deviceClock } from "./store/db";
 import { openedLink, remember, subscribeOpened, type OpenedLink } from "./store/memory";
 import { privyReturning } from "./wallet/privy-mark";
@@ -33,9 +33,8 @@ import { privyReturning } from "./wallet/privy-mark";
  *   - Restored into memory only, as link intake would have put it (the same `before`, the same
  *     `via`), never back into the address bar: putting `#…` back and letting intake read it would
  *     set `before` to the address with Privy's one-time code in its query, which "Copy" and "Share"
- *     would hand on, and would show the secret in the address bar a second time. On "/" the history
- *     entry is marked as the Hand view again (the provider's way back is a new entry with no state),
- *     and once more after Privy's own cleanup wipes that mark (`keepHandMark`).
+ *     would hand on, and would show the secret in the address bar a second time. A bare link's
+ *     Hand view is its own path, "/h/", so the way back lands on it as on any other.
  *   - Storage that refuses (a private window, blocked site data) carries nothing and throws
  *     nothing: the person opens the link once more, and `LinkAgain` (wallet/ConnectSheet.tsx) says so.
  *
@@ -68,8 +67,6 @@ export const CARRY_MS = 10 * 60_000;
 export interface Carried extends OpenedLink {
   /** The path the page left from (no query, no fragment); the way back must land on it. */
   path: string;
-  /** "/" was marked as the Hand view (a bare link opened on the root). */
-  hand: boolean;
   /** When it was written (this device's clock, ms). */
   at: number;
 }
@@ -176,18 +173,10 @@ export function takeCarriedDraft(hand: DraftHand): string | undefined {
 
 /* ──────────────────────────────────────────────────────────── the keys ── */
 
-/** The app's own address as the page stands on it now (router.ts: the page's own on the site, `at` in a copy). */
-function addressText(): string {
-  const { path, search } = addressOf(location);
-  return path + search;
-}
-
-/** Where the page stands now: its path and whether "/" is the Hand view. */
-function here(): { path: string; hand: boolean } | undefined {
+/** Where the page stands now: its path. */
+function here(): { path: string } | undefined {
   if (typeof location === "undefined") return undefined;
-  const state = typeof history === "undefined" ? null : (history.state as { view?: string } | null);
-  const { path } = addressOf(location);
-  return { path, hand: path === "/" && state?.view === "hand" };
+  return { path: addressOf(location).path };
 }
 
 /**
@@ -198,7 +187,7 @@ export function writeCarry(now: number = deviceClock()): boolean {
   const link = openedLink();
   const where = here();
   if (shakers === 0 || !link?.fragment || !where) return false;
-  const carried: Carried = { before: link.before, fragment: link.fragment, via: link.via, path: where.path, hand: where.hand, at: now };
+  const carried: Carried = { before: link.before, fragment: link.fragment, via: link.via, path: where.path, at: now };
   try {
     sessionStorage.setItem("ahand-link-carry", JSON.stringify(carried));
   } catch {
@@ -240,7 +229,6 @@ function isCarried(value: unknown): value is Carried {
     typeof v.path === "string" &&
     v.path.startsWith("/") &&
     !v.path.includes("#") &&
-    typeof v.hand === "boolean" &&
     typeof v.at === "number"
   );
 }
@@ -345,42 +333,6 @@ export function restoreCarriedLink(returning: boolean = privyReturning(), now: n
   remember({ before: carried.before, fragment: carried.fragment, via: carried.via });
   const link = openedLink();
   if (carried.draft && link) keepRestored(link, carried.draft);
-  if (carried.hand) {
-    if (!where.hand) navigate(addressText(), { replace: true, state: { view: "hand" } });
-    keepHandMark(carried.fragment);
-  }
   return true;
 }
 
-/** How often, and for how long, `keepHandMark` looks for Privy's cleanup (Privy's own wait for a social return is a minute). */
-export const MARK_EVERY_MS = 100;
-export const MARK_WITHIN_MS = 60_000;
-
-/**
- * Marks "/" as the Hand view again once Privy has taken its code out of the query. Privy 3.51.3
- * and 3.52.0 finish a social return with `window.history.replaceState({}, "", url)` (minified `Dr()`, then `Kr()`, in the
- * `finally` of its OAuth login, so after a failed one too), which wipes the mark `restoreCarriedLink`
- * put on the entry without telling the router: the screen stays on the Hand view, but Back from the
- * next screen, or the next social login from this one (which reads `history.state`), would find the
- * start page with the restored link in memory and no screen showing it. Found in review on
- * 2026-11-21. Nothing tells the app when Privy is done, so this looks every `every` ms until the
- * query is clean, for at most `within` ms, and re-marks only while the router still shows the Hand
- * view on "/" and memory still holds this link (not after the person moved on). The re-mark is a
- * `navigate` with `replace`, which also re-reads the address, so the router drops Privy's stale query.
- */
-export function keepHandMark(fragment: string, every: number = MARK_EVERY_MS, within: number = MARK_WITHIN_MS): void {
-  // Counted in looks, not read from the device clock (tests/guards/clock.test.ts).
-  let left = Math.ceil(within / every);
-  const look = () => {
-    if (privyReturning()) {
-      if (--left > 0) setTimeout(look, every);
-      return;
-    }
-    const shown = placeNow();
-    if (addressOf(location).path !== "/" || shown.path !== "/" || shown.state?.view !== "hand") return;
-    if (openedLink()?.fragment !== fragment) return;
-    if ((history.state as { view?: string } | null)?.view === "hand") return;
-    navigate(addressText(), { replace: true, state: { view: "hand" } });
-  };
-  setTimeout(look, every);
-}

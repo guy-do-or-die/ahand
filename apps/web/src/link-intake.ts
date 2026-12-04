@@ -1,11 +1,13 @@
-import { addressOf, refresh } from "./router";
+import { addressOf, hrefFor, refresh } from "./router";
 import { remember } from "./store/memory";
 
 /**
  * Link intake. On load, and whenever the fragment changes in this tab, the
  * text after `#` is read once into memory (store/memory.ts) together with the address before it,
- * and the address bar is rewritten without it by history.replaceState. A fragment that arrives
- * on "/" marks that history entry as the Hand view. This is the only module that reads
+ * and the address bar is rewritten without it by history.replaceState. A link's address stands
+ * on its own path ("/h/" for a bare one, the Hand's for one that names it). A fragment that arrives
+ * on the start page ("/", a kept copy's way in) is taken as a link pasted alone: nothing stood
+ * before it, and the page moves to "/h/", the Hand view of a bare link. This is the only module that reads
  * `location.hash` or `location.href`; the secrets guard checks that.
  *
  * Not promised: that every browser also drops the original address from its history list.
@@ -26,9 +28,13 @@ export function intake(where: Where = window): boolean {
   const path = where.location.pathname + where.location.search;
   // In a copy the page's path is the file's: the app's own address says whether this is its start.
   const onRoot = addressOf(where.location).path === "/";
-  const state = onRoot && fragment ? { view: "hand" as const } : where.history.state;
-  where.history.replaceState(state, "", path);
-  if (fragment) remember({ before, fragment, via: "address" });
+  if (onRoot && fragment) {
+    where.history.replaceState(null, "", hrefFor("/h/", where.location));
+    remember({ before: "", fragment, via: "address" });
+  } else {
+    where.history.replaceState(where.history.state, "", path);
+    if (fragment) remember({ before, fragment, via: "address" });
+  }
   refresh(); // the router read the address when it loaded; it now reads the one without the fragment
   return fragment !== "";
 }

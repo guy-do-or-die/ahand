@@ -10,11 +10,11 @@ import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { t } from "../../i18n";
 import { Addr, Chat, ChatBox, Mark, type ChatLine, Proof, QuietButton, RouteProofs, SwipeButton, count, minute, money, percent, routeHandsOf, shortAddress, useLang, useLens, type RouteHand } from "../../ui";
+import { handPath } from "../../chain/paths";
 import { conversation, msOf, type OwnLine } from "../give/conversation";
 import { relayCount, retryNow, useNotesTo, useOutboxListed } from "../give/deliver";
 import { awaitsDelivery } from "../give/flow";
 import { useHeard, useHeardLocked, useHeardReady } from "../give/heard";
-import { handPath } from "../give/Mine";
 import { receiptFor } from "../give/receipt";
 import { useThanksOnWay, type AnswerRead, type ThankOnWay } from "./hooks";
 import { reply, signerOf, threadKey } from "./inbox";
@@ -363,7 +363,7 @@ function OnWay({ record }: { record: InboxRecord & { thank: ThankOnWay } }) {
       <p className="m-0 font-semibold">{thanked ? t("my.onWay.thanked", { id: id ?? "" }) : t("my.onWay.item", { id: id ?? "" })}</p>
       {lens ? <span className="ah-meta ah-meta--exact break-all">{t("my.lens.onWay", { kind: kind ?? "?", chain: String(on ?? chainId), hash: hash ?? "—" })}</span> : null}
       {core && id ? (
-        <a href={handPath(chainId, core, id)} className="ah-quiet ah-quiet--compact self-start">
+        <a href={handPath({ chainId, core, handId: id })} className="ah-quiet ah-quiet--compact self-start">
           {t("my.openHand")}
         </a>
       ) : null}

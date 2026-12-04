@@ -7,8 +7,12 @@ import { lazyScreen } from "./shell/lazyScreen";
 /**
  * The one route table. Each screen is a lazy import of
  * screens/<name>/index.tsx and gets its params as a prop (or reads them with `usePlace`).
- * The fragment is never routed: a bare link on "/" shows the Hand view because link intake
- * marked that history entry with `view: "hand"`.
+ * The fragment is never routed: a bare link stands under "/h/", which is the Hand view.
+ *
+ * A Hand's path leaves out what is the site's own, as its address does (chain/paths.ts
+ * `handPath`): `/12` on the site's chain, `/42220/12` on another, a Core that is not the canonical
+ * one before the number. A path that names the site's own chain is not a route, so each Hand has
+ * one path; the screen gets `chain` filled in with the site's.
  */
 
 /** What a screen receives from the router. */
@@ -32,6 +36,20 @@ const HAND = /^[0-9]+$/;
 const CORE = /^0x[0-9a-fA-F]{40}$/;
 const HAND_RULES = { chain: CHAIN, hand: HAND };
 const CORE_RULES = { chain: CHAIN, core: CORE, hand: HAND };
+const OWN_RULES = { hand: HAND };
+const OWN_CORE_RULES = { core: CORE, hand: HAND };
+/** A short link's open key: 22 characters of base64url, never digits only (the SDK's short.ts). */
+const OPEN = /^(?![0-9]+$)[A-Za-z0-9_-]{22}$/;
+
+/** The four paths of a Hand under `prefix` and before `suffix`: on the site's chain or another, on the canonical Core or another. */
+function handRoutes(name: string, prefix: string, suffix: string, screen: LazyExoticComponent<Screen>): Route[] {
+  return [
+    { name, pattern: `${prefix}/:hand${suffix}`, rules: OWN_RULES, screen },
+    { name, pattern: `${prefix}/:chain/:hand${suffix}`, rules: HAND_RULES, screen },
+    { name, pattern: `${prefix}/:core/:hand${suffix}`, rules: OWN_CORE_RULES, screen },
+    { name, pattern: `${prefix}/:chain/:core/:hand${suffix}`, rules: CORE_RULES, screen },
+  ];
+}
 
 /** Each screen loads lazily; a chunk that cannot arrive draws the offline band, not a crash. */
 const screen = (load: () => Promise<{ default: Screen }>) => lazyScreen(load);
@@ -50,29 +68,29 @@ const LOCAL = typeof __AHAND_LOCAL__ === "boolean" ? __AHAND_LOCAL__ : config.ch
 
 export const ROUTES: readonly Route[] = [
   { name: "landing", pattern: "/", screen: landing },
-  { name: "hand", pattern: "/:chain/:hand", rules: HAND_RULES, screen: hand },
-  { name: "hand", pattern: "/:chain/:core/:hand", rules: CORE_RULES, screen: hand },
+  // A bare link: the site learns that it is a Hand, not which.
+  { name: "hand", pattern: "/h", screen: hand },
+  ...handRoutes("hand", "", "", hand),
   // A short link with a card: the Hand view opens it into its long address (short.ts).
-  { name: "hand", pattern: "/p/:open", rules: { open: /^[A-Za-z0-9_-]{22}$/ }, screen: hand },
-  { name: "proof", pattern: "/:chain/:hand/proof", rules: HAND_RULES, screen: proof },
-  { name: "proof", pattern: "/:chain/:core/:hand/proof", rules: CORE_RULES, screen: proof },
+  { name: "hand", pattern: "/:open", rules: { open: OPEN }, screen: hand },
+  ...handRoutes("proof", "", "/proof", proof),
   { name: "shake", pattern: "/shake", screen: screen(() => import("./screens/shake/index.tsx")) },
   { name: "give", pattern: "/give", screen: screen(() => import("./screens/give/index.tsx")) },
   { name: "raise", pattern: "/raise", screen: screen(() => import("./screens/raise/index.tsx")) },
   // The hands this device passed on, and the answers it sent: each list on a screen of its own,
   // named by the gesture's own word, as its tab is; a raised Hand's own page stands under its list.
   { name: "my", pattern: "/my/:list", rules: { list: /^(?:raised|shaken|given)$/ }, screen: my },
-  { name: "my", pattern: "/my/raised/:chain/:hand", rules: HAND_RULES, screen: my },
+  ...handRoutes("my", "/my/raised", "", my).filter((route) => !route.pattern.includes(":core")),
   // One answer this device sent, by the outbox's own id for it (not secret, and not the message's).
   { name: "my", pattern: "/my/given/:given", rules: { given: /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/ }, screen: my },
   { name: "thank", pattern: "/thank", screen: screen(() => import("./screens/thank/index.tsx")) },
   // An objection from either side of an ended Hand (AHandSignals): a helper's by its answer, an asker's by its Hand.
   { name: "object", pattern: "/object/given/:given", rules: { given: /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/ }, screen: screen(() => import("./screens/object/index.tsx")) },
-  { name: "object", pattern: "/object/raised/:chain/:hand", rules: HAND_RULES, screen: screen(() => import("./screens/object/index.tsx")) },
+  ...handRoutes("object", "/object/raised", "", screen(() => import("./screens/object/index.tsx"))).filter((route) => !route.pattern.includes(":core")),
   // A tip from one's own money (AHandTip): the thank screen with the tipper choosing the amount.
   { name: "tip", pattern: "/tip", screen: screen(() => import("./screens/thank/tip.tsx")) },
   { name: "waiting", pattern: "/waiting", screen: screen(() => import("./screens/waiting/index.tsx")) },
-  { name: "care", pattern: "/care/:chain/:hand", rules: HAND_RULES, screen: screen(() => import("./screens/care/index.tsx")) },
+  ...handRoutes("care", "/care", "", screen(() => import("./screens/care/index.tsx"))).filter((route) => !route.pattern.includes(":core")),
   { name: "print", pattern: "/print", screen: screen(() => import("./screens/print/index.tsx")) },
   { name: "check", pattern: "/check", screen: screen(() => import("./screens/check/index.tsx")) },
   { name: "core", pattern: "/core", screen: screen(() => import("./screens/core/index.tsx")) },
@@ -96,14 +114,18 @@ export interface Resolved {
   params: Params;
 }
 
-/** Which screen a place shows. "/" with `view: "hand"` is the Hand view of a bare link. */
-export function resolve(place: Place, routes: readonly Route[] = ROUTES): Resolved {
-  if (place.path === "/" && place.state?.view === "hand") {
-    return { name: "hand", route: routes.find((r) => r.name === "hand"), params: {} };
-  }
+/**
+ * Which screen a place shows. A path that names the site's own chain is no route (the Hand's path
+ * leaves it out); a Hand's path that leaves its chain out gets the site's as `chain`.
+ */
+export function resolve(place: Place, routes: readonly Route[] = ROUTES, siteChain: number = config.chain.id): Resolved {
   for (const route of routes) {
     const params = matchPath(route.pattern, place.path, route.rules);
-    if (params) return { name: route.name, route, params };
+    if (!params) continue;
+    const named = route.pattern.includes(":chain");
+    if (named && params.chain === String(siteChain)) continue;
+    if (!named && params.hand !== undefined) params.chain = String(siteChain);
+    return { name: route.name, route, params };
   }
   return { name: "not-found", params: {} };
 }

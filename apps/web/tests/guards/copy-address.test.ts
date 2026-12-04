@@ -76,11 +76,11 @@ describe("a copy's router in a window", () => {
     stop();
   });
 
-  test("a link's text after # on the copy's start is taken out and marks the Hand view, and the query stays", () => {
+  test("a link's text after # on the copy's start is taken out and the copy moves to the Hand view of a bare link, and the query stays", () => {
     window.history.replaceState(null, "", `${PAGE}#some-link-text`);
     expect(intake.intake()).toBe(true);
-    expect(window.location.href).toBe(PAGE);
-    expect(window.history.state).toEqual({ view: "hand" });
+    expect(window.location.href).toBe(`${PAGE}?at=%2Fh%2F`);
+    expect(router.placeNow().path).toBe("/h/");
     expect(memory.openedLink()?.fragment).toBe("some-link-text");
     window.history.replaceState(null, "", `${PAGE}?at=%2Fraise#other-text`);
     expect(intake.intake()).toBe(true);

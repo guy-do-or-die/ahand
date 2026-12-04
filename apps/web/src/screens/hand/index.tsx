@@ -8,15 +8,16 @@ import { config } from "../../config";
 import { originHere } from "../../here";
 import { t, useLang } from "../../i18n";
 import { useHoldsLink } from "../../link-carry";
-import { navigate, unmarkHandView, usePlace } from "../../router";
+import { navigate, usePlace } from "../../router";
 import type { ScreenProps } from "../../routes";
 import { addressOf, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, ActButton, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RouteHand, type SignedRoute } from "../../ui";
 import { LogInButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
-import { arrivalOf, canRetry, failureOf, shakerStatements, proofPathOf, routeHands, type Failure, type Held } from "./held";
+import { arrivalOf, canRetry, failureOf, shakerStatements, routeHands, type Failure, type Held } from "./held";
 import { showPerson } from "../../shell/person";
+import { handPath } from "../../chain/paths";
 import { Refund } from "./Refund";
 import { Unreachable } from "./Unreachable";
 import { LINK_OPTIONS, cardDescription, getHand, isListed, peekHeld, pollNow, useDecimals, useGiveCheck, useOpening, useReread, type GiveCheck } from "./useHeld";
@@ -47,15 +48,8 @@ export default function HandViewScreen({ params }: ScreenProps) {
   useLang();
   const held: Held | undefined = opened ? { before: opened.before, fragment: opened.fragment } : undefined;
   const arrival = arrivalOf({ path: place.path, search: place.search, params }, held, peekHeld);
-  // "/" marked as the Hand view, with no link left in memory (a reload, or Back to a link this tab
-  // forgot): this screen says so once, and the entry loses its mark, so the next reload or the
-  // site's root typed into this tab shows the start page again.
-  const unmark = arrival.kind === "nothing" && place.path === "/";
   // A link on screen is carried across a social login's reload (link-carry.ts).
   useHoldsLink(arrival.kind === "link");
-  useEffect(() => {
-    if (unmark) unmarkHandView();
-  }, [unmark]);
 
   return (
     <section className="mx-auto w-full max-w-[1040px] px-6 pb-14 pt-8 md:px-10 md:pt-12" data-screen="hand" data-arrival={arrival.kind}>
@@ -222,7 +216,7 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
   const cut = chain.offline || chain.stale;
   const shown = cut && !closed ? undefined : state;
   const readAt = read.atBlock ?? chain.tip?.number;
-  const proof = proofPathOf(opened?.head.chainId ?? config.chain.id, core, view.handId, config.cores.canonical);
+  const proof = `${handPath({ chainId: opened?.head.chainId ?? config.chain.id, core, handId: view.handId })}/proof`;
   const actions = state === "open" && live;
   // At phone width the two actions stand in a bar at the bottom of the screen. An on-screen
   // keyboard would cover the bar or push it over the field being typed in, so while one is open

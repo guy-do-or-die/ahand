@@ -7,6 +7,7 @@ import { TID } from "../../testids";
 import { Addr, addrsIn, CopyRow, Disclose, GestureEmoji, Mark, Proof, ReceiptTable, count, money, receiptAmounts, shortAddress, useLens } from "../../ui";
 import { ThankSpent } from "./Spent";
 import { OnExplorer } from "../../shell/OnExplorer";
+import { handPath } from "../../chain/paths";
 
 /**
  * After the thank: who got what, from this transaction's own logs (`receiptOf`). The table gets
@@ -128,7 +129,7 @@ export function ThankReceipt({
       </Disclose>
 
       <Proof>
-        <a className="ah-quiet self-start no-underline" href={`/${chainId}/${handId.toString()}/proof`} data-testid={TID.thank.proof}>
+        <a className="ah-quiet self-start no-underline" href={`${handPath({ chainId, handId })}/proof`} data-testid={TID.thank.proof}>
           {t("thank.proof")}
         </a>
       </Proof>

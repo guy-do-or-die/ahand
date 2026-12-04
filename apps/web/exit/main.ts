@@ -266,7 +266,8 @@ async function openGive(): Promise<void> {
     const net = needNet();
     const core = coreAddress();
     const text = S.thankInput.trim();
-    const options = { canonicalCore: config.cores.canonical ? getAddress(config.cores.canonical) : null };
+    // The site's chain is left out of an address it wrote, as the canonical Core is (packages/sdk address.ts).
+    const options = { canonicalCore: config.cores.canonical ? getAddress(config.cores.canonical) : null, siteChain: config.chain.id };
     let read: HandRead | undefined;
     const getHand = async (head: LinkHead): Promise<Hand> => {
       if (head.chainId !== net.chainId || !isAddressEqual(head.core, core)) throw new Untrusted();

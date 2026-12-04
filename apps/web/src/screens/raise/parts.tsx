@@ -260,7 +260,7 @@ export function Unfurl({ mode, host, title, content, reward, decimals, token, ex
     <div className="flex flex-col gap-2" data-testid={TID.raise.unfurl} data-mode={mode} data-previews={PREVIEWS ? "true" : "false"}>
       {/* One message in a chat: the link as its text, and under it what a chat adds to a link. */}
       <div className="ah-unfurl">
-        <span className="ah-unfurl__link">{hidden ? `${host}/#E…` : `${host}/${config.chain.id}/…?d=…#E…`}</span>
+        <span className="ah-unfurl__link">{hidden ? `${host}/h/#E…` : `${host}/…?d=…#E…`}</span>
         {!PREVIEWS ? (
           <div className="ah-unfurl__quote">
             <span className="ah-unfurl__title">{SITE_NAME}</span>

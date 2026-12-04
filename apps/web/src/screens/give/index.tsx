@@ -109,7 +109,7 @@ export default function GiveScreen() {
     // Read from the entry as the page was loaded on it: the start of the app re-marks a "/" entry.
     const found = cameBack() && arrivedAt().path === "/give" ? arrivedAt().state?.to : undefined;
     if (found) navigate(found, { replace: true });
-    else navigate("/", { replace: true, state: { view: "hand" } });
+    else navigate("/h/", { replace: true });
   }, [link]);
 
   if (!link || opening.status === "none") {
@@ -160,7 +160,7 @@ export default function GiveScreen() {
       <Frame>
         <Title />
         <div data-testid={TID.give.error} data-value="not-live">
-          <ErrorBand what={t("give.notLive")} action={<QuietButton compact onClick={() => navigate("/", { state: { view: "hand" } })}>{t("common.word.back")}</QuietButton>} />
+          <ErrorBand what={t("give.notLive")} action={<QuietButton compact onClick={() => navigate("/h/")}>{t("common.word.back")}</QuietButton>} />
         </div>
       </Frame>
     );
@@ -416,7 +416,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
             what={t("give.closed")}
             kept={t(state === "expired" ? "core.Expired" : "core.NotOpen")}
             action={
-              <QuietButton compact onClick={() => navigate("/", { state: { view: "hand" } })}>
+              <QuietButton compact onClick={() => navigate("/h/")}>
                 {t("common.word.back")}
               </QuietButton>
             }

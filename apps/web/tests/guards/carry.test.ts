@@ -46,8 +46,8 @@ afterEach(() => {
 });
 
 /** Opens `fragment` on `path` as link intake would, with a screen holding it; returns the release. */
-function onScreen(path: string, hand = false, fragment = LINK): () => void {
-  window.history.replaceState(hand ? { view: "hand" } : null, "", path);
+function onScreen(path: string, fragment = LINK): () => void {
+  window.history.replaceState(null, "", path);
   memory.remember({ before: `${SITE}${path}`, fragment, via: "address" });
   return carry.holdLink();
 }
@@ -63,7 +63,7 @@ describe("writing: only as the page leaves, only with a link on screen", () => {
     expect(stored()).toBeNull(); // opening the window writes nothing
     leave(target);
     const written = JSON.parse(stored()!);
-    expect(written).toMatchObject({ before: `${SITE}/31337/12?d=AAEC`, fragment: LINK, via: "address", path: "/31337/12", hand: false });
+    expect(written).toMatchObject({ before: `${SITE}/31337/12?d=AAEC`, fragment: LINK, via: "address", path: "/31337/12" });
     expect(typeof written.at).toBe("number");
     release();
     disarm();
@@ -131,8 +131,8 @@ describe("writing: only as the page leaves, only with a link on screen", () => {
 });
 
 describe("taking it out: erased on every load, used only on the way back and in time", () => {
-  const write = (path: string, at: number, hand = false) => {
-    const release = onScreen(path, hand);
+  const write = (path: string, at: number) => {
+    const release = onScreen(path);
     expect(carry.writeCarry(at)).toBe(true);
     release();
     memory.forget(); // the fresh load forgot it
@@ -166,7 +166,7 @@ describe("taking it out: erased on every load, used only on the way back and in 
   });
 
   test("anything else under the key: erased unused", () => {
-    for (const junk of ["not json", "null", "{}", JSON.stringify({ before: "", fragment: "", via: "address", path: "/", hand: false, at: T0 }), JSON.stringify({ before: "", fragment: LINK, via: "address", path: "/#x", hand: false, at: T0 })]) {
+    for (const junk of ["not json", "null", "{}", JSON.stringify({ before: "", fragment: "", via: "address", path: "/", at: T0 }), JSON.stringify({ before: "", fragment: LINK, via: "address", path: "/#x", at: T0 })]) {
       sessionStorage.setItem(KEY, junk);
       expect(carry.takeCarried(true, T0)).toBeUndefined();
       expect(stored()).toBeNull();
@@ -189,50 +189,20 @@ describe("restoring on load", () => {
     expect(stored()).toBeNull();
   });
 
-  test("a bare link on /: the entry is marked as the Hand view again", () => {
-    const release = onScreen("/", true);
+  test("a bare link on /h/: it comes back on its own path, which is the Hand view", async () => {
+    const router = await import("../../src/router");
+    const release = onScreen("/h/");
     carry.writeCarry(T0);
     release();
     memory.forget();
-    window.history.replaceState(null, "", `/${RETURN}`);
+    window.history.replaceState(null, "", `/h/${RETURN}`);
+    router.refresh();
     expect(carry.restoreCarriedLink(true, T0 + 1)).toBe(true);
-    expect(window.history.state).toEqual({ view: "hand" });
-    expect(window.location.pathname + window.location.search).toBe(`/${RETURN}`);
     expect(memory.openedLink()?.fragment).toBe(LINK);
-  });
-
-  test("Privy's cleanup wipes the mark (its replaceState({}) as it takes its code out): the mark comes back, and the router drops Privy's query", async () => {
-    const router = await import("../../src/router");
-    const release = onScreen("/", true);
-    carry.writeCarry(T0);
-    release();
-    memory.forget();
-    window.history.replaceState(null, "", `/${RETURN}`);
+    // Privy's cleanup of its query (3.51.3 `Dr()`, 3.52.0 `Kr()`) wipes the entry's state: the path stays the Hand view.
+    window.history.replaceState({}, "", "/h/");
     router.refresh();
-    expect(carry.restoreCarriedLink(true, T0 + 1)).toBe(true);
-    await Bun.sleep(carry.MARK_EVERY_MS * 2); // Privy still finishing: its query is there, nothing changes
-    expect(window.history.state).toEqual({ view: "hand" });
-    window.history.replaceState({}, "", "/"); // Privy's cleanup of its query (3.51.3 `Dr()`, 3.52.0 `Kr()`)
-    expect(window.history.state).toEqual({});
-    await Bun.sleep(carry.MARK_EVERY_MS * 3);
-    expect(window.history.state).toEqual({ view: "hand" });
-    expect(router.placeNow()).toEqual({ path: "/", search: "", state: { view: "hand" } });
-  });
-
-  test("Privy's cleanup after the person moved on to the start page: no mark is put back", async () => {
-    const router = await import("../../src/router");
-    const release = onScreen("/", true);
-    carry.writeCarry(T0);
-    release();
-    memory.forget();
-    window.history.replaceState(null, "", `/${RETURN}`);
-    router.refresh();
-    expect(carry.restoreCarriedLink(true, T0 + 1)).toBe(true);
-    router.navigate("/"); // the start page, a new entry with no mark
-    window.history.replaceState({}, "", "/");
-    await Bun.sleep(carry.MARK_EVERY_MS * 3);
-    expect(window.history.state).toEqual({});
-    expect(router.placeNow().state).toBeNull();
+    expect(router.placeNow().path).toBe("/h/");
   });
 
   test("the way back landed on another path: erased unused", () => {

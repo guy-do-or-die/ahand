@@ -3,8 +3,7 @@ import { useSyncExternalStore } from "react";
 import { isCopy } from "./config/own-rpc";
 
 /**
- * A pathname router: patterns with `:params`, pushState and popstate, scroll reset, and a
- * flag in history.state (`view: "hand"`) for the Hand view of a bare link on "/". The fragment is
+ * A pathname router: patterns with `:params`, pushState and popstate, scroll reset. The fragment is
  * never routed: `navigate` refuses a target with `#`, so a link's text cannot enter history here.
  *
  * On the site the app's address is the page's own path and query. The copy people keep is one
@@ -45,11 +44,11 @@ export interface Place {
   path: string;
   search: string;
   /**
-   * `view: "hand"`: the Hand view of a bare link on "/". `kept`: the id of what this entry's
+   * `kept`: the id of what this entry's
    * screen made, in the tab's memory (tab-kept.ts); `to`: where that result is found once the
    * tab's memory is gone.
    */
-  state: { view?: "hand"; kept?: string; to?: string } | null;
+  state: { kept?: string; to?: string } | null;
 }
 export type Params = Record<string, string>;
 
@@ -89,15 +88,6 @@ export function navigate(to: string, options: { replace?: boolean; state?: Place
   window.history[options.replace ? "replaceState" : "pushState"](options.state ?? null, "", hrefFor(to, window.location));
   if (!options.replace) window.scrollTo(0, 0);
   refresh();
-}
-
-/**
- * Takes the Hand-view mark off this history entry without moving or re-rendering, so the next
- * reload of "/" (or the root typed into this tab) shows the start page. The address is unchanged.
- */
-export function unmarkHandView(): void {
-  if ((window.history.state as Place["state"])?.view !== "hand") return;
-  window.history.replaceState(null, "", window.location.pathname + window.location.search);
 }
 
 /** Matches a pattern like "/:chain/:hand/proof" against a path; each param must pass its rule. */

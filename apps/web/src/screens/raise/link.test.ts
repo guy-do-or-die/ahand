@@ -183,7 +183,7 @@ describe("raise: the first link, in each shape", () => {
       const written = await writeLinks({ site: SITE, chainId: 31337, core: CORE, hand, seed, described, options });
 
       expect(written.shape).toBe(described.shape);
-      if (mode === "hidden") expect(written.address.startsWith(`${SITE}/#`)).toBe(true);
+      if (mode === "hidden") expect(written.address.startsWith(`${SITE}/h/#`)).toBe(true);
       else expect(written.address.startsWith(`${SITE}/31337/7?d=`)).toBe(true);
       expect(written.description).toEqual({ status: "attached", title: "A quiet room in Tbilisi", content: "For a week in June.", inbox });
 
@@ -191,7 +191,7 @@ describe("raise: the first link, in each shape", () => {
       expect(opened.linkKey).toBeDefined();
       expect(readDescription(opened).title).toBe("A quiet room in Tbilisi");
 
-      expect(written.qr.startsWith(`${SITE}/#`)).toBe(true);
+      expect(written.qr.startsWith(`${SITE}/h/#`)).toBe(true);
       const digits = written.qr.slice(written.qr.indexOf("#") + 1);
       expect(/^[0-9]+$/.test(digits)).toBe(true);
       const bare = await openAddress(written.qr, async () => hand, options);

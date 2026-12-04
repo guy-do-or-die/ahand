@@ -61,7 +61,7 @@ describe("the printed link: bare, everything inside, digits", () => {
     const opened = await openHeldLink({ before: address.slice(0, hash), fragment: address.slice(hash + 1) }, getHand, {});
     const printable = await printableOf(opened, SITE, {});
 
-    expect(printable.address.startsWith(`${SITE}/#`)).toBe(true);
+    expect(printable.address.startsWith(`${SITE}/h/#`)).toBe(true);
     const digits = printable.address.slice(printable.address.indexOf("#") + 1);
     expect(digits).toMatch(/^[0-9]+$/);
     expect(printable.description).toEqual({ status: "attached", title: "A quiet room in Tbilisi", content: "Old town, a week from the 3rd.", inbox: `0x${"11".repeat(32)}` });
@@ -91,10 +91,13 @@ describe("the receipt variant", () => {
     expect(receiptOfSearch("")).toBeUndefined();
   });
 
-  test("the passport's address leaves the canonical Core out and names any other", () => {
-    expect(passportAddress(SITE, 31337, CORE, 7n, CORE)).toBe(`${SITE}/31337/7/proof`);
-    expect(passportAddress(SITE, 31337, CORE, 7n)).toBe(`${SITE}/31337/${CORE.toLowerCase()}/7/proof`);
-    expect(passportAddress(SITE, 31337, CORE, 7n, zeroAddress)).toBe(`${SITE}/31337/${CORE.toLowerCase()}/7/proof`);
+  test("the passport's address leaves the site's chain and the canonical Core out and names any other", () => {
+    const hand = { chainId: 31337, core: CORE, handId: 7n };
+    expect(passportAddress(SITE, hand, { siteChain: 31337, canonical: CORE })).toBe(`${SITE}/7/proof`);
+    expect(passportAddress(SITE, hand, { siteChain: 31337 })).toBe(`${SITE}/${CORE.toLowerCase()}/7/proof`);
+    expect(passportAddress(SITE, hand, { siteChain: 31337, canonical: zeroAddress })).toBe(`${SITE}/${CORE.toLowerCase()}/7/proof`);
+    // A Hand on another chain than the site's names its chain first.
+    expect(passportAddress(SITE, hand, { siteChain: 8453, canonical: CORE })).toBe(`${SITE}/31337/7/proof`);
   });
 });
 

@@ -12,9 +12,9 @@ import { addressFromRest, blobSecretsOf, newShortKey, openKeyOf, openPartOf, res
  */
 
 export interface Short {
-  /** What is copied and sent: `/p/<open key>#K` when the address shows a card, `/#K` otherwise. */
+  /** What is copied and sent: `/<open key>#K` when the address shows a card, `/h/#K` otherwise. */
   link: string;
-  /** What the QR code holds: `/#K` as digits. */
+  /** What the QR code holds: `/h/#K` as digits. */
   qr: string;
 }
 
@@ -34,7 +34,8 @@ export async function makeShort(address: string, site: string, relays: readonly 
   const key = newShortKey();
   const rest = restOf(address, site);
   const open = openPartOf(rest);
-  const card = open !== "/";
+  // A bare address shows no card: only that it is a Hand (/h/).
+  const card = open !== "/h/";
   const events = [sealBlob(blobSecretsOf(key), rest), ...(card ? [sealBlob(blobSecretsOf(openKeyOf(key)), open)] : [])];
   const stored = await storeBlobs(relays, events, { timeoutMs: STORE_MS });
   if (!stored.ok) return undefined;

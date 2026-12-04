@@ -10,6 +10,7 @@ import { Disclose, ErrorBand, GestureEmoji, LinkOut, Mark, Proof, QuietButton, R
 import { saved, type Up } from "./flow";
 import { useShort } from "../../short-view";
 import { OnExplorer } from "../../shell/OnExplorer";
+import { handPath } from "../../chain/paths";
 
 /**
  * After the raise: "Your hand is up" and the TxRail going on to Final; then what was made, as
@@ -109,7 +110,7 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
           {message}
           {/* The link and the ways to hand it on: the one block every screen with a ready link uses. */}
           <LinkOut address={written.address} qr={written.qr} line={t("raise.share.line")} short={short} shareText={(address) => `${t("raise.share.line")}\n${address}`} qrNote={<Proof>{t("raise.share.qrNote")}</Proof>} copyTestId={TID.raise.copy} qrTestId={TID.raise.qr} printTestId={TID.raise.print} {...(mustSave ? {} : { onPrint: () => go("/print") })}>
-            <Row label={t("raise.share.reminder")} testId={TID.raise.reminder} disabled={mustSave} onPress={() => go(`/care/${chainId}/${handId}`)} />
+            <Row label={t("raise.share.reminder")} testId={TID.raise.reminder} disabled={mustSave} onPress={() => go(`/care${handPath({ chainId, handId })}`)} />
           </LinkOut>
           <Proof>
             <p className="ah-label m-0 flex flex-wrap items-center gap-2">

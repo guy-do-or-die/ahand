@@ -1,4 +1,4 @@
-import { domain, getHandFor, type Eip712Domain, type LinkOptions } from "@ahand/sdk";
+import { domain, getHandFor, type Eip712Domain } from "@ahand/sdk";
 import type { Address } from "viem";
 
 import { CLIENTS } from "../../chain";
@@ -10,7 +10,7 @@ import { config } from "../../config";
  * site's own address for what stands before `#`.
  */
 
-export const OPTIONS: LinkOptions = { canonicalCore: config.cores.canonical ?? null };
+export { LINK_OPTIONS as OPTIONS } from "../../chain/paths";
 
 export const GET_HAND = getHandFor(
   CLIENTS,

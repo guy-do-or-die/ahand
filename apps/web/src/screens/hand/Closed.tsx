@@ -1,6 +1,6 @@
 import { findLaterHands, handLogsAt, receiptOf, type LaterLook, type ReceiptRow } from "@ahand/sdk";
 import { useEffect, useRef, useState } from "react";
-import { BaseError, isAddressEqual, type Address } from "viem";
+import { BaseError, type Address } from "viem";
 
 import { clientOf } from "../../chain";
 import { answerOf, isNetworkError } from "../../chain/errors";
@@ -9,8 +9,8 @@ import { t } from "../../i18n";
 import { navigate } from "../../router";
 import { TID } from "../../testids";
 import { Mark, Proof, QuietButton, ReceiptTable, Row, Rows } from "../../ui";
-import { proofPathOf } from "./held";
 import { OnExplorer } from "../../shell/OnExplorer";
+import { handPath } from "../../chain/paths";
 
 /**
  * A closed Hand (the card over it says how and when it closed, so this says it no second time): how it ended, read from Core's own events in the block
@@ -79,7 +79,7 @@ export function Closed({ core, handId, raiser, closedAt, state, decimals, listed
         {sent ? null : (
           <Proof>
             <Rows label={t("hand.proofs")}>
-              <Row label={t("hand.proofLink")} href={proofPathOf(config.chain.id, core, handId, config.cores.canonical)} testId={TID.hand.proofLink} />
+              <Row label={t("hand.proofLink")} href={`${handPath({ chainId: config.chain.id, core, handId })}/proof`} testId={TID.hand.proofLink} />
             </Rows>
           </Proof>
         )}
@@ -99,12 +99,6 @@ export function Closed({ core, handId, raiser, closedAt, state, decimals, listed
   );
 }
 
-/** The public view's path of a Hand: the main contract is left out of the path, any other is named. */
-function handPath(core: Address, id: bigint): string {
-  const canonical = config.cores.canonical;
-  const named = canonical && isAddressEqual(canonical, core) ? "" : `${core.toLowerCase()}/`;
-  return `/${config.chain.id}/${named}${id}`;
-}
 
 type Plan = { status: "counting" } | { status: "counted"; look: LaterLook } | { status: "failed"; offline: boolean; detail?: string };
 
@@ -255,7 +249,7 @@ function Newer({ core, handId, raiser }: { core: Address; handId: bigint; raiser
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {found.map((id) => (
               <li key={id.toString()}>
-                <QuietButton compact className="ah-exact" onClick={() => navigate(handPath(core, id))}>
+                <QuietButton compact className="ah-exact" onClick={() => navigate(handPath({ chainId: config.chain.id, core, handId: id }))}>
                   {t("hand.newer.open", { number: id.toString() })}
                 </QuietButton>
               </li>

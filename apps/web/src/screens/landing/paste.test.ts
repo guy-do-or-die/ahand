@@ -29,8 +29,10 @@ describe("readPaste: what the landing's box was given", () => {
     });
   });
 
-  test("a bare address opens on / and keeps the site before #", () => {
-    expect(readPaste(`${HERE}/#${LINK}`, HERE)).toEqual({ kind: "address", before: `${HERE}/`, fragment: LINK, to: "/", host: "127.0.0.1:18361", foreign: false });
+  test("a bare address opens on /h/ and keeps the site before #", () => {
+    expect(readPaste(`${HERE}/h/#${LINK}`, HERE)).toEqual({ kind: "address", before: `${HERE}/h/`, fragment: LINK, to: "/h/", host: "127.0.0.1:18361", foreign: false });
+    // The site's own root is the site: text after its # is no address.
+    expect(readPaste(`${HERE}/#${LINK}`, HERE)).toEqual({ kind: "bad" });
   });
 
   test("an address made for another site is said to be foreign and is opened here, under this site", () => {
@@ -46,8 +48,8 @@ describe("readPaste: what the landing's box was given", () => {
   });
 
   test("an address without a scheme, as messengers show it, is read as https", () => {
-    const read = readPaste(`elsewhere.example/#${LINK}`, HERE);
-    expect(read).toMatchObject({ kind: "address", host: "elsewhere.example", foreign: true, to: "/", fragment: LINK });
+    const read = readPaste(`elsewhere.example/h/#${LINK}`, HERE);
+    expect(read).toMatchObject({ kind: "address", host: "elsewhere.example", foreign: true, to: "/h/", fragment: LINK });
   });
 
   test("a numbered address with no link opens the Hand's public view", () => {

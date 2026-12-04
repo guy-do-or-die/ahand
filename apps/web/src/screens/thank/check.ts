@@ -16,7 +16,6 @@ import {
   type GiveVerdict,
   type Hand,
   type LinkHead,
-  type LinkOptions,
   type OpenedAddress,
   type SeenGive,
   type SignedGive,
@@ -28,6 +27,7 @@ import type { Address, PublicClient } from "viem";
 import { config, DATA_SUFFIX } from "../../config";
 import { CLIENTS, giveOnChain, type GiveOnChain } from "../../chain";
 import { answerOf, isNetworkError } from "../../chain/errors";
+import { LINK_OPTIONS } from "../../chain/paths";
 import { deviceClock, forHand, get, handKey, put, type InboxRecord } from "../../store/db";
 import type { Intent } from "../../wallet";
 import { failureOf, type CheckFailure } from "./failure";
@@ -52,7 +52,7 @@ import { droppedMargins, type DroppedMargin } from "./model";
  * so the screen works them out from `model.ts` as it renders.
  */
 
-export const LINK_OPTIONS: LinkOptions = { canonicalCore: config.cores.canonical ?? null };
+export { LINK_OPTIONS };
 
 /** A thank intent kept beside the Give in the device's inbox: the hash is stored before anything is waited for. */
 export interface ThankRecord extends InboxRecord {

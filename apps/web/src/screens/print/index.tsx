@@ -14,6 +14,7 @@ import { Logo } from "../../ui/Logo";
 import { CODE_MM, DPI_FOR_THREE_DOTS, MIN_MODULE_MM, moduleMm, offered, type Format } from "./fit";
 import { closingOf, namesHand, paperDate } from "./head";
 import { NotPrintable, openHeldLink, passportAddress, peekHeld, printableOf, receiptOfSearch, type Printable } from "./link";
+import { LINK_OPTIONS } from "../../chain/paths";
 
 /**
  * /print. The link this tab holds is re-encoded bare, with
@@ -31,7 +32,6 @@ import { NotPrintable, openHeldLink, passportAddress, peekHeld, printableOf, rec
  */
 
 const CORE: Address = config.cores.canonical ?? config.cores.trusted[0]!.core;
-const LINK_OPTIONS = { canonicalCore: config.cores.canonical ?? null };
 const getHand = getHandFor(CLIENTS, config.cores.trusted);
 const RPC = config.chain.rpcUrls[0] ?? "$RPC";
 
@@ -299,7 +299,7 @@ function ReceiptPrint({ chainId, handId }: { chainId: number; handId: bigint }) 
     };
   }, [known, chainId, handId, closedAt]);
 
-  const passport = passportAddress(config.site, chainId, CORE, handId, config.cores.canonical ?? undefined);
+  const passport = passportAddress(config.site, { chainId, core: CORE, handId }, { siteChain: config.chain.id, canonical: config.cores.canonical });
   const code = useMemo(() => qrOf(passport, 40), [passport]);
   const verify = `bun tools/ahand.ts verify --rpc ${RPC} --core ${CORE} ${handId}`;
   const closing = rows ? closingOf(rows) : undefined;

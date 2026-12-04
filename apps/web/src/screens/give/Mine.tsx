@@ -1,11 +1,11 @@
 import type { OutboxEntry } from "@ahand/deliver";
 import type { Hex } from "viem";
 
-import { config } from "../../config";
 import type { GivenRecord } from "../../store/db";
 import { t } from "../../i18n";
 import { TID } from "../../testids";
 import { CopyRow, LinkOut, Proof, QuietButton, Row, Rows, minute, useLang } from "../../ui";
+import { handPath } from "../../chain/paths";
 import { Line, Section, Title } from "../my/parts";
 import { relayCount, retryNow, useMyAnswers, useReplies } from "./deliver";
 import { deliveryState } from "./flow";
@@ -43,11 +43,6 @@ export function MyGiven() {
   );
 }
 
-/** Where a Hand opens on this site: the short path for the canonical Core. */
-export function handPath(chainId: number, core: string, handId: string): string {
-  const canonical = config.cores.canonical;
-  return canonical && canonical.toLowerCase() === core.toLowerCase() ? `/${chainId}/${handId}` : `/${chainId}/${core}/${handId}`;
-}
 
 function AnswerRow({ entry }: { entry: OutboxEntry }) {
   const lang = useLang();
@@ -133,7 +128,7 @@ function GivenPage({ record }: { record: GivenRecord }) {
         <LinkOut address={record.giveLink} line={<Proof>{t("give.answer.label")}</Proof>} />
       </div>
       <Rows label={t("my.mine.one")}>
-        <Row href={handPath(hand.chainId, hand.core, hand.handId)} label={t("my.openHand")} />
+        <Row href={handPath(hand)} label={t("my.openHand")} />
       </Rows>
     </div>
   );
@@ -214,7 +209,7 @@ export function MyGivenPage({ entryKey }: { entryKey: string }) {
       <HelperObjectionLine chatKey={entry.chatKey} inbox={entry.to} hand={hand} entryKey={entry.key} />
 
       <Rows label={t("my.mine.one")}>
-        <Row href={handPath(hand.chainId, hand.core, hand.handId)} label={t("my.openHand")} />
+        <Row href={handPath(hand)} label={t("my.openHand")} />
       </Rows>
     </div>
   );

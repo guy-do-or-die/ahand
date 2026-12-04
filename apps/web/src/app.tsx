@@ -22,12 +22,11 @@ export function App() {
 
   const { name, route, params } = resolve(place);
   const Screen = route?.screen;
-  const view = place.state?.view ?? "";
 
   return (
     <div ref={root} data-lang={lang} className="contents">
       <Shell path={place.path}>
-        <ErrorBoundary key={`${place.path}${place.search}|${view}`}>
+        <ErrorBoundary key={`${place.path}${place.search}`}>
           {Screen ? (
             <CoreGate route={name} params={params}>
               <Screen params={params} />

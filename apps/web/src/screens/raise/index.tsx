@@ -38,6 +38,7 @@ import { daysForDate, expiryFor, fieldDate, MAX_BEFORE_HASH, MAX_DETAILS, MAX_TI
 import { MODE_WORD, Opens, Poster, Unfurl, Visibility } from "./parts";
 import { Share } from "./share";
 import { Faucets, OnExplorer } from "../../shell/OnExplorer";
+import { handPath, LINK_OPTIONS } from "../../chain/paths";
 
 /** This build logs in through Privy: the way in is "Log in", not "Connect a wallet". */
 const LOG_IN = config.privy !== undefined;
@@ -202,7 +203,7 @@ export default function RaiseScreen() {
       token: TOKEN.address,
       maxExpiryPeriod: facts?.cap ?? 0,
       site: config.site,
-      options: { canonicalCore: config.cores.canonical ?? null },
+      options: LINK_OPTIONS,
     }),
     [facts?.cap],
   );
@@ -273,7 +274,7 @@ export default function RaiseScreen() {
     placed.current.add(phase.up);
     const id = keepInTab(phase.up);
     upKey.current = id;
-    navigate("/raise", { replace: true, state: { kept: id, to: `/my/raised/${config.chain.id}/${phase.up.raised.hand.handId}` } });
+    navigate("/raise", { replace: true, state: { kept: id, to: `/my/raised${handPath({ chainId: config.chain.id, handId: phase.up.raised.hand.handId })}` } });
     // Runs when a hand goes up, or when the entry it stands on changes.
   }, [phase, keptId]);
   useEffect(() => {

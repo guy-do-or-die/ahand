@@ -215,8 +215,8 @@ describe("answering a live link (offline half; Core's eth_call is the smoke's)",
     expect(give.dataHash).not.toBe(zeroHash);
     expect(outcome.answer).toMatchObject({ words: WORDS, salt: SALT });
     expect(isAnswerOf(give.dataHash, WORDS, SALT)).toBe(true);
-    expect(outcome.address.startsWith(`${SITE}/#`)).toBe(true);
-    expect(outcome.digits.startsWith(`${SITE}/#`)).toBe(true);
+    expect(outcome.address.startsWith(`${SITE}/h/#`)).toBe(true);
+    expect(outcome.digits.startsWith(`${SITE}/h/#`)).toBe(true);
     const again = await openLink(fromText(outcome.address.split("#")[1]!), async () => opened.hand);
     expect(again.head.kind).toBe("give");
     expect(again.seed).toBeUndefined();

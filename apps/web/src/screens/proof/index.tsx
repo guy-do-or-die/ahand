@@ -31,6 +31,7 @@ import {
 import { bundleExtra, ethShort, feeOf, moveFor, readPageFacts, sentLines, timeChecks, withoutCoreBuild, withPageChecks, type PageFacts, type Sent } from "./sent";
 import "./proof.css";
 import { OnExplorer } from "../../shell/OnExplorer";
+import { handPath, chainOf } from "../../chain/paths";
 
 /**
  * The passport `/<chain>/<hand>/proof`: the SDK's `collectRecord` reads the Hand once,
@@ -455,7 +456,7 @@ function ProofScreenBody({ params }: ScreenProps) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const handPath = params.core ? `/${params.chain}/${params.core}/${params.hand}` : `/${params.chain}/${params.hand}`;
+  const handAt = handPath({ chainId: chainOf(params.chain), core: params.core, handId: params.hand ?? "0" });
 
   return (
     <section className="proof mx-auto flex w-full max-w-[720px] flex-col gap-6 px-6 py-10 md:px-10" data-screen="proof">
@@ -484,7 +485,7 @@ function ProofScreenBody({ params }: ScreenProps) {
         />
       ) : null}
 
-      {load.phase === "ready" ? <Passport chainId={chainId} load={load} shown={shown} lang={lang} running={running} readingBetween={readingBetween} onAgain={() => void run()} onBetween={between} onDownload={download} handPath={handPath} core={core!} /> : null}
+      {load.phase === "ready" ? <Passport chainId={chainId} load={load} shown={shown} lang={lang} running={running} readingBetween={readingBetween} onAgain={() => void run()} onBetween={between} onDownload={download} handPath={handAt} core={core!} /> : null}
     </section>
   );
 }

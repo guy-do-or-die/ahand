@@ -47,7 +47,7 @@ export function pathOf(before: string): string | undefined {
 
 /**
  * Whether the held link is the one this place shows. A link that arrived with an address belongs
- * to the path it arrived on; a bare link pasted alone belongs to "/" and to the Hand it names.
+ * to the path it arrived on; a bare link (under "/h/", or pasted alone) belongs to "/h/" and to the Hand it names.
  * Anything else (a newer Hand's public view opened from a closed one, say) is the public view:
  * the link held for another Hand is never shown under this one's number.
  */
@@ -56,9 +56,9 @@ export function arrivalOf(place: PlaceOf, held: Held | undefined, peek?: (fragme
   const numbered = chain !== undefined && hand !== undefined;
   if (held && held.fragment !== "") {
     const path = pathOf(held.before);
-    if (!numbered && (held.before === "" || path === "/")) return { kind: "link", held };
-    // A short link with a card (/p/<open key>) belongs to the path it arrived on, until it is opened into its long address.
-    if (!numbered && path !== undefined && path === place.path && /^\/p\/[^/]+$/.test(path)) return { kind: "link", held };
+    if (!numbered && (held.before === "" || path === "/h/")) return { kind: "link", held };
+    // A short link with a card (/<open key>) belongs to the path it arrived on, until it is opened into its long address.
+    if (!numbered && path !== undefined && path === place.path && /^\/[A-Za-z0-9_-]{22}$/.test(path)) return { kind: "link", held };
     if (numbered && path === place.path) return { kind: "link", held };
     if (numbered && held.before === "" && peek) {
       const head = peek(held.fragment);
@@ -190,15 +190,6 @@ export function failureOf(error: unknown, { held = true }: { held?: boolean } = 
 export function canRetry(failure: Failure): boolean {
   // A short link not found may be the network too: the relays are asked again.
   return failure.code === NETWORK || failure.id === "common.error.unknown" || failure.id === "hand.short.lost";
-}
-
-/**
- * The passport's path of a Hand: `/<chain>/<hand>/proof`, with the Core named
- * only when it is not the main contract (the route table has both forms).
- */
-export function proofPathOf(chainId: number, core: Address, handId: bigint, canonical: Address | null | undefined): string {
-  const named = canonical && isAddressEqual(canonical, core) ? "" : `${core.toLowerCase()}/`;
-  return `/${chainId}/${named}${handId}/proof`;
 }
 
 /** How long the screen waits before it asks the network again on its own. */

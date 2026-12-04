@@ -9,11 +9,11 @@ import { navigate } from "../../router";
 import { handKey, type HandRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
-import { proofPathOf } from "../hand/held";
 import { isListed, useDecimals } from "../hand/useHeld";
 import { Refund } from "../hand/Refund";
 import { Addr, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type HandDescription } from "../../ui";
 import { LogInButton, useWallet } from "../../wallet";
+import { handPath } from "../../chain/paths";
 import { AskerObjectionRow } from "../object/entry";
 import { AnswerCard } from "./Answer";
 import { useAnswers, useInboxSight, useMyHand, useSecrets } from "./hooks";
@@ -122,7 +122,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
           // The Hand's passport, where its record and receipt check themselves:
           // a way into the proof, so only under the lens.
           <Proof>
-            <a href={proofPathOf(chainId, core, handId, config.cores.canonical)} className="ah-label inline-flex min-h-[44px] items-center self-start font-bold" data-testid={TID.my.proofLink}>
+            <a href={`${handPath({ chainId, core, handId })}/proof`} className="ah-label inline-flex min-h-[44px] items-center self-start font-bold" data-testid={TID.my.proofLink}>
               {t("hand.proofLink")}
             </a>
           </Proof>
@@ -186,10 +186,10 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
       {/* 4. What else can be done with the Hand, as a short list: none of it is the page's action. */}
       <Rows label={t("my.hand.more")}>
         {record && view ? <ShowLink record={record} secrets={secrets} rootKey={view.rootKey} chainId={chainId} core={core!} handId={handId} /> : null}
-        <Row href={`/care/${chainId}/${handId}`} label={t("my.addReward")} testId={TID.my.addReward} />
+        <Row href={`/care${handPath({ chainId, handId })}`} label={t("my.addReward")} testId={TID.my.addReward} />
         {view ? <AskerObjectionRow hand={{ chainId, handId }} state={state} expiry={view.expiry} closedAt={view.closedAt} /> : null}
         <Row
-          href={`/care/${chainId}/${handId}`}
+          href={`/care${handPath({ chainId, handId })}`}
           label={t("my.keepOpen")}
           testId={TID.my.keepOpen}
           {...(care !== undefined ? { value: <span data-testid={TID.my.careBand}>{care === 0 ? t("my.left.underDay") : t("my.left.days", { n: care })}</span> } : {})}
