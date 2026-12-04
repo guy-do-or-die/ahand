@@ -12,7 +12,7 @@ import { LinkError, fromBase64Url, fromText, toDigits, toText } from "./link.js"
  * Everything else is derived from K here, with SHA-256 and a label per use (K is uniformly random,
  * so a plain labelled hash is a sound derivation):
  *
- *   openKeyOf(K)        16 bytes that may stand before `#` (`/p/<open key>`): the key of the open
+ *   openKeyOf(K)        16 bytes that may stand before `#` (`/<open key>`): the key of the open
  *                       part, what a preview robot may read. K cannot be learned from it.
  *   blobSecretsOf(k)    two secp256k1 secrets of a 16-byte key: `sign` signs the stored blob,
  *                       `rcpt` is the key it is addressed to. For K they hold the whole address;
@@ -23,9 +23,13 @@ import { LinkError, fromBase64Url, fromText, toDigits, toText } from "./link.js"
  *
  * Two shapes of the short address, by what stands before `#`:
  *
- *   <site>/#<K>                 nothing is seen (any Hand; the one a QR code takes)
- *   <site>/p/<open key>#<K>     the open part can be read by whoever has the address before `#`:
+ *   <site>/h/#<K>               that it is a Hand, not which (the one a QR code takes)
+ *   <site>/<open key>#<K>       the open part can be read by whoever has the address before `#`:
  *                               a site draws the Hand's card from it, as from `d`
+ *
+ * The open key is 22 characters of base64url, so it is told apart from the site's pages (none is
+ * named with 22 characters) and from a Hand's number by its letters: a K whose open key would be
+ * all digits is never made (`newShortKey`).
  *
  * A reader takes the open key in the path only if it is the one K gives: one K cannot be shown
  * under another Hand's card.
@@ -47,12 +51,15 @@ function checkKey(key: Uint8Array, what: string): void {
   if (!(key instanceof Uint8Array) || key.length !== SHORT_KEY_BYTES) throw new LinkError("malformed", `${what} is ${SHORT_KEY_BYTES} bytes`);
 }
 
-/** A fresh K. */
+/** A fresh K, whose open key is not all digits (it would read as a Hand's number). */
 export function newShortKey(): Uint8Array {
-  return globalThis.crypto.getRandomValues(new Uint8Array(SHORT_KEY_BYTES));
+  for (;;) {
+    const key = globalThis.crypto.getRandomValues(new Uint8Array(SHORT_KEY_BYTES));
+    if (!/^[0-9]+$/.test(toText(openKeyOf(key)))) return key;
+  }
 }
 
-/** The open part's key: what a `/p/` path carries. */
+/** The open part's key: what a path carries for a short link with a card. */
 export function openKeyOf(key: Uint8Array): Uint8Array {
   checkKey(key, "a short link's key");
   return labelled("open", key).slice(0, SHORT_KEY_BYTES);
@@ -76,7 +83,7 @@ export interface ShortParts {
   /** Scheme, host and, if the site has one, a path of its own, without a slash at the end. */
   site: string;
   key: Uint8Array;
-  /** Writes `/p/<open key>` before `#`, so a site can draw the Hand's card. */
+  /** Writes `/<open key>` before `#`, so a site can draw the Hand's card. */
   card?: boolean;
   /** `digits` for a QR code. */
   form?: "text" | "digits";
@@ -91,7 +98,9 @@ function fragmentOf(key: Uint8Array, form: "text" | "digits" = "text"): string {
 export function toShortAddress(parts: ShortParts): string {
   checkKey(parts.key, "a short link's key");
   if (/[\s?#]/.test(parts.site) || parts.site.endsWith("/")) throw new LinkError("malformed", "this site's address cannot carry a short link");
-  const before = parts.card ? `${parts.site}/p/${toText(openKeyOf(parts.key))}` : `${parts.site}/`;
+  const open = toText(openKeyOf(parts.key));
+  if (parts.card && /^[0-9]+$/.test(open)) throw new LinkError("malformed", "an open key of digits only would read as a Hand's number");
+  const before = parts.card ? `${parts.site}/${open}` : `${parts.site}/h/`;
   return `${before}#${fragmentOf(parts.key, parts.form)}`;
 }
 
@@ -107,10 +116,10 @@ export function shortKeyIn(fragment: string): Uint8Array | undefined {
   return bytes.slice(1);
 }
 
-/** The open key a path carries (`/p/<open key>`, at the end of the path), or undefined. */
+/** The open key a path carries (`/<open key>`, its last segment), or undefined. */
 export function openKeyIn(path: string): Uint8Array | undefined {
-  const found = /\/p\/([A-Za-z0-9_-]+)$/.exec(path);
-  if (!found || found[1].length !== OPEN_KEY_CHARS) return undefined;
+  const found = /\/([A-Za-z0-9_-]+)$/.exec(path);
+  if (!found || found[1].length !== OPEN_KEY_CHARS || /^[0-9]+$/.test(found[1])) return undefined;
   try {
     return fromBase64(found[1]);
   } catch {
@@ -126,15 +135,15 @@ function fromBase64(text: string): Uint8Array {
 
 export interface SeenShort {
   key: Uint8Array;
-  /** Whether `/p/<open key>` stood before `#` (checked against K). */
+  /** Whether `/<open key>` stood before `#` (checked against K). */
   card: boolean;
 }
 
 /**
  * Reads a short address: what stood before `#` (empty when the short link was pasted alone) and
- * the fragment. Undefined when the fragment is not a short link. A path other than the site's
- * root or `/p/<open key>`, or an open key other than K's, is refused: the address would show one
- * Hand's card and open another.
+ * the fragment. Undefined when the fragment is not a short link. A path other than `/h/` or
+ * `/<open key>`, or an open key other than K's, is refused: the address would show one Hand's card
+ * and open another.
  */
 export function seenShort(before: string, fragment: string): SeenShort | undefined {
   const key = shortKeyIn(fragment);
@@ -149,14 +158,11 @@ export function seenShort(before: string, fragment: string): SeenShort | undefin
     if (error instanceof LinkError) throw error;
     throw new LinkError("malformed", "not a web address");
   }
-  if (/\/p\/[^/]*$/.test(path)) {
-    const open = openKeyIn(path);
-    if (!open) throw new LinkError("malformed", "not an open key");
-    if (toText(open) !== toText(openKeyOf(key))) throw new LinkError("another-hand", "the open key before # is not this link's");
-    return { key, card: true };
-  }
-  if (!path.endsWith("/")) throw new LinkError("malformed", "a short link stands on the site's root or under /p/");
-  return { key, card: false };
+  if (path.endsWith("/h/")) return { key, card: false };
+  const open = openKeyIn(path);
+  if (!open) throw new LinkError("malformed", "a short link stands under /h/ or under its open key");
+  if (toText(open) !== toText(openKeyOf(key))) throw new LinkError("another-hand", "the open key before # is not this link's");
+  return { key, card: true };
 }
 
 /** The longest address a short link stores, in characters. */

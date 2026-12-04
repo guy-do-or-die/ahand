@@ -131,6 +131,7 @@ export type LinkErrorCode =
   | "malformed" // not a link at all: cut short, a wrong alphabet, bytes left over
   | "unsupported" // another version, a reserved bit of the Give, an unknown attachment
   | "no-canonical-core" // the link names the canonical Core by leaving its address out, and this reader knows none
+  | "no-site-chain" // the address leaves its chain out, and this reader knows no chain of its site
   | "non-canonical" // readable, but written in a way the format does not allow
   | "too-long" // more Shakes than this application takes
   | "another-hand" // the Hand given is not the one the link names
@@ -515,6 +516,13 @@ export interface LinkOptions {
    * TypeError: it is neither of the two meanings, and guessing one would misread links.
    */
   canonicalCore?: Address | null;
+  /**
+   * The chain the site serves: an address on it leaves the chain's number out of its path, as a
+   * link leaves out the canonical Core (address.ts). A site keeps its chain for good, so an address
+   * written once never comes to name a Hand of another chain. Left out, this reader knows no site
+   * chain: an address names its chain, and one that leaves it out is "no-site-chain".
+   */
+  siteChain?: number;
   /**
    * The most Shakes a link may carry: a rule of the application, not of the format. Left out, it
    * is the longest route one transaction can carry (`LONGEST_ROUTE`): a longer one could never

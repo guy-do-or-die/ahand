@@ -137,7 +137,7 @@ describe("message ids", () => {
     }
     // openAddress lets it through unchanged.
     const link = toText(await encodeLive(route));
-    const opened = await openAddress(`https://ahand.example/#${link}`, getHandFor({}, [])).catch((e) => e);
+    const opened = await openAddress(`https://ahand.example/h/#${link}`, getHandFor({}, [])).catch((e) => e);
     expect(opened).toBeInstanceOf(UntrustedCore);
     expect(messageIdOf(opened)).toBe("link.untrusted");
   });

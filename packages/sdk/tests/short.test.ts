@@ -23,17 +23,17 @@ const SITE = "https://ahand.in";
 const K = Uint8Array.from({ length: 16 }, (_, i) => i + 1);
 
 describe("short link", () => {
-  it("is 41 characters on a short site, with nothing before #", () => {
+  it("is 43 characters on a short site, with only /h/ before #", () => {
     const address = toShortAddress({ site: SITE, key: K });
-    expect(address).toBe(`${SITE}/#${toText(Uint8Array.from([SHORT_KIND, ...K]))}`);
-    expect(address.length).toBe(41);
+    expect(address).toBe(`${SITE}/h/#${toText(Uint8Array.from([SHORT_KIND, ...K]))}`);
+    expect(address.length).toBe(43);
   });
 
   it("carries the open key before # when a card is wanted, and it reads back", () => {
     const address = toShortAddress({ site: SITE, key: K, card: true });
-    expect(address.length).toBe(65);
+    expect(address.length).toBe(63);
     const [before, fragment] = address.split("#");
-    expect(before.slice(SITE.length + 3)).toHaveLength(OPEN_KEY_CHARS);
+    expect(before.slice(SITE.length + 1)).toHaveLength(OPEN_KEY_CHARS);
     expect(seenShort(before, fragment)).toEqual({ key: K, card: true });
     expect(openKeyIn(new URL(before).pathname)).toEqual(openKeyOf(K));
   });
@@ -64,13 +64,17 @@ describe("short link", () => {
     expect(() => seenShort(other, fragment)).toThrow(/open key/);
   });
 
-  it("stands only on the site's root or under /p/", () => {
+  it("stands only under /h/ or under its open key", () => {
     const fragment = toShortAddress({ site: SITE, key: K }).split("#")[1];
-    expect(seenShort(`${SITE}/`, fragment)?.card).toBe(false);
+    expect(seenShort(`${SITE}/h/`, fragment)?.card).toBe(false);
+    // The site's root is the site: a short link does not stand there.
+    expect(() => seenShort(`${SITE}/`, fragment)).toThrow(LinkError);
     expect(seenShort("", fragment)?.card).toBe(false);
     expect(() => seenShort(`${SITE}/8453/12`, fragment)).toThrow(LinkError);
     expect(() => seenShort(`${SITE}/?d=AA`, fragment)).toThrow(LinkError);
-    expect(() => seenShort(`${SITE}/p/short`, fragment)).toThrow(LinkError);
+    expect(() => seenShort(`${SITE}/short`, fragment)).toThrow(LinkError);
+    // An open key of digits only would read as a Hand's number: it is never a card's path.
+    expect(openKeyIn(`/${"1".repeat(OPEN_KEY_CHARS)}`)).toBeUndefined();
   });
 
   it("derives keys that differ by use and by key, and are valid secrets", () => {
@@ -94,5 +98,11 @@ describe("short link", () => {
     for (const rest of ["8453#x", "//evil.example/#x", "/a b#x", "/#x#y", "/\u0000#x"]) expect(() => addressFromRest(SITE, rest)).toThrow(LinkError);
     expect(() => addressFromRest(SITE, "/8453/1#x", { withLink: false })).toThrow(LinkError);
     expect(() => restOf("https://other.example/#x", SITE)).toThrow(LinkError);
+  });
+});
+
+describe("a fresh short key", () => {
+  it("never has an open key of digits only", () => {
+    for (let i = 0; i < 200; ++i) expect(toText(openKeyOf(newShortKey()))).not.toMatch(/^[0-9]+$/);
   });
 });

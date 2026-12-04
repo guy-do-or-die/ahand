@@ -27,13 +27,17 @@ import type { Hand } from "./types.js";
  * messenger's preview robot never sees it. What stands before `#` is what a site and the robots
  * may see. It has three shapes, and nothing in the link's bytes tells them apart:
  *
- *   bare      <site>/#<link>                                nothing is seen
- *   numbered  <site>/<chainId>/<handId>#<link>              which Hand it is
- *   described <site>/<chainId>/<handId>?d=<data>#<link>     which Hand, and the part of its
+ *   bare      <site>/h/#<link>                              that it is a Hand, not which
+ *   numbered  <site>/<handId>#<link>                        which Hand it is
+ *   described <site>/<handId>?d=<data>#<link>               which Hand, and the part of its
  *                                                           description its raiser made public
  *
- * With a Core other than the canonical one its address stands in the path too:
- * <site>/<chainId>/<core>/<handId>.
+ * The site's own root, `<site>/`, is the site and no Hand, so a preview robot (which never sees
+ * what follows `#`) can tell a Hand's address from the site's. A Hand on another chain than the
+ * site's names its chain first, `<site>/<chainId>/<handId>`, and one on another Core than the
+ * canonical one names the Core before its number, `<site>/<core>/<handId>` (both:
+ * `<site>/<chainId>/<core>/<handId>`). The site's chain is `LinkOptions.siteChain`; leaving out
+ * what is the site's own gives each address one spelling, as a link leaves out the canonical Core.
  *
  * `d`, the public part, is attachments, written exactly as inside a link (their number, then kind,
  * length and bytes of each), in base64url. A site checks them against the `dataHash` Core keeps
@@ -79,15 +83,23 @@ export function seenIn(address: string, options: LinkOptions = {}): SeenAddress 
   if (data.length > 1) throw new LinkError("non-canonical", "the public part is given twice");
   if (!/^https?:\/\/[^/]+\//.test(path)) throw new LinkError("malformed", "not a web address");
 
-  const numbered = /\/([0-9]+)\/(?:(0x[0-9a-fA-F]{40})\/)?([0-9]+)$/.exec(path);
+  const numbered = /\/(?:([0-9]+)\/)?(?:(0x[0-9a-fA-F]{40})\/)?([0-9]+)$/.exec(path);
   if (!numbered) {
-    if (!path.endsWith("/")) throw new LinkError("malformed", "not an aHand address");
+    if (!path.endsWith("/h/")) throw new LinkError("malformed", "not an aHand address");
     if (data.length > 0) throw new LinkError("malformed", "a public part without the Hand it belongs to");
     return { shape: "bare" };
   }
-  // A chain's number fits 2^53 (16 digits), a Hand's a uint256 (78 digits).
-  const chainId = decimal(numbered[1], "the chain's number", 16);
-  if (chainId > BigInt(Number.MAX_SAFE_INTEGER)) throw new LinkError("malformed", "a chain number out of range");
+  const site = options.siteChain;
+  let chainId: bigint;
+  if (numbered[1] !== undefined) {
+    // A chain's number fits 2^53 (16 digits), a Hand's a uint256 (78 digits).
+    chainId = decimal(numbered[1], "the chain's number", 16);
+    if (chainId > BigInt(Number.MAX_SAFE_INTEGER)) throw new LinkError("malformed", "a chain number out of range");
+    if (site !== undefined && chainId === BigInt(site)) throw new LinkError("non-canonical", "the site's own chain is named by leaving its number out");
+  } else {
+    if (site === undefined) throw new LinkError("no-site-chain", "the address leaves its chain out and the site's chain is not known");
+    chainId = BigInt(site);
+  }
   const handId = decimal(numbered[3], "the Hand's number", 78);
   if (handId > maxUint256) throw new LinkError("malformed", "a Hand number out of range");
   const canonical = canonicalOf(options);
@@ -154,10 +166,12 @@ export function toAddress(parts: AddressParts, options: LinkOptions = {}): strin
   let before: string;
   if (parts.shape === "bare") {
     if (parts.publicPart) throw new LinkError("malformed", "a bare address shows nothing");
-    before = `${parts.site}/`;
+    before = `${parts.site}/h/`;
   } else {
     const canonical = canonicalOf(options);
-    const path = canonical && isAddressEqual(canonical, head.core) ? `${head.chainId}/${head.handId}` : `${head.chainId}/${head.core.toLowerCase()}/${head.handId}`;
+    const chain = options.siteChain === head.chainId ? "" : `${head.chainId}/`;
+    const core = canonical && isAddressEqual(canonical, head.core) ? "" : `${head.core.toLowerCase()}/`;
+    const path = `${chain}${core}${head.handId}`;
     if (parts.shape === "numbered") {
       if (parts.publicPart) throw new LinkError("malformed", "a numbered address shows only the number");
       before = `${parts.site}/${path}`;
@@ -167,8 +181,12 @@ export function toAddress(parts: AddressParts, options: LinkOptions = {}): strin
       before = `${parts.site}/${path}?d=${toText(data)}`;
     }
   }
-  // What was written must read back in the shape it was given: a last guard against the site's own address.
-  if (seenIn(before, options).shape !== parts.shape) throw new LinkError("malformed", "this site's address cannot carry the shape");
+  // What was written must read back as it was given: a last guard against the site's own address
+  // (one whose path ends in a number would be read as a chain's).
+  const back = seenIn(before, options);
+  if (back.shape !== parts.shape || (back.shape !== "bare" && (back.chainId !== head.chainId || back.handId !== head.handId || !isAddressEqual(back.core!, head.core)))) {
+    throw new LinkError("malformed", "this site's address cannot carry the shape");
+  }
   return `${before}#${fragment}`;
 }
 

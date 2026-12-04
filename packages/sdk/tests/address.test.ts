@@ -68,7 +68,7 @@ const fromHash = (address: string) => address.slice(address.indexOf("#"));
 describe("hidden: nothing is seen before #", () => {
   it("shows a site nothing, and gives the reader the whole description", async () => {
     const { address, getHand, hand } = await raise("hidden");
-    expect(beforeHash(address)).toBe(`${SITE}/`);
+    expect(beforeHash(address)).toBe(`${SITE}/h/`);
     expect(await viewOf(address, getHand, ownOptions)).toEqual({ seen: { shape: "bare" } });
 
     const opened = await openAddress(address, getHand, ownOptions);
@@ -152,7 +152,7 @@ describe("unlisted: the title is seen, the rest is not", () => {
 
   it("does not open the link alone, cut off from its public part", async () => {
     const { address, getHand } = await raise("unlisted");
-    expect(await code(openAddress(`${SITE}/${fromHash(address)}`, getHand, ownOptions))).toBe("unmatched-data");
+    expect(await code(openAddress(`${SITE}/h/${fromHash(address)}`, getHand, ownOptions))).toBe("unmatched-data");
   });
 
   it("does not let the private part be confirmed from the public one", async () => {
@@ -226,7 +226,7 @@ describe("every option", () => {
       };
       const link = await encodeLive({ domain: ownDomain, hand, signedShakes: [], seed: rootSeed, attachments: everything }, ownOptions);
       const address = toAddress({ site: SITE, link, shape: "bare", form: "digits" }, ownOptions);
-      expect(/^https:\/\/ahand\.app\/#[0-9]+$/.test(address)).toBe(true);
+      expect(/^https:\/\/ahand\.app\/h\/#[0-9]+$/.test(address)).toBe(true);
       const opened = await openAddress(address, getHand, ownOptions);
       expect([...opened.texts].sort()).toEqual(visibility === "public" ? [] : [title, content].sort());
     });
@@ -258,14 +258,16 @@ describe("every option", () => {
       before.replace("/8453/", "/08453/"),
     ];
     for (const spelling of spellings) expect(await code(openAddress(spelling + after, getHand, ownOptions))).not.toBe("opened");
-    for (const junk of ["ahand.app/#E", "#E", "https://#E", "/8453/123456#E", ""]) {
+    for (const junk of ["ahand.app/h/#E", "#E", "https://#E", "/8453/123456#E", "", `${SITE}/#E`]) {
       expect((await code(openAddress(junk, getHand, ownOptions))).startsWith("not a LinkError")).toBe(false);
       expect((await code(viewOf(junk, getHand, ownOptions))).startsWith("not a LinkError")).toBe(false);
     }
     // A site with a path of its own is written and read.
     const deep = toAddress({ site: "https://example.org/hands", link, shape: "described", publicPart: described.publicPart }, ownOptions);
     expect(await code(openAddress(deep, getHand, ownOptions))).toBe("opened");
-    expect(seenIn("https://example.org/hands/", ownOptions).shape).toBe("bare");
+    expect(seenIn("https://example.org/hands/h/", ownOptions).shape).toBe("bare");
+    // The site's own root is the site, not a Hand: a link stands under /h/.
+    expect(await code(() => seenIn("https://example.org/hands/", ownOptions))).toBe("malformed");
   });
 
   it("refuses numbers with more digits than a chain or a Hand can have, before reading them", () => {
@@ -293,12 +295,14 @@ describe("every option", () => {
     const bare = await encodeLive({ domain: ownDomain, hand, signedShakes: [], seed: rootSeed }, ownOptions);
     const text = toText(bare);
     const core = ownDomain.verifyingContract.toLowerCase();
-    expect(await code(openAddress(`${SITE}/#${text}`, getHand, ownOptions))).toBe("opened");
+    expect(await code(openAddress(`${SITE}/h/#${text}`, getHand, ownOptions))).toBe("opened");
     expect(await code(openAddress(`https://ahand .app/#${text}`, getHand, ownOptions))).toBe("malformed");
-    // A bare address ends in a slash: a path that is not the Hand's number is not the link's to guess at.
-    for (const before of [`${SITE}/hands`, `${SITE}/8453`, `${SITE}/8453/abc`, `${SITE}/8453/123456/`]) {
-      expect(await code(openAddress(`${before}#${text}`, getHand, ownOptions))).toBe(before.endsWith("/") ? "opened" : "malformed");
+    // A bare address stands under /h/: a path that is not the Hand's number is not the link's to guess at.
+    for (const before of [`${SITE}/hands`, `${SITE}/8453/abc`, `${SITE}/8453/123456/`, `${SITE}/`, `${SITE}/x/h`]) {
+      expect(await code(openAddress(`${before}#${text}`, getHand, ownOptions))).toBe("malformed");
     }
+    // A number alone is a Hand on the site's chain, which this reader does not know.
+    expect(await code(openAddress(`${SITE}/123456#${text}`, getHand, ownOptions))).toBe("no-site-chain");
     // What stands before `#` is a web address: a scheme, a host, a path.
     for (const before of ["ahand.app/", "/", "", "ftp://ahand.app/", "https:///", "/8453/123456", "ahand.app/8453/123456"]) {
       expect(await code(openAddress(`${before}#${text}`, getHand, ownOptions))).toBe("malformed");
@@ -340,7 +344,29 @@ describe("every option", () => {
     }
     // A query of the site's own would hide the number; a bare address reads past it.
     expect(await code(() => toAddress({ site: "https://ahand.app/?ref=1", link: bare, shape: "numbered" }, ownOptions))).toBe("malformed");
-    expect(await code(openAddress(toAddress({ site: "https://ahand.app/?ref=1", link: bare, shape: "bare" }, ownOptions), getHand, ownOptions))).toBe("opened");
+    expect(await code(() => toAddress({ site: "https://ahand.app/?ref=1", link: bare, shape: "bare" }, ownOptions))).toBe("malformed");
     expect(toAddress({ site: "http://localhost:3000", link: bare, shape: "numbered" }, ownOptions)).toBe(`http://localhost:3000/8453/123456#${text}`);
+  });
+});
+
+describe("the site's chain", () => {
+  it("is left out of the path, as the canonical Core is, and any other chain is written", async () => {
+    const hand = ownHand();
+    const getHand = async () => hand;
+    const link = await encodeLive({ domain: ownDomain, hand, signedShakes: [], seed: rootSeed }, ownOptions);
+    const text = toText(link);
+    const own = { ...ownOptions, siteChain: 8453 };
+    const elsewhere = { ...ownOptions, siteChain: 42220 };
+    expect(toAddress({ site: SITE, link, shape: "numbered" }, own)).toBe(`${SITE}/123456#${text}`);
+    expect(toAddress({ site: SITE, link, shape: "numbered" }, elsewhere)).toBe(`${SITE}/8453/123456#${text}`);
+    expect(toAddress({ site: SITE, link, shape: "bare" }, own)).toBe(`${SITE}/h/#${text}`);
+    expect(await code(openAddress(`${SITE}/123456#${text}`, getHand, own))).toBe("opened");
+    expect(await code(openAddress(`${SITE}/8453/123456#${text}`, getHand, elsewhere))).toBe("opened");
+    // One spelling: the site's own chain written out is refused, and a number alone on another site's chain is another Hand.
+    expect(await code(openAddress(`${SITE}/8453/123456#${text}`, getHand, own))).toBe("non-canonical");
+    expect(await code(openAddress(`${SITE}/123456#${text}`, getHand, elsewhere))).toBe("another-hand");
+    expect(seenIn(`${SITE}/123456`, own)).toMatchObject({ shape: "numbered", chainId: 8453, handId: 123456n });
+    // A site whose own path ends in a number would have it read as a chain's: it is not written.
+    expect(await code(() => toAddress({ site: "https://example.org/2026", link, shape: "numbered" }, own))).toBe("malformed");
   });
 });

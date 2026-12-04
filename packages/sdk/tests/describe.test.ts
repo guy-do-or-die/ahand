@@ -210,25 +210,25 @@ describe("each mode round-trips: describeHand → encodeLive → toAddress → o
     it(`${mode}: going bare carries everything in the link part, also as QR digits`, async () => {
       const { address, getHand } = await raise(mode);
       const bare = await shakeAt(await openAddress(address, getHand, ownOptions), "bare", 0);
-      expect(bare.startsWith(`${SITE}/#`)).toBe(true);
+      expect(bare.startsWith(`${SITE}/h/#`)).toBe(true);
       const opened = await openAddress(bare, getHand, ownOptions);
       expect(readDescription(opened)).toEqual({ status: "attached", title, content: normalizeText(content), inbox });
       const digits = toAddress({ site: SITE, link: fromText(fragmentOf(bare)), shape: "bare", form: "digits" }, ownOptions);
-      expect(digits).toMatch(/^https:\/\/ahand\.app\/#[0-9]+$/);
+      expect(digits).toMatch(/^https:\/\/ahand\.app\/h\/#[0-9]+$/);
       expect(readDescription(await openAddress(digits, getHand, ownOptions)).status).toBe("attached");
     });
   }
 
   it("unlisted: the link cut from its d is a LinkError", async () => {
     const { address, getHand } = await raise("unlisted");
-    const cut = `${SITE}/#${fragmentOf(address)}`;
+    const cut = `${SITE}/h/#${fragmentOf(address)}`;
     await expect(openAddress(cut, getHand, ownOptions)).rejects.toBeInstanceOf(LinkError);
     await expect(openAddress(cut, getHand, ownOptions)).rejects.toMatchObject({ code: "unmatched-data" });
   });
 
   it("public: the link cut from its d still opens, and the words are lost", async () => {
     const { address, getHand } = await raise("public");
-    const opened = await openAddress(`${SITE}/#${fragmentOf(address)}`, getHand, ownOptions);
+    const opened = await openAddress(`${SITE}/h/#${fragmentOf(address)}`, getHand, ownOptions);
     expect(readDescription(opened)).toEqual({ status: "lost" });
   });
 
