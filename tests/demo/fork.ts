@@ -153,8 +153,10 @@ async function up(): Promise<void> {
     pids.relay = start("relay", process.execPath, ["infra/relay/relay.ts"], { PORT: String(ports.relay), HOST });
     save();
     await waitFor("relay", 10_000, () => portBusy(ports.relay));
-    const { privy, ...withoutPrivy } = config;
-    const forkConfig = { ...(privyPort === undefined ? withoutPrivy : { ...config, privy }), chain: { ...config.chain, rpcUrls: [rpc] }, site, relays: [relay], previews: false };
+    // The bundler for gas paid in USDC answers the real network, not this fork: without it a wallet
+    // Privy keeps pays its gas in ETH here, as the app does when no bundler is named.
+    const { privy, gas: _bundler, ...base } = config;
+    const forkConfig = { ...base, ...(privyPort === undefined ? {} : { privy }), chain: { ...config.chain, rpcUrls: [rpc] }, site, relays: [relay], previews: false };
     const configFile = join(RUN, "config.json");
     writeFileSync(configFile, `${JSON.stringify(forkConfig, null, 2)}\n`);
     const dist = join(RUN, "dist");

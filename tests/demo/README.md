@@ -161,7 +161,14 @@ own sheet). `bun tests/demo/fork.ts up --privy-port 3411` keeps it and serves th
 `http://localhost:3411` (one of `privy.origins`), for scenarios whose people sign in through Privy
 (`wallet: { kind: "privy-test", account: n }`, `privy-email`): Privy's test accounts, with a fixed
 code, kept outside Git in `~/.config/ahand-demo/privy-test.json` (0600) with the wallet Privy made
-on the first sign-in; the fork gives that wallet test money. On such a fork the other scenarios
+on the first sign-in; the fork gives that wallet test money. An account whose wallet the file does
+not name yet works too: the engine reads the wallet from the app once it is in and, on the fork,
+gives it the same test money. The fork's build leaves the bundler for gas paid in USDC out (it
+answers the real network), so a wallet Privy keeps pays its gas in ETH there.
+
+`bun run show first-thanks-email --record` (or `--ru`) brings such a fork up, plays the flagship
+loop with everyone logging in by email (Privy's test accounts 1 to 3: Aiko, Maya, Alex), records it
+and takes the fork down. On such a fork the other scenarios
 cannot connect their injected wallets (Privy's window has them, not the app's sheet): run
 `DEMO_ONLY=privy-email` there, or bring the fork up without the flag. The stand serves the same
 CSP as the build and face, Privy's sources included when its configuration has `privy`.

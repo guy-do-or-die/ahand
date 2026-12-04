@@ -95,7 +95,7 @@ export function captionRu(action: Action, name: string | undefined): string {
     case "reload":
       return `${name} перезагружает страницу`;
     case "connect":
-      return `${name} подключает кошелёк`;
+      return `${name} входит`;
     case "network":
       return action.on ? `У ${name} снова есть сеть` : `${name} теряет сеть`;
     case "device-code":

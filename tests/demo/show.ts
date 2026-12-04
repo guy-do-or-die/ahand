@@ -7,6 +7,7 @@
  *   bun run show first-thanks --ru            # live, Russian (app, captions, names, checks)
  *   bun run show first-thanks --record --ru   # no windows: tests/demo/videos/first-thanks.ru.mp4
  *   bun run show model-give-fund-thank        # a path of the Hand model (tests/demo/model)
+ *   bun run show first-thanks-email --record  # real log-ins by email: a fork with Privy (README, Targets)
  *   bun run show --list                       # every scenario id
  *   bun run show                              # the launcher: every scenario, the settings, a button
  *
@@ -33,9 +34,16 @@ const flag = (name: string) => argv.includes(name);
 const value = (name: string) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
 
 const catalogue = SCENARIOS.filter((s) => s.targets.includes("stand")).map((s) => s.id);
+/**
+ * A scenario whose people log in through Privy plays on a fork of Base Sepolia brought up with
+ * Privy (tests/demo/fork.ts up --privy-port 3411), as Privy answers only the origins its dashboard
+ * allows; the fork comes up for the show and goes down after it, as a stand does.
+ */
+const onFork = SCENARIOS.filter((s) => !s.targets.includes("stand") && s.targets.includes("fork")).map((s) => s.id);
+const PRIVY_PORT = "3411";
 const model = modelPaths("simple").map((p) => scenarioOf(p).id);
 if (flag("--list")) {
-  console.log(`catalogue (${catalogue.length}):\n  ${catalogue.join("\n  ")}\nmodel paths (${model.length}): model-…, e.g. ${model.slice(0, 3).join(", ")}`);
+  console.log(`catalogue (${catalogue.length}):\n  ${catalogue.join("\n  ")}\non a fork with Privy (${onFork.length}):\n  ${onFork.join("\n  ")}\nmodel paths (${model.length}): model-…, e.g. ${model.slice(0, 3).join(", ")}`);
   process.exit(0);
 }
 // The scenario id: the one argument that is neither a flag nor a flag's value.
@@ -48,8 +56,9 @@ if (!id) {
 }
 if (!id) process.exit(0);
 const isModel = model.includes(id);
-if (!isModel && !catalogue.includes(id)) {
-  console.error(`no stand scenario "${id}": bun run show --list`);
+const fork = onFork.includes(id);
+if (!isModel && !catalogue.includes(id) && !fork) {
+  console.error(`no scenario "${id}" to show: bun run show --list`);
   process.exit(2);
 }
 
@@ -70,15 +79,16 @@ function run(command: string, args: string[], extra: Record<string, string> = {}
   return spawnSync(command, args, { cwd: REPO, env: { ...env, ...extra }, stdio: "inherit" }).status ?? 1;
 }
 
-const slot = await freeSlot();
+const slot = fork ? 0 : await freeSlot();
 const record = flag("--record");
 const lang = flag("--ru") ? "ru" : "en";
 const theme = value("--theme") === "dark" ? "dark" : value("--theme") === "light" ? "light" : undefined;
 // A show is the calm view a person first sees; the lens, with the proof on screen, only when asked.
 const lens = value("--lens") === "on" ? "on" : "off";
 const width = Number(value("--width") ?? 390) >= 768 ? 1280 : 390;
-console.log(`show: ${id}, ${lang === "ru" ? "Russian" : "English"}, ${theme ?? "the device's"} theme, lens ${lens}, ${width} px, ${record ? "recorded" : "live"}, stand slot ${slot} (STAND_PORT_BASE ${env.STAND_PORT_BASE})`);
-if (run(bun, ["infra/stand/stand.ts", "up", "--slot", String(slot)]) !== 0) process.exit(1);
+const where = fork ? `a fork of Base Sepolia with Privy on http://localhost:${PRIVY_PORT}` : `stand slot ${slot} (STAND_PORT_BASE ${env.STAND_PORT_BASE})`;
+console.log(`show: ${id}, ${lang === "ru" ? "Russian" : "English"}, ${theme ?? "the device's"} theme, lens ${lens}, ${width} px, ${record ? "recorded" : "live"}, ${where}`);
+if (fork ? run(bun, ["tests/demo/fork.ts", "up", "--privy-port", PRIVY_PORT]) !== 0 : run(bun, ["infra/stand/stand.ts", "up", "--slot", String(slot)]) !== 0) process.exit(1);
 
 const output = join(REPO, "tests/demo/test-results", `show-${id}`);
 // The code this show plays, taken before it starts, so the video is stamped with what it shows.
@@ -93,7 +103,7 @@ try {
     DEMO_LENS: lens,
     DEMO_WIDTH: String(width),
     ...(theme ? { DEMO_THEME: theme } : {}),
-    STAND_SLOT: String(slot),
+    ...(fork ? { DEMO_TARGET: "fork" } : { STAND_SLOT: String(slot) }),
     ...(isModel ? { DEMO_MODEL: "simple" } : {}),
     ...(record ? { DEMO_HEADLESS: "1", DEMO_VIDEO: "1" } : {}),
     ...(value("--speed") ? { DEMO_SPEED: value("--speed")! } : {}),
@@ -111,7 +121,10 @@ try {
     console.log(`show: ${video}`);
   }
 } finally {
-  if (!flag("--keep")) run(bun, ["infra/stand/stand.ts", "down", "--slot", String(slot)]);
+  if (fork) {
+    if (!flag("--keep")) run(bun, ["tests/demo/fork.ts", "down"]);
+    else console.log("show: the fork stays up: bun tests/demo/fork.ts down");
+  } else if (!flag("--keep")) run(bun, ["infra/stand/stand.ts", "down", "--slot", String(slot)]);
   else console.log(`show: the stand stays up on slot ${slot}: bun infra/stand/stand.ts down --slot ${slot}`);
 }
 process.exit(status);

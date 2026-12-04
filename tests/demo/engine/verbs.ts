@@ -730,7 +730,7 @@ export function captionOf(action: Action, name: string | undefined): string {
     case "reload":
       return `${name} reloads the page`;
     case "connect":
-      return `${name} connects a wallet`;
+      return `${name} logs in`;
     case "network":
       return action.on ? `${name}'s network is back` : `${name} loses the network`;
     case "device-code":

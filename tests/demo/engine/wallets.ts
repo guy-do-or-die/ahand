@@ -9,7 +9,7 @@
  * refuses any RPC not on this machine).
  */
 import type { BrowserContext, Locator, Page } from "@playwright/test";
-import type { Address } from "viem";
+import { encodeAbiParameters, keccak256, numberToHex, pad, type Address } from "viem";
 
 import { TID } from "../../../apps/web/src/testids";
 import { account } from "../../e2e/lib/accounts";
@@ -17,7 +17,7 @@ import { FORK_WALLET_NAME, injectForkWallet } from "../../e2e/lib/fork/key-walle
 import { BURNER_CHAIN_ID, burnerAddresses } from "./burners";
 import { BURNER_WALLET_NAME, injectBurner } from "./signer";
 import { approveInPrivy, privyAddress, privyWindow, signInPrivy } from "./privy";
-import type { Scenario, WalletSpec } from "./scenario";
+import type { Scenario, Token, WalletSpec } from "./scenario";
 import type { World } from "./world";
 
 export interface WalletKind<S extends WalletSpec = WalletSpec> {
@@ -108,13 +108,41 @@ function logInControl(page: Page): Locator {
   return page.getByTestId(TID.wallet.connect).or(page.getByTestId(TID.shell.logIn)).first();
 }
 
+/** The world of the scenario playing now, for what a sign-in learns (one scenario at a time per worker). */
+let playing: World | undefined;
+
+/**
+ * After a Privy sign-in: a test account's wallet is known now. On a fork, a wallet with no money
+ * yet (an account added to the file before its first sign-in) gets what fork.ts gives every
+ * test wallet, and its balances are noted from there, so the end checks count from what it had.
+ */
+async function signedIn(page: Page, n: number): Promise<void> {
+  const wallet = await signInPrivy(page, n, logInControl(page));
+  const world = playing;
+  if (!world) return;
+  if (world.target === "fork" && (await world.balance("usd", wallet)) < 100_000_000n) {
+    await fundOnFork(world, wallet);
+  }
+  for (const token of Object.keys(world.tokens) as Token[]) await world.remember(token, wallet);
+}
+
+/** 1 000 test USDC and 10 ETH on the fork, the way fork.ts funds test wallets (USDC's balance slot is 9). */
+async function fundOnFork(world: World, holder: Address): Promise<void> {
+  const call = (method: string, params: unknown[]) =>
+    fetch(world.rpcUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }).then((r) => r.json());
+  const slot = keccak256(encodeAbiParameters([{ type: "address" }, { type: "uint256" }], [holder, 9n]));
+  await call("anvil_setStorageAt", [world.token("usd"), slot, pad(numberToHex(1_000n * 1_000_000n))]);
+  await call("anvil_setBalance", [holder, numberToHex(10n ** 19n)]);
+}
+
 const privyTest: WalletKind<{ kind: "privy-test"; account: number }> = {
   async prepare(_context, _spec, world) {
     if (!world.stand.privy) throw new Error("this target's build has no Privy: bring a fork up with --privy-port (an origin Privy allows), or use a branch site");
+    playing = world;
   },
-  choose: (page, spec) => signInPrivy(page, spec.account, logInControl(page)),
+  choose: (page, spec) => signedIn(page, spec.account),
   entry: (page) => privyWindow(page).locator("input[type=email]"),
-  answer: (page, spec) => signInPrivy(page, spec.account, logInControl(page)),
+  answer: (page, spec) => signedIn(page, spec.account),
   approve: async (page) => void (await approveInPrivy(page)),
   address: (spec) => privyAddress(spec.account),
 };

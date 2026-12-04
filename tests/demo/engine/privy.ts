@@ -52,7 +52,7 @@ export function privyWindow(page: Page): Locator {
  * is not open yet, types the email, then the fixed code, and waits for the window to go and the
  * app to show the account connected.
  */
-export async function signInPrivy(page: Page, n: number, opener: Locator): Promise<void> {
+export async function signInPrivy(page: Page, n: number, opener: Locator): Promise<Address> {
   const account = accountOf(n);
   const modal = privyWindow(page);
   const email = modal.locator("input[type=email]").first();
@@ -66,10 +66,19 @@ export async function signInPrivy(page: Page, n: number, opener: Locator): Promi
   await page.waitForTimeout(1_500);
   await page.keyboard.type(account.otp, { delay: 60 });
   await expect(modal).toBeHidden({ timeout: 45_000 });
+  // The wallet Privy keeps for the account, as the app shows it in the header once it is in.
+  const person = page.getByTestId("shell-person-open").first();
+  await expect(person).toHaveAttribute("data-value", /^0x[0-9a-fA-F]{40}$/, { timeout: 30_000 });
+  const wallet = (await person.getAttribute("data-value")) as Address;
+  learned.set(n, wallet);
+  return wallet;
 }
 
+/** Wallets learned at sign-in, for test accounts whose wallet the file does not name yet. */
+const learned = new Map<number, Address>();
+
 export function privyAddress(n: number): Address | null {
-  return accountOf(n).wallet ?? null;
+  return learned.get(n) ?? accountOf(n).wallet ?? null;
 }
 
 /**
