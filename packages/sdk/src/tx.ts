@@ -161,9 +161,11 @@ export function refundCall(core: Address, handId: bigint): Call {
 }
 
 /**
- * Sends `amount` of what waits for `payee` in `token` to `to`: all of it (`readPending`) or a part,
- * as when the token will not move the whole sum in one transfer. Anyone may send it to the payee;
- * only the payee sends it elsewhere. A payout that lands after the read only adds to what waits.
+ * Sends `amount` of what waits for `payee` in `token` to `to`: all of it (the sum `readPending`
+ * read) or a part, as when the token will not move the whole sum in one transfer. Anyone may send it
+ * to the payee; only the payee sends it elsewhere. An amount above what waits when the call runs
+ * takes all that waits, so a part that left after the read, whoever sent it, never fails the call,
+ * and a payout that lands after the read only adds to what waits on. `Withdrawn` says what was taken.
  */
 export function withdrawCall(core: Address, token: Address, payee: Address, to: Address, amount: bigint): Call {
   return {
