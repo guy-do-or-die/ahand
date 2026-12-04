@@ -4,7 +4,8 @@
 # sends nothing. No chain is needed. It reproduces an earlier bug: amounts past 64 bits wrapped in
 # bash's arithmetic. With SEND_REVERTS a send is refused with that data, and with PENDING_AFTER
 # every read of pending after the first answers that sum, as if a part or all of it left, or a
-# payout landed, in between.
+# payout landed, in between. With TRANSFER_REVERTS the token refuses a transfer from Core with that
+# reason.
 echo "cast $*" >>"$CAST_LOG"
 case $1 in
   code) echo 0x6080 ;;
@@ -25,6 +26,15 @@ case $1 in
     fi
     printf 'transactionHash 0xabc\nstatus 1 (success)\nblockNumber 5\n' ;;
   call)
+    if [[ $2 == --from ]]; then # the token asked, as Core, whether it would move the sum
+      [[ $5 == transfer* ]] || { echo "unexpected call $5" >&2; exit 1; }
+      if [[ -n ${TRANSFER_REVERTS:-} ]]; then
+        echo "Error: server returned an error response: error code 3: execution reverted: $TRANSFER_REVERTS, data: \"0x08c379a0\"" >&2
+        exit 1
+      fi
+      echo true
+      exit 0
+    fi
     case $3 in
       eip712Domain*) printf '0x0f\n"aHand"\n"core"\n31337\n0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251\n0x00\n[]\n' ;;
       pending*)
