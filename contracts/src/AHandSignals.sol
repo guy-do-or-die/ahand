@@ -87,7 +87,9 @@ interface ISwapRouter02 {
 ///         The two type hashes, of a Give and of what it names its Hand by, are Core's own,
 ///         imported from its file: their type strings are not written out here. The fields
 ///         hashed after each are still written out, in `_checkThankedGive` and in `_hashHand`,
-///         in the order Core hashes them.
+///         in the order Core hashes them. Signals' own `Author` type names the Hand by the same
+///         type, so its string carries Core's Hand type after its own, as EIP-712 asks, and
+///         that part must hash to Core's `HAND_TYPEHASH`.
 ///         Signals has the ERC-1155 interface, so that wallets and explorers can read it. A
 ///         Signal cannot be moved: both transfers and the approval are always refused, and
 ///         Signals says so once, at its deployment, by `DefaultLocked`. A mint calls no
@@ -237,8 +239,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///      `Reply` is a receipt, written in the value's lowest 20 bytes.
     bytes32 private constant RECEIPT_KEY = "reply.a1";
     /// @notice The EIP-712 type the author a Hand's data names signs to consent to get its thank,
-    ///         under Signals' domain (`eip712Domain`): the Hand's number and its data hash.
-    bytes32 public constant AUTHOR_TYPEHASH = keccak256("Author(uint256 handId,bytes32 dataHash)");
+    ///         under Signals' domain (`eip712Domain`): the Hand itself, by Core's own Hand type,
+    ///         its number, raiser, token, root key, payout gas, least claim and data hash, as a
+    ///         Shake or a Give names it. A consent made for one Hand does not pass on another Hand
+    ///         raised under the same number with the same data by another raiser, as after a
+    ///         reorganisation of the chain.
+    bytes32 public constant AUTHOR_TYPEHASH = keccak256(
+        "Author(Hand hand)Hand(uint256 handId,address raiser,address token,address rootKey,uint16 payoutGasK,uint16 minClaimBps,bytes32 dataHash)"
+    );
 
     /// @notice The EIP-712 type a Hand's receipt key signs to say the raiser replied to a helper,
     ///         under Signals' domain (`eip712Domain`): the Hand's number, the helper's address,
@@ -604,7 +612,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ) external nonReentrant {
         if (minted[handId].asker != address(0)) revert AlreadyMinted();
 
-        (address raiser,,, bytes32 dataHash) = _checkThankedGive(handId, give);
+        (address raiser,,, bytes32 dataHash,) = _checkThankedGive(handId, give);
         if (dataHash != bytes32(0)) {
             _checkList(dataHash, names, values);
             (bool named,) = _find(names, values, AUTHOR);
@@ -618,8 +626,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         the author the Hand's data names, who is recorded as the one who asked. The caller
     ///         shows the Hand's whole data, `names` sorted and `values` in the same order. The
     ///         author consents: it calls itself, or anyone brings its `consent`, its signature of
-    ///         `Author(handId, dataHash)` under Signals' domain, made with its key or confirmed
-    ///         by its account (ERC-1271). The author must not be the Give's signer. On a Hand
+    ///         `Author(hand)` under Signals' domain, `hand` being the Hand as Core's Hand type
+    ///         names it, made with its key or confirmed by its account (ERC-1271). The author must not be the Give's signer. On a Hand
     ///         whose data names an author this is the only way anybody is recorded as having
     ///         asked: neither `mintThank` nor a donation records anybody there.
     function mintThankByAuthor(
@@ -631,9 +639,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ) external nonReentrant {
         if (minted[handId].asker != address(0)) revert AlreadyMinted();
 
-        (,,, bytes32 dataHash) = _checkThankedGive(handId, give);
+        (,,, bytes32 dataHash, bytes32 handHash) = _checkThankedGive(handId, give);
         address author = _authorOf(dataHash, names, values);
-        if (msg.sender != author && !_consented(author, handId, dataHash, consent)) revert NoConsent();
+        if (msg.sender != author && !_consented(author, handHash, consent)) revert NoConsent();
         if (author == give.signer) revert AuthorIsGiver();
 
         _mintThank(handId, author, give.signer);
@@ -951,13 +959,12 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     /// @dev Checks that `give` is the Give the raiser of Hand `handId` thanked, by hashing it as
     ///      Core hashes it and comparing with what Core keeps in `thanks`, and returns the Hand's
-    ///      raiser, token, reward and data hash. A Hand that is open, was refunded or was never
-    ///      raised has no thanked Give.
+    ///      raiser, token, reward and data hash, and what the Give names the Hand by. A Hand that
+    ///      is open, was refunded or was never raised has no thanked Give.
     function _checkThankedGive(
         uint256 handId,
         Give calldata give
-    ) private view returns (address raiser, address token, uint256 reward, bytes32 dataHash) {
-        bytes32 handHash;
+    ) private view returns (address raiser, address token, uint256 reward, bytes32 dataHash, bytes32 handHash) {
         (handHash, raiser, token, reward, dataHash) = _hashHand(handId);
 
         bytes32 giveHash = keccak256(
@@ -1035,15 +1042,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         return (false, 0);
     }
 
-    /// @dev Whether `consent` is `author`'s signature of `Author(handId, dataHash)` under Signals'
-    ///      domain, by the rule of `_signed`.
-    function _consented(
-        address author,
-        uint256 handId,
-        bytes32 dataHash,
-        bytes calldata consent
-    ) private view returns (bool) {
-        return _signed(author, _hashTypedDataV4(keccak256(abi.encode(AUTHOR_TYPEHASH, handId, dataHash))), consent);
+    /// @dev Whether `consent` is `author`'s signature of `Author(hand)` under Signals' domain, by
+    ///      the rule of `_signed`, `handHash` being what a Give names the Hand by (`_hashHand`).
+    function _consented(address author, bytes32 handHash, bytes calldata consent) private view returns (bool) {
+        return _signed(author, _hashTypedDataV4(keccak256(abi.encode(AUTHOR_TYPEHASH, handHash))), consent);
     }
 
     /// @dev Whether `sig` is `account`'s signature of `digest`, by the rule Core keeps for a giver:
@@ -1091,7 +1093,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///      window is open; the Hand has taken no objection against its giver, and now it has.
     ///      Returns what the thank left the payee, at the least.
     function _checkGiverObjection(uint256 handId, Give calldata give) private returns (uint256 got) {
-        (address raiser, address token, uint256 reward, bytes32 dataHash) = _checkThankedGive(handId, give);
+        (address raiser, address token, uint256 reward, bytes32 dataHash,) = _checkThankedGive(handId, give);
         address asker = minted[handId].asker;
         if (asker == address(0)) {
             if (dataHash != bytes32(0)) revert AskerNotRecorded();
@@ -1252,7 +1254,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         address raiser;
         uint256 reward;
         bytes32 dataHash;
-        (raiser, token, reward, dataHash) = _checkThankedGive(handId, give);
+        (raiser, token, reward, dataHash,) = _checkThankedGive(handId, give);
 
         bool inMeasure = token == address(measure);
         if (swapped && inMeasure) revert TokenIsMeasure();

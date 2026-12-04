@@ -17,7 +17,7 @@ import {LateReceiverFeeToken, LateSenderFeeToken} from "./mocks/FeeTokens.sol";
 import {HookToken} from "./mocks/HookToken.sol";
 import {GenerousToken} from "./mocks/OddTokens.sol";
 import {Forwarder} from "./mocks/Forwarder.sol";
-import {shakeStructHash, giveStructHash, digestOf} from "./Helpers.sol";
+import {shakeStructHash, giveStructHash, digestOf, handOf, HandView} from "./Helpers.sol";
 
 contract SignalsTest is Test {
     uint256 constant REWARD = 100e6;
@@ -1449,9 +1449,13 @@ contract SignalsTest is Test {
         assertEq(signals.balanceOf(dave, signals.SIGNAL_THANK()), 1);
     }
 
-    /// The digest the author signs to consent to get the thank of Hand `id` with data `dataHash`,
-    /// built from what Signals says of its own domain (ERC-5267).
-    function _consentDigest(uint256 id, bytes32 dataHash) internal view returns (bytes32) {
+    /// Core's Hand type, which Signals' `Author` type names the Hand by.
+    string constant HAND_TYPE =
+        "Hand(uint256 handId,address raiser,address token,address rootKey,uint16 payoutGasK,uint16 minClaimBps,bytes32 dataHash)";
+
+    /// `structHash` under Signals' domain, built from what Signals says of its own domain
+    /// (ERC-5267).
+    function _signalsDigest(bytes32 structHash) internal view returns (bytes32) {
         (, string memory name, string memory version, uint256 chainId, address verifying,,) = signals.eip712Domain();
         bytes32 domain = keccak256(
             abi.encode(
@@ -1462,8 +1466,54 @@ contract SignalsTest is Test {
                 verifying
             )
         );
-        bytes32 structHash = keccak256(abi.encode(keccak256("Author(uint256 handId,bytes32 dataHash)"), id, dataHash));
         return keccak256(abi.encodePacked("\x19\x01", domain, structHash));
+    }
+
+    /// The digest the author signs to consent to get the thank of Hand `id`: `Author(hand)`, the
+    /// Hand as Core keeps it with its data hash read as `dataHash`.
+    function _consentDigest(uint256 id, bytes32 dataHash) internal view returns (bytes32) {
+        HandView memory hand = handOf(core, id);
+        bytes32 handHash = keccak256(
+            abi.encode(
+                keccak256(bytes(HAND_TYPE)),
+                id,
+                hand.raiser,
+                hand.token,
+                hand.rootKey,
+                hand.payoutGasK,
+                hand.minClaimBps,
+                dataHash
+            )
+        );
+        return
+            _signalsDigest(keccak256(abi.encode(keccak256(abi.encodePacked("Author(Hand hand)", HAND_TYPE)), handHash)));
+    }
+
+    /// The author's consent names the Hand by Core's own Hand type: Signals' type string is
+    /// `Author(Hand hand)` followed by Core's Hand type, which hashes to Core's `HAND_TYPEHASH`.
+    function test_mintThankByAuthor_theConsentTypeNamesTheHand() public view {
+        assertEq(
+            signals.AUTHOR_TYPEHASH(),
+            keccak256(
+                "Author(Hand hand)Hand(uint256 handId,address raiser,address token,address rootKey,uint16 payoutGasK,uint16 minClaimBps,bytes32 dataHash)"
+            )
+        );
+        assertEq(keccak256(bytes(HAND_TYPE)), core.handTypeHash());
+    }
+
+    /// A consent signed in the earlier form, `Author(uint256 handId,bytes32 dataHash)`, which
+    /// named the Hand by its number and data alone, is no consent.
+    function test_mintThankByAuthor_theNumberAndDataAloneAreNoConsent() public {
+        (address dave, uint256 daveKey) = makeAddrAndKey("dave");
+        (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(dave))));
+        (uint256 id, Give memory give) = _thankedWithList(names, values);
+        bytes32 old =
+            keccak256(abi.encode(keccak256("Author(uint256 handId,bytes32 dataHash)"), id, _dataHashOf(names, values)));
+        bytes memory consent = _sign(daveKey, _signalsDigest(old));
+
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.NoConsent.selector);
+        signals.mintThankByAuthor(id, give, names, values, consent);
     }
 
     /// Signals names its signing domain as Core does: aHand, its own version, this chain and

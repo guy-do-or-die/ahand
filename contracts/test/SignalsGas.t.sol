@@ -6,7 +6,7 @@ import {AHandCore, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
 import {AHandSignals, IAHandSignalsMeta, IPoolManager, ISwapRouter02} from "../src/AHandSignals.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {giveStructHash, digestOf} from "./Helpers.sol";
+import {giveStructHash, authorStructHash, digestOf} from "./Helpers.sol";
 
 /// Signals' gas price list, kept as Core's is (`Gas.t.sol`): each number is written to
 /// `snapshots/SignalsGasTest.json`, and `forge test --gas-snapshot-check true` fails on any change.
@@ -152,9 +152,7 @@ contract SignalsGasTest is Test {
     function test_gas_mintThankByAuthor_signed() public {
         (address author, uint256 authorKey) = makeAddrAndKey("author");
         (uint256 id, Give memory give, bytes32[] memory names, bytes32[] memory values) = _thankedWithAuthor(author);
-        bytes32 structHash = keccak256(
-            abi.encode(signals.AUTHOR_TYPEHASH(), id, keccak256(abi.encode(keccak256("aHand.data/1"), names, values)))
-        );
+        bytes32 structHash = authorStructHash(core, id);
         (, string memory name, string memory version, uint256 chainId, address verifying,,) = signals.eip712Domain();
         bytes32 domain = keccak256(
             abi.encode(

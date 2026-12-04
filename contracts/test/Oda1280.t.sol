@@ -8,7 +8,7 @@ import {AHandSignals, IAHandSignalsMeta, IPoolManager, ISwapRouter02} from "../s
 import {BasicToken} from "./mocks/BasicToken.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
 import {MockDollar18} from "./mocks/MockDollar18.sol";
-import {shakeStructHash, giveStructHash, digestOf} from "./Helpers.sol";
+import {shakeStructHash, giveStructHash, authorStructHash, digestOf} from "./Helpers.sol";
 
 /// A contract account that confirms any digest at all (ERC-1271), until it is told to stop.
 contract YesAccount {
@@ -38,7 +38,6 @@ contract Oda1280Test is Test {
     uint256 constant RECEIPT_PK = 0x1AB0C5;
     bytes32 constant TEXT = keccak256("what the objection says");
     bytes32 constant REPLY = keccak256("Reply(uint256 handId,address helper,uint256 reward,bytes32 dataHash)");
-    bytes32 constant AUTHOR = keccak256("Author(uint256 handId,bytes32 dataHash)");
 
     AHandCore core;
     AHandSignals signals;
@@ -126,8 +125,9 @@ contract Oda1280Test is Test {
         return _sign(key, keccak256(abi.encodePacked("\x19\x01", _signalsDomain(), structHash)));
     }
 
-    function _consent(uint256 id, bytes32 dataHash) internal view returns (bytes memory) {
-        return _signed712(daveKey, keccak256(abi.encode(AUTHOR, id, dataHash)));
+    /// Dave's consent to get the thank of Hand `id`: `Author(hand)`, the Hand as Core keeps it.
+    function _consent(uint256 id) internal view returns (bytes memory) {
+        return _signed712(daveKey, authorStructHash(core, id));
     }
 
     function _receipt(
@@ -226,7 +226,7 @@ contract Oda1280Test is Test {
         (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(RECEIPT_PK));
         uint256 id = _raise(alice, address(usd), REWARD, _dataHashOf(names, values));
         Give memory give = _thank(alice, id, carol, carolKey, carol);
-        bytes memory consent = _consent(id, _dataHashOf(names, values));
+        bytes memory consent = _consent(id);
 
         vm.prank(carol); // the giver relays the author's consent first
         signals.mintThankByAuthor(id, give, names, values, consent);
@@ -249,14 +249,14 @@ contract Oda1280Test is Test {
 
     /// The author signs its consent for Hand N with data D, raised by alice. The raise is undone
     /// by a reorg; erin copies D and gets N, thanks a Give of her own and relays the consent. The
-    /// consent should not pass on a Hand with another raiser: it does, and the author is recorded
-    /// as having asked through erin's Hand.
-    function test_oda1280_L4_authorConsentPassesOnAReorgedTwin() public {
+    /// consent names alice's Hand itself, so it does not pass on erin's twin: refused
+    /// `NoConsent`, and nobody is recorded there.
+    function test_oda1280_L4_authorConsentFailsOnAReorgedTwin() public {
         (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(RECEIPT_PK));
         bytes32 dataHash = _dataHashOf(names, values);
         uint256 before = vm.snapshotState();
         uint256 id = _raise(alice, address(usd), REWARD, dataHash);
-        bytes memory consent = _consent(id, dataHash);
+        bytes memory consent = _consent(id);
         vm.revertToState(before);
 
         (address erinsGiver, uint256 erinsGiverKey) = makeAddrAndKey("erin's second address");
@@ -267,6 +267,26 @@ contract Oda1280Test is Test {
         vm.prank(erin);
         vm.expectRevert(AHandSignals.NoConsent.selector);
         signals.mintThankByAuthor(twin, give, names, values, consent);
+        (address asker,) = signals.minted(twin);
+        assertEq(asker, address(0));
+    }
+
+    /// The other side of L-4: the consent dave signs for erin's own Hand, by the same type,
+    /// passes there, relayed by anyone, and records dave.
+    function test_oda1280_L4_authorConsentPassesOnItsOwnHand() public {
+        (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(RECEIPT_PK));
+        (address erinsGiver, uint256 erinsGiverKey) = makeAddrAndKey("erin's second address");
+        uint256 id = _raise(erin, address(usd), 0, _dataHashOf(names, values));
+        Give memory give = _thank(erin, id, erinsGiver, erinsGiverKey, erinsGiver);
+
+        bytes memory consent = _consent(id);
+
+        vm.prank(erin);
+        signals.mintThankByAuthor(id, give, names, values, consent);
+
+        (address asker,) = signals.minted(id);
+        assertEq(asker, dave);
+        assertEq(signals.balanceOf(dave, 4), 1);
     }
 
     /// The receipt half of L-4: a receipt carried to a twin with the same number and data passes
