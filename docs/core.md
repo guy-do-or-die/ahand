@@ -18,7 +18,7 @@ cast call $CORE "hands(uint256)(address,uint40,uint40,uint40,address,uint16,uint
 | `fund(handId, amount)` | raiser, before expiry | Adds to the reward. Signatures name shares, not amounts, so they stay valid |
 | `thank(handId, signedShakes, signedGive, dataHash)` | raiser, before expiry | Checks the route and the Give, closes the Hand, pays each Shake's margin and the giver the rest |
 | `refund(handId)` | anyone, from the expiry second | Closes the Hand and pays the whole reward to the raiser |
-| `withdraw(token, payee, to, amount)` | anyone to the payee, all of it or a part, only the payee elsewhere | Sends `amount` of what waits for `payee` in `token` |
+| `withdraw(token, payee, to, amount)` | anyone to the payee, all of it or a part, only the payee elsewhere | Sends `amount` of what waits for `payee` in `token`, or all of it when `amount` is more |
 | `checkRoute(handId, signedShakes) → (lastKey, claimBps, routeHash)` | anyone, a view | The route check of `thank` |
 | `checkGive(handId, signedShakes, signedGive) → giveHash` | anyone, a view | The route and Give check of `thank`. It does not look at the expiry, the caller or whether the Hand is closed |
 | `hands(id)`, `thanks(id)`, `pending(token, payee)` | views | The Hand's ten fields; of a thank the `giveHash` and `dataHash`, the Give's signer `giver`, its `claimBps` and the route's `shakesCount` (Shake entries, not signatures or people); waiting money |
@@ -42,7 +42,7 @@ Each payout gets `payoutGasK × 1000` gas. A payout that fails for any reason (a
 | `Refunded(handId*, token*, reward)` | closed by a refund |
 | `Paid(handId*, token*, payee*, amount)` | that amount left Core. Not necessarily what the payee received |
 | `Pending(handId*, token*, payee*, amount)` | that amount now waits for the payee |
-| `Withdrawn(token*, payee*, amount, to)` | waiting money delivered |
+| `Withdrawn(token*, payee*, amount, to)` | waiting money delivered: `amount` is what was taken |
 | `EIP712DomainChanged()` | OpenZeppelin's. Core never emits it |
 
 `*` marks an indexed field. In a thank: `Thanked`, then for each Shake `Shaken` and its `Paid` or `Pending`, then `Given` and the giver's payout. An amount of zero has no payout event. In a refund: `Refunded`, then one payout. `invariant_stateRebuildsFromEvents` (`contracts/test/Core.invariant.t.sol`) shows that every state rebuilds from the events.
@@ -72,7 +72,6 @@ Each payout gets `payoutGasK × 1000` gas. A payout that fails for any reason (a
 | `ZeroDestination` | withdraw | not to the zero address |
 | `NothingPending` | withdraw | nothing waits for this payee in this token |
 | `ZeroAmount` | withdraw | the amount is zero |
-| `AmountTooHigh` | withdraw | the amount is more than waits for this payee in this token |
 | `InexactTransfer` | raise, fund, payouts, withdraw | the token moved another amount than asked. Inside a payout this becomes `Pending` |
 | `NotCore` | transferOut | only Core may call it |
 | `Reentered` | raise, extend, fund, thank, refund, withdraw | a token or an account called back in while one of them ran |
