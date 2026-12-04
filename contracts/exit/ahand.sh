@@ -11,7 +11,8 @@
 #   withdraw <token> <payee> [to] [amount]
 #                                         send all of it, or only <amount> in whole tokens, e.g. 12.5, to <payee>
 #                                         (anyone may) or to <to> (only the payee may): a token that will not
-#                                         move all of it at once lets it leave in parts
+#                                         move all of it at once lets it leave in parts; when less waits by the
+#                                         time the send runs, Core takes all that is left
 #   extend   <handId> <expiry>            move the expiry later: unix seconds, or +30d, +12h, +90m from the latest block (raiser only)
 #   fund     <handId> <amount>            add <amount> in whole tokens, e.g. 12.5 (raiser only); approves exactly that
 #                                         first unless --from names the sender and its allowance already covers it
@@ -121,7 +122,6 @@ explain() {
     "ZeroDestination()|Can't send to the zero address."
     "NothingPending()|Nothing is waiting for this address in this token."
     "ZeroAmount()|The amount is zero."
-    "AmountTooHigh()|The amount is more than is waiting."
     "InexactTransfer()|The token moved a different amount than asked."
     "Reentered()|A token or wallet tried to call back in mid-operation. Refused."
   )
@@ -145,16 +145,16 @@ explain() {
 # and what it read as waiting.
 W_TOKEN="" W_PAYEE="" W_TO="" W_RAW="" W_WAITING=""
 
-# During a withdraw, after a refusal: when less waits for the payee than the kit read and sent, says
-# so. A part that left in between, the payee's own or one anyone delivered, can leave less than the
-# amount named; running the command again reads the sum anew. A payout that lands in between only
-# adds to what waits and refuses nothing. False otherwise.
+# During a withdraw, after a refusal: when nothing waits for the payee any more, though the kit read
+# a sum, says so. All of it left in between, delivered by anyone or sent by the payee. A part that
+# left refuses nothing (Core takes all that is left when less waits than named), and a payout that
+# lands in between only adds to what waits. False otherwise.
 pending_moved() {
   local now
   [[ -n $W_TOKEN ]] || return 1
   now=$(call "pending(address,address)(uint256)" "$W_TOKEN" "$W_PAYEE" 2>/dev/null | first) || return 1
-  is_uint "$now" && uint_lt "$now" "$W_RAW" || return 1
-  echo "ahand: what waits for $W_PAYEE changed while this was sent: $(amount "$W_TOKEN" "$W_WAITING") when read, $(amount "$W_TOKEN" "$now") now. Nothing moved; run the command again" >&2
+  is_uint "$now" && [[ $now =~ ^0+$ ]] || return 1
+  echo "ahand: all that waited for $W_PAYEE, $(amount "$W_TOKEN" "$W_WAITING") when read, left while this was sent: someone delivered it to the payee, or the payee sent it. This send moved nothing" >&2
 }
 
 # During a withdraw, asks the token itself whether it would move the amount from Core to the
@@ -397,7 +397,7 @@ cmd_withdraw() {
   fi
   [[ $(lower <<<"$to") == $(lower <<<"$payee") ]] || echo "note: sending elsewhere than the payee: only the payee's own account may do that"
   if [[ $raw == "$waiting" ]]; then
-    echo "withdrawing $(amount "$token" "$raw") for $payee to $to"
+    echo "withdrawing all that waits for $payee to $to: $(amount "$token" "$raw") as read"
   else
     echo "note: sending a part; the rest waits"
     echo "withdrawing $(amount "$token" "$raw") of the $(amount "$token" "$waiting") waiting for $payee to $to"

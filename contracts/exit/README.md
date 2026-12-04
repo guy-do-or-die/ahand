@@ -48,9 +48,10 @@ If Core still refuses, the script names Core's error in plain words. When a with
 token itself will not send to the destination (a blocked address, say), it asks the token, says so in one
 line, and names the ways out: anyone sends a smaller amount to the payee, when the token will not move
 that much at once (`withdraw <token> <payee> <payee> <amount>`), or the payee sends it, or a part of
-it, to another address of theirs (`withdraw <token> <payee> <to> [amount] -- <the payee's signer>`). When a withdraw is refused
-because less waits than it read (a part left in between), it says so: running the command again reads
-the sum anew. A payout landing in between only adds to what waits. After a refund or a thank it reads the transaction's logs and says
+it, to another address of theirs (`withdraw <token> <payee> <to> [amount] -- <the payee's signer>`). When less waits
+by the time the send runs than the script read (a part left in between, whoever sent it), Core takes all
+that is left; when all of it left, Core refuses with `NothingPending` and the script says so. A payout
+landing in between only adds to what waits. After a refund or a thank it reads the transaction's logs and says
 whether every payout was delivered; a payout the token did not take waits in Core, and the script
 prints the `withdraw` that moves it later. `fund` reads the sender's allowance only when `--from` names
 the sender; otherwise it approves exactly the amount first. `ahand.sh` needs only bash (3.2 or later)
@@ -64,8 +65,8 @@ builds it from a give link (after asking Core's `checkGive`) and prints the `aha
 too), and that the Core it deploys there sits at the pinned address. Before that, with a stand-in
 `cast` (`selftest-cast.sh`) and no chain, it checks that amounts past 64 bits are compared as uint256:
 a pending 10 tokens of 18 decimals is withdrawn, an unlimited allowance sends no approve, and 10
-tokens with no allowance approve first; and that a withdraw refused because a part left since the
-sum was read says so, while a payout landing in between is not named as the cause.
+tokens with no allowance approve first; and that a withdraw refused because all of it left since the
+sum was read says so, while a part that left in between is not named as the cause of a refusal.
 
 ## 2. On a block explorer
 
@@ -123,9 +124,10 @@ First read `pending(token, payee)`: the amount waiting, in smallest units. Then:
 | `to (address)` | where to send it: the payee itself (anyone may send this), or another address (only the payee's own account may) |
 | `amount (uint256)` | how much, in smallest units: all of `pending`, or a part (to the payee anyone may send either) |
 
-Never the zero address, never zero, never more than waits. A part leaves the rest waiting. A payout
-that lands after you read `pending` only adds to what waits; a part that left in between can leave
-less than you name, and then the call is refused and nothing moves: read `pending` again and send again.
+Never the zero address, never zero. A part leaves the rest waiting. An amount above what waits when
+the call runs takes all that waits, so a part that left after you read `pending`, whoever sent it, never
+makes the call fail; a payout that lands after the read only adds to what waits on. The `Withdrawn`
+event says how much was taken.
 If the token refuses to send to the payee itself, nothing moves and it keeps waiting; the payee then
 sends it to another address of theirs. If the token refuses to move that much at once, it leaves in
 parts, which anyone may deliver to the payee.
@@ -169,7 +171,6 @@ name. Then thank with the inner signature as `giverSig`.
 | `NotPayee` | only the payee may send its pending money elsewhere; anyone may send it, all or a part, to the payee |
 | `NothingPending` | nothing waits for this payee in this token |
 | `ZeroAmount` | the amount is zero |
-| `AmountTooHigh` | the amount is more than waits |
 | `ZeroDestination` | not to the zero address |
 | `InvalidGiverSig` | the giver's signature does not check out (wrong key, or the smart account refused or is not deployed) |
 | `InvalidKeySig(i)`, `InvalidClaim(i)`, `InvalidRouteHash`, `BelowMinClaim` | the route or the Give was changed after signing, or does not meet the Hand's terms |

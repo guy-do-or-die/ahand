@@ -7,9 +7,9 @@
 # 0. uint256  with a stand-in cast and no chain: a pending 10e18 is withdrawn, an unlimited
 #             allowance (2^256-1) sends no approve, and 10e18 with allowance 0 approves first: amounts
 #             past bash's signed 64 bits are compared as uint256. Without --from the allowance is not
-#             read and fund approves first. A delivery refused because a part left after the kit
-#             read the sum says that the sum changed and to run the command again; a payout landing
-#             in between is not named as the cause.
+#             read and fund approves first. A delivery refused because all of it left after the
+#             kit read the sum says so; a part that left in between is not named as the cause of a
+#             refusal, since Core then takes all that is left.
 # P. pin      Core deploys here to the same address as on every chain; ahand.sh refuses any other
 #             CORE, and AHAND_UNPINNED_CORE=1 lets it through with a warning.
 # 1. refund   a Hand is extended, funded, refused a refund while it runs, then refunded by a
@@ -97,22 +97,24 @@ standin_kit "$standin/4.log" ALLOWANCE=10000000000000000000 -- fund 7 10 -- --fr
 expect_eq "$(sends "$standin/4.log")" "fund(uint256,uint256)" "an allowance equal to 10e18 sends no approve"
 standin_kit "$standin/5.log" ALLOWANCE=9999999999999999999 -- fund 7 10 -- --from $F || fail "fund with an allowance one unit short failed"
 expect_eq "$(sends "$standin/5.log")" "approve(address,uint256) fund(uint256,uint256)" "an allowance one unit short of 10e18 approves first"
-tooHigh=$(CAST_LOG=/dev/null "$standin/cast" sig "AmountTooHigh()")
+nothing=$(CAST_LOG=/dev/null "$standin/cast" sig "NothingPending()")
 if said=$(env FOUNDRY_BIN="$standin" RPC=http://127.0.0.1:1 CORE=0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251 CAST_LOG="$standin/10.log" \
-  SEND_REVERTS="$tooHigh" PENDING=10000000000000000000 PENDING_AFTER=9999999999999999999 \
+  SEND_REVERTS="$nothing" PENDING=10000000000000000000 PENDING_AFTER=0 \
   bash "$kit" withdraw $T $P -- --from $F 2>&1 >/dev/null); then
   fail "a refused delivery was reported as sent"
 fi
-grep -q "Core refused: AmountTooHigh" <<<"$said" || fail "the refusal is not named: $said"
-grep -q "changed while this was sent: .*run the command again" <<<"$said" || fail "the changed sum is not named: $said"
-pass "a delivery refused because a part left since the sum was read says so and to run it again"
+grep -q "Core refused: NothingPending" <<<"$said" || fail "the refusal is not named: $said"
+grep -q "all that waited for $P, .* when read, left while this was sent" <<<"$said" || fail "the sum that left is not named: $said"
+pass "a delivery refused because all of it left since the sum was read says so"
+reentered=$(CAST_LOG=/dev/null "$standin/cast" sig "Reentered()")
 if said=$(env FOUNDRY_BIN="$standin" RPC=http://127.0.0.1:1 CORE=0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251 CAST_LOG="$standin/11.log" \
-  SEND_REVERTS="$tooHigh" PENDING=10000000000000000000 PENDING_AFTER=10000000000000000001 \
+  SEND_REVERTS="$reentered" PENDING=10000000000000000000 PENDING_AFTER=9999999999999999999 \
   bash "$kit" withdraw $T $P -- --from $F 2>&1 >/dev/null); then
   fail "a refused delivery was reported as sent"
 fi
-grep -q "changed while this was sent" <<<"$said" && fail "a payout landing in between was named as the cause: $said"
-pass "a payout landing in between is not named as the cause of a refusal"
+grep -q "Core refused: Reentered" <<<"$said" || fail "the refusal is not named: $said"
+grep -q "left while this was sent" <<<"$said" && fail "a part that left in between was named as the cause: $said"
+pass "a part that left in between is not named as the cause of a refusal"
 if standin_kit "$standin/6.log" PENDING=0 -- withdraw $T $P -- --from $F; then fail "a pending 0 was withdrawn"; fi
 expect_eq "$(sends "$standin/6.log")" "" "a pending 0 sends nothing"
 standin_kit "$standin/7.log" ALLOWANCE=115792089237316195423570985008687907853269984665640564039457584007913129639935 -- fund 7 1 -- --ledger ||
