@@ -55,18 +55,18 @@ const sample = (item: AbiError): unknown[] =>
   );
 
 describe("Core's errors", () => {
-  it("are the 25 errors AHandCore.sol declares, and the 28 of its ABI", () => {
+  it("are the 24 errors AHandCore.sol declares, and the 27 of its ABI", () => {
     const source = readFileSync(join(REPO_ROOT, "contracts/src/AHandCore.sol"), "utf8");
     const declared = [...source.matchAll(/^\s*error (\w+)\(/gm)].map((match) => match[1]);
-    expect(declared).toHaveLength(25);
+    expect(declared).toHaveLength(24);
     expect([...CORE_OWN_ERRORS].sort()).toEqual([...declared].sort());
 
     const built = BuiltCoreAbi.filter((item): item is AbiError => item.type === "error").map(errorSignature).sort();
-    expect(built).toHaveLength(28);
+    expect(built).toHaveLength(27);
     expect(CORE_ERRORS_ABI.map((item) => errorSignature(item as AbiError)).sort()).toEqual(built);
   });
 
-  it("decodes every one of the 28 with its arguments, from bytes and from what viem throws", () => {
+  it("decodes every one of the 27 with its arguments, from bytes and from what viem throws", () => {
     for (const item of CORE_ERRORS_ABI as readonly AbiError[]) {
       const args = sample(item);
       const data = encodeErrorResult({ abi: [item], errorName: item.name, args });

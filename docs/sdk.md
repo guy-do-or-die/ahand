@@ -138,4 +138,4 @@ const calls = [setupCall(setup), thankCall(core, handId, shakes, give)]; // than
 
 ## Errors
 
-`decodeCoreError` reads Core's 25 errors and OpenZeppelin's three from any viem error or raw bytes; `simulate` returns only Core's refusals and rethrows anything else. A `LinkError` whose content Core itself would refuse keeps Core's error in `refusal` (`{ name, position }`). `messageIdOf` (`@ahand/sdk/app`) gives the id a screen shows (`core.InvalidClaim`, `link.malformed`, …).
+`decodeCoreError` reads Core's 24 errors and OpenZeppelin's three from any viem error or raw bytes; `simulate` returns only Core's refusals and rethrows anything else. A `LinkError` whose content Core itself would refuse keeps Core's error in `refusal` (`{ name, position }`). `messageIdOf` (`@ahand/sdk/app`) gives the id a screen shows (`core.InvalidClaim`, `link.malformed`, …).
