@@ -24,7 +24,7 @@ const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const PAYEE: Address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
 const ELSEWHERE: Address = "0x90F79bf6EB2c4f870365E785982E1f101E93b906";
 
-/** What the test chain's token and Core do: an approve logs `Approval`; a withdraw of what waits logs `Withdrawn` to its address, and refuses more than waits. */
+/** What the test chain's token and Core do: an approve logs `Approval`; a withdraw logs `Withdrawn` to its address of what it took, all that waits when it names more. */
 function effects(chain: TestChain, state: { pending: bigint }) {
   chain.effect = (tx: TxIn) => {
     if (tx.to.toLowerCase() === TOKEN.toLowerCase()) {
@@ -35,8 +35,9 @@ function effects(chain: TestChain, state: { pending: bigint }) {
       };
     }
     const { args } = decodeFunctionData({ abi: CORE_ABI, data: tx.data });
-    const [, , to, amount] = args as [Address, Address, Address, bigint];
-    if (state.pending === 0n || amount > state.pending) return { reverted: true };
+    const [, , to, asked] = args as [Address, Address, Address, bigint];
+    if (state.pending === 0n) return { reverted: true };
+    const amount = asked > state.pending ? state.pending : asked;
     state.pending -= amount;
     return {
       logs: [
@@ -122,7 +123,7 @@ describe("the withdraw's answer is lost", () => {
 });
 
 describe("the withdraw's probe", () => {
-  test("knows its own send by the amount and the address: a Withdrawn of another amount, or to another address, is not it", async () => {
+  test("knows its own send by the amount and the address: a Withdrawn of more than it asked, or to another address, is not it", async () => {
     const chain = testChain();
     const state = { pending: 5_000_000n };
     effects(chain, state);
@@ -133,6 +134,33 @@ describe("the withdraw's probe", () => {
     expect(await withdrawnProbe(CORE, TOKEN, PAYEE, { to: PAYEE, amount: 5_000_000n })(chain.client, since)).toBeDefined();
     expect(await withdrawnProbe(CORE, TOKEN, PAYEE, { to: PAYEE, amount: 2_000_000n })(chain.client, since)).toBeUndefined();
     expect(await withdrawnProbe(CORE, TOKEN, PAYEE, { to: ELSEWHERE, amount: 5_000_000n })(chain.client, since)).toBeUndefined();
+  });
+
+  test("finds its own send that took less than it asked, because a part left before it", async () => {
+    const chain = testChain();
+    const state = { pending: 5_000_000n };
+    effects(chain, state);
+    // A stranger delivers a unit to the payee after the payee read 5, before the payee's send lands.
+    const stranger = testWallet(chain, ACCOUNT);
+    expect((await sendCalls(envOf(chain), stranger.wallet, [withdrawCall(CORE, TOKEN, PAYEE, PAYEE, 1n)], {})).ok).toBe(true);
+    const payee = testWallet(chain, PAYEE, {
+      afterBroadcast: () => {
+        throw lost.rpc();
+      },
+    });
+    const intents: Intent[] = [];
+    const own = withdrawnProbe(CORE, TOKEN, PAYEE, { to: ELSEWHERE, amount: 5_000_000n });
+    const first = await sendCalls(envOf(chain), payee.wallet, [withdrawCall(CORE, TOKEN, PAYEE, ELSEWHERE, 5_000_000n)], {
+      onIntent: (intent) => void intents.push(intent),
+      steps: [{ action: "withdraw", effect: withdrawnEffect(ELSEWHERE, 5_000_000n), probe: own }],
+    });
+    expect(state.pending).toBe(0n); // Core took all that was left
+    expect(first).toMatchObject({ ok: false, reason: "unknown" });
+    if (first.ok || first.reason !== "unknown") return;
+    const found = await resume(envOf(chain), first.intent, { probe: withdrawnProbeOfIntent(CORE, TOKEN, PAYEE)(intents[0]!)! });
+    expect(found.ok).toBe(true);
+    if (found.ok) expect(found.receipt.logs).toHaveLength(1);
+    expect(payee.sends()).toBe(1);
   });
 
   test("a stranger's part delivered to the payee does not settle the payee's send elsewhere, now or after a reload", async () => {
