@@ -1,5 +1,5 @@
 import { publicKeyOf } from "@ahand/deliver";
-import { approveCall, openAddress, readDescription, readThank, type Call, type Give } from "@ahand/sdk";
+import { approveCall, askingSideOf, mintThankCall, namesAuthor, openAddress, readAsker, readDescription, readThank, type Call, type Give } from "@ahand/sdk";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { erc20Abi, isAddressEqual, parseEventLogs, type Address, type Hex } from "viem";
 
@@ -22,8 +22,12 @@ import { objectionWindow } from "./window";
 /**
  * /object: one screen for an objection from either side of an ended Hand (AHandSignals). A helper
  * the raiser replied to, with a receipt that checks, objects against the raiser
- * (`/object/given/<answer>`, `downAsker`); the raiser objects against the helper it thanked
- * (`/object/raised/<chain>/<hand>`, `downGiver`). The screen says against whom and what it means,
+ * (`/object/given/<answer>`, `downAsker`); the one who asked objects against the helper the raiser
+ * thanked (`/object/raised/<chain>/<hand>`, `downGiver`): the account Signals records as having
+ * asked, or the raiser while nobody is. On a Hand with data Signals records nobody until the
+ * Hand's root list is shown, so there the raiser's objection comes after `mintThank` with that list,
+ * one more step; a list that names an author leaves the objection to that author, and a list this
+ * device cannot show leaves it to nobody. The screen says against whom and what it means,
  * takes one line of why, the way to pay (fresh money to a listed fund, or out of what the account
  * has counted, with its 👍 after), the price and the days left, and one action with 👎.
  */
@@ -45,6 +49,8 @@ interface Prepared {
   base: bigint;
   /** The calls, given the way to pay and the words. */
   callFor: (byCounted: boolean, doneeId: bigint, textHash: Hex) => Call;
+  /** The call that records the one who asked first, when Signals records nobody yet. */
+  before?: Call;
   /** Why there is none, when there is none. */
   none?: string;
 }
@@ -101,8 +107,9 @@ function AskerObjection({ chainId, handId }: { chainId: number; handId: bigint }
   const coreHand = read.data?.coreHand;
   const signals = config.signals;
   const [give, setGive] = useState<Give | null>();
+  const [list, setList] = useState<{ names: Hex[]; values: Hex[] }>();
   useEffect(() => {
-    if (!core || read.data?.state !== "thanked") return;
+    if (!core || read.data?.state !== "thanked" || !coreHand) return;
     let live = true;
     (async () => {
       const stored = await readThank(clientOf(chainId), core as Address, handId);
@@ -110,26 +117,35 @@ function AskerObjection({ chainId, handId }: { chainId: number; handId: bigint }
       const record = records.find((one) => one.id.toLowerCase() === stored.giveHash.toLowerCase());
       if (!record) return live && setGive(null);
       const opened = await openAddress(record.giveLink, GET_HAND, OPTIONS);
-      if (live) setGive(opened.signedGive?.give ?? null);
+      if (!live) return;
+      setList(rootListOf(coreHand.dataHash, opened.ofHand));
+      setGive(opened.signedGive?.give ?? null);
     })().catch(() => live && setGive(null));
     return () => {
       live = false;
     };
-  }, [core, chainId, handId, read.data?.state]);
+  }, [core, chainId, handId, read.data?.state, coreHand?.dataHash]);
+  // Who Signals records as having asked; read again with each block, as a mint by anyone changes it.
+  const asker = useBlockRead(signals ? `asker:${handId}` : undefined, () => readAsker(clientOf(chainId), signals!.address, handId), chainId);
 
   const prepared = useMemo<Prepared | undefined>(() => {
-    if (!coreHand || !signals || give === undefined) return undefined;
+    if (!coreHand || !signals || give === undefined || asker.loading) return undefined;
+    const speaker = askingSideOf(coreHand, asker.data);
+    // Nobody recorded on a Hand with data: the raiser is recorded by the mint, with the list, unless the list names an author.
+    const before = !speaker && give && list && !namesAuthor(list) ? mintThankCall(signals.address, handId, give, list) : undefined;
+    const none = !give ? t("object.none.give") : speaker || before ? undefined : list ? t("object.none.author") : t("object.none.list");
     return {
       side: "giver",
       chainId,
       handId,
       against: give?.signer ?? coreHand.raiser,
-      speaker: coreHand.raiser,
+      speaker: speaker ?? coreHand.raiser,
       base: coreHand.reward,
       callFor: (byCounted, doneeId, textHash) => downGiverCall(signals.address, handId, give!, byCounted, doneeId, textHash),
-      ...(give ? {} : { none: t("object.none.give") }),
+      ...(before ? { before } : {}),
+      ...(none ? { none } : {}),
     };
-  }, [coreHand, signals, give, chainId, handId]);
+  }, [coreHand, signals, give, list, asker.data, asker.loading, chainId, handId]);
 
   return <ObjectionFlow prepared={prepared} state={read.data?.state} coreHand={coreHand} description={undefined} />;
 }
@@ -182,19 +198,23 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
     if (!prepared || !signals || !coreHand || takes === 0n || prepared.none) return undefined;
     if (payNow === "money" && doneeId === 0n) return undefined;
     const call = prepared.callFor(payNow === "counted", doneeId, textHashOf(text));
-    return needsApprove ? [approveCall(coreHand.token, signals.address, takes), call] : [call];
+    return [...(prepared.before ? [prepared.before] : []), ...(needsApprove ? [approveCall(coreHand.token, signals.address, takes)] : []), call];
   }, [prepared, signals, coreHand?.token, takes, payNow, doneeId, text, needsApprove]);
   const ready = calls !== undefined && window !== undefined && !said && isSpeaker && !outcome;
   const cost = useCost(ready ? calls : undefined, ready ? account : undefined, prepared?.chainId);
   const sending = send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed";
   const windowOpen = ownWindow(wallet) && send.state.phase === "asking";
-  const steps = needsApprove ? [{ key: "approve", label: t("object.step.approve"), why: t("object.why.approve", { amount: sum(takes) }) }, { key: "down", label: t("object.step.down"), why: t("object.why.down") }] : [{ key: "down", label: t("object.step.down"), why: t("object.why.down") }];
+  const steps = [
+    ...(prepared?.before ? [{ key: "mint", action: "mint" as const, label: t("object.step.mint"), why: t("object.why.mint") }] : []),
+    ...(needsApprove ? [{ key: "approve", action: "approve" as const, label: t("object.step.approve"), why: t("object.why.approve", { amount: sum(takes) }) }] : []),
+    { key: "down", action: "down" as const, label: t("object.step.down"), why: t("object.why.down") },
+  ];
 
   const object = async () => {
     if (busy.current || !ready || !calls) return;
     busy.current = true;
     setOutcome(undefined);
-    const result = await send.send(calls, { steps: calls.map((_, index) => ({ action: index === calls.length - 1 ? ("down" as never) : "approve" })) });
+    const result = await send.send(calls, { steps: steps.map(({ action }) => ({ action })) });
     busy.current = false;
     if (!result.ok) {
       setOutcome({ kind: "failed", what: result.reason === "refused" || result.reason === "reverted" ? t("object.failed.refused", { code: result.refusal?.name ?? "" }) : t("common.error.nothingSent"), ...(result.reason === "refused" && result.refusal ? { code: result.refusal.name } : {}) });

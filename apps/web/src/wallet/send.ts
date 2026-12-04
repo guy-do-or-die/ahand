@@ -35,7 +35,7 @@ import { handOver, opFateOf, prepareUserOp, refusalOfOp, throttled, watchPorts, 
  */
 
 /** What a send does, kept with its intent so a reload knows which effect to look for. */
-export type SendAction = "raise" | "approve" | "fund" | "extend" | "withdraw" | "refund" | "thank" | "setup" | "tip" | "down";
+export type SendAction = "raise" | "approve" | "fund" | "extend" | "withdraw" | "refund" | "thank" | "setup" | "tip" | "mint" | "down";
 
 /** One call's action and the probe of its effect (see wallet/effects.ts). */
 export interface StepInfo {
