@@ -3210,33 +3210,43 @@ contract CoreTest is Test {
         assertEq(token.balanceOf(address(core)), 0);
     }
 
-    /// Nobody else sends the payee only a part, whatever the part: a stranger moves all of it or
-    /// nothing, as before parts existed.
-    function testFuzz_withdraw_nobodyElseTakesAPart(address caller, uint256 amount) public {
+    /// Anyone may deliver any part to the payee, whatever the part; the rest waits. Sent anywhere
+    /// else by anyone but the payee, the same part is refused `NotPayee`.
+    function testFuzz_withdraw_anyoneDeliversAPartOnlyToThePayee(address caller, uint256 amount) public {
         vm.assume(caller != carol);
         amount = bound(amount, 1, REWARD - 1);
         BlacklistToken token = _leavePending(carol);
         token.setBlocked(carol, false);
+
+        vm.prank(caller);
         vm.expectRevert(AHandCore.NotPayee.selector);
+        core.withdraw(address(token), carol, caller == address(0) ? bob : caller, amount);
+        assertEq(core.pending(address(token), carol), REWARD);
+
+        vm.expectEmit(address(core));
+        emit Withdrawn(address(token), carol, amount, carol);
         vm.prank(caller);
         core.withdraw(address(token), carol, carol, amount);
-        assertEq(core.pending(address(token), carol), REWARD);
+        assertEq(token.balanceOf(carol), amount);
+        assertEq(core.pending(address(token), carol), REWARD - amount);
+        assertEq(token.balanceOf(address(core)), REWARD - amount);
     }
 
-    /// A stranger's delivery names all that waits when it runs. A payout that waits for the same
-    /// payee after the stranger read the sum makes it fail `NotPayee`, and the payee's own part
-    /// makes it fail `AmountTooHigh`; nothing moves, and the stranger reads the sum again and
-    /// delivers all of it. The payee's own call never depends on the sum it read.
-    function test_withdraw_aStrangersDeliveryNamesAllThatWaitsWhenItRuns() public {
+    /// A stranger's delivery does not depend on the sum it read. A payout that waits for the same
+    /// payee after the read only adds to what is left: the part read goes through and the new
+    /// payout waits on. The payee's own part, landing first, can leave less than was read, and
+    /// then the delivery fails `AmountTooHigh` with nothing moved, as any call naming more than
+    /// waits does.
+    function test_withdraw_aPayoutAfterAStrangersReadLeavesItsDeliveryWhole() public {
         BlacklistToken token = _leavePending(carol);
         uint256 read = core.pending(address(token), carol);
 
         _thank(alice, _raise(alice, address(token), REWARD), carolKey); // carol is still blocked
         token.setBlocked(carol, false);
         vm.prank(bob);
-        vm.expectRevert(AHandCore.NotPayee.selector);
         core.withdraw(address(token), carol, carol, read);
-        assertEq(core.pending(address(token), carol), 2 * REWARD);
+        assertEq(token.balanceOf(carol), REWARD);
+        assertEq(core.pending(address(token), carol), REWARD, "the later payout waits on");
 
         read = core.pending(address(token), carol);
         vm.prank(carol);
@@ -3244,12 +3254,46 @@ contract CoreTest is Test {
         vm.prank(bob);
         vm.expectRevert(AHandCore.AmountTooHigh.selector);
         core.withdraw(address(token), carol, carol, read);
+        assertEq(core.pending(address(token), carol), REWARD - 30e6);
 
         read = core.pending(address(token), carol);
         vm.prank(bob);
         core.withdraw(address(token), carol, carol, read);
         assertEq(token.balanceOf(carol), 2 * REWARD);
         assertEq(core.pending(address(token), carol), 0);
+    }
+
+    /// Dust from a stranger: delivered a unit at a time, every unit reaches the payee and the
+    /// stranger pays the gas of each call. The payee loses nothing. The most it costs the payee is
+    /// a call naming all that waits that lands after a unit: that fails `AmountTooHigh`, and a
+    /// call naming a little less than it read goes through, the rest waiting for anyone.
+    function test_withdraw_aStrangersDustOnlyCostsTheStrangerGas() public {
+        BlacklistToken token = _leavePending(carol);
+        token.setBlocked(carol, false);
+        address fresh = makeAddr("carol second address");
+
+        for (uint256 i; i < 10; ++i) {
+            vm.prank(bob);
+            core.withdraw(address(token), carol, carol, 1);
+        }
+        assertEq(token.balanceOf(carol), 10);
+        assertEq(core.pending(address(token), carol), REWARD - 10);
+
+        uint256 read = core.pending(address(token), carol);
+        vm.prank(bob);
+        core.withdraw(address(token), carol, carol, 1); // lands between carol's read and her call
+        vm.prank(carol);
+        vm.expectRevert(AHandCore.AmountTooHigh.selector);
+        core.withdraw(address(token), carol, fresh, read);
+
+        vm.prank(carol);
+        core.withdraw(address(token), carol, fresh, read - 100);
+        assertEq(token.balanceOf(fresh), read - 100);
+        vm.prank(bob);
+        core.withdraw(address(token), carol, carol, 99);
+        assertEq(core.pending(address(token), carol), 0);
+        assertEq(token.balanceOf(carol) + token.balanceOf(fresh), REWARD, "all of it reached the payee or her choice");
+        assertEq(token.balanceOf(address(core)), 0);
     }
 
     /// An amount of zero is refused, from the payee as from anyone else; it stays pending.
