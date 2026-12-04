@@ -265,7 +265,7 @@ async function named(ctx: Ctx, actor: Actor, name: NamedCheck, arg: string | und
     }
     case "reply-reached-giver": {
       const thread = page.getByTestId(TID.give.thread);
-      await expect(thread.locator('[data-from="raiser"]'), "the raiser's reply in the giver's tab").toContainText(arg!, { timeout: 30_000 });
+      await expect(thread.locator('[data-from="raiser"]'), "the raiser's reply in the giver's tab").toContainText(notes.said[arg!] ?? arg!, { timeout: 30_000 });
       await expect(thread.locator('[data-from="you"]').first()).toBeVisible();
       const own = notes.gave[actor!.key];
       if (own) await expect(thread.locator('[data-from="you"]').first(), "the giver's own words in the thread").toContainText(own);

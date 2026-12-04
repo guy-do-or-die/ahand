@@ -199,11 +199,19 @@ export type Action =
    * `delivery: "by-hand"` when no relay can take the answer: the page says to send it back to
    * whoever sent the link, and the give address travels by hand under `as`.
    */
-  | { do: "give"; words: string; payee?: Payee; as?: string; delivery?: "relay" | "by-hand" }
+  | {
+      do: "give";
+      words: string;
+      /** What the giver types in a Russian show (DEMO_LANG=ru); the English when absent. */
+      wordsRu?: string;
+      payee?: Payee;
+      as?: string;
+      delivery?: "relay" | "by-hand";
+    }
   /** The raiser opens /my on the device that raised, unlocks, and waits for the answer (the one with `words`, or the only one). */
   | { do: "read-answers"; hand: string; words?: string; total?: number }
   /** The raiser replies to the answer open on /my. */
-  | { do: "reply"; words: string }
+  | { do: "reply"; words: string; wordsRu?: string }
   /**
    * The raiser thanks: from the answer open on /my, else from /my of `hand`, else by pasting `link`
    * on /thank. `anyway`: the route was re-signed shorter; tick every dropped shaker and thank it anyway.

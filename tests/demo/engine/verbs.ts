@@ -44,6 +44,8 @@ export interface Notes {
   expiryBefore?: { hand: string; expiry: number };
   /** The words each giver gave, by persona key (for the thread's own side). */
   gave: Record<string, string>;
+  /** What was typed for a step's English words, in the show's language (a later step names them in English). */
+  said: Record<string, string>;
 }
 
 export interface Ctx {
@@ -293,10 +295,12 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
     case "give": {
       const actor = who!;
       const { page } = actor;
-      ctx.notes.gave[actor.key] = action.words;
+      const words = LANG === "ru" ? (action.wordsRu ?? action.words) : action.words;
+      ctx.notes.gave[actor.key] = words;
+      ctx.notes.said[action.words] = words;
       await press(ctx, page.getByTestId(TID.hand.give));
       await expect(page).toHaveURL(/\/give$/);
-      await type(ctx, page.getByTestId(TID.give.words), action.words);
+      await type(ctx, page.getByTestId(TID.give.words), words);
       const choice = action.payee ?? "wallet";
       const payee = payeeAddress(ctx, actor, choice);
       if (choice === "wallet") {
@@ -342,7 +346,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await expect(unlock).toHaveAttribute("data-value", /^(locked|unlocked)$/, { timeout: 30_000 });
       if ((await unlock.getAttribute("data-value")) === "locked") await press(ctx, unlock);
       await expect(unlock).toHaveAttribute("data-value", "unlocked", { timeout: 30_000 });
-      const answer = action.words ? page.getByTestId(TID.my.answer).filter({ hasText: action.words }) : page.getByTestId(TID.my.answer);
+      const answer = action.words ? page.getByTestId(TID.my.answer).filter({ hasText: ctx.notes.said[action.words] ?? action.words }) : page.getByTestId(TID.my.answer);
       await expect(answer).toHaveCount(1, { timeout: 30_000 });
       // `total`: how many answers the page shows in all (an extra or doubled card is caught).
       if (action.total !== undefined) await expect(page.getByTestId(TID.my.answer), "answers on My hands").toHaveCount(action.total);
@@ -354,7 +358,9 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
     case "reply": {
       const answer = ctx.notes.answer;
       if (!answer) throw new Error("reply: read the answers first (read-answers)");
-      await type(ctx, answer.getByTestId(TID.my.replyInput), action.words);
+      const words = LANG === "ru" ? (action.wordsRu ?? action.words) : action.words;
+      ctx.notes.said[action.words] = words;
+      await type(ctx, answer.getByTestId(TID.my.replyInput), words);
       await press(ctx, answer.getByTestId(TID.my.replySend));
       // The reply's state is "sent" in either view; under the lens the page also says how many
       // relays took it: "Delivered to 1 of 1 relay." / "Доставлено на 1 из 1 реле.".

@@ -90,7 +90,7 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
       cast.push({ persona, context, page });
     }
 
-    const ctx: Ctx = { world, director, actors, notes: { rail: [], predicted: [], gave: {} }, form: async () => {} };
+    const ctx: Ctx = { world, director, actors, notes: { rail: [], predicted: [], gave: {}, said: {} }, form: async () => {} };
     const captions = scenario.steps.map((step) => captionIn(step, step.who ? scenario.personas[step.who]!.name : undefined, captionOf));
     await director.stage(browser, cast, [...captions, DIRECTOR_WORDS.checks], world.stand.site ?? undefined);
     const pages = cast.map((c) => c.page);

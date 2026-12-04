@@ -142,11 +142,11 @@ export const appShake = defineScenario({
   tags: ["margins", "app"],
   personas: { nina, board: { name: "Boardly", role: "shaker", wallet: { kind: "none" } }, gina },
   steps: [
-    { who: "nina", do: "raise", title: "Who can walk my dog on weekday mornings?", reward: "20", as: "dog" },
+    { who: "nina", do: "raise", title: "Who can walk my dog on weekday mornings?", titleRu: "Кто может гулять с моей собакой по утрам в будни?", reward: "20", as: "dog" },
     { who: "board", do: "open", link: "dog" },
     { who: "board", do: "shake", marginBps: 300, payee: { fresh: "board-margin" }, as: "dog-via-board" },
     { who: "gina", do: "open", link: "dog-via-board", expect: [{ route: "dog-via-board", is: [{ payee: "@board-margin", marginBps: 300 }] }] },
-    { who: "gina", do: "give", words: "I live next door and walk mine at eight.", payee: "wallet" },
+    { who: "gina", do: "give", words: "I live next door and walk mine at eight.", wordsRu: "Я живу по соседству и гуляю со своей в восемь.", payee: "wallet" },
     { who: "nina", do: "thank", hand: "dog", expect: [{ tx: { payouts: [{ kind: "paid", payee: "@board-margin", amount: "0.6" }, { kind: "paid", payee: "@gina", amount: "19.4" }] } }] },
   ],
   checks: [{ hand: "dog", state: "thanked" }, { received: "@board-margin", amount: "0.6" }, { received: "gina", amount: "19.4" }],

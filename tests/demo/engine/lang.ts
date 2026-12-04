@@ -65,7 +65,7 @@ export function captionRu(action: Action, name: string | undefined): string {
     case "read-answers":
       return `${name} открывает «Мои руки» на том же устройстве и читает ответ`;
     case "reply":
-      return `${name} отвечает: «${action.words}»`;
+      return `${name} отвечает: «${action.wordsRu ?? action.words}»`;
     case "thank":
       return `${name} благодарит за ответ: одна транзакция платит всем`;
     case "refund":
