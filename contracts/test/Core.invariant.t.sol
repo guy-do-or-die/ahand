@@ -187,8 +187,8 @@ contract Handler is Test {
         BlacklistToken(address(tokens[1])).setBlocked(actors[who % 3], blocked);
     }
 
-    /// The first (token, payee) pair with something pending, from a random start: all of it, or
-    /// a random part.
+    /// The first (token, payee) pair with something pending, from a random start: all of it, more
+    /// than all of it (which takes all of it), or a random part.
     function withdraw_(uint256 who, uint256 dest, uint256 by, uint256 part) external logged {
         for (uint256 step; step < 6; ++step) {
             uint256 pair = (who % 6 + step) % 6;
@@ -198,7 +198,7 @@ contract Handler is Test {
             if (waiting == 0) continue;
             address to = actors[dest % 3];
             if (pair % 2 == 1 && BlacklistToken(address(token)).blocked(to)) return;
-            uint256 amount = part % 2 == 0 ? waiting : bound(part, 1, waiting);
+            uint256 amount = part % 3 == 0 ? waiting : part % 3 == 1 ? waiting + part % 1e30 : bound(part, 1, waiting);
             // anyone may send all that is pending to its payee, or a part; only the payee may
             // send it elsewhere
             vm.prank(to == payee ? actors[by % 3] : payee);

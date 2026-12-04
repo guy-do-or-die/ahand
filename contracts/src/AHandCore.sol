@@ -257,8 +257,6 @@ contract AHandCore is EIP712 {
     error NothingPending();
     /// @notice `amount` is zero.
     error ZeroAmount();
-    /// @notice `amount` is more than waits for this payee in this token.
-    error AmountTooHigh();
 
     // token transfers
     /// @notice The token moved another amount than asked.
@@ -431,10 +429,12 @@ contract AHandCore is EIP712 {
     /// @notice Sends `amount` of what is pending for `payee` in `token` to `to`, all of it or a
     ///         part. Anyone may send it to the payee; only the payee may send it elsewhere. So a
     ///         sum that the token will not move in one transfer leaves in parts, even for a payee
-    ///         that cannot call Core itself, such as a split or a charity's contract. A part
-    ///         leaves the rest waiting, and a payout that lands between the read and the call only
-    ///         adds to that rest. Never to the zero address, where a token that accepts the
-    ///         transfer would burn the amount.
+    ///         that cannot call Core itself, such as a split or a charity's contract. An amount
+    ///         above what waits takes all that waits, so a call naming the sum it read never fails
+    ///         because a part left in between, whoever sent that part. A part leaves the rest
+    ///         waiting, and a payout that lands between the read and the call only adds to that
+    ///         rest. `Withdrawn` carries the amount taken. Never to the zero address, where a token
+    ///         that accepts the transfer would burn the amount.
     function withdraw(address token, address payee, address to, uint256 amount) external nonReentrant {
         if (to != payee && msg.sender != payee) revert NotPayee();
         if (to == address(0)) revert ZeroDestination();
@@ -442,7 +442,7 @@ contract AHandCore is EIP712 {
         uint256 waiting = pending[token][payee];
         if (waiting == 0) revert NothingPending();
         if (amount == 0) revert ZeroAmount();
-        if (amount > waiting) revert AmountTooHigh();
+        if (amount > waiting) amount = waiting;
 
         pending[token][payee] = waiting - amount;
 

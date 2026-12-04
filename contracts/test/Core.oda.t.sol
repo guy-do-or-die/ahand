@@ -287,11 +287,11 @@ contract CoreOdaTest is Test {
         vm.expectRevert(AHandCore.NotPayee.selector);
         core.withdraw(address(token), carol, bob, 100e6);
 
-        // The payee asks for none of it or for more than waits: refused.
+        // The payee asks for none of it: refused. More than waits asks for all of it, over the cap.
         vm.startPrank(carol);
         vm.expectRevert(AHandCore.ZeroAmount.selector);
         core.withdraw(address(token), carol, carol, 0);
-        vm.expectRevert(AHandCore.AmountTooHigh.selector);
+        vm.expectRevert("OVER CAP");
         core.withdraw(address(token), carol, carol, 100e6 + 2);
 
         // She takes the cap's worth, and anyone may deliver the unit left to her.

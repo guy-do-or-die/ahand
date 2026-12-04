@@ -3235,8 +3235,7 @@ contract CoreTest is Test {
     /// A stranger's delivery does not depend on the sum it read. A payout that waits for the same
     /// payee after the read only adds to what is left: the part read goes through and the new
     /// payout waits on. The payee's own part, landing first, can leave less than was read, and
-    /// then the delivery fails `AmountTooHigh` with nothing moved, as any call naming more than
-    /// waits does.
+    /// then the delivery takes all that is left, as any call naming more than waits does.
     function test_withdraw_aPayoutAfterAStrangersReadLeavesItsDeliveryWhole() public {
         BlacklistToken token = _leavePending(carol);
         uint256 read = core.pending(address(token), carol);
@@ -3251,12 +3250,8 @@ contract CoreTest is Test {
         read = core.pending(address(token), carol);
         vm.prank(carol);
         core.withdraw(address(token), carol, carol, 30e6);
-        vm.prank(bob);
-        vm.expectRevert(AHandCore.AmountTooHigh.selector);
-        core.withdraw(address(token), carol, carol, read);
-        assertEq(core.pending(address(token), carol), REWARD - 30e6);
-
-        read = core.pending(address(token), carol);
+        vm.expectEmit(address(core));
+        emit Withdrawn(address(token), carol, REWARD - 30e6, carol);
         vm.prank(bob);
         core.withdraw(address(token), carol, carol, read);
         assertEq(token.balanceOf(carol), 2 * REWARD);
@@ -3264,9 +3259,8 @@ contract CoreTest is Test {
     }
 
     /// Dust from a stranger: delivered a unit at a time, every unit reaches the payee and the
-    /// stranger pays the gas of each call. The payee loses nothing. The most it costs the payee is
-    /// a call naming all that waits that lands after a unit: that fails `AmountTooHigh`, and a
-    /// call naming a little less than it read goes through, the rest waiting for anyone.
+    /// stranger pays the gas of each call. The payee loses nothing, and its own call naming the sum
+    /// it read, landing after a unit, takes all that is left instead of failing.
     function test_withdraw_aStrangersDustOnlyCostsTheStrangerGas() public {
         BlacklistToken token = _leavePending(carol);
         token.setBlocked(carol, false);
@@ -3282,15 +3276,12 @@ contract CoreTest is Test {
         uint256 read = core.pending(address(token), carol);
         vm.prank(bob);
         core.withdraw(address(token), carol, carol, 1); // lands between carol's read and her call
+        vm.expectEmit(address(core));
+        emit Withdrawn(address(token), carol, read - 1, fresh);
         vm.prank(carol);
-        vm.expectRevert(AHandCore.AmountTooHigh.selector);
         core.withdraw(address(token), carol, fresh, read);
-
-        vm.prank(carol);
-        core.withdraw(address(token), carol, fresh, read - 100);
-        assertEq(token.balanceOf(fresh), read - 100);
-        vm.prank(bob);
-        core.withdraw(address(token), carol, carol, 99);
+        assertEq(token.balanceOf(fresh), read - 1);
+        assertEq(token.balanceOf(carol), 11);
         assertEq(core.pending(address(token), carol), 0);
         assertEq(token.balanceOf(carol) + token.balanceOf(fresh), REWARD, "all of it reached the payee or her choice");
         assertEq(token.balanceOf(address(core)), 0);
@@ -3308,17 +3299,27 @@ contract CoreTest is Test {
         assertEq(core.pending(address(token), carol), REWARD);
     }
 
-    /// More than waits is refused, from the payee as from anyone else; it stays pending, and what
-    /// waits for others is never reached.
+    /// More than waits, from the payee as from anyone else, takes all that waits and no more:
+    /// what Core holds for others is never reached. Sent elsewhere by anyone but the payee, it is
+    /// refused `NotPayee` and all of it stays pending.
     function testFuzz_withdraw_neverMoreThanPending(address caller, uint256 amount) public {
         amount = bound(amount, REWARD + 1, type(uint256).max);
         BlacklistToken token = _leavePending(carol);
         _raise(alice, address(token), REWARD); // an open Hand: Core holds more than waits for carol
         token.setBlocked(carol, false);
-        vm.expectRevert(AHandCore.AmountTooHigh.selector);
+        if (caller != carol) {
+            vm.prank(caller);
+            vm.expectRevert(AHandCore.NotPayee.selector);
+            core.withdraw(address(token), carol, caller == address(0) ? bob : caller, amount);
+            assertEq(core.pending(address(token), carol), REWARD);
+        }
+        vm.expectEmit(address(core));
+        emit Withdrawn(address(token), carol, REWARD, carol);
         vm.prank(caller);
         core.withdraw(address(token), carol, carol, amount);
-        assertEq(core.pending(address(token), carol), REWARD);
+        assertEq(token.balanceOf(carol), REWARD);
+        assertEq(core.pending(address(token), carol), 0);
+        assertEq(token.balanceOf(address(core)), REWARD, "the open Hand's reward stays");
     }
 
     function test_withdraw_onlyOnce() public {

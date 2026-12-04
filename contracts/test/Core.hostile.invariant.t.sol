@@ -387,7 +387,8 @@ contract Adversary is Test {
     /* ------------------------------------------------------ withdraw, transferOut, raise */
 
     /// What waits for one payee is sent elsewhere by another, or to nobody, or is not there at all,
-    /// or a stranger sends a part of it to himself, or the payee asks for none of it or for more.
+    /// or a stranger sends a part of it, or more than all of it, to himself, or the payee asks for
+    /// none of it.
     function grabsPending(uint256 who, uint256 thief, uint256 which, uint256 what) external {
         address payee = actors[who % 3];
         address token = tokens[which % 2];
@@ -416,8 +417,10 @@ contract Adversary is Test {
             _try(payee, data, abi.encodeWithSelector(AHandCore.ZeroAmount.selector), "a withdrawal of zero");
         } else {
             if (waiting == 0) return;
-            bytes memory data = abi.encodeCall(core.withdraw, (token, payee, payee, waiting + 1 + thief % 1e30));
-            _try(payee, data, abi.encodeWithSelector(AHandCore.AmountTooHigh.selector), "more than waits taken");
+            // more than waits takes all that waits, and only for the payee
+            address other = thief % 4 == 3 || actors[thief % 3] == payee ? STRANGER : actors[thief % 3];
+            bytes memory data = abi.encodeCall(core.withdraw, (token, payee, other, waiting + 1 + thief % 1e30));
+            _try(other, data, abi.encodeWithSelector(AHandCore.NotPayee.selector), "more than another's payout taken");
         }
     }
 
@@ -624,8 +627,8 @@ contract CoreHostileInvariantTest is CoreInvariantTest {
             handler.thank(1, 0, 0, 0);
             assertEq(core.pending(address(hookToken), handler.actors(0)), waits + 1_000e6);
         }
-        // What now waits for the first actor: none of it and more than all of it are refused, and
-        // nobody but the payee sends a part elsewhere.
+        // What now waits for the first actor: none of it is refused, and nobody but the payee
+        // sends a part, or more than all of it, elsewhere.
         for (uint256 what = 3; what < 6; ++what) {
             triedBefore = adversary.tried();
             adversary.grabsPending(0, 0, 0, what);
@@ -634,7 +637,7 @@ contract CoreHostileInvariantTest is CoreInvariantTest {
         invariant_noHostileCallGoesThrough();
 
         // Every refusal Core has for a caller was met at least once.
-        bytes4[21] memory errors = [
+        bytes4[20] memory errors = [
             AHandCore.NotOpen.selector,
             AHandCore.NotRaiser.selector,
             AHandCore.Expired.selector,
@@ -650,7 +653,6 @@ contract CoreHostileInvariantTest is CoreInvariantTest {
             AHandCore.ZeroDestination.selector,
             AHandCore.NothingPending.selector,
             AHandCore.ZeroAmount.selector,
-            AHandCore.AmountTooHigh.selector,
             AHandCore.NotCore.selector,
             AHandCore.ExpiryTooEarly.selector,
             AHandCore.ExpiryTooLate.selector,
