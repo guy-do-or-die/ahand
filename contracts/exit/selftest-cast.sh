@@ -3,8 +3,8 @@
 # withdraw and fund, from the environment (PENDING, ALLOWANCE), logs every call to $CAST_LOG and
 # sends nothing. No chain is needed. It reproduces an earlier bug: amounts past 64 bits wrapped in
 # bash's arithmetic. With SEND_REVERTS a send is refused with that data, and with PENDING_AFTER
-# every read of pending after the first answers that sum, as if a part left or a payout landed in
-# between.
+# every read of pending after the first answers that sum, as if a part or all of it left, or a
+# payout landed, in between.
 echo "cast $*" >>"$CAST_LOG"
 case $1 in
   code) echo 0x6080 ;;
