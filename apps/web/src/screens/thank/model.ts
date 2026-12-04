@@ -264,3 +264,15 @@ export function totalSpent(rows: readonly Spent[]): { gasUsed: bigint; fee: bigi
 export function usdOfWei(wei: bigint, ethUsd: number): string {
   return usdText((Number(wei) / 1e18) * ethUsd);
 }
+
+/**
+ * Whether the thank screen says the Hand is closed to this thanks. A refund closes it outright. A
+ * thanks closes it only once Core's record of it is read and names another Give: while that record
+ * is unknown, or names this very Give, the thanks may be the raiser's own that has just landed, and
+ * calling it "another answer" would tell them their own thanks failed.
+ */
+export function closedTo(state: string | undefined, thankedGiveHash: Hex | undefined, giveHash: Hex): "refunded" | "other" | undefined {
+  if (state === "refunded") return "refunded";
+  if (state !== "thanked" || thankedGiveHash === undefined) return undefined;
+  return thankedGiveHash.toLowerCase() === giveHash.toLowerCase() ? undefined : "other";
+}

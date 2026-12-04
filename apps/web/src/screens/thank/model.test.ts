@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { CORE_ABI, type Give, type HandLog, type SignedShake } from "@ahand/sdk";
 import { encodeAbiParameters, encodeEventTopics, zeroAddress, zeroHash, type Address, type Hex } from "viem";
 
-import { droppedMargins, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, predictTip, spentOf, totalSpent, usdOfWei, verifyThanked, type RawLog } from "./model";
+import { closedTo, droppedMargins, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, predictTip, spentOf, totalSpent, usdOfWei, verifyThanked, type RawLog } from "./model";
 
 const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const TOKEN: Address = "0x6B867aFa284Ce84eE76424373420E1170da2eE7b";
@@ -200,5 +200,24 @@ describe("predictTip: AHandTip's arithmetic", () => {
   test("a share for Tip or Core is not moved, the giver's own included", () => {
     expect(predictTip(3n * USD, [shake(TIP, 10_000, 9_000)], give(9_000), ctx)[0]).toMatchObject({ amount: 0n, stays: true });
     expect(predictTip(3n * USD, [], give(10_000, CORE), ctx)[0]).toMatchObject({ amount: 0n, stays: true });
+  });
+});
+
+describe("closedTo: what closes the thank screen", () => {
+  const MINE: Hex = `0x${"11".repeat(32)}`;
+  const OTHER: Hex = `0x${"22".repeat(32)}`;
+  test("a refund closes it at once", () => {
+    expect(closedTo("refunded", undefined, MINE)).toBe("refunded");
+  });
+  test("a thanks closes it only once Core's record names another Give", () => {
+    expect(closedTo("thanked", OTHER, MINE)).toBe("other");
+    // Not yet read: the thanks that just landed may be this very one.
+    expect(closedTo("thanked", undefined, MINE)).toBeUndefined();
+    // This very Give, in any case: the raiser's own thanks, never "another answer".
+    expect(closedTo("thanked", MINE.toUpperCase().replace("0X", "0x") as Hex, MINE)).toBeUndefined();
+  });
+  test("an open or expired Hand is not closed by it", () => {
+    expect(closedTo("open", OTHER, MINE)).toBeUndefined();
+    expect(closedTo("expired", OTHER, MINE)).toBeUndefined();
   });
 });

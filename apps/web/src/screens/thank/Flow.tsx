@@ -10,7 +10,7 @@ import { TID } from "../../testids";
 import { addrsIn, Chat, Carried, CostLine, costMoney, ethText, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, TxRail, WindowWhy, minute, percent, shortAddress } from "../../ui";
 import { ConnectSheet, ownWindow, thankedProbe, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
-import { handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
+import { closedTo, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
 import { Predicted } from "./Predicted";
 import { ThankReceipt, WithoutUs } from "./Receipt";
 import { isListed, useDecimals } from "../hand/useHeld";
@@ -86,6 +86,8 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   // The way in, opened by the action itself when nobody is in.
   const [asking, setAsking] = useState(false);
   const [landed, setLanded] = useState<boolean[] | undefined>(undefined);
+  // The Give that Core's record of this Hand's thanks names, once read: only another Give closes the screen.
+  const [thankedWith, setThankedWith] = useState<Hex | undefined>(undefined);
   const [ticked, setTicked] = useState<boolean[]>(() => checked.dropped.map(() => false));
   const [anyway, setAnyway] = useState(false);
   /** The wallet's answer was lost: the thanks is being looked for by the nonce and the Hand's `Thanked`. */
@@ -191,6 +193,20 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
     });
     // Once, when the screen opens: the stored intent is the one this check found.
   }, []);
+
+  // Which Give the Hand was thanked for, read once the chain says it was thanked.
+  useEffect(() => {
+    if (state !== "thanked") return;
+    let live = true;
+    readThank(clientOf(chainId), core, hand.handId)
+      .then((stored) => {
+        if (live) setThankedWith(stored.giveHash);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [state, chainId, core, hand.handId]);
 
   // A Hand already thanked for this very Give (and no send of ours in flight): its receipt, from the chain.
   useEffect(() => {
@@ -467,9 +483,9 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
         </div>
       ) : null}
 
-      {stoppedBy === "closed" && !done ? (
+      {stoppedBy === "closed" && !done && closedTo(state, thankedWith, checked.giveHash) ? (
         <div data-testid={TID.thank.error} data-value="closed">
-          <ErrorBand what={t(state === "thanked" ? "thank.error.thankedOther" : "thank.error.closed")} />
+          <ErrorBand what={t(closedTo(state, thankedWith, checked.giveHash) === "other" ? "thank.error.thankedOther" : "thank.error.closed")} />
         </div>
       ) : null}
       {stoppedBy === "expired" ? (
