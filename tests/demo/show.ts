@@ -10,8 +10,8 @@
  *   bun run show --list                       # every scenario id
  *   bun run show                              # the launcher: every scenario, the settings, a button
  *
- * Options: --theme light|dark (the device's colour scheme), --lens on|off (off: the calm view a
- * person first sees; the checks that read the proof are left out), --width 390|1280 (a phone or a
+ * Options: --theme light|dark (the device's colour scheme), --lens on|off (off by default: the calm
+ * view a person first sees, where the checks that read the proof are left out), --width 390|1280 (a phone or a
  * desktop), --speed N (pace, 1 by default), --paused (wait for Step or Play), --slot N (a stand
  * slot; the first free one from 1 to 8 otherwise), --keep (leave the stand up). Ports come from
  * STAND_PORT_BASE (47000 when unset, so the default layout's ports and 3000 stay free). A scenario that
@@ -74,7 +74,8 @@ const slot = await freeSlot();
 const record = flag("--record");
 const lang = flag("--ru") ? "ru" : "en";
 const theme = value("--theme") === "dark" ? "dark" : value("--theme") === "light" ? "light" : undefined;
-const lens = value("--lens") === "off" ? "off" : "on";
+// A show is the calm view a person first sees; the lens, with the proof on screen, only when asked.
+const lens = value("--lens") === "on" ? "on" : "off";
 const width = Number(value("--width") ?? 390) >= 768 ? 1280 : 390;
 console.log(`show: ${id}, ${lang === "ru" ? "Russian" : "English"}, ${theme ?? "the device's"} theme, lens ${lens}, ${width} px, ${record ? "recorded" : "live"}, stand slot ${slot} (STAND_PORT_BASE ${env.STAND_PORT_BASE})`);
 if (run(bun, ["infra/stand/stand.ts", "up", "--slot", String(slot)]) !== 0) process.exit(1);

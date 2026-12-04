@@ -34,9 +34,11 @@ bun run show model-give-fund-thank            # a path of the Hand model
 bun run show --list
 ```
 
-`--theme light|dark`, `--lens on|off`, `--width 390|1280`, `--speed N`, `--paused` (wait for Step
-or Play), `--slot N`, `--keep` (leave the stand up). A recording's name says the settings that are
-not the default: `first-thanks.ru.dark.calm.desktop.mp4`.
+`--theme light|dark`, `--lens on|off` (off by default: a show is the calm view a person first
+sees), `--width 390|1280`, `--speed N`, `--paused` (wait for Step or Play), `--slot N`, `--keep`
+(leave the stand up). A recording's name says the settings that are not the default:
+`first-thanks.ru.dark.lens.desktop.mp4`. While a step runs, the phones of everyone not acting in it
+are dimmed.
 
 The gallery: every stand scenario recorded and one static page with its video, story, people,
 steps and checks, in `tests/demo/.gallery/` (`index.html`, `ru.html`, `videos/`); the `gallery`

@@ -2,8 +2,8 @@
  * Recorded shows (tests/demo/videos/): what a video is called, and whether the code it was
  * recorded on is still the code here.
  *
- * The name says how the show was set: first-thanks.ru.dark.calm.desktop.mp4 (language always;
- * theme, the calm view and the desktop only when chosen). Next to each video, show.ts writes
+ * The name says how the show was set: first-thanks.ru.dark.lens.desktop.mp4 (language always;
+ * theme, the lens and the desktop only when chosen). Next to each video, show.ts writes
  * <name>.json with the stamp of the code it played. A video whose stamp differs from the code
  * now (or that has no stamp) shows an older app or an older scenario, and the launcher hides it.
  */
@@ -22,7 +22,7 @@ export interface ShowSettings {
 }
 
 export const videoName = (id: string, s: ShowSettings): string =>
-  `${[id, s.lang, s.theme, s.lens === "off" ? "calm" : undefined, s.width > 390 ? "desktop" : undefined].filter(Boolean).join(".")}.mp4`;
+  `${[id, s.lang, s.theme, s.lens === "on" ? "lens" : undefined, s.width > 390 ? "desktop" : undefined].filter(Boolean).join(".")}.mp4`;
 
 /** What a show plays: the app, the contracts and the chain it runs on, the stand, the engine and the scenarios. */
 const PLAYED = ["apps/web", "apps/view", "packages", "contracts/src", "contracts/script", "infra", "tests/demo/engine", "tests/demo/scenarios", "tests/demo/model"];

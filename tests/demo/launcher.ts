@@ -108,7 +108,7 @@ function start(body: { id: string; mode: "live" | "record"; lang: string; theme:
   if (body.mode === "record") args.push("--record");
   if (body.lang === "ru") args.push("--ru");
   if (body.theme === "light" || body.theme === "dark") args.push("--theme", body.theme);
-  args.push("--lens", body.lens === "off" ? "off" : "on", "--width", body.width === "1280" ? "1280" : "390");
+  args.push("--lens", body.lens === "on" ? "on" : "off", "--width", body.width === "1280" ? "1280" : "390");
   if (Number(body.speed) > 0) args.push("--speed", String(Number(body.speed)));
   const child = spawn(bun, args, { cwd: REPO, env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
   const run: Run = { id: body.id, mode: body.mode, settings: { lang: body.lang, theme: body.theme, lens: body.lens, width: body.width, speed: body.speed }, status: "running", started: Date.now(), log: [], child };
@@ -289,7 +289,7 @@ ${STYLES.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
 <section class="l-settings">
   ${setting("lang", chips("lang", [["ru", "Русский"], ["en", "English"]], "ru"))}
   ${setting("theme", chips("theme", [["device", "device"], ["light", "light"], ["dark", "dark"]], "device"))}
-  ${setting("lens", chips("lens", [["on", "on"], ["off", "off"]], "on"))}
+  ${setting("lens", chips("lens", [["off", "off"], ["on", "on"]], "off"))}
   ${setting("screen", chips("width", [["390", "phone"], ["1280", "desktop"]], "390"))}
   ${setting("pace", chips("speed", [["1", "×1"], ["1.5", "×1.5"], ["2", "×2"]], "1.5"))}
   ${t("calmNote", "p", ' class="l-note" data-when="calm" hidden')}
@@ -300,7 +300,7 @@ ${STYLES.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
 <div class="l-bar" hidden><div class="l-bar__in"><strong class="l-bar__state"></strong><span class="ah-meta l-bar__what"></span><button type="button" class="ah-quiet ah-quiet--compact l-stop">${t("stop")}</button><pre></pre></div></div>
 <script>
 const W = ${JSON.stringify(W)};
-const pick = { lang: "ru", theme: "device", lens: "on", width: "390", speed: "1.5" };
+const pick = { lang: "ru", theme: "device", lens: "off", width: "390", speed: "1.5" };
 try { Object.assign(pick, JSON.parse(localStorage.getItem("ahand-demo-launcher") || "{}")); } catch {}
 function draw() {
   document.documentElement.lang = pick.lang;
@@ -334,7 +334,7 @@ document.querySelector(".l-list").addEventListener("click", async (e) => {
 document.querySelector(".l-stop").addEventListener("click", async () => { await fetch("/api/stop", { method: "POST" }); poll(); });
 let timer, last;
 // The video's name for the chosen settings, as videos.ts names it.
-const wanted = (id) => [id, pick.lang, pick.theme === "device" ? "" : pick.theme, pick.lens === "off" ? "calm" : "", pick.width === "1280" ? "desktop" : ""].filter(Boolean).join(".") + ".mp4";
+const wanted = (id) => [id, pick.lang, pick.theme === "device" ? "" : pick.theme, pick.lens === "on" ? "lens" : "", pick.width === "1280" ? "desktop" : ""].filter(Boolean).join(".") + ".mp4";
 function drawVideos() {
   if (!last) return;
   const L = pick.lang === "ru" ? 1 : 0;
