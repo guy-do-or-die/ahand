@@ -594,7 +594,7 @@ describe("Core's other refusals, met through simulate", () => {
     expect((await refusalOf(refundCall(chain.core, 999_999n), giver)).name).toBe("NotOpen");
   });
 
-  it("withdraw and transferOut: NotPayee, ZeroDestination, NothingPending, ZeroAmount, AmountTooHigh, NotCore, SafeERC20FailedOperation", async () => {
+  it("withdraw and transferOut: NotPayee, ZeroDestination, NothingPending, ZeroAmount, NotCore, SafeERC20FailedOperation", async () => {
     const payee = fresh();
     expect((await refusalOf(withdrawCall(chain.core, usd, payee, fresh(), 1n), giver)).name).toBe("NotPayee");
     expect((await refusalOf(withdrawCall(chain.core, usd, zeroAddress, zeroAddress, 1n), giver)).name).toBe("ZeroDestination");
@@ -612,8 +612,12 @@ describe("Core's other refusals, met through simulate", () => {
     await send(raiserKey, thankCall(chain.core, raised.handId, [], await giveOf(raised.hand, path, refusing)));
     expect(await readPending(client, chain.core, quiet.address, refusing)).toBe(4n * USD);
     expect((await refusalOf(withdrawCall(chain.core, quiet.address, refusing, refusing, 0n), refusing)).name).toBe("ZeroAmount");
-    expect((await refusalOf(withdrawCall(chain.core, quiet.address, refusing, refusing, 4n * USD + 1n), refusing)).name).toBe("AmountTooHigh");
     expect((await refusalOf(withdrawCall(chain.core, quiet.address, refusing, giver, USD), giver)).name).toBe("NotPayee");
+    expect((await refusalOf(withdrawCall(chain.core, quiet.address, refusing, giver, 4n * USD + 1n), giver)).name).toBe("NotPayee");
+    expect(await refusalOf(withdrawCall(chain.core, quiet.address, refusing, refusing, 4n * USD + 1n), giver)).toEqual({
+      name: "SafeERC20FailedOperation",
+      args: [getAddress(quiet.address)],
+    }); // more than waits, from anyone to the payee: Core takes all that waits, the token refuses it
     expect(await refusalOf(withdrawCall(chain.core, quiet.address, refusing, refusing, USD), giver)).toEqual({
       name: "SafeERC20FailedOperation",
       args: [getAddress(quiet.address)],

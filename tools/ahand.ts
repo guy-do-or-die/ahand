@@ -174,7 +174,6 @@ const REFUSALS: Record<string, string> = {
   ZeroDestination: "Can't send to the zero address.",
   NothingPending: "Nothing is waiting for this address in this token.",
   ZeroAmount: "The amount is zero.",
-  AmountTooHigh: "The amount is more than is waiting.",
   InexactTransfer: "The token moved a different amount than asked.",
   Reentered: "A token or wallet tried to call back in mid-operation. Refused.",
 };
