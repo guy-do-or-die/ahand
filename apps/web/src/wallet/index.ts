@@ -12,6 +12,7 @@ export {
   type Intent,
   type Probe,
   type SendAction,
+  type SendEffect,
   type SendEnv,
   type SendOptions,
   type SendProgress,
@@ -19,8 +20,8 @@ export {
   type SignedInWallet,
   type StepInfo,
 } from "./send";
-export { approvalProbe, extendedProbe, fundedProbe, raisedProbe, refundedProbe, thankedProbe, tippedProbe, withdrawnProbe } from "./effects";
-export { pressedNow, useKeptSend, type KeptSend } from "./useKeptSend";
+export { approvalProbe, extendedProbe, fundedProbe, raisedProbe, refundedProbe, thankedProbe, tippedProbe, withdrawnEffect, withdrawnProbe, withdrawnProbeOfIntent } from "./effects";
+export { pressedNow, useKeptSend, type KeptProbe, type KeptSend } from "./useKeptSend";
 export {
   addMoneyByCard,
   addPasskey,

@@ -1,7 +1,8 @@
 import { CORE_ABI, TIP_ABI, readLogWindows } from "@ahand/sdk";
-import { erc20Abi, getAbiItem, isAddressEqual, type AbiEvent, type Address, type Hex, type Log, type PublicClient } from "viem";
+import { erc20Abi, getAbiItem, isAddress, isAddressEqual, type AbiEvent, type Address, type Hex, type Log, type PublicClient } from "viem";
 
 import type { Probe } from "../chain/finality";
+import type { Intent, SendEffect } from "./send";
 
 /**
  * Each money action's own effect on the chain, looked for when its transaction's fate is not
@@ -83,13 +84,39 @@ export function extendedProbe(core: Address, handId: bigint, expiry?: number): P
   return probeOf(core, coreEvent("Extended"), () => ({ handId }), (log) => expiry === undefined || Number(argsOf(log).expiry) === expiry);
 }
 
+/** What a withdraw's `Withdrawn` carries beyond its token and payee, kept with its intent (`withdrawnProbeOfIntent`). */
+export function withdrawnEffect(to: Address, amount: bigint): SendEffect {
+  return { to, amount: amount.toString() };
+}
+
 /**
- * A `Withdrawn` of this token for this payee, whoever sent it (of this amount, when it is known).
- * A `Withdrawn` says only that its amount left Core: the payee may take a part, so the rest may
- * still wait, and what waits is read again from `pending`.
+ * A `Withdrawn` of this token for this payee, to this address, of this amount: the send's own call.
+ * Anyone may deliver a part of what waits to the payee, so token, payee and amount alone would take
+ * a stranger's delivery for this send. Sent elsewhere, only the payee's own call can match (Core
+ * refuses anyone else's with `NotPayee`). Sent to the payee, a stranger's delivery of the same
+ * amount to the same payee is the same effect and counts as this send: the account is not part of
+ * the match, since a user operation's bundle comes from the bundler, not the account. A `Withdrawn`
+ * says only that its amount left Core: the rest may still wait, and what waits is read again from
+ * `pending`.
  */
-export function withdrawnProbe(core: Address, token: Address, payee: Address, amount?: bigint): Probe {
-  return probeOf(core, coreEvent("Withdrawn"), () => ({ token, payee }), (log) => amount === undefined || argsOf(log).amount === amount);
+export function withdrawnProbe(core: Address, token: Address, payee: Address, sent: { to: Address; amount: bigint }): Probe {
+  return probeOf(core, coreEvent("Withdrawn"), () => ({ token, payee }), (log) => {
+    const args = argsOf(log);
+    return args.amount === sent.amount && isAddressEqual(args.to as Address, sent.to);
+  });
+}
+
+/**
+ * The withdraw probe a reload builds from the kept intent's `effect` (`withdrawnEffect`): none when
+ * the intent kept no destination and amount, so no stranger's `Withdrawn` settles it.
+ */
+export function withdrawnProbeOfIntent(core: Address, token: Address, payee: Address): (intent: Intent) => Probe | undefined {
+  return (intent) => {
+    const to = intent.effect?.to;
+    const amount = intent.effect?.amount;
+    if (!to || !isAddress(to) || !amount || !/^[0-9]+$/.test(amount)) return undefined;
+    return withdrawnProbe(core, token, payee, { to, amount: BigInt(amount) });
+  };
 }
 
 /** A `Refunded` for this Hand: it closes once, whoever sent it. */
