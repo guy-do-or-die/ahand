@@ -7,7 +7,7 @@ const sha384Hex = (text: string) => `0x${createHash("sha384").update(text).diges
 import type { AttestBody, InfoBody } from "../../mod/src/api.ts";
 import { checkAppCompose, checkQuote, eventsBound, readTdReport, replayRtmr3, reportDataOf, runtimeEventDigests, type QuotePins } from "../src/quote.js";
 import { addressIn, chainIn, fixtureEns, sepoliaReader } from "../src/ens.js";
-import { coinTypeOf, HANDS_CHAIN_ID, HANDS_COIN_TYPE, handLabel } from "../src/guard-names.js";
+import { coinTypeOf, ENS_CHAIN_ID, HANDS_CHAIN_ID, HANDS_COIN_TYPE, handLabel } from "../src/guard-names.js";
 
 const K: Address = "0x1000000000000000000000000000000000000001";
 const N: Hex = `0x${"4e".repeat(32)}`;
@@ -149,16 +149,21 @@ describe("line 3: the quote", () => {
 
 describe("ENS helpers", () => {
   test("a chain's coin type is ENSIP-11's", () => {
-    expect(coinTypeOf(84532)).toBe(2147568180n);
-    // The Hands' chain, Ethereum Sepolia: ahand.eth's addr for it is the Core.
-    expect(HANDS_CHAIN_ID).toBe(11155111);
-    expect(HANDS_COIN_TYPE).toBe(2158638759n);
+    expect(coinTypeOf(11155111)).toBe(2158638759n);
+    // The Hands' chain, Base Sepolia: ahand.eth's addr for it is the Core.
+    expect(HANDS_CHAIN_ID).toBe(84532);
+    expect(HANDS_COIN_TYPE).toBe(2147568180n);
     expect(coinTypeOf(1)).toBe(60n);
   });
 
+  test("the names stay on Ethereum Sepolia, another chain than the Hands'", () => {
+    expect(ENS_CHAIN_ID).toBe(11155111);
+    expect(ENS_CHAIN_ID).not.toBe(HANDS_CHAIN_ID);
+  });
+
   test("a Hand's label carries its chain", () => {
-    expect(handLabel(84532, "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251", 7n)).toBe("h84532-62b211df-7");
-    expect(handLabel(HANDS_CHAIN_ID, "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7", 7n)).toBe("h11155111-a04fbac5-7");
+    expect(handLabel(HANDS_CHAIN_ID, "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251", 7n)).toBe("h84532-62b211df-7");
+    expect(handLabel(11155111, "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7", 7n)).toBe("h11155111-a04fbac5-7");
   });
 
   test("an address and a chain are read from a CAIP-10 record", () => {

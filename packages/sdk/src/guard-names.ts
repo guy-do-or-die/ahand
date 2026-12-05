@@ -7,9 +7,11 @@ import type { Eip712Domain } from "./types.js";
  * Sepolia (ENSv2), the record keys in it, the statements in the Hand's dataHash, and the EIP-712
  * types of the guard on the Hands' chain. Constants and types only.
  *
- * The Hands live on one chain, HANDS_CHAIN_ID (Ethereum Sepolia: Core, the guards, USDC); every
- * name and check below takes that chain as a parameter, so another (Base) is a configuration.
- * <chain> below is the Hands' chain id.
+ * The Hands live on HANDS_CHAIN_ID (Base Sepolia: Core, the guards, USDC); the names live on
+ * ENS_CHAIN_ID (Ethereum Sepolia). Two chains: a guard on Base cannot read a name on Ethereum, so
+ * the per-Hand names are off. A build that pins the mod's records (ens.ts `pinnedEns`) reads
+ * nothing of the tree below; the tree's readers stay for a build that reads ENS. Every name and
+ * check takes the Hands' chain as a parameter; <chain> below is that chain's id.
  *
  * ENS tree (Ethereum Sepolia):
  *
@@ -35,7 +37,7 @@ import type { Eip712Domain } from "./types.js";
  *           text agent-endpoint[web]    <mod URL>/v1/hands/<chain>/<id>
  *           text agent-context          a short text
  *
- * Once a Hand's name exists, its status is read only through that name.
+ * Where the tree is read, once a Hand's name exists its status is read only through that name.
  */
 
 // ---------------------------------------------------------------------------------------------
@@ -50,15 +52,15 @@ export const AHAND_NAME = "ahand.eth";
 /** The mod's name. Pinned in code, the only mod a helper seals to. */
 export const MOD_NAME = "mod.ahand.eth";
 
-/** The chain the Hands live on: Core, the guards and USDC. Ethereum Sepolia; Base again by configuration. */
-export const HANDS_CHAIN_ID = 11155111;
+/** The chain the Hands live on: Core, the guards and USDC. Base Sepolia. */
+export const HANDS_CHAIN_ID = 84532;
 
 /** ENSIP-11: an EVM chain's coin type for `addr(name, coinType)`, 0x80000000 | chainId; Ethereum mainnet's is 60 (ENSIP-9). */
 export function coinTypeOf(chainId: number): bigint {
   return chainId === 1 ? 60n : BigInt((0x80000000 | chainId) >>> 0);
 }
 
-/** `addr(HANDS_COIN_TYPE)` of ahand.eth is the Core: 0x80000000 | 11155111 = 2158638759. */
+/** `addr(HANDS_COIN_TYPE)` of ahand.eth is the Core: 0x80000000 | 84532 = 2147568180. */
 export const HANDS_COIN_TYPE = coinTypeOf(HANDS_CHAIN_ID);
 /** ENSIP-9 coin type of Ethereum: `addr(60)`. */
 export const ETH_COIN_TYPE = 60;
