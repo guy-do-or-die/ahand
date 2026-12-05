@@ -9,7 +9,7 @@
  *   give link) goes to R by NIP-17, and every answer and the rule's values are erased. A Hand closed
  *   without a thank is a refund. Unpaid answers are erased then too.
  */
-import { keccak256, encodeAbiParameters, isAddressEqual, recoverTypedDataAddress, zeroHash, type Hex } from "viem";
+import { encodeAbiParameters, hashTypedData, isAddressEqual, keccak256, recoverTypedDataAddress, zeroHash, type Hex } from "viem";
 import { AWARD_TYPES, PICK_TYPES, THANK_TAG, guardDomain } from "@ahand/sdk";
 
 import type { AwardBody, GuardedGive, PickBody, PickRequest } from "./api.ts";
@@ -24,15 +24,18 @@ export function thankTag(tag: string, cardsHash: Hex): Hex {
   return keccak256(encodeAbiParameters([{ type: "string" }, { type: "bytes32" }], [tag, cardsHash]));
 }
 
-/** POST /v1/pick */
+/**
+ * POST /v1/pick. The owner's signature is checked first, over the request's own giveHash and
+ * cardsHash, and every refusal to anyone else is the same "bad-sig": nobody but the owner learns
+ * whether a cardsHash was published or a Give is held (REVIEW-1 #16).
+ */
 export async function pick(judge: Judge, req: PickRequest): Promise<PickBody> {
   const scope = { chainId: req.chainId, handId: String(req.handId) };
   const h = judge.served(req.chainId, req.handId);
-  if (!h || !HEX32.test(req.giveHash ?? "") || !HEX32.test(req.cardsHash ?? "")) return { ...scope, refused: "unknown-give" };
-  if (!h.published.has(req.cardsHash.toLowerCase())) return { ...scope, refused: "unknown-cards" };
-  const answer = h.answers.get(req.giveHash.toLowerCase());
-  if (!answer) return { ...scope, refused: "unknown-give" };
-  if (typeof req.sig !== "string" || !SIG.test(req.sig)) return { ...scope, refused: "bad-sig" };
+  if (!h) return { ...scope, refused: "unknown-give" };
+  if (!HEX32.test(req.giveHash ?? "") || !HEX32.test(req.cardsHash ?? "") || typeof req.sig !== "string" || !SIG.test(req.sig)) {
+    return { ...scope, refused: "bad-sig" };
+  }
   const message = { handId: h.handId, giveHash: req.giveHash, cardsHash: req.cardsHash };
   const d = guardDomain(h.chainId, h.guard);
   let byOwner = false;
@@ -44,11 +47,13 @@ export async function pick(judge: Judge, req: PickRequest): Promise<PickBody> {
   }
   if (!byOwner) {
     // ERC-1271 / 7702: the guard checks with SignatureChecker; we ask the owner's code the same way.
-    const { hashTypedData } = await import("viem");
-    const digest = hashTypedData({ domain: d, types: PICK_TYPES, primaryType: "Pick", message });
-    byOwner = await judge.base.signerCodeSays(h.owner, digest, req.sig);
+    byOwner = await judge.base.signerCodeSays(h.owner, hashTypedData({ domain: d, types: PICK_TYPES, primaryType: "Pick", message }), req.sig);
   }
   if (!byOwner) return { ...scope, refused: "bad-sig" };
+  // From here on the caller is the owner, who may know what is published.
+  if (!h.published.has(req.cardsHash.toLowerCase())) return { ...scope, refused: "unknown-cards" };
+  const answer = h.answers.get(req.giveHash.toLowerCase());
+  if (!answer) return { ...scope, refused: "unknown-give" };
   try {
     const txHash = await judge.base.thankPicked(h.guard, h.handId, answer.shakes, answer.give, req.cardsHash, req.sig);
     h.pick = { giveHash: req.giveHash, cardsHash: req.cardsHash, txHash };
