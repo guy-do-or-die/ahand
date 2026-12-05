@@ -306,11 +306,3 @@ export async function readInfo(go: Fetch, base: string, k: Address, signal?: Abo
   if (typeof body.compose === "string" && /^0x[0-9a-fA-F]{64}$/.test(body.compose)) info.compose = body.compose as Hex;
   return info;
 }
-
-/**
- * Phala's public page of a CVM: its OS, compose and measurements, for anyone to read. The address's
- * form is not checked yet (trust.phala.com answered 503 on 2026-12-05): check it against the first CVM.
- */
-export function trustPage(appId: string): string {
-  return `https://trust.phala.com/app/${appId}`;
-}
