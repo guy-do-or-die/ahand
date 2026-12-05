@@ -1,0 +1,12 @@
+{
+  "name": "ahand-mod-enclave",
+  "private": true,
+  "description": "What the mod's bundle imports from npm in the enclave, at the versions apps/mod pins: installed at start from bun.lock beside it (scripts/compose.ts)",
+  "dependencies": {
+    "@phala/aci-verifier": "0.11.1",
+    "@phala/dstack-sdk": "0.6.0",
+    "nostr-tools": "2.26.1",
+    "viem": "2.58.4",
+    "zod": "3.25.76"
+  }
+}
