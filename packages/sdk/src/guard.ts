@@ -544,3 +544,16 @@ function hexBytes(hex: Hex): Uint8Array {
   for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
   return out;
 }
+
+/**
+ * Line 8's receipt: `GET <endpoint>/v1/held/<giveHash>`, K's signed body and K's EIP-712 `Held`.
+ * Undefined while the verifier has not taken the answer (404), or when what it gave is not K's.
+ */
+export async function fetchHeld(target: Pick<SealTarget, "endpoint" | "chainId" | "handId" | "guard" | "k">, giveHash: Hex, fetcher: typeof fetch = fetch): Promise<HeldBody | undefined> {
+  const answer = await fetcher(`${target.endpoint}/v1/held/${giveHash}`);
+  if (answer.status === 404) return undefined;
+  if (!answer.ok) throw new Error(`held: ${answer.status}`);
+  const body = await openSigned<HeldBody>((await answer.json()) as Signed<HeldBody>, target.k, { chainId: target.chainId, handId: target.handId });
+  if (!body) return undefined;
+  return (await checkHeld(body, { chainId: target.chainId, guard: target.guard, handId: target.handId, giveHash, k: target.k })) ? body : undefined;
+}
