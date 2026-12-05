@@ -3,7 +3,7 @@ import { defineScenario } from "../engine/scenario";
 /**
  * A Hand with a mod (the sealed reader) on the stand: the answers go sealed to the mod, which
  * checks the security question by code and shows the asker only whether each answer passed; the
- * words open only after the thanks. The people and facts are tools/sealed/hands/aigerim.json's,
+ * words open only after the thanks. The people and facts are tools/mod/hands/aigerim.json's,
  * all invented; the hidden values (the dog's name, the flat) are not in the question, and the
  * question gives no "if …, answer" order, which the mod's rule check refuses as an instruction.
  */

@@ -228,4 +228,4 @@ refuses a card holding any token of the answer.
 - The HTTP interface: [`packages/mod/src/api.ts`](../packages/mod/src/api.ts).
 - The names and record keys: [`packages/sdk/src/guard-names.ts`](../packages/sdk/src/guard-names.ts).
 - The guard: [`contracts/src/guard/`](../contracts/src/guard/).
-- The demo scripts: [`tools/sealed/`](../tools/sealed/README.md).
+- The demo scripts: [`tools/mod/`](../tools/mod/README.md).

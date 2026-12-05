@@ -67,7 +67,7 @@ nobody swapped it, without code of ours in between.
   `packages/mod/src/api.ts`.
 - ENS names and record keys: `packages/sdk/src/guard-names.ts`; the per-Hand name spawner:
   `periphery/`.
-- The demo scripts: `tools/sealed/` ([what each shows](tools/sealed/README.md)).
+- The demo scripts: `tools/mod/` ([what each shows](tools/mod/README.md)).
 
 ### Honest limits
 

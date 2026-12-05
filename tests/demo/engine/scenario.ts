@@ -208,7 +208,7 @@ export type Action =
     }
   /**
    * A Hand with a mod (the sealed reader), raised by the acting persona's test account through its
-   * guard clone with tools/guard.ts, after the slot's mod is started (infra/stand/sealed.ts). Its
+   * guard clone with tools/guard.ts, after the slot's mod is started (infra/stand/mod.ts). Its
    * live link is named `as`, the asker's page (`/g/…#r=…`) `<as>-asker`; the persona then opens that page.
    */
   | {

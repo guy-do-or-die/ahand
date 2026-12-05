@@ -5,10 +5,10 @@
  * key N. The mod answers each with a Held receipt (order of arrival, Base block), signed by K
  * before any hidden fact is compared.
  *
- *   bun tools/sealed/scenario.ts --data aigerim --link '<live address or link>' --rpc <Base RPC> \
+ *   bun tools/mod/scenario.ts --data aigerim --link '<live address or link>' --rpc <Base RPC> \
  *       --relay ws://127.0.0.1:18547 [--mod http://127.0.0.1:8080] [--only aigerim,impostor]
  *
- * --data names a file in tools/sealed/hands/ (aigerim, lima) or a path. The Hand is raised from
+ * --data names a file in tools/mod/hands/ (aigerim, lima) or a path. The Hand is raised from
  * the same file's rule with tools/guard.ts raise; this script only answers it. Each person gets a
  * fresh key, which signs the Give and is its payee; nobody here needs gas. N is read from the
  * Hand's own description (`inbox.n1`), never from the mod, so a mod that swapped its

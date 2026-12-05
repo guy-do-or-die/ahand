@@ -2,10 +2,10 @@
  * The sealed reader on a stand slot: the guard factory beside the slot's Core, the mod in
  * operator mode (no TEE: the stand only, READER.md §7.1), and a whole guarded round driven from here.
  *
- *   bun infra/stand/sealed.ts up    --slot N [--compose FILE]   deploy the guard factory, start the mod
+ *   bun infra/stand/mod.ts up    --slot N [--compose FILE]   deploy the guard factory, start the mod
  *                                                (detached; with --compose, the CVM's compose under docker)
- *   bun infra/stand/sealed.ts round --slot N     one Hand paid by the owner's Pick, one by K's Award
- *   bun infra/stand/sealed.ts down  --slot N     stop the mod
+ *   bun infra/stand/mod.ts round --slot N     one Hand paid by the owner's Pick, one by K's Award
+ *   bun infra/stand/mod.ts down  --slot N     stop the mod
  *
  * The slot's chain and relay must be up (`bun infra/stand/stand.ts up --slot N --no-view`).
  * `round` uses the running mod of `up` when there is one, else starts one in this process.
@@ -560,7 +560,7 @@ async function main(argv: string[]): Promise<number> {
   else if (command === "down") down(slot);
   else if (command === "round") await round(slot);
   else {
-    console.error("usage: bun infra/stand/sealed.ts up|round|down --slot N");
+    console.error("usage: bun infra/stand/mod.ts up|round|down --slot N");
     return 2;
   }
   return 0;
