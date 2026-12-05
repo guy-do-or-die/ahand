@@ -91,7 +91,7 @@ const en = {
   "guarded.lens.restart": "Sepolia block {block} · Base boot {boot} · K {k}",
   "guarded.lens.restartThis": "serves this Hand",
   "guarded.lens.host": "host",
-  "guarded.lens.hostTee": "Phala TDX, app {app} on trust.phala.com",
+  "guarded.lens.hostTee": "Phala TDX, dstack app {app}",
   "guarded.lens.hostTeeNoApp": "Phala TDX",
   "guarded.lens.hostOperator": "operator mode: no TEE, a stand only",
   "guarded.lens.endpoint": "agent-endpoint",

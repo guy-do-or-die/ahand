@@ -17,7 +17,7 @@ import type { GuardTerms } from "./chain";
 import type { JudgeRecords } from "./endpoint";
 import type { RoleGraph } from "./roles";
 import type { Restart } from "./restarts";
-import { CardsRefused, droppedTotal, pickCommand, trustPage, pickTypedData, publicOf, revealKeyOf, sendPick, type Card, type Cards, type Status } from "./judge";
+import { CardsRefused, droppedTotal, pickCommand, pickTypedData, publicOf, revealKeyOf, sendPick, type Card, type Cards, type Status } from "./judge";
 import { cardPhrases, unknownReasons, verdictText } from "./phrases";
 import { GTID } from "./testids";
 import { GO, isRefusal, useEndpoint, useInfo, useJudgeRecords, useRestarts, useRoleGraph, usePaid, useGuard, useReveal, useVerifier, type Read, type Verifier } from "./useGuarded";
@@ -384,9 +384,7 @@ function LensFacts({ chainId, handId, terms, r, base, verifier, paid }: { chainI
       {info ? (
         <Fact label={t("guarded.lens.host")}>
           {info.appId ? (
-            <a className="ah-meta ah-meta--exact break-all" href={trustPage(info.appId)} target="_blank" rel="noopener noreferrer">
-              {t("guarded.lens.hostTee", { app: info.appId })}
-            </a>
+            <span className="ah-meta ah-meta--exact break-all">{t("guarded.lens.hostTee", { app: info.appId })}</span>
           ) : (
             <span className="ah-meta ah-meta--exact">{t(info.mode === "tee" ? "guarded.lens.hostTeeNoApp" : "guarded.lens.hostOperator")}</span>
           )}
