@@ -141,8 +141,8 @@
         "typescript": "5.9.3",
       },
     },
-    "packages/judge": {
-      "name": "@ahand/judge",
+    "packages/mod": {
+      "name": "@ahand/mod",
       "version": "0.1.0",
       "dependencies": {
         "@ahand/abi": "workspace:*",
@@ -201,7 +201,7 @@
 
     "@ahand/deliver": ["@ahand/deliver@workspace:packages/deliver"],
 
-    "@ahand/judge": ["@ahand/judge@workspace:packages/judge"],
+    "@ahand/mod": ["@ahand/mod@workspace:packages/mod"],
 
     "@ahand/relay": ["@ahand/relay@workspace:infra/relay"],
 
