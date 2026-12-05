@@ -300,3 +300,15 @@ describe("a guarded answer without slot values", () => {
     expect(guardedWords(" Ask my cousin. ", {})).toBe("Ask my cousin.");
   });
 });
+
+describe("the mod's address must be one the app allows", () => {
+  test("an endpoint outside the app's list is a red line 2, before anything is asked of it", async () => {
+    const result = await checkSealTarget({ ...inputOf(world()), endpoints: ["https://*.dstack-prod5.phala.network"] });
+    expect(result.lines[1]).toMatchObject({ state: "fail", why: "endpoint-not-allowed" });
+  });
+
+  test("one inside it passes", async () => {
+    const result = await checkSealTarget({ ...inputOf(world()), endpoints: ["https://judge.example"] });
+    expect(result.ok).toBe(true);
+  });
+});

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { checkEnvelope, newChatKey } from "@ahand/deliver";
-import { answerData, isAnswerOf } from "@ahand/sdk";
+import { answerData, endpointAllowed, isAnswerOf } from "@ahand/sdk";
 
-import { endpointAllowed, filledFields, guardedEnvelope, sealedWords } from "./flow";
+import { filledFields, guardedEnvelope, sealedWords } from "./flow";
 
 const HAND = { chainId: 84532, core: "0x62B2000000000000000000000000000000008251" as const, handId: "7" };
 
