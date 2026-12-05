@@ -10,11 +10,12 @@
  *   MOD_ID_KEY   0x… 32 bytes             J_id, the gas key (encrypted env)
  *   ACI_KEY        …                        the model gateway's key (encrypted env; unused with MODEL=stub)
  *   MODEL          stub | aci               stub: code only (C0)
- *   CHAIN_ID       84532                    Base Sepolia, or 31337 on the stand
- *   BASE_RPC       https://…
+ *   CHAIN_ID       11155111                 the one chain of Hands, guard and ENS (31337 on the stand)
+ *   RPCS           https://a,https://b      that chain's RPCs, the next asked when one fails
  *   CORE, GUARD_FACTORY, USDC   0x…         literals: checked against ENS at start (O7)
  *   RELAYS         wss://a,wss://b          where gift wraps to N are read and reveals sent
- *   ENS_RPC        https://…                Ethereum Sepolia; absent on the stand (no ENS there)
+ *   ENS            on | off                 on: ENS on the same chain (names, records, checks); off on the stand
+ *   ENS_UR         0x…                      optional: the UniversalResolver (default ENSv2's on Sepolia)
  *   ENS_CHECK      strict | warn            strict: a mismatch with ENS stops the start
  *   SPAWNER        0x…                      optional; else `ahand.spawner` on the mod's name
  *   PUBLIC_URL     https://…                this mod's base URL, for the Hand's name
@@ -41,7 +42,7 @@ import {
 import { isAddress, isAddressEqual, type Address, type Hex } from "viem";
 
 import type { AwardBody, Card, CardsPlain, GuardedGive, HeldBody, HiddenFields, Outcome, PickInfo, PublicCounts, PublicRule, Rule, Signed } from "./api.ts";
-import { Base, type ChainConfig, type Terms } from "./chain.ts";
+import { ModChain, type ChainConfig, type Terms } from "./chain.ts";
 import { Ens } from "./ens.ts";
 import { serve } from "./http.ts";
 import { HELD_TYPES, guardDomain, instanceRecord, makeKeys, signed, type ModKeys } from "./keys.ts";
@@ -67,7 +68,7 @@ export interface Config {
   model: "stub" | "aci";
   chain: ChainConfig;
   relays: string[];
-  ens?: { rpc: string; check: "strict" | "warn" };
+  ens?: { check: "strict" | "warn"; ur?: Address };
   spawner?: Address;
   publicUrl?: string;
   port: number;
@@ -86,21 +87,25 @@ export function configFrom(env: Record<string, string | undefined>): Config {
   if (!mode) throw Object.assign(new Error("MOD_MODE"), { code: "E_CONFIG_MODE" });
   const relays = (env.RELAYS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   if (relays.length === 0 || relays.some((r) => !/^wss?:\/\//.test(r))) throw Object.assign(new Error("RELAYS"), { code: "E_CONFIG_RELAYS" });
-  const chainId = Number(env.CHAIN_ID ?? "84532");
+  const chainId = Number(env.CHAIN_ID);
   if (!Number.isSafeInteger(chainId) || chainId <= 0) throw Object.assign(new Error("CHAIN_ID"), { code: "E_CONFIG_CHAIN" });
-  if (!env.BASE_RPC) throw Object.assign(new Error("BASE_RPC"), { code: "E_CONFIG_RPC" });
+  const rpcs = (env.RPCS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (rpcs.length === 0 || rpcs.some((r) => !/^https?:\/\//.test(r))) throw Object.assign(new Error("RPCS"), { code: "E_CONFIG_RPC" });
   return {
     mode,
     model: env.MODEL === "aci" ? "aci" : "stub",
     chain: {
       chainId,
-      rpc: env.BASE_RPC,
+      rpcs,
       core: addressEnv(env, "CORE"),
       factory: addressEnv(env, "GUARD_FACTORY"),
       usdc: addressEnv(env, "USDC"),
     },
     relays,
-    ens: env.ENS_RPC ? { rpc: env.ENS_RPC, check: env.ENS_CHECK === "warn" ? "warn" : "strict" } : undefined,
+    ens:
+      env.ENS === "on"
+        ? { check: env.ENS_CHECK === "warn" ? "warn" : "strict", ...(env.ENS_UR && isAddress(env.ENS_UR) ? { ur: env.ENS_UR } : {}) }
+        : undefined,
     spawner: env.SPAWNER && isAddress(env.SPAWNER) ? env.SPAWNER : undefined,
     publicUrl: env.PUBLIC_URL,
     port: Number(env.PORT ?? "8080"),
@@ -147,6 +152,12 @@ export interface ServedHand {
   award?: { giveHash: Hex; cardsHash: Hex; txHash: Hex; awardSig: Hex };
   outcome?: Outcome;
   ens?: { name: string; spawnTx?: Hex };
+  /** The Hand's name stands (the registry points it at the spawner's resolver for this Hand). */
+  nameStands: boolean;
+  /** Failed tries to name it since it last stood. */
+  nameTries: number;
+  /** The naming try in flight, shared by concurrent callers. */
+  naming?: Promise<boolean>;
   /** After the reveal: answers, rule values and salts are gone. */
   erased: boolean;
   /** The Hand's judging chain: S7–S10 per held answer, in arrival order, off the intake queue. */
@@ -164,7 +175,7 @@ export class Mod {
   readonly persons: PersonCheck;
   readonly held = new Map<string, Signed<HeldBody>>();
   boot = 0n;
-  /** The latest Base block time seen: the clock the core's budget reads (never the host's). */
+  /** The latest block time seen on the chain: the clock the core's budget reads (never the host's). */
   chainTime = 0;
   /** Wraps that could not be tied to a Hand (size, unwrap, shape): logged as numbers only. */
   readonly loose = { size: 0, unwrap: 0, shape: 0, unknownHand: 0 };
@@ -173,7 +184,7 @@ export class Mod {
   constructor(
     readonly config: Config,
     readonly keys: ModKeys,
-    readonly base: Base,
+    readonly chain: ModChain,
     readonly tee: Tee,
     readonly engine: Engine,
     readonly ens?: Ens,
@@ -245,7 +256,7 @@ export class Mod {
     ) {
       return void h.counts.dropped.size++;
     }
-    // S2: the link names this Hand; the rule is accepted; Base is before the deadline
+    // S2: the link names this Hand; the rule is accepted; the chain is before the deadline
     let bytes: Uint8Array;
     const linkOptions = this.linkOptions();
     try {
@@ -259,7 +270,7 @@ export class Mod {
     } catch {
       return void h.counts.dropped.route++;
     }
-    const now = await this.base.now();
+    const now = await this.chain.now();
     this.chainTime = Math.max(this.chainTime, now.timestamp);
     if (now.timestamp >= h.terms.deadline) return void h.counts.dropped.late++;
     // S3: the same give link twice, byte for byte
@@ -276,7 +287,7 @@ export class Mod {
       shakes = link.signedShakes;
       give = link.signedGive;
       giveHash = await checkGive(domain(h.chainId, this.config.chain.core), h.hand, shakes, give, (s, hash, sig) =>
-        this.base.signerCodeSays(s, hash, sig),
+        this.chain.signerCodeSays(s, hash, sig),
       );
     } catch {
       return void h.counts.dropped.route++;
@@ -422,10 +433,10 @@ export async function start(env: Record<string, string | undefined> = process.en
   log("I_BOOT", { mode: config.mode === "tee" ? "TEE" : "OPERATOR", chain: config.chain.chainId });
   log("I_KEYS", { k: keys.k.address, n: keys.n, jid: keys.jid.address });
 
-  const base = new Base(config.chain, keys.jid);
+  const chain = new ModChain(config.chain, keys.jid);
   const tee = new Tee(config.mode);
-  const ens = config.ens ? new Ens({ rpc: config.ens.rpc }, keys.jid) : undefined;
-  const spawner = ens ? new Spawner(ens, keys.jid, config.spawner) : undefined;
+  const ens = config.ens ? new Ens(chain, { ...(config.ens.ur ? { ur: config.ens.ur } : {}) }) : undefined;
+  const spawner = ens ? new Spawner(ens, chain, config.spawner) : undefined;
   let transport: Transport | null = null;
   if (config.model === "aci") {
     if (!aciKey) throw Object.assign(new Error("ACI_KEY"), { code: "E_CONFIG_ACI_KEY" });
@@ -433,9 +444,9 @@ export async function start(env: Record<string, string | undefined> = process.en
   }
   let mod: Mod;
   const core = engine ?? coreEngine({ transport, budget: Budget.fromConfig(env), now: () => mod.chainTime });
-  mod = new Mod(config, keys, base, tee, core, ens, spawner);
+  mod = new Mod(config, keys, chain, tee, core, ens, spawner);
 
-  const now = await base.now();
+  const now = await chain.now();
   mod.boot = now.block;
   mod.chainTime = now.timestamp;
 

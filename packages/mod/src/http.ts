@@ -123,11 +123,11 @@ async function rules(mod: Mod, req: Request): Promise<Response> {
   const sealed = openSealed<RulesSealed>(mod, r.from as Hex, r.sealed);
   if (!sealed) return done({ ...scope, ok: false, error: "rule-hash" });
 
-  const facts = await mod.base.hand(handId);
+  const facts = await mod.chain.hand(handId);
   if (facts.state !== "open") return done({ ...scope, ok: false, error: "not-guard" });
   const guard = facts.hand.raiser;
-  if (!(await mod.base.isGuard(guard).catch(() => false))) return done({ ...scope, ok: false, error: "not-guard" });
-  const terms = await mod.base.terms(guard, handId);
+  if (!(await mod.chain.isGuard(guard).catch(() => false))) return done({ ...scope, ok: false, error: "not-guard" });
+  const terms = await mod.chain.terms(guard, handId);
   if (!isAddressEqual(terms.mod, mod.keys.k.address)) return done({ ...scope, ok: false, error: "wrong-mod" });
 
   const checked = mod.engine.checkRule(sealed, {
@@ -145,7 +145,7 @@ async function rules(mod: Mod, req: Request): Promise<Response> {
   if (checked.rule.deadline !== terms.deadline || checked.rule.autoAward !== terms.autoAward) {
     return done({ ...scope, ok: false, error: "rule-hash" });
   }
-  const owner = await mod.base.owner(guard);
+  const owner = await mod.chain.owner(guard);
   const h: ServedHand = {
     chainId: r.chainId,
     handId,
@@ -168,6 +168,8 @@ async function rules(mod: Mod, req: Request): Promise<Response> {
     erased: false,
     judging: Promise.resolve(),
     revealTries: 0,
+    nameStands: false,
+    nameTries: 0,
   };
   mod.hands.set(mod.key(r.chainId, handId), h);
   mod.refreshCards(h);
@@ -179,7 +181,7 @@ async function rules(mod: Mod, req: Request): Promise<Response> {
 
 async function statusOf(mod: Mod, h: ServedHand): Promise<HandStatus> {
   if (h.outcome) return h.outcome.by === "refund" ? "expired" : "paid";
-  const now = await mod.base.now();
+  const now = await mod.chain.now();
   if (now.timestamp >= h.expiry) return "expired";
   if (now.timestamp >= h.terms.deadline) return "deadline";
   return "open";

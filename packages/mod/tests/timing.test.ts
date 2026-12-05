@@ -26,7 +26,7 @@ import { zeroHash, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
 import type { GuardedGive, Rule } from "../src/api.ts";
-import type { Base } from "../src/chain.ts";
+import type { ModChain } from "../src/chain.ts";
 import { coreEngine } from "../src/engine.ts";
 import { keysWith } from "../src/keys.ts";
 import { Mod, type Config, type ServedHand } from "../src/main.ts";
@@ -64,8 +64,8 @@ describe("timing", () => {
     const base = {
       now: async () => ({ block: 100n, timestamp: 1_000 }),
       signerCodeSays: async () => false,
-    } as unknown as Base;
-    const config = { mode: "operator", model: "aci", chain: { chainId: CHAIN, rpc: "", core: CORE, factory: CORE, usdc: CORE }, relays: [], port: 0 } as unknown as Config;
+    } as unknown as ModChain;
+    const config = { mode: "operator", model: "aci", chain: { chainId: CHAIN, rpcs: [], core: CORE, factory: CORE, usdc: CORE }, relays: [], port: 0 } as unknown as Config;
     const engine = coreEngine({ transport: slowModel, now: () => 1_000 });
     const mod = new Mod(config, keys, base, {} as Tee, engine);
     const rule: Rule = { v: 1, question: "Find Aigerim", public: [], slots: [{ id: "h1", template: "pet_name", value: "Barsik", variants: [] }], reveal: keys.n, deadline: 2_000, autoAward: true };
@@ -75,7 +75,7 @@ describe("timing", () => {
       publicRule: { v: 1, question: rule.question, public: [], slots: [{ id: "h1", template: "pet_name" }], deadline: 2_000, autoAward: true },
       engine: engine.newHand({ rule, handId: 7n, rewardUsd: 5 }),
       counts: { received: 0, dropped: { size: 0, route: 0, commit: 0, dup: 0, late: 0, junk: 0 } },
-      links: new Set(), exact: new Map(), copies: new Map(), seq: 0, answers: new Map(), cards: [], published: new Set(), erased: false, judging: Promise.resolve(), revealTries: 0,
+      links: new Set(), exact: new Map(), copies: new Map(), seq: 0, answers: new Map(), cards: [], published: new Set(), erased: false, judging: Promise.resolve(), revealTries: 0, nameStands: false, nameTries: 0,
     };
     mod.hands.set(mod.key(CHAIN, 7n), h);
 

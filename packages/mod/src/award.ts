@@ -49,7 +49,7 @@ export async function pick(mod: Mod, req: PickRequest): Promise<PickBody> {
   }
   if (!byOwner) {
     // ERC-1271 / 7702: the guard checks with SignatureChecker; we ask the owner's code the same way.
-    byOwner = await mod.base.signerCodeSays(h.owner, hashTypedData({ domain: d, types: PICK_TYPES, primaryType: "Pick", message }), req.sig);
+    byOwner = await mod.chain.signerCodeSays(h.owner, hashTypedData({ domain: d, types: PICK_TYPES, primaryType: "Pick", message }), req.sig);
   }
   if (!byOwner) return { ...scope, refused: "bad-sig" };
   // From here on the caller is the owner, who may know what is published.
@@ -57,7 +57,7 @@ export async function pick(mod: Mod, req: PickRequest): Promise<PickBody> {
   const answer = h.answers.get(req.giveHash.toLowerCase());
   if (!answer) return { ...scope, refused: "unknown-give" };
   try {
-    const txHash = await mod.base.thankPicked(h.guard, h.handId, answer.shakes, answer.give, req.cardsHash, req.sig);
+    const txHash = await mod.chain.thankPicked(h.guard, h.handId, answer.shakes, answer.give, req.cardsHash, req.sig);
     h.pick = { giveHash: req.giveHash, cardsHash: req.cardsHash, txHash };
     log("I_PICK", { hand: h.handId, tx: txHash });
     return { ...scope, txHash };
@@ -88,7 +88,7 @@ async function awardOnce(mod: Mod, chainId: number, handId: bigint): Promise<Awa
   const scope = { chainId, handId: handId.toString() };
   const h = mod.served(chainId, handId);
   if (!h) return { ...scope, refused: "no-pass" };
-  const now = await mod.base.now();
+  const now = await mod.chain.now();
   mod.chainTime = Math.max(mod.chainTime, now.timestamp);
   if (now.timestamp < h.terms.deadline) return { ...scope, refused: "too-early" };
   if (!h.terms.autoAward || h.engine.autoAwardOff()) return { ...scope, refused: "no-auto-award" };
@@ -106,7 +106,7 @@ async function awardOnce(mod: Mod, chainId: number, handId: bigint): Promise<Awa
     message: { handId: h.handId, giveHash: best.giveHash, cardsHash },
   });
   try {
-    const txHash = await mod.base.award(h.guard, h.handId, answer.shakes, answer.give, cardsHash, awardSig);
+    const txHash = await mod.chain.award(h.guard, h.handId, answer.shakes, answer.give, cardsHash, awardSig);
     h.award = { giveHash: best.giveHash, cardsHash, txHash, awardSig };
     log("I_AWARD", { hand: h.handId, tx: txHash });
     return { ...scope, txHash, giveHash: best.giveHash, cardsHash, awardSig };
@@ -160,16 +160,16 @@ export function erase(h: ServedHand): void {
 export const MAX_REVEAL_TRIES = 900;
 
 /**
- * Looks at one Hand on chain. Thanked: once the thank is in Base's safe head, the paid answer goes
+ * Looks at one Hand on chain. Thanked: once the thank is in the chain's safe head, the paid answer goes
  * to R, and only after a relay took it are the answers erased (a failed publish is tried again
  * next tick, up to MAX_REVEAL_TRIES). Refunded or expired unpaid: erased, nothing revealed.
  */
 export async function settle(mod: Mod, h: ServedHand): Promise<void> {
   if (h.erased) return;
-  const facts = await mod.base.hand(h.handId);
+  const facts = await mod.chain.hand(h.handId);
   if (facts.state === "thanked") {
     // A thank seen at the latest block could still be reorged away: reveal only what is safe.
-    const safe = await mod.base.thankAt(h.handId, "safe");
+    const safe = await mod.chain.thankAt(h.handId, "safe");
     if (safe.giveHash === zeroHash) return;
     const { giveHash, dataHash } = safe;
     const answer = h.answers.get(giveHash.toLowerCase());

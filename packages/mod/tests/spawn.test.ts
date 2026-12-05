@@ -1,7 +1,9 @@
 /** S6's squat rule: the mod spawns a Hand's name again unless the registry still points it at the spawner's resolver. */
 import { describe, expect, test } from "bun:test";
 
-import type { Address, LocalAccount } from "viem";
+import type { Address } from "viem";
+
+import type { ModChain } from "../src/chain.ts";
 
 import type { Ens } from "../src/ens.ts";
 import { Spawner } from "../src/spawn.ts";
@@ -23,7 +25,7 @@ function spawner(resolverOf: Address, current: Address) {
     },
   };
   const ens = { client, modName: "mod.ahand.eth", config: { rpc: "" } } as unknown as Ens;
-  const s = new Spawner(ens, {} as LocalAccount, SPAWNER);
+  const s = new Spawner(ens, { jid: {} } as unknown as ModChain, SPAWNER);
   const args = { handId: 7n, expiry: 1, k: MINE, n: `0x${"00".repeat(32)}` as const, guard: MINE, ruleHash: `0x${"00".repeat(32)}` as const, compose: `0x${"00".repeat(32)}` as const };
   return { run: () => s.spawn(args), simulated: () => simulated };
 }

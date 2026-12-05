@@ -7,9 +7,9 @@
  * rehearsal). Without one, nothing is spawned and the Hand's status is read through the mod's name
  * (line 6 yellow, "waiting for the name").
  */
-import { createWalletClient, http, parseAbi, zeroHash, type Address, type Hex, type LocalAccount } from "viem";
-import { sepolia } from "viem/chains";
+import { parseAbi, zeroHash, type Address, type Hex } from "viem";
 
+import type { ModChain } from "./chain.ts";
 import type { Ens } from "./ens.ts";
 import type { Mod, ServedHand } from "./main.ts";
 import { KEY } from "./ens.ts";
@@ -40,7 +40,7 @@ export class Spawner {
 
   constructor(
     private readonly ens: Ens,
-    private readonly jid: LocalAccount,
+    private readonly chain: ModChain,
     configured?: Address,
   ) {
     this.address = configured;
@@ -83,14 +83,13 @@ export class Spawner {
       name = now?.name;
       if (now?.stands) return { name };
       const { request } = await this.ens.client.simulateContract({
-        account: this.jid,
+        account: this.chain.jid,
         address: at,
         abi: SPAWNER_ABI,
         functionName: "spawn",
         args: [args.handId, BigInt(args.expiry), args.k, args.n, args.guard, args.ruleHash, args.compose],
       });
-      const wallet = createWalletClient({ chain: sepolia, account: this.jid, transport: http(this.ens.config.rpc) });
-      const tx = await wallet.writeContract(request);
+      const tx = await this.chain.wallet.writeContract(request);
       log("I_SPAWN", { hand: args.handId, tx });
       return { name, tx };
     } catch (error) {
@@ -101,13 +100,21 @@ export class Spawner {
 }
 
 /**
- * Makes sure Hand `h` has its name: spawns it when it does not stand (first time, or after the
- * owner cleared a squatted label). Records the name and the transaction for the Hand's status.
+ * Makes sure Hand `h` has its name, and says whether it stands: spawns it when it does not (first
+ * time, after a failed try, or after the owner cleared a squatted label), waits for the transaction,
+ * and reads it back. Concurrent calls share one try. The guard will award only to a Hand whose name
+ * names this K, so `award` calls this first.
  */
-export async function ensureName(mod: Mod, h: ServedHand): Promise<void> {
-  if (!mod.spawner || h.erased) return;
+export function ensureName(mod: Mod, h: ServedHand): Promise<boolean> {
+  if (!mod.spawner || h.erased) return Promise.resolve(false);
+  h.naming ??= nameOnce(mod, h).finally(() => (h.naming = undefined));
+  return h.naming;
+}
+
+async function nameOnce(mod: Mod, h: ServedHand): Promise<boolean> {
+  const spawner = mod.spawner!;
   const platform = await mod.tee.info().catch(() => ({}) as { compose_hash?: Hex });
-  const r = await mod.spawner.spawn({
+  const r = await spawner.spawn({
     handId: h.handId,
     expiry: h.expiry,
     k: mod.keys.k.address,
@@ -117,4 +124,21 @@ export async function ensureName(mod: Mod, h: ServedHand): Promise<void> {
     compose: platform.compose_hash ?? zeroHash,
   });
   if (r.name) h.ens = { name: r.name, ...(r.tx ? { spawnTx: r.tx } : h.ens?.spawnTx ? { spawnTx: h.ens.spawnTx } : {}) };
+  if (r.tx) {
+    const ok = await mod.chain.wait(r.tx).catch(() => false);
+    if (!ok) log("W_SPAWN", { hand: h.handId, tx: r.tx });
+  }
+  const now = await spawner.nameOf(h.handId).catch(() => undefined);
+  h.nameStands = !!now?.stands;
+  h.nameTries = h.nameStands ? 0 : h.nameTries + 1;
+  return h.nameStands;
+}
+
+/**
+ * Whether this tick should try a Hand's name: every tick while it has never stood, backing off
+ * (1, 2, 4 … 16 ticks) after failed tries; about once a minute once it stands, to catch a cleared squat.
+ */
+export function nameDue(h: ServedHand, tick: number): boolean {
+  if (h.nameStands) return tick % 15 === 0;
+  return tick % Math.min(16, 2 ** Math.min(h.nameTries, 4)) === 0;
 }

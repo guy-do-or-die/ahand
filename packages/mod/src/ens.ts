@@ -1,5 +1,5 @@
 /**
- * ENS on Ethereum Sepolia (ENSv2), READER.md §4.1 and §5.2.
+ * ENS (ENSv2) on the mod's own chain, Ethereum Sepolia: READER.md §4.1 and §5.2.
  *
  * Reads go through the UniversalResolver, as any wallet's would. At start the mod checks that
  * Core, the guard factory and USDC it was given (literals in its compose, so in the quote) are what
@@ -9,24 +9,20 @@
  * (the role it holds is per key, READER.md §5.3). `ahand.instance` is K's signed record of this
  * boot: a hint for the restart log, never proof; the quote decides.
  *
- * On the stand there is no Sepolia: `ens` is left out of the configuration and nothing here runs.
+ * On the stand there is no ENS: `ENS=off` and nothing here runs.
  */
 import {
-  createPublicClient,
-  createWalletClient,
-  http,
   namehash,
   parseAbi,
   toHex,
   type Address,
   type Hex,
-  type LocalAccount,
   type PublicClient,
 } from "viem";
 import { packetToBytes } from "viem/ens";
-import { sepolia } from "viem/chains";
 import { AGENT_RECORD, AHAND_NAME, AHAND_RECORD, MOD_NAME, MOD_RECORD } from "@ahand/sdk";
 
+import type { ModChain } from "./chain.ts";
 import { errorCode, log } from "./log.ts";
 
 /** ENSv2 UniversalResolver on Sepolia (checked on chain, READER.md §5). */
@@ -47,7 +43,6 @@ export const KEY = {
 const RESOLVER_ABI = parseAbi(["function setText(bytes name, string key, string value)"]);
 
 export interface EnsConfig {
-  rpc: string;
   /** Default the SDK's MOD_NAME; never configurable on a public image (A3), only for the fork rehearsal. */
   modName?: string;
   rootName?: string;
@@ -65,6 +60,12 @@ export function dnsName(name: string): Hex {
   return toHex(packetToBytes(name));
 }
 
+/** ENSIP-11: Ethereum mainnet's coin type is 60; any other EVM chain's is 0x80000000 | chainId. */
+export function coinTypeOf(chainId: number): bigint {
+  return chainId === 1 ? 60n : 0x80000000n | BigInt(chainId);
+}
+
+/** ENS on the mod's own chain, through the same client and wallet as everything else. */
 export class Ens {
   readonly client: PublicClient;
   readonly modName: string;
@@ -72,10 +73,10 @@ export class Ens {
   private readonly ur: Address;
 
   constructor(
-    readonly config: EnsConfig,
-    private readonly jid: LocalAccount,
+    readonly chain: ModChain,
+    readonly config: EnsConfig = {},
   ) {
-    this.client = createPublicClient({ chain: sepolia, transport: http(config.rpc, { retryCount: 2 }) }) as PublicClient;
+    this.client = chain.client;
     this.modName = config.modName ?? MOD_NAME;
     this.rootName = config.rootName ?? ROOT_NAME;
     this.ur = config.ur ?? SEPOLIA_UR;
@@ -96,7 +97,7 @@ export class Ens {
   /** What ENS says about the addresses the compose gave us, and whether each matches. */
   async checkAgainstCompose(want: { chainId: number; core: Address; factory: Address; usdc: Address; jid: Address }) {
     const [core, token, guards, jidAddr] = await Promise.all([
-      this.addr(this.rootName, 0x80000000n | BigInt(want.chainId)),
+      this.addr(this.rootName, coinTypeOf(want.chainId)),
       this.text(this.rootName, KEY.token),
       this.text(this.modName, KEY.guards),
       this.addr(this.modName),
@@ -113,15 +114,14 @@ export class Ens {
   /** J_id writes one text record on `name`'s resolver; returns the transaction hash. */
   async setText(name: string, key: (typeof KEY)["instance" | "demo"], value: string): Promise<Hex> {
     const resolver = await this.resolver(name);
-    const wallet = createWalletClient({ chain: sepolia, account: this.jid, transport: http(this.config.rpc) });
     const { request } = await this.client.simulateContract({
-      account: this.jid,
+      account: this.chain.jid,
       address: resolver,
       abi: RESOLVER_ABI,
       functionName: "setText",
       args: [dnsName(name), key, value],
     });
-    return wallet.writeContract(request);
+    return this.chain.wallet.writeContract(request);
   }
 
   /** Writes `ahand.instance`; a failure (no gas, no role) is logged and does not stop the mod: the record is a hint. */
