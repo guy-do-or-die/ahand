@@ -3,11 +3,11 @@ pragma solidity ^0.8.28;
 
 import {Script, console} from "forge-std/Script.sol";
 import {EnsV2Sepolia} from "./RegisterAhandEth.s.sol";
-import {HandSpawner, IVerifiableFactory, IModRegistry, RoleGrant} from "../src/HandSpawner.sol";
+import {AHandSpawner, IVerifiableFactory, IModRegistry, RoleGrant} from "../src/AHandSpawner.sol";
 
-/// The verifier's subtree under ahand.eth on Ethereum Sepolia. LABEL is the one place its name is set.
+/// The mod's subtree under ahand.eth on Ethereum Sepolia. LABEL is the one place its name is set.
 library ModEns {
-    /// The verifier's label under ahand.eth; every script and the spawner take the name from here. Keep it equal to
+    /// The mod's label under ahand.eth; every script and the spawner take the name from here. Keep it equal to
     /// MOD_NAME in packages/sdk/src/guard-names.ts.
     string constant LABEL = "mod";
 
@@ -112,15 +112,15 @@ interface IModResolver {
     function resolve(bytes calldata name, bytes calldata data) external view returns (bytes memory);
 }
 
-/// Where the verifier's subtree stands now, read from the chain: the registry and the resolver under ahand.eth, and the
+/// Where the mod's subtree stands now, read from the chain: the registry and the resolver under ahand.eth, and the
 /// spawner the resolver names. Runs B and C take every address from here.
 abstract contract ModEnsLive is Script {
-    function live() internal view returns (IModUserRegistry registry, IModResolver resolver, HandSpawner spawner) {
+    function live() internal view returns (IModUserRegistry registry, IModResolver resolver, AHandSpawner spawner) {
         IAhandRegistry ahand = IAhandRegistry(ModEns.AHAND_REGISTRY);
         registry = IModUserRegistry(ahand.getSubregistry(ModEns.LABEL));
         resolver = IModResolver(ahand.getResolver(ModEns.LABEL));
         require(address(registry) != address(0) && address(resolver) != address(0), "the name is not registered under ahand.eth");
-        spawner = HandSpawner(vm.parseAddress(modText(resolver, "ahand.spawner")));
+        spawner = AHandSpawner(vm.parseAddress(modText(resolver, "ahand.spawner")));
         require(address(spawner).code.length > 0, "ahand.spawner has no code");
     }
 
@@ -141,12 +141,12 @@ abstract contract ModEnsLive is Script {
     }
 }
 
-/// Run A: the verifier's whole subtree in one run of the ahand.eth owner's keystore (one password, eight transactions).
+/// Run A: the mod's whole subtree in one run of the ahand.eth owner's keystore (one password, eight transactions).
 ///   MOD_ID=<J_id address> [MOD_GUARDS=<guard factory on Base Sepolia>]
 ///   forge script --root periphery periphery/script/DeployModEns.s.sol:DeployModEns --rpc-url <sepolia>
 ///     --account default --sender <owner> --broadcast --skip-simulation --slow --optimize --optimizer-runs 200
-/// 1. the verifier's UserRegistry, {owner: ALL}       2. its PermissionedResolver, {owner: ALL}, with agent-context
-/// 3. setParent(ahand.eth registry, LABEL)            4. HandSpawner: mod J_id, admin the owner, parent LABEL
+/// 1. the mod's UserRegistry, {owner: ALL}       2. its PermissionedResolver, {owner: ALL}, with agent-context
+/// 3. setParent(ahand.eth registry, LABEL)            4. AHandSpawner: mod J_id, admin the owner, parent LABEL
 /// 5. REGISTRAR for the spawner on the registry
 /// 6. one resolver multicall: addr(60) = J_id; J_id may write ahand.instance and ahand.demo; ahand.spawner; ahand.guards if given
 /// 7. LABEL registered in the ahand.eth registry to the owner, with that registry and resolver, until ModEns.EXPIRY
@@ -165,7 +165,7 @@ contract DeployModEns is ModEnsLive {
 
         vm.startBroadcast(owner);
         (address registry, address resolver) = deployNameContracts(owner);
-        HandSpawner spawner = new HandSpawner(
+        AHandSpawner spawner = new AHandSpawner(
             IVerifiableFactory(EnsV2Sepolia.FACTORY),
             EnsV2Sepolia.RESOLVER_IMPL,
             IModRegistry(registry),
@@ -184,7 +184,7 @@ contract DeployModEns is ModEnsLive {
         console.log(string.concat(ModEns.LABEL, ".ahand.eth"));
         console.log("registry", registry);
         console.log("resolver", resolver);
-        console.log("HandSpawner", address(spawner));
+        console.log("AHandSpawner", address(spawner));
     }
 
     /// The registry and the resolver, each {owner: ALL} only, the resolver with agent-context; then setParent, so the
@@ -227,7 +227,7 @@ contract DeployModEns is ModEnsLive {
     }
 }
 
-/// Run B, once the CVM exists: the verifier's URL in the spawner and in agent-endpoint[web], and when given the ENSIP-25
+/// Run B, once the CVM exists: the mod's URL in the spawner and in agent-endpoint[web], and when given the ENSIP-25
 /// link to the agent J_id registered (RegisterModAgent) and ahand.guards. One password, two transactions.
 ///   MOD_ENDPOINT=<https://… without a trailing slash> [AGENT_ID=<id>] [MOD_GUARDS=<factory>]
 ///   forge script --root periphery periphery/script/DeployModEns.s.sol:ConnectModEns --rpc-url <sepolia>
@@ -236,7 +236,7 @@ contract DeployModEns is ModEnsLive {
 contract ConnectModEns is ModEnsLive {
     function run() external {
         onlyOwner();
-        (, IModResolver resolver, HandSpawner spawner) = live();
+        (, IModResolver resolver, AHandSpawner spawner) = live();
         string memory url = vm.envString("MOD_ENDPOINT");
         require(bytes(url).length > 8 && bytes(url)[bytes(url).length - 1] != "/", "MOD_ENDPOINT: a base URL without a trailing slash");
         uint256 agentId = vm.envOr("AGENT_ID", type(uint256).max);

@@ -27,12 +27,12 @@ interface IModRegistry {
         returns (uint256 tokenId);
 }
 
-/// Names every guarded Hand under the verifier's name, mod.ahand.eth below: h<baseChainId>-<core8>-<handId>.mod.ahand.eth,
+/// Names every guarded Hand under the mod's name, mod.ahand.eth below: h<baseChainId>-<core8>-<handId>.mod.ahand.eth,
 /// where core8 is the first 4 bytes of the Core's address in lowercase hex. A spawner serves one Core: a new Core on the
 /// same chain restarts its Hand ids, and its own spawner then names them under other labels, so they never meet a live
 /// name of the old Core. Readers take the label from labelOf(), never build it themselves.
-/// For each Hand it deploys a PermissionedResolver, writes the verifier's keys and the Hand's facts once, drops every
-/// role on that resolver, and registers the name to the verifier's instance key K with no token roles and the Hand's
+/// For each Hand it deploys a PermissionedResolver, writes the mod's keys and the Hand's facts once, drops every
+/// role on that resolver, and registers the name to the mod's instance key K with no token roles and the Hand's
 /// expiry. Nobody can change those records later; the mod registry's root can still unregister the name or point it
 /// at another resolver, which a checking helper reads as a refusal. Only the mod key spawns; the admin may change the
 /// mod and the endpoint until freeze(), then nothing here changes.
@@ -41,7 +41,7 @@ interface IModRegistry {
 /// for at most MAX_LIFETIME. A checking helper refuses such a name (its K, guard or expiry differ from the Hand's), so
 /// this is a refusal, never a leak. The root of the mod registry (the ahand.eth owner) clears a squatted name with
 /// unregister(); the spawner then names the Hand again on the next spawn, as it does after a name expires.
-contract HandSpawner {
+contract AHandSpawner {
     /// Every base role and every admin role, as ENSv2 writes ALL.
     uint256 internal constant ALL_ROLES = 0x1111111111111111111111111111111111111111111111111111111111111111;
     /// The longest a Hand's name may live, the same bound Core puts on a Hand's expiry.
@@ -58,13 +58,13 @@ contract HandSpawner {
     /// The one Core whose Hands this spawner names: in each label and in ahand.hand.
     address public immutable CORE;
     address public immutable ADMIN;
-    /// The verifier's name under ahand.eth (e.g. "mod"), whose registry this spawner registers in.
+    /// The mod's name under ahand.eth (e.g. "mod"), whose registry this spawner registers in.
     string public parentLabel;
     /// ".<parentLabel>.ahand.eth" in DNS wire format, after each Hand's own label.
     bytes internal _parentDns;
 
     address public mod;
-    /// The verifier's base URL without a trailing slash; each Hand's agent-endpoint[web] is <endpoint>/v1/hands/<chain>/<id>.
+    /// The mod's base URL without a trailing slash; each Hand's agent-endpoint[web] is <endpoint>/v1/hands/<chain>/<id>.
     string public endpoint;
     bool public frozen;
     /// Resolver of the newest name spawned for a Hand of CORE; a helper requires the registry to still point there.
@@ -148,8 +148,8 @@ contract HandSpawner {
         return abi.encodePacked(uint8(label.length), label, _parentDns);
     }
 
-    /// Names the Hand: k is the verifier's instance key (addr 60 and the name's owner), n its Nostr inbox key,
-    /// guard the Hand's guard clone, ruleHash the hidden rule's hash, compose the verifier image's compose hash.
+    /// Names the Hand: k is the mod's instance key (addr 60 and the name's owner), n its Nostr inbox key,
+    /// guard the Hand's guard clone, ruleHash the hidden rule's hash, compose the mod image's compose hash.
     function spawn(uint256 handId, uint64 expiry, address k, bytes32 n, address guard, bytes32 ruleHash, bytes32 compose)
         external
         returns (address resolver)

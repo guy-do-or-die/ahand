@@ -104,7 +104,7 @@ ahand.eth                       addr(Base Sepolia) = Core, ahand.token = USDC
    │                            ahand.instance (written by J_id at each start, a hint),
    │                            ahand.demo, ahand.guards, ahand.spawner, ahand.compose,
    │                            agent-registration[ERC-8004 registry][id] (ENSIP-25)
-   └─ h84532-62b211df-<id>.mod.ahand.eth   one per guarded Hand, made by the HandSpawner:
+   └─ h84532-62b211df-<id>.mod.ahand.eth   one per guarded Hand, made by the AHandSpawner:
                                     addr(60) = K, ahand.hand, ahand.guard, ahand.inbox,
                                     ahand.rule, ahand.compose, agent-endpoint[web];
                                     records frozen, the name lives until the Hand's expiry

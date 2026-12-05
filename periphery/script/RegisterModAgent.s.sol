@@ -9,7 +9,7 @@ interface IIdentityRegistry {
     event Registered(uint256 indexed agentId, string agentURI, address indexed owner);
 }
 
-/// ERC-8004 (spec §5.6): the verifier's gas key J_id registers itself as an agent, signed with J_id's test key:
+/// ERC-8004 (spec §5.6): the mod's gas key J_id registers itself as an agent, signed with J_id's test key:
 ///   AGENT_URI=<url> forge script --root periphery periphery/script/RegisterModAgent.s.sol --rpc-url <sepolia>
 ///     --private-key <J_id key> --broadcast --skip-simulation --slow
 /// The agent's id is in the Registered event of the receipt; the owner's ConnectModEns writes the ENSIP-25 link with it.
