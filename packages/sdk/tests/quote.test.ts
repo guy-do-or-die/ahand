@@ -1,8 +1,11 @@
 import { describe, expect, test } from "vitest";
+import { createHash } from "node:crypto";
 import { bytesToHex, hexToBytes, sha256, stringToBytes, stringToHex, type Address, type Hex } from "viem";
 
+const sha384Hex = (text: string) => `0x${createHash("sha384").update(text).digest("hex")}`;
+
 import type { AttestBody, InfoBody } from "../../judge/src/api.ts";
-import { checkAppCompose, checkQuote, readTdReport, replayRtmr3, reportDataOf, type QuotePins } from "../src/quote.js";
+import { checkAppCompose, checkQuote, eventsBound, readTdReport, replayRtmr3, reportDataOf, runtimeEventDigests, type QuotePins } from "../src/quote.js";
 import { addressIn, chainIn, coinTypeOf, fixtureEns, sepoliaReader } from "../src/ens.js";
 import { handLabel } from "../src/guard-names.js";
 
@@ -25,11 +28,13 @@ const APP_COMPOSE = JSON.stringify({
 });
 const C = sha256(stringToBytes(APP_COMPOSE));
 
-const EVENTS = [
-  { imr: 3, event: "compose-hash", event_payload: C.slice(2), digest: "ab".repeat(48) },
-  { imr: 3, event: "key-provider", event_payload: stringToHex(JSON.stringify({ name: "kms", id: "x" })).slice(2), digest: "cd".repeat(48) },
-  { imr: 3, event: "system-ready", event_payload: "", digest: "ef".repeat(48) },
+const RAW_EVENTS = [
+  { imr: 3, event_type: 0x08000001, event: "compose-hash", event_payload: C.slice(2) },
+  { imr: 3, event_type: 0x08000001, event: "key-provider", event_payload: stringToHex(JSON.stringify({ name: "kms", id: "x" })).slice(2) },
+  { imr: 3, event_type: 0x08000001, event: "system-ready", event_payload: "" },
 ];
+/** The events with the digests dstack writes (V1), as a real event log carries them. */
+const EVENTS = await Promise.all(RAW_EVENTS.map(async (e) => ({ ...e, digest: (await runtimeEventDigests(e.event, e.event_payload)).v1.slice(2) })));
 
 async function quoteOf(reportData: Hex, rtmr3: Hex, debug = false): Promise<Hex> {
   const q = new Uint8Array(48 + 584);
@@ -43,7 +48,7 @@ async function quoteOf(reportData: Hex, rtmr3: Hex, debug = false): Promise<Hex>
   return bytesToHex(q);
 }
 
-const PINS: QuotePins = { mrtd: [MRTD], rtmr0: [RTMR[0]], rtmr1: [RTMR[1]], rtmr2: [RTMR[2]], compose: [C] };
+const PINS: QuotePins = { mrtd: [MRTD], rtmr0: [RTMR[0]], rtmr1: [RTMR[1]], rtmr2: [RTMR[2]], compose: [C], ensCompose: false };
 
 function verifierAt(attest: Partial<AttestBody>, mode: "tee" | "operator" = "tee") {
   return (async (url: string) => {
@@ -53,10 +58,11 @@ function verifierAt(attest: Partial<AttestBody>, mode: "tee" | "operator" = "tee
   }) as unknown as typeof fetch;
 }
 
-async function goodAttest(change: { debug?: boolean; rtmr3?: Hex; compose?: string } = {}): Promise<AttestBody> {
+async function goodAttest(change: { debug?: boolean; rtmr3?: Hex; compose?: string; events?: typeof EVENTS } = {}): Promise<AttestBody> {
   const rd = await reportDataOf(K, N, J_ID, NONCE);
-  const rtmr3 = change.rtmr3 ?? (await replayRtmr3(EVENTS));
-  return { nonce: NONCE, quote: await quoteOf(rd, rtmr3, change.debug), report_data: rd, event_log: JSON.stringify(EVENTS), app_compose: change.compose ?? APP_COMPOSE, vm_config: "{}", preimage: { k: K, n: N, jId: J_ID } };
+  const events = change.events ?? EVENTS;
+  const rtmr3 = change.rtmr3 ?? (await replayRtmr3(events));
+  return { nonce: NONCE, quote: await quoteOf(rd, rtmr3, change.debug), report_data: rd, event_log: JSON.stringify(events), app_compose: change.compose ?? APP_COMPOSE, vm_config: "{}", preimage: { k: K, n: N, jId: J_ID } };
 }
 
 const ens = { core: CORE, factory: FACTORY, token: USDC };
@@ -94,9 +100,31 @@ describe("line 3: the quote", () => {
     ["a compose that is not pinned", {}, { pins: { ...PINS, compose: [] } }, "compose-not-pinned"],
     ["a stale TCB", {}, { verify: async () => ({ status: "OutOfDate" }) }, "tcb"],
     ["a compose ENS does not list after the freeze", {}, { ens: { ...ens, compose: `0x${"00".repeat(32)}` } }, "compose-not-in-ens"],
+    ["no ahand.compose once the freeze requires it", {}, { pins: { ...PINS, ensCompose: true } }, "compose-not-in-ens"],
+    [
+      "payloads swapped under the real digests (the pinned compose-hash and kms claimed by another image)",
+      { events: EVENTS.map((e) => (e.event === "key-provider" ? { ...e, event_payload: stringToHex(JSON.stringify({ name: "local" })).slice(2) } : e)).map((e, i) => (i === 1 ? { ...e, event_payload: stringToHex(JSON.stringify({ name: "kms", id: "forged" })).slice(2) } : e)) },
+      {},
+      "event-digest",
+    ],
   ] as [string, Parameters<typeof goodAttest>[0], Record<string, unknown>, string][])("refuses %s", async (_what, attest, input, why) => {
     const check = await checkQuote({ endpoint: "https://j", ens, fetch: verifierAt(await goodAttest(attest)), verify: upToDate, pins: PINS, nonce: NONCE, ...(input as object) });
     expect(check).toMatchObject({ state: "fail", why });
+  });
+
+  test("a compose ENS lists after the freeze passes", async () => {
+    const check = await checkQuote({ endpoint: "https://j", ens: { ...ens, compose: `0x${"00".repeat(32)},${C}` }, fetch: verifierAt(await goodAttest()), verify: upToDate, pins: { ...PINS, ensCompose: true }, nonce: NONCE });
+    expect(check.state).toBe("pass");
+  });
+
+  test("an event's digest must be its own name and payload's, V1 or V2 as dstack writes them", async () => {
+    const { v1, v2 } = await runtimeEventDigests("compose-hash", "abcd");
+    // cc-eventlog's own test vector for V2's preimage.
+    expect(v2).toBe(sha384Hex('{"name":"compose-hash","payload":"abcd","type":134217729}'));
+    expect(await eventsBound([{ imr: 3, event: "compose-hash", event_payload: "abcd", digest: v1.slice(2) }])).toBe(true);
+    expect(await eventsBound([{ imr: 3, event: "compose-hash", event_payload: "abcd", digest: v2.slice(2) }])).toBe(true);
+    expect(await eventsBound([{ imr: 3, event: "compose-hash", event_payload: "abce", digest: v1.slice(2) }])).toBe(false);
+    expect(await eventsBound([{ imr: 3, event_type: 1, event: "compose-hash", event_payload: "abcd", digest: v1.slice(2) }])).toBe(false);
   });
 
   test("refuses a quote for another nonce", async () => {
