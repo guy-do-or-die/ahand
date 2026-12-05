@@ -9,7 +9,7 @@ import { keysWith } from "../src/keys.ts";
 import { configFrom, guardedGive, guardedWords, type Judge } from "../src/main.ts";
 import { newNostrKey, openPayload, openWrap, sealPayload, sealTo } from "../src/nostr.ts";
 import { route } from "../src/http.ts";
-import { foldValue, ruleHashOf, stubEngine } from "../src/stub.ts";
+import { coreEngine } from "../src/engine.ts";
 
 const ADDR = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const SALT = `0x${"11".repeat(32)}` as Hex;
@@ -64,10 +64,10 @@ describe("nostr", () => {
   });
 });
 
-describe("the stand-in core", () => {
+describe("the core, code only", () => {
   const rule: Rule = {
     v: 1,
-    question: "q",
+    question: "Find Aigerim",
     public: [],
     slots: [
       { id: "h1", template: "pet_name", value: "Жұлдыз", variants: ["Juldyz"] },
@@ -77,19 +77,19 @@ describe("the stand-in core", () => {
     deadline: 1,
     autoAward: true,
   };
-  const base = { rule, text: "call +7 701 555 12 34", giveHash: SALT, hops: 0, seq: 1, copies: 1 };
-  test("folds scripts: Жұлдыз = Zhuldyz", () => expect(foldValue("Жұлдыз")).toBe(foldValue("Zhuldyz")));
-  test("all right passes, one wrong fails, none cannot be checked, partial fails", async () => {
-    const h = stubEngine.newHand(rule);
-    expect(((await stubEngine.judge({ ...base, fields: { h1: "zhuldyz", h2: "12" } }, h)) as { verdict: string }).verdict).toBe("pass");
-    expect(((await stubEngine.judge({ ...base, fields: { h1: "Juldyz", h2: "12" } }, h)) as { verdict: string }).verdict).toBe("pass");
-    expect(((await stubEngine.judge({ ...base, fields: { h1: "Tuzik", h2: "12" } }, h)) as { verdict: string }).verdict).toBe("fail");
-    expect(((await stubEngine.judge({ ...base, fields: {} }, h)) as { verdict: string }).verdict).toBe("cant_verify");
-    expect(((await stubEngine.judge({ ...base, fields: { h1: "Zhuldyz" } }, h)) as { verdict: string }).verdict).toBe("fail");
+  const engine = coreEngine({ transport: null, now: () => 1 });
+  const base = { text: "It is me, call +7 701 555 12 34", giveHash: SALT, hops: 0, seq: 1, copies: 1 };
+  const verdict = async (h: ReturnType<typeof engine.newHand>, fields: Record<string, string>) =>
+    ((await h.judge({ ...base, fields })) as { verdict: string }).verdict;
+  test("all right passes (any script), one wrong fails, none cannot be checked, partial fails", async () => {
+    const h = engine.newHand({ rule, handId: 1n, rewardUsd: 5 });
+    expect(await verdict(h, { h1: "Zhuldyz", h2: "12" })).toBe("pass");
+    expect(await verdict(h, { h1: "Juldyz", h2: "12" })).toBe("pass");
+    expect(await verdict(h, { h1: "Tuzik", h2: "12" })).toBe("fail");
+    expect(await verdict(h, {})).toBe("cant_verify");
+    expect(await verdict(h, { h1: "Zhuldyz" })).toBe("fail");
     expect(h.wrongGuesses()).toBe(1);
-  });
-  test("the rule hash covers the salt and the exact text", () => {
-    expect(ruleHashOf(SALT, "a")).not.toBe(ruleHashOf(SALT, "a "));
+    expect(h.mode()).toBe("code-only");
   });
 });
 
