@@ -1,0 +1,51 @@
+{
+  "chain": {
+    "id": 11155111,
+    "rpcUrls": ["https://ethereum-sepolia-rpc.publicnode.com"],
+    "pollMs": 4000,
+    "local": false
+  },
+  "cores": {
+    "trusted": [{ "chainId": 11155111, "core": "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7" }],
+    "canonical": "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7"
+  },
+  "deployment": {
+    "factory": "0x4e59b44847b379578588920cA78FbF26c0B4956C",
+    "salt": "0x4f0ff848a233427c84043ed87224bdfcb9f141e864d27833ac5d1344e3a3347d",
+    "initcodeHash": "0xd852468126075fe5695147c3e8ba9098a5fafe4208cb884b05a68ac91415cbf4",
+    "deployBlock": 12276000,
+    "commit": "",
+    "dirty": false
+  },
+  "tokens": [
+    { "address": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238", "symbol": "USDC", "decimals": 6, "kind": "usdc", "label": "Test USDC" }
+  ],
+  "accountFactory": null,
+  "tip": null,
+  "relays": ["wss://relay.primal.net", "wss://nos.lol", "wss://relay.nos.social", "wss://relay.ditto.pub", "wss://relay.coinos.io"],
+  "site": "https://am.ahand.in",
+  "previews": true,
+  "keep": true,
+  "privy": { "appId": "clt69jwp204btq1o3q72cupji", "origins": ["https://ahand.in", "https://*.ahand.in", "http://localhost:3000", "http://localhost:3001", "http://localhost:3300", "http://localhost:3400", "http://localhost:3411", "http://localhost:5173"] },
+  "gas": { "bundler": "https://public.pimlico.io/v2/11155111/rpc" },
+  "faucets": [
+    { "asset": "USDC", "url": "https://faucet.circle.com" },
+    { "asset": "ETH", "url": "https://cloud.google.com/application/web3/faucet/ethereum/sepolia" }
+  ],
+  "prices": {
+    "date": "2026-11-10",
+    "ethUsd": 2400,
+    "base": { "gwei": 0.006 },
+    "ethereum": { "gwei": 0.3 },
+    "source": "aHand fee study of 2026-11-10"
+  },
+  "defaults": { "minClaimBps": 7000, "payoutGasK": 250, "expiryDays": 30 },
+  "handy": { "origin": "https://handy-one-sandy.vercel.app" },
+  "guard": {
+    "mod": "mod.ahand.eth",
+    "ens": { "chainId": 11155111, "rpcUrls": ["https://ethereum-sepolia-rpc.publicnode.com", "https://sepolia.gateway.tenderly.co"] },
+    "mainnet": { "rpcUrls": ["https://ethereum-rpc.publicnode.com"] },
+    "endpoints": ["https://*.dstack-pha-prod7.phala.network", "https://*.dstack-prod5.phala.network"],
+    "pccs": "https://pccs.phala.network"
+  }
+}

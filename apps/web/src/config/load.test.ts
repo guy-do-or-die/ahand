@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 import { RECOMMENDED_RELAYS } from "@ahand/deliver";
+import { usdcOf } from "@ahand/abi";
 import { ENS_CHAIN_ID, MOD_NAME } from "@ahand/sdk";
+import { getContractAddress, type Hex } from "viem";
 
 import { ConfigError, parseConfig } from "./load";
 import { LOCAL_CHAIN_ID, localChainProblem } from "./local";
@@ -150,9 +152,9 @@ describe("sign-in through Privy", () => {
     expect(() => parseConfig({ ...sepolia, gas: { bundler: "http://bundler.example/rpc" } })).toThrow(/gas.bundler/);
     expect(() => parseConfig({ ...sepolia, gas: {} })).toThrow(/gas.bundler/);
     expect(() => parseConfig({ ...sepolia, privy: null })).toThrow(/needs privy/);
-    // Ethereum Sepolia: Privy is fine there, but @ahand/abi has no paymaster for it.
-    const elsewhere = { ...on(11155111, false), privy: sepolia.privy, gas: sepolia.gas };
-    expect(() => parseConfig(elsewhere)).toThrow(/no EntryPoint and paymaster for chain 11155111/);
+    // Ethereum mainnet: Privy is fine there, but @ahand/abi has no paymaster for it.
+    const elsewhere = { ...on(1, false), privy: sepolia.privy, gas: sepolia.gas };
+    expect(() => parseConfig(elsewhere)).toThrow(/no EntryPoint and paymaster for chain 1$/);
   });
 
   test("an app id is letters and digits only, and a local chain cannot have Privy", () => {
@@ -249,5 +251,61 @@ describe("guarded Hands (guard)", () => {
     const stand = { ...on(LOCAL_CHAIN_ID, true), guard: { ...guard, ens: { chainId: ENS_CHAIN_ID, rpcUrls: ["http://127.0.0.1:18546"] }, endpoints: ["http://127.0.0.1:18590"] } };
     expect(parseConfig(stand).guard?.endpoints).toEqual(["http://127.0.0.1:18590"]);
     expect(() => parseConfig(withGuard({ pccs: "http://pccs.phala.network" }))).toThrow(/guard.pccs/);
+  });
+});
+
+/**
+ * ethereum-sepolia.json, the branch's public configuration: Hands, money and the mod's ENS name on
+ * one chain. Everything that is not the chain's own is base-sepolia.json's, so moving back is one
+ * switch (deploy.ts `PUBLIC_CHAIN`).
+ */
+describe("ethereum-sepolia.json", () => {
+  const read = (name: string) => JSON.parse(readFileSync(new URL(`./${name}`, import.meta.url), "utf8"));
+  const eth = read("ethereum-sepolia.json");
+  const base = read("base-sepolia.json");
+
+  test("is Ethereum Sepolia, a test network, with Etherscan as its explorer, one RPC (the view server reads one) and viem's pace", () => {
+    const config = parseConfig(eth);
+    expect(config.chain).toMatchObject({ id: 11_155_111, name: "Sepolia", blockTimeMs: 12_000, hasL1: false, testnet: true, local: false, explorer: "https://sepolia.etherscan.io" });
+    expect(config.chain.rpcUrls).toEqual(["https://ethereum-sepolia-rpc.publicnode.com"]);
+    expect(config.chain.pollMs).toBe(4_000);
+    expect(config.chain.logWindow).toBeUndefined();
+  });
+
+  test("the Hands' chain and the mod's ENS chain are one: the guard reads ENS through the chain's RPC first, then a second", () => {
+    const config = parseConfig(eth);
+    expect(config.guard?.ens.chainId).toBe(config.chain.id);
+    expect(config.guard?.ens.rpcUrls).toEqual([...config.chain.rpcUrls, "https://sepolia.gateway.tenderly.co"]);
+    expect(ENS_CHAIN_ID).toBe(config.chain.id);
+  });
+
+  test("Core at the CREATE2 address of the build after the audit fixes, not Base Sepolia's, its block a lower bound until its record exists", () => {
+    const config = parseConfig(eth);
+    const { factory, salt, initcodeHash } = eth.deployment as { factory: Hex; salt: Hex; initcodeHash: Hex };
+    const core = getContractAddress({ opcode: "CREATE2", from: factory, salt, bytecodeHash: initcodeHash });
+    expect(core).toBe("0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7");
+    expect(config.cores).toEqual({ trusted: [{ chainId: 11_155_111, core }], canonical: core });
+    expect(core).not.toBe(base.cores.canonical);
+    const { deployBlock, initcodeHash: _i, ...facts } = eth.deployment;
+    const { deployBlock: _, initcodeHash: _b, ...baseFacts } = base.deployment;
+    expect(facts).toEqual(baseFacts);
+    expect(deployBlock).toBe(12_276_000);
+  });
+
+  test("Circle's Sepolia USDC, gas in it through Pimlico's public bundler, and no tip or Signals (none deployed there)", () => {
+    const config = parseConfig(eth);
+    expect(config.tokens.map((token) => token.address)).toEqual([usdcOf(11_155_111)!.address]);
+    expect(config.gas).toEqual({ bundler: "https://public.pimlico.io/v2/11155111/rpc" });
+    expect(config.tip).toBeNull();
+    expect(config.signals).toBeUndefined();
+    expect(config.faucets?.map((f) => f.asset)).toEqual(["USDC", "ETH"]);
+  });
+
+  test("everything that is not the chain's own is base-sepolia.json's", () => {
+    const own = ["chain", "cores", "deployment", "tokens", "tip", "gas", "signals", "faucets"];
+    const rest = (config: Record<string, unknown>) => Object.fromEntries(Object.entries(config).filter(([key]) => !own.includes(key)));
+    const { ens: _e, ...guard } = eth.guard;
+    const { ens: _b, ...baseGuard } = base.guard;
+    expect({ ...rest(eth), guard }).toEqual({ ...rest(base), guard: baseGuard });
   });
 });
