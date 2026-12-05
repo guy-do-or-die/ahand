@@ -42,5 +42,16 @@
     "source": "aHand fee study of 2026-11-10"
   },
   "defaults": { "minClaimBps": 7000, "payoutGasK": 250, "expiryDays": 30 },
-  "handy": { "origin": "https://handy-one-sandy.vercel.app" }
+  "handy": { "origin": "https://handy-one-sandy.vercel.app" },
+  "guard": {
+    "mod": "mod.ahand.eth",
+    "pinned": {
+      "factory": "0x1b763c128efC06DF3Efa9F24F019d4C58A2d9501",
+      "endpoint": "https://acda32cd1c82ea4a66227314985e4b11512480b3-8080.dstack-pha1-prod5.phala.network",
+      "jId": "0xe582c074684e29Eae0cC5c6Be7EBD7502D92a204"
+    },
+    "mainnet": { "rpcUrls": ["https://ethereum-rpc.publicnode.com"] },
+    "endpoints": ["https://*.dstack-pha1-prod5.phala.network"],
+    "pccs": "https://pccs.phala.network"
+  }
 }

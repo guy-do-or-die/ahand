@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { RECOMMENDED_RELAYS } from "@ahand/deliver";
 import { usdcOf } from "@ahand/abi";
-import { ENS_CHAIN_ID, MOD_NAME } from "@ahand/sdk";
+import { ENS_CHAIN_ID, MOD_NAME, endpointAllowed } from "@ahand/sdk";
 import { getContractAddress, type Hex } from "viem";
 
 import { ConfigError, parseConfig } from "./load";
@@ -228,9 +228,12 @@ describe("guarded Hands (guard)", () => {
   };
   const withPinned = (fields: Record<string, unknown> = {}, more: Record<string, unknown> = {}) => ({ ...sepolia, guard: { ...unnamed, ...more, pinned: { ...pinned, ...fields } } });
 
-  test("base-sepolia.json, the public build's, has no guard: the mod is not up yet, so the build offers no guarded Hand and invents no record of it", () => {
-    expect("guard" in sepolia).toBe(false);
-    expect(parseConfig(sepolia).guard).toBeUndefined();
+  test("base-sepolia.json, the public build's, pins the mod it runs: its factory, its origin behind an allowed gateway and its J_id, and reads no name", () => {
+    const parsed = parseConfig(sepolia).guard!;
+    expect(parsed.ens).toBeUndefined();
+    expect(parsed.pinned).toEqual(sepolia.guard.pinned);
+    expect(parsed.endpoints.some((pattern) => endpointAllowed(parsed.pinned!.endpoint, [pattern]))).toBe(true);
+    expect(parsed.mainnet?.rpcUrls.length).toBeGreaterThan(0);
     expect(parseConfig({ ...sepolia, guard: null }).guard).toBeUndefined();
     expect(parseConfig(example).guard).toBeUndefined();
   });
@@ -360,6 +363,7 @@ describe("ethereum-sepolia.json", () => {
     const rest = (config: Record<string, unknown>) => Object.fromEntries(Object.entries(config).filter(([key]) => !own.includes(key)));
     expect(rest(eth)).toEqual(rest(base));
     expect(parseConfig(eth).guard?.ens).toBeDefined();
-    expect(base.guard).toBeUndefined();
+    expect(base.guard.ens).toBeUndefined();
+    expect(base.guard.pinned).toBeDefined();
   });
 });

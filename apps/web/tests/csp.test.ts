@@ -107,11 +107,16 @@ describe("guarded Hands in the CSP", () => {
   const fixed = { ...base, guard: pinned };
   const connectOf = (csp: string) => csp.split("; ").find((d) => d.startsWith("connect-src "))!.split(" ").slice(1);
 
-  test("the public configuration has no guard, so its pages name nothing of guarded Hands: no ENS RPC, no mainnet RPC, no Phala", () => {
-    expect(base.guard).toBeUndefined();
-    expect(cspSourcesOf(base).guard).toBeUndefined();
-    for (const delivery of ["header", "meta"] as const) expect(appCsp(cspSourcesOf(base), delivery)).not.toMatch(/phala|publicnode|tenderly/);
-    expect(viewEnvOf(base).VIEW_GUARD).toBeUndefined();
+  test("the public configuration pins its mod: its pages name the mod's gateway, Phala's PCCS and the mainnet RPC, and no Sepolia RPC for names", () => {
+    expect(base.guard.ens).toBeUndefined();
+    for (const delivery of ["header", "meta"] as const) {
+      const connect = connectOf(appCsp(cspSourcesOf(base), delivery));
+      expect(connect).toContain("https://*.dstack-pha1-prod5.phala.network");
+      expect(connect).toContain("https://pccs.phala.network");
+      expect(connect).toContain("https://ethereum-rpc.publicnode.com");
+      expect(connect.join(" ")).not.toMatch(/ethereum-sepolia|tenderly/);
+    }
+    expect(viewEnvOf(base).VIEW_GUARD).toBeDefined();
     expect(cspFor(configFromEnv({ ...viewEnvOf(base), VIEW_DIST: "/nowhere" }))).toBe(appCsp(cspSourcesOf(base), "header"));
   });
 
