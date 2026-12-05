@@ -256,10 +256,11 @@ export async function raiseGuarded(form: RuleForm & { reward: bigint }, ctx: Gua
   // The clone's address is known before it exists: the description names it.
   const guardAt = (await ctx.client.readContract({ address: ctx.factory, abi: aHandGuardFactoryAbi, functionName: "guardOf", args: [ports.owner] })) as Address;
   const prepared = prepare(form, keys, guardAt, ports.owner);
+  const rootKey = privateKeyToAddress(keyOfSeed(prepared.seed));
   const { guard, calls, steps } = await raiseCalls(ctx, ports.owner, {
     reward: form.reward,
     expiry: form.deadline + AWARD_WINDOW_SECONDS,
-    rootKey: privateKeyToAddress(keyOfSeed(prepared.seed)),
+    rootKey,
     dataHash: prepared.described.dataHash,
     mod: keys.k,
     deadline: form.deadline,
@@ -270,7 +271,8 @@ export async function raiseGuarded(form: RuleForm & { reward: bigint }, ctx: Gua
   ports.onStep("send");
   const sent = await ports.send(calls, steps);
   if (!sent.ok) return { ok: false, problem: sendProblem(sent) };
-  const handId = raisedIn(sent.receipt, ctx.core).hand.handId;
+  // A bundle may land beside other accounts' calls in one transaction: the Hand is this guard's, with this root key.
+  const handId = raisedIn(sent.receipt, ctx.core, { raiser: guard, rootKey }).hand.handId;
 
   ports.onStep("rule");
   const sealed = { rule: prepared.ruleText, ruleSalt: prepared.ruleSalt, statements: prepared.described.statements };

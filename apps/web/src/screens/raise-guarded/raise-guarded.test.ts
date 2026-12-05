@@ -258,6 +258,40 @@ describe("raising a guarded hand against a local chain", () => {
     expect(names(sender.seen[1]!.calls)).toEqual(["approve", "raise"]);
   }, 120_000);
 
+  test("a receipt that carries another raise's log first, as a bundle does: the Hand is this guard's own", async () => {
+    const now = Number((await chain.client.getBlock()).timestamp);
+    // Someone else's guarded raise, its receipt kept.
+    const other = await funded();
+    const otherSender = keySender(other.key);
+    let otherLogs: Extract<SendResult, { ok: true }>["receipt"]["logs"] = [];
+    const first = await raiseGuarded({ ...form({ deadline: now + 86_400 }), reward: 5_000_000n }, context(), {
+      owner: other.address,
+      send: async (calls, steps) => {
+        const sent = await otherSender.send(calls, steps);
+        if (sent.ok) otherLogs = sent.receipt.logs;
+        return sent;
+      },
+      onStep: () => undefined,
+    });
+    expect(first.ok).toBe(true);
+    expect(otherLogs.length).toBeGreaterThan(0);
+
+    // This raiser's receipt with the other raise's logs in front of its own.
+    const raiser = await funded();
+    const sender = keySender(raiser.key);
+    const bundled = async (calls: readonly Call[], steps: readonly StepInfo[]): Promise<SendResult> => {
+      const sent = await sender.send(calls, steps);
+      return sent.ok ? { ...sent, receipt: { ...sent.receipt, logs: [...otherLogs, ...sent.receipt.logs] } } : sent;
+    };
+    const outcome = await raiseGuarded({ ...form({ deadline: now + 86_400 }), reward: 5_000_000n }, context(), { owner: raiser.address, send: bundled, onStep: () => undefined });
+    expect(outcome.ok ? "ok" : outcome.problem.id).toBe("ok");
+    if (!outcome.ok || !first.ok) return;
+    expect(outcome.up.handId).not.toBe(first.up.handId);
+    const { coreHand } = await readHand(chain.client, chain.core, outcome.up.handId);
+    expect(coreHand.raiser).toBe(outcome.up.guard);
+    expect(outcome.up.letter.body.handId).toBe(outcome.up.handId.toString());
+  }, 120_000);
+
   test("a mod that names another J_id than the pinned one: nothing is sent", async () => {
     const raiser = await funded();
     const sender = keySender(raiser.key);
