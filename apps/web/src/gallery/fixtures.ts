@@ -1,7 +1,7 @@
 import { toDigits, type HandEventName, type ReceiptRow } from "@ahand/sdk";
 import type { Address } from "viem";
 
-import { config } from "../config";
+import { config, PAYEE_CONTRACTS } from "../config";
 import type { Lang, PayeeContext, RouteHand } from "../ui";
 
 /**
@@ -19,7 +19,7 @@ export const TOKEN = config.tokens[0]!;
 export const DECIMALS = TOKEN.decimals;
 
 /** What the SDK's `payeeProblem` judges an address against: the real Core and token of this build. */
-export const PAYEE_CTX: PayeeContext = { core: CORE, raiser: ASKER, token: TOKEN.address as Address };
+export const PAYEE_CTX: PayeeContext = { core: CORE, raiser: ASKER, token: TOKEN.address as Address, ...PAYEE_CONTRACTS };
 
 const utc = (year: number, month: number, date: number, hour = 12, minute = 0) => Date.UTC(year, month - 1, date, hour, minute) / 1000;
 

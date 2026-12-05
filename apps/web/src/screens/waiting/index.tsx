@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isAddress, isAddressEqual, zeroAddress, type Address } from "viem";
 
 import { clientOf, useBlockRead, useChainStatus, useCost } from "../../chain";
-import { config, TESTNET, type TokenConfig } from "../../config";
+import { config, PAYEE_CONTRACTS, TESTNET, type TokenConfig } from "../../config";
 import { originHere } from "../../here";
 import { currentLang, t } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
@@ -275,7 +275,7 @@ function Actions({ token, amount, payee, offer, from, kept, onDone }: { token: T
           />
           {where === "elsewhere" ? (
             <div data-testid={TID.waiting.withdrawTo}>
-              <AddressInput label={t("waiting.withdraw.toLabel")} ctx={{ core: CORE, raiser: zeroAddress, token: token.address }} onReading={setReading} />
+              <AddressInput label={t("waiting.withdraw.toLabel")} ctx={{ core: CORE, raiser: zeroAddress, token: token.address, ...PAYEE_CONTRACTS }} onReading={setReading} />
             </div>
           ) : null}
         </>

@@ -78,6 +78,16 @@ test("the zero address and the contract's own address are refused", () => {
   expect(payeeOf(readAddress(ctx.core, ctx))).toBeUndefined();
 });
 
+test("Tip's and Signals' own addresses are refused when the build names them", () => {
+  const tip = "0x1111111111111111111111111111111111111111";
+  const signals = "0x2222222222222222222222222222222222222222";
+  const all = { ...ctx, tip, signals } as typeof ctx & { tip: `0x${string}`; signals: `0x${string}` };
+  expect(readAddress(tip, all)).toEqual({ status: "refused", problem: "tip", address: tip });
+  expect(readAddress(signals, all)).toEqual({ status: "refused", problem: "signals", address: signals });
+  expect(payeeOf(readAddress(signals, all))).toBeUndefined();
+  expect(readAddress(tip, ctx).status).toBe("ok");
+});
+
 test("the raiser's and the token's addresses are flagged and let through", () => {
   expect(readAddress(ctx.raiser, ctx)).toEqual({ status: "flagged", problem: "raiser", address: ctx.raiser });
   expect(readAddress(ctx.token, ctx)).toEqual({ status: "flagged", problem: "token", address: ctx.token });

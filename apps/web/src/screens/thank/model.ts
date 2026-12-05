@@ -2,11 +2,13 @@ import {
   BPS,
   CORE_ABI,
   payeeProblem,
+  payeeRefused,
   receiptOf,
   usdText,
   type Give,
   type HandEventName,
   type HandLog,
+  type PayeeContext,
   type PayeeProblem,
   type Receipt,
   type SignedShake,
@@ -69,7 +71,7 @@ export function predictTip(amount: bigint, signedShakes: readonly SignedShake[],
   return predictPayouts(amount, signedShakes, give).map((row) => (row.amount > 0n && stays(row.payee) ? { ...row, amount: 0n, stays: true } : row));
 }
 
-/** A payee the screen must speak about: refused (Core's own address) or flagged (the raiser, the token). */
+/** A payee the screen must speak about: refused (Core's, Tip's or Signals' own address) or flagged (the raiser, the token). */
 export interface PayeeFinding {
   row: number;
   payee: Address;
@@ -81,7 +83,7 @@ export interface PayeeFinding {
  * one and is skipped; a zero payee where money would land never reaches here, because Core's
  * `checkGive` refuses it first (`ZeroPayee`, `AnonymousMargin`).
  */
-export function payeeFindings(payouts: readonly Payout[], ctx: { core: Address; raiser: Address; token: Address }): PayeeFinding[] {
+export function payeeFindings(payouts: readonly Payout[], ctx: PayeeContext): PayeeFinding[] {
   const found: PayeeFinding[] = [];
   payouts.forEach((payout, row) => {
     if (payout.kind === "passed" && payout.bps === 0) return;
@@ -92,9 +94,9 @@ export function payeeFindings(payouts: readonly Payout[], ctx: { core: Address; 
   return found;
 }
 
-/** Whether any finding stops the thank: money paid to Core's own address waits there forever. */
+/** Whether any finding stops the thank or the tip: money paid to Core's, Tip's or Signals' own address stays there for good. */
 export function payeeRefusedIn(findings: readonly PayeeFinding[]): boolean {
-  return findings.some((finding) => finding.problem === "core");
+  return findings.some((finding) => payeeRefused(finding.problem));
 }
 
 /** A transaction receipt's log, as viem returns it. */

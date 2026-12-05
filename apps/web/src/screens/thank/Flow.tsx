@@ -1,8 +1,8 @@
-import { handLogs, handLogsAt, raiserShakes, readDescription, readThank, setupCall, thankCall, type Call, type Receipt } from "@ahand/sdk";
+import { handLogs, handLogsAt, payeeRefused, raiserShakes, readDescription, readThank, setupCall, thankCall, type Call, type Receipt } from "@ahand/sdk";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isAddressEqual, type Hex, type TransactionReceipt } from "viem";
 
-import { config } from "../../config";
+import { config, PAYEE_CONTRACTS } from "../../config";
 import { clientOf, useChainStatus, useCost, useHand, useNow } from "../../chain";
 import { currentLang, t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
@@ -110,7 +110,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   }, [core, hand.handId, signedShakes, signedGive, setup, needsSetup, checked.gas.gasLimit]);
 
   const payouts = useMemo(() => (view ? predictPayouts(view.reward, signedShakes, signedGive.give) : undefined), [view, signedShakes, signedGive]);
-  const findings = useMemo(() => (payouts && view ? payeeFindings(payouts, { core, raiser: view.raiser, token: view.token }) : []), [payouts, view, core]);
+  const findings = useMemo(() => (payouts && view ? payeeFindings(payouts, { core, raiser: view.raiser, token: view.token, ...PAYEE_CONTRACTS }) : []), [payouts, view, core]);
   // Duty 11: a payee at the raiser's address is already among `findings`; a link handed to a key at
   // the raiser's address pays nothing by itself, so it is named here once per Shake.
   const keyShakes = useMemo(() => raiserShakes(hand.raiser, signedShakes).filter((shake) => shake.as !== "payee"), [hand.raiser, signedShakes]);
@@ -352,8 +352,8 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
       {findings.map((finding) => (
         <p
           key={`${finding.row}-${finding.problem}`}
-          className={finding.problem === "core" ? "ah-alert m-0" : "ah-note m-0"}
-          data-testid={finding.problem === "core" ? TID.thank.payeeRefused : TID.thank.payeeFlag}
+          className={payeeRefused(finding.problem) ? "ah-alert m-0" : "ah-note m-0"}
+          data-testid={payeeRefused(finding.problem) ? TID.thank.payeeRefused : TID.thank.payeeFlag}
           data-value={finding.payee}
         >
           {t(`thank.payee.${finding.problem}`)} <span className="ah-exact break-all">{finding.payee}</span>

@@ -22,7 +22,7 @@ import { parseConfig } from "../src/config/load";
 import { pollMsOf } from "../src/config/schema";
 import { MARK, MARK_DESCENT_EM } from "../src/lib/markSpec";
 import { codeBlock, h, type Child } from "./dom";
-import { bpsText, castCall, castSend, explorerValue, fileServe, shareOf, span, stateBadge, unitsText, type ShareRow } from "./logic";
+import { bpsText, castCall, castSend, explorerValue, fileServe, lockedShares, shareOf, span, stateBadge, unitsText, type ShareRow } from "./logic";
 import { connectWallet, discoverWallets, ensureChain, isUserRejection, sendWithWallet, WrongChain, type FoundWallet } from "./wallet";
 import { say, startLang, type Lang, type WordKey } from "./words";
 
@@ -80,6 +80,8 @@ interface ThankRead {
   checkedThroughForwarder: boolean;
   gasLimit: number;
   shares: ShareRow[];
+  /** Shares whose payee is Core, Tip or Signals: Core would pay them, and they would stay there. */
+  locked: ReturnType<typeof lockedShares>;
 }
 
 const S = {
@@ -319,6 +321,7 @@ async function judgeThank(opened: OpenedLink, hand: HandRead, signedGive: Signed
 
   const giverCodeGas = await giverCodeGasOf(client, opened.domain, opened.hand, inner, throughForwarder ? setup : undefined);
   const gas = worstThankGas(opened.hand, opened.signedShakes, inner, { giverCodeGas });
+  const shares = shareOf(hand.coreHand.reward, opened.signedShakes, signedGive.give);
   return {
     opened,
     hand,
@@ -328,7 +331,8 @@ async function judgeThank(opened: OpenedLink, hand: HandRead, signedGive: Signed
     checkedAt: block.number,
     checkedThroughForwarder: throughForwarder,
     gasLimit: gas.gasLimit,
-    shares: shareOf(hand.coreHand.reward, opened.signedShakes, signedGive.give),
+    shares,
+    locked: lockedShares(shares, { core, raiser: hand.coreHand.raiser, token: hand.coreHand.token, tip: config.tip ?? undefined, signals: config.signals?.address }),
   };
 }
 
@@ -755,6 +759,9 @@ function waitCard(): HTMLElement {
   );
 }
 
+/** aHand's contracts by their own names, as this page shows them. */
+const CONTRACT_NAME = { core: "AHandCore", tip: "AHandTip", signals: "AHandSignals" } as const;
+
 function thankCard(): HTMLElement {
   const thank = S.thank;
   const body: Child[] = [];
@@ -791,6 +798,13 @@ function thankCard(): HTMLElement {
           "p",
           { class: "x-line x-line--ok x-mono", "data-testid": "exit-thank-gas", "data-value": thank.gasLimit },
           T("thank.gas", { gas: thank.gasLimit.toLocaleString("en-US").replaceAll(",", " "), base: cost.base.usd, eth: cost.ethereum.usd, date: config.prices.date }),
+        ),
+        thank.locked.map((row) =>
+          h(
+            "p",
+            { class: "x-line x-line--bad", "data-testid": "exit-thank-locked", "data-value": row.payee },
+            T("thank.locked", { share: row.role === "give" ? T("thank.giver") : T("thank.shake", { n: (row.position ?? 0) + 1 }), payee: row.payee, contract: CONTRACT_NAME[row.problem] }),
+          ),
         ),
       ),
     );
@@ -835,8 +849,8 @@ function thankCard(): HTMLElement {
           ["signedGive (tuple)", [[give.signer, give.payee, give.claimBps, give.routeHash, give.dataHash], signedGive.keySig, inner]],
           ["dataHash (bytes32)", zeroHash],
         ],
-        enabled: ready && isRaiser,
-        why: !ready ? T("thank.step2.wait") : !isRaiser ? T("wallet.notRaiser", { raiser: hand.coreHand.raiser }) : undefined,
+        enabled: ready && isRaiser && thank.locked.length === 0,
+        why: thank.locked.length > 0 ? T("thank.lockedWhy") : !ready ? T("thank.step2.wait") : !isRaiser ? T("wallet.notRaiser", { raiser: hand.coreHand.raiser }) : undefined,
         onSend: () => void send("thank", call, async () => void (S.hand = S.hand && S.hand.id === hand.id ? await readHandById(hand.id) : S.hand), thank.gasLimit),
         doneWords: T("thank.done"),
       }),

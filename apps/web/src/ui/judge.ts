@@ -1,4 +1,4 @@
-import { payeeProblem, type PayeeProblem } from "@ahand/sdk";
+import { payeeProblem, payeeRefused, type PayeeContext, type PayeeProblem } from "@ahand/sdk";
 import { getAddress, isAddress, type Address } from "viem";
 
 /**
@@ -49,11 +49,8 @@ export function readMoney(text: string, decimals: number, max?: bigint): MoneyRe
 
 // ── Addresses ────────────────────────────────────────────────────────────
 
-export interface PayeeContext {
-  core: Address;
-  raiser: Address;
-  token: Address;
-}
+/** This Hand's Core, raiser and token, and the deployment's Tip and Signals: the SDK's `PayeeContext`. */
+export type { PayeeContext };
 
 export type AddressReading =
   | { status: "empty" }
@@ -61,8 +58,8 @@ export type AddressReading =
   | { status: "incomplete" }
   /** Mixed case whose checksum does not match: a slip while copying. */
   | { status: "typo" }
-  /** The zero address or Core's own: never a payee. */
-  | { status: "refused"; problem: "zero" | "core"; address: Address }
+  /** The zero address, or Core's, Tip's or Signals' own: never a payee. */
+  | { status: "refused"; problem: "zero" | "core" | "tip" | "signals"; address: Address }
   /** The raiser's or the token's own address: allowed, shown with a question. */
   | { status: "flagged"; problem: "raiser" | "token"; address: Address }
   | { status: "ok"; address: Address };
@@ -77,7 +74,7 @@ export function readAddress(text: string, ctx: PayeeContext): AddressReading {
   if (mixedCase && !isAddress(value, { strict: true })) return { status: "typo" };
   const address = getAddress(value);
   const problem: PayeeProblem = payeeProblem(address, ctx);
-  if (problem === "zero" || problem === "core") return { status: "refused", problem, address };
+  if (payeeRefused(problem)) return { status: "refused", problem, address };
   if (problem === "raiser" || problem === "token") return { status: "flagged", problem, address };
   return { status: "ok", address };
 }

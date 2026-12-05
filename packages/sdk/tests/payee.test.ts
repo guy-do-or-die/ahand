@@ -25,14 +25,28 @@ describe("payeeProblem", () => {
     expect(payeeProblem(giver.toLowerCase() as Address, { ...ctx, token: giver })).toBe("token");
   });
 
-  it("refuses zero and Core, and only flags the raiser and the token", () => {
-    expect(["zero", "core", "raiser", "token", "ok"].map((p) => payeeRefused(p as Parameters<typeof payeeRefused>[0]))).toEqual([
+  it("refuses zero, Core, Tip and Signals, and only flags the raiser and the token", () => {
+    expect(["zero", "core", "tip", "signals", "raiser", "token", "ok"].map((p) => payeeRefused(p as Parameters<typeof payeeRefused>[0]))).toEqual([
+      true,
+      true,
       true,
       true,
       false,
       false,
       false,
     ]);
+  });
+
+  it("names Tip and Signals when the context has them, and lets their addresses through when it does not", () => {
+    const tip = getAddress("0x1111111111111111111111111111111111111111");
+    const signals = getAddress("0x2222222222222222222222222222222222222222");
+    const all = { ...ctx, tip, signals };
+    expect(payeeProblem(tip, all)).toBe("tip");
+    expect(payeeProblem(signals.toLowerCase() as Address, all)).toBe("signals");
+    expect(payeeProblem(tip, ctx)).toBe("ok");
+    expect(payeeProblem(signals, { ...ctx, tip: undefined, signals: undefined })).toBe("ok");
+    // A refusal wins over a flag when one address is both.
+    expect(payeeProblem(signals, { ...all, raiser: signals })).toBe("signals");
   });
 
   it("puts a refusal before a flag when one address is both", () => {

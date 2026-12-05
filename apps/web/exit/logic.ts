@@ -3,7 +3,7 @@
  * strings a block explorer's form and a terminal take, and the one line that serves this file.
  * No DOM, no network: everything here is tested in logic.test.ts.
  */
-import { castLine, type Call, type Give, type HandState, type SignedShake } from "@ahand/sdk";
+import { castLine, payeeProblem, type Call, type Give, type HandState, type PayeeContext, type SignedShake } from "@ahand/sdk";
 import { formatUnits, type Address } from "viem";
 
 /** Core's BPS: the whole reward. */
@@ -32,6 +32,21 @@ export function shareOf(reward: bigint, signedShakes: readonly SignedShake[], gi
   });
   rows.push({ role: "give", payee: give.payee, bps: give.claimBps, amount: rest });
   return rows;
+}
+
+/**
+ * The rows of a route whose payee no money should reach: Core's, Tip's or Signals' own address
+ * (the SDK's `payeeProblem`). Core pays them, and none of them sends it on. A Shake that keeps
+ * nothing names nobody and is skipped.
+ */
+export function lockedShares(rows: readonly ShareRow[], ctx: PayeeContext): (ShareRow & { problem: "core" | "tip" | "signals" })[] {
+  const found: (ShareRow & { problem: "core" | "tip" | "signals" })[] = [];
+  for (const row of rows) {
+    if (row.role === "shake" && row.bps === 0) continue;
+    const problem = payeeProblem(row.payee, ctx);
+    if (problem === "core" || problem === "tip" || problem === "signals") found.push({ ...row, problem });
+  }
+  return found;
 }
 
 export function bpsText(bps: number): string {

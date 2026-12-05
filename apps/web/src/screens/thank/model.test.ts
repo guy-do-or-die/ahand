@@ -61,6 +61,19 @@ describe("payeeFindings", () => {
     expect(payeeRefusedIn(found)).toBe(true);
     expect(payeeRefusedIn(found.filter((f) => f.problem !== "core"))).toBe(false);
   });
+
+  test("Tip's and Signals' own addresses are refused as Core's is: Core would pay them and they keep it", () => {
+    const tip = "0x1111111111111111111111111111111111111111" as const;
+    const signals = "0x2222222222222222222222222222222222222222" as const;
+    const rows = predictPayouts(100n, [shake(tip, 10_000, 9_000)], give(9_000, signals));
+    const found = payeeFindings(rows, { ...ctx, tip, signals });
+    expect(found.map((f) => [f.row, f.problem])).toEqual([
+      [0, "tip"],
+      [1, "signals"],
+    ]);
+    expect(payeeRefusedIn(found)).toBe(true);
+    expect(payeeRefusedIn(found.filter((f) => f.problem === "signals"))).toBe(true);
+  });
 });
 
 describe("verifyThanked: success only from the transaction's own logs", () => {
