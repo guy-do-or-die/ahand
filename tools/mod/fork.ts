@@ -1,9 +1,10 @@
 #!/usr/bin/env bun
 /**
- * A guarded Hand on a local anvil fork of Base Sepolia, for rehearsing attack.ts (and the
+ * A guarded Hand on a local anvil fork of the Hands' chain (Ethereum Sepolia; Base Sepolia works the
+ * same), for rehearsing attack.ts (and the
  * scenarios) without a mod and without spending test USDC.
  *
- *   anvil --fork-url https://sepolia.base.org --port 48545
+ *   anvil --fork-url https://ethereum-sepolia-rpc.publicnode.com --port 48545
  *   (cd contracts && forge script script/DeployGuard.s.sol --rpc-url http://127.0.0.1:48545 \
  *       --private-key <anvil key 0> --broadcast)      # then drop the deployments file it wrote
  *   bun tools/mod/fork.ts --rpc http://127.0.0.1:48545 --factory 0x… [--mod 0x…] [--no-auto-award]

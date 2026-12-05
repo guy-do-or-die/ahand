@@ -1,7 +1,7 @@
 # `tools/mod`: the demo scripts of a Hand with a mod
 
 Scripts for the demo of a guarded Hand ([docs/guard.md](../../docs/guard.md)), run against the
-local stand with the mod in operator mode, an anvil fork of Base Sepolia or Ethereum Sepolia, or
+local stand with the mod in operator mode, an anvil fork of Ethereum Sepolia (the Hands' chain; Base Sepolia works the same), or
 (for the reverts and the scenario) the public test networks. None of them is a test the gate runs;
 each prints what happened and exits non-zero when something did not happen as the demo says.
 
@@ -13,7 +13,7 @@ each prints what happened and exits non-zero when something did not happen as th
 | `flood.ts` | 200 junk answers from fresh throwaway keys, five kinds, each dropped by a cheap stage before any hidden fact is compared; the public counters before and after. Local relays only |
 | `asker-cannot-open.ts` | The raiser's own key against the answers sealed to the mod: `invalid MAC` on every one; `--self-test` adds the control, the right key opening the same wrap |
 | `attack.ts` | Six reverts sent as real transactions with a fixed gas limit (status 0 on the explorer), each decoded: `BadPick`, `BelowFloor`, `BelowReward`, `TooEarly`, and two `EACUnauthorizedAccountRoles` on ENS |
-| `fork.ts` | A guarded Hand on a local fork of Base Sepolia and a helper's give link, to rehearse `attack.ts` without the mod |
+| `fork.ts` | A guarded Hand on a local fork of the Hands' chain and a helper's give link, to rehearse `attack.ts` without the mod |
 
 Every person, number and address in `hands/` is invented.
 
@@ -38,7 +38,7 @@ page `/g/` is merged, `tools/guard.ts pick` opens the cards and signs the Pick, 
 The reverts, on a fork (no gas spent) or on the test networks (each sending key needs gas):
 
 ```bash
-anvil --fork-url https://sepolia.base.org --port 48545
+anvil --fork-url https://ethereum-sepolia-rpc.publicnode.com --port 48545
 bun tools/mod/fork.ts --rpc http://127.0.0.1:48545 --factory 0x5FFEE85dc7CC8FbeAa4CE7B2a40f51AF1778A1d9
 bun tools/mod/attack.ts --rpc http://127.0.0.1:48545 --guard "$G" --hand "$HAND" --give "$GIVE"
 bun tools/mod/attack.ts --ens-rpc https://sepolia.gateway.tenderly.co --ens-hand "$HAND" --only jid-set-address,asker-hand-name

@@ -73,7 +73,7 @@ const EXPLORERS: Record<number, string> = {
 };
 
 interface Call {
-  chain: "base" | "ens";
+  chain: "hands" | "ens";
   key: Hex;
   address: Address;
   abi: Abi;
@@ -90,18 +90,18 @@ interface Planned {
 
 /* ------------------------------------------------------------------ chains */
 
-const baseRpc = optional(flags, "rpc");
+const handsRpc = optional(flags, "rpc");
 const ensRpc = optional(flags, "ens-rpc");
-const base = baseRpc ? (createPublicClient({ transport: http(baseRpc) }) as PublicClient) : undefined;
+const hands = handsRpc ? (createPublicClient({ transport: http(handsRpc) }) as PublicClient) : undefined;
 const ens = ensRpc ? (createPublicClient({ transport: http(ensRpc) }) as PublicClient) : undefined;
-const baseChainId = base ? await base.getChainId() : 0;
+const handsChainId = hands ? await hands.getChainId() : 0;
 const ensChainId = ens ? await ens.getChainId() : 0;
 
 const guard = optional(flags, "guard") as Address | undefined;
 const handId = optional(flags, "hand") !== undefined ? BigInt(text(flags, "hand")) : undefined;
 
 async function terms() {
-  return base!.readContract({ address: guard!, abi: aHandGuardAbi, functionName: "terms", args: [handId!] }) as Promise<{
+  return hands!.readContract({ address: guard!, abi: aHandGuardAbi, functionName: "terms", args: [handId!] }) as Promise<{
     mod: Address;
     deadline: number;
     autoAward: boolean;
@@ -115,8 +115,8 @@ async function now(client: PublicClient): Promise<number> {
 
 /** A raise that passes every check but the one the attack breaks. */
 async function raiseArgs(overrides: { reward?: bigint; minClaimBps?: number }) {
-  const usdc = (await base!.readContract({ address: guard!, abi: aHandGuardAbi, functionName: "usdc" })) as Address;
-  const t = await now(base!);
+  const usdc = (await hands!.readContract({ address: guard!, abi: aHandGuardAbi, functionName: "usdc" })) as Address;
+  const t = await now(hands!);
   return [
     {
       token: usdc,
@@ -142,23 +142,23 @@ async function handResolver(label: string): Promise<Address> {
 /* ------------------------------------------------------------------- plans */
 
 async function plan(attack: Attack): Promise<Planned> {
-  const baseLocal = baseRpc ? isLocal(baseRpc) : false;
+  const handsLocal = handsRpc ? isLocal(handsRpc) : false;
   const ensLocal = ensRpc ? isLocal(ensRpc) : false;
   switch (attack) {
     case "no-pick": {
       const p: Planned = { expected: "BadPick", who: "a helper" };
-      if (!base || !guard || handId === undefined) return { ...p, skip: "needs --rpc, --guard, --hand" };
+      if (!hands || !guard || handId === undefined) return { ...p, skip: "needs --rpc, --guard, --hand" };
       const giveText = optional(flags, "give");
       if (!giveText) return { ...p, skip: "needs --give (a helper's give address or link for this Hand)" };
-      const core = (await base.readContract({ address: guard, abi: aHandGuardAbi, functionName: "core" })) as Address;
-      const getHand = async (head: { core: Address; handId: bigint }) => (await readHand(base, head.core, head.handId)).hand;
-      const options = { canonicalCore: core, siteChain: baseChainId };
+      const core = (await hands.readContract({ address: guard, abi: aHandGuardAbi, functionName: "core" })) as Address;
+      const getHand = async (head: { core: Address; handId: bigint }) => (await readHand(hands, head.core, head.handId)).hand;
+      const options = { canonicalCore: core, siteChain: handsChainId };
       // A give address (site/…#link) or the bare link text.
       const opened = giveText.includes("#") ? await openAddress(giveText, getHand, options) : await openLink(fromText(giveText), getHand, options);
       if (!opened.signedGive) return { ...p, skip: "--give is not a give link" };
-      const key = keyFrom("HELPER_KEY_FILE", 3, baseLocal);
+      const key = keyFrom("HELPER_KEY_FILE", 3, handsLocal);
       const cardsHash = keccak256(toHex("cards the asker never saw"));
-      const giveHash = (await base.readContract({
+      const giveHash = (await hands.readContract({
         address: core,
         abi: aHandCoreAbi,
         functionName: "checkGive",
@@ -166,36 +166,36 @@ async function plan(attack: Attack): Promise<Planned> {
       })) as Hex;
       // The helper signs a Pick with their own key: well formed, the wrong signer.
       const pickSig = await privateKeyToAccount(key).signTypedData({
-        domain: guardDomain(baseChainId, guard),
+        domain: guardDomain(handsChainId, guard),
         types: PICK_TYPES,
         primaryType: "Pick",
         message: { handId, giveHash, cardsHash },
       });
       const args = [handId, opened.signedShakes as SignedShake[], opened.signedGive as SignedGive, cardsHash, pickSig] as const;
-      return { ...p, call: { chain: "base", key, address: guard, abi: aHandGuardAbi as Abi, functionName: "thankPicked", args } };
+      return { ...p, call: { chain: "hands", key, address: guard, abi: aHandGuardAbi as Abi, functionName: "thankPicked", args } };
     }
     case "below-floor":
     case "zero-reward": {
       const p: Planned = { expected: attack === "below-floor" ? "BelowFloor" : "BelowReward", who: "the asker (G's owner)" };
-      if (!base || !guard) return { ...p, skip: "needs --rpc, --guard" };
-      const key = keyFrom("ASKER_KEY_FILE", 1, baseLocal);
+      if (!hands || !guard) return { ...p, skip: "needs --rpc, --guard" };
+      const key = keyFrom("ASKER_KEY_FILE", 1, handsLocal);
       const args = await raiseArgs(attack === "below-floor" ? { minClaimBps: 7999 } : { reward: 0n });
-      return { ...p, call: { chain: "base", key, address: guard, abi: aHandGuardAbi as Abi, functionName: "raise", args } };
+      return { ...p, call: { chain: "hands", key, address: guard, abi: aHandGuardAbi as Abi, functionName: "raise", args } };
     }
     case "early-award": {
       const p: Planned = { expected: "TooEarly", who: "anyone" };
-      if (!base || !guard || handId === undefined) return { ...p, skip: "needs --rpc, --guard, --hand" };
+      if (!hands || !guard || handId === undefined) return { ...p, skip: "needs --rpc, --guard, --hand" };
       const t = await terms();
       if (!t.autoAward) return { ...p, skip: `Hand ${handId} has no autoAward: it would revert NoAutoAward` };
-      if ((await now(base)) >= t.deadline) return { ...p, skip: `Hand ${handId} is past its deadline` };
-      const key = keyFrom("HELPER_KEY_FILE", 3, baseLocal);
+      if ((await now(hands)) >= t.deadline) return { ...p, skip: `Hand ${handId} is past its deadline` };
+      const key = keyFrom("HELPER_KEY_FILE", 3, handsLocal);
       const give: SignedGive = {
         give: { signer: zeroAddress, payee: zeroAddress, claimBps: 0, routeHash: zeroHash, dataHash: zeroHash },
         keySig: "0x",
         giverSig: "0x",
       };
       const args = [handId, [], give, zeroHash, "0x"] as const;
-      return { ...p, call: { chain: "base", key, address: guard, abi: aHandGuardAbi as Abi, functionName: "award", args } };
+      return { ...p, call: { chain: "hands", key, address: guard, abi: aHandGuardAbi as Abi, functionName: "award", args } };
     }
     case "jid-set-address": {
       const p: Planned = { expected: "EACUnauthorizedAccountRoles", who: "J_id (the mod's gas key)" };
@@ -245,8 +245,8 @@ for (const attack of ATTACKS) {
     continue;
   }
   const { call } = planned;
-  const client = call.chain === "base" ? base! : ens!;
-  const chainId = call.chain === "base" ? baseChainId : ensChainId;
+  const client = call.chain === "hands" ? hands! : ens!;
+  const chainId = call.chain === "hands" ? handsChainId : ensChainId;
   const account = privateKeyToAccount(call.key);
 
   let decoded = "did not revert";
@@ -260,10 +260,10 @@ for (const attack of ATTACKS) {
   line(`${attack} (${planned.who})`, `${ok ? "reverts" : "UNEXPECTED"}: ${decoded}`);
 
   if (dry || !ok) continue;
-  const wallet = createWalletClient({ account, transport: http(call.chain === "base" ? baseRpc! : ensRpc!) });
+  const wallet = createWalletClient({ account, transport: http(call.chain === "hands" ? handsRpc! : ensRpc!) });
   const hash = await wallet.writeContract({ address: call.address, abi: call.abi, functionName: call.functionName, args: call.args, gas: GAS, chain: null } as never);
   const receipt = await client.waitForTransactionReceipt({ hash });
-  const rpcUsed = call.chain === "base" ? baseRpc! : ensRpc!;
+  const rpcUsed = call.chain === "hands" ? handsRpc! : ensRpc!;
   const explorer = isLocal(rpcUsed) ? undefined : EXPLORERS[chainId];
   line("", `status ${receipt.status === "success" ? 1 : 0}, gas used ${receipt.gasUsed}: ${explorer ? explorer + hash : `${hash} (local)`}`);
   if (receipt.status === "success") failures++;
