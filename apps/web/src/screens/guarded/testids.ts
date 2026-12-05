@@ -14,4 +14,5 @@ export const GTID = {
   match: "guarded-match",
   lens: "guarded-lens",
   roles: "guarded-roles",
+  restarts: "guarded-restarts",
 } as const;

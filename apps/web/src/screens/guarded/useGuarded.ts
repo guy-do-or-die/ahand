@@ -9,6 +9,7 @@ import { GET_HAND } from "../my/place";
 import { readGuard, readPaid, type GuardTerms } from "./chain";
 import { allowedEndpoint, endpointFromEns, ensClient, judgeRecords, type JudgeRecords } from "./endpoint";
 import { readRoleGraph, type RoleGraph } from "./roles";
+import { readRestarts, type Restart } from "./restarts";
 import { CardsRefused, JudgeRefused, judgeBase, readCards, readStatus, type Cards, type Fetch, type Status } from "./judge";
 import { checkReveal, type RevealCheck } from "./reveal";
 
@@ -226,4 +227,23 @@ export function useRoleGraph(hand: { chainId: number; handId: bigint }, people: 
     // `hand` and `people` are in `key`.
   }, [key]);
   return read && read.key === key ? read.value : { state: "reading" };
+}
+
+/** The verifier's restart log for the lens, read once its resolver is known. */
+export function useRestarts(resolver: Address | undefined): Read<Restart[]> | undefined {
+  const [read, setRead] = useState<{ key: string; value: Read<Restart[]> }>();
+  useEffect(() => {
+    const guard = config.guard;
+    if (!resolver || !guard) return;
+    let live = true;
+    readRestarts(ensClient(guard.ens.rpcUrls), resolver).then(
+      (value) => live && setRead({ key: resolver, value: { state: "ok", value } }),
+      (error: unknown) => live && setRead({ key: resolver, value: { state: "failed", error } }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [resolver]);
+  if (!resolver) return undefined;
+  return read && read.key === resolver ? read.value : { state: "reading" };
 }

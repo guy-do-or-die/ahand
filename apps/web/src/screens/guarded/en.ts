@@ -85,6 +85,10 @@ const en = {
   "guarded.lens.roles": "ENS roles",
   "guarded.lens.rolesNone": "the verifier's name is not registered yet",
   "guarded.lens.rolesFailed": "Ethereum Sepolia did not answer",
+  "guarded.lens.restarts": "restarts",
+  "guarded.lens.restartsNone": "no ahand.instance read on Ethereum Sepolia",
+  "guarded.lens.restart": "Sepolia block {block} · Base boot {boot} · K {k}",
+  "guarded.lens.restartThis": "serves this Hand",
   "guarded.lens.endpoint": "agent-endpoint",
 };
 

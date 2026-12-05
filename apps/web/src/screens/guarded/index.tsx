@@ -15,11 +15,12 @@ import { coreOn } from "../my/place";
 import type { GuardTerms } from "./chain";
 import type { JudgeRecords } from "./endpoint";
 import type { RoleGraph } from "./roles";
+import type { Restart } from "./restarts";
 import { CardsRefused, droppedTotal, pickCommand, pickTypedData, publicOf, revealKeyOf, sendPick, type Card, type Cards, type Status } from "./judge";
 import { cardPhrases, unknownReasons, verdictText } from "./phrases";
 import type { RevealCheck } from "./reveal";
 import { GTID } from "./testids";
-import { GO, isRefusal, useEndpoint, useJudgeRecords, useRoleGraph, usePaid, useGuard, useReveal, useVerifier, type Read, type Verifier } from "./useGuarded";
+import { GO, isRefusal, useEndpoint, useJudgeRecords, useRestarts, useRoleGraph, usePaid, useGuard, useReveal, useVerifier, type Read, type Verifier } from "./useGuarded";
 
 /**
  * The asker's page of a guarded Hand, `/g/<hand>` (READER §8.2).
@@ -318,6 +319,7 @@ function Lens(props: { chainId: number; handId: bigint; terms: GuardTerms; r?: H
 
 function LensFacts({ chainId, handId, terms, r, base, verifier, paid }: { chainId: number; handId: bigint; terms: GuardTerms; r?: Hex; base?: string; verifier?: Verifier; paid?: Hex }) {
   const graph = useRoleGraph({ chainId, handId }, { asker: terms.owner, k: terms.verifier });
+  const restarts = useRestarts(graph.state === "ok" ? graph.value?.resolver : undefined);
   const status: Status | undefined = verifier?.status.state === "ok" ? verifier.status.value : undefined;
   const cards: Read<Cards | undefined> | undefined = verifier?.cards;
   const opened = cards?.state === "ok" ? cards.value : undefined;
@@ -371,6 +373,11 @@ function LensFacts({ chainId, handId, terms, r, base, verifier, paid }: { chainI
       <Fact label={t("guarded.lens.roles")}>
         <Roles graph={graph} />
       </Fact>
+      {restarts ? (
+        <Fact label={t("guarded.lens.restarts")}>
+          <Restarts restarts={restarts} k={terms.verifier} />
+        </Fact>
+      ) : null}
     </dl>
   );
 }
@@ -394,6 +401,22 @@ function Roles({ graph }: { graph: Read<RoleGraph | undefined> }) {
       {graph.value.rows.map((row) => (
         <li key={row.who} className="ah-meta ah-meta--exact m-0 break-all" data-who={row.who}>
           <span className="font-semibold">{row.who}</span> <Addr address={row.address} inline /> · {row.held.map((h) => `${h.where}: ${h.roles}`).join(" · ")}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Each start of the verifier `ahand.instance` records, newest first; the one this Hand's K names is marked. */
+function Restarts({ restarts, k }: { restarts: Read<Restart[]>; k: Address }) {
+  if (restarts.state === "reading") return <span className="ah-meta">{t("guarded.reading")}</span>;
+  if (restarts.state === "failed" || restarts.value.length === 0) return <span className="ah-meta">{t("guarded.lens.restartsNone")}</span>;
+  return (
+    <ul className="m-0 flex list-none flex-col gap-1 p-0" data-testid={GTID.restarts}>
+      {restarts.value.map((restart) => (
+        <li key={restart.tx} className="ah-meta ah-meta--exact m-0 break-all" data-serves={isAddressEqual(restart.k as Address, k) || undefined}>
+          {t("guarded.lens.restart", { block: restart.block.toString(), boot: restart.boot, k: restart.k })}
+          {isAddressEqual(restart.k as Address, k) ? ` · ${t("guarded.lens.restartThis")}` : ""}
         </li>
       ))}
     </ul>
