@@ -19,6 +19,8 @@
  *   SPAWNER        0x…                      optional; else `ahand.spawner` on the verifier's name
  *   PUBLIC_URL     https://…                this verifier's base URL, for the Hand's name
  *   PORT           8080
+ *   JUDGE_FREEZE_AT      unix seconds   from then the model's daily cap is $1 (no redeploy at the freeze)
+ *   JUDGE_DAILY_CAP_USD  ≤ 3            the daily cap before the freeze (default $3)
  *
  * Start (§4.1): K and N drawn, J_id read; ENS checked; `ahand.instance` written by J_id with K's
  * signature over (K, N, boot); then the relays are read and HTTP is served.
@@ -48,7 +50,7 @@ import { listen, openWrap, type Arrived } from "./nostr.ts";
 import { Spawner } from "./spawn.ts";
 import { coreEngine, type Engine, type EngineHand } from "./engine.ts";
 import { isJunk } from "./sieve.ts";
-import { aciTransport, type Transport } from "./model.ts";
+import { aciTransport, Budget, type Transport } from "./model.ts";
 import { Tee, type Mode } from "./tee.ts";
 import { watchPaid } from "./award.ts";
 
@@ -402,7 +404,7 @@ export async function start(env: Record<string, string | undefined> = process.en
     transport = await aciTransport(aciKey);
   }
   let judge: Judge;
-  const core = engine ?? coreEngine({ transport, now: () => judge.chainTime });
+  const core = engine ?? coreEngine({ transport, budget: Budget.fromConfig(env), now: () => judge.chainTime });
   judge = new Judge(config, keys, base, tee, core, ens, spawner);
 
   const now = await base.now();
