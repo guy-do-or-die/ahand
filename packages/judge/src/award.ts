@@ -12,7 +12,7 @@
 import { keccak256, encodeAbiParameters, isAddressEqual, recoverTypedDataAddress, zeroHash, type Hex } from "viem";
 import { AWARD_TYPES, PICK_TYPES, THANK_TAG, guardDomain } from "@ahand/sdk";
 
-import type { AwardBody, PickBody, PickRequest } from "./api.ts";
+import type { AwardBody, GuardedGive, PickBody, PickRequest } from "./api.ts";
 import { errorCode, log } from "./log.ts";
 import type { Judge, ServedHand } from "./main.ts";
 import { publish, sealTo } from "./nostr.ts";
@@ -91,6 +91,27 @@ export async function award(judge: Judge, chainId: number, handId: bigint): Prom
   }
 }
 
+/**
+ * The reveal R receives: the paid helper's give as the helper sent it (words, fields, salt, give
+ * link unchanged), resealed by N. So that `@ahand/deliver`'s `unwrapEnvelope` takes it, its
+ * `replyTo` is N, the seal's author; the helper's own chat key, where the asker's replies go after
+ * payment, travels in `helper`. An empty `fields` is left out (`checkEnvelope` refuses one).
+ */
+export function revealEnvelope(given: GuardedGive, n: Hex): Omit<GuardedGive, "fields"> & { fields?: GuardedGive["fields"]; helper: Hex } {
+  const hasFields = Object.values(given.fields).some((v) => v !== undefined);
+  return {
+    v: 1,
+    kind: "give",
+    hand: given.hand,
+    giveLink: given.giveLink,
+    text: given.text,
+    ...(hasFields ? { fields: given.fields } : {}),
+    salt: given.salt,
+    replyTo: n,
+    helper: given.replyTo,
+  };
+}
+
 /** Erases what the Hand held: answers' words, fields and salts, the rule's hidden values. Counters and outcome stay. */
 export function erase(h: ServedHand): void {
   h.answers.clear();
@@ -115,7 +136,7 @@ export async function settle(judge: Judge, h: ServedHand): Promise<void> {
     const txHash = (by === "award" ? h.award?.txHash : h.pick?.txHash) ?? zeroHash;
     let revealed = false;
     if (answer) {
-      const { wrap } = sealTo(h.rule.reveal, answer.envelope, judge.keys.nSecret);
+      const { wrap } = sealTo(h.rule.reveal, revealEnvelope(answer.envelope, judge.keys.n), judge.keys.nSecret);
       const answers = await publish(judge.config.relays, wrap);
       revealed = answers.some((a) => a.ok);
       log(revealed ? "I_REVEAL" : "W_REVEAL", { hand: h.handId, acks: answers.filter((a) => a.ok).length });
