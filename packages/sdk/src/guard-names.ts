@@ -225,7 +225,7 @@ export const PICK_TYPES = {
   ],
 } as const;
 
-/** K's award of the best pass after the deadline; checked by `G.award` (needs autoAward). */
+/** K's award of the earliest pass after the deadline; checked by `G.award` (needs autoAward). */
 export const AWARD_TYPES = {
   Award: [
     { name: "handId", type: "uint256" },

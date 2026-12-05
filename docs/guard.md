@@ -8,7 +8,7 @@ nobody, the raiser included, reads an answer before it is paid for.
 **The mod** is the agent that makes this work: the raiser's own moderator, running in
 an Intel TDX enclave on Phala Cloud. It holds the answers for moderation, checks each one against
 a rule the raiser fixed when raising, sorts them, filters spam, shows the raiser only cards that
-say nothing of the answer's content, and, when asked after the deadline, awards the best passing
+say nothing of the answer's content, and, when asked after the deadline, awards the earliest passing
 answer if the raiser vanished (no timer calls it yet: someone has to ask, see step 8). The words open to the raiser only
 after one transaction paid the helper and everyone who passed the link on. Its code is
 `apps/mod`; a Hand's description names it `mod.ahand.eth`.
@@ -81,7 +81,8 @@ ends in a refund: that is the price of a new image never reading old answers.
    the blocks whose batch Ethereum already holds, two to three minutes behind.
 8. **Deadline.** With `autoAward`, from `terms.deadline` (at least six hours before the expiry)
    anyone may ask the mod for an Award: `POST /v1/award/:chain/:id`, which `tools/guard.ts award`
-   calls. K then signs `Award` for the best passing answer and J_id sends `G.award`. Nothing calls
+   calls. K then signs `Award` for the earliest passing answer and J_id sends `G.award`. Who speaks
+   orders the cards the raiser sees, never the Award. Nothing calls
    it on its own yet: the mod has no timer in this build. If nobody asks before the expiry, the Hand
    refunds to the raiser. This protects a helper
    from a raiser who vanished, not from one who is clever. "Cannot be checked" is never awarded.

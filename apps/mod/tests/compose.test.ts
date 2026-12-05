@@ -179,7 +179,7 @@ describe("an award with names off", () => {
     const mod = {
       keys,
       served: () => h,
-      engine: { bestPass: (cards: Card[]) => cards.find((c) => c.verdict === "pass") },
+      engine: { firstPass: (cards: Card[]) => cards.find((c) => c.verdict === "pass") },
       allChecked: async () => {},
       chain: { now: async () => ({ block: 1n, timestamp: 100 }), names: noName, keyOf: noName, readerSpawner: noName, award: async () => (sends++, `0x${"ee".repeat(32)}` as Hex) },
       chainTime: 0,

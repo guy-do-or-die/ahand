@@ -86,7 +86,13 @@ export function renderCard(c: Card, lang: "en" | "ru" = "en"): string {
   return parts.filter(Boolean).join(" · ");
 }
 
-/** The card K awards at the deadline: the first pass in ranking order (ties go to the smaller order), if any. */
-export function bestPass(cards: readonly Card[]): Card | undefined {
-  return rankCards(cards.filter((c) => c.verdict === "pass"))[0];
+/**
+ * The card K may award at the deadline: the earliest pass by order of arrival. Who speaks orders
+ * the cards the asker sees (rank.ts), never the award: a second knower who writes "it is me" does
+ * not take it from the first.
+ */
+export function firstPass(cards: readonly Card[]): Card | undefined {
+  let first: Card | undefined;
+  for (const c of cards) if (c.verdict === "pass" && (!first || c.order < first.order)) first = c;
+  return first;
 }

@@ -38,7 +38,7 @@ function fixture(state: string, safeGiveHash: Hex = GIVE, depth?: number) {
     keys,
     config: { relays: ["ws://127.0.0.1:9"], revealAfter: depth ?? "safe" },
     served: () => h,
-    engine: { bestPass: (cards: Card[]) => cards.find((c) => c.verdict === "pass") },
+    engine: { firstPass: (cards: Card[]) => cards.find((c) => c.verdict === "pass") },
     allChecked: async () => void allCheckedCalls++,
     chain: {
       hand: async () => ({ state }),

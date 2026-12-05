@@ -521,7 +521,7 @@ async function round(slot: number): Promise<void> {
     check(after.value?.status === "paid" && after.value.outcome?.by === "pick" && after.value.outcome.revealed, `status after pick: ${JSON.stringify(after.value)}`);
     say(`status: ${after.value!.status}, outcome by ${after.value!.outcome!.by}`);
 
-    /* ---------- round 2: the asker is gone; K awards the best pass after the deadline */
+    /* ---------- round 2: the asker is gone; K awards the earliest pass after the deadline */
     const h2 = await raiseGuarded(world, mod, jf.factory, jf.usdc, 120);
     const r2 = await answer(world, mod, h2, h2.address, HELPER, "This is Aigerim, +7 701 555 12 34", { h1: "barsik", h2: "forty-seven" });
     await heldOf(mod, h2, stand.chainId, r2.giveHash);

@@ -11,7 +11,7 @@
 import type { Address, Hex } from "viem";
 
 import type { Card, CardMode, CardsPlain, HiddenFields, PublicRule, Rule, RulesError, RulesSealed } from "./api.ts";
-import { bestPass, cardsPlain } from "./cards.ts";
+import { cardsPlain, firstPass } from "./cards.ts";
 import { Budget, HandMod, type Transport } from "./model.ts";
 import { acceptRule } from "./rule.ts";
 import { exactKey } from "./sieve.ts";
@@ -55,8 +55,8 @@ export interface Engine {
   newHand(o: { rule: Rule; handId: bigint; rewardUsd: number }): EngineHand;
   /** Top cards, counts and cardsHash (api.ts); throws if a card would leak (L4). */
   cardsPlain(cards: readonly Card[], hand: EngineHand): CardsPlain;
-  /** The card `award` pays: the best pass, ties to the smaller order. */
-  bestPass(cards: readonly Card[]): Card | undefined;
+  /** The card `award` may pay: the earliest pass (cards.ts `firstPass`). */
+  firstPass(cards: readonly Card[]): Card | undefined;
 }
 
 /** The core, with the model behind `transport` (null: code only) and one budget for the whole mod. */
@@ -79,6 +79,6 @@ export function coreEngine(o: { transport: Transport | null; budget?: Budget; no
       };
     },
     cardsPlain: (cards, hand) => cardsPlain(cards, { wrongGuesses: hand.wrongGuesses(), mode: hand.mode(), showAll: true }),
-    bestPass: (cards) => bestPass(cards),
+    firstPass: (cards) => firstPass(cards),
   };
 }

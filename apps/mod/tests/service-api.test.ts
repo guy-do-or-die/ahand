@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { dataHashOf, GUARD_STATEMENT, MOD_NAME, textValue, type Statement } from "@ahand/sdk";
 import { pad, type Hex } from "viem";
 import type { RulesSealed } from "../src/api.ts";
-import { bestPass, cardsPlain, makeCard, type Card } from "../src/cards.ts";
+import { cardsPlain, firstPass, makeCard, type Card } from "../src/cards.ts";
 import { Budget, HandMod, type Transport } from "../src/model.ts";
 import { acceptRule, publicOf, ruleHashOf } from "../src/rule.ts";
 import { GIVE, RULE } from "./fixture.ts";
@@ -104,10 +104,11 @@ describe("cards for the service", () => {
   const d = (verdict: Card["verdict"], reasons: Card["reasons"]) => ({ verdict, reasons, mode: "model" as const });
   const mk = (order: number, verdict: Card["verdict"], reasons: Card["reasons"]) =>
     makeCard({ giveHash: GIVE, decision: d(verdict, reasons), contact: "phone", hops: 0, copies: 1, wrongGuessesBefore: 0, order });
-  test("bestPass: ranking, then the smaller order", () => {
-    const cs = [mk(3, "pass", ["facts_right", "speaker_relation"]), mk(4, "pass", ["facts_right", "speaker_self"]), mk(5, "pass", ["facts_right", "speaker_self"]), mk(1, "fail", ["facts_wrong"])];
-    expect(bestPass(cs)?.order).toBe(4);
-    expect(bestPass([mk(1, "fail", ["facts_wrong"])])).toBeUndefined();
+  test("firstPass: the earliest pass, whoever speaks; the shown order still puts the person first", () => {
+    const cs = [mk(4, "pass", ["facts_right", "speaker_self"]), mk(3, "pass", ["facts_right", "speaker_relation"]), mk(5, "pass", ["facts_right", "speaker_self"]), mk(1, "fail", ["facts_wrong"])];
+    expect(firstPass(cs)?.order).toBe(3);
+    expect(cardsPlain(cs, { wrongGuesses: 0, mode: "model" }).cards.map((c) => c.order)).toEqual([4, 5, 3]);
+    expect(firstPass([mk(1, "fail", ["facts_wrong"])])).toBeUndefined();
   });
   test("cardsPlain refuses a card that fails L4", () => {
     const bad = { ...mk(1, "pass", ["facts_right"]), reasons: ["facts_right", "zhuldyz"] } as unknown as Card;
