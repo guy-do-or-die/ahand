@@ -34,7 +34,7 @@ function fixture(state: string, safeGiveHash: Hex = GIVE) {
     served: () => h,
     engine: { bestPass: (cards: Card[]) => cards.find((c) => c.verdict === "pass") },
     allChecked: async () => void allCheckedCalls++,
-    base: {
+    chain: {
       hand: async () => ({ state }),
       thankAt: async () => ({ giveHash: safeGiveHash, dataHash: zeroHash }),
       now: async () => ({ block: 1n, timestamp: 100 }),
@@ -91,5 +91,48 @@ describe("award", () => {
     expect("txHash" in a).toBe(true);
     expect(counts().sends).toBe(1);
     expect(counts().allCheckedCalls).toBe(1);
+  });
+});
+
+describe("the Hand's name before an award", () => {
+  const withSpawner = (stands: boolean) => {
+    const f = fixture("open");
+    let spawns = 0;
+    const m = f.mod as unknown as Record<string, unknown>;
+    m.spawner = {
+      spawn: async () => {
+        spawns++;
+        await new Promise((r) => setTimeout(r, 20));
+        return { name: "h11155111-a04fbac5-7.mod.ahand.eth" };
+      },
+      nameOf: async () => ({ name: "h11155111-a04fbac5-7.mod.ahand.eth", stands }),
+    };
+    m.tee = { info: async () => ({}) };
+    m.keys = (f.mod as unknown as { keys: unknown }).keys;
+    Object.assign(f.h, { expiry: 99, nameStands: false, nameTries: 0, terms: { ...f.h.terms, ruleHash: zeroHash } });
+    return { ...f, spawns: () => spawns };
+  };
+  test("no name standing: no award, the refusal says why", async () => {
+    const t = withSpawner(false);
+    const body = (await award(t.mod, 84532, 7n)) as { refused?: string };
+    expect(body.refused).toBe("no-name");
+    expect(t.counts().sends).toBe(0);
+    expect(t.h.nameTries).toBe(1);
+  });
+  test("a name that stands lets the award go, and concurrent naming shares one try", async () => {
+    const t = withSpawner(true);
+    const { ensureName } = await import("../src/spawn.ts");
+    const [a, b] = await Promise.all([ensureName(t.mod, t.h), ensureName(t.mod, t.h)]);
+    expect(a && b).toBe(true);
+    expect(t.spawns()).toBe(1);
+    const body = await award(t.mod, 84532, 7n);
+    expect("txHash" in body).toBe(true);
+  });
+  test("failed tries back off, a standing name is checked about once a minute", async () => {
+    const { nameDue } = await import("../src/spawn.ts");
+    const h = { nameStands: false, nameTries: 3 } as ServedHand;
+    expect([1, 2, 7, 8, 16].map((t) => nameDue(h, t))).toEqual([false, false, false, true, true]);
+    h.nameStands = true;
+    expect([14, 15, 30].map((t) => nameDue(h, t))).toEqual([false, true, true]);
   });
 });
