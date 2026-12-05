@@ -115,7 +115,7 @@ interface PublicConfig {
   /** Gas in USDC: the app's pages name the bundler in their CSP. */
   gas?: { bundler: string } | null;
   /** Guarded Hands: the pages name what a helper's check reaches (csp.ts `guardSourcesOf`), as they name the bundler. */
-  guard?: { ens: { rpcUrls: string[] }; mainnet?: { rpcUrls: string[] } | null; endpoints: string[]; pccs: string } | null;
+  guard?: { ens?: { rpcUrls: string[] } | null; mainnet?: { rpcUrls: string[] } | null; endpoints: string[]; pccs: string } | null;
 }
 
 /** Whether this build answers a Hand's address with the view server's tags and card (absent means yes). */

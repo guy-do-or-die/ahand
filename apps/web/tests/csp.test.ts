@@ -95,10 +95,19 @@ function sourceAllows(source: string, url: string): boolean {
 }
 
 describe("guarded Hands in the CSP", () => {
-  const config = JSON.parse(readFileSync(resolve(import.meta.dirname, "../src/config/base-sepolia.json"), "utf8"));
+  const read = (name: string) => JSON.parse(readFileSync(resolve(import.meta.dirname, `../src/config/${name}`), "utf8"));
+  const base = read("base-sepolia.json");
+  /** A guard that reads the mod's name: ethereum-sepolia.json's, on the public configuration. */
+  const guard = read("ethereum-sepolia.json").guard;
+  const config = { ...base, guard };
+  const gateway = (guard.endpoints[0] as string).replace("https://*.", "");
+  /** The same guard with the mod's records fixed by the build instead: a CVM behind the first gateway. Test values, no real mod's. */
+  const { ens: _ens, ...unnamed } = guard;
+  const pinned = { ...unnamed, pinned: { factory: "0x6f00000000000000000000000000000000000001", endpoint: `https://0123456789abcdef0123456789abcdef01234567-8090.${gateway}`, jId: "0x1d00000000000000000000000000000000000001" } };
+  const fixed = { ...base, guard: pinned };
   const connectOf = (csp: string) => csp.split("; ").find((d) => d.startsWith("connect-src "))!.split(" ").slice(1);
 
-  test("the public configuration adds its two Sepolia RPCs, the mainnet RPC, the mod's Phala gateways and Phala's PCCS, by origin", () => {
+  test("a guard that reads the mod's name adds its two Sepolia RPCs, the mainnet RPC, the mod's Phala gateways and Phala's PCCS, by origin", () => {
     expect(guardSourcesOf(config.guard)).toEqual([
       "https://ethereum-sepolia-rpc.publicnode.com",
       "https://sepolia.gateway.tenderly.co",
@@ -109,15 +118,28 @@ describe("guarded Hands in the CSP", () => {
     const connect = connectOf(appCsp(cspSourcesOf(config)));
     for (const source of guardSourcesOf(config.guard)) expect(connect).toContain(source);
     // A CVM behind a listed gateway is reached; a gateway's wildcard covers its CVMs only.
-    const gateway = (config.guard.endpoints[0] as string).replace("https://*.", "");
     expect(connect.some((source) => sourceAllows(source, `https://0123456789abcdef0123456789abcdef01234567-8090.${gateway}/v1/info`))).toBe(true);
     expect(connect.some((source) => sourceAllows(source, "https://trust.phala.network/"))).toBe(false);
     // Without guard nothing of it is there.
     expect(appCsp(cspSourcesOf({ ...config, guard: undefined }))).not.toMatch(/phala|publicnode|tenderly/);
   });
 
+  test("a guard whose records the build fixes (pinned, no ens) names no Sepolia RPC, and nothing for the pinned endpoint beyond its gateway", () => {
+    expect(guardSourcesOf(pinned)).toEqual(["https://ethereum-rpc.publicnode.com", ...pinned.endpoints, "https://pccs.phala.network"]);
+    const connect = connectOf(appCsp(cspSourcesOf(fixed)));
+    for (const source of guardSourcesOf(pinned)) expect(connect).toContain(source);
+    for (const rpc of guard.ens.rpcUrls as string[]) expect(connect.some((source) => sourceAllows(source, rpc))).toBe(false);
+    // The pinned endpoint is one `endpoints` allows (the loader's rule), so the gateway's source already reaches it.
+    expect(connect).not.toContain(pinned.pinned.endpoint);
+    expect(connect.some((source) => sourceAllows(source, `${pinned.pinned.endpoint}/v1/info`))).toBe(true);
+    // Exactly the named guard's policy without its two Sepolia RPCs.
+    expect(connect).toEqual(connectOf(appCsp(cspSourcesOf(config))).filter((source) => !(guard.ens.rpcUrls as string[]).includes(source)));
+    // The mainnet RPC is the rule's that names a person by an ENS name: without it only the mod and the PCCS are left.
+    expect(guardSourcesOf({ ...pinned, mainnet: undefined })).toEqual([...pinned.endpoints, "https://pccs.phala.network"]);
+  });
+
   test("never Phala's model gateway (ACI): no source of any page lets it be reached from the browser", () => {
-    const pages = [appCsp(cspSourcesOf(config), "header"), appCsp(cspSourcesOf(config), "meta")];
+    const pages = [config, fixed].flatMap((site) => [appCsp(cspSourcesOf(site), "header"), appCsp(cspSourcesOf(site), "meta")]);
     for (const csp of pages) {
       for (const host of ACI_HOSTS) {
         expect(connectOf(csp).filter((source) => sourceAllows(source, `https://${host}/v1/chat/completions`))).toEqual([]);
@@ -126,11 +148,13 @@ describe("guarded Hands in the CSP", () => {
   });
 
   test("the view server, given VIEW_GUARD as deploy.ts writes it, sends the same policy as the app's own", () => {
-    const env: Record<string, string> = { ...viewEnvOf(config), VIEW_DIST: "/nowhere" };
-    expect(env.VIEW_GUARD).toBe(guardSourcesOf(config.guard).join(","));
-    const view = configFromEnv(env);
-    expect(cspFor(view)).toBe(appCsp(cspSourcesOf(config), "header"));
-    expect(() => configFromEnv({ ...env, VIEW_GUARD: "https://*.phala.network/x" })).toThrow(/VIEW_GUARD/);
-    expect(() => configFromEnv({ ...env, VIEW_GUARD: "http://mod.example" })).toThrow(/VIEW_GUARD/);
+    for (const site of [config, fixed]) {
+      const env: Record<string, string> = { ...viewEnvOf(site), VIEW_DIST: "/nowhere" };
+      expect(env.VIEW_GUARD).toBe(guardSourcesOf(site.guard).join(","));
+      const view = configFromEnv(env);
+      expect(cspFor(view)).toBe(appCsp(cspSourcesOf(site), "header"));
+      expect(() => configFromEnv({ ...env, VIEW_GUARD: "https://*.phala.network/x" })).toThrow(/VIEW_GUARD/);
+      expect(() => configFromEnv({ ...env, VIEW_GUARD: "http://mod.example" })).toThrow(/VIEW_GUARD/);
+    }
   });
 });

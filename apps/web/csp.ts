@@ -26,10 +26,11 @@
  * frame on auth.privy.io.
  *
  * A configuration with `guard` (guarded Hands, Hands with a mod) adds what a helper's check reaches
- * (`guardSourcesOf`): the RPCs the mod's ENS name resolves on, Ethereum mainnet's when it names
- * them, where the mod answers (a Phala Cloud gateway, `https://*.dstack-….phala.network`) and
- * Phala's PCCS for its quote's collateral. Never Phala's model gateway (ACI): the mod calls it,
- * the page never does, and no source here covers its host (`ACI_HOSTS`, tests/csp.test.ts).
+ * (`guardSourcesOf`): the RPCs the mod's ENS name resolves on when the build reads that name,
+ * Ethereum mainnet's when it names them, where the mod answers (a Phala Cloud gateway,
+ * `https://*.dstack-….phala.network`) and Phala's PCCS for its quote's collateral. Never Phala's
+ * model gateway (ACI): the mod calls it, the page never does, and no source here covers its host
+ * (`ACI_HOSTS`, tests/csp.test.ts).
  */
 
 /**
@@ -75,9 +76,14 @@ export interface CspSources {
  */
 export const ACI_HOSTS = ["inference.phala.com", "inference-api.phala.network", "api.redpill.ai", "api.red-pill.ai"] as const;
 
-/** The sources a configuration's `guard` adds to connect-src: its ENS and mainnet RPCs' origins, the mod's endpoints as written, and the PCCS's origin. */
-export function guardSourcesOf(guard: { ens: { rpcUrls: readonly string[] }; mainnet?: { rpcUrls: readonly string[] } | null; endpoints: readonly string[]; pccs: string }): string[] {
-  return [...new Set([...guard.ens.rpcUrls.map(originOf), ...(guard.mainnet?.rpcUrls ?? []).map(originOf), ...guard.endpoints, originOf(guard.pccs)])];
+/**
+ * The sources a configuration's `guard` adds to connect-src: its ENS and mainnet RPCs' origins, the
+ * mod's endpoints as written, and the PCCS's origin. A guard without `ens` (the build fixes the
+ * mod's records, `pinned`) names no ENS RPC, and its pinned endpoint adds nothing: the loader holds
+ * it to `endpoints`.
+ */
+export function guardSourcesOf(guard: { ens?: { rpcUrls: readonly string[] } | null; mainnet?: { rpcUrls: readonly string[] } | null; endpoints: readonly string[]; pccs: string }): string[] {
+  return [...new Set([...(guard.ens?.rpcUrls ?? []).map(originOf), ...(guard.mainnet?.rpcUrls ?? []).map(originOf), ...guard.endpoints, originOf(guard.pccs)])];
 }
 
 /** What a copy may connect to beyond the build's own addresses: any RPC over https, or one on this machine. */
