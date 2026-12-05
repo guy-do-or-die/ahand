@@ -1370,14 +1370,31 @@ contract DeployChecksTest is Test {
         guardScript.checkNames(core, none);
     }
 
-    /// Off the local chain an unset HAND_NAMES is no reader, and a set one is the reader it names, checked as ever.
-    function test_guard_handNamesOffTheStand() public {
+    /// Off the local chain and Base Sepolia an unset HAND_NAMES is refused: no reader must be asked for.
+    function test_guard_handNamesRequiredOffTheStandAndBaseSepolia() public {
+        uint256[3] memory chains = [SEPOLIA, uint256(8453), uint256(1)];
+        for (uint256 i; i < chains.length; i++) {
+            vm.chainId(chains[i]);
+            vm.expectRevert("DeployGuard: set HAND_NAMES on this chain: a reader, or the zero address for none");
+            guardScript.chosenNames("");
+            (bool stand, IHandNameReader names) = guardScript.chosenNames(ZERO);
+            assertFalse(stand);
+            assertEq(address(names), address(0));
+        }
+    }
+
+    /// On Base Sepolia an unset HAND_NAMES is no reader, as its factory was deployed.
+    function test_guard_handNamesUnsetOnBaseSepolia() public {
+        vm.chainId(84532);
         (bool stand, IHandNameReader names) = guardScript.chosenNames("");
         assertFalse(stand);
         assertEq(address(names), address(0));
         guardScript.checkNames(core, names);
+    }
 
-        (stand, names) = guardScript.chosenNames(ZERO);
+    /// Off the local chain a set HAND_NAMES is the reader it names, checked as ever, and the zero address is none.
+    function test_guard_handNamesOffTheStand() public {
+        (bool stand, IHandNameReader names) = guardScript.chosenNames(ZERO);
         assertFalse(stand);
         assertEq(address(names), address(0));
 

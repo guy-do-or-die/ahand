@@ -55,10 +55,11 @@ abstract contract Create2Once is Script {
 ///         deployments/<chainId>.json if there is one, else its CREATE2 address, the same on every
 ///         chain; GUARD_CORE / GUARD_USDC override. Writes deployments/<chainId>-guard.json on
 ///         --broadcast; its "names" is the reader, the zero address when there is none.
-///         Without HAND_NAMES the factory has no reader, and the mod's award checks no name on that
-///         chain. The local stand (31337) is the exception: without HAND_NAMES it deploys a
-///         StandHandNameReader whose namer is STAND_NAMER (default: the sender) and uses that, and
-///         HAND_NAMES=0x0000000000000000000000000000000000000000 deploys with no reader there too.
+///         HAND_NAMES must be set on every chain but two, to a reader or to the zero address for
+///         none (with none the mod's award checks no name on that chain). The two: on the local
+///         stand (31337) an unset HAND_NAMES deploys a StandHandNameReader whose namer is STAND_NAMER
+///         (default: the sender) and uses that, and on Base Sepolia (84532) it means no reader, as
+///         the factory there was deployed.
 ///         A HAND_NAMES that names a reader must, off the local chain, be an ENSv2HandNameReader over
 ///         a spawner that names this Core's Hands (`checkNames`): a reader over another Core's spawner
 ///         would read names the mod never spawns, and every award would revert NameGone, for good.
@@ -76,6 +77,8 @@ contract DeployGuard is Create2Once {
     /// @notice The salt of the stand reader's CREATE2 deployment.
     bytes32 public constant STAND_NAMES_SALT = keccak256("aHand.guard.names.stand/1");
     uint256 constant LOCAL_CHAIN_ID = 31337;
+    /// @dev Base Sepolia, whose factory was deployed with no reader before HAND_NAMES was required.
+    uint256 constant BASE_SEPOLIA_CHAIN_ID = 84532;
 
     function run() external returns (AHandGuardFactory factory) {
         string memory chain = vm.toString(block.chainid);
@@ -141,10 +144,17 @@ contract DeployGuard is Create2Once {
     }
 
     /// @notice What HAND_NAMES chooses. Unset or empty: the stand reader on chain 31337 (`stand`,
-    ///         which `run` then deploys), no reader on any other chain. Set: the reader at that
-    ///         address, and the zero address is no reader on any chain, 31337 too.
+    ///         which `run` then deploys), no reader on Base Sepolia (84532), and a refusal on any other
+    ///         chain, where leaving it out must not quietly deploy a factory that checks no name. Set:
+    ///         the reader at that address, and the zero address is no reader on any chain, 31337 too.
     function chosenNames(string memory handNames) public view returns (bool stand, IHandNameReader names) {
-        if (bytes(handNames).length == 0) return (block.chainid == LOCAL_CHAIN_ID, IHandNameReader(address(0)));
+        if (bytes(handNames).length == 0) {
+            require(
+                block.chainid == LOCAL_CHAIN_ID || block.chainid == BASE_SEPOLIA_CHAIN_ID,
+                "DeployGuard: set HAND_NAMES on this chain: a reader, or the zero address for none"
+            );
+            return (block.chainid == LOCAL_CHAIN_ID, IHandNameReader(address(0)));
+        }
         names = IHandNameReader(vm.parseAddress(handNames));
     }
 
