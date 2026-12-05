@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { checkEnvelope, newChatKey } from "@ahand/deliver";
-import { answerData, endpointAllowed, isAnswerOf } from "@ahand/sdk";
+import { answerData, endpointAllowed, isAnswerOf, type CheckLine } from "@ahand/sdk";
 
-import { filledFields, fromAsker, guardedEnvelope, replyTarget, sealedWords } from "./flow";
+import { filledFields, fromAsker, guardedEnvelope, pinnedLine, replyTarget, sealedWords, shownLines } from "./flow";
 
 const HAND = { chainId: 84532, core: "0x62B2000000000000000000000000000000008251" as const, handId: "7" };
 
@@ -57,5 +57,26 @@ describe("the asker's notes on a guarded Hand", () => {
     expect(replyTarget(n, r, 0)).toBeUndefined();
     expect(replyTarget(n, r, 1)).toBe(r);
     expect(replyTarget(n, undefined, 0)).toBe(n);
+  });
+});
+
+describe("the check's lines under the lens", () => {
+  const line = (n: number, name: CheckLine["name"], state: CheckLine["state"], more: Partial<CheckLine> = {}): CheckLine => ({ n, name, state, facts: {}, ...more });
+
+  test("a line the build never runs (not-run with a why) is not drawn; one the check stopped before is", () => {
+    const pinned = [line(1, "hand", "pass"), line(2, "ens", "pass", { facts: { source: "pinned" } }), line(5, "rule", "pass"), line(6, "name", "not-run", { why: "names-off" }), line(7, "learns", "pass")];
+    expect(shownLines(pinned).map((each) => each.n)).toEqual([1, 2, 5, 7]);
+    const stopped = [line(1, "hand", "fail", { why: "not-a-clone" }), line(2, "ens", "not-run"), line(6, "name", "not-run")];
+    expect(shownLines(stopped)).toEqual(stopped);
+    // A waiting line 6 (names on, no spawner yet) is drawn as before.
+    expect(shownLines([line(6, "name", "wait", { why: "no-spawner" })]).length).toBe(1);
+  });
+
+  test("line 2 over pinned records is titled as the build's, over ENS or a stand's fixture as names", () => {
+    expect(pinnedLine(line(2, "ens", "pass", { facts: { source: "pinned" } }))).toBe(true);
+    expect(pinnedLine(line(2, "ens", "fail", { facts: { source: "pinned" }, why: "token-mismatch" }))).toBe(true);
+    expect(pinnedLine(line(2, "ens", "pass", { facts: { source: "sepolia" } }))).toBe(false);
+    expect(pinnedLine(line(2, "ens", "pass", { facts: { source: "fixture" } }))).toBe(false);
+    expect(pinnedLine(line(6, "name", "not-run", { facts: { source: "pinned" } }))).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import { acksNeeded } from "@ahand/deliver/relays";
-import { BPS, guardedWords, normalizeText, slotValue, unwrapErc6492, type HiddenFields, type SlotId } from "@ahand/sdk";
+import { BPS, guardedWords, normalizeText, slotValue, unwrapErc6492, type CheckLine, type HiddenFields, type SlotId } from "@ahand/sdk";
 import { size, type Address, type Hex } from "viem";
 
 /**
@@ -194,4 +194,19 @@ export function sealedWords(text: string, fields: HiddenFields): string {
 /** The guarded give, as it goes to N. */
 export function guardedEnvelope(hand: { chainId: number; core: Address; handId: string }, giveLink: string, text: string, fields: HiddenFields, salt: Hex, consent?: Hex) {
   return { v: 1 as const, kind: "give" as const, hand, giveLink, text, fields: fields as Record<string, string>, salt, ...(consent ? { consent: { sig: consent } } : {}) };
+}
+
+/**
+ * The check's lines the lens draws. A line this build never runs is left out: `not-run` with a
+ * why (@ahand/sdk `LineState`), such as line 6 with pinned records (`names-off`), would only say
+ * what the build does not do. A line not run because the check stopped at a red line before it
+ * has no why, and stays.
+ */
+export function shownLines(lines: readonly CheckLine[]): CheckLine[] {
+  return lines.filter((line) => !(line.state === "not-run" && line.why));
+}
+
+/** Line 2 over the records the build fixes (`pinnedEns`): no name was read, so it is not titled as ENS. */
+export function pinnedLine(line: CheckLine): boolean {
+  return line.name === "ens" && line.facts.source === "pinned";
 }

@@ -147,6 +147,7 @@ const en = {
   "give.guard.check.title": "Checked before sending",
   "give.guard.line.hand": "The hand",
   "give.guard.line.ens": "Names in ENS",
+  "give.guard.line.pinned": "The mod as this site's build sets it",
   "give.guard.line.quote": "TEE quote",
   "give.guard.line.mod": "The hand and the mod",
   "give.guard.line.rule": "Rule accepted",

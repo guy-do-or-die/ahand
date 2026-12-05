@@ -3,7 +3,7 @@ import type { CardField, CheckLine, PublicRule, SlotId, SlotTemplate } from "@ah
 import { t } from "../../i18n";
 import { TID } from "../../testids";
 import { Proof } from "../../ui";
-import { MAX_SLOT_CHARS } from "./flow";
+import { MAX_SLOT_CHARS, pinnedLine, shownLines } from "./flow";
 
 /**
  * A guarded Hand's part of the answer (a Hand with a mod), under the helper's words: one field per
@@ -90,7 +90,9 @@ export function GuardedAnswer({
 
 /**
  * Lines 1–8, each with its state and, under the lens, what it read and at which block. The calm
- * view says only the outcome; the lines are proof.
+ * view says only the outcome; the lines are proof. A line this build never runs is not drawn
+ * (flow.ts `shownLines`): with pinned records, line 6 (the Hand's name) is one. Line 2 over
+ * pinned records says the build fixed them, never that a name was read.
  */
 export function SealLines({ lines }: { lines: CheckLine[] }) {
   return (
@@ -98,9 +100,9 @@ export function SealLines({ lines }: { lines: CheckLine[] }) {
       <div className="flex flex-col gap-2" data-testid={TID.give.guardLines}>
         <h3 className="ah-meta ah-meta--ink m-0">{t("give.guard.check.title")}</h3>
         <ol className="m-0 flex list-none flex-col gap-1 p-0">
-          {lines.map((line) => (
+          {shownLines(lines).map((line) => (
             <li key={line.n} className="ah-meta ah-meta--exact break-all" data-line={line.name} data-state={line.state}>
-              {line.n}. {t(`give.guard.line.${line.name}`)} · {t(`give.guard.state.${line.state}`)}
+              {line.n}. {pinnedLine(line) ? t("give.guard.line.pinned") : t(`give.guard.line.${line.name}`)} ·{t(`give.guard.state.${line.state}`)}
               {line.why ? ` · ${line.why}` : ""}
               {line.at ? ` · ${line.at.chain} ${line.at.block}` : ""}
               {Object.keys(line.facts).length ? ` · ${Object.entries(line.facts).map(([key, value]) => `${key} ${value}`).join(" · ")}` : ""}

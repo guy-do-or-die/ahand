@@ -147,6 +147,7 @@ const ru: Record<keyof typeof en, string> = {
   "give.guard.check.title": "Проверено перед отправкой",
   "give.guard.line.hand": "Рука",
   "give.guard.line.ens": "Имена в ENS",
+  "give.guard.line.pinned": "Модератор, как его задаёт сборка сайта",
   "give.guard.line.quote": "Цитата TEE",
   "give.guard.line.mod": "Рука и модератор",
   "give.guard.line.rule": "Правило принято",
