@@ -15,9 +15,13 @@ import {
     RaiseArgs,
     Terms,
     PICK_TYPEHASH,
-    AWARD_TYPEHASH
+    AWARD_TYPEHASH,
+    IHandNameReader
 } from "../src/guard/IAHandGuard.sol";
-import {DeployGuard} from "../script/DeployGuard.s.sol";
+import {ENSv2HandNameReader, IHandSpawnerNames} from "../src/guard/ENSv2HandNameReader.sol";
+import {DeployGuard, DeployHandNames} from "../script/DeployGuard.s.sol";
+
+import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 
 import {BlacklistToken} from "./mocks/BlacklistToken.sol";
 import {KeyAccount} from "./mocks/KeyAccount.sol";
@@ -30,6 +34,27 @@ interface IFiatToken {
     function unBlacklist(address account) external;
 }
 
+/// A Hand name reader the test sets: the key of each Hand, or a revert for every Hand.
+contract MockHandNames is IHandNameReader {
+    mapping(uint256 handId => address) public key;
+    mapping(uint256 handId => uint256) public until;
+    bool public reverts;
+
+    function set(uint256 handId, address k, uint256 end) external {
+        key[handId] = k;
+        until[handId] = end;
+    }
+
+    function setReverts(bool r) external {
+        reverts = r;
+    }
+
+    function keyOf(uint256 handId) external view returns (address) {
+        require(!reverts, "reader down");
+        return block.timestamp < until[handId] ? key[handId] : address(0);
+    }
+}
+
 /// The guard's tests, written once over an abstract chain: `GuardTest` runs them on a fresh local
 /// Core with a blocking mock dollar, `GuardForkTest` on a fork of Base Sepolia against the Core
 /// deployed there and Circle's USDC.
@@ -38,7 +63,7 @@ abstract contract GuardBase is Test {
     uint256 constant ROOT_PK = 0x2007;
     uint256 constant NEXT_PK = 0x4E57;
     uint256 constant GIVER_PK = 0x6177E2;
-    uint256 constant K_PK = 0x7E7E;
+    uint256 constant K_PK = uint256(keccak256("aHand guard test K")); // a fresh key: 0x7E7E is a 7702 account on Sepolia
     uint256 constant STRANGER_PK = 0xBAD;
 
     uint256 constant REWARD = 5e6;
@@ -53,6 +78,7 @@ abstract contract GuardBase is Test {
     address usdc;
     AHandGuardFactory factory;
     AHandGuard guard;
+    IHandNameReader names;
 
     address owner;
     address root;
@@ -71,6 +97,14 @@ abstract contract GuardBase is Test {
     function _mint(address to, uint256 amount) internal virtual;
     /// Makes the dollar refuse transfers to `who`, or accept them again.
     function _block(address who, bool blocked) internal virtual;
+    /// Sets `names`.
+    function _reader() internal virtual;
+    /// Points the name of Hand `id` at `key` until `until`.
+    function _nameHand(uint256 id, address key, uint40 until) internal virtual;
+
+    function _nameHand(uint256 id) internal {
+        _nameHand(id, k, expiry);
+    }
 
     function setUp() public virtual {
         _chain();
@@ -82,7 +116,8 @@ abstract contract GuardBase is Test {
         expiry = uint40(block.timestamp + 7 days);
         deadline = uint40(block.timestamp + 3 days);
 
-        factory = new AHandGuardFactory(core, usdc);
+        _reader();
+        factory = new AHandGuardFactory(core, usdc, names);
         guard = AHandGuard(factory.create(owner));
         _fundOwner(owner, address(guard));
     }
@@ -223,6 +258,11 @@ abstract contract GuardBase is Test {
         assertEq(guard.owner(), owner);
     }
 
+    function test_factory_refusesZeroReader() public {
+        vm.expectRevert(IAHandGuardFactory.ZeroReader.selector);
+        new AHandGuardFactory(core, usdc, IHandNameReader(address(0)));
+    }
+
     function test_factory_refusesZeroOwner() public {
         vm.expectRevert(IAHandGuardFactory.ZeroOwner.selector);
         factory.create(address(0));
@@ -238,6 +278,8 @@ abstract contract GuardBase is Test {
         assertEq(address(guard.core()), address(core));
         assertEq(guard.usdc(), usdc);
         assertEq(guard.factory(), address(factory));
+        assertEq(address(guard.names()), address(names));
+        assertEq(address(factory.NAMES()), address(names));
         assertFalse(factory.isGuard(factory.IMPL()));
     }
 
@@ -548,6 +590,7 @@ abstract contract GuardBase is Test {
 
     function test_award_fromTheDeadline() public {
         uint256 id = _raise();
+        _nameHand(id);
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _give(id, shakes);
         bytes32 giveHash = _giveHash(id, sg);
@@ -620,8 +663,62 @@ abstract contract GuardBase is Test {
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _give(id, shakes);
         bytes memory sig = _award(K_PK, id, _giveHash(id, sg), CARDS);
+        _nameHand(id);
         vm.warp(expiry);
-        vm.expectRevert(AHandCore.Expired.selector);
+        // Core refuses (Expired), unless the name, which lives no longer than the Hand, is already gone
+        vm.expectRevert();
+        guard.award(id, shakes, sg, CARDS, sig);
+    }
+
+    /// The award fails closed on the Hand's name: never named, or named to another key.
+    function test_award_nameGone() public {
+        uint256 id = _raise();
+        uint256 other = _raise();
+        SignedShake[] memory shakes = _route(id);
+        SignedGive memory sg = _give(id, shakes);
+        bytes memory sig = _award(K_PK, id, _giveHash(id, sg), CARDS);
+        vm.warp(deadline);
+
+        vm.expectRevert(IAHandGuard.NameGone.selector);
+        guard.award(id, shakes, sg, CARDS, sig);
+
+        _nameHand(other, giver, expiry); // another Hand's name does not count
+        vm.expectRevert(IAHandGuard.NameGone.selector);
+        guard.award(id, shakes, sg, CARDS, sig);
+
+        // the owner's Pick never asks the name
+        guard.thankPicked(id, shakes, sg, CARDS, _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS));
+        _assertPaid(id, _pickTag(CARDS));
+    }
+
+    function test_award_nameToAnotherKey() public {
+        uint256 id = _raise();
+        _nameHand(id, giver, expiry);
+        SignedShake[] memory shakes = _route(id);
+        SignedGive memory sg = _give(id, shakes);
+        bytes memory sig = _award(K_PK, id, _giveHash(id, sg), CARDS);
+        vm.warp(deadline);
+        vm.expectRevert(IAHandGuard.NameGone.selector);
+        guard.award(id, shakes, sg, CARDS, sig);
+    }
+
+    /// The name expires before the Hand: the award passes while it lives and is refused after.
+    function test_award_nameExpires() public {
+        uint256 id = _raise();
+        uint40 nameEnd = deadline + 1 hours;
+        _nameHand(id, k, nameEnd);
+        SignedShake[] memory shakes = _route(id);
+        SignedGive memory sg = _give(id, shakes);
+        bytes memory sig = _award(K_PK, id, _giveHash(id, sg), CARDS);
+
+        vm.warp(deadline);
+        uint256 snap = vm.snapshotState();
+        guard.award(id, shakes, sg, CARDS, sig);
+        _assertPaid(id, _awardTag(CARDS));
+        vm.revertToState(snap);
+
+        vm.warp(nameEnd);
+        vm.expectRevert(IAHandGuard.NameGone.selector);
         guard.award(id, shakes, sg, CARDS, sig);
     }
 
@@ -719,6 +816,36 @@ abstract contract GuardBase is Test {
     }
 
     /// A first raise: the clone is created, then raises.
+    /// What the name read adds to the mod's award.
+    function test_gas_awardNameRead() public {
+        uint256 id = _raise();
+        _nameHand(id);
+        SignedShake[] memory shakes = _route(id);
+        SignedGive memory sg = _give(id, shakes);
+        bytes32 giveHash = _giveHash(id, sg);
+        bytes memory awardSig = _award(K_PK, id, giveHash, CARDS);
+        bytes memory pickSig = _pick(OWNER_PK, address(guard), id, giveHash, CARDS);
+        vm.warp(deadline);
+
+        uint256 g0 = gasleft();
+        address key = names.keyOf(id);
+        uint256 read = g0 - gasleft();
+        assertEq(key, k);
+
+        uint256 snap = vm.snapshotState();
+        g0 = gasleft();
+        guard.award(id, shakes, sg, CARDS, awardSig);
+        uint256 awarded = g0 - gasleft();
+        vm.revertToState(snap);
+        g0 = gasleft();
+        guard.thankPicked(id, shakes, sg, CARDS, pickSig);
+        uint256 picked = g0 - gasleft();
+
+        emit log_named_uint("names.keyOf gas, cold", read);
+        emit log_named_uint("award gas", awarded);
+        emit log_named_uint("thankPicked gas", picked);
+    }
+
     function test_gas_createAndRaise() public {
         address fresh = makeAddr("fresh");
         uint256 g0 = gasleft();
@@ -757,6 +884,169 @@ contract GuardTest is GuardBase {
     function _delegate() internal override returns (address) {
         // a delegate whose ERC-1271 knows nothing of the EOA's key
         return address(new KeyAccount(makeAddr("someone else")));
+    }
+
+    function _reader() internal override {
+        names = new MockHandNames();
+    }
+
+    function _nameHand(uint256 id, address key, uint40 until) internal override {
+        MockHandNames(address(names)).set(id, key, until);
+    }
+
+    /// A reader that reverts stops the award, and nothing else: Pick, refund, sweep and withdraw go on.
+    function test_readerDown_onlyTheAwardStops() public {
+        uint256 id = _raise();
+        _nameHand(id);
+        SignedShake[] memory shakes = _route(id);
+        SignedGive memory sg = _give(id, shakes);
+        bytes32 giveHash = _giveHash(id, sg);
+        uint256 other = _raise();
+        MockHandNames(address(names)).setReverts(true);
+        vm.warp(deadline);
+
+        bytes memory sig = _award(K_PK, id, giveHash, CARDS);
+        vm.expectRevert(IAHandGuard.NameGone.selector);
+        guard.award(id, shakes, sg, CARDS, sig);
+
+        guard.thankPicked(id, shakes, sg, CARDS, _pick(OWNER_PK, address(guard), id, giveHash, CARDS));
+        _assertPaid(id, _pickTag(CARDS));
+
+        uint256 before = IERC20(usdc).balanceOf(owner);
+        vm.warp(expiry);
+        _block(address(guard), true);
+        core.refund(other);
+        _block(address(guard), false);
+        guard.withdrawPending(usdc);
+        assertEq(IERC20(usdc).balanceOf(owner), before + REWARD);
+        guard.sweep(usdc);
+    }
+}
+
+/// The spawner as the reader sees it: a name per Hand, or a revert.
+contract MockSpawner is IHandSpawnerNames {
+    bool public reverts;
+
+    function setReverts(bool r) external {
+        reverts = r;
+    }
+
+    function dnsNameOf(uint256) external view returns (bytes memory) {
+        require(!reverts, "spawner down");
+        return hex"0568382d3730036d6f64056168616e640365746800"; // h8-70.mod.ahand.eth
+    }
+}
+
+/// A UniversalResolver that answers what the test sets: raw return data, or a revert with it.
+contract MockUniversalResolver {
+    bytes public answer;
+    bool public reverts;
+
+    function set(bytes calldata a, bool r) external {
+        answer = a;
+        reverts = r;
+    }
+
+    fallback(bytes calldata) external returns (bytes memory) {
+        bytes memory a = answer;
+        if (reverts) {
+            assembly ("memory-safe") {
+                revert(add(a, 32), mload(a))
+            }
+        }
+        return a;
+    }
+}
+
+/// ENSv2HandNameReader against a spawner and a UniversalResolver that misbehave in every way.
+contract HandNameReaderTest is Test {
+    MockSpawner spawner;
+    MockUniversalResolver ur;
+    ENSv2HandNameReader reader;
+    address constant K = address(0x4b4b);
+
+    function setUp() public {
+        spawner = new MockSpawner();
+        ur = new MockUniversalResolver();
+        reader = new ENSv2HandNameReader(spawner, address(ur));
+    }
+
+    function _node() internal pure returns (bytes32) {
+        bytes32 eth = keccak256(abi.encodePacked(bytes32(0), keccak256("eth")));
+        bytes32 ahand = keccak256(abi.encodePacked(eth, keccak256("ahand")));
+        bytes32 mod = keccak256(abi.encodePacked(ahand, keccak256("mod")));
+        return keccak256(abi.encodePacked(mod, keccak256("h8-70")));
+    }
+
+    function test_namehash() public view {
+        (bool ok, bytes32 node) = reader.namehash(hex"0568382d3730036d6f64056168616e640365746800");
+        assertTrue(ok);
+        assertEq(node, _node());
+        (ok, node) = reader.namehash(hex"036d6f64056168616e640365746800");
+        assertTrue(ok);
+        assertEq(node, SepoliaEns.modNode());
+        (ok, node) = reader.namehash(hex"00");
+        assertTrue(ok);
+        assertEq(node, bytes32(0));
+    }
+
+    function test_namehash_malformed() public view {
+        bool ok;
+        (ok,) = reader.namehash("");
+        assertFalse(ok);
+        (ok,) = reader.namehash(hex"056168616e64"); // no root label
+        assertFalse(ok);
+        (ok,) = reader.namehash(hex"0961686100"); // a label past the end
+        assertFalse(ok);
+        (ok,) = reader.namehash(hex"00ff"); // bytes after the root
+        assertFalse(ok);
+    }
+
+    function test_keyOf_readsAddrOfTheNode() public {
+        ur.set(abi.encode(abi.encode(K), address(0x5e)), false);
+        vm.expectCall(
+            address(ur),
+            abi.encodeWithSignature(
+                "resolve(bytes,bytes)",
+                hex"0568382d3730036d6f64056168616e640365746800",
+                abi.encodeWithSignature("addr(bytes32)", _node())
+            )
+        );
+        assertEq(reader.keyOf(70), K);
+    }
+
+    function test_keyOf_zeroOnAnythingElse() public {
+        // OffchainLookup
+        ur.set(abi.encodeWithSelector(0x556f1830, address(ur), new string[](0), "", bytes4(0), ""), true);
+        assertEq(reader.keyOf(70), address(0));
+        // a plain revert, or none at all
+        ur.set("", true);
+        assertEq(reader.keyOf(70), address(0));
+        // no answer
+        ur.set("", false);
+        assertEq(reader.keyOf(70), address(0));
+        // an answer that is not one word
+        ur.set(abi.encode(abi.encodePacked(K), address(0x5e)), false);
+        assertEq(reader.keyOf(70), address(0));
+        ur.set(abi.encode(abi.encode(K, K), address(0x5e)), false);
+        assertEq(reader.keyOf(70), address(0));
+        // a word that is not an address
+        ur.set(abi.encode(abi.encode(type(uint256).max), address(0x5e)), false);
+        assertEq(reader.keyOf(70), address(0));
+        // a bad offset
+        ur.set(abi.encode(uint256(0x60), address(0x5e), uint256(32), uint256(uint160(K))), false);
+        assertEq(reader.keyOf(70), address(0));
+        // the spawner down
+        ur.set(abi.encode(abi.encode(K), address(0x5e)), false);
+        spawner.setReverts(true);
+        assertEq(reader.keyOf(70), address(0));
+    }
+
+    function test_constructor_refusesZero() public {
+        vm.expectRevert(ENSv2HandNameReader.ZeroAddress.selector);
+        new ENSv2HandNameReader(IHandSpawnerNames(address(0)), address(ur));
+        vm.expectRevert(ENSv2HandNameReader.ZeroAddress.selector);
+        new ENSv2HandNameReader(spawner, address(0));
     }
 }
 
@@ -827,13 +1117,208 @@ contract GuardForkTest is GuardBase {
         return DELEGATOR;
     }
 
-    /// The deploy script, rehearsed against the fork: the factory it deploys raises in real Core.
+    function _reader() internal override {
+        names = new MockHandNames();
+    }
+
+    function _nameHand(uint256 id, address key, uint40 until) internal override {
+        MockHandNames(address(names)).set(id, key, until);
+    }
+}
+
+/// ENSv2 on Ethereum Sepolia and ahand.eth there, as periphery/script/{RegisterAhandEth,DeployModEns}.s.sol name them.
+library SepoliaEns {
+    address constant FACTORY = 0xDa70306C98E97eCe36F997a21368e53298572991; // VerifiableFactory
+    address constant RESOLVER_IMPL = 0x115eb53F0c60696633855F90b138178Fb40b2b2C; // PermissionedResolver
+    address constant REGISTRY_IMPL = 0x9BD8a88719068D09ecee662f36C0E3856708366a; // UserRegistry
+    address constant UNIVERSAL_RESOLVER = 0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe;
+    address constant AHAND_OWNER = 0x830bc5551e429DDbc4E9Ac78436f8Bf13Eca8434;
+    address constant AHAND_REGISTRY = 0x16DA26A64fE6390CA47D0A3b12f75BE89487D297;
+    uint256 constant ALL_ROLES = 0x1111111111111111111111111111111111111111111111111111111111111111;
+    uint256 constant ROLE_REGISTRAR = 1;
+    uint64 constant MOD_EXPIRY = 1827532800;
+    /// ".mod.ahand.eth" in DNS wire format.
+    bytes constant MOD_DNS = hex"036d6f64056168616e640365746800";
+
+    function modNode() internal pure returns (bytes32) {
+        bytes32 eth = keccak256(abi.encodePacked(bytes32(0), keccak256("eth")));
+        bytes32 ahand = keccak256(abi.encodePacked(eth, keccak256("ahand")));
+        return keccak256(abi.encodePacked(ahand, keccak256("mod")));
+    }
+}
+
+struct Grant {
+    address account;
+    uint256 roleBitmap;
+}
+
+interface IEnsFactory {
+    function deployProxy(address implementation, uint256 salt, bytes calldata data) external returns (address);
+}
+
+interface IEnsRegistry {
+    function initialize(Grant[] calldata grants) external;
+    function setParent(address parent, string calldata label) external;
+    function grantRootRoles(uint256 roleBitmap, address account) external returns (bool);
+    function register(
+        string calldata label,
+        address owner,
+        address registry,
+        address resolver,
+        uint256 roleBitmap,
+        uint64 expiry
+    ) external returns (uint256);
+}
+
+interface IEnsResolver {
+    function initialize(Grant[] calldata grants, bytes[] calldata calls) external;
+    function setAddress(bytes calldata name, uint256 coinType, bytes calldata value) external;
+    function revokeRootRoles(uint256 roleBitmap, address account) external returns (bool);
+}
+
+/// Names Hands under mod.ahand.eth on real ENSv2 as periphery's AHandSpawner does: the label
+/// h<chain>-<core8>-<id>, a PermissionedResolver per Hand with addr(60) = K and no role left on it,
+/// the name registered to K until its expiry. A stand-in because periphery compiles apart from
+/// contracts/ (its own solc and settings); the reader only calls `dnsNameOf`, whose format
+/// periphery/test/AHandSpawner.t.sol pins.
+contract StandInSpawner is IHandSpawnerNames {
+    IEnsRegistry public immutable registry;
+    uint256 nonce;
+
+    constructor(IEnsRegistry registry_) {
+        registry = registry_;
+    }
+
+    function labelOf(uint256 handId) public view returns (string memory) {
+        return string.concat("h", Strings.toString(block.chainid), "-a04fbac5-", Strings.toString(handId));
+    }
+
+    function dnsNameOf(uint256 handId) public view returns (bytes memory) {
+        bytes memory label = bytes(labelOf(handId));
+        return abi.encodePacked(uint8(label.length), label, SepoliaEns.MOD_DNS);
+    }
+
+    function spawn(uint256 handId, uint64 expiry, address k) external {
+        Grant[] memory grants = new Grant[](1);
+        grants[0] = Grant(address(this), SepoliaEns.ALL_ROLES);
+        bytes[] memory calls = new bytes[](1);
+        calls[0] = abi.encodeCall(IEnsResolver.setAddress, (dnsNameOf(handId), 60, abi.encodePacked(k)));
+        address resolver = IEnsFactory(SepoliaEns.FACTORY)
+            .deployProxy(
+                SepoliaEns.RESOLVER_IMPL,
+                uint256(keccak256(abi.encode(handId, nonce++))),
+                abi.encodeCall(IEnsResolver.initialize, (grants, calls))
+            );
+        IEnsResolver(resolver).revokeRootRoles(SepoliaEns.ALL_ROLES, address(this));
+        registry.register(labelOf(handId), k, address(0), resolver, 0, expiry);
+    }
+}
+
+/// On a fork of Ethereum Sepolia, where the Hands now live: Core at its CREATE2 address, Circle's
+/// USDC, and the mod's ENSv2 subtree built as periphery/script/DeployModEns.s.sol builds it, so
+/// each award reads the Hand's real name through the UniversalResolver. Skipped without
+/// SEPOLIA_FORK_RPC.
+contract GuardSepoliaForkTest is GuardBase {
+    address constant CORE = 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7;
+    address constant USDC = 0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238;
+    address constant DELEGATOR = 0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B;
+
+    StandInSpawner spawner;
+
+    function setUp() public override {
+        string memory rpc = vm.envOr("SEPOLIA_FORK_RPC", string(""));
+        if (bytes(rpc).length == 0) {
+            vm.skip(true);
+            return;
+        }
+        // the latest block by default: public Sepolia RPCs refuse old state without a token
+        uint256 at = vm.envOr("SEPOLIA_FORK_BLOCK", uint256(0));
+        if (at == 0) vm.createSelectFork(rpc);
+        else vm.createSelectFork(rpc, at);
+        super.setUp();
+    }
+
+    function _chain() internal override {
+        assertEq(block.chainid, 11155111);
+        // Core by CREATE2 as script/Deploy.s.sol deploys it: this tree's build, not the earlier one on Base Sepolia
+        if (CORE.code.length == 0) {
+            (bool ok,) = CREATE2_FACTORY.call(abi.encodePacked(keccak256("aHand.core/1"), type(AHandCore).creationCode));
+            assertTrue(ok);
+        }
+        core = AHandCore(CORE);
+        assertGt(CORE.code.length, 0);
+        usdc = USDC;
+    }
+
+    function _mint(address to, uint256 amount) internal override {
+        deal(usdc, to, IERC20(usdc).balanceOf(to) + amount);
+    }
+
+    function _block(address who, bool blocked) internal override {
+        IFiatToken fiat = IFiatToken(usdc);
+        vm.prank(fiat.blacklister());
+        if (blocked) fiat.blacklist(who);
+        else fiat.unBlacklist(who);
+    }
+
+    function _delegate() internal view override returns (address) {
+        assertGt(DELEGATOR.code.length, 0);
+        return DELEGATOR;
+    }
+
+    /// mod.ahand.eth's registry under ahand.eth as DeployModEns run A makes it, a spawner with
+    /// REGISTRAR there, then the reader over that spawner.
+    function _reader() internal override {
+        address owner_ = SepoliaEns.AHAND_OWNER;
+        Grant[] memory grants = new Grant[](1);
+        grants[0] = Grant(owner_, SepoliaEns.ALL_ROLES);
+        IEnsFactory vf = IEnsFactory(SepoliaEns.FACTORY);
+        vm.startPrank(owner_);
+        IEnsRegistry registry = IEnsRegistry(
+            vf.deployProxy(SepoliaEns.REGISTRY_IMPL, 1, abi.encodeCall(IEnsRegistry.initialize, (grants)))
+        );
+        address resolver = vf.deployProxy(
+            SepoliaEns.RESOLVER_IMPL, 2, abi.encodeCall(IEnsResolver.initialize, (grants, new bytes[](0)))
+        );
+        registry.setParent(SepoliaEns.AHAND_REGISTRY, "mod");
+        spawner = new StandInSpawner(registry);
+        registry.grantRootRoles(SepoliaEns.ROLE_REGISTRAR, address(spawner));
+        IEnsRegistry(SepoliaEns.AHAND_REGISTRY)
+            .register("mod", owner_, address(registry), resolver, 0, SepoliaEns.MOD_EXPIRY);
+        vm.stopPrank();
+
+        names = new DeployHandNames().deploy(spawner, SepoliaEns.UNIVERSAL_RESOLVER);
+    }
+
+    /// The mod spawns the Hand's name with `key` as its addr(60) until `until`.
+    function _nameHand(uint256 id, address key, uint40 until) internal override {
+        spawner.spawn(id, until, key);
+    }
+
+    function test_reader_readsTheSpawnedName() public {
+        uint256 id = _raise();
+        assertEq(names.keyOf(id), address(0));
+        _nameHand(id);
+        assertEq(names.keyOf(id), k);
+        assertEq(spawner.labelOf(id), string.concat("h11155111-a04fbac5-", vm.toString(id)));
+        vm.warp(expiry);
+        assertEq(names.keyOf(id), address(0));
+    }
+
+    /// The deploy scripts, rehearsed against the fork: the reader, then the factory over it, which raises in Core.
     function test_deployScript_rehearsal() public {
+        DeployHandNames namesScript = new DeployHandNames();
+        ENSv2HandNameReader reader = namesScript.deploy(spawner, namesScript.UNIVERSAL_RESOLVER());
+        assertEq(address(reader), address(names)); // CREATE2: the same reader again
+        assertEq(address(reader.SPAWNER()), address(spawner));
+
         DeployGuard script = new DeployGuard();
-        AHandGuardFactory deployed = script.deploy(core, usdc);
+        AHandGuardFactory deployed = script.deploy(core, usdc, reader);
         assertEq(address(deployed.CORE()), address(core));
         assertEq(deployed.USDC(), usdc);
-        assertEq(address(deployed), script.predict(core, usdc));
+        assertEq(address(deployed.NAMES()), address(reader));
+        assertEq(address(deployed), script.predict(core, usdc, reader));
+        assertEq(script.circleUsdc(block.chainid), usdc);
 
         AHandGuard g = AHandGuard(deployed.create(owner));
         _fundOwner(owner, address(g));
