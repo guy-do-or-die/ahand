@@ -29,7 +29,8 @@ and the raiser's guard clone pays on the raiser's Pick, or, if the raiser vanish
 Award, which anyone may ask the mod for after the deadline (`tools/guard.ts award`; no timer
 calls it yet). The words open only after one transaction on Base paid the helper and everyone
 who passed the link on. ENS (ENSv2 on Ethereum Sepolia) is where anyone finds the mod and checks it:
-`mod.ahand.eth`, one name per guarded Hand, a public map of who may write which record.
+`mod.ahand.eth`, one name per guarded Hand (such as `h84532-62b211df-7.mod.ahand.eth`), a public map
+of who may write which record.
 How it works and what it can't promise: [docs/guard.md](docs/guard.md). The raiser's page `/g/`
 (status, counters, cards, Pick, the checked reveal) is still being merged; until it is, the raiser
 does each of those from the command line with `tools/guard.ts` (`pick`, `award`, `reveal`).
