@@ -92,6 +92,8 @@ type Phase =
 /** What a guarded answer's check hands its delivery: the verifier, the lines, the text and the slot values. */
 interface Sealed {
   target: NonNullable<SealCheck["target"]>;
+  /** The Hand's reveal key R (`reveal.n1`). */
+  reveal: Hex;
   lines: CheckLine[];
   text: string;
   fields: NonNullable<ReturnType<typeof filledFields>>;
@@ -285,11 +287,11 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       setPhase({ kind: "busy", step: "guard" });
       const checked = guard === "broken" ? undefined : await runSealCheck(opened, guard).catch(() => undefined);
       if (checked) setCheck(checked);
-      if (!checked?.ok || !checked.target || !fields || !inbox || relayCount() === 0) {
+      if (guard === "broken" || !checked?.ok || !checked.target || !fields || !inbox || relayCount() === 0) {
         setPhase({ kind: "unchecked", ...(checked ? { check: checked } : {}) });
         return;
       }
-      sealed = { target: checked.target, lines: checked.lines, text: words, fields };
+      sealed = { target: checked.target, reveal: guard.reveal, lines: checked.lines, text: words, fields };
       words = sealedWords(words, fields);
     }
     let confirm: Confirm;
@@ -341,7 +343,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     // The answer is written: the choice is let go.
     setPayeeChoice(undefined);
     if (sealed) {
-      await sendSealed(sealed, outcome, payee, keyFile);
+      await sendSealed(sealed, outcome, payee, keyFile, signer);
       return;
     }
     // With an inbox only the hook travels; passed on by hand, the whole answer does.
@@ -375,7 +377,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
    * A guarded answer's delivery: sealed to the verifier N with its slot values and salt, then the
    * verifier's receipt (Held, K's signature) is waited for. The outbox keeps sending until it comes.
    */
-  async function sendSealed(sealed: Sealed, outcome: Extract<AnswerOutcome, { ok: true }>, payee: Address, keyFile: boolean) {
+  async function sendSealed(sealed: Sealed, outcome: Extract<AnswerOutcome, { ok: true }>, payee: Address, keyFile: boolean, signer: Address) {
     const ref = { chainId: opened.domain.chainId, core, handId: handId.toString() };
     const words = sealedWords(sealed.text, sealed.fields);
     // The words never travel by hand from here: the copy row carries the bare address only.
@@ -390,6 +392,8 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       keepSent({ ...done, ...(givenKey ? { givenKey } : {}), guarded: { lines: lines("wait"), held: "missing" } });
       return;
     }
+    // The conversation's own record, with R: after the reveal the asker writes from it (Thread.tsx).
+    if (entry.chatKey) await keepHeld({ id: publicKeyOf(entry.chatKey).toLowerCase(), hand: ref, giveLink: outcome.address, giver: signer, reveal: sealed.reveal, at: Math.floor(deviceClock() / 1000) });
     const sent = { ...done, entryKey: entry.key, ...(entry.chatKey ? { chatKey: entry.chatKey } : {}) };
     keepSent({ ...sent, guarded: { lines: lines("wait"), held: "waiting" } });
     const receipt = await waitHeld(sealed.target, outcome.giveHash);
@@ -926,7 +930,7 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
       ) : null}
 
       {/* The conversation: the answer is its first message, and says itself where it has got to. */}
-      {phase.guarded ? null : <AnswerThread chatKey={phase.chatKey} inbox={inbox} hand={hand} testId={TID.give.thread} answerNote={delivered} />}
+      <AnswerThread chatKey={phase.chatKey} inbox={inbox} hand={hand} testId={TID.give.thread} answerNote={delivered} />
 
       {/* What was checked, what a relay is and the answer's own figures are proof: the lens's. */}
       <Proof>

@@ -242,6 +242,11 @@ export interface HeldRecord {
   sent?: number;
   /** When it was written (seconds, this device's clock). */
   at: number;
+  /**
+   * A guarded Hand's `reveal.n1` (R), x-only: once the mod has revealed the answer to the asker,
+   * the asker writes to the helper from this key, and the helper answers to it.
+   */
+  reveal?: string;
 }
 
 export interface ShakenRecord {
