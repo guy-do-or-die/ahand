@@ -66,6 +66,7 @@ export async function award(judge: Judge, chainId: number, handId: bigint): Prom
   const h = judge.served(chainId, handId);
   if (!h) return { ...scope, refused: "no-pass" };
   const now = await judge.base.now();
+  judge.chainTime = Math.max(judge.chainTime, now.timestamp);
   if (now.timestamp < h.terms.deadline) return { ...scope, refused: "too-early" };
   if (!h.terms.autoAward || h.engine.autoAwardOff()) return { ...scope, refused: "no-auto-award" };
   if (h.award) return { ...scope, ...h.award, awardSig: h.award.awardSig };

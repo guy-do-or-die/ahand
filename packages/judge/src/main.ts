@@ -8,7 +8,7 @@
  *
  *   JUDGE_MODE     tee | operator           operator: no quote, the stand and forks only
  *   JUDGE_ID_KEY   0x… 32 bytes             J_id, the gas key (encrypted env)
- *   ACI_KEY        …                        the model gateway's key (encrypted env; unused in stub)
+ *   ACI_KEY        …                        the model gateway's key (encrypted env; unused with MODEL=stub)
  *   MODEL          stub | aci               stub: code only (C0)
  *   CHAIN_ID       84532                    Base Sepolia, or 31337 on the stand
  *   BASE_RPC       https://…
@@ -46,7 +46,8 @@ import { HELD_TYPES, guardDomain, instanceRecord, makeKeys, signed, type JudgeKe
 import { errorCode, guardProcess, log } from "./log.ts";
 import { listen, openWrap, type Arrived } from "./nostr.ts";
 import { Spawner } from "./spawn.ts";
-import { stubEngine, type Engine, type EngineHand } from "./stub.ts";
+import { coreEngine, type Engine, type EngineHand } from "./engine.ts";
+import { aciTransport, type Transport } from "./model.ts";
 import { Tee, type Mode } from "./tee.ts";
 import { watchPaid } from "./award.ts";
 
@@ -148,6 +149,8 @@ export class Judge {
   readonly hands = new Map<string, ServedHand>();
   readonly held = new Map<string, Signed<HeldBody>>();
   boot = 0n;
+  /** The latest Base block time seen: the clock the core's budget reads (never the host's). */
+  chainTime = 0;
   /** Wraps that could not be tied to a Hand (size, unwrap, shape): logged as numbers only. */
   readonly loose = { size: 0, unwrap: 0, shape: 0, unknownHand: 0 };
   private queue: Promise<void> = Promise.resolve();
@@ -239,6 +242,7 @@ export class Judge {
       return void h.counts.dropped.route++;
     }
     const now = await this.base.now();
+    this.chainTime = Math.max(this.chainTime, now.timestamp);
     if (now.timestamp >= h.terms.deadline) return void h.counts.dropped.late++;
     // S3: the same give link twice, byte for byte
     if (h.links.has(env.giveLink)) return void h.counts.dropped.dup++;
@@ -296,10 +300,7 @@ export class Judge {
     h.answers.set(giveHash.toLowerCase(), answer);
     log("I_HELD", { hand: h.handId, seq });
     // S7–S10, verdict, card: the core
-    const out = await this.engine.judge(
-      { rule: h.rule, text: env.text, fields: env.fields, giveHash, hops: shakes.length, seq, copies: 1 },
-      h.engine,
-    );
+    const out = await h.engine.judge({ text: env.text, fields: env.fields, giveHash, hops: shakes.length, seq, copies: 1 });
     if ("drop" in out) {
       h.counts.dropped.junk++;
       return;
@@ -368,11 +369,12 @@ export function guardedWords(text: string, fields: HiddenFields): string {
 
 /* -------------------------------------------------------------------- boot */
 
-export async function start(env: Record<string, string | undefined> = process.env, engine: Engine = stubEngine): Promise<{ judge: Judge; stop: () => void; port: number }> {
+export async function start(env: Record<string, string | undefined> = process.env, engine?: Engine): Promise<{ judge: Judge; stop: () => void; port: number }> {
   guardProcess();
   const config = configFrom(env);
   const keys = makeKeys(env);
-  delete env.ACI_KEY; // read by the model module at its construction (C2); never kept in the environment
+  const aciKey = env.ACI_KEY;
+  delete env.ACI_KEY;
   log("I_BOOT", { mode: config.mode === "tee" ? "TEE" : "OPERATOR", chain: config.chain.chainId });
   log("I_KEYS", { k: keys.k.address, n: keys.n, jid: keys.jid.address });
 
@@ -380,10 +382,18 @@ export async function start(env: Record<string, string | undefined> = process.en
   const tee = new Tee(config.mode);
   const ens = config.ens ? new Ens({ rpc: config.ens.rpc }, keys.jid) : undefined;
   const spawner = ens ? new Spawner(ens, keys.jid, config.spawner) : undefined;
-  const judge = new Judge(config, keys, base, tee, engine, ens, spawner);
+  let transport: Transport | null = null;
+  if (config.model === "aci") {
+    if (!aciKey) throw Object.assign(new Error("ACI_KEY"), { code: "E_CONFIG_ACI_KEY" });
+    transport = await aciTransport(aciKey);
+  }
+  let judge: Judge;
+  const core = engine ?? coreEngine({ transport, now: () => judge.chainTime });
+  judge = new Judge(config, keys, base, tee, core, ens, spawner);
 
   const now = await base.now();
   judge.boot = now.block;
+  judge.chainTime = now.timestamp;
 
   if (ens) {
     const c = await ens
