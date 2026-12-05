@@ -37,7 +37,7 @@ export default function GuardedScreen({ params }: ScreenProps) {
   const records = useJudgeRecords();
   const opened = useOpened();
   const linked = revealKeyOf(opened?.fragment);
-  // `/g` alone is the live demo Hand judge.ahand.eth names (`ahand.demo`), with its published key.
+  // `/g` alone is the live demo Hand mod.ahand.eth names (`ahand.demo`), with its published key.
   const demo = params.hand === undefined ? records?.demo : undefined;
   const chainId = demo ? demo.chainId : Number(params.chain ?? config.chain.id);
   const handId = demo ? demo.handId : BigInt(params.hand ?? "0");

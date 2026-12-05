@@ -183,7 +183,7 @@ export function useEndpoint(chainId: number, handId: bigint, override: string | 
   return found && found.key === key ? found.base : undefined;
 }
 
-/** What judge.ahand.eth says of itself (the live demo Hand, the last start), read once; `{}` where there is no guard or no answer. */
+/** What mod.ahand.eth says of itself (the live demo Hand, the last start), read once; `{}` where there is no guard or no answer. */
 export function useJudgeRecords(): JudgeRecords | undefined {
   const [records, setRecords] = useState<JudgeRecords>();
   useEffect(() => {

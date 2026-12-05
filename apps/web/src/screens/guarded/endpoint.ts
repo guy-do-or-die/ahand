@@ -4,8 +4,8 @@ import { sepolia } from "viem/chains";
 
 /**
  * Where the page asks the verifier: the `agent-endpoint[web]` record (ENSIP-26) of the Hand's own
- * name, `h<chain>-<id>.judge.ahand.eth`, which names the Hand's status path; before that name
- * exists, the same record of `judge.ahand.eth`. An address outside the configuration's
+ * name, `h<chain>-<id>.mod.ahand.eth`, which names the Hand's status path; before that name
+ * exists, the same record of `mod.ahand.eth`. An address outside the configuration's
  * `guard.endpoints` is not asked.
  *
  * This is about where to ask, not whom to believe: every body must be K's, and K comes from the
@@ -60,7 +60,7 @@ export async function endpointFromEns(chainId: number, handId: bigint, guard: { 
   return undefined;
 }
 
-/** What `judge.ahand.eth` says of itself: the live demo Hand (`ahand.demo`) and the last start (`ahand.instance`). */
+/** What `mod.ahand.eth` says of itself: the live demo Hand (`ahand.demo`) and the last start (`ahand.instance`). */
 export interface JudgeRecords {
   /** `eip155:<chain>:<core>/<id>`, with the demo's published key R after `#r=` when it carries one. */
   demo?: { chainId: number; core: string; handId: bigint; r?: Hex };
