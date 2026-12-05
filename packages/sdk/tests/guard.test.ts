@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { encodeFunctionResult, getAddress, hashTypedData, keccak256, stringToBytes, zeroAddress, zeroHash, type Address, type Hex, type PublicClient } from "viem";
+import { encodeFunctionResult, getAddress, hashTypedData, isAddressEqual, keccak256, stringToBytes, zeroAddress, zeroHash, type Address, type Hex, type PublicClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
 import type { HandBody, HeldBody, PublicRule } from "../../mod/src/api.ts";
@@ -16,6 +16,7 @@ import {
   isGuarded,
   openSigned,
   pickTypedData,
+  pinnedEns,
   readGuardDescription,
   ruleHashOf,
   slotValue,
@@ -173,7 +174,8 @@ function inputOf(w: World, more: Partial<SealCheckInput> = {}): SealCheckInput {
         return { mod: w.mod, deadline: DEADLINE, autoAward: true, ruleHash: RULE_HASH };
       }
       if (functionName === "IMPL") return IMPL;
-      if (functionName === "isGuard") return w.isGuard;
+      // Only FACTORY made the guard: another factory says it is not its own.
+      if (functionName === "isGuard") return w.isGuard && isAddressEqual(address, FACTORY);
       throw new Error(`unexpected ${functionName}`);
     },
   } as unknown as PublicClient;
@@ -306,6 +308,125 @@ describe("checkSealTarget", () => {
       expect(result.lines[5]).toMatchObject({ state: "fail", why });
       expect(result.lines[4].state).toBe("not-run");
     });
+  });
+});
+
+describe("checkSealTarget with the mod's records pinned by the build", () => {
+  const TEE = { state: "pass", k: K.address, n: N, jId: J_ID, facts: { compose: `0x${"cc".repeat(32)}` } } as QuoteCheck;
+  const PINNED = { core: CORE, token: USDC, jId: J_ID, endpoint: "https://mod.example/", factory: FACTORY, factoryChain: CHAIN };
+  /** A public site: not a stand, the records pinned, a Hand name that throws if it is ever asked for. */
+  const pinnedInput = (records: Parameters<typeof pinnedEns>[0] = PINNED, w: World = world({ quote: TEE }), more: Partial<SealCheckInput> = {}): SealCheckInput => ({
+    ...inputOf(w),
+    stand: false,
+    ens: { ...pinnedEns(records), handName: async () => Promise.reject(new Error("a Hand name was read")) },
+    ...more,
+  });
+
+  test("off a stand, on a TEE quote, lines 1 to 5 and 7 pass, line 6 is not run and says names-off, line 8 is ready", async () => {
+    const urls: string[] = [];
+    const input = pinnedInput();
+    const fetcher = input.fetch as typeof fetch;
+    const result = await checkSealTarget({ ...input, fetch: ((url: string) => (urls.push(url), fetcher(url))) as typeof fetch });
+    expect(states(result.lines)).toBe("pass pass pass pass pass not-run pass wait");
+    expect(result.ok).toBe(true);
+    expect(result.lines[5]).toEqual({ n: 6, name: "name", state: "not-run", why: "names-off", facts: {} });
+    expect(result.lines[7]).toMatchObject({ state: "wait", why: "ready" });
+    // The status comes from the pinned endpoint itself.
+    expect(urls).toEqual([`https://mod.example/v1/hands/${CHAIN}/7`]);
+    expect(result.target).toMatchObject({ chainId: CHAIN, core: CORE, guard: GUARD, k: K.address, inbox: N, endpoint: "https://mod.example" });
+  });
+
+  test("line 2 says the records are pinned and names no block", async () => {
+    const result = await checkSealTarget(pinnedInput());
+    expect(result.lines[1]).toEqual({ n: 2, name: "ens", state: "pass", facts: { source: "pinned", mod: "mod.ahand.eth", jId: J_ID, endpoint: PINNED.endpoint, core: CORE, token: USDC, factory: FACTORY } });
+    expect(result.lines[1].at).toBeUndefined();
+  });
+
+  test("line 3 is given the pinned records, so the quoted compose is held to their Core, factory and token", async () => {
+    const asked: unknown[] = [];
+    const result = await checkSealTarget(pinnedInput(PINNED, world({ quote: TEE }), { quote: async (endpoint, records) => (asked.push(endpoint, records), TEE) }));
+    expect(result.ok).toBe(true);
+    expect(asked).toEqual(["https://mod.example", PINNED]);
+  });
+
+  test("a spawner in the configuration is dropped: no name is read and line 6 stays names-off", async () => {
+    const result = await checkSealTarget(pinnedInput({ ...PINNED, spawner: SPAWNER }));
+    expect(result.ok).toBe(true);
+    expect(result.lines[5]).toMatchObject({ state: "not-run", why: "names-off" });
+  });
+
+  test.each([
+    ["another Core", { core: OTHER.address }, 2, "core-mismatch"],
+    ["no Core", { core: undefined }, 2, "core-mismatch"],
+    ["another token", { token: OTHER.address }, 2, "token-mismatch"],
+    ["no token", { token: undefined }, 2, "token-mismatch"],
+    ["no J_id", { jId: undefined }, 2, "no-mod-address"],
+    ["another J_id than the quote's", { jId: OTHER.address }, 3, "jid-mismatch"],
+    ["no endpoint", { endpoint: undefined }, 2, "no-endpoint"],
+    ["an endpoint that is not a web address", { endpoint: "mod.example" }, 2, "no-endpoint"],
+    ["a factory of another chain", { factoryChain: 11155111 }, 2, "guards-chain"],
+    ["a factory with no chain named", { factoryChain: undefined }, 2, "guards-chain"],
+    ["another factory than the guard's", { factory: OTHER.address }, 1, "not-a-guard"],
+    ["no factory", { factory: undefined }, 1, "no-factory"],
+  ] as const)("refuses pinned records with %s", async (_what, change, line, why) => {
+    const result = await checkSealTarget(pinnedInput({ ...PINNED, ...change }));
+    expect(result.ok).toBe(false);
+    expect(result.target).toBeUndefined();
+    expect(result.lines[line - 1]).toMatchObject({ state: "fail", why });
+    expect(result.lines.filter((l) => l.n > line).every((l) => l.state === "not-run" && l.why === undefined)).toBe(true);
+  });
+
+  test("a pinned endpoint outside the app's list is a red line 2", async () => {
+    const result = await checkSealTarget(pinnedInput(PINNED, world({ quote: TEE }), { endpoints: ["https://*.dstack-prod5.phala.network"] }));
+    expect(result.lines[1]).toMatchObject({ state: "fail", why: "endpoint-not-allowed" });
+    expect((await checkSealTarget(pinnedInput(PINNED, world({ quote: TEE }), { endpoints: ["https://mod.example"] }))).ok).toBe(true);
+  });
+
+  test("a description naming another mod is still a red line 2", async () => {
+    const statements = described.statements.map((s) => (s.name === "mod" ? { ...s, value: keccak256(stringToBytes("evil")) } : s));
+    const { dataHashOf } = await import("../src/data.js");
+    const other = { ...opened, hand: { ...opened.hand, dataHash: dataHashOf(statements) }, ofHand: { statements: [statements], texts: opened.ofHand.texts } };
+    const result = await checkSealTarget(pinnedInput(PINNED, world({ quote: TEE }), { opened: other }));
+    expect(result.lines[1]).toMatchObject({ state: "fail", why: "mod-not-ours" });
+  });
+
+  test("off a stand, the operator's machine is still a red line 3", async () => {
+    const result = await checkSealTarget(pinnedInput(PINNED, world()));
+    expect(result.ok).toBe(false);
+    expect(states(result.lines)).toBe("pass pass fail not-run not-run not-run not-run not-run");
+    expect(result.lines[2].why).toBe("operator");
+  });
+
+  test("a quote that fails is still a red line 3", async () => {
+    const result = await checkSealTarget(pinnedInput(PINNED, world({ quote: { ...TEE, state: "fail", why: "compose-core" } })));
+    expect(result.lines[2]).toMatchObject({ state: "fail", why: "compose-core" });
+  });
+
+  test("a fixture is still refused off a stand, whatever it carries", async () => {
+    const input = pinnedInput();
+    const result = await checkSealTarget({ ...input, ens: { ...input.ens, source: "fixture" } });
+    expect(result.ok).toBe(false);
+    expect(result.lines[0]).toMatchObject({ state: "fail", why: "fixture-off-stand" });
+  });
+
+  test("on a stand pinned records pass with line 3 'operator'", async () => {
+    const result = await checkSealTarget(pinnedInput(PINNED, world(), { stand: true }));
+    expect(states(result.lines)).toBe("pass pass operator pass pass not-run pass wait");
+    expect(result.ok).toBe(true);
+  });
+
+  test("pinned records that cannot be read say so, not that Sepolia is down", async () => {
+    const input = pinnedInput();
+    const result = await checkSealTarget({ ...input, ens: { ...input.ens, mod: async () => Promise.reject(new Error("no configuration")) } });
+    expect(result.ok).toBe(false);
+    expect(result.lines[0]).toMatchObject({ state: "fail", why: "records-unreadable" });
+  });
+
+  test("with ENS as the source nothing changes: line 2 names its Sepolia block and line 6 waits for the name", async () => {
+    const result = await checkSealTarget(inputOf(world({ quote: TEE }), { stand: false }));
+    expect(states(result.lines)).toBe("pass pass pass pass pass wait pass wait");
+    expect(result.lines[1]).toMatchObject({ at: { chain: "sepolia", block: "99" }, facts: { source: "sepolia" } });
+    expect(result.lines[5]).toMatchObject({ state: "wait", why: "waiting-name" });
   });
 });
 

@@ -275,7 +275,7 @@ export async function checkHeld(body: HeldBody, expect: { chainId: number; guard
 }
 
 /**
- * Whether the mod's address (from ENS) is one an app lets its pages reach: a pattern of
+ * Whether the mod's address (from its records) is one an app lets its pages reach: a pattern of
  * `guard.endpoints` (`https://*.<gateway>.phala.network`, or an exact origin). One outside them is
  * refused before anything is asked of it.
  */
@@ -306,7 +306,12 @@ export function cloneCodeOf(impl: Address): Hex {
 // checkSealTarget
 // ---------------------------------------------------------------------------------------------
 
-/** pass: green. wait: yellow, not a refusal. operator: line 3 on a stand only. fail: red, nothing is sent. */
+/**
+ * pass: green. wait: yellow, not a refusal. operator: line 3 on a stand only. fail: red, nothing is
+ * sent. not-run: the line was not run. Without a `why`, the check stopped at a red line before it;
+ * with a `why`, this build never runs the line (line 6 with pinned records: `names-off`), and
+ * that is not a refusal.
+ */
 export type LineState = "pass" | "wait" | "operator" | "fail" | "not-run";
 
 export const LINE_NAMES = ["hand", "ens", "quote", "mod", "rule", "name", "learns", "seal"] as const;
@@ -321,7 +326,7 @@ export interface CheckLine {
   why?: string;
   /** What it read, as short exact values for the lens. */
   facts: Record<string, string>;
-  /** The block it was read at. */
+  /** The block it was read at. Absent on a line that read no chain (line 2 with pinned records). */
   at?: { chain: "base" | "sepolia"; block: string };
 }
 
@@ -352,8 +357,9 @@ export interface SealCheckInput {
   opened: Pick<OpenedLink, "hand" | "ofHand" | "domain">;
   /** A client of the Hand's chain (Base). */
   base: PublicClient;
+  /** Where the mod's records come from: ENS (`sepoliaEns`), the build's configuration (`pinnedEns`), or a stand's fixture. */
   ens: GuardEns;
-  /** Line 3: the quote's check (quote.ts `checkQuote`), given the mod's URL and what ENS says. */
+  /** Line 3: the quote's check (quote.ts `checkQuote`), given the mod's URL and what its records say. */
   quote: (endpoint: string, ens: ModRecords) => Promise<QuoteCheck>;
   /**
    * The app's allowed addresses for the mod (`guard.endpoints` of its configuration, `endpointAllowed`
@@ -361,7 +367,7 @@ export interface SealCheckInput {
    * CSP would refuse it. Absent: any https address.
    */
   endpoints?: readonly string[];
-  /** A stand: line 3 may be "operator", and ENS may be a fixture. Never on a public site. */
+  /** A stand: line 3 may be "operator", and the records may be a fixture. Never on a public site, where they are ENS's or pinned. */
   stand?: boolean;
   fetch?: typeof fetch;
 }
@@ -377,6 +383,11 @@ function baseUrl(url: string): string {
  * Lines 1–7 of §8.3 in order; line 8 (seal) is `ready` when they pass and is the sealing step's
  * own. Each line is shown. The first red line stops the check: the lines after it are not run.
  * Both Sepolia RPCs failing is a red line 2.
+ *
+ * With pinned records (ens.ts `pinnedEns`) nothing is read from ENS. Line 2 holds the same values
+ * against the Hand, taken from the build's configuration: its facts say `source: pinned` and it
+ * names no block. Line 6 is not run, `not-run` with why `names-off`: a Hand has no name there,
+ * and the status is read from the mod's pinned endpoint.
  */
 export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck> {
   const { opened, base } = input;
@@ -402,12 +413,13 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
   // Line 2's records are needed by line 1 (the factory and its IMPL): read them first, show them second.
   let records: ModRecords | undefined;
   let ensError: string | undefined;
+  const pinned = input.ens.source === "pinned";
   if (input.ens.source === "fixture" && !input.stand) ensError = "fixture-off-stand";
   else {
     try {
       records = await input.ens.mod(chainId);
     } catch {
-      ensError = "sepolia-unreachable";
+      ensError = pinned ? "records-unreadable" : "sepolia-unreachable";
     }
   }
 
@@ -447,7 +459,7 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
     }
   }
 
-  // 2. ENS.
+  // 2. The mod's records: ENS's, or the build's pinned ones.
   if (!records) return fail(2, ensError ?? "sepolia-unreachable"), stop();
   {
     // Pinned records were read from no chain: the line then names no block.
@@ -462,10 +474,11 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
     if (!records.jId) return fail(2, "no-mod-address", facts, at), stop();
     if (!records.endpoint || !/^https?:\/\//.test(records.endpoint)) return fail(2, "no-endpoint", facts, at), stop();
     if (input.endpoints && !endpointAllowed(records.endpoint, input.endpoints)) return fail(2, "endpoint-not-allowed", facts, at), stop();
-    // Core in ahand.eth is the link's own EIP-712 domain: shown, the real check is the quote's.
+    // Core in the records is the link's own EIP-712 domain: shown, the real check is the quote's.
     if (!records.core || !isAddressEqual(records.core, core)) return fail(2, "core-mismatch", facts, at), stop();
     if (!records.token || !isAddressEqual(records.token, coreHand.token)) return fail(2, "token-mismatch", facts, at), stop();
-    if (records.factoryChain !== undefined && records.factoryChain !== chainId) return fail(2, "guards-chain", facts, at), stop();
+    // ENS's records are read per chain (Core is ahand.eth's address for it); pinned ones are of one chain only, and must say which.
+    if (pinned ? records.factoryChain !== chainId : records.factoryChain !== undefined && records.factoryChain !== chainId) return fail(2, "guards-chain", facts, at), stop();
     set(2, { state: "pass", facts, ...(at ? { at } : {}) });
   }
 
@@ -504,7 +517,10 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
   // 6 before 5: once the Hand has a name, its status is read through that name only.
   let statusUrl = `${baseUrl(records.endpoint as string)}/v1/hands/${chainId}/${handId}`;
   {
-    if (!records.spawner) {
+    if (pinned) {
+      // No names with pinned records: the line is not run, and says so; nothing is waited for.
+      set(6, { state: "not-run", why: "names-off", facts: {} });
+    } else if (!records.spawner) {
       set(6, { state: "wait", why: "no-spawner", facts: {} });
     } else {
       let name: HandNameRecords | undefined;
