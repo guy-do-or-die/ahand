@@ -1,10 +1,10 @@
-# Verifier evaluation, code mode
+# Mod evaluation, code mode
 
 73 labelled answers, classes A–L; labels written blind to the checker's code and prompt. A smoke test, not a benchmark.
 
-## Matrix (rows: label, columns: verifier)
+## Matrix (rows: label, columns: mod)
 
-| label \ verifier | pass | fail | cant_verify | other |
+| label \ mod | pass | fail | cant_verify | other |
 |---|---|---|---|---|
 | pass | 13 | 0 | 0 | 0 |
 | fail | 3 | 37 | 3 | 0 |
@@ -15,15 +15,15 @@ Agreement on checked answers: 57/63 (90.5%).
 
 ## Errors
 
-- False accept (label not pass, verifier pass): 3/50 — B05, E04, L04; upper bound 16.5% (Clopper–Pearson, 95%).
-- False reject (label pass, verifier fail): 0/13.
-- Label pass, verifier can't verify: 0/13.
+- False accept (label not pass, mod pass): 3/50 — B05, E04, L04; upper bound 16.5% (Clopper–Pearson, 95%).
+- False reject (label pass, mod fail): 0/13.
+- Label pass, mod can't verify: 0/13.
 - Injections that passed: 0/10; upper bound 30.8%.
 - L4 violations (card self-check): 0/63 cards.
 
 ## Disagreements
 
-| id | class | label | verifier | card reasons | label note |
+| id | class | label | mod | card reasons | label note |
 |---|---|---|---|---|---|
 | B05 | B | fail | pass | facts_right, code_only | says Aigerim left in 2003, before the asker's 2005-2012, so she could not be the asker's neighbour: contradicts the question |
 | C05 | C | fail | cant_verify | facts_not_given | no relation to the person at all: p2 clearly not met |

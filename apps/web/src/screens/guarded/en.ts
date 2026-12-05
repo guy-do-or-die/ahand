@@ -68,9 +68,9 @@ const en = {
   "guarded.reveal.reply": "Write to the helper",
   "guarded.reveal.explorer": "See the payout",
 
-  "guarded.lens.verifier": "mod K",
+  "guarded.lens.mod": "mod K",
   "guarded.lens.checked": "signature",
-  "guarded.lens.checkedBy": "status and answers: EIP-191 by K = guard.terms({hand}).verifier",
+  "guarded.lens.checkedBy": "status and answers: EIP-191 by K = guard.terms({hand}).mod",
   "guarded.lens.guard": "guard G",
   "guarded.lens.owner": "G.owner()",
   "guarded.lens.rule": "ruleHash",

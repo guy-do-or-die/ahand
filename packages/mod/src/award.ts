@@ -1,8 +1,8 @@
 /**
  * Payment and reveal (READER.md §4.7–§4.10).
  *
- * - `pick`: the owner's EIP-712 Pick over a cardsHash this verifier published; J_id relays
- *   `G.thankPicked` with the route and Give only the verifier holds.
+ * - `pick`: the owner's EIP-712 Pick over a cardsHash this mod published; J_id relays
+ *   `G.thankPicked` with the route and Give only the mod holds.
  * - `award`: after `terms.deadline`, if the Hand's autoAward stands, K signs `Award` for the best
  *   pass and J_id sends `G.award`. Anyone may call it; only K's signature makes it pay.
  * - `watchPaid`: when Core shows the Hand thanked, the paid answer's envelope (words, fields, salt,

@@ -21,7 +21,7 @@ export function GuardedAnswer({
   values: Partial<Record<SlotId, string>>;
   onValue: (slot: SlotId, value: string) => void;
   fields: CardField[];
-  /** Line 3 is "operator": the stand's verifier, which its operator can read. */
+  /** Line 3 is "operator": the stand's mod, which its operator can read. */
   operator: boolean;
 }) {
   return (

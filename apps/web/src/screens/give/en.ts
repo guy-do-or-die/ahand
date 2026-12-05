@@ -148,7 +148,7 @@ const en = {
   "give.guard.line.hand": "The hand",
   "give.guard.line.ens": "Names in ENS",
   "give.guard.line.quote": "TEE quote",
-  "give.guard.line.verifier": "The hand and the mod",
+  "give.guard.line.mod": "The hand and the mod",
   "give.guard.line.rule": "Rule accepted",
   "give.guard.line.name": "The hand's name",
   "give.guard.line.learns": "What the raiser learns",

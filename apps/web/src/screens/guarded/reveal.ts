@@ -3,7 +3,7 @@ import type { Envelope } from "@ahand/deliver";
 import { isHex, type Hex } from "viem";
 
 /**
- * The reveal: once the Hand is thanked, the verifier sends the paid answer's own envelope (the
+ * The reveal: once the Hand is thanked, the mod sends the paid answer's own envelope (the
  * give link, the text, the slot values and the salt) to the asker's key R over NIP-17 (READER §4.9).
  * The page shows the words only when both hold:
  *
@@ -11,7 +11,7 @@ import { isHex, type Hex } from "viem";
  *   isAnswerOf(give.dataHash, words, salt)                          the words that Give was signed over
  *
  * so the words on screen are the paid words, whoever relayed them. The words are the SDK's
- * `guardedWords`, the same function the helper's app and the verifier use.
+ * `guardedWords`, the same function the helper's app and the mod use.
  */
 
 export { guardedWords };

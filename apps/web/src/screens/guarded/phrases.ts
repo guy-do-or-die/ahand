@@ -1,7 +1,7 @@
 import type { Card } from "./mod";
 
 /**
- * A card's words: each from the phrase table (READER §7.6, the verifier's phrases.ts), with digits
+ * A card's words: each from the phrase table (READER §7.6, the mod's phrases.ts), with digits
  * only as counts. Nothing on a card comes from the answer's text, so nothing here can carry it.
  *
  * The mod sends codes (api.ts `Reason`); this table gives each one the page's key. A code the page

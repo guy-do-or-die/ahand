@@ -1,4 +1,4 @@
-# The verifier from source, for running it outside Phala (a fork, a demo machine) in operator mode.
+# The mod from source, for running it outside Phala (a fork, a demo machine) in operator mode.
 # The CVM does not use this image: its compose (scripts/compose.ts) carries the same bundle inline
 # on the pinned bun image, so the quote's compose hash covers the code itself.
 #

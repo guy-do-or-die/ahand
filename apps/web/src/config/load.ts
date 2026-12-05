@@ -77,16 +77,16 @@ function url(value: unknown, at: string, schemes: string[]): string {
 const PHALA_GATEWAY = /^https:\/\/\*\.dstack-[a-z0-9-]+\.phala\.network$/;
 /** An exact https origin, no wildcard. */
 const HTTPS_ORIGIN = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]{1,5})?$/;
-/** This machine over http: the stand's stand-in verifier. */
+/** This machine over http: the stand's stand-in mod. */
 const LOCAL_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost)(:[0-9]{1,5})?$/;
 
-/** `guard`: the verifier's name, the RPCs it resolves on, where it answers, and Phala's PCCS. */
+/** `guard`: the mod's name, the RPCs it resolves on, where it answers, and Phala's PCCS. */
 function guardOf(value: unknown, local: boolean): GuardConfig {
   const g = object(value, "guard");
   // The SDK pins both: a helper seals only to this name, read on this chain. The configuration says
   // them again so the page and its CSP are written from one file, and may not say otherwise.
-  const verifier = string(g.verifier, "guard.verifier");
-  if (verifier !== MOD_NAME) throw new ConfigError(`guard.verifier must be ${MOD_NAME}, the name @ahand/sdk pins`);
+  const mod = string(g.mod, "guard.mod");
+  if (mod !== MOD_NAME) throw new ConfigError(`guard.mod must be ${MOD_NAME}, the name @ahand/sdk pins`);
   const ens = object(g.ens, "guard.ens");
   const ensChain = integer(ens.chainId, "guard.ens.chainId", 1);
   if (ensChain !== ENS_CHAIN_ID) throw new ConfigError(`guard.ens.chainId must be ${ENS_CHAIN_ID}, the chain @ahand/sdk reads ${MOD_NAME} on`);
@@ -100,9 +100,9 @@ function guardOf(value: unknown, local: boolean): GuardConfig {
     if (PHALA_GATEWAY.test(source) || HTTPS_ORIGIN.test(source) || (local && LOCAL_ORIGIN.test(source))) return source;
     throw new ConfigError(`${at} must be a Phala Cloud gateway (https://*.dstack-….phala.network), an https origin${local ? " or this machine over http" : ""}`);
   });
-  if (endpoints.length === 0) throw new ConfigError("guard.endpoints must name where the verifier answers");
+  if (endpoints.length === 0) throw new ConfigError("guard.endpoints must name where the mod answers");
   return {
-    verifier,
+    mod,
     ens: { chainId: ensChain, rpcUrls: rpcs(ens.rpcUrls, "guard.ens.rpcUrls") },
     ...(g.mainnet === undefined || g.mainnet === null ? {} : { mainnet: { rpcUrls: rpcs(object(g.mainnet, "guard.mainnet").rpcUrls, "guard.mainnet.rpcUrls") } }),
     endpoints,

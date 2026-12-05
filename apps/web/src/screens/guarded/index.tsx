@@ -20,7 +20,7 @@ import type { Restart } from "./restarts";
 import { CardsRefused, droppedTotal, pickCommand, pickTypedData, publicOf, revealKeyOf, sendPick, type Card, type Cards, type Status } from "./mod";
 import { cardPhrases, lensFacts, verdictText } from "./phrases";
 import { GTID } from "./testids";
-import { GO, isRefusal, useEndpoint, useInfo, useModRecords, useRestarts, useRoleGraph, usePaid, useGuard, useReveal, useVerifier, type Read, type Verifier } from "./useGuarded";
+import { GO, isRefusal, useEndpoint, useInfo, useModRecords, useRestarts, useRoleGraph, usePaid, useGuard, useReveal, useMod, type Read, type Mod } from "./useGuarded";
 
 /**
  * The asker's page of a guarded Hand, `/g/<hand>` (READER §8.2).
@@ -31,7 +31,7 @@ import { GO, isRefusal, useEndpoint, useInfo, useModRecords, useRestarts, useRol
  * thanks for", and the conversation with the helper. Under the lens: whose key every body was checked
  * by, what the answers were sealed to, the fingerprint, copies, wrong guesses, how each was checked.
  *
- * Nothing here trusts the verifier for anything it could lie about: K comes from the guard's terms
+ * Nothing here trusts the mod for anything it could lie about: K comes from the guard's terms
  * on the chain, every body must be K's for this Hand, the cards open only with R, and words show only
  * when they hash to the Give Core paid.
  */
@@ -71,7 +71,7 @@ export default function GuardedScreen({ params }: ScreenProps) {
   );
 }
 
-/** The verifier's base URL a stand's link names in `?j=`; elsewhere the Hand's ENS name says it. */
+/** The mod's base URL a stand's link names in `?j=`; elsewhere the Hand's ENS name says it. */
 function modIn(search: string): string | undefined {
   const match = /[?&]j=([^&]*)/.exec(search);
   if (!match) return undefined;
@@ -90,10 +90,10 @@ function Body({ chainId, core, handId, r, base: endpoint, records, demo }: { cha
   const state = hand.data?.state;
   const closed = state === "thanked" || state === "refunded";
   const terms = guard.state === "ok" ? guard.value : undefined;
-  const verifier = useVerifier(base, terms?.verifier, r, { chainId, handId }, closed);
+  const mod = useMod(base, terms?.mod, r, { chainId, handId }, closed);
   const paid = usePaid(chainId, core, handId, state === "thanked");
-  // A verifier that does not know the Hand has no cards either: Counters says why.
-  const gone = verifier?.status.state === "ok" && (!verifier.status.value || verifier.status.value.status === "unknown");
+  // A mod that does not know the Hand has no cards either: Counters says why.
+  const gone = mod?.status.state === "ok" && (!mod.status.value || mod.status.value.status === "unknown");
 
   if (hand.loading && !hand.data) return <p className="ah-meta m-0" role="status">{t("guarded.reading")}</p>;
   if (!hand.data) return <ErrorBand what={t(hand.error ? "guarded.unreachable" : "guarded.missing")} />;
@@ -105,13 +105,13 @@ function Body({ chainId, core, handId, r, base: endpoint, records, demo }: { cha
   return (
     <>
       <StatusLine state={state} terms={terms} />
-      <Counters verifier={verifier} base={endpoint} closed={closed} records={records} handId={handId} demo={demo} />
+      <Counters mod={mod} base={endpoint} closed={closed} records={records} handId={handId} demo={demo} />
       {state === "thanked" ? (
-        <Revealed chainId={chainId} core={core} handId={handId} r={r} paid={paid} pickTx={verifier?.status.state === "ok" ? (verifier.status.value?.outcome?.txHash ?? verifier.status.value?.pick?.txHash) : undefined} />
+        <Revealed chainId={chainId} core={core} handId={handId} r={r} paid={paid} pickTx={mod?.status.state === "ok" ? (mod.status.value?.outcome?.txHash ?? mod.status.value?.pick?.txHash) : undefined} />
       ) : (
-        gone ? null : <Answers chainId={chainId} handId={handId} r={r} base={base} terms={terms} verifier={verifier} open={state === "open"} />
+        gone ? null : <Answers chainId={chainId} handId={handId} r={r} base={base} terms={terms} mod={mod} open={state === "open"} />
       )}
-      <Lens chainId={chainId} handId={handId} terms={terms} r={r} base={base} verifier={verifier} paid={paid} />
+      <Lens chainId={chainId} handId={handId} terms={terms} r={r} base={base} mod={mod} paid={paid} />
     </>
   );
 }
@@ -132,14 +132,14 @@ function StatusLine({ state, terms }: { state?: string; terms: GuardTerms }) {
   );
 }
 
-function Counters({ verifier, base, closed, records, handId, demo }: { verifier?: Verifier; base: string | null | undefined; closed: boolean; records?: ModRecords; handId: bigint; demo: boolean }) {
+function Counters({ mod, base, closed, records, handId, demo }: { mod?: Mod; base: string | null | undefined; closed: boolean; records?: ModRecords; handId: bigint; demo: boolean }) {
   if (base === undefined) return <p className="ah-meta m-0" role="status">{t("guarded.reading")}</p>;
   if (base === null) return closed ? null : <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.mod.none")}</p>;
-  const status = verifier?.status;
+  const status = mod?.status;
   if (!status || status.state === "reading") return <p className="ah-meta m-0" role="status">{t("guarded.reading")}</p>;
   if (status.state === "failed") return <ModTrouble error={status.error} />;
   const value = status.value;
-  // A verifier that does not know the Hand (it restarted, or never took the rule) has nothing to count.
+  // A mod that does not know the Hand (it restarted, or never took the rule) has nothing to count.
   if (!value || value.status === "unknown") {
     if (closed) return null;
     const live = records?.demo && records.demo.handId !== handId && !demo ? records.demo.handId : undefined;
@@ -174,12 +174,12 @@ function ModTrouble({ error }: { error: unknown }) {
 
 type Picking = { state: "idle" } | { state: "asking"; giveHash: Hex } | { state: "sent"; giveHash: Hex; txHash: Hex } | { state: "refused"; giveHash: Hex; why: string } | { state: "elsewhere"; giveHash: Hex };
 
-function Answers({ chainId, handId, r, base, terms, verifier, open }: { chainId: number; handId: bigint; r?: Hex; base?: string; terms: GuardTerms; verifier?: Verifier; open: boolean }) {
+function Answers({ chainId, handId, r, base, terms, mod, open }: { chainId: number; handId: bigint; r?: Hex; base?: string; terms: GuardTerms; mod?: Mod; open: boolean }) {
   const [picking, setPicking] = useState<Picking>({ state: "idle" });
   const wallet = useWallet();
   const signer = useTypedSigner();
   if (!r) return <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.noKey")}</p>;
-  const cards = verifier?.cards;
+  const cards = mod?.cards;
   if (!cards || cards.state === "reading") return null;
   if (cards.state === "failed") return <ModTrouble error={cards.error} />;
   if (!cards.value || cards.value.cards.length === 0) return <p className="m-0 text-[length:var(--fs-body-md)]">{t("guarded.noCards")}</p>;
@@ -200,7 +200,7 @@ function Answers({ chainId, handId, r, base, terms, verifier, open }: { chainId:
       return;
     }
     try {
-      const answer = await sendPick(GO, base, terms.verifier, { chainId, handId, giveHash: card.giveHash, cardsHash: shown.cardsHash, sig: signed.signature });
+      const answer = await sendPick(GO, base, terms.mod, { chainId, handId, giveHash: card.giveHash, cardsHash: shown.cardsHash, sig: signed.signature });
       setPicking("txHash" in answer ? { state: "sent", giveHash: card.giveHash, txHash: answer.txHash } : { state: "refused", giveHash: card.giveHash, why: answer.refused });
     } catch {
       setPicking({ state: "refused", giveHash: card.giveHash, why: "unreachable" });
@@ -321,21 +321,21 @@ function Revealed({ chainId, core, handId, r, paid, pickTx }: { chainId: number;
 }
 
 /** Under the lens: whose key every body was checked by, what the cards were sealed to, the exact hashes. */
-function Lens(props: { chainId: number; handId: bigint; terms: GuardTerms; r?: Hex; base?: string; verifier?: Verifier; paid?: Hex }) {
+function Lens(props: { chainId: number; handId: bigint; terms: GuardTerms; r?: Hex; base?: string; mod?: Mod; paid?: Hex }) {
   return useLens() ? <LensFacts {...props} /> : null;
 }
 
-function LensFacts({ chainId, handId, terms, r, base, verifier, paid }: { chainId: number; handId: bigint; terms: GuardTerms; r?: Hex; base?: string; verifier?: Verifier; paid?: Hex }) {
-  const graph = useRoleGraph({ chainId, handId }, { asker: terms.owner, k: terms.verifier });
+function LensFacts({ chainId, handId, terms, r, base, mod, paid }: { chainId: number; handId: bigint; terms: GuardTerms; r?: Hex; base?: string; mod?: Mod; paid?: Hex }) {
+  const graph = useRoleGraph({ chainId, handId }, { asker: terms.owner, k: terms.mod });
   const restarts = useRestarts(graph.state === "ok" ? graph.value?.resolver : undefined);
-  const info = useInfo(base, terms.verifier);
-  const status: Status | undefined = verifier?.status.state === "ok" ? verifier.status.value : undefined;
-  const cards: Read<Cards | undefined> | undefined = verifier?.cards;
+  const info = useInfo(base, terms.mod);
+  const status: Status | undefined = mod?.status.state === "ok" ? mod.status.value : undefined;
+  const cards: Read<Cards | undefined> | undefined = mod?.cards;
   const opened = cards?.state === "ok" ? cards.value : undefined;
   return (
     <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 border-t border-[var(--ink-a10)] pt-4" data-testid={GTID.lens}>
-      <Fact label={t("guarded.lens.verifier")}>
-        <Addr address={terms.verifier} full />
+      <Fact label={t("guarded.lens.mod")}>
+        <Addr address={terms.mod} full />
       </Fact>
       <Fact label={t("guarded.lens.checked")}>
         <span className="ah-meta ah-meta--exact">{t("guarded.lens.checkedBy", { hand: `${chainId}/${handId}` })}</span>
@@ -395,7 +395,7 @@ function LensFacts({ chainId, handId, terms, r, base, verifier, paid }: { chainI
       </Fact>
       {restarts ? (
         <Fact label={t("guarded.lens.restarts")}>
-          <Restarts restarts={restarts} k={terms.verifier} />
+          <Restarts restarts={restarts} k={terms.mod} />
         </Fact>
       ) : null}
     </dl>
@@ -411,7 +411,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** Who holds which EAC role on the verifier's name and the Hand's, one person to a line (READER §5.3). */
+/** Who holds which EAC role on the mod's name and the Hand's, one person to a line (READER §5.3). */
 function Roles({ graph }: { graph: Read<RoleGraph | undefined> }) {
   if (graph.state === "reading") return <span className="ah-meta">{t("guarded.reading")}</span>;
   if (graph.state === "failed") return <span className="ah-meta">{t("guarded.lens.rolesFailed")}</span>;
@@ -427,7 +427,7 @@ function Roles({ graph }: { graph: Read<RoleGraph | undefined> }) {
   );
 }
 
-/** Each start of the verifier `ahand.instance` records, newest first; the one this Hand's K names is marked. */
+/** Each start of the mod `ahand.instance` records, newest first; the one this Hand's K names is marked. */
 function Restarts({ restarts, k }: { restarts: Read<Restart[]>; k: Address }) {
   if (restarts.state === "reading") return <span className="ah-meta">{t("guarded.reading")}</span>;
   if (restarts.state === "failed" || restarts.value.length === 0) return <span className="ah-meta">{t("guarded.lens.restartsNone")}</span>;

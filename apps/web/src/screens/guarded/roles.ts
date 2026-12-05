@@ -2,10 +2,10 @@ import { AHAND_NAME, ENS_ROLE, MOD_ID_WRITES, MOD_NAME, MOD_RECORD, handLabel } 
 import { getAddress, isAddress, keccak256, parseAbi, toHex, zeroAddress, type Address, type PublicClient } from "viem";
 
 /**
- * The ENS role graph under the lens (READER §5.3): who holds which EAC role on the verifier's
+ * The ENS role graph under the lens (READER §5.3): who holds which EAC role on the mod's
  * registry and resolver and on the Hand's own name, read live from Ethereum Sepolia. It shows what
  * the page's trust does not rest on but a judge of the build may ask about: the owner of ahand.eth
- * holds everything at the root, the verifier's gas key J_id may write two records only, the
+ * holds everything at the root, the mod's gas key J_id may write two records only, the
  * spawner may only register, and the asker holds nothing anywhere. The tree is the one
  * tools/ens-mod.mjs checks.
  */
@@ -61,7 +61,7 @@ export interface RoleGraph {
   rows: RoleRow[];
 }
 
-/** Reads the graph; undefined when the verifier's name is not registered under ahand.eth. */
+/** Reads the graph; undefined when the mod's name is not registered under ahand.eth. */
 export async function readRoleGraph(ens: PublicClient, hand: { chainId: number; core: Address; handId: bigint }, people: { asker: Address; k: Address }): Promise<RoleGraph | undefined> {
   const read = <T>(address: Address, abi: typeof registryAbi | typeof resolverAbi, functionName: string, args: unknown[]) =>
     ens.readContract({ address, abi, functionName, args } as never) as Promise<T>;

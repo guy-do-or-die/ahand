@@ -14,7 +14,7 @@ describe("a guarded answer on /give", () => {
     expect(filledFields(["h1", "h2"], { h1: " Barsik ", h2: "Zhul\ndyz" })).toEqual({ h1: "Barsik", h2: "Zhul dyz" });
   });
 
-  test("commits to the text and the slot lines, which the verifier checks with the envelope's salt", () => {
+  test("commits to the text and the slot lines, which the mod checks with the envelope's salt", () => {
     const fields = { h1: "Barsik" };
     const answer = answerData(sealedWords("He lives by the lake.", fields));
     const envelope = checkEnvelope({ ...guardedEnvelope(HAND, "http://x/#a", "He lives by the lake.", fields, answer.salt), replyTo: newChatKey().pub });
@@ -24,11 +24,11 @@ describe("a guarded answer on /give", () => {
   });
 });
 
-describe("the verifier's address", () => {
+describe("the mod's address", () => {
   const patterns = ["https://*.dstack-prod5.phala.network", "http://127.0.0.1:18788"];
   test.each([
     ["a CVM under a listed gateway", "https://abc-8080.dstack-prod5.phala.network/", true],
-    ["the stand's own verifier", "http://127.0.0.1:18788", true],
+    ["the stand's own mod", "http://127.0.0.1:18788", true],
     ["another gateway", "https://abc.dstack-evil.phala.network", false],
     ["the gateway over http", "http://abc.dstack-prod5.phala.network", false],
     ["a look-alike host", "https://dstack-prod5.phala.network.evil.com", false],

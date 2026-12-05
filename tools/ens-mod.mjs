@@ -2,7 +2,7 @@
 /**
  * Reads the sealed reader's ENS tree on Ethereum Sepolia (ENSv2) and checks it. Read-only: it sends no transaction.
  *
- *   bun tools/ens-mod.mjs [tree]             ahand.eth, the verifier's name, its records, the role graph, the spawner
+ *   bun tools/ens-mod.mjs [tree]             ahand.eth, the mod's name, its records, the role graph, the spawner
  *   bun tools/ens-mod.mjs hand <id>          a Hand's name h84532-<core8>-<id> (label from spawner.labelOf): records, expiry, resolver == spawner.resolverOf(id)
  *
  * Names and record keys come from packages/sdk/src/guard-names.ts, so it runs under bun.
@@ -33,7 +33,7 @@ import {
   MOD_RECORD,
 } from "../packages/sdk/src/guard-names.ts";
 
-/** The verifier's label under ahand.eth, as ModEns.LABEL in periphery/script/DeployModEns.s.sol. */
+/** The mod's label under ahand.eth, as ModEns.LABEL in periphery/script/DeployModEns.s.sol. */
 const LABEL = MOD_NAME.slice(0, -(AHAND_NAME.length + 1));
 const BASE_CHAIN_ID = 84532;
 const BASE_COIN_TYPE = BigInt(BASE_SEPOLIA_COIN_TYPE);
@@ -184,7 +184,7 @@ async function hand(id) {
   for (const k of HAND_TEXTS) h[k] = await textOf(full, k);
   check("addr(60) is the name's owner K", typeof h["addr(60) = K"] === "string" && isAddressEqual(h["addr(60) = K"], h.owner));
   check("ahand.hand is this Hand of the spawner's Core", h[HAND_RECORD.hand] === `eip155:${BASE_CHAIN_ID}:${core.toLowerCase()}/${id}`);
-  check("the Hand resolver is not the verifier's shared resolver", !isAddressEqual(resolver, modResolver));
+  check("the Hand resolver is not the mod's shared resolver", !isAddressEqual(resolver, modResolver));
   const accounts = { owner: A.ahandOwner, K: h.owner, spawner };
   h["root roles on the Hand resolver"] = {};
   for (const [k, a] of Object.entries(accounts)) {

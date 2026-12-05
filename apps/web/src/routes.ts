@@ -88,7 +88,7 @@ export const ROUTES: readonly Route[] = [
   // A guarded Hand's asker's page (READER §8.2): its status, counters, cards and reveal. The key R
   // rides after `#`. A link printed with the site's own chain (`/g/84532/12`) is taken too, and
   // the screen moves it to its one path.
-  // `/g` alone is the live demo Hand the verifier's ENS name points to (`ahand.demo`).
+  // `/g` alone is the live demo Hand the mod's ENS name points to (`ahand.demo`).
   { name: "guarded", pattern: "/g", screen: guarded },
   ...handRoutes("guarded", "/g", "", guarded).filter((route) => !route.pattern.includes(":core")),
   { name: "guarded", pattern: "/g/:site/:hand", rules: { site: new RegExp(`^${config.chain.id}$`), hand: HAND }, screen: guarded },

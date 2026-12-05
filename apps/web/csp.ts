@@ -26,9 +26,9 @@
  * frame on auth.privy.io.
  *
  * A configuration with `guard` (guarded Hands, the sealed reader) adds what a helper's check reaches
- * (`guardSourcesOf`): the RPCs the verifier's ENS name resolves on, Ethereum mainnet's when it names
- * them, where the verifier answers (a Phala Cloud gateway, `https://*.dstack-….phala.network`) and
- * Phala's PCCS for its quote's collateral. Never Phala's model gateway (ACI): the verifier calls it,
+ * (`guardSourcesOf`): the RPCs the mod's ENS name resolves on, Ethereum mainnet's when it names
+ * them, where the mod answers (a Phala Cloud gateway, `https://*.dstack-….phala.network`) and
+ * Phala's PCCS for its quote's collateral. Never Phala's model gateway (ACI): the mod calls it,
  * the page never does, and no source here covers its host (`ACI_HOSTS`, tests/csp.test.ts).
  */
 
@@ -70,12 +70,12 @@ export interface CspSources {
 
 /**
  * The hosts of Phala's model gateway (ACI) that its docs have named: today's, and two older ones.
- * The page must reach none of them: only the verifier calls the model, with a key the page never
+ * The page must reach none of them: only the mod calls the model, with a key the page never
  * holds. tests/csp.test.ts checks every source of the public configuration against them.
  */
 export const ACI_HOSTS = ["inference.phala.com", "inference-api.phala.network", "api.redpill.ai", "api.red-pill.ai"] as const;
 
-/** The sources a configuration's `guard` adds to connect-src: its ENS and mainnet RPCs' origins, the verifier's endpoints as written, and the PCCS's origin. */
+/** The sources a configuration's `guard` adds to connect-src: its ENS and mainnet RPCs' origins, the mod's endpoints as written, and the PCCS's origin. */
 export function guardSourcesOf(guard: { ens: { rpcUrls: readonly string[] }; mainnet?: { rpcUrls: readonly string[] } | null; endpoints: readonly string[]; pccs: string }): string[] {
   return [...new Set([...guard.ens.rpcUrls.map(originOf), ...(guard.mainnet?.rpcUrls ?? []).map(originOf), ...guard.endpoints, originOf(guard.pccs)])];
 }

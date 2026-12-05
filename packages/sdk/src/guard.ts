@@ -15,7 +15,7 @@ import {
 
 import type { HandBody, HeldBody, PublicRule, Signed, SlotId } from "../../mod/src/api.ts";
 
-/** The verifier's wire types a helper's app reads (packages/mod/src/api.ts). */
+/** The mod's wire types a helper's app reads (packages/mod/src/api.ts). */
 export type { Card, CardsPlain, HandBody, HeldBody, HiddenFields, PublicItem, PublicRule, PublicTemplate, Signed, SlotId, SlotTemplate } from "../../mod/src/api.ts";
 import { readHand } from "./chain.js";
 import { dataHashOf, isDataOf, normalizeText, textValue, type Statement } from "./data.js";
@@ -28,17 +28,17 @@ import type { QuoteCheck } from "./quote.js";
 
 /**
  * The helper's side of a guarded Hand (the sealed reader): what the Hand's description says, the
- * words a guarded answer commits to, the verifier's signatures, and `checkSealTarget`, the check
- * an app runs before it seals an answer to the verifier.
+ * words a guarded answer commits to, the mod's signatures, and `checkSealTarget`, the check
+ * an app runs before it seals an answer to the mod.
  *
- * A guarded Hand is raised by the asker's own guard clone G (raiser = G), with `terms.verifier`
- * = K, the verifier's instance key. Its description (describe.ts lists, extended) names:
+ * A guarded Hand is raised by the asker's own guard clone G (raiser = G), with `terms.mod`
+ * = K, the mod's instance key. Its description (describe.ts lists, extended) names:
  *
  *   guard      G, as a 32-byte word
- *   mod      textValue(MOD_NAME): the verifier this build trusts, by name
+ *   mod      textValue(MOD_NAME): the mod this build trusts, by name
  *   mod.k1   K, as a 32-byte word: every signed body about this Hand is checked against it,
  *              never against the current `ahand.instance`
- *   inbox.n1   N, the verifier's Nostr key: answers are sealed to it
+ *   inbox.n1   N, the mod's Nostr key: answers are sealed to it
  *   reveal.n1  R, the asker's reveal key
  *   rule.hash  keccak256(ruleSalt ‖ rule JSON)
  *   rule.public  textValue of the public rule's JSON text, which rides with the description
@@ -54,13 +54,13 @@ function addressOfWord(word: Hex | undefined): Address | undefined {
   return word && /^0x0{24}[0-9a-fA-F]{40}$/.test(word) ? getAddress(`0x${word.slice(26)}`) : undefined;
 }
 
-/** The mod statement's value: textValue of the verifier's name (guard-names.ts). */
+/** The mod statement's value: textValue of the mod's name (guard-names.ts). */
 export const MOD_VALUE: Hex = textValue(MOD_NAME);
 
 /** What a guarded Hand's description says. */
 export interface GuardDescription {
   guard: Address;
-  /** Whether `mod` names the pinned verifier (MOD_NAME); any other verifier is refused. */
+  /** Whether `mod` names the pinned mod (MOD_NAME); any other mod is refused. */
   modIsOurs: boolean;
   k: Address;
   inbox: Hex;
@@ -80,7 +80,7 @@ export interface GuardedDescription {
   content?: string;
   guard: Address;
   k: Address;
-  /** N, the verifier's Nostr key. */
+  /** N, the mod's Nostr key. */
   inbox: Hex;
   /** R, the asker's reveal key. */
   reveal: Hex;
@@ -172,11 +172,11 @@ export function readGuardDescription(opened: Pick<OpenedLink, "hand" | "ofHand">
 
 /**
  * The words a guarded answer commits to: the text, a blank line, then one line per slot in the
- * slots' order, `[h1] value`, each part normalised (NFC, LF) and trimmed. The verifier checks `isAnswerOf(give.dataHash, words, salt)` with
- * the same function, so the helper's app and the verifier cannot disagree on a byte.
+ * slots' order, `[h1] value`, each part normalised (NFC, LF) and trimmed. The mod checks `isAnswerOf(give.dataHash, words, salt)` with
+ * the same function, so the helper's app and the mod cannot disagree on a byte.
  */
 export function guardedWords(text: string, fields: Partial<Record<string, string>>): string {
-  // Trimmed, as the verifier trims: a stray space at either end never makes an honest answer "not the Give's".
+  // Trimmed, as the mod trims: a stray space at either end never makes an honest answer "not the Give's".
   const norm = (value: string) => normalizeText(value).trim();
   const lines = Object.keys(fields)
     .filter((slot) => fields[slot] !== undefined)
@@ -193,7 +193,7 @@ export function slotValue(typed: string): string {
 
 /**
  * Every field a card can carry, in the order the helper's line lists them (§7.6): the verdict and
- * why, who speaks, the contact and its kind, a contradiction or commands to the verifier, which
+ * why, who speaks, the contact and its kind, a contradiction or commands to the mod, which
  * public item is not met, hops, order of arrival, copies and wrong guesses before it, code or
  * model. The public items are the rule's own. Nothing outside this list reaches the asker before payment.
  */
@@ -309,7 +309,7 @@ export function cloneCodeOf(impl: Address): Hex {
 /** pass: green. wait: yellow, not a refusal. operator: line 3 on a stand only. fail: red, nothing is sent. */
 export type LineState = "pass" | "wait" | "operator" | "fail" | "not-run";
 
-export const LINE_NAMES = ["hand", "ens", "quote", "verifier", "rule", "name", "learns", "seal"] as const;
+export const LINE_NAMES = ["hand", "ens", "quote", "mod", "rule", "name", "learns", "seal"] as const;
 export type LineName = (typeof LINE_NAMES)[number];
 
 /** One line of the check: what it read, where and at which block, and why it is not green. */
@@ -334,7 +334,7 @@ export interface SealTarget {
   k: Address;
   /** N: where the answer is sealed. */
   inbox: Hex;
-  /** The verifier's base URL. */
+  /** The mod's base URL. */
   endpoint: string;
   rule: PublicRule;
   slots: SlotId[];
@@ -353,7 +353,7 @@ export interface SealCheckInput {
   /** A client of the Hand's chain (Base). */
   base: PublicClient;
   ens: GuardEns;
-  /** Line 3: the quote's check (quote.ts `checkQuote`), given the verifier's URL and what ENS says. */
+  /** Line 3: the quote's check (quote.ts `checkQuote`), given the mod's URL and what ENS says. */
   quote: (endpoint: string, ens: ModRecords) => Promise<QuoteCheck>;
   /**
    * The app's allowed addresses for the mod (`guard.endpoints` of its configuration, `endpointAllowed`
@@ -368,7 +368,7 @@ export interface SealCheckInput {
 
 const not = (n: number, name: LineName): CheckLine => ({ n, name, state: "not-run", facts: {} });
 
-/** The verifier's URL without a trailing slash. */
+/** The mod's URL without a trailing slash. */
 function baseUrl(url: string): string {
   return url.replace(/\/+$/, "");
 }
@@ -413,7 +413,7 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
 
   // 1. The Hand.
   let deadline = 0;
-  let terms: { verifier: Address; deadline: number; autoAward: boolean; ruleHash: Hex };
+  let terms: { mod: Address; deadline: number; autoAward: boolean; ruleHash: Hex };
   let coreHand: Awaited<ReturnType<typeof readHand>>["coreHand"];
   {
     let now: { number: bigint; timestamp: number };
@@ -424,7 +424,7 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
       coreHand = read.coreHand;
       const state = read.stateAt(now.timestamp);
       const t = await base.readContract({ address: said.guard, abi: aHandGuardAbi, functionName: "terms", args: [handId] });
-      terms = { verifier: t.verifier, deadline: Number(t.deadline), autoAward: t.autoAward, ruleHash: t.ruleHash };
+      terms = { mod: t.mod, deadline: Number(t.deadline), autoAward: t.autoAward, ruleHash: t.ruleHash };
       deadline = terms.deadline;
       const at = { chain: "base" as const, block: now.number.toString() };
       const facts = { state, raiser: coreHand.raiser, guard: said.guard, deadline: String(deadline), blockTime: String(now.timestamp) };
@@ -478,7 +478,7 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
     try {
       quote = await input.quote(baseUrl(records.endpoint as string), records);
     } catch {
-      return fail(3, "verifier-unreachable"), stop();
+      return fail(3, "mod-unreachable"), stop();
     }
     if (quote.state === "fail") return fail(3, quote.why ?? "quote", quote.facts), stop();
     if (quote.state === "operator" && !input.stand) return fail(3, "operator", quote.facts), stop();
@@ -489,10 +489,10 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
     set(3, { state: quote.state, facts: quote.facts, ...(quote.why ? { why: quote.why } : {}) });
   }
 
-  // 4. The Hand and the verifier: one K everywhere, N, the rule's hash, the guard's thresholds.
+  // 4. The Hand and the mod: one K everywhere, N, the rule's hash, the guard's thresholds.
   {
-    const facts = { verifier: terms.verifier, k1: said.k, k, inbox: said.inbox, n, ruleHash: terms.ruleHash, reward: coreHand.reward.toString(), minClaimBps: String(coreHand.minClaimBps), expiry: String(coreHand.expiry) };
-    if (!isAddressEqual(terms.verifier, said.k) || !isAddressEqual(said.k, k)) return fail(4, "verifier-key", facts), stop();
+    const facts = { mod: terms.mod, k1: said.k, k, inbox: said.inbox, n, ruleHash: terms.ruleHash, reward: coreHand.reward.toString(), minClaimBps: String(coreHand.minClaimBps), expiry: String(coreHand.expiry) };
+    if (!isAddressEqual(terms.mod, said.k) || !isAddressEqual(said.k, k)) return fail(4, "mod-key", facts), stop();
     if (said.inbox !== n.toLowerCase()) return fail(4, "inbox", facts), stop();
     if (terms.ruleHash.toLowerCase() !== said.ruleHash) return fail(4, "rule-hash", facts), stop();
     if (coreHand.reward < GUARD_LIMITS.minReward || coreHand.minClaimBps < GUARD_LIMITS.floorBps || deadline + GUARD_LIMITS.minAwardWindowSeconds > coreHand.expiry) return fail(4, "thresholds", facts), stop();
@@ -546,7 +546,7 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
       const answer = await fetcher(statusUrl);
       if (answer.ok) body = await openSigned<HandBody>((await answer.json()) as Signed<HandBody>, k, { chainId, handId });
     } catch {
-      return fail(5, "verifier-unreachable", { url: statusUrl }), stop();
+      return fail(5, "mod-unreachable", { url: statusUrl }), stop();
     }
     if (!body) return fail(5, "status-signature", { url: statusUrl }), stop();
     const facts = { url: statusUrl, status: body.status, ruleAccepted: String(body.ruleAccepted) };
@@ -595,7 +595,7 @@ function hexBytes(hex: Hex): Uint8Array {
 
 /**
  * Line 8's receipt: `GET <endpoint>/v1/held/<giveHash>`, K's signed body and K's EIP-712 `Held`.
- * Undefined while the verifier has not taken the answer (404), or when what it gave is not K's.
+ * Undefined while the mod has not taken the answer (404), or when what it gave is not K's.
  */
 export async function fetchHeld(target: Pick<SealTarget, "endpoint" | "chainId" | "handId" | "guard" | "k">, giveHash: Hex, fetcher: typeof fetch = fetch): Promise<HeldBody | undefined> {
   const answer = await fetcher(`${target.endpoint}/v1/held/${giveHash}`);

@@ -3,7 +3,7 @@ import { createPublicClient, fallback, http, type Hex, type PublicClient } from 
 import { sepolia } from "viem/chains";
 
 /**
- * Where the page asks the verifier: the `agent-endpoint[web]` record (ENSIP-26) of the Hand's own
+ * Where the page asks the mod: the `agent-endpoint[web]` record (ENSIP-26) of the Hand's own
  * name, `h<chain>-<id>.mod.ahand.eth`, which names the Hand's status path; before that name
  * exists, the same record of `mod.ahand.eth`. An address outside the configuration's
  * `guard.endpoints` is not asked.
@@ -31,7 +31,7 @@ export function allowedEndpoint(url: string, endpoints: readonly string[]): bool
   });
 }
 
-/** The verifier's base out of a Hand's status path (`<base>/v1/hands/<chain>/<id>`), or the base itself. */
+/** The mod's base out of a Hand's status path (`<base>/v1/hands/<chain>/<id>`), or the base itself. */
 export function baseOf(record: string): string | undefined {
   try {
     const url = new URL(record.trim());
@@ -49,7 +49,7 @@ export function ensClient(rpcUrls: readonly string[]): PublicClient {
   return client;
 }
 
-/** The verifier's base for a Hand from ENS, or undefined when no name says one within `endpoints`. */
+/** The mod's base for a Hand from ENS, or undefined when no name says one within `endpoints`. */
 export async function endpointFromEns(chainId: number, core: string | null, handId: bigint, guard: { ens: { rpcUrls: string[] }; endpoints: string[] }): Promise<string | undefined> {
   const ens = ensClient(guard.ens.rpcUrls);
   for (const name of core ? [handName(chainId, core, handId), MOD_NAME] : [MOD_NAME]) {

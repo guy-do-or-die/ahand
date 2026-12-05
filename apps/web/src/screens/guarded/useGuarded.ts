@@ -14,11 +14,11 @@ import { CardsRefused, ModRefused, modBase, readCards, readInfo, type Info, read
 import { checkReveal, type RevealCheck } from "./reveal";
 
 /**
- * The page's reads, each a hook: the guard's terms from the chain, the verifier's status and cards
+ * The page's reads, each a hook: the guard's terms from the chain, the mod's status and cards
  * every few seconds, the paid Give once Core closed the Hand, and the reveal from the relays.
  */
 
-/** How often the verifier is asked again: its counters move with the flow of answers. */
+/** How often the mod is asked again: its counters move with the flow of answers. */
 export const POLL_MS = 4_000;
 
 export type Read<T> = { state: "reading" } | { state: "ok"; value: T } | { state: "failed"; error: unknown };
@@ -49,16 +49,16 @@ export function useGuard(chainId: number, raiser: Address | undefined, handId: b
 /** The browser's own fetch, as mod.ts takes it: the only request this page makes off the site. */
 export const GO: Fetch = (url, init) => fetch(url, init);
 
-export interface Verifier {
+export interface Mod {
   status: Read<Status | undefined>;
   cards?: Read<Cards | undefined>;
 }
 
-/** Status and (with R) cards from the verifier at `base`, checked against K, again every `POLL_MS`. */
-export function useVerifier(base: string | undefined, k: Address | undefined, r: Hex | undefined, hand: { chainId: number; handId: bigint }, stop = false): Verifier | undefined {
-  const [shown, setShown] = useState<{ key: string; value: Verifier }>();
+/** Status and (with R) cards from the mod at `base`, checked against K, again every `POLL_MS`. */
+export function useMod(base: string | undefined, k: Address | undefined, r: Hex | undefined, hand: { chainId: number; handId: bigint }, stop = false): Mod | undefined {
+  const [shown, setShown] = useState<{ key: string; value: Mod }>();
   const key = base && k ? `${base}|${k}|${r ?? ""}|${hand.chainId}|${hand.handId}` : undefined;
-  const latest = useRef<Verifier | undefined>(undefined);
+  const latest = useRef<Mod | undefined>(undefined);
   useEffect(() => {
     if (!key || !base || !k) return;
     let live = true;
@@ -67,9 +67,9 @@ export function useVerifier(base: string | undefined, k: Address | undefined, r:
     const tick = async () => {
       const [status, cards] = await Promise.all([settle(readStatus(GO, base, k, hand, abort.signal)), r ? settle(readCards(GO, base, k, r, hand, abort.signal)) : undefined]);
       if (!live) return;
-      // A verifier that fails for a moment keeps what it showed: only a refusal replaces it.
+      // A mod that fails for a moment keeps what it showed: only a refusal replaces it.
       const before = latest.current;
-      const value: Verifier = {
+      const value: Mod = {
         status: status.state === "failed" && !isRefusal(status.error) && before?.status.state === "ok" ? before.status : status,
         ...(cards ? { cards: cards.state === "failed" && !isRefusal(cards.error) && before?.cards?.state === "ok" ? before.cards : cards } : {}),
       };
@@ -217,7 +217,7 @@ export function useReveal(r: Hex | undefined, hand: { chainId: number; core: Add
 }
 
 /**
- * Where to ask the verifier: a stand's `?j=` (on a local chain, or within `guard.endpoints`), else
+ * Where to ask the mod: a stand's `?j=` (on a local chain, or within `guard.endpoints`), else
  * the Hand's ENS name. `undefined` while ENS is read, `null` when nothing names one.
  */
 export function useEndpoint(chainId: number, handId: bigint, override: string | undefined): string | null | undefined {
@@ -263,7 +263,7 @@ export function useModRecords(): ModRecords | undefined {
   return records;
 }
 
-/** The ENS role graph for the lens, read once per Hand; undefined value when the verifier's name is not there. */
+/** The ENS role graph for the lens, read once per Hand; undefined value when the mod's name is not there. */
 export function useRoleGraph(hand: { chainId: number; handId: bigint }, people: { asker: Address; k: Address }): Read<RoleGraph | undefined> {
   const [read, setRead] = useState<{ key: string; value: Read<RoleGraph | undefined> }>();
   const key = `${hand.chainId}:${hand.handId}:${people.asker}:${people.k}`;
@@ -287,7 +287,7 @@ export function useRoleGraph(hand: { chainId: number; handId: bigint }, people: 
   return read && read.key === key ? read.value : { state: "reading" };
 }
 
-/** The verifier's restart log for the lens, read once its resolver is known. */
+/** The mod's restart log for the lens, read once its resolver is known. */
 export function useRestarts(resolver: Address | undefined): Read<Restart[]> | undefined {
   const [read, setRead] = useState<{ key: string; value: Read<Restart[]> }>();
   useEffect(() => {
@@ -306,7 +306,7 @@ export function useRestarts(resolver: Address | undefined): Read<Restart[]> | un
   return read && read.key === resolver ? read.value : { state: "reading" };
 }
 
-/** The verifier's own `/v1/info`, K-signed, for the lens. */
+/** The mod's own `/v1/info`, K-signed, for the lens. */
 export function useInfo(base: string | undefined, k: Address): Info | undefined {
   const [info, setInfo] = useState<{ key: string; info?: Info }>();
   const key = `${base}|${k}`;

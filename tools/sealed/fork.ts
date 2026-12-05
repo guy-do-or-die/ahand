@@ -1,12 +1,12 @@
 #!/usr/bin/env bun
 /**
  * A guarded Hand on a local anvil fork of Base Sepolia, for rehearsing attack.ts (and the
- * scenarios) without a verifier and without spending test USDC.
+ * scenarios) without a mod and without spending test USDC.
  *
  *   anvil --fork-url https://sepolia.base.org --port 48545
  *   (cd contracts && forge script script/DeployGuard.s.sol --rpc-url http://127.0.0.1:48545 \
  *       --private-key <anvil key 0> --broadcast)      # then drop the deployments file it wrote
- *   bun tools/sealed/fork.ts --rpc http://127.0.0.1:48545 --factory 0x… [--verifier 0x…] [--no-auto-award]
+ *   bun tools/sealed/fork.ts --rpc http://127.0.0.1:48545 --factory 0x… [--mod 0x…] [--no-auto-award]
  *
  * As anvil's test account 1 (the asker): fills its USDC balance by writing the token's storage
  * (fork only), makes its guard G, raises a guarded Hand of 1 USDC with a deadline in 7 days, and
@@ -14,7 +14,7 @@
  * prints the flags attack.ts takes, the live link and the give link. It refuses any RPC that is
  * not on this machine.
  *
- * The Hand's dataHash here is a plain marker, not a guarded Hand's description: the verifier
+ * The Hand's dataHash here is a plain marker, not a guarded Hand's description: the mod
  * would refuse its rule. That is enough for the guard's reverts, which never read it.
  */
 import { aHandGuardAbi, aHandGuardFactoryAbi, answerData, domain, encodeGive, encodeLive, keyOfSeed, newSeed, openLink, readHand, signGiveWithKey, toText, type Give, type SignedGive } from "@ahand/sdk";
@@ -24,7 +24,7 @@ import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "vi
 
 import { flagsOf, line, optional, requireLocal, text } from "./lib.ts";
 
-const flags = flagsOf(process.argv.slice(2), ["rpc", "factory", "verifier", "no-auto-award", "words"]);
+const flags = flagsOf(process.argv.slice(2), ["rpc", "factory", "mod", "no-auto-award", "words"]);
 const rpc = text(flags, "rpc");
 requireLocal(rpc, "--rpc");
 const factory = text(flags, "factory") as Address;
@@ -65,7 +65,7 @@ line("guard G", guard);
 const now = Number((await client.getBlock()).timestamp);
 const seed = newSeed();
 const rootKey = privateKeyToAddress(keyOfSeed(seed));
-const verifier = (optional(flags, "verifier") as Address | undefined) ?? privateKeyToAddress(generatePrivateKey());
+const mod = (optional(flags, "mod") as Address | undefined) ?? privateKeyToAddress(generatePrivateKey());
 const reward = 1_000_000n;
 await send(asker, { address: usdc, abi: erc20, functionName: "approve", args: [guard, reward] });
 const raiseHash = await send(asker, {
@@ -74,7 +74,7 @@ const raiseHash = await send(asker, {
   functionName: "raise",
   args: [
     { token: usdc, reward, expiry: now + 30 * 86_400, rootKey, payoutGasK: 250, minClaimBps: 8000, dataHash: keccak256(toHex("sealed-reader fork rehearsal")) },
-    { verifier, deadline: now + 7 * 86_400, autoAward: flags["no-auto-award"] !== true, ruleHash: keccak256(toHex("rule")) },
+    { mod, deadline: now + 7 * 86_400, autoAward: flags["no-auto-award"] !== true, ruleHash: keccak256(toHex("rule")) },
   ],
 });
 const receipt = await client.getTransactionReceipt({ hash: raiseHash });

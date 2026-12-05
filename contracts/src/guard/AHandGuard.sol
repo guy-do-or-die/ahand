@@ -68,7 +68,7 @@ contract AHandGuard is IAHandGuard, EIP712 {
         if (block.timestamp >= t.deadline || uint256(t.deadline) + MIN_AWARD_WINDOW > r.expiry) {
             revert DeadlineOutOfRange();
         }
-        if (t.verifier == address(0)) revert NoVerifier();
+        if (t.mod == address(0)) revert NoMod();
 
         IERC20(usdc).safeTransferFrom(msg.sender, address(this), r.reward);
         IERC20(usdc).forceApprove(address(core), r.reward);
@@ -86,9 +86,9 @@ contract AHandGuard is IAHandGuard, EIP712 {
         bytes calldata pickSig
     ) external {
         Terms storage t = _terms[handId];
-        if (t.verifier == address(0)) revert NotGuarded();
+        if (t.mod == address(0)) revert NotGuarded();
 
-        bytes32 giveHash = _checkGive(handId, shakes, give, t.verifier);
+        bytes32 giveHash = _checkGive(handId, shakes, give, t.mod);
         if (!_signedByOwner(pickDigest(handId, giveHash, cardsHash), pickSig)) revert BadPick();
 
         emit Picked(handId, giveHash, cardsHash, false);
@@ -106,11 +106,11 @@ contract AHandGuard is IAHandGuard, EIP712 {
         if (!t.autoAward) revert NoAutoAward();
         if (block.timestamp < t.deadline) revert TooEarly();
 
-        address verifier = t.verifier;
-        bytes32 giveHash = _checkGive(handId, shakes, give, verifier);
+        address mod = t.mod;
+        bytes32 giveHash = _checkGive(handId, shakes, give, mod);
         (address signer, ECDSA.RecoverError err,) =
             ECDSA.tryRecoverCalldata(awardDigest(handId, giveHash, cardsHash), awardSig);
-        if (err != ECDSA.RecoverError.NoError || signer != verifier) revert BadAward();
+        if (err != ECDSA.RecoverError.NoError || signer != mod) revert BadAward();
 
         emit Picked(handId, giveHash, cardsHash, true);
         core.thank(handId, shakes, give, keccak256(abi.encode("ahand.guard/award", cardsHash)));
@@ -131,16 +131,16 @@ contract AHandGuard is IAHandGuard, EIP712 {
     }
 
     /// @dev Core's hash of the Give, after the hygiene checks: neither the owner nor the
-    ///      verifier signs the Give, and the owner is not its payee.
+    ///      mod signs the Give, and the owner is not its payee.
     function _checkGive(
         uint256 handId,
         SignedShake[] calldata shakes,
         SignedGive calldata give,
-        address verifier
+        address mod
     ) private view returns (bytes32) {
         Give calldata g = give.give;
         address o = owner;
-        if (g.signer == o || g.signer == verifier || g.payee == o) revert OwnerGive();
+        if (g.signer == o || g.signer == mod || g.payee == o) revert OwnerGive();
         return core.checkGive(handId, shakes, give);
     }
 

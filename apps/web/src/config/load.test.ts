@@ -216,9 +216,9 @@ describe("guarded Hands (guard)", () => {
   const guard = sepolia.guard as Record<string, unknown>;
   const withGuard = (fields: Record<string, unknown>) => ({ ...sepolia, guard: { ...guard, ...fields } });
 
-  test("base-sepolia.json names the pinned verifier on Ethereum Sepolia with two RPCs, a mainnet RPC, Phala gateways and Phala's PCCS", () => {
+  test("base-sepolia.json names the pinned mod on Ethereum Sepolia with two RPCs, a mainnet RPC, Phala gateways and Phala's PCCS", () => {
     const parsed = parseConfig(sepolia).guard!;
-    expect(parsed.verifier).toBe(MOD_NAME);
+    expect(parsed.mod).toBe(MOD_NAME);
     expect(parsed.ens.chainId).toBe(ENS_CHAIN_ID);
     // One public RPC down would stop every guarded answer: the check needs a second.
     expect(parsed.ens.rpcUrls.length).toBe(2);
@@ -231,8 +231,8 @@ describe("guarded Hands (guard)", () => {
     expect(parseConfig(example).guard).toBeUndefined();
   });
 
-  test("the verifier and its chain are the ones the SDK pins, and nothing else", () => {
-    expect(() => parseConfig(withGuard({ verifier: "mod.other.eth" }))).toThrow(/guard.verifier must be mod.ahand.eth/);
+  test("the mod and its chain are the ones the SDK pins, and nothing else", () => {
+    expect(() => parseConfig(withGuard({ mod: "mod.other.eth" }))).toThrow(/guard.mod must be mod.ahand.eth/);
     expect(() => parseConfig(withGuard({ ens: { chainId: 1, rpcUrls: ["https://ethereum-rpc.publicnode.com"] } }))).toThrow(/guard.ens.chainId must be 11155111/);
     expect(() => parseConfig(withGuard({ ens: { chainId: ENS_CHAIN_ID, rpcUrls: [] } }))).toThrow(/guard.ens.rpcUrls must name at least one RPC/);
     expect(() => parseConfig(withGuard({ ens: { chainId: ENS_CHAIN_ID, rpcUrls: ["http://sepolia.example"] } }))).toThrow(/guard.ens.rpcUrls\[0\] must start with https:/);

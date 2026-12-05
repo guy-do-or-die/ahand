@@ -4,8 +4,8 @@ import { parseAbiItem, type Address, type PublicClient } from "viem";
 import { instanceOf } from "./endpoint";
 
 /**
- * The verifier's restart log under the lens: every `ahand.instance` its gas key J_id wrote on the
- * verifier's resolver, newest first. Each start draws a fresh K and N, so each line is a new
+ * The mod's restart log under the lens: every `ahand.instance` its gas key J_id wrote on the
+ * mod's resolver, newest first. Each start draws a fresh K and N, so each line is a new
  * instance; a guarded Hand is served only by the K its guard names. A hint, never a proof: the
  * quote decides who runs where.
  *

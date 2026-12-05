@@ -71,7 +71,7 @@ describe("timing", () => {
     const rule: Rule = { v: 1, question: "Find Aigerim", public: [], slots: [{ id: "h1", template: "pet_name", value: "Barsik", variants: [] }], reveal: keys.n, deadline: 2_000, autoAward: true };
     const h: ServedHand = {
       chainId: CHAIN, handId: 7n, guard, owner: privateKeyToAddress(generatePrivateKey()),
-      terms: { verifier: keys.k.address, deadline: 2_000, autoAward: true, ruleHash: zeroHash }, expiry: 99_999, hand, rule,
+      terms: { mod: keys.k.address, deadline: 2_000, autoAward: true, ruleHash: zeroHash }, expiry: 99_999, hand, rule,
       publicRule: { v: 1, question: rule.question, public: [], slots: [{ id: "h1", template: "pet_name" }], deadline: 2_000, autoAward: true },
       engine: engine.newHand({ rule, handId: 7n, rewardUsd: 5 }),
       counts: { received: 0, dropped: { size: 0, route: 0, commit: 0, dup: 0, late: 0, junk: 0 } },

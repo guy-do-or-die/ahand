@@ -38,7 +38,7 @@ export function makeCard(x: CardInput): Card {
   };
 }
 
-/** keccak256 of the UTF-8 of `JSON.stringify(cards)`. The verifier accepts any hash it ever published (H7). */
+/** keccak256 of the UTF-8 of `JSON.stringify(cards)`. The mod accepts any hash it ever published (H7). */
 export function cardsHash(cards: readonly Card[]): Hex {
   return keccak256(toBytes(JSON.stringify(cards.map(makeCardOrdered))));
 }

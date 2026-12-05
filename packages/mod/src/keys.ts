@@ -1,5 +1,5 @@
 /**
- * The verifier's keys.
+ * The mod's keys.
  *
  * - K (EVM) and N (Nostr) are drawn at random when the process starts and live only in its memory:
  *   no file, no KMS key, no environment variable. A new image, or the same one restarted, has new

@@ -208,9 +208,9 @@ const same = (a: Hex | undefined, b: Hex) => a !== undefined && a.toLowerCase() 
 
 /**
  * Everything POST /v1/rules checks once the sealed body is open: the rule's bytes hash to the guard's
- * ruleHash, the statements are the Hand's whole dataHash and name this verifier, this inbox, this
+ * ruleHash, the statements are the Hand's whole dataHash and name this mod, this inbox, this
  * guard, this reveal key and exactly this public rule, and the rule's content is from templates.
- * Whether G is a guard of the pinned factory with this K as verifier stays with the service.
+ * Whether G is a guard of the pinned factory with this K as mod stays with the service.
  */
 export function acceptRule(sealed: RulesSealed, ctx: RuleContext): RuleAccepted {
   if (typeof sealed?.rule !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(sealed.ruleSalt ?? "")) return { ok: false, error: "rule-hash" };
@@ -223,7 +223,7 @@ export function acceptRule(sealed: RulesSealed, ctx: RuleContext): RuleAccepted 
     return { ok: false, error: "data-hash" };
   }
   const st = (name: string) => statements.get(name);
-  if (!same(st(GUARD_STATEMENT.mod), textValue(MOD_NAME)) || !same(st(GUARD_STATEMENT.modKey), word(ctx.k))) return { ok: false, error: "wrong-verifier" };
+  if (!same(st(GUARD_STATEMENT.mod), textValue(MOD_NAME)) || !same(st(GUARD_STATEMENT.modKey), word(ctx.k))) return { ok: false, error: "wrong-mod" };
   if (!same(st(GUARD_STATEMENT.inbox), ctx.n)) return { ok: false, error: "inbox" };
   if (!same(st(GUARD_STATEMENT.guard), word(ctx.guard))) return { ok: false, error: "not-guard" };
   if (!same(st(GUARD_STATEMENT.ruleHash), ctx.ruleHash)) return { ok: false, error: "rule-hash" };

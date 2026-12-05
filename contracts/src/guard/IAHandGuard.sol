@@ -14,11 +14,11 @@ struct RaiseArgs {
     bytes32 dataHash;
 }
 
-/// @notice What a guarded Hand adds to Core's terms, set once by `raise`: the verifier's key K,
+/// @notice What a guarded Hand adds to Core's terms, set once by `raise`: the mod's key K,
 ///         the end of answering (`deadline`, at least `MIN_AWARD_WINDOW` before the Hand's expiry),
 ///         whether K may award the best answer from the deadline on, and the hash of the rule.
 struct Terms {
-    address verifier;
+    address mod;
     uint40 deadline;
     bool autoAward;
     bytes32 ruleHash;
@@ -34,10 +34,10 @@ bytes32 constant HELD_TYPEHASH = keccak256("Held(uint256 handId,bytes32 giveHash
 /// @notice One person's guard: an EIP-1167 clone that raises Hands in Core for its owner. Only
 ///         the owner raises. A Hand it raised is thanked either on the owner's EIP-712 Pick,
 ///         which anyone may submit, or, from the deadline on and only with `autoAward`, on the
-///         verifier's Award. Refunds and pending payouts are forwarded to the owner.
+///         mod's Award. Refunds and pending payouts are forwarded to the owner.
 interface IAHandGuard {
     event GuardedRaise(uint256 indexed handId, Terms terms);
-    /// @notice A guarded Hand was thanked: on the owner's Pick, or on the verifier's Award at the deadline.
+    /// @notice A guarded Hand was thanked: on the owner's Pick, or on the mod's Award at the deadline.
     event Picked(uint256 indexed handId, bytes32 giveHash, bytes32 cardsHash, bool atDeadline);
 
     error NotOwner();
@@ -48,7 +48,7 @@ interface IAHandGuard {
     error BelowGas();
     error BelowFloor();
     error DeadlineOutOfRange();
-    error NoVerifier();
+    error NoMod();
     error BadPick();
     error BadAward();
     error OwnerGive();
@@ -70,12 +70,12 @@ interface IAHandGuard {
     /// @notice The EIP-712 digest the owner signs to pick `giveHash` of Hand `handId`.
     function pickDigest(uint256 handId, bytes32 giveHash, bytes32 cardsHash) external view returns (bytes32);
 
-    /// @notice The EIP-712 digest the verifier signs to award `giveHash` of Hand `handId`.
+    /// @notice The EIP-712 digest the mod signs to award `giveHash` of Hand `handId`.
     function awardDigest(uint256 handId, bytes32 giveHash, bytes32 cardsHash) external view returns (bytes32);
 
     /// @notice Takes `r.reward` USDC from the owner (approve the guard first) and raises a Hand in
     ///         Core with the guard as raiser. Only the owner. Refused below the floors: USDC only,
-    ///         at least 1 USDC, `payoutGasK >= 250`, `minClaimBps >= 8000`, a verifier, and
+    ///         at least 1 USDC, `payoutGasK >= 250`, `minClaimBps >= 8000`, a mod, and
     ///         `now < deadline`, `deadline + 6h <= expiry`.
     function raise(RaiseArgs calldata r, Terms calldata t) external returns (uint256 handId);
 
@@ -90,7 +90,7 @@ interface IAHandGuard {
         bytes calldata pickSig
     ) external;
 
-    /// @notice Thanks the Give the verifier awarded: `awardSig` is K's EIP-712 Award. Only with
+    /// @notice Thanks the Give the mod awarded: `awardSig` is K's EIP-712 Award. Only with
     ///         `autoAward`, only from the deadline on (Core refuses from the expiry on). Anyone may
     ///         submit. The thank's data hash is keccak256(abi.encode("ahand.guard/award", cardsHash)).
     function award(

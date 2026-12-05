@@ -1,12 +1,12 @@
 /**
- * Writes the CVM's docker compose for the verifier, reproducibly from this commit.
+ * Writes the CVM's docker compose for the mod, reproducibly from this commit.
  *
  *   bun packages/mod/scripts/compose.ts [--out FILE] [--model stub|aci] [--ens-check strict|warn]
  *                                         [--factory 0x…] [--freeze-at UNIX] [--daily-cap USD] [--check FILE]
  *
  * --freeze-at: from that time the model's daily cap drops to $1 (READER §10.2 V3) without a redeploy.
  *
- * The verifier runs from the pinned `oven/bun` image; its code is not in an image of ours but in
+ * The mod runs from the pinned `oven/bun` image; its code is not in an image of ours but in
  * the compose itself, so the compose hash in the quote covers the code byte for byte:
  *
  *   1. `bun build src/main.ts --target=bun --minify` inside the pinned image (same bun, same output);
@@ -65,7 +65,7 @@ export function composeText(bundle: Buffer, v: { model: string; ensCheck: string
   for (let i = 0; i < b64.length; i += CHUNK) chunks.push(b64.slice(i, i + CHUNK));
   const sha = createHash("sha256").update(bundle).digest("hex");
   const lines = [
-    "# The sealed reader's verifier, the mod (packages/mod). Written by packages/mod/scripts/compose.ts;",
+    "# The mod (packages/mod). Written by packages/mod/scripts/compose.ts;",
     `# rebuild and compare with: bun packages/mod/scripts/compose.ts --check <this file> ${v.flags ?? ""}`.trimEnd(),
     `# mod.js sha256 ${sha}, ${bundle.length} bytes`,
     "services:",

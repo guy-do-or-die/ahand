@@ -42,13 +42,13 @@ export interface Envelope {
   /**
    * A guarded Hand's answer only (a give): one value per hidden-fact slot of the Hand's rule, by
    * the slot's id (`h1`, `h2`). The words the Give's `dataHash` stands for are the text and then
-   * these lines (`guardedWords` in the SDK), so the verifier can check them against the chain.
+   * these lines (`guardedWords` in the SDK), so the mod can check them against the chain.
    * Optional, and added after the first readers: a reader built before it drops it.
    */
   fields?: Record<string, string>;
   /**
    * A guarded Hand's answer only (a give): the salt the words were hashed under, sealed to the
-   * verifier with them so it can check them and, once thanked, reveal them. Optional, like `fields`.
+   * mod with them so it can check them and, once thanked, reveal them. Optional, like `fields`.
    */
   salt?: Hex;
   /**

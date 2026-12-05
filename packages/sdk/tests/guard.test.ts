@@ -63,7 +63,7 @@ describe("a guarded answer's words", () => {
     expect(guardedWords("He lives by the lake.", { h2: "Barsik", h1: "Zhuldyz" })).toBe("He lives by the lake.\n\n[h1] Zhuldyz\n[h2] Barsik");
   });
 
-  test("are hashed under the salt the envelope carries, so the verifier can check them", () => {
+  test("are hashed under the salt the envelope carries, so the mod can check them", () => {
     const words = guardedWords("Е\u0308лка", { h1: "Барсик" });
     const answer = answerData(words);
     expect(isAnswerOf(answer.dataHash, guardedWords("Ёлка".normalize("NFD"), { h1: "Барсик" }), answer.salt)).toBe(true);
@@ -97,7 +97,7 @@ describe("a guarded Hand's description", () => {
   });
 });
 
-describe("the verifier's signatures", () => {
+describe("the mod's signatures", () => {
   const body: HandBody = { chainId: CHAIN, handId: "7", status: "open", ruleAccepted: true, deadline: DEADLINE, counts: { received: 0, dropped: { size: 0, route: 0, commit: 0, dup: 0, late: 0, junk: 0 } } };
 
   test("a body K signed opens; another key's does not", async () => {
@@ -133,7 +133,7 @@ describe("the verifier's signatures", () => {
 
 interface World {
   raiser: Address;
-  verifier: Address;
+  mod: Address;
   reward: bigint;
   code: Hex;
   isGuard: boolean;
@@ -148,7 +148,7 @@ interface World {
 function world(change: Partial<World> = {}): World {
   return {
     raiser: GUARD,
-    verifier: K.address,
+    mod: K.address,
     reward: 5_000_000n,
     code: cloneCodeOf(IMPL),
     isGuard: true,
@@ -170,7 +170,7 @@ function inputOf(w: World, more: Partial<SealCheckInput> = {}): SealCheckInput {
       if (functionName === "thanks") return [zeroHash, zeroHash];
       if (functionName === "terms") {
         expect(getAddress(address)).toBe(GUARD);
-        return { verifier: w.verifier, deadline: DEADLINE, autoAward: true, ruleHash: RULE_HASH };
+        return { mod: w.mod, deadline: DEADLINE, autoAward: true, ruleHash: RULE_HASH };
       }
       if (functionName === "IMPL") return IMPL;
       if (functionName === "isGuard") return w.isGuard;
@@ -199,7 +199,7 @@ function inputOf(w: World, more: Partial<SealCheckInput> = {}): SealCheckInput {
 const states = (lines: { state: string }[]) => lines.map((line) => line.state).join(" ");
 
 describe("checkSealTarget", () => {
-  test("on a stand, with the verifier on the operator's machine and no Hand name yet, passes with line 3 'operator' and line 6 waiting", async () => {
+  test("on a stand, with the mod on the operator's machine and no Hand name yet, passes with line 3 'operator' and line 6 waiting", async () => {
     const result = await checkSealTarget(inputOf(world()));
     expect(states(result.lines)).toBe("pass pass operator pass pass wait pass wait");
     expect(result.ok).toBe(true);
@@ -220,9 +220,9 @@ describe("checkSealTarget", () => {
     ["a guard whose code is not a clone of IMPL", { code: cloneCodeOf(FACTORY) }, 1, "guard-code"],
     ["both Sepolia RPCs down", { sepoliaDown: true }, 1, "sepolia-unreachable"],
     ["a quote with another J_id", { quote: { state: "operator", k: K.address, n: N, jId: OWNER.address, facts: {} } as QuoteCheck }, 3, "jid-mismatch"],
-    ["a terms.verifier other than mod.k1", { verifier: OTHER.address }, 4, "verifier-key"],
-    ["a verifier holding another K", { quote: { state: "operator", k: OTHER.address, n: N, jId: J_ID, facts: {} } as QuoteCheck }, 4, "verifier-key"],
-    ["a verifier holding another N", { quote: { state: "operator", k: K.address, n: R, jId: J_ID, facts: {} } as QuoteCheck }, 4, "inbox"],
+    ["a terms.mod other than mod.k1", { mod: OTHER.address }, 4, "mod-key"],
+    ["a mod holding another K", { quote: { state: "operator", k: OTHER.address, n: N, jId: J_ID, facts: {} } as QuoteCheck }, 4, "mod-key"],
+    ["a mod holding another N", { quote: { state: "operator", k: K.address, n: R, jId: J_ID, facts: {} } as QuoteCheck }, 4, "inbox"],
     ["a reward under 1 USDC", { reward: 999_999n }, 4, "thresholds"],
     ["a status not signed by mod.k1", { statusKey: OTHER }, 5, "status-signature"],
     ["a rule not accepted", { status: { ruleAccepted: false } }, 5, "rule-not-accepted"],

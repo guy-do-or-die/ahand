@@ -3,15 +3,15 @@ import { openSigned, pickTypedData as guardPick } from "@ahand/sdk";
 import type { Address, Hex, TypedDataDefinition } from "viem";
 
 /**
- * What the asker's page reads from the verifier, and the checks it makes before showing any of it.
+ * What the asker's page reads from the mod, and the checks it makes before showing any of it.
  * Pure: no React, no network but the one `fetch` the caller hands in, so the rules run under
  * `bun test`.
  *
- * Trust: the verifier's instance key K is the one the Hand's guard keeps in `terms(handId).verifier`
- * on the chain, set once at the raise. Every body the verifier serves is signed by K over its exact
+ * Trust: the mod's instance key K is the one the Hand's guard keeps in `terms(handId).mod`
+ * on the chain, set once at the raise. Every body the mod serves is signed by K over its exact
  * text and names its chain and Hand, so a body for one Hand cannot stand on another's page, and a
- * restarted verifier (a fresh K) cannot speak for a Hand it no longer serves. The cards are sealed
- * with NIP-44 between the verifier's inbox key N and the asker's key R, which only the asker's link
+ * restarted mod (a fresh K) cannot speak for a Hand it no longer serves. The cards are sealed
+ * with NIP-44 between the mod's inbox key N and the asker's key R, which only the asker's link
  * holds (after `#`, never sent anywhere).
  *
  * The wire shapes are the service's own (packages/mod/src/api.ts); each is read again here as
@@ -20,7 +20,7 @@ import type { Address, Hex, TypedDataDefinition } from "viem";
 
 // ── The signed body ──────────────────────────────────────────────────────
 
-/** A body as the verifier serves it: the JSON text and K's EIP-191 signature over exactly that text. */
+/** A body as the mod serves it: the JSON text and K's EIP-191 signature over exactly that text. */
 export interface Signed {
   body: string;
   sig: Hex;
@@ -37,7 +37,7 @@ export type Refusal =
 export class ModRefused extends Error {
   override readonly name = "ModRefused";
   constructor(readonly refusal: Refusal) {
-    super(`verifier body refused: ${refusal}`);
+    super(`mod body refused: ${refusal}`);
   }
 }
 
@@ -146,7 +146,7 @@ export interface Cards {
   wrongGuesses: number;
   cardsHash: Hex;
   mode: "code-only" | "model";
-  /** The verifier's inbox key N the cards were sealed with (x-only, bare hex). */
+  /** The mod's inbox key N the cards were sealed with (x-only, bare hex). */
   n: string;
 }
 
@@ -245,7 +245,7 @@ export function pickCommand(input: { chainId: number; handId: bigint; giveHash: 
 
 export type Fetch = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
-/** The verifier's base URL, without a trailing slash; only http(s). */
+/** The mod's base URL, without a trailing slash; only http(s). */
 export function modBase(url: string | undefined): string | undefined {
   if (!url) return undefined;
   try {
@@ -262,7 +262,7 @@ async function getJson(go: Fetch, url: string, signal?: AbortSignal, headers?: R
   if (response.status === 404) return undefined;
   // Only a request with the right key's header may read; a refused one is not this key's.
   if (response.status === 401) throw new CardsRefused("not-yours");
-  if (!response.ok) throw new Error(`verifier answered ${response.status}`);
+  if (!response.ok) throw new Error(`mod answered ${response.status}`);
   return response.json();
 }
 
@@ -280,7 +280,7 @@ export async function readCards(go: Fetch, base: string, k: Address, r: Hex, han
 
 export type PickAnswer = { txHash: Hex } | { refused: string };
 
-/** Hands the owner's Pick to the verifier, which relays `G.thankPicked`; its answer, too, must be K's for this Hand. */
+/** Hands the owner's Pick to the mod, which relays `G.thankPicked`; its answer, too, must be K's for this Hand. */
 export async function sendPick(go: Fetch, base: string, k: Address, pick: { chainId: number; handId: bigint; giveHash: Hex; cardsHash: Hex; sig: Hex }): Promise<PickAnswer> {
   const response = await go(`${base}/v1/pick`, {
     method: "POST",
@@ -293,7 +293,7 @@ export async function sendPick(go: Fetch, base: string, k: Address, pick: { chai
   return { refused: typeof answer.refused === "string" ? answer.refused.slice(0, 64) : `status-${response.status}` };
 }
 
-/** What the verifier says of itself (`/v1/info`), when K signed it: its mode, and in a TEE its dstack app id and compose hash. */
+/** What the mod says of itself (`/v1/info`), when K signed it: its mode, and in a TEE its dstack app id and compose hash. */
 export interface Info {
   mode: "tee" | "operator";
   appId?: string;

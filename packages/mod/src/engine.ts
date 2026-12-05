@@ -41,7 +41,7 @@ export interface AnswerInput {
 /** Per-Hand state the engine keeps (wrong guesses, budget, model); opaque to the service. */
 export interface EngineHand {
   wrongGuesses(): number;
-  /** Whether the verifier switched autoAward off (more than 10 wrong values on a slot). */
+  /** Whether the mod switched autoAward off (more than 10 wrong values on a slot). */
   autoAwardOff(): boolean;
   mode(): CardMode;
   mod(input: AnswerInput): Promise<Card | { drop: "junk" }>;
@@ -59,7 +59,7 @@ export interface Engine {
   bestPass(cards: readonly Card[]): Card | undefined;
 }
 
-/** The core, with the model behind `transport` (null: code only) and one budget for the whole verifier. */
+/** The core, with the model behind `transport` (null: code only) and one budget for the whole mod. */
 export function coreEngine(o: { transport: Transport | null; budget?: Budget; now: () => number }): Engine {
   const budget = o.budget ?? new Budget();
   return {

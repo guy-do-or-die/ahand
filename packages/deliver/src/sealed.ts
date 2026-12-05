@@ -1,6 +1,6 @@
 /**
  * A payload sealed from one key to another with NIP-44 v2, without NIP-17's layers: for a body
- * that travels over HTTP rather than a relay (a guarded Hand's cards, from the verifier's inbox key
+ * that travels over HTTP rather than a relay (a guarded Hand's cards, from the mod's inbox key
  * N to the asker's key R). Both sides compute the same conversation key, so either opens what the
  * other sealed; any third key gets `invalid MAC`.
  */

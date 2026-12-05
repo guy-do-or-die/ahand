@@ -1,5 +1,5 @@
 /**
- * The verifier's HTTP API (api.ts, READER.md §7.3). Public; CORS for https://*.ahand.in and
+ * The mod's HTTP API (api.ts, READER.md §7.3). Public; CORS for https://*.ahand.in and
  * localhost. Every 200 answer is `{ body, sig }`: the JSON text and K's personal_sign over it.
  * A 404 is `{ error: "not-found" }` and a malformed request `{ error: "bad-request" }`, unsigned.
  * Nothing secret is ever in a body in the clear: cards go sealed to R, padded to one fixed size,
@@ -128,7 +128,7 @@ async function rules(mod: Mod, req: Request): Promise<Response> {
   const guard = facts.hand.raiser;
   if (!(await mod.base.isGuard(guard).catch(() => false))) return done({ ...scope, ok: false, error: "not-guard" });
   const terms = await mod.base.terms(guard, handId);
-  if (!isAddressEqual(terms.verifier, mod.keys.k.address)) return done({ ...scope, ok: false, error: "wrong-verifier" });
+  if (!isAddressEqual(terms.mod, mod.keys.k.address)) return done({ ...scope, ok: false, error: "wrong-mod" });
 
   const checked = mod.engine.checkRule(sealed, {
     handDataHash: facts.hand.dataHash,

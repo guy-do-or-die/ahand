@@ -12,10 +12,10 @@ import type { Eip712Domain } from "./types.js";
  *   ahand.eth
  *     addr(BASE_SEPOLIA_COIN_TYPE) = Core            text ahand.token = eip155:84532:<USDC>
  *   └─ mod.ahand.eth
- *        addr(60) = J_id (the verifier's gas key)
+ *        addr(60) = J_id (the mod's gas key)
  *        text ahand.instance        K=…;N=…;boot=…;sig=…  (written by J_id at each start; a hint)
  *        text ahand.demo            eip155:84532:<core>/<id> (written by J_id)
- *        text agent-endpoint[web]   the verifier's base URL (ENSIP-26)
+ *        text agent-endpoint[web]   the mod's base URL (ENSIP-26)
  *        text agent-context         a short text for other agents (ENSIP-26)
  *        text ahand.guards          eip155:84532:<guard factory>
  *        text ahand.spawner         <HandSpawner address>
@@ -28,7 +28,7 @@ import type { Eip712Domain } from "./types.js";
  *           text ahand.inbox            N
  *           text ahand.rule             ruleHash
  *           text ahand.compose          C
- *           text agent-endpoint[web]    <verifier URL>/v1/hands/84532/<id>
+ *           text agent-endpoint[web]    <mod URL>/v1/hands/84532/<id>
  *           text agent-context          a short text
  *
  * Once a Hand's name exists, its status is read only through that name.
@@ -43,7 +43,7 @@ export const ENS_CHAIN_ID = 11155111;
 
 /** The root name. Pinned in code: an asker naming another mod is refused (A3). */
 export const AHAND_NAME = "ahand.eth";
-/** The verifier's name. Pinned in code, the only mod a helper seals to. */
+/** The mod's name. Pinned in code, the only mod a helper seals to. */
 export const MOD_NAME = "mod.ahand.eth";
 
 /** ENSIP-11 coin type of Base Sepolia: 0x80000000 | 84532. `addr(coinType)` of ahand.eth is the Core. */
@@ -111,7 +111,7 @@ export const HAND_RECORD = {
   inbox: "ahand.inbox",
   /** ruleHash. */
   rule: "ahand.rule",
-  /** C, the compose hash of the verifier that serves the Hand. */
+  /** C, the compose hash of the mod that serves the Hand. */
   compose: "ahand.compose",
 } as const;
 
@@ -157,11 +157,11 @@ export const ENS_ROLE = {
 
 /**
  * The statements a guarded Hand adds to its root list. Every value is 32 bytes:
- *   inbox.n1     N, the verifier's x-only Nostr key (as in describe.ts)
- *   mod.k1     K, the verifier's EVM key, as a 32-byte word (left-padded, like reply.a1)
+ *   inbox.n1     N, the mod's x-only Nostr key (as in describe.ts)
+ *   mod.k1     K, the mod's EVM key, as a 32-byte word (left-padded, like reply.a1)
  *   reveal.n1    R, the asker's x-only reveal key
  *   guard        G, the guard clone that raised it, as a 32-byte word
- *   mod        textValue("mod.ahand.eth"): the verifier's name
+ *   mod        textValue("mod.ahand.eth"): the mod's name
  *   rule.hash    ruleHash = keccak256(ruleSalt ‖ the rule's JSON text)
  *   rule.public  textValue(the public rule's JSON text): all the model reads but the hidden values
  *   author       O, the asker's account, as a 32-byte word
@@ -245,7 +245,7 @@ export interface HeldMessage {
 
 /**
  * The tags of the thank's dataHash: keccak256(abi.encode(string tag, bytes32 cardsHash)), so the
- * chain says whether the owner picked or the verifier awarded, and over which cards.
+ * chain says whether the owner picked or the mod awarded, and over which cards.
  */
 export const THANK_TAG = {
   pick: "ahand.guard/pick",

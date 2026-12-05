@@ -30,7 +30,7 @@ export { DOLLAR_KINDS } from "@ahand/card";
  *
  * And VIEW_GUARD, the sources a helper's check of a guarded Hand reaches, comma-separated, as the
  * app's csp.ts `guardSourcesOf` writes them from the configuration's `guard`: the CSP names them
- * too, so a page opened at a Hand's address may check the verifier as /give does.
+ * too, so a page opened at a Hand's address may check the mod as /give does.
  *
  * And VIEW_TOKENS, the tokens the app's configuration lists, comma-separated, each
  * `<address>:<decimals>:<symbol>`, with `:$` after a dollar token (`viewTokensOf` writes it from the

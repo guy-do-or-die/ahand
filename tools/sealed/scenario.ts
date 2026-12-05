@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 /**
  * The people of a demo Hand answer it: each one signs a Give on the Hand's live link, with the
- * words and the hidden-fact fields it commits to, and seals the answer to the verifier's inbox
- * key N. The verifier answers each with a Held receipt (order of arrival, Base block), signed by K
+ * words and the hidden-fact fields it commits to, and seals the answer to the mod's inbox
+ * key N. The mod answers each with a Held receipt (order of arrival, Base block), signed by K
  * before any hidden fact is compared.
  *
  *   bun tools/sealed/scenario.ts --data aigerim --link '<live address or link>' --rpc <Base RPC> \
@@ -11,7 +11,7 @@
  * --data names a file in tools/sealed/hands/ (aigerim, lima) or a path. The Hand is raised from
  * the same file's rule with tools/guard.ts raise; this script only answers it. Each person gets a
  * fresh key, which signs the Give and is its payee; nobody here needs gas. N is read from the
- * Hand's own description (`inbox.n1`), never from the verifier, so a verifier that swapped its
+ * Hand's own description (`inbox.n1`), never from the mod, so a mod that swapped its
  * key could not catch the answers. With --mod it waits for each Held receipt, checks K signed
  * it, and prints the Hand's public counters at the end. Cards, Pick and the reveal are the
  * asker's: the page /g/, or tools/guard.ts pick and reveal.
@@ -85,7 +85,7 @@ const live = linkText.includes("#") ? await openAddress(linkText, getHand, optio
 if (!live.linkKey) throw new Error("--link must be a live link (one that carries its key)");
 const inbox = live.ofHand.statements.flat().find((s) => s.name === GUARD_STATEMENT.inbox)?.value;
 if (!inbox) throw new Error(`the Hand's description has no ${GUARD_STATEMENT.inbox}: not a guarded Hand`);
-if (info && info.n.toLowerCase() !== inbox.toLowerCase()) line("warning", `the verifier's N (${info.n}) is not the Hand's inbox.n1: answers go to the Hand's`);
+if (info && info.n.toLowerCase() !== inbox.toLowerCase()) line("warning", `the mod's N (${info.n}) is not the Hand's inbox.n1: answers go to the Hand's`);
 const handRef = { chainId, core: live.domain.verifyingContract, handId: live.hand.handId.toString() };
 line("Hand", `${data.title}: ${handRef.handId} on Core ${handRef.core} (chain ${chainId})`);
 line("sealed to N (inbox.n1)", inbox);

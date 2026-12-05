@@ -2,11 +2,11 @@
  * The sealed reader's HTTP interface: the types the service, the SDK, the CLI and the page share.
  * Types and fixed strings only; no code that does anything.
  *
- * The verifier ("mod") runs in a TDX enclave. Its instance keys live in RAM only:
+ * The mod runs in a TDX enclave. Its instance keys live in RAM only:
  *   K   an EVM key: signs every response body, `Held`, `Award` and the `ahand.instance` record;
- *       it is `terms.verifier` of the guard and the `mod.k1` statement of the Hand.
+ *       it is `terms.mod` of the guard and the `mod.k1` statement of the Hand.
  *   N   a Nostr key: answers and rules are sealed to it; it is the `inbox.n1` statement.
- * J_id is the verifier's gas key (from the encrypted env): `addr(60)` of mod.ahand.eth.
+ * J_id is the mod's gas key (from the encrypted env): `addr(60)` of mod.ahand.eth.
  * R is the asker's reveal key (`reveal.n1`): cards and the paid words are sealed to it.
  *
  * Wire conventions:
@@ -56,10 +56,10 @@ export const PATHS = {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Every answer the verifier gives. `body` is JSON text; `sig` is K's EIP-191 `personal_sign`
+ * Every answer the mod gives. `body` is JSON text; `sig` is K's EIP-191 `personal_sign`
  * over that string exactly as sent (65 bytes, r ‖ s ‖ v), so no canonical JSON is needed.
  * A reader parses `body` only after the signature recovers to the K it trusts for that Hand:
- * `terms(id).verifier` on chain, equal to the Hand's `mod.k1`, never the current
+ * `terms(id).mod` on chain, equal to the Hand's `mod.k1`, never the current
  * `ahand.instance`. A body about a Hand names its `chainId` and `handId`, so it cannot be shown
  * for another Hand. The type parameter says what `body` parses to; it is not on the wire.
  */
@@ -215,7 +215,7 @@ export interface RulesRequest extends HandScoped {
 
 export type RulesError =
   | "not-guard"
-  | "wrong-verifier"
+  | "wrong-mod"
   | "rule-hash"
   | "public-mismatch"
   | "data-hash"
@@ -338,7 +338,7 @@ export interface Card {
 /**
  * What CardsBody.sealed opens to. `cards` are the top three, best first. `cardsHash` =
  * keccak256 of the UTF-8 of `JSON.stringify(cards)` with each card's keys in the order of the
- * `Card` type. The asker signs the cardsHash given here; the verifier accepts any cardsHash it
+ * `Card` type. The asker signs the cardsHash given here; the mod accepts any cardsHash it
  * ever published for the Hand, so a page need not re-hash.
  */
 export interface CardsPlain {
@@ -388,7 +388,7 @@ export interface HeldBody extends HandScoped {
 // Pick and award
 // ---------------------------------------------------------------------------------------------
 
-/** The owner's EIP-712 `Pick(uint256 handId,bytes32 giveHash,bytes32 cardsHash)`; the verifier relays `G.thankPicked`. */
+/** The owner's EIP-712 `Pick(uint256 handId,bytes32 giveHash,bytes32 cardsHash)`; the mod relays `G.thankPicked`. */
 export interface PickRequest extends HandScoped {
   giveHash: Hex;
   cardsHash: Hex;
@@ -429,7 +429,7 @@ export type HiddenFields = Partial<Record<SlotId, string>>;
 
 /**
  * A guarded give and the reveal: the give envelope (packages/deliver Envelope, kind "give") with
- * the two optional fields this build adds. The helper sends it to N; after `Thanked` the verifier
+ * the two optional fields this build adds. The helper sends it to N; after `Thanked` the mod
  * sends the paid one to R as is. The words are `NFC(text) + "\n\n" + "[h1] value\n[h2] value"`,
  * and `isAnswerOf(give.dataHash, words, salt)` holds.
  */

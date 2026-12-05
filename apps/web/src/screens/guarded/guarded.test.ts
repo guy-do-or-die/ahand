@@ -17,7 +17,7 @@ async function signed(body: unknown, by = K) {
   return { body: text, sig: await by.signMessage({ message: text }) };
 }
 
-describe("a verifier body stands only when K signed it for this Hand", () => {
+describe("a mod body stands only when K signed it for this Hand", () => {
   test("K's body for this Hand opens", async () => {
     const body = await verifyBody(await signed({ chainId: 84532, handId: "12", status: "open" }), K.address, HAND);
     expect(body.status).toBe("open");
@@ -162,7 +162,7 @@ describe("a card's words come from the phrase table only", () => {
   });
 });
 
-describe("the verifier's answer to a Pick", () => {
+describe("the mod's answer to a Pick", () => {
   const pick = { chainId: 84532, handId: 12n, giveHash: zeroHash, cardsHash: zeroHash, sig: "0x00" as Hex };
   const answering = (raw: unknown) => async () => ({ ok: true, status: 200, json: async () => raw });
 
@@ -177,7 +177,7 @@ describe("the verifier's answer to a Pick", () => {
   });
 });
 
-describe("where the verifier is asked", () => {
+describe("where the mod is asked", () => {
   const ENDPOINTS = ["https://*.dstack-pha-prod7.phala.network", "https://mod.example", "http://127.0.0.1:*"];
 
   test("a Phala gateway's CVM, an exact origin and a stand's port are within; anything else is not", async () => {

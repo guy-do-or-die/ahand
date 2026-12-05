@@ -1,5 +1,5 @@
 /**
- * The verifier's only logger. It prints codes and numbers, never text: an answer, a rule, a hidden
+ * The mod's only logger. It prints codes and numbers, never text: an answer, a rule, a hidden
  * value or a key must not reach the container's log, which the Phala account owner may read.
  *
  * A line is `<iso time> <CODE> [k=v ...]` where each value is a number, a boolean, a 0x hex string
