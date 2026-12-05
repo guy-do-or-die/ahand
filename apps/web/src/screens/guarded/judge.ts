@@ -288,3 +288,29 @@ export async function sendPick(go: Fetch, base: string, k: Address, pick: { chai
   if (typeof answer.txHash === "string" && BYTES32.test(answer.txHash)) return { txHash: answer.txHash as Hex };
   return { refused: typeof answer.refused === "string" ? answer.refused.slice(0, 64) : `status-${response.status}` };
 }
+
+/** What the verifier says of itself (`/v1/info`), when K signed it: its mode, and in a TEE its dstack app id and compose hash. */
+export interface Info {
+  mode: "tee" | "operator";
+  appId?: string;
+  compose?: Hex;
+}
+
+export async function readInfo(go: Fetch, base: string, k: Address, signal?: AbortSignal): Promise<Info | undefined> {
+  const raw = await getJson(go, `${base}/v1/info`, signal);
+  if (!raw || typeof raw !== "object") return undefined;
+  const body = await openSigned<Record<string, unknown>>(raw as { body: string; sig: Hex }, k);
+  if (!body || (body.mode !== "tee" && body.mode !== "operator")) return undefined;
+  const info: Info = { mode: body.mode };
+  if (typeof body.appId === "string" && /^(0x)?[0-9a-fA-F]{20,64}$/.test(body.appId)) info.appId = body.appId.replace(/^0x/, "");
+  if (typeof body.compose === "string" && /^0x[0-9a-fA-F]{64}$/.test(body.compose)) info.compose = body.compose as Hex;
+  return info;
+}
+
+/**
+ * Phala's public page of a CVM: its OS, compose and measurements, for anyone to read. The address's
+ * form is not checked yet (trust.phala.com answered 503 on 2026-12-05): check it against the first CVM.
+ */
+export function trustPage(appId: string): string {
+  return `https://trust.phala.com/app/${appId}`;
+}

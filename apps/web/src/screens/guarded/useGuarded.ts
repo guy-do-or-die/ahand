@@ -10,7 +10,7 @@ import { readGuard, readPaid, type GuardTerms } from "./chain";
 import { allowedEndpoint, endpointFromEns, ensClient, judgeRecords, type JudgeRecords } from "./endpoint";
 import { readRoleGraph, type RoleGraph } from "./roles";
 import { readRestarts, type Restart } from "./restarts";
-import { CardsRefused, JudgeRefused, judgeBase, readCards, readStatus, type Cards, type Fetch, type Status } from "./judge";
+import { CardsRefused, JudgeRefused, judgeBase, readCards, readInfo, type Info, readStatus, type Cards, type Fetch, type Status } from "./judge";
 import { checkReveal, type RevealCheck } from "./reveal";
 
 /**
@@ -246,4 +246,22 @@ export function useRestarts(resolver: Address | undefined): Read<Restart[]> | un
   }, [resolver]);
   if (!resolver) return undefined;
   return read && read.key === resolver ? read.value : { state: "reading" };
+}
+
+/** The verifier's own `/v1/info`, K-signed, for the lens. */
+export function useInfo(base: string | undefined, k: Address): Info | undefined {
+  const [info, setInfo] = useState<{ key: string; info?: Info }>();
+  const key = `${base}|${k}`;
+  useEffect(() => {
+    if (!base) return;
+    let live = true;
+    readInfo(GO, base, k).then(
+      (value) => live && setInfo({ key, ...(value ? { info: value } : {}) }),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [base, k, key]);
+  return info && info.key === key ? info.info : undefined;
 }
