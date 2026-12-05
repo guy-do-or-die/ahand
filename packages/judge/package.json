@@ -21,7 +21,8 @@
   },
   "scripts": {
     "test": "bun test",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "eval": "bun ../../tests/judge-eval/eval.ts"
   },
   "dependencies": {
     "@ahand/abi": "workspace:*",
