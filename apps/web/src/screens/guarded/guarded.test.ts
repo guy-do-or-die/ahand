@@ -226,3 +226,20 @@ describe("the ENS role graph's words", () => {
     expect(roleNames((1n << 4n) | (1n << 132n), "resolver")).toBe("setText+admin");
   });
 });
+
+describe("the answers are asked for with R's own header", () => {
+  test("the request carries a NIP-98 event by R for that URL, and a 401 reads as not this key's", async () => {
+    const { readCards } = await import("./judge");
+    const r = newChatKey();
+    let seen: Record<string, string> | undefined;
+    const go = async (_url: string, init?: { headers?: Record<string, string> }) => {
+      seen = init?.headers;
+      return { ok: false, status: 401, json: async () => ({}) };
+    };
+    expect(readCards(go, "https://mod.example", K.address, r.secret, HAND)).rejects.toEqual(new CardsRefused("not-yours"));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const event = JSON.parse(Buffer.from(seen!.authorization!.slice(6), "base64").toString("utf8"));
+    expect(event.pubkey).toBe(r.pub.slice(2));
+    expect(event.tags).toContainEqual(["u", "https://mod.example/v1/hands/84532/12/cards"]);
+  });
+});
