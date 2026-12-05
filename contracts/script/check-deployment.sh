@@ -12,7 +12,7 @@
 #    `core` = create2(factory, salt, initcodeHash), and code is there. Code at that address can only
 #    have come from that initcode: this is what lets anyone trust the address without trusting us.
 #    Off the local chain `initcodeHash`, and so `core`, must also be the Core pinned for that chain
-#    (PINNED_INITCODE below): Base Sepolia keeps R-108, the Core deployed there from commit
+#    (PINNED_INITCODE below): Base Sepolia keeps the earlier Core, the Core deployed there from commit
 #    7d04a735 before the audit's fixes; Ethereum Sepolia pins the Core this tree builds; any other
 #    chain takes the Core this tree builds (step 6).
 # 4. Core's EIP-712 domain is "aHand" / "core"; the code's hash equals `runtimeHash`.
@@ -21,7 +21,7 @@
 # 6. `initcodeHash` equals the AHandCore this tree builds (contracts/out, compiled from
 #    src/AHandCore.sol as it is now), and the recorded build settings equal foundry.toml and the
 #    OpenZeppelin package. Without that build the check stops: it never says "holds" for a record it
-#    has not compared with this tree. A chain pinned to an earlier Core (Base Sepolia, R-108) is
+#    has not compared with this tree. A chain pinned to an earlier Core (Base Sepolia, the earlier Core) is
 #    held against its pin instead: that Core is rebuilt from the record's commit, not from this tree.
 # 7. Off the local chain, a warning when `commit` is null or `dirty` is true: the record then does
 #    not name a clean commit to rebuild Core from (the initcodeHash check above still holds).

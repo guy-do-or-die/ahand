@@ -189,7 +189,7 @@ contract DeployTest is Test, Deploy {
     }
 }
 
-/// aHand's Core is pinned per chain, as script/check-deployment.sh pins it: Base Sepolia keeps R-108,
+/// aHand's Core is pinned per chain, as script/check-deployment.sh pins it: Base Sepolia keeps the earlier Core,
 /// the Core deployed there from commit 7d04a735 before the audit's fixes; Ethereum Sepolia pins the
 /// Core this tree builds. Offline, from the committed deployment files alone.
 contract DeploymentRecordTest is Test {
@@ -217,7 +217,7 @@ contract DeploymentRecordTest is Test {
         assertEq(CREATE2_FACTORY, FACTORY, "forge's CREATE2 deployer is the same one");
     }
 
-    /// The Base Sepolia record keeps R-108, an earlier build than this tree's: it is rebuilt from its
+    /// The Base Sepolia record keeps the earlier Core, a build older than this tree's: it is rebuilt from its
     /// recorded commit, not from here.
     function test_deployment_baseSepoliaKeepsR108() public view {
         _holds("deployments/84532.json", 84532, R108_INITCODE, R108_CORE);

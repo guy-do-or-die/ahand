@@ -38,7 +38,7 @@ export default defineConfig({
     deployments({
       records: join(CONTRACTS, "deployments"),
       artifact: join(CONTRACTS, "out/AHandCore.sol/AHandCore.json"),
-      // Base Sepolia keeps R-108, an earlier Core; every other record names this tree's (plugins/deployments.ts).
+      // Base Sepolia keeps the earlier Core; every other record names this tree's (plugins/deployments.ts).
       pinned: PINNED_CORE_INITCODE_HASHES,
     }),
   ],
