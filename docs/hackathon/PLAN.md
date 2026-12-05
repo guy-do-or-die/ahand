@@ -57,7 +57,7 @@ operator mode only on the stand; a daily model budget; the test personas' Pick t
 | C0 (required) | guard clone and factory with tests; the mod with code only (sieve, fields, cards, counters, `Held`, Pick relay, Award on request, reveal, `ahand.instance`); the guarded give screen; a minimal raiser's page; the CLI; two test Hands; the mod's ENS records read at run time; the J_id revert | one guarded Hand paid through the CLI on the stand |
 | C1 | the CVM with the full `/v1/attest` from its first image; OS measurements pinned from that deploy; the quote checked in the browser | line 3 of the helper's check green on the live CVM |
 | C2 | the model as a veto; one real call; the printed evaluation | a call with a receipt; the 3×3 matrix and cost per answer |
-| C3 | the HandSpawner; a name per Hand (`h84532-62b211df-7.mod.ahand.eth`); status only through the name once it exists | the name resolves live; a removed name is a refusal |
+| C3 | the AHandSpawner; a name per Hand (`h84532-62b211df-7.mod.ahand.eth`); status only through the name once it exists | the name resolves live; a removed name is a refusal |
 | C4 | the Award timer; Pick over Nostr; the helper's app re-sends the words; restart checks | a scenario on a fork |
 | C5 | ERC-8004 and ENSIP-25 both ways; a scenario in the demo engine | the link resolves; the SDK checks it |
 | C5a (optional, cut first) | the rule names a person by an ENS name they hold, with a signed consent | two cards live: the named person and an impostor |
@@ -89,7 +89,7 @@ The integrating session merged every branch without squashing, so each commit st
 | S3 the mod's service | start, HTTP, Nostr, chain, keys, TEE, ENS, spawn, award, logging; Dockerfile and compose; the stand's stub |
 | S4 SDK and delivery | the helper's check before sealing, the quote, ENS reads; the envelope's fields and salt; the give screen; `tools/guard.ts` |
 | S5 the raiser's page | `/g/`: status, counters, cards, Pick, reveal |
-| S6 ENS | the HandSpawner and its tests, the ENS scripts, the fork rehearsal |
+| S6 ENS | the AHandSpawner and its tests, the ENS scripts, the fork rehearsal |
 | S7 demo and docs | `tools/sealed/**`, `docs/guard.md`, these pages, the README's section |
 | S8 configuration and CSP | the app's configuration, CSP, Vercel headers |
 | S9 ENS names for people (C5a, optional) | the consent screen and the name checks |

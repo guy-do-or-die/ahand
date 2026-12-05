@@ -2,20 +2,20 @@
 pragma solidity ^0.8.28;
 
 import {Test} from "forge-std/Test.sol";
-import {HandSpawner, IVerifiableFactory, IModRegistry, RoleGrant} from "../src/HandSpawner.sol";
+import {AHandSpawner, IVerifiableFactory, IModRegistry, RoleGrant} from "../src/AHandSpawner.sol";
 import {EnsV2Sepolia} from "../script/RegisterAhandEth.s.sol";
 import {ModEns, IModUserRegistry, IModResolver} from "../script/DeployModEns.s.sol";
 
 /// Access, bounds and names; no chain needed: every refusal here happens before the first external call.
-contract HandSpawnerTest is Test {
+contract AHandSpawnerTest is Test {
     address constant MOD = address(0x1d);
     address constant ADMIN = address(0xad);
     address constant K = address(0x4b);
-    HandSpawner s;
+    AHandSpawner s;
 
     function setUp() public {
         vm.warp(1_800_000_000);
-        s = new HandSpawner(
+        s = new AHandSpawner(
             IVerifiableFactory(address(0xf1)), address(0xf2), IModRegistry(address(0xf3)), MOD, 84532, ModEns.CORE, ADMIN, "mod"
         );
     }
@@ -34,7 +34,7 @@ contract HandSpawnerTest is Test {
 
     /// A Core redeployed on the same chain restarts its ids; its own spawner names them under other labels.
     function test_anotherCoreAnotherLabel() public {
-        HandSpawner other = new HandSpawner(
+        AHandSpawner other = new AHandSpawner(
             IVerifiableFactory(address(0xf1)), address(0xf2), IModRegistry(address(0xf3)), MOD, 84532, address(0xabCDeF0123456789AbcdEf0123456789aBCDEF01), ADMIN, "mod"
         );
         assertEq(other.labelOf(7), "h84532-abcdef01-7");
@@ -42,23 +42,23 @@ contract HandSpawnerTest is Test {
     }
 
     function test_parentLabelIsAParameter() public {
-        HandSpawner r = new HandSpawner(
+        AHandSpawner r = new AHandSpawner(
             IVerifiableFactory(address(0xf1)), address(0xf2), IModRegistry(address(0xf3)), MOD, 84532, ModEns.CORE, ADMIN, "reader"
         );
         assertEq(r.dnsNameOf(7), hex"116838343533322d36326232313164662d37" hex"06726561646572056168616e640365746800");
     }
 
     function test_rejectsEmptyLabelAndZeroAddresses() public {
-        vm.expectRevert(HandSpawner.BadLabel.selector);
-        new HandSpawner(IVerifiableFactory(address(0xf1)), address(0xf2), IModRegistry(address(0xf3)), MOD, 84532, ModEns.CORE, ADMIN, "");
-        vm.expectRevert(HandSpawner.ZeroAddress.selector);
-        new HandSpawner(IVerifiableFactory(address(0xf1)), address(0xf2), IModRegistry(address(0xf3)), address(0), 84532, ModEns.CORE, ADMIN, "mod");
+        vm.expectRevert(AHandSpawner.BadLabel.selector);
+        new AHandSpawner(IVerifiableFactory(address(0xf1)), address(0xf2), IModRegistry(address(0xf3)), MOD, 84532, ModEns.CORE, ADMIN, "");
+        vm.expectRevert(AHandSpawner.ZeroAddress.selector);
+        new AHandSpawner(IVerifiableFactory(address(0xf1)), address(0xf2), IModRegistry(address(0xf3)), address(0), 84532, ModEns.CORE, ADMIN, "mod");
     }
 
     function test_onlyModSpawns() public {
         vm.prank(ADMIN);
         s.setEndpoint("https://x.invalid");
-        vm.expectRevert(HandSpawner.NotMod.selector);
+        vm.expectRevert(AHandSpawner.NotMod.selector);
         _spawn(ADMIN, 1, uint64(block.timestamp + 1 days));
     }
 
@@ -66,33 +66,33 @@ contract HandSpawnerTest is Test {
         vm.prank(ADMIN);
         s.setEndpoint("https://x.invalid");
         uint64 tooLate = uint64(block.timestamp + 180 days + 1);
-        vm.expectRevert(abi.encodeWithSelector(HandSpawner.BadExpiry.selector, tooLate));
+        vm.expectRevert(abi.encodeWithSelector(AHandSpawner.BadExpiry.selector, tooLate));
         _spawn(MOD, 1, tooLate);
         uint64 now_ = uint64(block.timestamp);
-        vm.expectRevert(abi.encodeWithSelector(HandSpawner.BadExpiry.selector, now_));
+        vm.expectRevert(abi.encodeWithSelector(AHandSpawner.BadExpiry.selector, now_));
         _spawn(MOD, 1, now_);
     }
 
     function test_noEndpointNoSpawnNoFreeze() public {
-        vm.expectRevert(HandSpawner.NoEndpoint.selector);
+        vm.expectRevert(AHandSpawner.NoEndpoint.selector);
         _spawn(MOD, 1, uint64(block.timestamp + 1 days));
         vm.prank(ADMIN);
-        vm.expectRevert(HandSpawner.NoEndpoint.selector);
+        vm.expectRevert(AHandSpawner.NoEndpoint.selector);
         s.freeze();
     }
 
     function test_adminUntilFreeze() public {
-        vm.expectRevert(HandSpawner.NotAdmin.selector);
+        vm.expectRevert(AHandSpawner.NotAdmin.selector);
         s.setMod(address(0x2));
         vm.startPrank(ADMIN);
         s.setMod(address(0x2));
         s.setEndpoint("https://x.invalid");
         s.freeze();
-        vm.expectRevert(HandSpawner.IsFrozen.selector);
+        vm.expectRevert(AHandSpawner.IsFrozen.selector);
         s.setMod(MOD);
-        vm.expectRevert(HandSpawner.IsFrozen.selector);
+        vm.expectRevert(AHandSpawner.IsFrozen.selector);
         s.setEndpoint("https://y.invalid");
-        vm.expectRevert(HandSpawner.IsFrozen.selector);
+        vm.expectRevert(AHandSpawner.IsFrozen.selector);
         s.freeze();
         vm.stopPrank();
         assertEq(s.mod(), address(0x2));
@@ -109,17 +109,17 @@ interface IUniversalResolver {
 }
 
 /// The whole subtree on a fork of Ethereum Sepolia's ENSv2. Runs when SEPOLIA_FORK_RPC is set, else skips:
-///   SEPOLIA_FORK_RPC=https://ethereum-sepolia-rpc.publicnode.com forge test --match-contract HandSpawnerForkTest
+///   SEPOLIA_FORK_RPC=https://ethereum-sepolia-rpc.publicnode.com forge test --match-contract AHandSpawnerForkTest
 /// Fresh labels for makeAddr: a common one like "K" has code on Sepolia, and a name owner without an ERC-1155 receiver
 /// makes register() revert. K is a new key in the enclave, never a contract.
-contract HandSpawnerForkTest is Test {
+contract AHandSpawnerForkTest is Test {
     address admin = ModEns.AHAND_OWNER;
     address modId = makeAddr("handspawner fork J_id");
     address k = makeAddr("handspawner fork K");
     address asker = makeAddr("handspawner fork asker");
     address registry;
     address resolver;
-    HandSpawner s;
+    AHandSpawner s;
 
     function setUp() public {
         string memory rpc = vm.envOr("SEPOLIA_FORK_RPC", string(""));
@@ -135,7 +135,7 @@ contract HandSpawnerForkTest is Test {
         registry = vf.deployProxy(EnsV2Sepolia.REGISTRY_IMPL, 1, abi.encodeCall(IModUserRegistry.initialize, (grants)));
         resolver = vf.deployProxy(EnsV2Sepolia.RESOLVER_IMPL, 2, abi.encodeCall(IModResolver.initialize, (grants, new bytes[](0))));
         IModUserRegistry(registry).setParent(ModEns.AHAND_REGISTRY, ModEns.LABEL);
-        s = new HandSpawner(
+        s = new AHandSpawner(
             vf, EnsV2Sepolia.RESOLVER_IMPL, IModRegistry(registry), modId, ModEns.BASE_CHAIN_ID, ModEns.CORE, admin, ModEns.LABEL
         );
         IModUserRegistry(registry).grantRootRoles(ModEns.ROLE_REGISTRAR, address(s));

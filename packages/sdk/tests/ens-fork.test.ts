@@ -1,6 +1,6 @@
 /**
  * Line 6 against real ENSv2 contracts: an anvil fork of Ethereum Sepolia (started with
- * --auto-impersonate) where mod.ahand.eth and its HandSpawner are deployed (periphery
+ * --auto-impersonate) where mod.ahand.eth and its AHandSpawner are deployed (periphery
  * DeployModEns + ConnectModEns). The test spawns a fresh Hand name as J_id and reads it the way
  * a helper's app does: the PermissionedResolver answers only resolve(name, data).
  *

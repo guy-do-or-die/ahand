@@ -25,7 +25,7 @@ files; one integrating session merged their branches without squashing.
   model gateway's receipts; the cost of a flood of 200 gift wraps; a triage of answers. None of
   these files is in the repository. Their results were rewritten into the repository in small
   commits by the sessions that own those files.
-- **The code of the submission:** the guard contracts and their tests, the HandSpawner and ENS
+- **The code of the submission:** the guard contracts and their tests, the AHandSpawner and ENS
   scripts, the mod's service and core, the SDK's guarded parts, the envelope's fields, the raiser's
   page, the configuration and CSP, the demo scripts, and these docs. The commit history between
   `0f4129e3` and `am` is that work.

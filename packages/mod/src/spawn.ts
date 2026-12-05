@@ -1,6 +1,6 @@
 /**
  * A name per Hand (step С3, READER.md §5.2, §6.2): once a rule is accepted, J_id asks the
- * HandSpawner on Sepolia for `h<chain>-<core8>-<id>.<the mod's name>` (the spawner's `labelOf`), its records frozen on a resolver of its
+ * AHandSpawner on Sepolia for `h<chain>-<core8>-<id>.<the mod's name>` (the spawner's `labelOf`), its records frozen on a resolver of its
  * own, living until the Hand's expiry. The spawner builds the label and caps the expiry.
  *
  * The spawner's address comes from `ahand.spawner` on the mod's name (or the configuration in a

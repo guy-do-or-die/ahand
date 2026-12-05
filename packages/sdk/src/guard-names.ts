@@ -18,10 +18,10 @@ import type { Eip712Domain } from "./types.js";
  *        text agent-endpoint[web]   the mod's base URL (ENSIP-26)
  *        text agent-context         a short text for other agents (ENSIP-26)
  *        text ahand.guards          eip155:84532:<guard factory>
- *        text ahand.spawner         <HandSpawner address>
+ *        text ahand.spawner         <AHandSpawner address>
  *        text ahand.compose         <hash>[,<hash>] (written once at the freeze)
  *        text agent-registration[<ERC-7930 registry>][<agentId>] = "1"   (ENSIP-25 / ERC-8004)
- *      └─ h84532-<id>.mod.ahand.eth   one per guarded Hand, spawned by the HandSpawner
+ *      └─ h84532-<id>.mod.ahand.eth   one per guarded Hand, spawned by the AHandSpawner
  *           addr(60) = K
  *           text ahand.hand             eip155:84532:<core>/<id>
  *           text ahand.guard            G
@@ -51,7 +51,7 @@ export const BASE_SEPOLIA_COIN_TYPE = 2147568180;
 /** ENSIP-9 coin type of Ethereum: `addr(60)`. */
 export const ETH_COIN_TYPE = 60;
 
-/** A guarded Hand's label: `h<chainId>-<core8>-<handId>`, core8 = the first 4 bytes of its Core in lowercase hex, as the HandSpawner's `labelOf` writes it. */
+/** A guarded Hand's label: `h<chainId>-<core8>-<handId>`, core8 = the first 4 bytes of its Core in lowercase hex, as the AHandSpawner's `labelOf` writes it. */
 export type HandLabel = `h${number}-${string}-${string}`;
 /** A guarded Hand's full name: `h<chainId>-<core8>-<handId>.mod.ahand.eth`. */
 export type HandName = `${HandLabel}.${typeof MOD_NAME}`;
@@ -95,7 +95,7 @@ export const MOD_RECORD = {
   demo: "ahand.demo",
   /** `eip155:84532:<factory>`: the guard factory; must equal the literal in the quoted compose. */
   guards: "ahand.guards",
-  /** The HandSpawner's address on Sepolia. */
+  /** The AHandSpawner's address on Sepolia. */
   spawner: "ahand.spawner",
   /** `<hash>[,<hash>]`: the allowed compose hashes, intersected with the SDK's pin. */
   compose: "ahand.compose",
