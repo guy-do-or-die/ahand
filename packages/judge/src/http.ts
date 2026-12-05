@@ -2,15 +2,18 @@
  * The verifier's HTTP API (api.ts, READER.md §7.3). Public; CORS for https://*.ahand.in and
  * localhost. Every 200 answer is `{ body, sig }`: the JSON text and K's personal_sign over it.
  * A 404 is `{ error: "not-found" }` and a malformed request `{ error: "bad-request" }`, unsigned.
- * Nothing secret is ever in a body in the clear: cards go sealed to R.
+ * Nothing secret is ever in a body in the clear: cards go sealed to R, padded to one fixed size,
+ * and only to a request R signed (NIP-98).
  */
 import { decrypt, encrypt, getConversationKey } from "nostr-tools/nip44";
 import { hexToBytes } from "nostr-tools/utils";
+import { verifyEvent } from "nostr-tools/pure";
 import { handName } from "@ahand/sdk";
 import { isAddressEqual, zeroHash, type Hex } from "viem";
 
 import type {
   CardsBody,
+  CardsPlain,
   HandBody,
   HandStatus,
   InfoBody,
@@ -39,7 +42,7 @@ function cors(req: Request): Record<string, string> {
   return {
     "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET, POST, OPTIONS",
-    "access-control-allow-headers": "content-type",
+    "access-control-allow-headers": "content-type, authorization",
     "access-control-max-age": "600",
     vary: "origin",
   };
@@ -208,11 +211,66 @@ async function hand(judge: Judge, req: Request, chainId: number, handId: bigint)
   return ok(judge, req, out);
 }
 
-async function cards(judge: Judge, req: Request, chainId: number, handId: bigint): Promise<Response> {
+/** The plaintext of every cards body is padded to this many bytes, so its length says nothing (REVIEW-1 #1/#15). */
+export const CARDS_PLAIN_BYTES = 16_384;
+/** The most can't-verify cards shown behind "show all"; the count stays exact. */
+export const MAX_CANT_VERIFY_CARDS = 24;
+/** How far a NIP-98 token's time may be from this machine's. */
+const AUTH_SKEW_SECONDS = 120;
+const HTTP_AUTH_KIND = 27235;
+
+/**
+ * Whether `req` carries a NIP-98 `Authorization: Nostr <base64 event>` signed by `pub` (x-only)
+ * for this path and method, made within two minutes of now. Only R may poll its cards: nobody
+ * else can even watch them change.
+ */
+export function authorizedBy(req: Request, pub: Hex, path: string): boolean {
+  const header = req.headers.get("authorization") ?? "";
+  const m = /^Nostr ([A-Za-z0-9+/=_-]{1,4096})$/.exec(header);
+  if (!m) return false;
+  let event: { kind?: unknown; pubkey?: unknown; created_at?: unknown; tags?: unknown };
+  try {
+    event = JSON.parse(Buffer.from(m[1]!, "base64").toString("utf8"));
+  } catch {
+    return false;
+  }
+  if (!event || event.kind !== HTTP_AUTH_KIND || event.pubkey !== pub.replace(/^0x/, "").toLowerCase()) return false;
+  if (typeof event.created_at !== "number" || Math.abs(event.created_at - Date.now() / 1000) > AUTH_SKEW_SECONDS) return false;
+  const tags = Array.isArray(event.tags) ? (event.tags as unknown[][]) : [];
+  const tag = (name: string) => tags.find((t) => Array.isArray(t) && t[0] === name)?.[1];
+  const u = tag("u");
+  if (typeof u !== "string" || tag("method") !== req.method) return false;
+  let uPath: string;
+  try {
+    uPath = new URL(u).pathname.replace(/\/+$/, "");
+  } catch {
+    return false;
+  }
+  if (uPath !== path) return false;
+  try {
+    return verifyEvent(event as Parameters<typeof verifyEvent>[0]);
+  } catch {
+    return false;
+  }
+}
+
+/** The cards' JSON, the "show all" list capped, padded with trailing spaces (JSON.parse ignores them) to a fixed size. */
+export function paddedCards(plain: CardsPlain): string {
+  const capped: CardsPlain = { ...plain, ...(plain.cantVerifyCards ? { cantVerifyCards: plain.cantVerifyCards.slice(0, MAX_CANT_VERIFY_CARDS) } : {}) };
+  let text = JSON.stringify(capped);
+  while (Buffer.byteLength(text) > CARDS_PLAIN_BYTES && capped.cantVerifyCards?.length) {
+    capped.cantVerifyCards = capped.cantVerifyCards.slice(0, -1);
+    text = JSON.stringify(capped);
+  }
+  return text + " ".repeat(Math.max(0, CARDS_PLAIN_BYTES - Buffer.byteLength(text)));
+}
+
+async function cards(judge: Judge, req: Request, chainId: number, handId: bigint, path: string): Promise<Response> {
   const h = judge.served(chainId, handId);
   if (!h || !h.plain) return notFound(req);
+  if (!authorizedBy(req, h.rule.reveal, path)) return json(req, 401, { error: "unauthorized" });
   const key = getConversationKey(hexToBytes(judge.keys.nSecret), h.rule.reveal.replace(/^0x/, "").toLowerCase());
-  const out: CardsBody = { chainId, handId: handId.toString(), n: judge.keys.n, sealed: encrypt(JSON.stringify(h.plain), key) };
+  const out: CardsBody = { chainId, handId: handId.toString(), n: judge.keys.n, sealed: encrypt(paddedCards(h.plain), key) };
   return ok(judge, req, out);
 }
 
@@ -257,7 +315,7 @@ export function route(judge: Judge): (req: Request) => Promise<Response> {
       if (m && req.method === "GET") {
         const chainId = Number(m[1]);
         const handId = BigInt(m[2]);
-        return m[3] ? await cards(judge, req, chainId, handId) : await hand(judge, req, chainId, handId);
+        return m[3] ? await cards(judge, req, chainId, handId, p) : await hand(judge, req, chainId, handId);
       }
       m = /^\/v1\/held\/(0x[0-9a-fA-F]{64})$/.exec(p);
       if (m && req.method === "GET") {

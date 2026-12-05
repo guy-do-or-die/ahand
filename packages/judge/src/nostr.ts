@@ -109,6 +109,18 @@ export function openPayload<T>(secret: string, from: Hex, payload: string): T {
   return JSON.parse(decrypt(payload, getConversationKey(hexToBytes(secret.replace(/^0x/, "")), from.replace(/^0x/, "").toLowerCase()))) as T;
 }
 
+/**
+ * A NIP-98 `Authorization` header value (`Nostr <base64 event>`, kind 27235, tags u and method),
+ * as `nostr-tools/nip98` `getToken` writes it: how R asks for its cards.
+ */
+export function httpAuth(secret: string, url: string, method = "GET"): string {
+  const event = finalizeEvent(
+    { kind: 27235, created_at: Math.floor(Date.now() / 1000), tags: [["u", url], ["method", method]], content: "" },
+    hexToBytes(secret.replace(/^0x/, "")),
+  );
+  return `Nostr ${Buffer.from(JSON.stringify(event)).toString("base64")}`;
+}
+
 /* -------------------------------------------------------------- listening */
 
 export interface Listener {

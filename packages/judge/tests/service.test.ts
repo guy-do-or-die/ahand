@@ -2,14 +2,16 @@ import { describe, expect, test } from "bun:test";
 
 import { answerData, isAnswerOf } from "@ahand/sdk";
 import { unwrapEnvelope } from "@ahand/deliver";
+import { encrypt, getConversationKey } from "nostr-tools/nip44";
+import { hexToBytes } from "nostr-tools/utils";
 import type { Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
 import type { Rule } from "../src/api.ts";
 import { keysWith } from "../src/keys.ts";
 import { configFrom, guardedGive, guardedWords, type Judge } from "../src/main.ts";
-import { newNostrKey, openPayload, openWrap, sealPayload, sealTo } from "../src/nostr.ts";
-import { route } from "../src/http.ts";
+import { httpAuth, newNostrKey, openPayload, openWrap, sealPayload, sealTo } from "../src/nostr.ts";
+import { CARDS_PLAIN_BYTES, authorizedBy, paddedCards, route } from "../src/http.ts";
 import { revealEnvelope } from "../src/award.ts";
 import { coreEngine } from "../src/engine.ts";
 
@@ -143,5 +145,36 @@ describe("http", () => {
   test("a bad nonce is a bad request", async () => {
     const r = await handle(new Request("http://x/v1/attest?nonce=0x12"));
     expect(r.status).toBe(400);
+  });
+});
+
+describe("cards: no oracle in their length or for outsiders (REVIEW-1 #1, #15)", () => {
+  const r = newNostrKey();
+  const other = newNostrKey();
+  const path = "/v1/hands/84532/7/cards";
+  const url = `https://mod.example${path}`;
+  const req = (auth?: string, method = "GET") => new Request(url, { method, headers: auth ? { authorization: auth } : {} });
+  test("only R's NIP-98 token for this path and method opens them", () => {
+    expect(authorizedBy(req(httpAuth(r.secret, url)), r.pub, path)).toBe(true);
+    expect(authorizedBy(req(), r.pub, path)).toBe(false);
+    expect(authorizedBy(req(httpAuth(other.secret, url)), r.pub, path)).toBe(false);
+    expect(authorizedBy(req(httpAuth(r.secret, "https://mod.example/v1/hands/84532/8/cards")), r.pub, path)).toBe(false);
+    expect(authorizedBy(req(httpAuth(r.secret, url, "POST")), r.pub, path)).toBe(false);
+  });
+  test("a pass and a fail seal to the same length", async () => {
+    const rule: Rule = { v: 1, question: "Find Aigerim", public: [], slots: [{ id: "h1", template: "apartment_number", value: "47", variants: [] }], reveal: SALT, deadline: 1, autoAward: true };
+    const engine = coreEngine({ transport: null, now: () => 1 });
+    const h = engine.newHand({ rule, handId: 1n, rewardUsd: 5 });
+    const cards: import("../src/api.ts").Card[] = [];
+    const lengths: number[] = [];
+    for (let i = 40; i <= 50; i++) {
+      const c = await h.judge({ text: "call +7 701 555 12 34", fields: { h1: String(i) }, giveHash: `0x${i.toString(16).padStart(64, "0")}`, hops: 0, seq: i, copies: 1 });
+      if (!("drop" in c)) cards.push(c);
+      const text = paddedCards(engine.cardsPlain(cards, h));
+      expect(Buffer.byteLength(text)).toBe(CARDS_PLAIN_BYTES);
+      lengths.push(encrypt(text, getConversationKey(hexToBytes(other.secret), r.pub.slice(2))).length);
+    }
+    expect(new Set(lengths).size).toBe(1);
+    expect(JSON.parse(paddedCards(engine.cardsPlain(cards, h))).cards[0].verdict).toBe("pass");
   });
 });
