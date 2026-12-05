@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { answerData, isAnswerOf } from "@ahand/sdk";
+import { unwrapEnvelope } from "@ahand/deliver";
 import type { Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
@@ -9,6 +10,7 @@ import { keysWith } from "../src/keys.ts";
 import { configFrom, guardedGive, guardedWords, type Judge } from "../src/main.ts";
 import { newNostrKey, openPayload, openWrap, sealPayload, sealTo } from "../src/nostr.ts";
 import { route } from "../src/http.ts";
+import { revealEnvelope } from "../src/award.ts";
 import { coreEngine } from "../src/engine.ts";
 
 const ADDR = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
@@ -62,6 +64,39 @@ describe("nostr", () => {
     const a = newNostrKey();
     const b = newNostrKey();
     expect(openPayload(b.secret, a.pub, sealPayload(a.secret, b.pub, { x: "y" }))).toEqual({ x: "y" });
+  });
+});
+
+describe("the reveal", () => {
+  const n = newNostrKey();
+  const r = newNostrKey();
+  const helper = newNostrKey();
+  const given = (fields: Record<string, string>) =>
+    guardedGive({ v: 1, kind: "give", hand: { chainId: 84532, core: ADDR, handId: "7" }, giveLink: "https://x/h/#abc", text: "It is me", fields, salt: SALT, replyTo: helper.pub })!;
+  test("opens with deliver's own unwrapEnvelope under R, words, salt and link unchanged, the helper still reachable", () => {
+    const g = given({ h1: "Barsik", h2: "12" });
+    const { wrap } = sealTo(r.pub, revealEnvelope(g, n.pub), n.secret);
+    const opened = unwrapEnvelope(wrap, r.secret);
+    expect(opened.from).toBe(n.pub);
+    expect(opened.envelope.replyTo).toBe(n.pub);
+    expect(opened.envelope.giveLink).toBe(g.giveLink);
+    expect(opened.envelope.text).toBe(g.text);
+    expect(opened.envelope.fields).toEqual({ h1: "Barsik", h2: "12" });
+    expect(opened.envelope.salt).toBe(SALT);
+    expect(isAnswerOf(answerData(guardedWords(g.text, g.fields), SALT).dataHash, guardedWords(opened.envelope.text!, opened.envelope.fields ?? {}), opened.envelope.salt!)).toBe(true);
+    // deliver's reader drops what it does not know yet; the raw reveal carries the helper's key
+    expect((openWrap(wrap, r.secret).content as { helper: string }).helper).toBe(helper.pub);
+  });
+  test("a give with no slot leaves fields out, which deliver would refuse empty", () => {
+    const g = given({});
+    const { wrap } = sealTo(r.pub, revealEnvelope(g, n.pub), n.secret);
+    const opened = unwrapEnvelope(wrap, r.secret);
+    expect(opened.envelope.fields).toBeUndefined();
+    expect(opened.envelope.text).toBe("It is me");
+  });
+  test("the helper's envelope sealed as is would be refused (the bug)", () => {
+    const { wrap } = sealTo(r.pub, given({ h1: "Barsik" }), n.secret);
+    expect(() => unwrapEnvelope(wrap, r.secret)).toThrow(/replyTo/);
   });
 });
 
