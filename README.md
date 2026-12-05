@@ -70,6 +70,16 @@ as a linear history, so each step is its own commit. How AI was used, in buildin
 the product: [docs/hackathon/AI.md](docs/hackathon/AI.md); the plan and
 the prompts: [PLAN.md](docs/hackathon/PLAN.md), [PROMPTS.md](docs/hackathon/PROMPTS.md).
 
+### How the weekend went
+
+- **3–4 December.** The window opens, with aHand as it stood at `bdd6de08` (3 Dec 16:29 UTC).
+  `ahand.eth` is registered on ENSv2 Sepolia; research on ENSv2 (registries, resolvers, roles) and
+  on the hackathon's rules and prizes.
+- **4–5 December.** A review of aHand's weaknesses, and the choice of what to build: the Hand with a
+  mod.
+- **5 December.** Built by parallel AI sessions, each on its own files; an adversarial review of the
+  branch; the move to one chain, Ethereum Sepolia, so the guard checks the Hand's name itself.
+
 ### Where each value lives
 
 | In code (the SDK and the mod's image) | In the compose the quote attests (ENS must agree) | From ENS at run time |
