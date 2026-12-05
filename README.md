@@ -107,7 +107,12 @@ nobody swapped it, without code of ours in between.
   raiser who vanished, not a clever one, and only if someone asks the mod for it before the expiry:
   nothing triggers it on its own yet. A restart of the mod refunds every open guarded Hand.
 - One person holds every root today: the ENS name, the Phala account, the site's deployment.
-- ENSv2 on Sepolia is a pre-release; ENSIP-25 and 26 are drafts.
+- ENSv2 on Sepolia is a pre-release; ENSIP-25 and 26 are drafts. The guard's name reader pins
+  ENSv2's UniversalResolver, an upgradeable proxy on ENS's side: an upgrade there, or the Sepolia
+  pre-release being deployed anew, would stop the mod's Awards on live Hands (Picks and refunds keep
+  working), and a new reader means a new guard factory.
+- On Base Sepolia the live Core predates the audit fixes' `withdraw` with an amount, so a guard
+  deployed against it cannot use `withdrawPending` there; only a Core after the audit fixes can.
 - A rule that names a person reads Ethereum mainnet, which has no ENSv2 yet: a .eth name's life
   comes from the old registrar. A holder change and back between the raise and the answer is not
   seen. The RPC sees a batch of 16 names, not which one is sought.
