@@ -51,6 +51,12 @@ export interface Envelope {
    * verifier with them so it can check them and, once thanked, reveal them. Optional, like `fields`.
    */
   salt?: Hex;
+  /**
+   * A guarded Hand's reveal only (a give the mod reseals to the asker after payment): the helper's
+   * own chat key, x-only, where the asker's replies go. `replyTo` is then the mod's N, who sealed
+   * it. Optional, like `fields`: a reader built before it drops it.
+   */
+  helper?: Hex;
   /** The x-only public key that answers reach: the sender's own chat key (checked on arrival). */
   replyTo: Hex;
 }
@@ -164,6 +170,7 @@ export function checkEnvelope(value: unknown): Envelope {
   if (e.kind === "note" && !e.text) throw new Error("envelope: a note carries text");
   if (e.kind === "note" && (e.fields !== undefined || e.salt !== undefined)) throw new Error("envelope: only a give carries fields and a salt");
   if (e.salt !== undefined && (typeof e.salt !== "string" || !SALT.test(e.salt))) throw new Error("envelope: bad salt");
+  if (e.helper !== undefined && (e.kind !== "give" || typeof e.helper !== "string" || !HEX32.test(e.helper))) throw new Error("envelope: bad helper");
   if (typeof e.replyTo !== "string" || !HEX32.test(e.replyTo)) throw new Error("envelope: bad replyTo");
   const out: Envelope = {
     v: 1,
@@ -177,5 +184,6 @@ export function checkEnvelope(value: unknown): Envelope {
   if (receipt) out.receipt = receipt;
   if (e.fields !== undefined) out.fields = fieldsOf(e.fields);
   if (e.salt !== undefined) out.salt = e.salt.toLowerCase() as Hex;
+  if (e.helper !== undefined) out.helper = prefixed(e.helper);
   return out;
 }
