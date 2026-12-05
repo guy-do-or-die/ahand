@@ -25,9 +25,13 @@ describe("a guarded answer on /give", () => {
 });
 
 describe("the mod's address", () => {
-  const patterns = ["https://*.dstack-prod5.phala.network", "http://127.0.0.1:18788"];
+  const patterns = ["https://*.dstack-pha1-prod5.phala.network", "https://*.dstack-prod5.phala.network", "http://127.0.0.1:18788"];
+  // A CVM's address as Phala's prod5 node gives it: <app id>-<port>.dstack-pha1-prod5.phala.network.
+  const cvm = "https://0123456789abcdef0123456789abcdef01234567-8080.dstack-pha1-prod5.phala.network";
   test.each([
     ["a CVM under a listed gateway", "https://abc-8080.dstack-prod5.phala.network/", true],
+    ["a CVM under prod5's pha1 gateway", cvm, true],
+    ["a look-alike of the pha1 gateway", `${cvm}.evil.com`, false],
     ["the stand's own mod", "http://127.0.0.1:18788", true],
     ["another gateway", "https://abc.dstack-evil.phala.network", false],
     ["the gateway over http", "http://abc.dstack-prod5.phala.network", false],
@@ -36,6 +40,10 @@ describe("the mod's address", () => {
     ["not a URL", "mod", false],
   ])("%s", (_what, url, allowed) => {
     expect(endpointAllowed(url, patterns)).toBe(allowed);
+  });
+
+  test("the pha1 gateway is its own: a list with dstack-prod5 alone refuses its CVM", () => {
+    expect(endpointAllowed(cvm, ["https://*.dstack-prod5.phala.network"])).toBe(false);
   });
 });
 

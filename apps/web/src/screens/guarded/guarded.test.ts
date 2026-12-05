@@ -178,11 +178,13 @@ describe("the mod's answer to a Pick", () => {
 });
 
 describe("where the mod is asked", () => {
-  const ENDPOINTS = ["https://*.dstack-pha-prod7.phala.network", "https://mod.example", "http://127.0.0.1:*"];
+  const ENDPOINTS = ["https://*.dstack-pha-prod7.phala.network", "https://*.dstack-pha1-prod5.phala.network", "https://mod.example", "http://127.0.0.1:*"];
 
   test("a Phala gateway's CVM, an exact origin and a stand's port are within; anything else is not", async () => {
     const { allowedEndpoint } = await import("./endpoint");
     expect(allowedEndpoint("https://abc-8080.dstack-pha-prod7.phala.network", ENDPOINTS)).toBe(true);
+    expect(allowedEndpoint("https://0123456789abcdef0123456789abcdef01234567-8080.dstack-pha1-prod5.phala.network", ENDPOINTS)).toBe(true);
+    expect(allowedEndpoint("https://0123456789abcdef0123456789abcdef01234567-8080.dstack-prod5.phala.network", ENDPOINTS)).toBe(false);
     expect(allowedEndpoint("https://mod.example/", ENDPOINTS)).toBe(true);
     expect(allowedEndpoint("http://127.0.0.1:18599", ENDPOINTS)).toBe(true);
     expect(allowedEndpoint("http://abc.dstack-pha-prod7.phala.network", ENDPOINTS)).toBe(false);
