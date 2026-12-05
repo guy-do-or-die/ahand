@@ -19,7 +19,7 @@ describe("networks", () => {
     expect(usdcOf(84532)).toEqual({ address: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", symbol: "USDC", name: "USDC", version: "2", decimals: 6 });
     const record = parseDeployment(readFileSync(join(RECORDS, "84532.json"), "utf-8"));
     expect(NETWORKS[84532].deployment).toEqual(record);
-    expect(coreOf(84532)).toBe("0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251");
+    expect(coreOf(84532)).toBe("0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7");
   });
 
   // What the contracts answered on chain on 2026-11-29 (see networks.ts).
@@ -47,7 +47,7 @@ describe("networks", () => {
     expect(() => {
       (record as { core: string }).core = "0x0000000000000000000000000000000000000001";
     }).toThrow(TypeError);
-    expect(coreOf(84532)).toBe("0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251");
+    expect(coreOf(84532)).toBe("0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7");
   });
 
   test("Core's ABI is the protocol's: 20 functions, 11 events, 27 errors", () => {
