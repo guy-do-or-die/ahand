@@ -16,7 +16,7 @@ contract HandSpawnerTest is Test {
     function setUp() public {
         vm.warp(1_800_000_000);
         s = new HandSpawner(
-            IVerifiableFactory(address(0xf1)), address(0xf2), IJudgeRegistry(address(0xf3)), JUDGE, 84532, address(0xc0), ADMIN, "judge"
+            IVerifiableFactory(address(0xf1)), address(0xf2), IJudgeRegistry(address(0xf3)), JUDGE, 84532, JudgeEns.CORE, ADMIN, "judge"
         );
     }
 
@@ -26,24 +26,33 @@ contract HandSpawnerTest is Test {
     }
 
     function test_names() public view {
-        assertEq(s.labelOf(0), "h84532-0");
-        assertEq(s.labelOf(1234567), "h84532-1234567");
-        assertEq(s.dnsNameOf(7), hex"086838343533322d37" hex"056a75646765056168616e640365746800");
+        assertEq(s.labelOf(0), "h84532-62b211df-0");
+        assertEq(s.labelOf(1234567), "h84532-62b211df-1234567");
+        assertEq(s.dnsNameOf(7), hex"116838343533322d36326232313164662d37" hex"056a75646765056168616e640365746800");
         assertEq(s.parentLabel(), "judge");
+    }
+
+    /// A Core redeployed on the same chain restarts its ids; its own spawner names them under other labels.
+    function test_anotherCoreAnotherLabel() public {
+        HandSpawner other = new HandSpawner(
+            IVerifiableFactory(address(0xf1)), address(0xf2), IJudgeRegistry(address(0xf3)), JUDGE, 84532, address(0xabCDeF0123456789AbcdEf0123456789aBCDEF01), ADMIN, "mod"
+        );
+        assertEq(other.labelOf(7), "h84532-abcdef01-7");
+        assertTrue(keccak256(bytes(other.labelOf(7))) != keccak256(bytes(s.labelOf(7))));
     }
 
     function test_parentLabelIsAParameter() public {
         HandSpawner r = new HandSpawner(
-            IVerifiableFactory(address(0xf1)), address(0xf2), IJudgeRegistry(address(0xf3)), JUDGE, 84532, address(0xc0), ADMIN, "reader"
+            IVerifiableFactory(address(0xf1)), address(0xf2), IJudgeRegistry(address(0xf3)), JUDGE, 84532, JudgeEns.CORE, ADMIN, "reader"
         );
-        assertEq(r.dnsNameOf(7), hex"086838343533322d37" hex"06726561646572056168616e640365746800");
+        assertEq(r.dnsNameOf(7), hex"116838343533322d36326232313164662d37" hex"06726561646572056168616e640365746800");
     }
 
     function test_rejectsEmptyLabelAndZeroAddresses() public {
         vm.expectRevert(HandSpawner.BadLabel.selector);
-        new HandSpawner(IVerifiableFactory(address(0xf1)), address(0xf2), IJudgeRegistry(address(0xf3)), JUDGE, 84532, address(0xc0), ADMIN, "");
+        new HandSpawner(IVerifiableFactory(address(0xf1)), address(0xf2), IJudgeRegistry(address(0xf3)), JUDGE, 84532, JudgeEns.CORE, ADMIN, "");
         vm.expectRevert(HandSpawner.ZeroAddress.selector);
-        new HandSpawner(IVerifiableFactory(address(0xf1)), address(0xf2), IJudgeRegistry(address(0xf3)), address(0), 84532, address(0xc0), ADMIN, "judge");
+        new HandSpawner(IVerifiableFactory(address(0xf1)), address(0xf2), IJudgeRegistry(address(0xf3)), address(0), 84532, JudgeEns.CORE, ADMIN, "judge");
     }
 
     function test_onlyJudgeSpawns() public {
@@ -89,6 +98,10 @@ contract HandSpawnerTest is Test {
         assertEq(s.judge(), address(0x2));
         assertTrue(s.frozen());
     }
+}
+
+interface IUnregister {
+    function unregister(uint256 anyId) external;
 }
 
 interface IUniversalResolver {
@@ -175,5 +188,26 @@ contract HandSpawnerForkTest is Test {
         address res2 = s.spawn(7, uint64(block.timestamp + 1 days), asker, bytes32(0), address(0xbb), bytes32(0), bytes32(0));
         assertTrue(res2 != res);
         assertEq(_addr(name), asker);
+    }
+
+    /// A name squatted by the judge key (wrong K, future id) is cleared by the registry's root, the ahand.eth owner, and
+    /// the spawner names the Hand again.
+    function test_ownerClearsASquattedName() public {
+        uint64 expiry = uint64(block.timestamp + 180 days);
+        vm.prank(judgeId);
+        address squat = s.spawn(9, expiry, asker, bytes32(0), address(0xbb), bytes32(0), bytes32(0));
+        bytes memory name = s.dnsNameOf(9);
+        assertEq(_addr(name), asker);
+
+        uint256 labelId = uint256(keccak256(bytes(s.labelOf(9))));
+        vm.prank(JudgeEns.AHAND_OWNER);
+        IUnregister(registry).unregister(labelId);
+        assertEq(_addr(name), address(0));
+
+        vm.prank(judgeId);
+        address res = s.spawn(9, uint64(block.timestamp + 30 days), k, bytes32(0), address(0xbb), bytes32(0), bytes32(0));
+        assertTrue(res != squat);
+        assertEq(s.resolverOf(9), res);
+        assertEq(_addr(name), k);
     }
 }
