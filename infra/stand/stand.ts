@@ -34,6 +34,7 @@ import { createConnection } from "node:net";
 import { join } from "node:path";
 
 import { parseDeployment } from "@ahand/abi";
+import { ENS_CHAIN_ID, JUDGE_NAME } from "@ahand/sdk";
 import { PRICES } from "@ahand/sdk/app";
 import { encodeFunctionData, getContractAddress } from "viem";
 
@@ -43,7 +44,7 @@ import type { AppConfigInput } from "../../apps/web/src/config/schema.ts";
 import { copyRecordOf } from "../../apps/web/pack.ts";
 import { buildRecord } from "../../tools/manifest.ts";
 import { forge, foundryPath } from "./foundry.ts";
-import { checkSlot, pathsOf, portsOf, REPO_ROOT, slotFromEnv, SLOT_COUNT, type SlotPorts } from "./ports.ts";
+import { checkSlot, modPortOf, pathsOf, portsOf, REPO_ROOT, slotFromEnv, SLOT_COUNT, type SlotPorts } from "./ports.ts";
 
 /* ---------------------------------------------------------------- constants */
 
@@ -214,6 +215,14 @@ export function configOf(
     // Receipts measured in the stand's test dollars, as Signals measures in USDC.
     ...(usd ? { signals: { address: options.signals ?? STAND_SIGNALS, measure: usd.address } } : {}),
     ...(options.keep ? { keep: true } : {}),
+    // The sealed reader: the slot's mod (infra/stand/sealed.ts) answers on this machine over http;
+    // its name still resolves on Ethereum Sepolia, read through public RPCs.
+    guard: {
+      verifier: JUDGE_NAME,
+      ens: { chainId: ENS_CHAIN_ID, rpcUrls: ["https://ethereum-sepolia-rpc.publicnode.com", "https://sepolia.gateway.tenderly.co"] },
+      endpoints: [`http://${HOST}:${modPortOf(ports)}`],
+      pccs: "https://pccs.phala.network",
+    },
   };
 }
 
