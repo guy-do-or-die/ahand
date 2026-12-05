@@ -43,10 +43,10 @@ a linear history, each step its own commit.
   code; no custom ENS resolver and no names for users this weekend; ready-made products over
   custom protocols and relays.
 - Everything that holds money or keys: the ENS set-up under `ahand.eth` and the guard factory's
-  deploy, sent from the author's own keystore; the Phala account and its API key. Keys and
+  deploy, sent from the owner's own keystore; the Phala account and its API key. Keys and
   passwords were typed by the human only.
 - Review of each session's work as it landed on `am`, the demo, the video (recorded in the
-  author's own voice) and the submission.
+  owner's own voice) and the submission.
 
 **Before the window.** aHand itself (Core, the SDK, the app, the site) existed before the
 hackathon and was also built with AI help. That work is not claimed here; the README's section

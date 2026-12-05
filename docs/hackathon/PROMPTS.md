@@ -2,14 +2,14 @@
 
 ETHGlobal asks for the prompts and planning files behind AI-written work. This page gives the chain
 of prompts that produced aHand mod, in the order they ran, and the brief one build session
-received, as an example of all of them. Personal paths, private notes and the author's own words
+received, as an example of all of them. Personal paths, private notes and the owner's own words
 are left out; where a prompt pointed at a private file, the file is named by what it holds.
 
 ## The chain
 
-1. **Ideas.** The author asked for what aHand should build for this hackathon. A multi-agent
+1. **Ideas.** The owner asked for what aHand should build for this hackathon. A multi-agent
    workflow (about 45 agents: scouting, a dozen ideas, eight concepts, three judges per concept, a
-   red team on the top three) recommended a first direction; the author did not take it as it was.
+   red team on the top three) recommended a first direction; the owner did not take it as it was.
 2. **Weaknesses.** A second workflow (about 40 agents: six finders, a map of aHand's weak points,
    one analysis per weakness, three candidate builds, four judges, a red team) asked where agents
    actually help aHand. Its answer was the first weakness: a raiser can read an answer and refund.
@@ -23,7 +23,7 @@ are left out; where a prompt pointed at a private file, the file is named by wha
 6. **Specification.** One session wrote the final specification from the design and the attacks:
    the trust model, every attack and how it is closed or why it remains a limit, the flow, the ENS
    tree, the contracts, the mod, the helper's check, the demo, the ladder with cut lines, the
-   sessions, and four decisions for the author. A critic session reviewed it; the author answered
+   sessions, and four decisions for the owner. A critic session reviewed it; the owner answered
    the four decisions ([the plan](PLAN.md#decisions-taken-before-the-build)).
 7. **Build.** The integrating session split the specification into sessions with files that do not
    overlap ([who built what](PLAN.md#who-built-what)) and gave each the brief below, with its own

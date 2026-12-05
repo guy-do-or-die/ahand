@@ -3,7 +3,7 @@
 ETHGlobal Agentic Markets, Continuity track, 5–6 December 2026; submission on Sunday 6 December,
 17:00 UTC. This is a cleaned summary of the build's specification: the decisions, the ladder of
 steps with their cut lines, and who built what. The full specification and the research behind it
-(six scouting reports, a merged design, five red-team reviews) stay in the author's private notes;
+(six scouting reports, a merged design, five red-team reviews) stay in the project owner's private notes;
 nothing here quotes them word for word.
 
 The agent is called **the mod**: the raiser's own moderator, which holds answers for moderation,
