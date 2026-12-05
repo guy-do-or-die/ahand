@@ -158,7 +158,7 @@ const ru: Record<keyof typeof en, string> = {
   "give.guard.state.operator": "оператор",
   "give.guard.state.fail": "нет",
   "give.guard.state.not-run": "не проверено",
-  "give.guard.held": "Проверщик получил ваш ответ. Он пришёл {n}-м.",
+  "give.guard.held": "Проверщик получил ваш ответ. Он пришёл {n}-м по счёту.",
   "give.guard.heldWaiting": "Ждём, когда проверщик подтвердит получение.",
   "give.guard.heldMissing": "Проверщик пока не подтвердил получение. Ответ отправляется снова.",
   "give.check.guard": "Проверяем проверщика",

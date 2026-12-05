@@ -36,9 +36,12 @@ export function GuardedAnswer({
   return (
     <div className="flex flex-col gap-5">
       {rule.slots.map(({ id, template }) => (
-        <label key={id} className="ah-field" data-testid={GUARD_TID.slot} data-value={id}>
-          <span className="ah-field__label">{t(`give.guard.slot.${template satisfies SlotTemplate}`)}</span>
+        <div key={id} className="ah-field" data-testid={GUARD_TID.slot} data-value={id}>
+          <label htmlFor={`give-guard-${id}`} className="ah-field__label">
+            {t(`give.guard.slot.${template satisfies SlotTemplate}`)}
+          </label>
           <input
+            id={`give-guard-${id}`}
             className="ah-input"
             value={values[id] ?? ""}
             maxLength={MAX_SLOT_CHARS}
@@ -50,7 +53,7 @@ export function GuardedAnswer({
           <span id={`give-guard-${id}-hint`} className="ah-label">
             {t("give.guard.slot.hint")}
           </span>
-        </label>
+        </div>
       ))}
       <div className="flex flex-col gap-2" data-testid={GUARD_TID.card}>
         <p className="ah-label m-0">{t("give.guard.card")}</p>

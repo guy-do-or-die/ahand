@@ -573,12 +573,13 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               </a>
             </div>
           ) : null}
-          {/* Whether this hand leaves the giver an objection, said before a word is written. What the
+          {/* Whether this hand leaves the giver an objection, said before a word is written (not on a
+              guarded Hand: the verifier, not the raiser, reads the answer and nothing is replied to). What the
               hand itself rules out (no chat, no receipts, a reward outside the measure) and an answer
               by a one-time key, which is wiped and so could never object, stand in the calm view;
               what is the network's or the weight's is the lens's. */}
-          <div className="empty:hidden" data-testid={TID.give.objection} data-value={objectionSaid}>
-            {objectionSaid && CALM_OBJECTION.has(objectionSaid) ? (
+          <div className="empty:hidden" data-testid={TID.give.objection} data-value={guard ? undefined : objectionSaid}>
+            {guard ? null : objectionSaid && CALM_OBJECTION.has(objectionSaid) ? (
               <p className="ah-label m-0">{t(`give.objection.${objectionSaid}`, { symbol: measureSymbol() })}</p>
             ) : objectionSaid ? (
               <Proof>
@@ -925,7 +926,7 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
       ) : null}
 
       {/* The conversation: the answer is its first message, and says itself where it has got to. */}
-      <AnswerThread chatKey={phase.chatKey} inbox={inbox} hand={hand} testId={TID.give.thread} answerNote={delivered} />
+      {phase.guarded ? null : <AnswerThread chatKey={phase.chatKey} inbox={inbox} hand={hand} testId={TID.give.thread} answerNote={delivered} />}
 
       {/* What was checked, what a relay is and the answer's own figures are proof: the lens's. */}
       <Proof>
