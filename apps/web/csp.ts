@@ -25,7 +25,7 @@
  * but this site: Privy's code is bundled with the app, and its wallet keys live inside its own
  * frame on auth.privy.io.
  *
- * A configuration with `guard` (guarded Hands, the sealed reader) adds what a helper's check reaches
+ * A configuration with `guard` (guarded Hands, Hands with a mod) adds what a helper's check reaches
  * (`guardSourcesOf`): the RPCs the mod's ENS name resolves on, Ethereum mainnet's when it names
  * them, where the mod answers (a Phala Cloud gateway, `https://*.dstack-….phala.network`) and
  * Phala's PCCS for its quote's collateral. Never Phala's model gateway (ACI): the mod calls it,

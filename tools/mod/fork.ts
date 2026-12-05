@@ -73,7 +73,7 @@ const raiseHash = await send(asker, {
   abi: aHandGuardAbi,
   functionName: "raise",
   args: [
-    { token: usdc, reward, expiry: now + 30 * 86_400, rootKey, payoutGasK: 250, minClaimBps: 8000, dataHash: keccak256(toHex("sealed-reader fork rehearsal")) },
+    { token: usdc, reward, expiry: now + 30 * 86_400, rootKey, payoutGasK: 250, minClaimBps: 8000, dataHash: keccak256(toHex("aHand mod fork rehearsal")) },
     { mod, deadline: now + 7 * 86_400, autoAward: flags["no-auto-award"] !== true, ruleHash: keccak256(toHex("rule")) },
   ],
 });

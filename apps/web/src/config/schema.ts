@@ -189,7 +189,7 @@ export interface AppConfig {
    */
   signals?: SignalsConfig;
   /**
-   * Guarded Hands (the sealed reader): a mod in a TEE reads the answers and the
+   * Guarded Hands (Hands with a mod): a mod in a TEE reads the answers and the
    * raiser sees only its cards until the thank. Absent means none: the app offers no guarded Hand
    * and names none of these sources in its CSP.
    */

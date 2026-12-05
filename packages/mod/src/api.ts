@@ -1,5 +1,5 @@
 /**
- * The sealed reader's HTTP interface: the types the service, the SDK, the CLI and the page share.
+ * The mod's HTTP interface: the types the service, the SDK, the CLI and the page share.
  * Types and fixed strings only; no code that does anything.
  *
  * The mod runs in a TDX enclave. Its instance keys live in RAM only:

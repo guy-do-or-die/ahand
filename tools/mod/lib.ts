@@ -1,5 +1,5 @@
 /**
- * What the sealed reader's demo scripts share: flags, keys, the mod's public answers, raw
+ * What the demo scripts of a Hand with a mod share: flags, keys, the mod's public answers, raw
  * relay reads, DNS names for ENSv2 and the decoding of a revert.
  *
  * Keys: on the stand and on anvil forks the scripts use anvil's public test keys. On a public test

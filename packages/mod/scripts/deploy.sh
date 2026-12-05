@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys (or updates) the sealed reader's mod CVM on Phala Cloud from this commit. Run from the
+# Deploys (or updates) the mod's CVM on Phala Cloud from this commit. Run from the
 # repository root, in a terminal where `phala login` was done:
 #
 #   packages/mod/scripts/deploy.sh                 first deploy: a new CVM named ahand-mod

@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * A guarded Hand (the sealed reader) from a clone, against a stand slot whose mod runs in
+ * A guarded Hand (a Hand with a mod) from a clone, against a stand slot whose mod runs in
  * operator mode (`bun infra/stand/mod.ts up --slot N`):
  *
  *   bun tools/guard.ts raise  --slot N --question "…" --fact pet_name=Barsik,Барсик --fact apartment_number=12

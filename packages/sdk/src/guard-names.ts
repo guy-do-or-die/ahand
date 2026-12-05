@@ -3,7 +3,7 @@ import type { Address, Hex } from "viem";
 import type { Eip712Domain } from "./types.js";
 
 /**
- * The names a guarded Hand (the sealed reader) is found and checked by: its ENS tree on Ethereum
+ * The names a guarded Hand (a Hand with a mod) is found and checked by: its ENS tree on Ethereum
  * Sepolia (ENSv2), the record keys in it, the statements in the Hand's dataHash, and the EIP-712
  * types of the guard on Base. Constants and types only.
  *

@@ -1,5 +1,5 @@
 /**
- * The sealed reader's mod (READER.md §4, §7): one process, its keys in RAM, no disk.
+ * The mod (READER.md §4, §7): one process, its keys in RAM, no disk.
  *
  *   bun packages/mod/src/main.ts
  *

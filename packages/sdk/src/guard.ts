@@ -27,7 +27,7 @@ import type { Attachments, OpenedLink } from "./link.js";
 import type { QuoteCheck } from "./quote.js";
 
 /**
- * The helper's side of a guarded Hand (the sealed reader): what the Hand's description says, the
+ * The helper's side of a guarded Hand (a Hand with a mod): what the Hand's description says, the
  * words a guarded answer commits to, the mod's signatures, and `checkSealTarget`, the check
  * an app runs before it seals an answer to the mod.
  *

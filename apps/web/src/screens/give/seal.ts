@@ -23,7 +23,7 @@ import { clientOf } from "../../chain";
 import { config } from "../../config";
 
 /**
- * A guarded Hand on /give (the sealed reader): its answer is sealed to the mod N, whole and
+ * A guarded Hand on /give (a Hand with a mod): its answer is sealed to the mod N, whole and
  * with one value per hidden-fact slot, never to the asker. Before anything is confirmed the SDK's
  * `checkSealTarget` runs; any red line and nothing is sent ("not checked, not sent").
  *

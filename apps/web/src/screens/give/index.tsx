@@ -264,7 +264,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const oneTime = payeeChoice?.signing.kind === "one-time" && !payeeChoice.signing.keep;
   const downSaid = downChance === "yes" && oneTime ? "oneTime" : downChance;
   const busy = phase.kind === "busy";
-  // A guarded Hand (the sealed reader): the answer goes whole to its mod, with one value per hidden-fact slot.
+  // A guarded Hand (a Hand with a mod): the answer goes whole to its mod, with one value per hidden-fact slot.
   const guard = useMemo(() => guardOf(opened), [opened]);
   const rule = guard && guard !== "broken" ? guard.rulePublic : undefined;
   const slots: SlotId[] = rule ? slotsOf(rule) : [];

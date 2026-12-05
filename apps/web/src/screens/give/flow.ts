@@ -170,7 +170,7 @@ export function keyFileOf(k: { address: Address; privateKey: Hex; chainId: numbe
   )}\n`;
 }
 
-// A guarded Hand's answer (the sealed reader, seal.ts).
+// A guarded Hand's answer (a Hand with a mod, seal.ts).
 
 /** The values typed per slot, cleaned; undefined while one is still empty. */
 export function filledFields(slots: SlotId[], typed: Partial<Record<SlotId, string>>): HiddenFields | undefined {

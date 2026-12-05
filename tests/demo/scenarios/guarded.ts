@@ -1,7 +1,7 @@
 import { defineScenario } from "../engine/scenario";
 
 /**
- * A Hand with a mod (the sealed reader) on the stand: the answers go sealed to the mod, which
+ * A Hand with a mod on the stand: the answers go sealed to the mod, which
  * checks the security question by code and shows the asker only whether each answer passed; the
  * words open only after the thanks. The people and facts are tools/mod/hands/aigerim.json's,
  * all invented; the hidden values (the dog's name, the flat) are not in the question, and the
@@ -17,7 +17,7 @@ export default defineScenario({
     "Аня ищет Айгерим, соседку, с которой потеряла связь. Она поднимает руку с модератором и контрольным вопросом, на который ответит только Айгерим: кличка её собаки и номер квартиры. Алекс передаёт ссылку дальше. Айгерим отвечает через Алекса, Руслан, самозванец, тоже отвечает. Аня видит, что пришло два ответа и проверку прошёл только один, но не может прочитать ни один: они запечатаны модератору, и её собственный ключ до спасибо ничего не открывает. Она говорит спасибо за ответ, который прошёл проверку, и только тогда читает слова Айгерим, сверенные с оплаченным ответом, и пишет ей.",
   covers: ["flow:raise", "flow:shake", "flow:give", "flow:thank"],
   targets: ["stand"],
-  tags: ["guarded", "sealed-reader"],
+  tags: ["guarded", "mod"],
   personas: {
     anya: { name: "Anya", role: "raiser", wallet: { kind: "dev", account: 1 }, lens: false },
     alex: { name: "Alex", role: "shaker", wallet: { kind: "none" }, lens: false },

@@ -1,7 +1,7 @@
 # Prompts
 
 ETHGlobal asks for the prompts and planning files behind AI-written work. This page gives the chain
-of prompts that produced the sealed reader, in the order they ran, and the brief one build session
+of prompts that produced aHand mod, in the order they ran, and the brief one build session
 received, as an example of all of them. Personal paths, private notes and the author's own words
 are left out; where a prompt pointed at a private file, the file is named by what it holds.
 
@@ -13,7 +13,7 @@ are left out; where a prompt pointed at a private file, the file is named by wha
 2. **Weaknesses.** A second workflow (about 40 agents: six finders, a map of aHand's weak points,
    one analysis per weakness, three candidate builds, four judges, a red team) asked where agents
    actually help aHand. Its answer was the first weakness: a raiser can read an answer and refund.
-   The sealed reader is the build it proposed for that.
+   aHand mod, under a working name in the brief below, is the build it proposed for that.
 3. **Scouting.** Six sessions, one part of the design each, every claim marked as run (an anvil
    fork, `cast`, a read-only call, a benchmark), read in code or docs, or unchecked; among them the TEE
    and the model gateway on Phala, ENSv2 on Sepolia and the raiser's page.
@@ -22,7 +22,7 @@ are left out; where a prompt pointed at a private file, the file is named by wha
    who wants to read for free, the operator, and someone with power over the ENS names.
 6. **Specification.** One session wrote the final specification from the design and the attacks:
    the trust model, every attack and how it is closed or why it remains a limit, the flow, the ENS
-   tree, the contracts, the verifier, the helper's check, the demo, the ladder with cut lines, the
+   tree, the contracts, the mod, the helper's check, the demo, the ladder with cut lines, the
    sessions, and four decisions for the author. A critic session reviewed it; the author answered
    the four decisions ([the plan](PLAN.md#decisions-taken-before-the-build)).
 7. **Build.** The integrating session split the specification into sessions with files that do not

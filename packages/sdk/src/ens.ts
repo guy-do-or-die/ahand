@@ -5,7 +5,7 @@ import { sepolia } from "viem/chains";
 import { AGENT_RECORD, AHAND_NAME, AHAND_RECORD, HAND_RECORD, MOD_NAME, MOD_RECORD } from "./guard-names.js";
 
 /**
- * The sealed reader's names on ENS (ENSv2, Ethereum Sepolia), read at run time.
+ * The names of Hands with a mod on ENS (ENSv2, Ethereum Sepolia), read at run time.
  *
  *   ahand.eth                 addr(coin of the Hand's chain) = Core, text ahand.token
  *   mod.ahand.eth           addr(60) = J_id, agent-endpoint[web], ahand.guards, ahand.spawner,

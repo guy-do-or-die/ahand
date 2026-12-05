@@ -1,5 +1,5 @@
 /**
- * The sealed reader on a stand slot: the guard factory beside the slot's Core, the mod in
+ * A Hand with a mod on a stand slot: the guard factory beside the slot's Core, the mod in
  * operator mode (no TEE: the stand only, READER.md §7.1), and a whole guarded round driven from here.
  *
  *   bun infra/stand/mod.ts up    --slot N [--compose FILE]   deploy the guard factory, start the mod

@@ -51,9 +51,9 @@ says where the line is.
 
 ## 2. The model inside the product
 
-The mod, the verifier, calls a language model for one narrow job: given an answer's text with every
+The mod calls a language model for one narrow job: given an answer's text with every
 hidden value removed, and the public rule, return enums about the answer's form (is each public
-item met; who speaks; any contradiction; any instruction to the verifier). Code decides the hidden
+item met; who speaks; any contradiction; any instruction to the mod). Code decides the hidden
 facts; the model can only turn a pass into a fail or "cannot be checked".
 
 - **Model:** `openai/gpt-oss-120b` through Phala's confidential AI gateway, in a GPU TEE, with a
