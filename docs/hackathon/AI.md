@@ -28,7 +28,7 @@ files; one integrating session merged their branches without squashing.
 - **The code of the submission:** the guard contracts and their tests, the HandSpawner and ENS
   scripts, the mod's service and core, the SDK's guarded parts, the envelope's fields, the raiser's
   page, the configuration and CSP, the demo scripts, and these docs. The commit history between
-  `0f4129e3` and `sealed-reader` is that work.
+  `0f4129e3` and `am` is that work.
 - **Review.** A session that did not write the code reads the whole branch for bugs before the
   freeze.
 

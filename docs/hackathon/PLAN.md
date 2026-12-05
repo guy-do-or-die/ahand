@@ -97,7 +97,7 @@ The integrating session merged every branch without squashing, so each commit st
 ## Hygiene for the Continuity track
 
 - Small commits, one line `type: sentence`, no attribution lines.
-- The submission is `0f4129e3...sealed-reader`; site work inside the window before it is listed and
+- The submission is `0f4129e3...am`; site work inside the window before it is listed and
   not claimed (the README's section names it).
 - AI use is in [AI.md](AI.md); the prompts in [PROMPTS.md](PROMPTS.md).
 - Public repository: no private notes copied, no personal paths, no quotes.
