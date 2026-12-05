@@ -97,7 +97,7 @@ function sourceAllows(source: string, url: string): boolean {
 describe("guarded Hands in the CSP", () => {
   const read = (name: string) => JSON.parse(readFileSync(resolve(import.meta.dirname, `../src/config/${name}`), "utf8"));
   const base = read("base-sepolia.json");
-  /** A guard that reads the mod's name: ethereum-sepolia.json's, on the public configuration. */
+  /** A guard that reads the mod's name: ethereum-sepolia.json's, put on the public configuration, which has none. */
   const guard = read("ethereum-sepolia.json").guard;
   const config = { ...base, guard };
   const gateway = (guard.endpoints[0] as string).replace("https://*.", "");
@@ -106,6 +106,14 @@ describe("guarded Hands in the CSP", () => {
   const pinned = { ...unnamed, pinned: { factory: "0x6f00000000000000000000000000000000000001", endpoint: `https://0123456789abcdef0123456789abcdef01234567-8090.${gateway}`, jId: "0x1d00000000000000000000000000000000000001" } };
   const fixed = { ...base, guard: pinned };
   const connectOf = (csp: string) => csp.split("; ").find((d) => d.startsWith("connect-src "))!.split(" ").slice(1);
+
+  test("the public configuration has no guard, so its pages name nothing of guarded Hands: no ENS RPC, no mainnet RPC, no Phala", () => {
+    expect(base.guard).toBeUndefined();
+    expect(cspSourcesOf(base).guard).toBeUndefined();
+    for (const delivery of ["header", "meta"] as const) expect(appCsp(cspSourcesOf(base), delivery)).not.toMatch(/phala|publicnode|tenderly/);
+    expect(viewEnvOf(base).VIEW_GUARD).toBeUndefined();
+    expect(cspFor(configFromEnv({ ...viewEnvOf(base), VIEW_DIST: "/nowhere" }))).toBe(appCsp(cspSourcesOf(base), "header"));
+  });
 
   test("a guard that reads the mod's name adds its two Sepolia RPCs, the mainnet RPC, the mod's Phala gateways and Phala's PCCS, by origin", () => {
     expect(guardSourcesOf(config.guard)).toEqual([

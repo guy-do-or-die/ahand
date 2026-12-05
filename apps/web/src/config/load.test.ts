@@ -215,7 +215,8 @@ describe("chain.pollMs and chain.logWindow", () => {
 
 describe("guarded Hands (guard)", () => {
   const sepolia = JSON.parse(readFileSync(new URL("./base-sepolia.json", import.meta.url), "utf8"));
-  const guard = sepolia.guard as Record<string, unknown>;
+  /** A guard that reads the mod's name: ethereum-sepolia.json's, the one file that has it. */
+  const guard = JSON.parse(readFileSync(new URL("./ethereum-sepolia.json", import.meta.url), "utf8")).guard as Record<string, unknown>;
   const withGuard = (fields: Record<string, unknown>) => ({ ...sepolia, guard: { ...guard, ...fields } });
   /** The guard without `ens`: what a build that reads no name for the mod keeps of it. */
   const { ens: _ens, ...unnamed } = guard;
@@ -227,8 +228,15 @@ describe("guarded Hands (guard)", () => {
   };
   const withPinned = (fields: Record<string, unknown> = {}, more: Record<string, unknown> = {}) => ({ ...sepolia, guard: { ...unnamed, ...more, pinned: { ...pinned, ...fields } } });
 
-  test("base-sepolia.json names the pinned mod on Ethereum Sepolia with two RPCs, a mainnet RPC, Phala gateways and Phala's PCCS", () => {
-    const parsed = parseConfig(sepolia).guard!;
+  test("base-sepolia.json, the public build's, has no guard: the mod is not up yet, so the build offers no guarded Hand and invents no record of it", () => {
+    expect("guard" in sepolia).toBe(false);
+    expect(parseConfig(sepolia).guard).toBeUndefined();
+    expect(parseConfig({ ...sepolia, guard: null }).guard).toBeUndefined();
+    expect(parseConfig(example).guard).toBeUndefined();
+  });
+
+  test("a guard that reads the mod's name: Ethereum Sepolia with two RPCs, a mainnet RPC, Phala gateways and Phala's PCCS", () => {
+    const parsed = parseConfig(withGuard({})).guard!;
     expect(parsed.mod).toBe(MOD_NAME);
     expect(parsed.ens?.chainId).toBe(ENS_CHAIN_ID);
     // One public RPC down would stop every guarded answer: the check needs a second.
@@ -237,9 +245,6 @@ describe("guarded Hands (guard)", () => {
     expect(parsed.mainnet?.rpcUrls.length).toBe(1);
     for (const endpoint of parsed.endpoints) expect(endpoint).toMatch(/^https:\/\/\*\.dstack-[a-z0-9-]+\.phala\.network$/);
     expect(parsed.pccs).toBe("https://pccs.phala.network");
-    expect(parseConfig({ ...sepolia, guard: undefined }).guard).toBeUndefined();
-    expect(parseConfig({ ...sepolia, guard: null }).guard).toBeUndefined();
-    expect(parseConfig(example).guard).toBeUndefined();
   });
 
   test("the mod and its chain are the ones the SDK pins, and nothing else", () => {
@@ -304,9 +309,9 @@ describe("guarded Hands (guard)", () => {
 });
 
 /**
- * ethereum-sepolia.json, the branch's public configuration: Hands, money and the mod's ENS name on
- * one chain. Everything that is not the chain's own is base-sepolia.json's, so moving back is one
- * switch (deploy.ts `PUBLIC_CHAIN`).
+ * ethereum-sepolia.json: Hands, money and the mod's ENS name on one chain. Kept in the tree; the
+ * public build is base-sepolia.json's (deploy.ts `PUBLIC_CHAIN`). Everything that is not the
+ * chain's own, or the guard that reads a name there, is base-sepolia.json's.
  */
 describe("ethereum-sepolia.json", () => {
   const read = (name: string) => JSON.parse(readFileSync(new URL(`./${name}`, import.meta.url), "utf8"));
@@ -350,11 +355,11 @@ describe("ethereum-sepolia.json", () => {
     expect(config.faucets?.map((f) => f.asset)).toEqual(["USDC", "ETH"]);
   });
 
-  test("everything that is not the chain's own is base-sepolia.json's", () => {
-    const own = ["chain", "cores", "deployment", "tokens", "tip", "gas", "signals", "faucets"];
+  test("everything that is not the chain's own, or the guard that reads a name there, is base-sepolia.json's", () => {
+    const own = ["chain", "cores", "deployment", "tokens", "tip", "gas", "signals", "faucets", "guard"];
     const rest = (config: Record<string, unknown>) => Object.fromEntries(Object.entries(config).filter(([key]) => !own.includes(key)));
-    const { ens: _e, ...guard } = eth.guard;
-    const { ens: _b, ...baseGuard } = base.guard;
-    expect({ ...rest(eth), guard }).toEqual({ ...rest(base), guard: baseGuard });
+    expect(rest(eth)).toEqual(rest(base));
+    expect(parseConfig(eth).guard?.ens).toBeDefined();
+    expect(base.guard).toBeUndefined();
   });
 });
