@@ -178,3 +178,26 @@ describe("cards: no oracle in their length or for outsiders (REVIEW-1 #1, #15)",
     expect(JSON.parse(paddedCards(engine.cardsPlain(cards, h))).cards[0].verdict).toBe("pass");
   });
 });
+
+describe("pick refuses outsiders the same way (REVIEW-1 #16)", () => {
+  test("a non-owner learns nothing about what is published; the owner does", async () => {
+    const { pick } = await import("../src/award.ts");
+    const { guardDomain, PICK_TYPES } = await import("@ahand/sdk");
+    const owner = privateKeyToAccount(generatePrivateKey());
+    const stranger = privateKeyToAccount(generatePrivateKey());
+    const guard = privateKeyToAccount(generatePrivateKey()).address;
+    const published = `0x${"aa".repeat(32)}` as Hex;
+    const unknown = `0x${"bb".repeat(32)}` as Hex;
+    const give = `0x${"cc".repeat(32)}` as Hex;
+    const h = { chainId: 84532, handId: 7n, guard, owner: owner.address, published: new Set([published]), answers: new Map() };
+    const judge = { served: () => h, base: { signerCodeSays: async () => false } } as unknown as Judge;
+    const sign = (who: typeof owner, cardsHash: Hex) =>
+      who.signTypedData({ domain: guardDomain(84532, guard), types: PICK_TYPES, primaryType: "Pick", message: { handId: 7n, giveHash: give, cardsHash } });
+    const ask = async (who: typeof owner, cardsHash: Hex) =>
+      (await pick(judge, { chainId: 84532, handId: "7", giveHash: give, cardsHash, sig: await sign(who, cardsHash) })) as { refused?: string };
+    expect((await ask(stranger, published)).refused).toBe("bad-sig");
+    expect((await ask(stranger, unknown)).refused).toBe("bad-sig");
+    expect((await ask(owner, unknown)).refused).toBe("unknown-cards");
+    expect((await ask(owner, published)).refused).toBe("unknown-give");
+  });
+});
