@@ -136,9 +136,9 @@ describe("http", () => {
   const mod = { keys, hands: new Map(), held: new Map(), served: () => undefined, config: { chain: { chainId: 84532 } } } as unknown as Mod;
   const handle = route(mod);
   test("404 unsigned, CORS only for ahand.in and localhost", async () => {
-    const r = await handle(new Request("http://x/v1/held/0x" + "00".repeat(32), { headers: { origin: "https://sealed-reader.ahand.in" } }));
+    const r = await handle(new Request("http://x/v1/held/0x" + "00".repeat(32), { headers: { origin: "https://am.ahand.in" } }));
     expect(r.status).toBe(404);
-    expect(r.headers.get("access-control-allow-origin")).toBe("https://sealed-reader.ahand.in");
+    expect(r.headers.get("access-control-allow-origin")).toBe("https://am.ahand.in");
     const evil = await handle(new Request("http://x/v1/nothing", { headers: { origin: "https://ahand.in.evil.com" } }));
     expect(evil.headers.get("access-control-allow-origin")).toBeNull();
   });

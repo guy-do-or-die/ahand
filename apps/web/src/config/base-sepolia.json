@@ -24,7 +24,7 @@
   "accountFactory": null,
   "tip": "0x572fe84Bcddf0aC2c06d90899eA48f0298b050B5",
   "relays": ["wss://relay.primal.net", "wss://nos.lol", "wss://relay.nos.social", "wss://relay.ditto.pub", "wss://relay.coinos.io"],
-  "site": "https://sealed-reader.ahand.in",
+  "site": "https://am.ahand.in",
   "previews": true,
   "keep": true,
   "privy": { "appId": "clt69jwp204btq1o3q72cupji", "origins": ["https://ahand.in", "https://*.ahand.in", "http://localhost:3000", "http://localhost:3001", "http://localhost:3300", "http://localhost:3400", "http://localhost:3411", "http://localhost:5173"] },
