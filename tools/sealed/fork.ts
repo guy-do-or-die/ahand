@@ -19,7 +19,7 @@
  */
 import { aHandGuardAbi, aHandGuardFactoryAbi, answerData, domain, encodeGive, encodeLive, keyOfSeed, newSeed, openLink, readHand, signGiveWithKey, toText, type Give, type SignedGive } from "@ahand/sdk";
 import { ANVIL_KEYS } from "@ahand/sdk/testing";
-import { createPublicClient, createWalletClient, encodeAbiParameters, http, keccak256, parseAbi, parseEventLogs, toHex, type Address, type Hex, type PublicClient } from "viem";
+import { createPublicClient, type Abi, createWalletClient, encodeAbiParameters, http, keccak256, parseAbi, parseEventLogs, toHex, type Address, type Hex, type PublicClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
 import { flagsOf, line, optional, requireLocal, text } from "./lib.ts";
@@ -33,14 +33,14 @@ const chainId = await client.getChainId();
 
 const asker = privateKeyToAccount(ANVIL_KEYS[1]!);
 const helper = privateKeyToAccount(ANVIL_KEYS[3]!);
-const wallet = (account: typeof asker) => createWalletClient({ account, transport: http(rpc), chain: null });
+const wallet = (account: typeof asker) => createWalletClient({ account, transport: http(rpc) });
 
 const erc20 = parseAbi(["function balanceOf(address) view returns (uint256)", "function approve(address,uint256) returns (bool)"]);
 /** Circle's FiatToken v2.2 keeps balances (with the blacklist bit) in the mapping at slot 9. */
 const FIAT_TOKEN_BALANCES_SLOT = 9n;
 
-async function send(account: typeof asker, call: Parameters<ReturnType<typeof wallet>["writeContract"]>[0]): Promise<Hex> {
-  const hash = await wallet(account).writeContract(call);
+async function send(account: typeof asker, call: { address: Address; abi: Abi; functionName: string; args: readonly unknown[] }): Promise<Hex> {
+  const hash = await wallet(account).writeContract({ ...call, chain: null } as never);
   const receipt = await client.waitForTransactionReceipt({ hash });
   if (receipt.status !== "success") throw new Error(`${String(call.functionName)} reverted: ${hash}`);
   return hash;
