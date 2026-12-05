@@ -16,6 +16,11 @@ them is needed to get money out.
 - Core is unaudited. What it can't promise, by design: [limits](docs/limits.md).
 - The app is served against Base Sepolia as a test site ([public test deployment](docs/public-test-deployment.md)).
   Its rewards are in test USDC, which is worth nothing.
+- The hackathon branch `am` runs on Ethereum Sepolia instead, by one switch in
+  `apps/web/deploy.ts`: Core there is the build after the audit fixes (`withdraw` takes an amount),
+  not the Core on Base Sepolia, so it has its own CREATE2 address, `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7` (its
+  deployment record joins `contracts/deployments/` once it is deployed there), and Circle's test
+  USDC.
 
 ## aHand mod (ETHGlobal Agentic Markets)
 
@@ -27,16 +32,26 @@ The mod checks each answer against a rule fixed at the raise (hidden facts, such
 compared by code; a model in a TEE may only veto), shows the raiser cards that carry no content,
 and the raiser's guard clone pays on the raiser's Pick, or, if the raiser vanished, on the mod's
 Award, which anyone may ask the mod for after the deadline (`tools/guard.ts award`; no timer
-calls it yet). The words open only after one transaction on Base paid the helper and everyone
-who passed the link on. ENS (ENSv2 on Ethereum Sepolia) is where anyone finds the mod and checks it:
-`mod.ahand.eth`, one name per guarded Hand (such as `h84532-62b211df-7.mod.ahand.eth`), a public map
-of who may write which record.
+calls it yet). The words open only after one transaction paid the helper and everyone who passed
+the link on. ENS (ENSv2) is where anyone finds the mod and checks it: `mod.ahand.eth`, one name per
+guarded Hand (such as `h11155111-a04fbac5-7.mod.ahand.eth`), a public map of who may write which
+record. Everything lives on one chain, Ethereum Sepolia: Core, the guards, USDC and the names.
 How it works and what it can't promise: [docs/guard.md](docs/guard.md). The raiser's page `/g/`
 shows the status, the counters and the cards, signs the Pick and opens the checked reveal; the
 command line does the same with `tools/guard.ts` (`pick`, `reveal`) and asks for the Award (`award`).
 A raiser may also name the person sought by ENS name: that person confirms the answer with their
 name's account on `/consent`, and the mod checks the name on Ethereum mainnet, read only, among
 decoys; only an answer the person confirmed is awarded.
+
+**Why one chain.** With the money and the names side by side, the guard reads the Hand's ENS name
+on chain when the mod's Award pays, through a swappable reader (`ENSv2HandNameReader`, by the
+UniversalResolver): remove the name, or point it at another key, and the Award reverts with
+`NameGone`. The raiser's Pick and the refund never touch ENS. Base stays one configuration switch
+away, with another reader (Durin's names on Base, for example). On a main network this does not
+carry over as it is: a thank over three Shakes costs about $0.003 on Base and from $0.09 to $13 on
+Ethereum ([the whitepaper's table](docs/whitepaper/whitepaper.en.md)), so production would keep the
+money on Base and the names on Ethereum, and the guard could no longer read the name itself until
+names live next to Core. The on-chain name check is a property of this one-chain demo.
 
 Track: Continuity. Partner prize: ENS, Best Integration of AI Agents with ENSv2. Live: the branch's
 site, am.ahand.in, on test networks with test USDC.
@@ -59,14 +74,14 @@ the prompts: [PLAN.md](docs/hackathon/PLAN.md), [PROMPTS.md](docs/hackathon/PROM
 
 | In code (the SDK and the mod's image) | In the compose the quote attests (ENS must agree) | From ENS at run time |
 |---|---|---|
-| the root `ahand.eth` and the mod's name `mod.ahand.eth`; the UniversalResolver; the pin of compose hashes and OS measurements, the security anchor, since the name's owner can rewrite records; the card's phrase table | Core, the guard factory, USDC, the guard's implementation | the mod's gas key (`addr(60)`), its endpoint (ENSIP-26), the restart log `ahand.instance` (a hint), the spawner, the allowed compose hashes, the demo Hand, the token, each guarded Hand's name, the ERC-8004 link (ENSIP-25) |
+| the root `ahand.eth` and the mod's name `mod.ahand.eth`; the UniversalResolver; the pin of compose hashes and OS measurements, the security anchor, since the name's owner can rewrite records; the card's phrase table | Core, the guard factory, USDC, the guard's implementation (and the name reader built into it) | the mod's gas key (`addr(60)`), its endpoint (ENSIP-26), the restart log `ahand.instance` (a hint), the spawner, the allowed compose hashes, the demo Hand, the token, each guarded Hand's name, the ERC-8004 link (ENSIP-25) |
 
 The quote is what makes the mod trustworthy; ENS is how any wallet or agent finds it and checks that
 nobody swapped it, without code of ours in between.
 
 ### Where it is in the tree
 
-- The guard, one clone per raiser on Base: `contracts/src/guard/`.
+- The guard, one clone per raiser, and its ENS name reader: `contracts/src/guard/`.
 - The mod, its service and its core: `packages/mod`; its HTTP interface:
   `packages/mod/src/api.ts`.
 - ENS names and record keys: `packages/sdk/src/guard-names.ts`; the per-Hand name spawner:
