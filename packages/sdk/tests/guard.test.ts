@@ -21,7 +21,7 @@ import {
   slotValue,
   cardFields,
   type GuardEns,
-  type HandName,
+  type HandNameRecords,
   type JudgeRecords,
   type QuoteCheck,
   type SealCheckInput,
@@ -138,7 +138,7 @@ interface World {
   code: Hex;
   isGuard: boolean;
   records: JudgeRecords;
-  name?: HandName;
+  name?: HandNameRecords;
   quote: QuoteCheck;
   status: Partial<HandBody>;
   statusKey: typeof K;
@@ -249,7 +249,7 @@ describe("checkSealTarget", () => {
   });
 
   describe("line 6: once the Hand has a name, status only through it", () => {
-    const named = (change: Partial<HandName> = {}): HandName => ({
+    const named = (change: Partial<HandNameRecords> = {}): HandNameRecords => ({
       name: "h84532-7.judge.ahand.eth",
       block: 100n,
       spawned: "0x9900000000000000000000000000000000000099",
