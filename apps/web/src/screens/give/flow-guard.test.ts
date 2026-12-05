@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { checkEnvelope, newChatKey } from "@ahand/deliver";
 import { answerData, isAnswerOf } from "@ahand/sdk";
 
-import { filledFields, guardedEnvelope, sealedWords } from "./flow";
+import { endpointAllowed, filledFields, guardedEnvelope, sealedWords } from "./flow";
 
 const HAND = { chainId: 84532, core: "0x62B2000000000000000000000000000000008251" as const, handId: "7" };
 
@@ -21,5 +21,20 @@ describe("a guarded answer on /give", () => {
     expect(envelope.fields).toEqual(fields);
     expect(isAnswerOf(answer.dataHash, sealedWords(envelope.text ?? "", envelope.fields ?? {}), envelope.salt as `0x${string}`)).toBe(true);
     expect(sealedWords("He lives by the lake.", fields)).toBe("He lives by the lake.\n\n[h1] Barsik");
+  });
+});
+
+describe("the verifier's address", () => {
+  const patterns = ["https://*.dstack-prod5.phala.network", "http://127.0.0.1:18788"];
+  test.each([
+    ["a CVM under a listed gateway", "https://abc-8080.dstack-prod5.phala.network/", true],
+    ["the stand's own verifier", "http://127.0.0.1:18788", true],
+    ["another gateway", "https://abc.dstack-evil.phala.network", false],
+    ["the gateway over http", "http://abc.dstack-prod5.phala.network", false],
+    ["a look-alike host", "https://dstack-prod5.phala.network.evil.com", false],
+    ["another port on the stand", "http://127.0.0.1:18789", false],
+    ["not a URL", "judge", false],
+  ])("%s", (_what, url, allowed) => {
+    expect(endpointAllowed(url, patterns)).toBe(allowed);
   });
 });
