@@ -20,6 +20,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, write
 import { join } from "node:path";
 
 import {
+  JUDGE_NAME,
   PICK_TYPES,
   answerData,
   answerSalt,
@@ -61,7 +62,7 @@ import type { CardsPlain, GuardedGive, HiddenFields, Rule, RulesSealed } from ".
 import { bodySigner } from "../../packages/judge/src/keys.ts";
 import { guardedWords, start } from "../../packages/judge/src/main.ts";
 import { listen, newNostrKey, openPayload, openWrap, sealPayload, sealTo, type NostrEvent } from "../../packages/judge/src/nostr.ts";
-import { publicRuleOf } from "../../packages/judge/src/stub.ts";
+import { publicOf } from "../../packages/judge/src/rule.ts";
 import { forge } from "./foundry.ts";
 import { pathsOf, REPO_ROOT } from "./ports.ts";
 import { check, flagValue, raisedIn, standFrom, World, type StandFacts } from "./seed.ts";
@@ -298,9 +299,9 @@ async function raiseGuarded(world: World, judge: { url: string; k: Address; n: H
     { name: "judge.k1", value: word(judge.k) },
     { name: "reveal.n1", value: rPub },
     { name: "guard", value: word(guard) },
-    { name: "judge", value: textValue("judge.ahand.eth") },
+    { name: "judge", value: textValue(JUDGE_NAME) },
     { name: "rule.hash", value: ruleHash },
-    { name: "rule.public", value: textValue(JSON.stringify(publicRuleOf(rule))) },
+    { name: "rule.public", value: textValue(JSON.stringify(publicOf(rule))) },
     { name: "author", value: word(o.address) },
   ];
   const dataHash = dataHashOf(statements);
@@ -476,7 +477,7 @@ async function round(slot: number): Promise<void> {
 
     const plain = await cardsOf(judge, h1, stand.chainId);
     check(plain.cards[0]?.verdict === "pass" && plain.cards[0].giveHash === right.giveHash, "the top card is not the right answer's pass");
-    check(plain.failed + plain.cards.filter((c) => c.verdict === "fail").length === 1 && plain.cantVerify === 1, "cards: one fail, one cant_verify");
+    check(plain.failed === 1 && plain.cantVerify === 1, `cards: one fail, one cant_verify, not ${plain.failed} and ${plain.cantVerify}`);
     say(`cards: ${plain.cards.map((c) => `${c.verdict}[${c.reasons.join(",")}; ${c.contact}; hops ${c.hops}; #${c.order}]`).join(" | ")}; cant verify ${plain.cantVerify}; wrong guesses ${plain.wrongGuesses}`);
 
     // Pick: too early for award first
