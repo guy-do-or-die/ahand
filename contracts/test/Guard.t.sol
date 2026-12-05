@@ -674,6 +674,24 @@ abstract contract GuardBase is Test {
         assertEq(IERC20(usdc).balanceOf(address(guard)), 0);
     }
 
+    /// The digests and the thank tag as viem computes them from packages/sdk/src/guard-names.ts
+    /// (`guardDomain(84532, G)`, `PICK_TYPES`, `AWARD_TYPES`, `THANK_TAG`): the SDK and the guard agree.
+    function test_sdkVectors() public {
+        address g = 0x0a124F4801cDBc1eB439eb55D1dA63d35d6b3Aa0;
+        vm.chainId(84532);
+        vm.etch(g, address(guard).code); // a clone of the same implementation at G
+        bytes32 giveHash = keccak256("give");
+        assertEq(
+            AHandGuard(g).pickDigest(7, giveHash, CARDS),
+            0x8444a743e552dd4fd7e68abc4383a4bd7ae29b54c822dc38086adcb83a849845
+        );
+        assertEq(
+            AHandGuard(g).awardDigest(7, giveHash, CARDS),
+            0x3e164d057efa941fc584c5a72f6348e53605ad17e6b6d14d2ebaa63f952cc312
+        );
+        assertEq(_pickTag(CARDS), 0xcc62b55f0c9f524fab618f74e725f9bcbcca45766b752ac442a23eda70ff8917);
+    }
+
     /*//////////////////////////// gas ////////////////////////////*/
 
     /// What the guard adds to a thank, against the owner thanking the same route in Core directly.
