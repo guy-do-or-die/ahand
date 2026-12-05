@@ -100,7 +100,7 @@ interface IUniversalResolver {
 /// Fresh labels for makeAddr: a common one like "K" has code on Sepolia, and a name owner without an ERC-1155 receiver
 /// makes register() revert. K is a new key in the enclave, never a contract.
 contract HandSpawnerForkTest is Test {
-    address admin = makeAddr("handspawner fork mod-admin");
+    address admin = JudgeEns.AHAND_OWNER;
     address judgeId = makeAddr("handspawner fork J_id");
     address k = makeAddr("handspawner fork K");
     address asker = makeAddr("handspawner fork asker");
@@ -115,9 +115,8 @@ contract HandSpawnerForkTest is Test {
             return;
         }
         vm.createSelectFork(rpc);
-        RoleGrant[] memory grants = new RoleGrant[](2);
-        grants[0] = RoleGrant(JudgeEns.AHAND_OWNER, JudgeEns.ALL_ROLES);
-        grants[1] = RoleGrant(admin, JudgeEns.ALL_ROLES);
+        RoleGrant[] memory grants = new RoleGrant[](1);
+        grants[0] = RoleGrant(admin, JudgeEns.ALL_ROLES);
         IVerifiableFactory vf = IVerifiableFactory(EnsV2Sepolia.FACTORY);
         vm.startPrank(admin);
         registry = vf.deployProxy(EnsV2Sepolia.REGISTRY_IMPL, 1, abi.encodeCall(IJudgeUserRegistry.initialize, (grants)));
