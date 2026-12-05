@@ -1,18 +1,9 @@
 import type { CardField, CheckLine, PublicRule, SlotId, SlotTemplate } from "@ahand/sdk";
 
 import { t } from "../../i18n";
+import { TID } from "../../testids";
 import { Proof } from "../../ui";
 import { MAX_SLOT_CHARS } from "./flow";
-
-/** The guarded answer's test ids, until the shared list carries them. */
-export const GUARD_TID = {
-  slot: "give-guard-slot", // data-value: the slot id
-  card: "give-guard-card", // the list of every card field
-  lines: "give-guard-lines", // under the lens: lines 1–8; each item carries data-line and data-state
-  unchecked: "give-guard-unchecked", // data-value: the first red line's name and why
-  operator: "give-guard-operator",
-  held: "give-guard-held", // data-value: waiting | held | missing
-} as const;
 
 /**
  * A guarded Hand's part of the answer (the sealed reader), under the helper's words: one field per
@@ -36,7 +27,7 @@ export function GuardedAnswer({
   return (
     <div className="flex flex-col gap-5">
       {rule.slots.map(({ id, template }) => (
-        <div key={id} className="ah-field" data-testid={GUARD_TID.slot} data-value={id}>
+        <div key={id} className="ah-field" data-testid={TID.give.guardSlot} data-value={id}>
           <label htmlFor={`give-guard-${id}`} className="ah-field__label">
             {t(`give.guard.slot.${template satisfies SlotTemplate}`)}
           </label>
@@ -55,7 +46,7 @@ export function GuardedAnswer({
           </span>
         </div>
       ))}
-      <div className="flex flex-col gap-2" data-testid={GUARD_TID.card}>
+      <div className="flex flex-col gap-2" data-testid={TID.give.guardCard}>
         <p className="ah-label m-0">{t("give.guard.card")}</p>
         <ul className="ah-label m-0 flex list-disc flex-col gap-1 pl-5">
           {fields.map((field) => (
@@ -66,7 +57,7 @@ export function GuardedAnswer({
         </ul>
       </div>
       {operator ? (
-        <p className="ah-note m-0" data-testid={GUARD_TID.operator}>
+        <p className="ah-note m-0" data-testid={TID.give.guardOperator}>
           {t("give.guard.operator")}
         </p>
       ) : null}
@@ -81,7 +72,7 @@ export function GuardedAnswer({
 export function SealLines({ lines }: { lines: CheckLine[] }) {
   return (
     <Proof>
-      <div className="flex flex-col gap-2" data-testid={GUARD_TID.lines}>
+      <div className="flex flex-col gap-2" data-testid={TID.give.guardLines}>
         <h3 className="ah-meta ah-meta--ink m-0">{t("give.guard.check.title")}</h3>
         <ol className="m-0 flex list-none flex-col gap-1 p-0">
           {lines.map((line) => (

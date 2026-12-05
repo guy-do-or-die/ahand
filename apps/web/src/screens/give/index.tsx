@@ -52,7 +52,7 @@ import { isListed, useDecimals } from "../hand/useHeld";
 import { WORDS } from "../../ui/words";
 import { answerWords, keepHeld, objectionOn, raiserHistory, type Objection } from "./receipt";
 import { AnswerThread } from "./Thread";
-import { GUARD_TID, GuardedAnswer, SealLines } from "./Guarded";
+import { GuardedAnswer, SealLines } from "./Guarded";
 import { guardOf, runSealCheck, waitHeld } from "./seal";
 import { chainName } from "../../i18n/common/chain";
 
@@ -514,7 +514,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
         ) : null}
         {phase.kind === "failed" ? <Failure outcome={phase.outcome} /> : null}
         {phase.kind === "unchecked" ? (
-          <div data-testid={GUARD_TID.unchecked} data-value={uncheckedWhy(phase.check)}>
+          <div data-testid={TID.give.guardUnchecked} data-value={uncheckedWhy(phase.check)}>
             <ErrorBand what={t("give.guard.unchecked")} kept={t("give.guard.unchecked.kept")} {...(phase.check ? { code: uncheckedWhy(phase.check) } : {})} />
           </div>
         ) : null}
@@ -917,7 +917,7 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
 
       {/* A guarded answer: whether the verifier confirmed it holds it (Held, K's signature), and the lines it passed. */}
       {phase.guarded ? (
-        <div className="flex flex-col gap-3" data-testid={GUARD_TID.held} data-value={phase.guarded.held}>
+        <div className="flex flex-col gap-3" data-testid={TID.give.guardHeld} data-value={phase.guarded.held}>
           <p className="ah-note m-0" role="status">
             {phase.guarded.held === "held" ? t("give.guard.held", { n: String(phase.guarded.seq ?? "") }) : phase.guarded.held === "waiting" ? t("give.guard.heldWaiting") : t("give.guard.heldMissing")}
           </p>
