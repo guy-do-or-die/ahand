@@ -304,20 +304,15 @@ export async function judgeWithModel(o: {
 // --------------------------------------------------------------------------------- Phala ACI
 
 /**
- * The Phala ACI transport with TLS pinned to the attested key and every receipt verified. Needs
- * `@phala/aci-verifier` (S0 adds it to the image). `unpinned` is for a local smoke run only: plain
+ * The Phala ACI transport with TLS pinned to the attested key and every receipt verified
+ * (`@phala/aci-verifier`). `unpinned` is for a local smoke run only: plain
  * TLS, the receipt id is kept but not verified.
  */
 export async function aciTransport(apiKey: string, o: { unpinned?: boolean; baseURL?: string } = {}): Promise<Transport & { close(): Promise<void> }> {
   const baseURL = o.baseURL ?? PHALA_ACI_URL;
   if (o.unpinned) return { ...openAiTransport({ name: "phala-aci-unpinned", baseURL, apiKey }), close: async () => {} };
-  type Conn = { fetch: (i: string, init?: RequestInit) => Promise<Response>; verifyReceipt(id?: string): Promise<{ transcript: { verdict: { verified: boolean } } }>; close(): Promise<void> };
-  let connectAci: (x: { baseURL: string; timeoutMs?: number }) => Promise<Conn>;
-  try {
-    ({ connectAci } = (await import("@phala/aci-verifier/bun" as string)) as { connectAci: typeof connectAci });
-  } catch {
-    throw new ModelError("E_MODEL_HTTP");
-  }
+  // a literal import, so `bun build` puts the verifier into the image's single file
+  const { connectAci } = await import("@phala/aci-verifier/bun");
   const conn = await connectAci({ baseURL: new URL(baseURL).origin, timeoutMs: 20_000 });
   const t = openAiTransport({
     name: "phala-aci",
