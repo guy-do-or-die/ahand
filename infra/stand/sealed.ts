@@ -61,7 +61,7 @@ import { aHandGuardAbi, aHandGuardFactoryAbi } from "../../packages/sdk/src/abi-
 import type { CardsPlain, GuardedGive, HiddenFields, Rule, RulesSealed } from "../../packages/judge/src/api.ts";
 import { bodySigner } from "../../packages/judge/src/keys.ts";
 import { guardedWords, start } from "../../packages/judge/src/main.ts";
-import { listen, newNostrKey, openPayload, openWrap, sealPayload, sealTo, type NostrEvent } from "../../packages/judge/src/nostr.ts";
+import { httpAuth, listen, newNostrKey, openPayload, openWrap, sealPayload, sealTo, type NostrEvent } from "../../packages/judge/src/nostr.ts";
 import { publicOf } from "../../packages/judge/src/rule.ts";
 import { forge } from "./foundry.ts";
 import { modPortOf, pathsOf, portsOf, REPO_ROOT } from "./ports.ts";
@@ -397,7 +397,10 @@ async function heldOf(judge: { url: string; k: Address }, h: GuardedHand, chainI
 }
 
 async function cardsOf(judge: { url: string; k: Address; n: Hex }, h: GuardedHand, chainId: number): Promise<CardsPlain> {
-  const r = await call<{ sealed: string; n: Hex }>(`${judge.url}/v1/hands/${chainId}/${h.handId}/cards`, judge.k);
+  const url = `${judge.url}/v1/hands/${chainId}/${h.handId}/cards`;
+  const outsider = await fetch(url);
+  check(outsider.status === 401, "cards served without R's signature");
+  const r = await call<{ sealed: string; n: Hex }>(url, judge.k, { headers: { authorization: httpAuth(h.rSecret, url) } });
   check(r.value, "no cards");
   return openPayload<CardsPlain>(h.rSecret, judge.n, r.value!.sealed);
 }
