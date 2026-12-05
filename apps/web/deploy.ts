@@ -1,7 +1,8 @@
 /**
  * The public test deployment (docs/public-test-deployment.md): the built app as a static site on
- * Vercel, against Base Sepolia. The repository's Vercel project has its Root Directory at apps/web,
- * so its settings live in apps/web/vercel.json, which this file writes and checks:
+ * Vercel, against the chain `PUBLIC_CHAIN` names (Ethereum Sepolia on this branch, Base Sepolia on
+ * main). The repository's Vercel project has its Root Directory at apps/web, so its settings live
+ * in apps/web/vercel.json, which this file writes and checks:
  *
  *   bun apps/web/deploy.ts build   what Vercel's buildCommand runs: builds the app with the
  *                                   public configuration into apps/web/dist, the copy people
@@ -10,9 +11,11 @@
  *                                   what this build needs (a stale exit.html hash would block its script)
  *   bun apps/web/deploy.ts write   builds into a scratch folder and writes apps/web/vercel.json
  *
- * The configuration is apps/web/src/config/base-sepolia.json; once contracts/deployments/84532.json
- * (Core's real deployment) exists, its block, commit and dirty flag are taken in (`publicConfig`),
- * so after deploying Core run `write` again: exit.html carries the configuration, and its hash moves.
+ * The configuration is `PUBLIC_CONFIGS[PUBLIC_CHAIN]` under apps/web/src/config; once
+ * contracts/deployments/<chain>.json (Core's real deployment) exists, its block, commit and dirty flag
+ * are taken in (`publicConfig`), so after deploying Core run `write` again: exit.html carries the
+ * configuration, and its hash moves. Until then the build says so (`pendingCore`) and names Core at
+ * the address its CREATE2 facts give, from the configuration's own lower bound for its block.
  *
  * Vercel reads vercel.json before it builds, so its headers are literal. They are the headers
  * infra/stand/static.ts and the view server send for the same configuration (csp.ts `appHeaders`, and for
@@ -49,10 +52,26 @@ import { HANDY_CALLS, handyPath } from "./src/config/schema.ts";
 
 export const WEB_DIR = import.meta.dirname;
 export const REPO_ROOT = resolve(WEB_DIR, "../..");
+/** The public configurations this repository keeps, by chain, under apps/web/src/config. */
+export const PUBLIC_CONFIGS = {
+  84532: "base-sepolia.json",
+  /** Ethereum Sepolia, where ENSv2 lives: a guarded Hand's name and its money on one chain. */
+  11155111: "ethereum-sepolia.json",
+} as const;
+/** The chain the public build runs on: the one switch between them. */
+export const PUBLIC_CHAIN: keyof typeof PUBLIC_CONFIGS = 11155111;
+/** The configuration of a public chain. */
+export function publicConfigFileOf(chainId: keyof typeof PUBLIC_CONFIGS): string {
+  return join(WEB_DIR, "src/config", PUBLIC_CONFIGS[chainId]);
+}
+/** Core's real deployment record on a chain, once it is made (contracts/script/deploy.sh). */
+export function deploymentFileOf(chainId: number): string {
+  return join(REPO_ROOT, `contracts/deployments/${chainId}.json`);
+}
 /** The configuration the public build is made with. */
-export const PUBLIC_CONFIG = join(WEB_DIR, "src/config/base-sepolia.json");
-/** The real deployment of Core on Base Sepolia, once it is made (contracts/script/deploy.sh). */
-export const PUBLIC_DEPLOYMENT = join(REPO_ROOT, "contracts/deployments/84532.json");
+export const PUBLIC_CONFIG = publicConfigFileOf(PUBLIC_CHAIN);
+/** The real deployment of Core on the public chain, once it is made. */
+export const PUBLIC_DEPLOYMENT = deploymentFileOf(PUBLIC_CHAIN);
 /** Vercel's Root Directory for this project (this app's own folder), and the file and folder inside it. */
 export const VERCEL_ROOT = WEB_DIR;
 export const VERCEL_JSON = join(VERCEL_ROOT, "vercel.json");
@@ -195,7 +214,7 @@ export function vercelJson(config: PublicConfig, exitHtml: string) {
 }
 
 /**
- * The configuration the public build is made with: base-sepolia.json, and once Core's real
+ * The configuration the public build is made with: `PUBLIC_CONFIG`, and once Core's real
  * deployment file exists, its block, commit and dirty flag in `deployment` (so /core names the
  * commit Core was built from). The file must describe the very Core the configuration names, or
  * the build stops.
@@ -215,6 +234,17 @@ export function publicConfig(configFile = PUBLIC_CONFIG, deploymentFile = PUBLIC
     ...config,
     deployment: { ...facts, deployBlock: deployment.deployBlock, commit: deployment.commit ?? "", dirty: deployment.dirty ?? false },
   };
+}
+
+/**
+ * Why the public build names a Core it has no record of, or undefined when the record is there.
+ * The build goes on (the configuration's CREATE2 facts give Core's address, and its deployBlock is
+ * a block before the deployment), but the site reads a contract that may not be there yet.
+ */
+export function pendingCore(configFile = PUBLIC_CONFIG, deploymentFile = PUBLIC_DEPLOYMENT): string | undefined {
+  if (existsSync(deploymentFile)) return undefined;
+  const config = JSON.parse(readFileSync(configFile, "utf8")) as PublicConfig;
+  return `Core is pending on chain ${config.chain.id}: ${deploymentFile.slice(REPO_ROOT.length + 1)} does not exist, so the site names ${config.cores.canonical} from its CREATE2 facts alone. After deploying Core and committing that file, run: bun apps/web/deploy.ts write`;
 }
 
 /** Writes `publicConfig()` into `dir` and returns the file's path. */
@@ -445,6 +475,8 @@ async function main(argv: string[]): Promise<number> {
     }
     const out = join(VERCEL_ROOT, VERCEL_OUT);
     rmSync(out, { recursive: true, force: true });
+    const pending = pendingCore();
+    if (pending) console.warn(`vercel: ${pending}`);
     const scratch = mkdtempSync(join(tmpdir(), "ahand-vercel-"));
     const configFile = writePublicConfig(scratch);
     buildApp(configFile, out);
@@ -467,6 +499,8 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (command === "write") {
+    const pending = pendingCore();
+    if (pending) console.warn(`vercel: ${pending}`);
     const scratch = mkdtempSync(join(tmpdir(), "ahand-vercel-"));
     try {
       const configFile = writePublicConfig(scratch);

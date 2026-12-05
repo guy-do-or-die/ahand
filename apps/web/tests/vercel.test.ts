@@ -61,6 +61,8 @@ const config = JSON.parse(readFileSync(configFile, "utf8"));
 const vercel = JSON.parse(readFileSync(VERCEL_JSON, "utf8"));
 /** What a guarded Hand's check reaches, as the public configuration names it (csp.ts `guardSourcesOf`). */
 const guard = guardSourcesOf(config.guard);
+/** The public chain, as a Hand's address names it. */
+const CHAIN = String(config.chain.id);
 /** The app's headers for the public configuration: its RPC, relays and bundler, guarded Hands' sources, and Privy (email), which it has. */
 const appOf = () => appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, privy: true, keep: true, bundler: config.gas.bundler, guard });
 
@@ -180,7 +182,7 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
     // The stand's server has no Privy: without it, the policy is the stand's word for word.
     expect(appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, bundler: config.gas.bundler, guard })["Content-Security-Policy"]).toBe(contentSecurityPolicy(connect));
     const app = appOf();
-    for (const path of ["/", "/raise", "/84532/12/proof", "/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12/proof", "/84532/abc", "/84532/12/", "/my/raised", "/my/84532/3", "/shake", "/give", "/thank", "/waiting", "/check", "/core", "/care/84532/1", "/print", "/limits", "/defaults", "/without-us", "/nowhere/at/all"]) {
+    for (const path of ["/", "/raise", `/${CHAIN}/12/proof`, `/${CHAIN}/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12/proof`, `/${CHAIN}/abc`, `/${CHAIN}/12/`, "/my/raised", `/my/${CHAIN}/3`, "/shake", "/give", "/thank", "/waiting", "/check", "/core", `/care/${CHAIN}/1`, "/print", "/limits", "/defaults", "/without-us", "/nowhere/at/all"]) {
       const answer = serve(path);
       expect({ path, status: answer.status, file: answer.file }).toEqual({ path, status: 200, file: join(dist, "index.html") });
       expect(answer.headers).toEqual(app);
@@ -215,8 +217,8 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
   });
 
   test("gas in USDC: every page names the configuration's bundler, and only its origin", () => {
-    expect(config.gas).toEqual({ bundler: "https://public.pimlico.io/v2/84532/rpc" });
-    for (const path of ["/raise", "/84532/12", "/exit.html"]) expect(serve(path).headers["Content-Security-Policy"]).toContain(" https://public.pimlico.io ");
+    expect(config.gas).toEqual({ bundler: `https://public.pimlico.io/v2/${CHAIN}/rpc` });
+    for (const path of ["/raise", `/${CHAIN}/12`, "/exit.html"]) expect(serve(path).headers["Content-Security-Policy"]).toContain(" https://public.pimlico.io ");
     expect(appCsp({ rpcUrls: config.chain.rpcUrls, relays: config.relays }, "header")).not.toContain("pimlico");
   });
 
@@ -241,7 +243,7 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
     const meta = readFileSync(join(dist, "index.html"), "utf8").match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/)![1]!.replaceAll("&quot;", '"').replaceAll("&amp;", "&");
     expect(meta).toBe(page.replace("; frame-ancestors 'none'", ""));
     // A Hand's address (the view server's function) carries the same policy as any other page.
-    expect(serve("/84532/12").headers["Content-Security-Policy"]).toBe(page);
+    expect(serve(`/${CHAIN}/12`).headers["Content-Security-Policy"]).toBe(page);
     // exit.html is the reader's own way out: no sign-in, so nothing of Privy, in its policy or its code.
     const exit = serve("/exit.html").headers["Content-Security-Policy"]!;
     expect(exit).not.toContain("privy");
@@ -276,12 +278,12 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
   test("Core's real deployment file, once there, gives the build its block, commit and dirty flag, and must name the same Core", () => {
     const base = JSON.parse(readFileSync(PUBLIC_CONFIG, "utf8"));
     const deployment = {
-      chainId: 84532, core: base.cores.canonical, factory: base.deployment.factory, salt: base.deployment.salt,
+      chainId: base.chain.id, core: base.cores.canonical, factory: base.deployment.factory, salt: base.deployment.salt,
       initcodeHash: base.deployment.initcodeHash, runtimeHash: `0x${"ab".repeat(32)}`, deployBlock: 61_400_000, tokens: [],
       forwarder: null, accountFactory: null, commit: "c5f6ae0".padEnd(40, "0"), dirty: false,
       solc: "0.8.35", optimizerRuns: 200, evmVersion: "prague", oz: "5.6.1",
     };
-    const file = join(scratch, "84532.json");
+    const file = join(scratch, `${base.chain.id}.json`);
     writeFileSync(file, JSON.stringify(deployment));
     const merged = publicConfig(PUBLIC_CONFIG, file) as { deployment: { deployBlock: number; commit: string; dirty: boolean } };
     expect(merged.deployment).toEqual({ ...base.deployment, deployBlock: 61_400_000, commit: deployment.commit, dirty: false });
@@ -343,8 +345,8 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
 
 describe("link previews: a Hand's address and its card reach the view server's Vercel Function", () => {
   // A Hand's number alone (the site's chain), after another chain, after a Core; a bare link's /h/; a short link's open key.
-  const HANDS = ["/12", "/84532/12", "/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12", "/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12", "/84532/0x62B211DF8CEE1B1B30E2BC0E265DD22238C78251/12", "/31337/1", "/1/99", "/h", "/h/", "/R5xvXBaJ0tHSHinF5R4riw"];
-  const CARDS = ["/og/generic.png", "/og/site.png", "/og/12.png", "/og/84532/12.png", "/og/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12.png", "/og/R5xvXBaJ0tHSHinF5R4riw.png"];
+  const HANDS = ["/12", `/${CHAIN}/12`, "/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12", `/${CHAIN}/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12`, `/${CHAIN}/0x62B211DF8CEE1B1B30E2BC0E265DD22238C78251/12`, "/31337/1", "/1/99", "/h", "/h/", "/R5xvXBaJ0tHSHinF5R4riw"];
+  const CARDS = ["/og/generic.png", "/og/site.png", "/og/12.png", `/og/${CHAIN}/12.png`, `/og/${CHAIN}/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12.png`, "/og/R5xvXBaJ0tHSHinF5R4riw.png"];
 
   test("the function's files are exactly what the generator writes, and the configuration says previews", () => {
     for (const [path, text] of Object.entries(functionFiles())) expect(readFileSync(join(VERCEL_ROOT, path), "utf8")).toBe(text);
@@ -362,10 +364,10 @@ describe("link previews: a Hand's address and its card reach the view server's V
       expect(answer.headers).toEqual(app);
     }
     // Not a Hand's address: the app as built, or a 404 for a file that is not there.
-    for (const path of ["/", "/raise", "/84532/12/proof", "/84532/12/", "/84532/0x65ac/12", "/84532/-1", "/og", "/og/84532/12", "/h/x"]) {
+    for (const path of ["/", "/raise", `/${CHAIN}/12/proof`, `/${CHAIN}/12/`, `/${CHAIN}/0x65ac/12`, `/${CHAIN}/-1`, "/og", `/og/${CHAIN}/12`, "/h/x"]) {
       expect({ path, ...serve(path) }).toMatchObject({ path, status: 200, file: join(dist, "index.html") });
     }
-    for (const path of ["/og/84532/12.jpg", "/og/whatever.png", "/og/84532/12/proof.png", "/og/generic.png.map"]) expect({ path, status: serve(path).status }).toEqual({ path, status: 404 });
+    for (const path of [`/og/${CHAIN}/12.jpg`, "/og/whatever.png", `/og/${CHAIN}/12/proof.png`, "/og/generic.png.map"]) expect({ path, status: serve(path).status }).toEqual({ path, status: 404 });
     // A file of the build is never the function's, whatever its name.
     expect(serve("/index.html").file).toBe(join(dist, "index.html"));
   });
@@ -598,14 +600,14 @@ describe("the function as Vercel puts it together: the build's folder, traced, a
     await stageFunction(configFile, dist, web);
     expect(readFileSync(join(web, FUNCTION_DIR, "index.html"))).toEqual(readFileSync(join(dist, "index.html")));
     expect(JSON.parse(readFileSync(join(web, FUNCTION_DIR, "view.json"), "utf8"))).toEqual({
-      VIEW_RPC: "https://sepolia.base.org",
-      VIEW_CHAIN: "84532",
+      VIEW_RPC: config.chain.rpcUrls[0],
+      VIEW_CHAIN: CHAIN,
       VIEW_CORES: config.cores.canonical,
       VIEW_CANONICAL: config.cores.canonical,
       VIEW_RELAYS: config.relays.join(","),
       VIEW_SITE: config.site,
       // Test USDC, the one token the public configuration lists, as a dollar token.
-      VIEW_TOKENS: "0x036CbD53842c5426634e7929541eC2318f3dCF7e:6:USDC:$",
+      VIEW_TOKENS: `${config.tokens[0].address}:6:USDC:$`,
       VIEW_PRIVY: "1",
       VIEW_KEEP: "1",
       VIEW_BUNDLER: config.gas.bundler,
