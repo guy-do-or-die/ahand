@@ -56,8 +56,8 @@ function flag(argv: string[], name: string): string | undefined {
 }
 
 /** The compose text, from the bundle's bytes and the literals. Pure: same inputs, same bytes. */
-export function composeText(bundle: Uint8Array, v: { model: string; ensCheck: string; core: string; factory: string; usdc: string; relays: string[] }): string {
-  const gz = Bun.gzipSync(bundle, { level: 9 });
+export function composeText(bundle: Buffer, v: { model: string; ensCheck: string; core: string; factory: string; usdc: string; relays: string[] }): string {
+  const gz = Bun.gzipSync(new Uint8Array(bundle), { level: 9 });
   const b64 = Buffer.from(gz).toString("base64");
   const chunks: string[] = [];
   for (let i = 0; i < b64.length; i += CHUNK) chunks.push(b64.slice(i, i + CHUNK));
