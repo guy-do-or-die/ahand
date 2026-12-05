@@ -545,6 +545,28 @@ contract TipOdaTest is Test {
         assertFalse(ok);
     }
 
+    /// AuditAgent scan 1, E-01: a Give that names Tip as its payee is thanked, and Core pays the
+    /// giver's share to Tip, where it stays as I6 says; nothing waits in Core for it. A tip on
+    /// the same route moves nothing to Tip: that share stays with the tipper.
+    /// Pinned: Core takes any payee but zero; the app and the SDK are where such a payee is
+    /// refused.
+    function test_auditagent1_E01_tipAsGivePayeeKeepsTheShare_pinned() public {
+        uint256 id = _raise();
+        SignedShake[] memory shakes = _route(id);
+        SignedGive memory signedGive = _give(id, shakes, LAST_PK, carol, carolKey, address(tip));
+
+        vm.prank(alice);
+        core.thank(id, shakes, signedGive, bytes32(0));
+        assertEq(usd.balanceOf(address(tip)), 85e6);
+        assertEq(core.pending(address(usd), address(tip)), 0);
+
+        uint256 daveBefore = usd.balanceOf(dave);
+        vm.prank(dave);
+        tip.tip(id, shakes, signedGive, 10e6);
+        assertEq(usd.balanceOf(address(tip)), 85e6);
+        assertEq(daveBefore - usd.balanceOf(dave), 1.5e6);
+    }
+
     /// I7: Tip's code uses TLOAD and TSTORE (EIP-1153) for its lock.
     /// Pinned: Base and Ethereum run them; a new chain must too.
     function test_oda1281_I7_theCodeUsesTransientStorage_pinned() public view {
