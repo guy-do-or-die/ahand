@@ -57,6 +57,7 @@ export const REGISTRY_ABI = [
 export const SPAWNER_ABI = [
   { type: "function", name: "resolverOf", stateMutability: "view", inputs: [{ name: "handId", type: "uint256" }], outputs: [{ type: "address" }] },
   { type: "function", name: "labelOf", stateMutability: "view", inputs: [{ name: "handId", type: "uint256" }], outputs: [{ type: "string" }] },
+  { type: "function", name: "CORE", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
 ] as const;
 
 const UR_ABI = [
@@ -183,6 +184,8 @@ export interface HandNameRecords {
   block: bigint;
   /** The spawner's resolver for the Hand; zero while the Hand has no name yet. */
   spawned: Address;
+  /** The Core the spawner names Hands of (its immutable CORE). */
+  spawnerCore: Address;
   /** The judge registry, as ahand.eth's registry names it. */
   judgeRegistry: Address;
   /** The resolver the judge registry gives the label. */
@@ -213,16 +216,19 @@ export async function readHandName(sepolia: Sepolia, spawner: Address, chainId: 
     const spawned = await client.readContract({ address: spawner, abi: SPAWNER_ABI, functionName: "resolverOf", args: [handId], ...at });
     if (spawned === zeroAddress) return undefined;
     // The label is the spawner's (h<chain>-<core's first 4 bytes>-<id>): the one place it is made.
-    const label = await client.readContract({ address: spawner, abi: SPAWNER_ABI, functionName: "labelOf", args: [handId], ...at });
+    const [label, spawnerCore] = await Promise.all([
+      client.readContract({ address: spawner, abi: SPAWNER_ABI, functionName: "labelOf", args: [handId], ...at }),
+      client.readContract({ address: spawner, abi: SPAWNER_ABI, functionName: "CORE", ...at }),
+    ]);
     const name = `${label}.${JUDGE_NAME}`;
     const ahandRegistry = await client.readContract({ address: ETH_REGISTRY, abi: REGISTRY_ABI, functionName: "getSubregistry", args: ["ahand"], ...at });
     const judgeRegistry = await client.readContract({ address: ahandRegistry, abi: REGISTRY_ABI, functionName: "getSubregistry", args: [JUDGE_NAME.split(".")[0]], ...at });
-    if (judgeRegistry === zeroAddress) return { name, block, spawned, judgeRegistry, resolver: zeroAddress, expiry: 0 };
+    if (judgeRegistry === zeroAddress) return { name, block, spawned, spawnerCore, judgeRegistry, resolver: zeroAddress, expiry: 0 };
     const [resolver, expiry] = await Promise.all([
       client.readContract({ address: judgeRegistry, abi: REGISTRY_ABI, functionName: "getResolver", args: [label], ...at }),
       client.readContract({ address: judgeRegistry, abi: REGISTRY_ABI, functionName: "getExpiry", args: [BigInt(keccak256(stringToBytes(label)))], ...at }),
     ]);
-    const out: HandNameRecords = { name, block, spawned, judgeRegistry, resolver, expiry: Number(expiry) };
+    const out: HandNameRecords = { name, block, spawned, spawnerCore, judgeRegistry, resolver, expiry: Number(expiry) };
     if (resolver === zeroAddress) return out;
     // ENSv2's PermissionedResolver answers only resolve(name, data): no direct addr() or text().
     // A record that is not set comes back empty; a read that reverts throws.
