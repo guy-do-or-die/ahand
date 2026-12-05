@@ -7,10 +7,10 @@ import { config } from "../../config";
 import { openGiveLink } from "../my/inbox";
 import { GET_HAND } from "../my/place";
 import { readGuard, readPaid, type GuardTerms } from "./chain";
-import { allowedEndpoint, endpointFromEns, ensClient, judgeRecords, type JudgeRecords } from "./endpoint";
+import { allowedEndpoint, endpointFromEns, ensClient, modRecords, type ModRecords } from "./endpoint";
 import { readRoleGraph, type RoleGraph } from "./roles";
 import { readRestarts, type Restart } from "./restarts";
-import { CardsRefused, JudgeRefused, judgeBase, readCards, readInfo, type Info, readStatus, type Cards, type Fetch, type Status } from "./judge";
+import { CardsRefused, ModRefused, modBase, readCards, readInfo, type Info, readStatus, type Cards, type Fetch, type Status } from "./mod";
 import { checkReveal, type RevealCheck } from "./reveal";
 
 /**
@@ -46,7 +46,7 @@ export function useGuard(chainId: number, raiser: Address | undefined, handId: b
   return read && read.key === key ? read.value : { state: "reading" };
 }
 
-/** The browser's own fetch, as judge.ts takes it: the only request this page makes off the site. */
+/** The browser's own fetch, as mod.ts takes it: the only request this page makes off the site. */
 export const GO: Fetch = (url, init) => fetch(url, init);
 
 export interface Verifier {
@@ -89,7 +89,7 @@ export function useVerifier(base: string | undefined, k: Address | undefined, r:
 }
 
 export function isRefusal(error: unknown): boolean {
-  return error instanceof JudgeRefused || error instanceof CardsRefused;
+  return error instanceof ModRefused || error instanceof CardsRefused;
 }
 
 async function settle<T>(promise: Promise<T>): Promise<Read<T>> {
@@ -221,7 +221,7 @@ export function useReveal(r: Hex | undefined, hand: { chainId: number; core: Add
  * the Hand's ENS name. `undefined` while ENS is read, `null` when nothing names one.
  */
 export function useEndpoint(chainId: number, handId: bigint, override: string | undefined): string | null | undefined {
-  const given = judgeBase(override);
+  const given = modBase(override);
   const guard = config.guard;
   const accepted = given && (config.chain.local || (guard && allowedEndpoint(given, guard.endpoints))) ? given : undefined;
   const [found, setFound] = useState<{ key: string; base: string | null }>();
@@ -243,8 +243,8 @@ export function useEndpoint(chainId: number, handId: bigint, override: string | 
 }
 
 /** What mod.ahand.eth says of itself (the live demo Hand, the last start), read once; `{}` where there is no guard or no answer. */
-export function useJudgeRecords(): JudgeRecords | undefined {
-  const [records, setRecords] = useState<JudgeRecords>();
+export function useModRecords(): ModRecords | undefined {
+  const [records, setRecords] = useState<ModRecords>();
   useEffect(() => {
     const guard = config.guard;
     if (!guard) {
@@ -252,7 +252,7 @@ export function useJudgeRecords(): JudgeRecords | undefined {
       return;
     }
     let live = true;
-    judgeRecords(guard).then(
+    modRecords(guard).then(
       (value) => live && setRecords(value),
       () => live && setRecords({}),
     );

@@ -3,7 +3,7 @@
  * A flood of junk answers to a guarded Hand's verifier, on the stand's relay or a fork's, never on
  * a public relay (the script refuses any relay that is not on this machine).
  *
- *   bun tools/sealed/flood.ts --relay ws://127.0.0.1:18547 --judge http://127.0.0.1:8080 \
+ *   bun tools/sealed/flood.ts --relay ws://127.0.0.1:18547 --mod http://127.0.0.1:8080 \
  *       --chain 31337 --core 0x… --hand 1 [--count 200]
  *   bun tools/sealed/flood.ts --relay ws://127.0.0.1:18547 --to 0x<N, x-only> [--count 200]
  *
@@ -18,29 +18,29 @@
  *   noise        a give of random characters                        → dropped: junk or route
  *
  * None of them reaches the model: a give that does not check against Core is dropped before any
- * hidden fact is compared. With --judge the script prints the Hand's public counters before and
+ * hidden fact is compared. With --mod the script prints the Hand's public counters before and
  * after, from the verifier's signed answer. Then it reads the relay as the verifier's key would
  * be addressed (#p = N) and as the asker's would: the relay holds every wrap for N and none for
  * the asker, and the asker's key opens none of them (asker-cannot-open.ts shows that one alone).
  */
 import { newChatKey, nostrTransport, type Envelope, type HandRef, type Hex } from "@ahand/deliver";
 
-import type { HandBody } from "../../packages/judge/src/api.ts";
+import type { HandBody } from "../../packages/mod/src/api.ts";
 import { bare, flagsOf, getSigned, infoOf, line, opened, optional, readRelay, requireLocal, text } from "./lib.ts";
 
 const KINDS = ["wrong-hand", "no-link", "copy", "oversize", "noise"] as const;
 type Kind = (typeof KINDS)[number];
 
-const flags = flagsOf(process.argv.slice(2), ["relay", "judge", "to", "chain", "core", "hand", "count"]);
+const flags = flagsOf(process.argv.slice(2), ["relay", "mod", "to", "chain", "core", "hand", "count"]);
 const relay = text(flags, "relay");
 requireLocal(relay, "--relay");
-const judge = optional(flags, "judge");
+const mod = optional(flags, "mod");
 const count = Number(text(flags, "count", "200"));
 if (!Number.isSafeInteger(count) || count < 1 || count > 10_000) throw new Error("--count: 1 to 10000");
 
-const info = judge ? await infoOf(judge) : undefined;
+const info = mod ? await infoOf(mod) : undefined;
 const to = (optional(flags, "to") ?? info?.n) as Hex | undefined;
-if (!to) throw new Error("give --judge (its N is read from /v1/info) or --to <N>");
+if (!to) throw new Error("give --mod (its N is read from /v1/info) or --to <N>");
 
 const hand: HandRef = {
   chainId: Number(text(flags, "chain", "31337")),
@@ -49,8 +49,8 @@ const hand: HandRef = {
 };
 
 async function counts(): Promise<HandBody["counts"] | undefined> {
-  if (!judge || !info || !optional(flags, "hand")) return undefined;
-  const body = await opened(await getSigned<HandBody>(judge, `/v1/hands/${hand.chainId}/${hand.handId}`), info.k);
+  if (!mod || !info || !optional(flags, "hand")) return undefined;
+  const body = await opened(await getSigned<HandBody>(mod, `/v1/hands/${hand.chainId}/${hand.handId}`), info.k);
   return body.counts;
 }
 
@@ -101,7 +101,7 @@ const [toN, toAsker] = await Promise.all([
 line("wraps the relay holds for N", String(toN.length));
 line("wraps the relay holds for an asker's key", String(toAsker.length));
 
-if (judge) {
+if (mod) {
   // The verifier drops junk as it arrives; give it a moment to read the relay.
   await new Promise((r) => setTimeout(r, 3_000));
   const after = await counts();

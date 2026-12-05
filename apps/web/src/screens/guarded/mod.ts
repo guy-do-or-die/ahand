@@ -14,7 +14,7 @@ import type { Address, Hex, TypedDataDefinition } from "viem";
  * with NIP-44 between the verifier's inbox key N and the asker's key R, which only the asker's link
  * holds (after `#`, never sent anywhere).
  *
- * The wire shapes are the service's own (packages/judge/src/api.ts); each is read again here as
+ * The wire shapes are the service's own (packages/mod/src/api.ts); each is read again here as
  * untrusted JSON, since only the signature, not the shape, is K's promise.
  */
 
@@ -34,8 +34,8 @@ export type Refusal =
   /** Signed by K, but about another chain or Hand. */
   | "other-hand";
 
-export class JudgeRefused extends Error {
-  override readonly name = "JudgeRefused";
+export class ModRefused extends Error {
+  override readonly name = "ModRefused";
   constructor(readonly refusal: Refusal) {
     super(`verifier body refused: ${refusal}`);
   }
@@ -45,17 +45,17 @@ const HEX = /^0x[0-9a-fA-F]*$/;
 const BYTES32 = /^0x[0-9a-fA-F]{64}$/;
 const XONLY = /^(0x)?[0-9a-fA-F]{64}$/;
 
-/** The body's JSON once K's signature over it holds and it names `chainId` and `handId`; throws `JudgeRefused` otherwise. */
+/** The body's JSON once K's signature over it holds and it names `chainId` and `handId`; throws `ModRefused` otherwise. */
 export async function verifyBody(raw: unknown, k: Address, hand: { chainId: number; handId: bigint }): Promise<Record<string, unknown>> {
-  if (!raw || typeof raw !== "object") throw new JudgeRefused("malformed");
+  if (!raw || typeof raw !== "object") throw new ModRefused("malformed");
   const { body, sig } = raw as Record<string, unknown>;
-  if (typeof body !== "string" || typeof sig !== "string" || !HEX.test(sig) || sig.length !== 132) throw new JudgeRefused("malformed");
+  if (typeof body !== "string" || typeof sig !== "string" || !HEX.test(sig) || sig.length !== 132) throw new ModRefused("malformed");
   // K's signature over the exact text (the SDK's openSigned); then the Hand the body names.
   const parsed = await openSigned<unknown>({ body, sig: sig as Hex }, k);
-  if (parsed === undefined) throw new JudgeRefused("wrong-key");
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new JudgeRefused("malformed");
+  if (parsed === undefined) throw new ModRefused("wrong-key");
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new ModRefused("malformed");
   const named = parsed as Record<string, unknown>;
-  if (Number(named.chainId) !== hand.chainId || String(named.handId) !== hand.handId.toString()) throw new JudgeRefused("other-hand");
+  if (Number(named.chainId) !== hand.chainId || String(named.handId) !== hand.handId.toString()) throw new ModRefused("other-hand");
   return named;
 }
 
@@ -246,7 +246,7 @@ export function pickCommand(input: { chainId: number; handId: bigint; giveHash: 
 export type Fetch = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 /** The verifier's base URL, without a trailing slash; only http(s). */
-export function judgeBase(url: string | undefined): string | undefined {
+export function modBase(url: string | undefined): string | undefined {
   if (!url) return undefined;
   try {
     const parsed = new URL(url);

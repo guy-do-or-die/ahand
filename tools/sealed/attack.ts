@@ -25,7 +25,7 @@
  * public test keys 3, 1 and 2 stand in. Each sending key needs gas on its chain.
  */
 import { aHandCoreAbi } from "@ahand/abi";
-import { aHandGuardAbi, fromText, guardDomain, openLink, JUDGE_NAME, JUDGE_RECORD, PICK_TYPES, readHand, type SignedGive, type SignedShake } from "@ahand/sdk";
+import { aHandGuardAbi, fromText, guardDomain, openLink, MOD_NAME, MOD_RECORD, PICK_TYPES, readHand, type SignedGive, type SignedShake } from "@ahand/sdk";
 import { openAddress } from "../../packages/sdk/src/address.ts";
 import {
   createPublicClient,
@@ -134,9 +134,9 @@ async function raiseArgs(overrides: { reward?: bigint; minClaimBps?: number }) {
 /** The verifier registry's resolver for a label, read registry by registry (a missing name's UR lookup walks up to its parent). */
 async function handResolver(label: string): Promise<Address> {
   const ahand = await ens!.readContract({ address: ETH_REGISTRY, abi: registryAbi, functionName: "getSubregistry", args: ["ahand"] });
-  const judge = await ens!.readContract({ address: ahand, abi: registryAbi, functionName: "getSubregistry", args: [JUDGE_NAME.split(".")[0]!] });
-  if (judge === zeroAddress) throw new Error(`${JUDGE_NAME} has no registry yet`);
-  return ens!.readContract({ address: judge, abi: registryAbi, functionName: "getResolver", args: [label] });
+  const mod = await ens!.readContract({ address: ahand, abi: registryAbi, functionName: "getSubregistry", args: [MOD_NAME.split(".")[0]!] });
+  if (mod === zeroAddress) throw new Error(`${MOD_NAME} has no registry yet`);
+  return ens!.readContract({ address: mod, abi: registryAbi, functionName: "getResolver", args: [label] });
 }
 
 /* ------------------------------------------------------------------- plans */
@@ -200,13 +200,13 @@ async function plan(attack: Attack): Promise<Planned> {
     case "jid-set-address": {
       const p: Planned = { expected: "EACUnauthorizedAccountRoles", who: "J_id (the verifier's gas key)" };
       if (!ens) return { ...p, skip: "needs --ens-rpc" };
-      const resolver = await ens.getEnsResolver({ name: JUDGE_NAME, universalResolverAddress: UNIVERSAL_RESOLVER });
+      const resolver = await ens.getEnsResolver({ name: MOD_NAME, universalResolverAddress: UNIVERSAL_RESOLVER });
       const parent = await ens.getEnsResolver({ name: "ahand.eth", universalResolverAddress: UNIVERSAL_RESOLVER });
       // A name without a resolver of its own is read through its parent's: then this tries ahand.eth's.
-      if (resolver === parent) p.who += `, ${JUDGE_NAME} not set up yet: ahand.eth's resolver`;
+      if (resolver === parent) p.who += `, ${MOD_NAME} not set up yet: ahand.eth's resolver`;
       const key = keyFrom("JID_KEY_FILE", 2, ensLocal);
       // J_id tries to point mod.ahand.eth at itself: it may write two text keys, never an address.
-      const args = [dnsName(JUDGE_NAME), 60n, privateKeyToAddress(key)] as const;
+      const args = [dnsName(MOD_NAME), 60n, privateKeyToAddress(key)] as const;
       return { ...p, call: { chain: "ens", key, address: resolver, abi: resolverAbi as Abi, functionName: "setAddress", args } };
     }
     case "asker-hand-name": {
@@ -214,10 +214,10 @@ async function plan(attack: Attack): Promise<Planned> {
       if (!ens) return { ...p, skip: "needs --ens-rpc" };
       const id = optional(flags, "ens-hand");
       if (!id) return { ...p, skip: "needs --ens-hand (a guarded Hand with a name)" };
-      const spawner = await ens.getEnsText({ name: JUDGE_NAME, key: JUDGE_RECORD.spawner, universalResolverAddress: UNIVERSAL_RESOLVER });
-      if (!spawner) return { ...p, skip: `${JUDGE_NAME} names no spawner yet` };
+      const spawner = await ens.getEnsText({ name: MOD_NAME, key: MOD_RECORD.spawner, universalResolverAddress: UNIVERSAL_RESOLVER });
+      if (!spawner) return { ...p, skip: `${MOD_NAME} names no spawner yet` };
       const label = await ens.readContract({ address: spawner as Address, abi: spawnerAbi, functionName: "labelOf", args: [BigInt(id)] });
-      const name = `${label}.${JUDGE_NAME}`;
+      const name = `${label}.${MOD_NAME}`;
       const resolver = await handResolver(label);
       if (resolver === zeroAddress) return { ...p, skip: `${name} has no resolver` };
       const key = keyFrom("ASKER_KEY_FILE", 1, ensLocal);

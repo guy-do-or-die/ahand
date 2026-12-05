@@ -2,7 +2,7 @@
 /**
  * The shot "invalid MAC": the asker's own key cannot open an answer sealed to the verifier.
  *
- *   bun tools/sealed/asker-cannot-open.ts --relay ws://127.0.0.1:18547 --judge http://127.0.0.1:8080 \
+ *   bun tools/sealed/asker-cannot-open.ts --relay ws://127.0.0.1:18547 --mod http://127.0.0.1:8080 \
  *       [--reveal-key-file <file with { "secret": "0x…" }>] [--limit 20]
  *   bun tools/sealed/asker-cannot-open.ts --relay ws://127.0.0.1:18547 --to 0x<N> --self-test
  *
@@ -10,7 +10,7 @@
  * verifier's /v1/info, or --to), then tries to open each one with the asker's reveal key R, the
  * key the asker holds and the page keeps in its address fragment. Each try ends in NIP-44's
  * `invalid MAC`: the wrap's outer layer is encrypted to N, and only N's secret, which exists only
- * in the enclave's RAM, opens it. With --judge it then shows the verifier did open them: the
+ * in the enclave's RAM, opens it. With --mod it then shows the verifier did open them: the
  * Hand's public `received` counter (pass --chain and --hand).
  *
  * --self-test needs no verifier: it makes a throwaway N, seals one answer to it, shows R failing
@@ -23,12 +23,12 @@ import { readFileSync } from "node:fs";
 
 import { newChatKey, nostrTransport, publicKeyOf, unwrapEnvelope, type HandRef, type Hex } from "@ahand/deliver";
 
-import type { HandBody } from "../../packages/judge/src/api.ts";
+import type { HandBody } from "../../packages/mod/src/api.ts";
 import { bare, flagsOf, getSigned, infoOf, line, opened, optional, readRelay, text, type RawEvent } from "./lib.ts";
 
-const flags = flagsOf(process.argv.slice(2), ["relay", "judge", "to", "reveal-key-file", "limit", "self-test", "chain", "hand"]);
+const flags = flagsOf(process.argv.slice(2), ["relay", "mod", "to", "reveal-key-file", "limit", "self-test", "chain", "hand"]);
 const relay = text(flags, "relay");
-const judge = optional(flags, "judge");
+const mod = optional(flags, "mod");
 const limit = Number(text(flags, "limit", "20"));
 const selfTest = flags["self-test"] === true;
 
@@ -51,9 +51,9 @@ if (selfTest) {
   const helper = newChatKey();
   await nostrTransport([relay]).send(N, { v: 1, kind: "give", hand, giveLink: "self-test", text: "Zhuldyz, flat 14, the dog is Barsik" }, helper.secret);
 } else {
-  const info = judge ? await infoOf(judge) : undefined;
+  const info = mod ? await infoOf(mod) : undefined;
   const to = optional(flags, "to") ?? info?.n;
-  if (!to) throw new Error("give --judge, --to <N> or --self-test");
+  if (!to) throw new Error("give --mod, --to <N> or --self-test");
   N = to as Hex;
 }
 
@@ -81,9 +81,9 @@ for (const [msg, n] of errors) line("  error", `${msg} ×${n}`);
 if (nSecret) {
   const first = unwrapEnvelope(wraps[wraps.length - 1] as Parameters<typeof unwrapEnvelope>[0], nSecret);
   line("opened with N's secret (control)", `yes: "${first.envelope.text}"`);
-} else if (judge && optional(flags, "hand")) {
-  const info = await infoOf(judge);
-  const body = await opened(await getSigned<HandBody>(judge, `/v1/hands/${text(flags, "chain", "84532")}/${text(flags, "hand")}`), info.k);
+} else if (mod && optional(flags, "hand")) {
+  const info = await infoOf(mod);
+  const body = await opened(await getSigned<HandBody>(mod, `/v1/hands/${text(flags, "chain", "84532")}/${text(flags, "hand")}`), info.k);
   line("opened in the enclave (public counter)", `received ${body.counts.received}`);
 }
 process.exit(askerOpened === 0 ? 0 : 2);

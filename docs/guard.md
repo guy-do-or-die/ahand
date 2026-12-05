@@ -11,7 +11,7 @@ a rule the raiser fixed when raising, sorts them, filters spam, shows the raiser
 say nothing of the answer's content, and, when asked after the deadline, awards the best passing
 answer if the raiser vanished (no timer calls it yet: someone has to ask, see step 8). The words open to the raiser only
 after one transaction on Base paid the helper and everyone who passed the link on. The mod's ENS
-name is `mod.ahand.eth` and the code calls it `judge` (`packages/judge`).
+name is `mod.ahand.eth` and its code is `packages/mod`.
 
 This page describes the build of 5–6 December 2026 on test networks: Base Sepolia for the money,
 Ethereum Sepolia for the names. It is unaudited.
@@ -153,8 +153,8 @@ Each line is shown; any red line means "not checked, not sent".
 3. **Quote:** a fresh nonce; TDX status up to date, not debug; OS measurements in the SDK's pin;
    RTMR3 replayed from the event log to the compose hash C; `sha256(app_compose) = C`; exactly two
    encrypted variables; Core, factory and USDC in the compose equal ENS;
-   `report_data = sha256("ahand-judge/v1" ‖ K ‖ N ‖ J_id) ‖ nonce`.
-4. **Hand ↔ the mod:** `terms.verifier = K = judge.k1`, `inbox.n1 = N`, the rule's hash.
+   `report_data = sha256("ahand-mod/v1" ‖ K ‖ N ‖ J_id) ‖ nonce`.
+4. **Hand ↔ the mod:** `terms.verifier = K = mod.k1`, `inbox.n1 = N`, the rule's hash.
 5. **Rule accepted,** signed by K.
 6. **The Hand's name:** status through `h<chain>-<core8>-<id>.mod.ahand.eth`, records equal,
    resolver the spawner's.
@@ -225,7 +225,7 @@ refuses a card holding any token of the answer.
 
 ## Where to read on
 
-- The HTTP interface: [`packages/judge/src/api.ts`](../packages/judge/src/api.ts).
+- The HTTP interface: [`packages/mod/src/api.ts`](../packages/mod/src/api.ts).
 - The names and record keys: [`packages/sdk/src/guard-names.ts`](../packages/sdk/src/guard-names.ts).
 - The guard: [`contracts/src/guard/`](../contracts/src/guard/).
 - The demo scripts: [`tools/sealed/`](../tools/sealed/README.md).

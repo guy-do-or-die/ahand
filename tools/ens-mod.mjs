@@ -2,11 +2,11 @@
 /**
  * Reads the sealed reader's ENS tree on Ethereum Sepolia (ENSv2) and checks it. Read-only: it sends no transaction.
  *
- *   bun tools/ens-judge.mjs [tree]             ahand.eth, the verifier's name, its records, the role graph, the spawner
- *   bun tools/ens-judge.mjs hand <id>          a Hand's name h84532-<core8>-<id> (label from spawner.labelOf): records, expiry, resolver == spawner.resolverOf(id)
+ *   bun tools/ens-mod.mjs [tree]             ahand.eth, the verifier's name, its records, the role graph, the spawner
+ *   bun tools/ens-mod.mjs hand <id>          a Hand's name h84532-<core8>-<id> (label from spawner.labelOf): records, expiry, resolver == spawner.resolverOf(id)
  *
  * Names and record keys come from packages/sdk/src/guard-names.ts, so it runs under bun.
- * Options: --rpc <url> (default: public Sepolia RPC), --label <label> (default: JUDGE_NAME's label), --json.
+ * Options: --rpc <url> (default: public Sepolia RPC), --label <label> (default: MOD_NAME's label), --json.
  * Exit status 1 when a check fails.
  */
 import {
@@ -28,13 +28,13 @@ import {
   BASE_SEPOLIA_COIN_TYPE,
   ENS_ROLE,
   HAND_RECORD,
-  JUDGE_ID_WRITES,
-  JUDGE_NAME,
-  JUDGE_RECORD,
+  MOD_ID_WRITES,
+  MOD_NAME,
+  MOD_RECORD,
 } from "../packages/sdk/src/guard-names.ts";
 
-/** The verifier's label under ahand.eth, as JudgeEns.LABEL in periphery/script/DeployJudgeEns.s.sol. */
-const LABEL = JUDGE_NAME.slice(0, -(AHAND_NAME.length + 1));
+/** The verifier's label under ahand.eth, as ModEns.LABEL in periphery/script/DeployModEns.s.sol. */
+const LABEL = MOD_NAME.slice(0, -(AHAND_NAME.length + 1));
 const BASE_CHAIN_ID = 84532;
 const BASE_COIN_TYPE = BigInt(BASE_SEPOLIA_COIN_TYPE);
 
@@ -54,7 +54,7 @@ const registryAbi = parseAbi([
 ]);
 const resolverAbi = parseAbi(["function roles(uint256,address) view returns (uint256)"]);
 const spawnerAbi = parseAbi([
-  "function judge() view returns (address)",
+  "function mod() view returns (address)",
   "function endpoint() view returns (string)",
   "function frozen() view returns (bool)",
   "function ADMIN() view returns (address)",
@@ -64,7 +64,7 @@ const spawnerAbi = parseAbi([
   "function labelOf(uint256) view returns (string)",
 ]);
 
-const JUDGE_TEXTS = [AGENT_RECORD.web, AGENT_RECORD.context, ...Object.values(JUDGE_RECORD)];
+const MOD_TEXTS = [AGENT_RECORD.web, AGENT_RECORD.context, ...Object.values(MOD_RECORD)];
 const HAND_TEXTS = [...Object.values(HAND_RECORD), AGENT_RECORD.web, AGENT_RECORD.context];
 
 function parseArgs(argv) {
@@ -117,12 +117,12 @@ async function tree() {
   const j = (out[name] = { registry, resolver });
   if (!check(`${name} is registered with a registry and a resolver`, registry !== zeroAddress && resolver !== zeroAddress)) return;
   j["addr(60) = J_id"] = await addrOf(name);
-  for (const k of JUDGE_TEXTS) j[k] = await textOf(name, k);
+  for (const k of MOD_TEXTS) j[k] = await textOf(name, k);
 
-  const judgeId = typeof j["addr(60) = J_id"] === "string" && j["addr(60) = J_id"].startsWith("0x") ? j["addr(60) = J_id"] : undefined;
-  const spawner = /^0x[0-9a-fA-F]{40}$/.test(j[JUDGE_RECORD.spawner] ?? "") ? getAddress(j[JUDGE_RECORD.spawner]) : undefined;
+  const modId = typeof j["addr(60) = J_id"] === "string" && j["addr(60) = J_id"].startsWith("0x") ? j["addr(60) = J_id"] : undefined;
+  const spawner = /^0x[0-9a-fA-F]{40}$/.test(j[MOD_RECORD.spawner] ?? "") ? getAddress(j[MOD_RECORD.spawner]) : undefined;
   const who = { "ahand.eth owner": A.ahandOwner };
-  if (judgeId) who.J_id = judgeId;
+  if (modId) who.J_id = modId;
   if (spawner) who.spawner = spawner;
   const roles = (j.roles = {});
   for (const [label, account] of Object.entries(who)) {
@@ -133,16 +133,16 @@ async function tree() {
   }
   check("ahand.eth owner holds ALL at the root of the registry and the resolver",
     roles["ahand.eth owner"]["registry root"] === hex(ALL) && roles["ahand.eth owner"]["resolver root"] === hex(ALL));
-  if (judgeId) {
-    for (const key of JUDGE_ID_WRITES) {
-      roles.J_id[`resolver ${key}`] = hex(await read(resolver, resolverAbi, "roles", [BigInt(keccak256(toHex(key))), judgeId]));
+  if (modId) {
+    for (const key of MOD_ID_WRITES) {
+      roles.J_id[`resolver ${key}`] = hex(await read(resolver, resolverAbi, "roles", [BigInt(keccak256(toHex(key))), modId]));
     }
     check("J_id holds no root role", roles.J_id["registry root"] === "0x0" && roles.J_id["resolver root"] === "0x0");
   }
   if (spawner) {
     const s = (j.spawner = {
       address: spawner,
-      judge: await read(spawner, spawnerAbi, "judge"),
+      mod: await read(spawner, spawnerAbi, "mod"),
       endpoint: await read(spawner, spawnerAbi, "endpoint"),
       frozen: await read(spawner, spawnerAbi, "frozen"),
       admin: await read(spawner, spawnerAbi, "ADMIN"),
@@ -150,7 +150,7 @@ async function tree() {
       parentLabel: await read(spawner, spawnerAbi, "parentLabel"),
     });
     check("spawner's admin is the ahand.eth owner", isAddressEqual(s.admin, A.ahandOwner));
-    check("spawner's judge is addr(60)", judgeId !== undefined && isAddressEqual(s.judge, judgeId));
+    check("spawner's mod is addr(60)", modId !== undefined && isAddressEqual(s.mod, modId));
     check("spawner's parent label is this name", s.parentLabel === opts.label);
     check("spawner's endpoint is agent-endpoint[web]", s.endpoint === j[AGENT_RECORD.web]);
     check("spawner holds REGISTRAR only on the registry", roles.spawner["registry root"] === hex(ENS_ROLE.registry.registrar) && roles.spawner["resolver root"] === "0x0");
@@ -160,8 +160,8 @@ async function tree() {
 async function hand(id) {
   if (!/^\d+$/.test(id ?? "")) throw new Error("usage: hand <id>");
   const registry = await read(A.ahandRegistry, registryAbi, "getSubregistry", [opts.label]);
-  const judgeResolver = await read(A.ahandRegistry, registryAbi, "getResolver", [opts.label]);
-  const spawnerText = await textOf(name, JUDGE_RECORD.spawner);
+  const modResolver = await read(A.ahandRegistry, registryAbi, "getResolver", [opts.label]);
+  const spawnerText = await textOf(name, MOD_RECORD.spawner);
   if (!check(`${name} has a registry`, registry !== zeroAddress)) return;
   if (!check(`${name} names its spawner`, /^0x[0-9a-fA-F]{40}$/.test(spawnerText ?? ""))) return;
   const spawner = getAddress(spawnerText);
@@ -184,7 +184,7 @@ async function hand(id) {
   for (const k of HAND_TEXTS) h[k] = await textOf(full, k);
   check("addr(60) is the name's owner K", typeof h["addr(60) = K"] === "string" && isAddressEqual(h["addr(60) = K"], h.owner));
   check("ahand.hand is this Hand of the spawner's Core", h[HAND_RECORD.hand] === `eip155:${BASE_CHAIN_ID}:${core.toLowerCase()}/${id}`);
-  check("the Hand resolver is not the verifier's shared resolver", !isAddressEqual(resolver, judgeResolver));
+  check("the Hand resolver is not the verifier's shared resolver", !isAddressEqual(resolver, modResolver));
   const accounts = { owner: A.ahandOwner, K: h.owner, spawner };
   h["root roles on the Hand resolver"] = {};
   for (const [k, a] of Object.entries(accounts)) {
@@ -206,7 +206,7 @@ function print(obj, indent = "") {
 }
 
 if (cmd === "help") {
-  console.log("usage: bun tools/ens-judge.mjs [tree | hand <id>] [--rpc url] [--label label] [--json]");
+  console.log("usage: bun tools/ens-mod.mjs [tree | hand <id>] [--rpc url] [--label label] [--json]");
   process.exit(0);
 }
 if (cmd === "tree") await tree();

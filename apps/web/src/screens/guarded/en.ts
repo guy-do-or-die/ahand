@@ -21,10 +21,10 @@ const en = {
   "guarded.failed": "{n, plural, one {# more didn't pass the check} other {# more didn't pass the check}}",
   "guarded.cantVerify": "{n, plural, one {# couldn't be checked} other {# couldn't be checked}}",
 
-  "guarded.judge.none": "This page doesn't know where the mod is",
-  "guarded.judge.unreachable": "The mod isn't answering. Trying again…",
-  "guarded.judge.refused": "What the mod sent didn't pass the check. Nothing of it is shown",
-  "guarded.judge.gone": "The mod no longer looks after this hand. If nobody is thanked in time, the reward can be sent back",
+  "guarded.mod.none": "This page doesn't know where the mod is",
+  "guarded.mod.unreachable": "The mod isn't answering. Trying again…",
+  "guarded.mod.refused": "What the mod sent didn't pass the check. Nothing of it is shown",
+  "guarded.mod.gone": "The mod no longer looks after this hand. If nobody is thanked in time, the reward can be sent back",
 
   "guarded.demo.title": "A hand with a mod, to show how it works",
   "guarded.demo.body": "Its answers are made up, so anyone can read them",

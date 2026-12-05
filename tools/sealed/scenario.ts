@@ -6,13 +6,13 @@
  * before any hidden fact is compared.
  *
  *   bun tools/sealed/scenario.ts --data aigerim --link '<live address or link>' --rpc <Base RPC> \
- *       --relay ws://127.0.0.1:18547 [--judge http://127.0.0.1:8080] [--only aigerim,impostor]
+ *       --relay ws://127.0.0.1:18547 [--mod http://127.0.0.1:8080] [--only aigerim,impostor]
  *
  * --data names a file in tools/sealed/hands/ (aigerim, lima) or a path. The Hand is raised from
  * the same file's rule with tools/guard.ts raise; this script only answers it. Each person gets a
  * fresh key, which signs the Give and is its payee; nobody here needs gas. N is read from the
  * Hand's own description (`inbox.n1`), never from the verifier, so a verifier that swapped its
- * key could not catch the answers. With --judge it waits for each Held receipt, checks K signed
+ * key could not catch the answers. With --mod it waits for each Held receipt, checks K signed
  * it, and prints the Hand's public counters at the end. Cards, Pick and the reveal are the
  * asker's: the page /g/, or tools/guard.ts pick and reveal.
  *
@@ -43,7 +43,7 @@ import { openAddress } from "../../packages/sdk/src/address.ts";
 import { createPublicClient, hashTypedData, http, recoverAddress, type Address, type PublicClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
-import type { HandBody, HeldBody, InfoBody, Signed } from "../../packages/judge/src/api.ts";
+import type { HandBody, HeldBody, InfoBody, Signed } from "../../packages/mod/src/api.ts";
 import { flagsOf, getSigned, infoOf, line, opened, optional, text } from "./lib.ts";
 
 interface Persona {
@@ -62,7 +62,7 @@ interface HandData {
 const guardedWords = (sdk as unknown as { guardedWords?: (text: string, fields: Record<string, string>) => string }).guardedWords;
 if (!guardedWords) throw new Error("this SDK has no guardedWords yet: merge the guarded give (packages/sdk/src/guard.ts) first");
 
-const flags = flagsOf(process.argv.slice(2), ["data", "link", "rpc", "relay", "judge", "only", "core"]);
+const flags = flagsOf(process.argv.slice(2), ["data", "link", "rpc", "relay", "mod", "only", "core"]);
 const dataName = text(flags, "data");
 const dataPath = dataName.includes("/") || dataName.endsWith(".json") ? dataName : join(import.meta.dirname, "hands", `${dataName}.json`);
 const data = JSON.parse(readFileSync(dataPath, "utf8")) as HandData;
@@ -72,8 +72,8 @@ const people = data.personas.filter((p) => !only || only.includes(p.id));
 const client = createPublicClient({ transport: http(text(flags, "rpc")) }) as PublicClient;
 const chainId = await client.getChainId();
 const relays = text(flags, "relay").split(",");
-const judge = optional(flags, "judge");
-const info: InfoBody | undefined = judge ? await infoOf(judge) : undefined;
+const mod = optional(flags, "mod");
+const info: InfoBody | undefined = mod ? await infoOf(mod) : undefined;
 
 // The Hand, from its live link, read against the chain.
 const linkText = text(flags, "link");
@@ -119,13 +119,13 @@ for (const persona of people) {
   line(`${persona.id} (${persona.who})`, `sent to ${acks}/${relays.length} relays, give ${giveHash.slice(0, 10)}…, expect ${persona.expect}`);
 }
 
-if (judge && info) {
+if (mod && info) {
   // Held: K's receipt of arrival, before any hidden fact is compared.
   for (const { persona, giveHash } of sent) {
     let held: HeldBody | undefined;
     for (let i = 0; i < 20 && !held; i++) {
       try {
-        held = await opened(await getSigned<HeldBody>(judge, `/v1/held/${giveHash}`), info.k);
+        held = await opened(await getSigned<HeldBody>(mod, `/v1/held/${giveHash}`), info.k);
       } catch {
         await new Promise((r) => setTimeout(r, 1_000));
       }
@@ -143,7 +143,7 @@ if (judge && info) {
     const signer = await recoverAddress({ hash: digest, signature: held.heldSig });
     line(`  held ${persona.id}`, `#${held.held.seq} at Base block ${held.held.baseBlock}, ${signer.toLowerCase() === info.k.toLowerCase() ? "signed by K" : `signed by ${signer}, NOT K`}`);
   }
-  const body = await opened(await getSigned<HandBody>(judge, `/v1/hands/${chainId}/${handRef.handId}`) as Signed<HandBody>, info.k);
+  const body = await opened(await getSigned<HandBody>(mod, `/v1/hands/${chainId}/${handRef.handId}`) as Signed<HandBody>, info.k);
   const dropped = Object.values(body.counts.dropped).reduce((a, b) => a + b, 0);
   line("public counters", `${body.counts.received} received · ${dropped} dropped · status ${body.status}`);
 }

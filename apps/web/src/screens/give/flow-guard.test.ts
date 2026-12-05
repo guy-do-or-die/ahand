@@ -33,7 +33,7 @@ describe("the verifier's address", () => {
     ["the gateway over http", "http://abc.dstack-prod5.phala.network", false],
     ["a look-alike host", "https://dstack-prod5.phala.network.evil.com", false],
     ["another port on the stand", "http://127.0.0.1:18789", false],
-    ["not a URL", "judge", false],
+    ["not a URL", "mod", false],
   ])("%s", (_what, url, allowed) => {
     expect(endpointAllowed(url, patterns)).toBe(allowed);
   });

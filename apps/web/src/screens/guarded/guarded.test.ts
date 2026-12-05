@@ -4,7 +4,7 @@ import { newChatKey, sealTo } from "@ahand/deliver";
 import { hashTypedData, recoverTypedDataAddress, zeroHash, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
-import { CardsRefused, JudgeRefused, droppedTotal, openCards, pickCommand, pickTypedData, revealKeyOf, sendPick, statusOf, verifyBody } from "./judge";
+import { CardsRefused, ModRefused, droppedTotal, openCards, pickCommand, pickTypedData, revealKeyOf, sendPick, statusOf, verifyBody } from "./mod";
 import { cardPhrases, unknownReasons } from "./phrases";
 import { checkReveal, guardedWords } from "./reveal";
 
@@ -25,22 +25,22 @@ describe("a verifier body stands only when K signed it for this Hand", () => {
 
   test("another key's body is refused", async () => {
     const raw = await signed({ chainId: 84532, handId: "12" }, OTHER);
-    expect(verifyBody(raw, K.address, HAND)).rejects.toEqual(new JudgeRefused("wrong-key"));
+    expect(verifyBody(raw, K.address, HAND)).rejects.toEqual(new ModRefused("wrong-key"));
   });
 
   test("K's body for another Hand is refused", async () => {
     const raw = await signed({ chainId: 84532, handId: "13" });
-    expect(verifyBody(raw, K.address, HAND)).rejects.toEqual(new JudgeRefused("other-hand"));
+    expect(verifyBody(raw, K.address, HAND)).rejects.toEqual(new ModRefused("other-hand"));
   });
 
   test("a body changed after signing is refused", async () => {
     const raw = await signed({ chainId: 84532, handId: "12", counts: { received: 1 } });
     raw.body = raw.body.replace('"received":1', '"received":9');
-    expect(verifyBody(raw, K.address, HAND)).rejects.toEqual(new JudgeRefused("wrong-key"));
+    expect(verifyBody(raw, K.address, HAND)).rejects.toEqual(new ModRefused("wrong-key"));
   });
 
   test("a bare JSON without a signature is refused", async () => {
-    expect(verifyBody({ chainId: 84532, handId: "12" }, K.address, HAND)).rejects.toEqual(new JudgeRefused("malformed"));
+    expect(verifyBody({ chainId: 84532, handId: "12" }, K.address, HAND)).rejects.toEqual(new ModRefused("malformed"));
   });
 });
 
@@ -168,32 +168,32 @@ describe("the verifier's answer to a Pick", () => {
 
   test("K's answer with a transaction stands", async () => {
     const raw = await signed({ chainId: 84532, handId: "12", txHash: `0x${"aa".repeat(32)}` });
-    expect(await sendPick(answering(raw), "https://judge", K.address, pick)).toEqual({ txHash: `0x${"aa".repeat(32)}` });
+    expect(await sendPick(answering(raw), "https://mod", K.address, pick)).toEqual({ txHash: `0x${"aa".repeat(32)}` });
   });
 
   test("an answer K did not give is refused", async () => {
     const raw = await signed({ chainId: 84532, handId: "12", txHash: `0x${"aa".repeat(32)}` }, OTHER);
-    expect(sendPick(answering(raw), "https://judge", K.address, pick)).rejects.toEqual(new JudgeRefused("wrong-key"));
+    expect(sendPick(answering(raw), "https://mod", K.address, pick)).rejects.toEqual(new ModRefused("wrong-key"));
   });
 });
 
 describe("where the verifier is asked", () => {
-  const ENDPOINTS = ["https://*.dstack-pha-prod7.phala.network", "https://judge.example", "http://127.0.0.1:*"];
+  const ENDPOINTS = ["https://*.dstack-pha-prod7.phala.network", "https://mod.example", "http://127.0.0.1:*"];
 
   test("a Phala gateway's CVM, an exact origin and a stand's port are within; anything else is not", async () => {
     const { allowedEndpoint } = await import("./endpoint");
     expect(allowedEndpoint("https://abc-8080.dstack-pha-prod7.phala.network", ENDPOINTS)).toBe(true);
-    expect(allowedEndpoint("https://judge.example/", ENDPOINTS)).toBe(true);
+    expect(allowedEndpoint("https://mod.example/", ENDPOINTS)).toBe(true);
     expect(allowedEndpoint("http://127.0.0.1:18599", ENDPOINTS)).toBe(true);
     expect(allowedEndpoint("http://abc.dstack-pha-prod7.phala.network", ENDPOINTS)).toBe(false);
     expect(allowedEndpoint("https://dstack-pha-prod7.phala.network.evil.example", ENDPOINTS)).toBe(false);
-    expect(allowedEndpoint("https://judge.example.evil", ENDPOINTS)).toBe(false);
+    expect(allowedEndpoint("https://mod.example.evil", ENDPOINTS)).toBe(false);
   });
 
   test("a Hand's record names its status path; the base is what stands before it", async () => {
     const { baseOf } = await import("./endpoint");
     expect(baseOf("https://abc-8080.dstack-pha-prod7.phala.network/v1/hands/84532/12")).toBe("https://abc-8080.dstack-pha-prod7.phala.network");
-    expect(baseOf("https://judge.example/")).toBe("https://judge.example");
+    expect(baseOf("https://mod.example/")).toBe("https://mod.example");
     expect(baseOf("javascript:alert(1)")).toBeUndefined();
   });
 });
@@ -229,7 +229,7 @@ describe("the ENS role graph's words", () => {
 
 describe("the answers are asked for with R's own header", () => {
   test("the request carries a NIP-98 event by R for that URL, and a 401 reads as not this key's", async () => {
-    const { readCards } = await import("./judge");
+    const { readCards } = await import("./mod");
     const r = newChatKey();
     let seen: Record<string, string> | undefined;
     const go = async (_url: string, init?: { headers?: Record<string, string> }) => {

@@ -8,7 +8,7 @@ nothing here quotes them word for word.
 
 The agent is called **the mod**: the raiser's own moderator, which holds answers for moderation,
 checks them against the raiser's rule, sorts them, filters spam and, when asked after the deadline,
-awards the best passing answer. Its ENS name is `mod.ahand.eth`; the code still says `judge` (`packages/judge`).
+awards the best passing answer. Its ENS name is `mod.ahand.eth`, its code `packages/mod`.
 
 ## The problem
 
@@ -83,7 +83,7 @@ The integrating session merged every branch without squashing, so each commit st
 
 | Session | Files |
 |---|---|
-| S0 integrator | the rebase onto the window's start, the shared interfaces (`IAHandGuard.sol`, `packages/judge/src/api.ts`, `packages/sdk/src/guard-names.ts`), dependencies, merges |
+| S0 integrator | the rebase onto the window's start, the shared interfaces (`IAHandGuard.sol`, `packages/mod/src/api.ts`, `packages/sdk/src/guard-names.ts`), dependencies, merges |
 | S1 Base contracts | `contracts/src/guard/**`, the guard's tests (with EIP-7702), `DeployGuard.s.sol`, the guard's ABIs |
 | S2 the mod's core | the sieve, fields, rule, observation, verdict, cards, ranking, leak check, phrases, model client; the evaluation |
 | S3 the mod's service | start, HTTP, Nostr, chain, keys, TEE, ENS, spawn, award, logging; Dockerfile and compose; the stand's stub |

@@ -19,7 +19,7 @@ import {
   type Hex,
 } from "viem";
 
-import type { InfoBody, Signed } from "../../packages/judge/src/api.ts";
+import type { InfoBody, Signed } from "../../packages/mod/src/api.ts";
 
 /* -------------------------------------------------------------------- flags */
 

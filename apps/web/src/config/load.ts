@@ -1,5 +1,5 @@
 import { usdcGasOf } from "@ahand/abi";
-import { ENS_CHAIN_ID, JUDGE_NAME } from "@ahand/sdk";
+import { ENS_CHAIN_ID, MOD_NAME } from "@ahand/sdk";
 
 import { chainConfigOf, chainFacts, knownChain, KNOWN_CHAIN_IDS } from "./chains";
 import { localChainProblem } from "./local";
@@ -86,10 +86,10 @@ function guardOf(value: unknown, local: boolean): GuardConfig {
   // The SDK pins both: a helper seals only to this name, read on this chain. The configuration says
   // them again so the page and its CSP are written from one file, and may not say otherwise.
   const verifier = string(g.verifier, "guard.verifier");
-  if (verifier !== JUDGE_NAME) throw new ConfigError(`guard.verifier must be ${JUDGE_NAME}, the name @ahand/sdk pins`);
+  if (verifier !== MOD_NAME) throw new ConfigError(`guard.verifier must be ${MOD_NAME}, the name @ahand/sdk pins`);
   const ens = object(g.ens, "guard.ens");
   const ensChain = integer(ens.chainId, "guard.ens.chainId", 1);
-  if (ensChain !== ENS_CHAIN_ID) throw new ConfigError(`guard.ens.chainId must be ${ENS_CHAIN_ID}, the chain @ahand/sdk reads ${JUDGE_NAME} on`);
+  if (ensChain !== ENS_CHAIN_ID) throw new ConfigError(`guard.ens.chainId must be ${ENS_CHAIN_ID}, the chain @ahand/sdk reads ${MOD_NAME} on`);
   const rpcs = (v: unknown, at: string) => {
     const urls = list(v, at, (item, itemAt) => url(item, itemAt, local ? ["http:", "https:"] : ["https:"]));
     if (urls.length === 0) throw new ConfigError(`${at} must name at least one RPC`);

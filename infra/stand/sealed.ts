@@ -20,7 +20,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, write
 import { join } from "node:path";
 
 import {
-  JUDGE_NAME,
+  MOD_NAME,
   PICK_TYPES,
   answerData,
   answerSalt,
@@ -58,11 +58,11 @@ import {
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
 import { aHandGuardAbi, aHandGuardFactoryAbi } from "../../packages/sdk/src/abi-guard.ts";
-import type { CardsPlain, GuardedGive, HiddenFields, Rule, RulesSealed } from "../../packages/judge/src/api.ts";
-import { bodySigner } from "../../packages/judge/src/keys.ts";
-import { guardedWords, start } from "../../packages/judge/src/main.ts";
-import { httpAuth, listen, newNostrKey, openPayload, openWrap, sealPayload, sealTo, type NostrEvent } from "../../packages/judge/src/nostr.ts";
-import { publicOf } from "../../packages/judge/src/rule.ts";
+import type { CardsPlain, GuardedGive, HiddenFields, Rule, RulesSealed } from "../../packages/mod/src/api.ts";
+import { bodySigner } from "../../packages/mod/src/keys.ts";
+import { guardedWords, start } from "../../packages/mod/src/main.ts";
+import { httpAuth, listen, newNostrKey, openPayload, openWrap, sealPayload, sealTo, type NostrEvent } from "../../packages/mod/src/nostr.ts";
+import { publicOf } from "../../packages/mod/src/rule.ts";
 import { forge } from "./foundry.ts";
 import { modPortOf, pathsOf, portsOf, REPO_ROOT } from "./ports.ts";
 import { check, flagValue, raisedIn, standFrom, World, type StandFacts } from "./seed.ts";
@@ -74,7 +74,7 @@ const WRONG_HELPER = 5;
 const SILENT_HELPER = 3;
 
 /** The mod's port on slot N (ports.ts `modPortOf`). */
-export const judgePort = (slot: number) => modPortOf(portsOf(slot));
+export const modPort = (slot: number) => modPortOf(portsOf(slot));
 
 const say = (line: string) => console.log(`[sealed] ${line}`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -106,11 +106,11 @@ export async function deployGuard(stand: StandFacts): Promise<{ factory: Address
 
 /* --------------------------------------------------------------- verifier */
 
-function judgeEnv(stand: StandFacts, factory: Address, usdc: Address, jidKey: Hex, port: number): Record<string, string> {
+function modEnv(stand: StandFacts, factory: Address, usdc: Address, jidKey: Hex, port: number): Record<string, string> {
   return {
-    JUDGE_MODE: "operator",
+    MOD_MODE: "operator",
     MODEL: "stub",
-    JUDGE_ID_KEY: jidKey,
+    MOD_ID_KEY: jidKey,
     CHAIN_ID: String(stand.chainId),
     BASE_RPC: stand.rpc,
     CORE: stand.core,
@@ -121,7 +121,7 @@ function judgeEnv(stand: StandFacts, factory: Address, usdc: Address, jidKey: He
   };
 }
 
-interface JudgeFile {
+interface ModFile {
   url: string;
   pid: number;
   factory: Address;
@@ -129,19 +129,19 @@ interface JudgeFile {
   jid: Address;
 }
 
-const judgeFile = (slot: number) => join(pathsOf(slot).dir, "mod.json");
+const modFile = (slot: number) => join(pathsOf(slot).dir, "mod.json");
 
 /**
- * The CVM's own compose (packages/judge/scripts/compose.ts), run by docker on this machine with the
+ * The CVM's own compose (packages/mod/scripts/compose.ts), run by docker on this machine with the
  * stand's literals laid over it: operator mode, the slot's chain and relay, no ENS, host network.
  * The code is the same bundle in the same pinned image as in the CVM.
  */
 async function upDocker(slot: number, composeFile: string, stand: StandFacts, factory: Address, usdc: Address, jidKey: Hex, port: number): Promise<number> {
-  const env = judgeEnv(stand, factory, usdc, jidKey, port);
+  const env = modEnv(stand, factory, usdc, jidKey, port);
   const sock = join(pathsOf(slot).dir, "no-dstack");
   if (!existsSync(sock)) mkdirSync(sock, { recursive: true });
   const override = join(pathsOf(slot).dir, "mod.override.yml");
-  const literals = Object.entries(env).filter(([k]) => k !== "JUDGE_ID_KEY");
+  const literals = Object.entries(env).filter(([k]) => k !== "MOD_ID_KEY");
   writeFileSync(
     override,
     [
@@ -158,14 +158,14 @@ async function upDocker(slot: number, composeFile: string, stand: StandFacts, fa
     ].join("\n"),
   );
   const run = spawnSync("docker", ["compose", "-p", `ahand-mod-${slot}`, "-f", composeFile, "-f", override, "up", "-d"], {
-    env: { ...process.env, JUDGE_ID_KEY: jidKey, ACI_KEY: "" },
+    env: { ...process.env, MOD_ID_KEY: jidKey, ACI_KEY: "" },
     stdio: "inherit",
   });
   if (run.status !== 0) throw new Error("docker compose up failed");
   return -1;
 }
 
-async function up(slot: number, composeFile?: string): Promise<JudgeFile> {
+async function up(slot: number, composeFile?: string): Promise<ModFile> {
   const stand = standFrom(["--slot", String(slot)]);
   if (!stand.relay) throw new Error("the slot has no relay");
   const { factory, usdc } = await deployGuard(stand);
@@ -173,16 +173,16 @@ async function up(slot: number, composeFile?: string): Promise<JudgeFile> {
   const jidKey = generatePrivateKey();
   const jid = privateKeyToAddress(jidKey);
   await world.test.setBalance({ address: jid, value: 10n ** 20n });
-  const port = judgePort(slot);
+  const port = modPort(slot);
   const log = join(pathsOf(slot).logs, "mod.log");
   let pid: number;
   if (composeFile) {
     pid = await upDocker(slot, composeFile, stand, factory, usdc, jidKey, port);
   } else {
     const out = openSync(log, "a");
-    const child = spawn("bun", [join(REPO_ROOT, "packages/judge/src/main.ts")], {
+    const child = spawn("bun", [join(REPO_ROOT, "packages/mod/src/main.ts")], {
       cwd: REPO_ROOT,
-      env: { ...process.env, ...judgeEnv(stand, factory, usdc, jidKey, port) },
+      env: { ...process.env, ...modEnv(stand, factory, usdc, jidKey, port) },
       detached: true,
       stdio: ["ignore", out, out],
     });
@@ -200,17 +200,17 @@ async function up(slot: number, composeFile?: string): Promise<JudgeFile> {
     }
     await sleep(100);
   }
-  const record: JudgeFile = { url, pid, factory, usdc, jid };
-  writeFileSync(judgeFile(slot), JSON.stringify(record, null, 2));
+  const record: ModFile = { url, pid, factory, usdc, jid };
+  writeFileSync(modFile(slot), JSON.stringify(record, null, 2));
   say(pid < 0 ? `verifier (operator mode, docker compose project ahand-mod-${slot}) on ${url}` : `verifier (operator mode) on ${url}, pid ${pid}, log ${log}`);
   say(`guard factory ${factory}`);
   return record;
 }
 
 function down(slot: number): void {
-  const file = judgeFile(slot);
+  const file = modFile(slot);
   if (!existsSync(file)) return say("no verifier on this slot");
-  const { pid } = JSON.parse(readFileSync(file, "utf8")) as JudgeFile;
+  const { pid } = JSON.parse(readFileSync(file, "utf8")) as ModFile;
   if (pid < 0) {
     spawnSync("docker", ["compose", "-p", `ahand-mod-${slot}`, "down"], { stdio: "inherit" });
     rmSync(file, { force: true });
@@ -267,7 +267,7 @@ const RULE_SLOTS = [
   { id: "h2" as const, template: "apartment_number" as const, value: "47", variants: ["forty-seven"] },
 ];
 
-async function raiseGuarded(world: World, judge: { url: string; k: Address; n: Hex }, factory: Address, usdc: Address, deadlineIn: number): Promise<GuardedHand> {
+async function raiseGuarded(world: World, mod: { url: string; k: Address; n: Hex }, factory: Address, usdc: Address, deadlineIn: number): Promise<GuardedHand> {
   const o = world.account(ASKER);
   let guard = (await world.client.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: "guardOf", args: [o.address] })) as Address;
   const code = await world.client.getCode({ address: guard });
@@ -295,11 +295,11 @@ async function raiseGuarded(world: World, judge: { url: string; k: Address; n: H
   const rootKey = privateKeyToAddress(keyOfSeed(seed));
   const word = (a: Address) => pad(a.toLowerCase() as Hex, { size: 32 });
   const statements: Statement[] = [
-    { name: "inbox.n1", value: judge.n },
-    { name: "judge.k1", value: word(judge.k) },
+    { name: "inbox.n1", value: mod.n },
+    { name: "mod.k1", value: word(mod.k) },
     { name: "reveal.n1", value: rPub },
     { name: "guard", value: word(guard) },
-    { name: "judge", value: textValue(JUDGE_NAME) },
+    { name: "mod", value: textValue(MOD_NAME) },
     { name: "rule.hash", value: ruleHash },
     { name: "rule.public", value: textValue(JSON.stringify(publicOf(rule))) },
     { name: "author", value: word(o.address) },
@@ -311,16 +311,16 @@ async function raiseGuarded(world: World, judge: { url: string; k: Address; n: H
     to: guard,
     data: encodeCall(aHandGuardAbi, "raise", [
       { token: usdc, reward, expiry, rootKey, payoutGasK: 250, minClaimBps: 8000, dataHash },
-      { verifier: judge.k, deadline, autoAward: true, ruleHash },
+      { verifier: mod.k, deadline, autoAward: true, ruleHash },
     ]),
   });
   const handId = raisedIn(receipt, world.core);
   const sealed: RulesSealed = { rule: ruleText, ruleSalt, statements };
-  const res = await call<{ ok: boolean; error?: string }>(`${judge.url}/v1/rules`, judge.k, post({
+  const res = await call<{ ok: boolean; error?: string }>(`${mod.url}/v1/rules`, mod.k, post({
     chainId: world.stand.chainId,
     handId: handId.toString(),
     from: rPub,
-    sealed: sealPayload(r.secret, judge.n, sealed),
+    sealed: sealPayload(r.secret, mod.n, sealed),
   }));
   check(res.value?.ok === true, `rule refused: ${res.value?.error ?? res.status}`);
   const { hand } = await readHand(world.client, world.core, handId);
@@ -341,7 +341,7 @@ interface Sent {
 }
 
 /** A helper answers: the Give commits to the guarded words, the envelope goes sealed to N. */
-async function answer(world: World, judge: { url: string; k: Address; n: Hex }, h: GuardedHand, live: string, helper: number, text: string, fields: HiddenFields): Promise<Sent> {
+async function answer(world: World, mod: { url: string; k: Address; n: Hex }, h: GuardedHand, live: string, helper: number, text: string, fields: HiddenFields): Promise<Sent> {
   const account = world.account(helper);
   const opened = await openAddress(live, world.getHand, world.options);
   const salt = answerSalt();
@@ -370,15 +370,15 @@ async function answer(world: World, judge: { url: string; k: Address; n: Hex }, 
     salt,
     replyTo: chat.pub,
   };
-  const { wrap } = sealTo(judge.n, envelope, chat.secret.slice(2));
+  const { wrap } = sealTo(mod.n, envelope, chat.secret.slice(2));
   const answers = await nostrTransport([world.stand.relay!]).publish(wrap);
   check(answers.some((a) => a.ok), "the relay refused the answer");
   return { giveHash, wrap, replyTo: chat.pub };
 }
 
-async function heldOf(judge: { url: string; k: Address }, h: GuardedHand, chainId: number, giveHash: Hex): Promise<number> {
+async function heldOf(mod: { url: string; k: Address }, h: GuardedHand, chainId: number, giveHash: Hex): Promise<number> {
   for (let i = 0; i < 100; i++) {
-    const r = await call<{ held: { seq: number; baseBlock: number; giveHash: Hex; handId: string }; heldSig: Hex; guard: Address }>(`${judge.url}/v1/held/${giveHash}`, judge.k);
+    const r = await call<{ held: { seq: number; baseBlock: number; giveHash: Hex; handId: string }; heldSig: Hex; guard: Address }>(`${mod.url}/v1/held/${giveHash}`, mod.k);
     if (r.status === 200 && r.value) {
       const { held, heldSig, guard } = r.value;
       const signer = await recoverTypedDataAddress({
@@ -388,7 +388,7 @@ async function heldOf(judge: { url: string; k: Address }, h: GuardedHand, chainI
         message: { handId: BigInt(held.handId), giveHash: held.giveHash, seq: BigInt(held.seq), baseBlock: BigInt(held.baseBlock) },
         signature: heldSig,
       });
-      check(signer === judge.k && guard.toLowerCase() === h.guard.toLowerCase(), "Held not K's in the guard's domain");
+      check(signer === mod.k && guard.toLowerCase() === h.guard.toLowerCase(), "Held not K's in the guard's domain");
       return held.seq;
     }
     await sleep(100);
@@ -396,17 +396,17 @@ async function heldOf(judge: { url: string; k: Address }, h: GuardedHand, chainI
   throw new Error(`no Held for ${giveHash}`);
 }
 
-async function cardsOf(judge: { url: string; k: Address; n: Hex }, h: GuardedHand, chainId: number): Promise<CardsPlain> {
-  const url = `${judge.url}/v1/hands/${chainId}/${h.handId}/cards`;
+async function cardsOf(mod: { url: string; k: Address; n: Hex }, h: GuardedHand, chainId: number): Promise<CardsPlain> {
+  const url = `${mod.url}/v1/hands/${chainId}/${h.handId}/cards`;
   const outsider = await fetch(url);
   check(outsider.status === 401, "cards served without R's signature");
-  const r = await call<{ sealed: string; n: Hex }>(url, judge.k, { headers: { authorization: httpAuth(h.rSecret, url) } });
+  const r = await call<{ sealed: string; n: Hex }>(url, mod.k, { headers: { authorization: httpAuth(h.rSecret, url) } });
   check(r.value, "no cards");
-  return openPayload<CardsPlain>(h.rSecret, judge.n, r.value!.sealed);
+  return openPayload<CardsPlain>(h.rSecret, mod.n, r.value!.sealed);
 }
 
 /** Waits for the reveal on R and opens it as the page does, with @ahand/deliver's unwrapEnvelope. */
-async function revealOf(world: World, h: GuardedHand, judgeN: Hex, since: number): Promise<GuardedGive & { helper?: Hex }> {
+async function revealOf(world: World, h: GuardedHand, modN: Hex, since: number): Promise<GuardedGive & { helper?: Hex }> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       l.stop();
@@ -415,7 +415,7 @@ async function revealOf(world: World, h: GuardedHand, judgeN: Hex, since: number
     const l = listen([world.stand.relay!], h.rSecret, since, async (a) => {
       try {
         const opened = unwrapEnvelope(a.wrap, `0x${h.rSecret}`);
-        if (opened.from.toLowerCase() !== judgeN.toLowerCase()) return;
+        if (opened.from.toLowerCase() !== modN.toLowerCase()) return;
         if (opened.envelope.hand.handId !== h.handId.toString()) return;
         const raw = openWrap(a.wrap, h.rSecret).content as { helper?: Hex };
         clearTimeout(timer);
@@ -433,16 +433,16 @@ async function round(slot: number): Promise<void> {
   if (!stand.relay) throw new Error("the slot has no relay");
   const world = new World(stand);
   let stopInProcess: (() => void) | undefined;
-  let jf: JudgeFile;
-  if (existsSync(judgeFile(slot))) {
-    jf = JSON.parse(readFileSync(judgeFile(slot), "utf8"));
+  let jf: ModFile;
+  if (existsSync(modFile(slot))) {
+    jf = JSON.parse(readFileSync(modFile(slot), "utf8"));
     say(`using the running verifier ${jf.url}`);
   } else {
     const { factory, usdc } = await deployGuard(stand);
     const jidKey = generatePrivateKey();
     await world.test.setBalance({ address: privateKeyToAddress(jidKey), value: 10n ** 20n });
-    const port = judgePort(slot);
-    const started = await start(judgeEnv(stand, factory, usdc, jidKey, port));
+    const port = modPort(slot);
+    const started = await start(modEnv(stand, factory, usdc, jidKey, port));
     stopInProcess = started.stop;
     jf = { url: `http://127.0.0.1:${started.port}`, pid: process.pid, factory, usdc, jid: privateKeyToAddress(jidKey) };
     say(`verifier started in this process on ${jf.url}`);
@@ -450,23 +450,23 @@ async function round(slot: number): Promise<void> {
   try {
     const info = await call<{ k: Address; n: Hex; jId: Address; mode: string; boot: number }>(`${jf.url}/v1/info`, undefined);
     check(info.value, "no info");
-    const judge = { url: jf.url, k: info.value!.k, n: info.value!.n };
+    const mod = { url: jf.url, k: info.value!.k, n: info.value!.n };
     check(info.value!.mode === "operator", "the stand runs the operator mode");
-    const att = await call<{ report_data: Hex; quote: Hex }>(`${jf.url}/v1/attest?nonce=0x${"ab".repeat(32)}`, judge.k);
+    const att = await call<{ report_data: Hex; quote: Hex }>(`${jf.url}/v1/attest?nonce=0x${"ab".repeat(32)}`, mod.k);
     check(att.value?.report_data.endsWith("ab".repeat(32)) && att.value.quote === "0x", "attest in operator mode: report_data bound to the nonce, no quote");
-    say(`info: K ${judge.k} N ${judge.n.slice(0, 10)}… J_id ${info.value!.jId} mode ${info.value!.mode}`);
+    say(`info: K ${mod.k} N ${mod.n.slice(0, 10)}… J_id ${info.value!.jId} mode ${info.value!.mode}`);
 
     /* ---------- round 1: paid by the owner's Pick */
     const since = Math.floor(Date.now() / 1000) - 60;
-    const h1 = await raiseGuarded(world, judge, jf.factory, jf.usdc, 3600);
+    const h1 = await raiseGuarded(world, mod, jf.factory, jf.usdc, 3600);
     const passed = await world.shake(h1.address, { payee: world.address(PASSER), marginBps: 1000 });
-    const right = await answer(world, judge, h1, passed.address, HELPER, "It is me, Aigerim. Call +7 701 555 12 34.", { h1: "Барсик", h2: "47" });
-    const wrong = await answer(world, judge, h1, h1.address, WRONG_HELPER, "I am her, write to aigerim98@example.com", { h1: "Tuzik", h2: "47" });
-    const silent = await answer(world, judge, h1, h1.address, SILENT_HELPER, "My cousin knows her, ask on @aigerim_alm", {});
-    const seqs = [await heldOf(judge, h1, stand.chainId, right.giveHash), await heldOf(judge, h1, stand.chainId, wrong.giveHash), await heldOf(judge, h1, stand.chainId, silent.giveHash)];
+    const right = await answer(world, mod, h1, passed.address, HELPER, "It is me, Aigerim. Call +7 701 555 12 34.", { h1: "Барсик", h2: "47" });
+    const wrong = await answer(world, mod, h1, h1.address, WRONG_HELPER, "I am her, write to aigerim98@example.com", { h1: "Tuzik", h2: "47" });
+    const silent = await answer(world, mod, h1, h1.address, SILENT_HELPER, "My cousin knows her, ask on @aigerim_alm", {});
+    const seqs = [await heldOf(mod, h1, stand.chainId, right.giveHash), await heldOf(mod, h1, stand.chainId, wrong.giveHash), await heldOf(mod, h1, stand.chainId, silent.giveHash)];
     say(`Held receipts, K-signed, seq ${seqs.join(", ")}`);
     // a duplicate of the wrong one by the same helper is folded; junk to N is dropped
-    const status0 = await call<{ counts: { received: number } }>(`${jf.url}/v1/hands/${stand.chainId}/${h1.handId}`, judge.k);
+    const status0 = await call<{ counts: { received: number } }>(`${jf.url}/v1/hands/${stand.chainId}/${h1.handId}`, mod.k);
     check(status0.value?.counts.received === 3, `received ${status0.value?.counts.received}`);
 
     // the asker's own key cannot open what the helper sealed to N
@@ -479,13 +479,13 @@ async function round(slot: number): Promise<void> {
     check(!askerOpened, "R opened a wrap sealed to N");
     say("R cannot open an answer sealed to N (invalid MAC)");
 
-    const plain = await cardsOf(judge, h1, stand.chainId);
+    const plain = await cardsOf(mod, h1, stand.chainId);
     check(plain.cards[0]?.verdict === "pass" && plain.cards[0].giveHash === right.giveHash, "the top card is not the right answer's pass");
     check(plain.failed === 1 && plain.cantVerify === 1, `cards: one fail, one cant_verify, not ${plain.failed} and ${plain.cantVerify}`);
     say(`cards: ${plain.cards.map((c) => `${c.verdict}[${c.reasons.join(",")}; ${c.contact}; hops ${c.hops}; #${c.order}]`).join(" | ")}; cant verify ${plain.cantVerify}; wrong guesses ${plain.wrongGuesses}`);
 
     // Pick: too early for award first
-    const early = await call<{ refused?: string }>(`${jf.url}/v1/award/${stand.chainId}/${h1.handId}`, judge.k, { method: "POST" });
+    const early = await call<{ refused?: string }>(`${jf.url}/v1/award/${stand.chainId}/${h1.handId}`, mod.k, { method: "POST" });
     check(early.value?.refused === "too-early", "award before the deadline is refused");
 
     const helperBefore = await world.balance(jf.usdc, world.address(HELPER));
@@ -497,8 +497,8 @@ async function round(slot: number): Promise<void> {
       primaryType: "Pick",
       message: { handId: h1.handId, giveHash: right.giveHash, cardsHash: plain.cardsHash },
     });
-    const revealed1 = revealOf(world, h1, judge.n, since);
-    const picked = await call<{ txHash?: Hex; refused?: string }>(`${jf.url}/v1/pick`, judge.k, post({
+    const revealed1 = revealOf(world, h1, mod.n, since);
+    const picked = await call<{ txHash?: Hex; refused?: string }>(`${jf.url}/v1/pick`, mod.k, post({
       chainId: stand.chainId,
       handId: h1.handId.toString(),
       giveHash: right.giveHash,
@@ -522,19 +522,19 @@ async function round(slot: number): Promise<void> {
     check(env.helper === right.replyTo, "the reveal does not name the helper's chat key");
     say(`reveal to R (opened by deliver's unwrapEnvelope): "${env.text}" ${JSON.stringify(env.fields)} matches the fingerprint on chain; helper reachable at ${env.helper!.slice(0, 10)}…`);
     await sleep(500);
-    const after = await call<{ status: string; outcome?: { by: string; revealed: boolean } }>(`${jf.url}/v1/hands/${stand.chainId}/${h1.handId}`, judge.k);
+    const after = await call<{ status: string; outcome?: { by: string; revealed: boolean } }>(`${jf.url}/v1/hands/${stand.chainId}/${h1.handId}`, mod.k);
     check(after.value?.status === "paid" && after.value.outcome?.by === "pick" && after.value.outcome.revealed, `status after pick: ${JSON.stringify(after.value)}`);
     say(`status: ${after.value!.status}, outcome by ${after.value!.outcome!.by}`);
 
     /* ---------- round 2: the asker is gone; K awards the best pass after the deadline */
-    const h2 = await raiseGuarded(world, judge, jf.factory, jf.usdc, 120);
-    const r2 = await answer(world, judge, h2, h2.address, HELPER, "This is Aigerim, +7 701 555 12 34", { h1: "barsik", h2: "forty-seven" });
-    await heldOf(judge, h2, stand.chainId, r2.giveHash);
-    const plain2 = await cardsOf(judge, h2, stand.chainId);
+    const h2 = await raiseGuarded(world, mod, jf.factory, jf.usdc, 120);
+    const r2 = await answer(world, mod, h2, h2.address, HELPER, "This is Aigerim, +7 701 555 12 34", { h1: "barsik", h2: "forty-seven" });
+    await heldOf(mod, h2, stand.chainId, r2.giveHash);
+    const plain2 = await cardsOf(mod, h2, stand.chainId);
     check(plain2.cards[0]?.verdict === "pass", "round 2: no pass");
-    const revealed2 = revealOf(world, h2, judge.n, since);
+    const revealed2 = revealOf(world, h2, mod.n, since);
     await world.jumpTo(h2.deadline + 1);
-    const awarded = await call<{ txHash?: Hex; refused?: string; awardSig?: Hex }>(`${jf.url}/v1/award/${stand.chainId}/${h2.handId}`, judge.k, { method: "POST" });
+    const awarded = await call<{ txHash?: Hex; refused?: string; awardSig?: Hex }>(`${jf.url}/v1/award/${stand.chainId}/${h2.handId}`, mod.k, { method: "POST" });
     check(awarded.value?.txHash, `award refused: ${awarded.value?.refused}`);
     await world.test.mine({ blocks: 1 });
     const rc2 = await world.client.waitForTransactionReceipt({ hash: awarded.value!.txHash!, pollingInterval: 100 });
@@ -542,7 +542,7 @@ async function round(slot: number): Promise<void> {
     const env2 = await revealed2;
     check(env2.fields.h1 === "barsik", "round 2 reveal");
     await sleep(500);
-    const after2 = await call<{ status: string; outcome?: { by: string } }>(`${jf.url}/v1/hands/${stand.chainId}/${h2.handId}`, judge.k);
+    const after2 = await call<{ status: string; outcome?: { by: string } }>(`${jf.url}/v1/hands/${stand.chainId}/${h2.handId}`, mod.k);
     check(after2.value?.outcome?.by === "award", `round 2 outcome ${JSON.stringify(after2.value)}`);
     say(`award after the deadline: tx ${awarded.value!.txHash}, revealed, outcome by award`);
     say("ROUND PASSED");

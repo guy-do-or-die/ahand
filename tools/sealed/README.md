@@ -20,14 +20,14 @@ Every person, number and address in `hands/` is invented.
 ## The demo, in order
 
 `bun infra/stand/sealed.ts up --slot N` brings up a stand with the mod in operator mode; it gives
-`JUDGE` (the mod's URL), `RELAY` (the stand's relay), `RPC` (the stand's chain) and the stand's
+`MOD` (the mod's URL), `RELAY` (the stand's relay), `RPC` (the stand's chain) and the stand's
 Core. Raise the Hand with the data file's facts; `raise` prints the Hand's id and its live link:
 
 ```bash
 bun tools/guard.ts raise --slot N --question "Looking for Aigerim, my neighbour at Abai Avenue 12 in Almaty, born 1998." --fact pet_name=Baitik,Байтик,Baytik --fact "apartment_number=47,кв. 47,flat 47" --public has_contact
-bun tools/sealed/scenario.ts --data aigerim --link "$LIVE" --rpc "$RPC" --relay "$RELAY" --judge "$JUDGE" --core "$CORE"
-bun tools/sealed/flood.ts --relay "$RELAY" --judge "$JUDGE" --chain 31337 --core "$CORE" --hand "$HAND"
-bun tools/sealed/asker-cannot-open.ts --relay "$RELAY" --judge "$JUDGE" --chain 31337 --hand "$HAND"
+bun tools/sealed/scenario.ts --data aigerim --link "$LIVE" --rpc "$RPC" --relay "$RELAY" --mod "$MOD" --core "$CORE"
+bun tools/sealed/flood.ts --relay "$RELAY" --mod "$MOD" --chain 31337 --core "$CORE" --hand "$HAND"
+bun tools/sealed/asker-cannot-open.ts --relay "$RELAY" --mod "$MOD" --chain 31337 --hand "$HAND"
 ```
 
 What the raiser should then see: five answers and two hundred junk ones received, the junk

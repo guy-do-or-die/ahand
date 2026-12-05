@@ -1,4 +1,4 @@
-import { AHAND_NAME, ENS_ROLE, JUDGE_ID_WRITES, JUDGE_NAME, JUDGE_RECORD, handLabel } from "@ahand/sdk";
+import { AHAND_NAME, ENS_ROLE, MOD_ID_WRITES, MOD_NAME, MOD_RECORD, handLabel } from "@ahand/sdk";
 import { getAddress, isAddress, keccak256, parseAbi, toHex, zeroAddress, type Address, type PublicClient } from "viem";
 
 /**
@@ -7,7 +7,7 @@ import { getAddress, isAddress, keccak256, parseAbi, toHex, zeroAddress, type Ad
  * the page's trust does not rest on but a judge of the build may ask about: the owner of ahand.eth
  * holds everything at the root, the verifier's gas key J_id may write two records only, the
  * spawner may only register, and the asker holds nothing anywhere. The tree is the one
- * tools/ens-judge.mjs checks.
+ * tools/ens-mod.mjs checks.
  */
 
 /** The ENSv2 .eth registry on Ethereum Sepolia (contracts-v2 as deployed). */
@@ -66,19 +66,19 @@ export async function readRoleGraph(ens: PublicClient, hand: { chainId: number; 
   const read = <T>(address: Address, abi: typeof registryAbi | typeof resolverAbi, functionName: string, args: unknown[]) =>
     ens.readContract({ address, abi, functionName, args } as never) as Promise<T>;
   const ahandLabel = AHAND_NAME.split(".")[0]!;
-  const judgeLabel = JUDGE_NAME.split(".")[0]!;
+  const modLabel = MOD_NAME.split(".")[0]!;
   const ahandRegistry = await read<Address>(ETH_REGISTRY, registryAbi, "getSubregistry", [ahandLabel]);
   if (ahandRegistry === zeroAddress) return undefined;
   const [registry, resolver] = await Promise.all([
-    read<Address>(ahandRegistry, registryAbi, "getSubregistry", [judgeLabel]),
-    read<Address>(ahandRegistry, registryAbi, "getResolver", [judgeLabel]),
+    read<Address>(ahandRegistry, registryAbi, "getSubregistry", [modLabel]),
+    read<Address>(ahandRegistry, registryAbi, "getResolver", [modLabel]),
   ]);
   if (registry === zeroAddress || resolver === zeroAddress) return undefined;
 
   const [owner, jId, spawnerText] = await Promise.all([
     ens.getEnsAddress({ name: AHAND_NAME }).catch(() => null),
-    ens.getEnsAddress({ name: JUDGE_NAME }).catch(() => null),
-    ens.getEnsText({ name: JUDGE_NAME, key: JUDGE_RECORD.spawner }).catch(() => null),
+    ens.getEnsAddress({ name: MOD_NAME }).catch(() => null),
+    ens.getEnsText({ name: MOD_NAME, key: MOD_RECORD.spawner }).catch(() => null),
   ]);
   const spawner = spawnerText && isAddress(spawnerText.trim()) ? getAddress(spawnerText.trim()) : undefined;
 
@@ -99,12 +99,12 @@ export async function readRoleGraph(ens: PublicClient, hand: { chainId: number; 
     if (!address) continue;
     const held: RoleRow["held"] = [];
     const [onRegistry, onResolver] = await Promise.all([read<bigint>(registry, registryAbi, "roles", [0n, address]), read<bigint>(resolver, resolverAbi, "roles", [0n, address])]);
-    held.push({ where: `${JUDGE_NAME} registry`, roles: roleNames(onRegistry, "registry") });
-    held.push({ where: `${JUDGE_NAME} resolver`, roles: roleNames(onResolver, "resolver") });
+    held.push({ where: `${MOD_NAME} registry`, roles: roleNames(onRegistry, "registry") });
+    held.push({ where: `${MOD_NAME} resolver`, roles: roleNames(onResolver, "resolver") });
     if (who === "J_id") {
-      for (const key of JUDGE_ID_WRITES) {
+      for (const key of MOD_ID_WRITES) {
         const bits = await read<bigint>(resolver, resolverAbi, "roles", [BigInt(keccak256(toHex(key))), address]);
-        held.push({ where: `${JUDGE_NAME} ${key}`, roles: roleNames(bits, "resolver") });
+        held.push({ where: `${MOD_NAME} ${key}`, roles: roleNames(bits, "resolver") });
       }
     }
     if (named) {
@@ -117,5 +117,5 @@ export async function readRoleGraph(ens: PublicClient, hand: { chainId: number; 
     }
     rows.push({ who, address, held });
   }
-  return { registry, resolver, handName: `${label}.${JUDGE_NAME}`, ...(named && handResolver !== zeroAddress ? { handResolver } : {}), rows };
+  return { registry, resolver, handName: `${label}.${MOD_NAME}`, ...(named && handResolver !== zeroAddress ? { handResolver } : {}), rows };
 }
