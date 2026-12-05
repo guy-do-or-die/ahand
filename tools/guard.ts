@@ -27,7 +27,7 @@ import { join } from "node:path";
 import { concat, erc20Abi, encodeFunctionData, keccak256, stringToHex, type Abi, type Address, type Hex } from "viem";
 import { privateKeyToAddress } from "viem/accounts";
 
-import { nostrTransport, newChatKey, wrapEnvelope } from "../packages/deliver/src/index.ts";
+import { WRAP_BACKDATE, nostrTransport, newChatKey, wrapEnvelope } from "../packages/deliver/src/index.ts";
 import type { CardsPlain, CardsBody, GuardedGive, HandBody, InfoBody, PublicItem, PublicRule, PublicTemplate, Rule, RulesBody, RulesSealed, Signed, SlotTemplate } from "../packages/judge/src/api.ts";
 import { PUBLIC_TEMPLATES, SLOT_TEMPLATES } from "../packages/judge/src/api.ts";
 import { listen, newNostrKey, openPayload, openWrap, sealPayload } from "../packages/judge/src/nostr.ts";
@@ -326,7 +326,8 @@ async function reveal(world: World, slot: number, argv: string[]): Promise<void>
   check(thank.giveHash !== `0x${"0".repeat(64)}`, "Core has not thanked this Hand");
   const envelope = await new Promise<GuardedGive>((resolve, reject) => {
     const timer = setTimeout(() => (listener.stop(), reject(new Error("no reveal on R within 60 s"))), 60_000);
-    const listener = listen([world.stand.relay!], state.rSecret, state.raisedAt - 120, (arrived) => {
+    // Relays filter by the wrap's own time, the sender machine's clock backdated up to WRAP_BACKDATE: never the chain's.
+    const listener = listen([world.stand.relay!], state.rSecret, Math.floor(Date.now() / 1000) - WRAP_BACKDATE - 600, (arrived) => {
       try {
         const opened = openWrap(arrived.wrap, state.rSecret);
         if (opened.from.toLowerCase() !== state.n.toLowerCase()) return;
