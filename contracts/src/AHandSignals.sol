@@ -413,11 +413,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         the Give the raiser thanked stays so for good, and so does a Hand whose data is not
     ///         in the form `mintThank` reads, or that nobody can show. Also said by `downGiver`.
     error AskerNotRecorded();
-    /// @notice The donee is the Hand's raiser. A donation goes to none of the raiser, the one
-    ///         recorded as having asked when it is made, and the Give's signer, whoever pays:
-    ///         money that stays with them is no donation.
+    /// @notice The donee is the Hand's raiser. A donation goes neither to the raiser, who paid the
+    ///         reward, nor to an account it is counted to: money that stays with them is no
+    ///         donation. So the Give's signer is refused on both sides and the one recorded as
+    ///         having asked on the asking side; a giver's donation is counted to nobody else, so it
+    ///         may reach the one who asked, recorded before it or after.
     error DoneeIsRaiser();
-    /// @notice The donee is the one recorded as having asked through the Hand.
+    /// @notice The donee is the one recorded as having asked through the Hand, and the donation is
+    ///         the asking side's, whose half is counted to it.
     error DoneeIsAsker();
     /// @notice The donee signed the Give the raiser thanked.
     error DoneeIsGiver();
@@ -1194,10 +1197,12 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///      measure, or, when the donation is `swapped`, is not; on the asking side, somebody is
     ///      recorded as having asked unless the Hand has no data; the caller is the one recorded
     ///      as having asked, the raiser while nobody is recorded, or the Give's signer;
-    ///      `doneeId` is listed and is none of the raiser, the one who asked and the Give's
-    ///      signer; `amount` is not zero and is at least `MIN_DONATION_BPS` of the reward.
-    ///      Returns the one who asked, the raiser while nobody is recorded yet, the Hand's token,
-    ///      the donee's account and whether the Give's signer donates.
+    ///      `doneeId` is listed and is not the raiser, nor, on the asking side, the one who
+    ///      asked, nor the Give's signer (`DoneeIsRaiser` says why); `amount` is not zero and is
+    ///      at least `MIN_DONATION_BPS` of the reward.
+    ///      Returns the one who asked, the raiser while nobody is recorded yet, or zero when the
+    ///      Give's signer donates; the Hand's token, the donee's account and whether the Give's
+    ///      signer donates.
     function _checkDonation(
         uint256 handId,
         Give calldata give,
@@ -1216,17 +1221,19 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         bool inMeasure = token == address(measure);
         if (swapped && inMeasure) revert TokenIsMeasure();
         if (!swapped && !inMeasure) revert TokenNotMeasure();
-        asker = minted[handId].asker;
-        if (asker == address(0)) {
-            if (dataHash != bytes32(0) && !byGiver) revert AskerNotRecorded();
-            asker = raiser;
+        if (!byGiver) {
+            asker = minted[handId].asker;
+            if (asker == address(0)) {
+                if (dataHash != bytes32(0)) revert AskerNotRecorded();
+                asker = raiser;
+            }
+            if (msg.sender != asker) revert NotADonor();
         }
-        if (msg.sender != asker && !byGiver) revert NotADonor();
 
         Donee memory donee = donees[doneeId];
         if (!donee.listed) revert UnlistedDonee();
         if (donee.account == raiser) revert DoneeIsRaiser();
-        if (donee.account == asker) revert DoneeIsAsker();
+        if (!byGiver && donee.account == asker) revert DoneeIsAsker();
         if (donee.account == give.signer) revert DoneeIsGiver();
         if (amount == 0) revert ZeroDonation();
         if (amount * BPS < reward * MIN_DONATION_BPS) revert BelowMinDonation();

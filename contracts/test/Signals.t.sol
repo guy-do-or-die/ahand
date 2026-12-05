@@ -496,7 +496,7 @@ contract SignalsTest is Test {
 
     /// Nor to the one recorded as having asked: the asking half would be counted to the account
     /// the money went to.
-    function test_donate_notToTheOneWhoAsked() public {
+    function test_donate_theAskingSideNotToTheOneWhoAsked() public {
         (uint256 id, Give memory give, address dave) = _askedByDave();
         vm.prank(owner);
         uint256 daveAsDonee = signals.addDonee(dave);
@@ -504,6 +504,49 @@ contract SignalsTest is Test {
         vm.prank(dave);
         vm.expectRevert(AHandSignals.DoneeIsAsker.selector);
         signals.donate(id, give, daveAsDonee, 8e6);
+    }
+
+    /// Nor does the giver's donation go to the raiser, who paid the reward, whether or not the
+    /// raiser is recorded as having asked.
+    function test_donate_theGiverNotToTheRaiser() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
+        _giverCanPay();
+        vm.prank(owner);
+        uint256 aliceAsDonee = signals.addDonee(alice);
+
+        vm.prank(carol);
+        vm.expectRevert(AHandSignals.DoneeIsRaiser.selector);
+        signals.donate(id, give, aliceAsDonee, 8e6);
+
+        signals.mintThank(id, give, new bytes32[](0), new bytes32[](0));
+        vm.prank(carol);
+        vm.expectRevert(AHandSignals.DoneeIsRaiser.selector);
+        signals.donate(id, give, aliceAsDonee, 8e6);
+    }
+
+    /// The giver's donation may go to the one recorded as having asked: it is counted to the
+    /// giver alone, so no money comes back to an account it counts to. The same as before the
+    /// one who asked is recorded (`test_oda1280_I6_theGiversDonationMayReachALaterAsker`), so
+    /// the order of the two steps changes nothing.
+    function test_donate_theGiverMayDonateToTheOneWhoAsked() public {
+        (uint256 id, Give memory give, address dave) = _askedByDave();
+        vm.prank(owner);
+        uint256 daveAsDonee = signals.addDonee(dave);
+        usd.mint(carol, 1_000e6);
+        vm.prank(carol);
+        usd.approve(address(signals), type(uint256).max);
+        uint256 daveHeld = usd.balanceOf(dave);
+        uint256 daveCounted = signals.counted(dave);
+
+        vm.prank(carol);
+        signals.donate(id, give, daveAsDonee, 8e6);
+
+        assertEq(usd.balanceOf(dave) - daveHeld, 8e6);
+        assertEq(signals.counted(carol), 4e6);
+        assertEq(signals.counted(dave), daveCounted);
+        (uint64 doneeId,) = signals.giverDonations(id);
+        assertEq(doneeId, daveAsDonee);
     }
 
     /// Nor to the Give's signer: its half would be counted to the account the money went to,

@@ -427,9 +427,11 @@ contract Oda1280Test is Test {
         assertEq(signals.balanceOf(address(yes), 6), 1);
     }
 
-    /// I6 (1280): the giver donates to a listed donee that the Hand's data names as its author;
-    /// the author is recorded afterwards, so the giver's money went to the one who asked.
-    function test_oda1280_I6_theGiversDonationReachesALaterAsker_pinned() public {
+    /// I6 (1280), AuditAgent L-01: the giver donates to a listed donee that the Hand's data names
+    /// as its author, and the author is recorded afterwards. Allowed by the rule: a giver's
+    /// donation is counted to nobody but the giver, so the one who asked may receive it, before
+    /// or after being recorded (`test_donate_theGiverMayDonateToTheOneWhoAsked` for after).
+    function test_oda1280_I6_theGiversDonationMayReachALaterAsker() public {
         vm.prank(owner);
         uint256 daves = signals.addDonee(dave);
         (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(REPLY_PK));
