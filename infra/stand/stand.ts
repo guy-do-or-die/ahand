@@ -13,7 +13,9 @@
  * (`--timestamp`), one block a second and one slot per epoch (so `safe` and `finalized` trail
  * `latest` by one and two blocks); deploys Core and the test contracts with
  * contracts/script/Deploy.s.sol under the forge lock, into the slot's own deployment file; reads
- * that file (never console text); writes the app's configuration and stand.json; starts the relay;
+ * that file (never console text); deploys Signals and the guard factory (guard-factory.ts, no
+ * name reader); writes the app's configuration, which pins the factory, the slot's mod and its
+ * J_id (`guard.pinned`), and stand.json; starts the relay;
  * then builds the app and serves it (through the view server when it is there and healthy, else through
  * static.ts), or with --dev runs the Vite dev server instead. With --keep the built site keeps
  * itself in the browser, as a public build does (the configuration's `keep`); without it a stand's
@@ -25,7 +27,8 @@
  *
  * Keys: only anvil's public test account 0, and only inside Deploy.s.sol, which derives it from
  * anvil's public mnemonic on chain 31337; no key is ever on a command line or in a file here. The
- * stand refuses to deploy anywhere but chain 31337.
+ * stand mod's J_id is the one other key, public and fixed in guard-factory.ts, its address the
+ * only part of it this file names. The stand refuses to deploy anywhere but chain 31337.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -34,7 +37,7 @@ import { createConnection } from "node:net";
 import { join } from "node:path";
 
 import { parseDeployment } from "@ahand/abi";
-import { ENS_CHAIN_ID, MOD_NAME } from "@ahand/sdk";
+import { MOD_NAME } from "@ahand/sdk";
 import { PRICES } from "@ahand/sdk/app";
 import { encodeFunctionData, getContractAddress } from "viem";
 
@@ -44,6 +47,7 @@ import type { AppConfigInput } from "../../apps/web/src/config/schema.ts";
 import { copyRecordOf } from "../../apps/web/pack.ts";
 import { buildRecord } from "../../tools/manifest.ts";
 import { forge, foundryPath } from "./foundry.ts";
+import { deployStandGuard, STAND_JID } from "./guard-factory.ts";
 import { checkSlot, modPortOf, pathsOf, portsOf, REPO_ROOT, slotFromEnv, SLOT_COUNT, type SlotPorts } from "./ports.ts";
 
 /* ---------------------------------------------------------------- constants */
@@ -188,10 +192,11 @@ export function configOf(
   deployment: DeploymentIn,
   ports: SlotPorts,
   site: string,
-  options: { keep?: boolean; signals?: Hex } = {},
+  options: { keep?: boolean; signals?: Hex; guard?: { factory: Hex; jId: Hex } } = {},
 ): AppConfigInput {
   const prices: AppConfigInput["prices"] = { ...PRICES };
   const usd = deployment.tokens.find((t) => t.kind === "usd");
+  const mod = `http://${HOST}:${modPortOf(ports)}`;
   return {
     chain: { id: deployment.chainId, rpcUrls: [rpcUrl(ports)], local: true },
     cores: { trusted: [{ chainId: deployment.chainId, core: deployment.core }], canonical: deployment.core },
@@ -215,14 +220,19 @@ export function configOf(
     // Receipts measured in the stand's test dollars, as Signals measures in USDC.
     ...(usd ? { signals: { address: options.signals ?? STAND_SIGNALS, measure: usd.address } } : {}),
     ...(options.keep ? { keep: true } : {}),
-    // Hands with a mod: the slot's mod (infra/stand/mod.ts) answers on this machine over http;
-    // its name still resolves on Ethereum Sepolia, read through public RPCs.
-    guard: {
-      mod: MOD_NAME,
-      ens: { chainId: ENS_CHAIN_ID, rpcUrls: ["https://ethereum-sepolia-rpc.publicnode.com", "https://sepolia.gateway.tenderly.co"] },
-      endpoints: [`http://${HOST}:${modPortOf(ports)}`],
-      pccs: "https://pccs.phala.network",
-    },
+    // Hands with a mod: the slot's mod (infra/stand/mod.ts) answers on this machine over http.
+    // Names are off, as on the public build: the configuration pins the mod's records, the
+    // slot's guard factory and the stand mod's J_id (guard-factory.ts), and nothing reads ENS.
+    ...(options.guard
+      ? {
+          guard: {
+            mod: MOD_NAME,
+            pinned: { factory: options.guard.factory, endpoint: mod, jId: options.guard.jId },
+            endpoints: [mod],
+            pccs: "https://pccs.phala.network",
+          },
+        }
+      : {}),
   };
 }
 
@@ -588,7 +598,9 @@ async function deploySignals(slot: number, deployment: DeploymentIn): Promise<He
   const owner = (await rpcCall<Hex[]>(rpcUrl(ports), "eth_accounts"))[0];
   if (donee && owner) {
     const data = encodeFunctionData({ abi: [{ type: "function", name: "addDonee", stateMutability: "nonpayable", inputs: [{ name: "account", type: "address" }], outputs: [{ name: "", type: "uint256" }] }], functionName: "addDonee", args: [donee] });
-    await rpcCall<Hex>(rpcUrl(ports), "eth_sendTransaction", [{ from: owner, to: signals, data }]);
+    const tx = await rpcCall<Hex>(rpcUrl(ports), "eth_sendTransaction", [{ from: owner, to: signals, data }]);
+    // Mined before the next script sends from the same account: forge refuses a nonce that moves under it.
+    await waitUntil("Signals' donee listed", 10_000, async () => (await rpcCall<unknown>(rpcUrl(ports), "eth_getTransactionReceipt", [tx])) !== null);
   }
   rmSync(file, { force: true });
   return signals;
@@ -768,11 +780,15 @@ export async function up(args: Args, say: (line: string) => void = console.log):
     step(`deploy: Core ${deployment.core}, ${deployment.tokens.length} tokens, forwarder, account factory (read from ${paths.deployOut})`);
     const signals = await deploySignals(slot, deployment);
     step(signals ? `deploy: Signals ${signals}, one donee listed` : "deploy: no test USD, so no Signals");
+    // Before the build: the configuration pins the guard factory and the mod's J_id.
+    const usd = deployment.tokens.find((t) => t.kind === "usd");
+    const guard = usd ? { factory: await deployStandGuard(rpcUrl(ports), deployment.core, usd.address), jId: STAND_JID } : undefined;
+    step(guard ? `deploy: guard factory ${guard.factory}, no name reader; the mod's J_id ${guard.jId}` : "deploy: no test USD, so no guarded Hands");
 
     const mode = args.dev ? "dev" : "built";
     const site = args.dev ? devUrl(ports) : siteUrl(ports);
     if (args.keep && args.dev) throw new Error("--keep is for a built site: a dev server has no build to keep");
-    writeJson(paths.config, configOf(deployment, ports, site, { keep: args.keep, ...(signals ? { signals } : {}) }));
+    writeJson(paths.config, configOf(deployment, ports, site, { keep: args.keep, ...(signals ? { signals } : {}), ...(guard ? { guard } : {}) }));
     const record = standOf({ slot, mode, site, ports, deployment, aheadSeconds: args.ahead, server: null, serverNote: "", deploymentFile: paths.deployment, deploymentSha256: sha256 });
     writeJson(paths.stand, record);
 

@@ -21,6 +21,8 @@ import { hashDir } from "../../../tools/manifest.ts";
 import { pathsOf, portsOf, REPO_ROOT } from "../ports.ts";
 import { AHEAD_SECONDS, anvilArgs, assertLocalChain, configOf, parseArgs, processIdentity, slotInUse, standOf, type StandRecord } from "../stand.ts";
 import { appCsp } from "../../../apps/web/csp.ts";
+import { privateKeyToAddress } from "viem/accounts";
+import { STAND_JID, STAND_JID_KEY } from "../guard-factory.ts";
 import { contentSecurityPolicy, inlineScriptHashes, resolvePath, securityHeaders, startStatic } from "../static.ts";
 
 const CORE = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
@@ -142,6 +144,20 @@ describe("configuration and stand.json", () => {
     expect(loose.deployment?.commit).toBe("");
     expect(loose.deployment?.dirty).toBe(false);
     expect(() => parseConfig(loose)).not.toThrow();
+  });
+  test("guarded Hands: names off, the slot's factory, mod and J_id pinned, the mod the one endpoint; no factory, no guard", () => {
+    expect(config.guard).toBeUndefined();
+    const factory = "0x6f00000000000000000000000000000000000001";
+    const guarded = configOf(DEPLOYMENT, ports, "http://127.0.0.1:18390", { guard: { factory, jId: STAND_JID } });
+    const mod = `http://127.0.0.1:${ports.chain + 5}`;
+    expect(guarded.guard).toEqual({ mod: "mod.ahand.eth", pinned: { factory, endpoint: mod, jId: STAND_JID }, endpoints: [mod], pccs: "https://pccs.phala.network" });
+    const parsed = parseConfig(guarded).guard!;
+    expect("ens" in parsed).toBe(false);
+    expect(parsed.pinned).toEqual({ factory, endpoint: mod, jId: STAND_JID });
+  });
+  test("the stand mod's J_id is a fixed public key's", () => {
+    expect(STAND_JID).toBe(privateKeyToAddress(STAND_JID_KEY));
+    expect(STAND_JID_KEY).toMatch(/^0x[0-9a-f]{64}$/);
   });
   test("stand.json carries every stand field", () => {
     const stand = standOf({ slot: 9, mode: "built", site: "http://127.0.0.1:18390", ports, deployment: DEPLOYMENT, aheadSeconds: AHEAD_SECONDS, server: "static", serverNote: "", deploymentFile: "/x", deploymentSha256: "ab" });
@@ -343,6 +359,10 @@ describe("two stands side by side", () => {
         for (const address of [record.core, record.forwarder!, record.accountFactory!, ...record.tokens.map((t) => t.address)]) {
           expect((await rpc(record.rpc, "eth_getCode", [address, "latest"])).length).toBeGreaterThan(2);
         }
+        // The guard factory its configuration pins is on its chain, before any mod started.
+        const pinned = (JSON.parse(readFileSync(paths.config, "utf8")) as { guard: { pinned: { factory: string; jId: string } } }).guard.pinned;
+        expect((await rpc(record.rpc, "eth_getCode", [pinned.factory, "latest"])).length).toBeGreaterThan(2);
+        expect(pinned.jId).toBe(STAND_JID);
         const latest = await rpc(record.rpc, "eth_getBlockByNumber", ["latest", false]);
         expect(Number(latest.timestamp) - Math.floor(Date.now() / 1000)).toBeGreaterThanOrEqual(39 * 86_400);
 
