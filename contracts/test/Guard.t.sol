@@ -19,7 +19,9 @@ import {
     IHandNameReader
 } from "../src/guard/IAHandGuard.sol";
 import {ENSv2HandNameReader, IHandSpawnerNames} from "../src/guard/ENSv2HandNameReader.sol";
-import {DeployGuard, DeployHandNames} from "../script/DeployGuard.s.sol";
+import {DeployGuard} from "../script/DeployGuard.s.sol";
+import {DeployHandNames} from "../script/DeployHandNames.s.sol";
+import {StandHandNameReader} from "../src/guard/StandHandNameReader.sol";
 
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 
@@ -920,6 +922,54 @@ contract GuardTest is GuardBase {
         guard.withdrawPending(usdc);
         assertEq(IERC20(usdc).balanceOf(owner), before + REWARD);
         guard.sweep(usdc);
+    }
+}
+
+/// The local stand's setup: the whole suite over the StandHandNameReader that DeployGuard deploys on 31337.
+contract GuardStandTest is GuardBase {
+    BlacklistToken dollar;
+    address namer = makeAddr("stand namer");
+
+    function _chain() internal override {
+        core = new AHandCore();
+        dollar = new BlacklistToken();
+        usdc = address(dollar);
+    }
+
+    function _mint(address to, uint256 amount) internal override {
+        dollar.mint(to, amount);
+    }
+
+    function _block(address who, bool blocked) internal override {
+        dollar.setBlocked(who, blocked);
+    }
+
+    function _delegate() internal override returns (address) {
+        return address(new KeyAccount(makeAddr("someone else")));
+    }
+
+    function _reader() internal override {
+        assertEq(block.chainid, 31337);
+        names = new DeployGuard().deployStandNames(namer);
+        assertEq(StandHandNameReader(address(names)).NAMER(), namer);
+    }
+
+    function _nameHand(uint256 id, address key, uint40 until) internal override {
+        vm.prank(namer);
+        StandHandNameReader(address(names)).name(id, key, until);
+    }
+
+    function test_stand_onlyTheNamerNames() public {
+        vm.expectRevert(StandHandNameReader.NotNamer.selector);
+        StandHandNameReader(address(names)).name(1, k, uint64(block.timestamp + 1 days));
+        assertEq(names.keyOf(1), address(0));
+    }
+
+    function test_stand_readerOnlyOnTheLocalChain() public {
+        DeployGuard script = new DeployGuard();
+        vm.chainId(11155111);
+        vm.expectRevert("DeployGuard: the stand reader is for chain 31337 only");
+        script.deployStandNames(namer);
     }
 }
 
