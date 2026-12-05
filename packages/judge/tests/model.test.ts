@@ -96,3 +96,23 @@ describe("budget", () => {
     expect(d.canSpend("b", 100, 86_400)).toBe(true);
   });
 });
+
+describe("daily cap after the freeze (review 27)", () => {
+  test("drops to $1 at freezeAt by itself", () => {
+    const b = new Budget({ freezeAt: 1000 });
+    expect(b.capAt(999)).toBe(3);
+    expect(b.capAt(1000)).toBe(1);
+    for (let i = 0; i < 500; i++) b.spend(`h${i}`, 0.002, 1000); // $1.00 today
+    expect(b.canSpend("x", 100, 1001)).toBe(false);
+    const before = new Budget({ freezeAt: 10_000_000 });
+    for (let i = 0; i < 500; i++) before.spend(`h${i}`, 0.002, 1000);
+    expect(before.canSpend("x", 100, 1001)).toBe(true);
+  });
+  test("from config: an override can lower the cap, never raise it", () => {
+    expect(Budget.fromConfig({}).capAt(0)).toBe(3);
+    expect(Budget.fromConfig({ JUDGE_DAILY_CAP_USD: "0.5" }).capAt(0)).toBe(0.5);
+    expect(Budget.fromConfig({ JUDGE_DAILY_CAP_USD: "50" }).capAt(0)).toBe(3);
+    expect(Budget.fromConfig({ JUDGE_FREEZE_AT: "1765000000" }).capAt(1765000000)).toBe(1);
+    expect(Budget.fromConfig({ JUDGE_FREEZE_AT: "soon" }).capAt(2e9)).toBe(3);
+  });
+});
