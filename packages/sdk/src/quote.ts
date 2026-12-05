@@ -20,8 +20,19 @@ import type { ModRecords } from "./ens.js";
  * "operator", and only a stand accepts it (guard.ts). K, N and J_id are then the mod's word.
  */
 
-/** The image this SDK trusts: filled from the first CVM deploy. Empty: no TEE mod passes yet. */
-export const QUOTE_PINS: QuotePins = { mrtd: [], rtmr0: [], rtmr1: [], rtmr2: [], compose: [], ensCompose: false };
+/**
+ * The image this SDK trusts, as apps/mod/scripts/measure.ts read it from the mod on Phala Cloud's prod5
+ * (dstack OS 0.6.5, prod image 4771a29e03e93f0e…): the OS by MRTD and RTMR0–2, the mod by the sha256 of its
+ * app_compose, which names apps/mod/compose.yml byte for byte (rebuild it with compose.ts --check).
+ */
+export const QUOTE_PINS: QuotePins = {
+  mrtd: ["0x2a674327c50218dba880066b349b8d559d749ed68dce33fd651c184a877d084b07a9e583767a7ad5da13ed91deec2b70"],
+  rtmr0: ["0x68102e7b524af310f7b7d426ce75481e36c40f5d513a9009c046e9d37e31551f0134d954b496a3357fd61d03f07ffe96"],
+  rtmr1: ["0x2f72a4db2f7de90adeabe55607b0c1cf209fc243bc773f5862d1b00d3bb198e835e99d502e90a24005f0d1368dd24f29"],
+  rtmr2: ["0x3d9910a33a26a769c5146dea31bea0d2924a7746ad09e121dabe709eddd5c647716f4d89279e0e24d8dbb93f9cdb605b"],
+  compose: ["0xc0c643d68314222874263e209baabb454dd823574516f6f327ba61984e3638ff"],
+  ensCompose: false,
+};
 
 export interface QuotePins {
   mrtd: Hex[];
