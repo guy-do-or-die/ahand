@@ -10,11 +10,13 @@
  *   MOD_ID_KEY   0x… 32 bytes             J_id, the gas key (encrypted env)
  *   ACI_KEY        …                        the model gateway's key (encrypted env; unused with MODEL=stub)
  *   MODEL          stub | aci               stub: code only (C0)
- *   CHAIN_ID       11155111                 the one chain of Hands, guard and ENS (31337 on the stand)
+ *   CHAIN_ID       84532                    the one chain of Hands and the guard (31337 on the stand)
  *   RPCS           https://a,https://b      that chain's RPCs, the next asked when one fails
- *   CORE, GUARD_FACTORY, USDC   0x…         literals: checked against ENS at start (O7)
+ *   CORE, GUARD_FACTORY, USDC   0x…         literals (O7); with ENS on, checked against ENS at start
  *   RELAYS         wss://a,wss://b          where gift wraps to N are read and reveals sent
- *   ENS            on | off                 on: ENS on the same chain (names, records, checks); off on the stand
+ *   MAINNET_RPC    https://a,https://b      Ethereum mainnet, read only: a rule that names a person by ENS name
+ *   ENS            on | off                 off in the enclave's compose and on the stand; on: ENS on the
+ *                                           same chain (Hand names, records, checks)
  *   ENS_UR         0x…                      optional: the UniversalResolver (default ENSv2's on Sepolia)
  *   ENS_CHECK      strict | warn            strict: a mismatch with ENS stops the start
  *   SPAWNER        0x…                      optional; else `ahand.spawner` on the mod's name
@@ -22,11 +24,11 @@
  *   PORT           8080
  *   MOD_FREEZE_AT      unix seconds   from then the model's daily cap is $1 (no redeploy at the freeze)
  *   MOD_DAILY_CAP_USD  ≤ 3            the daily cap before the freeze (default $3)
- *   REVEAL_AFTER   safe | N               the words go out once the thank is in the safe head (default),
- *                                          or N blocks under the latest head (trusts the sequencer: award.ts)
+ *   REVEAL_AFTER   safe | N                 the words go out once the thank is in the safe head (default),
+ *                                           or N blocks under the latest head (trusts the sequencer: award.ts)
  *
- * Start (§4.1): K and N drawn, J_id read; ENS checked; `ahand.instance` written by J_id with K's
- * signature over (K, N, boot); then the relays are read and HTTP is served.
+ * Start (§4.1): K and N drawn, J_id read; with ENS on, ENS checked and `ahand.instance` written by
+ * J_id with K's signature over (K, N, boot); then the relays are read and HTTP is served.
  */
 import {
   checkGive,

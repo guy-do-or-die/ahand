@@ -1,7 +1,7 @@
 /**
- * The one chain the mod works on (Ethereum Sepolia now; any EVM chain by configuration): what it
- * reads, and the transactions J_id sends there — the guard's thankPicked and award, the Hand's name
- * through the spawner, and the `ahand.instance` record. One client for all of it.
+ * The one chain the mod works on (Base Sepolia now; any EVM chain by configuration): what it
+ * reads, and the transactions J_id sends there — the guard's thankPicked and award, and with ENS on
+ * the Hand's name through the spawner and the `ahand.instance` record. One client for all of it.
  *
  * Time is the chain's: the latest block's number and timestamp, never the host's clock (O10).
  * J_id only relays: `G.thankPicked` with the owner's Pick, and `G.award` with K's Award after the

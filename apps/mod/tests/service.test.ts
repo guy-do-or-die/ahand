@@ -19,7 +19,7 @@ const ADDR = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const SALT = `0x${"11".repeat(32)}` as Hex;
 
 describe("config", () => {
-  const env = { MOD_MODE: "tee", CHAIN_ID: "11155111", RPCS: "https://ethereum-sepolia-rpc.publicnode.com,https://sepolia.gateway.tenderly.co", CORE: ADDR, GUARD_FACTORY: ADDR, USDC: ADDR, RELAYS: "wss://a.example,wss://b.example" };
+  const env = { MOD_MODE: "tee", CHAIN_ID: "84532", RPCS: "https://sepolia.base.org,https://base-sepolia-rpc.publicnode.com", CORE: ADDR, GUARD_FACTORY: ADDR, USDC: ADDR, RELAYS: "wss://a.example,wss://b.example" };
   test("reads the compose's literals", () => {
     const c = configFrom(env);
     expect(c.mode).toBe("tee");

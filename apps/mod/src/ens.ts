@@ -1,5 +1,5 @@
 /**
- * ENS (ENSv2) on the mod's own chain, Ethereum Sepolia: READER.md §4.1 and §5.2.
+ * ENS (ENSv2) on the mod's own chain, when that chain has it (Ethereum Sepolia) and ENS=on: READER.md §4.1 and §5.2.
  *
  * Reads go through the UniversalResolver, as any wallet's would. At start the mod checks that
  * Core, the guard factory and USDC it was given (literals in its compose, so in the quote) are what
@@ -9,7 +9,8 @@
  * (the role it holds is per key, READER.md §5.3). `ahand.instance` is K's signed record of this
  * boot: a hint for the restart log, never proof; the quote decides.
  *
- * On the stand there is no ENS: `ENS=off` and nothing here runs.
+ * In the enclave's compose (Base Sepolia) and on the stand `ENS=off`, and nothing here runs: a
+ * helper's app takes the mod's records as the site's build pins them.
  */
 import {
   namehash,
