@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 import { RECOMMENDED_RELAYS } from "@ahand/deliver";
+import { ENS_CHAIN_ID, JUDGE_NAME } from "@ahand/sdk";
 
 import { ConfigError, parseConfig } from "./load";
 import { LOCAL_CHAIN_ID, localChainProblem } from "./local";
@@ -207,5 +208,46 @@ describe("chain.pollMs and chain.logWindow", () => {
     expect(() => parseConfig(withChain({ logWindow: 0 }))).toThrow(/chain.logWindow must be a whole number from 1 to 2000/);
     expect(() => parseConfig(withChain({ logWindow: 5_000 }))).toThrow(ConfigError);
     expect(() => parseConfig(withChain({ logWindow: 2.5 }))).toThrow(ConfigError);
+  });
+});
+
+describe("guarded Hands (guard)", () => {
+  const sepolia = JSON.parse(readFileSync(new URL("./base-sepolia.json", import.meta.url), "utf8"));
+  const guard = sepolia.guard as Record<string, unknown>;
+  const withGuard = (fields: Record<string, unknown>) => ({ ...sepolia, guard: { ...guard, ...fields } });
+
+  test("base-sepolia.json names the pinned verifier on Ethereum Sepolia with two RPCs, a mainnet RPC, Phala gateways and Phala's PCCS", () => {
+    const parsed = parseConfig(sepolia).guard!;
+    expect(parsed.verifier).toBe(JUDGE_NAME);
+    expect(parsed.ens.chainId).toBe(ENS_CHAIN_ID);
+    // One public RPC down would stop every guarded answer: the check needs a second.
+    expect(parsed.ens.rpcUrls.length).toBe(2);
+    expect(new Set(parsed.ens.rpcUrls.map((url) => new URL(url).host)).size).toBe(2);
+    expect(parsed.mainnet?.rpcUrls.length).toBe(1);
+    for (const endpoint of parsed.endpoints) expect(endpoint).toMatch(/^https:\/\/\*\.dstack-[a-z0-9-]+\.phala\.network$/);
+    expect(parsed.pccs).toBe("https://pccs.phala.network");
+    expect(parseConfig({ ...sepolia, guard: undefined }).guard).toBeUndefined();
+    expect(parseConfig({ ...sepolia, guard: null }).guard).toBeUndefined();
+    expect(parseConfig(example).guard).toBeUndefined();
+  });
+
+  test("the verifier and its chain are the ones the SDK pins, and nothing else", () => {
+    expect(() => parseConfig(withGuard({ verifier: "judge.other.eth" }))).toThrow(/guard.verifier must be judge.ahand.eth/);
+    expect(() => parseConfig(withGuard({ ens: { chainId: 1, rpcUrls: ["https://ethereum-rpc.publicnode.com"] } }))).toThrow(/guard.ens.chainId must be 11155111/);
+    expect(() => parseConfig(withGuard({ ens: { chainId: ENS_CHAIN_ID, rpcUrls: [] } }))).toThrow(/guard.ens.rpcUrls must name at least one RPC/);
+    expect(() => parseConfig(withGuard({ ens: { chainId: ENS_CHAIN_ID, rpcUrls: ["http://sepolia.example"] } }))).toThrow(/guard.ens.rpcUrls\[0\] must start with https:/);
+    expect(() => parseConfig(withGuard({ mainnet: { rpcUrls: [] } }))).toThrow(/guard.mainnet.rpcUrls/);
+    expect(parseConfig(withGuard({ mainnet: undefined })).guard?.mainnet).toBeUndefined();
+  });
+
+  test("endpoints: a Phala Cloud gateway or an exact https origin; this machine only on a local chain; never a wider wildcard", () => {
+    expect(parseConfig(withGuard({ endpoints: ["https://judge.ahand.in"] })).guard?.endpoints).toEqual(["https://judge.ahand.in"]);
+    for (const bad of ["https://*.phala.network", "https://*.com", "https://*.ahand.in", "https://a.*.phala.network", "http://127.0.0.1:8090", "https://judge.ahand.in/v1", "*.dstack-prod5.phala.network"]) {
+      expect(() => parseConfig(withGuard({ endpoints: [bad] }))).toThrow(/guard.endpoints\[0\]/);
+    }
+    expect(() => parseConfig(withGuard({ endpoints: [] }))).toThrow(/guard.endpoints must name/);
+    const stand = { ...on(LOCAL_CHAIN_ID, true), guard: { ...guard, ens: { chainId: ENS_CHAIN_ID, rpcUrls: ["http://127.0.0.1:18546"] }, endpoints: ["http://127.0.0.1:18590"] } };
+    expect(parseConfig(stand).guard?.endpoints).toEqual(["http://127.0.0.1:18590"]);
+    expect(() => parseConfig(withGuard({ pccs: "http://pccs.phala.network" }))).toThrow(/guard.pccs/);
   });
 });

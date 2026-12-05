@@ -1,8 +1,9 @@
 import { usdcGasOf } from "@ahand/abi";
+import { ENS_CHAIN_ID, JUDGE_NAME } from "@ahand/sdk";
 
 import { chainConfigOf, chainFacts, knownChain, KNOWN_CHAIN_IDS } from "./chains";
 import { localChainProblem } from "./local";
-import { isTestnet, type Address, type AppConfig, type Hex } from "./schema";
+import { isTestnet, type Address, type AppConfig, type GuardConfig, type Hex } from "./schema";
 
 /** A configuration that does not match the schema. The message names the first wrong field. */
 export class ConfigError extends Error {
@@ -70,6 +71,43 @@ function url(value: unknown, at: string, schemes: string[]): string {
   }
   if (!schemes.includes(parsed.protocol)) throw new ConfigError(`${at} must start with ${schemes.join(" or ")}`);
   return text;
+}
+
+/** A Phala Cloud gateway as a CSP source: every CVM behind it is `<app id>-<port>.dstack-….phala.network`. */
+const PHALA_GATEWAY = /^https:\/\/\*\.dstack-[a-z0-9-]+\.phala\.network$/;
+/** An exact https origin, no wildcard. */
+const HTTPS_ORIGIN = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]{1,5})?$/;
+/** This machine over http: the stand's stand-in verifier. */
+const LOCAL_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost)(:[0-9]{1,5})?$/;
+
+/** `guard`: the verifier's name, the RPCs it resolves on, where it answers, and Phala's PCCS. */
+function guardOf(value: unknown, local: boolean): GuardConfig {
+  const g = object(value, "guard");
+  // The SDK pins both: a helper seals only to this name, read on this chain. The configuration says
+  // them again so the page and its CSP are written from one file, and may not say otherwise.
+  const verifier = string(g.verifier, "guard.verifier");
+  if (verifier !== JUDGE_NAME) throw new ConfigError(`guard.verifier must be ${JUDGE_NAME}, the name @ahand/sdk pins`);
+  const ens = object(g.ens, "guard.ens");
+  const ensChain = integer(ens.chainId, "guard.ens.chainId", 1);
+  if (ensChain !== ENS_CHAIN_ID) throw new ConfigError(`guard.ens.chainId must be ${ENS_CHAIN_ID}, the chain @ahand/sdk reads ${JUDGE_NAME} on`);
+  const rpcs = (v: unknown, at: string) => {
+    const urls = list(v, at, (item, itemAt) => url(item, itemAt, local ? ["http:", "https:"] : ["https:"]));
+    if (urls.length === 0) throw new ConfigError(`${at} must name at least one RPC`);
+    return urls;
+  };
+  const endpoints = list(g.endpoints, "guard.endpoints", (item, at) => {
+    const source = string(item, at);
+    if (PHALA_GATEWAY.test(source) || HTTPS_ORIGIN.test(source) || (local && LOCAL_ORIGIN.test(source))) return source;
+    throw new ConfigError(`${at} must be a Phala Cloud gateway (https://*.dstack-….phala.network), an https origin${local ? " or this machine over http" : ""}`);
+  });
+  if (endpoints.length === 0) throw new ConfigError("guard.endpoints must name where the verifier answers");
+  return {
+    verifier,
+    ens: { chainId: ensChain, rpcUrls: rpcs(ens.rpcUrls, "guard.ens.rpcUrls") },
+    ...(g.mainnet === undefined || g.mainnet === null ? {} : { mainnet: { rpcUrls: rpcs(object(g.mainnet, "guard.mainnet").rpcUrls, "guard.mainnet.rpcUrls") } }),
+    endpoints,
+    pccs: new URL(url(g.pccs, "guard.pccs", ["https:"])).origin,
+  };
 }
 
 /** Checks a parsed configuration field by field and returns it typed. Throws `ConfigError`. */
@@ -180,6 +218,7 @@ export function parseConfig(input: unknown): AppConfig {
           const g = object(root.signals, "signals");
           return { signals: { address: address(g.address, "signals.address"), measure: address(g.measure, "signals.measure") } };
         })()),
+    ...(root.guard === undefined || root.guard === null ? {} : { guard: guardOf(root.guard, chain.local === true) }),
   };
 
   const localProblem = localChainProblem(config.chain);
