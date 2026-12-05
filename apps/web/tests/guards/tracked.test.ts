@@ -55,6 +55,15 @@ const HOME_ALLOWED: Record<string, string[]> = {
   "apps/web/exit/logic.test.ts": [path("home", "me"), path("Users", "me")],
 };
 
+/**
+ * Lines that carry no words, by file: the mod's compose holds its bundle, package.json and lock as
+ * base64 literals (apps/mod/scripts/compose.ts), whose random letters and digits can read like a
+ * record id. Only those literal lines are skipped; every other line of the file is checked.
+ */
+const ENCODED_LINES: Record<string, RegExp> = {
+  "apps/mod/compose.yml": /^\s*MOD_(?:JS_\d+|PACKAGE|LOCK): "[A-Za-z0-9+/=]*"$/,
+};
+
 /** "/a/b", built from its parts so this file never matches HOME. */
 function path(...parts: string[]): string {
   return `/${parts.join("/")}`;
@@ -80,8 +89,10 @@ function text(file: string): string | null {
 /** Each offending line of `body`, as "file:line: text". */
 export function offences(file: string, body: string): string[] {
   const allowed = HOME_ALLOWED[file] ?? [];
+  const encoded = ENCODED_LINES[file];
   const out: string[] = [];
   body.split("\n").forEach((line, i) => {
+    if (encoded?.test(line)) return;
     const home = allowed.reduce((rest, path) => rest.split(path).join(""), line);
     if (PROFANITY.test(line) || HOME.test(home) || PRIVATE_ID.test(line)) out.push(`${file}:${i + 1}: ${line.trim().slice(0, 120)}`);
   });
@@ -90,6 +101,13 @@ export function offences(file: string, body: string): string[] {
 
 describe("tracked files: no profanity, no home paths and no private record ids", () => {
   const files = tracked();
+
+  test("the mod compose's encoded literals are not read as words, its other lines are", () => {
+    const id = `${"F"}12`;
+    expect(offences("apps/mod/compose.yml", `      MOD_JS_0: "H4sI+${id}/abc="`)).toEqual([]);
+    expect(offences("apps/mod/compose.yml", `      CORE: "${id}"`)).toHaveLength(1);
+    expect(offences("docs/x.md", `      MOD_JS_0: "H4sI+${id}/abc="`)).toHaveLength(1);
+  });
 
   test("the clone's tracked files are found", () => {
     expect(files.length).toBeGreaterThan(300);
