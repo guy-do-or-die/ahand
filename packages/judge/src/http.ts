@@ -8,8 +8,7 @@
 import { decrypt, encrypt, getConversationKey } from "nostr-tools/nip44";
 import { hexToBytes } from "nostr-tools/utils";
 import { verifyEvent } from "nostr-tools/pure";
-import { handName } from "@ahand/sdk";
-import { isAddressEqual, zeroHash, type Hex } from "viem";
+import { isAddressEqual, type Hex } from "viem";
 
 import type {
   CardsBody,
@@ -27,6 +26,7 @@ import type {
 } from "./api.ts";
 import { award, pick } from "./award.ts";
 import { signed } from "./keys.ts";
+import { ensureName } from "./spawn.ts";
 import { errorCode, log } from "./log.ts";
 import { LIMITS, type Judge, type ServedHand } from "./main.ts";
 import { parseNonce } from "./tee.ts";
@@ -173,15 +173,7 @@ async function rules(judge: Judge, req: Request): Promise<Response> {
   judge.refreshCards(h);
   log("I_RULE", { hand: handId });
 
-  if (judge.spawner) {
-    h.ens = { name: handName(r.chainId, judge.config.chain.core, handId) };
-    const platform = await judge.tee.info().catch(() => ({}) as { compose_hash?: Hex });
-    judge.spawner
-      .spawn({ handId, expiry: facts.expiry, k: judge.keys.k.address, n: judge.keys.n, guard, ruleHash: terms.ruleHash, compose: platform.compose_hash ?? zeroHash })
-      .then((tx) => {
-        if (tx && h.ens) h.ens.spawnTx = tx;
-      });
-  }
+  void ensureName(judge, h);
   return done({ ...scope, ok: true });
 }
 
