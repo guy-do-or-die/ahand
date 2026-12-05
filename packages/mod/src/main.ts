@@ -49,6 +49,7 @@ import { errorCode, guardProcess, log } from "./log.ts";
 import { listen, openWrap, type Arrived } from "./nostr.ts";
 import { Spawner } from "./spawn.ts";
 import { coreEngine, type Engine, type EngineHand } from "./engine.ts";
+import { PersonCheck, withConsent } from "./ensname.ts";
 import { isJunk } from "./sieve.ts";
 import { aciTransport, Budget, type Transport } from "./model.ts";
 import { Tee, type Mode } from "./tee.ts";
@@ -70,6 +71,8 @@ export interface Config {
   spawner?: Address;
   publicUrl?: string;
   port: number;
+  /** Step C5a: Ethereum mainnet RPCs, read only, for a rule that names a person by ENS name. */
+  mainnet?: string[];
 }
 
 function addressEnv(env: Record<string, string | undefined>, key: string): Address {
@@ -101,6 +104,7 @@ export function configFrom(env: Record<string, string | undefined>): Config {
     spawner: env.SPAWNER && isAddress(env.SPAWNER) ? env.SPAWNER : undefined,
     publicUrl: env.PUBLIC_URL,
     port: Number(env.PORT ?? "8080"),
+    ...(env.MAINNET_RPC ? { mainnet: env.MAINNET_RPC.split(",").map((s) => s.trim()).filter(Boolean) } : {}),
   };
 }
 
@@ -156,6 +160,8 @@ export interface ServedHand {
 /** One place for every Hand this instance serves, keyed `chainId:handId`. */
 export class Mod {
   readonly hands = new Map<string, ServedHand>();
+  /** C5a: the second read of a rule's person on mainnet. */
+  readonly persons: PersonCheck;
   readonly held = new Map<string, Signed<HeldBody>>();
   boot = 0n;
   /** The latest Base block time seen: the clock the core's budget reads (never the host's). */
@@ -172,7 +178,10 @@ export class Mod {
     readonly engine: Engine,
     readonly ens?: Ens,
     readonly spawner?: Spawner,
-  ) {}
+    persons?: PersonCheck,
+  ) {
+    this.persons = persons ?? new PersonCheck({ rpcs: config.mainnet ?? [] });
+  }
 
   /** The configured Core is canonical and the configured chain the site's: links may leave both out. */
   linkOptions(): LinkOptions {
@@ -326,7 +335,18 @@ export class Mod {
     const env = answer.envelope;
     const out = await h.engine.mod({ text: env.text, fields: env.fields, giveHash: answer.giveHash, hops, seq: answer.seq, copies: h.copies.get(answer.seq) ?? 1 });
     if ("drop" in out || h.erased) return;
-    answer.card = out;
+    // C5a: a rule that names a person counts the person's consent, after a second mainnet read.
+    const consent = await this.persons.consentOf({
+      person: h.rule.person,
+      deadline: h.terms.deadline,
+      chainId: h.chainId,
+      core: this.config.chain.core,
+      handId: h.handId,
+      signer: answer.give.give.signer,
+      consent: env.consent,
+    });
+    if (h.erased) return;
+    answer.card = withConsent(out, consent);
     this.refreshCards(h);
   }
 
@@ -368,6 +388,13 @@ export function guardedGive(value: unknown): GuardedGive | undefined {
       fields[k as keyof HiddenFields] = v;
     }
   }
+  // C5a: the named person's consent, a signature of 65 bytes or an account's longer one.
+  let consent: { sig: Hex } | undefined;
+  if (e.consent !== undefined) {
+    const sig = (e.consent as { sig?: unknown } | null)?.sig;
+    if (typeof sig !== "string" || !/^0x(?:[0-9a-fA-F]{2}){65,2048}$/.test(sig)) return undefined;
+    consent = { sig: sig.toLowerCase() as Hex };
+  }
   return {
     v: 1,
     kind: "give",
@@ -377,6 +404,7 @@ export function guardedGive(value: unknown): GuardedGive | undefined {
     fields,
     salt: e.salt as Hex,
     replyTo: e.replyTo as Hex,
+    ...(consent ? { consent } : {}),
   };
 }
 

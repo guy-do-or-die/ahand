@@ -5,6 +5,7 @@ import { concat, keccak256, pad, toHex, type Address, type Hex } from "viem";
 import { GUARD_STATEMENT, isDataOf, MOD_NAME, textValue } from "@ahand/sdk";
 import { PUBLIC_TEMPLATES, SLOT_TEMPLATES, type PublicItem, type PublicRule, type PublicTemplate, type Rule, type RulesError, type RulesSealed, type SlotTemplate } from "./api.ts";
 import { compact, compileSlot, type CompiledSlot, type SlotKind } from "./fields.ts";
+import { validPerson } from "./ensname.ts";
 import { canon, fold, LIMITS } from "./sieve.ts";
 
 /** How each slot template's values compare, and the field's label for the helper. */
@@ -162,6 +163,8 @@ export function checkRule(rule: Rule, o: { requireTwoSlots?: boolean } = {}): Ru
     if (it.id !== `p${i + 1}` || !(PUBLIC_TEMPLATES as readonly string[]).includes(it.template) || seen.has(it.template)) return bad;
     seen.add(it.template);
   }
+  // C5a: a named person is shaped as the SDK seals it.
+  if (rule.person !== undefined && !validPerson(rule.person)) return bad;
   if (askerTextHasInstructions(rule.question)) return { ok: false, error: "instruction" };
   let slots: CompiledSlot[];
   try {
