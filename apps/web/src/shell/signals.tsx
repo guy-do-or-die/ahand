@@ -8,7 +8,7 @@ import { TID } from "../testids";
 /**
  * A person's Signals in their sheet, from AHandSignals beside Core: 🙏 the thanked hands they
  * asked through, 🙌 those whose answer was thanked, 👍 what their donations count, 👎 the
- * objections made against them. Each count is what Signals holds; 👍 and 👎 are the square root
+ * 👎 others put on them. Each count is what Signals holds; 👍 and 👎 are the square root
  * of whole dollars, as Signals gives them. A hand is a Signal, never a button.
  *
  * Next to 👎 stand the facts of the hands the person raised, read from Core: how many, how many

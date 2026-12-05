@@ -549,7 +549,7 @@ async function deploy(slot: number): Promise<{ deployment: DeploymentIn; sha256:
 
 /**
  * DeploySignals.s.sol beside the slot's Core, measured in its test USD, owned by the chain's first
- * account, with one listed donee (the chain's ninth account), so objections can be paid on the
+ * account, with one listed donee (the chain's ninth account), so a 👎 can be paid on the
  * stand. A local chain has no Uniswap: the swap router and pool manager are named by addresses
  * with no code, and only the swap donations fail on a stand.
  */

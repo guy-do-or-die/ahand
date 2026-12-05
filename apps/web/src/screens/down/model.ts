@@ -75,7 +75,7 @@ export interface DownReads {
   /** What the Downs on the raiser took, and whether the one on the giver was put. */
   againstRaiser: bigint;
   againstGiver: boolean;
-  /** Whether this account objected against the raiser already. */
+  /** Whether this account put a 👎 on the raiser already. */
   raiserDownedBy: boolean;
   /** The account's counted sum, in millionths of a whole token. */
   counted: bigint;

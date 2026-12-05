@@ -66,11 +66,11 @@ check("mintThank on Base, $", round(usd(120_529, BASE_GWEI), 4), 0.0011)
 check("mintGive on Base, $", round(usd(95_347, BASE_GWEI), 4), 0.0009)
 for gas in [125_039, 133_225]:
     check(f"mintThankByAuthor {gas} gas on Base, $", round(usd(gas, BASE_GWEI), 4), 0.0012)
-# Objections (WordGasTest.json): against the giver and the raiser, paid to a donee, then out of counted.
+# 👎 (WordGasTest.json): on the giver and on the raiser, paid to a donee, then out of counted.
 for gas, base in [(176_866, 0.0017), (204_431, 0.0019), (141_618, 0.0013), (169_182, 0.0016)]:
-    check(f"objection {gas} gas on Base, $", round(usd(gas, BASE_GWEI), 4), base)
-# Whole 👎 against a giver: 1 % of a reward of $100 is one whole dollar objected.
-check("reward for one whole 👎 against a giver, $", 1 / 0.01, 100)
+    check(f"👎 {gas} gas on Base, $", round(usd(gas, BASE_GWEI), 4), base)
+# Whole 👎 on a giver: 1 % of a reward of $100 is one whole dollar paid for 👎.
+check("reward for one whole 👎 on a giver, $", 1 / 0.01, 100)
 # Tip (TipGasTest.json on exp/tip 22a9ac72): a direct route, one Shake, three Shakes.
 for gas, base in [(107_750, 0.0010), (153_954, 0.0014), (245_668, 0.0023)]:
     check(f"tip {gas} gas on Base, $", round(usd(gas, BASE_GWEI), 4), base)
@@ -224,10 +224,10 @@ COSTS = [
     ("tip, прямой путь (снимок газа Tip)", 107_750),
     ("tip, один Shake", 153_954),
     ("tip, три Shake'а", 245_668),
-    ("возражение против giver'а, оплата donee", 176_866),
-    ("возражение против giver'а, из засчитанного", 141_618),
-    ("возражение против raiser'а с распиской, оплата donee", 204_431),
-    ("возражение против raiser'а с распиской, из засчитанного", 169_182),
+    ("👎 giver'у, оплата donee", 176_866),
+    ("👎 giver'у, из засчитанного", 141_618),
+    ("👎 raiser'у с распиской, оплата donee", 204_431),
+    ("👎 raiser'у с распиской, из засчитанного", 169_182),
     ("газ в USDC через paymaster Circle: прибавка к каждому действию (замер на Base Sepolia, 29.11)", 180_400),
     ("то же, первое действие адреса: его делегирование EIP-7702, ещё сверху", 62_000),
     ("слово 👍 другому, модель варианта Б, первое", 76_947),

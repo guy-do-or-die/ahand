@@ -132,7 +132,7 @@ const en = {
 
   "my.reply.locked": "{n, plural, one {# message is} other {# messages are}} kept on this device, locked with your account.",
   "my.reply.label": "Write to the helper",
-  "my.reply.down": "If you reply and then don't thank this helper, they can object.",
+  "my.reply.down": "If you reply and then don't thank this helper, they can put a 👎 on you.",
   "my.reply.sent": "Delivered to {acks} of {of, plural, one {# relay} other {# relays}}.",
   "my.reply.them": "The helper",
   "my.reply.thread": "Messages",

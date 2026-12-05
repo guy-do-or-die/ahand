@@ -119,7 +119,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.signals.thank": "Просил, поблагодарил",
   "common.person.signals.give": "Помог, поблагодарили",
   "common.person.signals.up": "Засчитано",
-  "common.person.signals.down": "Возражения",
+  "common.person.signals.down": "Поставили другие",
   "common.person.signals.facts": "Поднято рук: {raised}. Поблагодарено {thanked}, вернулось {returned}.",
   "common.person.onlyAddress": "aHand знает о человеке только адрес и больше ничего. Имя появляется, только когда доказано, что оно его.",
   "common.person.role.raiser": "Поднял руку, которая на этом экране.",

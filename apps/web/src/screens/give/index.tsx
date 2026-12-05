@@ -506,7 +506,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
           ) : null}
           {/* Whether this hand leaves the giver a Down, said before a word is written. What the
               hand itself rules out (no chat, no reply key, a reward outside the measure) and an answer
-              by a one-time key, which is wiped and so could never object, stand in the calm view;
+              by a one-time key, which is wiped and so could never put a 👎, stand in the calm view;
               what is the network's or the weight's is the lens's. */}
           <div className="empty:hidden" data-testid={TID.give.down} data-value={downSaid}>
             {downSaid && CALM_DOWN.has(downSaid) ? (

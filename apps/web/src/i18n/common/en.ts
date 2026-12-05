@@ -134,7 +134,7 @@ const en = {
   "common.person.signals.thank": "Asked, thanked",
   "common.person.signals.give": "Helped, thanked",
   "common.person.signals.up": "Counted",
-  "common.person.signals.down": "Objections",
+  "common.person.signals.down": "Put by others",
   "common.person.signals.facts": "Hands raised: {raised}. Thanked {thanked}, went back {returned}.",
   "common.person.onlyAddress": "aHand knows a person by their address and nothing else. A name shows only when it is proved to be theirs.",
   "common.person.role.raiser": "Asked for help in the hand on this screen.",

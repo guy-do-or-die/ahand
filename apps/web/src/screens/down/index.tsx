@@ -210,7 +210,7 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
     { key: "down", action: "down" as const, label: t("down.step.down"), why: t("down.why.down") },
   ];
 
-  const object = async () => {
+  const putDown = async () => {
     if (busy.current || !ready || !calls) return;
     busy.current = true;
     setOutcome(undefined);
@@ -306,7 +306,7 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
             className="w-full"
             data-testid={TID.down.swipe}
             disabled={wallet.status === "connected" ? !ready || sending || cost.status === "refused" : false}
-            onClick={() => (wallet.status === "connected" ? void object() : setAsking(true))}
+            onClick={() => (wallet.status === "connected" ? void putDown() : setAsking(true))}
           >
             {takes > 0n ? t("down.swipe", { amount: sum(takes) }) : t("down.swipeEmpty")}
           </SwipeButton>

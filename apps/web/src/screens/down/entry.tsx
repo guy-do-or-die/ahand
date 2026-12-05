@@ -63,7 +63,7 @@ function useThankedMine(state: string | undefined, hand: HandRef, giveLink: stri
   return mine;
 }
 
-/** In a row of Given: how long the giver may still object. */
+/** In a row of Given: how long the giver may still put a 👎. */
 export function GiverDownNote({ chatKey, inbox, hand }: { chatKey: Hex | undefined; inbox: Hex | undefined; hand: HandRef }) {
   const window = useGiverDown(chatKey, inbox, hand);
   if (!window) return null;

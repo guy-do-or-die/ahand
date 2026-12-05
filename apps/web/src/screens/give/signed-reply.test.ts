@@ -67,7 +67,7 @@ describe("the order hook, reply, gist", () => {
     expect(await signedReplyFor(replySecret, { ...signing, settled: false })).toBeUndefined();
   });
 
-  test("the held gist is the device's and survives the tab; the file carries everything to object with", async () => {
+  test("the held gist is the device's and survives the tab; the file carries everything a 👎 needs", async () => {
     configureDb({ name: `ahand-held-${process.pid}` });
     const held = { id: "ab".repeat(32), hand: { chainId: 84532, core: "0x62b211df8cee1b1b30e2bc0e265dd22238c78251", handId: "7" }, giveLink: "https://next.ahand.in/g/abc", giver, reply, hook: "I know who.", gist: "Amina, stall 14.", at: 1 };
     expect(await keepHeld(held)).toBe(true);

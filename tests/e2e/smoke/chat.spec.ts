@@ -589,8 +589,8 @@ test("hook, reply, gist: the reply is signed by the Hand's reply key, the giver'
   const { raiser, giver, contexts } = await two(browser);
   await raiserOpens(raiser, raised);
   await giverOpens(giver, raised.address.replace(/^https?:\/\/[^/]+/, baseURL!));
-  // Before a word is written the app knows this hand leaves an objection; the calm view does not say it.
-  // "history" when the raiser has no thanked hand in Signals yet: the objection stands, it weighs little.
+  // Before a word is written the app knows this hand leaves a 👎; the calm view does not say it.
+  // "history" when the raiser has no thanked hand in Signals yet: the 👎 stands, it weighs little.
   await expect(giver.getByTestId("give-down")).toHaveAttribute("data-value", /^(yes|history)$/, { timeout: 20_000 });
   await expect(giver.getByTestId("give-down")).toBeHidden();
   // With REPLY_SHOTS_DIR set, the three moments are kept there, in Russian (the words are the owner's to read).
@@ -629,7 +629,7 @@ test("hook, reply, gist: the reply is signed by the Hand's reply key, the giver'
   expect(await linesOf(raiser, "my-thread")).toEqual([`giver: ${HOOK}`, "you: Which café?", `giver: ${GIST}`]);
   // Nothing about signed replies in the calm view.
   await expect(giver.getByTestId("give-signed-reply-save")).toHaveCount(0);
-  await expect(giver.locator("main")).not.toContainText("object");
+  await expect(giver.locator("main")).not.toContainText(/a 👎/i);
 
   // It is the device's: a reload finds the signed reply, and the gist sent.
   await giver.reload();
@@ -665,7 +665,7 @@ test("hook, reply, gist: the reply is signed by the Hand's reply key, the giver'
   await close(contexts);
 });
 
-test("a hand outside Signals' measure: no objection; the reply is not signed; the gist waits for the giver's own press", async ({ browser, baseURL }) => {
+test("a hand outside Signals' measure: no 👎; the reply is not signed; the gist waits for the giver's own press", async ({ browser, baseURL }) => {
   const raised = myRaise("--token", "blacklist");
   const { raiser, giver, contexts } = await two(browser);
   await raiserOpens(raiser, raised);
@@ -682,9 +682,9 @@ test("a hand outside Signals' measure: no objection; the reply is not signed; th
   // The gist does not go by itself; the calm view offers it with no word about signed replies, the lens says why.
   await expect(giver.getByTestId("give-gist-state")).toHaveAttribute("data-value", "missing", { timeout: 20_000 });
   await expect(giver.getByTestId("give-gist-send")).toBeVisible();
-  await expect(giver.getByTestId("give-gist-state")).not.toContainText("objection");
+  await expect(giver.getByTestId("give-gist-state")).not.toContainText("👎");
   await lensOn(giver);
-  await expect(giver.getByTestId("give-gist-state")).toContainText("no objection with weight");
+  await expect(giver.getByTestId("give-gist-state")).toContainText("no 👎 with weight");
   await expect(giver.getByTestId("give-signed-reply-save")).toHaveCount(0);
   await giver.getByTestId("give-gist-send").click();
   await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(2, { timeout: 20_000 });
@@ -693,13 +693,13 @@ test("a hand outside Signals' measure: no objection; the reply is not signed; th
 });
 
 /**
- * Last in this file, for it moves the chain's clock: an objection, made in the app end to end. A
+ * Last in this file, for it moves the chain's clock: a 👎, put in the app end to end. A
  * helper answers as its own account, the raiser replies (the reply is signed), the hand
- * runs out without a thank, and the helper objects from its answer's page: it pays 1 % of the
- * reward to the stand's listed fund, and the raiser holds one 👎. With OBJECT_SHOTS_DIR set, the
+ * runs out without a thank, and the helper puts a 👎 from its answer's page: it pays 1 % of the
+ * reward to the stand's listed fund, and the raiser holds one 👎. With DOWN_SHOTS_DIR set, the
  * screen is kept there in Russian.
  */
-test("an objection, end to end: a helper the raiser replied to objects once the hand ran out, pays 1 % to the fund, and the raiser holds 👎", async ({ browser, baseURL }) => {
+test("a 👎, end to end: a helper the raiser replied to puts it once the hand ran out, pays 1 % to the fund, and the raiser holds 👎", async ({ browser, baseURL }) => {
   const raised = myRaise("--days", "1", "--reward", "100");
   const { raiser, giver, contexts } = await two(browser);
   await raiserOpens(raiser, raised);
@@ -715,7 +715,7 @@ test("an objection, end to end: a helper the raiser replied to objects once the 
   await raiserSays(raiser, "Which café?");
   await expect(giver.getByTestId("give-gist-state")).toHaveAttribute("data-value", "sent", { timeout: 20_000 });
 
-  // The hand runs out, nobody thanked: the helper may object for 30 days.
+  // The hand runs out, nobody thanked: the helper may put a 👎 for 30 days.
   const chain = rpc(readStand().rpc);
   await jump(chain, 2 * 86_400);
   await giver.goto("/my/given");
@@ -727,7 +727,7 @@ test("an objection, end to end: a helper the raiser replied to objects once the 
   await expect(giver.getByTestId("down-against")).toHaveAttribute("data-value", new RegExp(raised.raiser, "i"), { timeout: 30_000 });
   await giver.getByTestId("down-text").fill("Replied to me, then let the hand run out.");
   await expect(giver.getByTestId("down-price")).toHaveAttribute("data-value", "1000000", { timeout: 20_000 });
-  const shots = process.env.OBJECT_SHOTS_DIR;
+  const shots = process.env.DOWN_SHOTS_DIR;
   if (shots) {
     await speak(giver, "ru");
     await giver.screenshot({ path: `${shots}/down-ru.png`, fullPage: true });
@@ -754,7 +754,7 @@ test("an objection, end to end: a helper the raiser replied to objects once the 
     await raiser.keyboard.press("Escape");
     await speak(raiser, "ru");
     await raiser.getByTestId("shell-person-open").click();
-    await expect(signals).toContainText("Возражения");
+    await expect(signals).toContainText("Поставили другие");
     await signals.screenshot({ path: `${shots}/sheet-ru.png` });
   }
   for (const context of contexts) await context.close();

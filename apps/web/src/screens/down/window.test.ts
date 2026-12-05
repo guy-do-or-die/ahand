@@ -5,7 +5,7 @@ import { handEnd, downWindow, DOWN_WINDOW } from "./window";
 const DAY = 86_400;
 const T = 1_800_000_000;
 
-describe("the objection window: 30 days from the hand's end", () => {
+describe("the 👎 window: 30 days from the hand's end", () => {
   test("an open hand has no end and no window", () => {
     expect(handEnd({ state: "open", expiry: T + DAY, closedAt: 0 }, T)).toBeUndefined();
     expect(downWindow({ state: "open", expiry: T + DAY, closedAt: 0 }, T)).toBeUndefined();
