@@ -27,6 +27,7 @@ export const REASONS = [
   ...itemCodes("item_not_met"),
   ...itemCodes("item_unclear"),
   "model_split",
+  "model_no_answer",
 ] as const;
 export type Reason = (typeof REASONS)[number];
 
@@ -62,6 +63,7 @@ export const REASON_WORDS: Record<Reason, Words> = {
   item_unclear_4: { en: "public item 4 unclear", ru: "публичный пункт 4 неясен" },
   item_unclear_5: { en: "public item 5 unclear", ru: "публичный пункт 5 неясен" },
   model_split: { en: "the model's repeats disagreed", ru: "повторы модели разошлись" },
+  model_no_answer: { en: "the model gave no valid answer", ru: "модель не дала ответа" },
 };
 
 export const CONTACT_WORDS = {

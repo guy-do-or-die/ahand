@@ -12,6 +12,8 @@ export type DecideInput = {
   code: CodeFacts;
   /** The model's observations (first call and repeats), or null in code-only mode. */
   observations: Observation[] | null;
+  /** The model was asked and gave no valid observation (no receipt, bad JSON, schema refused). */
+  modelFailed?: boolean;
 };
 
 export type Decision = { verdict: Verdict; reasons: Reason[]; speaker?: Speaker; mode: Mode };
@@ -71,6 +73,10 @@ function decideOne(x: DecideInput, o: Observation | undefined, mode: Mode): Deci
 
 /** First rule that fires decides; with repeats, a strict majority decides and a split is "can't verify". */
 export function decide(x: DecideInput): Decision {
+  if (x.modelFailed) {
+    const pre = decideOne({ ...x, observations: null }, undefined, "model");
+    return pre.verdict === "fail" ? pre : { verdict: "cant_verify", reasons: [FIELD_REASON[x.fields], "model_no_answer"], mode: "model" };
+  }
   const mode: Mode = x.observations === null ? "code-only" : "model";
   const obs = x.observations ?? [];
   if (obs.length === 0) return decideOne(x, undefined, mode);

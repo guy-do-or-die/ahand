@@ -53,3 +53,13 @@ describe("verdict", () => {
     expect(needsModel({ ...b, code: code({ items: { p1: "not_met" } }) })).toBe(false);
   });
 });
+
+describe("model failure", () => {
+  test("no valid observation is never a pass", () => {
+    expect(decide({ committed: true, fields: "all_right", code: code(), observations: null, modelFailed: true })).toEqual({
+      verdict: "cant_verify",
+      reasons: ["facts_right", "model_no_answer"],
+      mode: "model",
+    });
+  });
+});
