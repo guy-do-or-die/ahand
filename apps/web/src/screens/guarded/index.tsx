@@ -13,11 +13,11 @@ import { Addr, CopyRow, ErrorBand, MetaLine, QuietButton, minute, useLens } from
 import { useTypedSigner, useWallet } from "../../wallet";
 import { coreOn } from "../my/place";
 import type { GuardTerms } from "./chain";
-import { CardsRefused, droppedTotal, judgeBase, pickCommand, pickTypedData, publicOf, revealKeyOf, sendPick, type Card, type Cards, type Status } from "./judge";
+import { CardsRefused, droppedTotal, pickCommand, pickTypedData, publicOf, revealKeyOf, sendPick, type Card, type Cards, type Status } from "./judge";
 import { cardPhrases, unknownReasons, verdictText } from "./phrases";
 import type { RevealCheck } from "./reveal";
 import { GTID } from "./testids";
-import { GO, isRefusal, usePaid, useGuard, useReveal, useVerifier, type Read, type Verifier } from "./useGuarded";
+import { GO, isRefusal, useEndpoint, usePaid, useGuard, useReveal, useVerifier, type Read, type Verifier } from "./useGuarded";
 
 /**
  * The asker's page of a guarded Hand, `/g/<hand>` (READER §8.2).
@@ -46,7 +46,7 @@ export default function GuardedScreen({ params }: ScreenProps) {
   const r = revealKeyOf(opened?.fragment);
   // The key is carried across a social login's reload, as an opened link is (link-carry.ts).
   useHoldsLink(r !== undefined);
-  const base = judgeBase(judgeIn(place.search));
+  const base = useEndpoint(chainId, handId, judgeIn(place.search));
   const core = coreOn(chainId);
 
   return (
@@ -57,7 +57,7 @@ export default function GuardedScreen({ params }: ScreenProps) {
   );
 }
 
-/** The verifier's base URL a stand's link names in `?j=`, until the page reads it from the Hand's ENS name. */
+/** The verifier's base URL a stand's link names in `?j=`; elsewhere the Hand's ENS name says it. */
 function judgeIn(search: string): string | undefined {
   const match = /[?&]j=([^&]*)/.exec(search);
   if (!match) return undefined;
@@ -68,7 +68,8 @@ function judgeIn(search: string): string | undefined {
   }
 }
 
-function Body({ chainId, core, handId, r, base }: { chainId: number; core: Address; handId: bigint; r?: Hex; base?: string }) {
+function Body({ chainId, core, handId, r, base: endpoint }: { chainId: number; core: Address; handId: bigint; r?: Hex; base: string | null | undefined }) {
+  const base = endpoint ?? undefined;
   const hand = useHand(core, handId, chainId);
   const raiser = hand.data?.hand.raiser;
   const guard = useGuard(chainId, raiser, handId);
@@ -88,7 +89,7 @@ function Body({ chainId, core, handId, r, base }: { chainId: number; core: Addre
   return (
     <>
       <StatusLine state={state} terms={terms} />
-      <Counters verifier={verifier} base={base} />
+      <Counters verifier={verifier} base={endpoint} />
       {state === "thanked" ? (
         <Revealed chainId={chainId} core={core} handId={handId} openedAt={hand.data.coreHand.openedAt} r={r} paid={paid} pickTx={verifier?.status.state === "ok" ? verifier.status.value?.pick?.txHash : undefined} />
       ) : (
@@ -115,8 +116,9 @@ function StatusLine({ state, terms }: { state?: string; terms: GuardTerms }) {
   );
 }
 
-function Counters({ verifier, base }: { verifier?: Verifier; base?: string }) {
-  if (!base) return <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.judge.none")}</p>;
+function Counters({ verifier, base }: { verifier?: Verifier; base: string | null | undefined }) {
+  if (base === undefined) return <p className="ah-meta m-0" role="status">{t("guarded.reading")}</p>;
+  if (base === null) return <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.judge.none")}</p>;
   const status = verifier?.status;
   if (!status || status.state === "reading") return <p className="ah-meta m-0" role="status">{t("guarded.reading")}</p>;
   if (status.state === "failed") return <JudgeTrouble error={status.error} />;

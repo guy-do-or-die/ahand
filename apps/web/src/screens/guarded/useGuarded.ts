@@ -7,7 +7,8 @@ import { config } from "../../config";
 import { openGiveLink } from "../my/inbox";
 import { GET_HAND } from "../my/place";
 import { readGuard, readPaid, type GuardTerms } from "./chain";
-import { CardsRefused, JudgeRefused, readCards, readStatus, type Cards, type Fetch, type Status } from "./judge";
+import { allowedEndpoint, endpointFromEns } from "./endpoint";
+import { CardsRefused, JudgeRefused, judgeBase, readCards, readStatus, type Cards, type Fetch, type Status } from "./judge";
 import { checkReveal, type RevealCheck } from "./reveal";
 
 /**
@@ -153,4 +154,30 @@ export function useReveal(r: Hex | undefined, hand: { chainId: number; core: Add
     };
   }, [key, r, hand?.chainId, hand?.core, hand?.handId, hand?.openedAt, paid]);
   return found && found.key === key ? found.check : undefined;
+}
+
+/**
+ * Where to ask the verifier: a stand's `?j=` (on a local chain, or within `guard.endpoints`), else
+ * the Hand's ENS name. `undefined` while ENS is read, `null` when nothing names one.
+ */
+export function useEndpoint(chainId: number, handId: bigint, override: string | undefined): string | null | undefined {
+  const given = judgeBase(override);
+  const guard = config.guard;
+  const accepted = given && (config.chain.local || (guard && allowedEndpoint(given, guard.endpoints))) ? given : undefined;
+  const [found, setFound] = useState<{ key: string; base: string | null }>();
+  const key = `${chainId}:${handId}`;
+  useEffect(() => {
+    if (accepted || !guard) return;
+    let live = true;
+    endpointFromEns(chainId, handId, guard).then(
+      (base) => live && setFound({ key, base: base ?? null }),
+      () => live && setFound({ key, base: null }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [accepted, guard, chainId, handId, key]);
+  if (accepted) return accepted;
+  if (!guard) return null;
+  return found && found.key === key ? found.base : undefined;
 }
