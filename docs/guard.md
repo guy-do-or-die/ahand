@@ -79,6 +79,21 @@ ends in a refund: that is the price of a new image never reading old answers.
    refunds to the raiser. This protects a helper
    from a raiser who vanished, not from one who is clever. "Cannot be checked" is never awarded.
 
+## A rule that names a person
+
+A raiser who knows the person sought by an ENS name may name them in the hidden rule
+(`tools/guard.ts raise --person NAME`). At the raise the raiser's client reads the name on Ethereum
+mainnet, read only, and seals the name, its address, its holder and the block into the rule; the
+public rule says only that a consent counts. The helper's `/give` links the page `/consent`, where
+the person confirms that one answer with their name's account: EIP-712 typed data over this Hand
+and this Give's signer, carried only inside the sealed answer and never on chain. When the answer
+arrives the mod reads the name on mainnet again and counts the consent only if the address and the
+holder are still those of the raise and the name lives past the deadline. A consent that does not
+hold turns a pass into a fail; among passes the answer the person confirmed ranks first, and the
+Award goes only to an answer the person confirmed. Each read asks for the name among 15 decoys in
+one Multicall3 batch, in random order. Code: `packages/sdk/src/ensname.ts`,
+`packages/mod/src/ensname.ts`.
+
 ## The guard on Base
 
 `contracts/src/guard/`: `AHandGuardFactory` makes one clone per owner at a CREATE2 address; the
@@ -213,6 +228,10 @@ refuses a card holding any token of the answer.
 - The restart log in ENS is a hint; the quote decides.
 - Spam that can't be checked crowds out honest passers-on without a fact.
 - ENSv2 on Sepolia is a pre-release; ENSIP-25 and 26 are drafts.
+- A rule that names a person reads Ethereum mainnet, which has no ENSv2 yet, so a .eth name's life
+  comes from the old registrar (for a subname, from its second-level parent's). The mod reads the
+  name only at the raise and at the answer: a holder change and back between them is not seen. The
+  RPC sees a batch of 16 names, not which one is sought.
 - J_id spawns the names, so whoever holds it can name a Hand the Core has not reached yet, with
   records of its choosing, for at most 180 days. A checking helper refuses such a name (its K, guard
   or expiry differ from the Hand's): the worst case is a refusal, never a leak. The owner of
