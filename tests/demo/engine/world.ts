@@ -9,6 +9,7 @@
  *   DEMO_TARGET=fork             tests/demo/.run/fork/stand.json, written by tests/demo/fork.ts
  *   DEMO_TARGET=site             DEMO_SITE, a branch site on Base Sepolia (target.ts)
  */
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { parseUnits, zeroHash, type Address, type Hex } from "viem";
@@ -200,6 +201,22 @@ export class World {
     return JSON.parse(runProgram("tests/e2e/lib/craft.ts", [...args, ...this.where], { timeoutMs: 120_000 }).stdout) as T;
   }
 
+  /** Whether a step started the slot's mod, which `restore` stops again. */
+  private modStarted = false;
+
+  /**
+   * tools/guard.ts on this stand's slot (a Hand with a mod), after starting the slot's mod
+   * (infra/stand/sealed.ts up) if none answers yet; its printed lines.
+   */
+  guard(...args: string[]): string[] {
+    if (this.slot === null) throw new Error("a Hand with a mod needs the stand's own mod (infra/stand/sealed.ts)");
+    if (!existsSync(join(REPO_ROOT, "infra/stand/.run", String(this.slot), "mod.json"))) {
+      runProgram("infra/stand/sealed.ts", ["up", "--slot", String(this.slot)], { timeoutMs: 180_000 });
+      this.modStarted = true;
+    }
+    return runProgram("tools/guard.ts", [args[0]!, "--slot", String(this.slot), ...args.slice(1)], { timeoutMs: 180_000 }).stdout.split("\n");
+  }
+
   /** One fixture of the stand's seed, its JSON. */
   seed<T>(fixture: string): T {
     const run = JSON.parse(runProgram("infra/stand/seed.ts", ["--json", ...this.where, "--only", fixture], { timeoutMs: 300_000 }).stdout) as { fixtures: Record<string, T> };
@@ -249,6 +266,14 @@ export class World {
       }
     }
     for (const address of [...this.blocked]) await this.block(address, false).catch((error: Error) => errors.push(new Error(`unblocking ${address}: ${error.message}`)));
+    if (this.modStarted && this.slot !== null) {
+      try {
+        runProgram("infra/stand/sealed.ts", ["down", "--slot", String(this.slot)]);
+        this.modStarted = false;
+      } catch (error) {
+        errors.push(new Error(`stopping the mod: ${(error as Error).message}`));
+      }
+    }
     return errors;
   }
 }

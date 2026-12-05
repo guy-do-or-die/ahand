@@ -197,7 +197,40 @@ export type Action =
    * `delivery: "by-hand"` when no relay can take the answer: the page says to send it back to
    * whoever sent the link, and the give address travels by hand under `as`.
    */
-  | { do: "give"; words: string; payee?: Payee; as?: string; delivery?: "relay" | "by-hand" }
+  | {
+      do: "give";
+      words: string;
+      payee?: Payee;
+      as?: string;
+      delivery?: "relay" | "by-hand";
+      /** A Hand with a mod: the answer to each security question by slot id ("h1"); the give then waits for the mod's receipt instead of a relay's. */
+      fields?: Record<string, string>;
+    }
+  /**
+   * A Hand with a mod (the sealed reader), raised by the acting persona's test account through its
+   * guard clone with tools/guard.ts, after the slot's mod is started (infra/stand/sealed.ts). Its
+   * live link is named `as`, the asker's page (`/g/…#r=…`) `<as>-asker`; the persona then opens that page.
+   */
+  | {
+      do: "raise-guarded";
+      question: string;
+      questionRu?: string;
+      /** `template=value[,variant…]`, one or two, as tools/guard.ts --fact takes them. */
+      facts: string[];
+      public?: string[];
+      reward?: string;
+      as: string;
+    }
+  /** On the asker's page: waits until `count` answers stand, the one that passed among them. */
+  | { do: "asker-answers"; hand: string; count: number }
+  /** On the asker's page, under the lens for a moment: what the answers were sealed to, and that the asker's own key opens none of them. */
+  | { do: "asker-sealed"; hand: string }
+  /** On the asker's page: Say thanks on the answer that passed (the owner's Pick, relayed by the mod). */
+  | { do: "say-thanks-guarded"; hand: string }
+  /** On the asker's page after the thanks: the answer's words, "the very answer you said thanks for". */
+  | { do: "reveal"; hand: string; words: string }
+  /** On the asker's page: a note to the helper, sent from the asker's key. */
+  | { do: "write-helper"; hand: string; words: string }
   /** The raiser opens /my on the device that raised, unlocks, and waits for the answer (the one with `words`, or the only one). */
   | { do: "read-answers"; hand: string; words?: string; total?: number }
   /** The raiser replies to the answer open on /my. */
@@ -290,8 +323,8 @@ export interface Scenario {
 }
 
 const NO_ACTOR = new Set(["clock", "say", "block", "service", "shake-sdk", "give-sdk", "seed"]);
-const STAND_ONLY = new Set(["block", "service", "give-sdk"]);
-const LOCAL_ONLY = new Set(["clock", "block", "service", "raise-sdk", "shake-sdk", "give-sdk", "seed", "exit-thank"]);
+const STAND_ONLY = new Set(["block", "service", "give-sdk", "raise-guarded"]);
+const LOCAL_ONLY = new Set(["clock", "block", "service", "raise-sdk", "shake-sdk", "give-sdk", "seed", "exit-thank", "raise-guarded"]);
 
 export function defineScenario(s: Scenario): Scenario {
   for (const step of s.steps) {

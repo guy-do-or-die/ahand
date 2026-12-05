@@ -16,7 +16,7 @@ export const LOCALE = LANG === "ru" ? "ru-RU" : "en-US";
 
 const NAMES: Record<string, string> = {
   Nina: "Нина", Alex: "Алекс", Gina: "Гина", Vic: "Вик", Bea: "Беа", Bob: "Боб", Cem: "Джем", Dana: "Дана", Emil: "Эмиль",
-  Fay: "Фэй", Gus: "Гас", Hana: "Хана", Alice: "Алиса", Board: "Доска", Finder: "Нашедший", Max: "Макс", Sam: "Сэм", Dora: "Дора", Fred: "Фред", Boardly: "Boardly", "Nina's phone": "Телефон Нины",
+  Fay: "Фэй", Gus: "Гас", Hana: "Хана", Alice: "Алиса", Board: "Доска", Finder: "Нашедший", Max: "Макс", Sam: "Сэм", Dora: "Дора", Fred: "Фред", Boardly: "Boardly", "Nina's phone": "Телефон Нины", Anya: "Аня", Aigerim: "Айгерим", Ruslan: "Руслан",
 };
 
 /** A persona's name in the show's language. */
@@ -112,6 +112,18 @@ export function captionRu(action: Action, name: string | undefined): string {
       return action.blocked ? `Токен блокирует ${action.address.replace(/^@/, "")}` : `Токен снимает блокировку с ${action.address.replace(/^@/, "")}`;
     case "service":
       return `${action.service === "relay" ? "Ретранслятор" : "Сайт"} ${action.on ? "снова работает" : "выключается"}`;
+    case "raise-guarded":
+      return `${name} поднимает руку с модератором: «${action.questionRu ?? action.question}», с контрольным вопросом, на который ответит только тот самый человек`;
+    case "asker-answers":
+      return `${name} видит, сколько пришло ответов и какой прошёл проверку модератора, не читая ни одного`;
+    case "asker-sealed":
+      return `Под лупой: ответы запечатаны модератору, собственный ключ поднявшего руку не открывает ни один до спасибо`;
+    case "say-thanks-guarded":
+      return `${name} говорит спасибо за ответ, который прошёл проверку: награда уходит`;
+    case "reveal":
+      return `Только теперь ${name} читает слова: это тот самый ответ, за который сказали спасибо`;
+    case "write-helper":
+      return `${name} пишет помощнику: «${action.words}»`;
     case "say":
       return "";
   }
