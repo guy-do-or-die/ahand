@@ -1,25 +1,25 @@
 # `tools/sealed`: the sealed reader's demo scripts
 
 Scripts for the demo of a guarded Hand ([docs/guard.md](../../docs/guard.md)), run against the
-local stand with Judge in operator mode, an anvil fork of Base Sepolia or Ethereum Sepolia, or
+local stand with the mod in operator mode, an anvil fork of Base Sepolia or Ethereum Sepolia, or
 (for the reverts and the scenario) the public test networks. None of them is a test the gate runs;
 each prints what happened and exits non-zero when something did not happen as the demo says.
 
 | Script | What it shows |
 |---|---|
-| `scenario.ts` | The people of a demo Hand answer it: a Give per person on the Hand's live link, the words and hidden-fact fields sealed to Judge's inbox key N, a `Held` receipt per answer |
+| `scenario.ts` | The people of a demo Hand answer it: a Give per person on the Hand's live link, the words and hidden-fact fields sealed to the mod's inbox key N, a `Held` receipt per answer |
 | `hands/aigerim.json` | The main demo: a neighbour from Abai 12 in Almaty, with Aigerim herself, a confident impostor, a retelling from the web, a cousin with a wrong number and an old neighbour with a lead but no facts |
 | `hands/lima.json` | The second Hand, data only: a classmate from Lima, with the classmate, an impostor and a friend of a friend |
 | `flood.ts` | 200 junk answers from fresh throwaway keys, five kinds, each dropped by a cheap stage before any hidden fact is compared; the public counters before and after. Local relays only |
-| `asker-cannot-open.ts` | The asker's own key against the answers sealed to Judge: `invalid MAC` on every one; `--self-test` adds the control, the right key opening the same wrap |
+| `asker-cannot-open.ts` | The raiser's own key against the answers sealed to the mod: `invalid MAC` on every one; `--self-test` adds the control, the right key opening the same wrap |
 | `attack.ts` | Six reverts sent as real transactions with a fixed gas limit (status 0 on the explorer), each decoded: `BadPick`, `BelowFloor`, `BelowReward`, `TooEarly`, and two `EACUnauthorizedAccountRoles` on ENS |
-| `fork.ts` | A guarded Hand on a local fork of Base Sepolia and a helper's give link, to rehearse `attack.ts` without Judge |
+| `fork.ts` | A guarded Hand on a local fork of Base Sepolia and a helper's give link, to rehearse `attack.ts` without the mod |
 
 Every person, number and address in `hands/` is invented.
 
 ## The demo, in order
 
-The stand with Judge running in operator mode gives `JUDGE` (its URL), `RELAY` (the stand's
+The stand with the mod running in operator mode gives `JUDGE` (its URL), `RELAY` (the stand's
 relay), `RPC` (the stand's chain) and the stand's Core. The Hand is raised from the data file's
 rule with `tools/guard.ts raise`, which prints the Hand's id and its live link.
 
