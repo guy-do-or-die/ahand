@@ -9,7 +9,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 import {AHandCore, SignedShake, SignedGive, Give} from "../AHandCore.sol";
-import {IAHandGuard, RaiseArgs, Terms, PICK_TYPEHASH, AWARD_TYPEHASH} from "./IAHandGuard.sol";
+import {IAHandGuard, IHandNameReader, RaiseArgs, Terms, PICK_TYPEHASH, AWARD_TYPEHASH} from "./IAHandGuard.sol";
 
 /// @dev The floors a guarded Hand must clear; the factory shows them too.
 uint16 constant FLOOR_BPS = 8000; // the giver keeps at least 80%: a route can take at most 20%
@@ -30,14 +30,17 @@ contract AHandGuard is IAHandGuard, EIP712 {
     AHandCore public immutable core;
     address public immutable usdc;
     address public immutable factory;
+    /// @notice Asked only by `award`: the key the Hand's name points at must still be the mod's.
+    IHandNameReader public immutable names;
 
     address public owner;
 
     mapping(uint256 handId => Terms) private _terms;
 
-    constructor(AHandCore core_, address usdc_) EIP712("aHand", "guard/1") {
+    constructor(AHandCore core_, address usdc_, IHandNameReader names_) EIP712("aHand", "guard/1") {
         core = core_;
         usdc = usdc_;
+        names = names_;
         factory = msg.sender;
     }
 
@@ -111,6 +114,12 @@ contract AHandGuard is IAHandGuard, EIP712 {
         (address signer, ECDSA.RecoverError err,) =
             ECDSA.tryRecoverCalldata(awardDigest(handId, giveHash, cardsHash), awardSig);
         if (err != ECDSA.RecoverError.NoError || signer != mod) revert BadAward();
+        // Fails closed: a name that is gone, points elsewhere or cannot be read stops the award.
+        try names.keyOf(handId) returns (address key) {
+            if (key != mod) revert NameGone();
+        } catch {
+            revert NameGone();
+        }
 
         emit Picked(handId, giveHash, cardsHash, true);
         core.thank(handId, shakes, give, keccak256(abi.encode("ahand.guard/award", cardsHash)));
