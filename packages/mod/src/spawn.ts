@@ -5,7 +5,8 @@
  *
  * The spawner's address comes from `ahand.spawner` on the mod's name (or the configuration in a
  * rehearsal). Without one, nothing is spawned and the Hand's status is read through the mod's name
- * (line 6 yellow, "waiting for the name").
+ * (line 6 yellow, "waiting for the name"). At start it must be the spawner the guard factory's
+ * reader reads names through (`check`), and a name stands only when that reader's `keyOf` says K.
  */
 import { parseAbi, zeroHash, type Address, type Hex } from "viem";
 
@@ -20,9 +21,9 @@ export const SPAWNER_ABI = parseAbi([
   "function resolverOf(uint256 handId) view returns (address)",
   "function labelOf(uint256 handId) view returns (string)",
   "function REGISTRY() view returns (address)",
+  "event Spawned(uint256 indexed handId, string label, address resolver, address k, uint64 expiry)",
 ]);
 
-const REGISTRY_ABI = parseAbi(["function getResolver(string label) view returns (address)"]);
 const ZERO = "0x0000000000000000000000000000000000000000";
 
 export interface SpawnArgs {
@@ -54,32 +55,55 @@ export class Spawner {
   }
 
   /**
-   * The Hand's name (`<label>.<mod's name>`, the label as the spawner writes it), and whether it
-   * stands: the mod registry still points the label at the resolver the spawner last made for it.
+   * The spawner the mod names Hands through must be the one the factory's reader reads names
+   * through (REVIEW-2 #2): otherwise every name it spawns is one the guard never reads.
    */
-  async nameOf(handId: bigint): Promise<{ name: string; stands: boolean } | undefined> {
+  async check(): Promise<{ ours?: Address; reader?: Address; same: boolean }> {
+    const [ours, reader] = await Promise.all([this.spawner(), this.chain.readerSpawner()]);
+    return { ours, reader, same: !!ours && !!reader && ours.toLowerCase() === reader.toLowerCase() };
+  }
+
+  /**
+   * The Hand's name (`<label>.<mod's name>`, the label as the spawner writes it), and whether it
+   * stands for `k`: judged by the very gate the guard's award uses, the factory reader's
+   * `keyOf(handId) == k` (REVIEW-2 #1), so any break above the label (an expired parent, a moved
+   * resolver, a squat) reads as not standing.
+   */
+  async nameOf(handId: bigint, k: Address): Promise<{ name: string; stands: boolean } | undefined> {
     const at = await this.spawner();
     if (!at) return undefined;
-    const c = this.ens.client;
-    const [label, resolver, registry] = await Promise.all([
-      c.readContract({ address: at, abi: SPAWNER_ABI, functionName: "labelOf", args: [handId] }),
-      c.readContract({ address: at, abi: SPAWNER_ABI, functionName: "resolverOf", args: [handId] }),
-      c.readContract({ address: at, abi: SPAWNER_ABI, functionName: "REGISTRY" }),
+    const [label, key] = await Promise.all([
+      this.ens.client.readContract({ address: at, abi: SPAWNER_ABI, functionName: "labelOf", args: [handId] }),
+      this.chain.keyOf(handId),
     ]);
-    const current = await c.readContract({ address: registry, abi: REGISTRY_ABI, functionName: "getResolver", args: [label] });
-    return { name: `${label}.${this.ens.modName}`, stands: resolver !== ZERO && current.toLowerCase() === resolver.toLowerCase() };
+    return { name: `${label}.${this.ens.modName}`, stands: key !== ZERO && key.toLowerCase() === k.toLowerCase() };
+  }
+
+  /** Whether J_id's transaction count has passed `nonce`: the spawn sent with it is mined (or replaced). */
+  async settled(nonce: number): Promise<boolean> {
+    return (await this.ens.client.getTransactionCount({ address: this.chain.jid.address, blockTag: "latest" })) > nonce;
+  }
+
+  /** Whether the node still knows transaction `tx` (in its pool or mined). */
+  known(tx: Hex): Promise<boolean> {
+    return this.ens.client.getTransaction({ hash: tx }).then(
+      () => true,
+      () => false,
+    );
   }
 
   /**
    * Spawns the Hand's name unless it already stands. A name the owner cleared (a squatted label
-   * unregistered or pointed elsewhere) is spawned again. Returns the name and the transaction, if any.
+   * unregistered or pointed elsewhere) is spawned again. `nonce`, when given, is a dropped spawn's:
+   * the new one takes its place, so at most one of them is ever mined. Returns the name, and the
+   * transaction and its nonce, if one was sent.
    */
-  async spawn(args: SpawnArgs): Promise<{ name?: string; tx?: Hex }> {
+  async spawn(args: SpawnArgs, nonce?: number): Promise<{ name?: string; tx?: Hex; nonce?: number }> {
     const at = await this.spawner();
     if (!at) return {};
     let name: string | undefined;
     try {
-      const now = await this.nameOf(args.handId);
+      const now = await this.nameOf(args.handId, args.k);
       name = now?.name;
       if (now?.stands) return { name };
       const { request } = await this.ens.client.simulateContract({
@@ -89,9 +113,10 @@ export class Spawner {
         functionName: "spawn",
         args: [args.handId, BigInt(args.expiry), args.k, args.n, args.guard, args.ruleHash, args.compose],
       });
-      const tx = await this.chain.wallet.writeContract(request);
+      nonce ??= await this.ens.client.getTransactionCount({ address: this.chain.jid.address, blockTag: "pending" });
+      const tx = await this.chain.wallet.writeContract({ ...request, nonce });
       log("I_SPAWN", { hand: args.handId, tx });
-      return { name, tx };
+      return { name, tx, nonce };
     } catch (error) {
       log("W_SPAWN", { hand: args.handId, kind: errorCode(error) });
       return { name };
@@ -113,22 +138,42 @@ export function ensureName(mod: Mod, h: ServedHand): Promise<boolean> {
 
 async function nameOnce(mod: Mod, h: ServedHand): Promise<boolean> {
   const spawner = mod.spawner!;
-  const platform = await mod.tee.info().catch(() => ({}) as { compose_hash?: Hex });
-  const r = await spawner.spawn({
-    handId: h.handId,
-    expiry: h.expiry,
-    k: mod.keys.k.address,
-    n: mod.keys.n,
-    guard: h.guard,
-    ruleHash: h.terms.ruleHash,
-    compose: platform.compose_hash ?? zeroHash,
-  });
-  if (r.name) h.ens = { name: r.name, ...(r.tx ? { spawnTx: r.tx } : h.ens?.spawnTx ? { spawnTx: h.ens.spawnTx } : {}) };
-  if (r.tx) {
-    const ok = await mod.chain.wait(r.tx).catch(() => false);
-    if (!ok) log("W_SPAWN", { hand: h.handId, tx: r.tx });
+  const k = mod.keys.k.address;
+  // A spawn sent before and not mined yet: never a second one beside it (REVIEW-2 #6). It is
+  // replaced, under its own nonce, only once the node has forgotten it.
+  let replace: number | undefined;
+  if (h.spawning && (await spawner.settled(h.spawning.nonce).catch(() => false))) h.spawning = undefined;
+  if (h.spawning) {
+    if (await spawner.known(h.spawning.tx)) return read(mod, h, k);
+    replace = h.spawning.nonce;
   }
-  const now = await spawner.nameOf(h.handId).catch(() => undefined);
+  const platform = await mod.tee.info().catch(() => ({}) as { compose_hash?: Hex });
+  const r = await spawner.spawn(
+    {
+      handId: h.handId,
+      expiry: h.expiry,
+      k,
+      n: mod.keys.n,
+      guard: h.guard,
+      ruleHash: h.terms.ruleHash,
+      compose: platform.compose_hash ?? zeroHash,
+    },
+    replace,
+  );
+  if (r.name) h.ens = { name: r.name, ...(r.tx ? { spawnTx: r.tx } : h.ens?.spawnTx ? { spawnTx: h.ens.spawnTx } : {}) };
+  if (r.tx && r.nonce !== undefined) {
+    h.spawning = { tx: r.tx, nonce: r.nonce };
+    const mined = await mod.chain.wait(r.tx).then(
+      (ok) => (ok || log("W_SPAWN", { hand: h.handId, tx: r.tx }), true),
+      () => false,
+    );
+    if (mined) h.spawning = undefined;
+  }
+  return read(mod, h, k);
+}
+
+async function read(mod: Mod, h: ServedHand, k: Address): Promise<boolean> {
+  const now = await mod.spawner!.nameOf(h.handId, k).catch(() => undefined);
   h.nameStands = !!now?.stands;
   h.nameTries = h.nameStands ? 0 : h.nameTries + 1;
   return h.nameStands;

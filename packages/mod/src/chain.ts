@@ -49,6 +49,13 @@ export const FACTORY_ABI = parseAbi([
   "function IMPL() view returns (address)",
   "function CORE() view returns (address)",
   "function USDC() view returns (address)",
+  "function NAMES() view returns (address)",
+]);
+
+/** The guard's Hand-name gate: `keyOf` is what `G.award` reads; `SPAWNER` only on the ENSv2 reader. */
+export const NAMES_ABI = parseAbi([
+  "function keyOf(uint256 handId) view returns (address)",
+  "function SPAWNER() view returns (address)",
 ]);
 
 export interface Terms {
@@ -98,6 +105,8 @@ export class ModChain {
   readonly client: PublicClient;
   readonly wallet: WalletClient;
 
+  private namesAt?: Promise<Address>;
+
   constructor(
     readonly config: ChainConfig,
     readonly jid: LocalAccount,
@@ -140,6 +149,27 @@ export class ModChain {
 
   isGuard(g: Address): Promise<boolean> {
     return this.client.readContract({ address: this.config.factory, abi: FACTORY_ABI, functionName: "isGuard", args: [g] });
+  }
+
+  /** The factory's Hand-name reader: immutable, so read once. */
+  names(): Promise<Address> {
+    this.namesAt ??= this.client
+      .readContract({ address: this.config.factory, abi: FACTORY_ABI, functionName: "NAMES" })
+      .catch((error) => {
+        this.namesAt = undefined;
+        throw error;
+      });
+    return this.namesAt;
+  }
+
+  /** The key Hand `handId`'s name points at, read through the very gate `G.award` uses (0 when gone). */
+  async keyOf(handId: bigint): Promise<Address> {
+    return this.client.readContract({ address: await this.names(), abi: NAMES_ABI, functionName: "keyOf", args: [handId] });
+  }
+
+  /** The spawner the factory's reader reads names through; undefined for a reader without one (the stand's). */
+  async readerSpawner(): Promise<Address | undefined> {
+    return this.client.readContract({ address: await this.names(), abi: NAMES_ABI, functionName: "SPAWNER" }).catch(() => undefined);
   }
 
   owner(g: Address): Promise<Address> {
