@@ -22,7 +22,7 @@ import { dataHashOf, isDataOf, normalizeText, textValue, type Statement } from "
 import { describeHand } from "./describe.js";
 import { aHandGuardAbi, aHandGuardFactoryAbi } from "./abi-guard.js";
 import { type GuardEns, type HandNameRecords, type JudgeRecords } from "./ens.js";
-import { AWARD_TYPES, GUARD_LIMITS, GUARD_STATEMENT, HELD_TYPES, JUDGE_NAME, PICK_TYPES, guardDomain } from "./guard-names.js";
+import { AWARD_TYPES, GUARD_LIMITS, GUARD_STATEMENT, HELD_TYPES, JUDGE_NAME, PICK_TYPES, guardDomain, handName } from "./guard-names.js";
 import type { Attachments, OpenedLink } from "./link.js";
 import type { QuoteCheck } from "./quote.js";
 
@@ -518,6 +518,9 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
         const at = { chain: "sepolia" as const, block: name.block.toString() };
         const facts: Record<string, string> = { name: name.name, resolver: name.resolver, spawned: name.spawned, judgeRegistry: name.judgeRegistry, expiry: String(name.expiry) };
         if (name.judgeRegistry === zeroAddress) return fail(6, "no-judge-registry", facts, at), stop();
+        // The spawner names Hands of this Core only, and under the label made from it.
+        if (!isAddressEqual(name.spawnerCore, core)) return fail(6, "spawner-core", { ...facts, spawnerCore: name.spawnerCore }, at), stop();
+        if (name.name !== handName(chainId, core, handId)) return fail(6, "name-label", facts, at), stop();
         if (!isAddressEqual(name.resolver, name.spawned)) return fail(6, "resolver-changed", facts, at), stop();
         if (name.expiry !== coreHand.expiry) return fail(6, "name-expiry", facts, at), stop();
         if (!name.k || !isAddressEqual(name.k, k)) return fail(6, "name-k", facts, at), stop();

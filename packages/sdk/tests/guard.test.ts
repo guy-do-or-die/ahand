@@ -263,7 +263,8 @@ describe("checkSealTarget", () => {
     });
 
     const named = (change: Partial<HandNameRecords> = {}): HandNameRecords => ({
-      name: "h84532-7.mod.ahand.eth",
+      name: "h84532-62b20000-7.mod.ahand.eth",
+      spawnerCore: CORE,
       block: 100n,
       spawned: "0x9900000000000000000000000000000000000099",
       judgeRegistry: "0x8800000000000000000000000000000000000088",
@@ -297,6 +298,8 @@ describe("checkSealTarget", () => {
       ["another rule", { rule: zeroHash }, "name-rule"],
       ["the same id on another Core (a redeploy)", { hand: "eip155:84532:0x1111111111111111111111111111111111111111/7" }, "name-hand"],
       ["no ahand.hand", { hand: undefined }, "name-hand"],
+      ["a spawner of another Core", { spawnerCore: "0x1111111111111111111111111111111111111111" as Address }, "spawner-core"],
+      ["a label not made from this Core", { name: "h84532-7.mod.ahand.eth" }, "name-label"],
     ] as const)("refuses %s", async (_what, change, why) => {
       const result = await checkSealTarget(inputOf(world({ name: named(change) })));
       expect(result.ok).toBe(false);
