@@ -227,9 +227,9 @@ export function useEndpoint(chainId: number, handId: bigint, override: string | 
   const [found, setFound] = useState<{ key: string; base: string | null }>();
   const key = `${chainId}:${handId}`;
   useEffect(() => {
-    if (accepted || !guard) return;
+    if (accepted || !guard?.ens) return;
     let live = true;
-    endpointFromEns(chainId, config.cores.canonical, handId, guard).then(
+    endpointFromEns(chainId, config.cores.canonical, handId, { ens: guard.ens, endpoints: guard.endpoints }).then(
       (base) => live && setFound({ key, base: base ?? null }),
       () => live && setFound({ key, base: null }),
     );
@@ -238,7 +238,7 @@ export function useEndpoint(chainId: number, handId: bigint, override: string | 
     };
   }, [accepted, guard, chainId, handId, key]);
   if (accepted) return accepted;
-  if (!guard) return null;
+  if (!guard?.ens) return null;
   return found && found.key === key ? found.base : undefined;
 }
 
@@ -247,12 +247,12 @@ export function useModRecords(): ModRecords | undefined {
   const [records, setRecords] = useState<ModRecords>();
   useEffect(() => {
     const guard = config.guard;
-    if (!guard) {
+    if (!guard?.ens) {
       setRecords({});
       return;
     }
     let live = true;
-    modRecords(guard).then(
+    modRecords({ ens: guard.ens }).then(
       (value) => live && setRecords(value),
       () => live && setRecords({}),
     );
@@ -270,7 +270,7 @@ export function useRoleGraph(hand: { chainId: number; handId: bigint }, people: 
   useEffect(() => {
     const guard = config.guard;
     const core = config.cores.canonical;
-    if (!guard || !core) {
+    if (!guard?.ens || !core) {
       setRead({ key, value: { state: "ok", value: undefined } });
       return;
     }
@@ -292,7 +292,7 @@ export function useRestarts(resolver: Address | undefined): Read<Restart[]> | un
   const [read, setRead] = useState<{ key: string; value: Read<Restart[]> }>();
   useEffect(() => {
     const guard = config.guard;
-    if (!resolver || !guard) return;
+    if (!resolver || !guard?.ens) return;
     let live = true;
     readRestarts(ensClient(guard.ens.rpcUrls), resolver).then(
       (value) => live && setRead({ key: resolver, value: { state: "ok", value } }),

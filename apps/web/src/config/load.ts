@@ -1,9 +1,9 @@
 import { usdcGasOf } from "@ahand/abi";
-import { ENS_CHAIN_ID, MOD_NAME } from "@ahand/sdk";
+import { ENS_CHAIN_ID, MOD_NAME, endpointAllowed } from "@ahand/sdk";
 
 import { chainConfigOf, chainFacts, knownChain, KNOWN_CHAIN_IDS } from "./chains";
 import { localChainProblem } from "./local";
-import { isTestnet, type Address, type AppConfig, type GuardConfig, type Hex } from "./schema";
+import { isTestnet, type Address, type AppConfig, type GuardConfig, type GuardPinned, type Hex } from "./schema";
 
 /** A configuration that does not match the schema. The message names the first wrong field. */
 export class ConfigError extends Error {
@@ -80,16 +80,21 @@ const HTTPS_ORIGIN = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]{1,5})?$/;
 /** This machine over http: the stand's stand-in mod. */
 const LOCAL_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost)(:[0-9]{1,5})?$/;
 
-/** `guard`: the mod's name, the RPCs it resolves on, where it answers, and Phala's PCCS. */
+/**
+ * `guard`: the mod's name, its records (`ens`, the RPCs the name resolves on, or `pinned`, the
+ * records themselves), where it answers, and Phala's PCCS.
+ */
 function guardOf(value: unknown, local: boolean): GuardConfig {
   const g = object(value, "guard");
-  // The SDK pins both: a helper seals only to this name, read on this chain. The configuration says
-  // them again so the page and its CSP are written from one file, and may not say otherwise.
+  const given = (field: unknown) => field !== undefined && field !== null;
+  // The SDK pins the name: a helper seals only to the mod a Hand's description names by it. The
+  // configuration says it again so the page and its CSP are written from one file, and may not
+  // say otherwise.
   const mod = string(g.mod, "guard.mod");
   if (mod !== MOD_NAME) throw new ConfigError(`guard.mod must be ${MOD_NAME}, the name @ahand/sdk pins`);
-  const ens = object(g.ens, "guard.ens");
-  const ensChain = integer(ens.chainId, "guard.ens.chainId", 1);
-  if (ensChain !== ENS_CHAIN_ID) throw new ConfigError(`guard.ens.chainId must be ${ENS_CHAIN_ID}, the chain @ahand/sdk reads ${MOD_NAME} on`);
+  // The mod's records come from one place: its name, or the build.
+  if (given(g.ens) && given(g.pinned)) throw new ConfigError("guard must have ens or pinned, not both: the mod's records come from one place");
+  if (!given(g.ens) && !given(g.pinned)) throw new ConfigError("guard must have ens (the mod's name is read) or pinned (the build fixes the mod's records)");
   const rpcs = (v: unknown, at: string) => {
     const urls = list(v, at, (item, itemAt) => url(item, itemAt, local ? ["http:", "https:"] : ["https:"]));
     if (urls.length === 0) throw new ConfigError(`${at} must name at least one RPC`);
@@ -101,9 +106,27 @@ function guardOf(value: unknown, local: boolean): GuardConfig {
     throw new ConfigError(`${at} must be a Phala Cloud gateway (https://*.dstack-….phala.network), an https origin${local ? " or this machine over http" : ""}`);
   });
   if (endpoints.length === 0) throw new ConfigError("guard.endpoints must name where the mod answers");
+  const ensOf = (): NonNullable<GuardConfig["ens"]> => {
+    // The SDK pins the chain too: the name is read on this one and no other.
+    const ens = object(g.ens, "guard.ens");
+    const chainId = integer(ens.chainId, "guard.ens.chainId", 1);
+    if (chainId !== ENS_CHAIN_ID) throw new ConfigError(`guard.ens.chainId must be ${ENS_CHAIN_ID}, the chain @ahand/sdk reads ${MOD_NAME} on`);
+    return { chainId, rpcUrls: rpcs(ens.rpcUrls, "guard.ens.rpcUrls") };
+  };
+  const pinnedOf = (): GuardPinned => {
+    const p = object(g.pinned, "guard.pinned");
+    const endpoint = string(p.endpoint, "guard.pinned.endpoint");
+    if (!HTTPS_ORIGIN.test(endpoint) && !(local && LOCAL_ORIGIN.test(endpoint))) {
+      throw new ConfigError(`guard.pinned.endpoint must be the mod's exact https origin${local ? ", or this machine over http" : ""}: no wildcard, no path`);
+    }
+    // The matcher the helper's check holds the mod's address to (@ahand/sdk `endpointAllowed`): an
+    // endpoint the check would refuse, or the CSP would not let the page reach, stops the build.
+    if (!endpointAllowed(endpoint, endpoints)) throw new ConfigError("guard.pinned.endpoint must be one guard.endpoints allows");
+    return { factory: address(p.factory, "guard.pinned.factory"), endpoint, jId: address(p.jId, "guard.pinned.jId") };
+  };
   return {
     mod,
-    ens: { chainId: ensChain, rpcUrls: rpcs(ens.rpcUrls, "guard.ens.rpcUrls") },
+    ...(given(g.ens) ? { ens: ensOf() } : { pinned: pinnedOf() }),
     ...(g.mainnet === undefined || g.mainnet === null ? {} : { mainnet: { rpcUrls: rpcs(object(g.mainnet, "guard.mainnet").rpcUrls, "guard.mainnet.rpcUrls") } }),
     endpoints,
     pccs: new URL(url(g.pccs, "guard.pccs", ["https:"])).origin,

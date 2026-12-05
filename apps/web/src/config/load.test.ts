@@ -217,14 +217,23 @@ describe("guarded Hands (guard)", () => {
   const sepolia = JSON.parse(readFileSync(new URL("./base-sepolia.json", import.meta.url), "utf8"));
   const guard = sepolia.guard as Record<string, unknown>;
   const withGuard = (fields: Record<string, unknown>) => ({ ...sepolia, guard: { ...guard, ...fields } });
+  /** The guard without `ens`: what a build that reads no name for the mod keeps of it. */
+  const { ens: _ens, ...unnamed } = guard;
+  /** The mod's records as a build would fix them: a CVM behind the first listed gateway. Test values, no real mod's. */
+  const pinned: { factory: Hex; endpoint: string; jId: Hex } = {
+    factory: "0x6f00000000000000000000000000000000000001",
+    endpoint: "https://0123456789abcdef0123456789abcdef01234567-8090.dstack-pha-prod7.phala.network",
+    jId: "0x1d00000000000000000000000000000000000001",
+  };
+  const withPinned = (fields: Record<string, unknown> = {}, more: Record<string, unknown> = {}) => ({ ...sepolia, guard: { ...unnamed, ...more, pinned: { ...pinned, ...fields } } });
 
   test("base-sepolia.json names the pinned mod on Ethereum Sepolia with two RPCs, a mainnet RPC, Phala gateways and Phala's PCCS", () => {
     const parsed = parseConfig(sepolia).guard!;
     expect(parsed.mod).toBe(MOD_NAME);
-    expect(parsed.ens.chainId).toBe(ENS_CHAIN_ID);
+    expect(parsed.ens?.chainId).toBe(ENS_CHAIN_ID);
     // One public RPC down would stop every guarded answer: the check needs a second.
-    expect(parsed.ens.rpcUrls.length).toBe(2);
-    expect(new Set(parsed.ens.rpcUrls.map((url) => new URL(url).host)).size).toBe(2);
+    expect(parsed.ens?.rpcUrls.length).toBe(2);
+    expect(new Set(parsed.ens?.rpcUrls.map((url) => new URL(url).host)).size).toBe(2);
     expect(parsed.mainnet?.rpcUrls.length).toBe(1);
     for (const endpoint of parsed.endpoints) expect(endpoint).toMatch(/^https:\/\/\*\.dstack-[a-z0-9-]+\.phala\.network$/);
     expect(parsed.pccs).toBe("https://pccs.phala.network");
@@ -240,6 +249,46 @@ describe("guarded Hands (guard)", () => {
     expect(() => parseConfig(withGuard({ ens: { chainId: ENS_CHAIN_ID, rpcUrls: ["http://sepolia.example"] } }))).toThrow(/guard.ens.rpcUrls\[0\] must start with https:/);
     expect(() => parseConfig(withGuard({ mainnet: { rpcUrls: [] } }))).toThrow(/guard.mainnet.rpcUrls/);
     expect(parseConfig(withGuard({ mainnet: undefined })).guard?.mainnet).toBeUndefined();
+  });
+
+  test("the mod's records come from one place: its name (ens) or the build (pinned), never both and never neither", () => {
+    expect(() => parseConfig({ ...sepolia, guard: unnamed })).toThrow(/guard must have ens \(the mod's name is read\) or pinned \(the build fixes the mod's records\)/);
+    expect(() => parseConfig({ ...sepolia, guard: { ...unnamed, ens: null, pinned: null } })).toThrow(/guard must have ens \(/);
+    expect(() => parseConfig(withGuard({ pinned }))).toThrow(/guard must have ens or pinned, not both/);
+    // With a name the build fixes nothing; with nothing to read, it says the three records itself.
+    const named = parseConfig(withGuard({})).guard!;
+    expect("pinned" in named).toBe(false);
+    const fixed = parseConfig(withPinned()).guard!;
+    expect("ens" in fixed).toBe(false);
+    expect(fixed.pinned).toEqual(pinned);
+    // The rest of the block is the same either way: the name a Hand's description carries, the mainnet RPC, the endpoints, the PCCS.
+    const { ens: _named, ...restOfNamed } = named;
+    const { pinned: _fixed, ...restOfFixed } = fixed;
+    expect(restOfFixed).toEqual(restOfNamed);
+    expect(fixed.mod).toBe(MOD_NAME);
+    expect(() => parseConfig(withPinned({}, { mod: "mod.other.eth" }))).toThrow(/guard.mod must be mod.ahand.eth/);
+  });
+
+  test("pinned: the factory and J_id are addresses, the endpoint the mod's exact https origin, one guard.endpoints allows", () => {
+    for (const bad of ["https://*.dstack-pha-prod7.phala.network", `${pinned.endpoint}/v1`, `${pinned.endpoint}/`, pinned.endpoint.replace("https:", "http:"), "http://127.0.0.1:18590", pinned.endpoint.replace("https://", ""), ""]) {
+      expect(() => parseConfig(withPinned({ endpoint: bad }))).toThrow(/guard.pinned.endpoint must be the mod's exact https origin: no wildcard, no path/);
+    }
+    // An origin the helper's check would refuse (@ahand/sdk `endpointAllowed`), and the CSP would not let the page reach.
+    for (const outside of ["https://mod.ahand.in", "https://abc-8090.dstack-other.phala.network", "https://dstack-pha-prod7.phala.network.evil.example", `${pinned.endpoint}:8443`]) {
+      expect(() => parseConfig(withPinned({ endpoint: outside }))).toThrow(/guard.pinned.endpoint must be one guard.endpoints allows/);
+    }
+    expect(parseConfig(withPinned({ endpoint: "https://mod.ahand.in" }, { endpoints: ["https://mod.ahand.in"] })).guard?.pinned?.endpoint).toBe("https://mod.ahand.in");
+    for (const field of ["factory", "jId"]) {
+      expect(() => parseConfig(withPinned({ [field]: "0x12" }))).toThrow(new RegExp(`guard.pinned.${field} must be a 20-byte hex address`));
+      expect(() => parseConfig(withPinned({ [field]: undefined }))).toThrow(new RegExp(`guard.pinned.${field} must be a string`));
+    }
+    expect(() => parseConfig(withPinned({ endpoint: undefined }))).toThrow(/guard.pinned.endpoint must be a string/);
+    expect(() => parseConfig({ ...sepolia, guard: { ...unnamed, pinned: "mod" } })).toThrow(/guard.pinned must be an object/);
+    // A stand's mod answers on this machine over http: only a local chain may pin that.
+    const stand = (endpoint: string) => ({ ...on(LOCAL_CHAIN_ID, true), guard: { ...unnamed, endpoints: ["http://127.0.0.1:18590"], pinned: { ...pinned, endpoint } } });
+    expect(parseConfig(stand("http://127.0.0.1:18590")).guard?.pinned).toEqual({ ...pinned, endpoint: "http://127.0.0.1:18590" });
+    expect(() => parseConfig(stand("http://127.0.0.1:18591"))).toThrow(/guard.pinned.endpoint must be one guard.endpoints allows/);
+    expect(() => parseConfig(stand("http://192.168.1.5:18590"))).toThrow(/guard.pinned.endpoint must be the mod's exact https origin, or this machine over http/);
   });
 
   test("endpoints: a Phala Cloud gateway or an exact https origin; this machine only on a local chain; never a wider wildcard", () => {
@@ -274,8 +323,8 @@ describe("ethereum-sepolia.json", () => {
 
   test("the Hands' chain and the mod's ENS chain are one: the guard reads ENS through the chain's RPC first, then a second", () => {
     const config = parseConfig(eth);
-    expect(config.guard?.ens.chainId).toBe(config.chain.id);
-    expect(config.guard?.ens.rpcUrls).toEqual([...config.chain.rpcUrls, "https://sepolia.gateway.tenderly.co"]);
+    expect(config.guard?.ens?.chainId).toBe(config.chain.id);
+    expect(config.guard?.ens?.rpcUrls).toEqual([...config.chain.rpcUrls, "https://sepolia.gateway.tenderly.co"]);
     expect(ENS_CHAIN_ID).toBe(config.chain.id);
   });
 

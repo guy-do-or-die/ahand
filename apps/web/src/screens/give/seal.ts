@@ -49,7 +49,7 @@ export function onStand(): boolean {
  */
 async function guardEns(opened: OpenedAddress, said: GuardDescription): Promise<GuardEns> {
   const guard = config.guard;
-  if (!onStand()) return sepoliaEns(sepoliaReader(guard?.ens.rpcUrls.length ? guard.ens.rpcUrls : SEPOLIA_RPCS));
+  if (!onStand()) return sepoliaEns(sepoliaReader(guard?.ens?.rpcUrls.length ? guard.ens.rpcUrls : SEPOLIA_RPCS));
   const endpoint = guard?.endpoints.find((pattern) => !pattern.includes("*"));
   if (!endpoint) throw new Error("the stand names no mod");
   const base = clientOf(opened.domain.chainId);

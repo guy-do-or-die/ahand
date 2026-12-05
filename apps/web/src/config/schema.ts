@@ -198,9 +198,10 @@ export interface AppConfig {
 
 /**
  * What a helper's check of a guarded Hand reaches from the browser (@ahand/sdk `checkSealTarget`):
- * the mod's ENS name and where it resolves, the mod itself, and the collateral that
- * verifies its quote. Every source here goes into the CSP's connect-src (csp.ts `guardSourcesOf`),
- * and nothing else of Phala's: the model gateway (ACI) is the mod's to call, never the page's.
+ * the mod's records, read from its ENS name (`ens`) or fixed by the build (`pinned`), the mod
+ * itself, and the collateral that verifies its quote. Every source here goes into the CSP's
+ * connect-src (csp.ts `guardSourcesOf`), and nothing else of Phala's: the model gateway (ACI) is
+ * the mod's to call, never the page's.
  */
 export interface GuardConfig {
   /** The mod's ENS name, the one a Hand's description must name: @ahand/sdk `MOD_NAME`, "mod.ahand.eth", and no other. */
@@ -208,9 +209,12 @@ export interface GuardConfig {
   /**
    * Where that name resolves: the chain (@ahand/sdk `ENS_CHAIN_ID`, Ethereum Sepolia) and its RPCs,
    * read through viem's UniversalResolver. The second is asked when the first fails: one public RPC
-   * down for a day would otherwise stop every guarded answer.
+   * down for a day would otherwise stop every guarded answer. Absent: this build reads no name for
+   * the mod, and `pinned` says its records. A configuration has one of the two, never both.
    */
-  ens: { chainId: number; rpcUrls: string[] };
+  ens?: { chainId: number; rpcUrls: string[] };
+  /** The mod's records fixed by the build, where it reads no name for the mod (no `ens`). */
+  pinned?: GuardPinned;
   /**
    * Ethereum mainnet's RPCs, for a rule that names a person by their ENS name (read with the
    * mod, never instead of it). Absent means no such rule.
@@ -220,11 +224,28 @@ export interface GuardConfig {
    * Where the mod answers, as CSP sources: a Phala Cloud gateway as
    * `https://*.<gateway>.phala.network` (a CVM's address is `<app id>-<port>.<gateway>.phala.network`),
    * an exact https origin, or on a local chain this machine's stand-in over http. The mod's own
-   * address comes from ENS (`agent-endpoint[web]`); one outside these is refused.
+   * address comes from ENS (`agent-endpoint[web]`) or from `pinned.endpoint`; one outside these
+   * is refused.
    */
   endpoints: string[];
   /** The PCCS `@phala/dcap-qvl` fetches a quote's collateral from: "https://pccs.phala.network". */
   pccs: string;
+}
+
+/**
+ * The mod's records as the build fixes them: what `mod.ahand.eth` would say (@ahand/sdk
+ * `ModRecords`), written into the configuration. All three are public: they ship in every page.
+ * They are what the build expects, not a proof: the helper's check asks `endpoint` for the mod's
+ * quote and passes only when the quote names `jId`, and a Hand's guard must be a clone `factory`
+ * made.
+ */
+export interface GuardPinned {
+  /** The guard factory on the Hands' chain: a guarded Hand's guard must be one of its clones. */
+  factory: Address;
+  /** The mod's exact https origin, one that `endpoints` allows (on a local chain, this machine over http): the quote is asked there. */
+  endpoint: string;
+  /** The mod's gas address, J_id: the one its quote must name. */
+  jId: Address;
 }
 
 /** Signals' address, the signed replies' verifying contract, and the token it measures in (a Hand in another token takes no Down). */
