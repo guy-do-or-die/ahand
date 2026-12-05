@@ -180,6 +180,7 @@
       "dependencies": {
         "@ahand/abi": "workspace:*",
         "@ahand/sdk": "workspace:*",
+        "@phala/dcap-qvl": "0.7.3",
         "viem": "2.58.4",
       },
       "devDependencies": {

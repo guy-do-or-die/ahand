@@ -385,6 +385,20 @@ function printLines(lines: CheckLine[]): void {
   }
 }
 
+/**
+ * Line 3's signature check, as the helper's app runs it (apps/web screens/give/seal.ts): the quote's
+ * chain to Intel's root and its TCB status, by @phala/dcap-qvl with collateral from Phala's PCCS.
+ */
+async function verifyQuote(quote: Uint8Array): Promise<{ status: string }> {
+  const { getCollateralAndVerify } = await import("@phala/dcap-qvl");
+  const verified = await getCollateralAndVerify(quote, PCCS);
+  if (!verified.report.asTd10()) throw new Error("not a TDX TD report");
+  return { status: verified.status };
+}
+
+/** Where line 3 fetches a quote's collateral: the PCCS the site configurations name. */
+const PCCS = "https://pccs.phala.network";
+
 /** The helper's check of a live link (lines 1–8), as a helper's app runs it. */
 async function helperCheck(net: Net, address: string, jId: Address | undefined, endpoint: string): Promise<{ opened: Awaited<ReturnType<typeof openAddress>>; checked: SealCheck }> {
   const opened = await openAddress(address, net.getHand, net.options);
@@ -392,7 +406,7 @@ async function helperCheck(net: Net, address: string, jId: Address | undefined, 
     opened,
     base: net.client,
     ens: net.ens(jId, endpoint),
-    quote: (url, records: ModRecords) => checkQuote({ endpoint: url, ens: records }),
+    quote: (url, records: ModRecords) => checkQuote({ endpoint: url, ens: records, verify: verifyQuote }),
     stand: net.local,
   });
   return { opened, checked };
