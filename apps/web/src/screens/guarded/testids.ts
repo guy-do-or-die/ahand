@@ -12,6 +12,8 @@ export const GTID = {
   reveal: "guarded-reveal",
   words: "guarded-words",
   match: "guarded-match",
+  replyInput: "guarded-reply-input",
+  replySend: "guarded-reply-send",
   lens: "guarded-lens",
   roles: "guarded-roles",
   restarts: "guarded-restarts",

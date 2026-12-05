@@ -9,8 +9,9 @@ import { useHoldsLink } from "../../link-carry";
 import { navigate, usePlace } from "../../router";
 import type { ScreenProps } from "../../routes";
 import { useOpened } from "../../store/memory";
-import { Addr, CopyRow, ErrorBand, MetaLine, QuietButton, minute, useLens } from "../../ui";
+import { Addr, Chat, ChatBox, CopyRow, ErrorBand, MetaLine, QuietButton, minute, useLens, type ChatLine } from "../../ui";
 import { useTypedSigner, useWallet } from "../../wallet";
+import { MAX_WORDS } from "../give/flow";
 import { coreOn } from "../my/place";
 import type { GuardTerms } from "./chain";
 import type { JudgeRecords } from "./endpoint";
@@ -18,7 +19,6 @@ import type { RoleGraph } from "./roles";
 import type { Restart } from "./restarts";
 import { CardsRefused, droppedTotal, pickCommand, trustPage, pickTypedData, publicOf, revealKeyOf, sendPick, type Card, type Cards, type Status } from "./judge";
 import { cardPhrases, unknownReasons, verdictText } from "./phrases";
-import type { RevealCheck } from "./reveal";
 import { GTID } from "./testids";
 import { GO, isRefusal, useEndpoint, useInfo, useJudgeRecords, useRestarts, useRoleGraph, usePaid, useGuard, useReveal, useVerifier, type Read, type Verifier } from "./useGuarded";
 
@@ -133,7 +133,7 @@ function StatusLine({ state, terms }: { state?: string; terms: GuardTerms }) {
 
 function Counters({ verifier, base, closed, records, handId, demo }: { verifier?: Verifier; base: string | null | undefined; closed: boolean; records?: JudgeRecords; handId: bigint; demo: boolean }) {
   if (base === undefined) return <p className="ah-meta m-0" role="status">{t("guarded.reading")}</p>;
-  if (base === null) return <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.judge.none")}</p>;
+  if (base === null) return closed ? null : <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.judge.none")}</p>;
   const status = verifier?.status;
   if (!status || status.state === "reading") return <p className="ah-meta m-0" role="status">{t("guarded.reading")}</p>;
   if (status.state === "failed") return <JudgeTrouble error={status.error} />;
@@ -275,32 +275,42 @@ function PickControl({ card, chainId, handId, cardsHash, picking, owner, onChoos
   );
 }
 
+/** The most characters a note to the helper takes: what a reply on /give takes. */
+const MAX_NOTE = MAX_WORDS;
+
 function Revealed({ chainId, core, handId, r, paid, pickTx }: { chainId: number; core: Address; handId: bigint; r?: Hex; paid?: Hex; pickTx?: Hex }) {
   const hand = useMemo(() => ({ chainId, core, handId }), [chainId, core, handId]);
-  const check: RevealCheck | undefined = useReveal(r, hand, paid);
+  const { check, notes, send } = useReveal(r, hand, paid);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
   const explorer = pickTx ? explorerUrl("tx", pickTx) : undefined;
   if (!r) return <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.noKey")}</p>;
+  const fields = check?.ok ? Object.values(check.fields).filter(Boolean) : [];
+  const lines: ChatLine[] = check?.ok
+    ? [
+        { id: check.giveHash, mine: false, text: check.text, ...(fields.length > 0 ? { note: fields.join(" · ") } : {}) },
+        ...notes.map((note) => ({ id: note.id, mine: note.mine, text: note.text, ...(note.at !== undefined ? { at: note.at } : {}), ...(note.state ? { state: note.state } : {}) })),
+      ]
+    : [];
+  const answer = async () => {
+    const text = draft.trim();
+    if (!text || !send) return;
+    setBusy(true);
+    setDraft("");
+    await send(text);
+    setBusy(false);
+  };
   return (
     <div className="flex flex-col gap-3" data-testid={GTID.reveal} data-value={check ? (check.ok ? "match" : check.why) : "waiting"}>
       {!check ? <p className="ah-meta m-0" role="status">{t("guarded.reveal.waiting")}</p> : null}
       {check && !check.ok ? <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.reveal.bad")}</p> : null}
       {check?.ok ? (
         <>
-          <p className="m-0 whitespace-pre-wrap text-[length:var(--fs-body-lg)] leading-snug" data-testid={GTID.words}>
-            {check.text}
-          </p>
-          {Object.keys(check.fields).length > 0 ? (
-            <ul className="m-0 flex list-none flex-col gap-1 p-0">
-              {Object.entries(check.fields).map(([slot, value]) => (
-                <li key={slot} className="ah-meta m-0">
-                  {value}
-                </li>
-              ))}
-            </ul>
-          ) : null}
           <p className="m-0 font-semibold" data-testid={GTID.match}>
             {t("guarded.reveal.match")}
           </p>
+          <Chat lines={lines} label={t("guarded.reveal.answer")} their={t("guarded.reveal.helper")} peer="giver" testId={GTID.words} replies={notes.filter((n) => !n.mine).length} />
+          {send ? <ChatBox value={draft} onChange={setDraft} onSend={() => void answer()} label={t("guarded.reveal.reply")} maxLength={MAX_NOTE} busy={busy} inputTestId={GTID.replyInput} sendTestId={GTID.replySend} /> : null}
         </>
       ) : null}
       {explorer ? (

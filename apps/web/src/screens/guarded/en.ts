@@ -69,6 +69,9 @@ const en = {
   "guarded.reveal.waiting": "Waiting for the words of the chosen answer…",
   "guarded.reveal.match": "Matches the fingerprint on the network",
   "guarded.reveal.bad": "Words came that are not the paid answer. They are not shown",
+  "guarded.reveal.answer": "The answer",
+  "guarded.reveal.helper": "The helper",
+  "guarded.reveal.reply": "Write to the helper",
   "guarded.reveal.explorer": "See the payment",
 
   "guarded.lens.verifier": "mod K",
