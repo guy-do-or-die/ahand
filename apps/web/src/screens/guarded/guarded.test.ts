@@ -58,7 +58,7 @@ describe("cards open only with the asker's key R", () => {
   const r = newChatKey();
   const rHex = r.secret;
   const plain = {
-    cards: [{ giveHash: `0x${"ab".repeat(32)}`, verdict: "pass", reasons: ["hidden.right", "speaker.self"], contact: "phone", hops: 2, copies: 1, wrongGuessesBefore: 3, order: 5, mode: "model" }],
+    cards: [{ giveHash: `0x${"ab".repeat(32)}`, verdict: "pass", reasons: ["facts_right", "speaker_self"], contact: "phone", hops: 2, copies: 1, wrongGuessesBefore: 3, order: 5, mode: "model" }],
     failed: 3,
     cantVerify: 1,
     wrongGuesses: 12,
@@ -149,10 +149,10 @@ describe("a card's words come from the phrase table only", () => {
   const say = (id: string, values?: Record<string, unknown>) => (values ? `${id}(${JSON.stringify(values)})` : id);
   const card = { giveHash: zeroHash, verdict: "fail" as const, contact: "none" as const, hops: 0, copies: 1, wrongGuessesBefore: 0, order: 3, mode: "code-only" as const };
 
-  test("both spellings of a reason read the same", () => {
-    expect(cardPhrases({ ...card, reasons: ["fact_wrong"] }, say)[0]).toBe(cardPhrases({ ...card, reasons: ["facts_wrong"] }, say)[0]);
+  test("api.ts reasons read as the table's phrases, a public item with its number", () => {
+    expect(cardPhrases({ ...card, reasons: ["facts_wrong"] }, say)[0]).toBe("guarded.reason.hiddenWrong");
     expect(cardPhrases({ ...card, reasons: ["public_not_met:p2"] }, say)[0]).toBe('guarded.reason.itemNotMet({"n":2})');
-    expect(cardPhrases({ ...card, reasons: ["item_not_met_2"] }, say)[0]).toBe('guarded.reason.itemNotMet({"n":2})');
+    expect(unknownReasons({ ...card, reasons: ["item_not_met_2"] })).toEqual(["item_not_met_2"]);
   });
 
   test("an unknown code stays off the calm line", () => {
