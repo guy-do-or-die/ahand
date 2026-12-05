@@ -18,8 +18,12 @@ import {Forwarder} from "../test/mocks/Forwarder.sol";
 ///         follows from the initcode alone: anyone who rebuilds the initcode from the source can
 ///         derive the address and check that the code there is this Core. On the local chain
 ///         (31337) only, it also deploys the test tokens, mints them to anvil accounts 1 to 5, and
-///         deploys the test account factory and the forwarder. Running it again is harmless: what
-///         is already there is kept, and nothing is minted twice.
+///         deploys the test account factory and the forwarder. AHandTip over this Core goes out on
+///         the local chain always, and on another chain with `DEPLOY_TIP=true`: CREATE2 through the
+///         same deployer, salt keccak256("aHand/AHandTip"), the Core its one constructor argument,
+///         so its address too follows from the code and this Core. Tip has no owner. Running it
+///         again is harmless: what is already there is kept, and nothing is minted twice; a Tip
+///         already at its address over this Core is recorded, with or without `DEPLOY_TIP`.
 ///
 ///         With --broadcast (or --resume) it writes the deployment JSON (described in
 ///         deployments/README.md) to `DEPLOY_OUT`, default `deployments/<chainId>.json`; a dry run
@@ -36,12 +40,15 @@ import {Forwarder} from "../test/mocks/Forwarder.sol";
 ///         passed with `--private-key` shows in `ps` and stays in the shell history.
 ///
 ///         bash script/deploy.sh <rpc-url> --account <name>     (adds --skip-simulation --slow off 31337)
+///         DEPLOY_TIP=true bash script/deploy.sh <rpc-url> --account <name>     (Core and Tip)
 ///         DEPLOY_OUT=deployments/31337-local.json $FOUNDRY_BIN/forge script script/Deploy.s.sol \
 ///             --rpc-url http://127.0.0.1:18945 --broadcast
 contract Deploy is Script {
     /// @notice The salt of the Core's CREATE2 deployment: a fixed name, so that the address
     ///         depends on Core's initcode alone.
     bytes32 public constant SALT = keccak256("aHand.core/1");
+    /// @notice The salt of AHandTip's CREATE2 deployment, over the Core its constructor names.
+    bytes32 public constant TIP_SALT = keccak256("aHand/AHandTip");
 
     uint256 internal constant LOCAL_CHAIN_ID = 31337;
     string internal constant ANVIL_MNEMONIC = "test test test test test test test test test test test junk";
@@ -68,7 +75,8 @@ contract Deploy is Script {
         address blacklist;
         address forwarder;
         address accountFactory;
-        /// @dev AHandTip over this Core, on 31337 only for now: where else it goes is its own step.
+        /// @dev AHandTip over this Core: on 31337, and elsewhere when deployed with DEPLOY_TIP=true
+        ///      or found at its address; else zero.
         address tip;
     }
 
@@ -85,7 +93,7 @@ contract Deploy is Script {
 
         if (local && msg.sender == DEFAULT_SENDER) vm.startBroadcast(vm.deriveKey(ANVIL_MNEMONIC, 0));
         else vm.startBroadcast();
-        d = deploy(local);
+        d = deploy(local, local || vm.envOr("DEPLOY_TIP", false));
         vm.stopBroadcast();
 
         if (d.deployBlock == 0) d.deployBlock = _previousDeployBlock(out, address(d.core));
@@ -118,7 +126,8 @@ contract Deploy is Script {
     }
 
     /// @notice Deploys what is missing and returns where everything is. Called inside a broadcast.
-    function deploy(bool local) public returns (Deployment memory d) {
+    ///         `withTip` deploys AHandTip over this Core when it is not there yet.
+    function deploy(bool local, bool withTip) public returns (Deployment memory d) {
         require(CREATE2_FACTORY.code.length != 0, "Deploy: no CREATE2 deployer at 0x4e59...956C on this chain");
 
         d.initcodeHash = keccak256(type(AHandCore).creationCode);
@@ -132,23 +141,30 @@ contract Deploy is Script {
         }
         d.runtimeHash = keccak256(address(d.core).code);
 
+        bytes memory tipInitcode = abi.encodePacked(type(AHandTip).creationCode, abi.encode(d.core));
+        if (withTip) {
+            d.tip = _deployOnce(TIP_SALT, tipInitcode);
+        } else {
+            address tip = vm.computeCreate2Address(TIP_SALT, keccak256(tipInitcode), CREATE2_FACTORY);
+            if (tip.code.length != 0) d.tip = tip;
+        }
+
         if (!local) return d;
 
         d.usd = _deployOnce(keccak256("aHand.test/MockUSD"), type(MockUSD).creationCode);
         d.blacklist = _deployOnce(keccak256("aHand.test/BlacklistToken"), type(BlacklistToken).creationCode);
         d.forwarder = _deployOnce(keccak256("aHand.test/Forwarder"), type(Forwarder).creationCode);
         d.accountFactory = _deployOnce(keccak256("aHand.test/KeyAccountFactory"), type(KeyAccountFactory).creationCode);
-        d.tip = _deployOnce(keccak256("aHand/AHandTip"), abi.encodePacked(type(AHandTip).creationCode, abi.encode(d.core)));
     }
 
-    /// @dev CREATE2 through the same deployer, so the test contracts too sit at one address on
-    ///      every local chain. A token deployed by this call is minted to anvil accounts 1 to 5.
+    /// @dev CREATE2 through the same deployer, so Tip and the test contracts too sit at one address
+    ///      on every chain. A token deployed by this call is minted to anvil accounts 1 to 5.
     function _deployOnce(bytes32 salt, bytes memory initcode) internal returns (address deployed) {
         deployed = vm.computeCreate2Address(salt, keccak256(initcode), CREATE2_FACTORY);
         if (deployed.code.length != 0) return deployed;
 
         (bool ok,) = CREATE2_FACTORY.call(abi.encodePacked(salt, initcode));
-        require(ok && deployed.code.length != 0, "Deploy: a test contract did not deploy");
+        require(ok && deployed.code.length != 0, "Deploy: a contract did not deploy at its CREATE2 address");
 
         if (salt == keccak256("aHand.test/MockUSD") || salt == keccak256("aHand.test/BlacklistToken")) {
             for (uint32 i = 1; i <= 5; ++i) {

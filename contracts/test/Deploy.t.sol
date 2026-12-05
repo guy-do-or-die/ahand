@@ -17,7 +17,7 @@ contract DeployTest is Test, Deploy {
 
     function test_coreSitsAtItsCreate2Address() public {
         vm.startBroadcast(vm.deriveKey(ANVIL_MNEMONIC, 0));
-        Deployment memory d = deploy(true);
+        Deployment memory d = deploy(true, true);
         vm.stopBroadcast();
 
         address expected = vm.computeCreate2Address(SALT, keccak256(type(AHandCore).creationCode), CREATE2_FACTORY);
@@ -37,7 +37,7 @@ contract DeployTest is Test, Deploy {
 
     function test_testContractsAndMints() public {
         vm.startBroadcast(vm.deriveKey(ANVIL_MNEMONIC, 0));
-        Deployment memory d = deploy(true);
+        Deployment memory d = deploy(true, true);
         vm.stopBroadcast();
 
         for (uint32 i = 1; i <= 5; ++i) {
@@ -53,8 +53,8 @@ contract DeployTest is Test, Deploy {
 
     function test_secondRunKeepsWhatIsThere() public {
         vm.startBroadcast(vm.deriveKey(ANVIL_MNEMONIC, 0));
-        Deployment memory first = deploy(true);
-        Deployment memory second = deploy(true);
+        Deployment memory first = deploy(true, true);
+        Deployment memory second = deploy(true, true);
         vm.stopBroadcast();
 
         assertEq(address(second.core), address(first.core));
@@ -66,7 +66,7 @@ contract DeployTest is Test, Deploy {
     function test_otherChainsGetCoreOnly() public {
         vm.chainId(8453);
         vm.startBroadcast(vm.deriveKey(ANVIL_MNEMONIC, 0));
-        Deployment memory d = deploy(false);
+        Deployment memory d = deploy(false, false);
         vm.stopBroadcast();
 
         assertGt(address(d.core).code.length, 0);
@@ -83,9 +83,29 @@ contract DeployTest is Test, Deploy {
         );
     }
 
+    /// Off the local chain Tip goes out with Core when asked (DEPLOY_TIP=true), at its CREATE2
+    /// address over this Core, with no owner; a later run without the flag still records it.
+    function test_otherChainsGetTipWhenAsked() public {
+        vm.chainId(84532);
+        vm.startBroadcast(vm.deriveKey(ANVIL_MNEMONIC, 0));
+        Deployment memory d = deploy(false, true);
+        Deployment memory again = deploy(false, false);
+        vm.stopBroadcast();
+
+        bytes32 tipInitcodeHash = keccak256(abi.encodePacked(type(AHandTip).creationCode, abi.encode(d.core)));
+        assertEq(d.tip, vm.computeCreate2Address(keccak256("aHand/AHandTip"), tipInitcodeHash, CREATE2_FACTORY));
+        assertGt(d.tip.code.length, 0, "code is there");
+        assertEq(address(AHandTip(d.tip).core()), address(d.core), "Tip reads this Core");
+        assertEq(again.tip, d.tip, "a Tip already there is recorded without the flag");
+        assertEq(d.usd, address(0));
+        assertEq(d.forwarder, address(0));
+        assertEq(d.accountFactory, address(0));
+        assertEq(vm.parseJsonAddress(toJson(d, "", ""), ".tip"), d.tip);
+    }
+
     function test_jsonHasEveryField() public {
         vm.startBroadcast(vm.deriveKey(ANVIL_MNEMONIC, 0));
-        Deployment memory d = deploy(true);
+        Deployment memory d = deploy(true, true);
         vm.stopBroadcast();
 
         // Passed as arguments, not set with vm.setEnv: the environment is shared by tests that run

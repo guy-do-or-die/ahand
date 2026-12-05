@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Deploys AHandCore (and, on chain 31337, the test contracts) with script/Deploy.s.sol, filling
+# Deploys AHandCore (and, on chain 31337, the test contracts and AHandTip; elsewhere AHandTip with
+# DEPLOY_TIP=true) with script/Deploy.s.sol, filling
 # `commit` and `dirty` of the deployment JSON from git, then checks the written file against the chain.
 #
 #   bash script/deploy.sh <rpc-url> [forge script arguments, e.g. --account <name>, --ledger, --trezor]
@@ -7,7 +8,8 @@
 # Name the signer with a cast keystore account or a hardware wallet: a key passed with --private-key
 # shows in `ps` and stays in the shell history.
 # Environment: DEPLOY_OUT (default deployments/<chainId>.json), DEPLOY_OVERWRITE=true to write over an
-# existing file off the local chain, FOUNDRY_BIN (default ~/.foundry/bin).
+# existing file off the local chain, DEPLOY_TIP=true to deploy AHandTip over Core off the local chain,
+# FOUNDRY_BIN (default ~/.foundry/bin).
 # `dirty` is true when the Core's build inputs (src/, foundry.toml) differ from the commit.
 # Off the local chain it adds --skip-simulation --slow: forge's simulation prices the CREATE2 deployment
 # at about 3.4M gas, while Sepolia charges about 17.6M for the state Core creates, so the simulated gas
