@@ -294,3 +294,9 @@ describe("a guarded answer's words, trimmed", () => {
     expect(guardedWords("  He lives by the lake. \n", { h1: " Barsik " })).toBe(guardedWords("He lives by the lake.", { h1: "Barsik" }));
   });
 });
+
+describe("a guarded answer without slot values", () => {
+  test("is the text alone", () => {
+    expect(guardedWords(" Ask my cousin. ", {})).toBe("Ask my cousin.");
+  });
+});
