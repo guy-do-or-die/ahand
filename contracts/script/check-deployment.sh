@@ -11,14 +11,18 @@
 # 3. `factory` is the deterministic deployer, `salt` is keccak256("aHand.core/1"),
 #    `core` = create2(factory, salt, initcodeHash), and code is there. Code at that address can only
 #    have come from that initcode: this is what lets anyone trust the address without trusting us.
-#    Off the local chain `core` must also be aHand's Core, the address contracts/exit/ahand.sh pins.
+#    Off the local chain `initcodeHash`, and so `core`, must also be the Core pinned for that chain
+#    (PINNED_INITCODE below): Base Sepolia keeps R-108, the Core deployed there from commit
+#    7d04a735 before the audit's fixes; Ethereum Sepolia pins the Core this tree builds; any other
+#    chain takes the Core this tree builds (step 6).
 # 4. Core's EIP-712 domain is "aHand" / "core"; the code's hash equals `runtimeHash`.
 # 5. `deployBlock` is at or before Core's creation: no code at deployBlock - 1 (needs an RPC that
 #    serves old state; skipped when it does not). An earlier block is safe: log scans start there.
 # 6. `initcodeHash` equals the AHandCore this tree builds (contracts/out, compiled from
 #    src/AHandCore.sol as it is now), and the recorded build settings equal foundry.toml and the
 #    OpenZeppelin package. Without that build the check stops: it never says "holds" for a record it
-#    has not compared with this tree.
+#    has not compared with this tree. A chain pinned to an earlier Core (Base Sepolia, R-108) is
+#    held against its pin instead: that Core is rebuilt from the record's commit, not from this tree.
 # 7. Off the local chain, a warning when `commit` is null or `dirty` is true: the record then does
 #    not name a clean commit to rebuild Core from (the initcodeHash check above still holds).
 # 8. On 31337: the test tokens, forwarder and account factory have code; the tokens' symbols and
@@ -45,10 +49,19 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 ok() { echo "ok   $*"; }
 warn() { echo "WARN $*" >&2; }
 
-# The deterministic deployer (the same address on every chain that has it) and aHand's Core, which
-# it deploys from Core's initcode to the same address everywhere.
+# The deterministic deployer (the same address on every chain that has it), and aHand's Core pinned
+# per chain by its initcode hash, from which the deployer derives its address. The same pins are in
+# test/Deploy.t.sol and packages/abi/plugins/deployments.ts.
 FACTORY=0x4e59b44847b379578588920ca78fbf26c0b4956c
-PINNED_CORE=0x62b211df8cee1b1b30e2bc0e265dd22238c78251
+R108_INITCODE=0x9035af0b8f6d937b14a2ac5e4eb29ace1f3535ec773a7d3319ab8aeeaa0f97c8   # core 0x62B211dF…8251, commit 7d04a735
+SEPOLIA_INITCODE=0xd852468126075fe5695147c3e8ba9098a5fafe4208cb884b05a68ac91415cbf4 # core 0xA04fBac5…eb9A7, this tree
+pinned_initcode() {
+  case $1 in
+    84532) echo "$R108_INITCODE" ;;
+    11155111) echo "$SEPOLIA_INITCODE" ;;
+    *) echo "" ;; # the Core this tree builds, step 6
+  esac
+}
 lower() { tr '[:upper:]' '[:lower:]'; }
 field() { jq -r "$1" "$file"; }
 
@@ -73,9 +86,11 @@ derived=$("$cast" compute-address "$(field .factory)" --salt "$(field .salt)" --
 ok "core $core = create2(factory, salt, initcodeHash)"
 [[ $(field .salt | lower) == $("$cast" keccak "aHand.core/1") ]] || fail "salt is not keccak256(\"aHand.core/1\")"
 ok "salt = keccak256(\"aHand.core/1\")"
-if [[ $chain_id != 31337 ]]; then
-  [[ $(echo "$core" | lower) == "$PINNED_CORE" ]] || fail "core $core is not aHand's Core $PINNED_CORE"
-  ok "core is aHand's Core, the address ahand.sh pins"
+pinned=$(pinned_initcode "$chain_id")
+if [[ -n $pinned ]]; then
+  [[ $(field .initcodeHash | lower) == "$pinned" ]] ||
+    fail "initcodeHash $(field .initcodeHash) is not the Core pinned for chain $chain_id ($pinned): its core would be another address"
+  ok "core is the Core pinned for chain $chain_id"
 fi
 
 code=$("$cast" code "$core" --rpc-url "$rpc")
@@ -110,8 +125,12 @@ compiled=$(jq -r '(.metadata // (.rawMetadata | fromjson)).sources | to_entries[
 [[ $compiled == $("$cast" keccak <"$contracts/src/AHandCore.sol") ]] ||
   fail "contracts/out was built from another src/AHandCore.sol than the one in this tree: run forge build in contracts/ and check again"
 built=$("$cast" keccak "$(jq -r .bytecode.object "$artifact")")
-[[ $built == $(field .initcodeHash | lower) ]] || fail "initcodeHash differs from the AHandCore this tree builds ($built)"
-ok "initcodeHash = the AHandCore built in contracts/out from src/AHandCore.sol as it is"
+if [[ -n $pinned && $pinned != "$built" ]]; then
+  ok "initcodeHash is the Core pinned for chain $chain_id, an earlier build: this tree builds $built; rebuild commit $(field .commit) to compare"
+else
+  [[ $built == $(field .initcodeHash | lower) ]] || fail "initcodeHash differs from the AHandCore this tree builds ($built)"
+  ok "initcodeHash = the AHandCore built in contracts/out from src/AHandCore.sol as it is"
+fi
 
 toml=$contracts/foundry.toml
 [[ $(grep -E '^solc *=' "$toml" | sed -E 's/.*"(.*)".*/\1/') == $(field .solc) ]] || fail "solc differs from foundry.toml"
