@@ -8,11 +8,11 @@ import { normalize } from "viem/ens";
  * The asker knows the person by a name the person chose and bound to their own key outside aHand.
  * At the raise the asker's client reads the name on Ethereum mainnet (read only) and seals the name,
  * its address, its holder and the block into the hidden rule. The found person signs a separate,
- * readable consent with the wallet `addr(name)`: it names the Hand and the Give signer, travels only
+ * consent with the wallet `addr(name)`: it names the Hand and the Give signer, travels only
  * inside the sealed answer, and never reaches the chain (a Give signed by `addr(name)` would put
  * that address on chain at the thanks). The mod reads the name again when the answer arrives and
  * counts the consent only if the address and the holder are still the raise's and the name lives
- * past the Hand's deadline.
+ * past the Hand's deadline. The consent is EIP-712 typed data (domain aHand / consent/1, no chain).
  *
  * Privacy: the read carries the name in its calldata, so every read asks for it among decoys, all
  * in one Multicall3 batch, in random order: the RPC sees which names, not which one matters.
@@ -139,25 +139,47 @@ export interface ConsentFor {
   signer: Address;
 }
 
+/** What the person confirms, in words, inside the typed consent (and shown on the consent page). */
+export const CONSENT_STATEMENT = "This answer speaks for me. It moves no money and goes only to the mod.";
+
+/** The consent's EIP-712 domain: no chain, since the person's wallet may be on any (the mod checks it on mainnet). */
+export const CONSENT_DOMAIN = { name: "aHand", version: "consent/1" } as const;
+
+export const CONSENT_TYPES = {
+  Consent: [
+    { name: "name", type: "string" },
+    { name: "answerSigner", type: "address" },
+    { name: "handId", type: "uint256" },
+    { name: "chainId", type: "uint256" },
+    { name: "core", type: "address" },
+    { name: "statement", type: "string" },
+  ],
+} as const;
+
 /**
- * The text the person signs with `personal_sign`: plain words, every figure the consent is bound to,
- * and that it moves no money. Lower-case addresses, so the same consent always reads the same.
+ * The consent as the person's wallet shows it, field by field (EIP-712, as every confirmation in
+ * aHand): their name, the answer's signer it stands behind, the Hand, and the plain statement.
  */
-export function consentMessage(c: ConsentFor): string {
+export function consentTypedData(c: ConsentFor) {
   const { name } = personName(c.name);
-  return [
-    `aHand consent`,
-    `I am ${name}.`,
-    `The answer signed by ${c.signer.toLowerCase()} speaks for me.`,
-    `Hand ${c.handId} on chain ${c.chainId}, contract ${c.core.toLowerCase()}.`,
-    `This signature moves no money and goes only to the mod.`,
-  ].join("\n");
+  return {
+    domain: CONSENT_DOMAIN,
+    types: CONSENT_TYPES,
+    primaryType: "Consent" as const,
+    message: { name, answerSigner: getAddress(c.signer), handId: c.handId, chainId: BigInt(c.chainId), core: getAddress(c.core), statement: CONSENT_STATEMENT },
+  };
 }
 
-/** Whether `sig` is `addr`'s consent for this answer; an account with code answers by ERC-1271 on mainnet. */
+/** The consent in plain lines, for a page to show before the wallet asks. */
+export function consentMessage(c: ConsentFor): string {
+  const { name } = personName(c.name);
+  return [`I am ${name}.`, `The answer signed by ${c.signer.toLowerCase()} speaks for me.`, `Hand ${c.handId} on chain ${c.chainId}, contract ${c.core.toLowerCase()}.`, CONSENT_STATEMENT.split(". ").slice(1).join(". ")].join("\n");
+}
+
+/** Whether `sig` is `addr`'s consent for this answer; an account with code answers by ERC-1271 (or ERC-6492) on mainnet. */
 export async function checkConsent(client: PublicClient, addr: Address, sig: Hex, c: ConsentFor): Promise<boolean> {
   try {
-    return await client.verifyMessage({ address: addr, message: consentMessage(c), signature: sig });
+    return await client.verifyTypedData({ address: addr, ...consentTypedData(c), signature: sig });
   } catch {
     return false;
   }

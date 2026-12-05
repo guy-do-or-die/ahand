@@ -1,24 +1,26 @@
 import { describe, expect, test } from "vitest";
-import { createPublicClient, custom, encodeFunctionResult, decodeFunctionData, parseAbi, verifyMessage, zeroAddress, type Address, type PublicClient } from "viem";
+import { createPublicClient, custom, encodeFunctionResult, decodeFunctionData, parseAbi, verifyTypedData, zeroAddress, type PublicClient } from "viem";
 import { mainnet } from "viem/chains";
 import { privateKeyToAccount } from "viem/accounts";
 
-import { checkConsent, consentMessage, DECOY_NAMES, mainnetClient, personChange, personName, readPerson, type ConsentFor, type PersonRecord } from "../src/ensname.js";
+import { checkConsent, consentMessage, consentTypedData, DECOY_NAMES, mainnetClient, personChange, personName, readPerson, type ConsentFor, type PersonRecord } from "../src/ensname.js";
 
 const PERSON = privateKeyToAccount(`0x${"11".repeat(32)}`);
 const OTHER = privateKeyToAccount(`0x${"22".repeat(32)}`);
 const FOR: ConsentFor = { name: "Aidos.eth", chainId: 84532, core: "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251", handId: 7n, signer: "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65" };
-const offline = { verifyMessage: (args: Parameters<typeof verifyMessage>[0]) => verifyMessage(args) } as unknown as PublicClient;
+const offline = { verifyTypedData: (args: Parameters<typeof verifyTypedData>[0]) => verifyTypedData(args) } as unknown as PublicClient;
 
 describe("the consent", () => {
   test("reads plainly and names the person, the answer's signer and the Hand", () => {
     expect(consentMessage(FOR)).toBe(
-      "aHand consent\nI am aidos.eth.\nThe answer signed by 0x15d34aaf54267db7d7c367839aaf71a00a2c6a65 speaks for me.\nHand 7 on chain 84532, contract 0x62b211df8cee1b1b30e2bc0e265dd22238c78251.\nThis signature moves no money and goes only to the mod.",
+      "I am aidos.eth.\nThe answer signed by 0x15d34aaf54267db7d7c367839aaf71a00a2c6a65 speaks for me.\nHand 7 on chain 84532, contract 0x62b211df8cee1b1b30e2bc0e265dd22238c78251.\nIt moves no money and goes only to the mod.",
     );
+    expect(consentTypedData(FOR).message).toMatchObject({ name: "aidos.eth", answerSigner: FOR.signer, handId: 7n, chainId: 84532n });
+    expect(consentTypedData(FOR).domain).toEqual({ name: "aHand", version: "consent/1" });
   });
 
   test("counts only for the address that signed it, and only for this answer and this Hand", async () => {
-    const sig = await PERSON.signMessage({ message: consentMessage(FOR) });
+    const sig = await PERSON.signTypedData(consentTypedData(FOR));
     expect(await checkConsent(offline, PERSON.address, sig, FOR)).toBe(true);
     expect(await checkConsent(offline, OTHER.address, sig, FOR)).toBe(false);
     expect(await checkConsent(offline, PERSON.address, sig, { ...FOR, signer: OTHER.address })).toBe(false);
