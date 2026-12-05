@@ -44,7 +44,7 @@ export function baseOf(record: string): string | undefined {
 }
 
 let client: PublicClient | undefined;
-function ensClient(rpcUrls: readonly string[]): PublicClient {
+export function ensClient(rpcUrls: readonly string[]): PublicClient {
   client ??= createPublicClient({ chain: sepolia, transport: fallback(rpcUrls.map((url) => http(url, { timeout: 8_000 }))) }) as PublicClient;
   return client;
 }

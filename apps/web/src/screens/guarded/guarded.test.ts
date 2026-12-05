@@ -215,3 +215,14 @@ describe("what mod.ahand.eth says of itself", () => {
     expect(instanceOf(text.replace("boot=", "boat="))).toBeUndefined();
   });
 });
+
+describe("the ENS role graph's words", () => {
+  test("ALL, none, and each role by name", async () => {
+    const { roleNames, ALL_ROLES } = await import("./roles");
+    expect(roleNames(ALL_ROLES, "registry")).toBe("ALL");
+    expect(roleNames(0n, "resolver")).toBe("none");
+    expect(roleNames(1n, "registry")).toBe("registrar");
+    expect(roleNames(1n << 4n, "resolver")).toBe("setText");
+    expect(roleNames((1n << 4n) | (1n << 132n), "resolver")).toBe("setText+admin");
+  });
+});
