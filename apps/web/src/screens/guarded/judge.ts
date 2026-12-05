@@ -1,4 +1,4 @@
-import { openSealed, publicKeyOf } from "@ahand/deliver";
+import { httpAuth, openSealed, publicKeyOf } from "@ahand/deliver";
 import { openSigned, pickTypedData as guardPick } from "@ahand/sdk";
 import type { Address, Hex, TypedDataDefinition } from "viem";
 
@@ -257,9 +257,11 @@ export function judgeBase(url: string | undefined): string | undefined {
   }
 }
 
-async function getJson(go: Fetch, url: string, signal?: AbortSignal): Promise<unknown> {
-  const response = await go(url, { signal });
+async function getJson(go: Fetch, url: string, signal?: AbortSignal, headers?: Record<string, string>): Promise<unknown> {
+  const response = await go(url, { signal, ...(headers ? { headers } : {}) });
   if (response.status === 404) return undefined;
+  // Only a request with the right key's header may read; a refused one is not this key's.
+  if (response.status === 401) throw new CardsRefused("not-yours");
   if (!response.ok) throw new Error(`verifier answered ${response.status}`);
   return response.json();
 }
@@ -270,7 +272,9 @@ export async function readStatus(go: Fetch, base: string, k: Address, hand: { ch
 }
 
 export async function readCards(go: Fetch, base: string, k: Address, r: Hex, hand: { chainId: number; handId: bigint }, signal?: AbortSignal): Promise<Cards | undefined> {
-  const raw = await getJson(go, `${base}/v1/hands/${hand.chainId}/${hand.handId}/cards`, signal);
+  // Only R may read its answers, or even watch them change: the request carries R's NIP-98 header.
+  const url = `${base}/v1/hands/${hand.chainId}/${hand.handId}/cards`;
+  const raw = await getJson(go, url, signal, { authorization: await httpAuth(url, "GET", r) });
   return raw === undefined ? undefined : openCards(await verifyBody(raw, k, hand), r);
 }
 
