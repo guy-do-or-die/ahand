@@ -29,8 +29,8 @@
 # addresses follow the usual CREATE2 rule (not zkSync-style chains). Code at that address can only
 # have been created by that deployer from that exact initcode (short of a keccak256 collision), and
 # that initcode is what Core's source in this repository builds to (a forge test in the gate checks
-# the hash): 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7, deployed on Ethereum Sepolia. The kit speaks
-# that Core's calls. The earlier Core on Base Sepolia (0x62B211dF…8251), speaks others
+# the hash): 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7, deployed on Base Sepolia. The kit speaks
+# that Core's calls. The earlier Core it replaced on Base Sepolia (0x62B211dF…8251) speaks others
 # (its withdraw takes no amount): it is refused with the way to its own kit, the one of its commit.
 # Any other CORE is refused; AHAND_UNPINNED_CORE=1 lifts the pin, with a loud warning, for
 # a Core you deployed yourself. Before any send the code must also be there (the pin says nothing
@@ -46,8 +46,8 @@ HANDS_SIG="hands(uint256)(address,uint40,uint40,uint40,address,uint16,uint16,uin
 CORE_FACTORY=0x4e59b44847b379578588920cA78FbF26c0B4956C
 CORE_SALT=0x4f0ff848a233427c84043ed87224bdfcb9f141e864d27833ac5d1344e3a3347d # keccak256("aHand.core/1")
 CORE_INITCODE_HASH=0xd852468126075fe5695147c3e8ba9098a5fafe4208cb884b05a68ac91415cbf4
-# The earlier Core on Base Sepolia: its kit is contracts/exit/ahand.sh at commit 7d04a735.
-R108_CORE=0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251
+# The earlier Core on Base Sepolia, replaced: its kit is contracts/exit/ahand.sh at commit 7d04a735.
+EARLIER_CORE=0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251
 PENDING_EVENT="Pending(uint256,address,address,uint256)"
 
 THANK_SIG="thank(uint256,((address,address,uint16,uint16,bytes32),bytes)[],((address,address,uint16,bytes32,bytes32),bytes,bytes),bytes32)"
@@ -229,8 +229,8 @@ core_pin() {
   pinned=$("$CAST" compute-address "$CORE_FACTORY" --salt "$CORE_SALT" --init-code-hash "$CORE_INITCODE_HASH" | awk '{print $NF}')
   is_address "$pinned" || die "cast could not compute Core's address"
   [[ $(lower <<<"$CORE") == $(lower <<<"$pinned") ]] && return 0
-  if [[ $(lower <<<"$CORE") == $(lower <<<"$R108_CORE") && ${AHAND_UNPINNED_CORE:-} != 1 ]]; then
-    die "CORE $CORE is the earlier Core, aHand's earlier Core on Base Sepolia: its calls differ from the Core this kit speaks ($pinned). Use the kit of its commit: git show 7d04a735:contracts/exit/ahand.sh > ahand-r108.sh (branch exp/line-contracts)"
+  if [[ $(lower <<<"$CORE") == $(lower <<<"$EARLIER_CORE") && ${AHAND_UNPINNED_CORE:-} != 1 ]]; then
+    die "CORE $CORE is the earlier Core, aHand's Core on Base Sepolia before the audit's fixes: its calls differ from the Core this kit speaks ($pinned). Use the kit of its commit: git show 7d04a735:contracts/exit/ahand.sh > ahand-earlier.sh (branch exp/line-contracts)"
   fi
   if [[ ${AHAND_UNPINNED_CORE:-} == 1 ]]; then
     echo "ahand: WARNING: CORE $CORE is NOT aHand's Core ($pinned). AHAND_UNPINNED_CORE=1 lifts the pin:" >&2

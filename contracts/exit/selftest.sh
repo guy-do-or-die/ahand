@@ -195,7 +195,7 @@ kit() { bash "$kit" "$@"; }
 
 # ---- P. the pinned Core ----
 step "P. the pinned Core"
-expect_eq "$CORE" 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7 "Core deployed here at the address it has on Ethereum Sepolia"
+expect_eq "$CORE" 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7 "Core deployed here at the address it has on Base Sepolia"
 said=$(CORE=0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251 bash "$kit" status 1 2>&1) && fail "the earlier Core was accepted: $said"
 grep -q "is the earlier Core" <<<"$said" && grep -q "git show 7d04a735:contracts/exit/ahand.sh" <<<"$said" || fail "the earlier Core: refused without its kit: $said"
 pass "the earlier Core is refused with the way to its own kit"
