@@ -1,0 +1,290 @@
+import { describe, expect, test } from "vitest";
+import { encodeFunctionResult, getAddress, hashTypedData, keccak256, stringToBytes, zeroAddress, zeroHash, type Address, type Hex, type PublicClient } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+
+import type { HandBody, HeldBody, PublicRule } from "../../judge/src/api.ts";
+import { CORE_ABI } from "../src/tx.js";
+import {
+  answerData,
+  checkHeld,
+  checkSealTarget,
+  cloneCodeOf,
+  describeGuarded,
+  guardedWords,
+  heldTypedData,
+  isAnswerOf,
+  isGuarded,
+  openSigned,
+  pickTypedData,
+  readGuardDescription,
+  ruleHashOf,
+  slotValue,
+  cardFields,
+  type GuardEns,
+  type HandName,
+  type JudgeRecords,
+  type QuoteCheck,
+  type SealCheckInput,
+} from "../src/index.js";
+
+const K = privateKeyToAccount(`0x${"11".repeat(32)}`);
+const OTHER = privateKeyToAccount(`0x${"22".repeat(32)}`);
+const OWNER = privateKeyToAccount(`0x${"33".repeat(32)}`);
+const CORE: Address = "0x62B2000000000000000000000000000000008251";
+const GUARD: Address = "0x6000000000000000000000000000000000000006";
+const FACTORY: Address = "0xFAC0000000000000000000000000000000000000";
+const IMPL: Address = "0x1111000000000000000000000000000000001111";
+const USDC: Address = "0x036C000000000000000000000000000000000E7e";
+const J_ID: Address = "0x7000000000000000000000000000000000000007";
+const SPAWNER: Address = "0x5000000000000000000000000000000000000005";
+const N: Hex = `0x${"4e".repeat(32)}`;
+const R: Hex = `0x${"52".repeat(32)}`;
+const CHAIN = 84532;
+const HAND_ID = 7n;
+const NOW = 1_800_000_000;
+const DEADLINE = NOW + 3600;
+const EXPIRY = DEADLINE + 7 * 3600;
+
+const RULE: PublicRule = { v: 1, question: "Where is my school friend Zhuldyz?", public: [{ id: "p1", template: "has_contact" }], slots: [{ id: "h1", template: "pet_name" }], deadline: DEADLINE, autoAward: true };
+const RULE_TEXT = JSON.stringify(RULE);
+const RULE_SALT: Hex = `0x${"aa".repeat(32)}`;
+const RULE_HASH = ruleHashOf(RULE_SALT, JSON.stringify({ ...RULE, slots: [{ id: "h1", template: "pet_name", value: "Barsik", variants: [] }] }));
+
+const described = describeGuarded({ title: "Where is Zhuldyz?", guard: GUARD, k: K.address, inbox: N, reveal: R, ruleHash: RULE_HASH, rulePublicText: RULE_TEXT, author: OWNER.address });
+
+const opened = {
+  domain: { name: "aHand", version: "core", chainId: CHAIN, verifyingContract: CORE },
+  hand: { handId: HAND_ID, raiser: GUARD, token: USDC, rootKey: zeroAddress, payoutGasK: 250, minClaimBps: 8000, dataHash: described.dataHash },
+  ofHand: { statements: described.publicPart.statements ?? [], texts: described.publicPart.texts ?? [] },
+};
+
+describe("a guarded answer's words", () => {
+  test("are the text, a blank line, then one line per slot in order", () => {
+    expect(guardedWords("He lives by the lake.", { h2: "Barsik", h1: "Zhuldyz" })).toBe("He lives by the lake.\n\n[h1] Zhuldyz\n[h2] Barsik");
+  });
+
+  test("are hashed under the salt the envelope carries, so the verifier can check them", () => {
+    const words = guardedWords("Е\u0308лка", { h1: "Барсик" });
+    const answer = answerData(words);
+    expect(isAnswerOf(answer.dataHash, guardedWords("Ёлка".normalize("NFD"), { h1: "Барсик" }), answer.salt)).toBe(true);
+    expect(isAnswerOf(answer.dataHash, guardedWords("Ёлка", { h1: "Барсек" }), answer.salt)).toBe(false);
+  });
+
+  test("a typed value becomes one trimmed line", () => {
+    expect(slotValue("  Bar\n sik ")).toBe("Bar sik");
+  });
+});
+
+describe("a guarded Hand's description", () => {
+  test("is read back whole from the list Core keeps the hash of", () => {
+    expect(isGuarded(opened)).toBe(true);
+    const said = readGuardDescription(opened);
+    if ("missing" in said) throw new Error(said.missing);
+    expect(said).toMatchObject({ guard: GUARD, judgeIsOurs: true, k: K.address, inbox: N, reveal: R, ruleHash: RULE_HASH, author: OWNER.address });
+    expect(said.rulePublic).toEqual(RULE);
+  });
+
+  test("an ordinary Hand is not guarded", () => {
+    expect(isGuarded({ hand: { ...opened.hand, dataHash: zeroHash }, ofHand: { statements: [], texts: [] } })).toBe(false);
+  });
+
+  test("without its public rule's text it is not read", () => {
+    expect(readGuardDescription({ ...opened, ofHand: { ...opened.ofHand, texts: opened.ofHand.texts.slice(0, 1) } })).toEqual({ missing: "rule.public" });
+  });
+
+  test("the card's fields name every public item of the rule", () => {
+    expect(cardFields(RULE)).toEqual(["verdict", "speaker", "contact", "contradiction", "commands", { publicItem: RULE.public[0] }, "hops", "order", "copies", "wrongGuesses", "mode"]);
+  });
+});
+
+describe("the verifier's signatures", () => {
+  const body: HandBody = { chainId: CHAIN, handId: "7", status: "open", ruleAccepted: true, deadline: DEADLINE, counts: { received: 0, dropped: { size: 0, route: 0, commit: 0, dup: 0, late: 0, junk: 0 } } };
+
+  test("a body K signed opens; another key's does not", async () => {
+    const text = JSON.stringify(body);
+    expect(await openSigned({ body: text, sig: await K.signMessage({ message: text }) }, K.address, { chainId: CHAIN, handId: HAND_ID })).toEqual(body);
+    expect(await openSigned({ body: text, sig: await OTHER.signMessage({ message: text }) }, K.address)).toBeUndefined();
+  });
+
+  test("a signed body about another Hand is refused", async () => {
+    const text = JSON.stringify({ ...body, handId: "8" });
+    expect(await openSigned({ body: text, sig: await K.signMessage({ message: text }) }, K.address, { chainId: CHAIN, handId: HAND_ID })).toBeUndefined();
+  });
+
+  test("Held is K's EIP-712 receipt in the guard's domain", async () => {
+    const giveHash = keccak256(stringToBytes("give"));
+    const held = { handId: "7", giveHash, seq: 3, baseBlock: 100 };
+    const heldSig = await K.signTypedData(heldTypedData(CHAIN, GUARD, { handId: HAND_ID, giveHash, seq: 3n, baseBlock: 100n }));
+    const heldBody: HeldBody = { chainId: CHAIN, handId: "7", guard: GUARD, held, heldSig };
+    const expect_ = { chainId: CHAIN, guard: GUARD, handId: HAND_ID, giveHash, k: K.address };
+    expect(await checkHeld(heldBody, expect_)).toBe(true);
+    expect(await checkHeld(heldBody, { ...expect_, k: OTHER.address })).toBe(false);
+    expect(await checkHeld({ ...heldBody, held: { ...held, seq: 4 } }, expect_)).toBe(false);
+  });
+
+  test("Pick names the guard's domain, guard/1", () => {
+    const typed = pickTypedData(CHAIN, GUARD, { handId: HAND_ID, giveHash: zeroHash, cardsHash: zeroHash });
+    expect(typed.domain).toEqual({ name: "aHand", version: "guard/1", chainId: CHAIN, verifyingContract: GUARD });
+    expect(hashTypedData(typed)).toMatch(/^0x[0-9a-f]{64}$/);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+
+interface World {
+  raiser: Address;
+  verifier: Address;
+  reward: bigint;
+  code: Hex;
+  isGuard: boolean;
+  records: JudgeRecords;
+  name?: HandName;
+  quote: QuoteCheck;
+  status: Partial<HandBody>;
+  statusKey: typeof K;
+  sepoliaDown: boolean;
+}
+
+function world(change: Partial<World> = {}): World {
+  return {
+    raiser: GUARD,
+    verifier: K.address,
+    reward: 5_000_000n,
+    code: cloneCodeOf(IMPL),
+    isGuard: true,
+    records: { block: 99n, core: CORE, token: USDC, jId: J_ID, endpoint: "https://judge.example/", factory: FACTORY, factoryChain: CHAIN, spawner: SPAWNER },
+    quote: { state: "operator", why: "operator", k: K.address, n: N, jId: J_ID, facts: {} },
+    status: {},
+    statusKey: K,
+    sepoliaDown: false,
+    ...change,
+  };
+}
+
+function inputOf(w: World, more: Partial<SealCheckInput> = {}): SealCheckInput {
+  const base = {
+    getBlock: async () => ({ number: 1234n, timestamp: BigInt(NOW) }),
+    getCode: async () => w.code,
+    readContract: async ({ functionName, address }: { functionName: string; address: Address }) => {
+      if (functionName === "hands") return [w.raiser, EXPIRY, NOW - 100, 0, USDC, 250, 8000, w.reward, zeroAddress, described.dataHash];
+      if (functionName === "thanks") return [zeroHash, zeroHash];
+      if (functionName === "terms") {
+        expect(getAddress(address)).toBe(GUARD);
+        return { verifier: w.verifier, deadline: DEADLINE, autoAward: true, ruleHash: RULE_HASH };
+      }
+      if (functionName === "IMPL") return IMPL;
+      if (functionName === "isGuard") return w.isGuard;
+      throw new Error(`unexpected ${functionName}`);
+    },
+  } as unknown as PublicClient;
+  void encodeFunctionResult;
+  void CORE_ABI;
+  const ens: GuardEns = {
+    source: "sepolia",
+    judge: async () => {
+      if (w.sepoliaDown) throw new Error("down");
+      return w.records;
+    },
+    handName: async () => w.name,
+  };
+  const fetcher = (async (url: string) => {
+    const body = JSON.stringify({ chainId: CHAIN, handId: "7", status: "open", ruleAccepted: true, deadline: DEADLINE, counts: { received: 0, dropped: {} }, ...w.status });
+    seen.push(url);
+    return new Response(JSON.stringify({ body, sig: await w.statusKey.signMessage({ message: body }) }));
+  }) as unknown as typeof fetch;
+  const seen: string[] = [];
+  return { opened, base, ens, quote: async () => w.quote, stand: true, fetch: fetcher, ...more };
+}
+
+const states = (lines: { state: string }[]) => lines.map((line) => line.state).join(" ");
+
+describe("checkSealTarget", () => {
+  test("on a stand, with the verifier on the operator's machine and no Hand name yet, passes with line 3 'operator' and line 6 waiting", async () => {
+    const result = await checkSealTarget(inputOf(world()));
+    expect(states(result.lines)).toBe("pass pass operator pass pass wait pass wait");
+    expect(result.ok).toBe(true);
+    expect(result.target).toMatchObject({ guard: GUARD, k: K.address, inbox: N, endpoint: "https://judge.example", slots: ["h1"], deadline: DEADLINE });
+    expect(result.lines[5].why).toBe("waiting-name");
+  });
+
+  test("off a stand, the operator's machine is a red line 3 and nothing after it runs", async () => {
+    const result = await checkSealTarget(inputOf(world(), { stand: false }));
+    expect(result.ok).toBe(false);
+    expect(states(result.lines)).toBe("pass pass fail not-run not-run not-run not-run not-run");
+    expect(result.lines[2].why).toBe("operator");
+  });
+
+  test.each([
+    ["a raiser that is not the guard", { raiser: OWNER.address }, 1, "raiser-not-guard"],
+    ["a guard the factory did not make", { isGuard: false }, 1, "not-a-guard"],
+    ["a guard whose code is not a clone of IMPL", { code: cloneCodeOf(FACTORY) }, 1, "guard-code"],
+    ["both Sepolia RPCs down", { sepoliaDown: true }, 1, "sepolia-unreachable"],
+    ["a quote with another J_id", { quote: { state: "operator", k: K.address, n: N, jId: OWNER.address, facts: {} } as QuoteCheck }, 3, "jid-mismatch"],
+    ["a terms.verifier other than judge.k1", { verifier: OTHER.address }, 4, "verifier-key"],
+    ["a verifier holding another K", { quote: { state: "operator", k: OTHER.address, n: N, jId: J_ID, facts: {} } as QuoteCheck }, 4, "verifier-key"],
+    ["a verifier holding another N", { quote: { state: "operator", k: K.address, n: R, jId: J_ID, facts: {} } as QuoteCheck }, 4, "inbox"],
+    ["a reward under 1 USDC", { reward: 999_999n }, 4, "thresholds"],
+    ["a status not signed by judge.k1", { statusKey: OTHER }, 5, "status-signature"],
+    ["a rule not accepted", { status: { ruleAccepted: false } }, 5, "rule-not-accepted"],
+    ["a quote that fails", { quote: { state: "fail", why: "rtmr3", k: K.address, n: N, jId: J_ID, facts: {} } as QuoteCheck }, 3, "rtmr3"],
+  ] as const)("refuses %s", async (_what, change, line, why) => {
+    const result = await checkSealTarget(inputOf(world(change as Partial<World>)));
+    expect(result.ok).toBe(false);
+    expect(result.lines[line - 1]).toMatchObject({ state: "fail", why });
+    expect(result.lines.filter((l) => l.n > line && !(line === 5 && l.n === 6)).every((l) => l.state === "not-run")).toBe(true);
+  });
+
+  test("refuses a judge name that is not ours", async () => {
+    const statements = described.statements.map((s) => (s.name === "judge" ? { ...s, value: keccak256(stringToBytes("evil")) } : s));
+    const { dataHashOf } = await import("../src/data.js");
+    const other = { ...opened, hand: { ...opened.hand, dataHash: dataHashOf(statements) }, ofHand: { statements: [statements], texts: opened.ofHand.texts } };
+    const result = await checkSealTarget({ ...inputOf(world()), opened: other });
+    expect(result.lines[1]).toMatchObject({ state: "fail", why: "judge-not-ours" });
+  });
+
+  test("refuses an ENS fixture off a stand", async () => {
+    const input = inputOf(world(), { stand: false });
+    const result = await checkSealTarget({ ...input, ens: { ...input.ens, source: "fixture" } });
+    expect(result.lines[0]).toMatchObject({ state: "fail", why: "fixture-off-stand" });
+  });
+
+  describe("line 6: once the Hand has a name, status only through it", () => {
+    const named = (change: Partial<HandName> = {}): HandName => ({
+      name: "h84532-7.judge.ahand.eth",
+      block: 100n,
+      spawned: "0x9900000000000000000000000000000000000099",
+      judgeRegistry: "0x8800000000000000000000000000000000000088",
+      resolver: "0x9900000000000000000000000000000000000099",
+      expiry: EXPIRY,
+      k: K.address,
+      guard: GUARD,
+      inbox: N,
+      rule: RULE_HASH,
+      endpoint: "https://judge.example/v1/hands/84532/7",
+      ...change,
+    });
+
+    test("a live name passes and its endpoint is where the status is read", async () => {
+      const input = inputOf(world({ name: named() }));
+      const urls: string[] = [];
+      const fetcher = input.fetch as typeof fetch;
+      const result = await checkSealTarget({ ...input, fetch: ((url: string) => (urls.push(url), fetcher(url))) as typeof fetch });
+      expect(states(result.lines)).toBe("pass pass operator pass pass pass pass wait");
+      expect(urls).toEqual(["https://judge.example/v1/hands/84532/7"]);
+    });
+
+    test.each([
+      ["a resolver other than the spawner's", { resolver: "0x7700000000000000000000000000000000000077" as Address }, "resolver-changed"],
+      ["a name removed from the registry", { resolver: zeroAddress }, "resolver-changed"],
+      ["an expiry other than Core's", { expiry: EXPIRY + 1 }, "name-expiry"],
+      ["another K in addr(60)", { k: OTHER.address }, "name-k"],
+      ["another guard", { guard: OWNER.address }, "name-guard"],
+      ["another rule", { rule: zeroHash }, "name-rule"],
+    ] as const)("refuses %s", async (_what, change, why) => {
+      const result = await checkSealTarget(inputOf(world({ name: named(change) })));
+      expect(result.ok).toBe(false);
+      expect(result.lines[5]).toMatchObject({ state: "fail", why });
+      expect(result.lines[4].state).toBe("not-run");
+    });
+  });
+});

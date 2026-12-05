@@ -1,0 +1,617 @@
+import {
+  getAddress,
+  hashTypedData,
+  isAddressEqual,
+  keccak256,
+  namehash,
+  pad,
+  recoverAddress,
+  recoverMessageAddress,
+  stringToBytes,
+  zeroAddress,
+  type Address,
+  type Hex,
+  type PublicClient,
+} from "viem";
+
+import type { HandBody, HeldBody, PublicRule, Signed, SlotId } from "../../judge/src/api.ts";
+import { readHand } from "./chain.js";
+import { dataHashOf, isDataOf, normalizeText, textValue, type Statement } from "./data.js";
+import { describeHand } from "./describe.js";
+import { JUDGE_NAME, type GuardEns, type HandName, type JudgeRecords } from "./ens.js";
+import type { Attachments, OpenedLink } from "./link.js";
+import type { QuoteCheck } from "./quote.js";
+
+/**
+ * The helper's side of a guarded Hand (the sealed reader): what the Hand's description says, the
+ * words a guarded answer commits to, the verifier's signatures, and `checkSealTarget`, the check
+ * an app runs before it seals an answer to the verifier.
+ *
+ * A guarded Hand is raised by the asker's own guard clone G (raiser = G), with `terms.verifier`
+ * = K, the verifier's instance key. Its description (describe.ts lists, extended) names:
+ *
+ *   guard      G, as a 32-byte word
+ *   judge      namehash("judge.ahand.eth"): the verifier this build trusts, by name
+ *   judge.k1   K, as a 32-byte word: every signed body about this Hand is checked against it,
+ *              never against the current `ahand.instance`
+ *   inbox.n1   N, the verifier's Nostr key: answers are sealed to it
+ *   reveal.n1  R, the asker's reveal key
+ *   rule.hash  keccak256(ruleSalt ‖ rule JSON)
+ *   rule.public  textValue of the public rule's JSON text, which rides with the description
+ *   author     O, the asker's account, as a 32-byte word
+ */
+
+export const GUARD_STATEMENT = {
+  guard: "guard",
+  judge: "judge",
+  judgeKey: "judge.k1",
+  inbox: "inbox.n1",
+  reveal: "reveal.n1",
+  ruleHash: "rule.hash",
+  rulePublic: "rule.public",
+  author: "author",
+} as const;
+
+/** The guard's EIP-712 domain: ("aHand", "guard/1", chainId, G). */
+export const GUARD_DOMAIN = { name: "aHand", version: "guard/1" } as const;
+
+export const PICK_TYPES = {
+  Pick: [
+    { name: "handId", type: "uint256" },
+    { name: "giveHash", type: "bytes32" },
+    { name: "cardsHash", type: "bytes32" },
+  ],
+} as const;
+
+export const AWARD_TYPES = {
+  Award: [
+    { name: "handId", type: "uint256" },
+    { name: "giveHash", type: "bytes32" },
+    { name: "cardsHash", type: "bytes32" },
+  ],
+} as const;
+
+export const HELD_TYPES = {
+  Held: [
+    { name: "handId", type: "uint256" },
+    { name: "giveHash", type: "bytes32" },
+    { name: "seq", type: "uint64" },
+    { name: "baseBlock", type: "uint64" },
+  ],
+} as const;
+
+/** The least a guard takes: 1 USDC, a floor of 80 % for the giver, 6 hours between deadline and expiry. */
+export const GUARD_LIMITS = { minReward: 1_000_000n, floorBps: 8000, awardWindow: 6 * 3600 } as const;
+
+/** Just enough of the guard and its factory to check a Hand; the CLI's writes use the full ABI. */
+export const GUARD_READ_ABI = [
+  {
+    type: "function",
+    name: "terms",
+    stateMutability: "view",
+    inputs: [{ name: "handId", type: "uint256" }],
+    outputs: [
+      {
+        type: "tuple",
+        components: [
+          { name: "verifier", type: "address" },
+          { name: "deadline", type: "uint40" },
+          { name: "autoAward", type: "bool" },
+          { name: "ruleHash", type: "bytes32" },
+        ],
+      },
+    ],
+  },
+  { type: "function", name: "owner", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
+] as const;
+
+export const FACTORY_READ_ABI = [
+  { type: "function", name: "IMPL", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
+  { type: "function", name: "USDC", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
+  { type: "function", name: "CORE", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
+  { type: "function", name: "isGuard", stateMutability: "view", inputs: [{ name: "g", type: "address" }], outputs: [{ type: "bool" }] },
+  { type: "function", name: "guardOf", stateMutability: "view", inputs: [{ name: "owner", type: "address" }], outputs: [{ type: "address" }] },
+] as const;
+
+/** An address as a statement's 32-byte word. */
+export function addressWord(address: Address): Hex {
+  return pad(address.toLowerCase() as Hex, { size: 32 });
+}
+
+function addressOfWord(word: Hex | undefined): Address | undefined {
+  return word && /^0x0{24}[0-9a-fA-F]{40}$/.test(word) ? getAddress(`0x${word.slice(26)}`) : undefined;
+}
+
+/** The judge statement's value: the name, by its namehash. */
+export const JUDGE_NODE: Hex = namehash(JUDGE_NAME);
+
+/** What a guarded Hand's description says. */
+export interface GuardDescription {
+  guard: Address;
+  /** Whether `judge` names judge.ahand.eth; any other verifier is refused. */
+  judgeIsOurs: boolean;
+  k: Address;
+  inbox: Hex;
+  reveal: Hex;
+  ruleHash: Hex;
+  /** The public rule's JSON text, exactly as hashed. */
+  rulePublicText: string;
+  rulePublic: PublicRule;
+  author?: Address;
+  /** The whole root list (what POST /v1/rules seals). */
+  statements: Statement[];
+}
+
+/** What a guarded Hand's description is built from: the asker's words and the guard's keys. */
+export interface GuardedDescription {
+  title: string;
+  content?: string;
+  guard: Address;
+  k: Address;
+  /** N, the verifier's Nostr key. */
+  inbox: Hex;
+  /** R, the asker's reveal key. */
+  reveal: Hex;
+  ruleHash: Hex;
+  /** The public rule's JSON text, exactly as it will be hashed and shown. */
+  rulePublicText: string;
+  author: Address;
+}
+
+/**
+ * A guarded Hand's description, public: the root list (describe.ts's public list and the guard's
+ * statements) and every text, all before `#`. The dataHash is what G.raise gives Core.
+ */
+export function describeGuarded(d: GuardedDescription): { dataHash: Hex; statements: Statement[]; publicPart: Attachments; shape: "described" } {
+  const base = describeHand({ mode: "public", title: d.title, ...(d.content ? { content: d.content } : {}), inbox: d.inbox });
+  const list: Statement[] = [
+    ...(base.publicPart?.statements?.[0] ?? []),
+    { name: GUARD_STATEMENT.guard, value: addressWord(d.guard) },
+    { name: GUARD_STATEMENT.judge, value: JUDGE_NODE },
+    { name: GUARD_STATEMENT.judgeKey, value: addressWord(d.k) },
+    { name: GUARD_STATEMENT.reveal, value: d.reveal.toLowerCase() as Hex },
+    { name: GUARD_STATEMENT.ruleHash, value: d.ruleHash.toLowerCase() as Hex },
+    { name: GUARD_STATEMENT.rulePublic, value: textValue(d.rulePublicText) },
+    { name: GUARD_STATEMENT.author, value: addressWord(d.author) },
+  ];
+  return { dataHash: dataHashOf(list), statements: list, publicPart: { statements: [list], texts: [...(base.publicPart?.texts ?? []), normalizeText(d.rulePublicText)] }, shape: "described" };
+}
+
+/** Whether a Hand's description names a guard: the one sign an app needs to take the guarded path. */
+export function isGuarded(opened: Pick<OpenedLink, "hand" | "ofHand">): boolean {
+  const root = opened.ofHand.statements.find((list) => isDataOf(opened.hand.dataHash, list));
+  return !!root?.some((statement) => statement.name === GUARD_STATEMENT.guard);
+}
+
+/** Parses and checks the shape of a public rule's JSON text; throws on anything else. */
+export function parsePublicRule(text: string): PublicRule {
+  const rule = JSON.parse(text) as PublicRule;
+  if (!rule || rule.v !== 1 || typeof rule.question !== "string") throw new Error("public rule: bad shape");
+  if (!Array.isArray(rule.public) || rule.public.length > 5) throw new Error("public rule: bad public items");
+  if (!Array.isArray(rule.slots) || rule.slots.length < 1 || rule.slots.length > 2) throw new Error("public rule: one or two slots");
+  for (const slot of rule.slots) if (slot.id !== "h1" && slot.id !== "h2") throw new Error("public rule: bad slot id");
+  if (!Number.isSafeInteger(rule.deadline) || typeof rule.autoAward !== "boolean") throw new Error("public rule: bad deadline");
+  return rule;
+}
+
+/**
+ * The guarded description from the Hand's root list, or a reason it is not one. Only the list
+ * that hashes to the dataHash Core keeps is read.
+ */
+export function readGuardDescription(opened: Pick<OpenedLink, "hand" | "ofHand">): GuardDescription | { missing: string } {
+  const root = opened.ofHand.statements.find((list) => isDataOf(opened.hand.dataHash, list));
+  if (!root) return { missing: "description" };
+  const value = (name: string) => root.find((statement) => statement.name === name)?.value;
+  const guard = addressOfWord(value(GUARD_STATEMENT.guard));
+  const k = addressOfWord(value(GUARD_STATEMENT.judgeKey));
+  const inbox = value(GUARD_STATEMENT.inbox);
+  const reveal = value(GUARD_STATEMENT.reveal);
+  const ruleHash = value(GUARD_STATEMENT.ruleHash);
+  const publicValue = value(GUARD_STATEMENT.rulePublic);
+  const judge = value(GUARD_STATEMENT.judge);
+  if (!guard) return { missing: GUARD_STATEMENT.guard };
+  if (!judge) return { missing: GUARD_STATEMENT.judge };
+  if (!k) return { missing: GUARD_STATEMENT.judgeKey };
+  if (!inbox) return { missing: GUARD_STATEMENT.inbox };
+  if (!reveal) return { missing: GUARD_STATEMENT.reveal };
+  if (!ruleHash) return { missing: GUARD_STATEMENT.ruleHash };
+  const rulePublicText = publicValue && opened.ofHand.texts.find((text) => textValue(text) === publicValue.toLowerCase());
+  if (!rulePublicText) return { missing: GUARD_STATEMENT.rulePublic };
+  let rulePublic: PublicRule;
+  try {
+    rulePublic = parsePublicRule(rulePublicText);
+  } catch {
+    return { missing: GUARD_STATEMENT.rulePublic };
+  }
+  const author = addressOfWord(value(GUARD_STATEMENT.author));
+  return {
+    guard,
+    judgeIsOurs: judge.toLowerCase() === JUDGE_NODE,
+    k,
+    inbox: inbox.toLowerCase() as Hex,
+    reveal: reveal.toLowerCase() as Hex,
+    ruleHash: ruleHash.toLowerCase() as Hex,
+    rulePublicText,
+    rulePublic,
+    ...(author ? { author } : {}),
+    statements: root,
+  };
+}
+
+/**
+ * The words a guarded answer commits to: the text, a blank line, then one line per slot in the
+ * slots' order, `[h1] value`. The verifier checks `isAnswerOf(give.dataHash, words, salt)` with
+ * the same function, so the helper's app and the verifier cannot disagree on a byte.
+ */
+export function guardedWords(text: string, fields: Partial<Record<string, string>>): string {
+  const lines = Object.keys(fields)
+    .filter((slot) => fields[slot] !== undefined)
+    .sort()
+    .map((slot) => `[${slot}] ${normalizeText(fields[slot] as string)}`);
+  return `${normalizeText(text)}\n\n${lines.join("\n")}`;
+}
+
+/** A slot value as a helper's field keeps it: one line, trimmed, at most 32 characters. */
+export function slotValue(typed: string): string {
+  return normalizeText(typed).replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Every field a card can carry, in the order the helper's line lists them (§7.6): the verdict and
+ * why, who speaks, the contact and its kind, a contradiction or commands to the verifier, which
+ * public item is not met, hops, order of arrival, copies and wrong guesses before it, code or
+ * model. The public items are the rule's own. Nothing outside this list reaches the asker before payment.
+ */
+export type CardField =
+  | "verdict"
+  | "speaker"
+  | "contact"
+  | "contradiction"
+  | "commands"
+  | { publicItem: PublicRule["public"][number] }
+  | "hops"
+  | "order"
+  | "copies"
+  | "wrongGuesses"
+  | "mode";
+
+export function cardFields(rule: PublicRule): CardField[] {
+  return ["verdict", "speaker", "contact", "contradiction", "commands", ...rule.public.map((item) => ({ publicItem: item })), "hops", "order", "copies", "wrongGuesses", "mode"];
+}
+
+/** The slots a helper fills, in order. */
+export function slotsOf(rule: PublicRule): SlotId[] {
+  return rule.slots.map((slot) => slot.id).sort() as SlotId[];
+}
+
+// ---------------------------------------------------------------------------------------------
+// Signatures
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The body of a signed answer, parsed, if K signed it; else undefined. A body about a Hand must
+ * name that Hand. K is the Hand's `judge.k1`, never the current `ahand.instance`.
+ */
+export async function openSigned<T>(signed: Signed<T>, k: Address, hand?: { chainId: number; handId: bigint }): Promise<T | undefined> {
+  if (!signed || typeof signed.body !== "string" || typeof signed.sig !== "string") return undefined;
+  let signer: Address;
+  try {
+    signer = await recoverMessageAddress({ message: signed.body, signature: signed.sig });
+  } catch {
+    return undefined;
+  }
+  if (!isAddressEqual(signer, k)) return undefined;
+  let body: T;
+  try {
+    body = JSON.parse(signed.body) as T;
+  } catch {
+    return undefined;
+  }
+  if (hand) {
+    const scoped = body as { chainId?: number; handId?: string };
+    if (scoped.chainId !== hand.chainId || scoped.handId !== hand.handId.toString()) return undefined;
+  }
+  return body;
+}
+
+export function pickTypedData(chainId: number, guard: Address, pick: { handId: bigint; giveHash: Hex; cardsHash: Hex }) {
+  return { domain: { ...GUARD_DOMAIN, chainId, verifyingContract: guard }, types: PICK_TYPES, primaryType: "Pick" as const, message: pick };
+}
+
+export function awardTypedData(chainId: number, guard: Address, award: { handId: bigint; giveHash: Hex; cardsHash: Hex }) {
+  return { domain: { ...GUARD_DOMAIN, chainId, verifyingContract: guard }, types: AWARD_TYPES, primaryType: "Award" as const, message: award };
+}
+
+export function heldTypedData(chainId: number, guard: Address, held: { handId: bigint; giveHash: Hex; seq: bigint; baseBlock: bigint }) {
+  return { domain: { ...GUARD_DOMAIN, chainId, verifyingContract: guard }, types: HELD_TYPES, primaryType: "Held" as const, message: held };
+}
+
+/** Whether a Held body is K's receipt for this Give on this Hand's guard. */
+export async function checkHeld(body: HeldBody, expect: { chainId: number; guard: Address; handId: bigint; giveHash: Hex; k: Address }): Promise<boolean> {
+  try {
+    if (body.chainId !== expect.chainId || body.handId !== expect.handId.toString()) return false;
+    if (!isAddressEqual(body.guard, expect.guard) || body.held.giveHash.toLowerCase() !== expect.giveHash.toLowerCase()) return false;
+    if (body.held.handId !== expect.handId.toString()) return false;
+    const digest = hashTypedData(heldTypedData(expect.chainId, expect.guard, { handId: expect.handId, giveHash: expect.giveHash, seq: BigInt(body.held.seq), baseBlock: BigInt(body.held.baseBlock) }));
+    return isAddressEqual(await recoverAddress({ hash: digest, signature: body.heldSig }), expect.k);
+  } catch {
+    return false;
+  }
+}
+
+/** The 45 bytes of an EIP-1167 clone of `impl`. */
+export function cloneCodeOf(impl: Address): Hex {
+  return `0x363d3d373d3d3d363d73${impl.slice(2).toLowerCase()}5af43d82803e903d91602b57fd5bf3`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// checkSealTarget
+// ---------------------------------------------------------------------------------------------
+
+/** pass: green. wait: yellow, not a refusal. operator: line 3 on a stand only. fail: red, nothing is sent. */
+export type LineState = "pass" | "wait" | "operator" | "fail" | "not-run";
+
+export const LINE_NAMES = ["hand", "ens", "quote", "verifier", "rule", "name", "learns", "seal"] as const;
+export type LineName = (typeof LINE_NAMES)[number];
+
+/** One line of the check: what it read, where and at which block, and why it is not green. */
+export interface CheckLine {
+  n: number;
+  name: LineName;
+  state: LineState;
+  /** A code saying why it is not green (`e.g. "deadline-passed"`). */
+  why?: string;
+  /** What it read, as short exact values for the lens. */
+  facts: Record<string, string>;
+  /** The block it was read at. */
+  at?: { chain: "base" | "sepolia"; block: string };
+}
+
+/** What a passed check hands the sealing step. */
+export interface SealTarget {
+  chainId: number;
+  handId: bigint;
+  core: Address;
+  guard: Address;
+  k: Address;
+  /** N: where the answer is sealed. */
+  inbox: Hex;
+  /** The verifier's base URL. */
+  endpoint: string;
+  rule: PublicRule;
+  slots: SlotId[];
+  cardFields: CardField[];
+  deadline: number;
+}
+
+export interface SealCheck {
+  ok: boolean;
+  lines: CheckLine[];
+  target?: SealTarget;
+}
+
+export interface SealCheckInput {
+  opened: Pick<OpenedLink, "hand" | "ofHand" | "domain">;
+  /** A client of the Hand's chain (Base). */
+  base: PublicClient;
+  ens: GuardEns;
+  /** Line 3: the quote's check (quote.ts `checkQuote`), given the verifier's URL and what ENS says. */
+  quote: (endpoint: string, ens: JudgeRecords) => Promise<QuoteCheck>;
+  /** A stand: line 3 may be "operator", and ENS may be a fixture. Never on a public site. */
+  stand?: boolean;
+  fetch?: typeof fetch;
+}
+
+const not = (n: number, name: LineName): CheckLine => ({ n, name, state: "not-run", facts: {} });
+
+/** The verifier's URL without a trailing slash. */
+function baseUrl(url: string): string {
+  return url.replace(/\/+$/, "");
+}
+
+/**
+ * Lines 1–7 of §8.3 in order; line 8 (seal) is `ready` when they pass and is the sealing step's
+ * own. Each line is shown. The first red line stops the check: the lines after it are not run.
+ * Both Sepolia RPCs failing is a red line 2.
+ */
+export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck> {
+  const { opened, base } = input;
+  const fetcher = input.fetch ?? fetch;
+  const chainId = opened.domain.chainId;
+  const core = opened.domain.verifyingContract;
+  const handId = opened.hand.handId;
+  const lines: CheckLine[] = LINE_NAMES.map((name, i) => not(i + 1, name));
+  const stop = (): SealCheck => ({ ok: false, lines });
+  const set = (n: number, line: Omit<CheckLine, "n" | "name">) => {
+    lines[n - 1] = { n, name: LINE_NAMES[n - 1], ...line };
+    return line.state !== "fail";
+  };
+  const fail = (n: number, why: string, facts: Record<string, string> = {}, at?: CheckLine["at"]) => set(n, { state: "fail", why, facts, ...(at ? { at } : {}) });
+
+  // The description first: without it there is nothing to check against.
+  const said = readGuardDescription(opened);
+  if ("missing" in said) {
+    fail(1, `description-${said.missing}`);
+    return stop();
+  }
+
+  // Line 2's records are needed by line 1 (the factory and its IMPL): read them first, show them second.
+  let records: JudgeRecords | undefined;
+  let ensError: string | undefined;
+  if (input.ens.source === "fixture" && !input.stand) ensError = "fixture-off-stand";
+  else {
+    try {
+      records = await input.ens.judge(chainId);
+    } catch {
+      ensError = "sepolia-unreachable";
+    }
+  }
+
+  // 1. The Hand.
+  let deadline = 0;
+  let terms: { verifier: Address; deadline: number; autoAward: boolean; ruleHash: Hex };
+  let coreHand: Awaited<ReturnType<typeof readHand>>["coreHand"];
+  {
+    let now: { number: bigint; timestamp: number };
+    try {
+      const block = await base.getBlock({ blockTag: "latest" });
+      now = { number: block.number as bigint, timestamp: Number(block.timestamp) };
+      const read = await readHand(base, core, handId);
+      coreHand = read.coreHand;
+      const state = read.stateAt(now.timestamp);
+      const t = await base.readContract({ address: said.guard, abi: GUARD_READ_ABI, functionName: "terms", args: [handId] });
+      terms = { verifier: t.verifier, deadline: Number(t.deadline), autoAward: t.autoAward, ruleHash: t.ruleHash };
+      deadline = terms.deadline;
+      const at = { chain: "base" as const, block: now.number.toString() };
+      const facts = { state, raiser: coreHand.raiser, guard: said.guard, deadline: String(deadline), blockTime: String(now.timestamp) };
+      if (state !== "open") return fail(1, `hand-${state}`, facts, at), stop();
+      if (now.timestamp >= deadline) return fail(1, "deadline-passed", facts, at), stop();
+      if (!isAddressEqual(coreHand.raiser, said.guard)) return fail(1, "raiser-not-guard", facts, at), stop();
+      const factory = records?.factory;
+      if (!factory) return fail(1, ensError ?? "no-factory", facts, at), stop();
+      const [impl, isGuard, code] = await Promise.all([
+        base.readContract({ address: factory, abi: FACTORY_READ_ABI, functionName: "IMPL" }),
+        base.readContract({ address: factory, abi: FACTORY_READ_ABI, functionName: "isGuard", args: [said.guard] }),
+        base.getCode({ address: said.guard }),
+      ]);
+      const allFacts = { ...facts, factory, impl };
+      if (!isGuard) return fail(1, "not-a-guard", allFacts, at), stop();
+      if ((code ?? "0x").toLowerCase() !== cloneCodeOf(impl)) return fail(1, "guard-code", allFacts, at), stop();
+      set(1, { state: "pass", facts: allFacts, at });
+    } catch {
+      return fail(1, "base-unreachable"), stop();
+    }
+  }
+
+  // 2. ENS.
+  if (!records) return fail(2, ensError ?? "sepolia-unreachable"), stop();
+  {
+    const at = { chain: "sepolia" as const, block: records.block.toString() };
+    const facts: Record<string, string> = { source: input.ens.source, judge: JUDGE_NAME };
+    if (records.jId) facts.jId = records.jId;
+    if (records.endpoint) facts.endpoint = records.endpoint;
+    if (records.core) facts.core = records.core;
+    if (records.token) facts.token = records.token;
+    if (records.factory) facts.factory = records.factory;
+    if (!said.judgeIsOurs) return fail(2, "judge-not-ours", facts, at), stop();
+    if (!records.jId) return fail(2, "no-judge-address", facts, at), stop();
+    if (!records.endpoint || !/^https?:\/\//.test(records.endpoint)) return fail(2, "no-endpoint", facts, at), stop();
+    // Core in ahand.eth is the link's own EIP-712 domain: shown, the real check is the quote's.
+    if (!records.core || !isAddressEqual(records.core, core)) return fail(2, "core-mismatch", facts, at), stop();
+    if (!records.token || !isAddressEqual(records.token, coreHand.token)) return fail(2, "token-mismatch", facts, at), stop();
+    if (records.factoryChain !== undefined && records.factoryChain !== chainId) return fail(2, "guards-chain", facts, at), stop();
+    set(2, { state: "pass", facts, at });
+  }
+
+  // 3. The quote: binds K, N and J_id to the measured image.
+  let k: Address;
+  let n: Hex;
+  {
+    let quote: QuoteCheck;
+    try {
+      quote = await input.quote(baseUrl(records.endpoint as string), records);
+    } catch {
+      return fail(3, "verifier-unreachable"), stop();
+    }
+    if (quote.state === "fail") return fail(3, quote.why ?? "quote", quote.facts), stop();
+    if (quote.state === "operator" && !input.stand) return fail(3, "operator", quote.facts), stop();
+    if (!isAddressEqual(quote.jId, records.jId as Address)) return fail(3, "jid-mismatch", { ...quote.facts, jId: quote.jId }), stop();
+    k = quote.k;
+    n = quote.n;
+    set(3, { state: quote.state, facts: quote.facts, ...(quote.why ? { why: quote.why } : {}) });
+  }
+
+  // 4. The Hand and the verifier: one K everywhere, N, the rule's hash, the guard's thresholds.
+  {
+    const facts = { verifier: terms.verifier, k1: said.k, k, inbox: said.inbox, n, ruleHash: terms.ruleHash, reward: coreHand.reward.toString(), minClaimBps: String(coreHand.minClaimBps), expiry: String(coreHand.expiry) };
+    if (!isAddressEqual(terms.verifier, said.k) || !isAddressEqual(said.k, k)) return fail(4, "verifier-key", facts), stop();
+    if (said.inbox !== n.toLowerCase()) return fail(4, "inbox", facts), stop();
+    if (terms.ruleHash.toLowerCase() !== said.ruleHash) return fail(4, "rule-hash", facts), stop();
+    if (coreHand.reward < GUARD_LIMITS.minReward || coreHand.minClaimBps < GUARD_LIMITS.floorBps || deadline + GUARD_LIMITS.awardWindow > coreHand.expiry) return fail(4, "thresholds", facts), stop();
+    if (said.rulePublic.deadline !== deadline || said.rulePublic.autoAward !== terms.autoAward) return fail(4, "public-rule-terms", facts), stop();
+    set(4, { state: "pass", facts });
+  }
+
+  // 6 before 5: once the Hand has a name, its status is read through that name only.
+  let statusUrl = `${baseUrl(records.endpoint as string)}/v1/hands/${chainId}/${handId}`;
+  {
+    if (!records.spawner) {
+      set(6, { state: "wait", why: "no-spawner", facts: {} });
+    } else {
+      let name: HandName | undefined;
+      try {
+        name = await input.ens.handName(records.spawner, chainId, handId);
+      } catch {
+        return fail(6, "sepolia-unreachable"), stop();
+      }
+      if (!name) set(6, { state: "wait", why: "waiting-name", facts: { spawner: records.spawner } });
+      else {
+        const at = { chain: "sepolia" as const, block: name.block.toString() };
+        const facts: Record<string, string> = { name: name.name, resolver: name.resolver, spawned: name.spawned, judgeRegistry: name.judgeRegistry, expiry: String(name.expiry) };
+        if (name.judgeRegistry === zeroAddress) return fail(6, "no-judge-registry", facts, at), stop();
+        if (!isAddressEqual(name.resolver, name.spawned)) return fail(6, "resolver-changed", facts, at), stop();
+        if (name.expiry !== coreHand.expiry) return fail(6, "name-expiry", facts, at), stop();
+        if (!name.k || !isAddressEqual(name.k, k)) return fail(6, "name-k", facts, at), stop();
+        if (!name.guard || !isAddressEqual(name.guard, said.guard)) return fail(6, "name-guard", facts, at), stop();
+        if (!name.inbox || !name.inbox.toLowerCase().includes(n.slice(2).toLowerCase())) return fail(6, "name-inbox", facts, at), stop();
+        if (!name.rule || !name.rule.toLowerCase().includes(said.ruleHash.slice(2))) return fail(6, "name-rule", facts, at), stop();
+        if (!name.endpoint || !/^https?:\/\//.test(name.endpoint)) return fail(6, "name-endpoint", facts, at), stop();
+        statusUrl = baseUrl(name.endpoint);
+        set(6, { state: "pass", facts, at });
+      }
+    }
+  }
+
+  // 5. The rule is accepted: a status signed by K.
+  {
+    let body: HandBody | undefined;
+    try {
+      const answer = await fetcher(statusUrl);
+      if (answer.ok) body = await openSigned<HandBody>((await answer.json()) as Signed<HandBody>, k, { chainId, handId });
+    } catch {
+      return fail(5, "verifier-unreachable", { url: statusUrl }), stop();
+    }
+    if (!body) return fail(5, "status-signature", { url: statusUrl }), stop();
+    const facts = { url: statusUrl, status: body.status, ruleAccepted: String(body.ruleAccepted) };
+    if (!body.ruleAccepted) return fail(5, "rule-not-accepted", facts), stop();
+    if (body.status !== "open") return fail(5, `status-${body.status}`, facts), stop();
+    set(5, { state: "pass", facts });
+  }
+
+  // 7. What the asker will learn: the public rule's card fields, shown before the button.
+  const fields = cardFields(said.rulePublic);
+  set(7, { state: "pass", facts: { publicItems: String(said.rulePublic.public.length), slots: slotsOf(said.rulePublic).join(",") } });
+
+  // 8. Sealing is the next step's: ready.
+  set(8, { state: "wait", why: "ready", facts: { inbox: n } });
+
+  return {
+    ok: true,
+    lines,
+    target: {
+      chainId,
+      handId,
+      core,
+      guard: said.guard,
+      k,
+      inbox: n.toLowerCase() as Hex,
+      endpoint: baseUrl(records.endpoint as string),
+      rule: said.rulePublic,
+      slots: slotsOf(said.rulePublic),
+      cardFields: fields,
+      deadline,
+    },
+  };
+}
+
+/** keccak256(ruleSalt ‖ UTF-8 of the rule's JSON text): what `terms.ruleHash` and `rule.hash` hold. */
+export function ruleHashOf(ruleSalt: Hex, ruleText: string): Hex {
+  return keccak256(new Uint8Array([...hexBytes(ruleSalt), ...stringToBytes(ruleText)]));
+}
+
+function hexBytes(hex: Hex): Uint8Array {
+  const clean = hex.slice(2);
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
