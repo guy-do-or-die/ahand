@@ -411,10 +411,13 @@ export async function start(env: Record<string, string | undefined> = process.en
   };
 }
 
-if (import.meta.main) {
+/** Starts the verifier or exits 1 with a code: what `bun main.ts` and the CVM's loader run. */
+export function main(): void {
   start().catch((error) => {
     log("E_CONFIG", { kind: errorCode(error) });
     process.exit(1);
   });
 }
+
+if (import.meta.main) main();
 
