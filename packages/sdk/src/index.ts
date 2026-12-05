@@ -61,3 +61,4 @@ export * from "./abi-guard.js";
 export * from "./guard.js";
 export * from "./ens.js";
 export * from "./quote.js";
+export * from "./ensname.js";
