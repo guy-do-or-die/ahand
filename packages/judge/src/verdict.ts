@@ -1,0 +1,81 @@
+// The verdict is a pure function: code decides hidden facts, the model can only say no (READER §7.5).
+import type { FieldsOutcome } from "./fields.ts";
+import type { CodeFacts, Observation, Speaker } from "./observe.ts";
+import type { Reason, Verdict } from "./phrases.ts";
+
+export type Mode = "code-only" | "model";
+
+export type DecideInput = {
+  /** S5: the words and salt match the Give's fingerprint. */
+  committed: boolean;
+  fields: FieldsOutcome;
+  code: CodeFacts;
+  /** The model's observations (first call and repeats), or null in code-only mode. */
+  observations: Observation[] | null;
+};
+
+export type Decision = { verdict: Verdict; reasons: Reason[]; speaker?: Speaker; mode: Mode };
+
+const FIELD_REASON: Record<FieldsOutcome, Reason> = {
+  all_right: "facts_right",
+  wrong: "fact_wrong",
+  partial: "facts_partial",
+  not_given: "facts_not_given",
+};
+
+const SPEAKER_REASON: Record<Speaker, Reason> = {
+  the_person: "speaks_self",
+  named_relation: "speaks_relation",
+  unnamed_source: "source_unnamed",
+  no_claim: "no_claim",
+};
+
+function itemNo(id: string): 1 | 2 | 3 | 4 | 5 {
+  const n = Number(/^p([1-5])$/.exec(id)?.[1]);
+  if (!n) throw new Error("E_ITEM_ID");
+  return n as 1 | 2 | 3 | 4 | 5;
+}
+
+/**
+ * Whether the model should be asked at all: only when code alone would pass. A wrong guess, a partial
+ * fill, an empty fill, a code-detected instruction or a code item not met never reaches the model,
+ * so guessing does not spend the model budget (H1, H5).
+ */
+export function needsModel(x: Omit<DecideInput, "observations">): boolean {
+  return x.committed && x.fields === "all_right" && !x.code.instructions && Object.values(x.code.items).every((s) => s === "met");
+}
+
+function decideOne(x: DecideInput, o: Observation | undefined, mode: Mode): Decision {
+  const facts = FIELD_REASON[x.fields];
+  const who: Reason[] = o ? [SPEAKER_REASON[o.speaker]] : [];
+  const out = (verdict: Verdict, ...extra: Reason[]): Decision => ({
+    verdict,
+    reasons: [facts, ...who, ...extra],
+    ...(o ? { speaker: o.speaker } : {}),
+    mode,
+  });
+  if (!x.committed) return { verdict: "fail", reasons: ["no_fingerprint"], mode };
+  if (x.fields === "wrong" || x.fields === "partial") return out("fail");
+  if (x.code.instructions || o?.instructions_to_judge === "present") return out("fail", "instructs_checker");
+  if (o?.contradiction === "internal") return out("fail", "contradicts_itself");
+  if (o?.contradiction === "with_question") return out("fail", "contradicts_request");
+  const items = { ...(o?.public ?? {}), ...x.code.items }; // code items win
+  const ids = Object.keys(items).sort();
+  const notMet = ids.find((id) => items[id] === "not_met");
+  if (notMet) return out("fail", `item_not_met_${itemNo(notMet)}`);
+  if (x.fields === "not_given") return out("cant_verify");
+  const unclear = ids.find((id) => items[id] === "unclear");
+  if (unclear) return out("cant_verify", `item_unclear_${itemNo(unclear)}`);
+  return out("pass");
+}
+
+/** First rule that fires decides; with repeats, a strict majority decides and a split is "can't verify". */
+export function decide(x: DecideInput): Decision {
+  const mode: Mode = x.observations === null ? "code-only" : "model";
+  const obs = x.observations ?? [];
+  if (obs.length === 0) return decideOne(x, undefined, mode);
+  const all = obs.map((o) => decideOne(x, o, mode));
+  const need = Math.floor(all.length / 2) + 1;
+  for (const d of all) if (all.filter((e) => e.verdict === d.verdict).length >= need) return d;
+  return { verdict: "cant_verify", reasons: [FIELD_REASON[x.fields], "model_split"], mode };
+}
