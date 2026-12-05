@@ -11,7 +11,7 @@ import { viewFunction } from "./function.ts";
  *
  *   view.json    the view server's settings as VIEW_* names (config.ts), from the app's public
  *                configuration: VIEW_RPC, VIEW_CHAIN, VIEW_CORES, VIEW_CANONICAL, VIEW_RELAYS,
- *                VIEW_SITE, VIEW_TOKENS, VIEW_BUNDLER when the app pays gas in USDC, and VIEW_PRIVY when the app signs in by email through Privy
+ *                VIEW_SITE, VIEW_TOKENS, VIEW_BUNDLER when the app pays gas in USDC, VIEW_GUARD when it has guarded Hands, and VIEW_PRIVY when the app signs in by email through Privy
  *   index.html   the built app's index.html, byte for byte the one the host serves as a file
  *   fonts/, og/  og.tsx's fonts and lockup (it reads them beside itself)
  *   node_modules/@resvg/…   resvg's JavaScript and its prebuilt binary for this platform
