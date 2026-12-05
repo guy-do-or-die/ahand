@@ -72,7 +72,7 @@ interface ISwapRouter02 {
 ///         reply names; all such Downs on a Hand take at most 1 % of its reward. The one who
 ///         asked downs the thanked giver at 1 % of the Hand's whole reward, whatever claim the
 ///         route left the giver. An account's 👎 are the whole part of the square root of the
-///         whole tokens downed against it.
+///         whole tokens downed on it.
 /// @dev    Signals only reads Core; Core never calls Signals and does not know of it. Core keeps
 ///         the thanked Give's hash in `thanks`; the Give's five fields show who gave (Core checked
 ///         its route and signatures at the thank). The raiser is read from `hands`. The Give and
@@ -294,7 +294,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         to nobody. A Down the account paid out of counted is taken from it.
     mapping(address account => uint256) public counted;
 
-    /// @notice How much was downed against each account, in millionths of one whole token of
+    /// @notice How much was downed on each account, in millionths of one whole token of
     ///         the measure each Down was priced in: the weights of all Downs on it, kept and read
     ///         as `counted` is.
     mapping(address account => uint256) public downed;
@@ -528,7 +528,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice Names the token donations are measured in from now on. Only the owner may call.
     ///         The address is not checked in any way. A Down is put only on a Hand in the measure
     ///         of the moment, so a Hand in the old measure whose Down window is still open loses
-    ///         its Downs, on both roles.
+    ///         its Downs on the raiser and on the giver.
     function setMeasure(IERC20 measure_) external onlyOwner {
         measure = measure_;
 
@@ -1151,7 +1151,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///      `weight` millionths of one whole token, priced as 1 % of `base`. Out of counted,
     ///      `byCounted`, the weight is taken from the caller's `counted`, which must hold it, and
     ///      no token moves. Otherwise the donee under `doneeId` must be listed and not `marked`,
-    ///      and the caller pays it `amount`. Either way the weight is downed against `marked`
+    ///      and the caller pays it `amount`. Either way the weight is added to `downed` of `marked`
     ///      and `Down` is said.
     function _down(
         uint256 handId,
