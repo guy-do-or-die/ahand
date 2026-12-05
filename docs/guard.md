@@ -124,10 +124,10 @@ in the same transaction as the payout: remove the name, or point it elsewhere, a
 reverts. Across two chains only off-chain readers (the helper's app, the mod) could check the name,
 so the name would have been a signpost, not a condition of payment.
 
-Core on Ethereum Sepolia is the build after the audit fixes, at its own CREATE2 address
-`0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`; Base Sepolia keeps the earlier Core at
-`0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251`, whose `withdraw` takes no amount, so the guard's
-`withdrawPending` works only against the newer build.
+Core on Ethereum Sepolia is the build after the audit fixes, at its CREATE2 address
+`0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`, the same Core that replaced the earlier one on Base
+Sepolia. The guard's `withdrawPending` needs this build: the earlier Core
+(`0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251`, replaced) has a `withdraw` that takes no amount.
 USDC on Ethereum Sepolia is Circle's `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238`. Base stays one
 configuration switch away: the reader is swappable, and on Base it would be another reader (Durin's
 L2 names, for example), not another guard.

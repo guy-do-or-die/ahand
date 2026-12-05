@@ -17,10 +17,9 @@ them is needed to get money out.
 - The app is served against Base Sepolia as a test site ([public test deployment](docs/public-test-deployment.md)).
   Its rewards are in test USDC, which is worth nothing.
 - The hackathon branch `am` runs on Ethereum Sepolia instead, by one switch in
-  `apps/web/deploy.ts`: Core there is the build after the audit fixes (`withdraw` takes an amount),
-  not the Core on Base Sepolia, so it has its own CREATE2 address, `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7` (its
-  deployment record joins `contracts/deployments/` once it is deployed there), and Circle's test
-  USDC.
+  `apps/web/deploy.ts`: the same Core, the build after the audit fixes (`withdraw` takes an amount),
+  at the same CREATE2 address, `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7` (its deployment record
+  joins `contracts/deployments/` once it is deployed there), and Circle's test USDC.
 
 ## aHand mod (ETHGlobal Agentic Markets)
 

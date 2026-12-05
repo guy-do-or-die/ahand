@@ -14,13 +14,13 @@ cast compute-address 0x4e59b44847b379578588920cA78FbF26c0B4956C --salt <salt> --
 
 Code found at that address can only have come from that initcode. So "this is the Core built from commit X" is proven by one derivation, not by trusting a list the same site serves.
 
-On the local chain (31337) only, the same script also deploys the test tokens, the test account factory and the forwarder. Anywhere else it deploys Core alone (`contracts/test/Deploy.t.sol`). Running it again keeps what is there.
+On the local chain (31337) only, the same script also deploys the test tokens, the test account factory and the forwarder. AHandTip goes out over Core on the local chain always, and anywhere else with `DEPLOY_TIP=true`: through the same deployer, salt `keccak256("aHand/AHandTip")`, Core's address its one constructor argument, and no owner; the record's `tip` names it. Without the flag it deploys Core alone (`contracts/test/Deploy.t.sol`). Running it again keeps what is there.
 
 ## The deployment file
 
 `contracts/deployments/<chainId>.json` records one deployment: the address, the salt, the initcode hash, the block, the commit and the compiler settings. Its fields are in [`contracts/deployments/README.md`](../contracts/deployments/README.md). `@ahand/abi` exposes the files as `DEPLOYMENTS`. A stand writes `31337-slot<N>.json`, which git ignores.
 
-The forge test `DeploymentRecordTest` checks every committed file offline on each run of the gate: its `initcodeHash` is the hash of the Core this tree builds, and its `core` is `create2(factory, salt, initcodeHash)`. Against the chain:
+The forge test `DeploymentRecordTest` checks every committed file offline on each run of the gate: its `initcodeHash` is the hash of the Core this tree builds, and its `core` is `create2(factory, salt, initcodeHash)`. Against the chain (it also recomputes `tip` from this tree's AHandTip over that Core):
 
 ```sh
 bash contracts/script/check-deployment.sh contracts/deployments/84532.json https://sepolia.base.org
@@ -32,7 +32,7 @@ A file whose `core` is the zero address is a placeholder: a chain prepared for, 
 
 ## Replaced Cores
 
-A Core that a later deployment replaced stays on the chain. `contracts/deployments/<chainId>-history.json` lists them, oldest first, each with the transaction that created it, its deployer and the commit it was built from, up to the Core of the record; its fields are in [`contracts/deployments/history.md`](../contracts/deployments/history.md). Base Sepolia has five. `script/deploy.sh` adds the record it writes over to the history, and the docs test holds that a current page names a replaced Core only as earlier. Against the chain:
+A Core that a later deployment replaced stays on the chain. `contracts/deployments/<chainId>-history.json` lists them, oldest first, each with the transaction that created it, its deployer and the commit it was built from, up to the Core of the record; its fields are in [`contracts/deployments/history.md`](../contracts/deployments/history.md). Base Sepolia has seven. `script/deploy.sh` adds the record it writes over to the history, and the docs test holds that a current page names a replaced Core only as earlier. Against the chain:
 
 ```sh
 bash contracts/script/check-history.sh contracts/deployments/84532-history.json https://sepolia.base.org
@@ -42,20 +42,22 @@ The check workflow's `chain` job runs both checks on every push, through Base Se
 
 ## Published source
 
-Core's source is published for its address on Base Sepolia, built with the settings of `contracts/deployments/84532.json`:
+Core's source is published for its address on Base Sepolia, built with the settings of `contracts/deployments/84532.json` ([public test deployment](public-test-deployment.md#putting-core-on-the-network), step 4):
 
-| Explorer | Core's page | What it says |
-|---|---|---|
-| Sourcify | <https://repo.sourcify.dev/84532/0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251> | `exact_match` for the creation code and for the code on chain: the metadata hash matches too, so the published files are the very ones compiled |
-| Blockscout | <https://base-sepolia.blockscout.com/address/0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251?tab=contract> | verified, read from Sourcify; Read and Write Contract tabs |
-| BaseScan | <https://sepolia.basescan.org/address/0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251#code> | not verified there yet (it needs an Etherscan key); Sourcify above is the check |
+| Explorer | Core's page |
+|---|---|
+| Sourcify | <https://repo.sourcify.dev/84532/0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7> |
+| Blockscout | <https://base-sepolia.blockscout.com/address/0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7?tab=contract> (reads Sourcify) |
+| BaseScan | <https://sepolia.basescan.org/address/0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7#code> |
 
-Sourcify answers without a browser:
+Sourcify answers without a browser; `exact_match` means the creation code and the code on chain match, the metadata hash too, so the published files are the very ones compiled:
 
 ```sh
-curl -s https://sourcify.dev/server/v2/contract/84532/0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251 | jq -r .match
+curl -s https://sourcify.dev/server/v2/contract/84532/0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7 | jq -r .match
 # exact_match
 ```
+
+The earlier Core it replaced, `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251`, has its source on Sourcify too, as an `exact_match`.
 
 A Write Contract tab on an explorer is one of the three ways out without this site ([`contracts/exit/README.md`](../contracts/exit/README.md)); `/without-us` links to it.
 
@@ -93,13 +95,13 @@ diff <(jq -S '{hash, files}' apps/web/dist/build.json) <(curl -s https://<the si
 
 ## Genesis on Base
 
-Core goes to Base (chain 8453) the way it went to Base Sepolia: the same initcode through the same deterministic deployer, so to the same address, `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251`. The deployment needs no admin key, no constructor argument and no fund list, and leaves the deployer with no rights: once Core is there, losing that key changes nothing. Anyone may send the deployment; whoever does, the code at the address is the same.
+Core goes to Base (chain 8453) the way it went to Base Sepolia: the same initcode through the same deterministic deployer, so to the same address, `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`. The deployment needs no admin key, no constructor argument and no fund list, and leaves the deployer with no rights: once Core is there, losing that key changes nothing. Anyone may send the deployment; whoever does, the code at the address is the same.
 
 `contracts/deployments/8453.json` stands ready as a placeholder (above); the deploy writes the real record over it.
 
 ### Before
 
-1. **ETH on the deploying account.** Core's deployment took 2 423 827 gas on Base Sepolia. At a Base gas price of 0.006 gwei that is about 0.000015 ETH, plus Base's L1 data fee for 11 774 bytes of initcode; the dry run (step 6) prints forge's estimate at the day's fees (0.000039 ETH at a 0.011 gwei maximum). Keep 0.001 ETH on the account for margin. The account signs from a cast keystore (`cast wallet import <name> --interactive`) or a hardware wallet, never `--private-key`.
+1. **ETH on the deploying account.** Core's deployment took 2 481 752 gas on a fork of Base Sepolia (a 12 187-byte transaction). At a Base gas price of 0.006 gwei that is about 0.000015 ETH, plus Base's L1 data fee, about 0.0000002 ETH on Base at the day's blob fee (2026-12-06); the dry run (step 6) prints forge's estimate at the day's fees. Keep 0.001 ETH on the account for margin. The account signs from a cast keystore (`cast wallet import <name> --interactive`) or a hardware wallet, never `--private-key`.
 2. **A BaseScan key**: an Etherscan API key (one key works for every Etherscan chain), only for the source's verification after the deployment. Sourcify needs none.
 3. **A clean commit.** `git status --porcelain -- contracts/src contracts/foundry.toml` prints nothing, and `contracts/lib` holds OpenZeppelin 5.6.1.
 4. **The initcode and the address, computed before anything is sent.** Build, then compare with the record of Base Sepolia, which is the same Core:
@@ -109,14 +111,14 @@ Core goes to Base (chain 8453) the way it went to Base Sepolia: the same initcod
    "${FOUNDRY_BIN:-$HOME/.foundry/bin}/cast" keccak "$(jq -r .bytecode.object out/AHandCore.sol/AHandCore.json)"
    # equals initcodeHash of deployments/84532.json
    "${FOUNDRY_BIN:-$HOME/.foundry/bin}/cast" compute-address 0x4e59b44847b379578588920cA78FbF26c0B4956C --salt "$(jq -r .salt deployments/84532.json)" --init-code-hash "$(jq -r .initcodeHash deployments/84532.json)"
-   # Computed Address: 0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251
+   # Computed Address: 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7
    ```
 
 5. **The chain.** The deterministic deployer has code on Base, and Core's address has none yet (if it has, someone already deployed this very Core, and the script only records it):
 
    ```sh
    "${FOUNDRY_BIN:-$HOME/.foundry/bin}/cast" code 0x4e59b44847b379578588920cA78FbF26c0B4956C --rpc-url https://mainnet.base.org
-   "${FOUNDRY_BIN:-$HOME/.foundry/bin}/cast" code 0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251 --rpc-url https://mainnet.base.org
+   "${FOUNDRY_BIN:-$HOME/.foundry/bin}/cast" code 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7 --rpc-url https://mainnet.base.org
    ```
 
 6. **A dry run**, which needs no key, sends nothing and prints the record it would write: `"${FOUNDRY_BIN:-$HOME/.foundry/bin}/forge" script script/Deploy.s.sol --rpc-url https://mainnet.base.org --sender <the account's address>`.
