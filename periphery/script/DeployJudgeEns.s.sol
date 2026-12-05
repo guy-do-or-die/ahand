@@ -85,9 +85,9 @@ interface IJudgeResolver {
     function text(bytes32 node, string calldata key) external view returns (string memory);
 }
 
-/// judge-admin's set-up of the verifier's subtree (spec §4.0 steps 1–4 and 7). Each function is one run:
-///   forge script script/DeployJudgeEns.s.sol --sig "<fn>()" --rpc-url sepolia --private-key $JUDGE_ADMIN_KEY --broadcast --skip-simulation
-/// run():      the registry and the resolver, both with {ahand.eth owner: ALL, judge-admin: ALL}; setParent(ahand registry, LABEL)
+/// mod-admin's set-up of the verifier's subtree (spec §4.0 steps 1–4 and 7). Each function is one run:
+///   forge script script/DeployJudgeEns.s.sol --sig "<fn>()" --rpc-url sepolia --private-key $MOD_ADMIN_KEY --broadcast --skip-simulation
+/// run():      the registry and the resolver, both with {ahand.eth owner: ALL, mod-admin: ALL}; setParent(ahand registry, LABEL)
 /// judgeKey(): addr(60) = JUDGE_ID; JUDGE_ID may write ahand.instance and ahand.demo on this resolver
 /// spawner():  HandSpawner with JUDGE_ID as judge; REGISTRAR for it on the registry; text ahand.spawner
 /// records():  whichever of JUDGE_ENDPOINT (base URL without a trailing slash: agent-endpoint[web] and, with

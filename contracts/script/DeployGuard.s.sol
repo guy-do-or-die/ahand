@@ -15,7 +15,7 @@ import {AHandGuardFactory} from "../src/guard/AHandGuardFactory.sol";
 ///         overridden with GUARD_CORE / GUARD_USDC. Writes deployments/<chainId>-guard.json on
 ///         --broadcast. Sign with a test key (`--private-key`), never an owner's keystore:
 ///
-///         forge script script/DeployGuard.s.sol --rpc-url <base sepolia> --private-key <judge-admin> --broadcast
+///         forge script script/DeployGuard.s.sol --rpc-url <base sepolia> --private-key <mod-admin> --broadcast
 contract DeployGuard is Script {
     /// @notice The salt of the factory's CREATE2 deployment.
     bytes32 public constant SALT = keccak256("aHand.guard/1");

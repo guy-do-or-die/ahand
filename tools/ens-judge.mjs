@@ -7,7 +7,7 @@
  *
  * Names and record keys come from packages/sdk/src/guard-names.ts, so it runs under bun.
  * Options: --rpc <url> (default: public Sepolia RPC), --label <label> (default: JUDGE_NAME's label), --admin <address>
- * (judge-admin, to show its roles), --json. Exit status 1 when a check fails.
+ * (mod-admin, to show its roles), --json. Exit status 1 when a check fails.
  */
 import {
   createPublicClient,
@@ -123,7 +123,7 @@ async function tree() {
   const judgeId = typeof j["addr(60) = J_id"] === "string" && j["addr(60) = J_id"].startsWith("0x") ? j["addr(60) = J_id"] : undefined;
   const spawner = /^0x[0-9a-fA-F]{40}$/.test(j[JUDGE_RECORD.spawner] ?? "") ? getAddress(j[JUDGE_RECORD.spawner]) : undefined;
   const who = { "ahand.eth owner": A.ahandOwner };
-  if (opts.admin) who["judge-admin"] = opts.admin;
+  if (opts.admin) who["mod-admin"] = opts.admin;
   if (judgeId) who.J_id = judgeId;
   if (spawner) who.spawner = spawner;
   const roles = (j.roles = {});
