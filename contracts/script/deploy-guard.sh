@@ -2,10 +2,11 @@
 # Deploys AHandGuardFactory with script/DeployGuard.s.sol, then checks the written record
 # (deployments/<chainId>-guard.json) against the chain.
 #
-#   HAND_NAMES=<reader> bash script/deploy-guard.sh <rpc-url> [forge script arguments, e.g. --account <name> --sender <address>]
+#   [HAND_NAMES=<reader>] bash script/deploy-guard.sh <rpc-url> [forge script arguments, e.g. --account <name> --sender <address>]
 #
-# Environment: HAND_NAMES (required off the local chain), GUARD_CORE, GUARD_USDC, STAND_NAMER as
-# DeployGuard.s.sol reads them; FOUNDRY_BIN (default ~/.foundry/bin). Needs bash, cast and jq.
+# Environment: HAND_NAMES (unset off the local chain: no name reader, and the record's "names" is
+# the zero address), GUARD_CORE, GUARD_USDC, STAND_NAMER as DeployGuard.s.sol reads them;
+# FOUNDRY_BIN (default ~/.foundry/bin). Needs bash, cast and jq.
 # Off the local chain it adds --skip-simulation --slow, as script/deploy.sh does: forge's simulation
 # prices a CREATE2 deployment far below what Sepolia charges for the state it creates.
 #
@@ -26,7 +27,7 @@ contracts=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$contracts"
 
 if [[ $# -lt 1 ]]; then
-  echo "usage: HAND_NAMES=<reader> bash script/deploy-guard.sh <rpc-url> [forge script arguments]" >&2
+  echo "usage: [HAND_NAMES=<reader>] bash script/deploy-guard.sh <rpc-url> [forge script arguments]" >&2
   exit 2
 fi
 rpc=$1
@@ -43,18 +44,26 @@ fail() { echo "FAIL: $*" >&2; }
 ok() { echo "ok   $*"; }
 
 # The record names this chain, and the factory, its implementation and the reader are there, the
-# factory over the record's Core, USDC and reader.
+# factory over the record's Core, USDC and reader. A record with no reader names the zero address:
+# no code is asked of it, and the factory's NAMES must be the zero address too.
+no_reader=0x0000000000000000000000000000000000000000
 check() {
   [[ -f $out ]] || { fail "no record $out"; return 1; }
   [[ $(jq -r .chainId "$out") == "$chain_id" ]] || { fail "$out is not of chain $chain_id"; return 1; }
-  local factory impl names
+  local factory impl names there
   factory=$(jq -r .factory "$out")
   impl=$(jq -r .impl "$out")
   names=$(jq -r .names "$out")
-  for a in "$factory" "$impl" "$names"; do
+  there=("$factory" "$impl")
+  [[ $(echo "$names" | lower) == "$no_reader" ]] || there+=("$names")
+  for a in "${there[@]}"; do
     [[ $("$cast" code "$a" --rpc-url "$rpc") != 0x ]] || { fail "no code at $a"; return 1; }
   done
-  ok "factory $factory, its implementation and the reader $names have code"
+  if [[ ${#there[@]} == 2 ]]; then
+    ok "factory $factory and its implementation have code; the record names no reader"
+  else
+    ok "factory $factory, its implementation and the reader $names have code"
+  fi
   [[ $("$cast" call "$factory" "IMPL()(address)" --rpc-url "$rpc" | lower) == $(echo "$impl" | lower) ]] || { fail "the factory's IMPL is not $impl"; return 1; }
   for f in CORE:core USDC:usdc NAMES:names; do
     [[ $("$cast" call "$factory" "${f%%:*}()(address)" --rpc-url "$rpc" | lower) == $(jq -r ".${f##*:}" "$out" | lower) ]] ||
