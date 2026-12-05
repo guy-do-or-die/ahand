@@ -9,10 +9,10 @@
  *
  * Wraps are counted by id once, whichever relay brought them first.
  */
-import { decrypt, getConversationKey } from "nostr-tools/nip44";
+import { decrypt, encrypt, getConversationKey } from "nostr-tools/nip44";
 import { createRumor, createSeal, createWrap } from "nostr-tools/nip59";
-import { finalizeEvent, getEventHash, getPublicKey, verifyEvent, type NostrEvent } from "nostr-tools/pure";
-import { hexToBytes } from "nostr-tools/utils";
+import { finalizeEvent, generateSecretKey, getEventHash, getPublicKey, verifyEvent, type NostrEvent } from "nostr-tools/pure";
+import { bytesToHex, hexToBytes } from "nostr-tools/utils";
 import { nostrTransport, verifiedWrap, type RelayAnswer } from "@ahand/deliver";
 import type { Hex } from "viem";
 
@@ -87,6 +87,26 @@ export function sealTo(to: Hex, content: unknown, secret: string): { wrap: Nostr
   const sk = hexToBytes(secret);
   const rumor = createRumor({ kind: RUMOR_KIND, content: JSON.stringify(content), tags: [["p", recipient]] }, sk);
   return { wrap: createWrap(createSeal(rumor, sk, recipient), recipient), id: rumor.id };
+}
+
+/* ------------------------------------------------ payloads over HTTP (NIP-44) */
+
+export type { NostrEvent };
+
+/** A fresh x-only key pair: the secret as 64 hex digits (no prefix) and the public key 0x-prefixed. */
+export function newNostrKey(): { secret: string; pub: Hex } {
+  const sk = generateSecretKey();
+  return { secret: bytesToHex(sk), pub: `0x${getPublicKey(sk)}` };
+}
+
+/** NIP-44 v2 of the JSON text of `value`, from `secret` to the x-only key `to` (rules, cards, precheck). */
+export function sealPayload(secret: string, to: Hex, value: unknown): string {
+  return encrypt(JSON.stringify(value), getConversationKey(hexToBytes(secret.replace(/^0x/, "")), to.replace(/^0x/, "").toLowerCase()));
+}
+
+/** Opens a NIP-44 v2 payload sent between `secret` and `from`, parsed as JSON; throws on a wrong key (invalid MAC). */
+export function openPayload<T>(secret: string, from: Hex, payload: string): T {
+  return JSON.parse(decrypt(payload, getConversationKey(hexToBytes(secret.replace(/^0x/, "")), from.replace(/^0x/, "").toLowerCase()))) as T;
 }
 
 /* -------------------------------------------------------------- listening */
