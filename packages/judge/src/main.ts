@@ -1,0 +1,410 @@
+/**
+ * The sealed reader's verifier (READER.md §4, §7): one process, its keys in RAM, no disk.
+ *
+ *   bun packages/judge/src/main.ts
+ *
+ * Configuration is the environment. In the CVM every value but two is a literal of the compose
+ * (so the quote covers it); `ACI_KEY` and `JUDGE_ID_KEY` alone come encrypted (allowed_envs).
+ *
+ *   JUDGE_MODE     tee | operator           operator: no quote, the stand and forks only
+ *   JUDGE_ID_KEY   0x… 32 bytes             J_id, the gas key (encrypted env)
+ *   ACI_KEY        …                        the model gateway's key (encrypted env; unused in stub)
+ *   MODEL          stub | aci               stub: code only (C0)
+ *   CHAIN_ID       84532                    Base Sepolia, or 31337 on the stand
+ *   BASE_RPC       https://…
+ *   CORE, GUARD_FACTORY, USDC   0x…         literals: checked against ENS at start (O7)
+ *   RELAYS         wss://a,wss://b          where gift wraps to N are read and reveals sent
+ *   ENS_RPC        https://…                Ethereum Sepolia; absent on the stand (no ENS there)
+ *   ENS_CHECK      strict | warn            strict: a mismatch with ENS stops the start
+ *   SPAWNER        0x…                      optional; else `ahand.spawner` on judge.ahand.eth
+ *   PUBLIC_URL     https://…                this verifier's base URL, for the Hand's name
+ *   PORT           8080
+ *
+ * Start (§4.1): K and N drawn, J_id read; ENS checked; `ahand.instance` written by J_id with K's
+ * signature over (K, N, boot); then the relays are read and HTTP is served.
+ */
+import {
+  checkGive,
+  domain,
+  fromText,
+  isAnswerOf,
+  normalizeText,
+  openLink,
+  peekLink,
+  type Hand,
+  type SignedGive,
+  type SignedShake,
+} from "@ahand/sdk";
+import { isAddress, isAddressEqual, type Address, type Hex } from "viem";
+
+import type { Card, CardsPlain, GuardedGive, HeldBody, HiddenFields, Outcome, PickInfo, PublicCounts, PublicRule, Rule, Signed } from "./api.ts";
+import { Base, type ChainConfig, type Terms } from "./chain.ts";
+import { Ens } from "./ens.ts";
+import { serve } from "./http.ts";
+import { HELD_TYPES, guardDomain, instanceRecord, makeKeys, signed, type JudgeKeys } from "./keys.ts";
+import { errorCode, guardProcess, log } from "./log.ts";
+import { listen, openWrap, type Arrived } from "./nostr.ts";
+import { Spawner } from "./spawn.ts";
+import { stubEngine, type Engine, type EngineHand } from "./stub.ts";
+import { Tee, type Mode } from "./tee.ts";
+import { watchPaid } from "./award.ts";
+
+/* ------------------------------------------------------------------ limits */
+
+/** S0 (READER.md §7.4): wrap ≤ 8 KB, text ≤ 4 KB, a field ≤ 32 characters, ≤ 8 route steps, kind 1059. */
+export const LIMITS = { wrapBytes: 8 * 1024, textBytes: 4 * 1024, fieldChars: 32, routeHops: 8, wrapKind: 1059 } as const;
+
+/* ------------------------------------------------------------------ config */
+
+export interface Config {
+  mode: Mode;
+  model: "stub" | "aci";
+  chain: ChainConfig;
+  relays: string[];
+  ens?: { rpc: string; check: "strict" | "warn" };
+  spawner?: Address;
+  publicUrl?: string;
+  port: number;
+}
+
+function addressEnv(env: Record<string, string | undefined>, key: string): Address {
+  const v = env[key];
+  if (!v || !isAddress(v)) throw Object.assign(new Error(key), { code: `E_CONFIG_${key}` });
+  return v;
+}
+
+export function configFrom(env: Record<string, string | undefined>): Config {
+  const mode = env.JUDGE_MODE === "tee" ? "tee" : env.JUDGE_MODE === "operator" ? "operator" : undefined;
+  if (!mode) throw Object.assign(new Error("JUDGE_MODE"), { code: "E_CONFIG_MODE" });
+  const relays = (env.RELAYS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (relays.length === 0 || relays.some((r) => !/^wss?:\/\//.test(r))) throw Object.assign(new Error("RELAYS"), { code: "E_CONFIG_RELAYS" });
+  const chainId = Number(env.CHAIN_ID ?? "84532");
+  if (!Number.isSafeInteger(chainId) || chainId <= 0) throw Object.assign(new Error("CHAIN_ID"), { code: "E_CONFIG_CHAIN" });
+  if (!env.BASE_RPC) throw Object.assign(new Error("BASE_RPC"), { code: "E_CONFIG_RPC" });
+  return {
+    mode,
+    model: env.MODEL === "aci" ? "aci" : "stub",
+    chain: {
+      chainId,
+      rpc: env.BASE_RPC,
+      core: addressEnv(env, "CORE"),
+      factory: addressEnv(env, "GUARD_FACTORY"),
+      usdc: addressEnv(env, "USDC"),
+    },
+    relays,
+    ens: env.ENS_RPC ? { rpc: env.ENS_RPC, check: env.ENS_CHECK === "warn" ? "warn" : "strict" } : undefined,
+    spawner: env.SPAWNER && isAddress(env.SPAWNER) ? env.SPAWNER : undefined,
+    publicUrl: env.PUBLIC_URL,
+    port: Number(env.PORT ?? "8080"),
+  };
+}
+
+/* ------------------------------------------------------------------- state */
+
+export interface Answer {
+  seq: number;
+  baseBlock: bigint;
+  giveHash: Hex;
+  envelope: GuardedGive;
+  shakes: SignedShake[];
+  give: SignedGive;
+  card?: Card;
+}
+
+export interface ServedHand {
+  chainId: number;
+  handId: bigint;
+  guard: Address;
+  owner: Address;
+  terms: Terms;
+  expiry: number;
+  hand: Hand;
+  rule: Rule;
+  publicRule: PublicRule;
+  engine: EngineHand;
+  counts: PublicCounts;
+  /** S3: give links seen, byte for byte. */
+  links: Set<string>;
+  /** S6: exact keys → seq of the first. */
+  exact: Map<string, number>;
+  copies: Map<number, number>;
+  seq: number;
+  answers: Map<string, Answer>;
+  cards: Card[];
+  /** Every cardsHash ever published for this Hand: a Pick over any of them is accepted (H7). */
+  published: Set<string>;
+  plain?: CardsPlain;
+  pick?: PickInfo;
+  award?: { giveHash: Hex; cardsHash: Hex; txHash: Hex; awardSig: Hex };
+  outcome?: Outcome;
+  ens?: { name: string; spawnTx?: Hex };
+  /** After the reveal: answers, rule values and salts are gone. */
+  erased: boolean;
+}
+
+/** One place for every Hand this instance serves, keyed `chainId:handId`. */
+export class Judge {
+  readonly hands = new Map<string, ServedHand>();
+  readonly held = new Map<string, Signed<HeldBody>>();
+  boot = 0n;
+  /** Wraps that could not be tied to a Hand (size, unwrap, shape): logged as numbers only. */
+  readonly loose = { size: 0, unwrap: 0, shape: 0, unknownHand: 0 };
+  private queue: Promise<void> = Promise.resolve();
+
+  constructor(
+    readonly config: Config,
+    readonly keys: JudgeKeys,
+    readonly base: Base,
+    readonly tee: Tee,
+    readonly engine: Engine,
+    readonly ens?: Ens,
+    readonly spawner?: Spawner,
+  ) {}
+
+  key(chainId: number, handId: bigint | string): string {
+    return `${chainId}:${BigInt(handId)}`;
+  }
+
+  served(chainId: number, handId: bigint | string): ServedHand | undefined {
+    try {
+      return this.hands.get(this.key(chainId, handId));
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Answers are taken one at a time, in arrival order: seq is the order of arrival. */
+  take(arrived: Arrived): void {
+    this.queue = this.queue.then(() => this.intake(arrived)).catch((error) => log("E_PIPELINE", { kind: errorCode(error) }));
+  }
+
+  /** Waits until every wrap taken so far went through (tests, the stand). */
+  settled(): Promise<void> {
+    return this.queue;
+  }
+
+  async intake(arrived: Arrived): Promise<void> {
+    const wrapBytes = new TextEncoder().encode(JSON.stringify(arrived.wrap)).length;
+    if (arrived.wrap.kind !== LIMITS.wrapKind || wrapBytes > LIMITS.wrapBytes) {
+      this.loose.size++;
+      return;
+    }
+    // S1
+    let opened;
+    try {
+      opened = openWrap(arrived.wrap, this.keys.nSecret);
+    } catch {
+      this.loose.unwrap++;
+      return;
+    }
+    const env = guardedGive(opened.content);
+    if (!env || env.replyTo.toLowerCase() !== opened.from.toLowerCase()) {
+      this.loose.shape++;
+      return;
+    }
+    const h = env.hand.chainId === this.config.chain.chainId && isAddressEqual(env.hand.core as Address, this.config.chain.core)
+      ? this.served(env.hand.chainId, env.hand.handId)
+      : undefined;
+    if (!h) {
+      this.loose.unknownHand++;
+      return;
+    }
+    h.counts.received++;
+    if (h.erased) return void h.counts.dropped.late++;
+    // S0 on the envelope
+    if (
+      new TextEncoder().encode(env.text).length > LIMITS.textBytes ||
+      Object.values(env.fields).some((v) => typeof v !== "string" || [...v].length > LIMITS.fieldChars)
+    ) {
+      return void h.counts.dropped.size++;
+    }
+    // S2: the link names this Hand; the rule is accepted; Base is before the deadline
+    let bytes: Uint8Array;
+    try {
+      bytes = fromText(env.giveLink);
+      const head = peekLink(bytes);
+      if (head.handId !== BigInt(env.hand.handId) || head.chainId !== h.chainId || !isAddressEqual(head.core, this.config.chain.core)) {
+        return void h.counts.dropped.route++;
+      }
+    } catch {
+      return void h.counts.dropped.route++;
+    }
+    const now = await this.base.now();
+    if (now.timestamp >= h.terms.deadline) return void h.counts.dropped.late++;
+    // S3: the same give link twice, byte for byte
+    if (h.links.has(env.giveLink)) return void h.counts.dropped.dup++;
+    h.links.add(env.giveLink);
+    // S4: the Give checks against the route, as Core's checkGive would
+    let shakes: SignedShake[];
+    let give: SignedGive;
+    let giveHash: Hex;
+    try {
+      const link = await openLink(bytes, async () => h.hand);
+      if (!link.signedGive) return void h.counts.dropped.route++;
+      if (link.signedShakes.length > LIMITS.routeHops) return void h.counts.dropped.size++;
+      shakes = link.signedShakes;
+      give = link.signedGive;
+      giveHash = await checkGive(domain(h.chainId, this.config.chain.core), h.hand, shakes, give, (s, hash, sig) =>
+        this.base.signerCodeSays(s, hash, sig),
+      );
+    } catch {
+      return void h.counts.dropped.route++;
+    }
+    // Hygiene the guard enforces anyway: no Give by the owner or K, none paying the owner.
+    if (
+      isAddressEqual(give.give.signer, h.owner) ||
+      isAddressEqual(give.give.signer, this.keys.k.address) ||
+      isAddressEqual(give.give.payee, h.owner)
+    ) {
+      return void h.counts.dropped.route++;
+    }
+    // S5: the words are the ones the Give commits to
+    const words = guardedWords(env.text, env.fields);
+    if (!isAnswerOf(give.give.dataHash, words, env.salt)) return void h.counts.dropped.commit++;
+    // S6: exact duplicates after normalising fold into the first
+    const key = this.engine.exactKey(env.text, env.fields);
+    const first = h.exact.get(key);
+    if (first !== undefined) {
+      h.copies.set(first, (h.copies.get(first) ?? 1) + 1);
+      h.counts.dropped.dup++;
+      const a = [...h.answers.values()].find((x) => x.seq === first);
+      if (a?.card) a.card = { ...a.card, copies: h.copies.get(first)! };
+      this.refreshCards(h);
+      return;
+    }
+    const seq = ++h.seq;
+    h.exact.set(key, seq);
+    // Held: given before any hidden fact is compared, so it is no oracle
+    const held = { handId: h.handId.toString(), giveHash, seq, baseBlock: Number(now.block) };
+    const heldSig = await this.keys.k.signTypedData({
+      domain: guardDomain(h.chainId, h.guard),
+      types: HELD_TYPES,
+      primaryType: "Held",
+      message: { handId: h.handId, giveHash, seq: BigInt(seq), baseBlock: now.block },
+    });
+    this.held.set(giveHash.toLowerCase(), await signed(this.keys, { chainId: h.chainId, handId: h.handId.toString(), guard: h.guard, held, heldSig } satisfies HeldBody));
+    const answer: Answer = { seq, baseBlock: now.block, giveHash, envelope: env, shakes, give };
+    h.answers.set(giveHash.toLowerCase(), answer);
+    log("I_HELD", { hand: h.handId, seq });
+    // S7–S10, verdict, card: the core
+    const out = await this.engine.judge(
+      { rule: h.rule, text: env.text, fields: env.fields, giveHash, hops: shakes.length, seq, copies: 1 },
+      h.engine,
+    );
+    if ("drop" in out) {
+      h.counts.dropped.junk++;
+      return;
+    }
+    answer.card = out;
+    h.cards.push(out);
+    this.refreshCards(h);
+  }
+
+  /** Recomputes the top cards and remembers their hash as published. */
+  refreshCards(h: ServedHand): void {
+    const cards = [...h.answers.values()].map((a) => a.card).filter((c): c is Card => !!c);
+    h.cards = cards;
+    h.plain = this.engine.cardsPlain(cards, h.engine);
+    h.published.add(h.plain.cardsHash.toLowerCase());
+  }
+}
+
+/* --------------------------------------------------------- the give itself */
+
+const HEX32 = /^0x[0-9a-fA-F]{64}$/;
+
+/** A guarded give (api.ts GuardedGive) checked field by field, or undefined. */
+export function guardedGive(value: unknown): GuardedGive | undefined {
+  const e = value as Partial<GuardedGive> | null;
+  if (!e || typeof e !== "object" || e.v !== 1 || e.kind !== "give") return undefined;
+  const h = e.hand;
+  if (!h || typeof h !== "object" || !Number.isSafeInteger(h.chainId) || typeof h.core !== "string" || !isAddress(h.core)) return undefined;
+  if (typeof h.handId !== "string" || !/^[0-9]{1,78}$/.test(h.handId)) return undefined;
+  if (typeof e.giveLink !== "string" || e.giveLink.length === 0 || e.giveLink.length > 4096) return undefined;
+  if (typeof e.text !== "string") return undefined;
+  if (typeof e.salt !== "string" || !HEX32.test(e.salt)) return undefined;
+  if (typeof e.replyTo !== "string" || !HEX32.test(e.replyTo)) return undefined;
+  const fields: HiddenFields = {};
+  if (e.fields !== undefined) {
+    if (!e.fields || typeof e.fields !== "object" || Array.isArray(e.fields)) return undefined;
+    for (const [k, v] of Object.entries(e.fields)) {
+      if (!/^h[1-9]$/.test(k) || typeof v !== "string") return undefined;
+      fields[k as keyof HiddenFields] = v;
+    }
+  }
+  return {
+    v: 1,
+    kind: "give",
+    hand: { chainId: h.chainId, core: h.core as Hex, handId: BigInt(h.handId).toString() },
+    giveLink: e.giveLink,
+    text: e.text,
+    fields,
+    salt: e.salt as Hex,
+    replyTo: e.replyTo as Hex,
+  };
+}
+
+/**
+ * The words a guarded give commits to, as the helper's SDK writes them (S4's note; to be imported
+ * as `guardedWords` from the SDK when it lands): the text normalised and trimmed, a blank line,
+ * then each slot sorted by id as `[h1] value`, the value normalised and trimmed, joined by "\n".
+ */
+export function guardedWords(text: string, fields: HiddenFields): string {
+  const norm = (t: string) => normalizeText(t).trim();
+  const lines = Object.keys(fields)
+    .sort()
+    .map((id) => `[${id}] ${norm(fields[id as keyof HiddenFields] ?? "")}`);
+  return `${norm(text)}\n\n${lines.join("\n")}`;
+}
+
+/* -------------------------------------------------------------------- boot */
+
+export async function start(env: Record<string, string | undefined> = process.env, engine: Engine = stubEngine): Promise<{ judge: Judge; stop: () => void; port: number }> {
+  guardProcess();
+  const config = configFrom(env);
+  const keys = makeKeys(env);
+  delete env.ACI_KEY; // read by the model module at its construction (C2); never kept in the environment
+  log("I_BOOT", { mode: config.mode === "tee" ? "TEE" : "OPERATOR", chain: config.chain.chainId });
+  log("I_KEYS", { k: keys.k.address, n: keys.n, jid: keys.jid.address });
+
+  const base = new Base(config.chain, keys.jid);
+  const tee = new Tee(config.mode);
+  const ens = config.ens ? new Ens({ rpc: config.ens.rpc }, keys.jid) : undefined;
+  const spawner = ens ? new Spawner(ens, keys.jid, config.spawner) : undefined;
+  const judge = new Judge(config, keys, base, tee, engine, ens, spawner);
+
+  const now = await base.now();
+  judge.boot = now.block;
+
+  if (ens) {
+    const c = await ens
+      .checkAgainstCompose({ ...config.chain, jid: keys.jid.address })
+      .catch((error) => (log("W_ENS", { kind: errorCode(error) }), undefined));
+    const ok = !!c && c.core && c.usdc && c.factory && c.jid;
+    log(ok ? "I_ENS" : "E_ENS_MISMATCH", c ? { core: c.core, usdc: c.usdc, factory: c.factory, jid: c.jid } : { reached: false });
+    if (!ok && config.ens!.check === "strict") throw Object.assign(new Error("ENS"), { code: "E_ENS_MISMATCH" });
+    await ens.announce(await instanceRecord(keys, judge.boot));
+  }
+
+  const listener = listen(config.relays, keys.nSecret, now.timestamp - 60, (a) => judge.take(a));
+  const server = serve(judge, config.port);
+  const watcher = watchPaid(judge);
+  log("I_LISTEN", { port: server.port, relays: config.relays.length });
+  return {
+    judge,
+    port: server.port ?? config.port,
+    stop: () => {
+      listener.stop();
+      watcher.stop();
+      server.stop(true);
+    },
+  };
+}
+
+if (import.meta.main) {
+  start().catch((error) => {
+    log("E_CONFIG", { kind: errorCode(error) });
+    process.exit(1);
+  });
+}
+
