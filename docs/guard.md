@@ -39,7 +39,7 @@ not "you will be paid".
 |---|---|---|
 | `O` | the raiser's account | owns the guard; signs the Pick |
 | `G` | the raiser's guard, an EIP-1167 clone | raises the Hand in Core; thanks on a Pick or an Award |
-| `R` | the raiser's reveal key, a Nostr key made at the raise | cards and paid words are sealed to it; the raiser's page `/g/` is to keep it in the address fragment, and `tools/guard.ts` keeps it in the stand's state file meanwhile |
+| `R` | the raiser's reveal key, a Nostr key made at the raise | cards and paid words are sealed to it; the raiser's page `/g/` keeps it in the address fragment, `tools/guard.ts` in the stand's state file |
 | `K` | the mod's instance, an EVM key drawn in RAM at each start | signs every answer, `Held`, `Award`; is `terms.mod` |
 | `N` | the mod's instance, a Nostr key drawn in RAM at each start | answers and the rule are sealed to it; is the Hand's `inbox.n1` |
 | `J_id` | the mod's gas key, in the CVM's encrypted environment | relays the Pick and the Award; writes two ENS records |
@@ -70,9 +70,8 @@ ends in a refund: that is the price of a new image never reading old answers.
    everyone on the route.
 7. **Reveal.** On `Thanked`, the mod seals the words, the salt and the give link to R and erases the
    Hand's answers and rule. The raiser's words are checked against the paid Give before they are
-   shown: `tools/guard.ts reveal` does this today (the hash of the give link equals Core's
-   `thanks(id).giveHash`, and `isAnswerOf` holds); the raiser's page `/g/`, still being merged,
-   will do the same.
+   shown, by the raiser's page `/g/` and by `tools/guard.ts reveal` alike: the hash of the give link
+   equals Core's `thanks(id).giveHash`, and `isAnswerOf` holds.
 8. **Deadline.** With `autoAward`, from `terms.deadline` (at least six hours before the expiry)
    anyone may ask the mod for an Award: `POST /v1/award/:chain/:id`, which `tools/guard.ts award`
    calls. K then signs `Award` for the best passing answer and J_id sends `G.award`. Nothing calls

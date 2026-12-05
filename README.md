@@ -32,8 +32,8 @@ who passed the link on. ENS (ENSv2 on Ethereum Sepolia) is where anyone finds th
 `mod.ahand.eth`, one name per guarded Hand (such as `h84532-62b211df-7.mod.ahand.eth`), a public map
 of who may write which record.
 How it works and what it can't promise: [docs/guard.md](docs/guard.md). The raiser's page `/g/`
-(status, counters, cards, Pick, the checked reveal) is still being merged; until it is, the raiser
-does each of those from the command line with `tools/guard.ts` (`pick`, `award`, `reveal`).
+shows the status, the counters and the cards, signs the Pick and opens the checked reveal; the
+command line does the same with `tools/guard.ts` (`pick`, `reveal`) and asks for the Award (`award`).
 
 Track: Continuity. Partner prize: ENS, Best Integration of AI Agents with ENSv2. Live: the branch's
 site, am.ahand.in, on test networks with test USDC.
