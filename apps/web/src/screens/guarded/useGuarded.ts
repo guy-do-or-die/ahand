@@ -124,25 +124,66 @@ function transportOf(): GiveTransport {
   return transport;
 }
 
+/** One message of the conversation after the reveal: the asker's notes to the helper and the helper's to R. */
+export interface Note {
+  id: string;
+  mine: boolean;
+  text: string;
+  /** The writer's own clock, for the helper's notes; the asker's own carry none (no device clock here). */
+  at?: number;
+  state?: "waiting" | "sent";
+}
+
+const sameKey = (a: string, b: string) => a.replace(/^0x/, "").toLowerCase() === b.replace(/^0x/, "").toLowerCase();
+
+export interface Revealed {
+  check?: RevealCheck;
+  notes: Note[];
+  /** Sends a note to the helper from R; resolves once a relay took it, or not. */
+  send?: (text: string) => Promise<boolean>;
+}
+
 /**
- * Listens on the relays for the paid answer sent to R, and checks each envelope against the Give
- * Core paid. The first that passes is the reveal; one that fails is remembered as refused, so the
- * page can say that words came that are not the paid ones.
+ * Listens on the relays for everything sent to R: the paid answer, checked against the Give Core
+ * paid (the first that passes is the reveal; one that fails is kept as refused, so the page can say
+ * words came that are not the paid ones), and after it the helper's notes from the key the reveal
+ * names in `helper`. The asker answers from R, the Hand's `reveal.n1`.
  */
-export function useReveal(r: Hex | undefined, hand: { chainId: number; core: Address; handId: bigint } | undefined, paid: Hex | undefined): RevealCheck | undefined {
+export function useReveal(r: Hex | undefined, hand: { chainId: number; core: Address; handId: bigint } | undefined, paid: Hex | undefined): Revealed {
   const [found, setFound] = useState<{ key: string; check: RevealCheck }>();
+  const [heard, setHeard] = useState<{ key: string; notes: Note[] }>();
   const key = r && hand && paid ? `${r}|${hand.chainId}|${hand.core}|${hand.handId}|${paid}` : undefined;
+  const helperRef = useRef<Hex | undefined>(undefined);
+  const pending = useRef<{ from: string; note: Note }[]>([]);
   useEffect(() => {
     if (!key || !r || !hand || !paid) return;
     let live = true;
     let done = false;
     const seen = new Set<string>();
-    const onEnvelope = (envelope: Envelope) => {
+    const hear = (note: Note) => setHeard((before) => {
+      const notes = before?.key === key ? before.notes : [];
+      return notes.some((n) => n.id === note.id) ? before! : { key, notes: [...notes, note] };
+    });
+    const onEnvelope = (envelope: Envelope, from: Hex, meta: { id: string; at: number }) => {
+      if (envelope.kind === "note") {
+        const note: Note = { id: meta.id, mine: false, text: envelope.text ?? "", at: meta.at };
+        // Only the paid helper's key speaks here; until the reveal names it, its notes wait.
+        if (helperRef.current) {
+          if (sameKey(from, helperRef.current)) hear(note);
+        } else pending.current.push({ from, note });
+        return;
+      }
       if (done || !envelope.giveLink || seen.has(envelope.giveLink)) return;
       seen.add(envelope.giveLink);
       void checkReveal(envelope, { handId: hand.handId, giveHash: paid }, (link) => openGiveLink(link, GET_HAND)).then((check) => {
         if (!live || done) return;
-        if (check.ok) done = true;
+        if (check.ok) {
+          done = true;
+          if (check.helper) {
+            helperRef.current = check.helper;
+            for (const p of pending.current.splice(0)) if (sameKey(p.from, check.helper)) hear(p.note);
+          }
+        }
         setFound((before) => (before?.key === key && before.check.ok ? before : { key, check }));
       });
     };
@@ -156,7 +197,23 @@ export function useReveal(r: Hex | undefined, hand: { chainId: number; core: Add
       stop();
     };
   }, [key, r, hand?.chainId, hand?.core, hand?.handId, paid]);
-  return found && found.key === key ? found.check : undefined;
+  const check = found && found.key === key ? found.check : undefined;
+  const notes = heard && heard.key === key ? heard.notes : [];
+  const helper = check?.ok ? check.helper : undefined;
+  const send =
+    helper && r && hand && key
+      ? async (text: string) => {
+          const ref = { chainId: hand.chainId, core: hand.core, handId: hand.handId.toString() };
+          const wrapped = transportOf().wrap(helper, { v: 1, kind: "note", hand: ref, text }, r);
+          const note: Note = { id: wrapped.id, mine: true, text, state: "waiting" };
+          setHeard((before) => ({ key, notes: [...(before?.key === key ? before.notes : []), note] }));
+          const answers = await transportOf().publish(wrapped.wrap).catch(() => []);
+          const ok = answers.some((a) => a.ok);
+          setHeard((before) => (before?.key === key ? { key, notes: before.notes.map((n) => (n.id === note.id ? { ...n, state: ok ? "sent" : "waiting" } : n)) } : before));
+          return ok;
+        }
+      : undefined;
+  return { ...(check ? { check } : {}), notes, ...(send ? { send } : {}) };
 }
 
 /**

@@ -70,6 +70,9 @@ const ru: Record<keyof typeof en, string> = {
   "guarded.reveal.waiting": "Ждём слова выбранного ответа…",
   "guarded.reveal.match": "Совпадает с отпечатком в сети",
   "guarded.reveal.bad": "Пришли слова, которые не совпадают с оплаченным ответом. Не показываем их",
+  "guarded.reveal.answer": "Ответ",
+  "guarded.reveal.helper": "Помощник",
+  "guarded.reveal.reply": "Написать помощнику",
   "guarded.reveal.explorer": "Посмотреть оплату",
 
   "guarded.lens.verifier": "модератор K",
