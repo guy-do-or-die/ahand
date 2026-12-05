@@ -100,7 +100,7 @@ interface IUniversalResolver {
 /// Fresh labels for makeAddr: a common one like "K" has code on Sepolia, and a name owner without an ERC-1155 receiver
 /// makes register() revert. K is a new key in the enclave, never a contract.
 contract HandSpawnerForkTest is Test {
-    address admin = makeAddr("handspawner fork judge-admin");
+    address admin = makeAddr("handspawner fork mod-admin");
     address judgeId = makeAddr("handspawner fork J_id");
     address k = makeAddr("handspawner fork K");
     address asker = makeAddr("handspawner fork asker");

@@ -5,9 +5,9 @@ import {Script, console} from "forge-std/Script.sol";
 import {JudgeEns, IJudgeUserRegistry, IJudgeResolver} from "./DeployJudgeEns.s.sol";
 import {HandSpawner} from "../src/HandSpawner.sol";
 
-/// The freeze at gate B3 (spec §10.2), irreversible, judge-admin only, after the owner's "now":
+/// The freeze at gate B3 (spec §10.2), irreversible, mod-admin only, after the owner's "now":
 ///   JUDGE_COMPOSE=0x<hash>[,0x<hash>] forge script script/FreezeJudgeEns.s.sol --rpc-url sepolia --private-key ... --broadcast --skip-simulation
-/// Writes ahand.compose, freezes the spawner's judge and endpoint, and drops judge-admin's root roles on the verifier's
+/// Writes ahand.compose, freezes the spawner's judge and endpoint, and drops mod-admin's root roles on the verifier's
 /// registry and resolver, so the role graph shows only the ahand.eth owner at the root.
 contract FreezeJudgeEns is Script {
     function run() external {
@@ -31,7 +31,7 @@ contract FreezeJudgeEns is Script {
         registry.revokeRootRoles(JudgeEns.ALL_ROLES, admin);
         vm.stopBroadcast();
 
-        require(registry.roles(0, admin) == 0 && resolver.roles(0, admin) == 0, "judge-admin still holds a root role");
-        console.log("frozen; judge-admin holds no root role on", JudgeEns.LABEL);
+        require(registry.roles(0, admin) == 0 && resolver.roles(0, admin) == 0, "mod-admin still holds a root role");
+        console.log("frozen; mod-admin holds no root role on", JudgeEns.LABEL);
     }
 }

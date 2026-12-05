@@ -11,7 +11,7 @@ interface IIdentityRegistry {
 
 /// ERC-8004 and ENSIP-25 both ways (spec §5.6), two runs:
 ///   AGENT_URI=<url> forge script script/RegisterJudgeAgent.s.sol --rpc-url sepolia --private-key <JUDGE_ID key> --broadcast --skip-simulation
-///   AGENT_ID=<id>   forge script script/RegisterJudgeAgent.s.sol --sig "link()" --rpc-url sepolia --private-key <judge-admin key> --broadcast --skip-simulation
+///   AGENT_ID=<id>   forge script script/RegisterJudgeAgent.s.sol --sig "link()" --rpc-url sepolia --private-key <mod-admin key> --broadcast --skip-simulation
 /// The second must run before FreezeJudgeEns; after it only the ahand.eth owner can write the record.
 contract RegisterJudgeAgent is Script {
     /// The verifier's key registers itself as an agent; the agent's id comes from the Registered event.
