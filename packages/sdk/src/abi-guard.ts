@@ -1,7 +1,8 @@
-// The ABIs of AHandGuard and AHandGuardFactory (contracts/src/guard/), copied from forge's build
+// The ABIs of AHandGuard, AHandGuardFactory and ENSv2HandNameReader (contracts/src/guard/), copied from forge's build
 // output: contracts/out/AHandGuard.sol/AHandGuard.json and
-// contracts/out/AHandGuardFactory.sol/AHandGuardFactory.json, field `abi`. Do not edit by hand;
-// after a change to the guard, `forge build` in contracts/ and copy both again.
+// contracts/out/AHandGuardFactory.sol/AHandGuardFactory.json and
+// contracts/out/ENSv2HandNameReader.sol/ENSv2HandNameReader.json, field `abi`. Do not edit by hand;
+// after a change to the guard, `forge build` in contracts/ and copy all three again.
 
 export const aHandGuardAbi = [
   {
@@ -9,6 +10,11 @@ export const aHandGuardAbi = [
     inputs: [
       { name: "core_", type: "address", internalType: "contract AHandCore" },
       { name: "usdc_", type: "address", internalType: "address" },
+      {
+        name: "names_",
+        type: "address",
+        internalType: "contract IHandNameReader",
+      },
     ],
     stateMutability: "nonpayable",
   },
@@ -112,6 +118,15 @@ export const aHandGuardAbi = [
     inputs: [{ name: "owner_", type: "address", internalType: "address" }],
     outputs: [],
     stateMutability: "nonpayable",
+  },
+  {
+    type: "function",
+    name: "names",
+    inputs: [],
+    outputs: [
+      { name: "", type: "address", internalType: "contract IHandNameReader" },
+    ],
+    stateMutability: "view",
   },
   {
     type: "function",
@@ -328,6 +343,7 @@ export const aHandGuardAbi = [
   { type: "error", name: "DeadlineOutOfRange", inputs: [] },
   { type: "error", name: "Initialized", inputs: [] },
   { type: "error", name: "InvalidShortString", inputs: [] },
+  { type: "error", name: "NameGone", inputs: [] },
   { type: "error", name: "NoAutoAward", inputs: [] },
   { type: "error", name: "NoMod", inputs: [] },
   { type: "error", name: "NotFactory", inputs: [] },
@@ -354,6 +370,11 @@ export const aHandGuardFactoryAbi = [
     inputs: [
       { name: "core", type: "address", internalType: "contract AHandCore" },
       { name: "usdc", type: "address", internalType: "address" },
+      {
+        name: "names",
+        type: "address",
+        internalType: "contract IHandNameReader",
+      },
     ],
     stateMutability: "nonpayable",
   },
@@ -399,6 +420,15 @@ export const aHandGuardFactoryAbi = [
     name: "MIN_REWARD",
     inputs: [],
     outputs: [{ name: "", type: "uint256", internalType: "uint256" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "NAMES",
+    inputs: [],
+    outputs: [
+      { name: "", type: "address", internalType: "contract IHandNameReader" },
+    ],
     stateMutability: "view",
   },
   {
@@ -458,4 +488,54 @@ export const aHandGuardFactoryAbi = [
     ],
   },
   { type: "error", name: "ZeroOwner", inputs: [] },
+  { type: "error", name: "ZeroReader", inputs: [] },
+] as const;
+
+export const ensV2HandNameReaderAbi = [
+  {
+    type: "constructor",
+    inputs: [
+      {
+        name: "spawner",
+        type: "address",
+        internalType: "contract IHandSpawnerNames",
+      },
+      { name: "universalResolver", type: "address", internalType: "address" },
+    ],
+    stateMutability: "nonpayable",
+  },
+  {
+    type: "function",
+    name: "SPAWNER",
+    inputs: [],
+    outputs: [
+      { name: "", type: "address", internalType: "contract IHandSpawnerNames" },
+    ],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "UNIVERSAL_RESOLVER",
+    inputs: [],
+    outputs: [{ name: "", type: "address", internalType: "address" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "keyOf",
+    inputs: [{ name: "handId", type: "uint256", internalType: "uint256" }],
+    outputs: [{ name: "", type: "address", internalType: "address" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "namehash",
+    inputs: [{ name: "name", type: "bytes", internalType: "bytes" }],
+    outputs: [
+      { name: "wellFormed", type: "bool", internalType: "bool" },
+      { name: "node", type: "bytes32", internalType: "bytes32" },
+    ],
+    stateMutability: "pure",
+  },
+  { type: "error", name: "ZeroAddress", inputs: [] },
 ] as const;
