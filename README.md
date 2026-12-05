@@ -53,8 +53,8 @@ Ethereum ([the whitepaper's table](docs/whitepaper/whitepaper.en.md)), so produc
 money on Base and the names on Ethereum, and the guard could no longer read the name itself until
 names live next to Core. The on-chain name check is a property of this one-chain demo.
 
-Track: Continuity. Partner prize: ENS, Best Integration of AI Agents with ENSv2. Live: the branch's
-site, am.ahand.in, on test networks with test USDC.
+Track: Continuity, with no partner prize. Live: the branch's site, am.ahand.in, on test networks
+with test USDC.
 
 ### Before and during the weekend
 
