@@ -28,7 +28,7 @@ const en = {
 
   "guarded.judge.restarted": "The checker restarted at block {block}. It no longer serves this hand: if nobody is chosen in time, the reward goes back",
   "guarded.demo.title": "A live guarded hand",
-  "guarded.demo.body": "Hand {n}, raised to show how it works. Its facts are made up, so its key is published and anyone can read its cards",
+  "guarded.demo.body": "Raised to show how it works. Its facts are made up, so its key is published and anyone can read its cards",
   "guarded.demo.none": "No live demo hand right now",
   "guarded.demo.live": "The live hand is {n}",
 

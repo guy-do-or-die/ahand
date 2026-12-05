@@ -64,7 +64,7 @@ export default function GuardedScreen({ params }: ScreenProps) {
   return (
     <section className="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-6 pb-14 pt-8 md:px-10 md:pt-12" data-screen="guarded" data-testid={GTID.page}>
       <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t(demo ? "guarded.demo.title" : "guarded.title")}</h1>
-      {demo ? <p className="m-0 text-[length:var(--fs-body-md)]">{t("guarded.demo.body", { n: demo.handId.toString() })}</p> : null}
+      {demo ? <p className="m-0 text-[length:var(--fs-body-md)]">{t("guarded.demo.body")}</p> : null}
       {body}
     </section>
   );
