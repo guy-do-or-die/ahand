@@ -68,12 +68,15 @@ fi
 
 MOD_ID_KEY=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).privateKey)' "$JID_FILE")
 
+# A new CVM is named and placed here; an update (--cvm-id) keeps its name, node and KMS, which the
+# CLI refuses to be given again.
+PLACE=(--name ahand-mod --node "$NODE" --kms phala)
+for arg in "$@"; do [ "$arg" = --cvm-id ] && PLACE=(); done
+
 "${PHALA[@]}" deploy \
-  --name ahand-mod \
+  ${PLACE[@]+"${PLACE[@]}"} \
   --compose "$COMPOSE" \
-  --node "$NODE" \
   --instance-type tdx.small \
-  --kms phala \
   --no-dev-os \
   --no-public-logs \
   --public-sysinfo \
