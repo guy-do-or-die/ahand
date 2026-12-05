@@ -7,8 +7,17 @@
 #
 # Steps: ask ACI_KEY at a hidden prompt (Enter alone = the code-only model); write
 # packages/mod/compose.yml reproducibly (scripts/compose.ts, MODEL=aci when a key was given);
-# preflight the compose against the chains and ENS (scripts/preflight.ts; stops on a failure, or
-# set PREFLIGHT=skip); deploy; print the measure command.
+# preflight the compose against Base Sepolia (scripts/preflight.ts; stops on a failure); deploy;
+# print the measure command.
+#
+# The guard factory is read from contracts/deployments/84532-guard.json. Before that record is
+# there, FACTORY=0x… names it.
+#
+# PREFLIGHT=skip leaves the preflight out. It is meant for one case: a first trial start before the
+# guard factory is deployed, to see that the CVM boots, serves /v1/info and gives a quote. The
+# preflight would stop there on "guard factory has code". FACTORY is then the address the factory
+# will be deployed at; a mod started so accepts no rule until the factory is there. The real start
+# runs the preflight: its compose reads the factory from the record, so its hash is another one.
 #
 # The two secrets never touch a file or a command line: ACI_KEY is typed, MOD_ID_KEY is read from
 # ~/.config/ahand-demo/mod-id.json; both reach the CLI through a pipe (`-e <(...)`, printf is a
@@ -28,14 +37,14 @@ PHALA=(npx -y phala@1.2.8)
 
 [ -f "$JID_FILE" ] || { echo "no $JID_FILE" >&2; exit 1; }
 FACTORY_FLAG=()
-[ -f "$REPO/contracts/deployments/11155111-guard.json" ] || FACTORY_FLAG=(--factory "${FACTORY:?no contracts/deployments/11155111-guard.json: set FACTORY=0x…}")
+[ -f "$REPO/contracts/deployments/84532-guard.json" ] || FACTORY_FLAG=(--factory "${FACTORY:?no contracts/deployments/84532-guard.json: set FACTORY=0x…}")
 
 read -rsp "ACI_KEY (hidden; Enter alone for the code-only model): " ACI_KEY; echo
 MODEL=stub; [ -n "$ACI_KEY" ] && MODEL=aci
 
 bun "$REPO/packages/mod/scripts/compose.ts" --out "$COMPOSE" --model "$MODEL" --freeze-at "$FREEZE_AT" "${FACTORY_FLAG[@]}"
 if [ "${PREFLIGHT:-}" != skip ]; then
-  bun "$REPO/packages/mod/scripts/preflight.ts" "$COMPOSE" || { echo "preflight failed: nothing deployed (PREFLIGHT=skip to deploy anyway)" >&2; unset ACI_KEY; exit 1; }
+  JID_FILE="$JID_FILE" bun "$REPO/packages/mod/scripts/preflight.ts" "$COMPOSE" || { echo "preflight failed: nothing deployed (PREFLIGHT=skip to deploy anyway)" >&2; unset ACI_KEY; exit 1; }
 fi
 
 MOD_ID_KEY=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).privateKey)' "$JID_FILE")
