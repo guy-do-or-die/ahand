@@ -1068,7 +1068,7 @@ Runs on: stand · covers: flow:raise, flow:shake, flow:give, flow:thank · tags:
 | Ruslan | giver | dev account 5 |
 
 1. Anya looks for her old neighbour. A mod will read the answers so that nobody, Anya included, reads one for free.
-2. Anya raises a hand with a mod: “Looking for Aigerim, my neighbour at Abai Avenue 12 in Almaty, born 1998. We lost touch in 2015. If you are her, or know how to reach her, answer here.”, with a security question only the right person can answer
+2. Anya raises a hand with a mod: “Looking for Aigerim, my neighbour at Abai Avenue 12 in Almaty, born 1998. We lost touch in 2015. Anyone who knows how to reach her, please write.”, with a security question only the right person can answer
 3. Alex opens the link Anya sent him
 4. Alex shakes it on with no margin
 5. Aigerim gets the link from Alex
