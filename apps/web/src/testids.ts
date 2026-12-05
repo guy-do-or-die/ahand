@@ -393,6 +393,8 @@ export const TID = {
     guardUnchecked: "give-guard-unchecked", // data-value: the first red line's name and why
     guardOperator: "give-guard-operator",
     guardHeld: "give-guard-held", // data-value: waiting | held | missing
+    guardConsent: "give-guard-consent", // C5a: the named person's signature, pasted
+    guardConsentLink: "give-guard-consent-link", // C5a: the page where they sign
   },
 
   /** Waiting for you `/waiting`. */
