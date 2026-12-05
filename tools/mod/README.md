@@ -1,7 +1,7 @@
 # `tools/mod`: the demo scripts of a Hand with a mod
 
 Scripts for the demo of a guarded Hand ([docs/guard.md](../../docs/guard.md)), run against the
-local stand with the mod in operator mode, an anvil fork of Ethereum Sepolia (the Hands' chain; Base Sepolia works the same), or
+local stand with the mod in operator mode, an anvil fork of Base Sepolia (the Hands' chain), or
 (for the reverts and the scenario) the public test networks. None of them is a test the gate runs;
 each prints what happened and exits non-zero when something did not happen as the demo says.
 
@@ -31,21 +31,24 @@ bun tools/mod/asker-cannot-open.ts --relay "$RELAY" --mod "$MOD" --chain 31337 -
 ```
 
 What the raiser should then see: five answers and two hundred junk ones received, the junk
-dropped, and cards reading one passed, three did not pass, one cannot be checked. Until the raiser's
-page `/g/` is merged, `tools/guard.ts pick` opens the cards and signs the Pick, and
-`tools/guard.ts reveal` checks the paid words; they open only after the Pick has paid.
+dropped, and cards reading one passed, three did not pass, one cannot be checked. The raiser's page
+`/g/` opens the cards, signs the Pick and checks the paid words; from the command line
+`tools/guard.ts pick` and `tools/guard.ts reveal` do the same. The words open only after the Pick
+has paid.
 
 The reverts, on a fork (no gas spent) or on the test networks (each sending key needs gas):
 
 ```bash
-anvil --fork-url https://ethereum-sepolia-rpc.publicnode.com --port 48545
-bun tools/mod/fork.ts --rpc http://127.0.0.1:48545 --factory 0x5FFEE85dc7CC8FbeAa4CE7B2a40f51AF1778A1d9
+anvil --fork-url https://sepolia.base.org --port 48545
+bun tools/mod/fork.ts --rpc http://127.0.0.1:48545 --factory 0x1b763c128efC06DF3Efa9F24F019d4C58A2d9501
 bun tools/mod/attack.ts --rpc http://127.0.0.1:48545 --guard "$G" --hand "$HAND" --give "$GIVE"
-bun tools/mod/attack.ts --ens-rpc https://sepolia.gateway.tenderly.co --ens-hand "$HAND" --only jid-set-address,asker-hand-name
 ```
 
-`fork.ts` needs the guard factory deployed on the fork first
-(`contracts/script/DeployGuard.s.sol`, as its header says); it prints the `attack.ts` line to run.
+On a fork of Base Sepolia the guard factory is already there (`contracts/deployments/84532-guard.json`);
+on another chain deploy it first (`contracts/script/DeployGuard.s.sol`, as `fork.ts`'s header says).
+`fork.ts` prints the `attack.ts` line to run. The two ENS reverts (`jid-set-address`,
+`asker-hand-name`, with `--ens-rpc` on Ethereum Sepolia) concern the names, which this build leaves
+off.
 
 ## Keys
 
