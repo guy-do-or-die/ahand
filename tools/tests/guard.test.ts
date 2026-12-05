@@ -1,0 +1,228 @@
+/**
+ * tools/guard.ts off a stand: a chain named by --rpc, keys from files, a guard factory with no name
+ * reader (NAMES() zero), the mod's records pinned by the flags. A helper chain on testPort(12), the
+ * stand's relay on testPort(13) and the mod in operator mode on testPort(14), both as child
+ * processes; the CLI runs as a child process too, as a person runs it.
+ */
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { mockUsdAbi } from "@ahand/abi";
+import { createTestClient, createWalletClient, getAddress, http, zeroAddress, type Abi, type Address, type Hex } from "viem";
+import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
+import { foundry } from "viem/chains";
+
+import { factoryRecordOf, keyFromFile, raiserPage, siteOf } from "../guard.ts";
+import { ANVIL_KEYS, REPO, SITE, chainOn, testPort, type Chain } from "./fixtures.ts";
+
+let chain: Chain;
+let relay: ChildProcess | undefined;
+let mod: ChildProcess | undefined;
+let factory: Address;
+let jid: Address;
+const scratch = mkdtempSync(join(tmpdir(), "ahand-tools-guard-"));
+const stateDir = join(scratch, "state");
+const relayUrl = `ws://127.0.0.1:${testPort(13)}`;
+const modUrl = `http://127.0.0.1:${testPort(14)}`;
+
+function keyFile(name: string, key: Hex): string {
+  const file = join(scratch, `${name}.key`);
+  writeFileSync(file, `${key}\n`, { mode: 0o600 });
+  chmodSync(file, 0o600);
+  return file;
+}
+
+/** The CLI, as a child process: its output and exit status. */
+function guard(...args: string[]) {
+  const run = spawnSync("bun", ["tools/guard.ts", ...args], { cwd: REPO, encoding: "utf8", timeout: 120_000 });
+  return { status: run.status, stdout: run.stdout, stderr: run.stderr, out: `${run.stdout}\n${run.stderr}` };
+}
+
+async function waitFor(what: string, ready: () => Promise<boolean>): Promise<void> {
+  for (let i = 0; i < 150; i++) {
+    if (await ready().catch(() => false)) return;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  throw new Error(`${what} did not come up`);
+}
+
+beforeAll(async () => {
+  chain = await chainOn(testPort(12));
+  const usd = chain.tokens.find((t) => t.kind === "usd")!.address;
+  const artifact = JSON.parse(readFileSync(join(REPO, "contracts/out/AHandGuardFactory.sol/AHandGuardFactory.json"), "utf8"));
+  const deployer = createWalletClient({ account: privateKeyToAccount(ANVIL_KEYS[0]!), chain: foundry, transport: http(chain.rpc) });
+  // A factory with no name reader, as Base Sepolia's is.
+  const hash = await deployer.deployContract({ abi: artifact.abi as Abi, bytecode: artifact.bytecode.object as Hex, args: [chain.core, usd, zeroAddress] });
+  factory = getAddress((await chain.client.waitForTransactionReceipt({ hash })).contractAddress!);
+
+  relay = spawn("bun", [join(REPO, "infra/relay/relay.ts")], { env: { ...process.env, PORT: String(testPort(13)), HOST: "127.0.0.1" }, stdio: "ignore" });
+  const jidKey = generatePrivateKey();
+  jid = privateKeyToAddress(jidKey);
+  const test = createTestClient({ chain: foundry, mode: "anvil", transport: http(chain.rpc) });
+  await test.setBalance({ address: jid, value: 10n ** 20n });
+  mod = spawn("bun", [join(REPO, "packages/mod/src/main.ts")], {
+    cwd: REPO,
+    env: {
+      PATH: process.env.PATH,
+      HOME: process.env.HOME,
+      MOD_MODE: "operator",
+      MODEL: "stub",
+      MOD_ID_KEY: jidKey,
+      CHAIN_ID: String(chain.chainId),
+      RPCS: chain.rpc,
+      CORE: chain.core,
+      GUARD_FACTORY: factory,
+      USDC: usd,
+      RELAYS: relayUrl,
+      PORT: String(testPort(14)),
+    },
+    stdio: "ignore",
+  });
+  await waitFor("the mod", async () => (await fetch(`${modUrl}/v1/info`)).ok);
+}, 90_000);
+
+afterAll(async () => {
+  mod?.kill("SIGTERM");
+  relay?.kill("SIGTERM");
+  await chain?.stop();
+  rmSync(scratch, { recursive: true, force: true });
+});
+
+describe("keys from a file", () => {
+  test("a bare or 0x key alone in the file is read", () => {
+    const key = generatePrivateKey();
+    expect(keyFromFile(keyFile("plain", key), 84532)).toBe(key);
+    expect(keyFromFile(keyFile("bare", key.slice(2) as Hex), 84532)).toBe(key);
+  });
+
+  test("anvil's public test keys are refused off chain 31337 and taken on it", () => {
+    const file = keyFile("anvil", ANVIL_KEYS[1]!);
+    expect(() => keyFromFile(file, 84532)).toThrow(/anvil's public test keys/);
+    expect(keyFromFile(file, 31337)).toBe(ANVIL_KEYS[1]!);
+  });
+
+  test("anything else in the file is refused", () => {
+    const file = join(scratch, "two.key");
+    writeFileSync(file, `${generatePrivateKey()}\n${generatePrivateKey()}\n`, { mode: 0o600 });
+    expect(() => keyFromFile(file, 84532)).toThrow(/one 32-byte hex key/);
+    expect(() => keyFromFile(join(scratch, "none.key"), 84532)).toThrow(/no such file/);
+  });
+
+  test("a key on the command line is refused before anything is read", () => {
+    const run = guard("raise", "--rpc", chain.rpc, "--state", stateDir, "--key", ANVIL_KEYS[1]!, "--factory", factory);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("no key on the command line");
+  });
+
+  test("--slot and --rpc together are refused", () => {
+    const run = guard("cards", "--slot", "3", "--rpc", chain.rpc, "--hand", "1");
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("one of the two");
+  });
+});
+
+describe("what the flags default to", () => {
+  test("Base Sepolia's links point at its site with its canonical Core", () => {
+    const site = siteOf(84532);
+    expect(site?.site).toBe("https://am.ahand.in");
+    expect(site?.canonical).toBe(getAddress("0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251"));
+    expect(siteOf(31337)).toBeUndefined();
+  });
+
+  test("the factory comes from the chain's guard record, if there is one", () => {
+    const repo = mkdtempSync(join(scratch, "repo-"));
+    expect(factoryRecordOf(84532, repo)).toBeUndefined();
+    spawnSync("mkdir", ["-p", join(repo, "contracts/deployments")]);
+    writeFileSync(join(repo, "contracts/deployments/84532-guard.json"), JSON.stringify({ factory: factory.toLowerCase() }));
+    expect(factoryRecordOf(84532, repo)).toBe(factory);
+  });
+
+  test("the raiser's page carries the mod's origin in the query and R after #", () => {
+    expect(raiserPage("https://am.ahand.in/", 84532, 12n, "https://abc-8080.dstack-pha1-prod5.phala.network", "0xab12")).toBe(
+      "https://am.ahand.in/g/84532/12?j=https%3A%2F%2Fabc-8080.dstack-pha1-prod5.phala.network#r=ab12",
+    );
+  });
+});
+
+describe("a guarded Hand off a stand", () => {
+  test("raise makes the clone, approves, raises with no name step; give, pick and reveal pay and open the words", async () => {
+    const raiserKey = generatePrivateKey();
+    const helperKey = generatePrivateKey();
+    const raiser = privateKeyToAddress(raiserKey);
+    const usd = chain.tokens.find((t) => t.kind === "usd")!.address;
+    const test = createTestClient({ chain: foundry, mode: "anvil", transport: http(chain.rpc) });
+    await test.setBalance({ address: raiser, value: 10n ** 18n });
+    const minter = createWalletClient({ account: privateKeyToAccount(ANVIL_KEYS[0]!), chain: foundry, transport: http(chain.rpc) });
+    await chain.client.waitForTransactionReceipt({ hash: await minter.writeContract({ address: usd, abi: mockUsdAbi, functionName: "mint", args: [raiser, 10_000_000n] }) });
+    const flags = ["--rpc", chain.rpc, "--state", stateDir, "--factory", factory, "--site", SITE, "--relay", relayUrl];
+    const pinned = ["--endpoint", modUrl, "--jid", jid];
+
+    // A mod that names another J_id than the pinned one: nothing is raised.
+    const other = guard("raise", ...flags, "--endpoint", modUrl, "--jid", privateKeyToAddress(generatePrivateKey()), "--key-file", keyFile("raiser", raiserKey), "--question", "q", "--fact", "pet_name=Rex", "--fact", "apartment_number=9");
+    expect(other.status).toBe(1);
+    expect(other.stderr).toContain("nothing raised");
+
+    const raised = guard(
+      "raise", ...flags, ...pinned, "--key-file", keyFile("raiser", raiserKey),
+      "--question", "Looking for Rustam, my classmate from school 5 in Lagos",
+      "--fact", "pet_name=Rex", "--fact", "apartment_number=9", "--public", "has_contact", "--reward", "5", "--deadline", "3600",
+    );
+    expect(raised.status, raised.out).toBe(0);
+    expect(raised.stdout).toMatch(/^guard clone 0x[0-9a-fA-F]{40} made for /m);
+    const handId = /^Hand (\d+) raised/m.exec(raised.stdout)?.[1];
+    expect(handId).toBeDefined();
+    expect(raised.stdout).toMatch(new RegExp(`^live link:\\s+${SITE.replace(/[.]/g, "\\.")}/`, "m"));
+    expect(raised.stdout).toMatch(new RegExp(`^asker page:\\s+\\S+/g/31337/${handId}\\?j=\\S+#r=[0-9a-f]{64}$`, "m"));
+    // The helper's check with the pinned records: line 2 pinned, line 6 not run (names off), the seal ready.
+    expect(raised.stdout).toMatch(/2\. ens\s+pass\s+source=pinned/);
+    expect(raised.stdout).toMatch(/6\. name\s+not-run\s+names-off/);
+    expect(raised.stdout).toMatch(/8\. seal\s+wait\s+ready/);
+    // R's secret is kept in a private state file, never in the repository.
+    const stateFile = join(stateDir, `guard-31337-${handId}.json`);
+    const state = JSON.parse(readFileSync(stateFile, "utf8"));
+    expect(state.owner).toBe(raiser);
+    expect(state.endpoint).toBe(modUrl);
+    expect(spawnSync("stat", ["-c", "%a", stateFile], { encoding: "utf8" }).stdout.trim()).toBe("600");
+
+    // The helper needs the pinned J_id.
+    const unpinned = guard("give", ...flags, "--endpoint", modUrl, "--key-file", keyFile("helper", helperKey), "--hand", handId!, "--text", "x", "--field", "h1=Rex", "--field", "h2=9");
+    expect(unpinned.stderr).toContain("--jid 0x… is required");
+    const given = guard("give", ...flags, ...pinned, "--key-file", keyFile("helper", helperKey), "--hand", handId!, "--text", "Rustam is in Abuja now, +234 803 555 0147", "--field", "h1=Rex", "--field", "h2=9");
+    expect(given.status, given.out).toBe(0);
+    expect(given.stdout).toMatch(/8\. seal\s+pass\s+Held by K/);
+
+    // The Pick is the raiser's alone.
+    const wrong = guard("pick", ...flags, "--key-file", keyFile("helper", helperKey), "--hand", handId!);
+    expect(wrong.status).toBe(1);
+    expect(wrong.stderr).toContain("the Pick is the raiser's");
+    const picked = guard("pick", ...flags, "--key-file", keyFile("raiser", raiserKey), "--hand", handId!);
+    expect(picked.status, picked.out).toBe(0);
+    expect(picked.stdout).toMatch(/card 0x[0-9a-f]+… pass/);
+    expect(picked.stdout).toMatch(new RegExp(`^Pick by ${raiser} relayed by J_id: tx 0x[0-9a-f]{64}$`, "m"));
+    const helperPaid = await chain.client.readContract({ address: usd, abi: mockUsdAbi, functionName: "balanceOf", args: [privateKeyToAddress(helperKey)] });
+    expect(helperPaid > 0n).toBe(true);
+
+    // The mod reveals once the thanks is in the safe head: anvil's lags 32 blocks.
+    await test.mine({ blocks: 40 });
+    const revealed = guard("reveal", ...flags, "--hand", handId!, "--wait", "60");
+    expect(revealed.status, revealed.out).toBe(0);
+    expect(revealed.stdout).toContain('revealed to R: "Rustam is in Abuja now, +234 803 555 0147" {"h1":"Rex","h2":"9"}');
+    expect(revealed.stdout).toContain("matches the fingerprint on chain");
+
+    // A second Hand by the same raiser: the clone is there, nothing is made again.
+    await chain.client.waitForTransactionReceipt({ hash: await minter.writeContract({ address: usd, abi: mockUsdAbi, functionName: "mint", args: [raiser, 10_000_000n] }) });
+    const again = guard("raise", ...flags, ...pinned, "--key-file", keyFile("raiser", raiserKey), "--question", "Looking for Ana from Porto Alegre", "--fact", "pet_name=Tom", "--fact", "apartment_number=3");
+    expect(again.status, again.out).toBe(0);
+    expect(again.stdout).not.toContain("guard clone");
+  }, 240_000);
+
+  test("a raiser short of the reward is told so before anything is sent", () => {
+    const poor = generatePrivateKey();
+    const run = guard("raise", "--rpc", chain.rpc, "--state", stateDir, "--factory", factory, "--site", SITE, "--relay", relayUrl, "--endpoint", modUrl, "--key-file", keyFile("poor", poor), "--question", "q", "--fact", "pet_name=Rex", "--fact", "apartment_number=9");
+    expect(run.status).toBe(1);
+    expect(run.stderr).toMatch(/holds 0 USDC, short of the reward 5/);
+  });
+});
