@@ -27,6 +27,13 @@ interface IModRegistry {
         returns (uint256 tokenId);
 }
 
+/// An ENSv2 registry's place in the tree: its parent registry and its label there, and a label's expiry.
+interface IRegistryTree {
+    function getParent() external view returns (address parent, string memory label);
+    function getSubregistry(string calldata label) external view returns (address);
+    function getExpiry(uint256 anyId) external view returns (uint64);
+}
+
 /// Names every guarded Hand under the mod's name, mod.ahand.eth below: h<handsChainId>-<core8>-<handId>.mod.ahand.eth,
 /// where core8 is the first 4 bytes of the Core's address in lowercase hex. A spawner serves one Core: a new Core on the
 /// same chain restarts its Hand ids, and its own spawner then names them under other labels, so they never meet a live
@@ -83,6 +90,8 @@ contract AHandSpawner {
     error BadExpiry(uint64 expiry);
     error ZeroAddress();
     error BadLabel();
+    error OutlivesParent(uint64 expiry, uint64 parentExpiry);
+    error NotInTree(address registry);
 
     constructor(
         IVerifiableFactory factory,
@@ -158,6 +167,8 @@ contract AHandSpawner {
         if (k == address(0) || guard == address(0)) revert ZeroAddress();
         if (expiry <= block.timestamp || expiry > block.timestamp + MAX_LIFETIME) revert BadExpiry(expiry);
         if (bytes(endpoint).length == 0) revert NoEndpoint();
+        uint64 parent = parentExpiry();
+        if (expiry > parent) revert OutlivesParent(expiry, parent);
 
         string memory label = labelOf(handId);
         resolver = _deployResolver(handId, _records(handId, label, k, n, guard, ruleHash, compose));
@@ -165,6 +176,27 @@ contract AHandSpawner {
         REGISTRY.register(label, k, address(0), resolver, 0, expiry);
         resolverOf[handId] = resolver;
         emit Spawned(handId, label, resolver, k, expiry);
+    }
+
+    /// The earliest expiry among the names above a Hand's (<parentLabel>.ahand.eth, ahand.eth, eth), walked up from the
+    /// mod registry by getParent(). Past it the UniversalResolver no longer reaches the Hand's name, whatever the name's
+    /// own expiry, and the guard's award fails with NameGone; so no Hand's name may outlive it. Each step must also be
+    /// the registry its parent points down to, or the walk is not the path a resolver takes.
+    function parentExpiry() public view returns (uint64 earliest) {
+        earliest = type(uint64).max;
+        address registry = address(REGISTRY);
+        for (uint256 depth; depth < 8; depth++) {
+            (address parent, string memory label) = IRegistryTree(registry).getParent();
+            if (parent == address(0)) {
+                if (depth == 0) revert NotInTree(registry);
+                return earliest;
+            }
+            if (IRegistryTree(parent).getSubregistry(label) != registry) revert NotInTree(registry);
+            uint64 expiry = IRegistryTree(parent).getExpiry(uint256(keccak256(bytes(label))));
+            if (expiry < earliest) earliest = expiry;
+            registry = parent;
+        }
+        revert NotInTree(registry);
     }
 
     /// Deploys the Hand's resolver with its records written in initialize(), then drops the spawner's roles on it:
