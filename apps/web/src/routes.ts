@@ -78,6 +78,8 @@ export const ROUTES: readonly Route[] = [
   { name: "shake", pattern: "/shake", screen: screen(() => import("./screens/shake/index.tsx")) },
   { name: "give", pattern: "/give", screen: screen(() => import("./screens/give/index.tsx")) },
   { name: "raise", pattern: "/raise", screen: screen(() => import("./screens/raise/index.tsx")) },
+  // A hand with a mod, raised from the site: only where the configuration pins the mod's records.
+  ...(config.guard?.pinned ? [{ name: "raise-guarded", pattern: "/raise/guarded", screen: screen(() => import("./screens/raise-guarded/index.tsx")) }] : []),
   // The hands this device passed on, and the answers it sent: each list on a screen of its own,
   // named by the gesture's own word, as its tab is; a raised Hand's own page stands under its list.
   { name: "my", pattern: "/my/:list", rules: { list: /^(?:raised|shaken|given)$/ }, screen: my },

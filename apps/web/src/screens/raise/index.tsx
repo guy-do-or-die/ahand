@@ -685,6 +685,12 @@ export default function RaiseScreen() {
             </span>
           </p>
           {detailsOver && tooLong ? <TooLong sentence={sentence(tooLong)} what="details" /> : null}
+          {/* The way to a hand with a mod, where the configuration pins one (routes.ts). */}
+          {config.guard?.pinned ? (
+            <a href="/raise/guarded" className="ah-quiet ah-quiet--compact self-start" data-testid="raise-guarded-entry">
+              {t("raise-guarded.entry")}
+            </a>
+          ) : null}
         </Section>
 
         {/* 2. Reward */}
