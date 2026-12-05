@@ -396,6 +396,26 @@ export const TID = {
   },
 
   /** Waiting for you `/waiting`. */
+  // A guarded Hand's asker's page (/g/): status, the answers opened with R, Say thanks, the reveal.
+  guarded: {
+    page: "guarded-page",
+    status: "guarded-status", // data-value: Core's state of the Hand
+    counts: "guarded-counts", // data-received, data-dropped
+    trouble: "guarded-trouble", // a note about the mod; data-value: refused | unreachable | unknown
+    cards: "guarded-cards", // the answers opened with R; data-cards-hash
+    card: "guarded-card", // one answer; data-verdict, data-give-hash
+    pick: "guarded-pick", // Say thanks on one answer
+    picked: "guarded-picked",
+    pickElsewhere: "guarded-pick-elsewhere", // the command line for an asker raised from the CLI
+    reveal: "guarded-reveal", // data-value: waiting | match | why the words were refused
+    words: "guarded-words", // the paid answer and the conversation with its helper
+    match: "guarded-match", // "the very answer you said thanks for"
+    replyInput: "guarded-reply-input",
+    replySend: "guarded-reply-send",
+    lens: "guarded-lens", // under the lens: keys, seals, roles, restarts
+    roles: "guarded-roles",
+    restarts: "guarded-restarts",
+  },
   waiting: {
     addressInput: "waiting-address-input",
     look: "waiting-look",
