@@ -162,7 +162,7 @@ function Answers({ chainId, handId, r, base, terms, verifier, open }: { chainId:
       return;
     }
     try {
-      const answer = await sendPick(GO, base, { chainId, handId, giveHash: card.giveHash, cardsHash: shown.cardsHash, sig: signed.signature });
+      const answer = await sendPick(GO, base, terms.verifier, { chainId, handId, giveHash: card.giveHash, cardsHash: shown.cardsHash, sig: signed.signature });
       setPicking("txHash" in answer ? { state: "sent", giveHash: card.giveHash, txHash: answer.txHash } : { state: "refused", giveHash: card.giveHash, why: answer.refused });
     } catch {
       setPicking({ state: "refused", giveHash: card.giveHash, why: "unreachable" });

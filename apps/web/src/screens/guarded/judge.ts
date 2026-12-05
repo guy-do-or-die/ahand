@@ -1,4 +1,5 @@
 import { openSealed, publicKeyOf } from "@ahand/deliver";
+import { PICK_TYPES, guardDomain } from "@ahand/sdk";
 import { isAddressEqual, recoverMessageAddress, type Address, type Hex, type TypedDataDefinition } from "viem";
 
 /**
@@ -13,7 +14,8 @@ import { isAddressEqual, recoverMessageAddress, type Address, type Hex, type Typ
  * with NIP-44 between the verifier's inbox key N and the asker's key R, which only the asker's link
  * holds (after `#`, never sent anywhere).
  *
- * The wire shapes follow READER §7.3 until the service's own `packages/judge/src/api.ts` lands.
+ * The wire shapes are the service's own (packages/judge/src/api.ts); each is read again here as
+ * untrusted JSON, since only the signature, not the shape, is K's promise.
  */
 
 // ── The signed body ──────────────────────────────────────────────────────
@@ -143,6 +145,8 @@ export interface Cards {
   cards: Card[];
   failed: number;
   cantVerify: number;
+  /** The cards behind "can't be checked", by order of arrival; outside cardsHash. */
+  cantVerifyCards: Card[];
   wrongGuesses: number;
   cardsHash: Hex;
   mode: "code-only" | "model";
@@ -157,7 +161,7 @@ export class CardsRefused extends Error {
   }
 }
 
-const REASON = /^[a-z][a-z0-9_.]{0,47}$/;
+const REASON = /^[a-z][a-z0-9_.:]{0,47}$/;
 
 function cardOf(value: unknown): Card {
   if (!value || typeof value !== "object") throw new CardsRefused("malformed");
@@ -212,6 +216,7 @@ export function openCards(body: Record<string, unknown>, r: Hex): Cards {
     cards: plain.cards.slice(0, 16).map(cardOf),
     failed: count(plain.failed),
     cantVerify: count(plain.cantVerify),
+    cantVerifyCards: Array.isArray(plain.cantVerifyCards) ? plain.cantVerifyCards.slice(0, 64).map(cardOf) : [],
     wrongGuesses: count(plain.wrongGuesses),
     cardsHash: plain.cardsHash.toLowerCase() as Hex,
     mode: plain.mode === "model" ? "model" : "code-only",
@@ -232,14 +237,8 @@ export function revealKeyOf(fragment: string | undefined): Hex | undefined {
 /** The owner's EIP-712 Pick, in the guard's own domain (IAHandGuard: "aHand", "guard/1", chainId, guard). */
 export function pickTypedData(input: { chainId: number; guard: Address; handId: bigint; giveHash: Hex; cardsHash: Hex }): TypedDataDefinition {
   return {
-    domain: { name: "aHand", version: "guard/1", chainId: input.chainId, verifyingContract: input.guard },
-    types: {
-      Pick: [
-        { name: "handId", type: "uint256" },
-        { name: "giveHash", type: "bytes32" },
-        { name: "cardsHash", type: "bytes32" },
-      ],
-    },
+    domain: guardDomain(input.chainId, input.guard),
+    types: PICK_TYPES,
     primaryType: "Pick",
     message: { handId: input.handId, giveHash: input.giveHash, cardsHash: input.cardsHash },
   };
@@ -285,13 +284,15 @@ export async function readCards(go: Fetch, base: string, k: Address, r: Hex, han
 
 export type PickAnswer = { txHash: Hex } | { refused: string };
 
-export async function sendPick(go: Fetch, base: string, pick: { chainId: number; handId: bigint; giveHash: Hex; cardsHash: Hex; sig: Hex }): Promise<PickAnswer> {
+/** Hands the owner's Pick to the verifier, which relays `G.thankPicked`; its answer, too, must be K's for this Hand. */
+export async function sendPick(go: Fetch, base: string, k: Address, pick: { chainId: number; handId: bigint; giveHash: Hex; cardsHash: Hex; sig: Hex }): Promise<PickAnswer> {
   const response = await go(`${base}/v1/pick`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ ...pick, handId: pick.handId.toString() }),
   });
-  const answer = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  const raw = await response.json().catch(() => undefined);
+  const answer = await verifyBody(raw, k, pick);
   if (typeof answer.txHash === "string" && BYTES32.test(answer.txHash)) return { txHash: answer.txHash as Hex };
   return { refused: typeof answer.refused === "string" ? answer.refused.slice(0, 64) : `status-${response.status}` };
 }

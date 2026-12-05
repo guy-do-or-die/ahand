@@ -1,15 +1,11 @@
-import { readThank } from "@ahand/sdk";
-import { parseAbi, zeroAddress, zeroHash, type Address, type Hex, type PublicClient } from "viem";
+import { aHandGuardAbi, readThank } from "@ahand/sdk";
+import { zeroAddress, zeroHash, type Address, type Hex, type PublicClient } from "viem";
 
 /**
  * What the page reads from the guard clone that raised the Hand (IAHandGuard): its owner, who alone
  * may pick, and the terms set once at the raise, whose `verifier` is the K every verifier body must
- * be signed by. The few functions are written here until the SDK's guard ABI lands.
+ * be signed by.
  */
-export const GUARD_ABI = parseAbi([
-  "function owner() view returns (address)",
-  "function terms(uint256 handId) view returns ((address verifier, uint40 deadline, bool autoAward, bytes32 ruleHash))",
-]);
 
 export interface GuardTerms {
   guard: Address;
@@ -25,8 +21,8 @@ export interface GuardTerms {
 export async function readGuard(client: PublicClient, guard: Address, handId: bigint): Promise<GuardTerms | undefined> {
   try {
     const [owner, terms] = await Promise.all([
-      client.readContract({ address: guard, abi: GUARD_ABI, functionName: "owner" }),
-      client.readContract({ address: guard, abi: GUARD_ABI, functionName: "terms", args: [handId] }),
+      client.readContract({ address: guard, abi: aHandGuardAbi, functionName: "owner" }),
+      client.readContract({ address: guard, abi: aHandGuardAbi, functionName: "terms", args: [handId] }),
     ]);
     if (terms.verifier === zeroAddress) return undefined;
     return { guard, owner, verifier: terms.verifier, deadline: Number(terms.deadline), autoAward: terms.autoAward, ruleHash: terms.ruleHash };

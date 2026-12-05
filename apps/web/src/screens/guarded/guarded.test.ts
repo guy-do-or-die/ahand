@@ -4,7 +4,8 @@ import { newChatKey, sealTo } from "@ahand/deliver";
 import { hashTypedData, recoverTypedDataAddress, zeroHash, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
-import { CardsRefused, JudgeRefused, droppedTotal, openCards, pickCommand, pickTypedData, revealKeyOf, statusOf, verifyBody } from "./judge";
+import { CardsRefused, JudgeRefused, droppedTotal, openCards, pickCommand, pickTypedData, revealKeyOf, sendPick, statusOf, verifyBody } from "./judge";
+import { cardPhrases, unknownReasons } from "./phrases";
 import { checkReveal, guardedWords } from "./reveal";
 
 const K = privateKeyToAccount(generatePrivateKey());
@@ -141,5 +142,37 @@ describe("the reveal shows only the paid words", () => {
   test("a Give Core did not pay is refused", async () => {
     const check = await checkReveal(envelope, { handId: 12n, giveHash: `0x${"99".repeat(32)}` }, open);
     expect(check).toEqual({ ok: false, why: "not-paid" });
+  });
+});
+
+describe("a card's words come from the phrase table only", () => {
+  const say = (id: string, values?: Record<string, unknown>) => (values ? `${id}(${JSON.stringify(values)})` : id);
+  const card = { giveHash: zeroHash, verdict: "fail" as const, contact: "none" as const, hops: 0, copies: 1, wrongGuessesBefore: 0, order: 3, mode: "code-only" as const };
+
+  test("both spellings of a reason read the same", () => {
+    expect(cardPhrases({ ...card, reasons: ["fact_wrong"] }, say)[0]).toBe(cardPhrases({ ...card, reasons: ["facts_wrong"] }, say)[0]);
+    expect(cardPhrases({ ...card, reasons: ["public_not_met:p2"] }, say)[0]).toBe('guarded.reason.itemNotMet({"n":2})');
+    expect(cardPhrases({ ...card, reasons: ["item_not_met_2"] }, say)[0]).toBe('guarded.reason.itemNotMet({"n":2})');
+  });
+
+  test("an unknown code stays off the calm line", () => {
+    const shown = cardPhrases({ ...card, reasons: ["she_lives_in_astana"] }, say);
+    expect(shown.join(" ")).not.toContain("astana");
+    expect(unknownReasons({ ...card, reasons: ["she_lives_in_astana", "code_only"] })).toEqual(["she_lives_in_astana"]);
+  });
+});
+
+describe("the verifier's answer to a Pick", () => {
+  const pick = { chainId: 84532, handId: 12n, giveHash: zeroHash, cardsHash: zeroHash, sig: "0x00" as Hex };
+  const answering = (raw: unknown) => async () => ({ ok: true, status: 200, json: async () => raw });
+
+  test("K's answer with a transaction stands", async () => {
+    const raw = await signed({ chainId: 84532, handId: "12", txHash: `0x${"aa".repeat(32)}` });
+    expect(await sendPick(answering(raw), "https://judge", K.address, pick)).toEqual({ txHash: `0x${"aa".repeat(32)}` });
+  });
+
+  test("an answer K did not give is refused", async () => {
+    const raw = await signed({ chainId: 84532, handId: "12", txHash: `0x${"aa".repeat(32)}` }, OTHER);
+    expect(sendPick(answering(raw), "https://judge", K.address, pick)).rejects.toEqual(new JudgeRefused("wrong-key"));
   });
 });
