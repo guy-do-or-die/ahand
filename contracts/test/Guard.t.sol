@@ -32,7 +32,7 @@ interface IFiatToken {
 
 /// The guard's tests, written once over an abstract chain: `GuardTest` runs them on a fresh local
 /// Core with a blocking mock dollar, `GuardForkTest` on a fork of Base Sepolia against the Core
-/// deployed there (R-108) and Circle's USDC.
+/// deployed there and Circle's USDC.
 abstract contract GuardBase is Test {
     uint256 constant OWNER_PK = 0x0A11CE;
     uint256 constant ROOT_PK = 0x2007;
@@ -760,7 +760,7 @@ contract GuardTest is GuardBase {
     }
 }
 
-/// On a fork of Base Sepolia, against Core R-108 as deployed and Circle's USDC. Skipped without
+/// On a fork of Base Sepolia, against Core as deployed there and Circle's USDC. Skipped without
 /// BASE_SEPOLIA_RPC_URL.
 contract GuardForkTest is GuardBase {
     uint256 constant BLOCK = 67_739_000; // 5.12.2026
