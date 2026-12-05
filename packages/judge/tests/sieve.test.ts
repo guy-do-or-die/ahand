@@ -73,3 +73,16 @@ describe("junk", () => {
   });
   test("other scripts count as words", () => expect(isJunk("我是她的邻居 我们住在一起")).toBe(false));
 });
+
+describe("junk, more", () => {
+  test("Cyrillic keyboard mash, one letter repeated, punctuation only", () => {
+    expect(isJunk("фывапролд ыв фыв фывфыв ячсмить")).toBe(true);
+    expect(isJunk("аааааааааааааааааааа")).toBe(true);
+    expect(isJunk("?? ... !!! ,,, ;;; ???", { pet_name: "?" })).toBe(true);
+  });
+  test("punctuation with a real field, or words with keyboard-like pieces, are not junk", () => {
+    expect(isJunk("...", { pet_name: "Жұлдыз" })).toBe(false);
+    expect(isJunk("Liberty and property, пролив и кормить собаку, мы жили рядом")).toBe(false);
+    expect(isJunk("Ааа, это я! Привет из Алматы.")).toBe(false);
+  });
+});

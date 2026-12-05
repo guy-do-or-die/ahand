@@ -103,6 +103,15 @@ export function gate(x: GateInput): "ok" | "route" | "late" {
   return "ok";
 }
 
+const KEYBOARD_ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm", "йцукенгшщзхъ", "фывапролджэ", "ячсмитьбю"];
+const KEYBOARD_RUNS = new Set(KEYBOARD_ROWS.flatMap((r) => Array.from({ length: Math.max(0, r.length - 4) }, (_, i) => r.slice(i, i + 5))));
+
+/** Mash: a run of five keys along a keyboard row, one letter four times, or a syllable said twice in a row. */
+function mashed(raw: string): boolean {
+  for (let i = 0; i + 5 <= raw.length; i++) if (KEYBOARD_RUNS.has(raw.slice(i, i + 5))) return true;
+  return /(\p{L})\1{3,}/u.test(raw) || /^(\p{L}{2,4})\1+$/u.test(raw);
+}
+
 function wordlike(tok: string): boolean {
   if (/^\d{1,15}$/.test(tok)) return true;
   return /^[a-z]+$/.test(tok) && /[aeiouy]/.test(tok) && !/[^aeiouy]{6}/.test(tok);
@@ -112,12 +121,18 @@ function wordlike(tok: string): boolean {
  * S8: junk by the share of word-like tokens (digits are normal). Words of scripts the folding does not
  * cover count as words. A short text is judged by what it has: the facts travel in the fields.
  */
-export function isJunk(text: string): boolean {
+export function isJunk(text: string, fields: Readonly<Record<string, string>> = {}): boolean {
   const raw = canon(text).split(" ").filter(Boolean);
   if (raw.length === 0) return false;
+  // nothing but punctuation, and no field to carry the facts
+  if (!/[\p{L}\p{N}]/u.test(text)) return text.trim() !== "" && Object.values(fields).every((v) => fold(v) === "");
   let ok = 0;
   let n = 0;
   for (const r of raw) {
+    if (mashed(r.replace(/[^\p{L}]/gu, ""))) {
+      n++;
+      continue;
+    }
     const f = fold(r);
     if (f === "") {
       if (/\p{L}/u.test(r)) {
