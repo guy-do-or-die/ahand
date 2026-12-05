@@ -10,11 +10,11 @@ an Intel TDX enclave on Phala Cloud. It holds the answers for moderation, checks
 a rule the raiser fixed when raising, sorts them, filters spam, shows the raiser only cards that
 say nothing of the answer's content, and, when asked after the deadline, awards the best passing
 answer if the raiser vanished (no timer calls it yet: someone has to ask, see step 8). The words open to the raiser only
-after one transaction on Base paid the helper and everyone who passed the link on. The mod's ENS
+after one transaction paid the helper and everyone who passed the link on. The mod's ENS
 name is `mod.ahand.eth` and its code is `packages/mod`.
 
-This page describes the build of 5–6 December 2026 on test networks: Base Sepolia for the money,
-Ethereum Sepolia for the names. It is unaudited.
+This page describes the build of 5–6 December 2026 on one test network, Ethereum Sepolia: Core,
+the guards, USDC and the names live side by side ([why one chain](#why-one-chain)). It is unaudited.
 
 ## What it promises
 
@@ -74,7 +74,8 @@ ends in a refund: that is the price of a new image never reading old answers.
    equals Core's `thanks(id).giveHash`, and `isAnswerOf` holds.
 8. **Deadline.** With `autoAward`, from `terms.deadline` (at least six hours before the expiry)
    anyone may ask the mod for an Award: `POST /v1/award/:chain/:id`, which `tools/guard.ts award`
-   calls. K then signs `Award` for the best passing answer and J_id sends `G.award`. Nothing calls
+   calls. K then signs `Award` for the best passing answer and J_id sends `G.award`; the guard pays
+   only while the Hand's ENS name still points at K. Nothing calls
    it on its own yet: the mod has no timer in this build. If nobody asks before the expiry, the Hand
    refunds to the raiser. This protects a helper
    from a raiser who vanished, not from one who is clever. "Cannot be checked" is never awarded.
@@ -94,7 +95,7 @@ Award goes only to an answer the person confirmed. Each read asks for the name a
 one Multicall3 batch, in random order. Code: `packages/sdk/src/ensname.ts`,
 `packages/mod/src/ensname.ts`.
 
-## The guard on Base
+## The guard
 
 `contracts/src/guard/`: `AHandGuardFactory` makes one clone per owner at a CREATE2 address; the
 clone raises in Core as the Hand's raiser. Its checks:
@@ -103,29 +104,59 @@ clone raises in Core as the Hand's raiser. Its checks:
 |---|---|
 | `raise` | `NotOwner`, `NotToken` (only USDC), `BelowReward` (< 1 USDC), `BelowGas`, `BelowFloor` (`minClaimBps` < 8000), `DeadlineOutOfRange` (deadline + 6 h past the expiry), `NoMod` |
 | `thankPicked` | `NotGuarded`, `OwnerGive` (the Give is the owner's or the mod's, or pays the owner), `BadPick` (not the owner's signature, EOA, EIP-7702 or ERC-1271) |
-| `award` | `NoAutoAward`, `TooEarly` (before the deadline), `OwnerGive`, `BadAward` (not K's signature) |
+| `award` | `NoAutoAward`, `TooEarly` (before the deadline), `OwnerGive`, `BadAward` (not K's signature), `NameGone` (the Hand's ENS name no longer points at K, or cannot be read) |
 
 The thank's data hash names its cause: `keccak256(abi.encode("ahand.guard/pick", cardsHash))` or
 `"ahand.guard/award"`. `refund` refunds in Core and forwards the USDC to the owner in one call.
+
+`award` asks a name reader, fixed in the guard's implementation, which key the Hand's name points at
+now (`IHandNameReader.keyOf`). On Ethereum Sepolia it is `ENSv2HandNameReader`: the spawner gives
+the name, the UniversalResolver its `addr(60)`. Anything but a plain on-chain answer (a name that
+expired or was removed, an offchain lookup, a resolver that is down or answers garbage) reads as no
+key, so the award fails closed with `NameGone`. `thankPicked` and `refund` never read a name: ENS
+can stop the mod's Award, never the raiser's Pick or the refund.
+
+## Why one chain
+
+On 5 December the build moved from two chains (Base Sepolia for the money, Ethereum Sepolia for the
+names) to one. With Core and the names on the same chain, the guard itself can read the Hand's name
+in the same transaction as the payout: remove the name, or point it elsewhere, and the mod's Award
+reverts. Across two chains only off-chain readers (the helper's app, the mod) could check the name,
+so the name would have been a signpost, not a condition of payment.
+
+Core on Ethereum Sepolia is the build after the audit fixes, at its own CREATE2 address
+`0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`; Base Sepolia keeps the earlier Core at
+`0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251`, whose `withdraw` takes no amount, so the guard's
+`withdrawPending` works only against the newer build.
+USDC on Ethereum Sepolia is Circle's `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238`. Base stays one
+configuration switch away: the reader is swappable, and on Base it would be another reader (Durin's
+L2 names, for example), not another guard.
+
+On a main network this trade does not hold as it is. Core on Ethereum costs much more per thank
+than on Base: a thank over three Shakes is 287 thousand gas, about $0.003 on Base, $0.09 on
+Ethereum on a quiet day and $13 at 30 gwei ([the whitepaper's table](whitepaper/whitepaper.en.md),
+prices of 3 December 2026). Production would keep the money on Base and the names on Ethereum, and
+then the name is checked by the helper's app and the mod again, not by the guard, until names live
+on the same chain as Core. The on-chain name check is a property of this one-chain demo.
 
 ## Names on Ethereum Sepolia
 
 ENSv2 gives every name its own registry and resolver, with roles per record (EAC).
 
 ```
-ahand.eth                       addr(Base Sepolia) = Core, ahand.token = USDC
+ahand.eth                       addr(Ethereum Sepolia) = Core, ahand.token = USDC
 └─ mod.ahand.eth              addr(60) = J_id, agent-endpoint[web], agent-context,
    │                            ahand.instance (written by J_id at each start, a hint),
    │                            ahand.demo, ahand.guards, ahand.spawner, ahand.compose,
    │                            agent-registration[ERC-8004 registry][id] (ENSIP-25)
-   └─ h84532-62b211df-<id>.mod.ahand.eth   one per guarded Hand, made by the AHandSpawner:
+   └─ h11155111-a04fbac5-<id>.mod.ahand.eth   one per guarded Hand, made by the AHandSpawner:
                                     addr(60) = K, ahand.hand, ahand.guard, ahand.inbox,
                                     ahand.rule, ahand.compose, agent-endpoint[web];
                                     records frozen, the name lives until the Hand's expiry
 ```
 
-A Hand's label is `h<chain>-<core8>-<id>`: the Base chain, the first 4 bytes of Core's address in
-lowercase hex, and the Hand's id, for example `h84532-62b211df-7.mod.ahand.eth`. A Core deployed
+A Hand's label is `h<chain>-<core8>-<id>`: Core's chain, the first 4 bytes of Core's address in
+lowercase hex, and the Hand's id, for example `h11155111-a04fbac5-7.mod.ahand.eth`. A Core deployed
 later restarts its Hand ids; its own spawner then names them under other labels, so they never meet
 a live name of the old Core. Readers take the label from the spawner's `labelOf(id)` and never
 build it themselves.
@@ -144,14 +175,15 @@ So the owner of `ahand.eth` can still change `mod.ahand.eth`'s records, or swap 
 name. The helper's check turns any such change into a refusal, never into an answer sealed to
 someone else: once a Hand's name exists, its status is read only through that name, and a removed
 or changed name, or records that disagree, stop the send (line 6); the mod's own records must
-agree with the quote (lines 2 and 3). ENS is not what makes the mod trustworthy; the quote is. Without ENS this would have needed a
+agree with the quote (lines 2 and 3). On chain, a removed or changed name stops the mod's Award
+(`NameGone`). ENS is not what makes the mod trustworthy; the quote is. Without ENS this would have needed a
 registry and a JSON file of our own, read by our own code; with ENS any wallet or agent reads it.
 
 ## Where each value lives
 
 | In code (SDK and image) | In the quoted compose (ENS must agree) | From ENS at run time |
 |---|---|---|
-| the root `ahand.eth`; the mod's name `mod.ahand.eth`; the UniversalResolver; the pin of compose hashes and OS measurements (the security anchor, because the name's owner can rewrite records); the card's phrase table | Core, `AHandGuardFactory`, USDC, the guard's implementation | `addr(60)` = J_id, `ahand.instance` (a hint), `agent-endpoint[web]`, `ahand.spawner`, `ahand.compose`, `ahand.demo`, `ahand.token`, the Hand's name, the ENSIP-25 link |
+| the root `ahand.eth`; the mod's name `mod.ahand.eth`; the UniversalResolver; the pin of compose hashes and OS measurements (the security anchor, because the name's owner can rewrite records); the card's phrase table | Core, `AHandGuardFactory`, USDC, the guard's implementation (and with it the name reader it was built with) | `addr(60)` = J_id, `ahand.instance` (a hint), `agent-endpoint[web]`, `ahand.spawner`, `ahand.compose`, `ahand.demo`, `ahand.token`, the Hand's name, the ENSIP-25 link |
 
 In operator mode (the stand only) there is no quote, so the middle column comes from ENS alone; the
 public site refuses that mode.
@@ -183,7 +215,7 @@ Cheap first, the model last. Public counters never depend on hidden values.
 |---|---|
 | S0 | wrap ≤ 8 KB, text ≤ 4 KB, a field ≤ 32 characters, ≤ 8 route steps |
 | S1 | open the NIP-17 wrap |
-| S2 | the give is for this Hand, the rule is accepted, the Base block is before the deadline |
+| S2 | the give is for this Hand, the rule is accepted, the chain's block is before the deadline |
 | S3 | byte-identical give link: keep the first |
 | S4 | `checkGive` off chain; ERC-1271 by `eth_call` only for survivors |
 | S5 | the words hash to the Give's dataHash |

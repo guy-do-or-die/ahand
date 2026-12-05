@@ -307,6 +307,8 @@ describe("deploy", () => {
       ...histories.flatMap((h) => h.replaced.flatMap((entry: { address: string; deployer: string | null }) => [entry.address, entry.deployer ?? zeroAddress])),
       ...Object.values(NETWORKS).map((network) => network.usdc.address),
       ...JSON.parse(read("apps/web/src/config/base-sepolia.json")).tokens.map((token: { address: string }) => token.address),
+      // Ethereum Sepolia's Core until its record exists: the address its configuration's CREATE2 facts give (config/load.test.ts).
+      JSON.parse(read("apps/web/src/config/ethereum-sepolia.json")).cores.canonical,
       baseSepolia.contracts.multicall3.address,
     ].map((address) => address.toLowerCase()));
     known.delete(zeroAddress);
