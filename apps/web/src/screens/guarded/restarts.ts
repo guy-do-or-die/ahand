@@ -25,7 +25,7 @@ export interface Restart {
   tx: `0x${string}`;
   k: string;
   n: string;
-  /** The Base block the instance says it started at. */
+  /** The block of the mod's one chain (the site's, Ethereum Sepolia on the public build) the instance says it started at. */
   boot: number;
 }
 
