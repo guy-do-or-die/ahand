@@ -3,7 +3,8 @@ import { bytesToHex, hexToBytes, sha256, stringToBytes, stringToHex, type Addres
 
 import type { AttestBody, InfoBody } from "../../judge/src/api.ts";
 import { checkAppCompose, checkQuote, readTdReport, replayRtmr3, reportDataOf, type QuotePins } from "../src/quote.js";
-import { addressIn, chainIn, coinTypeOf, fixtureEns, handLabel, sepoliaReader } from "../src/ens.js";
+import { addressIn, chainIn, coinTypeOf, fixtureEns, sepoliaReader } from "../src/ens.js";
+import { handLabel } from "../src/guard-names.js";
 
 const K: Address = "0x1000000000000000000000000000000000000001";
 const N: Hex = `0x${"4e".repeat(32)}`;

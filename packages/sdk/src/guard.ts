@@ -3,7 +3,6 @@ import {
   hashTypedData,
   isAddressEqual,
   keccak256,
-  namehash,
   pad,
   recoverAddress,
   recoverMessageAddress,
@@ -18,7 +17,9 @@ import type { HandBody, HeldBody, PublicRule, Signed, SlotId } from "../../judge
 import { readHand } from "./chain.js";
 import { dataHashOf, isDataOf, normalizeText, textValue, type Statement } from "./data.js";
 import { describeHand } from "./describe.js";
-import { JUDGE_NAME, type GuardEns, type HandName, type JudgeRecords } from "./ens.js";
+import { aHandGuardAbi, aHandGuardFactoryAbi } from "./abi-guard.js";
+import { type GuardEns, type HandNameRecords, type JudgeRecords } from "./ens.js";
+import { AWARD_TYPES, GUARD_LIMITS, GUARD_STATEMENT, HELD_TYPES, JUDGE_NAME, PICK_TYPES, guardDomain } from "./guard-names.js";
 import type { Attachments, OpenedLink } from "./link.js";
 import type { QuoteCheck } from "./quote.js";
 
@@ -31,7 +32,7 @@ import type { QuoteCheck } from "./quote.js";
  * = K, the verifier's instance key. Its description (describe.ts lists, extended) names:
  *
  *   guard      G, as a 32-byte word
- *   judge      namehash("judge.ahand.eth"): the verifier this build trusts, by name
+ *   judge      textValue("judge.ahand.eth"): the verifier this build trusts, by name
  *   judge.k1   K, as a 32-byte word: every signed body about this Hand is checked against it,
  *              never against the current `ahand.instance`
  *   inbox.n1   N, the verifier's Nostr key: answers are sealed to it
@@ -40,78 +41,6 @@ import type { QuoteCheck } from "./quote.js";
  *   rule.public  textValue of the public rule's JSON text, which rides with the description
  *   author     O, the asker's account, as a 32-byte word
  */
-
-export const GUARD_STATEMENT = {
-  guard: "guard",
-  judge: "judge",
-  judgeKey: "judge.k1",
-  inbox: "inbox.n1",
-  reveal: "reveal.n1",
-  ruleHash: "rule.hash",
-  rulePublic: "rule.public",
-  author: "author",
-} as const;
-
-/** The guard's EIP-712 domain: ("aHand", "guard/1", chainId, G). */
-export const GUARD_DOMAIN = { name: "aHand", version: "guard/1" } as const;
-
-export const PICK_TYPES = {
-  Pick: [
-    { name: "handId", type: "uint256" },
-    { name: "giveHash", type: "bytes32" },
-    { name: "cardsHash", type: "bytes32" },
-  ],
-} as const;
-
-export const AWARD_TYPES = {
-  Award: [
-    { name: "handId", type: "uint256" },
-    { name: "giveHash", type: "bytes32" },
-    { name: "cardsHash", type: "bytes32" },
-  ],
-} as const;
-
-export const HELD_TYPES = {
-  Held: [
-    { name: "handId", type: "uint256" },
-    { name: "giveHash", type: "bytes32" },
-    { name: "seq", type: "uint64" },
-    { name: "baseBlock", type: "uint64" },
-  ],
-} as const;
-
-/** The least a guard takes: 1 USDC, a floor of 80 % for the giver, 6 hours between deadline and expiry. */
-export const GUARD_LIMITS = { minReward: 1_000_000n, floorBps: 8000, awardWindow: 6 * 3600 } as const;
-
-/** Just enough of the guard and its factory to check a Hand; the CLI's writes use the full ABI. */
-export const GUARD_READ_ABI = [
-  {
-    type: "function",
-    name: "terms",
-    stateMutability: "view",
-    inputs: [{ name: "handId", type: "uint256" }],
-    outputs: [
-      {
-        type: "tuple",
-        components: [
-          { name: "verifier", type: "address" },
-          { name: "deadline", type: "uint40" },
-          { name: "autoAward", type: "bool" },
-          { name: "ruleHash", type: "bytes32" },
-        ],
-      },
-    ],
-  },
-  { type: "function", name: "owner", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
-] as const;
-
-export const FACTORY_READ_ABI = [
-  { type: "function", name: "IMPL", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
-  { type: "function", name: "USDC", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
-  { type: "function", name: "CORE", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
-  { type: "function", name: "isGuard", stateMutability: "view", inputs: [{ name: "g", type: "address" }], outputs: [{ type: "bool" }] },
-  { type: "function", name: "guardOf", stateMutability: "view", inputs: [{ name: "owner", type: "address" }], outputs: [{ type: "address" }] },
-] as const;
 
 /** An address as a statement's 32-byte word. */
 export function addressWord(address: Address): Hex {
@@ -122,8 +51,8 @@ function addressOfWord(word: Hex | undefined): Address | undefined {
   return word && /^0x0{24}[0-9a-fA-F]{40}$/.test(word) ? getAddress(`0x${word.slice(26)}`) : undefined;
 }
 
-/** The judge statement's value: the name, by its namehash. */
-export const JUDGE_NODE: Hex = namehash(JUDGE_NAME);
+/** The judge statement's value: textValue of the verifier's name (guard-names.ts). */
+export const JUDGE_VALUE: Hex = textValue(JUDGE_NAME);
 
 /** What a guarded Hand's description says. */
 export interface GuardDescription {
@@ -167,7 +96,7 @@ export function describeGuarded(d: GuardedDescription): { dataHash: Hex; stateme
   const list: Statement[] = [
     ...(base.publicPart?.statements?.[0] ?? []),
     { name: GUARD_STATEMENT.guard, value: addressWord(d.guard) },
-    { name: GUARD_STATEMENT.judge, value: JUDGE_NODE },
+    { name: GUARD_STATEMENT.judge, value: JUDGE_VALUE },
     { name: GUARD_STATEMENT.judgeKey, value: addressWord(d.k) },
     { name: GUARD_STATEMENT.reveal, value: d.reveal.toLowerCase() as Hex },
     { name: GUARD_STATEMENT.ruleHash, value: d.ruleHash.toLowerCase() as Hex },
@@ -226,7 +155,7 @@ export function readGuardDescription(opened: Pick<OpenedLink, "hand" | "ofHand">
   const author = addressOfWord(value(GUARD_STATEMENT.author));
   return {
     guard,
-    judgeIsOurs: judge.toLowerCase() === JUDGE_NODE,
+    judgeIsOurs: judge.toLowerCase() === JUDGE_VALUE,
     k,
     inbox: inbox.toLowerCase() as Hex,
     reveal: reveal.toLowerCase() as Hex,
@@ -315,15 +244,15 @@ export async function openSigned<T>(signed: Signed<T>, k: Address, hand?: { chai
 }
 
 export function pickTypedData(chainId: number, guard: Address, pick: { handId: bigint; giveHash: Hex; cardsHash: Hex }) {
-  return { domain: { ...GUARD_DOMAIN, chainId, verifyingContract: guard }, types: PICK_TYPES, primaryType: "Pick" as const, message: pick };
+  return { domain: guardDomain(chainId, guard), types: PICK_TYPES, primaryType: "Pick" as const, message: pick };
 }
 
 export function awardTypedData(chainId: number, guard: Address, award: { handId: bigint; giveHash: Hex; cardsHash: Hex }) {
-  return { domain: { ...GUARD_DOMAIN, chainId, verifyingContract: guard }, types: AWARD_TYPES, primaryType: "Award" as const, message: award };
+  return { domain: guardDomain(chainId, guard), types: AWARD_TYPES, primaryType: "Award" as const, message: award };
 }
 
 export function heldTypedData(chainId: number, guard: Address, held: { handId: bigint; giveHash: Hex; seq: bigint; baseBlock: bigint }) {
-  return { domain: { ...GUARD_DOMAIN, chainId, verifyingContract: guard }, types: HELD_TYPES, primaryType: "Held" as const, message: held };
+  return { domain: guardDomain(chainId, guard), types: HELD_TYPES, primaryType: "Held" as const, message: held };
 }
 
 /** Whether a Held body is K's receipt for this Give on this Hand's guard. */
@@ -459,7 +388,7 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
       const read = await readHand(base, core, handId);
       coreHand = read.coreHand;
       const state = read.stateAt(now.timestamp);
-      const t = await base.readContract({ address: said.guard, abi: GUARD_READ_ABI, functionName: "terms", args: [handId] });
+      const t = await base.readContract({ address: said.guard, abi: aHandGuardAbi, functionName: "terms", args: [handId] });
       terms = { verifier: t.verifier, deadline: Number(t.deadline), autoAward: t.autoAward, ruleHash: t.ruleHash };
       deadline = terms.deadline;
       const at = { chain: "base" as const, block: now.number.toString() };
@@ -470,8 +399,8 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
       const factory = records?.factory;
       if (!factory) return fail(1, ensError ?? "no-factory", facts, at), stop();
       const [impl, isGuard, code] = await Promise.all([
-        base.readContract({ address: factory, abi: FACTORY_READ_ABI, functionName: "IMPL" }),
-        base.readContract({ address: factory, abi: FACTORY_READ_ABI, functionName: "isGuard", args: [said.guard] }),
+        base.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: "IMPL" }),
+        base.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: "isGuard", args: [said.guard] }),
         base.getCode({ address: said.guard }),
       ]);
       const allFacts = { ...facts, factory, impl };
@@ -527,7 +456,7 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
     if (!isAddressEqual(terms.verifier, said.k) || !isAddressEqual(said.k, k)) return fail(4, "verifier-key", facts), stop();
     if (said.inbox !== n.toLowerCase()) return fail(4, "inbox", facts), stop();
     if (terms.ruleHash.toLowerCase() !== said.ruleHash) return fail(4, "rule-hash", facts), stop();
-    if (coreHand.reward < GUARD_LIMITS.minReward || coreHand.minClaimBps < GUARD_LIMITS.floorBps || deadline + GUARD_LIMITS.awardWindow > coreHand.expiry) return fail(4, "thresholds", facts), stop();
+    if (coreHand.reward < GUARD_LIMITS.minReward || coreHand.minClaimBps < GUARD_LIMITS.floorBps || deadline + GUARD_LIMITS.minAwardWindowSeconds > coreHand.expiry) return fail(4, "thresholds", facts), stop();
     if (said.rulePublic.deadline !== deadline || said.rulePublic.autoAward !== terms.autoAward) return fail(4, "public-rule-terms", facts), stop();
     set(4, { state: "pass", facts });
   }
@@ -538,7 +467,7 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
     if (!records.spawner) {
       set(6, { state: "wait", why: "no-spawner", facts: {} });
     } else {
-      let name: HandName | undefined;
+      let name: HandNameRecords | undefined;
       try {
         name = await input.ens.handName(records.spawner, chainId, handId);
       } catch {

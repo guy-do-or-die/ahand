@@ -2,6 +2,8 @@ import { packetToBytes } from "viem/ens";
 import { createPublicClient, toHex, getAddress, http, isAddress, keccak256, namehash, stringToBytes, zeroAddress, type Address, type Hex, type PublicClient } from "viem";
 import { sepolia } from "viem/chains";
 
+import { AGENT_RECORD, AHAND_NAME, AHAND_RECORD, HAND_RECORD, JUDGE_NAME, JUDGE_RECORD, handLabel, handName } from "./guard-names.js";
+
 /**
  * The sealed reader's names on ENS (ENSv2, Ethereum Sepolia), read at run time.
  *
@@ -20,38 +22,30 @@ import { sepolia } from "viem/chains";
  * default.
  */
 
-/** The root and the verifier's name: in code, the anchor the records hang from. */
-export const AHAND_NAME = "ahand.eth";
-export const JUDGE_NAME = "judge.ahand.eth";
-
 /** Public Sepolia RPCs with CORS `*` (checked 2026-12-05): the first, and the one asked when it fails. */
 export const SEPOLIA_RPCS = ["https://ethereum-sepolia-rpc.publicnode.com", "https://sepolia.gateway.tenderly.co"] as const;
 
 /** ENSv2 on Sepolia: the .eth registry (checked with cast on 2026-12-05). */
 export const ETH_REGISTRY: Address = "0xD4eBcbBdF463C9c45784603Db0dDD499BC44A8B4";
 
-/** The text keys this build reads. */
-export const ENS_KEY = {
-  token: "ahand.token",
-  instance: "ahand.instance",
-  demo: "ahand.demo",
-  endpoint: "agent-endpoint[web]",
-  guards: "ahand.guards",
-  spawner: "ahand.spawner",
-  compose: "ahand.compose",
-  guard: "ahand.guard",
-  inbox: "ahand.inbox",
-  rule: "ahand.rule",
+/** The text keys this build reads (guard-names.ts), by what they hold. */
+const ENS_KEY = {
+  token: AHAND_RECORD.token,
+  instance: JUDGE_RECORD.instance,
+  demo: JUDGE_RECORD.demo,
+  endpoint: AGENT_RECORD.web,
+  guards: JUDGE_RECORD.guards,
+  spawner: JUDGE_RECORD.spawner,
+  compose: JUDGE_RECORD.compose,
+  guard: HAND_RECORD.guard,
+  inbox: HAND_RECORD.inbox,
+  rule: HAND_RECORD.rule,
+  hand: HAND_RECORD.hand,
 } as const;
 
 /** ENSIP-11: the coin type of an EVM chain's address record. */
 export function coinTypeOf(chainId: number): bigint {
   return chainId === 1 ? 60n : BigInt((0x80000000 | chainId) >>> 0);
-}
-
-/** A Hand's label under judge.ahand.eth: the chain in it, so another Core or chain never meets a live name. */
-export function handLabel(chainId: number, handId: bigint): string {
-  return `h${chainId}-${handId}`;
 }
 
 export const REGISTRY_ABI = [
@@ -181,7 +175,7 @@ export async function readJudgeRecords(sepolia: Sepolia, chainId: number): Promi
 }
 
 /** A Hand's own name, read from the registry and its own resolver, never walked up to a parent. */
-export interface HandName {
+export interface HandNameRecords {
   name: string;
   block: bigint;
   /** The spawner's resolver for the Hand; zero while the Hand has no name yet. */
@@ -196,6 +190,8 @@ export interface HandName {
   guard?: Address;
   inbox?: string;
   rule?: string;
+  /** `ahand.hand`: eip155:<chain>:<core>/<id>. */
+  hand?: string;
   endpoint?: string;
 }
 
@@ -204,9 +200,9 @@ export interface HandName {
  * yet (no name); otherwise every record of the name, read directly from the resolver the judge
  * registry holds for the label (the UR would walk up to judge.ahand.eth if the name were gone).
  */
-export async function readHandName(sepolia: Sepolia, spawner: Address, chainId: number, handId: bigint): Promise<HandName | undefined> {
+export async function readHandName(sepolia: Sepolia, spawner: Address, chainId: number, handId: bigint): Promise<HandNameRecords | undefined> {
   const label = handLabel(chainId, handId);
-  const name = `${label}.${JUDGE_NAME}`;
+  const name = handName(chainId, handId);
   return sepolia.read(async (client) => {
     const block = await client.getBlockNumber();
     const at = { blockNumber: block };
@@ -219,22 +215,24 @@ export async function readHandName(sepolia: Sepolia, spawner: Address, chainId: 
       client.readContract({ address: judgeRegistry, abi: REGISTRY_ABI, functionName: "getResolver", args: [label], ...at }),
       client.readContract({ address: judgeRegistry, abi: REGISTRY_ABI, functionName: "getExpiry", args: [BigInt(keccak256(stringToBytes(label)))], ...at }),
     ]);
-    const out: HandName = { name, block, spawned, judgeRegistry, resolver, expiry: Number(expiry) };
+    const out: HandNameRecords = { name, block, spawned, judgeRegistry, resolver, expiry: Number(expiry) };
     if (resolver === zeroAddress) return out;
     const node = namehash(name);
     const text = (key: string) => client.readContract({ address: resolver, abi: RESOLVER_ABI, functionName: "text", args: [node, key], ...at }).catch(() => "");
-    const [addr, guard, inbox, rule, endpoint] = await Promise.all([
+    const [addr, guard, inbox, rule, endpoint, hand] = await Promise.all([
       client.readContract({ address: resolver, abi: RESOLVER_ABI, functionName: "addr", args: [node, 60n], ...at }).catch(() => "0x" as Hex),
       text(ENS_KEY.guard),
       text(ENS_KEY.inbox),
       text(ENS_KEY.rule),
       text(ENS_KEY.endpoint),
+      text(ENS_KEY.hand),
     ]);
     if (addr.length === 42) out.k = getAddress(addr);
     if (addressIn(guard)) out.guard = addressIn(guard) as Address;
     if (inbox) out.inbox = inbox;
     if (rule) out.rule = rule;
     if (endpoint) out.endpoint = endpoint;
+    if (hand) out.hand = hand;
     return out;
   });
 }
@@ -247,7 +245,7 @@ export interface GuardEns {
   source: "sepolia" | "fixture";
   judge(chainId: number): Promise<JudgeRecords>;
   /** The Hand's name, or undefined while it has none. */
-  handName(spawner: Address, chainId: number, handId: bigint): Promise<HandName | undefined>;
+  handName(spawner: Address, chainId: number, handId: bigint): Promise<HandNameRecords | undefined>;
 }
 
 export function sepoliaEns(sepolia: Sepolia = sepoliaReader()): GuardEns {
