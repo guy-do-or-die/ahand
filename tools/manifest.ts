@@ -105,7 +105,7 @@ export function appTreeState(env: Record<string, string | undefined> = process.e
   const git = (args: string[]) => spawnSync("git", args, { cwd: REPO_ROOT, encoding: "utf8" });
   const head = git(["rev-parse", "HEAD"]);
   if (head.status === 0) {
-    const status = git(["status", "--porcelain", "--", "apps/web", "packages"]);
+    const status = git(["status", "--porcelain", "--", "apps/web", "apps/mod", "packages"]);
     return { commit: head.stdout.trim(), dirty: status.status === 0 ? status.stdout.trim() !== "" : null };
   }
   const hosted = env.VERCEL_GIT_COMMIT_SHA;

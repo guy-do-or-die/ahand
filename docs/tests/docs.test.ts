@@ -93,7 +93,7 @@ describe("a fresh clone builds from the README alone", () => {
   });
 
   test("every port variable a test or the stand reads is named in the README", () => {
-    const code = ["packages", "apps/web", "apps/view", "infra", "tools", "contracts/exit"].flatMap((dir) =>
+    const code = ["packages", "apps/web", "apps/view", "apps/mod", "infra", "tools", "contracts/exit"].flatMap((dir) =>
       walk(dir, (path) => /\.(ts|tsx|sh)$/.test(path)),
     );
     const names = new Set<string>();
