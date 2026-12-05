@@ -19,19 +19,21 @@ Every person, number and address in `hands/` is invented.
 
 ## The demo, in order
 
-The stand with the mod running in operator mode gives `JUDGE` (its URL), `RELAY` (the stand's
-relay), `RPC` (the stand's chain) and the stand's Core. The Hand is raised from the data file's
-rule with `tools/guard.ts raise`, which prints the Hand's id and its live link.
+`bun infra/stand/sealed.ts up --slot N` brings up a stand with the mod in operator mode; it gives
+`JUDGE` (the mod's URL), `RELAY` (the stand's relay), `RPC` (the stand's chain) and the stand's
+Core. Raise the Hand with the data file's facts; `raise` prints the Hand's id and its live link:
 
 ```bash
+bun tools/guard.ts raise --slot N --question "Looking for Aigerim, my neighbour at Abai Avenue 12 in Almaty, born 1998." --fact pet_name=Baitik,Байтик,Baytik --fact "apartment_number=47,кв. 47,flat 47" --public has_contact
 bun tools/sealed/scenario.ts --data aigerim --link "$LIVE" --rpc "$RPC" --relay "$RELAY" --judge "$JUDGE" --core "$CORE"
 bun tools/sealed/flood.ts --relay "$RELAY" --judge "$JUDGE" --chain 31337 --core "$CORE" --hand "$HAND"
 bun tools/sealed/asker-cannot-open.ts --relay "$RELAY" --judge "$JUDGE" --chain 31337 --hand "$HAND"
 ```
 
-What the asker should then see on the Hand's page: five answers and two hundred junk ones received,
-the junk dropped, and cards reading one passed, three did not pass, one cannot be checked. The
-words of the passing answer open only after the asker's Pick has paid it.
+What the raiser should then see: five answers and two hundred junk ones received, the junk
+dropped, and cards reading one passed, three did not pass, one cannot be checked. Until the raiser's
+page `/g/` is merged, `tools/guard.ts pick` opens the cards and signs the Pick, and
+`tools/guard.ts reveal` checks the paid words; they open only after the Pick has paid.
 
 The reverts, on a fork (no gas spent) or on the test networks (each sending key needs gas):
 
