@@ -19,8 +19,8 @@ const REASON_KEYS: Record<string, string | null> = {
   speaker_none: "guarded.reason.noClaim",
   commands_judge: "guarded.reason.instructs",
   contradiction: "guarded.reason.contradicts",
-  model_split: "guarded.reason.modelSplit",
-  // Said once for the whole card by its mode.
+  // How it was checked is the lens's (the card's mode), as is a split of the model's repeats.
+  model_split: null,
   code_only: null,
 };
 
@@ -57,7 +57,11 @@ function reasonText(code: string, say: Say): string | null | undefined {
   return key === null ? null : say(key!);
 }
 
-/** The card's line after its verdict, in the table's order: why, who, contact, route, arrival, copies, guesses before it, who checked. */
+/**
+ * The answer's line after its verdict, in the table's order: why, who, contact, how often it was
+ * passed on. Its place in the order of arrival is its name ("Answer 5"); copies, wrong guesses
+ * before it and who checked it are the lens's (`lensFacts`).
+ */
 export function cardPhrases(card: Card, say: Say): string[] {
   const parts: string[] = [];
   for (const reason of card.reasons) {
@@ -66,11 +70,17 @@ export function cardPhrases(card: Card, say: Say): string[] {
   }
   parts.push(say(CONTACT_KEYS[card.contact]));
   if (card.hops > 0) parts.push(say("guarded.card.hops", { n: card.hops }));
-  if (card.order > 0) parts.push(say("guarded.card.order", { n: card.order }));
-  if (card.copies > 1) parts.push(say("guarded.card.copies", { n: card.copies }));
-  if (card.wrongGuessesBefore > 0) parts.push(say("guarded.card.guesses", { n: card.wrongGuessesBefore }));
-  parts.push(say(card.mode === "model" ? "guarded.card.model" : "guarded.card.code"));
   return parts;
+}
+
+/** What only the lens shows of an answer: copies, wrong guesses before it, how it was checked, every reason's code. */
+export function lensFacts(card: Card, say: Say): string[] {
+  return [
+    say("guarded.lens.copies", { n: card.copies }),
+    say("guarded.lens.guesses", { n: card.wrongGuessesBefore }),
+    say(card.mode === "model" ? "guarded.lens.model" : "guarded.lens.code"),
+    ...card.reasons,
+  ];
 }
 
 /** Codes the page has no words for: shown as written, under the lens only. */
