@@ -2,7 +2,9 @@
  * Writes the CVM's docker compose for the verifier, reproducibly from this commit.
  *
  *   bun packages/judge/scripts/compose.ts [--out FILE] [--model stub|aci] [--ens-check strict|warn]
- *                                         [--factory 0x…] [--check FILE]
+ *                                         [--factory 0x…] [--freeze-at UNIX] [--daily-cap USD] [--check FILE]
+ *
+ * --freeze-at: from that time the model's daily cap drops to $1 (READER §10.2 V3) without a redeploy.
  *
  * The verifier runs from the pinned `oven/bun` image; its code is not in an image of ours but in
  * the compose itself, so the compose hash in the quote covers the code byte for byte:
@@ -56,7 +58,7 @@ function flag(argv: string[], name: string): string | undefined {
 }
 
 /** The compose text, from the bundle's bytes and the literals. Pure: same inputs, same bytes. */
-export function composeText(bundle: Buffer, v: { model: string; ensCheck: string; core: string; factory: string; usdc: string; relays: string[] }): string {
+export function composeText(bundle: Buffer, v: { model: string; ensCheck: string; core: string; factory: string; usdc: string; relays: string[]; freezeAt?: string; dailyCapUsd?: string }): string {
   const gz = Bun.gzipSync(new Uint8Array(bundle), { level: 9 });
   const b64 = Buffer.from(gz).toString("base64");
   const chunks: string[] = [];
@@ -87,6 +89,8 @@ export function composeText(bundle: Buffer, v: { model: string; ensCheck: string
     `      ENS_RPC: ${ENS_RPC}`,
     `      ENS_CHECK: ${v.ensCheck}`,
     `      PORT: "${PORT}"`,
+    ...(v.freezeAt ? [`      JUDGE_FREEZE_AT: "${v.freezeAt}"`] : []),
+    ...(v.dailyCapUsd ? [`      JUDGE_DAILY_CAP_USD: "${v.dailyCapUsd}"`] : []),
     "      JUDGE_ID_KEY: ${JUDGE_ID_KEY}",
     "      ACI_KEY: ${ACI_KEY}",
     ...chunks.map((c, i) => `      JUDGE_JS_${i}: "${c}"`),
@@ -122,6 +126,8 @@ function inner(argv: string[]): void {
     factory,
     usdc: BASE_SEPOLIA.usdc,
     relays: RECOMMENDED_RELAYS.map((r) => r.url),
+    ...(flag(argv, "--freeze-at") ? { freezeAt: String(Number(flag(argv, "--freeze-at"))) } : {}),
+    ...(flag(argv, "--daily-cap") ? { dailyCapUsd: String(Number(flag(argv, "--daily-cap"))) } : {}),
   });
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, text);
@@ -132,7 +138,7 @@ function outer(argv: string[]): number {
   const check = flag(argv, "--check");
   const out = resolve(check ? join(REPO, "packages/judge/dist/compose.check.yml") : (flag(argv, "--out") ?? join(REPO, "packages/judge/dist/compose.yml")));
   mkdirSync(dirname(out), { recursive: true });
-  const passOn = ["--model", "--ens-check", "--factory"].flatMap((f) => (flag(argv, f) ? [f, flag(argv, f)!] : []));
+  const passOn = ["--model", "--ens-check", "--factory", "--freeze-at", "--daily-cap"].flatMap((f) => (flag(argv, f) ? [f, flag(argv, f)!] : []));
   const run = spawnSync(
     "docker",
     [
