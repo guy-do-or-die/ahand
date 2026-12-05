@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { keccak256, toHex } from "viem";
+import { getContractAddress, keccak256, toHex } from "viem";
 
-import { checkRecord, readRecords, RECORDED_CORE_INITCODE_HASH } from "../plugins/deployments.js";
+import { checkRecord, initcodeHashOf, PINNED_CORE_INITCODE_HASHES, readRecords, RECORDED_CORE_INITCODE_HASH } from "../plugins/deployments.js";
 import { placeholderOf } from "./deployment.js";
 import { aHandCoreAbi, aHandSignalsAbi, DEPLOYMENTS, mockUsdAbi } from "./generated.js";
 
@@ -44,7 +44,7 @@ describe("generated.ts", () => {
   });
 
   test("holds the deployment records, as parseDeployment reads them, and frozen", () => {
-    const records = readRecords({ records: join(CONTRACTS, "deployments"), artifact: artifactOf("AHandCore"), initcodeHash: RECORDED_CORE_INITCODE_HASH });
+    const records = readRecords({ records: join(CONTRACTS, "deployments"), artifact: artifactOf("AHandCore"), pinned: PINNED_CORE_INITCODE_HASHES });
     expect(records.size).toBeGreaterThan(0);
     expect(DEPLOYMENTS).toStrictEqual(Object.fromEntries(records) as unknown as typeof DEPLOYMENTS);
     for (const record of Object.values(DEPLOYMENTS)) expect(Object.isFrozen(record)).toBe(true);
@@ -79,7 +79,7 @@ describe("a placeholder among the records", () => {
     const dir = mkdtempSync(join(PACKAGE, "node_modules/.cache/records-"));
     for (const [name, value] of Object.entries(files)) writeFileSync(join(dir, name), JSON.stringify(value, null, 2));
     try {
-      return readRecords({ records: dir, artifact: artifactOf("AHandCore"), initcodeHash: RECORDED_CORE_INITCODE_HASH });
+      return readRecords({ records: dir, artifact: artifactOf("AHandCore"), pinned: PINNED_CORE_INITCODE_HASHES });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -93,5 +93,34 @@ describe("a placeholder among the records", () => {
   test("of another chain, or filled in halfway, stops the generation", () => {
     expect(() => withRecords({ "8453.json": placeholderOf(1) })).toThrow(/is the placeholder of chain 1/);
     expect(() => withRecords({ "8453.json": { ...placeholderOf(8453), deployBlock: 5 } })).toThrow(/core is the zero address/);
+  });
+});
+
+// Base Sepolia keeps the earlier Core; every other chain's record names the Core this tree builds.
+describe("the Core pinned per chain", () => {
+  const read = (files: Record<string, unknown>) => {
+    const dir = mkdtempSync(join(PACKAGE, "node_modules/.cache/records-"));
+    for (const [name, value] of Object.entries(files)) writeFileSync(join(dir, name), JSON.stringify(value, null, 2));
+    try {
+      return readRecords({ records: dir, artifact: artifactOf("AHandCore"), pinned: PINNED_CORE_INITCODE_HASHES });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const base = DEPLOYMENTS[84532];
+  const built = initcodeHashOf(artifactOf("AHandCore"));
+  const of = (initcodeHash: `0x${string}`) =>
+    getContractAddress({ opcode: "CREATE2", from: base.factory, salt: base.salt, bytecodeHash: initcodeHash });
+  const sepolia = { ...base, chainId: 11155111, initcodeHash: built, core: of(built), tip: null };
+
+  test("Base Sepolia names the earlier Core; Ethereum Sepolia the Core this tree builds", () => {
+    expect(base.initcodeHash).toBe(RECORDED_CORE_INITCODE_HASH);
+    expect(built).not.toBe(RECORDED_CORE_INITCODE_HASH);
+    expect([...read({ "84532.json": base, "11155111.json": sepolia }).keys()]).toEqual([84532, 11155111]);
+  });
+
+  test("refuses the earlier Core off Base Sepolia, and this tree's Core on Base Sepolia", () => {
+    expect(() => read({ "11155111.json": { ...base, chainId: 11155111 } })).toThrow(/11155111.json: initcodeHash/);
+    expect(() => read({ "84532.json": { ...sepolia, chainId: 84532 } })).toThrow(/84532.json: initcodeHash/);
   });
 });

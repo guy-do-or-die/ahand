@@ -21,21 +21,28 @@ export const FACTORY = "0x4e59b44847b379578588920cA78FbF26c0B4956C";
 export const SALT = keccak256(toBytes("aHand.core/1"));
 
 /**
- * The initcode hash of the AHandCore the records name. Core on this branch is not that Core: its
- * thanks also keep the Give's signer, its claim and the Shake count, which AHandSignals reads, and
- * foundry.toml's remapping of Uniswap v4-core enters its metadata. The branch is for a demo stand,
- * not for release: the records are held against this hash instead of this tree's build, and
- * aHandCoreAbi is this tree's Core, whose `thanks` a recorded Core answers with two fields, not five.
+ * the earlier Core's initcode hash: the Core that Base Sepolia keeps, built from its recorded commit before the
+ * audit's fixes. This tree builds a later Core, whose `thanks` also keep the Give's signer, its claim
+ * and the Shake count, and whose `withdraw` takes an amount; aHandCoreAbi is that Core's.
  */
 export const RECORDED_CORE_INITCODE_HASH: Hex = "0x9035af0b8f6d937b14a2ac5e4eb29ace1f3535ec773a7d3319ab8aeeaa0f97c8";
+
+/**
+ * The Core a chain's record must name when it is not the one this tree builds, by chain id: Base
+ * Sepolia keeps the earlier Core. Every other chain (Ethereum Sepolia among them) names this tree's build. The
+ * same pins are in contracts/script/check-deployment.sh and contracts/test/Deploy.t.sol.
+ */
+export const PINNED_CORE_INITCODE_HASHES: Readonly<Record<number, Hex>> = Object.freeze({ 84532: RECORDED_CORE_INITCODE_HASH });
 
 export interface DeploymentsConfig {
   /** The folder of the records, contracts/deployments. */
   records: string;
   /** The forge artifact of the AHandCore this tree builds, contracts/out/AHandCore.sol/AHandCore.json. */
   artifact: string;
-  /** The initcode hash the records must name, when it is not the artifact's (RECORDED_CORE_INITCODE_HASH). */
+  /** The initcode hash every record must name, in place of the artifact's (tests). */
   initcodeHash?: Hex;
+  /** The initcode hash a chain's record must name, by chain id, ahead of the others (PINNED_CORE_INITCODE_HASHES). */
+  pinned?: Readonly<Record<number, Hex>>;
 }
 
 /** keccak256 of the creation code in a forge artifact. */
@@ -75,7 +82,9 @@ export function checkRecord(file: string, deployment: Deployment, initcodeHash: 
 
 /** The checked records, by chain id in ascending order, from <records>/<chainId>.json. */
 export function readRecords(config: DeploymentsConfig): Map<number, Deployment> {
-  const initcodeHash = config.initcodeHash ?? initcodeHashOf(config.artifact);
+  let built: Hex | undefined;
+  const initcodeHashFor = (chainId: number): Hex =>
+    config.pinned?.[chainId] ?? config.initcodeHash ?? (built ??= initcodeHashOf(config.artifact));
   const found = new Map<number, Deployment>();
   const files = readdirSync(config.records)
     .map((file) => ({ file, match: /^(\d+)\.json$/.exec(file) }))
@@ -99,7 +108,7 @@ export function readRecords(config: DeploymentsConfig): Map<number, Deployment> 
     if (deployment.chainId !== Number(match![1])) {
       throw new Error(`contracts/deployments/${file} records chain ${deployment.chainId}`);
     }
-    checkRecord(file, deployment, initcodeHash);
+    checkRecord(file, deployment, initcodeHashFor(deployment.chainId));
     found.set(deployment.chainId, deployment);
   }
   return found;
