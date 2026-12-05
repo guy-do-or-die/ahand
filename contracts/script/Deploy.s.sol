@@ -35,7 +35,7 @@ import {Forwarder} from "../test/mocks/Forwarder.sol";
 ///         caller names one: `--account <name>` (a cast keystore), `--ledger` or `--trezor`. A key
 ///         passed with `--private-key` shows in `ps` and stays in the shell history.
 ///
-///         bash script/deploy.sh <rpc-url> --account <name>
+///         bash script/deploy.sh <rpc-url> --account <name>     (adds --skip-simulation --slow off 31337)
 ///         DEPLOY_OUT=deployments/31337-local.json $FOUNDRY_BIN/forge script script/Deploy.s.sol \
 ///             --rpc-url http://127.0.0.1:18945 --broadcast
 contract Deploy is Script {
