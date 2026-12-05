@@ -92,7 +92,9 @@ async function restoreLogin(): Promise<void> {
 async function sweepCopies(): Promise<void> {
   try {
     if ((await escrowStamps()).length === 0) return;
-    const [{ sweepLockedCopies }, { clientOf }, { chainNow, readHand }, { config }] = await Promise.all([import("./screens/raise/sweep"), import("./chain"), import("@ahand/sdk"), import("./config")]);
+    // The SDK's two reads are named in .then, so the build keeps only them, not the SDK's whole namespace.
+    const sdk = import("@ahand/sdk").then(({ chainNow, readHand }) => ({ chainNow, readHand }));
+    const [{ sweepLockedCopies }, { clientOf }, { chainNow, readHand }, { config }] = await Promise.all([import("./screens/raise/sweep"), import("./chain"), sdk, import("./config")]);
     const client = clientOf();
     const now = await chainNow(client);
     await sweepLockedCopies(now.timestamp, async (record) => {
