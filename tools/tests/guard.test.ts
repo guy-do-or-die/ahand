@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { mockUsdAbi } from "@ahand/abi";
-import { createTestClient, createWalletClient, getAddress, http, zeroAddress, type Abi, type Address, type Hex } from "viem";
+import { createTestClient, createWalletClient, getAddress, http, parseAbi, zeroAddress, type Abi, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 import { foundry } from "viem/chains";
 
@@ -39,6 +39,13 @@ function keyFile(name: string, key: Hex): string {
 function guard(...args: string[]) {
   const run = spawnSync("bun", ["tools/guard.ts", ...args], { cwd: REPO, encoding: "utf8", timeout: 120_000 });
   return { status: run.status, stdout: run.stdout, stderr: run.stderr, out: `${run.stdout}\n${run.stderr}` };
+}
+
+/** The CLI, as a child process, while this process goes on answering requests (a server the test runs). */
+async function guardWhileServing(...args: string[]) {
+  const run = Bun.spawn(["bun", "tools/guard.ts", ...args], { cwd: REPO, stdout: "pipe", stderr: "pipe" });
+  const [stdout, stderr, status] = await Promise.all([new Response(run.stdout).text(), new Response(run.stderr).text(), run.exited]);
+  return { status, stdout, stderr, out: `${stdout}\n${stderr}` };
 }
 
 async function waitFor(what: string, ready: () => Promise<boolean>): Promise<void> {
@@ -260,6 +267,47 @@ describe("a guarded Hand off a stand", () => {
     expect(again.status, again.out).toBe(0);
     expect(again.stdout).not.toContain("guard clone");
   }, 240_000);
+
+  test("a mod whose /v1/info names the pinned J_id but whose quote does not pass: nothing is raised", async () => {
+    // A server that is not the mod: it signs a /v1/info with the pinned J_id and keys of its own, in TEE mode, and has no real quote.
+    const k = privateKeyToAccount(generatePrivateKey());
+    const n = `0x${"5a".repeat(32)}` as Hex;
+    const signed = async (body: unknown) => {
+      const text = JSON.stringify(body);
+      return Response.json({ body: text, sig: await k.signMessage({ message: text }) });
+    };
+    const impostor = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch: (request) => {
+        const url = new URL(request.url);
+        if (url.pathname === "/v1/info") return signed({ jId: jid, k: k.address, n, boot: 0, mode: "tee" });
+        if (url.pathname === "/v1/attest") return signed({ nonce: url.searchParams.get("nonce"), quote: "0x00", report_data: "0x", event_log: "[]", app_compose: "{}", vm_config: "{}", preimage: { k: k.address, n, jId: jid } });
+        return new Response("not here", { status: 404 });
+      },
+    });
+    try {
+      const raiserKey = generatePrivateKey();
+      const raiser = privateKeyToAddress(raiserKey);
+      const usd = chain.tokens.find((t) => t.kind === "usd")!.address;
+      await createTestClient({ chain: foundry, mode: "anvil", transport: http(chain.rpc) }).setBalance({ address: raiser, value: 10n ** 18n });
+      const minter = createWalletClient({ account: privateKeyToAccount(ANVIL_KEYS[0]!), chain: foundry, transport: http(chain.rpc) });
+      await chain.client.waitForTransactionReceipt({ hash: await minter.writeContract({ address: usd, abi: mockUsdAbi, functionName: "mint", args: [raiser, 10_000_000n] }) });
+      const run = await guardWhileServing(
+        "raise", "--rpc", chain.rpc, "--state", stateDir, "--factory", factory, "--site", SITE, "--relay", relayUrl,
+        "--endpoint", `http://127.0.0.1:${impostor.port}`, "--jid", jid, "--key-file", keyFile("impostor", raiserKey),
+        "--question", "Looking for Lena from Tbilisi", "--fact", "pet_name=Rex", "--fact", "apartment_number=9",
+      );
+      expect(run.status, run.out).toBe(1);
+      expect(run.stderr).toContain("its quote fails (quote-shape): nothing raised");
+      // Nothing was sent: no clone, the reward still in the account.
+      const clone = (await chain.client.readContract({ address: factory, abi: parseAbi(["function guardOf(address) view returns (address)"]), functionName: "guardOf", args: [raiser] })) as Address;
+      expect(await chain.client.getCode({ address: clone })).toBeUndefined();
+      expect(await chain.client.readContract({ address: usd, abi: mockUsdAbi, functionName: "balanceOf", args: [raiser] })).toBe(10_000_000n);
+    } finally {
+      impostor.stop(true);
+    }
+  }, 120_000);
 
   test("a raiser short of the reward is told so before anything is sent", () => {
     const poor = generatePrivateKey();

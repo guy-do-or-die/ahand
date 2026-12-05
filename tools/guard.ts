@@ -42,7 +42,9 @@
  * MAINNET_RPC (`MAINNET_RPC=… bun infra/stand/mod.ts up`); `person-on-fork` points a name on an
  * anvil mainnet fork at a stand account, so its key can sign.
  *
- * `raise` builds the rule, describes the Hand with the mod's keys and the public rule, raises it
+ * `raise` checks the mod's quote first (line 3, with the records the helper's check takes: it must
+ * pass, or be "operator" on a local chain, and name the K, N and J_id of the mod's /v1/info), then
+ * builds the rule, describes the Hand with the mod's keys and the public rule, raises it
  * through the asker's guard clone (made first if missing), seals the rule to N and prints the live
  * link and the asker's page. `give` runs the helper's check (lines 1–8, the SDK's `checkSealTarget`),
  * commits the words, seals them to N and waits for K's Held. `pick` opens the cards with R and signs
@@ -131,6 +133,7 @@ import {
   type GuardEns,
   type LinkOptions,
   type ModRecords,
+  type QuoteCheck,
   type SealCheck,
 } from "../packages/sdk/src/index.ts";
 import { standHandNameReaderAbi } from "../packages/sdk/src/abi-guard.ts";
@@ -423,6 +426,17 @@ async function verifyQuote(quote: Uint8Array): Promise<{ status: string }> {
 /** Where line 3 fetches a quote's collateral: the PCCS the site configurations name. */
 const PCCS = "https://pccs.phala.network";
 
+/**
+ * Why a raise must not go to this mod, or undefined: its quote passes (operator mode only on a
+ * local chain) and names the K, N and J_id its signed /v1/info gave, which the Hand will name.
+ */
+export function quoteRefusal(quote: QuoteCheck, info: { k: Address; n: Hex; jId: Address }, local: boolean): string | undefined {
+  if (quote.state === "fail") return `its quote fails (${quote.why ?? "?"})`;
+  if (quote.state === "operator" && !local) return "it runs in operator mode, with no quote, and this chain is not a local one";
+  if (!isAddressEqual(quote.k, info.k) || quote.n.toLowerCase() !== info.n.toLowerCase() || !isAddressEqual(quote.jId, info.jId)) return "its quote names other keys than its /v1/info";
+  return undefined;
+}
+
 /** The helper's check of a live link (lines 1–8), as a helper's app runs it. */
 async function helperCheck(net: Net, address: string, jId: Address | undefined, endpoint: string): Promise<{ opened: Awaited<ReturnType<typeof openAddress>>; checked: SealCheck }> {
   const opened = await openAddress(address, net.getHand, net.options);
@@ -451,6 +465,17 @@ async function raise(net: Net, argv: string[]): Promise<void> {
   check(mod.url, "--endpoint URL is required: the mod the rule is sent to");
   const info = await signedCall<InfoBody>(`${mod.url}/v1/info`, "own");
   if (mod.jid && !isAddressEqual(mod.jid, info.jId)) throw new Error(`the mod at ${mod.url} names J_id ${info.jId}, not ${mod.jid}: nothing raised`);
+  // Line 3 before anything is sent, with the records the helper's check takes: any server can sign
+  // a /v1/info naming the pinned J_id with keys of its own, so the quote must pass and name these K and N.
+  const records = await net.ens(mod.jid ?? info.jId, mod.url).mod(net.chainId);
+  let quote: QuoteCheck;
+  try {
+    quote = await checkQuote({ endpoint: mod.url, ens: records, verify: verifyQuote });
+  } catch (error) {
+    throw new Error(`the mod at ${mod.url} gave no quote (${error instanceof Error ? error.message : String(error)}): nothing raised`);
+  }
+  const refused = quoteRefusal(quote, info, net.local);
+  if (refused) throw new Error(`the mod at ${mod.url}: ${refused}: nothing raised`);
   const owner = net.signer(argv, "--asker", 1);
   const question = flagValue(argv, "--question");
   check(question, "--question is required");
