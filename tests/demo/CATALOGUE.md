@@ -1058,7 +1058,7 @@ Checked on the chain at the end:
 
 Anya looks for Aigerim, a neighbour she lost touch with. She raises a hand with a mod and a security question only Aigerim can answer (her dog's name, her flat). Alex passes the link on. Aigerim answers through Alex; Ruslan, an impostor, answers too. Anya sees two answers came and that only one passed, but cannot read either: they are sealed to the mod, and her own key opens nothing before she says thanks. She says thanks for the one that passed, and only then reads Aigerim's words, checked against the answer that was paid, and writes back to her.
 
-Runs on: stand · covers: flow:raise, flow:shake, flow:give, flow:thank · tags: guarded, sealed-reader
+Runs on: stand · covers: flow:raise, flow:shake, flow:give, flow:thank · tags: guarded, mod
 
 | Persona | Role | Wallet |
 |---|---|---|

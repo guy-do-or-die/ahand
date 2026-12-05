@@ -6,7 +6,7 @@ import { Proof } from "../../ui";
 import { MAX_SLOT_CHARS } from "./flow";
 
 /**
- * A guarded Hand's part of the answer (the sealed reader), under the helper's words: one field per
+ * A guarded Hand's part of the answer (a Hand with a mod), under the helper's words: one field per
  * hidden-fact slot, then what the asker sees before paying, field by field. Nothing beyond that
  * list reaches the asker until the thanks.
  */

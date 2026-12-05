@@ -1,4 +1,4 @@
-# The sealed reader: the weekend plan
+# aHand mod: the weekend plan
 
 ETHGlobal Agentic Markets, Continuity track, 5–6 December 2026; submission on Sunday 6 December,
 17:00 UTC. This is a cleaned summary of the build's specification: the decisions, the ladder of
@@ -19,7 +19,7 @@ cannot be returned.
 
 ## The idea
 
-In an opt-in guarded Hand, answers are sealed not to the raiser but to the raiser's verifier, an
+In an opt-in guarded Hand, answers are sealed not to the raiser but to the raiser's mod, an
 agent in a TEE. The mod checks each answer against a rule the raiser fixed at the raise, with hidden
 facts (a pet's name, a flat number) compared by code, and shows the raiser only content-free cards.
 The raiser picks; one transaction pays the helper and everyone on the route; only then the words

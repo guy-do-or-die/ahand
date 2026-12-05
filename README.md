@@ -17,12 +17,12 @@ them is needed to get money out.
 - The app is served against Base Sepolia as a test site ([public test deployment](docs/public-test-deployment.md)).
   Its rewards are in test USDC, which is worth nothing.
 
-## The sealed reader (ETHGlobal Agentic Markets)
+## aHand mod (ETHGlobal Agentic Markets)
 
 A raiser reads an answer before saying thanks, so a raiser can read it and take the reward back
-at the expiry. The sealed reader closes that for an opt-in **guarded Hand**: answers are sealed not
-to the raiser but to **the mod**, the raiser's own moderator: an agent in an Intel TDX enclave on
-Phala that holds the answers for moderation.
+at the expiry. aHand mod closes that with an opt-in **Hand with a mod** (a guarded Hand): answers
+are sealed not to the raiser but to **the mod**, the raiser's own moderator: an agent in an Intel
+TDX enclave on Phala that holds the answers for moderation.
 The mod checks each answer against a rule fixed at the raise (hidden facts, such as a pet's name,
 compared by code; a model in a TEE may only veto), shows the raiser cards that carry no content,
 and the raiser's guard clone pays on the raiser's Pick, or, if the raiser vanished, on the mod's
@@ -44,7 +44,7 @@ site, am.ahand.in, on test networks with test USDC.
 |---|---|---|
 | aHand as it stood before the hackathon: Core, the SDK, the app, the site | up to `bdd6de08` (3 Dec 16:29 UTC), tag `pre-agentic-markets` | no |
 | Registering `ahand.eth` on ENSv2 Sepolia, inside the window | `c57f12b7` (author date 3 Dec 21:39 UTC; its hash changed when the branch was rebased) and `7f5021a3` | yes |
-| Work on the site inside the window, before the sealed reader: bare addresses under `/h/`, paths without the site's chain, the site's own card | [`bdd6de08...0f4129e3`](https://github.com/guy-do-or-die/ahand/compare/bdd6de08...0f4129e3): `07f956ed`, `a3bd2b60`, `287ffb52`, `1d1ac187`, `0cb1e0fc`, `d95ee1f0`, `0f4129e3`, all 4 Dec | no |
+| Work on the site inside the window, before aHand mod: bare addresses under `/h/`, paths without the site's chain, the site's own card | [`bdd6de08...0f4129e3`](https://github.com/guy-do-or-die/ahand/compare/bdd6de08...0f4129e3): `07f956ed`, `a3bd2b60`, `287ffb52`, `1d1ac187`, `0cb1e0fc`, `d95ee1f0`, `0f4129e3`, all 4 Dec | no |
 | This submission: the guard, the mod, the names, the guarded give, the demo | [`0f4129e3...am`](https://github.com/guy-do-or-die/ahand/compare/0f4129e3...am) | yes |
 
 Every branch was merged without squashing, so each step is its own commit. How AI was used, in
@@ -63,7 +63,7 @@ nobody swapped it, without code of ours in between.
 ### Where it is in the tree
 
 - The guard, one clone per raiser on Base: `contracts/src/guard/`.
-- The mod, the verifier service and its core: `packages/mod`; its HTTP interface:
+- The mod, its service and its core: `packages/mod`; its HTTP interface:
   `packages/mod/src/api.ts`.
 - ENS names and record keys: `packages/sdk/src/guard-names.ts`; the per-Hand name spawner:
   `periphery/`.

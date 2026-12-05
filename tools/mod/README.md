@@ -1,4 +1,4 @@
-# `tools/mod`: the sealed reader's demo scripts
+# `tools/mod`: the demo scripts of a Hand with a mod
 
 Scripts for the demo of a guarded Hand ([docs/guard.md](../../docs/guard.md)), run against the
 local stand with the mod in operator mode, an anvil fork of Base Sepolia or Ethereum Sepolia, or

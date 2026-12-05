@@ -2,10 +2,10 @@
 
 A Hand pays whoever helps only when the raiser says thanks, and the raiser reads the answer first.
 So a raiser can read an answer, let the Hand run out and take the whole reward back; on chain that
-looks honest ([limits](limits.md), 1). A guarded Hand is an opt-in Hand where nobody, the raiser
-included, reads an answer before it is paid for.
+looks honest ([limits](limits.md), 1). A guarded Hand, a Hand with a mod, is an opt-in Hand where
+nobody, the raiser included, reads an answer before it is paid for.
 
-**The mod** is the agent that makes this work: the raiser's own moderator, a verifier that runs in
+**The mod** is the agent that makes this work: the raiser's own moderator, running in
 an Intel TDX enclave on Phala Cloud. It holds the answers for moderation, checks each one against
 a rule the raiser fixed when raising, sorts them, filters spam, shows the raiser only cards that
 say nothing of the answer's content, and, when asked after the deadline, awards the best passing
@@ -40,7 +40,7 @@ not "you will be paid".
 | `O` | the raiser's account | owns the guard; signs the Pick |
 | `G` | the raiser's guard, an EIP-1167 clone | raises the Hand in Core; thanks on a Pick or an Award |
 | `R` | the raiser's reveal key, a Nostr key made at the raise | cards and paid words are sealed to it; the raiser's page `/g/` is to keep it in the address fragment, and `tools/guard.ts` keeps it in the stand's state file meanwhile |
-| `K` | the mod's instance, an EVM key drawn in RAM at each start | signs every answer, `Held`, `Award`; is `terms.verifier` |
+| `K` | the mod's instance, an EVM key drawn in RAM at each start | signs every answer, `Held`, `Award`; is `terms.mod` |
 | `N` | the mod's instance, a Nostr key drawn in RAM at each start | answers and the rule are sealed to it; is the Hand's `inbox.n1` |
 | `J_id` | the mod's gas key, in the CVM's encrypted environment | relays the Pick and the Award; writes two ENS records |
 
@@ -87,7 +87,7 @@ clone raises in Core as the Hand's raiser. Its checks:
 
 | Call | Refuses with |
 |---|---|
-| `raise` | `NotOwner`, `NotToken` (only USDC), `BelowReward` (< 1 USDC), `BelowGas`, `BelowFloor` (`minClaimBps` < 8000), `DeadlineOutOfRange` (deadline + 6 h past the expiry), `NoVerifier` |
+| `raise` | `NotOwner`, `NotToken` (only USDC), `BelowReward` (< 1 USDC), `BelowGas`, `BelowFloor` (`minClaimBps` < 8000), `DeadlineOutOfRange` (deadline + 6 h past the expiry), `NoMod` |
 | `thankPicked` | `NotGuarded`, `OwnerGive` (the Give is the owner's or the mod's, or pays the owner), `BadPick` (not the owner's signature, EOA, EIP-7702 or ERC-1271) |
 | `award` | `NoAutoAward`, `TooEarly` (before the deadline), `OwnerGive`, `BadAward` (not K's signature) |
 
@@ -122,7 +122,7 @@ only writer below the root, and only of `ahand.instance` and `ahand.demo`; the r
 nothing anywhere. The owner's own key sends the ENS set-up and the guard factory's deploy; there is
 no separate admin key. The freeze writes the allowed compose hashes to `ahand.compose` and freezes
 the spawner; the root is not renounced. Freezing is irreversible for the spawner, so the freeze
-script first checks what it locks and stops on any mismatch: the spawner's verifier key is
+script first checks what it locks and stops on any mismatch: the spawner's mod key is
 `addr(60)` of `mod.ahand.eth`, its endpoint is `agent-endpoint[web]`, it registers in the mod's
 registry holding exactly the registrar role, and it serves this Core under this label.
 
@@ -154,7 +154,7 @@ Each line is shown; any red line means "not checked, not sent".
    RTMR3 replayed from the event log to the compose hash C; `sha256(app_compose) = C`; exactly two
    encrypted variables; Core, factory and USDC in the compose equal ENS;
    `report_data = sha256("ahand-mod/v1" ‖ K ‖ N ‖ J_id) ‖ nonce`.
-4. **Hand ↔ the mod:** `terms.verifier = K = mod.k1`, `inbox.n1 = N`, the rule's hash.
+4. **Hand ↔ the mod:** `terms.mod = K = mod.k1`, `inbox.n1 = N`, the rule's hash.
 5. **Rule accepted,** signed by K.
 6. **The Hand's name:** status through `h<chain>-<core8>-<id>.mod.ahand.eth`, records equal,
    resolver the spawner's.

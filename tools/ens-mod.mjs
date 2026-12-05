@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Reads the sealed reader's ENS tree on Ethereum Sepolia (ENSv2) and checks it. Read-only: it sends no transaction.
+ * Reads the ENS tree of Hands with a mod on Ethereum Sepolia (ENSv2) and checks it. Read-only: it sends no transaction.
  *
  *   bun tools/ens-mod.mjs [tree]             ahand.eth, the mod's name, its records, the role graph, the spawner
  *   bun tools/ens-mod.mjs hand <id>          a Hand's name h84532-<core8>-<id> (label from spawner.labelOf): records, expiry, resolver == spawner.resolverOf(id)

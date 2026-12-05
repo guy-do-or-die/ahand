@@ -125,7 +125,7 @@ async function raiseArgs(overrides: { reward?: bigint; minClaimBps?: number }) {
       rootKey: privateKeyToAddress(generatePrivateKey()),
       payoutGasK: 250,
       minClaimBps: overrides.minClaimBps ?? 8000,
-      dataHash: keccak256(toHex("sealed-reader attack")),
+      dataHash: keccak256(toHex("aHand mod attack")),
     },
     { mod: privateKeyToAddress(generatePrivateKey()), deadline: t + 7 * 86_400, autoAward: true, ruleHash: keccak256(toHex("rule")) },
   ] as const;
