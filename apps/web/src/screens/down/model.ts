@@ -4,8 +4,8 @@ import { encodeFunctionData, keccak256, stringToBytes, type Address, type Hex, t
 
 /**
  * The objection's arithmetic and calls (AHandSignals `downRaiser`, `downGiver`), without React.
- * The price is 1 % of a base, rounded down: the reward a helper's receipt names, or the Hand's
- * whole reward for an asker. A helper's objection takes no more than the room left on the Hand,
+ * The price is 1 % of a base, rounded down: the reward a giver's receipt names, or the Hand's
+ * whole reward for an asker. A giver's objection takes no more than the room left on the Hand,
  * 1 % of its reward less what the objections against its raiser took. What is taken is also the
  * weight, in millionths of a whole token: one unit for one in a measure of six decimals.
  */
@@ -17,9 +17,9 @@ export const SIGNAL_DOWN = 6n;
 
 export type Side = "asker" | "giver";
 
-/** What a helper's objection would take: its price, or the room left when that is less; zero when none is left. */
-export function helperTakes(receiptReward: bigint, handReward: bigint, takenAgainstRaiser: bigint): { price: bigint; takes: bigint; room: bigint } {
-  const price = receiptReward / PERCENT;
+/** What a giver's objection would take: its price, or the room left when that is less; zero when none is left. */
+export function giverTakes(replyReward: bigint, handReward: bigint, takenAgainstRaiser: bigint): { price: bigint; takes: bigint; room: bigint } {
+  const price = replyReward / PERCENT;
   const room = handReward / PERCENT - takenAgainstRaiser;
   const left = room > 0n ? room : 0n;
   return { price, takes: price < left ? price : left, room: left };
@@ -71,12 +71,12 @@ export function downGiverCall(signals: Address, handId: bigint, give: { signer: 
   return { to: signals, data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "downGiver", args: [handId, give, byCounted, doneeId, textHash] }) };
 }
 
-export interface ObjectionReads {
+export interface DownReads {
   /** What the objections against the raiser took, and whether the one against the giver was made. */
   againstRaiser: bigint;
   againstGiver: boolean;
   /** Whether this account objected against the raiser already. */
-  objectedBy: boolean;
+  raiserDownedBy: boolean;
   /** The account's counted sum, in millionths of a whole token. */
   counted: bigint;
   /** The listed donees, by number, with their accounts. */
@@ -84,12 +84,12 @@ export interface ObjectionReads {
 }
 
 /** Everything the screen reads of Signals for one Hand and one account. */
-export async function readObjection(client: PublicClient, signals: Address, handId: bigint, account: Address | undefined): Promise<ObjectionReads> {
-  const [said, count, counted, objectedBy] = await Promise.all([
-    client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "said", args: [handId] }),
+export async function readDownState(client: PublicClient, signals: Address, handId: bigint, account: Address | undefined): Promise<DownReads> {
+  const [said, count, counted, raiserDownedBy] = await Promise.all([
+    client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "downs", args: [handId] }),
     client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "doneesCount" }),
     account ? client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "counted", args: [account] }) : Promise.resolve(0n),
-    account ? client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "objectedBy", args: [handId, account] }) : Promise.resolve(false),
+    account ? client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "raiserDownedBy", args: [handId, account] }) : Promise.resolve(false),
   ]);
   const ids = Array.from({ length: Number(count) }, (_, index) => BigInt(index + 1));
   const rows = await Promise.all(ids.map((id) => client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "donees", args: [id] })));
@@ -98,5 +98,5 @@ export async function readObjection(client: PublicClient, signals: Address, hand
     return listed ? [{ id: ids[index]!, account }] : [];
   });
   const [againstRaiser, againstGiver] = said as readonly [bigint, boolean];
-  return { againstRaiser, againstGiver, objectedBy: objectedBy as boolean, counted: counted as bigint, donees };
+  return { againstRaiser, againstGiver, raiserDownedBy: raiserDownedBy as boolean, counted: counted as bigint, donees };
 }

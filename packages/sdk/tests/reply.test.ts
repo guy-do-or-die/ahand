@@ -7,14 +7,14 @@ import { inboxSecretOf, replySecretOf } from "../src/keys.js";
 import { checkReply, replyAddressOf, replyTypedData, signReply, type ReplyFields } from "../src/reply.js";
 import { CURVE_ORDER } from "../src/verify.js";
 
-const master = keccak256(stringToBytes("reply receipt tests' master"));
+const master = keccak256(stringToBytes("reply tests' master"));
 const book: Hex = "0x0102030405060708";
 
 const fields: ReplyFields = {
   chainId: 84532,
   signals: "0x5160000000000000000000000000000000000001",
   handId: 42n,
-  helper: "0x4e1f000000000000000000000000000000000002",
+  giver: "0x4e1f000000000000000000000000000000000002",
   reward: 25_000_000n,
   dataHash: keccak256(stringToBytes("the Hand's dataHash")),
 };
@@ -48,11 +48,11 @@ describe("reply key", () => {
   });
 });
 
-describe("reply receipt", () => {
-  it("signs Reply(handId, helper, reward, dataHash) under Signals' domain", () => {
+describe("reply signed reply", () => {
+  it("signs Reply(handId, giver, reward, dataHash) under Signals' domain", () => {
     const typed = replyTypedData(fields);
     expect(typed.domain).toEqual({ name: "aHand", version: "signals", chainId: 84532, verifyingContract: fields.signals.toLowerCase() });
-    expect(typed.types.Reply.map((f) => `${f.type} ${f.name}`).join(",")).toBe("uint256 handId,address helper,uint256 reward,bytes32 dataHash");
+    expect(typed.types.Reply.map((f) => `${f.type} ${f.name}`).join(",")).toBe("uint256 handId,address giver,uint256 reward,bytes32 dataHash");
   });
 
   it("recovers to the reply key's address and checks", async () => {
@@ -67,12 +67,12 @@ describe("reply receipt", () => {
     expect(await signReply(secret, fields)).toBe(await signReply(secret, fields));
   });
 
-  it("names one Hand, one helper, one reward, one dataHash, one Signals on one chain", async () => {
+  it("names one Hand, one giver, one reward, one dataHash, one Signals on one chain", async () => {
     const secret = await replySecretOf(master, book, 0);
     const key = replyAddressOf(secret);
     const sig = await signReply(secret, fields);
     expect(await checkReply(key, { ...fields, handId: 43n }, sig)).toBe(false);
-    expect(await checkReply(key, { ...fields, helper: other }, sig)).toBe(false);
+    expect(await checkReply(key, { ...fields, giver: other }, sig)).toBe(false);
     expect(await checkReply(key, { ...fields, reward: fields.reward * 2n }, sig)).toBe(false);
     expect(await checkReply(key, { ...fields, dataHash: keccak256(stringToBytes("another Hand at the same number")) }, sig)).toBe(false);
     expect(await checkReply(key, { ...fields, signals: other }, sig)).toBe(false);

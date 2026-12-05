@@ -16,14 +16,14 @@ import { useMyAnswers, useReplies } from "../give/deliver";
 import { useHeld, useReceiptState } from "../give/receipt";
 import { GET_HAND, OPTIONS } from "../my/place";
 import { isListed, useDecimals } from "../hand/useHeld";
-import { askerTakes, downRaiserCall, downGiverCall, helperTakes, readObjection, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, visible, type Side } from "./model";
-import { objectionWindow } from "./window";
+import { askerTakes, downRaiserCall, downGiverCall, giverTakes, readDownState, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, visible, type Side } from "./model";
+import { downWindow } from "./window";
 
 /**
- * /object: one screen for an objection from either side of an ended Hand (AHandSignals). A helper
+ * /object: one screen for an objection from either side of an ended Hand (AHandSignals). A giver
  * the raiser replied to, with a receipt that checks, objects against the raiser
- * (`/object/given/<answer>`, `downRaiser`); the one who asked objects against the helper the raiser
- * thanked (`/object/raised/<chain>/<hand>`, `downGiver`): the account Signals records as having
+ * (`/down/given/<answer>`, `downRaiser`); the one who asked objects against the giver the raiser
+ * thanked (`/down/raised/<chain>/<hand>`, `downGiver`): the account Signals records as having
  * asked, or the raiser while nobody is. On a Hand with data Signals records nobody until the
  * Hand's root list is shown, so there the raiser's objection comes after `mintThank` with that list,
  * one more step; a list that names an author leaves the objection to that author, and a list this
@@ -31,8 +31,8 @@ import { objectionWindow } from "./window";
  * takes one line of why, the way to pay (fresh money to a listed fund, or out of what the account
  * has counted, with its 👍 after), the price and the days left, and one action with 👎.
  */
-export default function ObjectScreen({ params }: ScreenProps) {
-  return params.given ? <HelperObjection entryKey={params.given} /> : <AskerObjection chainId={Number(params.chain)} handId={BigInt(params.hand ?? "0")} />;
+export default function DownScreen({ params }: ScreenProps) {
+  return params.given ? <GiverObjection entryKey={params.given} /> : <AskerObjection chainId={Number(params.chain)} handId={BigInt(params.hand ?? "0")} />;
 }
 
 const MAX_TEXT = 280;
@@ -55,7 +55,7 @@ interface Prepared {
   none?: string;
 }
 
-function HelperObjection({ entryKey }: { entryKey: string }) {
+function GiverObjection({ entryKey }: { entryKey: string }) {
   const { entries } = useMyAnswers();
   const entry = entries.find((one) => one.key === entryKey);
   const hand = entry?.envelope.hand;
@@ -65,7 +65,7 @@ function HelperObjection({ entryKey }: { entryKey: string }) {
   const held = useHeld(entry?.chatKey ? publicKeyOf(entry.chatKey).toLowerCase() : undefined);
   const coreHand = read.data?.coreHand;
   const signals = config.signals;
-  const { good } = useReceiptState(replies, { signals: signals?.address, chainId: hand?.chainId ?? 0, handId: handId ?? 0n, helper: held?.helper, reply: held?.reply, reward: coreHand?.reward, dataHash: coreHand?.dataHash });
+  const { good } = useReceiptState(replies, { signals: signals?.address, chainId: hand?.chainId ?? 0, handId: handId ?? 0n, giver: held?.giver, reply: held?.reply, reward: coreHand?.reward, dataHash: coreHand?.dataHash });
   const [list, setList] = useState<{ names: Hex[]; values: Hex[] }>();
   const [described, setDescribed] = useState<ReturnType<typeof readDescription>>();
   useEffect(() => {
@@ -90,10 +90,10 @@ function HelperObjection({ entryKey }: { entryKey: string }) {
       chainId: hand.chainId,
       handId,
       against: coreHand.raiser,
-      speaker: held.helper,
+      speaker: held.giver,
       base: reward,
       callFor: (byCounted, doneeId, textHash) => downRaiserCall(signals.address, handId, { reward, sig: (receipt?.sig ?? "0x") as Hex, names: list?.names ?? [], values: list?.values ?? [] }, byCounted, doneeId, textHash),
-      ...(receipt && list ? {} : { none: t("object.none.receipt") }),
+      ...(receipt && list ? {} : { none: t("down.none.receipt") }),
     };
   }, [hand, handId, coreHand, held, signals, good, list]);
 
@@ -133,7 +133,7 @@ function AskerObjection({ chainId, handId }: { chainId: number; handId: bigint }
     const speaker = askingSideOf(coreHand, asker.data);
     // Nobody recorded on a Hand with data: the raiser is recorded by the mint, with the list, unless the list names an author.
     const before = !speaker && give && list && !namesAuthor(list) ? mintThankCall(signals.address, handId, give, list) : undefined;
-    const none = !give ? t("object.none.give") : speaker || before ? undefined : list ? t("object.none.author") : t("object.none.list");
+    const none = !give ? t("down.none.give") : speaker || before ? undefined : list ? t("down.none.author") : t("down.none.list");
     return {
       side: "giver",
       chainId,
@@ -152,10 +152,10 @@ function AskerObjection({ chainId, handId }: { chainId: number; handId: bigint }
 
 function Frame({ children }: { children: React.ReactNode }) {
   return (
-    <section className="ah-worded relative isolate mx-auto flex w-full max-w-[680px] flex-col gap-6 px-6 py-10 md:px-10" data-screen="object">
+    <section className="ah-worded relative isolate mx-auto flex w-full max-w-[680px] flex-col gap-6 px-6 py-10 md:px-10" data-screen="down">
       <div aria-hidden="true" className="ah-wordband" />
       <GestureWord kind="down" className="ah-gesture-word--page" />
-      <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("object.title")}</h1>
+      <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("down.title")}</h1>
       {children}
     </section>
   );
@@ -176,14 +176,14 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
   const [asking, setAsking] = useState(false);
   const [outcome, setOutcome] = useState<{ kind: "done"; down: bigint } | { kind: "failed"; what: string; code?: string }>();
 
-  const reads = useBlockRead(prepared && signals ? `${prepared.handId}:${account ?? ""}` : undefined, () => readObjection(clientOf(prepared!.chainId), signals!.address, prepared!.handId, account), prepared?.chainId);
+  const reads = useBlockRead(prepared && signals ? `${prepared.handId}:${account ?? ""}` : undefined, () => readDownState(clientOf(prepared!.chainId), signals!.address, prepared!.handId, account), prepared?.chainId);
   const decimals = useDecimals(coreHand?.token, prepared?.chainId) ?? 6;
   const sum = (value: bigint) => money(value, decimals, lang, { listed: isListed(coreHand?.token) });
-  const window = coreHand && now ? objectionWindow({ state: state as never, expiry: coreHand.expiry, closedAt: coreHand.closedAt }, now.timestamp) : undefined;
+  const window = coreHand && now ? downWindow({ state: state as never, expiry: coreHand.expiry, closedAt: coreHand.closedAt }, now.timestamp) : undefined;
   const r = reads.data;
-  const shape = prepared && coreHand && r ? (prepared.side === "asker" ? helperTakes(prepared.base, coreHand.reward, r.againstRaiser) : { price: askerTakes(prepared.base), takes: askerTakes(prepared.base), room: askerTakes(prepared.base) }) : undefined;
+  const shape = prepared && coreHand && r ? (prepared.side === "asker" ? giverTakes(prepared.base, coreHand.reward, r.againstRaiser) : { price: askerTakes(prepared.base), takes: askerTakes(prepared.base), room: askerTakes(prepared.base) }) : undefined;
   const takes = shape?.takes ?? 0n;
-  const said = r ? (prepared?.side === "asker" ? r.objectedBy : r.againstGiver) : false;
+  const said = r ? (prepared?.side === "asker" ? r.raiserDownedBy : r.againstGiver) : false;
   // The counted sum is in millionths of a whole token; in a measure of six decimals, one unit for one.
   const countedAfter = r ? r.counted - takes : 0n;
   const canCount = r !== undefined && r.counted >= takes && takes > 0n;
@@ -205,9 +205,9 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
   const sending = send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed";
   const windowOpen = ownWindow(wallet) && send.state.phase === "asking";
   const steps = [
-    ...(prepared?.before ? [{ key: "mint", action: "mint" as const, label: t("object.step.mint"), why: t("object.why.mint") }] : []),
-    ...(needsApprove ? [{ key: "approve", action: "approve" as const, label: t("object.step.approve"), why: t("object.why.approve", { amount: sum(takes) }) }] : []),
-    { key: "down", action: "down" as const, label: t("object.step.down"), why: t("object.why.down") },
+    ...(prepared?.before ? [{ key: "mint", action: "mint" as const, label: t("down.step.mint"), why: t("down.why.mint") }] : []),
+    ...(needsApprove ? [{ key: "approve", action: "approve" as const, label: t("down.step.approve"), why: t("down.why.approve", { amount: sum(takes) }) }] : []),
+    { key: "down", action: "down" as const, label: t("down.step.down"), why: t("down.why.down") },
   ];
 
   const object = async () => {
@@ -217,12 +217,12 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
     const result = await send.send(calls, { steps: steps.map(({ action }) => ({ action })) });
     busy.current = false;
     if (!result.ok) {
-      setOutcome({ kind: "failed", what: result.reason === "refused" || result.reason === "reverted" ? t("object.failed.refused", { code: result.refusal?.name ?? "" }) : t("common.error.nothingSent"), ...(result.reason === "refused" && result.refusal ? { code: result.refusal.name } : {}) });
+      setOutcome({ kind: "failed", what: result.reason === "refused" || result.reason === "reverted" ? t("down.failed.refused", { code: result.refusal?.name ?? "" }) : t("common.error.nothingSent"), ...(result.reason === "refused" && result.refusal ? { code: result.refusal.name } : {}) });
       return;
     }
     const downs = parseEventLogs({ abi: SIGNALS_ABI, logs: result.receipt.logs, eventName: "Down" });
     const down = await clientOf(prepared!.chainId).readContract({ address: signals!.address, abi: SIGNALS_ABI, functionName: "balanceOf", args: [prepared!.against, SIGNAL_DOWN] });
-    setOutcome(downs.length > 0 ? { kind: "done", down: down as bigint } : { kind: "failed", what: t("object.failed.unconfirmed") });
+    setOutcome(downs.length > 0 ? { kind: "done", down: down as bigint } : { kind: "failed", what: t("down.failed.unconfirmed") });
   };
 
   if (!signals) return <Frame><p className="ah-label m-0">{t("give.objection.network")}</p></Frame>;
@@ -232,69 +232,69 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
     <Frame>
       <HandCard state={state === "missing" ? undefined : (state as never)} description={handDescriptionOf(description)} reward={coreHand.reward} decimals={decimals} expiry={coreHand.expiry} {...(coreHand.closedAt ? { closedAt: coreHand.closedAt } : {})} viewer={prepared.side === "giver" ? "raiser" : "shaker"} short raiser={coreHand.raiser} handId={prepared.handId} />
       <p className="m-0 text-[length:var(--fs-body-lg)]" data-testid={TID.object.against} data-value={prepared.against}>
-        {t(prepared.side === "asker" ? "object.against.asker" : "object.against.giver")}
+        {t(prepared.side === "asker" ? "down.against.asker" : "down.against.giver")}
         <Proof> <Addr address={prepared.against} inline /></Proof>
       </p>
 
       {prepared.none ? <ErrorBand what={prepared.none} /> : null}
-      {said && outcome?.kind !== "done" ? <p className="ah-note m-0" data-testid={TID.object.said}>{t("object.said")}</p> : null}
-      {!window ? <p className="ah-note m-0">{t("object.closedWindow")}</p> : null}
+      {said && outcome?.kind !== "done" ? <p className="ah-note m-0" data-testid={TID.object.said}>{t("down.said")}</p> : null}
+      {!window ? <p className="ah-note m-0">{t("down.closedWindow")}</p> : null}
 
       {outcome?.kind === "done" ? (
         <p className="m-0 text-[length:var(--fs-body-lg)] font-semibold" role="status" data-testid={TID.object.done} data-value={outcome.down.toString()}>
-          {t("object.done", { n: outcome.down.toString() })}
+          {t("down.done", { n: outcome.down.toString() })}
         </p>
       ) : prepared.none || said || !window ? null : (
         <>
           <label className="flex flex-col gap-2">
-            <span className="ah-field__label">{t("object.why")}</span>
+            <span className="ah-field__label">{t("down.why")}</span>
             <Compose>
-              <ComposeText id="object-text" data-testid={TID.object.text} value={text} maxLength={MAX_TEXT} placeholder={t("object.why.placeholder")} onChange={(event) => setText(event.target.value)} />
+              <ComposeText id="object-text" data-testid={TID.object.text} value={text} maxLength={MAX_TEXT} placeholder={t("down.why.placeholder")} onChange={(event) => setText(event.target.value)} />
             </Compose>
           </label>
 
-          {shape && shape.room === 0n ? <p className="ah-note m-0">{t("object.noRoom")}</p> : null}
-          {shape && shape.room > 0n && shape.takes < shape.price ? <p className="ah-label m-0">{t("object.roomLeft", { amount: sum(shape.takes) })}</p> : null}
+          {shape && shape.room === 0n ? <p className="ah-note m-0">{t("down.noRoom")}</p> : null}
+          {shape && shape.room > 0n && shape.takes < shape.price ? <p className="ah-label m-0">{t("down.roomLeft", { amount: sum(shape.takes) })}</p> : null}
 
           {canCount ? (
             <ChipRow
-              label={t("object.pay")}
+              label={t("down.pay")}
               testId={TID.object.pay}
               selectedKey={payNow}
               onSelect={(key) => setPay(key as "money" | "counted")}
               options={[
-                { key: "money", label: t("object.pay.money") },
-                { key: "counted", label: t("object.pay.counted") },
+                { key: "money", label: t("down.pay.money") },
+                { key: "counted", label: t("down.pay.counted") },
               ]}
             />
           ) : null}
           {payNow === "counted" && r ? (
-            <p className="ah-label m-0">{t("object.counted", { have: sum(r.counted), up: visible(r.counted).toString(), after: sum(countedAfter), upAfter: visible(countedAfter).toString() })}</p>
+            <p className="ah-label m-0">{t("down.counted", { have: sum(r.counted), up: visible(r.counted).toString(), after: sum(countedAfter), upAfter: visible(countedAfter).toString() })}</p>
           ) : donees.length > 0 ? (
             <ChipRow
-              label={t("object.fund")}
+              label={t("down.fund")}
               testId={TID.object.fund}
               selectedKey={doneeId.toString()}
               onSelect={(key) => setDonee(BigInt(key))}
-              options={donees.map((one) => ({ key: one.id.toString(), label: t("object.fund.n", { n: one.id.toString() }) }))}
+              options={donees.map((one) => ({ key: one.id.toString(), label: t("down.fund.n", { n: one.id.toString() }) }))}
             />
           ) : r ? (
-            <p className="ah-note m-0">{t("object.noFund")}</p>
+            <p className="ah-note m-0">{t("down.noFund")}</p>
           ) : null}
 
           {window && takes > 0n ? (
             <p className="ah-label m-0" data-testid={TID.object.price} data-value={takes.toString()}>
-              {t(prepared.side === "asker" ? "object.price.asker" : "object.price.giver", { amount: sum(takes), date: day(window.until, lang), n: window.daysLeft })}
+              {t(prepared.side === "asker" ? "down.price.asker" : "down.price.giver", { amount: sum(takes), date: day(window.until, lang), n: window.daysLeft })}
             </p>
           ) : null}
 
-          {account && !isSpeaker ? <ErrorBand what={t("object.notSpeaker")} /> : null}
+          {account && !isSpeaker ? <ErrorBand what={t("down.notSpeaker")} /> : null}
           {ready ? (
-            <div data-testid={TID.object.cost}>{cost.status === "ok" ? <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} /> : cost.status === "refused" ? <ErrorBand what={t("object.failed.refused", { code: cost.refusal.name })} code={cost.refusal.name} /> : null}</div>
+            <div data-testid={TID.object.cost}>{cost.status === "ok" ? <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} /> : cost.status === "refused" ? <ErrorBand what={t("down.failed.refused", { code: cost.refusal.name })} code={cost.refusal.name} /> : null}</div>
           ) : null}
 
           {send.state.phase !== "idle" ? (
-            <Carried busy={sending} label={t("object.working")}>
+            <Carried busy={sending} label={t("down.working")}>
               {send.state.of > 1 && !send.state.atomic ? <StepList items={steps} at={send.state.phase === "done" ? steps.length : send.state.step} asking={windowOpen} /> : windowOpen ? <WindowWhy>{steps.at(-1)!.why}</WindowWhy> : null}
               <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={(status.offline || status.stale) && send.state.phase === "watching"} />
             </Carried>
@@ -308,7 +308,7 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
             disabled={wallet.status === "connected" ? !ready || sending || cost.status === "refused" : false}
             onClick={() => (wallet.status === "connected" ? void object() : setAsking(true))}
           >
-            {takes > 0n ? t("object.swipe", { amount: sum(takes) }) : t("object.swipeEmpty")}
+            {takes > 0n ? t("down.swipe", { amount: sum(takes) }) : t("down.swipeEmpty")}
           </SwipeButton>
           {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
         </>

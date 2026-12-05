@@ -753,6 +753,13 @@ export const aHandSignalsAbi = [
   {
     type: 'function',
     inputs: [],
+    name: 'DOWN_WINDOW',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
     name: 'MIN_DONATION_BPS',
     outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
     stateMutability: 'view',
@@ -789,13 +796,6 @@ export const aHandSignalsAbi = [
     type: 'function',
     inputs: [],
     name: 'SIGNAL_UP',
-    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    inputs: [],
-    name: 'WORD_WINDOW',
     outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
     stateMutability: 'view',
   },
@@ -839,13 +839,13 @@ export const aHandSignalsAbi = [
     type: 'function',
     inputs: [
       { name: 'handId', internalType: 'uint256', type: 'uint256' },
-      { name: 'helper', internalType: 'address', type: 'address' },
+      { name: 'giver', internalType: 'address', type: 'address' },
       { name: 'reward', internalType: 'uint256', type: 'uint256' },
       { name: 'sig', internalType: 'bytes', type: 'bytes' },
       { name: 'names', internalType: 'bytes32[]', type: 'bytes32[]' },
       { name: 'values', internalType: 'bytes32[]', type: 'bytes32[]' },
     ],
-    name: 'checkReceipt',
+    name: 'checkReply',
     outputs: [{ name: 'refusal', internalType: 'bytes4', type: 'bytes4' }],
     stateMutability: 'view',
   },
@@ -992,7 +992,7 @@ export const aHandSignalsAbi = [
     name: 'donations',
     outputs: [
       { name: 'doneeId', internalType: 'uint64', type: 'uint64' },
-      { name: 'counted', internalType: 'uint128', type: 'uint128' },
+      { name: 'reached', internalType: 'uint128', type: 'uint128' },
     ],
     stateMutability: 'view',
   },
@@ -1042,8 +1042,8 @@ export const aHandSignalsAbi = [
     inputs: [
       { name: 'handId', internalType: 'uint256', type: 'uint256' },
       {
-        name: 'receipt',
-        internalType: 'struct AHandSignals.Receipt',
+        name: 'reply',
+        internalType: 'struct AHandSignals.Reply',
         type: 'tuple',
         components: [
           { name: 'reward', internalType: 'uint256', type: 'uint256' },
@@ -1059,6 +1059,23 @@ export const aHandSignalsAbi = [
     name: 'downRaiser',
     outputs: [],
     stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: 'account', internalType: 'address', type: 'address' }],
+    name: 'downed',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: 'handId', internalType: 'uint256', type: 'uint256' }],
+    name: 'downs',
+    outputs: [
+      { name: 'againstRaiser', internalType: 'uint128', type: 'uint128' },
+      { name: 'againstGiver', internalType: 'bool', type: 'bool' },
+    ],
+    stateMutability: 'view',
   },
   {
     type: 'function',
@@ -1081,7 +1098,7 @@ export const aHandSignalsAbi = [
     name: 'giverDonations',
     outputs: [
       { name: 'doneeId', internalType: 'uint64', type: 'uint64' },
-      { name: 'counted', internalType: 'uint128', type: 'uint128' },
+      { name: 'reached', internalType: 'uint128', type: 'uint128' },
     ],
     stateMutability: 'view',
   },
@@ -1205,23 +1222,6 @@ export const aHandSignalsAbi = [
   },
   {
     type: 'function',
-    inputs: [{ name: 'account', internalType: 'address', type: 'address' }],
-    name: 'objected',
-    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    inputs: [
-      { name: 'handId', internalType: 'uint256', type: 'uint256' },
-      { name: 'helper', internalType: 'address', type: 'address' },
-    ],
-    name: 'objectedBy',
-    outputs: [{ name: '', internalType: 'bool', type: 'bool' }],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
     inputs: [],
     name: 'owner',
     outputs: [{ name: '', internalType: 'address', type: 'address' }],
@@ -1241,6 +1241,16 @@ export const aHandSignalsAbi = [
     outputs: [
       { name: '', internalType: 'contract IPoolManager', type: 'address' },
     ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [
+      { name: 'handId', internalType: 'uint256', type: 'uint256' },
+      { name: 'giver', internalType: 'address', type: 'address' },
+    ],
+    name: 'raiserDownedBy',
+    outputs: [{ name: '', internalType: 'bool', type: 'bool' }],
     stateMutability: 'view',
   },
   {
@@ -1282,16 +1292,6 @@ export const aHandSignalsAbi = [
     name: 'safeTransferFrom',
     outputs: [],
     stateMutability: 'pure',
-  },
-  {
-    type: 'function',
-    inputs: [{ name: 'handId', internalType: 'uint256', type: 'uint256' }],
-    name: 'said',
-    outputs: [
-      { name: 'againstRaiser', internalType: 'uint128', type: 'uint128' },
-      { name: 'againstGiver', internalType: 'bool', type: 'bool' },
-    ],
-    stateMutability: 'view',
   },
   {
     type: 'function',
@@ -1413,7 +1413,7 @@ export const aHandSignalsAbi = [
         indexed: false,
       },
       {
-        name: 'counted',
+        name: 'reached',
         internalType: 'uint256',
         type: 'uint256',
         indexed: false,
@@ -1472,8 +1472,8 @@ export const aHandSignalsAbi = [
       { name: 'from', internalType: 'address', type: 'address', indexed: true },
       { name: 'to', internalType: 'address', type: 'address', indexed: true },
       {
-        name: 'side',
-        internalType: 'enum AHandSignals.Side',
+        name: 'role',
+        internalType: 'enum AHandSignals.Role',
         type: 'uint8',
         indexed: false,
       },
@@ -1635,17 +1635,19 @@ export const aHandSignalsAbi = [
     name: 'URI',
   },
   { type: 'error', inputs: [], name: 'AlreadyDonated' },
+  { type: 'error', inputs: [], name: 'AlreadyDowned' },
   { type: 'error', inputs: [], name: 'AlreadyMinted' },
-  { type: 'error', inputs: [], name: 'AlreadySaid' },
   { type: 'error', inputs: [], name: 'AskerNotRecorded' },
   { type: 'error', inputs: [], name: 'AuthorIsGiver' },
   { type: 'error', inputs: [], name: 'AuthorNamed' },
   { type: 'error', inputs: [], name: 'BelowMinDonation' },
   { type: 'error', inputs: [], name: 'BelowMinOut' },
+  { type: 'error', inputs: [], name: 'CannotDownRaiser' },
+  { type: 'error', inputs: [], name: 'DoneeInvolved' },
   { type: 'error', inputs: [], name: 'DoneeIsAsker' },
   { type: 'error', inputs: [], name: 'DoneeIsGiver' },
-  { type: 'error', inputs: [], name: 'DoneeIsParty' },
   { type: 'error', inputs: [], name: 'DoneeIsRaiser' },
+  { type: 'error', inputs: [], name: 'DownTooLate' },
   { type: 'error', inputs: [], name: 'ImpossibleReward' },
   { type: 'error', inputs: [], name: 'InexactSwap' },
   { type: 'error', inputs: [], name: 'InexactTransfer' },
@@ -1656,13 +1658,12 @@ export const aHandSignalsAbi = [
   { type: 'error', inputs: [], name: 'MeasureChanged' },
   { type: 'error', inputs: [], name: 'NoAuthor' },
   { type: 'error', inputs: [], name: 'NoConsent' },
-  { type: 'error', inputs: [], name: 'NoReceiptKey' },
+  { type: 'error', inputs: [], name: 'NoReplyKey' },
   { type: 'error', inputs: [], name: 'NoRoom' },
   { type: 'error', inputs: [], name: 'NotADonor' },
-  { type: 'error', inputs: [], name: 'NotAHelper' },
   { type: 'error', inputs: [], name: 'NotAnAddress' },
   { type: 'error', inputs: [], name: 'NotAsker' },
-  { type: 'error', inputs: [], name: 'NotClosed' },
+  { type: 'error', inputs: [], name: 'NotEnded' },
   { type: 'error', inputs: [], name: 'NotEnoughCounted' },
   { type: 'error', inputs: [], name: 'NotPoolManager' },
   { type: 'error', inputs: [], name: 'NotReplied' },
@@ -1693,9 +1694,8 @@ export const aHandSignalsAbi = [
   { type: 'error', inputs: [], name: 'TokenNotMeasure' },
   { type: 'error', inputs: [], name: 'UnlistedDonee' },
   { type: 'error', inputs: [], name: 'UnpayableDonee' },
-  { type: 'error', inputs: [], name: 'WordTooLate' },
   { type: 'error', inputs: [], name: 'ZeroDonation' },
-  { type: 'error', inputs: [], name: 'ZeroObjection' },
+  { type: 'error', inputs: [], name: 'ZeroDown' },
 ] as const
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

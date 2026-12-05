@@ -26,7 +26,7 @@ import type { Hand } from "./types.js";
  *             both lists and both texts inside the link                         bare address
  *
  * Every word of an unlisted or hidden Hand stands behind the salt, so publishing the root list
- * (Signals' `mintThank`, objection.ts) confirms no guess: only an unlisted title, already in `d`,
+ * (Signals' `mintThank`, down.ts) confirms no guess: only an unlisted title, already in `d`,
  * stands in it as a bare hash.
  *
  * A writer of an unlisted (or public) link passes the public part to the encoder as
@@ -166,7 +166,7 @@ export function describeHand(d: Description, limits: DescribeLimits = {}): Descr
   }
   if (d.mode === "hidden") {
     // The words sit behind the salt as well: the root list is the one a Hand shows Signals
-    // (objection.ts), and an unsalted text hash there would let anyone test a guess of the words.
+    // (down.ts), and an unsalted text hash there would let anyone test a guess of the words.
     const hidden = [titled, ...detailed, salted, ...inboxed];
     const root: Statement[] = [{ name: STATEMENT.private, value: dataHashOf(hidden) }, ...replied];
     return { dataHash: dataHashOf(root), shape: "bare", linkPart: { statements: [root, hidden], texts: texts(title, told) }, salt };

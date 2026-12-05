@@ -1,7 +1,7 @@
 import { CORE_ABI, readLogWindows, readHand } from "@ahand/sdk";
 import { getAbiItem, type AbiEvent, type Address, type PublicClient } from "viem";
 
-import { SIGNALS_ABI } from "../screens/object/model";
+import { SIGNALS_ABI } from "../screens/down/model";
 import { t } from "../i18n";
 import { TID } from "../testids";
 

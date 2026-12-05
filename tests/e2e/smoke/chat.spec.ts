@@ -723,7 +723,7 @@ test("an objection, end to end: a helper the raiser replied to objects once the 
   await giver.getByTestId("my-given-item").first().locator("a").click();
   await expect(giver.getByTestId("object-line")).toBeVisible({ timeout: 30_000 });
   await giver.getByTestId("object-go").click();
-  await expect(giver).toHaveURL(/\/object\/given\//);
+  await expect(giver).toHaveURL(/\/down\/given\//);
   await expect(giver.getByTestId("object-against")).toHaveAttribute("data-value", new RegExp(raised.raiser, "i"), { timeout: 30_000 });
   await giver.getByTestId("object-text").fill("Replied to me, then let the hand run out.");
   await expect(giver.getByTestId("object-price")).toHaveAttribute("data-value", "1000000", { timeout: 20_000 });

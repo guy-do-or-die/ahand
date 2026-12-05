@@ -323,7 +323,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       const entry = await sendToInbox(inbox, { v: 1, kind: "give", hand: ref, giveLink: outcome.address, ...(hook ? { text: hook } : {}) }, undefined, { answerSalt: outcome.answer.salt });
       if (entry.chatKey) {
         // Who signed the Give, which a receipt must name, and the gist: the device's, beside the outbox entry.
-        await keepHeld({ id: publicKeyOf(entry.chatKey).toLowerCase(), hand: ref, giveLink: outcome.address, helper: signer, ...(reply ? { reply } : {}), ...(hook ? { hook } : {}), ...(held ? { gist: held } : {}), at: Math.floor(deviceClock() / 1000) });
+        await keepHeld({ id: publicKeyOf(entry.chatKey).toLowerCase(), hand: ref, giveLink: outcome.address, giver: signer, ...(reply ? { reply } : {}), ...(hook ? { hook } : {}), ...(held ? { gist: held } : {}), at: Math.floor(deviceClock() / 1000) });
       }
       keepSent({ kind: "done", result: outcome, words: said, payee, keyFile, entryKey: entry.key, chatKey: entry.chatKey });
     } catch {
@@ -504,7 +504,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               </a>
             </div>
           ) : null}
-          {/* Whether this hand leaves the helper an objection, said before a word is written. What the
+          {/* Whether this hand leaves the giver an objection, said before a word is written. What the
               hand itself rules out (no chat, no receipts, a reward outside the measure) and an answer
               by a one-time key, which is wiped and so could never object, stand in the calm view;
               what is the network's or the weight's is the lens's. */}
@@ -601,10 +601,10 @@ function measureSymbol(): string {
 }
 
 /**
- * Whether this hand leaves the helper an objection (receipt.ts `objectionOn`). The raiser's record
+ * Whether this hand leaves the giver an objection (receipt.ts `objectionOn`). The raiser's record
  * in Signals is read once; until it answers, or where it cannot, it is not a reason.
  */
-/** The reasons a helper reads before writing with no lens: the hand's own, and the one-time key's. */
+/** The reasons a giver reads before writing with no lens: the hand's own, and the one-time key's. */
 const CALM_OBJECTION = new Set(["inbox", "key", "token", "oneTime"]);
 
 function useObjection(opened: OpenedAddress, inbox: Hex | undefined, reply: Address | undefined): Objection | undefined {

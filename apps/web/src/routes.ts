@@ -84,9 +84,9 @@ export const ROUTES: readonly Route[] = [
   // One answer this device sent, by the outbox's own id for it (not secret, and not the message's).
   { name: "my", pattern: "/my/given/:given", rules: { given: /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/ }, screen: my },
   { name: "thank", pattern: "/thank", screen: screen(() => import("./screens/thank/index.tsx")) },
-  // An objection from either side of an ended Hand (AHandSignals): a helper's by its answer, an asker's by its Hand.
-  { name: "object", pattern: "/object/given/:given", rules: { given: /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/ }, screen: screen(() => import("./screens/object/index.tsx")) },
-  ...handRoutes("object", "/object/raised", "", screen(() => import("./screens/object/index.tsx"))).filter((route) => !route.pattern.includes(":core")),
+  // An objection from either side of an ended Hand (AHandSignals): a giver's by its answer, an asker's by its Hand.
+  { name: "down", pattern: "/down/given/:given", rules: { given: /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/ }, screen: screen(() => import("./screens/down/index.tsx")) },
+  ...handRoutes("down", "/down/raised", "", screen(() => import("./screens/down/index.tsx"))).filter((route) => !route.pattern.includes(":core")),
   // A tip from one's own money (AHandTip): the thank screen with the tipper choosing the amount.
   { name: "tip", pattern: "/tip", screen: screen(() => import("./screens/thank/tip.tsx")) },
   { name: "waiting", pattern: "/waiting", screen: screen(() => import("./screens/waiting/index.tsx")) },

@@ -35,16 +35,16 @@ contract Oda1280Test is Test {
     uint16 constant GAS_K = 200;
     uint256 constant ROOT_PK = 0xA0A0;
     uint256 constant NEXT_PK = 0xB0B0;
-    uint256 constant RECEIPT_PK = 0x1AB0C5;
-    bytes32 constant TEXT = keccak256("what the objection says");
-    bytes32 constant REPLY = keccak256("Reply(uint256 handId,address helper,uint256 reward,bytes32 dataHash)");
+    uint256 constant REPLY_PK = 0x1AB0C5;
+    bytes32 constant TEXT = keccak256("what the Down says");
+    bytes32 constant REPLY = keccak256("Reply(uint256 handId,address giver,uint256 reward,bytes32 dataHash)");
 
     AHandCore core;
     AHandSignals signals;
     MockUSD usd;
     address owner = makeAddr("owner");
     address alice; // the raiser
-    address bob; // a helper
+    address bob; // a giver
     address carol; // the giver
     uint256 carolKey;
     address dave; // the author a Hand's data names
@@ -97,7 +97,7 @@ contract Oda1280Test is Test {
         return keccak256(abi.encode(keccak256("aHand.data/1"), names, values));
     }
 
-    /// A list naming `author` and the receipt key `key`, sorted.
+    /// A list naming `author` and the reply key `key`, sorted.
     function _list(
         address author,
         address key
@@ -130,17 +130,17 @@ contract Oda1280Test is Test {
         return _signed712(daveKey, authorStructHash(core, id));
     }
 
-    function _receipt(
+    function _reply(
         uint256 id,
-        address helper,
+        address giver,
         uint256 reward,
         bytes32[] memory names,
         bytes32[] memory values
-    ) internal view returns (AHandSignals.Receipt memory) {
+    ) internal view returns (AHandSignals.Reply memory) {
         bytes memory sig = _signed712(
-            RECEIPT_PK, keccak256(abi.encode(REPLY, id, helper, reward, _dataHashOf(names, values)))
+            REPLY_PK, keccak256(abi.encode(REPLY, id, giver, reward, _dataHashOf(names, values)))
         );
-        return AHandSignals.Receipt(reward, sig, names, values);
+        return AHandSignals.Reply(reward, sig, names, values);
     }
 
     /// `raiser` raises a Hand in `token` with `reward` and data `dataHash`.
@@ -168,10 +168,10 @@ contract Oda1280Test is Test {
     // L1: downGiver is priced on the whole reward
 
     /// The giver signed a claim of one basis point; the raiser funded the Hand tenfold after the
-    /// Give was signed and kept the rest through its own Shake. The objection against the giver
+    /// Give was signed and kept the rest through its own Shake. The Down against the giver
     /// still costs, and weighs, 1 % of the whole reward: a hundred times what the thank left it.
     /// The whitepaper and the NatSpec of `downGiver` say this, and so do the contract header,
-    /// `Down`'s `base` and the notes of `_checkGiverObjection`.
+    /// `Down`'s `base` and the notes of `_checkGiverDown`.
     function test_oda1280_L1_downGiverPricedOnTheWholeReward_pinned() public {
         uint256 id = _raise(alice, address(usd), REWARD, bytes32(0));
         SignedShake[] memory shakes = new SignedShake[](1);
@@ -190,40 +190,40 @@ contract Oda1280Test is Test {
         vm.stopPrank();
 
         assertEq(usd.balanceOf(carol) - carolBefore, 1_000e6 / 10_000); // what the thank left her: 0.1
-        assertEq(usd.balanceOf(donee), 10e6); // what the objection cost: 1 % of 1 000
-        assertEq(signals.objected(carol), 10e6);
+        assertEq(usd.balanceOf(donee), 10e6); // what the Down cost: 1 % of 1 000
+        assertEq(signals.downed(carol), 10e6);
         assertEq(signals.balanceOf(carol, 6), 3);
     }
 
     // ---------------------------------------------------------------------------------------
-    // L2: the price of an objection against a raiser is the reward its receipt names
+    // L2: the price of a Down against a raiser is the reward its reply names
 
-    /// A receipt naming 99 units checks as valid, and can never carry weight: `downRaiser`
-    /// refuses it with `ZeroObjection`. `checkReceipt` is not asked about the price, as its
-    /// NatSpec says; the helper sees the reward it accepts.
-    function test_oda1280_L2_checkReceiptPassesAWeightlessReceipt_pinned() public {
-        (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(RECEIPT_PK));
+    /// A reply naming 99 units checks as valid, and can never carry weight: `downRaiser`
+    /// refuses it with `ZeroDown`. `checkReply` is not asked about the price, as its
+    /// NatSpec says; the giver sees the reward it accepts.
+    function test_oda1280_L2_checkReplyPassesAWeightlessReply_pinned() public {
+        (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(REPLY_PK));
         uint256 id = _raise(alice, address(usd), REWARD, _dataHashOf(names, values));
-        AHandSignals.Receipt memory receipt = _receipt(id, bob, 99, names, values);
+        AHandSignals.Reply memory reply = _reply(id, bob, 99, names, values);
 
-        assertEq(signals.checkReceipt(id, bob, 99, receipt.sig, names, values), bytes4(0));
+        assertEq(signals.checkReply(id, bob, 99, reply.sig, names, values), bytes4(0));
 
         _thank(alice, id, carol, carolKey, carol);
         vm.prank(bob);
-        vm.expectRevert(AHandSignals.ZeroObjection.selector);
-        signals.downRaiser(id, receipt, false, 1, TEXT);
+        vm.expectRevert(AHandSignals.ZeroDown.selector);
+        signals.downRaiser(id, reply, false, 1, TEXT);
     }
 
     // ---------------------------------------------------------------------------------------
     // L3: the asker is first-come
 
     /// Anyone holding the author's consent records the author before the raiser's donation and
-    /// objection land: the raiser's donation is refused `NotADonor` and its objection against
+    /// Down land: the raiser's donation is refused `NotADonor` and its Down against
     /// the giver `NotAsker`, and the asking side waits for the author, who donates and is
     /// counted. The Hand's data named the author, and the author consented: the raiser chose
     /// this.
     function test_oda1280_L3_theAuthorIsRecordedFirst_pinned() public {
-        (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(RECEIPT_PK));
+        (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(REPLY_PK));
         uint256 id = _raise(alice, address(usd), REWARD, _dataHashOf(names, values));
         Give memory give = _thank(alice, id, carol, carolKey, carol);
         bytes memory consent = _consent(id);
@@ -252,7 +252,7 @@ contract Oda1280Test is Test {
     /// consent names alice's Hand itself, so it does not pass on erin's twin: refused
     /// `NoConsent`, and nobody is recorded there.
     function test_oda1280_L4_authorConsentFailsOnAReorgedTwin() public {
-        (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(RECEIPT_PK));
+        (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(REPLY_PK));
         bytes32 dataHash = _dataHashOf(names, values);
         uint256 before = vm.snapshotState();
         uint256 id = _raise(alice, address(usd), REWARD, dataHash);
@@ -274,7 +274,7 @@ contract Oda1280Test is Test {
     /// The other side of L4: the consent dave signs for erin's own Hand, by the same type,
     /// passes there, relayed by anyone, and records dave.
     function test_oda1280_L4_authorConsentPassesOnItsOwnHand() public {
-        (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(RECEIPT_PK));
+        (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(REPLY_PK));
         (address erinsGiver, uint256 erinsGiverKey) = makeAddrAndKey("erin's second address");
         uint256 id = _raise(erin, address(usd), 0, _dataHashOf(names, values));
         Give memory give = _thank(erin, id, erinsGiver, erinsGiverKey, erinsGiver);
@@ -289,32 +289,32 @@ contract Oda1280Test is Test {
         assertEq(signals.balanceOf(dave, 4), 1);
     }
 
-    /// The receipt half of L4: a receipt carried to a twin with the same number and data passes
-    /// there, but it marks only the twin's raiser, who copied the whole list, the receipt key of
+    /// The reply half of L4: a reply carried to a twin with the same number and data passes
+    /// there, but it marks only the twin's raiser, who copied the whole list, the reply key of
     /// another raiser included. Nobody else is marked.
-    function test_oda1280_L4_aReceiptOnATwinMarksOnlyTheCopier() public {
-        (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(RECEIPT_PK));
+    function test_oda1280_L4_aReplyOnATwinMarksOnlyTheCopier() public {
+        (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(REPLY_PK));
         bytes32 dataHash = _dataHashOf(names, values);
         uint256 before = vm.snapshotState();
         uint256 id = _raise(alice, address(usd), REWARD, dataHash);
-        AHandSignals.Receipt memory receipt = _receipt(id, bob, REWARD, names, values);
+        AHandSignals.Reply memory reply = _reply(id, bob, REWARD, names, values);
         vm.revertToState(before);
 
         uint256 twin = _raise(erin, address(usd), REWARD, dataHash);
         _thank(erin, twin, carol, carolKey, carol);
         vm.prank(bob);
-        signals.downRaiser(twin, receipt, false, 1, TEXT);
+        signals.downRaiser(twin, reply, false, 1, TEXT);
 
         assertEq(signals.balanceOf(erin, 6), 1);
-        assertEq(signals.objected(alice), 0);
+        assertEq(signals.downed(alice), 0);
     }
 
     // ---------------------------------------------------------------------------------------
     // L7: setMeasure is instant; sums mix units across measures
 
     /// Alice counted 1 whole token of the six-decimal measure. The owner names an eighteen-decimal
-    /// measure; alice, the raiser of a Hand of 100 whole tokens in it, objects against its giver
-    /// out of counted: the objection costs 1 whole new token and is paid with her 1 whole old one.
+    /// measure; alice, the raiser of a Hand of 100 whole tokens in it, downs its giver
+    /// out of counted: the Down costs 1 whole new token and is paid with her 1 whole old one.
     function test_oda1280_L7_oldCountedPaysANewMeasureObjection_pinned() public {
         uint256 first = _raise(alice, address(usd), 0, bytes32(0));
         Give memory firstGive = _thank(alice, first, carol, carolKey, carol);
@@ -335,25 +335,25 @@ contract Oda1280Test is Test {
         signals.downGiver(id, give, true, 0, TEXT);
 
         assertEq(signals.counted(alice), 0);
-        assertEq(signals.objected(carol), 1e6);
+        assertEq(signals.downed(carol), 1e6);
         assertEq(dollar.balanceOf(donee), 0);
     }
 
     // ---------------------------------------------------------------------------------------
     // Informational
 
-    /// I1 (1278 I6): the raiser signs its own puppet a receipt for the whole reward and takes
-    /// the whole room the moment the Hand ends; the helper it passed over is refused `NoRoom`.
+    /// I1 (1278 I6): the raiser signs its own puppet a reply for the whole reward and takes
+    /// the whole room the moment the Hand ends; the giver it passed over is refused `NoRoom`.
     /// The full 1 % still marks the raiser.
-    function test_oda1280_I1_theRaiserFillsTheRoomWithItsOwnReceipt_pinned() public {
-        (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(RECEIPT_PK));
+    function test_oda1280_I1_theRaiserFillsTheRoomWithItsOwnReply_pinned() public {
+        (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(REPLY_PK));
         uint256 id = _raise(alice, address(usd), REWARD, _dataHashOf(names, values));
         _thank(alice, id, carol, carolKey, carol);
         address puppet = makeAddr("puppet");
         _holds(usd, puppet);
 
-        AHandSignals.Receipt memory puppets = _receipt(id, puppet, REWARD, names, values);
-        AHandSignals.Receipt memory bobs = _receipt(id, bob, REWARD, names, values);
+        AHandSignals.Reply memory puppets = _reply(id, puppet, REWARD, names, values);
+        AHandSignals.Reply memory bobs = _reply(id, bob, REWARD, names, values);
 
         vm.prank(puppet);
         signals.downRaiser(id, puppets, false, 1, TEXT);
@@ -361,13 +361,13 @@ contract Oda1280Test is Test {
         vm.expectRevert(AHandSignals.NoRoom.selector);
         signals.downRaiser(id, bobs, false, 1, TEXT);
 
-        assertEq(signals.objected(alice), 1e6);
+        assertEq(signals.downed(alice), 1e6);
     }
 
-    /// I2: a list whose receipt key is zero takes no receipt. An empty signature, one that does
+    /// I2: a list whose reply key is zero takes no reply. An empty signature, one that does
     /// not read and real signatures by other keys are all refused `NotReplied`: ECDSA never
     /// recovers the zero address without an error.
-    function test_oda1280_I2_aZeroReceiptKeyTakesNoReceipt() public {
+    function test_oda1280_I2_aZeroReplyKeyTakesNoReply() public {
         (bytes32[] memory names, bytes32[] memory values) = _list(dave, address(0));
         uint256 id = _raise(alice, address(usd), REWARD, _dataHashOf(names, values));
         bytes32 structHash = keccak256(abi.encode(REPLY, id, bob, REWARD, _dataHashOf(names, values)));
@@ -375,12 +375,10 @@ contract Oda1280Test is Test {
             bytes(""),
             abi.encodePacked(bytes32(0), bytes32(0), uint8(27)),
             abi.encodePacked(bytes32(uint256(1)), bytes32(uint256(1)), uint8(28)),
-            _signed712(RECEIPT_PK, structHash)
+            _signed712(REPLY_PK, structHash)
         ];
         for (uint256 index; index < sigs.length; ++index) {
-            assertEq(
-                signals.checkReceipt(id, bob, REWARD, sigs[index], names, values), AHandSignals.NotReplied.selector
-            );
+            assertEq(signals.checkReply(id, bob, REWARD, sigs[index], names, values), AHandSignals.NotReplied.selector);
         }
     }
 
@@ -434,7 +432,7 @@ contract Oda1280Test is Test {
     function test_oda1280_I6_theGiversDonationReachesALaterAsker_pinned() public {
         vm.prank(owner);
         uint256 daves = signals.addDonee(dave);
-        (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(RECEIPT_PK));
+        (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(REPLY_PK));
         uint256 id = _raise(alice, address(usd), REWARD, _dataHashOf(names, values));
         Give memory give = _thank(alice, id, carol, carolKey, carol);
         uint256 daveBefore = usd.balanceOf(dave);
@@ -450,7 +448,7 @@ contract Oda1280Test is Test {
         assertEq(signals.counted(carol), 4e6);
     }
 
-    /// I7: an account that counted 120 whole tokens pays a 20-token objection out of counted and
+    /// I7: an account that counted 120 whole tokens pays a 20-token Down out of counted and
     /// keeps all its 10 👍, while the giver gets 4 👎.
     function test_oda1280_I7_squareRootSteps_pinned() public {
         uint256 first = _raise(alice, address(usd), 0, bytes32(0));
@@ -523,7 +521,7 @@ contract Oda1280Test is Test {
     }
 
     /// 1278 I10: in a measure of more than six decimals, a room left under one millionth of a
-    /// whole token is refused `ZeroObjection`, where `NoRoom` is meant.
+    /// whole token is refused `ZeroDown`, where `NoRoom` is meant.
     function test_oda1278_I10_aRoomUnderAMillionthIsZeroObjection_pinned() public {
         MockDollar18 dollar = new MockDollar18();
         vm.prank(owner);
@@ -533,21 +531,21 @@ contract Oda1280Test is Test {
         _holds(dollar, bob);
         address puppet = makeAddr("puppet");
         _holds(dollar, puppet);
-        (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(RECEIPT_PK));
+        (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(REPLY_PK));
         uint256 reward = 100 * (1e12 + 5);
         uint256 id = _raise(alice, address(dollar), reward, _dataHashOf(names, values));
         _thank(alice, id, carol, carolKey, carol);
 
-        AHandSignals.Receipt memory puppets = _receipt(id, puppet, reward, names, values);
-        AHandSignals.Receipt memory bobs = _receipt(id, bob, reward, names, values);
+        AHandSignals.Reply memory puppets = _reply(id, puppet, reward, names, values);
+        AHandSignals.Reply memory bobs = _reply(id, bob, reward, names, values);
 
         vm.prank(puppet);
         signals.downRaiser(id, puppets, false, 1, TEXT);
-        (uint128 againstRaiser,) = signals.said(id);
+        (uint128 againstRaiser,) = signals.downs(id);
         assertEq(reward / 100 - againstRaiser, 5);
 
         vm.prank(bob);
-        vm.expectRevert(AHandSignals.ZeroObjection.selector);
+        vm.expectRevert(AHandSignals.ZeroDown.selector);
         signals.downRaiser(id, bobs, false, 1, TEXT);
     }
 }

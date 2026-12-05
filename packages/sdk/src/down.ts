@@ -19,12 +19,12 @@ import { approveCall, CORE_ABI, type Call } from "./tx.js";
 import { GIVE_TYPES, type Give, type Hand } from "./types.js";
 
 /**
- * Objections in AHandSignals: what a screen reads before one is made, and the calls that make it.
+ * Downs in AHandSignals: what a screen reads before one is made, and the calls that make it.
  *
- * Two objections exist, each paid by the one who makes it and never to the account it is against:
+ * Two Downs exist, each paid by the one who makes it and never to the account it is against:
  *
- *   downRaiser  a helper the raiser replied to and did not thank, against the raiser, with the
- *               reply's receipt (reply.ts). Priced at 1 % of the reward the receipt names; all of
+ *   downRaiser  a giver the raiser replied to and did not thank, against the raiser, with the
+ *               signed reply (reply.ts). Priced at 1 % of the reward the signed reply names; all of
  *               them on a Hand together take at most 1 % of the Hand's reward in Core (its room).
  *   downGiver   the one who asked through a thanked Hand, against the signer of the Give it
  *               thanked. Priced at 1 % of the Hand's whole reward. Once per Hand.
@@ -33,7 +33,7 @@ import { GIVE_TYPES, type Give, type Hand } from "./types.js";
  * Hand without data while nobody is recorded; on a Hand with data nobody, until `mintThank` is
  * shown the Hand's whole root list and it names no author (the raiser is recorded), or
  * `mintThankByAuthor` records the author the list names. Until then Signals refuses `downGiver` and a
- * donation on the asking side with `AskerNotRecorded`, so there the objection comes after the mint.
+ * donation on the asking side with `AskerNotRecorded`, so there the Down comes after the mint.
  *
  * Both are made from the Hand's end (its thank before the expiry, else the expiry) for 30 days,
  * only on a Hand whose token is Signals' measure now. Each is paid in fresh units of the measure to
@@ -46,16 +46,16 @@ import { GIVE_TYPES, type Give, type Hand } from "./types.js";
 /** AHandSignals' ABI exactly as forge builds it (`aHandSignalsAbi` of `@ahand/abi`). */
 export const SIGNALS_ABI = aHandSignalsAbi;
 
-/** The ids of the four Signals: 🙌 signed the thanked Give, 🙏 asked, 👍 counted, 👎 objected against. */
+/** The ids of the four Signals: 🙌 signed the thanked Give, 🙏 asked, 👍 counted, 👎 downed. */
 export const SIGNAL = { give: 3n, thank: 4n, up: 5n, down: 6n } as const;
 
-/** How long after a Hand's end an objection can be made, in seconds: 30 days. */
-export const OBJECTION_WINDOW = 30 * 86_400;
+/** How long after a Hand's end a Down can be made, in seconds: 30 days. */
+export const DOWN_WINDOW = 30 * 86_400;
 
-/** One whole token of the measure in the units `counted` and `objected` keep: millionths. */
+/** One whole token of the measure in the units `counted` and `downed` keep: millionths. */
 export const COUNT_UNIT = 1_000_000n;
 
-/** An objection costs 1 % of what it is priced by. */
+/** A Down costs 1 % of what it is priced by. */
 const PERCENT = 100n;
 
 /* ---------------------------------------------------------------- time */
@@ -68,34 +68,34 @@ export interface HandTimes {
 
 /**
  * When a Hand ended: its thank when it was closed before the expiry, else its expiry, refunded or
- * not. Undefined for a Hand never raised (expiry 0). Before this second no objection is taken.
+ * not. Undefined for a Hand never raised (expiry 0). Before this second no Down is taken.
  */
 export function handEndOf(hand: HandTimes): number | undefined {
   if (hand.expiry === 0) return undefined;
   return hand.closedAt !== 0 && hand.closedAt < hand.expiry ? hand.closedAt : hand.expiry;
 }
 
-/** The last second an objection is taken on this Hand: its end plus 30 days. */
-export function objectionWindowEndOf(hand: HandTimes): number | undefined {
+/** The last second a Down is taken on this Hand: its end plus 30 days. */
+export function downWindowEndOf(hand: HandTimes): number | undefined {
   const end = handEndOf(hand);
-  return end === undefined ? undefined : end + OBJECTION_WINDOW;
+  return end === undefined ? undefined : end + DOWN_WINDOW;
 }
 
 /**
  * Where `now` (a block's timestamp, never the device's clock) stands against the Hand's window:
- * "missing" never raised, "before" not ended yet, "open" an objection is taken, "late" too late.
+ * "missing" never raised, "before" not ended yet, "open" a Down is taken, "late" too late.
  */
-export function objectionWindowAt(hand: HandTimes, now: number): "missing" | "before" | "open" | "late" {
+export function downWindowAt(hand: HandTimes, now: number): "missing" | "before" | "open" | "late" {
   const end = handEndOf(hand);
   if (end === undefined) return "missing";
   if (now < end) return "before";
-  return now > end + OBJECTION_WINDOW ? "late" : "open";
+  return now > end + DOWN_WINDOW ? "late" : "open";
 }
 
 /* ---------------------------------------------------------------- price */
 
-/** What an objection takes of the measure, in its smallest units, and weighs, in millionths of one token. */
-export interface ObjectionPrice {
+/** What a Down takes of the measure, in its smallest units, and weighs, in millionths of one token. */
+export interface DownPrice {
   amount: bigint;
   weight: bigint;
 }
@@ -103,38 +103,38 @@ export interface ObjectionPrice {
 /**
  * `_measured` of Signals: a price in the measure's smallest units, rounded down to whole millionths
  * of one token of a measure of `decimals`. Undefined when that weighs nothing: Signals refuses it
- * (ZeroObjection).
+ * (ZeroDown).
  */
-export function measuredPrice(price: bigint, decimals: number): ObjectionPrice | undefined {
+export function measuredPrice(price: bigint, decimals: number): DownPrice | undefined {
   const whole = 10n ** BigInt(decimals);
   const weight = (price * COUNT_UNIT) / whole;
   if (weight === 0n) return undefined;
   return { amount: (weight * whole) / COUNT_UNIT, weight };
 }
 
-/** The price of a helper's objection against the raiser for a receipt that names `receiptReward`, before the room is looked at. */
-export function receiptObjectionPrice(receiptReward: bigint, decimals: number): ObjectionPrice | undefined {
-  return measuredPrice(receiptReward / PERCENT, decimals);
+/** The price of a giver's Down on the raiser for a signed reply that names `receiptReward`, before the room is looked at. */
+export function replyDownPrice(replyReward: bigint, decimals: number): DownPrice | undefined {
+  return measuredPrice(replyReward / PERCENT, decimals);
 }
 
-/** The price of the asker's objection against the giver of a thanked Hand of reward `handReward`. */
-export function thankedObjectionPrice(handReward: bigint, decimals: number): ObjectionPrice | undefined {
+/** The price of the asker's Down on the giver of a thanked Hand of reward `handReward`. */
+export function giverDownPrice(handReward: bigint, decimals: number): DownPrice | undefined {
   return measuredPrice(handReward / PERCENT, decimals);
 }
 
-/** The room left against a Hand's raiser: 1 % of its reward in Core, less what objections took. */
+/** The room left against a Hand's raiser: 1 % of its reward in Core, less what Downs took. */
 export function roomOf(handReward: bigint, takenAgainstRaiser: bigint): bigint {
   const room = handReward / PERCENT - takenAgainstRaiser;
   return room > 0n ? room : 0n;
 }
 
 /**
- * What a helper's objection takes now: its receipt's price, or what is left of the room when that
- * is less. Undefined when nothing is left (NoRoom) or it weighs nothing (ZeroObjection).
+ * What a giver's Down takes now: its signed reply's price, or what is left of the room when that
+ * is less. Undefined when nothing is left (NoRoom) or it weighs nothing (ZeroDown).
  */
-export function raiserObjectionTakes(receiptReward: bigint, room: bigint, decimals: number): ObjectionPrice | undefined {
+export function raiserDownTakes(replyReward: bigint, room: bigint, decimals: number): DownPrice | undefined {
   if (room === 0n) return undefined;
-  const price = receiptReward / PERCENT;
+  const price = replyReward / PERCENT;
   return measuredPrice(price < room ? price : room, decimals);
 }
 
@@ -221,35 +221,35 @@ export async function readThankedGiver(
   return giveHash === zeroHash ? undefined : { giveHash, giver, claimBps, shakesCount };
 }
 
-/** What the objections on a Hand took: against its raiser in the Hand's token, and whether the giver's was made. */
-export async function readSaid(client: PublicClient, signals: Address, handId: bigint): Promise<{ againstRaiser: bigint; againstGiver: boolean }> {
-  const [againstRaiser, againstGiver] = await client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "said", args: [handId] });
+/** What the Downs on a Hand took: against its raiser in the Hand's token, and whether the giver's was made. */
+export async function readHandDowns(client: PublicClient, signals: Address, handId: bigint): Promise<{ againstRaiser: bigint; againstGiver: boolean }> {
+  const [againstRaiser, againstGiver] = await client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "downs", args: [handId] });
   return { againstRaiser, againstGiver };
 }
 
 /**
  * The room left against a Hand's raiser: 1 % of its reward in Core (`hands`) less what Signals
- * records as taken (`said(handId).againstRaiser`), in the Hand's token's smallest units.
+ * records as taken (`downs(handId).againstRaiser`), in the Hand's token's smallest units.
  */
 export async function readRoom(
   client: PublicClient,
   at: { signals: Address; core: Address; handId: bigint },
 ): Promise<{ room: bigint; taken: bigint; reward: bigint }> {
-  const [hand, said] = await Promise.all([
+  const [hand, taken] = await Promise.all([
     client.readContract({ address: at.core, abi: CORE_ABI, functionName: "hands", args: [at.handId] }),
-    readSaid(client, at.signals, at.handId),
+    readHandDowns(client, at.signals, at.handId),
   ]);
   const reward = hand[7];
-  return { room: roomOf(reward, said.againstRaiser), taken: said.againstRaiser, reward };
+  return { room: roomOf(reward, taken.againstRaiser), taken: taken.againstRaiser, reward };
 }
 
-/** Whether `helper` already objected against this Hand's raiser: each helper does so once. */
-export function readObjectedBy(client: PublicClient, signals: Address, handId: bigint, helper: Address): Promise<boolean> {
-  return client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "objectedBy", args: [handId, helper] });
+/** Whether `giver` already downed this Hand's raiser: each giver does so once. */
+export function readRaiserDownedBy(client: PublicClient, signals: Address, handId: bigint, giver: Address): Promise<boolean> {
+  return client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "raiserDownedBy", args: [handId, giver] });
 }
 
 /** A Hand's end and the end of its 30-day window, read from Core; undefined for a Hand never raised. */
-export async function readObjectionWindow(
+export async function readDownWindow(
   client: PublicClient,
   core: Address,
   handId: bigint,
@@ -257,10 +257,10 @@ export async function readObjectionWindow(
   const hand = await client.readContract({ address: core, abi: CORE_ABI, functionName: "hands", args: [handId] });
   const times = { expiry: hand[1], closedAt: hand[3] };
   const end = handEndOf(times);
-  return end === undefined ? undefined : { end, windowEnd: end + OBJECTION_WINDOW };
+  return end === undefined ? undefined : { end, windowEnd: end + DOWN_WINDOW };
 }
 
-/** A donee the owner lists now: the number an objection or a donation names, and where the money goes. */
+/** A donee the owner lists now: the number a Down or a donation names, and where the money goes. */
 export interface Donee {
   doneeId: bigint;
   account: Address;
@@ -276,10 +276,10 @@ export async function readDonees(client: PublicClient, signals: Address): Promis
   return read.flatMap(([account, listed], index) => (listed ? [{ doneeId: ids[index], account }] : []));
 }
 
-/** An account's sums and Signals: `counted` and `objected` in millionths of one token, and its four Signals. */
+/** An account's sums and Signals: `counted` and `downed` in millionths of one token, and its four Signals. */
 export interface AccountSignals {
   counted: bigint;
-  objected: bigint;
+  downed: bigint;
   give: bigint;
   thank: bigint;
   up: bigint;
@@ -288,9 +288,9 @@ export interface AccountSignals {
 
 /** What Signals holds of one account. */
 export async function readAccountSignals(client: PublicClient, signals: Address, account: Address): Promise<AccountSignals> {
-  const [counted, objected, balances] = await Promise.all([
+  const [counted, downed, balances] = await Promise.all([
     client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "counted", args: [account] }),
-    client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "objected", args: [account] }),
+    client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "downed", args: [account] }),
     client.readContract({
       address: signals,
       abi: SIGNALS_ABI,
@@ -299,7 +299,7 @@ export async function readAccountSignals(client: PublicClient, signals: Address,
     }),
   ]);
   const [give, thank, up, down] = balances;
-  return { counted, objected, give, thank, up, down };
+  return { counted, downed, give, thank, up, down };
 }
 
 /** A Hand's whole root list as Signals is shown it: the names padded to 32 bytes and sorted, the values in the same order. */
@@ -316,55 +316,55 @@ export function signalsListOf(statements: readonly Statement[]): SignalsList {
   return { names: sorted.map((s) => s.name), values: sorted.map((s) => s.value) };
 }
 
-/** A receipt as Signals takes it: the reward the reply names, the reply key's signature, and the Hand's whole list. */
-export interface SignalsReceipt extends SignalsList {
+/** A signed reply as Signals takes it: the reward the reply names, the reply key's signature, and the Hand's whole list. */
+export interface SignalsReply extends SignalsList {
   reward: bigint;
   sig: Hex;
 }
 
 /**
- * The receipt Signals takes, from the reply key's signature (reply.ts `signReply`) and the Hand's
+ * The signed reply Signals takes, from the reply key's signature (reply.ts `signReply`) and the Hand's
  * whole root list, as `signalsListOf` gives it.
  */
-export function signalsReceiptOf(input: { reward: bigint; sig: Hex; statements: readonly Statement[] }): SignalsReceipt {
+export function signalsReplyOf(input: { reward: bigint; sig: Hex; statements: readonly Statement[] }): SignalsReply {
   return { reward: input.reward, sig: input.sig, ...signalsListOf(input.statements) };
 }
 
-/** What `checkReceipt` says: the receipt holds, or the name of the error `downRaiser` would give. */
-export type ReceiptCheck = { ok: true } | { ok: false; error: SignalsErrorName | "unknown"; selector: Hex };
+/** What `checkReply` says: the signed reply holds, or the name of the error `downRaiser` would give. */
+export type ReplyCheck = { ok: true } | { ok: false; error: SignalsErrorName | "unknown"; selector: Hex };
 
 /**
- * Signals' own check of a receipt for `helper` on a Hand (`checkReceipt`): the list, the receipt
- * key, the signature, the reward, the helper, and that the helper has not objected yet. It does not
+ * Signals' own check of a signed reply for `giver` on a Hand (`checkReply`): the list, the signed reply
+ * key, the signature, the reward, the giver, and that the giver has not downed yet. It does not
  * look at the Hand's end, its window, its token or the room, so it can be asked while the Hand is
- * open. Signals answers with a selector, zero when the receipt holds; it is named here.
+ * open. Signals answers with a selector, zero when the signed reply holds; it is named here.
  */
-export async function checkReceiptOnChain(
+export async function checkReplyOnChain(
   client: PublicClient,
-  at: { signals: Address; handId: bigint; helper: Address },
-  receipt: SignalsReceipt,
-): Promise<ReceiptCheck> {
+  at: { signals: Address; handId: bigint; giver: Address },
+  reply: SignalsReply,
+): Promise<ReplyCheck> {
   const selector = await client.readContract({
     address: at.signals,
     abi: SIGNALS_ABI,
-    functionName: "checkReceipt",
-    args: [at.handId, at.helper, receipt.reward, receipt.sig, receipt.names, receipt.values],
+    functionName: "checkReply",
+    args: [at.handId, at.giver, reply.reward, reply.sig, reply.names, reply.values],
   });
   if (/^0x0{8}$/.test(selector)) return { ok: true };
   return { ok: false, error: signalsErrorOf(selector) ?? "unknown", selector };
 }
 
-/** One objection, as its `Down` event says it. */
+/** One Down, as its `Down` event says it. */
 export interface DownLog {
   handId: bigint;
   from: Address;
   to: Address;
-  side: "raiser" | "giver";
+  role: "raiser" | "giver";
   /** What it took, in the measure's smallest units. */
   amount: bigint;
-  /** What it added to `objected` of `to`, in millionths of one token. */
+  /** What it added to `downed` of `to`, in millionths of one token. */
   weight: bigint;
-  /** What its price is 1 % of: the receipt's reward, or the Hand's reward. */
+  /** What its price is 1 % of: the signed reply's reward, or the Hand's reward. */
   base: bigint;
   byCounted: boolean;
   /** The donee it was paid to; 0 when paid out of counted. */
@@ -376,7 +376,7 @@ export interface DownLog {
 }
 
 /**
- * A Hand's objections from `fromBlock` (e.g. the block of its end) to `toBlock` (default: the
+ * A Hand's Downs from `fromBlock` (e.g. the block of its end) to `toBlock` (default: the
  * latest), read in windows of at most 2 000 blocks as chain.ts reads Core's logs, in chain order.
  */
 export async function readDowns(
@@ -393,7 +393,7 @@ export async function readDowns(
     handId: log.args.handId,
     from: log.args.from,
     to: log.args.to,
-    side: log.args.side === 0 ? "raiser" : "giver",
+    role: log.args.role === 0 ? "raiser" : "giver",
     amount: log.args.amount,
     weight: log.args.weight,
     base: log.args.base,
@@ -408,31 +408,31 @@ export async function readDowns(
 
 /* ---------------------------------------------------------------- writes */
 
-/** How an objection is paid: to a listed donee in fresh units, or out of the payer's counted sum. */
-export type ObjectionPayment = { byCounted: true } | { byCounted: false; doneeId: bigint };
+/** How a Down is paid: to a listed donee in fresh units, or out of the payer's counted sum. */
+export type DownPayment = { byCounted: true } | { byCounted: false; doneeId: bigint };
 
-/** What both objections carry beside their own fields: how they are paid and what they commit to. */
-export interface ObjectionTerms {
-  payment: ObjectionPayment;
-  /** What the objection commits to (e.g. `textValue` of its words); Signals never reads it. */
+/** What both Downs carry beside their own fields: how they are paid and what they commit to. */
+export interface DownTerms {
+  payment: DownPayment;
+  /** What the Down commits to (e.g. `textValue` of its words); Signals never reads it. */
   textHash: Hex;
 }
 
-function paymentArgs(payment: ObjectionPayment): [boolean, bigint] {
+function paymentArgs(payment: DownPayment): [boolean, bigint] {
   return payment.byCounted ? [true, 0n] : [false, payment.doneeId];
 }
 
-/** A helper's objection against the raiser of Hand `handId`, with the reply's receipt. Sent by the helper itself. */
-export function downRaiserCall(signals: Address, handId: bigint, receipt: SignalsReceipt, terms: ObjectionTerms): Call {
+/** A giver's Down on the raiser of Hand `handId`, with the signed reply. Sent by the giver itself. */
+export function downRaiserCall(signals: Address, handId: bigint, reply: SignalsReply, terms: DownTerms): Call {
   const [byCounted, doneeId] = paymentArgs(terms.payment);
   return {
     to: signals,
-    data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "downRaiser", args: [handId, receipt, byCounted, doneeId, terms.textHash] }),
+    data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "downRaiser", args: [handId, reply, byCounted, doneeId, terms.textHash] }),
   };
 }
 
-/** The asker's objection against the signer of `give`, the Give the raiser thanked on Hand `handId`. Sent by the asker itself. */
-export function downGiverCall(signals: Address, handId: bigint, give: Give, terms: ObjectionTerms): Call {
+/** The asker's Down on the signer of `give`, the Give the raiser thanked on Hand `handId`. Sent by the asker itself. */
+export function downGiverCall(signals: Address, handId: bigint, give: Give, terms: DownTerms): Call {
   const [byCounted, doneeId] = paymentArgs(terms.payment);
   return {
     to: signals,
@@ -445,16 +445,16 @@ export function downGiverCall(signals: Address, handId: bigint, give: Give, term
 }
 
 /**
- * Lets Signals take `amount` of the measure from the payer: the step before an objection paid in
+ * Lets Signals take `amount` of the measure from the payer: the step before a Down paid in
  * fresh units (Signals pays the donee straight from the payer). Not needed out of counted.
  */
-export function objectionApprovalCall(measure: Address, signals: Address, amount: bigint): Call {
+export function downApprovalCall(measure: Address, signals: Address, amount: bigint): Call {
   return approveCall(measure, signals, amount);
 }
 
-/** The calls of one objection in order: the approval when it is paid in fresh units, then the objection. */
-export function objectionCalls(input: { measure: Address; signals: Address; amount: bigint; payment: ObjectionPayment; objection: Call }): Call[] {
-  return input.payment.byCounted ? [input.objection] : [objectionApprovalCall(input.measure, input.signals, input.amount), input.objection];
+/** The calls of one Down in order: the approval when it is paid in fresh units, then the Down. */
+export function downCalls(input: { measure: Address; signals: Address; amount: bigint; payment: DownPayment; down: Call }): Call[] {
+  return input.payment.byCounted ? [input.down] : [downApprovalCall(input.measure, input.signals, input.amount), input.down];
 }
 
 /* ---------------------------------------------------------------- the one who asked */
@@ -478,7 +478,7 @@ export async function readAsker(client: PublicClient, signals: Address, handId: 
 }
 
 /**
- * Who donates on a thanked Hand's asking side and objects against its giver, as Signals decides it:
+ * Who donates on a thanked Hand's asking side and downs its giver, as Signals decides it:
  * the account recorded as having asked (`readAsker`), else the raiser of a Hand without data. On a
  * Hand with data and nobody recorded, nobody does (undefined): Signals says `AskerNotRecorded` until
  * a mint records someone.

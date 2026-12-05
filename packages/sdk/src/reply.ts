@@ -4,33 +4,33 @@ import { privateKeyToAddress, sign } from "viem/accounts";
 import { HALF_ORDER } from "./verify.js";
 
 /**
- * A reply receipt: the raiser's quiet signature, by the Hand's reply key, that it replied to one
- * helper on one Hand while the reward stood at one amount. The helper keeps it; Signals takes it
- * when that helper objects to a Hand that was closed past it.
+ * A signed reply: the raiser's quiet signature, by the Hand's reply key, that it replied to one
+ * giver on one Hand while the reward stood at one amount. The giver keeps it; Signals takes it
+ * when that giver downs a Hand that was closed past it.
  *
  *   domain  { name: "aHand", version: "signals", chainId, verifyingContract: Signals }
- *   type    Reply(uint256 handId,address helper,uint256 reward,bytes32 dataHash)
+ *   type    Reply(uint256 handId,address giver,uint256 reward,bytes32 dataHash)
  *   key     the Hand's reply key (keys.ts `replySecretOf`); its address stands in the root list
  *           of the Hand's description as `reply.a1` (describe.ts)
  *   check   the signature recovers to that address
  *
- * `helper` is the signer of the Give the conversation began with; `reward` the Hand's reward in
- * Core at the moment of the reply; `dataHash` the Hand's dataHash in Core, so a receipt cannot be
+ * `giver` is the signer of the Give the conversation began with; `reward` the Hand's reward in
+ * Core at the moment of the reply; `dataHash` the Hand's dataHash in Core, so a signed reply cannot be
  * carried to another Hand that took the same number after a reorg.
  *
- * Everything about the receipt's form is here and nowhere else: what is signed (`replyTypedData`),
+ * Everything about the signed reply's form is here and nowhere else: what is signed (`replyTypedData`),
  * how (`signReply`) and how it is checked (`checkReply`). The form is not frozen: a change of the
  * contract's form is a change of this file and its tests.
  *
  * The reply key signs nothing else. Its nonce is RFC 6979's (viem's `sign`, with no added entropy):
- * the same secret and fields always give the same receipt.
+ * the same secret and fields always give the same signed reply.
  */
 
 /** The EIP-712 type the reply key signs. */
 export const REPLY_TYPES = {
   Reply: [
     { name: "handId", type: "uint256" },
-    { name: "helper", type: "address" },
+    { name: "giver", type: "address" },
     { name: "reward", type: "uint256" },
     { name: "dataHash", type: "bytes32" },
   ],
@@ -39,15 +39,15 @@ export const REPLY_TYPES = {
 /** Signals' EIP-712 name and version. */
 export const SIGNALS_DOMAIN = { name: "aHand", version: "signals" } as const;
 
-/** What a receipt is about, beside the key that signs it. */
+/** What a signed reply is about, beside the key that signs it. */
 export interface ReplyFields {
   /** The chain Signals is on. */
   chainId: number;
   /** Signals' address: the domain's verifying contract. */
   signals: Address;
   handId: bigint;
-  /** The signer of the helper's Give. */
-  helper: Address;
+  /** The signer of the giver's Give. */
+  giver: Address;
   /** The Hand's reward in Core at the moment of the reply, in the token's smallest unit. */
   reward: bigint;
   /** The Hand's dataHash in Core. */
@@ -61,7 +61,7 @@ export function replyTypedData(fields: ReplyFields) {
     domain: { ...SIGNALS_DOMAIN, chainId: fields.chainId, verifyingContract: fields.signals.toLowerCase() as Address },
     types: REPLY_TYPES,
     primaryType: "Reply" as const,
-    message: { handId: fields.handId, helper: fields.helper.toLowerCase() as Address, reward: fields.reward, dataHash: fields.dataHash },
+    message: { handId: fields.handId, giver: fields.giver.toLowerCase() as Address, reward: fields.reward, dataHash: fields.dataHash },
   };
 }
 
@@ -71,7 +71,7 @@ export function replyAddressOf(replySecret: Hex): Address {
 }
 
 /**
- * The reply key's receipt: 65 bytes, r ‖ s ‖ v, s in the curve's lower half and v 27 or 28, the
+ * The reply key's signature: 65 bytes, r ‖ s ‖ v, s in the curve's lower half and v 27 or 28, the
  * one form OpenZeppelin's ECDSA takes. No wallet is asked; the secret is the one the page holds.
  */
 export async function signReply(replySecret: Hex, fields: ReplyFields): Promise<Hex> {
@@ -79,7 +79,7 @@ export async function signReply(replySecret: Hex, fields: ReplyFields): Promise<
 }
 
 /**
- * Whether `signature` is the receipt of the reply key at `reply` (the address the Hand's
+ * Whether `signature` is the signed reply key at `reply` (the address the Hand's
  * description names) for exactly these fields, checked as Signals checks it: 65 bytes with a low
  * s and v 27 or 28 that recover to that address. Never throws.
  */

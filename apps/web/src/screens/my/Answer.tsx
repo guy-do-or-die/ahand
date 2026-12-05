@@ -57,8 +57,8 @@ export function AnswerCard(props: {
   const firstSeen = minute(Math.floor(read.record.firstSeen / 1000), lang);
   // Who signed the Give: Core's answer names it; until then (a kept answer asked again) the link does.
   const judgedSigner = judged?.verdict === "answer" ? judged.opened.signedGive?.give.signer : undefined;
-  const helper = useSigner(read.record.giveLink, judgedSigner);
-  const receiptAt = { helper, token: props.token, reward: props.token ? reward : undefined, dataHash: props.dataHash, settled: props.settled === true, replySecret: props.replySecret };
+  const giver = useSigner(read.record.giveLink, judgedSigner);
+  const receiptAt = { giver, token: props.token, reward: props.token ? reward : undefined, dataHash: props.dataHash, settled: props.settled === true, replySecret: props.replySecret };
 
   if ((!judged || judged.verdict === "offline") && read.record.accepted) {
     // Core said yes to this Give on an earlier visit and is being asked again. The conversation
@@ -216,7 +216,7 @@ function Thread({
   /** The lock is opening by itself (parts.tsx `useOpensItself`). */
   opening: boolean;
   /** What a receipt names (the Give's signer, the Hand's reward and dataHash in Core now), what it is signed with, and whether it may be yet. */
-  receiptAt: { helper: Address | undefined; token: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined; settled: boolean; replySecret: Hex | undefined };
+  receiptAt: { giver: Address | undefined; token: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined; settled: boolean; replySecret: Hex | undefined };
 }) {
   const thread = peer ? threadKey(handKey, peer) : undefined;
   const heard = useHeard(thread);
@@ -241,9 +241,9 @@ function Thread({
   ];
   const last = notes[notes.length - 1];
   const waiting = last ? awaitsDelivery(peer, relays, last) : false;
-  // A reply leaves this helper a receipt (give/receipt.ts) where Signals stands on this network and
+  // A reply leaves this giver a receipt (give/receipt.ts) where Signals stands on this network and
   // the Hand is in its measure. The raiser is told so over the field before the first such reply on
-  // this device, and only while nothing has been replied to this helper: once it goes, the line goes.
+  // this device, and only while nothing has been replied to this giver: once it goes, the line goes.
   const signals = config.signals;
   const receipts = Boolean(signals && receiptAt.replySecret && receiptAt.token && isAddressEqual(receiptAt.token, signals.measure));
   const said = useReceiptSaid();
@@ -314,7 +314,7 @@ function useSigner(giveLink: string, known: Address | undefined): Address | unde
 }
 
 /**
- * Whether the raiser has been told what a reply gives the helper: read once when the page opens,
+ * Whether the raiser has been told what a reply gives the giver: read once when the page opens,
  * so the line stays where it stood for this visit and is not drawn again on later ones.
  */
 function useReceiptSaid(): boolean | undefined {

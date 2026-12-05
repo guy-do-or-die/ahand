@@ -98,7 +98,7 @@ describe("describeHand", () => {
   });
 
   it("the root list a hidden or unlisted Hand publishes confirms no guess of its details", () => {
-    // Signals is shown the root list (objection.ts): no value in it may be a bare hash of the words.
+    // Signals is shown the root list (down.ts): no value in it may be a bare hash of the words.
     for (const mode of ["unlisted", "hidden"] as const) {
       const d = describeHand({ mode, title, content, inbox, salt });
       const root = [...(d.publicPart?.statements ?? []), ...(d.linkPart?.statements ?? [])].find((list) => isDataOf(d.dataHash, list))!;

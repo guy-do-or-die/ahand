@@ -1,9 +1,9 @@
 {
-  "checkReceipt": "33329",
-  "downGiver_fresh": "176938",
-  "downGiver_outOfCounted": "141690",
+  "checkReply": "33352",
+  "downGiver_fresh": "176872",
+  "downGiver_outOfCounted": "141624",
   "downRaiser_fresh": "204430",
-  "downRaiser_fresh_dark": "205376",
+  "downRaiser_fresh_dark": "205364",
   "downRaiser_outOfCounted": "169181",
   "downRaiser_outOfCounted_upDrops": "176914"
 }

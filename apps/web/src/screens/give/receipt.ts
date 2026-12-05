@@ -8,9 +8,9 @@ import { onTabs, tellTabs } from "../../store/tabs";
 import type { HeardLine } from "./conversation";
 
 /**
- * The order of a conversation that leaves a helper a lever: the hook goes with the Give, the
- * raiser's reply carries a receipt (@ahand/sdk `signReply`), and the gist leaves the helper's
- * device only after a reply whose receipt checks. A helper whom the Hand is then closed past keeps
+ * The order of a conversation that leaves a giver a lever: the hook goes with the Give, the
+ * raiser's reply carries a receipt (@ahand/sdk `signReply`), and the gist leaves the giver's
+ * device only after a reply whose receipt checks. A giver whom the Hand is then closed past keeps
  * that receipt, and with it the right to object.
  *
  * Pure rules first (tested in receipt.test.ts), then the device's record of the gist (`held`),
@@ -21,7 +21,7 @@ import type { HeardLine } from "./conversation";
 
 /**
  * The words the Give's dataHash commits to: the hook, then the gist after an empty line. So the
- * salt the helper keeps proves, later and to anyone it is shown to, that the gist was written
+ * salt the giver keeps proves, later and to anyone it is shown to, that the gist was written
  * before the raiser read a word of it.
  */
 export function answerWords(hook: string, gist: string): string {
@@ -34,7 +34,7 @@ export function answerWords(hook: string, gist: string): string {
 export type Objection = "yes" | "network" | "inbox" | "key" | "token" | "history";
 
 /**
- * What a helper is told before writing. `reply` is the address the Hand's description names under
+ * What a giver is told before writing. `reply` is the address the Hand's description names under
  * `reply.a1` (none on a Hand raised before reply keys). `history` is the raiser's own record in
  * Signals: false when it has none, undefined while it is unknown (not read yet, or not readable),
  * and then it is not a reason.
@@ -48,15 +48,15 @@ export function objectionOn(input: { signals: SignalsConfig | undefined; inbox: 
   return "yes";
 }
 
-/** Where the replies' receipts stand for the helper: what decides whether the gist is offered. */
+/** Where the replies' receipts stand for the giver: what decides whether the gist is offered. */
 export type ReceiptState = "waiting" | "checking" | "good" | "missing" | "wrong";
 
-/** What a receipt is checked against: this chain's Signals, this Hand as Core keeps it now, this helper, the key the Hand names. */
+/** What a receipt is checked against: this chain's Signals, this Hand as Core keeps it now, this giver, the key the Hand names. */
 export interface ReceiptPlace {
   signals: Address;
   chainId: number;
   handId: bigint;
-  helper: Address;
+  giver: Address;
   /** The address the Hand's description names under `reply.a1`. */
   reply: Address;
   /** The Hand's reward in Core now. */
@@ -66,7 +66,7 @@ export interface ReceiptPlace {
 }
 
 /**
- * Checks a receipt as Signals will: the Hand's reply key, this helper, this Hand and its dataHash
+ * Checks a receipt as Signals will: the Hand's reply key, this giver, this Hand and its dataHash
  * on this chain's Signals, and the reward it names. A receipt that names a reward other than the
  * Hand's reward in Core now is wrong, whatever its signature: a raiser could name a smaller one.
  */
@@ -79,22 +79,22 @@ export async function receiptHolds(receipt: HeardLine["receipt"], at: ReceiptPla
     return false;
   }
   if (named !== at.reward) return false;
-  const fields: ReplyFields = { chainId: at.chainId, signals: at.signals, handId: at.handId, helper: at.helper, reward: named, dataHash: at.dataHash };
+  const fields: ReplyFields = { chainId: at.chainId, signals: at.signals, handId: at.handId, giver: at.giver, reward: named, dataHash: at.dataHash };
   return checkReply(at.reply, fields, receipt.sig);
 }
 
 /**
  * The receipt a reply carries, signed by the Hand's reply secret the page holds: no wallet is
  * asked. Undefined where there is nothing to sign for: no Signals on this network, a Hand in
- * another token or not settled yet, a helper not known yet.
+ * another token or not settled yet, a giver not known yet.
  */
 export async function receiptFor(
   replySecret: Hex,
-  at: { signals: SignalsConfig | undefined; chainId: number; handId: bigint; helper: Address | undefined; token: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined; settled: boolean },
+  at: { signals: SignalsConfig | undefined; chainId: number; handId: bigint; giver: Address | undefined; token: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined; settled: boolean },
 ): Promise<{ sig: Hex; reward: string } | undefined> {
-  if (!at.signals || !at.helper || !at.token || at.reward === undefined || !at.dataHash || !at.settled) return undefined;
+  if (!at.signals || !at.giver || !at.token || at.reward === undefined || !at.dataHash || !at.settled) return undefined;
   if (!isAddressEqual(at.token, at.signals.measure)) return undefined;
-  const sig = await signReply(replySecret, { chainId: at.chainId, signals: at.signals.address, handId: at.handId, helper: at.helper, reward: at.reward, dataHash: at.dataHash });
+  const sig = await signReply(replySecret, { chainId: at.chainId, signals: at.signals.address, handId: at.handId, giver: at.giver, reward: at.reward, dataHash: at.dataHash });
   return { sig, reward: at.reward.toString() };
 }
 
@@ -132,9 +132,9 @@ export async function raiserHistory(client: PublicClient, signals: Address, rais
 }
 
 /**
- * What a helper carries away from the device to object later: everything Signals will be shown,
- * as a file of its own. No key is in it; the salt proves the helper's own words and is the
- * helper's to show.
+ * What a giver carries away from the device to object later: everything Signals will be shown,
+ * as a file of its own. No key is in it; the salt proves the giver's own words and is the
+ * giver's to show.
  */
 export function receiptFileOf(input: {
   held: HeldRecord;
@@ -147,15 +147,15 @@ export function receiptFileOf(input: {
   const { held } = input;
   return `${JSON.stringify(
     {
-      note: "The raiser's receipts for your aHand answer: each is the Hand's reply key's signature that it replied to you. Keep this file to object if the Hand is closed past you.",
-      type: "Reply(uint256 handId,address helper,uint256 reward,bytes32 dataHash)",
+      note: "The raiser's signed replies to your aHand answer: each is the Hand's reply key's signature that it replied to you. Keep this file to put a 👎 if the Hand is closed past you.",
+      type: "Reply(uint256 handId,address giver,uint256 reward,bytes32 dataHash)",
       domain: { name: "aHand", version: "signals", chainId: held.hand.chainId, verifyingContract: input.signals },
       hand: { ...held.hand, dataHash: input.dataHash },
       reply: input.reply,
-      helper: held.helper,
+      giver: held.giver,
       giveLink: held.giveLink,
       ...(input.answerSalt ? { answer: { hook: held.hook ?? "", gist: held.gist ?? "", salt: input.answerSalt } } : {}),
-      receipts: input.receipts,
+      replies: input.receipts,
     },
     null,
     2,
@@ -225,15 +225,15 @@ export function useHeld(id: string | undefined): HeldRecord | undefined {
  */
 export function useReceiptState(
   replies: readonly HeardLine[],
-  at: { signals: Address | undefined; chainId: number; handId: bigint; helper: Address | undefined; reply: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined },
+  at: { signals: Address | undefined; chainId: number; handId: bigint; giver: Address | undefined; reply: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined },
 ): { state: ReceiptState; good: HeardLine | undefined } {
   const carried = [...replies].filter((line) => line.receipt).sort((a, b) => a.pos - b.pos || a.id.localeCompare(b.id));
-  const key = `${carried.map((line) => line.id).join(",")}:${at.reward ?? ""}:${at.helper ?? ""}:${at.reply ?? ""}:${at.dataHash ?? ""}`;
+  const key = `${carried.map((line) => line.id).join(",")}:${at.reward ?? ""}:${at.giver ?? ""}:${at.reply ?? ""}:${at.dataHash ?? ""}`;
   const [checked, setChecked] = useState<{ key: string; holds: string[] }>();
   useEffect(() => {
-    if (carried.length === 0 || !at.signals || !at.helper || !at.reply || at.reward === undefined || !at.dataHash) return;
+    if (carried.length === 0 || !at.signals || !at.giver || !at.reply || at.reward === undefined || !at.dataHash) return;
     let live = true;
-    const place: ReceiptPlace = { signals: at.signals, chainId: at.chainId, handId: at.handId, helper: at.helper, reply: at.reply, reward: at.reward, dataHash: at.dataHash };
+    const place: ReceiptPlace = { signals: at.signals, chainId: at.chainId, handId: at.handId, giver: at.giver, reply: at.reply, reward: at.reward, dataHash: at.dataHash };
     void Promise.all(carried.map(async (line) => ((await receiptHolds(line.receipt, place)) ? line.id : undefined))).then((ids) => {
       if (live) setChecked({ key, holds: ids.filter((id): id is string => id !== undefined) });
     });

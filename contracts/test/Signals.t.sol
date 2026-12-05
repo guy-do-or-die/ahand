@@ -1264,8 +1264,8 @@ contract SignalsTest is Test {
     /// Core takes any `dataHash` at the raise. A Hand whose data is no list in the form Signals
     /// reads, here a hash of words, has no one recorded as having asked, ever: every list shown
     /// is refused `NotTheData`, by `mintThank` and `mintThankByAuthor` alike, so on its asking
-    /// side nobody donates and nobody objects against its giver, `AskerNotRecorded`, for the
-    /// whole window. The helper's Signal is still minted.
+    /// side nobody donates and nobody downs its giver, `AskerNotRecorded`, for the
+    /// whole window. The giver's Signal is still minted.
     function test_mintThank_handWithData_dataThatIsNoListRecordsNobody() public {
         uint256 id = _raiseWithData();
         Give memory give = _thankAlongTwoShakes(id);
@@ -1326,7 +1326,7 @@ contract SignalsTest is Test {
         assertEq(signals.balanceOf(bob, signals.SIGNAL_THANK()), 0);
     }
 
-    /// The helper's Signal waits for no one, data or not: anyone mints it on a Hand with data.
+    /// The giver's Signal waits for no one, data or not: anyone mints it on a Hand with data.
     function test_mintGive_handWithData_anyone() public {
         uint256 id = _raiseWithData();
         Give memory give = _thankAlongTwoShakes(id);
@@ -1696,7 +1696,7 @@ contract SignalsTest is Test {
     /// A Hand whose data names as its author the signer of the Give the raiser thanked has no one
     /// recorded as having asked, ever: the author is refused `AuthorIsGiver`, `mintThank` with
     /// the list is refused `AuthorNamed` whoever calls, so on its asking side nobody donates and
-    /// nobody objects against its giver, `AskerNotRecorded`, for the whole window. The giver
+    /// nobody downs its giver, `AskerNotRecorded`, for the whole window. The giver
     /// still donates for itself, once, and records nobody.
     function test_mintThankByAuthor_theAuthorIsTheGiver_nobodyEverAsks() public {
         (bytes32[] memory names, bytes32[] memory values) = _listNaming(bytes32(uint256(uint160(carol))));
@@ -1780,7 +1780,7 @@ contract SignalsTest is Test {
 
     /// Anyone brings the Give the raiser thanked and mints its signer's `SIGNAL_GIVE` alone,
     /// announced as a mint with the caller as the operator. The raiser's `SIGNAL_THANK` is not
-    /// minted with it: the helper's Signal does not wait for the raiser's.
+    /// minted with it: the giver's Signal does not wait for the raiser's.
     function test_mintGive_anyoneMintsTheHelpersSignalAlone() public {
         uint256 id = _raise();
         Give memory give = _thankAlongTwoShakes(id);
@@ -1817,7 +1817,7 @@ contract SignalsTest is Test {
         assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 2);
     }
 
-    /// After the helper's Signal was minted alone, `mintThank` mints the raiser's only, and a
+    /// After the giver's Signal was minted alone, `mintThank` mints the raiser's only, and a
     /// donation does the same.
     function test_mintGive_thenTheThankMintsOnlyTheRaisers() public {
         uint256 id = _raise();
@@ -2170,7 +2170,7 @@ contract SignalsTest is Test {
     }
 
     /// Signals itself is never listed: it has no way to pay anything on, so a donation or an
-    /// objection paid to it would stay in Signals for good. Found by the objection's invariant run,
+    /// Down paid to it would stay in Signals for good. Found by the Down's invariant run,
     /// where the owner listed Signals and a donation's measure stayed in it.
     function test_addDonee_neverSignalsItself() public {
         vm.prank(owner);

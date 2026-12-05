@@ -20,12 +20,12 @@ import {AHandCore, Shake, Give, SignedShake, SignedGive} from "./AHandCore.sol";
 ///         the root key included, can sign a branch of its own after it, as it can for a thank:
 ///         a tip says that the tipper paid the payees Core accepts on that route, not that they
 ///         were people who helped.
-///         Each share goes straight from the tipper to its payee: Tip holds no money, keeps no
-///         state and has nothing pending. Each payee's balance is measured around its own share,
-///         and the tipper's once around the whole tip, which must take from it exactly the shares
-///         moved, added up. A share the token refuses, or moves another amount of, refuses the
+///         Each payout goes straight from the tipper to its payee: Tip holds no money, keeps no
+///         state and has nothing pending. Each payee's balance is measured around its own payout,
+///         and the tipper's once around the whole tip, which must take from it exactly the
+///         payouts moved, added up. A payout the token refuses, or moves another amount of, refuses the
 ///         whole tip, and the tipper keeps all of it: one payee the token will not pay, a blocked
-///         address for example, stops every tip of a route through it. A share for the tipper
+///         address for example, stops every tip of a route through it. A payout for the tipper
 ///         itself, for Tip or for Core is not moved: it stays with the tipper. Paid to Tip it
 ///         could never leave, and paid to Core no Hand and nothing pending would account for it.
 ///         Only the Hand's token is paid: every Shake and Give signs the Hand's terms, its token
@@ -44,14 +44,14 @@ contract AHandTip {
     bool private transient locked;
 
     /// @notice `tipper` tips the route `routeHash` of Hand `handId` and the Give at its end, and
-    ///         `amount` in `token`, the Hand's token, leaves it for others: the shares that follow,
+    ///         `amount` in `token`, the Hand's token, leaves it for others: the payouts that follow,
     ///         added up. In the same transaction there follow, in this order: `ShakerTipped` for
     ///         each shaker paid, then `GiverTipped` if the giver is paid.
     event Tipped(
         uint256 indexed handId, address indexed tipper, address indexed token, uint256 amount, bytes32 routeHash
     );
     /// @notice `amount` left `tipper` for `payee`, the payee of the Shake at `position` of the route,
-    ///         counted from the root key. Never logged for a share that is not moved: one of zero,
+    ///         counted from the root key. Never logged for a margin that is not moved: one of zero,
     ///         or one for the tipper, Tip or Core.
     event ShakerTipped(
         uint256 indexed handId, address indexed payee, address indexed tipper, uint256 position, uint256 amount
@@ -70,10 +70,10 @@ contract AHandTip {
 
     // tip
     /// @notice Nothing of the tip would reach anyone but the tipper: the amount is zero, or each
-    ///         payee with a share is the tipper, Tip or Core.
+    ///         payee with a payout is the tipper, Tip or Core.
     error NothingPaid();
-    /// @notice The token credited a payee another amount than its share, or took from the tipper
-    ///         another amount than the shares moved, added up.
+    /// @notice The token credited a payee another amount than its payout, or took from the tipper
+    ///         another amount than the payouts moved, added up.
     error InexactTransfer();
     /// @notice Called again while a tip runs.
     error Reentered();
@@ -113,8 +113,8 @@ contract AHandTip {
 
         Give calldata give = signedGive.give;
 
-        (uint256 shares, uint256 paid) = _shares(signedShakes, amount);
-        uint256 rest = amount - shares;
+        (uint256 margins, uint256 paid) = _margins(signedShakes, amount);
+        uint256 rest = amount - margins;
         bool payGiver = rest != 0 && _moves(give.payee);
         if (payGiver) paid += rest;
         if (paid == 0) revert NothingPaid();
@@ -141,48 +141,48 @@ contract AHandTip {
         return IERC20(token);
     }
 
-    /// @dev Whether a share for `payee` is moved: not for the caller, whose share stays where it
+    /// @dev Whether a payout for `payee` is moved: not for the caller, whose payout stays where it
     ///      is, and not for Tip or Core, where it would stay for good.
     function _moves(address payee) private view returns (bool) {
         return payee != msg.sender && payee != address(this) && payee != address(core);
     }
 
-    /// @dev The shakers' shares of `amount`, each its margin of it rounded down, as in `thank`: all of
-    ///      them added up, and those that are moved added up. A share that is not moved is counted
-    ///      in the first all the same, so that it stays with the caller and never passes to the giver.
-    function _shares(
+    /// @dev The shakers' margins of `amount`, each rounded down, as in `thank`: all of them added
+    ///      up, and those that are moved added up. A margin that is not moved is counted in the
+    ///      first all the same, so that it stays with the caller and never passes to the giver.
+    function _margins(
         SignedShake[] calldata signedShakes,
         uint256 amount
-    ) private view returns (uint256 shares, uint256 paid) {
+    ) private view returns (uint256 margins, uint256 paid) {
         for (uint256 position; position < signedShakes.length; ++position) {
             Shake calldata shake = signedShakes[position].shake;
 
-            uint256 share = Math.mulDiv(amount, shake.claimBps - shake.nextClaimBps, BPS);
-            shares += share;
+            uint256 margin = Math.mulDiv(amount, shake.claimBps - shake.nextClaimBps, BPS);
+            margins += margin;
 
-            if (_moves(shake.payee)) paid += share;
+            if (_moves(shake.payee)) paid += margin;
         }
     }
 
-    /// @dev Pays each shaker its share of `amount`, as `_shares` works it out. A share of zero,
+    /// @dev Pays each shaker its margin of `amount`, as `_margins` works it out. A margin of zero,
     ///      or one that is not moved, is not logged.
     function _payShakers(uint256 handId, IERC20 token, SignedShake[] calldata signedShakes, uint256 amount) private {
         for (uint256 position; position < signedShakes.length; ++position) {
             Shake calldata shake = signedShakes[position].shake;
 
-            uint256 share = Math.mulDiv(amount, shake.claimBps - shake.nextClaimBps, BPS);
+            uint256 margin = Math.mulDiv(amount, shake.claimBps - shake.nextClaimBps, BPS);
 
-            if (share == 0 || !_moves(shake.payee)) continue;
+            if (margin == 0 || !_moves(shake.payee)) continue;
 
-            emit ShakerTipped(handId, shake.payee, msg.sender, position, share);
+            emit ShakerTipped(handId, shake.payee, msg.sender, position, margin);
 
-            _transferExact(token, shake.payee, share);
+            _transferExact(token, shake.payee, margin);
         }
     }
 
     /// @dev Moves `amount` of `token` from the caller to `to`, Tip being the one let to move it.
-    ///      Only `to` is measured here, afresh on each call, so a payee named twice is measured share
-    ///      by share: a token that credits it any other amount is refused. The caller is measured
+    ///      Only `to` is measured here, afresh on each call, so a payee named twice is measured payout
+    ///      by payout: a token that credits it any other amount is refused. The caller is measured
     ///      once for the whole tip, in `tip`.
     function _transferExact(IERC20 token, address to, uint256 amount) private {
         uint256 toBefore = token.balanceOf(to);

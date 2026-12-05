@@ -83,10 +83,10 @@ export function AnswerThread(props: {
 }
 
 /**
- * The gist the helper held back, under the conversation. It waits for the asker's reply and goes
- * by itself once a reply's receipt checks (receipt.ts): the helper chose to send it when writing.
+ * The gist the giver held back, under the conversation. It waits for the asker's reply and goes
+ * by itself once a reply's receipt checks (receipt.ts): the giver chose to send it when writing.
  * A reply without one, or with one that does not check, leaves it waiting with one quiet button:
- * sending it then is the helper's own choice. Why, and the receipt itself (with the way to save
+ * sending it then is the giver's own choice. Why, and the receipt itself (with the way to save
  * it as a file), are the lens's: the calm view shows the gist and nothing about receipts.
  */
 function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<ReturnType<typeof useHeld>>; chatKey: Hex; inbox: Hex; hand: HandRef; replies: readonly HeardLine[] }) {
@@ -95,7 +95,7 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
   const reward = read.data?.coreHand.reward;
   const dataHash = read.data?.coreHand.dataHash;
   const signals = config.signals;
-  const { state, good } = useReceiptState(replies, { signals: signals?.address, chainId: hand.chainId, handId, helper: held.helper, reply: held.reply, reward, dataHash });
+  const { state, good } = useReceiptState(replies, { signals: signals?.address, chainId: hand.chainId, handId, giver: held.giver, reply: held.reply, reward, dataHash });
   const sent = useThreadSent(chatKey);
   const salt = sent.find((entry) => entry.envelope.kind === "give")?.answerSalt;
   const waits = Boolean(held.gist) && held.sent === undefined;
@@ -111,7 +111,7 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
       });
   }
 
-  // A receipt that checks: the gist goes now, as the helper meant it to.
+  // A receipt that checks: the gist goes now, as the giver meant it to.
   useEffect(() => {
     if (waits && state === "good") send();
   }, [waits, state]);

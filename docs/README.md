@@ -8,7 +8,7 @@ repository: the contracts in `contracts/`, the web client in `apps/web`, the vie
 > **The current SDK and link format.** Core was rewritten (`contracts/src/AHandCore.sol`), and the
 > SDK with it. `contracts/src/AHandSignals.sol` is a new contract beside Core, written step by
 > step: so far it mints two Signals for a thanked Hand and has the ERC-1155 interface with its metadata, and a Signal cannot be moved. Each side of a thanked Hand can donate once to a donee its owner lists, straight or swapped on Uniswap v3 or v4 into the measure (USDC): the giver, and on the asking side only the account Signals records as having asked, the raiser or the author the Hand's data names. Both sides get 👍 by the square root of what was counted. How the Signals look is answered by a separate metadata contract, `contracts/src/AHandSignalsMeta.sol`, and the owner of `AHandSignals` can name another. Both are deployed on Base Sepolia
-> (contracts/deployments/84532-signals.json), and the SDK and the app read them: receipts on replies, objections (/object), and 🙏, 🙌, 👍 and 👎 in a person's sheet. Two pages describe Core and the SDK as they are now:
+> (contracts/deployments/84532-signals.json), and the SDK and the app read them: signed replies, Downs (/down), and 🙏, 🙌, 👍 and 👎 in a person's sheet. Two pages describe Core and the SDK as they are now:
 > [the SDK](sdk.md) and [links](links.md). [Delivery](delivery.md) describes how a giver's answer
 > reaches the raiser over Nostr relays (`packages/deliver`, and `infra/relay` for local tests).
 > [The view server](view.md) describes the preview server for messengers' link previews (`apps/view`).

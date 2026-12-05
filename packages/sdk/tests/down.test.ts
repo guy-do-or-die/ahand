@@ -26,39 +26,39 @@ import { DATA_FORMAT, dataHashOf, textValue, type Statement } from "../src/data.
 import {
   AUTHOR_NAME,
   AUTHOR_TYPES,
-  OBJECTION_WINDOW,
+  DOWN_WINDOW,
   SIGNALS_ABI,
   askingSideOf,
   authorTypedData,
   mintThankCall,
   namesAuthor,
-  raiserObjectionTakes,
+  raiserDownTakes,
   readAsker,
   signalsListOf,
-  checkReceiptOnChain,
+  checkReplyOnChain,
   decodeSignalsError,
   downRaiserCall,
   downGiverCall,
   handEndOf,
   measuredPrice,
-  objectionCalls,
-  objectionWindowAt,
-  objectionWindowEndOf,
+  downCalls,
+  downWindowAt,
+  downWindowEndOf,
   readAccountSignals,
   readDonees,
   readDowns,
-  readObjectedBy,
-  readObjectionWindow,
+  readRaiserDownedBy,
+  readDownWindow,
   readRoom,
-  readSaid,
+  readHandDowns,
   readSignalsSetup,
   readThankedGiver,
-  receiptObjectionPrice,
+  replyDownPrice,
   roomOf,
   signalsErrorOf,
-  signalsReceiptOf,
-  thankedObjectionPrice,
-} from "../src/objection.js";
+  signalsReplyOf,
+  giverDownPrice,
+} from "../src/down.js";
 import { replyAddressOf, signReply } from "../src/reply.js";
 import { newKey, signGiveWithKey, signGiveWithWallet, toCoreSignature } from "../src/sign.js";
 import { CORE_ABI, approveCall, type Call } from "../src/tx.js";
@@ -76,42 +76,42 @@ describe("a Hand's end and its window", () => {
     // A refund comes at or after the expiry: the end is still the expiry.
     expect(handEndOf({ expiry: 1_000, closedAt: 1_500 })).toBe(1_000);
     expect(handEndOf({ expiry: 0, closedAt: 0 })).toBeUndefined();
-    expect(objectionWindowEndOf({ expiry: 1_000, closedAt: 400 })).toBe(400 + 30 * 86_400);
+    expect(downWindowEndOf({ expiry: 1_000, closedAt: 400 })).toBe(400 + 30 * 86_400);
   });
 
-  it("takes an objection from the end's second to the window's last, both included", () => {
+  it("takes a Down from the end's second to the window's last, both included", () => {
     const hand = { expiry: 1_000, closedAt: 400 };
-    expect(objectionWindowAt({ expiry: 0, closedAt: 0 }, 5)).toBe("missing");
-    expect(objectionWindowAt(hand, 399)).toBe("before");
-    expect(objectionWindowAt(hand, 400)).toBe("open");
-    expect(objectionWindowAt(hand, 400 + OBJECTION_WINDOW)).toBe("open");
-    expect(objectionWindowAt(hand, 401 + OBJECTION_WINDOW)).toBe("late");
+    expect(downWindowAt({ expiry: 0, closedAt: 0 }, 5)).toBe("missing");
+    expect(downWindowAt(hand, 399)).toBe("before");
+    expect(downWindowAt(hand, 400)).toBe("open");
+    expect(downWindowAt(hand, 400 + DOWN_WINDOW)).toBe("open");
+    expect(downWindowAt(hand, 401 + DOWN_WINDOW)).toBe("late");
   });
 });
 
-describe("the price of an objection", () => {
+describe("the price of a Down", () => {
   it("is 1 % of what it is priced by, in whole millionths of one token", () => {
-    expect(receiptObjectionPrice(25_000_000n, 6)).toEqual({ amount: 250_000n, weight: 250_000n });
-    expect(thankedObjectionPrice(100_000_000n, 6)).toEqual({ amount: 1_000_000n, weight: 1_000_000n });
+    expect(replyDownPrice(25_000_000n, 6)).toEqual({ amount: 250_000n, weight: 250_000n });
+    expect(giverDownPrice(100_000_000n, 6)).toEqual({ amount: 1_000_000n, weight: 1_000_000n });
     // 18 decimals: the part under a millionth is neither paid nor weighed.
-    expect(thankedObjectionPrice(10n ** 18n + 123n, 18)).toEqual({ amount: 10n ** 16n, weight: 10_000n });
+    expect(giverDownPrice(10n ** 18n + 123n, 18)).toEqual({ amount: 10n ** 16n, weight: 10_000n });
     // Less than a millionth of a token weighs nothing: Signals refuses it.
     expect(measuredPrice(10n ** 11n, 18)).toBeUndefined();
-    expect(receiptObjectionPrice(99n, 6)).toBeUndefined();
+    expect(replyDownPrice(99n, 6)).toBeUndefined();
   });
 
-  it("against a raiser is the receipt's price or the room left, whichever is less", () => {
+  it("against a raiser is the signed reply's price or the room left, whichever is less", () => {
     expect(roomOf(100_000_000n, 0n)).toBe(1_000_000n);
     expect(roomOf(100_000_000n, 1_000_000n)).toBe(0n);
-    expect(raiserObjectionTakes(25_000_000n, 1_000_000n, 6)).toEqual({ amount: 250_000n, weight: 250_000n });
-    expect(raiserObjectionTakes(100_000_000n, 300_000n, 6)).toEqual({ amount: 300_000n, weight: 300_000n });
-    expect(raiserObjectionTakes(100_000_000n, 0n, 6)).toBeUndefined();
+    expect(raiserDownTakes(25_000_000n, 1_000_000n, 6)).toEqual({ amount: 250_000n, weight: 250_000n });
+    expect(raiserDownTakes(100_000_000n, 300_000n, 6)).toEqual({ amount: 300_000n, weight: 300_000n });
+    expect(raiserDownTakes(100_000_000n, 0n, 6)).toBeUndefined();
   });
 });
 
 describe("Signals' errors", () => {
-  it("are named by their selectors, as checkReceipt answers", () => {
-    for (const name of ["NotTheData", "NoReceiptKey", "NotReplied", "ImpossibleReward", "NotAHelper", "AlreadySaid"] as const) {
+  it("are named by their selectors, as checkReply answers", () => {
+    for (const name of ["NotTheData", "NoReplyKey", "NotReplied", "ImpossibleReward", "CannotDownRaiser", "AlreadyDowned"] as const) {
       expect(signalsErrorOf(toFunctionSelector(`${name}()`))).toBe(name);
     }
     expect(signalsErrorOf(toFunctionSelector("OwnableUnauthorizedAccount(address)"))).toBe("OwnableUnauthorizedAccount");
@@ -120,7 +120,7 @@ describe("Signals' errors", () => {
   });
 });
 
-describe("the receipt and the calls", () => {
+describe("the signed reply and the calls", () => {
   const statements: Statement[] = [
     { name: "title", value: textValue("A quiet café") },
     { name: "reply.a1", value: pad("0x00000000000000000000000000000000000a11ce", { size: 32 }) },
@@ -128,17 +128,17 @@ describe("the receipt and the calls", () => {
   ];
 
   it("carries the Hand's whole list sorted, so it hashes to the Hand's dataHash", () => {
-    const receipt = signalsReceiptOf({ reward: 5n, sig: "0x01", statements });
-    expect(receipt.names).toEqual([...receipt.names].sort());
+    const reply = signalsReplyOf({ reward: 5n, sig: "0x01", statements });
+    expect(reply.names).toEqual([...reply.names].sort());
     const hashed = keccak256(
-      encodeAbiParameters([{ type: "bytes32" }, { type: "bytes32[]" }, { type: "bytes32[]" }], [DATA_FORMAT, receipt.names, receipt.values]),
+      encodeAbiParameters([{ type: "bytes32" }, { type: "bytes32[]" }, { type: "bytes32[]" }], [DATA_FORMAT, reply.names, reply.values]),
     );
     expect(hashed).toBe(dataHashOf(statements));
   });
 
-  it("show Signals the list a receipt shows, and say whether it names an author", () => {
+  it("show Signals the list a signed reply shows, and say whether it names an author", () => {
     const list = signalsListOf(statements);
-    expect(list).toEqual({ names: signalsReceiptOf({ reward: 5n, sig: "0x01", statements }).names, values: signalsReceiptOf({ reward: 5n, sig: "0x01", statements }).values });
+    expect(list).toEqual({ names: signalsReplyOf({ reward: 5n, sig: "0x01", statements }).names, values: signalsReplyOf({ reward: 5n, sig: "0x01", statements }).values });
     expect(namesAuthor(list)).toBe(false);
     const authored = signalsListOf([...statements, { name: "author", value: pad("0x00000000000000000000000000000000000000a3", { size: 32 }) }]);
     expect(namesAuthor(authored)).toBe(true);
@@ -172,21 +172,21 @@ describe("the receipt and the calls", () => {
   });
 
   it("are Signals' downRaiser and downGiver, with the approval first only when paid in fresh units", () => {
-    const receipt = signalsReceiptOf({ reward: 25_000_000n, sig: "0xabcd", statements });
+    const reply = signalsReplyOf({ reward: 25_000_000n, sig: "0xabcd", statements });
     const textHash = textValue("No answer came.");
-    const asker = downRaiserCall(SIGNALS, 7n, receipt, { payment: { byCounted: false, doneeId: 2n }, textHash });
+    const asker = downRaiserCall(SIGNALS, 7n, reply, { payment: { byCounted: false, doneeId: 2n }, textHash });
     expect(asker.to).toBe(SIGNALS);
     expect(decodeFunctionData({ abi: SIGNALS_ABI, data: asker.data })).toEqual({
       functionName: "downRaiser",
-      args: [7n, receipt, false, 2n, textHash],
+      args: [7n, reply, false, 2n, textHash],
     });
 
     const give: Give = { signer: getAddress("0x00000000000000000000000000000000000000a1"), payee: getAddress("0x00000000000000000000000000000000000000a2"), claimBps: 9_000, routeHash: zeroHash, dataHash: zeroHash };
     const giver = downGiverCall(SIGNALS, 7n, give, { payment: { byCounted: true }, textHash });
     expect(decodeFunctionData({ abi: SIGNALS_ABI, data: giver.data })).toEqual({ functionName: "downGiver", args: [7n, give, true, 0n, textHash] });
 
-    expect(objectionCalls({ measure: USD, signals: SIGNALS, amount: 250_000n, payment: { byCounted: true }, objection: giver })).toEqual([giver]);
-    expect(objectionCalls({ measure: USD, signals: SIGNALS, amount: 250_000n, payment: { byCounted: false, doneeId: 2n }, objection: asker })).toEqual([
+    expect(downCalls({ measure: USD, signals: SIGNALS, amount: 250_000n, payment: { byCounted: true }, down: giver })).toEqual([giver]);
+    expect(downCalls({ measure: USD, signals: SIGNALS, amount: 250_000n, payment: { byCounted: false, doneeId: 2n }, down: asker })).toEqual([
       approveCall(USD, SIGNALS, 250_000n),
       asker,
     ]);
@@ -195,13 +195,13 @@ describe("the receipt and the calls", () => {
 
 const signalsBuilt = join(REPO_ROOT, "contracts/out/AHandSignals.sol/AHandSignals.json");
 
-describe.skipIf(!existsSync(signalsBuilt))("objections on a running Signals beside Core", () => {
+describe.skipIf(!existsSync(signalsBuilt))("downs on a running Signals beside Core", () => {
   const raiser = privateKeyToAccount(ANVIL_KEYS[1]!);
-  const giver = privateKeyToAccount(ANVIL_KEYS[2]!);
-  const helper = privateKeyToAccount(ANVIL_KEYS[4]!);
+  const thankedGiver = privateKeyToAccount(ANVIL_KEYS[2]!);
+  const giver = privateKeyToAccount(ANVIL_KEYS[4]!);
   const donee = privateKeyToAccount(ANVIL_KEYS[9]!).address;
   const REWARD = 100_000_000n;
-  const replySecret = keccak256(stringToBytes("the Hand's reply key in the objection tests"));
+  const replySecret = keccak256(stringToBytes("the Hand's reply key in the down tests"));
 
   let chain: Chain;
   let signals: Address;
@@ -214,14 +214,14 @@ describe.skipIf(!existsSync(signalsBuilt))("objections on a running Signals besi
   async function send(account: typeof raiser, call: Call): Promise<bigint> {
     const wallet = createWalletClient({ account, chain: foundry, transport: http(chain.rpc) });
     const hash = await wallet.sendTransaction({ to: call.to, data: call.data, chain: foundry });
-    const receipt = await chain.client.waitForTransactionReceipt({ hash, pollingInterval: 50 });
-    if (receipt.status !== "success") throw new Error(`${hash} reverted`);
-    return receipt.blockNumber;
+    const reply = await chain.client.waitForTransactionReceipt({ hash, pollingInterval: 50 });
+    if (reply.status !== "success") throw new Error(`${hash} reverted`);
+    return reply.blockNumber;
   }
 
-  async function receiptFor(who: Address, reward: bigint) {
-    const sig = await signReply(replySecret, { chainId: foundry.id, signals, handId, helper: who, reward, dataHash: hand.dataHash });
-    return signalsReceiptOf({ reward, sig, statements });
+  async function replyFor(who: Address, reward: bigint) {
+    const sig = await signReply(replySecret, { chainId: foundry.id, signals, handId, giver: who, reward, dataHash: hand.dataHash });
+    return signalsReplyOf({ reward, sig, statements });
   }
 
   beforeAll(async () => {
@@ -240,7 +240,7 @@ describe.skipIf(!existsSync(signalsBuilt))("objections on a running Signals besi
     signals = getAddress((await chain.client.waitForTransactionReceipt({ hash })).contractAddress!);
     await send(chain.deployer, { to: signals, data: encodeAddDonee(donee) });
 
-    // A Hand whose root list names its reply key, raised and thanked to `giver`.
+    // A Hand whose root list names its reply key, raised and thanked to `thankedGiver`.
     const root = newKey();
     statements = [
       { name: "content", value: textValue("Who can fix a 1978 Vespa in Lisbon?") },
@@ -255,12 +255,12 @@ describe.skipIf(!existsSync(signalsBuilt))("objections on a running Signals besi
     });
     handId = await chain.client.readContract({ address: chain.core, abi: CORE_ABI, functionName: "handsCount" });
     hand = { handId, raiser: raiser.address, token: usd, rootKey: root.address, payoutGasK: 200, minClaimBps: 5_000, dataHash };
-    give = { signer: giver.address, payee: giver.address, claimBps: 10_000, routeHash: zeroHash, dataHash: zeroHash };
+    give = { signer: thankedGiver.address, payee: thankedGiver.address, claimBps: 10_000, routeHash: zeroHash, dataHash: zeroHash };
     const at = domain(foundry.id, chain.core);
     const signedGive = {
       give,
       keySig: await signGiveWithKey(root.privateKey, at, hand, give),
-      giverSig: toCoreSignature(await signGiveWithWallet(giver, at, hand, give)),
+      giverSig: toCoreSignature(await signGiveWithWallet(thankedGiver, at, hand, give)),
     };
     await send(raiser, { to: chain.core, data: encodeCore("thank", [handId, [], signedGive, zeroHash]) });
   }, 120_000);
@@ -272,79 +272,79 @@ describe.skipIf(!existsSync(signalsBuilt))("objections on a running Signals besi
   it("reads the setup, the donees, the giver Core keeps and the window", async () => {
     expect(await readSignalsSetup(chain.client, signals)).toEqual({ core: chain.core, measure: usd, decimals: 6 });
     expect(await readDonees(chain.client, signals)).toEqual([{ doneeId: 1n, account: donee }]);
-    expect(await readThankedGiver(chain.client, chain.core, handId)).toMatchObject({ giver: giver.address, claimBps: 10_000, shakesCount: 0 });
-    const window = await readObjectionWindow(chain.client, chain.core, handId);
+    expect(await readThankedGiver(chain.client, chain.core, handId)).toMatchObject({ giver: thankedGiver.address, claimBps: 10_000, shakesCount: 0 });
+    const window = await readDownWindow(chain.client, chain.core, handId);
     const closedAt = (await chain.client.readContract({ address: chain.core, abi: CORE_ABI, functionName: "hands", args: [handId] }))[3];
-    expect(window).toEqual({ end: closedAt, windowEnd: closedAt + OBJECTION_WINDOW });
-    expect(await readObjectionWindow(chain.client, chain.core, 999n)).toBeUndefined();
+    expect(window).toEqual({ end: closedAt, windowEnd: closedAt + DOWN_WINDOW });
+    expect(await readDownWindow(chain.client, chain.core, 999n)).toBeUndefined();
   });
 
-  it("checks a receipt as downRaiser will, and names what fails", async () => {
-    const good = await receiptFor(helper.address, 25_000_000n);
-    const at = { signals, handId, helper: helper.address };
-    expect(await checkReceiptOnChain(chain.client, at, good)).toEqual({ ok: true });
-    expect(await checkReceiptOnChain(chain.client, at, { ...good, reward: 26_000_000n })).toMatchObject({ ok: false, error: "NotReplied" });
-    expect(await checkReceiptOnChain(chain.client, at, { ...good, values: [...good.values].reverse() })).toMatchObject({ ok: false, error: "NotTheData" });
-    expect(await checkReceiptOnChain(chain.client, at, await receiptFor(helper.address, REWARD + 1n))).toMatchObject({ ok: false, error: "ImpossibleReward" });
-    const thanked = await receiptFor(giver.address, 25_000_000n);
-    expect(await checkReceiptOnChain(chain.client, { ...at, helper: giver.address }, thanked)).toMatchObject({ ok: false, error: "NotAHelper" });
+  it("checks a signed reply as downRaiser will, and names what fails", async () => {
+    const good = await replyFor(giver.address, 25_000_000n);
+    const at = { signals, handId, giver: giver.address };
+    expect(await checkReplyOnChain(chain.client, at, good)).toEqual({ ok: true });
+    expect(await checkReplyOnChain(chain.client, at, { ...good, reward: 26_000_000n })).toMatchObject({ ok: false, error: "NotReplied" });
+    expect(await checkReplyOnChain(chain.client, at, { ...good, values: [...good.values].reverse() })).toMatchObject({ ok: false, error: "NotTheData" });
+    expect(await checkReplyOnChain(chain.client, at, await replyFor(giver.address, REWARD + 1n))).toMatchObject({ ok: false, error: "ImpossibleReward" });
+    const thanked = await replyFor(thankedGiver.address, 25_000_000n);
+    expect(await checkReplyOnChain(chain.client, { ...at, giver: thankedGiver.address }, thanked)).toMatchObject({ ok: false, error: "CannotDownRaiser" });
   });
 
-  it("takes a helper's objection against the raiser out of the room, paid to the donee", async () => {
-    const receipt = await receiptFor(helper.address, 25_000_000n);
+  it("takes a giver's Down on the raiser out of the room, paid to the donee", async () => {
+    const reply = await replyFor(giver.address, 25_000_000n);
     expect(await readRoom(chain.client, { signals, core: chain.core, handId })).toEqual({ room: 1_000_000n, taken: 0n, reward: REWARD });
-    expect(await readObjectedBy(chain.client, signals, handId, helper.address)).toBe(false);
+    expect(await readRaiserDownedBy(chain.client, signals, handId, giver.address)).toBe(false);
 
-    const price = raiserObjectionTakes(receipt.reward, 1_000_000n, 6)!;
+    const price = raiserDownTakes(reply.reward, 1_000_000n, 6)!;
     const payment = { byCounted: false, doneeId: 1n } as const;
-    const objection = downRaiserCall(signals, handId, receipt, { payment, textHash: textValue("Replied, then thanked someone else.") });
+    const down = downRaiserCall(signals, handId, reply, { payment, textHash: textValue("Replied, then thanked someone else.") });
     let block = 0n;
-    for (const call of objectionCalls({ measure: usd, signals, amount: price.amount, payment, objection })) block = await send(helper, call);
+    for (const call of downCalls({ measure: usd, signals, amount: price.amount, payment, down })) block = await send(giver, call);
 
-    expect(await readObjectedBy(chain.client, signals, handId, helper.address)).toBe(true);
+    expect(await readRaiserDownedBy(chain.client, signals, handId, giver.address)).toBe(true);
     expect(await readRoom(chain.client, { signals, core: chain.core, handId })).toEqual({ room: 750_000n, taken: 250_000n, reward: REWARD });
-    expect(await readAccountSignals(chain.client, signals, raiser.address)).toMatchObject({ objected: 250_000n, down: 0n });
-    expect(await checkReceiptOnChain(chain.client, { signals, handId, helper: helper.address }, receipt)).toMatchObject({ ok: false, error: "AlreadySaid" });
+    expect(await readAccountSignals(chain.client, signals, raiser.address)).toMatchObject({ downed: 250_000n, down: 0n });
+    expect(await checkReplyOnChain(chain.client, { signals, handId, giver: giver.address }, reply)).toMatchObject({ ok: false, error: "AlreadyDowned" });
 
     // Sent again, Signals refuses it, and the SDK names the refusal.
     const again = await chain.client
-      .call({ account: helper.address, to: objection.to, data: objection.data })
+      .call({ account: giver.address, to: down.to, data: down.data })
       .then(() => undefined, (error: unknown) => decodeSignalsError(error));
-    expect(again).toBe("AlreadySaid");
+    expect(again).toBe("AlreadyDowned");
 
     const downs = await readDowns(chain.client, signals, handId, { fromBlock: block });
     expect(downs).toHaveLength(1);
-    expect(downs[0]).toMatchObject({ from: helper.address, to: raiser.address, side: "raiser", amount: 250_000n, weight: 250_000n, base: 25_000_000n, byCounted: false, doneeId: 1n });
+    expect(downs[0]).toMatchObject({ from: giver.address, to: raiser.address, role: "raiser", amount: 250_000n, weight: 250_000n, base: 25_000_000n, byCounted: false, doneeId: 1n });
   });
 
   it("records nobody as having asked on a Hand with data until its list is shown, then the raiser", async () => {
     expect(await readAsker(chain.client, signals, handId)).toBeUndefined();
     expect(askingSideOf(hand, undefined)).toBeUndefined();
-    const objection = downGiverCall(signals, handId, give, { payment: { byCounted: true }, textHash: zeroHash });
+    const down = downGiverCall(signals, handId, give, { payment: { byCounted: true }, textHash: zeroHash });
     const refused = await chain.client
-      .call({ account: raiser.address, to: objection.to, data: objection.data })
+      .call({ account: raiser.address, to: down.to, data: down.data })
       .then(() => undefined, (error: unknown) => decodeSignalsError(error));
     expect(refused).toBe("AskerNotRecorded");
 
     // Anyone shows the list; it names no author, so the raiser is recorded.
-    await send(helper, mintThankCall(signals, handId, give, signalsListOf(statements)));
+    await send(giver, mintThankCall(signals, handId, give, signalsListOf(statements)));
     expect(await readAsker(chain.client, signals, handId)).toBe(raiser.address);
     expect(await readAccountSignals(chain.client, signals, raiser.address)).toMatchObject({ thank: 1n });
   });
 
-  it("takes the asker's objection against the giver at 1 % of the reward, once", async () => {
-    const price = thankedObjectionPrice(REWARD, 6)!;
+  it("takes the asker's Down on the thanked giver at 1 % of the reward, once", async () => {
+    const price = giverDownPrice(REWARD, 6)!;
     const payment = { byCounted: false, doneeId: 1n } as const;
     expect(askingSideOf(hand, await readAsker(chain.client, signals, handId))).toBe(raiser.address);
-    const objection = downGiverCall(signals, handId, give, { payment, textHash: zeroHash });
-    for (const call of objectionCalls({ measure: usd, signals, amount: price.amount, payment, objection })) await send(raiser, call);
+    const down = downGiverCall(signals, handId, give, { payment, textHash: zeroHash });
+    for (const call of downCalls({ measure: usd, signals, amount: price.amount, payment, down })) await send(raiser, call);
 
-    expect(await readSaid(chain.client, signals, handId)).toEqual({ againstRaiser: 250_000n, againstGiver: true });
-    // The mint before it gave the giver its 🙌.
-    expect(await readAccountSignals(chain.client, signals, giver.address)).toEqual({ counted: 0n, objected: 1_000_000n, give: 1n, thank: 0n, up: 0n, down: 1n });
+    expect(await readHandDowns(chain.client, signals, handId)).toEqual({ againstRaiser: 250_000n, againstGiver: true });
+    // The mint before it gave the thanked giver its 🙌.
+    expect(await readAccountSignals(chain.client, signals, thankedGiver.address)).toEqual({ counted: 0n, downed: 1_000_000n, give: 1n, thank: 0n, up: 0n, down: 1n });
     const downs = await readDowns(chain.client, signals, handId, { fromBlock: 0n });
-    expect(downs.map((down) => down.side)).toEqual(["raiser", "giver"]);
-    expect(downs[1]).toMatchObject({ from: raiser.address, to: giver.address, amount: 1_000_000n, base: REWARD });
+    expect(downs.map((down) => down.role)).toEqual(["raiser", "giver"]);
+    expect(downs[1]).toMatchObject({ from: raiser.address, to: thankedGiver.address, amount: 1_000_000n, base: REWARD });
   });
 
   it("records the author a Hand's list names, by its consent signed to the Hand, never the raiser", async () => {
@@ -361,7 +361,7 @@ describe.skipIf(!existsSync(signalsBuilt))("objections on a running Signals besi
     const id = await chain.client.readContract({ address: chain.core, abi: CORE_ABI, functionName: "handsCount" });
     const second: Hand = { handId: id, raiser: raiser.address, token: usd, rootKey: root.address, payoutGasK: 200, minClaimBps: 5_000, dataHash };
     const at = domain(foundry.id, chain.core);
-    const signedGive = { give, keySig: await signGiveWithKey(root.privateKey, at, second, give), giverSig: toCoreSignature(await signGiveWithWallet(giver, at, second, give)) };
+    const signedGive = { give, keySig: await signGiveWithKey(root.privateKey, at, second, give), giverSig: toCoreSignature(await signGiveWithWallet(thankedGiver, at, second, give)) };
     await send(raiser, { to: chain.core, data: encodeCore("thank", [id, [], signedGive, zeroHash]) });
 
     const list = signalsListOf(authored);
@@ -372,9 +372,9 @@ describe.skipIf(!existsSync(signalsBuilt))("objections on a running Signals besi
       .then(() => undefined, (error: unknown) => decodeSignalsError(error));
     expect(refused).toBe("AuthorNamed");
 
-    // The author signs once; the helper brings the consent and pays the gas.
+    // The author signs once; the giver brings the consent and pays the gas.
     const consent = await author.signTypedData(authorTypedData({ chainId: foundry.id, signals }, second));
-    await send(helper, {
+    await send(giver, {
       to: signals,
       data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "mintThankByAuthor", args: [id, give, list.names, list.values, consent] }),
     });

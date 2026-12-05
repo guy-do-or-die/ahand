@@ -8,26 +8,26 @@ import {MockUSD} from "./mocks/MockUSD.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {giveStructHash, digestOf} from "./Helpers.sol";
 
-/// The gas price list of the two objections, kept as Signals' other prices are
+/// The gas price list of the two Downs, kept as Signals' other prices are
 /// (`SignalsGas.t.sol`): each number is written to `snapshots/WordGasTest.json`. Each is the gas
 /// of a whole transaction: 21 000, the calldata and the execution. The measure is the six-decimal
-/// mock USD. In each case the objection is the first on its Hand and the first against its
+/// mock USD. In each case the Down is the first on its Hand and the first against its
 /// account, the account it is against holds the measure already, and the donee holds none of it
 /// yet.
 contract WordGasTest is Test {
     uint256 constant REWARD = 100e6;
     uint256 constant ROOT_PK = 0xA0A0; // the link's root key
     uint256 constant GIVER_PK = 0xCA401; // the giver the raiser thanks
-    uint256 constant HELPER_PK = 0xCA402; // a helper the raiser replies to and passes over
-    uint256 constant RECEIPT_PK = 0xCA403; // the Hand's receipt key
+    uint256 constant HELPER_PK = 0xCA402; // a giver the raiser replies to and passes over
+    uint256 constant REPLY_PK = 0xCA403; // the Hand's reply key
     uint16 constant GAS_K = 200; // payout gas, thousands
-    bytes32 constant TEXT = keccak256("what the objection says");
+    bytes32 constant TEXT = keccak256("what the Down says");
 
     AHandCore core;
     AHandSignals signals;
     MockUSD usd;
     address raiser;
-    address helper;
+    address giver;
     uint40 expiry;
     bytes32[] names; // every Hand's list; as a public one is described unless a test says otherwise
     bytes32[] values;
@@ -48,10 +48,10 @@ contract WordGasTest is Test {
         values = [
             keccak256("the details"),
             keccak256("an x-only inbox key"),
-            bytes32(uint256(uint160(vm.addr(RECEIPT_PK)))),
+            bytes32(uint256(uint160(vm.addr(REPLY_PK)))),
             keccak256("a title")
         ];
-        helper = vm.addr(HELPER_PK);
+        giver = vm.addr(HELPER_PK);
         expiry = uint40(block.timestamp + 30 days);
         vm.prank(signals.owner());
         signals.addDonee(makeAddr("donee"));
@@ -60,8 +60,8 @@ contract WordGasTest is Test {
         vm.prank(raiser);
         usd.approve(address(core), type(uint256).max);
         _approves(raiser);
-        usd.mint(helper, 100e6);
-        _approves(helper);
+        usd.mint(giver, 100e6);
+        _approves(giver);
     }
 
     /// `account` lets Signals move its USD.
@@ -106,11 +106,11 @@ contract WordGasTest is Test {
         return _sign(key, keccak256(abi.encodePacked("\x19\x01", domain, structHash)));
     }
 
-    /// The receipt of the reply to the helper on Hand `id`: the Hand's reward, the receipt key's
+    /// The reply to the giver on Hand `id`: the Hand's reward, the reply key's
     /// signature of the reply, and the Hand's list.
-    function _receipt(uint256 id) internal view returns (AHandSignals.Receipt memory) {
-        bytes32 structHash = keccak256(abi.encode(signals.REPLY_TYPEHASH(), id, helper, REWARD, _dataHash()));
-        return AHandSignals.Receipt(REWARD, _signTyped(RECEIPT_PK, structHash), names, values);
+    function _reply(uint256 id) internal view returns (AHandSignals.Reply memory) {
+        bytes32 structHash = keccak256(abi.encode(signals.REPLY_TYPEHASH(), id, giver, REWARD, _dataHash()));
+        return AHandSignals.Reply(REWARD, _signTyped(REPLY_PK, structHash), names, values);
     }
 
     /// `who` raises a Hand of `donation` in USD, thanks the giver's Give and donates `donation`
@@ -129,14 +129,14 @@ contract WordGasTest is Test {
         vm.stopPrank();
     }
 
-    /// The helper objects on a fresh thanked Hand with its receipt, and pays the donee in fresh
+    /// The giver puts a Down on a fresh thanked Hand with its reply, and pays the donee in fresh
     /// units or, when `byCounted`, out of its counted sum. The gas is written down under `name`.
     function _helperObjects(bool byCounted, string memory name) internal {
         (uint256 id,) = _thanked();
-        AHandSignals.Receipt memory receipt = _receipt(id);
+        AHandSignals.Reply memory reply = _reply(id);
 
-        vm.prank(helper);
-        signals.downRaiser(id, receipt, byCounted, 1, TEXT);
+        vm.prank(giver);
+        signals.downRaiser(id, reply, byCounted, 1, TEXT);
         vm.snapshotValue(name, vm.lastFrameGas().gasTotalUsed);
         assertEq(signals.balanceOf(raiser, signals.SIGNAL_DOWN()), 1);
     }
@@ -152,45 +152,43 @@ contract WordGasTest is Test {
         values = [
             keccak256("the details"),
             keccak256("an x-only inbox key"),
-            bytes32(uint256(uint160(vm.addr(RECEIPT_PK)))),
+            bytes32(uint256(uint160(vm.addr(REPLY_PK)))),
             keccak256("a salt"),
             keccak256("a title")
         ];
         _helperObjects(false, "downRaiser_fresh_dark");
     }
 
-    /// Out of counted: the helper counted 50 whole tokens, and its 7 `SIGNAL_UP` stay 7.
+    /// Out of counted: the giver counted 50 whole tokens, and its 7 `SIGNAL_UP` stay 7.
     function test_gas_downRaiser_outOfCounted() public {
-        _counts(helper, 100e6);
+        _counts(giver, 100e6);
         _helperObjects(true, "downRaiser_outOfCounted");
-        assertEq(signals.balanceOf(helper, signals.SIGNAL_UP()), 7);
+        assertEq(signals.balanceOf(giver, signals.SIGNAL_UP()), 7);
     }
 
-    /// Out of counted, when the helper's `SIGNAL_UP` drop: it counted 4 whole tokens, 2 of them,
+    /// Out of counted, when the giver's `SIGNAL_UP` drop: it counted 4 whole tokens, 2 of them,
     /// and one is burned.
     function test_gas_downRaiser_outOfCounted_upDrops() public {
-        _counts(helper, 8e6);
+        _counts(giver, 8e6);
         _helperObjects(true, "downRaiser_outOfCounted_upDrops");
-        assertEq(signals.balanceOf(helper, signals.SIGNAL_UP()), 1);
+        assertEq(signals.balanceOf(giver, signals.SIGNAL_UP()), 1);
     }
 
-    /// What the helper's application pays nothing for: the receipt checked by `eth_call` on an
+    /// What the giver's application pays nothing for: the reply checked by `eth_call` on an
     /// open Hand, its gas as a call would use it.
-    function test_gas_checkReceipt() public {
+    function test_gas_checkReply() public {
         vm.prank(raiser);
         uint256 id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, _dataHash());
-        AHandSignals.Receipt memory receipt = _receipt(id);
+        AHandSignals.Reply memory reply = _reply(id);
 
-        assertEq(
-            signals.checkReceipt(id, helper, receipt.reward, receipt.sig, receipt.names, receipt.values), bytes4(0)
-        );
-        vm.snapshotValue("checkReceipt", vm.lastFrameGas().gasTotalUsed);
+        assertEq(signals.checkReply(id, giver, reply.reward, reply.sig, reply.names, reply.values), bytes4(0));
+        vm.snapshotValue("checkReply", vm.lastFrameGas().gasTotalUsed);
     }
 
-    /// The raiser objects against the giver it thanked, in fresh units or, when `byCounted`, out
+    /// The raiser downs the giver it thanked, in fresh units or, when `byCounted`, out
     /// of the 50 whole tokens it counted. It is recorded as the one who asked first, by
     /// `mintThank` shown the Hand's list, which names no author: a Hand with data takes no
-    /// objection against its giver before someone is recorded.
+    /// Down against its giver before someone is recorded.
     function _raiserObjects(bool byCounted, string memory name) internal {
         (uint256 id, Give memory give) = _thanked();
         signals.mintThank(id, give, names, values);

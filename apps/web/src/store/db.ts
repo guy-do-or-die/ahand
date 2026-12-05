@@ -22,7 +22,7 @@ import type { Intent } from "../wallet/send";
  * | sends   | a money action on its way from this device (care, /waiting, refund) | action + place |
  * | heard   | the other person's messages in a conversation, as they reached here    | thread + message |
  * | given   | an answer this device wrote that no outbox entry holds: words and salt | id             |
- * | held    | a helper's gist, kept here until it is sent, and who signed the Give  | chat key       |
+ * | held    | a giver's gist, kept here until it is sent, and who signed the Give  | chat key       |
  *
  * A conversation's own side is in `outbox` (each message written down before it is sent); the
  * other person's side is in `heard`.
@@ -222,8 +222,8 @@ export interface GivenRecord {
 }
 
 /**
- * What a helper holds back of an answer that was sent: the gist, which leaves the device only when
- * the helper sends it, and the Give's signer, whom a receipt must name. Keyed by the Give's chat
+ * What a giver holds back of an answer that was sent: the gist, which leaves the device only when
+ * the giver sends it, and the Give's signer, whom a receipt must name. Keyed by the Give's chat
  * key's public half, the conversation's id on the giver's device (`HeardRecord.thread`). The
  * hook went with the Give; the Give's dataHash commits to hook and gist together (screens/give
  * `answerWords`), under the salt the outbox entry keeps. A giver has no account, so it is plain.
@@ -232,8 +232,8 @@ export interface HeldRecord {
   id: string;
   hand: { chainId: number; core: string; handId: string };
   giveLink: string;
-  /** The signer of the Give: the helper a receipt names. */
-  helper: Address;
+  /** The signer of the Give: the giver a receipt names. */
+  giver: Address;
   /** The address the Hand's description names under `reply.a1`, the key a receipt must be signed by; none on a Hand raised before reply keys. */
   reply?: Address;
   hook?: string;
