@@ -1,0 +1,526 @@
+/**
+ * The sealed reader on a stand slot: the guard factory beside the slot's Core, the verifier in
+ * operator mode (no TEE: the stand only, READER.md §7.1), and a whole guarded round driven from here.
+ *
+ *   bun infra/stand/sealed.ts up    --slot N     deploy the guard factory, start the verifier (detached)
+ *   bun infra/stand/sealed.ts round --slot N     one Hand paid by the owner's Pick, one by K's Award
+ *   bun infra/stand/sealed.ts down  --slot N     stop the verifier
+ *
+ * The slot's chain and relay must be up (`bun infra/stand/stand.ts up --slot N --no-view`).
+ * `round` uses the running verifier of `up` when there is one, else starts one in this process.
+ *
+ * Keys: anvil's public test accounts (the asker is account 1, the passer 2, helpers 4 and 5); the
+ * factory is deployed by `forge script --unlocked` from account 0, no key on a command line. J_id
+ * and R are drawn at random per run; J_id reaches the detached verifier only through its
+ * environment and is funded with anvil_setBalance.
+ */
+import { spawn } from "node:child_process";
+import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import {
+  PICK_TYPES,
+  answerData,
+  answerSalt,
+  checkGive,
+  dataHashOf,
+  encodeGive,
+  encodeLive,
+  guardDomain,
+  isAnswerOf,
+  keyOfSeed,
+  newSeed,
+  openAddress,
+  readHand,
+  readThank,
+  signGive,
+  signGiveWithKey,
+  textValue,
+  toAddress,
+  type Give,
+  type Statement,
+} from "@ahand/sdk";
+import { nostrTransport, newChatKey } from "@ahand/deliver";
+import {
+  concat,
+  erc20Abi,
+  keccak256,
+  pad,
+  encodeFunctionData,
+  type Abi,
+  recoverTypedDataAddress,
+  stringToHex,
+  type Address,
+  type Hex,
+} from "viem";
+import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
+
+import { aHandGuardAbi, aHandGuardFactoryAbi } from "../../packages/sdk/src/abi-guard.ts";
+import type { CardsPlain, GuardedGive, HiddenFields, Rule, RulesSealed } from "../../packages/judge/src/api.ts";
+import { bodySigner } from "../../packages/judge/src/keys.ts";
+import { guardedWords, start } from "../../packages/judge/src/main.ts";
+import { listen, newNostrKey, openPayload, openWrap, sealPayload, sealTo, type NostrEvent } from "../../packages/judge/src/nostr.ts";
+import { publicRuleOf } from "../../packages/judge/src/stub.ts";
+import { forge } from "./foundry.ts";
+import { pathsOf, REPO_ROOT } from "./ports.ts";
+import { check, flagValue, raisedIn, standFrom, World, type StandFacts } from "./seed.ts";
+
+const ASKER = 1;
+const PASSER = 2;
+const HELPER = 4;
+const WRONG_HELPER = 5;
+const SILENT_HELPER = 3;
+
+/** The verifier's port on slot N. */
+export const judgePort = (slot: number) => 18780 + slot;
+
+const say = (line: string) => console.log(`[sealed] ${line}`);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/* ------------------------------------------------------------------ guard */
+
+/** Deploys (or finds) the guard factory over the slot's Core and its test USD. */
+export async function deployGuard(stand: StandFacts): Promise<{ factory: Address; usdc: Address }> {
+  const usdc = stand.tokens.find((t) => t.kind === "usd")?.address as Address | undefined;
+  if (!usdc) throw new Error("the stand has no usd token");
+  const world = new World(stand);
+  const sender = world.address(0);
+  // DeployGuard.s.sol reads deployments/<chainId>.json even when GUARD_CORE is set (vm.envOr's
+  // default is evaluated first); on the stand that file (ignored by git) may not exist.
+  const placeholder = join(REPO_ROOT, "contracts/deployments", `${stand.chainId}.json`);
+  if (!existsSync(placeholder)) writeFileSync(placeholder, JSON.stringify({ core: stand.core }));
+  const result = await forge(
+    ["script", "script/DeployGuard.s.sol", "--rpc-url", stand.rpc, "--unlocked", "--sender", sender, "--broadcast"],
+    { env: { GUARD_CORE: stand.core, GUARD_USDC: usdc } },
+  );
+  if (result.code !== 0) throw new Error(`DeployGuard.s.sol failed:\n${result.stdout.slice(-2000)}\n${result.stderr.slice(-2000)}`);
+  const file = join(REPO_ROOT, "contracts/deployments", `${stand.chainId}-guard.json`);
+  const json = JSON.parse(readFileSync(file, "utf8"));
+  check(json.core.toLowerCase() === stand.core.toLowerCase(), "the guard file names another Core");
+  const code = await world.client.getCode({ address: json.factory });
+  check(code && code !== "0x", "no factory code after DeployGuard");
+  return { factory: json.factory, usdc };
+}
+
+/* --------------------------------------------------------------- verifier */
+
+function judgeEnv(stand: StandFacts, factory: Address, usdc: Address, jidKey: Hex, port: number): Record<string, string> {
+  return {
+    JUDGE_MODE: "operator",
+    MODEL: "stub",
+    JUDGE_ID_KEY: jidKey,
+    CHAIN_ID: String(stand.chainId),
+    BASE_RPC: stand.rpc,
+    CORE: stand.core,
+    GUARD_FACTORY: factory,
+    USDC: usdc,
+    RELAYS: stand.relay!,
+    PORT: String(port),
+  };
+}
+
+interface JudgeFile {
+  url: string;
+  pid: number;
+  factory: Address;
+  usdc: Address;
+  jid: Address;
+}
+
+const judgeFile = (slot: number) => join(pathsOf(slot).dir, "judge.json");
+
+async function up(slot: number): Promise<JudgeFile> {
+  const stand = standFrom(["--slot", String(slot)]);
+  if (!stand.relay) throw new Error("the slot has no relay");
+  const { factory, usdc } = await deployGuard(stand);
+  const world = new World(stand);
+  const jidKey = generatePrivateKey();
+  const jid = privateKeyToAddress(jidKey);
+  await world.test.setBalance({ address: jid, value: 10n ** 20n });
+  const port = judgePort(slot);
+  const log = join(pathsOf(slot).logs, "judge.log");
+  const out = openSync(log, "a");
+  const child = spawn("bun", [join(REPO_ROOT, "packages/judge/src/main.ts")], {
+    cwd: REPO_ROOT,
+    env: { ...process.env, ...judgeEnv(stand, factory, usdc, jidKey, port) },
+    detached: true,
+    stdio: ["ignore", out, out],
+  });
+  child.unref();
+  closeSync(out);
+  const url = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 100; i++) {
+    try {
+      const r = await fetch(`${url}/v1/info`);
+      if (r.ok) break;
+    } catch {
+      /* not yet */
+    }
+    await sleep(100);
+  }
+  const record: JudgeFile = { url, pid: child.pid!, factory, usdc, jid };
+  writeFileSync(judgeFile(slot), JSON.stringify(record, null, 2));
+  say(`verifier (operator mode) on ${url}, pid ${child.pid}, log ${log}`);
+  say(`guard factory ${factory}`);
+  return record;
+}
+
+function down(slot: number): void {
+  const file = judgeFile(slot);
+  if (!existsSync(file)) return say("no verifier on this slot");
+  const { pid } = JSON.parse(readFileSync(file, "utf8")) as JudgeFile;
+  try {
+    process.kill(-pid, "SIGTERM");
+  } catch {
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch {
+      /* gone */
+    }
+  }
+  rmSync(file, { force: true });
+  say(`stopped verifier ${pid}`);
+}
+
+/* ------------------------------------------------------------------ client */
+
+interface SignedBody {
+  body: string;
+  sig: Hex;
+}
+
+/** GET or POST and check the body is K's. */
+async function call<T>(url: string, k: Address | undefined, init?: RequestInit): Promise<{ status: number; value?: T }> {
+  const r = await fetch(url, init);
+  if (r.status !== 200) return { status: r.status };
+  const s = (await r.json()) as SignedBody;
+  const signer = await bodySigner(s.body, s.sig);
+  const value = JSON.parse(s.body) as T & { k?: Address };
+  if (k) check(signer === k, `${url}: body not signed by K`);
+  else check(signer === value.k, `${url}: info not signed by its own K`);
+  return { status: 200, value };
+}
+
+const post = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+/* ------------------------------------------------------------------- round */
+
+interface GuardedHand {
+  handId: bigint;
+  guard: Address;
+  address: string;
+  rSecret: string;
+  rPub: Hex;
+  deadline: number;
+  rule: Rule;
+}
+
+const RULE_SLOTS = [
+  { id: "h1" as const, template: "pet_name" as const, value: "Barsik", variants: ["Барсик"] },
+  { id: "h2" as const, template: "apartment_number" as const, value: "12", variants: ["twelve"] },
+];
+
+async function raiseGuarded(world: World, judge: { url: string; k: Address; n: Hex }, factory: Address, usdc: Address, deadlineIn: number): Promise<GuardedHand> {
+  const o = world.account(ASKER);
+  let guard = (await world.client.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: "guardOf", args: [o.address] })) as Address;
+  const code = await world.client.getCode({ address: guard });
+  if (!code || code === "0x") {
+    await world.send(ASKER, { to: factory, data: encodeCall(aHandGuardFactoryAbi, "create", [o.address]) });
+  }
+  const r = newNostrKey();
+  const rPub = r.pub;
+  const now = await world.now();
+  const deadline = now.timestamp + deadlineIn;
+  const expiry = deadline + 7 * 3600;
+  const rule: Rule = {
+    v: 1,
+    question: "Find Aigerim, my neighbour from Abay 12 in Almaty, born 1998.",
+    public: [{ id: "p1", template: "has_contact" }],
+    slots: RULE_SLOTS.map((s) => ({ ...s, variants: [...s.variants] })),
+    reveal: rPub,
+    deadline,
+    autoAward: true,
+  };
+  const ruleText = JSON.stringify(rule);
+  const ruleSalt = answerSalt();
+  const ruleHash = keccak256(concat([ruleSalt, stringToHex(ruleText)]));
+  const seed = newSeed();
+  const rootKey = privateKeyToAddress(keyOfSeed(seed));
+  const word = (a: Address) => pad(a.toLowerCase() as Hex, { size: 32 });
+  const statements: Statement[] = [
+    { name: "inbox.n1", value: judge.n },
+    { name: "judge.k1", value: word(judge.k) },
+    { name: "reveal.n1", value: rPub },
+    { name: "guard", value: word(guard) },
+    { name: "judge", value: textValue("judge.ahand.eth") },
+    { name: "rule.hash", value: ruleHash },
+    { name: "rule.public", value: textValue(JSON.stringify(publicRuleOf(rule))) },
+    { name: "author", value: word(o.address) },
+  ];
+  const dataHash = dataHashOf(statements);
+  const reward = 5_000_000n;
+  await world.send(ASKER, { to: usdc, data: encodeCall(erc20Abi, "approve", [guard, reward]) });
+  const receipt = await world.send(ASKER, {
+    to: guard,
+    data: encodeCall(aHandGuardAbi, "raise", [
+      { token: usdc, reward, expiry, rootKey, payoutGasK: 250, minClaimBps: 8000, dataHash },
+      { verifier: judge.k, deadline, autoAward: true, ruleHash },
+    ]),
+  });
+  const handId = raisedIn(receipt, world.core);
+  const sealed: RulesSealed = { rule: ruleText, ruleSalt, statements };
+  const res = await call<{ ok: boolean; error?: string }>(`${judge.url}/v1/rules`, judge.k, post({
+    chainId: world.stand.chainId,
+    handId: handId.toString(),
+    from: rPub,
+    sealed: sealPayload(r.secret, judge.n, sealed),
+  }));
+  check(res.value?.ok === true, `rule refused: ${res.value?.error ?? res.status}`);
+  const { hand } = await readHand(world.client, world.core, handId);
+  const link = await encodeLive({ domain: world.domain, hand, signedShakes: [], seed }, world.options);
+  const address = toAddress({ site: world.site, link, shape: "bare" }, world.options);
+  say(`Hand ${handId} raised by guard ${guard}, rule accepted, deadline in ${deadlineIn}s`);
+  return { handId, guard, address, rSecret: r.secret, rPub, deadline, rule };
+}
+
+function encodeCall(abi: readonly unknown[], functionName: string, args: unknown[]): Hex {
+  return encodeFunctionData({ abi: abi as Abi, functionName, args });
+}
+
+interface Sent {
+  giveHash: Hex;
+  wrap: NostrEvent;
+}
+
+/** A helper answers: the Give commits to the guarded words, the envelope goes sealed to N. */
+async function answer(world: World, judge: { url: string; k: Address; n: Hex }, h: GuardedHand, live: string, helper: number, text: string, fields: HiddenFields): Promise<Sent> {
+  const account = world.account(helper);
+  const opened = await openAddress(live, world.getHand, world.options);
+  const salt = answerSalt();
+  const words = guardedWords(text, fields);
+  const give: Give = {
+    signer: account.address,
+    payee: account.address,
+    claimBps: opened.end.claimBps,
+    routeHash: opened.end.routeHash,
+    dataHash: answerData(words, salt).dataHash,
+  };
+  const keySig = await signGiveWithKey(opened.linkKey!, opened.domain, opened.hand, give);
+  const giverSig = await signGive(account, "key", opened.domain, opened.hand, give);
+  const signedGive = { give, keySig, giverSig };
+  const giveHash = await checkGive(opened.domain, opened.hand, opened.signedShakes, signedGive);
+  const link = await encodeGive({ domain: opened.domain, hand: opened.hand, signedShakes: opened.signedShakes, signedGive }, world.options);
+  const giveLink = toAddress({ site: world.site, link, shape: "bare" }, world.options);
+  const chat = newChatKey();
+  const envelope: GuardedGive = {
+    v: 1,
+    kind: "give",
+    hand: { chainId: world.stand.chainId, core: world.core, handId: h.handId.toString() },
+    giveLink,
+    text,
+    fields,
+    salt,
+    replyTo: chat.pub,
+  };
+  const { wrap } = sealTo(judge.n, envelope, chat.secret.slice(2));
+  const answers = await nostrTransport([world.stand.relay!]).publish(wrap);
+  check(answers.some((a) => a.ok), "the relay refused the answer");
+  return { giveHash, wrap };
+}
+
+async function heldOf(judge: { url: string; k: Address }, h: GuardedHand, chainId: number, giveHash: Hex): Promise<number> {
+  for (let i = 0; i < 100; i++) {
+    const r = await call<{ held: { seq: number; baseBlock: number; giveHash: Hex; handId: string }; heldSig: Hex; guard: Address }>(`${judge.url}/v1/held/${giveHash}`, judge.k);
+    if (r.status === 200 && r.value) {
+      const { held, heldSig, guard } = r.value;
+      const signer = await recoverTypedDataAddress({
+        domain: guardDomain(chainId, guard),
+        types: { Held: [{ name: "handId", type: "uint256" }, { name: "giveHash", type: "bytes32" }, { name: "seq", type: "uint64" }, { name: "baseBlock", type: "uint64" }] },
+        primaryType: "Held",
+        message: { handId: BigInt(held.handId), giveHash: held.giveHash, seq: BigInt(held.seq), baseBlock: BigInt(held.baseBlock) },
+        signature: heldSig,
+      });
+      check(signer === judge.k && guard.toLowerCase() === h.guard.toLowerCase(), "Held not K's in the guard's domain");
+      return held.seq;
+    }
+    await sleep(100);
+  }
+  throw new Error(`no Held for ${giveHash}`);
+}
+
+async function cardsOf(judge: { url: string; k: Address; n: Hex }, h: GuardedHand, chainId: number): Promise<CardsPlain> {
+  const r = await call<{ sealed: string; n: Hex }>(`${judge.url}/v1/hands/${chainId}/${h.handId}/cards`, judge.k);
+  check(r.value, "no cards");
+  return openPayload<CardsPlain>(h.rSecret, judge.n, r.value!.sealed);
+}
+
+/** Waits for the reveal on R and checks it against Core's thanks. */
+async function revealOf(world: World, h: GuardedHand, judgeN: Hex, since: number): Promise<GuardedGive> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      l.stop();
+      reject(new Error("no reveal within 60 s"));
+    }, 60_000);
+    const l = listen([world.stand.relay!], h.rSecret, since, async (a) => {
+      try {
+        const opened = openWrap(a.wrap, h.rSecret);
+        if (opened.from.toLowerCase() !== judgeN.toLowerCase()) return;
+        const env = opened.content as GuardedGive;
+        if (env.hand?.handId !== h.handId.toString()) return;
+        clearTimeout(timer);
+        l.stop();
+        resolve(env);
+      } catch {
+        /* not ours */
+      }
+    });
+  });
+}
+
+async function round(slot: number): Promise<void> {
+  const stand = standFrom(["--slot", String(slot)]);
+  if (!stand.relay) throw new Error("the slot has no relay");
+  const world = new World(stand);
+  let stopInProcess: (() => void) | undefined;
+  let jf: JudgeFile;
+  if (existsSync(judgeFile(slot))) {
+    jf = JSON.parse(readFileSync(judgeFile(slot), "utf8"));
+    say(`using the running verifier ${jf.url}`);
+  } else {
+    const { factory, usdc } = await deployGuard(stand);
+    const jidKey = generatePrivateKey();
+    await world.test.setBalance({ address: privateKeyToAddress(jidKey), value: 10n ** 20n });
+    const port = judgePort(slot);
+    const started = await start(judgeEnv(stand, factory, usdc, jidKey, port));
+    stopInProcess = started.stop;
+    jf = { url: `http://127.0.0.1:${started.port}`, pid: process.pid, factory, usdc, jid: privateKeyToAddress(jidKey) };
+    say(`verifier started in this process on ${jf.url}`);
+  }
+  try {
+    const info = await call<{ k: Address; n: Hex; jId: Address; mode: string; boot: number }>(`${jf.url}/v1/info`, undefined);
+    check(info.value, "no info");
+    const judge = { url: jf.url, k: info.value!.k, n: info.value!.n };
+    check(info.value!.mode === "operator", "the stand runs the operator mode");
+    const att = await call<{ report_data: Hex; quote: Hex }>(`${jf.url}/v1/attest?nonce=0x${"ab".repeat(32)}`, judge.k);
+    check(att.value?.report_data.endsWith("ab".repeat(32)) && att.value.quote === "0x", "attest in operator mode: report_data bound to the nonce, no quote");
+    say(`info: K ${judge.k} N ${judge.n.slice(0, 10)}… J_id ${info.value!.jId} mode ${info.value!.mode}`);
+
+    /* ---------- round 1: paid by the owner's Pick */
+    const since = Math.floor(Date.now() / 1000) - 60;
+    const h1 = await raiseGuarded(world, judge, jf.factory, jf.usdc, 3600);
+    const passed = await world.shake(h1.address, { payee: world.address(PASSER), marginBps: 1000 });
+    const right = await answer(world, judge, h1, passed.address, HELPER, "It is me, Aigerim. Call +7 701 555 12 34.", { h1: "Барсик", h2: "12" });
+    const wrong = await answer(world, judge, h1, h1.address, WRONG_HELPER, "I am her, write to aigerim98@example.com", { h1: "Tuzik", h2: "12" });
+    const silent = await answer(world, judge, h1, h1.address, SILENT_HELPER, "My cousin knows her, ask on @aigerim_alm", {});
+    const seqs = [await heldOf(judge, h1, stand.chainId, right.giveHash), await heldOf(judge, h1, stand.chainId, wrong.giveHash), await heldOf(judge, h1, stand.chainId, silent.giveHash)];
+    say(`Held receipts, K-signed, seq ${seqs.join(", ")}`);
+    // a duplicate of the wrong one by the same helper is folded; junk to N is dropped
+    const status0 = await call<{ counts: { received: number } }>(`${jf.url}/v1/hands/${stand.chainId}/${h1.handId}`, judge.k);
+    check(status0.value?.counts.received === 3, `received ${status0.value?.counts.received}`);
+
+    // the asker's own key cannot open what the helper sealed to N
+    let askerOpened = true;
+    try {
+      openWrap(right.wrap, h1.rSecret);
+    } catch {
+      askerOpened = false;
+    }
+    check(!askerOpened, "R opened a wrap sealed to N");
+    say("R cannot open an answer sealed to N (invalid MAC)");
+
+    const plain = await cardsOf(judge, h1, stand.chainId);
+    check(plain.cards[0]?.verdict === "pass" && plain.cards[0].giveHash === right.giveHash, "the top card is not the right answer's pass");
+    check(plain.failed + plain.cards.filter((c) => c.verdict === "fail").length === 1 && plain.cantVerify === 1, "cards: one fail, one cant_verify");
+    say(`cards: ${plain.cards.map((c) => `${c.verdict}[${c.reasons.join(",")}; ${c.contact}; hops ${c.hops}; #${c.order}]`).join(" | ")}; cant verify ${plain.cantVerify}; wrong guesses ${plain.wrongGuesses}`);
+
+    // Pick: too early for award first
+    const early = await call<{ refused?: string }>(`${jf.url}/v1/award/${stand.chainId}/${h1.handId}`, judge.k, { method: "POST" });
+    check(early.value?.refused === "too-early", "award before the deadline is refused");
+
+    const helperBefore = await world.balance(jf.usdc, world.address(HELPER));
+    const passerBefore = await world.balance(jf.usdc, world.address(PASSER));
+    const asker = world.account(ASKER);
+    const pickSig = await asker.signTypedData({
+      domain: guardDomain(stand.chainId, h1.guard),
+      types: PICK_TYPES,
+      primaryType: "Pick",
+      message: { handId: h1.handId, giveHash: right.giveHash, cardsHash: plain.cardsHash },
+    });
+    const revealed1 = revealOf(world, h1, judge.n, since);
+    const picked = await call<{ txHash?: Hex; refused?: string }>(`${jf.url}/v1/pick`, judge.k, post({
+      chainId: stand.chainId,
+      handId: h1.handId.toString(),
+      giveHash: right.giveHash,
+      cardsHash: plain.cardsHash,
+      sig: pickSig,
+    }));
+    check(picked.value?.txHash, `pick refused: ${picked.value?.refused}`);
+    await world.test.mine({ blocks: 1 });
+    const rc = await world.client.waitForTransactionReceipt({ hash: picked.value!.txHash!, pollingInterval: 100 });
+    check(rc.status === "success", "thankPicked reverted");
+    const thank = await readThank(world.client, world.core, h1.handId);
+    check(thank.giveHash.toLowerCase() === right.giveHash.toLowerCase(), "Core thanked another Give");
+    const paidHelper = (await world.balance(jf.usdc, world.address(HELPER))) - helperBefore;
+    const paidPasser = (await world.balance(jf.usdc, world.address(PASSER))) - passerBefore;
+    say(`Pick relayed by J_id: tx ${picked.value!.txHash}; helper +${paidHelper}, passer +${paidPasser} (test USD units)`);
+    check(paidHelper > 0n && paidPasser > 0n, "the route was not paid");
+
+    const env = await revealed1;
+    const reopened = await openAddress(env.giveLink, world.getHand, world.options);
+    check(isAnswerOf(reopened.signedGive!.give.dataHash, guardedWords(env.text, env.fields), env.salt), "revealed words do not match the fingerprint");
+    say(`reveal to R: "${env.text}" ${JSON.stringify(env.fields)} matches the fingerprint on chain`);
+    await sleep(500);
+    const after = await call<{ status: string; outcome?: { by: string; revealed: boolean } }>(`${jf.url}/v1/hands/${stand.chainId}/${h1.handId}`, judge.k);
+    check(after.value?.status === "paid" && after.value.outcome?.by === "pick" && after.value.outcome.revealed, `status after pick: ${JSON.stringify(after.value)}`);
+    say(`status: ${after.value!.status}, outcome by ${after.value!.outcome!.by}`);
+
+    /* ---------- round 2: the asker is gone; K awards the best pass after the deadline */
+    const h2 = await raiseGuarded(world, judge, jf.factory, jf.usdc, 120);
+    const r2 = await answer(world, judge, h2, h2.address, HELPER, "This is Aigerim, +7 701 555 12 34", { h1: "barsik", h2: "twelve" });
+    await heldOf(judge, h2, stand.chainId, r2.giveHash);
+    const plain2 = await cardsOf(judge, h2, stand.chainId);
+    check(plain2.cards[0]?.verdict === "pass", "round 2: no pass");
+    const revealed2 = revealOf(world, h2, judge.n, since);
+    await world.jumpTo(h2.deadline + 1);
+    const awarded = await call<{ txHash?: Hex; refused?: string; awardSig?: Hex }>(`${jf.url}/v1/award/${stand.chainId}/${h2.handId}`, judge.k, { method: "POST" });
+    check(awarded.value?.txHash, `award refused: ${awarded.value?.refused}`);
+    await world.test.mine({ blocks: 1 });
+    const rc2 = await world.client.waitForTransactionReceipt({ hash: awarded.value!.txHash!, pollingInterval: 100 });
+    check(rc2.status === "success", "award reverted");
+    const env2 = await revealed2;
+    check(env2.fields.h1 === "barsik", "round 2 reveal");
+    await sleep(500);
+    const after2 = await call<{ status: string; outcome?: { by: string } }>(`${jf.url}/v1/hands/${stand.chainId}/${h2.handId}`, judge.k);
+    check(after2.value?.outcome?.by === "award", `round 2 outcome ${JSON.stringify(after2.value)}`);
+    say(`award after the deadline: tx ${awarded.value!.txHash}, revealed, outcome by award`);
+    say("ROUND PASSED");
+  } finally {
+    stopInProcess?.();
+  }
+}
+
+/* -------------------------------------------------------------------- main */
+
+async function main(argv: string[]): Promise<number> {
+  const [command] = argv;
+  const slot = Number(flagValue(argv, "--slot") ?? process.env.STAND_SLOT ?? "0");
+  if (command === "up") await up(slot);
+  else if (command === "down") down(slot);
+  else if (command === "round") await round(slot);
+  else {
+    console.error("usage: bun infra/stand/sealed.ts up|round|down --slot N");
+    return 2;
+  }
+  return 0;
+}
+
+if (import.meta.main) {
+  main(process.argv.slice(2)).then(
+    (code) => process.exit(code),
+    (error) => {
+      console.error(error instanceof Error ? error.stack ?? error.message : error);
+      process.exit(1);
+    },
+  );
+}
+
