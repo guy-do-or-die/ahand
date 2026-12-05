@@ -263,7 +263,14 @@ export type ModelRun = {
   decision: Decision;
   observations: Observation[];
   receipts: string[];
+  /** What the provider reported, at its prices. */
   usd: number;
+  /**
+   * What the budget counts: each call at least CALL_RESERVE_USD, more when the provider reported
+   * more. A gateway that says "0 tokens", or fails after taking the request, still runs the budget
+   * down to its limit.
+   */
+  charge: number;
   calls: number;
   error?: ModelError["code"];
 };
@@ -293,11 +300,13 @@ export async function checkWithModel(o: {
   const observations: Observation[] = [];
   const receipts: string[] = [];
   let usd = 0;
+  let charge = 0;
   let calls = 0;
-  const fail = (error: ModelError["code"]): ModelRun => ({ decision: decide({ ...o.input, observations: null, modelFailed: true }), observations, receipts, usd, calls, error });
+  const fail = (error: ModelError["code"]): ModelRun => ({ decision: decide({ ...o.input, observations: null, modelFailed: true }), observations, receipts, usd, charge, calls, error });
   const once = async (seed: number): Promise<Observation | ModelError["code"]> => {
     if (o.allow && !o.allow()) return "E_MODEL_BUDGET";
     calls++;
+    charge += CALL_RESERVE_USD;
     let r: ChatResult;
     try {
       r = await o.transport.chat({
@@ -312,7 +321,9 @@ export async function checkWithModel(o: {
     } catch (e) {
       return e instanceof ModelError ? e.code : "E_MODEL_HTTP";
     }
-    usd += r.inTokens * o.model.usdPerIn + r.outTokens * o.model.usdPerOut;
+    const cost = r.inTokens * o.model.usdPerIn + r.outTokens * o.model.usdPerOut;
+    usd += cost;
+    charge += Math.max(0, cost - CALL_RESERVE_USD);
     if (r.receipt) receipts.push(r.receipt);
     return parseObservation(r.content, ids) ?? "E_MODEL_OUTPUT";
   };
@@ -326,7 +337,7 @@ export async function checkWithModel(o: {
       if (typeof r === "string") return fail(r);
       observations.push(r);
     }
-  return { decision: decide({ ...o.input, observations }), observations, receipts, usd, calls };
+  return { decision: decide({ ...o.input, observations }), observations, receipts, usd, charge, calls };
 }
 
 // --------------------------------------------------------------------------------- Phala ACI
@@ -426,7 +437,7 @@ export class HandMod {
         extra: (this.o.model ?? MODELS.gptOss120b).seed ? { reasoning_effort: "low" } : {},
         allow: () => budget.canSpend(handId, rewardUsd, now()),
       });
-      budget.spend(handId, r.usd, now());
+      budget.spend(handId, r.charge, now());
       decision = r.decision;
       const receipt = r.receipts.at(-1);
       if (receipt && /^[A-Za-z0-9_-]{1,80}$/.test(receipt)) this.receipts.set(a.giveHash.toLowerCase(), receipt);

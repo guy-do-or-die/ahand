@@ -59,6 +59,42 @@ describe("check with the model", () => {
     expect(r).toMatchObject({ calls: 0, error: "E_MODEL_BUDGET" });
     expect(r.decision.verdict).toBe("cant_verify");
   });
+  test("a call costs at least the reserve: a provider that reports no tokens, or fails, stops at the Hand's limit", async () => {
+    const { CALL_RESERVE_USD, HandMod } = await import("../src/model.ts");
+    const { RULE } = await import("./fixture.ts");
+    for (const reply of ["zero", "error"] as const) {
+      let calls = 0;
+      const t: Transport = {
+        name: "free",
+        async chat() {
+          calls++;
+          if (reply === "error") throw new Error("down");
+          return { content: JSON.stringify(ok), inTokens: 0, outTokens: 0 };
+        },
+      };
+      const j = new HandMod({ rule: RULE, handId: "5", rewardUsd: 10, budget: new Budget(), transport: t, now: () => 0 });
+      const modes = [];
+      for (let seq = 1; seq <= 150; seq++) {
+        const c = await j.checkAnswer({ text: "Это я, Айгерим. +7 700 000 12 34", fields: { h1: "Zhuldyz", h2: "41" }, giveHash: `0x${"ab".repeat(32)}`, hops: 0, seq, copies: 1 });
+        if (!("drop" in c)) modes.push(c.reasons.includes("code_only") ? "code" : "model");
+      }
+      // $10 reward: $0.50 a Hand, a quarter of it in an hour
+      const most = Budget.handLimit(10) / 4 / CALL_RESERVE_USD;
+      expect(calls).toBeLessThanOrEqual(Math.ceil(most) + 2);
+      expect(calls).toBeGreaterThan(0);
+      expect(modes.at(-1)).toBe("code");
+    }
+  });
+  test("the budget counts the reserve for a cheap call and the provider's price for a dear one", async () => {
+    const { CALL_RESERVE_USD } = await import("../src/model.ts");
+    const cheap = await run(fake([JSON.stringify(ok)]));
+    expect(cheap.usd).toBeCloseTo(3 * (1000 * 0.15e-6 + 200 * 0.6e-6), 10);
+    expect(cheap.charge).toBeCloseTo(3 * CALL_RESERVE_USD, 10);
+    const dear = await checkWithModel({ transport: fake([JSON.stringify(ok)]), model: { ...MODELS.gptOss120b, usdPerIn: 1e-5 }, rule, slots, text: "x", input });
+    expect(dear.calls).toBe(3);
+    expect(dear.charge).toBeCloseTo(3 * (1000 * 1e-5 + 200 * MODELS.gptOss120b.usdPerOut), 10);
+    expect(dear.charge).toBeCloseTo(dear.usd, 10);
+  });
 });
 
 describe("transport", () => {
