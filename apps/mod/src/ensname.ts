@@ -83,7 +83,7 @@ export class PersonCheck {
  */
 export function withConsent(card: Card, consent: Consent | undefined): Card {
   if (!consent) return card;
-  const { giveHash, verdict, reasons, contact, hops, copies, wrongGuessesBefore, order, mode, receipt } = card;
+  const { giveHash, verdict, reasons, contact, hops, copies, wrongGuessesBefore, order, mode } = card;
   return {
     giveHash,
     verdict: consent === "mismatch" && verdict === "pass" ? "fail" : verdict,
@@ -95,7 +95,6 @@ export function withConsent(card: Card, consent: Consent | undefined): Card {
     wrongGuessesBefore,
     order,
     mode,
-    ...(receipt ? { receipt } : {}),
   };
 }
 

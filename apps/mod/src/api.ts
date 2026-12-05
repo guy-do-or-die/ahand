@@ -350,8 +350,6 @@ export interface Card {
   /** Its place in the order of arrival (1 = first). */
   order: number;
   mode: CardMode;
-  /** The ACI receipt id of the model's call, when the model checked it. */
-  receipt?: string;
 }
 
 /**

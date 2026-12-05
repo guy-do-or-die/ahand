@@ -366,6 +366,8 @@ export class HandMod {
   readonly slots: CompiledSlot[];
   readonly publicRule: PublicRule;
   readonly ledger: GuessLedger;
+  /** The model's receipt id per answer it checked, by lower-case giveHash: kept off the card, handed out with the reveal. */
+  private readonly receipts = new Map<string, string>();
   constructor(
     readonly o: {
       rule: Rule;
@@ -389,6 +391,11 @@ export class HandMod {
     return this.o.transport ? "model" : "code-only";
   }
 
+  /** The model's receipt id for the answer `giveHash`, if the model checked it. */
+  receiptOf(giveHash: string): string | undefined {
+    return this.receipts.get(giveHash.toLowerCase());
+  }
+
   /** Wrong answers so far, all slots (CardsPlain.wrongGuesses). */
   get wrongGuesses(): number {
     return this.ledger.wrongGuesses;
@@ -406,7 +413,6 @@ export class HandMod {
     const code = codeFacts(this.publicRule, a.text, a.fields);
     const input = { committed: a.committed ?? true, fields: fields.outcome, code };
     let decision = decide({ ...input, observations: null });
-    let receipt: string | undefined;
     const { budget, handId, rewardUsd, now, transport } = this.o;
     if (transport && needsModel(input) && budget.canSpend(handId, rewardUsd, now())) {
       const r = await checkWithModel({
@@ -422,7 +428,8 @@ export class HandMod {
       });
       budget.spend(handId, r.usd, now());
       decision = r.decision;
-      receipt = r.receipts.at(-1);
+      const receipt = r.receipts.at(-1);
+      if (receipt && /^[A-Za-z0-9_-]{1,80}$/.test(receipt)) this.receipts.set(a.giveHash.toLowerCase(), receipt);
     }
     const card = makeCard({
       giveHash: a.giveHash,
@@ -432,7 +439,6 @@ export class HandMod {
       copies: a.copies,
       wrongGuessesBefore,
       order: a.seq,
-      ...(receipt && /^[A-Za-z0-9_-]{1,80}$/.test(receipt) ? { receipt } : {}),
     });
     assertCardSafe(card, { text: a.text, fields: a.fields });
     return card;

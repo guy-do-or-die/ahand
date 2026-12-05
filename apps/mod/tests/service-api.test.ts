@@ -80,12 +80,14 @@ describe("HandMod", () => {
     expect(j.wrongGuesses).toBe(1);
     expect(await j.checkAnswer({ ...answer, text: "фывапролд ыв фыв фывфыв ячсмить", seq: 4 })).toEqual({ drop: "junk" });
   });
-  test("with the model: three calls for a pass, the receipt on the card, the budget spent", async () => {
+  test("with the model: three calls for a pass, the receipt kept off the card for the reveal, the budget spent", async () => {
     const calls = { n: 0 };
     const budget = new Budget();
     const j = new HandMod({ rule: RULE, handId: "5", rewardUsd: 10, budget, transport: fake(JSON.stringify(ok), calls), now: () => 0 });
     const c = (await j.checkAnswer(answer)) as Card;
-    expect(c).toMatchObject({ verdict: "pass", reasons: ["facts_right", "speaker_self"], mode: "model", receipt: "rcpt_1" });
+    expect(c).toMatchObject({ verdict: "pass", reasons: ["facts_right", "speaker_self"], mode: "model" });
+    expect("receipt" in c).toBe(false);
+    expect(j.receiptOf(GIVE)).toBe("rcpt_1");
     expect(calls.n).toBe(3);
     const wrong = (await j.checkAnswer({ ...answer, fields: { h1: "Rex", h2: "41" }, seq: 2 })) as Card;
     expect(wrong.verdict).toBe("fail");

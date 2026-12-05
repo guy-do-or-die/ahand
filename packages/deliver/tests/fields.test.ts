@@ -111,6 +111,14 @@ describe("a guarded reveal's helper key", () => {
   test("only a give carries one", () => {
     expect(() => checkEnvelope({ v: 1, kind: "note", hand: HAND, text: "hi", replyTo: giver.pub, helper: helper.pub })).toThrow(/helper/);
   });
+
+  test("carries the model's receipt id when the mod adds one; a malformed one, or one on a note, is dropped", () => {
+    const { wrap } = wrapEnvelope(r.pub, reveal({ receipt: "rcpt_1-a" }), mod.secret);
+    expect(unwrapEnvelope(wrap, r.secret).envelope.receipt).toBe("rcpt_1-a");
+    expect("receipt" in checkEnvelope(reveal())).toBe(false);
+    for (const bad of ["a b", "x".repeat(81), 7]) expect("receipt" in checkEnvelope(reveal({ receipt: bad }))).toBe(false);
+    expect("receipt" in checkEnvelope({ v: 1, kind: "note", hand: HAND, text: "hi", replyTo: giver.pub, receipt: "rcpt_1" })).toBe(false);
+  });
 });
 
 describe("a guarded answer's consent", () => {

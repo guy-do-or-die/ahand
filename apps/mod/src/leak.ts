@@ -7,7 +7,8 @@ import { LIMITS, canon, fold } from "./sieve.ts";
 import { decide, needsModel } from "./verdict.ts";
 import type { FieldsOutcome } from "./fields.ts";
 
-const KEYS = ["giveHash", "verdict", "reasons", "contact", "consent", "hops", "copies", "wrongGuessesBefore", "order", "mode", "receipt"];
+/** A card's keys. No model receipt: a string from the model's gateway, which reads the answer, never rides on a card (it goes with the reveal). */
+const KEYS = ["giveHash", "verdict", "reasons", "contact", "consent", "hops", "copies", "wrongGuessesBefore", "order", "mode"];
 const REQUIRED = ["giveHash", "verdict", "reasons", "contact", "hops", "copies", "wrongGuessesBefore", "order", "mode"];
 const MODES = ["code-only", "model"];
 const CONSENTS = ["match", "mismatch", "none"];
@@ -44,7 +45,6 @@ export function checkCard(card: Card, answer?: { text: string; fields?: Readonly
   if (!(CONTACTS as readonly string[]).includes(c.contact as string)) v.push("contact");
   if ("consent" in c && !CONSENTS.includes(c.consent as string)) v.push("consent");
   if (!MODES.includes(c.mode as string)) v.push("mode");
-  if ("receipt" in c && !(typeof c.receipt === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(c.receipt))) v.push("receipt");
   const count = (k: string, lo: number, hi: number) => {
     const n = c[k];
     if (!(typeof n === "number" && Number.isSafeInteger(n) && n >= lo && n <= hi)) v.push(`count:${k}`);
@@ -53,8 +53,8 @@ export function checkCard(card: Card, answer?: { text: string; fields?: Readonly
   count("copies", 1, MAX_COUNT);
   count("wrongGuessesBefore", 0, MAX_COUNT);
   count("order", 1, MAX_COUNT);
-  // every word outside the receipt is from the table; digits only as counters
-  const { receipt: _r, giveHash: _g, ...rest } = c;
+  // every word is from the table; digits only as counters
+  const { giveHash: _g, ...rest } = c;
   const cw = words(JSON.stringify(rest));
   for (const w of cw) if (!ALLOWED.has(w) && !/^\d{1,7}$/.test(w)) v.push(`word:${w}`);
   if (answer) {

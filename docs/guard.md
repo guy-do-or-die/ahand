@@ -199,8 +199,9 @@ schema; its reasoning is dropped in the enclave.
 
 A card is a function of those enums, the code's field results and counters: verdict and reasons,
 contact kind (phone, email, handle, none), hops, copies, wrong guesses before it, order of arrival,
-code or model, and the model's receipt id. Every word comes from a phrase table; a self-check
-refuses a card holding any token of the answer.
+code or model. Every word comes from a phrase table; a self-check refuses a card holding any token
+of the answer. The model's receipt id is a string from the model's gateway, which reads the text,
+so it is never on a card: it goes to the raiser with the reveal.
 
 ## Honest limits
 

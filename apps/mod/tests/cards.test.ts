@@ -59,7 +59,9 @@ describe("L4 self-check", () => {
     expect(checkCard({ ...good, contact: "+77000001234" } as unknown as Card)).toContain("contact");
     expect(checkCard({ ...good, hops: 77000 })).toContain("count:hops");
     expect(checkCard({ ...good, order: 77000001234 })).toContain("count:order");
-    expect(checkCard({ ...good, receipt: "a b" })).toContain("receipt");
+    // a model receipt is no key of a card, however clean it looks: it goes with the reveal only
+    expect(checkCard({ ...good, receipt: "rcpt_1" } as unknown as Card)).toContain("key:receipt");
+    expect(checkCard({ ...good, receipt: "aigerim-77015551234-almaty-abay12" } as unknown as Card, answer)).toContain("key:receipt");
     expect(checkCard({ ...good, reasons: ["facts_right", "facts_wrong"] })).toContain("reasons-verdict");
     expect(checkCard({ ...good, giveHash: "0x41" as `0x${string}` })).toContain("giveHash");
   });

@@ -17,7 +17,6 @@ export type CardInput = {
   copies: number;
   wrongGuessesBefore: number;
   order: number;
-  receipt?: string;
   consent?: Consent;
 };
 
@@ -34,7 +33,6 @@ export function makeCard(x: CardInput): Card {
     wrongGuessesBefore: x.wrongGuessesBefore,
     order: x.order,
     mode: x.decision.mode,
-    ...(x.receipt ? { receipt: x.receipt } : {}),
   };
 }
 

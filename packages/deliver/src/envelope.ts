@@ -58,6 +58,12 @@ export interface Envelope {
    */
   helper?: Hex;
   /**
+   * A guarded Hand's reveal only: the receipt id of the model's call on the paid answer, when the
+   * model checked it (letters, digits, `_` and `-`, up to 80). Optional, like `helper`; a malformed
+   * one is dropped and refuses nothing.
+   */
+  receipt?: string;
+  /**
    * A guarded answer only (a give): the consent of the person the hidden rule names by ENS name,
    * their EIP-712 signature over the SDK's `consentTypedData`. Sealed to the mod with the words.
    */
@@ -195,6 +201,7 @@ export function checkEnvelope(value: unknown): Envelope {
   if (e.fields !== undefined) out.fields = fieldsOf(e.fields);
   if (e.salt !== undefined) out.salt = e.salt.toLowerCase() as Hex;
   if (e.helper !== undefined) out.helper = prefixed(e.helper);
+  if (e.kind === "give" && typeof e.receipt === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(e.receipt)) out.receipt = e.receipt;
   if (e.consent !== undefined) out.consent = { sig: (e.consent as { sig: string }).sig.toLowerCase() as Hex };
   return out;
 }

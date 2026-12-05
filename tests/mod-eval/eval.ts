@@ -57,13 +57,11 @@ async function runOnce(answers: Labelled[], transport: Transport | null): Promis
     let usd = 0;
     let calls = 0;
     let error: string | undefined;
-    let receipt: string | undefined;
     if (transport && needsModel(input)) {
       const r = await checkWithModel({ transport, model: MODELS.gptOss120b, rule: PUBLIC, slots: SLOTS, text: a.text, input, extra: { reasoning_effort: "low" } });
       ({ decision, usd, calls, error } = r);
-      receipt = r.receipts.at(-1);
     }
-    const card = makeCard({ giveHash: giveHashOf(a.id), decision, contact: code.contact, hops: a.hops, copies: 1, wrongGuessesBefore: wrongBefore, order: seq, ...(receipt ? { receipt } : {}) });
+    const card = makeCard({ giveHash: giveHashOf(a.id), decision, contact: code.contact, hops: a.hops, copies: 1, wrongGuessesBefore: wrongBefore, order: seq });
     rows.push({ a, got: decision.verdict, card, leak: checkCard(card, { text: a.text, fields: a.fields }), usd, calls, error });
   }
   // copies are known only at the end

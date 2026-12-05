@@ -128,8 +128,14 @@ async function awardOnce(mod: Mod, chainId: number, handId: bigint): Promise<Awa
  * link unchanged), resealed by N. So that `@ahand/deliver`'s `unwrapEnvelope` takes it, its
  * `replyTo` is N, the seal's author; the helper's own chat key, where the asker's replies go after
  * payment, travels in `helper`. An empty `fields` is left out (`checkEnvelope` refuses one).
+ * `receipt`: the model's receipt id for this answer, if the model checked it. It comes from the
+ * model's gateway, which read the text, so it never rode on a card: only here, once R paid.
  */
-export function revealEnvelope(given: GuardedGive, n: Hex): Omit<GuardedGive, "fields"> & { fields?: GuardedGive["fields"]; helper: Hex } {
+export function revealEnvelope(
+  given: GuardedGive,
+  n: Hex,
+  receipt?: string,
+): Omit<GuardedGive, "fields"> & { fields?: GuardedGive["fields"]; helper: Hex; receipt?: string } {
   const hasFields = Object.values(given.fields).some((v) => v !== undefined);
   return {
     v: 1,
@@ -141,6 +147,7 @@ export function revealEnvelope(given: GuardedGive, n: Hex): Omit<GuardedGive, "f
     salt: given.salt,
     replyTo: n,
     helper: given.replyTo,
+    ...(receipt ? { receipt } : {}),
   };
 }
 
@@ -213,7 +220,7 @@ export async function settle(mod: Mod, h: ServedHand): Promise<void> {
     const txHash = (by === "award" ? h.award?.txHash : h.pick?.txHash) ?? zeroHash;
     let revealed = false;
     if (answer) {
-      const { wrap } = sealTo(h.rule.reveal, revealEnvelope(answer.envelope, mod.keys.n), mod.keys.nSecret);
+      const { wrap } = sealTo(h.rule.reveal, revealEnvelope(answer.envelope, mod.keys.n, h.engine.receiptOf?.(answer.giveHash)), mod.keys.nSecret);
       const answers = await publish(mod.config.relays, wrap);
       revealed = answers.some((a) => a.ok);
       log(revealed ? "I_REVEAL" : "W_REVEAL", { hand: h.handId, acks: answers.filter((a) => a.ok).length, tries: h.revealTries });

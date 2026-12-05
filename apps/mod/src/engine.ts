@@ -45,6 +45,8 @@ export interface EngineHand {
   autoAwardOff(): boolean;
   mode(): CardMode;
   mod(input: AnswerInput): Promise<Card | { drop: "junk" }>;
+  /** The model's receipt id for an answer it checked: never on a card, it goes to R with the reveal. */
+  receiptOf?(giveHash: Hex): string | undefined;
 }
 
 export interface Engine {
@@ -76,6 +78,7 @@ export function coreEngine(o: { transport: Transport | null; budget?: Budget; no
         autoAwardOff: () => false,
         mode: () => j.mode,
         mod: (a) => j.checkAnswer(a),
+        receiptOf: (giveHash) => j.receiptOf(giveHash),
       };
     },
     cardsPlain: (cards, hand) => cardsPlain(cards, { wrongGuesses: hand.wrongGuesses(), mode: hand.mode(), showAll: true }),
