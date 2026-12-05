@@ -60,6 +60,18 @@ export function guardOf(opened: OpenedAddress): GuardDescription | "broken" | un
   return said.missing === "guard" || said.missing === "description" ? undefined : "broken";
 }
 
+/**
+ * Line 3's signature check: the quote's chain to Intel's root and its TCB status, by @phala/dcap-qvl
+ * with collateral from the configured PCCS. Loaded only when a mod in a TEE is asked: a stand's
+ * operator has no quote. A verified report that is not a TDX TD report is no quote of ours.
+ */
+async function verifyQuote(quote: Uint8Array): Promise<{ status: string }> {
+  const { getCollateralAndVerify } = await import("@phala/dcap-qvl");
+  const verified = await getCollateralAndVerify(quote, config.guard?.pccs);
+  if (!verified.report.asTd10()) throw new Error("not a TDX TD report");
+  return { status: verified.status };
+}
+
 /** Lines 1–8 for this Hand, as the helper's app reads them. */
 export async function runSealCheck(opened: OpenedAddress, said: GuardDescription): Promise<SealCheck> {
   const patterns = config.guard?.endpoints ?? [];
@@ -67,7 +79,7 @@ export async function runSealCheck(opened: OpenedAddress, said: GuardDescription
     opened,
     base: clientOf(opened.domain.chainId),
     ens: await guardEns(opened, said),
-    quote: (endpoint, ens) => checkQuote({ endpoint, ens }),
+    quote: (endpoint, ens) => checkQuote({ endpoint, ens, verify: verifyQuote }),
     endpoints: patterns,
     stand: onStand(),
   });
