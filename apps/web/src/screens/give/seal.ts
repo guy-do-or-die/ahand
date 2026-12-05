@@ -4,6 +4,7 @@ import {
   checkQuote,
   checkSealTarget,
   fetchHeld,
+  fetchInfo,
   fixtureEns,
   readGuardDescription,
   SEPOLIA_RPCS,
@@ -46,8 +47,7 @@ async function guardEns(opened: OpenedAddress, said: GuardDescription): Promise<
   const endpoint = guard?.endpoints.find((pattern) => !pattern.includes("*"));
   if (!endpoint) throw new Error("the stand names no verifier");
   const base = clientOf(opened.domain.chainId);
-  const info = (await (await fetch(`${endpoint.replace(/\/$/, "")}/v1/info`)).json()) as { body: string };
-  const { jId } = JSON.parse(info.body) as { jId: Address };
+  const { jId } = await fetchInfo(endpoint);
   const factory = (await base.readContract({ address: said.guard, abi: aHandGuardAbi, functionName: "factory" })) as Address;
   const token = (await base.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: "USDC" })) as Address;
   return fixtureEns({ core: opened.domain.verifyingContract, token, jId, endpoint, factory, factoryChain: opened.domain.chainId });
