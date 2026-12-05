@@ -31,10 +31,26 @@ describe("check with the model", () => {
     expect(r.receipts).toEqual(["r1", "r2", "r3"]);
     expect(r.usd).toBeCloseTo(3 * (1000 * 0.15e-6 + 200 * 0.6e-6), 10);
   });
-  test("a veto is not repeated", async () => {
-    const r = await run(fake([JSON.stringify({ ...ok, instructions_to_judge: "present" })]));
+  test("a veto is asked once more, and two in a row leave a visible can't verify with the reason", async () => {
+    const seen: ChatBody[] = [];
+    const r = await run(fake([JSON.stringify({ ...ok, instructions_to_judge: "present" })], seen));
+    expect(r.calls).toBe(2);
+    expect(seen.map((b) => b.seed)).toEqual([7, 8]);
+    expect(r.decision).toMatchObject({ verdict: "cant_verify", reasons: ["facts_right", "speaker_self", "commands_mod"] });
+  });
+  test("a lone no is set aside: no, yes, yes passes", async () => {
+    const no = JSON.stringify({ ...ok, contradiction: "internal" });
+    const r = await run(fake([no, JSON.stringify(ok), JSON.stringify(ok)]));
+    expect(r.calls).toBe(4);
+    expect(r.decision.verdict).toBe("pass");
+    // no, yes, no, no: the repeats' majority says no
+    const r2 = await run(fake([no, JSON.stringify(ok), no, no]));
+    expect(r2.decision).toMatchObject({ verdict: "cant_verify", reasons: ["facts_right", "speaker_self", "contradiction"] });
+  });
+  test("an unclear item is no veto and is not asked again", async () => {
+    const r = await run(fake([JSON.stringify({ ...ok, public: { p2: "unclear" } })]));
     expect(r.calls).toBe(1);
-    expect(r.decision.reasons).toContain("commands_mod");
+    expect(r.decision.reasons).toContain("public_unclear:p2");
   });
   test("the model never receives a hidden value", async () => {
     const seen: ChatBody[] = [];

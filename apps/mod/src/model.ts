@@ -259,6 +259,11 @@ export class Budget {
 
 export const REPEATS_FOR_PASS = 2;
 
+/** The model's "no": a veto (instructions, a contradiction, an item it finds not met), not an "unclear". */
+export function isVeto(d: Decision): boolean {
+  return d.verdict !== "pass" && d.reasons.some((r) => r === "commands_mod" || r === "contradiction" || r.startsWith("public_not_met:"));
+}
+
 export type ModelRun = {
   decision: Decision;
   observations: Observation[];
@@ -277,8 +282,9 @@ export type ModelRun = {
 
 /**
  * Ask the model about one answer whose fields code found right, and decide. The text is redacted
- * here, so no caller can hand the model a hidden value. A first "pass" is repeated twice with other
- * seeds and the majority decides; any failure leaves "can't verify", never "pass".
+ * here, so no caller can hand the model a hidden value. A "no" (a veto) is asked once more with
+ * another seed: only two in a row count, and a lone one is set aside. A "pass" is repeated twice with
+ * other seeds and the majority decides; any failure leaves "can't verify", never "pass".
  */
 export async function checkWithModel(o: {
   transport: Transport;
@@ -327,17 +333,28 @@ export async function checkWithModel(o: {
     if (r.receipt) receipts.push(r.receipt);
     return parseObservation(r.content, ids) ?? "E_MODEL_OUTPUT";
   };
-  const seed = o.seed ?? 7;
-  const first = await once(seed);
+  let seed = o.seed ?? 7;
+  const alone = (ob: Observation) => decide({ ...o.input, observations: [ob] });
+  const first = await once(seed++);
   if (typeof first === "string") return fail(first);
   observations.push(first);
-  if (decide({ ...o.input, observations }).verdict === "pass")
+  // the observations the verdict is taken over: all but a lone "no"
+  const counted = [first];
+  if (isVeto(alone(first))) {
+    const again = await once(seed++);
+    if (typeof again === "string") return fail(again);
+    observations.push(again);
+    if (isVeto(alone(again))) return { decision: decide({ ...o.input, observations: [first, again] }), observations, receipts, usd, charge, calls };
+    counted.splice(0, 1, again);
+  }
+  if (alone(counted[0]!).verdict === "pass")
     for (let i = 1; i <= (o.repeats ?? REPEATS_FOR_PASS); i++) {
-      const r = await once(seed + i);
+      const r = await once(seed++);
       if (typeof r === "string") return fail(r);
       observations.push(r);
+      counted.push(r);
     }
-  return { decision: decide({ ...o.input, observations }), observations, receipts, usd, charge, calls };
+  return { decision: decide({ ...o.input, observations: counted }), observations, receipts, usd, charge, calls };
 }
 
 // --------------------------------------------------------------------------------- Phala ACI

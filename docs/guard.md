@@ -199,7 +199,8 @@ mod, a contradiction, a public item the model finds not met. **Cannot be checked
 given, a public item unclear, the model's repeats disagreeing, and an answer with every field right
 that the instruction detector or the model refused (instructions, a contradiction, an item not
 met): the raiser sees it with its reason, and it is never awarded at the deadline. **Passes:** every
-field right by code and no veto from the model. The model returns enums only, under a strict
+field right by code and no veto from the model. The model's "no" is asked once more: only two in a
+row count, and a lone one is set aside. The model returns enums only, under a strict
 schema; its reasoning is dropped in the enclave.
 
 A card is a function of those enums, the code's field results and counters: verdict and reasons,
