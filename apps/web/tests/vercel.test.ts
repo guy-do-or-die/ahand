@@ -59,12 +59,12 @@ const dist = join(scratch, "dist");
 const configFile = writePublicConfig(join(scratch, "config"));
 const config = JSON.parse(readFileSync(configFile, "utf8"));
 const vercel = JSON.parse(readFileSync(VERCEL_JSON, "utf8"));
-/** What a guarded Hand's check reaches, as the public configuration names it (csp.ts `guardSourcesOf`). */
-const guard = guardSourcesOf(config.guard);
+/** What a guarded Hand's check reaches, as the public configuration names it (csp.ts `guardSourcesOf`): nothing while it has no `guard`. */
+const guarded: { guard?: string[] } = config.guard ? { guard: guardSourcesOf(config.guard) } : {};
 /** The public chain, as a Hand's address names it. */
 const CHAIN = String(config.chain.id);
 /** The app's headers for the public configuration: its RPC, relays and bundler, guarded Hands' sources, and Privy (email), which it has. */
-const appOf = () => appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, privy: true, keep: true, bundler: config.gas.bundler, guard });
+const appOf = () => appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, privy: true, keep: true, bundler: config.gas.bundler, ...guarded });
 
 beforeAll(() => {
   buildApp(configFile, dist, join(scratch, "vite"));
@@ -180,7 +180,7 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
     const connect = connectSourcesOf(config);
     expect(readFileSync(join(dist, "index.html"), "utf8").match(/<script\b(?![^>]*\bsrc=)[^>]*>[^<]/g)).toBeNull();
     // The stand's server has no Privy: without it, the policy is the stand's word for word.
-    expect(appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, bundler: config.gas.bundler, guard })["Content-Security-Policy"]).toBe(contentSecurityPolicy(connect));
+    expect(appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, bundler: config.gas.bundler, ...guarded })["Content-Security-Policy"]).toBe(contentSecurityPolicy(connect));
     const app = appOf();
     for (const path of ["/", "/raise", `/${CHAIN}/12/proof`, `/${CHAIN}/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12/proof`, `/${CHAIN}/abc`, `/${CHAIN}/12/`, "/my/raised", `/my/${CHAIN}/3`, "/shake", "/give", "/thank", "/waiting", "/check", "/core", `/care/${CHAIN}/1`, "/print", "/limits", "/defaults", "/without-us", "/nowhere/at/all"]) {
       const answer = serve(path);
@@ -222,10 +222,36 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
     expect(appCsp({ rpcUrls: config.chain.rpcUrls, relays: config.relays }, "header")).not.toContain("pimlico");
   });
 
+  test("guarded Hands: without guard no page names the mod; with the mod's records pinned every page names its gateway, the PCCS and the mainnet RPC, and no ENS RPC", () => {
+    const exit = readFileSync(join(dist, "exit.html"), "utf8");
+    const cspOf = (file: ReturnType<typeof vercelJson>, source: string) => file.headers.find((rule) => rule.source === source)!.headers.find((header) => header.key === "Content-Security-Policy")!.value;
+    const pages = ["/((?!(?:exit|ahand)\\.html$).*)", "/exit.html"];
+    const { guard: _guard, ...bare } = config;
+    for (const source of pages) expect(cspOf(vercelJson(bare, exit), source)).not.toMatch(/phala|ethereum-rpc\.publicnode/);
+    // Test values, no real mod's: a CVM behind the listed gateway.
+    const pinned = {
+      mod: "mod.ahand.eth",
+      pinned: { factory: "0x6f00000000000000000000000000000000000001", endpoint: "https://0123456789abcdef0123456789abcdef01234567-8090.dstack-pha-prod7.phala.network", jId: "0x1d00000000000000000000000000000000000001" },
+      mainnet: { rpcUrls: ["https://ethereum-rpc.publicnode.com"] },
+      endpoints: ["https://*.dstack-pha-prod7.phala.network"],
+      pccs: "https://pccs.phala.network",
+    };
+    const on = vercelJson({ ...bare, guard: pinned }, exit);
+    for (const source of pages) {
+      const connect = cspOf(on, source).split("; ").find((directive) => directive.startsWith("connect-src "))!.split(" ").slice(1);
+      for (const named of ["https://ethereum-rpc.publicnode.com", "https://*.dstack-pha-prod7.phala.network", "https://pccs.phala.network"]) expect(connect).toContain(named);
+      // The pinned endpoint is reached through the gateway's source, and no Sepolia RPC is named: the build reads no name.
+      expect(connect).not.toContain(pinned.pinned.endpoint);
+      expect(connect.filter((named) => /sepolia/.test(named) && !config.chain.rpcUrls.includes(named))).toEqual([]);
+    }
+    // The file as committed is the public configuration's own of the two.
+    expect(/phala/.test(readFileSync(VERCEL_JSON, "utf8"))).toBe(config.guard !== undefined);
+  });
+
   test("logging in through Privy: the app's pages name Privy's and WalletConnect's sources and nothing else of them; exit.html and the stand never do", () => {
     expect(config.privy).toEqual({ appId: "clt69jwp204btq1o3q72cupji", origins: ["https://ahand.in", "https://*.ahand.in", ...[3000, 3001, 3300, 3400, 3411, 5173].map((port) => `http://localhost:${port}`)] });
     const page = serve("/raise").headers["Content-Security-Policy"]!;
-    const plain = appCsp({ rpcUrls: config.chain.rpcUrls, relays: config.relays, keep: true, bundler: config.gas.bundler, guard }, "header");
+    const plain = appCsp({ rpcUrls: config.chain.rpcUrls, relays: config.relays, keep: true, bundler: config.gas.bundler, ...guarded }, "header");
     // Exactly two directives more, img-src and connect-src longer by Privy's sources; every other directive as before.
     expect(page).toBe(
       plain
@@ -439,7 +465,7 @@ describe("the view server's Vercel Function, called with Requests as Vercel's No
     index = readFileSync(join(dist, "index.html"), "utf8");
     // The view server reads the test chain through its client; everything else is the public configuration's,
     // so the CSP it writes is the one vercel.json sends for the same path.
-    const fn: FunctionConfig = { rpc: config.chain.rpcUrls[0], chainId: chain.chainId, trusted: [chain.core], canonical: chain.core, relays: config.relays, privy: true, keep: true, bundler: config.gas.bundler, guard, tokens: tokensOf(viewTokensOf(chain.tokens)) };
+    const fn: FunctionConfig = { rpc: config.chain.rpcUrls[0], chainId: chain.chainId, trusted: [chain.core], canonical: chain.core, relays: config.relays, privy: true, keep: true, bundler: config.gas.bundler, ...guarded, tokens: tokensOf(viewTokensOf(chain.tokens)) };
     handle = viewFunction(fn, index, { client: chain.client, previewTtlMs: 0 });
   }, 60_000);
 
@@ -611,7 +637,7 @@ describe("the function as Vercel puts it together: the build's folder, traced, a
       VIEW_PRIVY: "1",
       VIEW_KEEP: "1",
       VIEW_BUNDLER: config.gas.bundler,
-      VIEW_GUARD: guard.join(","),
+      ...(guarded.guard ? { VIEW_GUARD: guarded.guard.join(",") } : {}),
     });
 
     // What @vercel/node does: trace the entry from the repository's root (ts, mixed modules), then add includeFiles.

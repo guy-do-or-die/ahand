@@ -1,8 +1,8 @@
 /**
  * The public test deployment (docs/public-test-deployment.md): the built app as a static site on
- * Vercel, against the chain `PUBLIC_CHAIN` names (Ethereum Sepolia on this branch, Base Sepolia on
- * main). The repository's Vercel project has its Root Directory at apps/web, so its settings live
- * in apps/web/vercel.json, which this file writes and checks:
+ * Vercel, against the chain `PUBLIC_CHAIN` names (Base Sepolia). The repository's Vercel project
+ * has its Root Directory at apps/web, so its settings live in apps/web/vercel.json, which this
+ * file writes and checks:
  *
  *   bun apps/web/deploy.ts build   what Vercel's buildCommand runs: builds the app with the
  *                                   public configuration into apps/web/dist, the copy people
@@ -55,11 +55,11 @@ export const REPO_ROOT = resolve(WEB_DIR, "../..");
 /** The public configurations this repository keeps, by chain, under apps/web/src/config. */
 export const PUBLIC_CONFIGS = {
   84532: "base-sepolia.json",
-  /** Ethereum Sepolia, where ENSv2 lives: a guarded Hand's name and its money on one chain. */
+  /** Ethereum Sepolia, where ENSv2 lives: a guarded Hand's name and its money on one chain. Kept for a build that reads names. */
   11155111: "ethereum-sepolia.json",
 } as const;
 /** The chain the public build runs on: the one switch between them. */
-export const PUBLIC_CHAIN: keyof typeof PUBLIC_CONFIGS = 11155111;
+export const PUBLIC_CHAIN: keyof typeof PUBLIC_CONFIGS = 84532;
 /** The configuration of a public chain. */
 export function publicConfigFileOf(chainId: keyof typeof PUBLIC_CONFIGS): string {
   return join(WEB_DIR, "src/config", PUBLIC_CONFIGS[chainId]);
