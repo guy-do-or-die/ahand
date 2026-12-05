@@ -1,11 +1,16 @@
 // The model behind the veto (READER §7.5, §7.7): Phala ACI (OpenAI-compatible, gpt-oss-120b in a GPU TEE,
 // a signed receipt per answer), Venice E2EE as a fallback. The only network code of the judge core.
 // Keys come from the caller; nothing here reads or writes a key file.
-import type { CompiledSlot } from "./fields.ts";
-import { buildMessages, observationSchema, parseObservation, redact, type ChatMessage, type Observation } from "./observe.ts";
+import type { Hex } from "viem";
+import type { Card, CardMode, HiddenFields, Rule } from "./api.ts";
+import { makeCard } from "./cards.ts";
+import { checkFields, GuessLedger, type CompiledSlot } from "./fields.ts";
+import { assertCardSafe } from "./leak.ts";
+import { isJunk } from "./sieve.ts";
+import { buildMessages, codeFacts, observationSchema, parseObservation, redact, type ChatMessage, type Observation } from "./observe.ts";
 import type { PublicRule } from "./api.ts";
-import { modelItems } from "./rule.ts";
-import { decide, type DecideInput, type Decision } from "./verdict.ts";
+import { compileSlots, modelItems, publicOf } from "./rule.ts";
+import { decide, needsModel, type DecideInput, type Decision } from "./verdict.ts";
 
 export type ModelSpec = { id: string; usdPerIn: number; usdPerOut: number; seed: boolean };
 
@@ -326,4 +331,92 @@ export async function aciTransport(apiKey: string, o: { unpinned?: boolean; base
     },
   });
   return { ...t, close: () => conn.close() };
+}
+
+// --------------------------------------------------------------------------------- one Hand
+
+/**
+ * One guarded Hand's judging state in RAM: the compiled slots, the wrong-guess ledger, and the model.
+ * The service calls `judgeAnswer` after Held, in arrival order. `transport` null = code only (MODE=stub).
+ */
+export class HandJudge {
+  readonly slots: CompiledSlot[];
+  readonly publicRule: PublicRule;
+  readonly ledger: GuessLedger;
+  constructor(
+    readonly o: {
+      rule: Rule;
+      handId: string;
+      /** The reward in USD (USDC units / 1e6): sets the model budget. */
+      rewardUsd: number;
+      budget: Budget;
+      transport: Transport | null;
+      model?: ModelSpec;
+      /** Base block time, seconds. */
+      now: () => number;
+      seed?: number;
+    },
+  ) {
+    this.slots = compileSlots(o.rule);
+    this.publicRule = publicOf(o.rule);
+    this.ledger = new GuessLedger(this.slots);
+  }
+
+  get mode(): CardMode {
+    return this.o.transport ? "model" : "code-only";
+  }
+
+  /** Distinct wrong values so far, all slots (CardsPlain.wrongGuesses). */
+  get wrongGuesses(): number {
+    return this.ledger.wrongGuesses;
+  }
+
+  /** autoAward stays on while no slot has more than 10 distinct wrong values (H1). */
+  get autoAwardOk(): boolean {
+    return this.ledger.autoAwardOk;
+  }
+
+  /**
+   * S7 fields, S8 junk, S9 budget, S10 redaction and the model, the verdict, the card and its L4
+   * check. `committed` is the S5 result (default true: the service drops a failed S5 before Held).
+   * Throws E_CARD_LEAK if the card fails the self-check: issue nothing.
+   */
+  async judgeAnswer(a: { text: string; fields: HiddenFields; giveHash: Hex; hops: number; seq: number; copies: number; committed?: boolean }): Promise<Card | { drop: "junk" }> {
+    const fields = checkFields(this.slots, a.fields);
+    const wrongGuessesBefore = this.ledger.record(fields, a.fields);
+    if (isJunk(a.text, a.fields as Record<string, string>)) return { drop: "junk" };
+    const code = codeFacts(this.publicRule, a.text, a.fields);
+    const input = { committed: a.committed ?? true, fields: fields.outcome, code };
+    let decision = decide({ ...input, observations: null });
+    let receipt: string | undefined;
+    const { budget, handId, rewardUsd, now, transport } = this.o;
+    if (transport && needsModel(input) && budget.canSpend(handId, rewardUsd, now())) {
+      const r = await judgeWithModel({
+        transport,
+        model: this.o.model ?? MODELS.gptOss120b,
+        rule: this.publicRule,
+        slots: this.slots,
+        text: a.text,
+        input,
+        ...(this.o.seed !== undefined ? { seed: this.o.seed } : {}),
+        extra: (this.o.model ?? MODELS.gptOss120b).seed ? { reasoning_effort: "low" } : {},
+        allow: () => budget.canSpend(handId, rewardUsd, now()),
+      });
+      budget.spend(handId, r.usd, now());
+      decision = r.decision;
+      receipt = r.receipts.at(-1);
+    }
+    const card = makeCard({
+      giveHash: a.giveHash,
+      decision,
+      contact: code.contact,
+      hops: a.hops,
+      copies: a.copies,
+      wrongGuessesBefore,
+      order: a.seq,
+      ...(receipt && /^[A-Za-z0-9_-]{1,80}$/.test(receipt) ? { receipt } : {}),
+    });
+    assertCardSafe(card, { text: a.text, fields: a.fields });
+    return card;
+  }
 }

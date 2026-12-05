@@ -1,8 +1,9 @@
 // A guarded Hand's rule (api.ts `Rule`): checks on POST /v1/rules (templates only, no instructions in
 // the asker's text), the slots compiled for the field check, and the public part the model reads.
 // READER §3.4 A4, A5, H1; §7.6 L2.
-import { concat, keccak256, toHex, type Hex } from "viem";
-import { PUBLIC_TEMPLATES, SLOT_TEMPLATES, type PublicItem, type PublicRule, type PublicTemplate, type Rule, type SlotTemplate } from "./api.ts";
+import { concat, keccak256, pad, toHex, type Address, type Hex } from "viem";
+import { GUARD_STATEMENT, isDataOf, JUDGE_NAME, textValue } from "@ahand/sdk";
+import { PUBLIC_TEMPLATES, SLOT_TEMPLATES, type PublicItem, type PublicRule, type PublicTemplate, type Rule, type RulesError, type RulesSealed, type SlotTemplate } from "./api.ts";
 import { compileSlot, type CompiledSlot, type SlotKind } from "./fields.ts";
 import { canon, fold, LIMITS } from "./sieve.ts";
 
@@ -156,4 +157,60 @@ export function checkRule(rule: Rule): RuleCheck {
 /** The items the model judges, in order; code items are decided by code. */
 export function modelItems(rule: Pick<PublicRule, "public">): PublicItem[] {
   return rule.public.filter((i) => ITEMS[i.template].by === "model");
+}
+
+// --------------------------------------------------------------------------------- POST /v1/rules
+
+export type RuleContext = {
+  /** The Hand's dataHash on Core. */
+  handDataHash: Hex;
+  /** This instance's K and N. */
+  k: Address;
+  n: Hex;
+  /** The x-only key that sealed the request: R. */
+  from: Hex;
+  /** G, the guard that raised the Hand. */
+  guard: Address;
+  /** terms.ruleHash of the guard. */
+  ruleHash: Hex;
+};
+
+export type RuleAccepted = { ok: true; rule: Rule; publicRule: PublicRule; warnings: string[] } | { ok: false; error: RulesError };
+
+const word = (a: Address | Hex) => pad(a.toLowerCase() as Hex, { size: 32 });
+const same = (a: Hex | undefined, b: Hex) => a !== undefined && a.toLowerCase() === b.toLowerCase();
+
+/**
+ * Everything POST /v1/rules checks once the sealed body is open: the rule's bytes hash to the guard's
+ * ruleHash, the statements are the Hand's whole dataHash and name this verifier, this inbox, this
+ * guard, this reveal key and exactly this public rule, and the rule's content is from templates.
+ * Whether G is a guard of the pinned factory with this K as verifier stays with the service.
+ */
+export function acceptRule(sealed: RulesSealed, ctx: RuleContext): RuleAccepted {
+  if (typeof sealed?.rule !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(sealed.ruleSalt ?? "")) return { ok: false, error: "rule-hash" };
+  if (!same(ruleHashOf(sealed.rule, sealed.ruleSalt), ctx.ruleHash)) return { ok: false, error: "rule-hash" };
+  let statements: Map<string, Hex>;
+  try {
+    if (!Array.isArray(sealed.statements) || !isDataOf(ctx.handDataHash, sealed.statements)) return { ok: false, error: "data-hash" };
+    statements = new Map(sealed.statements.map((x) => [x.name, x.value]));
+  } catch {
+    return { ok: false, error: "data-hash" };
+  }
+  const st = (name: string) => statements.get(name);
+  if (!same(st(GUARD_STATEMENT.judge), textValue(JUDGE_NAME)) || !same(st(GUARD_STATEMENT.judgeKey), word(ctx.k))) return { ok: false, error: "wrong-verifier" };
+  if (!same(st(GUARD_STATEMENT.inbox), ctx.n)) return { ok: false, error: "inbox" };
+  if (!same(st(GUARD_STATEMENT.guard), word(ctx.guard))) return { ok: false, error: "not-guard" };
+  if (!same(st(GUARD_STATEMENT.ruleHash), ctx.ruleHash)) return { ok: false, error: "rule-hash" };
+  let rule: Rule;
+  try {
+    rule = JSON.parse(sealed.rule) as Rule;
+  } catch {
+    return { ok: false, error: "slot-template" };
+  }
+  const content = checkRule(rule);
+  if (!content.ok) return content;
+  const publicRule = publicOf(rule);
+  if (!same(st(GUARD_STATEMENT.rulePublic), textValue(JSON.stringify(publicRule)))) return { ok: false, error: "public-mismatch" };
+  if (!same(st(GUARD_STATEMENT.reveal), ctx.from) || !same(rule.reveal, ctx.from)) return { ok: false, error: "public-mismatch" };
+  return { ok: true, rule, publicRule, warnings: content.warnings };
 }
