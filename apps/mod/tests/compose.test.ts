@@ -94,10 +94,10 @@ describe("the compose's literals", () => {
     expect(env.ENS).toBe("off");
   });
 
-  test("the words go out 30 blocks under the latest head, about a minute on Base Sepolia, not at its safe head", () => {
-    expect(REVEAL_AFTER).toBe(30);
-    expect(environment(text()).REVEAL_AFTER).toBe("30");
-    expect(configFrom(environment(text())).revealAfter).toBe(30);
+  test("the words go out once the thank is in Base Sepolia's safe head, two to three minutes behind the latest", () => {
+    expect(REVEAL_AFTER).toBe("safe");
+    expect(environment(text()).REVEAL_AFTER).toBe("safe");
+    expect(configFrom(environment(text())).revealAfter).toBe("safe");
   });
 
   test("the same inputs give the same bytes; the freeze and the cap are literals when given", () => {

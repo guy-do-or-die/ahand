@@ -87,14 +87,13 @@ export const CHAIN = {
 export const MAINNET_RPC = "https://ethereum-rpc.publicnode.com";
 
 /**
- * The enclave reveals a thanked Hand's words once the thank is 30 blocks under Base Sepolia's
- * latest head (about a minute), not at its safe head, which lagged the latest by 600 to 810 blocks
- * (20 to 27 minutes) when measured. The limit: this trusts Base's sequencer not to reorg its unsafe
- * head. If a batch never reaches Ethereum within the sequencing window, the unsafe head is
- * replaced, and a raiser whose thank was dropped keeps the words unpaid. The stand reads its own
- * environment and keeps the safe head.
+ * The enclave reveals a thanked Hand's words once the thank is in Base Sepolia's safe head, the
+ * blocks whose batch Ethereum already holds. With 200 ms blocks the safe head trailed the latest by
+ * 600 to 810 blocks when measured, two to three minutes. A whole number N instead reveals N blocks
+ * under the latest head and trusts Base's sequencer not to reorg its unsafe head; at 200 ms a block,
+ * 30 blocks is six seconds. The enclave keeps the safe head.
  */
-export const REVEAL_AFTER = 30;
+export const REVEAL_AFTER = "safe";
 
 /** The flags that change the compose's bytes: passed to the inner half and named in the rebuild line. */
 const FLAGS = ["--model", "--factory", "--freeze-at", "--daily-cap"];
