@@ -197,7 +197,7 @@ function OnItsWay({ record, onOpen }: { record: ThankRecord; onOpen: (link: stri
       {result === undefined ? (
         <>
           <p className="m-0 font-semibold leading-snug">{t("thank.onWay", { id })}</p>
-          <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={offline || stale} unseen={send.state.unseen === true} />
+          <TxRail reached={send.state.reached ?? "sent"} local={config.chain.local} offline={offline || stale} unseen={send.state.unseen === true} />
         </>
       ) : landed ? (
         <>

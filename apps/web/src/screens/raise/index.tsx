@@ -437,7 +437,7 @@ export default function RaiseScreen() {
         <Share
           up={phase.up}
           {...(phase.back ? {} : { reached: tx.state.reached ? reached : ("in-block" as const) })}
-          local={!config.chain.hasL1}
+          local={config.chain.local}
           chainId={config.chain.id}
           {...(tx.state.hash ? { txHash: tx.state.hash } : phase.up.record.txHash ? { txHash: phase.up.record.txHash } : {})}
           {...(tx.state.result?.ok ? { blockNumber: tx.state.result.receipt.blockNumber } : {})}
@@ -487,7 +487,7 @@ export default function RaiseScreen() {
             </p>
           ) : null}
           <div data-testid={TID.raise.txRail} data-value={reached} data-offline={unreachable ? "true" : "false"}>
-            <TxRail reached={reached} local={!config.chain.hasL1} offline={unreachable} unseen={tx.state.unseen === true && tx.state.phase === "watching"} />
+            <TxRail reached={reached} local={config.chain.local} offline={unreachable} unseen={tx.state.unseen === true && tx.state.phase === "watching"} />
           </div>
           {unreachable ? (
             <p className="ah-label m-0" data-testid={TID.raise.offline}>
@@ -610,7 +610,7 @@ export default function RaiseScreen() {
           />
           {raiseSent ? (
             <div data-testid={TID.raise.txRail} data-value={reached} data-offline={unreachable ? "true" : "false"}>
-              <TxRail reached={reached} local={!config.chain.hasL1} offline={unreachable} unseen={tx.state.unseen === true && tx.state.phase === "watching"} />
+              <TxRail reached={reached} local={config.chain.local} offline={unreachable} unseen={tx.state.unseen === true && tx.state.phase === "watching"} />
             </div>
           ) : unreachable ? (
             <p className="ah-note m-0" data-testid={TID.raise.offline}>

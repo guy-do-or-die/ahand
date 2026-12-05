@@ -158,7 +158,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
             ) : windowOpen ? (
               <WindowWhy>{steps.at(-1)!.why}</WindowWhy>
             ) : null}
-            <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={(status.offline || status.stale) && send.state.phase === "watching"} />
+            <TxRail reached={send.state.reached ?? "sent"} local={config.chain.local} offline={(status.offline || status.stale) && send.state.phase === "watching"} />
           </div>
         </Carried>
       ) : null}
