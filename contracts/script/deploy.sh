@@ -9,6 +9,9 @@
 # Environment: DEPLOY_OUT (default deployments/<chainId>.json), DEPLOY_OVERWRITE=true to write over an
 # existing file off the local chain, FOUNDRY_BIN (default ~/.foundry/bin).
 # `dirty` is true when the Core's build inputs (src/, foundry.toml) differ from the commit.
+# Off the local chain it adds --skip-simulation --slow: forge's simulation prices the CREATE2 deployment
+# at about 3.4M gas, while Sepolia charges about 17.6M for the state Core creates, so the simulated gas
+# limit ran out at code deposit. Without the simulation forge asks the node to estimate each transaction.
 set -euo pipefail
 
 FOUNDRY_BIN=${FOUNDRY_BIN:-$HOME/.foundry/bin}
@@ -44,7 +47,9 @@ if [[ -e $DEPLOY_OUT ]]; then
   cp "$DEPLOY_OUT" "$before"
   if grep -Eq '"core": *"0x0{40}"' "$DEPLOY_OUT"; then placeholder=true; fi
 fi
-if ! "$FOUNDRY_BIN/forge" script script/Deploy.s.sol --rpc-url "$rpc" --broadcast "$@" ||
+extra=()
+if [[ $chain_id != 31337 ]]; then extra=(--skip-simulation --slow); fi
+if ! "$FOUNDRY_BIN/forge" script script/Deploy.s.sol --rpc-url "$rpc" --broadcast ${extra[@]+"${extra[@]}"} "$@" ||
   ! bash script/check-deployment.sh "$DEPLOY_OUT" "$rpc"; then
   if [[ -n $before ]]; then
     cat "$before" >"$DEPLOY_OUT" && rm -f "$before" && echo "put back what stood in $DEPLOY_OUT: the deployment did not complete" >&2
