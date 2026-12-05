@@ -63,8 +63,12 @@ import { watchPaid } from "./award.ts";
 
 /* ------------------------------------------------------------------ limits */
 
-/** S0 (READER.md §7.4): wrap ≤ 8 KB, text ≤ 4 KB, a field ≤ 32 characters, ≤ 8 route steps, kind 1059. */
-export const LIMITS = { wrapBytes: 8 * 1024, textBytes: 4 * 1024, fieldChars: 32, routeHops: 8, wrapKind: 1059 } as const;
+/**
+ * S0 (READER.md §7.4): wrap ≤ 8 KB, text ≤ 4 KB, a field ≤ 32 characters, ≤ 8 route steps, kind 1059.
+ * A Hand keeps at most `perHand` answers and give links: past that a wrap is dropped as over size,
+ * so a flood of answers cannot grow the mod's memory without end.
+ */
+export const LIMITS = { wrapBytes: 8 * 1024, textBytes: 4 * 1024, fieldChars: 32, routeHops: 8, wrapKind: 1059, perHand: 2_000 } as const;
 
 /** A short fixed-size key for a set that only answers "seen before?". */
 function digest(data: string | Uint8Array): string {
@@ -206,6 +210,8 @@ export class Mod {
   chainTime = 0;
   /** Wraps that could not be tied to a Hand (size, unwrap, shape): logged as numbers only. */
   readonly loose = { size: 0, unwrap: 0, shape: 0, unknownHand: 0 };
+  /** The most answers and give links one Hand keeps (LIMITS.perHand; lower only in tests). */
+  perHand: number = LIMITS.perHand;
   private queue: Promise<void> = Promise.resolve();
 
   constructor(
@@ -304,6 +310,8 @@ export class Mod {
     // is kept, and only once the link checked out below: a link that fails costs no memory.
     const linkKey = digest(bytes);
     if (h.links.has(linkKey)) return void h.counts.dropped.dup++;
+    // A full Hand keeps nothing more.
+    if (h.links.size >= this.perHand || h.answers.size >= this.perHand) return void h.counts.dropped.size++;
     // S4: the Give checks against the route, as Core's checkGive would
     let shakes: SignedShake[];
     let give: SignedGive;

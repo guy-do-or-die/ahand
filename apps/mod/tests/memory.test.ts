@@ -29,7 +29,7 @@ import type { GuardedGive, Rule } from "../src/api.ts";
 import type { ModChain } from "../src/chain.ts";
 import { coreEngine } from "../src/engine.ts";
 import { keysWith } from "../src/keys.ts";
-import { Mod, type Config, type ServedHand } from "../src/main.ts";
+import { LIMITS, Mod, type Config, type ServedHand } from "../src/main.ts";
 import { sealTo } from "../src/nostr.ts";
 import type { Tee } from "../src/tee.ts";
 
@@ -79,7 +79,11 @@ async function stand() {
     const { wrap: w } = sealTo(keys.n, env, chat.secret.slice(2));
     return { id: w.id, size: 0, wrap: w };
   };
-  return { mod, h, give, wrap };
+  const answer = async (text: string, fields: Record<string, string>) => {
+    const g = await give(text, fields);
+    return wrap(text, fields, g.link, g.salt);
+  };
+  return { mod, h, give, wrap, answer };
 }
 
 /** Every item a Hand keeps that grows with what arrives, and the bytes of the links it keeps. */
@@ -92,6 +96,22 @@ const stored = (mod: Mod, h: ServedHand) => ({
 });
 
 describe("a Hand's memory", () => {
+  test("the default cap is 2 000 answers and links per Hand", async () => {
+    const { mod } = await stand();
+    expect(LIMITS.perHand).toBe(2_000);
+    expect(mod.perHand).toBe(2_000);
+  });
+
+  test("a flood past the cap keeps nothing more: answers, links and receipts stop at the cap", async () => {
+    const { mod, h, answer } = await stand();
+    mod.perHand = 5;
+    for (let i = 0; i < 12; i++) mod.take(await answer(`It is me, number ${i}, call +7 701 555 12 ${String(i).padStart(2, "0")}`, { h1: `Rex${i}` }));
+    await mod.allChecked(h);
+    expect(stored(mod, h)).toMatchObject({ answers: 5, links: 5, exact: 5, held: 5 });
+    expect(h.counts.received).toBe(12);
+    expect(h.counts.dropped.size).toBe(7);
+  }, 30_000);
+
   test("one valid give link sent in many addresses is kept once, as a digest, and counted as copies", async () => {
     const { mod, h, give, wrap } = await stand();
     const text = "It is me, call +7 701 555 12 34";
