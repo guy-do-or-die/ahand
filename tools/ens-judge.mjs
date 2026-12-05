@@ -6,8 +6,8 @@
  *   bun tools/ens-judge.mjs hand <id>          a Hand's name h84532-<id>: records, expiry, resolver == spawner.resolverOf(id)
  *
  * Names and record keys come from packages/sdk/src/guard-names.ts, so it runs under bun.
- * Options: --rpc <url> (default: public Sepolia RPC), --label <label> (default: JUDGE_NAME's label), --admin <address>
- * (mod-admin, to show its roles), --json. Exit status 1 when a check fails.
+ * Options: --rpc <url> (default: public Sepolia RPC), --label <label> (default: JUDGE_NAME's label), --json.
+ * Exit status 1 when a check fails.
  */
 import {
   createPublicClient,
@@ -68,13 +68,12 @@ const JUDGE_TEXTS = [AGENT_RECORD.web, AGENT_RECORD.context, ...Object.values(JU
 const HAND_TEXTS = [...Object.values(HAND_RECORD), AGENT_RECORD.web, AGENT_RECORD.context];
 
 function parseArgs(argv) {
-  const opts = { rpc: "https://ethereum-sepolia-rpc.publicnode.com", label: LABEL, admin: undefined, json: false };
+  const opts = { rpc: "https://ethereum-sepolia-rpc.publicnode.com", label: LABEL, json: false };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--rpc") opts.rpc = argv[++i];
     else if (a === "--label") opts.label = argv[++i];
-    else if (a === "--admin") opts.admin = getAddress(argv[++i]);
     else if (a === "--json") opts.json = true;
     else if (a === "-h" || a === "--help") rest.unshift("help");
     else rest.push(a);
@@ -123,7 +122,6 @@ async function tree() {
   const judgeId = typeof j["addr(60) = J_id"] === "string" && j["addr(60) = J_id"].startsWith("0x") ? j["addr(60) = J_id"] : undefined;
   const spawner = /^0x[0-9a-fA-F]{40}$/.test(j[JUDGE_RECORD.spawner] ?? "") ? getAddress(j[JUDGE_RECORD.spawner]) : undefined;
   const who = { "ahand.eth owner": A.ahandOwner };
-  if (opts.admin) who["mod-admin"] = opts.admin;
   if (judgeId) who.J_id = judgeId;
   if (spawner) who.spawner = spawner;
   const roles = (j.roles = {});
@@ -151,6 +149,7 @@ async function tree() {
       core: await read(spawner, spawnerAbi, "CORE"),
       parentLabel: await read(spawner, spawnerAbi, "parentLabel"),
     });
+    check("spawner's admin is the ahand.eth owner", isAddressEqual(s.admin, A.ahandOwner));
     check("spawner's judge is addr(60)", judgeId !== undefined && isAddressEqual(s.judge, judgeId));
     check("spawner's parent label is this name", s.parentLabel === opts.label);
     check("spawner holds REGISTRAR only on the registry", roles.spawner["registry root"] === hex(ENS_ROLE.registry.registrar) && roles.spawner["resolver root"] === "0x0");
@@ -204,7 +203,7 @@ function print(obj, indent = "") {
 }
 
 if (cmd === "help") {
-  console.log("usage: bun tools/ens-judge.mjs [tree | hand <id>] [--rpc url] [--label label] [--admin address] [--json]");
+  console.log("usage: bun tools/ens-judge.mjs [tree | hand <id>] [--rpc url] [--label label] [--json]");
   process.exit(0);
 }
 if (cmd === "tree") await tree();
