@@ -270,22 +270,38 @@ async function cards(mod: Mod, req: Request, chainId: number, handId: bigint, pa
   return ok(mod, req, out);
 }
 
+/**
+ * The most characters of a precheck's sealed text: a text at the 4 KB limit with every character
+ * escaped twice in JSON, the fields and NIP-44's padding fit with room. Anything longer is refused
+ * before it is opened.
+ */
+export const MAX_PRECHECK_SEALED = 32 * 1024;
+
+/**
+ * POST /v1/precheck, unsigned: every length is checked before any pattern runs over the text, so
+ * the contact pattern never sees more than the 4 KB an answer may carry (a 48 KB text took the
+ * whole process for seconds).
+ */
 async function precheck(mod: Mod, req: Request): Promise<Response> {
   const r = await body<PrecheckRequest>(req);
   if (!r || typeof r.handId !== "string" || !DECIMAL.test(r.handId) || typeof r.from !== "string" || !HEX32.test(r.from)) return bad(req);
+  if (typeof r.sealed !== "string" || r.sealed.length > MAX_PRECHECK_SEALED) return bad(req);
   const h = mod.served(r.chainId, r.handId);
   if (!h) return notFound(req);
   const x = openSealed<{ text?: unknown; fields?: Record<string, unknown> }>(mod, r.from as Hex, r.sealed);
   if (!x) return bad(req);
   const problems: PrecheckProblem[] = [];
   const text = typeof x.text === "string" ? x.text : "";
-  if (new TextEncoder().encode(text).length > LIMITS.textBytes) problems.push("text_too_long");
+  const tooLong = text.length > LIMITS.textBytes || new TextEncoder().encode(text).length > LIMITS.textBytes;
+  if (tooLong) problems.push("text_too_long");
   for (const slot of h.publicRule.slots) {
     const v = x.fields?.[slot.id];
     if (typeof v !== "string" || v.trim() === "") problems.push("field_empty");
-    else if ([...v].length > LIMITS.fieldChars) problems.push("field_too_long");
+    // a code point is at most two UTF-16 units: a longer string is over the limit without counting
+    else if (v.length > 2 * LIMITS.fieldChars || [...v].length > LIMITS.fieldChars) problems.push("field_too_long");
   }
-  if (!/\+?\d[\d\s().-]{6,}\d|[^\s@]+@[^\s@]+\.[a-z]{2,}|(^|\s)@[a-z0-9_.]{2,}/i.test(text)) problems.push("no_contact");
+  // A text over the limit is refused as it is; the pattern runs only on one that could be sent.
+  if (!tooLong && !/\+?\d[\d\s().-]{6,}\d|[^\s@]+@[^\s@]+\.[a-z]{2,}|(^|\s)@[a-z0-9_.]{2,}/i.test(text)) problems.push("no_contact");
   const out: PrecheckBody = { chainId: r.chainId, handId: r.handId, problems: [...new Set(problems)] };
   return ok(mod, req, out);
 }
