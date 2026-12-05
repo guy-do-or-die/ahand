@@ -47,8 +47,9 @@ site, am.ahand.in, on test networks with test USDC.
 | Work on the site inside the window, before aHand mod: bare addresses under `/h/`, paths without the site's chain, the site's own card | [`bdd6de08...0f4129e3`](https://github.com/guy-do-or-die/ahand/compare/bdd6de08...0f4129e3): `07f956ed`, `a3bd2b60`, `287ffb52`, `1d1ac187`, `0cb1e0fc`, `d95ee1f0`, `0f4129e3`, all 4 Dec | no |
 | This submission: the guard, the mod, the names, the guarded give, the demo | [`0f4129e3...am`](https://github.com/guy-do-or-die/ahand/compare/0f4129e3...am) | yes |
 
-Every branch was merged without squashing, so each step is its own commit. How AI was used, in
-building it and inside the product: [docs/hackathon/AI.md](docs/hackathon/AI.md); the plan and
+Parallel sessions worked on their own branches; their commits were replayed one by one onto `am`
+as a linear history, so each step is its own commit. How AI was used, in building it and inside
+the product: [docs/hackathon/AI.md](docs/hackathon/AI.md); the plan and
 the prompts: [PLAN.md](docs/hackathon/PLAN.md), [PROMPTS.md](docs/hackathon/PROMPTS.md).
 
 ### Where each value lives
