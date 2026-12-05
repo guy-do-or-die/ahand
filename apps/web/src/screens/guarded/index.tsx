@@ -13,11 +13,12 @@ import { Addr, CopyRow, ErrorBand, MetaLine, QuietButton, minute, useLens } from
 import { useTypedSigner, useWallet } from "../../wallet";
 import { coreOn } from "../my/place";
 import type { GuardTerms } from "./chain";
+import type { JudgeRecords } from "./endpoint";
 import { CardsRefused, droppedTotal, pickCommand, pickTypedData, publicOf, revealKeyOf, sendPick, type Card, type Cards, type Status } from "./judge";
 import { cardPhrases, unknownReasons, verdictText } from "./phrases";
 import type { RevealCheck } from "./reveal";
 import { GTID } from "./testids";
-import { GO, isRefusal, useEndpoint, usePaid, useGuard, useReveal, useVerifier, type Read, type Verifier } from "./useGuarded";
+import { GO, isRefusal, useEndpoint, useJudgeRecords, usePaid, useGuard, useReveal, useVerifier, type Read, type Verifier } from "./useGuarded";
 
 /**
  * The asker's page of a guarded Hand, `/g/<hand>` (READER §8.2).
@@ -33,26 +34,36 @@ import { GO, isRefusal, useEndpoint, usePaid, useGuard, useReveal, useVerifier, 
  */
 export default function GuardedScreen({ params }: ScreenProps) {
   const place = usePlace();
-  const chainId = Number(params.chain ?? config.chain.id);
-  const handId = BigInt(params.hand ?? "0");
-  const own = pathOfHand({ chainId, handId }, { siteChain: config.chain.id, canonical: config.cores.canonical });
-  const canonical = `/g${own}`;
-  useEffect(() => {
-    // `/g/<site chain>/<n>` is taken too (a printed link may name the chain); the page stands at one path.
-    if (place.path !== canonical) navigate(canonical + place.search, { replace: true });
-  }, [place.path, place.search, canonical]);
-
+  const records = useJudgeRecords();
   const opened = useOpened();
-  const r = revealKeyOf(opened?.fragment);
+  const linked = revealKeyOf(opened?.fragment);
+  // `/g` alone is the live demo Hand judge.ahand.eth names (`ahand.demo`), with its published key.
+  const demo = params.hand === undefined ? records?.demo : undefined;
+  const chainId = demo ? demo.chainId : Number(params.chain ?? config.chain.id);
+  const handId = demo ? demo.handId : BigInt(params.hand ?? "0");
+  const r = demo ? (demo.r ?? linked) : linked;
+  useEffect(() => {
+    if (params.hand === undefined) return;
+    // `/g/<site chain>/<n>` is taken too (a printed link may name the chain); the page stands at one path.
+    const canonical = `/g${pathOfHand({ chainId, handId }, { siteChain: config.chain.id, canonical: config.cores.canonical })}`;
+    if (place.path !== canonical) navigate(canonical + place.search, { replace: true });
+  }, [params.hand, place.path, place.search, chainId, handId]);
   // The key is carried across a social login's reload, as an opened link is (link-carry.ts).
-  useHoldsLink(r !== undefined);
+  useHoldsLink(linked !== undefined);
   const base = useEndpoint(chainId, handId, judgeIn(place.search));
   const core = coreOn(chainId);
 
+  let body: ReactNode;
+  if (params.hand === undefined && !records) body = <p className="ah-meta m-0" role="status">{t("guarded.reading")}</p>;
+  else if (params.hand === undefined && !demo) body = <p className="m-0 text-[length:var(--fs-body-md)]">{t("guarded.demo.none")}</p>;
+  else if (!core) body = <ErrorBand what={t("guarded.missing")} />;
+  else body = <Body chainId={chainId} core={core} handId={handId} r={r} base={base} records={records} demo={demo !== undefined} />;
+
   return (
     <section className="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-6 pb-14 pt-8 md:px-10 md:pt-12" data-screen="guarded" data-testid={GTID.page}>
-      <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("guarded.title")}</h1>
-      {core ? <Body chainId={chainId} core={core} handId={handId} r={r} base={base} /> : <ErrorBand what={t("guarded.missing")} />}
+      <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t(demo ? "guarded.demo.title" : "guarded.title")}</h1>
+      {demo ? <p className="m-0 text-[length:var(--fs-body-md)]">{t("guarded.demo.body", { n: demo.handId.toString() })}</p> : null}
+      {body}
     </section>
   );
 }
@@ -68,7 +79,7 @@ function judgeIn(search: string): string | undefined {
   }
 }
 
-function Body({ chainId, core, handId, r, base: endpoint }: { chainId: number; core: Address; handId: bigint; r?: Hex; base: string | null | undefined }) {
+function Body({ chainId, core, handId, r, base: endpoint, records, demo }: { chainId: number; core: Address; handId: bigint; r?: Hex; base: string | null | undefined; records?: JudgeRecords; demo: boolean }) {
   const base = endpoint ?? undefined;
   const hand = useHand(core, handId, chainId);
   const raiser = hand.data?.hand.raiser;
@@ -78,6 +89,8 @@ function Body({ chainId, core, handId, r, base: endpoint }: { chainId: number; c
   const terms = guard.state === "ok" ? guard.value : undefined;
   const verifier = useVerifier(base, terms?.verifier, r, { chainId, handId }, closed);
   const paid = usePaid(chainId, core, handId, state === "thanked");
+  // A verifier that does not know the Hand has no cards either: Counters says why.
+  const gone = verifier?.status.state === "ok" && (!verifier.status.value || verifier.status.value.status === "unknown");
 
   if (hand.loading && !hand.data) return <p className="ah-meta m-0" role="status">{t("guarded.reading")}</p>;
   if (!hand.data) return <ErrorBand what={t(hand.error ? "guarded.unreachable" : "guarded.missing")} />;
@@ -89,11 +102,11 @@ function Body({ chainId, core, handId, r, base: endpoint }: { chainId: number; c
   return (
     <>
       <StatusLine state={state} terms={terms} />
-      <Counters verifier={verifier} base={endpoint} closed={closed} />
+      <Counters verifier={verifier} base={endpoint} closed={closed} records={records} handId={handId} demo={demo} />
       {state === "thanked" ? (
         <Revealed chainId={chainId} core={core} handId={handId} r={r} paid={paid} pickTx={verifier?.status.state === "ok" ? (verifier.status.value?.outcome?.txHash ?? verifier.status.value?.pick?.txHash) : undefined} />
       ) : (
-        <Answers chainId={chainId} handId={handId} r={r} base={base} terms={terms} verifier={verifier} open={state === "open"} />
+        gone ? null : <Answers chainId={chainId} handId={handId} r={r} base={base} terms={terms} verifier={verifier} open={state === "open"} />
       )}
       <Lens chainId={chainId} handId={handId} terms={terms} r={r} base={base} verifier={verifier} paid={paid} />
     </>
@@ -116,7 +129,7 @@ function StatusLine({ state, terms }: { state?: string; terms: GuardTerms }) {
   );
 }
 
-function Counters({ verifier, base, closed }: { verifier?: Verifier; base: string | null | undefined; closed: boolean }) {
+function Counters({ verifier, base, closed, records, handId, demo }: { verifier?: Verifier; base: string | null | undefined; closed: boolean; records?: JudgeRecords; handId: bigint; demo: boolean }) {
   if (base === undefined) return <p className="ah-meta m-0" role="status">{t("guarded.reading")}</p>;
   if (base === null) return <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.judge.none")}</p>;
   const status = verifier?.status;
@@ -124,7 +137,23 @@ function Counters({ verifier, base, closed }: { verifier?: Verifier; base: strin
   if (status.state === "failed") return <JudgeTrouble error={status.error} />;
   const value = status.value;
   // A verifier that does not know the Hand (it restarted, or never took the rule) has nothing to count.
-  if (!value || value.status === "unknown") return closed ? null : <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3" data-testid={GTID.trouble} data-value="unknown">{t("guarded.judge.gone")}</p>;
+  if (!value || value.status === "unknown") {
+    if (closed) return null;
+    const live = records?.demo && records.demo.handId !== handId && !demo ? records.demo.handId : undefined;
+    return (
+      <div className="ah-note flex flex-col gap-2 rounded-[var(--r-control)] px-4 py-3" data-testid={GTID.trouble} data-value="unknown">
+        <p className="m-0">{records?.instance ? t("guarded.judge.restarted", { block: records.instance.boot }) : t("guarded.judge.gone")}</p>
+        {live !== undefined ? (
+          <a className="self-start font-semibold" href="/g" onClick={(event) => {
+              event.preventDefault();
+              navigate("/g");
+            }}>
+            {t("guarded.demo.live", { n: live.toString() })}
+          </a>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div data-testid={GTID.counts} data-received={value.received} data-dropped={droppedTotal(value)}>
       <MetaLine text={t("guarded.counts", { received: value.received, dropped: droppedTotal(value) })} />

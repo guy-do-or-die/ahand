@@ -197,3 +197,21 @@ describe("where the verifier is asked", () => {
     expect(baseOf("javascript:alert(1)")).toBeUndefined();
   });
 });
+
+describe("what judge.ahand.eth says of itself", () => {
+  test("ahand.demo names a Hand, and may carry its published key", async () => {
+    const { demoOf } = await import("./endpoint");
+    const core = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
+    expect(demoOf(`eip155:84532:${core}/12`)).toEqual({ chainId: 84532, core, handId: 12n });
+    expect(demoOf(`eip155:84532:${core}/12#r=${"AB".repeat(32)}`)?.r).toBe(`0x${"ab".repeat(32)}`);
+    expect(demoOf(`eip155:84532:${core}/12#r=short`)).toBeUndefined();
+    expect(demoOf(null)).toBeUndefined();
+  });
+
+  test("ahand.instance gives the restart's block", async () => {
+    const { instanceOf } = await import("./endpoint");
+    const text = `K=0x${"11".repeat(20)};N=0x${"22".repeat(32)};boot=12345;sig=0x${"33".repeat(65)}`;
+    expect(instanceOf(text)?.boot).toBe(12345);
+    expect(instanceOf(text.replace("boot=", "boat="))).toBeUndefined();
+  });
+});
