@@ -135,7 +135,7 @@ describe("sign-in through Privy", () => {
   });
 
   test("signals: absent means none; when named, its address and the token it measures in", () => {
-    expect(parseConfig(sepolia).signals).toEqual({ address: "0xA1393468a5addD266e886045D1E45DeF01bC5441", measure: "0x036CbD53842c5426634e7929541eC2318f3dCF7e" });
+    expect(parseConfig(sepolia).signals).toEqual({ address: "0x5C61C80cC9CCA752f80dfE5781d4972963A82d1A", measure: "0x036CbD53842c5426634e7929541eC2318f3dCF7e" });
     expect(parseConfig({ ...sepolia, signals: undefined }).signals).toBeUndefined();
     const signals = { address: "0x5160000000000000000000000000000000000001", measure: "0x036CbD53842c5426634e7929541eC2318f3dCF7e" } as const;
     expect(parseConfig({ ...sepolia, signals }).signals).toEqual(signals);
@@ -333,15 +333,15 @@ describe("ethereum-sepolia.json", () => {
     expect(ENS_CHAIN_ID).toBe(config.chain.id);
   });
 
-  test("Core at the CREATE2 address of the build after the audit fixes, not Base Sepolia's, its block a lower bound until its record exists", () => {
+  test("Core at the CREATE2 address of the build after the audit fixes, the same as Base Sepolia's, its block a lower bound until its record exists", () => {
     const config = parseConfig(eth);
     const { factory, salt, initcodeHash } = eth.deployment as { factory: Hex; salt: Hex; initcodeHash: Hex };
     const core = getContractAddress({ opcode: "CREATE2", from: factory, salt, bytecodeHash: initcodeHash });
     expect(core).toBe("0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7");
     expect(config.cores).toEqual({ trusted: [{ chainId: 11_155_111, core }], canonical: core });
-    expect(core).not.toBe(base.cores.canonical);
-    const { deployBlock, initcodeHash: _i, ...facts } = eth.deployment;
-    const { deployBlock: _, initcodeHash: _b, ...baseFacts } = base.deployment;
+    expect(core).toBe(base.cores.canonical);
+    const { deployBlock, ...facts } = eth.deployment;
+    const { deployBlock: _, ...baseFacts } = base.deployment;
     expect(facts).toEqual(baseFacts);
     expect(deployBlock).toBe(12_276_000);
   });
