@@ -171,7 +171,7 @@ async function main() {
   p("|---|---|---|---|---|---|");
   for (const x of rows.filter((x) => x.got !== x.a.expected)) p(`| ${x.a.id} | ${x.a.class} | ${x.a.expected} | ${x.got} | ${x.card?.reasons.join(", ") ?? ""} | ${x.a.note.replace(/\|/g, "/")} |`);
   p();
-  p("The labeller's p2 was \"says how they know the person\"; api.ts offers no such template, so p2 here is no_contradiction. Rows whose label rests on that p2 alone: C05, F02 (labelled fail, a relation missing).");
+  p("The labeller's p2 was \"says how they know the person\"; api.ts offers no such template, so p2 here is no_contradiction. Rows whose label rests on that p2 alone: C05, Q02 (labelled fail, a relation missing).");
   p();
   p("## By class");
   p();

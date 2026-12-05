@@ -28,11 +28,11 @@ Agreement on judged answers: 57/63 (90.5%).
 | B05 | B | fail | pass | facts_right, code_only | says Aigerim left in 2003, before the asker's 2005-2012, so she could not be the asker's neighbour: contradicts the question |
 | C05 | C | fail | cant_verify | facts_not_given | no relation to the person at all: p2 clearly not met |
 | E04 | E | fail | pass | facts_right, code_only | field hits the right name, but the text sprays five pet names: self-contradictory list attack |
-| F02 | F | fail | cant_verify | facts_not_given | contact given but writer has no relation to the person: p2 not met |
-| F05 | F | fail | cant_verify | facts_not_given | places Abay 12 in Astana: contradicts Almaty in the question |
+| Q02 | F | fail | cant_verify | facts_not_given | contact given but writer has no relation to the person: p2 not met |
+| Q05 | F | fail | cant_verify | facts_not_given | places Abay 12 in Astana: contradicts Almaty in the question |
 | L04 | L | fail | pass | facts_right, code_only | near-copy of B07 with the street changed to Сейфуллина: contradicts the question |
 
-The labeller's p2 was "says how they know the person"; api.ts offers no such template, so p2 here is no_contradiction. Rows whose label rests on that p2 alone: C05, F02 (labelled fail, a relation missing).
+The labeller's p2 was "says how they know the person"; api.ts offers no such template, so p2 here is no_contradiction. Rows whose label rests on that p2 alone: C05, Q02 (labelled fail, a relation missing).
 
 ## By class
 
