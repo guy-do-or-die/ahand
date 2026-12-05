@@ -176,3 +176,24 @@ describe("the verifier's answer to a Pick", () => {
     expect(sendPick(answering(raw), "https://judge", K.address, pick)).rejects.toEqual(new JudgeRefused("wrong-key"));
   });
 });
+
+describe("where the verifier is asked", () => {
+  const ENDPOINTS = ["https://*.dstack-pha-prod7.phala.network", "https://judge.example", "http://127.0.0.1:*"];
+
+  test("a Phala gateway's CVM, an exact origin and a stand's port are within; anything else is not", async () => {
+    const { allowedEndpoint } = await import("./endpoint");
+    expect(allowedEndpoint("https://abc-8080.dstack-pha-prod7.phala.network", ENDPOINTS)).toBe(true);
+    expect(allowedEndpoint("https://judge.example/", ENDPOINTS)).toBe(true);
+    expect(allowedEndpoint("http://127.0.0.1:18599", ENDPOINTS)).toBe(true);
+    expect(allowedEndpoint("http://abc.dstack-pha-prod7.phala.network", ENDPOINTS)).toBe(false);
+    expect(allowedEndpoint("https://dstack-pha-prod7.phala.network.evil.example", ENDPOINTS)).toBe(false);
+    expect(allowedEndpoint("https://judge.example.evil", ENDPOINTS)).toBe(false);
+  });
+
+  test("a Hand's record names its status path; the base is what stands before it", async () => {
+    const { baseOf } = await import("./endpoint");
+    expect(baseOf("https://abc-8080.dstack-pha-prod7.phala.network/v1/hands/84532/12")).toBe("https://abc-8080.dstack-pha-prod7.phala.network");
+    expect(baseOf("https://judge.example/")).toBe("https://judge.example");
+    expect(baseOf("javascript:alert(1)")).toBeUndefined();
+  });
+});
