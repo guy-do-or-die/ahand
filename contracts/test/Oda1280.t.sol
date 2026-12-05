@@ -427,7 +427,7 @@ contract Oda1280Test is Test {
         assertEq(signals.balanceOf(address(yes), 6), 1);
     }
 
-    /// I6 (1280), AuditAgent L-01: the giver donates to a listed donee that the Hand's data names
+    /// I6 (1280), AuditAgent L01: the giver donates to a listed donee that the Hand's data names
     /// as its author, and the author is recorded afterwards. Allowed by the rule: a giver's
     /// donation is counted to nobody but the giver, so the one who asked may receive it, before
     /// or after being recorded (`test_donate_theGiverMayDonateToTheOneWhoAsked` for after).
