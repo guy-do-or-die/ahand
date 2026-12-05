@@ -55,58 +55,39 @@ interface ISwapRouter02 {
 }
 
 /// @title  AHandSignals
-/// @notice An account holds Signals beside Core. `SIGNAL_THANK` and `SIGNAL_GIVE` say that it took
-///         part in a thanked Hand: `SIGNAL_THANK` for the one who asked through it, the author
-///         the Hand's data names, with that author's consent, or else the raiser; `SIGNAL_GIVE`
-///         for the signer of the Give the raiser thanked. They cost gas alone: the giver's is read
-///         from Core and anyone may mint it; anyone may mint the raiser's thank of a Hand without
-///         data, or of a Hand whose whole list shows that it names no author, and the thank of a
-///         Hand whose data names an author goes to that author alone, never to the raiser, and
-///         to nobody when that author is not an account or signed the Give the raiser thanked. A
-///         raiser can thank an address of its own, so either number counts Hands, not people,
-///         money or merit.
-///         `SIGNAL_UP`, 👍, has a price: it comes only from donations, money that leaves for a
-///         listed donee. An account's 👍 are the whole part of the square root of the whole
-///         tokens of the measure it has counted, so each next 👍 costs more than the one before.
-///         `SIGNAL_DOWN`, 👎, is an objection made against one side of a Hand that has ended,
-///         paid by the one who makes it. A helper the raiser replied to and did not thank makes
-///         it against the raiser, and only with a receipt: the signature, by the receipt key the
-///         Hand's list names, that the raiser replied to that very helper while the Hand's reward
-///         was a stated amount. It costs 1 % of that amount, and all such objections on a Hand
-///         together take at most 1 % of the Hand's reward. The one who asked makes one against
-///         the giver it thanked, at 1 % of the Hand's whole reward, whatever share of it the
-///         route left the giver. Each is paid one unit for one, in fresh units of the measure to
-///         a listed donee or out of the speaker's own counted sum. Nothing is paid to the account
-///         an objection is against, and nothing is counted for anybody. What an objection takes
-///         is its weight: an account's 👎 are the whole part of the square root of the whole
-///         tokens objected against it, as its 👍 are of those it counted.
-/// @dev    Signals only reads Core; Core never calls Signals and does not know of it. For a
-///         thanked Hand, Core keeps in `thanks` the hash of the Give the raiser thanked. A Give
-///         names its Hand, its signer and its route, so the Give's five fields are enough to
-///         show who gave: neither the route nor a signature is needed, Core checked them at
-///         the thank. The Hand's raiser is read from `hands`.
-///         The two type hashes, of a Give and of what it names its Hand by, are Core's own,
-///         imported from its file: their type strings are not written out here. The fields
-///         hashed after each are still written out, in `_checkThankedGive` and in `_hashHand`,
-///         in the order Core hashes them. Signals' own `Author` type names the Hand by the same
-///         type, so its string carries Core's Hand type after its own, as EIP-712 asks, and
-///         that part must hash to Core's `HAND_TYPEHASH`.
-///         Signals has the ERC-1155 interface, so that wallets and explorers can read it. A
-///         Signal cannot be moved: both transfers and the approval are always refused, and
-///         Signals says so once, at its deployment, by `DefaultLocked`. A mint calls no
-///         receiver hook, though ERC-1155 requires a mint to another contract to call that
-///         contract's hook and to revert if the contract refuses: no account can refuse a
-///         Signal that states a fact about it.
-///         How the Signals look is not kept here: `uri` and `name` are answered by a metadata
-///         contract, and the owner of Signals can name another. Nothing else asks the metadata
-///         contract: no mint, no balance, and neither the transfers nor the approval.
-///         The owner also keeps the list of donees, the addresses a donation can go to, and
-///         names the measure, the token donations are measured in. It can do nothing more to
-///         Signals than these three, hand it over in two steps, or give it up for good, as
-///         OpenZeppelin's Ownable2Step has it. Once it is given up, nobody can name another
-///         metadata contract or measure or change the list: Signals asks the last metadata
-///         contract named, measures in the last measure named, and the list stays as it was
-///         left, for good.
+/// @notice Non-transferable Signals an account holds beside Core.
+///         `SIGNAL_THANK`: the one who asked through a thanked Hand, the author its data names
+///         (with that author's consent) or else the raiser. `SIGNAL_GIVE`: the signer of the Give
+///         the raiser thanked. Both cost gas alone, and count Hands, not people, money or merit:
+///         a raiser can thank an address of its own. Who may mint them: `mintThank`,
+///         `mintThankByAuthor`, `mintGive`.
+///         `SIGNAL_UP`, 👍, comes only from donations, money that leaves for a listed donee: an
+///         account's 👍 are the whole part of the square root of the whole tokens of the measure
+///         it has counted, so each next 👍 costs more.
+///         `SIGNAL_DOWN`, 👎, is an objection against one side of an ended Hand, paid by the one
+///         who makes it, one unit for one, in fresh units of the measure to a listed donee or out
+///         of its own counted sum. Nothing is paid to the account objected against, and nothing
+///         is counted for anybody. A helper the raiser replied to and did not thank objects
+///         against the raiser, only with a receipt signed by the Hand's receipt key, at 1 % of the
+///         reward the receipt names; all such objections on a Hand take at most 1 % of its reward.
+///         The one who asked objects against the giver it thanked at 1 % of the Hand's whole
+///         reward, whatever share the route left the giver. An account's 👎 are the whole part of
+///         the square root of the whole tokens objected against it.
+/// @dev    Signals only reads Core; Core never calls Signals and does not know of it. Core keeps
+///         the thanked Give's hash in `thanks`; the Give's five fields show who gave (Core checked
+///         its route and signatures at the thank). The raiser is read from `hands`. The Give and
+///         Hand type hashes are Core's, imported; `_checkThankedGive` and `_hashHand` hash the
+///         fields in Core's order. `Author` names the Hand by Core's Hand type, so its type
+///         string carries Core's after its own, as EIP-712 asks, and that part must hash to
+///         `HAND_TYPEHASH`.
+///         The ERC-1155 interface is for wallets and explorers; a Signal never moves: transfers
+///         and the approval always revert (`DefaultLocked` at deployment). A mint calls no
+///         receiver hook, though ERC-1155 asks it of a mint to a contract: no account can refuse a
+///         Signal that states a fact about it. `uri` and `name` come from a metadata contract the
+///         owner names; nothing else reads it.
+///         The owner can only name the metadata contract, keep the list of donees, name the
+///         measure (the token donations are measured in), hand Signals over in two steps or give
+///         it up for good (Ownable2Step). Once given up, all three stay as last left, for good.
 contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP712 {
     using SafeERC20 for IERC20;
 
@@ -593,28 +574,22 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         emit DoneeRemoved(doneeId);
     }
 
-    /// @notice Mints the Signals of a Hand's thank, once: one `SIGNAL_THANK` for the Hand's raiser
-    ///         and, unless `mintGive` minted it, one `SIGNAL_GIVE` for the signer of `give`, which
-    ///         must be the Give the raiser thanked, and records the raiser as the one who asked.
-    ///         Anyone may call, at any time after the thank. For a Hand raised with data, the
-    ///         caller shows the Hand's whole list, `names` sorted and `values` in the same order,
-    ///         as `mintThankByAuthor` is shown it, and the list must not hold the name `author`,
-    ///         whatever its value: a Hand whose data names an author gives its thank to that
-    ///         author alone, and nobody, the raiser included, records the raiser in its place. A
-    ///         Hand whose list holds `author` with a value that is not an account, or with the
-    ///         signer of the Give the raiser thanked (`mintThankByAuthor` refuses both), has no
-    ///         one recorded as having asked, ever: on its asking side nobody donates and nobody
-    ///         objects against its giver. So has a Hand whose `dataHash` is not the hash of such a
-    ///         list, names sorted and hashed under `aHand.data/1`, or whose list nobody can show
-    ///         any more: every list shown is refused `NotTheData`, though Core takes any
-    ///         `dataHash` at the raise.
-    ///         Once the list shows that no author is named, nobody else can ever be recorded, so
-    ///         who calls changes nothing. For a Hand raised with no data, `names` and `values` are
-    ///         not read. `give` comes alone, without its signatures or its route: Core checked
-    ///         both at the thank and keeps the Give's hash in `thanks`. Nothing is minted for the
-    ///         Give's payee, and no account is called: neither the raiser nor the giver can stop
-    ///         the other's Signal. Each Signal is announced as ERC-1155 announces a mint:
-    ///         `TransferSingle` from the zero address to its account, with the caller as the
+    /// @notice Mints a thanked Hand's Signals, once: `SIGNAL_THANK` for the raiser, recorded as
+    ///         the one who asked, and, unless `mintGive` minted it, `SIGNAL_GIVE` for the signer of
+    ///         `give`, which must be the Give the raiser thanked. `give` comes without its
+    ///         signatures or route: Core checked both at the thank and keeps the Give's hash in
+    ///         `thanks`. Anyone may call, at any time after the thank.
+    ///         On a Hand with data the caller shows its whole list, `names` sorted and `values` in
+    ///         the same order, and the list must not hold the name `author`, whatever its value:
+    ///         such a Hand records its author alone (`mintThankByAuthor`), never the raiser.
+    ///         A Hand whose author is not an account, signed the thanked Give or never consents,
+    ///         whose `dataHash` is not such a list hashed under `aHand.data/1` (Core takes any
+    ///         `dataHash`), or whose list nobody can show any more (`NotTheData`), never has anyone
+    ///         recorded as having asked: nobody donates on its asking side or objects against its
+    ///         giver. Once the list shows no author, nobody else can ever be recorded, so who calls
+    ///         changes nothing. On a Hand without data `names` and `values` are not read.
+    ///         Nothing is minted for the payee and no account is called: neither side can stop the
+    ///         other's Signal. Each mint is `TransferSingle` from the zero address, the caller as
     ///         operator.
     function mintThank(
         uint256 handId,
@@ -639,9 +614,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         shows the Hand's whole data, `names` sorted and `values` in the same order. The
     ///         author consents: it calls itself, or anyone brings its `consent`, its signature of
     ///         `Author(hand)` under Signals' domain, `hand` being the Hand as Core's Hand type
-    ///         names it, made with its key or confirmed by its account (ERC-1271). The author must not be the Give's signer. On a Hand
-    ///         whose data names an author this is the only way anybody is recorded as having
-    ///         asked: neither `mintThank` nor a donation records anybody there.
+    ///         names it, made with its key or confirmed by its account (ERC-1271). The author must
+    ///         not be the Give's signer. On a Hand whose data names an author this is the only way
+    ///         anybody is recorded as having asked: neither `mintThank` nor a donation records
+    ///         anybody there.
     function mintThankByAuthor(
         uint256 handId,
         Give calldata give,
@@ -671,35 +647,25 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _mintGive(handId, give.signer);
     }
 
-    /// @notice The one recorded as having asked through a thanked Hand whose token is the measure,
-    ///         or the raiser of a Hand without data while nobody is recorded, gives `amount` of
-    ///         it to the donee under `doneeId`, once for the Hand: at least `MIN_DONATION_BPS` of
-    ///         the Hand's reward and never zero, and a Hand with no reward can take any amount
-    ///         above zero. The amount goes from the caller straight to the donee; Signals is only
-    ///         let to move it, so the caller approves Signals first. `give` is the Give the raiser
-    ///         thanked, as `mintThank` takes it: it names who signed it.
-    ///         What is counted is the amount in millionths of one whole token of the measure.
-    ///         It is shared out in `counted`: half to the one who asked, with the extra unit of an
-    ///         odd count, and half to the Give's signer, and each of the two gets the 👍 its new
-    ///         count gives. The Hand keeps its donee and what reached it in `donations`.
-    ///         The donation also mints the Hand's `SIGNAL_THANK` and `SIGNAL_GIVE`, as `mintThank`
-    ///         does, unless they were minted before: then it mints them no more and goes on, so
-    ///         that nobody can stop a donation by minting first. While nobody is recorded as having
-    ///         asked, only the raiser of a Hand without data donates on the asking side, and is
-    ///         recorded so. A Hand with data takes no donation on its asking side until someone is
-    ///         recorded, `AskerNotRecorded`: its author by `mintThankByAuthor`, or its raiser by
-    ///         `mintThank` once the Hand's list shows that it names no author; a donation never
-    ///         records the raiser in the place of an author, and a Hand whose author is not an
-    ///         account or is the Give's signer, or whose list nobody can show as `mintThank` reads
-    ///         it, takes none on its asking side, ever. Once someone is recorded, only that
-    ///         account donates on the asking side, the raiser too being refused when another
-    ///         asked: the side's one donation is made by the one it is counted to, and nobody
-    ///         else can spend it on a swap that counts next to nothing.
-    ///         The Give's signer may donate for itself too: it pays, its half is counted to it as
-    ///         a donation by the asking side would count it, nothing is counted on the asking side,
-    ///         only its `SIGNAL_GIVE` is minted, and nobody is recorded as having asked. Each side
-    ///         donates once, and neither closes the other's: the giver's donation is kept in
-    ///         `giverDonations`.
+    /// @notice Gives `amount` of a thanked Hand's token, which must be the measure, to the donee
+    ///         under `doneeId`, once per side of the Hand: at least `MIN_DONATION_BPS` of the
+    ///         reward and never zero; a Hand with no reward takes any amount above zero. It goes
+    ///         from the caller straight to the donee, so the caller approves Signals first. `give`
+    ///         is the Give the raiser thanked, as `mintThank` takes it.
+    ///         Counted in millionths of one whole token of the measure, in `counted`: half to the
+    ///         one who asked, with the odd unit, and half to the Give's signer, each getting the 👍
+    ///         its new sum gives. `donations` keeps the donee and what reached it. The Hand's
+    ///         thank Signals not minted yet are minted too, so minting first cannot stop a
+    ///         donation.
+    ///         Asking side: only the account recorded as having asked donates, the raiser too
+    ///         being refused when another asked; while nobody is recorded, only the raiser of a
+    ///         Hand without data, and the donation records it as the one who asked. A Hand with
+    ///         data refuses (`AskerNotRecorded`) until `mintThankByAuthor` or `mintThank` records
+    ///         someone; a donation never records the raiser in an author's place. So nobody else
+    ///         can spend the side's one donation on a swap that counts next to nothing.
+    ///         Giver side: the Give's signer pays, its half is counted to it as above and the other
+    ///         half to nobody, only its `SIGNAL_GIVE` is minted and nobody is recorded; kept in
+    ///         `giverDonations`. Neither side's donation closes the other's.
     function donate(uint256 handId, Give calldata give, uint256 doneeId, uint256 amount) external nonReentrant {
         (address asker, address token, address doneeAccount, bool byGiver) =
             _checkDonation(handId, give, doneeId, amount, false);
@@ -709,21 +675,17 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _record(handId, give, asker, byGiver, doneeId, amount, amount, IERC20(token));
     }
 
-    /// @notice As `donate`, for a Hand in another token than the measure: the caller's `amount`
-    ///         of the Hand's token is swapped to the measure on Uniswap v3, through the pool of
-    ///         `path.fee` or, when `path.mid` is not the zero address, through `mid` by two pools,
-    ///         and what comes out is paid to the donee and counted. Signals builds the path itself:
-    ///         it begins with the Hand's token and ends with the measure. The caller names the
-    ///         measure it expects, `measure_`, and the donation is refused if the owner named
-    ///         another since. At least `minOut` of the measure must reach the donee, and the pools
-    ///         must take the whole amount, the second pool all that the first paid, or nothing is
-    ///         donated. A Hand in WETH, or a path whose middle token is WETH, is refused too while
-    ///         the router holds ETH of its own: the router would pay a WETH pool with that ETH and
-    ///         keep the WETH, with Signals or with itself; anyone can take that ETH out first with
-    ///         the router's `refundETH`. What is
-    ///         counted is the less of what the swap paid and what the donee's balance grew by. The
-    ///         amount goes from the caller to Signals and on to the pools in the same call; Signals
-    ///         keeps none of it and no allowance.
+    /// @notice As `donate`, for a Hand in another token than the measure: `amount` is swapped to
+    ///         the measure on Uniswap v3 through the pool of `path.fee`, or through `path.mid` by
+    ///         two pools when `mid` is not zero; Signals builds the path from the Hand's token to
+    ///         the measure. `measure_` is the measure the caller expects (`MeasureChanged` if the
+    ///         owner named another since). At least `minOut` must reach the donee and the pools
+    ///         must take the whole amount, or nothing is donated. A Hand in WETH, or a WETH `mid`,
+    ///         is refused while the router holds ETH of its own, which it would pay a WETH pool
+    ///         with; anyone can take it out first with the router's `refundETH`. Counted: the less
+    ///         of what the swap paid and what the donee's balance grew by. The amount passes
+    ///         through Signals to the pools in the same call; Signals keeps none of it and no
+    ///         allowance.
     function donateV3(
         uint256 handId,
         Give calldata give,
@@ -743,17 +705,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _record(handId, give, asker, byGiver, doneeId, amount, reached, measure_);
     }
 
-    /// @notice As `donateV3`, through Uniswap v4's PoolManager: the caller's `amount` of the
-    ///         Hand's token is swapped to the measure in `path.pool`, or, if `path.viaMid`, to
-    ///         `path.mid` there and on to the measure in `path.midPool`; `mid` may be native ETH,
-    ///         the zero address. Any hook a pool has is taken, with the bytes `path` gives it. The
-    ///         pools must take exactly the whole amount, and the second pool exactly all that the
-    ///         first paid, or nothing is donated. The amount goes from the caller straight to the
-    ///         PoolManager, measured on both sides, and the PoolManager pays the measure straight
-    ///         to the donee. What is counted is the less of what the PoolManager was told to pay
-    ///         and what the donee's balance of the measure grew by, as in `donateV3`, at least
-    ///         `minOut`, in the measure the caller names as `measure_`, as `donateV3` takes it.
-    ///         Signals keeps nothing: the PoolManager closes no unlock with a debt open.
+    /// @notice As `donateV3`, through Uniswap v4's PoolManager: swapped in `path.pool`, or, if
+    ///         `path.viaMid`, to `path.mid` (native ETH as the zero address) and on in
+    ///         `path.midPool`. Any pool hook runs, with the bytes `path` gives it. The pools must
+    ///         take exactly the whole amount, or nothing is donated. The token goes from the
+    ///         caller straight to the PoolManager, measured on both sides, and the measure
+    ///         straight to the donee. Counted: the less of what the PoolManager was told to pay
+    ///         and what the donee's balance grew by, at least `minOut`. Signals keeps nothing: no
+    ///         unlock closes with a debt open.
     function donateV4(
         uint256 handId,
         Give calldata give,
@@ -772,42 +731,34 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _record(handId, give, asker, byGiver, doneeId, amount, reached, measure_);
     }
 
-    /// @notice The caller, a helper the Hand's raiser replied to, objects once against the raiser
-    ///         of Hand `handId`, whoever is recorded as having asked through it. The Hand must have
-    ///         ended, by its thank or by its expiry, refunded or not, and no more than
-    ///         `WORD_WINDOW` may have passed since that end. Its token must be the measure now:
-    ///         the price and the room are read in the units of the Hand's token and paid and
-    ///         weighed in the measure's, and Signals reads no price that turns one into the
-    ///         other, so a Hand in another token has no objection. The caller sends
-    ///         the objection itself and pays; sending it for someone else is not supported.
-    ///         The objection is made only with `receipt`, which shows that the raiser replied to
-    ///         this very caller: the Hand's whole list, as `mintThankByAuthor` is shown it, which
-    ///         names the Hand's receipt key under `reply.a1`; the Hand's reward as the reply names
+    /// @notice A helper the raiser replied to objects once against the raiser of Hand `handId`,
+    ///         whoever is recorded as having asked. The Hand has ended, by its thank or its expiry,
+    ///         refunded or not, no more than `WORD_WINDOW` ago, and its token is the measure now:
+    ///         Signals reads no price between tokens, so a Hand in another token has no objection.
+    ///         The caller sends the objection itself and pays.
+    ///         `receipt` shows that the raiser replied to this very caller: the Hand's whole list,
+    ///         as `mintThankByAuthor` takes it, naming the receipt key under `reply.a1` (read from
+    ///         that list only, never from a list it names); the Hand's reward as the reply names
     ///         it; and that key's signature of `Reply(handId, helper, reward, dataHash)` under
-    ///         Signals' domain, `dataHash` being the Hand's in Core. The key is read from that
-    ///         list only, never from a list it names, and checked by `ecrecover` alone: no
-    ///         account's code is asked. The reward is not zero and not more than the Hand's reward
-    ///         in Core: a reward only grows, so no reply named more than the Hand holds at its
-    ///         end. The caller is not the raiser and did not sign the Give the raiser thanked.
-    ///         A receipt that fails any of this is refused, an empty one too.
-    ///         The price is 1 % of the reward the receipt names, in the measure's smallest units,
-    ///         rounded down. Each helper objects once against a Hand's raiser, and all of them
-    ///         together take at most 1 % of the Hand's reward in Core, rounded down: its room.
-    ///         The objection takes its price, or what is left of the room when that is less, and
-    ///         is refused when nothing is left. In a measure of more than six decimals, what it
-    ///         takes is rounded down to whole millionths of a whole token (`_measured`).
-    ///         The caller pays what it takes, one unit for one, in one of two ways. In fresh units,
-    ///         `byCounted` false: to the donee under `doneeId`, listed and neither the raiser
-    ///         nor the caller, straight from itself, so it approves Signals first. Out of counted,
-    ///         `byCounted` true: what it takes, in millionths of a whole token, comes off its own
-    ///         `counted`, which must hold that much, and it holds the `SIGNAL_UP` its smaller sum
-    ///         gives, the ones its sum no longer gives burned as ERC-1155 announces a burn; no
-    ///         token moves, and `doneeId` is not read. The counted sum is in millionths of a whole
-    ///         token of whichever measure each donation was made in, and is taken from as one
-    ///         sum. Nothing is counted for anyone.
-    ///         What it takes is also the objection's weight: in millionths of one whole token of
-    ///         the measure, never zero, it is added to `objected` of the raiser, who gets the
-    ///         `SIGNAL_DOWN` its new sum gives, as `counted` gives `SIGNAL_UP`. `Down` says it.
+    ///         Signals' domain, `dataHash` being Core's; the signature is checked by `ecrecover`
+    ///         alone, no account's code is asked. The reward is not zero and not above the Hand's
+    ///         reward in Core, which only grows. The caller is not the raiser and did not sign the
+    ///         thanked Give. A receipt that fails any of this, an empty one too, is refused.
+    ///         Price: 1 % of the receipt's reward, rounded down. Each helper objects once; all of
+    ///         them together take at most 1 % of the Hand's reward in Core, rounded down: its
+    ///         room. The objection takes its price or what is left of the room, whichever is less,
+    ///         and is refused when nothing is left; in a measure of more than six decimals it is
+    ///         rounded down to whole millionths of a whole token (`_measured`).
+    ///         Paid one unit for one. Fresh units, `byCounted` false: from the caller to the donee
+    ///         under `doneeId`, listed and neither the raiser nor the caller (approve Signals
+    ///         first). Out of counted, `byCounted` true: its weight, in millionths of a whole
+    ///         token, comes off the caller's `counted`, which must hold that much, burning the
+    ///         `SIGNAL_UP` its smaller sum no longer gives; no token moves and `doneeId` is not
+    ///         read. `counted` is one sum across every measure donations were made in. Nothing is
+    ///         counted for anyone.
+    ///         What it takes, never zero, is its weight in millionths of a whole token, added to
+    ///         the raiser's `objected`, who gets the `SIGNAL_DOWN` its new sum gives. `Down` says
+    ///         it.
     function downAsker(
         uint256 handId,
         Receipt calldata receipt,
@@ -833,26 +784,19 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _object(handId, hand.raiser, Side.Raiser, amount, weight, receipt.reward, byCounted, doneeId, textHash);
     }
 
-    /// @notice The one who asked through Hand `handId`, the account recorded so or the raiser of
-    ///         a Hand without data while nobody is recorded, objects once against the signer of
-    ///         `give`; `give` is the Give the raiser thanked, as `mintThank` takes it. On a Hand
-    ///         with data nobody objects against its giver until someone is recorded as having
-    ///         asked, `AskerNotRecorded`, as on its asking side nobody donates: never, on a Hand
-    ///         whose author is not an account or is the Give's signer, or whose list nobody can
-    ///         show as `mintThank` reads it. The caller sends
-    ///         the objection itself and pays. The Hand's token must be the measure now, for the
-    ///         reason `downAsker` gives. The objection is priced by the Hand's whole reward in
-    ///         Core, as an objection against a raiser is: how the route shared the reward out does
-    ///         not lower it. It is made from the thank, the Hand's end, to `WORD_WINDOW` after it,
-    ///         and a Hand takes one objection against its giver.
-    ///         The price is 1 % of the Hand's reward, in the measure's smallest units, rounded
-    ///         down, and in a measure of more than six decimals to whole millionths of a whole
-    ///         token; an objection whose price is zero is refused. The caller pays it as in
-    ///         `downAsker`: in fresh units to the donee under `doneeId`, listed and neither the
-    ///         signer nor the caller, or out of its counted sum, `byCounted`. Nothing reaches the
-    ///         signer and nothing is counted for anyone. The price is the objection's weight, as
-    ///         in `downAsker`: it is added to `objected` of the signer, who gets the
-    ///         `SIGNAL_DOWN` its new sum gives, and `Down` says it.
+    /// @notice The one who asked through Hand `handId`, the account recorded so or, while nobody
+    ///         is, the raiser of a Hand without data, objects once against the signer of `give`,
+    ///         the Give the raiser thanked. On a Hand with data it waits for someone to be recorded
+    ///         (`AskerNotRecorded`), so never where nobody can be (`mintThank`). From the thank to
+    ///         `WORD_WINDOW` after it; the token must be the measure now, as in `downAsker`. The
+    ///         caller sends the objection itself and pays.
+    ///         Price: 1 % of the Hand's whole reward in Core, whatever share the route left the
+    ///         giver: how the route shared the reward out does not lower it. Rounded down, in a
+    ///         measure of more than six decimals to whole millionths of a whole token; a zero
+    ///         price is refused. Paid as in `downAsker`, to a donee neither the signer nor the
+    ///         caller; nothing reaches the signer and nothing is counted. The price is the weight,
+    ///         added to the signer's `objected`, with the `SIGNAL_DOWN` its new sum gives. `Down`
+    ///         says it.
     function downGiver(
         uint256 handId,
         Give calldata give,
@@ -891,11 +835,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         signature of `Reply(handId, helper, reward, dataHash)` under Signals' domain;
     ///         `reward` is not zero and not above the Hand's reward in Core now; `helper` is not
     ///         the zero address, not the raiser and not the signer of the Give the raiser thanked,
-    ///         and has not objected against this Hand's raiser yet. Returns zero if all of it holds,
-    ///         else the selector of the error `downAsker` would give for the first that fails.
-    ///         Whether the Hand has ended, its window, its token and what room is left against its
-    ///         raiser are not looked at: a helper's application can ask while the Hand is open,
-    ///         before it tells what it knows. Anyone may ask; nothing changes.
+    ///         and has not objected against this Hand's raiser yet. Returns zero if all of it
+    ///         holds, else the selector of the error `downAsker` would give for the first that
+    ///         fails. Whether the Hand has ended, its window, its token and what room is left
+    ///         against its raiser are not looked at: a helper's application can ask while the Hand
+    ///         is open, before it tells what it knows. Anyone may ask; nothing changes.
     function checkReceipt(
         uint256 handId,
         address helper,
@@ -1105,9 +1049,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///      has no data; the caller is the one who asked, the account recorded so or the raiser
     ///      of a Hand without data while nobody is recorded; the Hand's token is the measure; the
     ///      window is open; the Hand has taken no objection against its giver, and now it has.
-    ///      Returns the Hand's whole reward in Core, which the objection is priced by, as an
-    ///      objection against a raiser is: how the route shared it out, the Give's claim
-    ///      included, does not lower it.
+    ///      Returns the Hand's whole reward in Core, which the objection is priced by: how the
+    ///      route shared it out, the Give's claim included, does not lower it.
     function _checkGiverObjection(uint256 handId, Give calldata give) private returns (uint256 reward) {
         address raiser;
         address token;
