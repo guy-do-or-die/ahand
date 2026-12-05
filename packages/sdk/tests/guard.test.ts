@@ -250,7 +250,7 @@ describe("checkSealTarget", () => {
 
   describe("line 6: once the Hand has a name, status only through it", () => {
     const named = (change: Partial<HandNameRecords> = {}): HandNameRecords => ({
-      name: "h84532-7.judge.ahand.eth",
+      name: "h84532-7.mod.ahand.eth",
       block: 100n,
       spawned: "0x9900000000000000000000000000000000000099",
       judgeRegistry: "0x8800000000000000000000000000000000000088",

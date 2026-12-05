@@ -35,7 +35,7 @@ import type { QuoteCheck } from "./quote.js";
  * = K, the verifier's instance key. Its description (describe.ts lists, extended) names:
  *
  *   guard      G, as a 32-byte word
- *   judge      textValue("judge.ahand.eth"): the verifier this build trusts, by name
+ *   judge      textValue(JUDGE_NAME): the verifier this build trusts, by name
  *   judge.k1   K, as a 32-byte word: every signed body about this Hand is checked against it,
  *              never against the current `ahand.instance`
  *   inbox.n1   N, the verifier's Nostr key: answers are sealed to it
@@ -60,7 +60,7 @@ export const JUDGE_VALUE: Hex = textValue(JUDGE_NAME);
 /** What a guarded Hand's description says. */
 export interface GuardDescription {
   guard: Address;
-  /** Whether `judge` names judge.ahand.eth; any other verifier is refused. */
+  /** Whether `judge` names the pinned verifier (JUDGE_NAME); any other verifier is refused. */
   judgeIsOurs: boolean;
   k: Address;
   inbox: Hex;
