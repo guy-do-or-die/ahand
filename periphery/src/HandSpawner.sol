@@ -27,12 +27,20 @@ interface IJudgeRegistry {
         returns (uint256 tokenId);
 }
 
-/// Names every guarded Hand under the verifier's name, mod.ahand.eth below: h<baseChainId>-<handId>.mod.ahand.eth.
+/// Names every guarded Hand under the verifier's name, mod.ahand.eth below: h<baseChainId>-<core8>-<handId>.mod.ahand.eth,
+/// where core8 is the first 4 bytes of the Core's address in lowercase hex. A spawner serves one Core: a new Core on the
+/// same chain restarts its Hand ids, and its own spawner then names them under other labels, so they never meet a live
+/// name of the old Core. Readers take the label from labelOf(), never build it themselves.
 /// For each Hand it deploys a PermissionedResolver, writes the verifier's keys and the Hand's facts once, drops every
 /// role on that resolver, and registers the name to the verifier's instance key K with no token roles and the Hand's
 /// expiry. Nobody can change those records later; the judge registry's root can still unregister the name or point it
 /// at another resolver, which a checking helper reads as a refusal. Only the judge key spawns; the admin may change the
 /// judge and the endpoint until freeze(), then nothing here changes.
+///
+/// Limit: the judge key may name any handId, including one its Core has not reached yet, with records of its choosing,
+/// for at most MAX_LIFETIME. A checking helper refuses such a name (its K, guard or expiry differ from the Hand's), so
+/// this is a refusal, never a leak. The root of the judge registry (the ahand.eth owner) clears a squatted name with
+/// unregister(); the spawner then names the Hand again on the next spawn, as it does after a name expires.
 contract HandSpawner {
     /// Every base role and every admin role, as ENSv2 writes ALL.
     uint256 internal constant ALL_ROLES = 0x1111111111111111111111111111111111111111111111111111111111111111;
@@ -44,9 +52,10 @@ contract HandSpawner {
     IVerifiableFactory public immutable FACTORY;
     address public immutable RESOLVER_IMPL;
     IJudgeRegistry public immutable REGISTRY;
-    /// Chain id of the Hand's Core, part of each label so a later Core or chain never meets a live name.
+    /// Chain id of the Hand's Core; with the Core's first 4 bytes, part of each label, so a later Core or chain never
+    /// meets a live name.
     uint256 public immutable BASE_CHAIN_ID;
-    /// The Core the Hands live on, written into ahand.hand.
+    /// The one Core whose Hands this spawner names: in each label and in ahand.hand.
     address public immutable CORE;
     address public immutable ADMIN;
     /// The verifier's name under ahand.eth (e.g. "judge"), whose registry this spawner registers in.
@@ -58,7 +67,7 @@ contract HandSpawner {
     /// The verifier's base URL without a trailing slash; each Hand's agent-endpoint[web] is <endpoint>/v1/hands/<chain>/<id>.
     string public endpoint;
     bool public frozen;
-    /// Resolver of the newest name spawned for a Hand; a helper requires the registry to still point there.
+    /// Resolver of the newest name spawned for a Hand of CORE; a helper requires the registry to still point there.
     mapping(uint256 handId => address) public resolverOf;
     uint256 internal _nonce;
 
@@ -125,9 +134,12 @@ contract HandSpawner {
         emit Frozen();
     }
 
-    /// The Hand's label, h<baseChainId>-<handId>.
+    /// The Hand's label, h<baseChainId>-<core8>-<handId>, e.g. h84532-62b211df-7.
     function labelOf(uint256 handId) public view returns (string memory) {
-        return string.concat("h", _dec(BASE_CHAIN_ID), "-", _dec(handId));
+        bytes memory core8 = bytes(_hex(abi.encodePacked(bytes4(bytes20(CORE)))));
+        bytes memory bare = new bytes(8);
+        for (uint256 i; i < 8; i++) bare[i] = core8[i + 2];
+        return string.concat("h", _dec(BASE_CHAIN_ID), "-", string(bare), "-", _dec(handId));
     }
 
     /// The Hand's full name in DNS wire format, as resolvers key their records.
