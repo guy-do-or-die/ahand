@@ -8,20 +8,16 @@ Files of the local chain, `31337*.json`, are ignored by git and not committed.
 
 ## `84532.json`: Base Sepolia
 
-Base Sepolia keeps the earlier Core, aHand's Core at `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251`, built from
-the recorded `commit` (on the history of the `exp/line-contracts` branch), before the audit's fixes.
-This tree builds a later Core, so the record is held against the earlier Core's pinned `initcodeHash`
-(`0x9035…97c8`), not against this tree's build: `DeploymentRecordTest` and
-`script/check-deployment.sh` check it, with `core = create2(factory, salt, initcodeHash)`. Its Tip is
-the earlier Core's too.
-
-The recorded `deployBlock` (66960607) is earlier than the block that created Core (66962455): the
-field promises a block at or before the creation, and a log scan that starts earlier only reads more
-blocks. The record is kept as it was written.
+Base Sepolia records the Core this tree builds, after the audit's fixes: `initcodeHash` `0xd852…cbf4`,
+so `core` `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`, pinned in `DeploymentRecordTest`, `script/check-deployment.sh` and
+`packages/abi/plugins/deployments.ts`. `tip` is AHandTip over it, deployed with it
+(`DEPLOY_TIP=true`), and `84532-signals.json` names the Signals over it. The earlier Core it replaced,
+built before the audit's fixes, is the last entry of `84532-history.json` (`history.md`), with its
+record, and its Tip in that record.
 
 ## `11155111.json`: Ethereum Sepolia
 
-The Core this tree builds is pinned there: `initcodeHash` `0xd852…cbf4`, so
+The Core this tree builds is pinned there too: `initcodeHash` `0xd852…cbf4`, so
 `core` `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`. `DeploymentRecordTest` fails when Core's source
 or build settings move away from that pin; `11155111.json`, once committed, must name it.
 
@@ -37,7 +33,7 @@ or build settings move away from that pin; `11155111.json`, once committed, must
 | `tokens` | on 31337: `[{address, symbol, decimals, kind}]`, kind `usd` (MockUSD) or `blacklist` (BlacklistToken); empty elsewhere |
 | `forwarder` | on 31337: the test stand-in for Multicall3's `aggregate3`, through which a smart account not deployed yet is set up without the raiser's own account making that call; `null` elsewhere |
 | `accountFactory` | on 31337: `KeyAccountFactory`, accounts not deployed yet; `null` elsewhere |
-| `tip` | optional. On 31337: `AHandTip` over this Core. Elsewhere absent or `null` until Tip is deployed there |
+| `tip` | optional. `AHandTip` over this Core: always on 31337; elsewhere when `DEPLOY_TIP=true` deployed it (or found it at its address), else absent or `null`. It sits at `create2(factory, keccak256("aHand/AHandTip"), AHandTip's creation code followed by the Core's address)`, which `script/check-deployment.sh` recomputes |
 | `commit`, `dirty` | from `DEPLOY_COMMIT` and `DEPLOY_DIRTY` (`script/deploy.sh` sets both from git); `null` when not given |
 | `solc`, `optimizerRuns`, `evmVersion`, `oz` | the build settings; `script/check-deployment.sh` compares them with `foundry.toml` and the OpenZeppelin package |
 
