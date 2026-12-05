@@ -38,6 +38,13 @@ describe("chainName", () => {
     expect(chainName({ id: 8453, name: "whatever" })).toBe("Base");
   });
 
+  test("Ethereum Sepolia, where the branch's site runs, says which Sepolia and that it is a test network", () => {
+    i18n.activate("en");
+    expect(chainName({ id: 11155111, name: "Sepolia" })).toBe("Ethereum Sepolia (test network)");
+    i18n.activate("ru");
+    expect(chainName({ id: 11155111, name: "Sepolia" })).toBe("Ethereum Sepolia (тестовая сеть)");
+  });
+
   test("any other chain keeps the name its configuration gives, and lingui is never asked for an id it lacks", () => {
     // lingui answers a missing id with the id and warns "Uncompiled message detected".
     const asked = spyOn(i18n, "_");

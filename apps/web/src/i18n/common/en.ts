@@ -21,6 +21,7 @@ const en = {
   "common.ribbon.testnet": "{network} · Test dollars",
   "common.chain.31337": "Local test network",
   "common.chain.84532": "Base Sepolia (test network)",
+  "common.chain.11155111": "Ethereum Sepolia (test network)",
   "common.chain.8453": "Base",
   "common.footer.withoutUs": "Do it without us",
   "common.footer.nav": "About this site",
