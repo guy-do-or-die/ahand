@@ -1,0 +1,197 @@
+# The guarded Hand: sealed answers and Judge
+
+A Hand pays whoever helps only when the raiser says thanks, and the raiser reads the answer first.
+So a raiser can read an answer, let the Hand run out and take the whole reward back; on chain that
+looks honest ([limits](limits.md), 1). A guarded Hand is an opt-in Hand where nobody, the raiser
+included, reads an answer before it is paid for.
+
+**Judge** is the agent that makes this work: a verifier that runs in an Intel TDX enclave on Phala
+Cloud, holds the answers, checks each one against a rule the raiser fixed when raising, and shows
+the raiser only cards that say nothing of the answer's content. The words open to the raiser only
+after one transaction on Base paid the helper and everyone who passed the link on. Judge's ENS
+name is `judge.ahand.eth` and the code calls it `judge` (`packages/judge`).
+
+This page describes the build of 5–6 December 2026 on test networks: Base Sepolia for the money,
+Ethereum Sepolia for the names. It is unaudited.
+
+## What it promises
+
+1. **Nobody reads before payment.** Until Core emits `Thanked` for that Give, the words exist in
+   clear only in Judge's enclave and in the model's TEE behind Phala's gateway. The raiser's own
+   key does not open an answer: it fails with NIP-44's `invalid MAC`.
+2. **The words opened are the words paid for.** The raiser gets the words and their salt and checks
+   `isAnswerOf(give.dataHash, words, salt)` against the Give Core paid.
+3. **Nobody redirects the money.** Core pays exactly the Give's signed route. The guard decides only
+   who may start the payment: the raiser's Pick, or Judge's Award at the deadline.
+4. **Nobody swaps Judge after the raise.** Judge's keys K and N stand in the Hand's description
+   (its dataHash, which Core keeps unchanged), K also in the guard's terms, and both in the Hand's
+   ENS name. A helper's app seals nothing until all of them agree with a fresh quote.
+
+What it does not promise: that the helper gets paid. A raiser can still refund at the expiry, or
+pay a puppet who knows the same hidden fact. The promise is "nobody reads your answer for free",
+not "you will be paid".
+
+## The keys
+
+| Key | Whose | What it does |
+|---|---|---|
+| `O` | the raiser's account | owns the guard; signs the Pick |
+| `G` | the raiser's guard, an EIP-1167 clone | raises the Hand in Core; thanks on a Pick or an Award |
+| `R` | the raiser's reveal key, a Nostr key made at the raise | cards and paid words are sealed to it; the page keeps it in the address fragment |
+| `K` | Judge's instance, an EVM key drawn in RAM at each start | signs every answer, `Held`, `Award`; is `terms.verifier` |
+| `N` | Judge's instance, a Nostr key drawn in RAM at each start | answers and the rule are sealed to it; is the Hand's `inbox.n1` |
+| `J_id` | Judge's gas key, in the CVM's encrypted environment | relays the Pick and the Award; writes two ENS records |
+
+K and N never leave the enclave's memory. A restart draws new ones, so every open guarded Hand
+ends in a refund: that is the price of a new image never reading old answers.
+
+## The flow
+
+1. **Raise.** The raiser writes a question, up to five public items about the answer's form
+   (`has_contact`, `first_person`, `no_contradiction`) and one or two hidden slots (a pet's name, a
+   flat number, a shared name), each with one value and the spellings accepted. The rule's hash,
+   salted, goes on chain; the hidden values never stand in the description. One batch: approve
+   USDC, create the guard if needed, `G.raise`. Then the rule is sealed to N and Judge accepts it
+   only if the guard, K, N and the description agree.
+2. **Pass on.** Unchanged: Shakes, links, claims. The guard requires `minClaimBps ≥ 8000`.
+3. **Answer.** The helper's app checks Judge before sealing (below), then the helper fills one field
+   per hidden slot and writes the text. The Give commits to `text + "\n\n" + "[h1] value…"` with a
+   salt; the envelope with the text, fields and salt is sealed to N over NIP-17. Judge answers with
+   `Held(handId, giveHash, seq, baseBlock)` signed by K: proof of the order of arrival, given before
+   any hidden fact is compared, so it leaks nothing.
+4. **Check.** The cheap stages first, the model last (the sieve, below). Code decides the hidden
+   fields; the model can only veto.
+5. **Cards.** The raiser reads the top three cards, "N more did not pass" and "M cannot be checked",
+   sealed to R and signed by K.
+6. **Pick.** The raiser signs the EIP-712 `Pick(handId, giveHash, cardsHash)`. Judge relays
+   `G.thankPicked`, with the route and Give only it holds. One transaction pays the helper and
+   everyone on the route.
+7. **Reveal.** On `Thanked`, Judge seals the words, the salt and the give link to R and erases the
+   Hand's answers and rule. The page shows the words only if they hash to the paid Give.
+8. **Deadline.** With `autoAward`, from `terms.deadline` (at least six hours before the expiry) K
+   signs `Award` for the best passing answer and anyone can send `G.award`. This protects a helper
+   from a raiser who vanished, not from one who is clever. "Cannot be checked" is never awarded.
+
+## The guard on Base
+
+`contracts/src/guard/`: `AHandGuardFactory` makes one clone per owner at a CREATE2 address; the
+clone raises in Core as the Hand's raiser. Its checks:
+
+| Call | Refuses with |
+|---|---|
+| `raise` | `NotOwner`, `NotToken` (only USDC), `BelowReward` (< 1 USDC), `BelowGas`, `BelowFloor` (`minClaimBps` < 8000), `DeadlineOutOfRange` (deadline + 6 h past the expiry), `NoVerifier` |
+| `thankPicked` | `NotGuarded`, `OwnerGive` (the Give is the owner's or Judge's, or pays the owner), `BadPick` (not the owner's signature, EOA, EIP-7702 or ERC-1271) |
+| `award` | `NoAutoAward`, `TooEarly` (before the deadline), `OwnerGive`, `BadAward` (not K's signature) |
+
+The thank's data hash names its cause: `keccak256(abi.encode("ahand.guard/pick", cardsHash))` or
+`"ahand.guard/award"`. `refund` refunds in Core and forwards the USDC to the owner in one call.
+
+## Names on Ethereum Sepolia
+
+ENSv2 gives every name its own registry and resolver, with roles per record (EAC).
+
+```
+ahand.eth                       addr(Base Sepolia) = Core, ahand.token = USDC
+└─ judge.ahand.eth              addr(60) = J_id, agent-endpoint[web], agent-context,
+   │                            ahand.instance (written by J_id at each start, a hint),
+   │                            ahand.demo, ahand.guards, ahand.spawner, ahand.compose,
+   │                            agent-registration[ERC-8004 registry][id] (ENSIP-25)
+   └─ h84532-<id>.judge.ahand.eth   one per guarded Hand, made by the HandSpawner:
+                                    addr(60) = K, ahand.hand, ahand.guard, ahand.inbox,
+                                    ahand.rule, ahand.compose, agent-endpoint[web];
+                                    records frozen, the name lives until the Hand's expiry
+```
+
+What ENS gives here is discovery and a public, checkable map of who may write what: `roles()` shows
+the raiser can write nothing anywhere, and J_id only `ahand.instance` and `ahand.demo`. Once a
+Hand's name exists, its status is read only through that name: a removed or changed name is a
+refusal. ENS is not what makes Judge trustworthy; the quote is. Without ENS this would have needed a
+registry and a JSON file of our own, read by our own code; with ENS any wallet or agent reads it.
+
+## Where each value lives
+
+| In code (SDK and image) | In the quoted compose (ENS must agree) | From ENS at run time |
+|---|---|---|
+| the root `ahand.eth`; Judge's name `judge.ahand.eth`; the UniversalResolver; the pin of compose hashes and OS measurements (the security anchor, because the name's owner can rewrite records); the card's phrase table | Core, `AHandGuardFactory`, USDC, the guard's implementation | `addr(60)` = J_id, `ahand.instance` (a hint), `agent-endpoint[web]`, `ahand.spawner`, `ahand.compose`, `ahand.demo`, `ahand.token`, the Hand's name, the ENSIP-25 link |
+
+In operator mode (the stand only) there is no quote, so the middle column comes from ENS alone; the
+public site refuses that mode.
+
+## The helper's check before sealing
+
+Each line is shown; any red line means "not checked, not sent".
+
+1. **Hand:** open, before the deadline, raised by the guard the description names, whose code is
+   the clone of the implementation in the quoted compose.
+2. **ENS:** the description names `judge.ahand.eth` (pinned); its `addr(60)`, endpoint and records,
+   read through the UniversalResolver from two RPCs.
+3. **Quote:** a fresh nonce; TDX status up to date, not debug; OS measurements in the SDK's pin;
+   RTMR3 replayed from the event log to the compose hash C; `sha256(app_compose) = C`; exactly two
+   encrypted variables; Core, factory and USDC in the compose equal ENS;
+   `report_data = sha256("ahand-judge/v1" ‖ K ‖ N ‖ J_id) ‖ nonce`.
+4. **Hand ↔ Judge:** `terms.verifier = K = judge.k1`, `inbox.n1 = N`, the rule's hash.
+5. **Rule accepted,** signed by K.
+6. **The Hand's name:** status through `h84532-<id>`, records equal, resolver the spawner's.
+7. **What the raiser learns:** the public rule, shown before the button.
+8. **Seal** to N, keep in the outbox, collect `Held`.
+
+## The sieve
+
+Cheap first, the model last. Public counters never depend on hidden values.
+
+| Stage | Rule |
+|---|---|
+| S0 | wrap ≤ 8 KB, text ≤ 4 KB, a field ≤ 32 characters, ≤ 8 route steps |
+| S1 | open the NIP-17 wrap |
+| S2 | the give is for this Hand, the rule is accepted, the Base block is before the deadline |
+| S3 | byte-identical give link: keep the first |
+| S4 | `checkGive` off chain; ERC-1271 by `eth_call` only for survivors |
+| S5 | the words hash to the Give's dataHash |
+| S6 | exact duplicate after normalising: fold into the first ("copies: N") |
+| — | **`Held(seq)`**, before any hidden fact |
+| S7 | hidden fields by code: script folding (Cyrillic and Kazakh to Latin) plus the raiser's spellings → right, wrong or not given; distinct wrong guesses counted |
+| S8 | junk filter: share of word-like tokens |
+| S9 | budget per Hand and a daily ceiling; past it, code only |
+| S10 | every hidden value and spelling removed from the text, then the model, only for answers whose fields are all right |
+
+The verdict is a pure function, first rule wins. **Fails:** no commitment, any field wrong, fields
+half filled, instructions to Judge, a contradiction, a public item not met. **Cannot be checked:**
+every field not given, a public item unclear, the model's repeats disagreeing. **Passes:** every
+field right by code and no veto from the model. The model returns enums only, under a strict
+schema; its reasoning is dropped in the enclave.
+
+A card is a function of those enums, the code's field results and counters: verdict and reasons,
+contact kind (phone, email, handle, none), hops, copies, wrong guesses before it, order of arrival,
+code or model, and the model's receipt id. Every word comes from a phrase table; a self-check
+refuses a card holding any token of the answer.
+
+## Honest limits
+
+- Judge is an oracle. Trust rests on Intel TDX, the image's measurements, the SDK's pin and the
+  model's TEE. Attacks of the TEE.fail class exist.
+- Phala's model gateway and the TEE it picks see the answer's text. Hidden values are removed
+  first, but a spelling nobody listed gets through.
+- This is not zero knowledge: a predicate leaves the enclave, not a proof.
+- The web build is a root of trust for a helper on the site. Against the operator: the CLI from a
+  tagged commit, or a one-file app.
+- One person holds every root today: the ENS name, the Phala account, the Vercel deployment.
+- A restart of Judge refunds every open guarded Hand.
+- The raiser can pay a puppet or refund. `autoAward` protects against a raiser who vanished, not a
+  clever one.
+- "Passed" means "knows the fact", not "is the person". A fact of low entropy can be guessed, and a
+  pass is itself information.
+- If Judge is down at the deadline, the helper loses; if it is down before, the raiser cannot pay
+  at all (only Judge holds the give links).
+- A restart between `Thanked` and the reveal means the raiser paid and got no words, until the
+  helper's app re-sends them.
+- The restart log in ENS is a hint; the quote decides.
+- Spam that can't be checked crowds out honest passers-on without a fact.
+- ENSv2 on Sepolia is a pre-release; ENSIP-25 and 26 are drafts. The owner of `ahand.eth` can
+  cause refusals.
+
+## Where to read on
+
+- The HTTP interface: [`packages/judge/src/api.ts`](../packages/judge/src/api.ts).
+- The names and record keys: [`packages/sdk/src/guard-names.ts`](../packages/sdk/src/guard-names.ts).
+- The guard: [`contracts/src/guard/`](../contracts/src/guard/).
+- The demo scripts: [`tools/sealed/`](../tools/sealed/README.md).
