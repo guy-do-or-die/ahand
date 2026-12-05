@@ -1,6 +1,7 @@
 import { hashTypedData, hexToBigInt, keccak256, numberToHex, recoverAddress, stringToBytes, type Address, type Hex } from "viem";
 import { describe, expect, it } from "vitest";
 
+import { isDataOf } from "../src/data.js";
 import { describeHand, readDescriptionOf } from "../src/describe.js";
 import { inboxSecretOf, replySecretOf } from "../src/keys.js";
 import { checkReply, replyAddressOf, replyTypedData, signReply, type ReplyFields } from "../src/reply.js";
@@ -33,9 +34,9 @@ describe("reply key", () => {
     const inbox = keccak256(stringToBytes("an inbox key"));
     for (const mode of ["public", "unlisted", "hidden"] as const) {
       const d = describeHand({ mode, title: "A quiet café", content: "Sockets, Wi-Fi.", inbox, reply: address });
-      const root = (d.publicPart ?? d.linkPart)!.statements!.find((list) => list.some((s) => s.name === "title"))!;
+      const root = [...(d.publicPart?.statements ?? []), ...(d.linkPart?.statements ?? [])].find((list) => isDataOf(d.dataHash, list))!;
       expect(root.find((s) => s.name === "reply.a1")?.value).toBe(`0x${"0".repeat(24)}${address.slice(2).toLowerCase()}`);
-      // Read with only the root list: the hidden list of an unlisted Hand is not needed for it.
+      // Read with only the root list: the hidden list of an unlisted or hidden Hand is not needed for it.
       const read = readDescriptionOf({ dataHash: d.dataHash }, { statements: [root], texts: [] });
       expect(read.reply).toBe(address);
     }
