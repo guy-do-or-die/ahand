@@ -459,6 +459,13 @@ export async function start(env: Record<string, string | undefined> = process.en
     const ok = !!c && c.core && c.usdc && c.factory && c.jid;
     log(ok ? "I_ENS" : "E_ENS_MISMATCH", c ? { core: c.core, usdc: c.usdc, factory: c.factory, jid: c.jid } : { reached: false });
     if (!ok && config.ens!.check === "strict") throw Object.assign(new Error("ENS"), { code: "E_ENS_MISMATCH" });
+    if (spawner) {
+      // The guard reads names only through its factory's reader: spawning through any other spawner
+      // would name Hands it never reads, and every award would revert NameGone (REVIEW-2 #2).
+      const s = await spawner.check().catch((error) => (log("W_SPAWNER", { kind: errorCode(error) }), undefined));
+      log(s?.same ? "I_SPAWNER" : "E_SPAWNER_MISMATCH", s ? { ours: s.ours ?? "NONE", reader: s.reader ?? "NONE" } : { reached: false });
+      if (!s?.same && config.ens!.check === "strict") throw Object.assign(new Error("SPAWNER"), { code: "E_SPAWNER_MISMATCH" });
+    }
     await ens.announce(await instanceRecord(keys, mod.boot));
   }
 
