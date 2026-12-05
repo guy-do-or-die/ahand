@@ -142,9 +142,11 @@ export function revealEnvelope(given: GuardedGive, n: Hex): Omit<GuardedGive, "f
 
 /**
  * Erases what the Hand held: answers' words, fields and salts, the rule's hidden values, and the
- * core's state (compiled spellings, every wrong guess). Counters, cards (codes only) and outcome stay.
+ * core's state (compiled spellings, every wrong guess), and the Held receipts the mod serves for
+ * its answers (`held`: the mod's map). Counters, cards (codes only) and outcome stay.
  */
-export function erase(h: ServedHand): void {
+export function erase(h: ServedHand, held?: Map<string, unknown>): void {
+  if (held) for (const key of h.answers.keys()) held.delete(key);
   h.answers.clear();
   h.links.clear();
   h.exact.clear();
@@ -215,13 +217,13 @@ export async function settle(mod: Mod, h: ServedHand): Promise<void> {
     }
     h.outcome = { by, txHash, revealed };
     log("I_THANKED", { hand: h.handId, by: by === "award" ? "AWARD" : "PICK" });
-    erase(h);
+    erase(h, mod.held);
   } else if (facts.state === "refunded") {
     h.outcome = { by: "refund", txHash: zeroHash, revealed: false };
-    erase(h);
+    erase(h, mod.held);
   } else if (facts.state === "expired") {
     // Past expiry nothing can be thanked: unpaid answers are erased whether or not anyone refunds.
-    erase(h);
+    erase(h, mod.held);
   }
 }
 

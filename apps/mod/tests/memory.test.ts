@@ -26,6 +26,7 @@ import { zeroHash, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
 import type { GuardedGive, Rule } from "../src/api.ts";
+import { settle } from "../src/award.ts";
 import type { ModChain } from "../src/chain.ts";
 import { coreEngine } from "../src/engine.ts";
 import { keysWith } from "../src/keys.ts";
@@ -45,8 +46,10 @@ async function stand() {
   const options = { canonicalCore: CORE, siteChain: CHAIN };
   const live = await encodeLive({ domain: dom, hand, signedShakes: [], seed }, options);
   const chain = {
+    state: "open",
     now: async () => ({ block: 100n, timestamp: 1_000 }),
     signerCodeSays: async () => false,
+    hand: async () => ({ state: chain.state }),
   };
   const config = { mode: "operator", model: "stub", chain: { chainId: CHAIN, rpcs: [], core: CORE, factory: CORE, usdc: CORE }, relays: [], port: 0, revealAfter: "safe" } as unknown as Config;
   const engine = coreEngine({ transport: null, now: () => 1_000 });
@@ -83,7 +86,7 @@ async function stand() {
     const g = await give(text, fields);
     return wrap(text, fields, g.link, g.salt);
   };
-  return { mod, h, give, wrap, answer };
+  return { mod, h, chain, give, wrap, answer };
 }
 
 /** Every item a Hand keeps that grows with what arrives, and the bytes of the links it keeps. */
@@ -136,4 +139,16 @@ describe("a Hand's memory", () => {
     expect(h.counts.dropped.route).toBe(20);
   }, 30_000);
 
+  test("a Hand refunded or expired drops its answers and the Held receipts the mod served for them", async () => {
+    for (const state of ["refunded", "expired"]) {
+      const { mod, h, chain, answer } = await stand();
+      for (let i = 0; i < 3; i++) mod.take(await answer(`It is me ${i}, call +7 701 555 12 34`, { h1: i === 0 ? "Barsik" : `Rex${i}` }));
+      await mod.allChecked(h);
+      expect(stored(mod, h)).toMatchObject({ answers: 3, held: 3 });
+      chain.state = state;
+      await settle(mod, h);
+      expect(h.erased).toBe(true);
+      expect(stored(mod, h)).toMatchObject({ answers: 0, links: 0, exact: 0, held: 0 });
+    }
+  }, 30_000);
 });
