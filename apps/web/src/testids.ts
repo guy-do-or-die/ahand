@@ -387,6 +387,12 @@ export const TID = {
     error: "give-error",
     raiserShake: "give-raiser-shake", // data-value: the Shakes (1-based) at the raiser's own address
     wrongNetwork: "give-wrong-network",
+    guardSlot: "give-guard-slot", // a guarded Hand's hidden-fact field; data-value: the slot id
+    guardCard: "give-guard-card", // the list of every card field
+    guardLines: "give-guard-lines", // under the lens: lines 1–8; each item carries data-line and data-state
+    guardUnchecked: "give-guard-unchecked", // data-value: the first red line's name and why
+    guardOperator: "give-guard-operator",
+    guardHeld: "give-guard-held", // data-value: waiting | held | missing
   },
 
   /** Waiting for you `/waiting`. */
