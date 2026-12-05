@@ -8,7 +8,7 @@ const en = {
   "down.title": "Object",
   "down.against.asker": "Against the raiser of this hand. Their 👎 will show to anyone who opens their card.",
   "down.against.giver": "Against the helper you thanked. Their 👎 will show to anyone who opens their card.",
-  "down.none.receipt": "The raiser's signed reply isn't here, so there is nothing to object with.",
+  "down.none.receipt": "The raiser's reply isn't on this device, so there is nothing to object with.",
   "down.none.give": "The answer you thanked isn't kept on this device, so it can't be named.",
   "down.none.author": "This hand names its author, so only the author can object to the helper.",
   "down.none.list": "This hand's description isn't kept on this device, so it can't show who asked.",

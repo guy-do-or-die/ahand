@@ -79,7 +79,7 @@ export async function signReply(replySecret: Hex, fields: ReplyFields): Promise<
 }
 
 /**
- * Whether `signature` is the signed reply key at `reply` (the address the Hand's
+ * Whether `signature` is the signature of the reply key at `reply` (the address the Hand's
  * description names) for exactly these fields, checked as Signals checks it: 65 bytes with a low
  * s and v 27 or 28 that recover to that address. Never throws.
  */

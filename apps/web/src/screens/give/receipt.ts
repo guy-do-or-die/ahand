@@ -147,7 +147,7 @@ export function receiptFileOf(input: {
   const { held } = input;
   return `${JSON.stringify(
     {
-      note: "The raiser's signed replies to your aHand answer: each is the Hand's reply key's signature that it replied to you. Keep this file to put a 👎 if the Hand is closed past you.",
+      note: "The raiser's replies to your aHand answer: each carries the Hand's reply key's signature that it replied to you. Keep this file to put a 👎 if the Hand is closed past you.",
       type: "Reply(uint256 handId,address giver,uint256 reward,bytes32 dataHash)",
       domain: { name: "aHand", version: "signals", chainId: held.hand.chainId, verifyingContract: input.signals },
       hand: { ...held.hand, dataHash: input.dataHash },

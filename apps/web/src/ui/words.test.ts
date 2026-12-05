@@ -16,8 +16,7 @@ test("no banned word stands on the human layer", () => {
   const banned = /\b(gas|transactions?|sign(s|ed|ing)?|escrow|custody|donations?|bounty|fees?|pot|pocket|hops?|recipients?)\b/i;
   const all = sentences(WORDS.en);
   expect(all.length).toBeGreaterThan(80);
-  // "Signed reply" is the reply proof's name, allowed as in the catalogues' guard; "sign" alone stays banned.
-  expect(all.filter((sentence) => banned.test(sentence.replace(/\bsigned repl(?:y|ies)\b/gi, " ")))).toEqual([]);
+  expect(all.filter((sentence) => banned.test(sentence))).toEqual([]);
   // The kit never says "wallet": the one place that does is the way in itself (wallet/words.ts).
   expect(all.filter((sentence) => /wallet/i.test(sentence))).toEqual([]);
   expect(sentences(WORDS.ru).filter((sentence) => /кошел/i.test(sentence))).toEqual([]);

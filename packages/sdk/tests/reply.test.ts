@@ -48,7 +48,7 @@ describe("reply key", () => {
   });
 });
 
-describe("reply signed reply", () => {
+describe("signed reply", () => {
   it("signs Reply(handId, giver, reward, dataHash) under Signals' domain", () => {
     const typed = replyTypedData(fields);
     expect(typed.domain).toEqual({ name: "aHand", version: "signals", chainId: 84532, verifyingContract: fields.signals.toLowerCase() });

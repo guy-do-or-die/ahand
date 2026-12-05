@@ -15,7 +15,7 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Route | route | путь | `check.offline.left` | `signedShakes`, `routeHash` |
 | Give | I can help | Могу помочь | `common.word.give` | `Give` |
 | Answer | answer | ответ | `give.done.title` | `SignedGive` |
-| Signed reply | signed reply | расписка | `down.none.receipt` | Signals' `Reply`, signed by the key under `reply.a1` |
+| Signed reply | the raiser's reply | расписка | `down.none.receipt` | Signals' `Reply`, signed by the key under `reply.a1`; "signed reply" only under the lens |
 | Thank | Say thanks | Сказать спасибо | `thank.swipe` | `thank`, `Thanked` |
 | Refund | Send the reward back | Вернуть награду | `hand.refund.title` | `refund`, `Refunded` |
 | Expired | Time's up | Срок вышел | `common.state.expired` | `expiry` |
@@ -48,4 +48,4 @@ The words guard (`apps/web/tests/guards/words.test.ts`) fails on these anywhere 
 - English: wallet, gas, transaction, sign, escrow, custody, donation, bounty, fee, pot, pocket, hop, recipient, safe.
 - Russian: кошелёк, газ, транзакция, подпись, эскроу, кастоди, донат, баунти, комиссия, безопасность.
 
-Not on the human layer: keys with a `lens` segment and the local dev wallet page, where Core's own names stand. Two phrases are allowed by key: "safe" («в безопасности») on `/waiting`, and "Connect a wallet" where `/without-us` quotes a block explorer's own button. One phrase is allowed everywhere: "signed reply", the reply proof's own name.
+Not on the human layer: keys with a `lens` segment and the local dev wallet page, where Core's own names stand. Two phrases are allowed by key: "safe" («в безопасности») on `/waiting`, and "Connect a wallet" where `/without-us` quotes a block explorer's own button.

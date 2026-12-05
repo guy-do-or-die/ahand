@@ -198,7 +198,7 @@ const EN = {
     addressHint: "Any address will do. An exchange deposit address is fine.",
     oneTime: "A one-time key confirms your answer here and is thrown away.",
     keepKey: "Keep this answer's key",
-    keepKeyHint: "A small file. Future signed replies would belong to it.",
+    keepKeyHint: "A small file. Replies kept from now on would belong to it.",
     /** The strip: the section's name, and what it is set to when that is not an address. */
     nav: "Thanks go to",
     navNone: "no one",
