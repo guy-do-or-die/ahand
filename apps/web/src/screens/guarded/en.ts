@@ -1,0 +1,73 @@
+// The guarded page's words in English: the asker's page of a Hand whose answers a verifier holds
+// until one is paid. ru.ts has the same keys. Keys with a `lens` segment stand under the lens only.
+const en = {
+  "guarded.title": "Answers to your hand",
+  "guarded.reading": "Reading the hand…",
+  "guarded.missing": "There is no such hand here",
+  "guarded.unreachable": "Can't reach the network right now. Trying again…",
+  "guarded.notGuarded": "This hand has no checker. Its answers come the usual way",
+
+  "guarded.open": "Taking answers until {when}",
+  "guarded.ended": "Answers closed {when}",
+  "guarded.paid": "You chose an answer and it is paid",
+  "guarded.refunded": "Nobody was chosen. The reward went back",
+  "guarded.expired": "The hand ended without a choice. The reward goes back to you",
+  "guarded.counts": "{received} received · {dropped} dropped",
+
+  "guarded.noKey": "Only the raiser sees the answers. Open the link you got when you raised the hand",
+  "guarded.notYours": "The key in this link doesn't open this hand's answers",
+  "guarded.noCards": "No answers yet",
+  "guarded.failed": "{n, plural, one {# more didn't pass} other {# more didn't pass}}",
+  "guarded.cantVerify": "{n, plural, one {# can't be checked} other {# can't be checked}}",
+
+  "guarded.judge.none": "This page doesn't know where the checker is",
+  "guarded.judge.unreachable": "The checker isn't answering. Trying again…",
+  "guarded.judge.refused": "What the checker sent didn't pass the check. Nothing of it is shown",
+
+  "guarded.verdict.pass": "passed",
+  "guarded.verdict.fail": "didn't pass",
+  "guarded.verdict.cantVerify": "can't check",
+  "guarded.reason.hiddenRight": "hidden facts named right",
+  "guarded.reason.hiddenWrong": "a hidden fact named wrong",
+  "guarded.reason.hiddenNone": "hidden facts not named",
+  "guarded.reason.self": "speaks for themself",
+  "guarded.reason.relation": "speaks as family or a friend",
+  "guarded.reason.unnamed": "source not named",
+  "guarded.reason.instructs": "tries to command the checker",
+  "guarded.reason.contradicts": "contradicts the request",
+  "guarded.reason.publicNotMet": "a public point not met",
+  "guarded.contact.phone": "has a phone",
+  "guarded.contact.email": "has an email",
+  "guarded.contact.handle": "has a handle",
+  "guarded.contact.none": "no contact",
+  "guarded.card.hops": "{n, plural, one {through # passer} other {through # passers}}",
+  "guarded.card.order": "came {n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+  "guarded.card.copies": "copies: {n}",
+  "guarded.card.guesses": "{n, plural, one {# wrong guess before it} other {# wrong guesses before it}}",
+  "guarded.card.code": "checked by code",
+  "guarded.card.model": "checked by code and a model",
+
+  "guarded.pick": "Choose",
+  "guarded.picking": "Choosing…",
+  "guarded.picked": "Chosen. The reward goes to this answer",
+  "guarded.pickRefused": "The choice didn't go through ({why})",
+  "guarded.pickNotOwner": "Only the one who raised the hand can choose. Raised it from the command line? Choose there:",
+
+  "guarded.reveal.waiting": "Waiting for the words of the chosen answer…",
+  "guarded.reveal.match": "Matches the fingerprint on the network",
+  "guarded.reveal.bad": "Words came that are not the paid answer. They are not shown",
+  "guarded.reveal.explorer": "See the payment",
+
+  "guarded.lens.verifier": "verifier K",
+  "guarded.lens.checked": "signature",
+  "guarded.lens.checkedBy": "status and cards: EIP-191 by K = guard.terms({hand}).verifier",
+  "guarded.lens.guard": "guard G",
+  "guarded.lens.owner": "G.owner()",
+  "guarded.lens.rule": "ruleHash",
+  "guarded.lens.sealed": "NIP-44",
+  "guarded.lens.sealedTo": "sealed from N {n} to your R {r} · any other key: invalid MAC",
+  "guarded.lens.dropped": "dropped",
+  "guarded.lens.endpoint": "agent-endpoint",
+};
+
+export default en;

@@ -1,0 +1,156 @@
+import { nostrTransport, type Envelope, type GiveTransport } from "@ahand/deliver";
+import { useEffect, useRef, useState } from "react";
+import type { Address, Hex } from "viem";
+
+import { clientOf } from "../../chain/hooks";
+import { config } from "../../config";
+import { openGiveLink } from "../my/inbox";
+import { GET_HAND } from "../my/place";
+import { readGuard, readPaid, type GuardTerms } from "./chain";
+import { CardsRefused, JudgeRefused, readCards, readStatus, type Cards, type Fetch, type Status } from "./judge";
+import { checkReveal, type RevealCheck } from "./reveal";
+
+/**
+ * The page's reads, each a hook: the guard's terms from the chain, the verifier's status and cards
+ * every few seconds, the paid Give once Core closed the Hand, and the reveal from the relays.
+ */
+
+/** How often the verifier is asked again: its counters move with the flow of answers. */
+export const POLL_MS = 4_000;
+
+export type Read<T> = { state: "reading" } | { state: "ok"; value: T } | { state: "failed"; error: unknown };
+
+/** The guard behind a Hand raised by `raiser`: its owner and the terms of this Hand. Undefined value: not a guarded Hand. */
+export function useGuard(chainId: number, raiser: Address | undefined, handId: bigint): Read<GuardTerms | undefined> {
+  const [read, setRead] = useState<{ key: string; value: Read<GuardTerms | undefined> }>();
+  const [attempt, setAttempt] = useState(0);
+  const key = raiser ? `${chainId}:${raiser}:${handId}:${attempt}` : undefined;
+  useEffect(() => {
+    if (!raiser || !key) return;
+    let live = true;
+    readGuard(clientOf(chainId), raiser, handId).then(
+      (value) => live && setRead({ key, value: { state: "ok", value } }),
+      (error: unknown) => {
+        if (!live) return;
+        setRead({ key, value: { state: "failed", error } });
+        setTimeout(() => live && setAttempt((n) => n + 1), POLL_MS);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [chainId, raiser, handId, key]);
+  return read && read.key === key ? read.value : { state: "reading" };
+}
+
+/** The browser's own fetch, as judge.ts takes it: the only request this page makes off the site. */
+export const GO: Fetch = (url, init) => fetch(url, init);
+
+export interface Verifier {
+  status: Read<Status | undefined>;
+  cards?: Read<Cards | undefined>;
+}
+
+/** Status and (with R) cards from the verifier at `base`, checked against K, again every `POLL_MS`. */
+export function useVerifier(base: string | undefined, k: Address | undefined, r: Hex | undefined, hand: { chainId: number; handId: bigint }, stop = false): Verifier | undefined {
+  const [shown, setShown] = useState<{ key: string; value: Verifier }>();
+  const key = base && k ? `${base}|${k}|${r ?? ""}|${hand.chainId}|${hand.handId}` : undefined;
+  const latest = useRef<Verifier | undefined>(undefined);
+  useEffect(() => {
+    if (!key || !base || !k) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const abort = new AbortController();
+    const tick = async () => {
+      const [status, cards] = await Promise.all([settle(readStatus(GO, base, k, hand, abort.signal)), r ? settle(readCards(GO, base, k, r, hand, abort.signal)) : undefined]);
+      if (!live) return;
+      // A verifier that fails for a moment keeps what it showed: only a refusal replaces it.
+      const before = latest.current;
+      const value: Verifier = {
+        status: status.state === "failed" && !isRefusal(status.error) && before?.status.state === "ok" ? before.status : status,
+        ...(cards ? { cards: cards.state === "failed" && !isRefusal(cards.error) && before?.cards?.state === "ok" ? before.cards : cards } : {}),
+      };
+      latest.current = value;
+      setShown({ key, value });
+      if (!stop) timer = setTimeout(tick, POLL_MS);
+    };
+    void tick();
+    return () => {
+      live = false;
+      abort.abort();
+      if (timer) clearTimeout(timer);
+    };
+    // `hand` is left out on purpose: its chain and number are in `key`.
+  }, [key, base, k, r, stop]);
+  return shown && shown.key === key ? shown.value : undefined;
+}
+
+export function isRefusal(error: unknown): boolean {
+  return error instanceof JudgeRefused || error instanceof CardsRefused;
+}
+
+async function settle<T>(promise: Promise<T>): Promise<Read<T>> {
+  try {
+    return { state: "ok", value: await promise };
+  } catch (error) {
+    return { state: "failed", error };
+  }
+}
+
+/** The Give Core paid, read once the Hand is thanked. */
+export function usePaid(chainId: number, core: Address | undefined, handId: bigint, thanked: boolean): Hex | undefined {
+  const [paid, setPaid] = useState<{ key: string; giveHash: Hex }>();
+  const key = core && thanked ? `${chainId}:${core}:${handId}` : undefined;
+  useEffect(() => {
+    if (!key || !core) return;
+    let live = true;
+    readPaid(clientOf(chainId), core, handId).then(
+      (giveHash) => live && giveHash && setPaid({ key, giveHash }),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [key, chainId, core, handId]);
+  return paid && paid.key === key ? paid.giveHash : undefined;
+}
+
+let transport: GiveTransport | undefined;
+function transportOf(): GiveTransport {
+  transport ??= nostrTransport(config.relays);
+  return transport;
+}
+
+/**
+ * Listens on the relays for the paid answer sent to R, and checks each envelope against the Give
+ * Core paid. The first that passes is the reveal; one that fails is remembered as refused, so the
+ * page can say that words came that are not the paid ones.
+ */
+export function useReveal(r: Hex | undefined, hand: { chainId: number; core: Address; handId: bigint; openedAt: number } | undefined, paid: Hex | undefined): RevealCheck | undefined {
+  const [found, setFound] = useState<{ key: string; check: RevealCheck }>();
+  const key = r && hand && paid ? `${r}|${hand.chainId}|${hand.core}|${hand.handId}|${paid}` : undefined;
+  useEffect(() => {
+    if (!key || !r || !hand || !paid) return;
+    let live = true;
+    let done = false;
+    const seen = new Set<string>();
+    const onEnvelope = (envelope: Envelope) => {
+      if (done || !envelope.giveLink || seen.has(envelope.giveLink)) return;
+      seen.add(envelope.giveLink);
+      void checkReveal(envelope, { handId: hand.handId, giveHash: paid }, (link) => openGiveLink(link, GET_HAND)).then((check) => {
+        if (!live || done) return;
+        if (check.ok) done = true;
+        setFound((before) => (before?.key === key && before.check.ok ? before : { key, check }));
+      });
+    };
+    // Nothing about this Hand was sent before it was raised: the relays are read from then on.
+    const stop = transportOf().listen(r, onEnvelope, hand.openedAt, {
+      hand: { chainId: hand.chainId, core: hand.core, handId: hand.handId.toString() },
+    });
+    return () => {
+      live = false;
+      stop();
+    };
+  }, [key, r, hand?.chainId, hand?.core, hand?.handId, hand?.openedAt, paid]);
+  return found && found.key === key ? found.check : undefined;
+}
