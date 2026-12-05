@@ -274,6 +274,29 @@ export async function checkHeld(body: HeldBody, expect: { chainId: number; guard
   }
 }
 
+/**
+ * Whether the mod's address (from ENS) is one an app lets its pages reach: a pattern of
+ * `guard.endpoints` (`https://*.<gateway>.phala.network`, or an exact origin). One outside them is
+ * refused before anything is asked of it.
+ */
+export function endpointAllowed(url: string, patterns: readonly string[]): boolean {
+  let origin: URL;
+  try {
+    origin = new URL(url);
+  } catch {
+    return false;
+  }
+  return patterns.some((pattern) => {
+    const wild = pattern.match(/^(https?):\/\/\*\.(.+?)\/?$/);
+    if (wild) return origin.protocol === `${wild[1]}:` && origin.hostname.endsWith(`.${wild[2]}`) && origin.port === "";
+    try {
+      return new URL(pattern).origin === origin.origin;
+    } catch {
+      return false;
+    }
+  });
+}
+
 /** The 45 bytes of an EIP-1167 clone of `impl`. */
 export function cloneCodeOf(impl: Address): Hex {
   return `0x363d3d373d3d3d363d73${impl.slice(2).toLowerCase()}5af43d82803e903d91602b57fd5bf3`;
@@ -332,6 +355,12 @@ export interface SealCheckInput {
   ens: GuardEns;
   /** Line 3: the quote's check (quote.ts `checkQuote`), given the verifier's URL and what ENS says. */
   quote: (endpoint: string, ens: JudgeRecords) => Promise<QuoteCheck>;
+  /**
+   * The app's allowed addresses for the mod (`guard.endpoints` of its configuration, `endpointAllowed`
+   * patterns): an `agent-endpoint[web]` outside them is a red line 2, said plainly, before the page's
+   * CSP would refuse it. Absent: any https address.
+   */
+  endpoints?: readonly string[];
   /** A stand: line 3 may be "operator", and ENS may be a fixture. Never on a public site. */
   stand?: boolean;
   fetch?: typeof fetch;
@@ -431,6 +460,7 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
     if (!said.judgeIsOurs) return fail(2, "judge-not-ours", facts, at), stop();
     if (!records.jId) return fail(2, "no-judge-address", facts, at), stop();
     if (!records.endpoint || !/^https?:\/\//.test(records.endpoint)) return fail(2, "no-endpoint", facts, at), stop();
+    if (input.endpoints && !endpointAllowed(records.endpoint, input.endpoints)) return fail(2, "endpoint-not-allowed", facts, at), stop();
     // Core in ahand.eth is the link's own EIP-712 domain: shown, the real check is the quote's.
     if (!records.core || !isAddressEqual(records.core, core)) return fail(2, "core-mismatch", facts, at), stop();
     if (!records.token || !isAddressEqual(records.token, coreHand.token)) return fail(2, "token-mismatch", facts, at), stop();
@@ -491,6 +521,7 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
         if (!name.inbox || !name.inbox.toLowerCase().includes(n.slice(2).toLowerCase())) return fail(6, "name-inbox", facts, at), stop();
         if (!name.rule || !name.rule.toLowerCase().includes(said.ruleHash.slice(2))) return fail(6, "name-rule", facts, at), stop();
         if (!name.endpoint || !/^https?:\/\//.test(name.endpoint)) return fail(6, "name-endpoint", facts, at), stop();
+        if (input.endpoints && !endpointAllowed(name.endpoint, input.endpoints)) return fail(6, "endpoint-not-allowed", facts, at), stop();
         statusUrl = baseUrl(name.endpoint);
         set(6, { state: "pass", facts, at });
       }

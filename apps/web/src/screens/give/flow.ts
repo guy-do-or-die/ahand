@@ -177,26 +177,3 @@ export function sealedWords(text: string, fields: HiddenFields): string {
 export function guardedEnvelope(hand: { chainId: number; core: Address; handId: string }, giveLink: string, text: string, fields: HiddenFields, salt: Hex) {
   return { v: 1 as const, kind: "give" as const, hand, giveLink, text, fields: fields as Record<string, string>, salt };
 }
-
-/**
- * Whether the verifier's address (from ENS) is one this build lets the page reach: a pattern of
- * `guard.endpoints` (`https://*.<gateway>.phala.network`, or an exact origin). One outside them is
- * refused before anything is asked of it.
- */
-export function endpointAllowed(url: string, patterns: readonly string[]): boolean {
-  let origin: URL;
-  try {
-    origin = new URL(url);
-  } catch {
-    return false;
-  }
-  return patterns.some((pattern) => {
-    const wild = pattern.match(/^(https?):\/\/\*\.(.+?)\/?$/);
-    if (wild) return origin.protocol === `${wild[1]}:` && origin.hostname.endsWith(`.${wild[2]}`) && origin.port === "";
-    try {
-      return new URL(pattern).origin === origin.origin;
-    } catch {
-      return false;
-    }
-  });
-}

@@ -16,10 +16,9 @@ import {
   type SealCheck,
   type SealTarget,
 } from "@ahand/sdk";
-import { zeroAddress, zeroHash, type Address, type Hex } from "viem";
+import type { Address, Hex } from "viem";
 
 import { clientOf } from "../../chain";
-import { endpointAllowed } from "./flow";
 import { config } from "../../config";
 
 /**
@@ -68,10 +67,8 @@ export async function runSealCheck(opened: OpenedAddress, said: GuardDescription
     opened,
     base: clientOf(opened.domain.chainId),
     ens: await guardEns(opened, said),
-    quote: async (endpoint, ens) =>
-      endpointAllowed(endpoint, patterns)
-        ? checkQuote({ endpoint, ens })
-        : { state: "fail", why: "endpoint-not-allowed", k: zeroAddress, n: zeroHash, jId: zeroAddress, facts: { endpoint } },
+    quote: (endpoint, ens) => checkQuote({ endpoint, ens }),
+    endpoints: patterns,
     stand: onStand(),
   });
 }
