@@ -1,4 +1,4 @@
-import { JUDGE_RECORD } from "@ahand/sdk";
+import { MOD_RECORD } from "@ahand/sdk";
 import { parseAbiItem, type Address, type PublicClient } from "viem";
 
 import { instanceOf } from "./endpoint";
@@ -38,12 +38,12 @@ export async function readRestarts(ens: PublicClient, resolver: Address): Promis
     const fromBlock = toBlock >= LOG_WINDOW - 1n ? toBlock - LOG_WINDOW + 1n : 0n;
     let logs;
     try {
-      logs = await ens.getLogs({ address: resolver, event: TEXT_CHANGED, args: { indexedKey: JUDGE_RECORD.instance }, fromBlock, toBlock });
+      logs = await ens.getLogs({ address: resolver, event: TEXT_CHANGED, args: { indexedKey: MOD_RECORD.instance }, fromBlock, toBlock });
     } catch {
       break;
     }
     for (const log of logs.reverse()) {
-      if (log.args.key !== JUDGE_RECORD.instance) continue;
+      if (log.args.key !== MOD_RECORD.instance) continue;
       const instance = instanceOf(log.args.value);
       if (instance && log.blockNumber !== null && log.transactionHash) out.push({ block: log.blockNumber, tx: log.transactionHash, ...instance });
     }

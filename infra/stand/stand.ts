@@ -34,7 +34,7 @@ import { createConnection } from "node:net";
 import { join } from "node:path";
 
 import { parseDeployment } from "@ahand/abi";
-import { ENS_CHAIN_ID, JUDGE_NAME } from "@ahand/sdk";
+import { ENS_CHAIN_ID, MOD_NAME } from "@ahand/sdk";
 import { PRICES } from "@ahand/sdk/app";
 import { encodeFunctionData, getContractAddress } from "viem";
 
@@ -218,7 +218,7 @@ export function configOf(
     // The sealed reader: the slot's mod (infra/stand/sealed.ts) answers on this machine over http;
     // its name still resolves on Ethereum Sepolia, read through public RPCs.
     guard: {
-      verifier: JUDGE_NAME,
+      verifier: MOD_NAME,
       ens: { chainId: ENS_CHAIN_ID, rpcUrls: ["https://ethereum-sepolia-rpc.publicnode.com", "https://sepolia.gateway.tenderly.co"] },
       endpoints: [`http://${HOST}:${modPortOf(ports)}`],
       pccs: "https://pccs.phala.network",

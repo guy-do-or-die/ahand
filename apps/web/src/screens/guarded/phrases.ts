@@ -1,4 +1,4 @@
-import type { Card } from "./judge";
+import type { Card } from "./mod";
 
 /**
  * A card's words: each from the phrase table (READER §7.6, the verifier's phrases.ts), with digits
@@ -17,7 +17,7 @@ const REASON_KEYS: Record<string, string | null> = {
   speaker_relation: "guarded.reason.relation",
   speaker_unnamed: "guarded.reason.unnamed",
   speaker_none: "guarded.reason.noClaim",
-  commands_judge: "guarded.reason.instructs",
+  commands_mod: "guarded.reason.instructs",
   contradiction: "guarded.reason.contradicts",
   // How it was checked is the lens's (the card's mode), as is a split of the model's repeats.
   model_split: null,

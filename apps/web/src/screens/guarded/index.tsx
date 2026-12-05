@@ -14,13 +14,13 @@ import { useTypedSigner, useWallet } from "../../wallet";
 import { MAX_WORDS } from "../give/flow";
 import { coreOn } from "../my/place";
 import type { GuardTerms } from "./chain";
-import type { JudgeRecords } from "./endpoint";
+import type { ModRecords } from "./endpoint";
 import type { RoleGraph } from "./roles";
 import type { Restart } from "./restarts";
-import { CardsRefused, droppedTotal, pickCommand, pickTypedData, publicOf, revealKeyOf, sendPick, type Card, type Cards, type Status } from "./judge";
+import { CardsRefused, droppedTotal, pickCommand, pickTypedData, publicOf, revealKeyOf, sendPick, type Card, type Cards, type Status } from "./mod";
 import { cardPhrases, lensFacts, verdictText } from "./phrases";
 import { GTID } from "./testids";
-import { GO, isRefusal, useEndpoint, useInfo, useJudgeRecords, useRestarts, useRoleGraph, usePaid, useGuard, useReveal, useVerifier, type Read, type Verifier } from "./useGuarded";
+import { GO, isRefusal, useEndpoint, useInfo, useModRecords, useRestarts, useRoleGraph, usePaid, useGuard, useReveal, useVerifier, type Read, type Verifier } from "./useGuarded";
 
 /**
  * The asker's page of a guarded Hand, `/g/<hand>` (READER §8.2).
@@ -37,7 +37,7 @@ import { GO, isRefusal, useEndpoint, useInfo, useJudgeRecords, useRestarts, useR
  */
 export default function GuardedScreen({ params }: ScreenProps) {
   const place = usePlace();
-  const records = useJudgeRecords();
+  const records = useModRecords();
   const opened = useOpened();
   const linked = revealKeyOf(opened?.fragment);
   // `/g` alone is the live demo Hand mod.ahand.eth names (`ahand.demo`), with its published key.
@@ -53,7 +53,7 @@ export default function GuardedScreen({ params }: ScreenProps) {
   }, [params.hand, place.path, place.search, chainId, handId]);
   // The key is carried across a social login's reload, as an opened link is (link-carry.ts).
   useHoldsLink(linked !== undefined);
-  const base = useEndpoint(chainId, handId, judgeIn(place.search));
+  const base = useEndpoint(chainId, handId, modIn(place.search));
   const core = coreOn(chainId);
 
   let body: ReactNode;
@@ -72,7 +72,7 @@ export default function GuardedScreen({ params }: ScreenProps) {
 }
 
 /** The verifier's base URL a stand's link names in `?j=`; elsewhere the Hand's ENS name says it. */
-function judgeIn(search: string): string | undefined {
+function modIn(search: string): string | undefined {
   const match = /[?&]j=([^&]*)/.exec(search);
   if (!match) return undefined;
   try {
@@ -82,7 +82,7 @@ function judgeIn(search: string): string | undefined {
   }
 }
 
-function Body({ chainId, core, handId, r, base: endpoint, records, demo }: { chainId: number; core: Address; handId: bigint; r?: Hex; base: string | null | undefined; records?: JudgeRecords; demo: boolean }) {
+function Body({ chainId, core, handId, r, base: endpoint, records, demo }: { chainId: number; core: Address; handId: bigint; r?: Hex; base: string | null | undefined; records?: ModRecords; demo: boolean }) {
   const base = endpoint ?? undefined;
   const hand = useHand(core, handId, chainId);
   const raiser = hand.data?.hand.raiser;
@@ -132,12 +132,12 @@ function StatusLine({ state, terms }: { state?: string; terms: GuardTerms }) {
   );
 }
 
-function Counters({ verifier, base, closed, records, handId, demo }: { verifier?: Verifier; base: string | null | undefined; closed: boolean; records?: JudgeRecords; handId: bigint; demo: boolean }) {
+function Counters({ verifier, base, closed, records, handId, demo }: { verifier?: Verifier; base: string | null | undefined; closed: boolean; records?: ModRecords; handId: bigint; demo: boolean }) {
   if (base === undefined) return <p className="ah-meta m-0" role="status">{t("guarded.reading")}</p>;
-  if (base === null) return closed ? null : <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.judge.none")}</p>;
+  if (base === null) return closed ? null : <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.mod.none")}</p>;
   const status = verifier?.status;
   if (!status || status.state === "reading") return <p className="ah-meta m-0" role="status">{t("guarded.reading")}</p>;
-  if (status.state === "failed") return <JudgeTrouble error={status.error} />;
+  if (status.state === "failed") return <ModTrouble error={status.error} />;
   const value = status.value;
   // A verifier that does not know the Hand (it restarted, or never took the rule) has nothing to count.
   if (!value || value.status === "unknown") {
@@ -145,7 +145,7 @@ function Counters({ verifier, base, closed, records, handId, demo }: { verifier?
     const live = records?.demo && records.demo.handId !== handId && !demo ? records.demo.handId : undefined;
     return (
       <div className="ah-note flex flex-col gap-2 rounded-[var(--r-control)] px-4 py-3" data-testid={GTID.trouble} data-value="unknown">
-        <p className="m-0">{t("guarded.judge.gone")}</p>
+        <p className="m-0">{t("guarded.mod.gone")}</p>
         {live !== undefined ? (
           <a className="self-start font-semibold" href="/g" onClick={(event) => {
               event.preventDefault();
@@ -164,10 +164,10 @@ function Counters({ verifier, base, closed, records, handId, demo }: { verifier?
   );
 }
 
-function JudgeTrouble({ error }: { error: unknown }) {
+function ModTrouble({ error }: { error: unknown }) {
   return (
     <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3" role="status" data-testid={GTID.trouble} data-value={isRefusal(error) ? "refused" : "unreachable"}>
-      {t(error instanceof CardsRefused && error.why === "not-yours" ? "guarded.notYours" : isRefusal(error) ? "guarded.judge.refused" : "guarded.judge.unreachable")}
+      {t(error instanceof CardsRefused && error.why === "not-yours" ? "guarded.notYours" : isRefusal(error) ? "guarded.mod.refused" : "guarded.mod.unreachable")}
     </p>
   );
 }
@@ -181,7 +181,7 @@ function Answers({ chainId, handId, r, base, terms, verifier, open }: { chainId:
   if (!r) return <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.noKey")}</p>;
   const cards = verifier?.cards;
   if (!cards || cards.state === "reading") return null;
-  if (cards.state === "failed") return <JudgeTrouble error={cards.error} />;
+  if (cards.state === "failed") return <ModTrouble error={cards.error} />;
   if (!cards.value || cards.value.cards.length === 0) return <p className="m-0 text-[length:var(--fs-body-md)]">{t("guarded.noCards")}</p>;
   const shown: Cards = cards.value;
 
@@ -265,7 +265,7 @@ function PickControl({ card, chainId, handId, cardsHash, picking, owner, onChoos
       {mine && picking.state === "refused" ? <p className="ah-meta m-0" role="status">{t("guarded.pickRefused", { why: picking.why })}</p> : null}
       {mine && picking.state === "elsewhere" ? (
         <div className="flex flex-col gap-2" data-testid={GTID.pickElsewhere}>
-          <p className="m-0">{t(owner ? "guarded.judge.none" : "guarded.pickNotOwner")}</p>
+          <p className="m-0">{t(owner ? "guarded.mod.none" : "guarded.pickNotOwner")}</p>
           <CopyRow value={pickCommand({ chainId, handId, giveHash: card.giveHash, cardsHash })} />
         </div>
       ) : null}

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 import { RECOMMENDED_RELAYS } from "@ahand/deliver";
-import { ENS_CHAIN_ID, JUDGE_NAME } from "@ahand/sdk";
+import { ENS_CHAIN_ID, MOD_NAME } from "@ahand/sdk";
 
 import { ConfigError, parseConfig } from "./load";
 import { LOCAL_CHAIN_ID, localChainProblem } from "./local";
@@ -218,7 +218,7 @@ describe("guarded Hands (guard)", () => {
 
   test("base-sepolia.json names the pinned verifier on Ethereum Sepolia with two RPCs, a mainnet RPC, Phala gateways and Phala's PCCS", () => {
     const parsed = parseConfig(sepolia).guard!;
-    expect(parsed.verifier).toBe(JUDGE_NAME);
+    expect(parsed.verifier).toBe(MOD_NAME);
     expect(parsed.ens.chainId).toBe(ENS_CHAIN_ID);
     // One public RPC down would stop every guarded answer: the check needs a second.
     expect(parsed.ens.rpcUrls.length).toBe(2);
@@ -232,7 +232,7 @@ describe("guarded Hands (guard)", () => {
   });
 
   test("the verifier and its chain are the ones the SDK pins, and nothing else", () => {
-    expect(() => parseConfig(withGuard({ verifier: "judge.other.eth" }))).toThrow(/guard.verifier must be mod.ahand.eth/);
+    expect(() => parseConfig(withGuard({ verifier: "mod.other.eth" }))).toThrow(/guard.verifier must be mod.ahand.eth/);
     expect(() => parseConfig(withGuard({ ens: { chainId: 1, rpcUrls: ["https://ethereum-rpc.publicnode.com"] } }))).toThrow(/guard.ens.chainId must be 11155111/);
     expect(() => parseConfig(withGuard({ ens: { chainId: ENS_CHAIN_ID, rpcUrls: [] } }))).toThrow(/guard.ens.rpcUrls must name at least one RPC/);
     expect(() => parseConfig(withGuard({ ens: { chainId: ENS_CHAIN_ID, rpcUrls: ["http://sepolia.example"] } }))).toThrow(/guard.ens.rpcUrls\[0\] must start with https:/);
@@ -241,8 +241,8 @@ describe("guarded Hands (guard)", () => {
   });
 
   test("endpoints: a Phala Cloud gateway or an exact https origin; this machine only on a local chain; never a wider wildcard", () => {
-    expect(parseConfig(withGuard({ endpoints: ["https://judge.ahand.in"] })).guard?.endpoints).toEqual(["https://judge.ahand.in"]);
-    for (const bad of ["https://*.phala.network", "https://*.com", "https://*.ahand.in", "https://a.*.phala.network", "http://127.0.0.1:8090", "https://judge.ahand.in/v1", "*.dstack-prod5.phala.network"]) {
+    expect(parseConfig(withGuard({ endpoints: ["https://mod.ahand.in"] })).guard?.endpoints).toEqual(["https://mod.ahand.in"]);
+    for (const bad of ["https://*.phala.network", "https://*.com", "https://*.ahand.in", "https://a.*.phala.network", "http://127.0.0.1:8090", "https://mod.ahand.in/v1", "*.dstack-prod5.phala.network"]) {
       expect(() => parseConfig(withGuard({ endpoints: [bad] }))).toThrow(/guard.endpoints\[0\]/);
     }
     expect(() => parseConfig(withGuard({ endpoints: [] }))).toThrow(/guard.endpoints must name/);

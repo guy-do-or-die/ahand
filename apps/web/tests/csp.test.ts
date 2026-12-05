@@ -131,6 +131,6 @@ describe("guarded Hands in the CSP", () => {
     const view = configFromEnv(env);
     expect(cspFor(view)).toBe(appCsp(cspSourcesOf(config), "header"));
     expect(() => configFromEnv({ ...env, VIEW_GUARD: "https://*.phala.network/x" })).toThrow(/VIEW_GUARD/);
-    expect(() => configFromEnv({ ...env, VIEW_GUARD: "http://judge.example" })).toThrow(/VIEW_GUARD/);
+    expect(() => configFromEnv({ ...env, VIEW_GUARD: "http://mod.example" })).toThrow(/VIEW_GUARD/);
   });
 });
