@@ -15,7 +15,7 @@ const en = {
   "consent.mismatch": "Your name points to another address. Confirm with that account.",
   "consent.unread": "Your name could not be checked right now. The confirmation is still below.",
   "consent.code": "Send this to whoever is answering",
-  "consent.lens": "personal_sign · {address} · addr({name}) {addr} · mainnet block {block}",
+  "consent.lens": "EIP-712 · {address} · addr({name}) {addr} · mainnet block {block}",
   "consent.give.rule": "This hand's condition: an answer confirmed by the person being looked for.",
   "consent.give.link": "The page where they confirm",
   "consent.give.needAccount": "Their confirmation is tied to your login. Log in to get the page.",
