@@ -679,6 +679,22 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       return ctx.director.beat(2_000);
     }
 
+    case "answer-outcome": {
+      const { page } = who!;
+      const card = page.locator('[data-viewer="giver"][data-state="thanked"]');
+      await expect(card).toBeVisible({ timeout: 60_000 });
+      if (action.thanked) {
+        await expect(page.getByTestId(TID.give.thanked)).toBeVisible({ timeout: 30_000 });
+        await ctx.director.point(page.getByTestId(TID.give.thanked));
+      } else {
+        const other = card.getByTestId(TID.kit.thankedOther);
+        await expect(other).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByTestId(TID.give.thanked)).toHaveCount(0);
+        await ctx.director.point(other);
+      }
+      return ctx.director.beat(2_500);
+    }
+
     case "withdraw-to-payee": {
       const actor = who!;
       const { page } = actor;
@@ -775,6 +791,8 @@ export function captionOf(action: Action, name: string | undefined): string {
       return `Only now ${name} reads the words: the very answer the thanks went to`;
     case "write-helper":
       return `${name} writes to the helper: “${action.words}”`;
+    case "answer-outcome":
+      return action.thanked ? `${name} sees the thanks went to their answer` : `${name} sees the thanks went to another answer, not theirs`;
     case "say":
       return "";
   }

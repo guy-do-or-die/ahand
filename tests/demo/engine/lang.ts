@@ -124,6 +124,8 @@ export function captionRu(action: Action, name: string | undefined): string {
       return `Только теперь ${name} читает слова: это тот самый ответ, за который сказали спасибо`;
     case "write-helper":
       return `${name} пишет помощнику: «${action.words}»`;
+    case "answer-outcome":
+      return action.thanked ? `${name} видит у себя: спасибо сказали за этот ответ` : `${name} видит у себя: спасибо сказали за другой ответ`;
     case "say":
       return "";
   }
