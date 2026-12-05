@@ -8,16 +8,22 @@ Files of the local chain, `31337*.json`, are ignored by git and not committed.
 
 ## `84532.json`: Base Sepolia
 
-aHand's Core is `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251`, on Base Sepolia and on every chain
-where it is deployed through the same deployer. The Core there was built from the same source as
-this branch: its `initcodeHash` equals the hash of the AHandCore this tree builds, which the forge
-test `DeploymentRecordTest` checks offline on every run of the gate, together with
-`core = create2(factory, salt, initcodeHash)`. The recorded `commit` is on the history of the
-`exp/line-contracts` branch, where that deployment was made; the source of Core is the same here.
+Base Sepolia keeps R-108, aHand's Core at `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251`, built from
+the recorded `commit` (on the history of the `exp/line-contracts` branch), before the audit's fixes.
+This tree builds a later Core, so the record is held against R-108's pinned `initcodeHash`
+(`0x9035…97c8`), not against this tree's build: `DeploymentRecordTest` and
+`script/check-deployment.sh` check it, with `core = create2(factory, salt, initcodeHash)`. Its Tip is
+R-108's too.
 
 The recorded `deployBlock` (66960607) is earlier than the block that created Core (66962455): the
 field promises a block at or before the creation, and a log scan that starts earlier only reads more
 blocks. The record is kept as it was written.
+
+## `11155111.json`: Ethereum Sepolia
+
+The Core this tree builds is pinned there: `initcodeHash` `0xd852…cbf4`, so
+`core` `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`. `DeploymentRecordTest` fails when Core's source
+or build settings move away from that pin; `11155111.json`, once committed, must name it.
 
 | Field | Meaning |
 |---|---|

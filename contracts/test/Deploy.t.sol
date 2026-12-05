@@ -78,7 +78,9 @@ contract DeployTest is Test, Deploy {
         string memory json = toJson(d, "", "");
         assertEq(vm.parseJsonUint(json, ".chainId"), 8453);
         assertTrue(vm.indexOf(json, '"tokens":[]') != type(uint256).max, "no tokens");
-        assertTrue(vm.indexOf(json, '"forwarder":null,"accountFactory":null,"tip":null') != type(uint256).max, "all three null");
+        assertTrue(
+            vm.indexOf(json, '"forwarder":null,"accountFactory":null,"tip":null') != type(uint256).max, "all three null"
+        );
     }
 
     function test_jsonHasEveryField() public {
@@ -187,32 +189,50 @@ contract DeployTest is Test, Deploy {
     }
 }
 
-/// The Core recorded on Base Sepolia is the Core this tree builds: offline, from the committed
-/// deployment file alone. If Core's source or its build settings (foundry.toml: compiler, optimizer,
-/// evm_version, remappings) change, its initcode hash changes and this fails, because the new Core
-/// would sit at another address.
+/// aHand's Core is pinned per chain, as script/check-deployment.sh pins it: Base Sepolia keeps R-108,
+/// the Core deployed there from commit 7d04a735 before the audit's fixes; Ethereum Sepolia pins the
+/// Core this tree builds. Offline, from the committed deployment files alone.
 contract DeploymentRecordTest is Test {
-    string constant RECORD = "deployments/84532.json";
-    /// @dev aHand's Core on every chain: what contracts/exit/ahand.sh pins.
-    address constant PINNED_CORE = 0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251;
     address constant FACTORY = 0x4e59b44847b379578588920cA78FbF26c0B4956C;
+    bytes32 constant R108_INITCODE = 0x9035af0b8f6d937b14a2ac5e4eb29ace1f3535ec773a7d3319ab8aeeaa0f97c8;
+    address constant R108_CORE = 0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251;
+    bytes32 constant SEPOLIA_INITCODE = 0xd852468126075fe5695147c3e8ba9098a5fafe4208cb884b05a68ac91415cbf4;
+    address constant SEPOLIA_CORE = 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7;
 
-    function test_deployment_baseSepoliaCoreIsTheCoreThisTreeBuilds() public view {
-        string memory record = vm.readFile(RECORD);
-        bytes32 initcodeHash = vm.parseJsonBytes32(record, ".initcodeHash");
+    /// The record is of `chainId`, names the deterministic deployer and aHand's salt, and its core is
+    /// create2 of `initcodeHash`, the pinned one.
+    function _holds(string memory file, uint256 chainId, bytes32 initcodeHash, address core) internal view {
+        string memory record = vm.readFile(file);
         bytes32 salt = vm.parseJsonBytes32(record, ".salt");
-        address factory = vm.parseJsonAddress(record, ".factory");
-        address core = vm.parseJsonAddress(record, ".core");
-
-        assertEq(vm.parseJsonUint(record, ".chainId"), 84532);
-        assertEq(keccak256(type(AHandCore).creationCode), initcodeHash, "this tree builds the recorded initcode");
+        assertEq(vm.parseJsonUint(record, ".chainId"), chainId, "chain");
+        assertEq(vm.parseJsonBytes32(record, ".initcodeHash"), initcodeHash, "the pinned initcode");
         assertEq(salt, keccak256("aHand.core/1"), "salt");
-        assertEq(factory, FACTORY, "the deterministic deployer");
-        assertEq(
-            vm.computeCreate2Address(salt, initcodeHash, factory), core, "core = create2(factory, salt, initcodeHash)"
-        );
-        assertEq(core, PINNED_CORE, "the pinned address");
+        assertEq(vm.parseJsonAddress(record, ".factory"), FACTORY, "the deterministic deployer");
+        assertEq(vm.parseJsonAddress(record, ".core"), core, "the pinned address");
+    }
+
+    function test_deployment_pinsAreCreate2OfTheirInitcode() public pure {
+        assertEq(vm.computeCreate2Address(keccak256("aHand.core/1"), R108_INITCODE, FACTORY), R108_CORE);
+        assertEq(vm.computeCreate2Address(keccak256("aHand.core/1"), SEPOLIA_INITCODE, FACTORY), SEPOLIA_CORE);
         assertEq(CREATE2_FACTORY, FACTORY, "forge's CREATE2 deployer is the same one");
+    }
+
+    /// The Base Sepolia record keeps R-108, an earlier build than this tree's: it is rebuilt from its
+    /// recorded commit, not from here.
+    function test_deployment_baseSepoliaKeepsR108() public view {
+        _holds("deployments/84532.json", 84532, R108_INITCODE, R108_CORE);
+        assertTrue(keccak256(type(AHandCore).creationCode) != R108_INITCODE, "this tree builds another Core");
+    }
+
+    /// The Core pinned for Ethereum Sepolia is the Core this tree builds. If Core's source or its
+    /// build settings (foundry.toml: compiler, optimizer, evm_version, remappings) change, its
+    /// initcode hash changes and this fails, because the new Core would sit at another address. Once
+    /// deployments/11155111.json is committed, it must name that Core.
+    function test_deployment_sepoliaPinIsTheCoreThisTreeBuilds() public view {
+        assertEq(keccak256(type(AHandCore).creationCode), SEPOLIA_INITCODE, "this tree builds the pinned initcode");
+        if (vm.isFile("deployments/11155111.json")) {
+            _holds("deployments/11155111.json", 11155111, SEPOLIA_INITCODE, SEPOLIA_CORE);
+        }
     }
 }
 
