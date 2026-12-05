@@ -628,6 +628,7 @@ export const TID = {
     handClock: "kit-hand-clock", // under the lens: the block the card was read at and its time
     routeShake: "kit-route-shake", // one Shake, once the line is open; data-index: its place among the Shakes
     routePerson: "kit-route-person", // a Shake's name where its address is known: it opens that person
+    thankedOther: "kit-thanked-other", // the giver's own beat on a Hand thanked for another answer
     handAmountFlag: "kit-hand-amount-flag",
     handHiddenChars: "kit-hand-hidden-chars",
     txOffline: "kit-tx-offline",
