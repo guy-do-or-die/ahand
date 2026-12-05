@@ -30,6 +30,17 @@ bytes32 constant AWARD_TYPEHASH = keccak256("Award(uint256 handId,bytes32 giveHa
 /// @dev Signed by K off chain only, a receipt for the giver; no contract checks it.
 bytes32 constant HELD_TYPEHASH = keccak256("Held(uint256 handId,bytes32 giveHash,uint64 seq,uint64 baseBlock)");
 
+/// @title  IHandNameReader
+/// @notice Where the guard learns which key a Hand's name points at now. Swappable per chain: on
+///         Ethereum Sepolia an ENSv2 read (`ENSv2HandNameReader`), later another naming system.
+///         The guard asks it only in `award`, and fails closed: a reader that reverts or answers
+///         another key stops the mod's award, never a Pick or a refund.
+interface IHandNameReader {
+    /// @notice The address the name of Hand `handId` resolves to; address(0) if the name is gone,
+    ///         cannot be read on chain, or answers nothing readable. Never reverts by design.
+    function keyOf(uint256 handId) external view returns (address);
+}
+
 /// @title  IAHandGuard
 /// @notice One person's guard: an EIP-1167 clone that raises Hands in Core for its owner. Only
 ///         the owner raises. A Hand it raised is thanked either on the owner's EIP-712 Pick,
@@ -55,6 +66,8 @@ interface IAHandGuard {
     error TooEarly();
     error NoAutoAward();
     error NotGuarded();
+    /// @notice The Hand's name no longer points at the mod's key K: the mod's award is off.
+    error NameGone();
 
     /// @notice Sets the owner. Only the factory, once, right after it clones the guard.
     function initialize(address owner) external;
@@ -63,6 +76,8 @@ interface IAHandGuard {
     function factory() external view returns (address);
     function core() external view returns (AHandCore);
     function usdc() external view returns (address);
+    /// @notice The reader `award` asks for the key the Hand's name points at.
+    function names() external view returns (IHandNameReader);
 
     /// @notice The guard's terms of a Hand it raised; all zero for any other Hand.
     function terms(uint256 handId) external view returns (Terms memory);
@@ -91,8 +106,9 @@ interface IAHandGuard {
     ) external;
 
     /// @notice Thanks the Give the mod awarded: `awardSig` is K's EIP-712 Award. Only with
-    ///         `autoAward`, only from the deadline on (Core refuses from the expiry on). Anyone may
-    ///         submit. The thank's data hash is keccak256(abi.encode("ahand.guard/award", cardsHash)).
+    ///         `autoAward`, only from the deadline on (Core refuses from the expiry on), and only
+    ///         while the Hand's name still points at K (`names.keyOf(handId) == mod`, else
+    ///         `NameGone`). Anyone may submit. The thank's data hash is keccak256(abi.encode("ahand.guard/award", cardsHash)).
     function award(
         uint256 handId,
         SignedShake[] calldata shakes,
@@ -118,10 +134,12 @@ interface IAHandGuardFactory {
     event GuardCreated(address indexed owner, address guard);
 
     error ZeroOwner();
+    error ZeroReader();
 
     function IMPL() external view returns (address);
     function CORE() external view returns (AHandCore);
     function USDC() external view returns (address);
+    function NAMES() external view returns (IHandNameReader);
     function FLOOR_BPS() external view returns (uint16);
     function MIN_GAS_K() external view returns (uint16);
     function MIN_REWARD() external view returns (uint256);

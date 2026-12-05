@@ -4,7 +4,7 @@ pragma solidity 0.8.35;
 import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
 
 import {AHandCore} from "../AHandCore.sol";
-import {IAHandGuardFactory} from "./IAHandGuard.sol";
+import {IAHandGuardFactory, IHandNameReader} from "./IAHandGuard.sol";
 import {
     AHandGuard,
     FLOOR_BPS as FLOOR_BPS_,
@@ -14,12 +14,13 @@ import {
 } from "./AHandGuard.sol";
 
 /// @title  AHandGuardFactory
-/// @notice Deploys the guard implementation over one Core and one USDC, then clones it once per
+/// @notice Deploys the guard implementation over one Core, one USDC and one Hand name reader, then clones it once per
 ///         owner at `guardOf(owner)`: CREATE2 with the owner's address as the salt. No owner.
 contract AHandGuardFactory is IAHandGuardFactory {
     address public immutable IMPL;
     AHandCore public immutable CORE;
     address public immutable USDC;
+    IHandNameReader public immutable NAMES;
 
     uint16 public constant FLOOR_BPS = FLOOR_BPS_;
     uint16 public constant MIN_GAS_K = MIN_GAS_K_;
@@ -28,10 +29,13 @@ contract AHandGuardFactory is IAHandGuardFactory {
 
     mapping(address guard => bool) public isGuard;
 
-    constructor(AHandCore core, address usdc) {
+    /// @dev No reader is no factory: the mod's award must always check the Hand's name.
+    constructor(AHandCore core, address usdc, IHandNameReader names) {
+        if (address(names) == address(0)) revert ZeroReader();
         CORE = core;
         USDC = usdc;
-        IMPL = address(new AHandGuard(core, usdc));
+        NAMES = names;
+        IMPL = address(new AHandGuard(core, usdc, names));
     }
 
     function guardOf(address owner) public view returns (address) {
