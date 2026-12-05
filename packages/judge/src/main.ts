@@ -38,7 +38,7 @@ import {
 } from "@ahand/sdk";
 import { isAddress, isAddressEqual, type Address, type Hex } from "viem";
 
-import type { Card, CardsPlain, GuardedGive, HeldBody, HiddenFields, Outcome, PickInfo, PublicCounts, PublicRule, Rule, Signed } from "./api.ts";
+import type { AwardBody, Card, CardsPlain, GuardedGive, HeldBody, HiddenFields, Outcome, PickInfo, PublicCounts, PublicRule, Rule, Signed } from "./api.ts";
 import { Base, type ChainConfig, type Terms } from "./chain.ts";
 import { Ens } from "./ens.ts";
 import { serve } from "./http.ts";
@@ -145,6 +145,10 @@ export interface ServedHand {
   erased: boolean;
   /** The Hand's judging chain: S7–S10 per held answer, in arrival order, off the intake queue. */
   judging: Promise<void>;
+  /** The award in flight, shared by concurrent calls. */
+  awarding?: Promise<AwardBody>;
+  /** Reveals no relay acknowledged so far. */
+  revealTries: number;
 }
 
 /** One place for every Hand this instance serves, keyed `chainId:handId`. */

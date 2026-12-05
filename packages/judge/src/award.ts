@@ -65,8 +65,24 @@ export async function pick(judge: Judge, req: PickRequest): Promise<PickBody> {
   }
 }
 
-/** POST /v1/award/:chain/:id */
-export async function award(judge: Judge, chainId: number, handId: bigint): Promise<AwardBody> {
+/**
+ * POST /v1/award/:chain/:id. Concurrent calls share one signature and one transaction; the answers
+ * held before the call are judged first, so the best pass is chosen among all of them.
+ */
+export function award(judge: Judge, chainId: number, handId: bigint): Promise<AwardBody> {
+  const h = judge.served(chainId, handId);
+  if (!h) return awardOnce(judge, chainId, handId);
+  if (h.awarding) return h.awarding;
+  const run = awardOnce(judge, chainId, handId);
+  h.awarding = run;
+  // A refusal or a failed send may be tried again by a later call; a sent Award is kept.
+  run.then((body) => {
+    if (!("txHash" in body)) h.awarding = undefined;
+  }, () => (h.awarding = undefined));
+  return run;
+}
+
+async function awardOnce(judge: Judge, chainId: number, handId: bigint): Promise<AwardBody> {
   const scope = { chainId, handId: handId.toString() };
   const h = judge.served(chainId, handId);
   if (!h) return { ...scope, refused: "no-pass" };
@@ -75,6 +91,7 @@ export async function award(judge: Judge, chainId: number, handId: bigint): Prom
   if (now.timestamp < h.terms.deadline) return { ...scope, refused: "too-early" };
   if (!h.terms.autoAward || h.engine.autoAwardOff()) return { ...scope, refused: "no-auto-award" };
   if (h.award) return { ...scope, ...h.award, awardSig: h.award.awardSig };
+  await judge.judged(h);
   const best = judge.engine.bestPass(h.cards);
   const answer = best && h.answers.get(best.giveHash.toLowerCase());
   if (!best || !answer || !h.plain) return { ...scope, refused: "no-pass" };
@@ -117,24 +134,41 @@ export function revealEnvelope(given: GuardedGive, n: Hex): Omit<GuardedGive, "f
   };
 }
 
-/** Erases what the Hand held: answers' words, fields and salts, the rule's hidden values. Counters and outcome stay. */
+/**
+ * Erases what the Hand held: answers' words, fields and salts, the rule's hidden values, and the
+ * core's state (compiled spellings, every wrong guess). Counters, cards (codes only) and outcome stay.
+ */
 export function erase(h: ServedHand): void {
   h.answers.clear();
   h.links.clear();
   h.exact.clear();
+  h.copies.clear();
   for (const slot of h.rule.slots) {
     slot.value = "";
     slot.variants = [];
   }
+  const wrong = h.engine.wrongGuesses();
+  const mode = h.engine.mode();
+  h.engine = { wrongGuesses: () => wrong, autoAwardOff: () => true, mode: () => mode, judge: async () => ({ drop: "junk" }) };
   h.erased = true;
 }
 
-/** Looks at one Hand on chain; reveals and erases once Core closed it. */
+/** How many ticks a reveal that no relay acknowledged is tried again before the Hand is erased anyway (about an hour). */
+export const MAX_REVEAL_TRIES = 900;
+
+/**
+ * Looks at one Hand on chain. Thanked: once the thank is in Base's safe head, the paid answer goes
+ * to R, and only after a relay took it are the answers erased (a failed publish is tried again
+ * next tick, up to MAX_REVEAL_TRIES). Refunded or expired unpaid: erased, nothing revealed.
+ */
 export async function settle(judge: Judge, h: ServedHand): Promise<void> {
   if (h.erased) return;
   const facts = await judge.base.hand(h.handId);
   if (facts.state === "thanked") {
-    const { giveHash, dataHash } = await judge.base.thank(h.handId);
+    // A thank seen at the latest block could still be reorged away: reveal only what is safe.
+    const safe = await judge.base.thankAt(h.handId, "safe");
+    if (safe.giveHash === zeroHash) return;
+    const { giveHash, dataHash } = safe;
     const answer = h.answers.get(giveHash.toLowerCase());
     let by: "pick" | "award" = "pick";
     if (h.award && dataHash.toLowerCase() === thankTag(THANK_TAG.award, h.award.cardsHash).toLowerCase()) by = "award";
@@ -144,13 +178,17 @@ export async function settle(judge: Judge, h: ServedHand): Promise<void> {
       const { wrap } = sealTo(h.rule.reveal, revealEnvelope(answer.envelope, judge.keys.n), judge.keys.nSecret);
       const answers = await publish(judge.config.relays, wrap);
       revealed = answers.some((a) => a.ok);
-      log(revealed ? "I_REVEAL" : "W_REVEAL", { hand: h.handId, acks: answers.filter((a) => a.ok).length });
+      log(revealed ? "I_REVEAL" : "W_REVEAL", { hand: h.handId, acks: answers.filter((a) => a.ok).length, tries: h.revealTries });
+      if (!revealed && ++h.revealTries < MAX_REVEAL_TRIES) return;
     }
     h.outcome = { by, txHash, revealed };
     log("I_THANKED", { hand: h.handId, by: by === "award" ? "AWARD" : "PICK" });
     erase(h);
   } else if (facts.state === "refunded") {
     h.outcome = { by: "refund", txHash: zeroHash, revealed: false };
+    erase(h);
+  } else if (facts.state === "expired") {
+    // Past expiry nothing can be thanked: unpaid answers are erased whether or not anyone refunds.
     erase(h);
   }
 }

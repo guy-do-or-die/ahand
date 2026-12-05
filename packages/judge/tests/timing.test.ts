@@ -75,7 +75,7 @@ describe("timing", () => {
       publicRule: { v: 1, question: rule.question, public: [], slots: [{ id: "h1", template: "pet_name" }], deadline: 2_000, autoAward: true },
       engine: engine.newHand({ rule, handId: 7n, rewardUsd: 5 }),
       counts: { received: 0, dropped: { size: 0, route: 0, commit: 0, dup: 0, late: 0, junk: 0 } },
-      links: new Set(), exact: new Map(), copies: new Map(), seq: 0, answers: new Map(), cards: [], published: new Set(), erased: false, judging: Promise.resolve(),
+      links: new Set(), exact: new Map(), copies: new Map(), seq: 0, answers: new Map(), cards: [], published: new Set(), erased: false, judging: Promise.resolve(), revealTries: 0,
     };
     judge.hands.set(judge.key(CHAIN, 7n), h);
 
