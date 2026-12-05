@@ -23,6 +23,7 @@ import { readFileSync } from "node:fs";
 
 import { newChatKey, nostrTransport, publicKeyOf, unwrapEnvelope, type HandRef, type Hex } from "@ahand/deliver";
 
+import { HANDS_CHAIN_ID } from "@ahand/sdk";
 import type { HandBody } from "../../packages/mod/src/api.ts";
 import { bare, flagsOf, getSigned, infoOf, line, opened, optional, readRelay, text, type RawEvent } from "./lib.ts";
 
@@ -83,7 +84,7 @@ if (nSecret) {
   line("opened with N's secret (control)", `yes: "${first.envelope.text}"`);
 } else if (mod && optional(flags, "hand")) {
   const info = await infoOf(mod);
-  const body = await opened(await getSigned<HandBody>(mod, `/v1/hands/${text(flags, "chain", "84532")}/${text(flags, "hand")}`), info.k);
+  const body = await opened(await getSigned<HandBody>(mod, `/v1/hands/${text(flags, "chain", String(HANDS_CHAIN_ID))}/${text(flags, "hand")}`), info.k);
   line("opened in the enclave (public counter)", `received ${body.counts.received}`);
 }
 process.exit(askerOpened === 0 ? 0 : 2);

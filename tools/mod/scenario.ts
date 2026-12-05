@@ -2,10 +2,10 @@
 /**
  * The people of a demo Hand answer it: each one signs a Give on the Hand's live link, with the
  * words and the hidden-fact fields it commits to, and seals the answer to the mod's inbox
- * key N. The mod answers each with a Held receipt (order of arrival, Base block), signed by K
+ * key N. The mod answers each with a Held receipt (order of arrival, block of the Hands' chain), signed by K
  * before any hidden fact is compared.
  *
- *   bun tools/mod/scenario.ts --data aigerim --link '<live address or link>' --rpc <Base RPC> \
+ *   bun tools/mod/scenario.ts --data aigerim --link '<live address or link>' --rpc <the Hands' chain RPC> \
  *       --relay ws://127.0.0.1:18547 [--mod http://127.0.0.1:8080] [--only aigerim,impostor]
  *
  * --data names a file in tools/mod/hands/ (aigerim, lima) or a path. The Hand is raised from
@@ -141,7 +141,7 @@ if (mod && info) {
       message: { handId: BigInt(held.held.handId), giveHash: held.held.giveHash, seq: BigInt(held.held.seq), baseBlock: BigInt(held.held.baseBlock) },
     });
     const signer = await recoverAddress({ hash: digest, signature: held.heldSig });
-    line(`  held ${persona.id}`, `#${held.held.seq} at Base block ${held.held.baseBlock}, ${signer.toLowerCase() === info.k.toLowerCase() ? "signed by K" : `signed by ${signer}, NOT K`}`);
+    line(`  held ${persona.id}`, `#${held.held.seq} at block ${held.held.baseBlock}, ${signer.toLowerCase() === info.k.toLowerCase() ? "signed by K" : `signed by ${signer}, NOT K`}`);
   }
   const body = await opened(await getSigned<HandBody>(mod, `/v1/hands/${chainId}/${handRef.handId}`) as Signed<HandBody>, info.k);
   const dropped = Object.values(body.counts.dropped).reduce((a, b) => a + b, 0);
