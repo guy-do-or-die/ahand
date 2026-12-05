@@ -66,6 +66,11 @@ const DYNAMIC: readonly { family: RegExp; file: string; template: string }[] = [
   { family: /^print\.format\.\w+$/, file: "screens/print/index.tsx", template: "`print.format.${item}`" },
   { family: /^print\.closed\.\w+$/, file: "screens/print/index.tsx", template: "`print.closed.${closing.how}`" },
   { family: /^hand\.code\.link\.[a-z-]+$/, file: "screens/hand/held.ts", template: "`hand.code.link.${error.code}`" },
+  { family: /^give\.guard\.slot\.[a-z_]+$/, file: "screens/give/Guarded.tsx", template: "`give.guard.slot.${template satisfies SlotTemplate}`" },
+  { family: /^give\.guard\.card\.\w+$/, file: "screens/give/Guarded.tsx", template: "`give.guard.card.${field}`" },
+  { family: /^give\.guard\.public\.[a-z_]+$/, file: "screens/give/Guarded.tsx", template: "`give.guard.public.${field.publicItem.template}`" },
+  { family: /^give\.guard\.line\.\w+$/, file: "screens/give/Guarded.tsx", template: "`give.guard.line.${line.name}`" },
+  { family: /^give\.guard\.state\.[\w-]+$/, file: "screens/give/Guarded.tsx", template: "`give.guard.state.${line.state}`" },
 ];
 
 /** A catalogue file: i18n/common/{en,ru}.ts or screens/<name>/{en,ru}.ts. */
