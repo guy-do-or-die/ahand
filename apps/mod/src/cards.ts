@@ -87,6 +87,12 @@ export function renderCard(c: Card, lang: "en" | "ru" = "en"): string {
 }
 
 /**
+ * Five or more wrong answers before the earliest pass and K awards nothing at the deadline: a pass
+ * that came after so many guesses may be a guess too. Wrong answers after it change nothing.
+ */
+export const AWARD_WRONG_BEFORE = 5;
+
+/**
  * The card K may award at the deadline: the earliest pass by order of arrival. Who speaks orders
  * the cards the asker sees (rank.ts), never the award: a second knower who writes "it is me" does
  * not take it from the first.

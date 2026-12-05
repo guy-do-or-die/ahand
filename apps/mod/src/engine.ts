@@ -41,7 +41,7 @@ export interface AnswerInput {
 /** Per-Hand state the engine keeps (wrong guesses, budget, model); opaque to the service. */
 export interface EngineHand {
   wrongGuesses(): number;
-  /** Whether the mod switched autoAward off (more than 10 wrong values on a slot). */
+  /** Whether the award at the deadline is off for this Hand whatever its cards (once it is erased). */
   autoAwardOff(): boolean;
   mode(): CardMode;
   mod(input: AnswerInput): Promise<Card | { drop: "junk" }>;
@@ -73,7 +73,7 @@ export function coreEngine(o: { transport: Transport | null; budget?: Budget; no
       const j = new HandMod({ rule, handId: handId.toString(), rewardUsd, budget, transport: o.transport, now: o.now });
       return {
         wrongGuesses: () => j.wrongGuesses,
-        autoAwardOff: () => !j.autoAwardOk,
+        autoAwardOff: () => false,
         mode: () => j.mode,
         mod: (a) => j.checkAnswer(a),
       };

@@ -41,21 +41,19 @@ describe("all fields", () => {
 });
 
 describe("guess ledger", () => {
-  test("counts distinct wrong values before each answer and turns autoAward off past the limit", () => {
+  test("counts wrong answers before each answer, the same wrong value again too, one answer once however many slots it misses", () => {
     const slots = [pet, flat];
-    const l = new GuessLedger(slots, 3);
+    const l = new GuessLedger(slots);
     const add = (p: string, f: string) => l.record(checkFields(slots, { pet_name: p, flat_number: f }), { pet_name: p, flat_number: f });
     expect(add("Rex", "41")).toBe(0);
     expect(add("Max", "")).toBe(1);
-    expect(add("Zhuldyz", "41")).toBe(2);
-    expect(add("rex", "41")).toBe(2); // the same wrong value again adds nothing
-    expect(add("Zhuldyz", "42")).toBe(2);
-    expect(l.wrongGuesses).toBe(3);
-    expect(l.distinctWrong("pet_name")).toBe(2);
-    expect(l.autoAwardOk).toBe(true);
-    add("Bobik", "41");
-    add("Sharik", "41");
-    expect(l.distinctWrong("pet_name")).toBe(4);
-    expect(l.autoAwardOk).toBe(false);
+    expect(add("Zhuldyz", "41")).toBe(2); // a right answer adds nothing
+    expect(add("rex", "41")).toBe(2); // the same wrong value as "Rex" counts again
+    expect(add("Zhuldyz", "42")).toBe(3);
+    expect(add("Bobik", "40")).toBe(4); // two slots wrong, one answer
+    expect(add("Zhuldyz", "")).toBe(5); // half filled: a fail, not a wrong guess
+    expect(l.wrongGuesses).toBe(5);
+    expect(l.wrongOn("pet_name")).toBe(4);
+    expect(l.wrongOn("flat_number")).toBe(2);
   });
 });

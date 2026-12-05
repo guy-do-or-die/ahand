@@ -81,8 +81,9 @@ ends in a refund: that is the price of a new image never reading old answers.
    the blocks whose batch Ethereum already holds, two to three minutes behind.
 8. **Deadline.** With `autoAward`, from `terms.deadline` (at least six hours before the expiry)
    anyone may ask the mod for an Award: `POST /v1/award/:chain/:id`, which `tools/guard.ts award`
-   calls. K then signs `Award` for the earliest passing answer and J_id sends `G.award`. Who speaks
-   orders the cards the raiser sees, never the Award. Nothing calls
+   calls. K then signs `Award` for the earliest passing answer and J_id sends `G.award`. Who speaks orders
+   the cards the raiser sees, never the Award. Five or more answers with a wrong hidden fact before the earliest pass, and K
+   awards nothing: that pass may be a guess. Wrong answers after it change nothing. Nothing calls
    it on its own yet: the mod has no timer in this build. If nobody asks before the expiry, the Hand
    refunds to the raiser. This protects a helper
    from a raiser who vanished, not from one who is clever. "Cannot be checked" is never awarded.
@@ -185,7 +186,7 @@ Cheap first, the model last. Public counters never depend on hidden values.
 | S5 | the words hash to the Give's dataHash |
 | S6 | exact duplicate after normalising: fold into the first ("copies: N") |
 | — | **`Held(seq)`**, before any hidden fact |
-| S7 | hidden fields by code: script folding (Cyrillic and Kazakh to Latin) plus the raiser's spellings → right, wrong or not given; distinct wrong guesses counted |
+| S7 | hidden fields by code: script folding (Cyrillic and Kazakh to Latin) plus the raiser's spellings → right, wrong or not given; answers with a wrong field counted |
 | S8 | junk filter: share of word-like tokens |
 | S9 | budget per Hand and a daily ceiling; past it, code only |
 | S10 | every hidden value and spelling removed from the text, then the model, only for answers whose fields are all right |
@@ -230,7 +231,8 @@ refuses a card holding any token of the answer.
   clever one, and in this build only if someone asks the mod for the Award before the expiry: there
   is no timer yet.
 - "Passed" means "knows the fact", not "is the person". A fact of low entropy can be guessed, and a
-  pass is itself information.
+  pass is itself information. The Award at the deadline does not pay a guess made in bulk, but a
+  right guess among the first five answers still passes.
 - If the mod is down at the deadline, the helper loses; if it is down before, the raiser cannot pay
   at all (only the mod holds the give links).
 - Spam that can't be checked crowds out honest passers-on without a fact.

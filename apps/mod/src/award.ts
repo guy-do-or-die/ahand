@@ -4,7 +4,8 @@
  * - `pick`: the owner's EIP-712 Pick over a cardsHash this mod published; J_id relays
  *   `G.thankPicked` with the route and Give only the mod holds.
  * - `award`: after `terms.deadline`, if the Hand's autoAward stands, K signs `Award` for the earliest
- *   pass and J_id sends `G.award`. Anyone may call it; only K's signature makes it pay.
+ *   pass, unless five or more wrong answers came before it, and J_id sends `G.award`. Anyone may
+ *   call it; only K's signature makes it pay.
  * - `watchPaid`: when Core shows the Hand thanked, the paid answer's envelope (words, fields, salt,
  *   give link) goes to R by NIP-17, and every answer and the rule's values are erased. A Hand closed
  *   without a thank is a refund. Unpaid answers are erased then too.
@@ -13,6 +14,7 @@ import { encodeAbiParameters, hashTypedData, isAddressEqual, keccak256, recoverT
 import { AWARD_TYPES, PICK_TYPES, THANK_TAG, guardDomain } from "@ahand/sdk";
 
 import type { AwardBody, GuardedGive, PickBody, PickRequest } from "./api.ts";
+import { AWARD_WRONG_BEFORE } from "./cards.ts";
 import { awardable } from "./ensname.ts";
 import { errorCode, log } from "./log.ts";
 import type { Mod, ServedHand } from "./main.ts";
@@ -101,6 +103,8 @@ async function awardOnce(mod: Mod, chainId: number, handId: bigint): Promise<Awa
   const best = mod.engine.firstPass(awardable(h.cards, h.rule.person));
   const answer = best && h.answers.get(best.giveHash.toLowerCase());
   if (!best || !answer || !h.plain) return { ...scope, refused: "no-pass" };
+  // Guessing the hidden facts: past the limit before it, the earliest pass is not paid by K.
+  if (best.wrongGuessesBefore >= AWARD_WRONG_BEFORE) return { ...scope, refused: "no-auto-award" };
   const cardsHash = h.plain.cardsHash;
   const awardSig = await mod.keys.k.signTypedData({
     domain: guardDomain(h.chainId, h.guard),

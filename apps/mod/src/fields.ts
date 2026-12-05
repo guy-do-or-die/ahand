@@ -50,43 +50,36 @@ export function checkFields(slots: readonly CompiledSlot[], fields: Readonly<Par
 }
 
 /**
- * Distinct wrong values per Hand, in arrival order. Feeds the asker's card ("12 wrong guesses before
- * this one", api.ts `Card.wrongGuessesBefore`) and the autoAward switch (more than `limit` distinct
- * wrong values on one slot). Private to the asker.
+ * Wrong answers per Hand, in arrival order: an answer with any slot wrong counts once, whether or
+ * not its value was guessed before. Feeds the asker's card ("12 wrong guesses before this one",
+ * api.ts `Card.wrongGuessesBefore`), and through it the award at the deadline (cards.ts
+ * `AWARD_WRONG_BEFORE`). Counts only: no wrong value is kept. Private to the asker.
  */
 export class GuessLedger {
-  private wrong = new Map<string, Set<string>>();
-  constructor(
-    private readonly slots: readonly CompiledSlot[],
-    readonly limit = 10,
-  ) {}
+  private wrong = 0;
+  private bySlot = new Map<string, number>();
+  constructor(private readonly slots: readonly CompiledSlot[]) {}
 
-  /** Record one checked answer; returns the distinct wrong values, all slots, seen before it. */
-  record(check: FieldsCheck, fields: Readonly<Partial<Record<string, string>>>): number {
-    const before = this.wrongGuesses;
+  /** Record one checked answer; returns the wrong answers that came before it. */
+  record(check: FieldsCheck, _fields?: Readonly<Partial<Record<string, string>>>): number {
+    const before = this.wrong;
+    let any = false;
     for (const s of this.slots) {
       if (check.perSlot[s.id] !== "wrong") continue;
-      const set = this.wrong.get(s.id) ?? new Set<string>();
-      set.add(compact(s.kind, fields[s.id] ?? ""));
-      this.wrong.set(s.id, set);
+      this.bySlot.set(s.id, (this.bySlot.get(s.id) ?? 0) + 1);
+      any = true;
     }
+    if (any) this.wrong++;
     return before;
   }
 
-  /** Distinct wrong values so far, all slots. */
+  /** Wrong answers so far, all slots. */
   get wrongGuesses(): number {
-    let n = 0;
-    for (const s of this.wrong.values()) n += s.size;
-    return n;
+    return this.wrong;
   }
 
-  distinctWrong(slotId: string): number {
-    return this.wrong.get(slotId)?.size ?? 0;
-  }
-
-  /** autoAward stays on only while no slot has seen more than `limit` distinct wrong values. */
-  get autoAwardOk(): boolean {
-    for (const s of this.wrong.values()) if (s.size > this.limit) return false;
-    return true;
+  /** Wrong answers so far with this slot wrong. */
+  wrongOn(slotId: string): number {
+    return this.bySlot.get(slotId) ?? 0;
   }
 }

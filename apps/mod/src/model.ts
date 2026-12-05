@@ -389,14 +389,9 @@ export class HandMod {
     return this.o.transport ? "model" : "code-only";
   }
 
-  /** Distinct wrong values so far, all slots (CardsPlain.wrongGuesses). */
+  /** Wrong answers so far, all slots (CardsPlain.wrongGuesses). */
   get wrongGuesses(): number {
     return this.ledger.wrongGuesses;
-  }
-
-  /** autoAward stays on while no slot has more than 10 distinct wrong values (H1). */
-  get autoAwardOk(): boolean {
-    return this.ledger.autoAwardOk;
   }
 
   /**

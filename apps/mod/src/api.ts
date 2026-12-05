@@ -345,7 +345,7 @@ export interface Card {
   hops: number;
   /** Exact duplicates folded into it. */
   copies: number;
-  /** Distinct wrong values guessed for the hidden slots before it arrived. */
+  /** Answers with a hidden slot wrong that arrived before it. */
   wrongGuessesBefore: number;
   /** Its place in the order of arrival (1 = first). */
   order: number;
@@ -366,7 +366,7 @@ export interface CardsPlain {
   failed: number;
   /** "M cannot be checked": shown as a count with "show all". */
   cantVerify: number;
-  /** Distinct wrong values guessed so far, all slots. */
+  /** Answers with a hidden slot wrong so far. */
   wrongGuesses: number;
   cardsHash: Hex;
   mode: CardMode;
@@ -418,7 +418,11 @@ export interface PickRequest extends HandScoped {
 export type PickRefusal = "unknown-cards" | "bad-sig" | "unknown-give";
 export type PickBody = HandScoped & ({ txHash: Hex } | { refused: PickRefusal });
 
-/** After terms.deadline: K signs `Award(handId, giveHash, cardsHash)` for the earliest pass, J_id sends `G.award`. */
+/**
+ * After terms.deadline: K signs `Award(handId, giveHash, cardsHash)` for the earliest pass, J_id sends
+ * `G.award`. "no-auto-award": the Hand has no autoAward, or five or more wrong answers came before
+ * the earliest pass.
+ */
 export type AwardRefusal = "too-early" | "no-auto-award" | "no-pass" | "no-name";
 export type AwardBody = HandScoped &
   ({ txHash: Hex; giveHash: Hex; cardsHash: Hex; awardSig: Hex } | { refused: AwardRefusal });
