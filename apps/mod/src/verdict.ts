@@ -52,12 +52,17 @@ function decideOne(x: DecideInput, o: Observation | undefined, mode: Mode): Deci
   });
   if (!x.committed) return { verdict: "fail", reasons: ["no_commit"], mode };
   if (x.fields === "wrong" || x.fields === "partial") return out("fail");
-  if (x.code.instructions || o?.instructions_to_judge === "present") return out("fail", "commands_mod");
-  if (o && o.contradiction !== "none") return out("fail", "contradiction");
+  // The instruction detector and the model can be wrong about an honest text. An answer with every
+  // hidden fact right that one of them refused is shown as "can't verify" with the reason, never
+  // passed and never awarded; without the facts it fails as before.
+  const refused = (reason: Reason) => out(x.fields === "all_right" ? "cant_verify" : "fail", reason);
+  if (x.code.instructions || o?.instructions_to_judge === "present") return refused("commands_mod");
+  if (o && o.contradiction !== "none") return refused("contradiction");
   const items: Partial<Record<PublicItemId, string>> = { ...(o?.public ?? {}), ...x.code.items }; // code items win
   const ids = (Object.keys(items) as PublicItemId[]).sort();
   const notMet = ids.find((id) => items[id] === "not_met");
-  if (notMet) return out("fail", `public_not_met:${notMet}`);
+  // an item code decides (a contact) is a fact, not a judgement: not met fails
+  if (notMet) return x.code.items[notMet] === "not_met" ? out("fail", `public_not_met:${notMet}`) : refused(`public_not_met:${notMet}`);
   if (x.fields === "not_given") return out("cant_verify");
   const unclear = ids.find((id) => items[id] === "unclear");
   if (unclear) return out("cant_verify", `public_unclear:${unclear}`);

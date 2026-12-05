@@ -194,8 +194,11 @@ Cheap first, the model last. Public counters never depend on hidden values.
 | S10 | every hidden value and spelling removed from the text, then the model, only for answers whose fields are all right |
 
 The verdict is a pure function, first rule wins. **Fails:** no commitment, any field wrong, fields
-half filled, instructions to the mod, a contradiction, a public item not met. **Cannot be checked:**
-every field not given, a public item unclear, the model's repeats disagreeing. **Passes:** every
+half filled, a public item code finds not met; without every field right, also instructions to the
+mod, a contradiction, a public item the model finds not met. **Cannot be checked:** every field not
+given, a public item unclear, the model's repeats disagreeing, and an answer with every field right
+that the instruction detector or the model refused (instructions, a contradiction, an item not
+met): the raiser sees it with its reason, and it is never awarded at the deadline. **Passes:** every
 field right by code and no veto from the model. The model returns enums only, under a strict
 schema; its reasoning is dropped in the enclave.
 
