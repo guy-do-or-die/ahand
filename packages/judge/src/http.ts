@@ -166,6 +166,7 @@ async function rules(judge: Judge, req: Request): Promise<Response> {
     cards: [],
     published: new Set(),
     erased: false,
+    judging: Promise.resolve(),
   };
   judge.hands.set(judge.key(r.chainId, handId), h);
   judge.refreshCards(h);
