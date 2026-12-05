@@ -190,6 +190,37 @@ contract AHandSpawnerForkTest is Test {
         assertEq(_addr(name), asker);
     }
 
+    /// A Hand's name never outlives the names above it: past mod.ahand.eth's expiry the UniversalResolver stops reaching it.
+    function test_noNameOutlivesItsParent() public {
+        assertEq(s.parentExpiry(), ModEns.EXPIRY);
+        vm.warp(ModEns.EXPIRY - 30 days);
+        uint64 late = ModEns.EXPIRY + 1;
+        vm.prank(modId);
+        vm.expectRevert(abi.encodeWithSelector(AHandSpawner.OutlivesParent.selector, late, ModEns.EXPIRY));
+        s.spawn(7, late, k, bytes32(0), address(0xbb), bytes32(0), bytes32(0));
+        vm.prank(modId);
+        s.spawn(7, ModEns.EXPIRY, k, bytes32(0), address(0xbb), bytes32(0), bytes32(0));
+        assertEq(_addr(s.dnsNameOf(7)), k);
+    }
+
+    /// A spawner over a registry that is not the one ahand.eth points down to names nothing.
+    function test_aRegistryOutsideTheTreeSpawnsNothing() public {
+        RoleGrant[] memory grants = new RoleGrant[](1);
+        grants[0] = RoleGrant(admin, ModEns.ALL_ROLES);
+        vm.startPrank(admin);
+        address stray = IVerifiableFactory(EnsV2Sepolia.FACTORY)
+            .deployProxy(EnsV2Sepolia.REGISTRY_IMPL, 3, abi.encodeCall(IModUserRegistry.initialize, (grants)));
+        AHandSpawner other = new AHandSpawner(
+            IVerifiableFactory(EnsV2Sepolia.FACTORY), EnsV2Sepolia.RESOLVER_IMPL, IModRegistry(stray), modId, ModEns.HANDS_CHAIN_ID, ModEns.CORE, admin, ModEns.LABEL
+        );
+        vm.expectRevert(abi.encodeWithSelector(AHandSpawner.NotInTree.selector, stray));
+        other.parentExpiry();
+        IModUserRegistry(stray).setParent(ModEns.AHAND_REGISTRY, ModEns.LABEL);
+        vm.expectRevert(abi.encodeWithSelector(AHandSpawner.NotInTree.selector, stray));
+        other.parentExpiry();
+        vm.stopPrank();
+    }
+
     /// A name squatted by the mod key (wrong K, future id) is cleared by the registry's root, the ahand.eth owner, and
     /// the spawner names the Hand again.
     function test_ownerClearsASquattedName() public {
