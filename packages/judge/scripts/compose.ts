@@ -43,11 +43,11 @@ const BASE_SEPOLIA = {
 };
 const ENS_RPC = "https://ethereum-sepolia-rpc.publicnode.com";
 
-/** The loader: joins JUDGE_JS_0…n, gunzips, writes /tmp/judge.js, imports it and calls its `main`. */
+/** The loader: joins JUDGE_JS_0…n, gunzips, writes /tmp/mod.js, imports it and calls its `main`. */
 const LOADER = [
   'const p=[];for(let i=0;process.env["JUDGE_JS_"+i];i++){p.push(process.env["JUDGE_JS_"+i]);delete process.env["JUDGE_JS_"+i]}',
-  'require("fs").writeFileSync("/tmp/judge.js",Bun.gunzipSync(Buffer.from(p.join(""),"base64")));',
-  '(await import("/tmp/judge.js")).main()',
+  'require("fs").writeFileSync("/tmp/mod.js",Bun.gunzipSync(Buffer.from(p.join(""),"base64")));',
+  '(await import("/tmp/mod.js")).main()',
 ].join("");
 
 function flag(argv: string[], name: string): string | undefined {
@@ -63,11 +63,11 @@ export function composeText(bundle: Buffer, v: { model: string; ensCheck: string
   for (let i = 0; i < b64.length; i += CHUNK) chunks.push(b64.slice(i, i + CHUNK));
   const sha = createHash("sha256").update(bundle).digest("hex");
   const lines = [
-    "# The sealed reader's verifier (packages/judge). Written by packages/judge/scripts/compose.ts;",
+    "# The sealed reader's verifier, the mod (packages/judge). Written by packages/judge/scripts/compose.ts;",
     `# rebuild and compare with: bun packages/judge/scripts/compose.ts --check <this file>`,
-    `# judge.js sha256 ${sha}, ${bundle.length} bytes`,
+    `# mod.js sha256 ${sha}, ${bundle.length} bytes`,
     "services:",
-    "  judge:",
+    "  mod:",
     `    image: ${BUN_IMAGE}`,
     "    restart: always",
     "    ports:",
@@ -105,7 +105,7 @@ function deployed(): { core: string; factory?: string } {
 /** Inside the pinned image: bundle and write the compose. */
 function inner(argv: string[]): void {
   const out = flag(argv, "--out")!;
-  const bundleFile = "/tmp/judge-bundle/judge.js";
+  const bundleFile = "/tmp/mod-bundle/mod.js";
   const build = spawnSync("bun", ["build", "src/main.ts", "--target=bun", "--minify", `--outfile=${bundleFile}`], {
     cwd: join(REPO, "packages/judge"),
     stdio: ["ignore", "ignore", "inherit"],
