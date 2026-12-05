@@ -1101,6 +1101,91 @@ contract HandNameReaderTest is Test {
 }
 
 /// On a fork of Base Sepolia, against Core as deployed there and Circle's USDC. Skipped without
+
+/// A spawner that says which chain's and which Core's Hands it names, as AHandSpawner does.
+contract OriginSpawner is MockSpawner {
+    uint256 public HANDS_CHAIN_ID;
+    address public CORE;
+
+    constructor(uint256 chainId, address core) {
+        HANDS_CHAIN_ID = chainId;
+        CORE = core;
+    }
+}
+
+/// The deploy scripts refuse a spawner or a reader that would name other Hands than this Core's on
+/// this chain: the reader and the factory are immutable over them, and every award would revert NameGone.
+contract DeployChecksTest is Test {
+    uint256 constant SEPOLIA = 11155111;
+    AHandCore core;
+    DeployGuard guardScript;
+    DeployHandNames namesScript;
+
+    function setUp() public {
+        core = new AHandCore();
+        guardScript = new DeployGuard();
+        namesScript = new DeployHandNames();
+        vm.chainId(SEPOLIA);
+    }
+
+    function _reader(IHandSpawnerNames spawner) internal returns (IHandNameReader) {
+        return new ENSv2HandNameReader(spawner, address(new MockUniversalResolver()));
+    }
+
+    function test_handNames_takesASpawnerOfThisChain() public {
+        OriginSpawner spawner = new OriginSpawner(SEPOLIA, address(core));
+        assertEq(namesScript.check(spawner), address(core));
+    }
+
+    function test_handNames_refusesAnotherChainsSpawner() public {
+        OriginSpawner spawner = new OriginSpawner(84532, address(core));
+        vm.expectRevert("DeployHandNames: MOD_SPAWNER names another chain's Hands");
+        namesScript.check(spawner);
+    }
+
+    function test_handNames_refusesASpawnerThatDoesNotSay() public {
+        MockSpawner spawner = new MockSpawner();
+        vm.expectRevert("the spawner does not say its HANDS_CHAIN_ID");
+        namesScript.check(spawner);
+        vm.expectRevert("no spawner at that address on this chain");
+        namesScript.check(IHandSpawnerNames(address(0xdead)));
+    }
+
+    function test_guard_takesAReaderOverThisCoresSpawner() public {
+        IHandNameReader names = _reader(new OriginSpawner(SEPOLIA, address(core)));
+        guardScript.checkNames(core, names);
+    }
+
+    function test_guard_refusesAReaderOverAnotherCoresSpawner() public {
+        IHandNameReader names = _reader(new OriginSpawner(SEPOLIA, address(0xc0de)));
+        vm.expectRevert("DeployGuard: HAND_NAMES reads a spawner of another Core's Hands");
+        guardScript.checkNames(core, names);
+    }
+
+    function test_guard_refusesAReaderOverAnotherChainsSpawner() public {
+        IHandNameReader names = _reader(new OriginSpawner(84532, address(core)));
+        vm.expectRevert("DeployGuard: HAND_NAMES reads a spawner of another chain's Hands");
+        guardScript.checkNames(core, names);
+    }
+
+    function test_guard_refusesWhatIsNotAnENSv2Reader() public {
+        vm.chainId(31337);
+        IHandNameReader stand = guardScript.deployStandNames(address(this));
+        vm.chainId(SEPOLIA);
+        vm.expectRevert("DeployGuard: HAND_NAMES is not an ENSv2HandNameReader");
+        guardScript.checkNames(core, stand);
+        vm.expectRevert("DeployGuard: no reader at HAND_NAMES on this chain");
+        guardScript.checkNames(core, IHandNameReader(address(0xdead)));
+    }
+
+    /// On the local stand any reader with code passes: there is no spawner there.
+    function test_guard_onTheStandAnyReader() public {
+        vm.chainId(31337);
+        IHandNameReader stand = guardScript.deployStandNames(address(this));
+        guardScript.checkNames(core, stand);
+    }
+}
+
 /// BASE_SEPOLIA_RPC_URL.
 contract GuardForkTest is GuardBase {
     uint256 constant BLOCK = 67_739_000; // 5.12.2026
@@ -1142,9 +1227,8 @@ contract GuardForkTest is GuardBase {
         guard.withdrawPending(usdc);
         assertEq(core.pending(usdc, address(guard)), REWARD);
 
-        (bool ok,) = address(core).call(
-            abi.encodeWithSignature("withdraw(address,address,address)", usdc, address(guard), address(guard))
-        );
+        (bool ok,) = address(core)
+            .call(abi.encodeWithSignature("withdraw(address,address,address)", usdc, address(guard), address(guard)));
         assertTrue(ok);
         assertEq(core.pending(usdc, address(guard)), 0);
         guard.sweep(usdc);
@@ -1232,6 +1316,8 @@ interface IEnsResolver {
 /// contracts/ (its own solc and settings); the reader only calls `dnsNameOf`, whose format
 /// periphery/test/AHandSpawner.t.sol pins.
 contract StandInSpawner is IHandSpawnerNames {
+    uint256 public constant HANDS_CHAIN_ID = 11155111;
+    address public constant CORE = 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7;
     IEnsRegistry public immutable registry;
     uint256 nonce;
 
@@ -1358,11 +1444,13 @@ contract GuardSepoliaForkTest is GuardBase {
     /// The deploy scripts, rehearsed against the fork: the reader, then the factory over it, which raises in Core.
     function test_deployScript_rehearsal() public {
         DeployHandNames namesScript = new DeployHandNames();
+        assertEq(namesScript.check(spawner), address(core));
         ENSv2HandNameReader reader = namesScript.deploy(spawner, namesScript.UNIVERSAL_RESOLVER());
         assertEq(address(reader), address(names)); // CREATE2: the same reader again
         assertEq(address(reader.SPAWNER()), address(spawner));
 
         DeployGuard script = new DeployGuard();
+        script.checkNames(core, reader);
         AHandGuardFactory deployed = script.deploy(core, usdc, reader);
         assertEq(address(deployed.CORE()), address(core));
         assertEq(deployed.USDC(), usdc);
