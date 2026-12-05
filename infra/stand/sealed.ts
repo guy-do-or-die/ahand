@@ -42,7 +42,7 @@ import {
   type Give,
   type Statement,
 } from "@ahand/sdk";
-import { nostrTransport, newChatKey } from "@ahand/deliver";
+import { nostrTransport, newChatKey, unwrapEnvelope } from "@ahand/deliver";
 import {
   concat,
   erc20Abi,
@@ -336,6 +336,7 @@ function encodeCall(abi: readonly unknown[], functionName: string, args: unknown
 
 interface Sent {
   giveHash: Hex;
+  replyTo: Hex;
   wrap: NostrEvent;
 }
 
@@ -372,7 +373,7 @@ async function answer(world: World, judge: { url: string; k: Address; n: Hex }, 
   const { wrap } = sealTo(judge.n, envelope, chat.secret.slice(2));
   const answers = await nostrTransport([world.stand.relay!]).publish(wrap);
   check(answers.some((a) => a.ok), "the relay refused the answer");
-  return { giveHash, wrap };
+  return { giveHash, wrap, replyTo: chat.pub };
 }
 
 async function heldOf(judge: { url: string; k: Address }, h: GuardedHand, chainId: number, giveHash: Hex): Promise<number> {
@@ -401,8 +402,8 @@ async function cardsOf(judge: { url: string; k: Address; n: Hex }, h: GuardedHan
   return openPayload<CardsPlain>(h.rSecret, judge.n, r.value!.sealed);
 }
 
-/** Waits for the reveal on R and checks it against Core's thanks. */
-async function revealOf(world: World, h: GuardedHand, judgeN: Hex, since: number): Promise<GuardedGive> {
+/** Waits for the reveal on R and opens it as the page does, with @ahand/deliver's unwrapEnvelope. */
+async function revealOf(world: World, h: GuardedHand, judgeN: Hex, since: number): Promise<GuardedGive & { helper?: Hex }> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       l.stop();
@@ -410,13 +411,13 @@ async function revealOf(world: World, h: GuardedHand, judgeN: Hex, since: number
     }, 60_000);
     const l = listen([world.stand.relay!], h.rSecret, since, async (a) => {
       try {
-        const opened = openWrap(a.wrap, h.rSecret);
+        const opened = unwrapEnvelope(a.wrap, `0x${h.rSecret}`);
         if (opened.from.toLowerCase() !== judgeN.toLowerCase()) return;
-        const env = opened.content as GuardedGive;
-        if (env.hand?.handId !== h.handId.toString()) return;
+        if (opened.envelope.hand.handId !== h.handId.toString()) return;
+        const raw = openWrap(a.wrap, h.rSecret).content as { helper?: Hex };
         clearTimeout(timer);
         l.stop();
-        resolve(env);
+        resolve({ ...(opened.envelope as unknown as GuardedGive), fields: opened.envelope.fields ?? {}, helper: raw.helper });
       } catch {
         /* not ours */
       }
@@ -515,7 +516,8 @@ async function round(slot: number): Promise<void> {
     const env = await revealed1;
     const reopened = await openAddress(env.giveLink, world.getHand, world.options);
     check(isAnswerOf(reopened.signedGive!.give.dataHash, guardedWords(env.text, env.fields), env.salt), "revealed words do not match the fingerprint");
-    say(`reveal to R: "${env.text}" ${JSON.stringify(env.fields)} matches the fingerprint on chain`);
+    check(env.helper === right.replyTo, "the reveal does not name the helper's chat key");
+    say(`reveal to R (opened by deliver's unwrapEnvelope): "${env.text}" ${JSON.stringify(env.fields)} matches the fingerprint on chain; helper reachable at ${env.helper!.slice(0, 10)}…`);
     await sleep(500);
     const after = await call<{ status: string; outcome?: { by: string; revealed: boolean } }>(`${jf.url}/v1/hands/${stand.chainId}/${h1.handId}`, judge.k);
     check(after.value?.status === "paid" && after.value.outcome?.by === "pick" && after.value.outcome.revealed, `status after pick: ${JSON.stringify(after.value)}`);
