@@ -27,6 +27,9 @@
 #    not name a clean commit to rebuild Core from (the initcodeHash check above still holds).
 # 8. On 31337: the test tokens, forwarder and account factory have code; the tokens' symbols and
 #    decimals read back as written.
+# 9. When `tip` names a contract (always on 31337, elsewhere after DEPLOY_TIP=true): code is there,
+#    it reads this Core, and it sits at create2(factory, keccak256("aHand/AHandTip"), the AHandTip
+#    this tree builds followed by the Core's address), so it is this build of Tip over this Core.
 set -euo pipefail
 
 command -v jq >/dev/null || {
@@ -158,14 +161,21 @@ if [[ $chain_id == 31337 ]]; then
     [[ $("$cast" call "$addr" "decimals()(uint8)" --rpc-url "$rpc") == "$(field ".tokens[$i].decimals")" ]] || fail "token $addr: decimals"
   done
   ok "forwarder, account factory and $count tokens have code and read back"
-  tip=$(field '.tip // null')
-  if [[ $tip != null ]]; then
-    [[ $("$cast" code "$tip" --rpc-url "$rpc") != "0x" ]] || fail "tip has no code"
-    [[ $("$cast" call "$tip" "core()(address)" --rpc-url "$rpc" | lower) == $(field .core | lower) ]] || fail "tip reads another Core"
-    ok "Tip has code and reads this Core"
-  fi
 else
   [[ $(field .forwarder) == null && $(field .accountFactory) == null ]] || fail "forwarder and accountFactory must be null off 31337"
+fi
+
+tip=$(field '.tip // null')
+if [[ $tip != null ]]; then
+  [[ $("$cast" code "$tip" --rpc-url "$rpc") != "0x" ]] || fail "tip has no code"
+  [[ $("$cast" call "$tip" "core()(address)" --rpc-url "$rpc" | lower) == $(field .core | lower) ]] || fail "tip reads another Core"
+  tip_artifact=$contracts/out/AHandTip.sol/AHandTip.json
+  [[ -f $tip_artifact ]] || fail "contracts/out holds no AHandTip build, so tip is not compared with this tree: run forge build in contracts/"
+  tip_initcode=$("$cast" keccak "$(jq -r .bytecode.object "$tip_artifact")$("$cast" abi-encode "constructor(address)" "$core" | sed 's/^0x//')")
+  derived=$("$cast" compute-address "$(field .factory)" --salt "$("$cast" keccak "aHand/AHandTip")" --init-code-hash "$tip_initcode" | awk '{print $NF}')
+  [[ $(echo "$derived" | lower) == $(echo "$tip" | lower) ]] ||
+    fail "tip $tip is not create2(factory, keccak256(\"aHand/AHandTip\"), the AHandTip this tree builds over $core) = $derived"
+  ok "tip $tip is this tree's AHandTip over this Core, at its create2 address, and reads this Core"
 fi
 
 echo "deployment $file holds on chain $chain_id"
