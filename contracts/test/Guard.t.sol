@@ -1286,8 +1286,11 @@ contract OriginSpawner is MockSpawner {
 
 /// The deploy scripts refuse a spawner or a reader that would name other Hands than this Core's on
 /// this chain: the reader and the factory are immutable over them, and every award would revert NameGone.
+/// No reader at all is not refused: the guard's award then checks no name.
 contract DeployChecksTest is Test {
     uint256 constant SEPOLIA = 11155111;
+    /// HAND_NAMES as the explicit zero address.
+    string constant ZERO = "0x0000000000000000000000000000000000000000";
     AHandCore core;
     DeployGuard guardScript;
     DeployHandNames namesScript;
@@ -1339,6 +1342,7 @@ contract DeployChecksTest is Test {
         guardScript.checkNames(core, names);
     }
 
+    /// A reader that is named must be one: only the zero address passes unread (`test_guard_takesNoReader`).
     function test_guard_refusesWhatIsNotAnENSv2Reader() public {
         vm.chainId(31337);
         IHandNameReader stand = guardScript.deployStandNames(address(this));
@@ -1354,6 +1358,85 @@ contract DeployChecksTest is Test {
         vm.chainId(31337);
         IHandNameReader stand = guardScript.deployStandNames(address(this));
         guardScript.checkNames(core, stand);
+    }
+
+    /// No reader, the zero address, has nothing to check on any chain.
+    function test_guard_takesNoReader() public {
+        IHandNameReader none = IHandNameReader(address(0));
+        guardScript.checkNames(core, none);
+        vm.chainId(84532);
+        guardScript.checkNames(core, none);
+        vm.chainId(31337);
+        guardScript.checkNames(core, none);
+    }
+
+    /// Off the local chain an unset HAND_NAMES is no reader, and a set one is the reader it names, checked as ever.
+    function test_guard_handNamesOffTheStand() public {
+        (bool stand, IHandNameReader names) = guardScript.chosenNames("");
+        assertFalse(stand);
+        assertEq(address(names), address(0));
+        guardScript.checkNames(core, names);
+
+        (stand, names) = guardScript.chosenNames(ZERO);
+        assertFalse(stand);
+        assertEq(address(names), address(0));
+
+        IHandNameReader reader = _reader(new OriginSpawner(SEPOLIA, address(core)));
+        (stand, names) = guardScript.chosenNames(vm.toString(address(reader)));
+        assertFalse(stand);
+        assertEq(address(names), address(reader));
+        guardScript.checkNames(core, names);
+
+        (, names) = guardScript.chosenNames(vm.toString(address(_reader(new OriginSpawner(84532, address(core))))));
+        vm.expectRevert("DeployGuard: HAND_NAMES reads a spawner of another chain's Hands");
+        guardScript.checkNames(core, names);
+
+        (, names) = guardScript.chosenNames(vm.toString(address(0xdead)));
+        vm.expectRevert("DeployGuard: no reader at HAND_NAMES on this chain");
+        guardScript.checkNames(core, names);
+
+        vm.expectRevert();
+        guardScript.chosenNames("not an address");
+    }
+
+    /// On the local stand an unset HAND_NAMES is the stand reader, and only an explicit zero address is no reader.
+    function test_guard_handNamesOnTheStand() public {
+        vm.chainId(31337);
+        (bool stand, IHandNameReader names) = guardScript.chosenNames("");
+        assertTrue(stand);
+        assertEq(address(names), address(0)); // run deploys the stand reader in its place
+
+        (stand, names) = guardScript.chosenNames(ZERO);
+        assertFalse(stand);
+        assertEq(address(names), address(0));
+        guardScript.checkNames(core, names);
+
+        IHandNameReader reader = guardScript.deployStandNames(address(this));
+        (stand, names) = guardScript.chosenNames(vm.toString(address(reader)));
+        assertFalse(stand);
+        assertEq(address(names), address(reader));
+        guardScript.checkNames(core, names);
+    }
+
+    /// With no reader the script puts the factory where `predict` says, once, apart from a factory over a reader.
+    function test_guard_deploysWithNoReader() public {
+        vm.chainId(84532);
+        address usdc = address(new BlacklistToken());
+        IHandNameReader none = IHandNameReader(address(0));
+        address predicted = guardScript.predict(core, usdc, none);
+        assertEq(predicted.code.length, 0);
+
+        AHandGuardFactory deployed = guardScript.deploy(core, usdc, none);
+        assertEq(address(deployed), predicted);
+        assertEq(address(deployed.NAMES()), address(0));
+        assertEq(address(deployed.CORE()), address(core));
+        assertEq(deployed.USDC(), usdc);
+        assertEq(address(AHandGuard(deployed.IMPL()).names()), address(0));
+        assertEq(address(guardScript.deploy(core, usdc, none)), predicted);
+
+        IHandNameReader reader = _reader(new OriginSpawner(84532, address(core)));
+        assertTrue(guardScript.predict(core, usdc, reader) != predicted);
+        assertTrue(deployed.isGuard(deployed.create(address(this))));
     }
 }
 

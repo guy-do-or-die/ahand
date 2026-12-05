@@ -51,20 +51,22 @@ abstract contract Create2Once is Script {
 }
 
 /// @notice Deploys AHandGuardFactory (and with it the guard implementation) over the chain's Core,
-///         Circle's USDC and the Hand name reader HAND_NAMES (no default: the award must check the
-///         Hand's name). Core is read from deployments/<chainId>.json if there is one, else its
-///         CREATE2 address, the same on every chain; GUARD_CORE / GUARD_USDC override. Writes
-///         deployments/<chainId>-guard.json on --broadcast.
-///         On the local stand (31337) without HAND_NAMES it deploys a StandHandNameReader whose namer
-///         is STAND_NAMER (default: the sender) and uses that; on any other chain HAND_NAMES is required,
-///         and must be an ENSv2HandNameReader over a spawner that names this Core's Hands
-///         (`checkNames`): a reader over another Core's spawner would read names the mod never spawns,
-///         and every award would revert NameGone, for good.
+///         Circle's USDC and the Hand name reader HAND_NAMES, if the chain has one. Core is read from
+///         deployments/<chainId>.json if there is one, else its CREATE2 address, the same on every
+///         chain; GUARD_CORE / GUARD_USDC override. Writes deployments/<chainId>-guard.json on
+///         --broadcast; its "names" is the reader, the zero address when there is none.
+///         Without HAND_NAMES the factory has no reader, and the mod's award checks no name on that
+///         chain. The local stand (31337) is the exception: without HAND_NAMES it deploys a
+///         StandHandNameReader whose namer is STAND_NAMER (default: the sender) and uses that, and
+///         HAND_NAMES=0x0000000000000000000000000000000000000000 deploys with no reader there too.
+///         A HAND_NAMES that names a reader must, off the local chain, be an ENSv2HandNameReader over
+///         a spawner that names this Core's Hands (`checkNames`): a reader over another Core's spawner
+///         would read names the mod never spawns, and every award would revert NameGone, for good.
 ///
 ///         The record is written while forge runs the script, before it broadcasts: off the local
 ///         chain deploy it with script/deploy-guard.sh, which puts back what stood there if the
 ///         broadcast fails, so the record never names a factory with no code:
-///         HAND_NAMES=<reader> bash script/deploy-guard.sh <sepolia> --account default --sender <owner>
+///         [HAND_NAMES=<reader>] bash script/deploy-guard.sh <rpc-url> --account default --sender <owner>
 contract DeployGuard is Create2Once {
     /// @notice The salt of the factory's CREATE2 deployment.
     bytes32 public constant SALT = keccak256("aHand.guard/1");
@@ -81,11 +83,13 @@ contract DeployGuard is Create2Once {
         address coreDefault = vm.isFile(record) ? vm.parseJsonAddress(vm.readFile(record), ".core") : CORE;
         AHandCore core = AHandCore(vm.envOr("GUARD_CORE", coreDefault));
         address usdc = vm.envOr("GUARD_USDC", circleUsdc(block.chainid));
-        IHandNameReader names = IHandNameReader(vm.envOr("HAND_NAMES", address(0)));
-        bool stand = address(names) == address(0) && block.chainid == LOCAL_CHAIN_ID;
+        (bool stand, IHandNameReader names) = chosenNames(vm.envOr("HAND_NAMES", string("")));
         require(address(core).code.length != 0, "DeployGuard: no Core at that address on this chain");
         require(usdc.code.length != 0, "DeployGuard: no USDC at that address on this chain");
-        if (!stand) checkNames(core, names);
+        checkNames(core, names);
+        if (!stand && address(names) == address(0)) {
+            console.log("no Hand name reader on chain %s: the mod's award will check no name", chain);
+        }
 
         uint256 startBlock = block.number;
         vm.startBroadcast();
@@ -136,9 +140,18 @@ contract DeployGuard is Create2Once {
         );
     }
 
-    /// @notice Refuses a reader with no code, and off the local chain one that is not an
-    ///         ENSv2HandNameReader over a spawner of `core`'s Hands on this chain.
+    /// @notice What HAND_NAMES chooses. Unset or empty: the stand reader on chain 31337 (`stand`,
+    ///         which `run` then deploys), no reader on any other chain. Set: the reader at that
+    ///         address, and the zero address is no reader on any chain, 31337 too.
+    function chosenNames(string memory handNames) public view returns (bool stand, IHandNameReader names) {
+        if (bytes(handNames).length == 0) return (block.chainid == LOCAL_CHAIN_ID, IHandNameReader(address(0)));
+        names = IHandNameReader(vm.parseAddress(handNames));
+    }
+
+    /// @notice Passes no reader, the zero address. Refuses a reader with no code, and off the local
+    ///         chain one that is not an ENSv2HandNameReader over a spawner of `core`'s Hands on this chain.
     function checkNames(AHandCore core, IHandNameReader names) public view {
+        if (address(names) == address(0)) return;
         require(address(names).code.length != 0, "DeployGuard: no reader at HAND_NAMES on this chain");
         if (block.chainid == LOCAL_CHAIN_ID) return;
         address spawner;
