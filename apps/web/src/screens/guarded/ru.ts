@@ -83,6 +83,9 @@ const ru: Record<keyof typeof en, string> = {
   "guarded.lens.sealed": "NIP-44",
   "guarded.lens.sealedTo": "запечатано от N {n} на ваш R {r} · любой другой ключ: invalid MAC",
   "guarded.lens.dropped": "отброшено",
+  "guarded.lens.roles": "роли ENS",
+  "guarded.lens.rolesNone": "имя проверщика ещё не зарегистрировано",
+  "guarded.lens.rolesFailed": "Ethereum Sepolia не ответил",
   "guarded.lens.endpoint": "agent-endpoint",
 };
 

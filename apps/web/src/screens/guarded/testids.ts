@@ -13,4 +13,5 @@ export const GTID = {
   words: "guarded-words",
   match: "guarded-match",
   lens: "guarded-lens",
+  roles: "guarded-roles",
 } as const;

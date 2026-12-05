@@ -14,11 +14,12 @@ import { useTypedSigner, useWallet } from "../../wallet";
 import { coreOn } from "../my/place";
 import type { GuardTerms } from "./chain";
 import type { JudgeRecords } from "./endpoint";
+import type { RoleGraph } from "./roles";
 import { CardsRefused, droppedTotal, pickCommand, pickTypedData, publicOf, revealKeyOf, sendPick, type Card, type Cards, type Status } from "./judge";
 import { cardPhrases, unknownReasons, verdictText } from "./phrases";
 import type { RevealCheck } from "./reveal";
 import { GTID } from "./testids";
-import { GO, isRefusal, useEndpoint, useJudgeRecords, usePaid, useGuard, useReveal, useVerifier, type Read, type Verifier } from "./useGuarded";
+import { GO, isRefusal, useEndpoint, useJudgeRecords, useRoleGraph, usePaid, useGuard, useReveal, useVerifier, type Read, type Verifier } from "./useGuarded";
 
 /**
  * The asker's page of a guarded Hand, `/g/<hand>` (READER §8.2).
@@ -311,9 +312,12 @@ function Revealed({ chainId, core, handId, r, paid, pickTx }: { chainId: number;
 }
 
 /** Under the lens: whose key every body was checked by, what the cards were sealed to, the exact hashes. */
-function Lens({ chainId, handId, terms, r, base, verifier, paid }: { chainId: number; handId: bigint; terms: GuardTerms; r?: Hex; base?: string; verifier?: Verifier; paid?: Hex }) {
-  const lens = useLens();
-  if (!lens) return null;
+function Lens(props: { chainId: number; handId: bigint; terms: GuardTerms; r?: Hex; base?: string; verifier?: Verifier; paid?: Hex }) {
+  return useLens() ? <LensFacts {...props} /> : null;
+}
+
+function LensFacts({ chainId, handId, terms, r, base, verifier, paid }: { chainId: number; handId: bigint; terms: GuardTerms; r?: Hex; base?: string; verifier?: Verifier; paid?: Hex }) {
+  const graph = useRoleGraph({ chainId, handId }, { asker: terms.owner, k: terms.verifier });
   const status: Status | undefined = verifier?.status.state === "ok" ? verifier.status.value : undefined;
   const cards: Read<Cards | undefined> | undefined = verifier?.cards;
   const opened = cards?.state === "ok" ? cards.value : undefined;
@@ -364,6 +368,9 @@ function Lens({ chainId, handId, terms, r, base, verifier, paid }: { chainId: nu
           <span className="ah-meta ah-meta--exact break-all">{base}</span>
         </Fact>
       ) : null}
+      <Fact label={t("guarded.lens.roles")}>
+        <Roles graph={graph} />
+      </Fact>
     </dl>
   );
 }
@@ -374,5 +381,21 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
       <dt className="ah-meta m-0">{label}</dt>
       <dd className="m-0 min-w-0">{children}</dd>
     </>
+  );
+}
+
+/** Who holds which EAC role on the verifier's name and the Hand's, one person to a line (READER §5.3). */
+function Roles({ graph }: { graph: Read<RoleGraph | undefined> }) {
+  if (graph.state === "reading") return <span className="ah-meta">{t("guarded.reading")}</span>;
+  if (graph.state === "failed") return <span className="ah-meta">{t("guarded.lens.rolesFailed")}</span>;
+  if (!graph.value) return <span className="ah-meta">{t("guarded.lens.rolesNone")}</span>;
+  return (
+    <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid={GTID.roles}>
+      {graph.value.rows.map((row) => (
+        <li key={row.who} className="ah-meta ah-meta--exact m-0 break-all" data-who={row.who}>
+          <span className="font-semibold">{row.who}</span> <Addr address={row.address} inline /> · {row.held.map((h) => `${h.where}: ${h.roles}`).join(" · ")}
+        </li>
+      ))}
+    </ul>
   );
 }

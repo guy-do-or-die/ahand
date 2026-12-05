@@ -7,7 +7,8 @@ import { config } from "../../config";
 import { openGiveLink } from "../my/inbox";
 import { GET_HAND } from "../my/place";
 import { readGuard, readPaid, type GuardTerms } from "./chain";
-import { allowedEndpoint, endpointFromEns, judgeRecords, type JudgeRecords } from "./endpoint";
+import { allowedEndpoint, endpointFromEns, ensClient, judgeRecords, type JudgeRecords } from "./endpoint";
+import { readRoleGraph, type RoleGraph } from "./roles";
 import { CardsRefused, JudgeRefused, judgeBase, readCards, readStatus, type Cards, type Fetch, type Status } from "./judge";
 import { checkReveal, type RevealCheck } from "./reveal";
 
@@ -202,4 +203,27 @@ export function useJudgeRecords(): JudgeRecords | undefined {
     };
   }, []);
   return records;
+}
+
+/** The ENS role graph for the lens, read once per Hand; undefined value when the verifier's name is not there. */
+export function useRoleGraph(hand: { chainId: number; handId: bigint }, people: { asker: Address; k: Address }): Read<RoleGraph | undefined> {
+  const [read, setRead] = useState<{ key: string; value: Read<RoleGraph | undefined> }>();
+  const key = `${hand.chainId}:${hand.handId}:${people.asker}:${people.k}`;
+  useEffect(() => {
+    const guard = config.guard;
+    if (!guard) {
+      setRead({ key, value: { state: "ok", value: undefined } });
+      return;
+    }
+    let live = true;
+    readRoleGraph(ensClient(guard.ens.rpcUrls), hand, people).then(
+      (value) => live && setRead({ key, value: { state: "ok", value } }),
+      (error: unknown) => live && setRead({ key, value: { state: "failed", error } }),
+    );
+    return () => {
+      live = false;
+    };
+    // `hand` and `people` are in `key`.
+  }, [key]);
+  return read && read.key === key ? read.value : { state: "reading" };
 }

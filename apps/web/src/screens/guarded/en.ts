@@ -82,6 +82,9 @@ const en = {
   "guarded.lens.sealed": "NIP-44",
   "guarded.lens.sealedTo": "sealed from N {n} to your R {r} · any other key: invalid MAC",
   "guarded.lens.dropped": "dropped",
+  "guarded.lens.roles": "ENS roles",
+  "guarded.lens.rolesNone": "the verifier's name is not registered yet",
+  "guarded.lens.rolesFailed": "Ethereum Sepolia did not answer",
   "guarded.lens.endpoint": "agent-endpoint",
 };
 
