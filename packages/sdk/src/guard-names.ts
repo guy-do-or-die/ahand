@@ -11,7 +11,7 @@ import type { Eip712Domain } from "./types.js";
  *
  *   ahand.eth
  *     addr(BASE_SEPOLIA_COIN_TYPE) = Core            text ahand.token = eip155:84532:<USDC>
- *   └─ judge.ahand.eth
+ *   └─ mod.ahand.eth
  *        addr(60) = J_id (the verifier's gas key)
  *        text ahand.instance        K=…;N=…;boot=…;sig=…  (written by J_id at each start; a hint)
  *        text ahand.demo            eip155:84532:<core>/<id> (written by J_id)
@@ -21,7 +21,7 @@ import type { Eip712Domain } from "./types.js";
  *        text ahand.spawner         <HandSpawner address>
  *        text ahand.compose         <hash>[,<hash>] (written once at the freeze)
  *        text agent-registration[<ERC-7930 registry>][<agentId>] = "1"   (ENSIP-25 / ERC-8004)
- *      └─ h84532-<id>.judge.ahand.eth   one per guarded Hand, spawned by the HandSpawner
+ *      └─ h84532-<id>.mod.ahand.eth   one per guarded Hand, spawned by the HandSpawner
  *           addr(60) = K
  *           text ahand.hand             eip155:84532:<core>/<id>
  *           text ahand.guard            G
@@ -44,7 +44,7 @@ export const ENS_CHAIN_ID = 11155111;
 /** The root name. Pinned in code: an asker naming another judge is refused (A3). */
 export const AHAND_NAME = "ahand.eth";
 /** The verifier's name. Pinned in code, the only judge a helper seals to. */
-export const JUDGE_NAME = "judge.ahand.eth";
+export const JUDGE_NAME = "mod.ahand.eth";
 
 /** ENSIP-11 coin type of Base Sepolia: 0x80000000 | 84532. `addr(coinType)` of ahand.eth is the Core. */
 export const BASE_SEPOLIA_COIN_TYPE = 2147568180;
@@ -53,7 +53,7 @@ export const ETH_COIN_TYPE = 60;
 
 /** A guarded Hand's label: `h<chainId>-<handId>`; the chain in it keeps a later Core or chain from colliding. */
 export type HandLabel = `h${number}-${string}`;
-/** A guarded Hand's full name: `h<chainId>-<handId>.judge.ahand.eth`. */
+/** A guarded Hand's full name: `h<chainId>-<handId>.mod.ahand.eth`. */
 export type HandName = `${HandLabel}.${typeof JUDGE_NAME}`;
 
 /** The label of the name of Hand `handId` on chain `chainId`. */
@@ -87,7 +87,7 @@ export const AGENT_RECORD = {
   a2a: "agent-endpoint[a2a]",
 } as const;
 
-/** Text record keys on judge.ahand.eth (besides AGENT_RECORD). */
+/** Text record keys on mod.ahand.eth (besides AGENT_RECORD). */
 export const JUDGE_RECORD = {
   /** `K=<address>;N=<0x x-only>;boot=<Base block>;sig=<0x 65 bytes>`: the restart log, a hint only. J_id may write it. */
   instance: "ahand.instance",
@@ -101,7 +101,7 @@ export const JUDGE_RECORD = {
   compose: "ahand.compose",
 } as const;
 
-/** Text record keys on a Hand's name h<chain>-<id>.judge.ahand.eth (besides AGENT_RECORD). */
+/** Text record keys on a Hand's name h<chain>-<id>.mod.ahand.eth (besides AGENT_RECORD). */
 export const HAND_RECORD = {
   /** `eip155:<chainId>:<core>/<id>`. */
   hand: "ahand.hand",
@@ -128,7 +128,7 @@ export const ERC8004_IDENTITY_REGISTRY: Address = "0x8004A818BFB912233c491871b3d
  */
 export const ERC8004_IDENTITY_REGISTRY_7930: Hex = "0x0001000003aa36a7148004a818bfb912233c491871b3d84c89a494bd9e";
 
-/** The ENSIP-25 key on judge.ahand.eth that says agent `agentId` of the registry is this name; its value is "1". */
+/** The ENSIP-25 key on mod.ahand.eth that says agent `agentId` of the registry is this name; its value is "1". */
 export type AgentRegistrationKey = `agent-registration[${Hex}][${string}]`;
 export function agentRegistrationKey(agentId: bigint | string): AgentRegistrationKey {
   return `agent-registration[${ERC8004_IDENTITY_REGISTRY_7930}][${agentId.toString()}]`;
@@ -161,7 +161,7 @@ export const ENS_ROLE = {
  *   judge.k1     K, the verifier's EVM key, as a 32-byte word (left-padded, like reply.a1)
  *   reveal.n1    R, the asker's x-only reveal key
  *   guard        G, the guard clone that raised it, as a 32-byte word
- *   judge        textValue("judge.ahand.eth"): the verifier's name
+ *   judge        textValue("mod.ahand.eth"): the verifier's name
  *   rule.hash    ruleHash = keccak256(ruleSalt ‖ the rule's JSON text)
  *   rule.public  textValue(the public rule's JSON text): all the model reads but the hidden values
  *   author       O, the asker's account, as a 32-byte word

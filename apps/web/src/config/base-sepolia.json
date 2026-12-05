@@ -44,7 +44,7 @@
   "defaults": { "minClaimBps": 7000, "payoutGasK": 250, "expiryDays": 30 },
   "handy": { "origin": "https://handy-one-sandy.vercel.app" },
   "guard": {
-    "verifier": "judge.ahand.eth",
+    "verifier": "mod.ahand.eth",
     "ens": { "chainId": 11155111, "rpcUrls": ["https://ethereum-sepolia-rpc.publicnode.com", "https://sepolia.gateway.tenderly.co"] },
     "mainnet": { "rpcUrls": ["https://ethereum-rpc.publicnode.com"] },
     "endpoints": ["https://*.dstack-pha-prod7.phala.network", "https://*.dstack-prod5.phala.network"],

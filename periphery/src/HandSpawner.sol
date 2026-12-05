@@ -27,7 +27,7 @@ interface IJudgeRegistry {
         returns (uint256 tokenId);
 }
 
-/// Names every guarded Hand under the verifier's name, judge.ahand.eth below: h<baseChainId>-<handId>.judge.ahand.eth.
+/// Names every guarded Hand under the verifier's name, mod.ahand.eth below: h<baseChainId>-<handId>.mod.ahand.eth.
 /// For each Hand it deploys a PermissionedResolver, writes the verifier's keys and the Hand's facts once, drops every
 /// role on that resolver, and registers the name to the verifier's instance key K with no token roles and the Hand's
 /// expiry. Nobody can change those records later; the judge registry's root can still unregister the name or point it

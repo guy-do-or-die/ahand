@@ -203,7 +203,7 @@ export interface AppConfig {
  * and nothing else of Phala's: the model gateway (ACI) is the verifier's to call, never the page's.
  */
 export interface GuardConfig {
-  /** The verifier's ENS name, the one a Hand's description must name: @ahand/sdk `JUDGE_NAME`, "judge.ahand.eth", and no other. */
+  /** The verifier's ENS name, the one a Hand's description must name: @ahand/sdk `JUDGE_NAME`, "mod.ahand.eth", and no other. */
   verifier: string;
   /**
    * Where that name resolves: the chain (@ahand/sdk `ENS_CHAIN_ID`, Ethereum Sepolia) and its RPCs,
