@@ -16,7 +16,7 @@ contract AHandSpawnerTest is Test {
     function setUp() public {
         vm.warp(1_800_000_000);
         s = new AHandSpawner(
-            IVerifiableFactory(address(0xf1)), address(0xf2), IModRegistry(address(0xf3)), MOD, 84532, ModEns.CORE, ADMIN, "mod"
+            IVerifiableFactory(address(0xf1)), address(0xf2), IModRegistry(address(0xf3)), MOD, ModEns.HANDS_CHAIN_ID, ModEns.CORE, ADMIN, "mod"
         );
     }
 
@@ -26,9 +26,9 @@ contract AHandSpawnerTest is Test {
     }
 
     function test_names() public view {
-        assertEq(s.labelOf(0), "h84532-62b211df-0");
-        assertEq(s.labelOf(1234567), "h84532-62b211df-1234567");
-        assertEq(s.dnsNameOf(7), hex"116838343533322d36326232313164662d37" hex"036d6f64056168616e640365746800");
+        assertEq(s.labelOf(0), "h11155111-a04fbac5-0");
+        assertEq(s.labelOf(1234567), "h11155111-a04fbac5-1234567");
+        assertEq(s.dnsNameOf(7), hex"146831313135353131312d61303466626163352d37" hex"036d6f64056168616e640365746800");
         assertEq(s.parentLabel(), "mod");
     }
 
@@ -43,16 +43,16 @@ contract AHandSpawnerTest is Test {
 
     function test_parentLabelIsAParameter() public {
         AHandSpawner r = new AHandSpawner(
-            IVerifiableFactory(address(0xf1)), address(0xf2), IModRegistry(address(0xf3)), MOD, 84532, ModEns.CORE, ADMIN, "reader"
+            IVerifiableFactory(address(0xf1)), address(0xf2), IModRegistry(address(0xf3)), MOD, ModEns.HANDS_CHAIN_ID, ModEns.CORE, ADMIN, "reader"
         );
-        assertEq(r.dnsNameOf(7), hex"116838343533322d36326232313164662d37" hex"06726561646572056168616e640365746800");
+        assertEq(r.dnsNameOf(7), hex"146831313135353131312d61303466626163352d37" hex"06726561646572056168616e640365746800");
     }
 
     function test_rejectsEmptyLabelAndZeroAddresses() public {
         vm.expectRevert(AHandSpawner.BadLabel.selector);
-        new AHandSpawner(IVerifiableFactory(address(0xf1)), address(0xf2), IModRegistry(address(0xf3)), MOD, 84532, ModEns.CORE, ADMIN, "");
+        new AHandSpawner(IVerifiableFactory(address(0xf1)), address(0xf2), IModRegistry(address(0xf3)), MOD, ModEns.HANDS_CHAIN_ID, ModEns.CORE, ADMIN, "");
         vm.expectRevert(AHandSpawner.ZeroAddress.selector);
-        new AHandSpawner(IVerifiableFactory(address(0xf1)), address(0xf2), IModRegistry(address(0xf3)), address(0), 84532, ModEns.CORE, ADMIN, "mod");
+        new AHandSpawner(IVerifiableFactory(address(0xf1)), address(0xf2), IModRegistry(address(0xf3)), address(0), ModEns.HANDS_CHAIN_ID, ModEns.CORE, ADMIN, "mod");
     }
 
     function test_onlyModSpawns() public {
@@ -136,7 +136,7 @@ contract AHandSpawnerForkTest is Test {
         resolver = vf.deployProxy(EnsV2Sepolia.RESOLVER_IMPL, 2, abi.encodeCall(IModResolver.initialize, (grants, new bytes[](0))));
         IModUserRegistry(registry).setParent(ModEns.AHAND_REGISTRY, ModEns.LABEL);
         s = new AHandSpawner(
-            vf, EnsV2Sepolia.RESOLVER_IMPL, IModRegistry(registry), modId, ModEns.BASE_CHAIN_ID, ModEns.CORE, admin, ModEns.LABEL
+            vf, EnsV2Sepolia.RESOLVER_IMPL, IModRegistry(registry), modId, ModEns.HANDS_CHAIN_ID, ModEns.CORE, admin, ModEns.LABEL
         );
         IModUserRegistry(registry).grantRootRoles(ModEns.ROLE_REGISTRAR, address(s));
         s.setEndpoint("https://cvm.invalid");
@@ -164,10 +164,10 @@ contract AHandSpawnerForkTest is Test {
 
         assertEq(s.resolverOf(7), res);
         assertEq(_addr(name), k);
-        assertEq(_text(name, "ahand.hand"), "eip155:84532:0x62b211df8cee1b1b30e2bc0e265dd22238c78251/7");
+        assertEq(_text(name, "ahand.hand"), "eip155:11155111:0xa04fbac5b6e3db6f4a2e077a79452c8c460eb9a7/7");
         assertEq(_text(name, "ahand.guard"), "0x00000000000000000000000000000000000000bb");
         assertEq(_text(name, "ahand.inbox"), "0x00000000000000000000000000000000000000000000000000000000000000aa");
-        assertEq(_text(name, "agent-endpoint[web]"), "https://cvm.invalid/v1/hands/84532/7");
+        assertEq(_text(name, "agent-endpoint[web]"), "https://cvm.invalid/v1/hands/11155111/7");
 
         // nobody keeps a role on the Hand's resolver, K holds none on its name
         assertEq(IModResolver(res).roles(0, address(s)), 0);

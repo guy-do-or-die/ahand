@@ -28,7 +28,7 @@ contract FreezeModEns is ModEnsLive {
         require(keccak256(bytes(url)) == keccak256(bytes(modText(resolver, "agent-endpoint[web]"))), "spawner.endpoint() differs from agent-endpoint[web]");
         require(address(spawner.REGISTRY()) == address(registry), "the spawner registers in another registry");
         require(registry.roles(0, address(spawner)) == ModEns.ROLE_REGISTRAR, "the spawner does not hold exactly REGISTRAR");
-        require(spawner.CORE() == ModEns.CORE && spawner.BASE_CHAIN_ID() == ModEns.BASE_CHAIN_ID, "the spawner serves another Core");
+        require(spawner.CORE() == ModEns.CORE && spawner.HANDS_CHAIN_ID() == ModEns.HANDS_CHAIN_ID, "the spawner serves another Core");
         require(keccak256(bytes(spawner.parentLabel())) == keccak256(bytes(ModEns.LABEL)), "the spawner names Hands under another label");
         console.log("locks mod", spawner.mod());
         console.log("locks endpoint", url);

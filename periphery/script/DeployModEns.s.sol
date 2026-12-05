@@ -19,12 +19,14 @@ library ModEns {
     /// ERC-8004 IdentityRegistry on Sepolia (proxy, getVersion() "2.0.0").
     address constant IDENTITY_REGISTRY = 0x8004A818BFB912233c491871b3d84c89A494BD9e;
 
-    /// Base Sepolia: the Hands' chain, its Core and its USDC.
-    uint256 constant BASE_CHAIN_ID = 84532;
-    address constant CORE = 0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251;
-    address constant BASE_USDC = 0x036CbD53842c5426634e7929541eC2318f3dCF7e;
-    /// ENSIP-11 coin type of Base Sepolia: 0x80000000 | 84532.
-    uint256 constant BASE_COIN_TYPE = 2147568180;
+    /// The Hands' chain, its Core and its USDC: Ethereum Sepolia (Core at its CREATE2 address, the build after the audit
+    /// fixes; Circle's USDC). Moving the Hands to Base again is these four lines (84532, its Core, its USDC,
+    /// 0x80000000 | 84532 = 2147568180).
+    uint256 constant HANDS_CHAIN_ID = 11155111;
+    address constant CORE = 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7;
+    address constant HANDS_USDC = 0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238;
+    /// ENSIP-11 coin type of the Hands' chain: 0x80000000 | 11155111.
+    uint256 constant HANDS_COIN_TYPE = 2158638759;
 
     /// 2027-11-30T00:00:00Z, before ahand.eth's own expiry on 2027-12-03.
     uint64 constant EXPIRY = 1827532800;
@@ -47,9 +49,19 @@ library ModEns {
         return keccak256(abi.encodePacked(ahand, keccak256(bytes(LABEL))));
     }
 
-    /// CAIP-10 account on Base Sepolia, lowercase.
-    function onBase(address a) internal pure returns (string memory) {
-        return string.concat("eip155:84532:", lower(a));
+    /// CAIP-10 account on the Hands' chain, lowercase.
+    function onHandsChain(address a) internal pure returns (string memory) {
+        return string.concat("eip155:", decimal(HANDS_CHAIN_ID), ":", lower(a));
+    }
+
+    /// A number in decimal (a library cannot reach forge-std's vm).
+    function decimal(uint256 v) internal pure returns (string memory) {
+        if (v == 0) return "0";
+        uint256 digits;
+        for (uint256 x = v; x != 0; x /= 10) digits++;
+        bytes memory out = new bytes(digits);
+        for (uint256 x = v; x != 0; x /= 10) out[--digits] = bytes1(uint8(48 + (x % 10)));
+        return string(out);
     }
 
     /// ENSIP-25 key for agent `agentId` of the ERC-8004 registry, the registry as an ERC-7930 address:
@@ -142,7 +154,7 @@ abstract contract ModEnsLive is Script {
 }
 
 /// Run A: the mod's whole subtree in one run of the ahand.eth owner's keystore (one password, eight transactions).
-///   MOD_ID=<J_id address> [MOD_GUARDS=<guard factory on Base Sepolia>]
+///   MOD_ID=<J_id address> [MOD_GUARDS=<guard factory on the Hands' chain>]
 ///   forge script --root periphery periphery/script/DeployModEns.s.sol:DeployModEns --rpc-url <sepolia>
 ///     --account default --sender <owner> --broadcast --skip-simulation --slow --optimize --optimizer-runs 200
 /// 1. the mod's UserRegistry, {owner: ALL}       2. its PermissionedResolver, {owner: ALL}, with agent-context
@@ -150,7 +162,7 @@ abstract contract ModEnsLive is Script {
 /// 5. REGISTRAR for the spawner on the registry
 /// 6. one resolver multicall: addr(60) = J_id; J_id may write ahand.instance and ahand.demo; ahand.spawner; ahand.guards if given
 /// 7. LABEL registered in the ahand.eth registry to the owner, with that registry and resolver, until ModEns.EXPIRY
-/// 8. one ahand.eth resolver multicall: addr(Base Sepolia) = Core, ahand.token = USDC on Base Sepolia
+/// 8. one ahand.eth resolver multicall: addr(the Hands' chain) = Core, ahand.token = USDC on the Hands' chain
 contract DeployModEns is ModEnsLive {
     string constant AGENT_CONTEXT =
         "aHand's mod: an agent in a TDX enclave that holds answers sealed to it, checks each against the asker's rule, and shows the asker only whether it passed. Check its quote at agent-endpoint[web]/v1/attest.";
@@ -170,7 +182,7 @@ contract DeployModEns is ModEnsLive {
             EnsV2Sepolia.RESOLVER_IMPL,
             IModRegistry(registry),
             modId,
-            ModEns.BASE_CHAIN_ID,
+            ModEns.HANDS_CHAIN_ID,
             ModEns.CORE,
             owner,
             ModEns.LABEL
@@ -216,14 +228,14 @@ contract DeployModEns is ModEnsLive {
         calls[1] = abi.encodeCall(IModResolver.grantSetterRoles, (abi.encodeCall(IModResolver.setText, (bytes(""), "ahand.instance", "")), modId));
         calls[2] = abi.encodeCall(IModResolver.grantSetterRoles, (abi.encodeCall(IModResolver.setText, (bytes(""), "ahand.demo", "")), modId));
         calls[3] = abi.encodeCall(IModResolver.setText, (name, "ahand.spawner", ModEns.lower(spawner)));
-        if (guards != address(0)) calls[4] = abi.encodeCall(IModResolver.setText, (name, "ahand.guards", ModEns.onBase(guards)));
+        if (guards != address(0)) calls[4] = abi.encodeCall(IModResolver.setText, (name, "ahand.guards", ModEns.onHandsChain(guards)));
     }
 
-    /// Core as ahand.eth's Base Sepolia address, USDC as ahand.token.
+    /// Core as ahand.eth's address for the Hands' chain, USDC as ahand.token.
     function ahandRecords() internal pure returns (bytes[] memory calls) {
         calls = new bytes[](2);
-        calls[0] = abi.encodeCall(IModResolver.setAddress, (ModEns.AHAND_DNS, ModEns.BASE_COIN_TYPE, abi.encodePacked(ModEns.CORE)));
-        calls[1] = abi.encodeCall(IModResolver.setText, (ModEns.AHAND_DNS, "ahand.token", ModEns.onBase(ModEns.BASE_USDC)));
+        calls[0] = abi.encodeCall(IModResolver.setAddress, (ModEns.AHAND_DNS, ModEns.HANDS_COIN_TYPE, abi.encodePacked(ModEns.CORE)));
+        calls[1] = abi.encodeCall(IModResolver.setText, (ModEns.AHAND_DNS, "ahand.token", ModEns.onHandsChain(ModEns.HANDS_USDC)));
     }
 }
 
@@ -246,7 +258,7 @@ contract ConnectModEns is ModEnsLive {
         uint256 i;
         calls[i++] = abi.encodeCall(IModResolver.setText, (name, "agent-endpoint[web]", url));
         if (agentId != type(uint256).max) calls[i++] = abi.encodeCall(IModResolver.setText, (name, ModEns.agentRegistrationKey(agentId), "1"));
-        if (guards != address(0)) calls[i++] = abi.encodeCall(IModResolver.setText, (name, "ahand.guards", ModEns.onBase(guards)));
+        if (guards != address(0)) calls[i++] = abi.encodeCall(IModResolver.setText, (name, "ahand.guards", ModEns.onHandsChain(guards)));
 
         vm.startBroadcast(msg.sender);
         spawner.setEndpoint(url);
