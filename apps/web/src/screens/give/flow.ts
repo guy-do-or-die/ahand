@@ -192,6 +192,6 @@ export function sealedWords(text: string, fields: HiddenFields): string {
 }
 
 /** The guarded give, as it goes to N. */
-export function guardedEnvelope(hand: { chainId: number; core: Address; handId: string }, giveLink: string, text: string, fields: HiddenFields, salt: Hex) {
-  return { v: 1 as const, kind: "give" as const, hand, giveLink, text, fields: fields as Record<string, string>, salt };
+export function guardedEnvelope(hand: { chainId: number; core: Address; handId: string }, giveLink: string, text: string, fields: HiddenFields, salt: Hex, consent?: Hex) {
+  return { v: 1 as const, kind: "give" as const, hand, giveLink, text, fields: fields as Record<string, string>, salt, ...(consent ? { consent: { sig: consent } } : {}) };
 }

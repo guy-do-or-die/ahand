@@ -16,6 +16,7 @@ export function GuardedAnswer({
   onValue,
   fields,
   operator,
+  consent,
 }: {
   rule: PublicRule;
   values: Partial<Record<SlotId, string>>;
@@ -23,6 +24,11 @@ export function GuardedAnswer({
   fields: CardField[];
   /** Line 3 is "operator": the stand's mod, which its operator can read. */
   operator: boolean;
+  /**
+   * A rule that names a person (C5a): the page where they sign for this answer (known once the
+   * answer's signer is: an account), and the signature pasted back.
+   */
+  consent?: { link: string | undefined; value: string; onValue: (value: string) => void; bad: boolean };
 }) {
   return (
     <div className="flex flex-col gap-5">
@@ -56,6 +62,23 @@ export function GuardedAnswer({
           ))}
         </ul>
       </div>
+      {consent ? (
+        <div className="flex flex-col gap-2" data-testid={TID.give.guardConsent}>
+          <p className="ah-label m-0">{t("consent.give.rule")}</p>
+          {consent.link ? (
+            <a className="ah-quiet ah-quiet--compact self-start" href={consent.link} target="_blank" rel="noopener" data-testid={TID.give.guardConsentLink}>
+              {t("consent.give.link")}
+            </a>
+          ) : (
+            <p className="ah-label ah-label--dim m-0">{t("consent.give.needAccount")}</p>
+          )}
+          <label htmlFor="give-guard-consent" className="ah-field__label">
+            {t("consent.give.paste")}
+          </label>
+          <input id="give-guard-consent" className="ah-input ah-input--exact" value={consent.value} spellCheck={false} autoComplete="off" placeholder="0x…" onChange={(event) => consent.onValue(event.target.value)} />
+          {consent.bad ? <p className="ah-label m-0">{t("consent.give.bad")}</p> : null}
+        </div>
+      ) : null}
       {operator ? (
         <p className="ah-note m-0" data-testid={TID.give.guardOperator}>
           {t("give.guard.operator")}

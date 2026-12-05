@@ -53,6 +53,7 @@ import { WORDS } from "../../ui/words";
 import { answerWords, keepHeld, objectionOn, raiserHistory, type Objection } from "./receipt";
 import { AnswerThread } from "./Thread";
 import { GuardedAnswer, SealLines } from "./Guarded";
+import { consentLinkOf, pastedConsent } from "../consent/consent";
 import { guardOf, runSealCheck, waitHeld } from "./seal";
 import { chainName } from "../../i18n/common/chain";
 
@@ -94,6 +95,8 @@ interface Sealed {
   target: NonNullable<SealCheck["target"]>;
   /** The Hand's reveal key R (`reveal.n1`). */
   reveal: Hex;
+  /** C5a: the named person's signature for this answer. */
+  consent?: Hex;
   lines: CheckLine[];
   text: string;
   fields: NonNullable<ReturnType<typeof filledFields>>;
@@ -271,6 +274,11 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const [slotValues, setSlotValues] = useState<Partial<Record<SlotId, string>>>({});
   const fields = rule ? filledFields(slots, slotValues) : undefined;
   const [check, setCheck] = useState<SealCheck>();
+  // C5a: a rule that names a person takes their signature for this answer, which names its signer:
+  // so only an answer an account confirms can carry one (a one-time key is made at the swipe).
+  const [consentTyped, setConsentTyped] = useState("");
+  const consentSigner = payeeChoice?.signing.kind === "account" ? payeeChoice.signing.address : undefined;
+  const consentSig = rule?.consent && consentSigner ? pastedConsent(consentTyped) : undefined;
   const canSwipe = payeeChoice !== undefined && state === "open" && !busy && (!guard || guard === "broken" || fields !== undefined);
 
   async function send() {
@@ -291,7 +299,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
         setPhase({ kind: "unchecked", ...(checked ? { check: checked } : {}) });
         return;
       }
-      sealed = { target: checked.target, reveal: guard.reveal, lines: checked.lines, text: words, fields };
+      sealed = { target: checked.target, reveal: guard.reveal, lines: checked.lines, text: words, fields, ...(consentSig ? { consent: consentSig } : {}) };
       words = sealedWords(words, fields);
     }
     let confirm: Confirm;
@@ -386,7 +394,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     keepSent({ ...done, guarded: { lines: lines("wait"), held: "waiting" } });
     let entry: Awaited<ReturnType<typeof sendToInbox>>;
     try {
-      entry = await sendToInbox(sealed.target.inbox, guardedEnvelope(ref, outcome.address, sealed.text, sealed.fields, outcome.answer.salt), undefined, { answerSalt: outcome.answer.salt });
+      entry = await sendToInbox(sealed.target.inbox, guardedEnvelope(ref, outcome.address, sealed.text, sealed.fields, outcome.answer.salt, sealed.consent), undefined, { answerSalt: outcome.answer.salt });
     } catch {
       const givenKey = await keepGiven({ hand: ref, giveLink: outcome.address, words, salt: outcome.answer.salt });
       keepSent({ ...done, ...(givenKey ? { givenKey } : {}), guarded: { lines: lines("wait"), held: "missing" } });
@@ -627,6 +635,16 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               onValue={(slot, value) => setSlotValues((before) => ({ ...before, [slot]: value }))}
               fields={cardFields(rule)}
               operator={check?.lines.some((line) => line.state === "operator") ?? false}
+              {...(rule.consent
+                ? {
+                    consent: {
+                      link: consentSigner ? consentLinkOf(config.site, { chainId: opened.domain.chainId, core, handId, signer: consentSigner }) : undefined,
+                      value: consentTyped,
+                      onValue: setConsentTyped,
+                      bad: consentTyped.trim() !== "" && pastedConsent(consentTyped) === undefined,
+                    },
+                  }
+                : {})}
             />
           ) : null}
           {check ? <SealLines lines={check.lines} /> : null}
