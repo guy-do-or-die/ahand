@@ -30,37 +30,8 @@ import { INSTANCE_SIG_TAG, REPORT_DATA_TAG } from "./api.ts";
 
 /* ------------------------------------------------------------------ EIP-712 */
 
-export const GUARD_DOMAIN_NAME = "aHand";
-export const GUARD_DOMAIN_VERSION = "guard/1";
-
-export function guardDomain(chainId: number, guard: Address) {
-  return { name: GUARD_DOMAIN_NAME, version: GUARD_DOMAIN_VERSION, chainId, verifyingContract: guard } as const;
-}
-
-export const PICK_TYPES = {
-  Pick: [
-    { name: "handId", type: "uint256" },
-    { name: "giveHash", type: "bytes32" },
-    { name: "cardsHash", type: "bytes32" },
-  ],
-} as const;
-
-export const AWARD_TYPES = {
-  Award: [
-    { name: "handId", type: "uint256" },
-    { name: "giveHash", type: "bytes32" },
-    { name: "cardsHash", type: "bytes32" },
-  ],
-} as const;
-
-export const HELD_TYPES = {
-  Held: [
-    { name: "handId", type: "uint256" },
-    { name: "giveHash", type: "bytes32" },
-    { name: "seq", type: "uint64" },
-    { name: "baseBlock", type: "uint64" },
-  ],
-} as const;
+/** The guard's EIP-712 domain and types, as the SDK fixes them (guard-names.ts). */
+export { AWARD_TYPES, HELD_TYPES, PICK_TYPES, guardDomain } from "@ahand/sdk";
 
 /* -------------------------------------------------------------------- keys */
 
