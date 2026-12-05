@@ -283,7 +283,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     let sealed: Sealed | undefined;
     if (guard) {
       setPhase({ kind: "busy", step: "guard" });
-      const checked = guard === "broken" ? undefined : await runSealCheck(opened).catch(() => undefined);
+      const checked = guard === "broken" ? undefined : await runSealCheck(opened, guard).catch(() => undefined);
       if (checked) setCheck(checked);
       if (!checked?.ok || !checked.target || !fields || !inbox || relayCount() === 0) {
         setPhase({ kind: "unchecked", ...(checked ? { check: checked } : {}) });

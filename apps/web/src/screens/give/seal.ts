@@ -1,4 +1,6 @@
 import {
+  aHandGuardAbi,
+  aHandGuardFactoryAbi,
   checkQuote,
   checkSealTarget,
   fetchHeld,
@@ -10,14 +12,14 @@ import {
   type GuardDescription,
   type HeldBody,
   type GuardEns,
-  type JudgeRecords,
   type OpenedAddress,
   type SealCheck,
   type SealTarget,
 } from "@ahand/sdk";
-import type { Hex } from "viem";
+import { zeroAddress, zeroHash, type Address, type Hex } from "viem";
 
 import { clientOf } from "../../chain";
+import { endpointAllowed } from "./flow";
 import { config } from "../../config";
 
 /**
@@ -29,27 +31,27 @@ import { config } from "../../config";
  * "operator", and the ENS records are the stand's own, fixed. Anywhere else both are refusals.
  */
 
-/** What the build's configuration says about guarded Hands (`sealed`), until the schema carries it. */
-interface SealedConfig {
-  /** Two public Sepolia RPCs, the second asked when the first fails. */
-  sepoliaRpcs?: string[];
-  /** A stand's verifier and addresses, standing in for ENS on a local chain. */
-  stand?: Omit<JudgeRecords, "block">;
-}
-
-function sealedConfig(): SealedConfig | undefined {
-  return (config as unknown as { sealed?: SealedConfig }).sealed;
-}
-
 /** Whether this build may take line 3 "operator" and the stand's records: a local chain only. */
 export function onStand(): boolean {
   return config.chain.local === true;
 }
 
-export function guardEns(): GuardEns {
-  const sealed = sealedConfig();
-  if (onStand() && sealed?.stand) return fixtureEns(sealed.stand);
-  return sepoliaEns(sepoliaReader(sealed?.sepoliaRpcs?.length ? sealed.sepoliaRpcs : SEPOLIA_RPCS));
+/**
+ * Where the check reads ENS from. On a public chain: the configured Sepolia RPCs. On the stand,
+ * whose Core no ENS name points at: the stand's own records, from its verifier (`guard.endpoints`,
+ * an exact http origin there), the clone's factory and the factory's USDC.
+ */
+async function guardEns(opened: OpenedAddress, said: GuardDescription): Promise<GuardEns> {
+  const guard = config.guard;
+  if (!onStand()) return sepoliaEns(sepoliaReader(guard?.ens.rpcUrls.length ? guard.ens.rpcUrls : SEPOLIA_RPCS));
+  const endpoint = guard?.endpoints.find((pattern) => !pattern.includes("*"));
+  if (!endpoint) throw new Error("the stand names no verifier");
+  const base = clientOf(opened.domain.chainId);
+  const info = (await (await fetch(`${endpoint.replace(/\/$/, "")}/v1/info`)).json()) as { body: string };
+  const { jId } = JSON.parse(info.body) as { jId: Address };
+  const factory = (await base.readContract({ address: said.guard, abi: aHandGuardAbi, functionName: "factory" })) as Address;
+  const token = (await base.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: "USDC" })) as Address;
+  return fixtureEns({ core: opened.domain.verifyingContract, token, jId, endpoint, factory, factoryChain: opened.domain.chainId });
 }
 
 /** The guarded description, or undefined for an ordinary Hand. A Hand that names a guard but reads wrong is still guarded: its check fails. */
@@ -60,12 +62,16 @@ export function guardOf(opened: OpenedAddress): GuardDescription | "broken" | un
 }
 
 /** Lines 1–8 for this Hand, as the helper's app reads them. */
-export function runSealCheck(opened: OpenedAddress): Promise<SealCheck> {
+export async function runSealCheck(opened: OpenedAddress, said: GuardDescription): Promise<SealCheck> {
+  const patterns = config.guard?.endpoints ?? [];
   return checkSealTarget({
     opened,
     base: clientOf(opened.domain.chainId),
-    ens: guardEns(),
-    quote: (endpoint, ens) => checkQuote({ endpoint, ens }),
+    ens: await guardEns(opened, said),
+    quote: async (endpoint, ens) =>
+      endpointAllowed(endpoint, patterns)
+        ? checkQuote({ endpoint, ens })
+        : { state: "fail", why: "endpoint-not-allowed", k: zeroAddress, n: zeroHash, jId: zeroAddress, facts: { endpoint } },
     stand: onStand(),
   });
 }
