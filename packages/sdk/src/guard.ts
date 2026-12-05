@@ -14,6 +14,9 @@ import {
 } from "viem";
 
 import type { HandBody, HeldBody, PublicRule, Signed, SlotId } from "../../judge/src/api.ts";
+
+/** The verifier's wire types a helper's app reads (packages/judge/src/api.ts). */
+export type { Card, CardsPlain, HandBody, HeldBody, HiddenFields, PublicItem, PublicRule, PublicTemplate, Signed, SlotId, SlotTemplate } from "../../judge/src/api.ts";
 import { readHand } from "./chain.js";
 import { dataHashOf, isDataOf, normalizeText, textValue, type Statement } from "./data.js";
 import { describeHand } from "./describe.js";
