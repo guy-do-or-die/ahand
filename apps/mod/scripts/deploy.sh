@@ -10,6 +10,11 @@
 # preflight the compose against Base Sepolia (scripts/preflight.ts; stops on a failure); deploy;
 # print the measure command.
 #
+# The compose carries the mod's bundle and apps/mod/enclave's package.json and bun.lock; the CVM
+# installs the npm packages from that lock at start (compose.ts says what this trusts), so it needs
+# the npm registry to start. compose.ts refuses a compose over 180 KB: Phala refuses one over
+# 200 KB with its pre-launch script.
+#
 # The guard factory is read from contracts/deployments/84532-guard.json. Before that record is
 # there, FACTORY=0x… names it.
 #
@@ -23,7 +28,8 @@
 # ~/.config/ahand-demo/mod-id.json; both reach the CLI through a pipe (`-e <(...)`, printf is a
 # shell builtin) and become the CVM's encrypted env and its allowed_envs, exactly [ACI_KEY, MOD_ID_KEY].
 #
-# Flags (READER.md §7.1): node prod5 (the site's CSP allows *.dstack-prod5.phala.network), tdx.small,
+# Flags (READER.md §7.1): node prod5, whose gateway is dstack-pha1-prod5.phala.network (the site's
+# guard endpoints must allow https://*.dstack-pha1-prod5.phala.network), tdx.small,
 # Phala KMS, public logs OFF, sysinfo and tcbinfo public, listed on trust.phala.com, no dev image or
 # SSH. phala@1.2.8: 1.2.9 breaks on a clean install.
 set -euo pipefail
@@ -33,6 +39,7 @@ COMPOSE="$REPO/apps/mod/compose.yml"
 JID_FILE="${JID_FILE:-$HOME/.config/ahand-demo/mod-id.json}"
 FREEZE_AT="${FREEZE_AT:-1796536800}"   # Sun 6 Dec 2026 06:00 UTC: the model's daily cap drops to $1
 NODE="${NODE:-prod5}"
+GATEWAY="${GATEWAY:-dstack-pha1-prod5.phala.network}"   # the node's gateway domain: not dstack-$NODE
 PHALA=(npx -y phala@1.2.8)
 
 [ -f "$JID_FILE" ] || { echo "no $JID_FILE" >&2; exit 1; }
@@ -64,5 +71,5 @@ MOD_ID_KEY=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync(process.a
   -e <(printf 'ACI_KEY=%s\nMOD_ID_KEY=%s\n' "$ACI_KEY" "$MOD_ID_KEY")
 
 unset ACI_KEY MOD_ID_KEY
-echo "next: bun apps/mod/scripts/measure.ts https://<app_id>-8080.dstack-$NODE.phala.network --compose $COMPOSE"
+echo "next: bun apps/mod/scripts/measure.ts https://<app_id>-8080.$GATEWAY --compose $COMPOSE"
 echo "      then commit apps/mod/compose.yml: anyone can rebuild it with compose.ts --check"
