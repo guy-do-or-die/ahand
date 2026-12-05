@@ -32,7 +32,7 @@ import type { StandInfo } from "../lib/stand";
 
 const PHASE = process.env.FORK_PHASE ?? "";
 const RPC = process.env.FORK_RPC ?? "";
-const CORE = (process.env.FORK_CORE ?? "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251") as Address;
+const CORE = (process.env.FORK_CORE ?? "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7") as Address;
 const USDC = (process.env.FORK_USDC ?? "0x036CbD53842c5426634e7929541eC2318f3dCF7e") as Address;
 const CHAIN = 84532;
 const SITE = process.env.STAND_BASE_URL ?? "";
