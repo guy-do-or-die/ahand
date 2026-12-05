@@ -74,6 +74,9 @@ nobody swapped it, without code of ours in between.
   vanished, not a clever one. A restart of the mod refunds every open guarded Hand.
 - One person holds every root today: the ENS name, the Phala account, the site's deployment.
 - ENSv2 on Sepolia is a pre-release; ENSIP-25 and 26 are drafts.
+- The owner of `ahand.eth` stays the root of `mod.ahand.eth`: the public role graph shows the owner
+  as root and the mod's gas key as the only writer below it. The owner can still change records or
+  a Hand's name; the helper's check turns any such change into a refusal, not a redirect.
 
 The full list: [docs/guard.md](docs/guard.md#honest-limits).
 

@@ -104,10 +104,18 @@ ahand.eth                       addr(Base Sepolia) = Core, ahand.token = USDC
                                     records frozen, the name lives until the Hand's expiry
 ```
 
-What ENS gives here is discovery and a public, checkable map of who may write what: `roles()` shows
-the raiser can write nothing anywhere, and J_id only `ahand.instance` and `ahand.demo`. Once a
-Hand's name exists, its status is read only through that name: a removed or changed name is a
-refusal. ENS is not what makes the mod trustworthy; the quote is. Without ENS this would have needed a
+What ENS gives here is discovery and a public, checkable map of who may write what. `roles()`
+shows the owner of `ahand.eth` as the root of `mod.ahand.eth`'s registry and resolver; J_id is the
+only writer below the root, and only of `ahand.instance` and `ahand.demo`; the raiser can write
+nothing anywhere. The owner's own key sends the ENS set-up and the guard factory's deploy; there is
+no separate admin key. The freeze writes the allowed compose hashes to `ahand.compose` and freezes
+the spawner; the root is not renounced.
+
+So the owner of `ahand.eth` can still change `mod.ahand.eth`'s records, or swap or remove a Hand's
+name. The helper's check turns any such change into a refusal, never into an answer sealed to
+someone else: once a Hand's name exists, its status is read only through that name, and a removed
+or changed name, or records that disagree, stop the send (line 6); the mod's own records must
+agree with the quote (lines 2 and 3). ENS is not what makes the mod trustworthy; the quote is. Without ENS this would have needed a
 registry and a JSON file of our own, read by our own code; with ENS any wallet or agent reads it.
 
 ## Where each value lives
@@ -188,8 +196,10 @@ refuses a card holding any token of the answer.
   helper's app re-sends them.
 - The restart log in ENS is a hint; the quote decides.
 - Spam that can't be checked crowds out honest passers-on without a fact.
-- ENSv2 on Sepolia is a pre-release; ENSIP-25 and 26 are drafts. The owner of `ahand.eth` can
-  cause refusals.
+- ENSv2 on Sepolia is a pre-release; ENSIP-25 and 26 are drafts.
+- The owner of `ahand.eth` stays the root of `mod.ahand.eth` and can still change its records and
+  any Hand's name. The helper's check turns such a change into a refusal (line 6), so the owner can
+  stop answers from being sent but cannot redirect them.
 
 ## Where to read on
 
