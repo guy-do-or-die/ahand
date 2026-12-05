@@ -118,6 +118,8 @@ function modEnv(stand: StandFacts, factory: Address, usdc: Address, jidKey: Hex,
     USDC: usdc,
     RELAYS: stand.relay!,
     PORT: String(port),
+    // C5a: a rule that names a person reads mainnet (or a mainnet fork) read only.
+    ...(process.env.MAINNET_RPC ? { MAINNET_RPC: process.env.MAINNET_RPC } : {}),
   };
 }
 
