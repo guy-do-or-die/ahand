@@ -413,7 +413,7 @@ function TokenRow({
           {ownWindow(wallet) && phase === "asking" ? <WindowWhy>{t("waiting.why")}</WindowWhy> : null}
           {reached ? (
             <div data-testid={TID.waiting.txRail} data-value={reached} data-phase={kept.tx.state.phase}>
-              <TxRail reached={reached} local={!config.chain.hasL1} offline={(offline || stale) && kept.tx.state.phase === "watching"} unseen={kept.tx.state.unseen === true && kept.tx.state.phase === "watching"} />
+              <TxRail reached={reached} local={config.chain.local} offline={(offline || stale) && kept.tx.state.phase === "watching"} unseen={kept.tx.state.unseen === true && kept.tx.state.phase === "watching"} />
             </div>
           ) : null}
         </Carried>

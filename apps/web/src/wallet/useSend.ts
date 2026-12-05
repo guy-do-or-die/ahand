@@ -18,7 +18,7 @@ import { setOpenWindow } from "./window-note";
  *
  *   const tx = useSend();
  *   const result = await tx.send([approveCall(…), raiseCall(…)], { onIntent: store, between: recheck });
- *   <TxRail reached={tx.state.reached ?? "sent"} local={!hasL1} />
+ *   <TxRail reached={tx.state.reached ?? "sent"} local={config.chain.local} />
  *
  * The send resolves when the last step is in a block (its receipt is in `result.receipt`); the
  * state goes on to Final by itself. Leaving the screen stops the following, never the action.

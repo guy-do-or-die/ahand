@@ -394,7 +394,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
             ) : windowOpen ? (
               <WindowWhy>{t("thank.why.thanks")}</WindowWhy>
             ) : null}
-            <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={offline && send.state.phase === "watching"} unseen={send.state.unseen === true && send.state.phase === "watching"} />
+            <TxRail reached={send.state.reached ?? "sent"} local={config.chain.local} offline={offline && send.state.phase === "watching"} unseen={send.state.unseen === true && send.state.phase === "watching"} />
             {unknown ? (
               <p className="ah-note m-0" role="status" data-testid={TID.thank.unknown}>
                 {t("common.send.unknown")}

@@ -103,7 +103,7 @@ export function Refund({ core, handId, funded, raiser }: { core: Address; handId
           {tx.state.reached ? (
             <div data-testid={TID.hand.refundRail} data-value={tx.state.reached} data-phase={tx.state.phase}>
               <div data-testid={TID.kit.txRail} data-value={tx.state.reached}>
-                <TxRail reached={tx.state.reached} local={!config.chain.hasL1} offline={(offline || stale) && tx.state.phase === "watching"} unseen={tx.state.unseen === true && tx.state.phase === "watching"} />
+                <TxRail reached={tx.state.reached} local={config.chain.local} offline={(offline || stale) && tx.state.phase === "watching"} unseen={tx.state.unseen === true && tx.state.phase === "watching"} />
               </div>
             </div>
           ) : null}

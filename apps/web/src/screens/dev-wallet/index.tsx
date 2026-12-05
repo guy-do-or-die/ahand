@@ -171,7 +171,7 @@ function Approve() {
           {tx.state.of > 1 ? <p className="ah-meta m-0">{t("dev-wallet.approve.step", { n: tx.state.step + 1, of: tx.state.of })}</p> : null}
           {reached ? (
             <div data-testid={TID.kit.txRail} data-value={reached}>
-              <TxRail reached={reached} local={!config.chain.hasL1} />
+              <TxRail reached={reached} local={config.chain.local} />
             </div>
           ) : null}
           {hashes.map((hash) => (

@@ -41,7 +41,7 @@ export interface ChainConfig extends ChainInput {
    * `findBlockAt` guesses a block from a time with it. Not how often the app asks: see `pollMs`.
    */
   blockTimeMs: number;
-  /** An OP Stack chain with Ethereum behind it (L1 fee, "Recorded on Ethereum"). */
+  /** An OP Stack chain with Ethereum behind it: its sends pay an L1 fee. Not whether the rail says "Local stand-in": that is `local`. */
   hasL1: boolean;
   /**
    * A test network (Sepolia, Base Sepolia, the stand): its money is worth nothing, and the header

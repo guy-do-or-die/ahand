@@ -296,7 +296,7 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
           {send.state.phase !== "idle" ? (
             <Carried busy={sending} label={t("down.working")}>
               {send.state.of > 1 && !send.state.atomic ? <StepList items={steps} at={send.state.phase === "done" ? steps.length : send.state.step} asking={windowOpen} /> : windowOpen ? <WindowWhy>{steps.at(-1)!.why}</WindowWhy> : null}
-              <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={(status.offline || status.stale) && send.state.phase === "watching"} />
+              <TxRail reached={send.state.reached ?? "sent"} local={config.chain.local} offline={(status.offline || status.stale) && send.state.phase === "watching"} />
             </Carried>
           ) : null}
           {outcome?.kind === "failed" ? <ErrorBand what={outcome.what} {...(outcome.code ? { code: outcome.code } : {})} /> : null}

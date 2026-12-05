@@ -172,7 +172,7 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
         <p className="ah-label m-0" role="status">
           {t("common.person.money.out.sent", { amount: money(sent.amount, token.decimals, lang, { cents: true }), to: shortAddress(sent.to) })}
         </p>
-        {tx.state.reached ? <TxRail reached={tx.state.reached} local={!config.chain.hasL1} /> : null}
+        {tx.state.reached ? <TxRail reached={tx.state.reached} local={config.chain.local} /> : null}
       </div>
     );
   }
@@ -215,7 +215,7 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
       >
         {t("common.person.money.out")}
       </ActButton>
-      {busy && tx.state.reached ? <TxRail reached={tx.state.reached} local={!config.chain.hasL1} /> : null}
+      {busy && tx.state.reached ? <TxRail reached={tx.state.reached} local={config.chain.local} /> : null}
       {failure ? (
         <div data-testid={TID.shell.personOutError} data-value={failure}>
           <ErrorBand what={t(failure, { network })} />
