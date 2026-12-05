@@ -212,7 +212,25 @@ abstract contract GuardBase is Test {
     }
 
     function _award(uint256 key, uint256 id, bytes32 giveHash, bytes32 cards) internal view returns (bytes memory) {
-        return _sign(key, _guardDigest(address(guard), AWARD_TYPEHASH, id, giveHash, cards));
+        return _awardOf(key, address(guard), id, giveHash, cards);
+    }
+
+    /// An Award of the guard `g`.
+    function _awardOf(
+        uint256 key,
+        address g,
+        uint256 id,
+        bytes32 giveHash,
+        bytes32 cards
+    ) internal view returns (bytes memory) {
+        return _sign(key, _guardDigest(g, AWARD_TYPEHASH, id, giveHash, cards));
+    }
+
+    /// A chain with no Hand names: a factory over the zero reader and the owner's guard from it, funded.
+    function _guardWithNoReader() internal returns (AHandGuardFactory f, AHandGuard g) {
+        f = new AHandGuardFactory(core, usdc, IHandNameReader(address(0)));
+        g = AHandGuard(f.create(owner));
+        _fundOwner(owner, address(g));
     }
 
     function _assertPaid(uint256 id, bytes32 tag) internal view {
@@ -260,9 +278,39 @@ abstract contract GuardBase is Test {
         assertEq(guard.owner(), owner);
     }
 
-    function test_factory_refusesZeroReader() public {
-        vm.expectRevert(IAHandGuardFactory.ZeroReader.selector);
-        new AHandGuardFactory(core, usdc, IHandNameReader(address(0)));
+    /// A factory with no reader makes clones as any other: one per owner, at its own addresses, and they raise.
+    function test_factory_takesZeroReader() public {
+        (AHandGuardFactory f, AHandGuard g) = _guardWithNoReader();
+        assertEq(address(f.NAMES()), address(0));
+        assertEq(address(g.names()), address(0));
+        assertEq(address(AHandGuard(f.IMPL()).names()), address(0));
+        assertEq(address(f.CORE()), address(core));
+        assertEq(f.USDC(), usdc);
+
+        assertEq(address(g), f.guardOf(owner));
+        assertTrue(address(g) != address(guard));
+        assertTrue(f.isGuard(address(g)));
+        assertFalse(factory.isGuard(address(g)));
+        assertEq(g.owner(), owner);
+        assertEq(g.factory(), address(f));
+        assertEq(
+            address(g).code, abi.encodePacked(hex"363d3d373d3d3d363d73", f.IMPL(), hex"5af43d82803e903d91602b57fd5bf3")
+        );
+
+        address other = makeAddr("other");
+        address predicted = f.guardOf(other);
+        vm.expectEmit(address(f));
+        emit IAHandGuardFactory.GuardCreated(other, predicted);
+        vm.prank(relayer);
+        assertEq(f.create(other), predicted);
+        assertEq(AHandGuard(predicted).owner(), other);
+        vm.expectRevert(IAHandGuardFactory.ZeroOwner.selector);
+        f.create(address(0));
+
+        uint256 id = _raiseWith(g, owner, true);
+        assertEq(handOf(core, id).raiser, address(g));
+        assertEq(g.terms(id).mod, k);
+        assertTrue(g.terms(id).autoAward);
     }
 
     function test_factory_refusesZeroOwner() public {
@@ -722,6 +770,129 @@ abstract contract GuardBase is Test {
         vm.warp(nameEnd);
         vm.expectRevert(IAHandGuard.NameGone.selector);
         guard.award(id, shakes, sg, CARDS, sig);
+    }
+
+    /*//////////////////////////// award with no name reader ////////////////////////////*/
+
+    /// With no reader the award pays the Give K signed for, from the deadline on: no name was ever given.
+    function test_noReader_awardFromTheDeadline() public {
+        (, AHandGuard g) = _guardWithNoReader();
+        uint256 id = _raiseWith(g, owner, true);
+        SignedShake[] memory shakes = _route(id);
+        SignedGive memory sg = _give(id, shakes);
+        bytes32 giveHash = _giveHash(id, sg);
+        bytes memory sig = _awardOf(K_PK, address(g), id, giveHash, CARDS);
+
+        vm.warp(deadline - 1);
+        vm.expectRevert(IAHandGuard.TooEarly.selector);
+        g.award(id, shakes, sg, CARDS, sig);
+
+        vm.warp(deadline);
+        vm.expectEmit(address(g));
+        emit IAHandGuard.Picked(id, giveHash, CARDS, true);
+        vm.prank(relayer);
+        g.award(id, shakes, sg, CARDS, sig);
+        _assertPaid(id, _awardTag(CARDS));
+
+        // paid once
+        vm.expectRevert(AHandCore.NotOpen.selector);
+        g.award(id, shakes, sg, CARDS, sig);
+    }
+
+    /// No reader takes nothing else off the award: only K's Award of this Hand, this Give and this guard counts.
+    function test_noReader_awardNeedsKsSignature() public {
+        (, AHandGuard g) = _guardWithNoReader();
+        uint256 id = _raiseWith(g, owner, true);
+        uint256 other = _raiseWith(g, owner, true);
+        SignedShake[] memory shakes = _route(id);
+        SignedGive memory sg = _give(id, shakes);
+        bytes32 giveHash = _giveHash(id, sg);
+        vm.warp(deadline);
+
+        // the owner cannot award, nor a stranger
+        vm.expectRevert(IAHandGuard.BadAward.selector);
+        g.award(id, shakes, sg, CARDS, _awardOf(OWNER_PK, address(g), id, giveHash, CARDS));
+        vm.expectRevert(IAHandGuard.BadAward.selector);
+        g.award(id, shakes, sg, CARDS, _awardOf(STRANGER_PK, address(g), id, giveHash, CARDS));
+
+        // K's Award of other cards, of another Hand, or of another guard
+        vm.expectRevert(IAHandGuard.BadAward.selector);
+        g.award(id, shakes, sg, keccak256("other"), _awardOf(K_PK, address(g), id, giveHash, CARDS));
+        vm.expectRevert(IAHandGuard.BadAward.selector);
+        g.award(id, shakes, sg, CARDS, _awardOf(K_PK, address(g), other, giveHash, CARDS));
+        vm.expectRevert(IAHandGuard.BadAward.selector);
+        g.award(id, shakes, sg, CARDS, _awardOf(K_PK, address(guard), id, giveHash, CARDS));
+
+        // a Pick signature by K is not an Award, and garbage is no signature
+        vm.expectRevert(IAHandGuard.BadAward.selector);
+        g.award(id, shakes, sg, CARDS, _pick(K_PK, address(g), id, giveHash, CARDS));
+        vm.expectRevert(IAHandGuard.BadAward.selector);
+        g.award(id, shakes, sg, CARDS, hex"00");
+
+        // nothing was paid: the Hand is still open, and K's own Award pays it
+        assertEq(handOf(core, id).closedAt, 0);
+        assertEq(IERC20(usdc).balanceOf(giver), 0);
+        g.award(id, shakes, sg, CARDS, _awardOf(K_PK, address(g), id, giveHash, CARDS));
+        _assertPaid(id, _awardTag(CARDS));
+    }
+
+    /// A Give of another Hand, the mod's own Give, a Hand without autoAward and an expired Hand are
+    /// refused with no reader as with one.
+    function test_noReader_awardRefusals() public {
+        (, AHandGuard g) = _guardWithNoReader();
+        uint256 id = _raiseWith(g, owner, true);
+        uint256 other = _raiseWith(g, owner, true);
+        uint256 manual = _raiseWith(g, owner, false);
+        vm.warp(deadline);
+
+        // the route and the Give of another Hand, with K's Award of them under this Hand: Core refuses the route
+        SignedShake[] memory shakes = _route(other);
+        SignedGive memory sg = _give(other, shakes);
+        bytes memory sig = _awardOf(K_PK, address(g), id, _giveHash(id, sg), CARDS);
+        vm.expectRevert(abi.encodeWithSelector(AHandCore.InvalidKeySig.selector, 0));
+        g.award(id, shakes, sg, CARDS, sig);
+
+        // the mod's own Give
+        shakes = _route(id);
+        sg = _giveFrom(id, shakes, K_PK, k);
+        sig = _awardOf(K_PK, address(g), id, _giveHash(id, sg), CARDS);
+        vm.expectRevert(IAHandGuard.OwnerGive.selector);
+        g.award(id, shakes, sg, CARDS, sig);
+
+        // a Hand raised without autoAward, and one this guard never raised
+        shakes = _route(manual);
+        sg = _give(manual, shakes);
+        sig = _awardOf(K_PK, address(g), manual, _giveHash(manual, sg), CARDS);
+        vm.expectRevert(IAHandGuard.NoAutoAward.selector);
+        g.award(manual, shakes, sg, CARDS, sig);
+        vm.expectRevert(IAHandGuard.NoAutoAward.selector);
+        g.award(manual + 1000, shakes, sg, CARDS, sig);
+
+        // from the expiry on Core refuses, and the refund goes to the owner
+        shakes = _route(id);
+        sg = _give(id, shakes);
+        sig = _awardOf(K_PK, address(g), id, _giveHash(id, sg), CARDS);
+        vm.warp(expiry);
+        vm.expectRevert(AHandCore.Expired.selector);
+        g.award(id, shakes, sg, CARDS, sig);
+        uint256 before = IERC20(usdc).balanceOf(owner);
+        g.refund(id);
+        assertEq(IERC20(usdc).balanceOf(owner), before + REWARD);
+    }
+
+    /// The owner's Pick never read a name, so it is the same with no reader.
+    function test_noReader_pick() public {
+        (, AHandGuard g) = _guardWithNoReader();
+        uint256 id = _raiseWith(g, owner, true);
+        SignedShake[] memory shakes = _route(id);
+        SignedGive memory sg = _give(id, shakes);
+        bytes32 giveHash = _giveHash(id, sg);
+
+        vm.expectEmit(address(g));
+        emit IAHandGuard.Picked(id, giveHash, CARDS, false);
+        vm.prank(relayer);
+        g.thankPicked(id, shakes, sg, CARDS, _pick(OWNER_PK, address(g), id, giveHash, CARDS));
+        _assertPaid(id, _pickTag(CARDS));
     }
 
     /*//////////////////////////// money back ////////////////////////////*/

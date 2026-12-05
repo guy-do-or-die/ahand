@@ -14,12 +14,14 @@ import {
 } from "./AHandGuard.sol";
 
 /// @title  AHandGuardFactory
-/// @notice Deploys the guard implementation over one Core, one USDC and one Hand name reader, then clones it once per
-///         owner at `guardOf(owner)`: CREATE2 with the owner's address as the salt. No owner.
+/// @notice Deploys the guard implementation over one Core, one USDC and the chain's Hand name reader, if it has
+///         one, then clones it once per owner at `guardOf(owner)`: CREATE2 with the owner's address as the salt.
+///         No owner.
 contract AHandGuardFactory is IAHandGuardFactory {
     address public immutable IMPL;
     AHandCore public immutable CORE;
     address public immutable USDC;
+    /// @notice The reader every guard of this factory asks at award; the zero address if this chain has none.
     IHandNameReader public immutable NAMES;
 
     uint16 public constant FLOOR_BPS = FLOOR_BPS_;
@@ -29,9 +31,9 @@ contract AHandGuardFactory is IAHandGuardFactory {
 
     mapping(address guard => bool) public isGuard;
 
-    /// @dev No reader is no factory: the mod's award must always check the Hand's name.
+    /// @dev A zero `names` is a chain with no Hand names: no name is checked at award there, and the
+    ///      mod's signature, the deadline and the terms decide alone. Fixed for good, as Core and USDC are.
     constructor(AHandCore core, address usdc, IHandNameReader names) {
-        if (address(names) == address(0)) revert ZeroReader();
         CORE = core;
         USDC = usdc;
         NAMES = names;

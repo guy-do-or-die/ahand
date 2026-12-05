@@ -31,6 +31,7 @@ contract AHandGuard is IAHandGuard, EIP712 {
     address public immutable usdc;
     address public immutable factory;
     /// @notice Asked only by `award`: the key the Hand's name points at must still be the mod's.
+    ///         The zero address on a chain with no Hand names: `award` then checks no name.
     IHandNameReader public immutable names;
 
     address public owner;
@@ -114,11 +115,15 @@ contract AHandGuard is IAHandGuard, EIP712 {
         (address signer, ECDSA.RecoverError err,) =
             ECDSA.tryRecoverCalldata(awardDigest(handId, giveHash, cardsHash), awardSig);
         if (err != ECDSA.RecoverError.NoError || signer != mod) revert BadAward();
-        // Fails closed: a name that is gone, points elsewhere or cannot be read stops the award.
-        try names.keyOf(handId) returns (address key) {
-            if (key != mod) revert NameGone();
-        } catch {
-            revert NameGone();
+        // With a reader the award fails closed: a name that is gone, points elsewhere or cannot be
+        // read stops it. With none (the zero address) this chain has no Hand names to check.
+        IHandNameReader reader = names;
+        if (address(reader) != address(0)) {
+            try reader.keyOf(handId) returns (address key) {
+                if (key != mod) revert NameGone();
+            } catch {
+                revert NameGone();
+            }
         }
 
         emit Picked(handId, giveHash, cardsHash, true);

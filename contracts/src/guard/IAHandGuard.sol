@@ -34,7 +34,8 @@ bytes32 constant HELD_TYPEHASH = keccak256("Held(uint256 handId,bytes32 giveHash
 /// @notice Where the guard learns which key a Hand's name points at now. Swappable per chain: on
 ///         Ethereum Sepolia an ENSv2 read (`ENSv2HandNameReader`), later another naming system.
 ///         The guard asks it only in `award`, and fails closed: a reader that reverts or answers
-///         another key stops the mod's award, never a Pick or a refund.
+///         another key stops the mod's award, never a Pick or a refund. A chain may have no reader:
+///         its factory holds the zero address, and `award` there checks no name.
 interface IHandNameReader {
     /// @notice The address the name of Hand `handId` resolves to; address(0) if the name is gone,
     ///         cannot be read on chain, or answers nothing readable. Never reverts by design.
@@ -67,6 +68,7 @@ interface IAHandGuard {
     error NoAutoAward();
     error NotGuarded();
     /// @notice The Hand's name no longer points at the mod's key K: the mod's award is off.
+    ///         Only from a guard with a name reader.
     error NameGone();
 
     /// @notice Sets the owner. Only the factory, once, right after it clones the guard.
@@ -76,7 +78,8 @@ interface IAHandGuard {
     function factory() external view returns (address);
     function core() external view returns (AHandCore);
     function usdc() external view returns (address);
-    /// @notice The reader `award` asks for the key the Hand's name points at.
+    /// @notice The reader `award` asks for the key the Hand's name points at; the zero address on a
+    ///         chain with no Hand names, where `award` checks none.
     function names() external view returns (IHandNameReader);
 
     /// @notice The guard's terms of a Hand it raised; all zero for any other Hand.
@@ -106,9 +109,11 @@ interface IAHandGuard {
     ) external;
 
     /// @notice Thanks the Give the mod awarded: `awardSig` is K's EIP-712 Award. Only with
-    ///         `autoAward`, only from the deadline on (Core refuses from the expiry on), and only
-    ///         while the Hand's name still points at K (`names.keyOf(handId) == mod`, else
-    ///         `NameGone`). Anyone may submit. The thank's data hash is keccak256(abi.encode("ahand.guard/award", cardsHash)).
+    ///         `autoAward` and only from the deadline on (Core refuses from the expiry on). Where the
+    ///         guard has a name reader, also only while the Hand's name still points at K
+    ///         (`names.keyOf(handId) == mod`, else `NameGone`); where `names` is the zero address no
+    ///         name is read. Anyone may submit. The thank's data hash is
+    ///         keccak256(abi.encode("ahand.guard/award", cardsHash)).
     function award(
         uint256 handId,
         SignedShake[] calldata shakes,
@@ -134,11 +139,12 @@ interface IAHandGuardFactory {
     event GuardCreated(address indexed owner, address guard);
 
     error ZeroOwner();
-    error ZeroReader();
 
     function IMPL() external view returns (address);
     function CORE() external view returns (AHandCore);
     function USDC() external view returns (address);
+    /// @notice The Hand name reader of every guard this factory clones; the zero address if this
+    ///         chain has none.
     function NAMES() external view returns (IHandNameReader);
     function FLOOR_BPS() external view returns (uint16);
     function MIN_GAS_K() external view returns (uint16);
