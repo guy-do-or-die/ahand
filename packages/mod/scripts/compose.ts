@@ -1,8 +1,8 @@
 /**
  * Writes the CVM's docker compose for the mod, reproducibly from this commit.
  *
- *   bun packages/mod/scripts/compose.ts [--out FILE] [--model stub|aci] [--ens-check strict|warn]
- *                                         [--factory 0x…] [--freeze-at UNIX] [--daily-cap USD] [--check FILE]
+ *   bun packages/mod/scripts/compose.ts [--out FILE] [--model stub|aci] [--factory 0x…]
+ *                                         [--freeze-at UNIX] [--daily-cap USD] [--check FILE]
  *
  * --freeze-at: from that time the model's daily cap drops to $1 (READER §10.2 V3) without a redeploy.
  *
@@ -15,9 +15,9 @@
  *      `MOD_JS_<i>` environment values, which any docker compose version reads;
  *   4. a few lines of loader in `command` join, gunzip and import them.
  *
- * Every other value is a literal too (chain, Core, guard factory, USDC, relays, RPCs), so the
- * quote covers them (O7). Only `ACI_KEY` and `MOD_ID_KEY` come from the encrypted environment
- * (`${…}` here, `allowed_envs` in the app compose, O3).
+ * Every other value is a literal too (chain, RPCs, Core, guard factory, USDC, relays, the mainnet
+ * RPC, names off), so the quote covers them (O7). Only `ACI_KEY` and `MOD_ID_KEY` come from the
+ * encrypted environment (`${…}` here, `allowed_envs` in the app compose, O3).
  *
  * `--check FILE` rebuilds and says whether FILE is byte for byte what this commit writes: how a
  * judge of the hackathon (or a helper) ties the compose hash to the source.
@@ -39,15 +39,25 @@ export const PORT = 8080;
 const REPO = resolve(import.meta.dirname, "../../..");
 
 /**
- * The one chain: Hands, guard, Hand names and ENS all on Ethereum Sepolia. Core is the build after the
- * audit fixes, at its CREATE2 address; Circle's USDC is Sepolia's. Moving later (to Base) is these lines.
+ * The one chain of guarded Hands: Base Sepolia, over two public RPCs, the second asked when the
+ * first fails. USDC is Circle's test USDC there. Core and the guard factory are not typed here:
+ * they are read from contracts/deployments when the compose is built (`deployed`).
  */
 export const CHAIN = {
-  chainId: 11155111,
-  rpcs: ["https://ethereum-sepolia-rpc.publicnode.com", "https://sepolia.gateway.tenderly.co"],
-  core: "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7",
-  usdc: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+  chainId: 84532,
+  rpcs: ["https://sepolia.base.org", "https://base-sepolia-rpc.publicnode.com"],
+  usdc: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
 };
+
+/**
+ * Ethereum mainnet, read only: a rule that names a person by ENS name reads that name there.
+ * Nothing else in the image reads ENS: the compose says `ENS: "off"`, so the mod names no Hand,
+ * checks no record at start and writes none.
+ */
+export const MAINNET_RPC = "https://ethereum-rpc.publicnode.com";
+
+/** The flags that change the compose's bytes: passed to the inner half and named in the rebuild line. */
+const FLAGS = ["--model", "--factory", "--freeze-at", "--daily-cap"];
 
 /** The loader: joins MOD_JS_0…n, gunzips, writes /tmp/mod.js, imports it and calls its `main`. */
 const LOADER = [
@@ -62,7 +72,7 @@ function flag(argv: string[], name: string): string | undefined {
 }
 
 /** The compose text, from the bundle's bytes and the literals. Pure: same inputs, same bytes. */
-export function composeText(bundle: Buffer, v: { model: string; ensCheck: string; core: string; factory: string; usdc: string; relays: string[]; freezeAt?: string; dailyCapUsd?: string; flags?: string }): string {
+export function composeText(bundle: Buffer, v: { model: string; core: string; factory: string; usdc: string; relays: string[]; freezeAt?: string; dailyCapUsd?: string; flags?: string }): string {
   const gz = Bun.gzipSync(new Uint8Array(bundle), { level: 9 });
   const b64 = Buffer.from(gz).toString("base64");
   const chunks: string[] = [];
@@ -90,8 +100,8 @@ export function composeText(bundle: Buffer, v: { model: string; ensCheck: string
     `      GUARD_FACTORY: "${v.factory}"`,
     `      USDC: "${v.usdc}"`,
     `      RELAYS: ${v.relays.join(",")}`,
-    "      ENS: on",
-    `      ENS_CHECK: ${v.ensCheck}`,
+    `      MAINNET_RPC: ${MAINNET_RPC}`,
+    '      ENS: "off"',
     `      PORT: "${PORT}"`,
     ...(v.freezeAt ? [`      MOD_FREEZE_AT: "${v.freezeAt}"`] : []),
     ...(v.dailyCapUsd ? [`      MOD_DAILY_CAP_USD: "${v.dailyCapUsd}"`] : []),
@@ -103,13 +113,24 @@ export function composeText(bundle: Buffer, v: { model: string; ensCheck: string
   return lines.join("\n");
 }
 
-/** Core and the guard factory from contracts/deployments/<chain>.json and <chain>-guard.json, when there. */
-function deployed(): { core: string; factory?: string } {
+/**
+ * Core from contracts/deployments/<chain>.json and the guard factory from <chain>-guard.json, as
+ * they stand when the compose is built. Core's record must be there. The factory's is missing
+ * until the factory is deployed: `--factory` names it then. A factory record over another Core or
+ * another USDC than the compose's is refused: the mod would serve no guard of it.
+ */
+export function deployed(dir = join(REPO, "contracts/deployments")): { core: string; factory?: string } {
   const read = (name: string) => {
-    const file = join(REPO, "contracts/deployments", name);
-    return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { core?: string; factory?: string }) : undefined;
+    const file = join(dir, name);
+    return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { core?: string; factory?: string; usdc?: string }) : undefined;
   };
-  return { core: read(`${CHAIN.chainId}.json`)?.core ?? CHAIN.core, factory: read(`${CHAIN.chainId}-guard.json`)?.factory };
+  const core = read(`${CHAIN.chainId}.json`)?.core;
+  if (!core) throw new Error(`no Core in contracts/deployments/${CHAIN.chainId}.json`);
+  const guard = read(`${CHAIN.chainId}-guard.json`);
+  const differs = (a: string | undefined, b: string) => !!a && a.toLowerCase() !== b.toLowerCase();
+  if (differs(guard?.core, core)) throw new Error(`contracts/deployments/${CHAIN.chainId}-guard.json is over another Core than ${CHAIN.chainId}.json`);
+  if (differs(guard?.usdc, CHAIN.usdc)) throw new Error(`contracts/deployments/${CHAIN.chainId}-guard.json is over another USDC than the compose's`);
+  return { core, factory: guard?.factory };
 }
 
 /** Inside the pinned image: bundle and write the compose. */
@@ -127,14 +148,13 @@ function inner(argv: string[]): void {
   if (!factory) throw new Error(`no contracts/deployments/${CHAIN.chainId}-guard.json: pass --factory 0x…`);
   const text = composeText(bundle, {
     model: flag(argv, "--model") ?? "stub",
-    ensCheck: flag(argv, "--ens-check") ?? "strict",
     core: d.core,
     factory,
     usdc: CHAIN.usdc,
     relays: RECOMMENDED_RELAYS.map((r) => r.url),
     ...(flag(argv, "--freeze-at") ? { freezeAt: String(Number(flag(argv, "--freeze-at"))) } : {}),
     ...(flag(argv, "--daily-cap") ? { dailyCapUsd: String(Number(flag(argv, "--daily-cap"))) } : {}),
-    flags: ["--model", "--ens-check", "--factory", "--freeze-at", "--daily-cap"].flatMap((f) => (flag(argv, f) ? [f, flag(argv, f)!] : [])).join(" "),
+    flags: FLAGS.flatMap((f) => (flag(argv, f) ? [f, flag(argv, f)!] : [])).join(" "),
   });
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, text);
@@ -145,7 +165,7 @@ function outer(argv: string[]): number {
   const check = flag(argv, "--check");
   const out = resolve(check ? join(REPO, "packages/mod/dist/compose.check.yml") : (flag(argv, "--out") ?? join(REPO, "packages/mod/dist/compose.yml")));
   mkdirSync(dirname(out), { recursive: true });
-  const passOn = ["--model", "--ens-check", "--factory", "--freeze-at", "--daily-cap"].flatMap((f) => (flag(argv, f) ? [f, flag(argv, f)!] : []));
+  const passOn = FLAGS.flatMap((f) => (flag(argv, f) ? [f, flag(argv, f)!] : []));
   const run = spawnSync(
     "docker",
     [
