@@ -191,18 +191,46 @@ export function veniceE2eeTransport(o: {
 
 export const CALL_RESERVE_USD = 0.002;
 
+/** The verifier-wide daily cap on model spend: $3 until the freeze (W3), $1 after (READER A9, S9). */
+export const DAILY_CAP_USD = { beforeFreeze: 3, afterFreeze: 1 } as const;
+
 /**
  * Model spend: per Hand min($1, 5% of the reward), at most a quarter of that per hour, and one daily
  * cap for the whole verifier ($3 before W3, $1 after). Past any limit the Hand runs code-only.
- * Time is Base block time in seconds, passed in by the service.
+ * Time is Base block time in seconds, passed in by the service. With `freezeAt` the cap drops to
+ * $1 by itself from that time on, so the frozen image needs no redeploy for it.
  */
 export class Budget {
   private hand = new Map<string, { total: number; hour: number; hourStart: number }>();
   private day = { total: 0, start: 0 };
-  constructor(private dailyCapUsd = 3) {}
+  private dailyCapUsd: number;
+  private freezeAt: number | undefined;
+  constructor(o: number | { dailyCapUsd?: number; freezeAt?: number } = {}) {
+    const x = typeof o === "number" ? { dailyCapUsd: o } : o;
+    this.dailyCapUsd = x.dailyCapUsd ?? DAILY_CAP_USD.beforeFreeze;
+    this.freezeAt = x.freezeAt;
+  }
+
+  /**
+   * From the service's config (env or compose literals): JUDGE_DAILY_CAP_USD overrides the cap,
+   * JUDGE_FREEZE_AT (unix seconds) is when it drops to $1. Bad values are ignored, never raise it.
+   */
+  static fromConfig(env: Readonly<Record<string, string | undefined>>): Budget {
+    const cap = Number(env.JUDGE_DAILY_CAP_USD);
+    const at = Number(env.JUDGE_FREEZE_AT);
+    return new Budget({
+      dailyCapUsd: Number.isFinite(cap) && cap >= 0 && cap <= DAILY_CAP_USD.beforeFreeze ? cap : DAILY_CAP_USD.beforeFreeze,
+      ...(Number.isSafeInteger(at) && at > 0 ? { freezeAt: at } : {}),
+    });
+  }
 
   setDailyCap(usd: number): void {
     this.dailyCapUsd = usd;
+  }
+
+  /** The daily cap in force at `now`. */
+  capAt(now: number): number {
+    return this.freezeAt !== undefined && now >= this.freezeAt ? Math.min(this.dailyCapUsd, DAILY_CAP_USD.afterFreeze) : this.dailyCapUsd;
   }
 
   static handLimit(rewardUsd: number): number {
@@ -214,7 +242,7 @@ export class Budget {
     const h = this.hand.get(handId);
     const lim = Budget.handLimit(rewardUsd);
     const hour = h && now - h.hourStart < 3600 ? h.hour : 0;
-    return this.day.total + usd <= this.dailyCapUsd && (h?.total ?? 0) + usd <= lim && hour + usd <= lim / 4;
+    return this.day.total + usd <= this.capAt(now) && (h?.total ?? 0) + usd <= lim && hour + usd <= lim / 4;
   }
 
   spend(handId: string, usd: number, now: number): void {
