@@ -153,7 +153,7 @@ abstract contract ModEnsLive is Script {
 /// 8. one ahand.eth resolver multicall: addr(Base Sepolia) = Core, ahand.token = USDC on Base Sepolia
 contract DeployModEns is ModEnsLive {
     string constant AGENT_CONTEXT =
-        "aHand sealed reader: a verifier in a TDX enclave that reads answers sealed to it and pays the best one on Base. Check its quote at agent-endpoint[web]/v1/attest.";
+        "aHand's mod: an agent in a TDX enclave that holds answers sealed to it, checks each against the asker's rule, and shows the asker only whether it passed. Check its quote at agent-endpoint[web]/v1/attest.";
 
     function run() external {
         onlyOwner();
