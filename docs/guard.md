@@ -156,6 +156,9 @@ Ethereum mainnet.
 The helper's check holds the quote to the build's records: the compose must carry the same Core,
 factory and USDC, and the quote must name the same J_id. In operator mode (the stand only) there
 is no quote, so the records come from the stand's fixture alone; the public site refuses that mode.
+The raiser's side runs the same line 3 before anything is sent: `/raise/guarded` and `tools/guard.ts
+raise` check the mod's quote with the same records, and raise only when it passes and names the K,
+N and J_id of the mod's signed `/v1/info`, the keys the Hand's terms and the sealed rule then use.
 
 ## The helper's check before sealing
 

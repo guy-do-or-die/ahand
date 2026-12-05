@@ -63,10 +63,10 @@ The records: [`84532.json`](contracts/deployments/84532.json),
   a GPU TEE, with a signed receipt for every call.
 - **The site**, <https://am.ahand.in>, pins the mod's records in its build (`guard.pinned` in
   [`apps/web/src/config/base-sepolia.json`](apps/web/src/config/base-sepolia.json): the guard
-  factory, the mod's origin and J_id). `/raise/guarded` raises a guarded Hand, the helper's `/give`
-  runs the check before sealing, and the raiser's page `/g/` shows the cards, signs the Pick and
-  opens the checked reveal. `tools/guard.ts` does the same from the command line, off a stand with
-  `--rpc`.
+  factory, the mod's origin and J_id). `/raise/guarded` checks the mod's quote, then raises a
+  guarded Hand, the helper's `/give` runs the check before sealing, and the raiser's page `/g/`
+  shows the cards, signs the Pick and opens the checked reveal. `tools/guard.ts` does the same from
+  the command line, off a stand with `--rpc`.
 
 ### Check it yourself
 
