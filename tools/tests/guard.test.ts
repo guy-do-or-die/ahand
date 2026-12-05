@@ -63,7 +63,7 @@ beforeAll(async () => {
   jid = privateKeyToAddress(jidKey);
   const test = createTestClient({ chain: foundry, mode: "anvil", transport: http(chain.rpc) });
   await test.setBalance({ address: jid, value: 10n ** 20n });
-  mod = spawn("bun", [join(REPO, "packages/mod/src/main.ts")], {
+  mod = spawn("bun", [join(REPO, "apps/mod/src/main.ts")], {
     cwd: REPO,
     env: {
       PATH: process.env.PATH,

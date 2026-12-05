@@ -3,11 +3,11 @@ import type { Hex } from "viem";
 
 /**
  * The rule a guarded Hand is raised with, built from the page's form, exactly as tools/guard.ts
- * builds it and the mod reads it (packages/mod/src/api.ts `Rule`): the question, one or two hidden
+ * builds it and the mod reads it (apps/mod/src/api.ts `Rule`): the question, one or two hidden
  * facts the right helper knows, the public items the raiser wants an answer to have, the deadline
  * and whether the mod may thank the best answer by itself after it. Pure: no React, no network.
  *
- * The mod checks the rule again when it arrives (packages/mod/src/rule.ts `checkRule`), after the
+ * The mod checks the rule again when it arrives (apps/mod/src/rule.ts `checkRule`), after the
  * money is in: what it would refuse for its shape is refused here first (`ruleProblem`), so a raise
  * is never sent with a rule the mod cannot take. The tests hold every rule built here to the
  * mod's own check.
@@ -21,11 +21,11 @@ export type FactKind = (typeof FACT_KINDS)[number];
 export const ITEMS = ["has_contact", "first_person", "no_contradiction"] as const satisfies readonly PublicTemplate[];
 export type Item = (typeof ITEMS)[number];
 
-/** The mod holds one or two hidden facts (packages/mod/src/rule.ts `MAX_SLOTS`). */
+/** The mod holds one or two hidden facts (apps/mod/src/rule.ts `MAX_SLOTS`). */
 export const MAX_FACTS = 2;
-/** A fact's value, as the mod's field check takes it (packages/mod/src/sieve.ts `LIMITS.fieldChars`). */
+/** A fact's value, as the mod's field check takes it (apps/mod/src/sieve.ts `LIMITS.fieldChars`). */
 export const MAX_FACT_CHARS = 32;
-/** The question's UTF-8 bytes (packages/mod/src/rule.ts `MAX_QUESTION_BYTES`). */
+/** The question's UTF-8 bytes (apps/mod/src/rule.ts `MAX_QUESTION_BYTES`). */
 export const MAX_QUESTION_BYTES = 1024;
 
 export interface Fact {
@@ -42,7 +42,7 @@ export interface RuleForm {
   autoAward: boolean;
 }
 
-/** The rule as the mod reads it (packages/mod/src/api.ts `Rule`), without a named person. */
+/** The rule as the mod reads it (apps/mod/src/api.ts `Rule`), without a named person. */
 export interface GuardedRule {
   v: 1;
   question: string;
@@ -95,7 +95,7 @@ export function buildRule(form: RuleForm, reveal: Hex): GuardedRule {
   };
 }
 
-/** The rule without its hidden values (packages/mod/src/rule.ts `publicOf`): the Hand's `rule.public` statement. */
+/** The rule without its hidden values (apps/mod/src/rule.ts `publicOf`): the Hand's `rule.public` statement. */
 export function publicOf(rule: GuardedRule): PublicRule {
   return {
     v: 1,

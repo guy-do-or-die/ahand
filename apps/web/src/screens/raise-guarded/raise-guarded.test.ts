@@ -10,15 +10,15 @@ import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "vi
 import { foundry } from "viem/chains";
 
 import { ANVIL_KEYS, startChain, type Chain } from "../../../../../packages/sdk/tests/helpers/anvil";
-import { PUBLIC_TEMPLATES, SLOT_TEMPLATES, type Rule } from "../../../../../packages/mod/src/api";
-import { checkRule, publicOf as modPublicOf } from "../../../../../packages/mod/src/rule";
+import { PUBLIC_TEMPLATES, SLOT_TEMPLATES, type Rule } from "../../../../../apps/mod/src/api";
+import { checkRule, publicOf as modPublicOf } from "../../../../../apps/mod/src/rule";
 import type { SendResult, StepInfo } from "../../wallet";
 import { AWARD_WINDOW_SECONDS, MIN_CLAIM_BPS, PAYOUT_GAS_K, raiseGuarded, raiserPage, sendProblem, sendRule, type GuardedContext, type GuardedStep } from "./flow";
 import { FACT_KINDS, ITEMS, buildRule, publicOf, ruleProblem, type RuleForm } from "./rule";
 
 /**
  * /raise/guarded's rule and its transaction sequence. The rule is held to the mod's own check
- * (packages/mod/src/rule.ts); the sequence runs against anvil with the guard factory of this tree
+ * (apps/mod/src/rule.ts); the sequence runs against anvil with the guard factory of this tree
  * (no name reader), the stand's relay and the mod in operator mode as child processes, the
  * wallet's send stood in for by a key that sends each call and waits for its receipt.
  */
@@ -132,7 +132,7 @@ beforeAll(async () => {
   await createTestClient({ chain: foundry, mode: "anvil", transport: http(chain.rpc) }).setBalance({ address: jid, value: 10n ** 20n });
   const modPort = await freePort();
   modUrl = `http://127.0.0.1:${modPort}`;
-  mod = spawn("bun", [join(REPO, "packages/mod/src/main.ts")], {
+  mod = spawn("bun", [join(REPO, "apps/mod/src/main.ts")], {
     cwd: REPO,
     env: { PATH: process.env.PATH, HOME: process.env.HOME, MOD_MODE: "operator", MODEL: "stub", MOD_ID_KEY: jidKey, CHAIN_ID: String(chain.chainId), RPCS: chain.rpc, CORE: chain.core, GUARD_FACTORY: factory, USDC: usd, RELAYS: `ws://127.0.0.1:${relayPort}`, PORT: String(modPort) },
     stdio: "ignore",
