@@ -249,6 +249,19 @@ describe("checkSealTarget", () => {
   });
 
   describe("line 6: once the Hand has a name, status only through it", () => {
+    test("a name whose resolver cannot be read is a red line, never an empty record", async () => {
+      const input = inputOf(world());
+      const result = await checkSealTarget({ ...input, ens: { ...input.ens, handName: async () => Promise.reject(new Error("revert")) } });
+      expect(result.lines[5]).toMatchObject({ state: "fail", why: "name-read" });
+    });
+
+    test("on a TEE pass the name's compose must be the quote's C", async () => {
+      const tee = { state: "pass", k: K.address, n: N, jId: J_ID, facts: { compose: `0x${"cc".repeat(32)}` } } as QuoteCheck;
+      expect((await checkSealTarget({ ...inputOf(world({ quote: tee, name: named() })), stand: false })).ok).toBe(true);
+      const other = { ...tee, facts: { compose: `0x${"dd".repeat(32)}` } } as QuoteCheck;
+      expect((await checkSealTarget({ ...inputOf(world({ quote: other, name: named() })), stand: false })).lines[5]).toMatchObject({ state: "fail", why: "name-compose" });
+    });
+
     const named = (change: Partial<HandNameRecords> = {}): HandNameRecords => ({
       name: "h84532-7.mod.ahand.eth",
       block: 100n,
@@ -261,6 +274,8 @@ describe("checkSealTarget", () => {
       inbox: N,
       rule: RULE_HASH,
       endpoint: "https://judge.example/v1/hands/84532/7",
+      hand: `eip155:84532:${CORE.toLowerCase()}/7`,
+      compose: `0x${"cc".repeat(32)}`,
       ...change,
     });
 
@@ -280,6 +295,8 @@ describe("checkSealTarget", () => {
       ["another K in addr(60)", { k: OTHER.address }, "name-k"],
       ["another guard", { guard: OWNER.address }, "name-guard"],
       ["another rule", { rule: zeroHash }, "name-rule"],
+      ["the same id on another Core (a redeploy)", { hand: "eip155:84532:0x1111111111111111111111111111111111111111/7" }, "name-hand"],
+      ["no ahand.hand", { hand: undefined }, "name-hand"],
     ] as const)("refuses %s", async (_what, change, why) => {
       const result = await checkSealTarget(inputOf(world({ name: named(change) })));
       expect(result.ok).toBe(false);

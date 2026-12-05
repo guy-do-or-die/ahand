@@ -471,6 +471,8 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
   // 3. The quote: binds K, N and J_id to the measured image.
   let k: Address;
   let n: Hex;
+  /** C, when line 3 passed on a TEE quote. */
+  let measured: string | undefined;
   {
     let quote: QuoteCheck;
     try {
@@ -483,6 +485,7 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
     if (!isAddressEqual(quote.jId, records.jId as Address)) return fail(3, "jid-mismatch", { ...quote.facts, jId: quote.jId }), stop();
     k = quote.k;
     n = quote.n;
+    if (quote.state === "pass") measured = quote.facts.compose;
     set(3, { state: quote.state, facts: quote.facts, ...(quote.why ? { why: quote.why } : {}) });
   }
 
@@ -507,7 +510,8 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
       try {
         name = await input.ens.handName(records.spawner, chainId, handId);
       } catch {
-        return fail(6, "sepolia-unreachable"), stop();
+        // Both RPCs failed, or the name's own resolver refused a read: never a default.
+        return fail(6, "name-read"), stop();
       }
       if (!name) set(6, { state: "wait", why: "waiting-name", facts: { spawner: records.spawner } });
       else {
@@ -520,6 +524,10 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
         if (!name.guard || !isAddressEqual(name.guard, said.guard)) return fail(6, "name-guard", facts, at), stop();
         if (!name.inbox || !name.inbox.toLowerCase().includes(n.slice(2).toLowerCase())) return fail(6, "name-inbox", facts, at), stop();
         if (!name.rule || !name.rule.toLowerCase().includes(said.ruleHash.slice(2))) return fail(6, "name-rule", facts, at), stop();
+        // The name is this Hand's, on this Core: a Core redeployed on the same chain restarts its ids.
+        if (name.hand?.toLowerCase() !== `eip155:${chainId}:${core.toLowerCase()}/${handId}`) return fail(6, "name-hand", { ...facts, hand: name.hand ?? "" }, at), stop();
+        // Served by the mod the quote measured: the name's compose is the quote's C (a TEE pass only).
+        if (measured && name.compose?.toLowerCase().replace(/^0x/, "") !== measured.toLowerCase().replace(/^0x/, "")) return fail(6, "name-compose", { ...facts, compose: name.compose ?? "" }, at), stop();
         if (!name.endpoint || !/^https?:\/\//.test(name.endpoint)) return fail(6, "name-endpoint", facts, at), stop();
         if (input.endpoints && !endpointAllowed(name.endpoint, input.endpoints)) return fail(6, "endpoint-not-allowed", facts, at), stop();
         statusUrl = baseUrl(name.endpoint);
