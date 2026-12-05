@@ -64,7 +64,7 @@ import { guardedWords, start } from "../../packages/judge/src/main.ts";
 import { listen, newNostrKey, openPayload, openWrap, sealPayload, sealTo, type NostrEvent } from "../../packages/judge/src/nostr.ts";
 import { publicOf } from "../../packages/judge/src/rule.ts";
 import { forge } from "./foundry.ts";
-import { pathsOf, REPO_ROOT } from "./ports.ts";
+import { modPortOf, pathsOf, portsOf, REPO_ROOT } from "./ports.ts";
 import { check, flagValue, raisedIn, standFrom, World, type StandFacts } from "./seed.ts";
 
 const ASKER = 1;
@@ -73,8 +73,8 @@ const HELPER = 4;
 const WRONG_HELPER = 5;
 const SILENT_HELPER = 3;
 
-/** The verifier's port on slot N. */
-export const judgePort = (slot: number) => 18780 + slot;
+/** The mod's port on slot N (ports.ts `modPortOf`). */
+export const judgePort = (slot: number) => modPortOf(portsOf(slot));
 
 const say = (line: string) => console.log(`[sealed] ${line}`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -129,7 +129,7 @@ interface JudgeFile {
   jid: Address;
 }
 
-const judgeFile = (slot: number) => join(pathsOf(slot).dir, "judge.json");
+const judgeFile = (slot: number) => join(pathsOf(slot).dir, "mod.json");
 
 /**
  * The CVM's own compose (packages/judge/scripts/compose.ts), run by docker on this machine with the
@@ -140,13 +140,13 @@ async function upDocker(slot: number, composeFile: string, stand: StandFacts, fa
   const env = judgeEnv(stand, factory, usdc, jidKey, port);
   const sock = join(pathsOf(slot).dir, "no-dstack");
   if (!existsSync(sock)) mkdirSync(sock, { recursive: true });
-  const override = join(pathsOf(slot).dir, "judge.override.yml");
+  const override = join(pathsOf(slot).dir, "mod.override.yml");
   const literals = Object.entries(env).filter(([k]) => k !== "JUDGE_ID_KEY");
   writeFileSync(
     override,
     [
       "services:",
-      "  judge:",
+      "  mod:",
       "    network_mode: host",
       "    ports: !reset []",
       "    volumes: !override",
@@ -157,7 +157,7 @@ async function upDocker(slot: number, composeFile: string, stand: StandFacts, fa
       "",
     ].join("\n"),
   );
-  const run = spawnSync("docker", ["compose", "-p", `ahand-judge-${slot}`, "-f", composeFile, "-f", override, "up", "-d"], {
+  const run = spawnSync("docker", ["compose", "-p", `ahand-mod-${slot}`, "-f", composeFile, "-f", override, "up", "-d"], {
     env: { ...process.env, JUDGE_ID_KEY: jidKey, ACI_KEY: "" },
     stdio: "inherit",
   });
@@ -174,7 +174,7 @@ async function up(slot: number, composeFile?: string): Promise<JudgeFile> {
   const jid = privateKeyToAddress(jidKey);
   await world.test.setBalance({ address: jid, value: 10n ** 20n });
   const port = judgePort(slot);
-  const log = join(pathsOf(slot).logs, "judge.log");
+  const log = join(pathsOf(slot).logs, "mod.log");
   let pid: number;
   if (composeFile) {
     pid = await upDocker(slot, composeFile, stand, factory, usdc, jidKey, port);
@@ -202,7 +202,7 @@ async function up(slot: number, composeFile?: string): Promise<JudgeFile> {
   }
   const record: JudgeFile = { url, pid, factory, usdc, jid };
   writeFileSync(judgeFile(slot), JSON.stringify(record, null, 2));
-  say(pid < 0 ? `verifier (operator mode, docker compose project ahand-judge-${slot}) on ${url}` : `verifier (operator mode) on ${url}, pid ${pid}, log ${log}`);
+  say(pid < 0 ? `verifier (operator mode, docker compose project ahand-mod-${slot}) on ${url}` : `verifier (operator mode) on ${url}, pid ${pid}, log ${log}`);
   say(`guard factory ${factory}`);
   return record;
 }
@@ -212,7 +212,7 @@ function down(slot: number): void {
   if (!existsSync(file)) return say("no verifier on this slot");
   const { pid } = JSON.parse(readFileSync(file, "utf8")) as JudgeFile;
   if (pid < 0) {
-    spawnSync("docker", ["compose", "-p", `ahand-judge-${slot}`, "down"], { stdio: "inherit" });
+    spawnSync("docker", ["compose", "-p", `ahand-mod-${slot}`, "down"], { stdio: "inherit" });
     rmSync(file, { force: true });
     return say("stopped the docker verifier");
   }
