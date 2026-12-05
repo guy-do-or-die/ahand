@@ -3,8 +3,8 @@
  * A guarded Hand (the sealed reader) from a clone, against a stand slot whose verifier runs in
  * operator mode (`bun infra/stand/sealed.ts up --slot N`):
  *
- *   bun tools/guard.ts raise  --slot N --question "…" --fact pet_name=Barsik,Барсик [--fact apartment_number=12]
- *                             [--public has_contact] [--reward 5] [--deadline 3600] [--asker 1] [--no-award]
+ *   bun tools/guard.ts raise  --slot N --question "…" --fact pet_name=Barsik,Барсик --fact apartment_number=12
+ *                             [--one-slot] [--public has_contact] [--reward 5] [--deadline 3600] [--asker 1] [--no-award]
  *   bun tools/guard.ts give   --slot N --hand ID --text "…" --field h1=Barsik [--field h2=12] [--helper 4] [--via 2]
  *   bun tools/guard.ts pick   --slot N --hand ID [--give 0x…]
  *   bun tools/guard.ts award  --slot N --hand ID [--jump]
@@ -30,7 +30,8 @@ import { privateKeyToAddress } from "viem/accounts";
 import { WRAP_BACKDATE, nostrTransport, newChatKey, wrapEnvelope } from "../packages/deliver/src/index.ts";
 import type { CardsPlain, CardsBody, GuardedGive, HandBody, InfoBody, PublicItem, PublicRule, PublicTemplate, Rule, RulesBody, RulesSealed, Signed, SlotTemplate } from "../packages/judge/src/api.ts";
 import { PUBLIC_TEMPLATES, SLOT_TEMPLATES } from "../packages/judge/src/api.ts";
-import { listen, newNostrKey, openPayload, openWrap, sealPayload } from "../packages/judge/src/nostr.ts";
+import { httpAuth, listen, newNostrKey, openPayload, openWrap, sealPayload } from "../packages/judge/src/nostr.ts";
+import { checkRule, publicOf } from "../packages/judge/src/rule.ts";
 import {
   PICK_TYPES,
   aHandGuardAbi,
@@ -183,7 +184,11 @@ async function raise(world: World, slot: number, argv: string[]): Promise<void> 
     deadline,
     autoAward: !argv.includes("--no-award"),
   };
-  const publicRule: PublicRule = { v: 1, question: rule.question, public: rule.public, slots: rule.slots.map(({ id, template }) => ({ id, template })), deadline: rule.deadline, autoAward: rule.autoAward };
+  // The mod's own rule check, before anything is raised: refusing at POST /v1/rules would come after the money is in.
+  const ruled = checkRule(rule, { requireTwoSlots: !argv.includes("--one-slot") });
+  if (!ruled.ok) throw new Error(`the rule is refused: ${ruled.error}${ruled.error === "slot-template" && rule.slots.length < 2 ? " (two --fact are required; --one-slot allows one)" : ""}`);
+  for (const warning of ruled.warnings) say(`warning: ${warning}`);
+  const publicRule: PublicRule = publicOf(rule);
   const ruleText = JSON.stringify(rule);
   const ruleSalt = answerSalt();
   const ruleHash = keccak256(concat([ruleSalt, stringToHex(ruleText)]));
@@ -274,7 +279,9 @@ async function give(world: World, slot: number, argv: string[]): Promise<void> {
 /* ------------------------------------------------------------------- pick */
 
 async function cardsOf(world: World, judge: JudgeFile, state: HandState): Promise<CardsPlain> {
-  const body = await signedCall<CardsBody>(`${judge.url}/v1/hands/${state.chainId}/${state.handId}/cards`, state.k);
+  // Only R may ask for the cards: a NIP-98 header signed by R for this URL.
+  const url = `${judge.url}/v1/hands/${state.chainId}/${state.handId}/cards`;
+  const body = await signedCall<CardsBody>(url, state.k, { headers: { authorization: httpAuth(state.rSecret, url) } });
   check(body.chainId === state.chainId && body.handId === state.handId, "cards for another Hand");
   return openPayload<CardsPlain>(state.rSecret, state.n, body.sealed);
 }
