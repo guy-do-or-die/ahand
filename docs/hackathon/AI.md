@@ -16,8 +16,7 @@ files; one integrating session merged their branches without squashing.
 
 - **Research and design, before code.** Reading the prize pages and rules; two multi-agent
   workflows, one for ideas and one for aHand's weaknesses; six scouting reports on the parts of the
-  design (Phala's TEE and model gateway, ENSv2 on Sepolia, the guard, the spam filter, the page,
-  the costs); a merged design; five red-team reviews attacking it, among them from the side of the
+  design (among them Phala's TEE and model gateway, ENSv2 on Sepolia and the raiser's page); a merged design; five red-team reviews attacking it, among them from the side of the
   raiser, the operator and the ENS names; then the final specification, reviewed by a critic.
   Claims were marked as run (on an anvil fork, with `cast`, a read-only call or a benchmark), read
   in code or docs, or unchecked. The [prompts](PROMPTS.md) give the chain.
