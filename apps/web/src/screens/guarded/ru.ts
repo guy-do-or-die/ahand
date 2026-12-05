@@ -25,6 +25,8 @@ const ru: Record<keyof typeof en, string> = {
   "guarded.judge.unreachable": "Проверщик не отвечает. Пробуем ещё раз…",
   "guarded.judge.refused": "То, что прислал проверщик, не прошло проверку. Ничего из этого не показываем",
 
+  "guarded.judge.gone": "Проверщик больше не ведёт эту руку. Если никого не выберут до срока, награда вернётся вам",
+
   "guarded.verdict.pass": "прошёл",
   "guarded.verdict.fail": "не прошёл",
   "guarded.verdict.cantVerify": "не могу проверить",

@@ -24,6 +24,8 @@ const en = {
   "guarded.judge.unreachable": "The checker isn't answering. Trying again…",
   "guarded.judge.refused": "What the checker sent didn't pass the check. Nothing of it is shown",
 
+  "guarded.judge.gone": "The checker no longer serves this hand. If nobody is chosen in time, the reward goes back to you",
+
   "guarded.verdict.pass": "passed",
   "guarded.verdict.fail": "didn't pass",
   "guarded.verdict.cantVerify": "can't check",
