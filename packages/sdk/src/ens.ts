@@ -2,7 +2,7 @@ import { packetToBytes } from "viem/ens";
 import { createPublicClient, decodeFunctionResult, encodeFunctionData, toHex, getAddress, http, isAddress, keccak256, namehash, stringToBytes, zeroAddress, type Address, type Hex, type PublicClient } from "viem";
 import { sepolia } from "viem/chains";
 
-import { AGENT_RECORD, AHAND_NAME, AHAND_RECORD, HAND_RECORD, MOD_NAME, MOD_RECORD } from "./guard-names.js";
+import { coinTypeOf, AGENT_RECORD, AHAND_NAME, AHAND_RECORD, HAND_RECORD, MOD_NAME, MOD_RECORD } from "./guard-names.js";
 
 /**
  * The names of Hands with a mod on ENS (ENSv2, Ethereum Sepolia), read at run time.
@@ -43,10 +43,6 @@ const ENS_KEY = {
   hand: HAND_RECORD.hand,
 } as const;
 
-/** ENSIP-11: the coin type of an EVM chain's address record. */
-export function coinTypeOf(chainId: number): bigint {
-  return chainId === 1 ? 60n : BigInt((0x80000000 | chainId) >>> 0);
-}
 
 export const REGISTRY_ABI = [
   { type: "function", name: "getSubregistry", stateMutability: "view", inputs: [{ name: "label", type: "string" }], outputs: [{ type: "address" }] },
@@ -79,7 +75,7 @@ const RESOLVER_ABI = [
   { type: "function", name: "text", stateMutability: "view", inputs: [{ name: "node", type: "bytes32" }, { name: "key", type: "string" }], outputs: [{ type: "string" }] },
 ] as const;
 
-/** The first address in a record's text: `eip155:84532:0x…` or a bare `0x…`. */
+/** The first address in a record's text: `eip155:<chain>:0x…` or a bare `0x…`. */
 export function addressIn(text: string | null | undefined): Address | undefined {
   const found = text?.match(/0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/);
   return found && isAddress(found[0]) ? getAddress(found[0]) : undefined;
