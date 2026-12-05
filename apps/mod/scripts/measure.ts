@@ -37,6 +37,25 @@ async function signedJson<T>(url: string): Promise<{ value: T; signer: string }>
   return { value: JSON.parse(s.body) as T, signer: await recoverMessageAddress({ message: s.body, signature: s.sig }) };
 }
 
+/**
+ * dstack's MrConfigV3 (dstack-types mr_config.rs): sha256 of "dstack-mr-config-v3:" ‖ 0x00 ‖ the JCS
+ * document (keys sorted, no spaces, lowercase hex without 0x), rebuilt from the event log.
+ */
+function mrConfigV3(events: Event[], composeHash: string): string {
+  const payload = (name: string) => events.find((e) => e.event === name)?.event_payload ?? "";
+  const provider = JSON.parse(payloadText(events.find((e) => e.event === "key-provider")) ?? "{}") as { name?: string; id?: string };
+  const doc = {
+    app_id: payload("app-id").toLowerCase(),
+    compose_hash: composeHash.toLowerCase(),
+    init_script_hashes: events.filter((e) => e.event === "init-script-hash").map((e) => e.event_payload.toLowerCase()),
+    instance_id: payload("instance-id").toLowerCase(),
+    key_provider: provider.name ?? "",
+    key_provider_id: (provider.id ?? "").toLowerCase(),
+    version: 3,
+  };
+  return createHash("sha256").update("dstack-mr-config-v3:").update(Buffer.from([0])).update(JSON.stringify(doc)).digest("hex");
+}
+
 function replay(events: Event[]): string[] {
   const rtmr = [0, 1, 2, 3].map(() => Buffer.alloc(48));
   for (const e of events) {
@@ -118,7 +137,12 @@ async function main(argv: string[]): Promise<number> {
     out.events = { composeHash, keyProvider, appId, osImageHash: events.find((e) => e.event === "os-image-hash")?.event_payload };
     out.appComposeSha256 = appComposeHash;
     checks.push(["compose-hash event = sha256(app_compose)", !!composeHash && composeHash.replace(/^0x/, "") === appComposeHash]);
-    checks.push(["mr_config_id names the compose hash (01‖C or zero)", m.mrConfigId.startsWith(`01${appComposeHash}`) || /^0+$/.test(m.mrConfigId)]);
+    // mr_config_id is zero, 01‖C (dstack's V1) or 03‖sha256("dstack-mr-config-v3:\0" ‖ JCS document) (V3, which
+    // Phala's VMM writes when the app pins its KMS). The V3 document names only values RTMR3's events carry
+    // (app id, compose hash, instance id, the key provider and its id, the init scripts), so it is rebuilt
+    // from them here; RTMR3, replayed above, stays the authority.
+    checks.push(["mr_config_id is zero, 01‖C, or V3 over RTMR3's own events", /^0+$/.test(m.mrConfigId) || m.mrConfigId.startsWith(`01${appComposeHash}`) || m.mrConfigId.startsWith(`03${mrConfigV3(events, appComposeHash)}`)]);
+    checks.push(["no init script ran", !events.some((e) => e.event === "init-script-hash")]);
     checks.push(["key-provider is Phala's KMS", !!keyProvider && /kms/i.test(keyProvider)]);
     try {
       const app = JSON.parse(a.app_compose) as Record<string, unknown>;
