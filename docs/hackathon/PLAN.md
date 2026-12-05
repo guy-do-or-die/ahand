@@ -7,8 +7,8 @@ steps with their cut lines, and who built what. The full specification and the r
 nothing here quotes them word for word.
 
 The agent is called **the mod**: the raiser's own moderator, which holds answers for moderation,
-checks them against the asker's rule, sorts them, filters spam and pays the best passing answer at
-the deadline. Its ENS name is `mod.ahand.eth`; the code still says `judge` (`packages/judge`).
+checks them against the raiser's rule, sorts them, filters spam and, when asked after the deadline,
+awards the best passing answer. Its ENS name is `mod.ahand.eth`; the code still says `judge` (`packages/judge`).
 
 ## The problem
 
@@ -23,7 +23,8 @@ In an opt-in guarded Hand, answers are sealed not to the raiser but to the raise
 agent in a TEE. The mod checks each answer against a rule the raiser fixed at the raise, with hidden
 facts (a pet's name, a flat number) compared by code, and shows the raiser only content-free cards.
 The raiser picks; one transaction pays the helper and everyone on the route; only then the words
-open. If the raiser vanishes, the mod pays the best passing answer at the deadline.
+open. If the raiser vanishes, the mod awards the best passing answer after the deadline: in this
+build on request (`tools/guard.ts award`), with a timer planned for step C4.
 
 What it closes: reading for free. What it does not: making anyone pay (a refund stays possible),
 proving identity ("passed" means "knows the fact"), and spam of answers that can't be checked.
