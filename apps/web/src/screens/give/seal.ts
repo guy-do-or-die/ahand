@@ -31,6 +31,12 @@ import { config } from "../../config";
  * "operator", and the ENS records are the stand's own, fixed. Anywhere else both are refusals.
  */
 
+/** Set by the build from the configuration's `guard` (vite.config.ts). */
+declare const __AHAND_GUARD__: boolean | undefined;
+
+/** Whether this build offers guarded Hands at all: without `guard` none is, and the check below is never emitted. */
+export const GUARDED: boolean = typeof __AHAND_GUARD__ === "boolean" ? __AHAND_GUARD__ : config.guard !== undefined;
+
 /** Whether this build may take line 3 "operator" and the stand's records: a local chain only. */
 export function onStand(): boolean {
   return config.chain.local === true;
@@ -55,6 +61,7 @@ async function guardEns(opened: OpenedAddress, said: GuardDescription): Promise<
 
 /** The guarded description, or undefined for an ordinary Hand. A Hand that names a guard but reads wrong is still guarded: its check fails. */
 export function guardOf(opened: OpenedAddress): GuardDescription | "broken" | undefined {
+  if (!GUARDED) return undefined;
   const said = readGuardDescription(opened);
   if (!("missing" in said)) return said;
   return said.missing === "guard" || said.missing === "description" ? undefined : "broken";
@@ -74,6 +81,7 @@ async function verifyQuote(quote: Uint8Array): Promise<{ status: string }> {
 
 /** Lines 1–8 for this Hand, as the helper's app reads them. */
 export async function runSealCheck(opened: OpenedAddress, said: GuardDescription): Promise<SealCheck> {
+  if (!GUARDED) throw new Error("this build offers no guarded Hand");
   const patterns = config.guard?.endpoints ?? [];
   return checkSealTarget({
     opened,
@@ -90,6 +98,7 @@ export async function runSealCheck(opened: OpenedAddress, said: GuardDescription
  * fixed. The outbox keeps sending meanwhile; no receipt after the tries is said, never hidden.
  */
 export async function waitHeld(target: SealTarget, giveHash: Hex, tries = 20, pauseMs = 3000): Promise<HeldBody | undefined> {
+  if (!GUARDED) return undefined;
   for (let attempt = 0; attempt < tries; attempt++) {
     try {
       const held = await fetchHeld(target, giveHash);

@@ -86,6 +86,16 @@ export function handyProxy(file: string = configFile): Record<string, { target: 
  * marks the page for it, and the worker's build (vite.keep.config.ts) makes /sw.js the keeper;
  * without it /sw.js is the remover.
  */
+/**
+ * Whether the configuration offers guarded Hands (`guard`). The build defines `__AHAND_GUARD__`
+ * from it: with false, the helper's seal check is dead code, so neither its default ENS RPCs nor
+ * @phala/dcap-qvl (which names Intel's and Phala's services) is emitted.
+ */
+export function hasGuard(file: string = configFile): boolean {
+  const parsed = JSON.parse(readFileSync(file, "utf8")) as { guard?: unknown };
+  return typeof parsed.guard === "object" && parsed.guard !== null;
+}
+
 export function keepsItself(file: string = configFile): boolean {
   return (JSON.parse(readFileSync(file, "utf8")) as { keep?: unknown }).keep === true;
 }
