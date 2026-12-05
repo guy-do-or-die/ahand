@@ -13,6 +13,11 @@ import { getContractAddress, type Address, type Hex } from "viem";
  * (`LinkOptions.canonicalCore`), and the passport trusts this Core unless the caller names
  * another (`ProofOptions.coreBuild`): tests do, against a Core of their own, and so could a reader of
  * a future version.
+ *
+ * This Core is R-108, the one Base Sepolia keeps (contracts/deployments/84532.json), and it stays the
+ * default: links already printed without an address name it. The Core this tree builds, after the
+ * audit's fixes, is a new version at another address (0xA04fBac5…eb9A7, Ethereum Sepolia); an app on
+ * that chain names it from its config, as the site, the mod and the viewer do.
  */
 
 /** How a Core was created: CREATE2 from `factory`, with `salt`, of the initcode whose keccak256 is `initcodeHash`. */
@@ -38,5 +43,5 @@ export function coreAddressOf(build: CoreBuild): Address {
   return getContractAddress({ opcode: "CREATE2", from: build.factory, salt: build.salt, bytecodeHash: build.initcodeHash });
 }
 
-/** The canonical Core's address, the same on every chain (tests check it is `coreAddressOf(CANONICAL_CORE_BUILD)`). */
+/** The canonical Core's address, R-108's (tests check it is `coreAddressOf(CANONICAL_CORE_BUILD)`). */
 export const CANONICAL_CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
