@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { encodeFunctionResult, getAddress, hashTypedData, keccak256, stringToBytes, zeroAddress, zeroHash, type Address, type Hex, type PublicClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
-import type { HandBody, HeldBody, PublicRule } from "../../judge/src/api.ts";
+import type { HandBody, HeldBody, PublicRule } from "../../mod/src/api.ts";
 import { CORE_ABI } from "../src/tx.js";
 import {
   answerData,
@@ -22,7 +22,7 @@ import {
   cardFields,
   type GuardEns,
   type HandNameRecords,
-  type JudgeRecords,
+  type ModRecords,
   type QuoteCheck,
   type SealCheckInput,
 } from "../src/index.js";
@@ -80,7 +80,7 @@ describe("a guarded Hand's description", () => {
     expect(isGuarded(opened)).toBe(true);
     const said = readGuardDescription(opened);
     if ("missing" in said) throw new Error(said.missing);
-    expect(said).toMatchObject({ guard: GUARD, judgeIsOurs: true, k: K.address, inbox: N, reveal: R, ruleHash: RULE_HASH, author: OWNER.address });
+    expect(said).toMatchObject({ guard: GUARD, modIsOurs: true, k: K.address, inbox: N, reveal: R, ruleHash: RULE_HASH, author: OWNER.address });
     expect(said.rulePublic).toEqual(RULE);
   });
 
@@ -137,7 +137,7 @@ interface World {
   reward: bigint;
   code: Hex;
   isGuard: boolean;
-  records: JudgeRecords;
+  records: ModRecords;
   name?: HandNameRecords;
   quote: QuoteCheck;
   status: Partial<HandBody>;
@@ -152,7 +152,7 @@ function world(change: Partial<World> = {}): World {
     reward: 5_000_000n,
     code: cloneCodeOf(IMPL),
     isGuard: true,
-    records: { block: 99n, core: CORE, token: USDC, jId: J_ID, endpoint: "https://judge.example/", factory: FACTORY, factoryChain: CHAIN, spawner: SPAWNER },
+    records: { block: 99n, core: CORE, token: USDC, jId: J_ID, endpoint: "https://mod.example/", factory: FACTORY, factoryChain: CHAIN, spawner: SPAWNER },
     quote: { state: "operator", why: "operator", k: K.address, n: N, jId: J_ID, facts: {} },
     status: {},
     statusKey: K,
@@ -181,7 +181,7 @@ function inputOf(w: World, more: Partial<SealCheckInput> = {}): SealCheckInput {
   void CORE_ABI;
   const ens: GuardEns = {
     source: "sepolia",
-    judge: async () => {
+    mod: async () => {
       if (w.sepoliaDown) throw new Error("down");
       return w.records;
     },
@@ -203,7 +203,7 @@ describe("checkSealTarget", () => {
     const result = await checkSealTarget(inputOf(world()));
     expect(states(result.lines)).toBe("pass pass operator pass pass wait pass wait");
     expect(result.ok).toBe(true);
-    expect(result.target).toMatchObject({ guard: GUARD, k: K.address, inbox: N, endpoint: "https://judge.example", slots: ["h1"], deadline: DEADLINE });
+    expect(result.target).toMatchObject({ guard: GUARD, k: K.address, inbox: N, endpoint: "https://mod.example", slots: ["h1"], deadline: DEADLINE });
     expect(result.lines[5].why).toBe("waiting-name");
   });
 
@@ -220,11 +220,11 @@ describe("checkSealTarget", () => {
     ["a guard whose code is not a clone of IMPL", { code: cloneCodeOf(FACTORY) }, 1, "guard-code"],
     ["both Sepolia RPCs down", { sepoliaDown: true }, 1, "sepolia-unreachable"],
     ["a quote with another J_id", { quote: { state: "operator", k: K.address, n: N, jId: OWNER.address, facts: {} } as QuoteCheck }, 3, "jid-mismatch"],
-    ["a terms.verifier other than judge.k1", { verifier: OTHER.address }, 4, "verifier-key"],
+    ["a terms.verifier other than mod.k1", { verifier: OTHER.address }, 4, "verifier-key"],
     ["a verifier holding another K", { quote: { state: "operator", k: OTHER.address, n: N, jId: J_ID, facts: {} } as QuoteCheck }, 4, "verifier-key"],
     ["a verifier holding another N", { quote: { state: "operator", k: K.address, n: R, jId: J_ID, facts: {} } as QuoteCheck }, 4, "inbox"],
     ["a reward under 1 USDC", { reward: 999_999n }, 4, "thresholds"],
-    ["a status not signed by judge.k1", { statusKey: OTHER }, 5, "status-signature"],
+    ["a status not signed by mod.k1", { statusKey: OTHER }, 5, "status-signature"],
     ["a rule not accepted", { status: { ruleAccepted: false } }, 5, "rule-not-accepted"],
     ["a quote that fails", { quote: { state: "fail", why: "rtmr3", k: K.address, n: N, jId: J_ID, facts: {} } as QuoteCheck }, 3, "rtmr3"],
   ] as const)("refuses %s", async (_what, change, line, why) => {
@@ -234,12 +234,12 @@ describe("checkSealTarget", () => {
     expect(result.lines.filter((l) => l.n > line && !(line === 5 && l.n === 6)).every((l) => l.state === "not-run")).toBe(true);
   });
 
-  test("refuses a judge name that is not ours", async () => {
-    const statements = described.statements.map((s) => (s.name === "judge" ? { ...s, value: keccak256(stringToBytes("evil")) } : s));
+  test("refuses a mod name that is not ours", async () => {
+    const statements = described.statements.map((s) => (s.name === "mod" ? { ...s, value: keccak256(stringToBytes("evil")) } : s));
     const { dataHashOf } = await import("../src/data.js");
     const other = { ...opened, hand: { ...opened.hand, dataHash: dataHashOf(statements) }, ofHand: { statements: [statements], texts: opened.ofHand.texts } };
     const result = await checkSealTarget({ ...inputOf(world()), opened: other });
-    expect(result.lines[1]).toMatchObject({ state: "fail", why: "judge-not-ours" });
+    expect(result.lines[1]).toMatchObject({ state: "fail", why: "mod-not-ours" });
   });
 
   test("refuses an ENS fixture off a stand", async () => {
@@ -267,14 +267,14 @@ describe("checkSealTarget", () => {
       spawnerCore: CORE,
       block: 100n,
       spawned: "0x9900000000000000000000000000000000000099",
-      judgeRegistry: "0x8800000000000000000000000000000000000088",
+      modRegistry: "0x8800000000000000000000000000000000000088",
       resolver: "0x9900000000000000000000000000000000000099",
       expiry: EXPIRY,
       k: K.address,
       guard: GUARD,
       inbox: N,
       rule: RULE_HASH,
-      endpoint: "https://judge.example/v1/hands/84532/7",
+      endpoint: "https://mod.example/v1/hands/84532/7",
       hand: `eip155:84532:${CORE.toLowerCase()}/7`,
       compose: `0x${"cc".repeat(32)}`,
       ...change,
@@ -286,7 +286,7 @@ describe("checkSealTarget", () => {
       const fetcher = input.fetch as typeof fetch;
       const result = await checkSealTarget({ ...input, fetch: ((url: string) => (urls.push(url), fetcher(url))) as typeof fetch });
       expect(states(result.lines)).toBe("pass pass operator pass pass pass pass wait");
-      expect(urls).toEqual(["https://judge.example/v1/hands/84532/7"]);
+      expect(urls).toEqual(["https://mod.example/v1/hands/84532/7"]);
     });
 
     test.each([
@@ -328,7 +328,7 @@ describe("the mod's address must be one the app allows", () => {
   });
 
   test("one inside it passes", async () => {
-    const result = await checkSealTarget({ ...inputOf(world()), endpoints: ["https://judge.example"] });
+    const result = await checkSealTarget({ ...inputOf(world()), endpoints: ["https://mod.example"] });
     expect(result.ok).toBe(true);
   });
 });

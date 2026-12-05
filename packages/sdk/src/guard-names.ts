@@ -41,10 +41,10 @@ import type { Eip712Domain } from "./types.js";
 /** Ethereum Sepolia, where the names live. */
 export const ENS_CHAIN_ID = 11155111;
 
-/** The root name. Pinned in code: an asker naming another judge is refused (A3). */
+/** The root name. Pinned in code: an asker naming another mod is refused (A3). */
 export const AHAND_NAME = "ahand.eth";
-/** The verifier's name. Pinned in code, the only judge a helper seals to. */
-export const JUDGE_NAME = "mod.ahand.eth";
+/** The verifier's name. Pinned in code, the only mod a helper seals to. */
+export const MOD_NAME = "mod.ahand.eth";
 
 /** ENSIP-11 coin type of Base Sepolia: 0x80000000 | 84532. `addr(coinType)` of ahand.eth is the Core. */
 export const BASE_SEPOLIA_COIN_TYPE = 2147568180;
@@ -54,7 +54,7 @@ export const ETH_COIN_TYPE = 60;
 /** A guarded Hand's label: `h<chainId>-<core8>-<handId>`, core8 = the first 4 bytes of its Core in lowercase hex, as the HandSpawner's `labelOf` writes it. */
 export type HandLabel = `h${number}-${string}-${string}`;
 /** A guarded Hand's full name: `h<chainId>-<core8>-<handId>.mod.ahand.eth`. */
-export type HandName = `${HandLabel}.${typeof JUDGE_NAME}`;
+export type HandName = `${HandLabel}.${typeof MOD_NAME}`;
 
 /** The label of the name of Hand `handId` of `core` on chain `chainId`; the spawner's `labelOf` stays the source. */
 export function handLabel(chainId: number, core: string, handId: bigint | string): HandLabel {
@@ -63,7 +63,7 @@ export function handLabel(chainId: number, core: string, handId: bigint | string
 
 /** The full name of Hand `handId` of `core` on chain `chainId`. */
 export function handName(chainId: number, core: string, handId: bigint | string): HandName {
-  return `${handLabel(chainId, core, handId)}.${JUDGE_NAME}`;
+  return `${handLabel(chainId, core, handId)}.${MOD_NAME}`;
 }
 
 /** The longest life a Hand's name gets: the spawner refuses an expiry past now + 180 days. */
@@ -88,7 +88,7 @@ export const AGENT_RECORD = {
 } as const;
 
 /** Text record keys on mod.ahand.eth (besides AGENT_RECORD). */
-export const JUDGE_RECORD = {
+export const MOD_RECORD = {
   /** `K=<address>;N=<0x x-only>;boot=<Base block>;sig=<0x 65 bytes>`: the restart log, a hint only. J_id may write it. */
   instance: "ahand.instance",
   /** `eip155:84532:<core>/<id>`: the live demo Hand. J_id may write it. */
@@ -115,8 +115,8 @@ export const HAND_RECORD = {
   compose: "ahand.compose",
 } as const;
 
-/** The keys J_id has a setter role for, on any node of the judge resolver. */
-export const JUDGE_ID_WRITES = [JUDGE_RECORD.instance, JUDGE_RECORD.demo] as const;
+/** The keys J_id has a setter role for, on any node of the mod resolver. */
+export const MOD_ID_WRITES = [MOD_RECORD.instance, MOD_RECORD.demo] as const;
 
 /** ERC-8004 IdentityRegistry on Ethereum Sepolia (`getVersion()` = "2.0.0"). */
 export const ERC8004_IDENTITY_REGISTRY: Address = "0x8004A818BFB912233c491871b3d84c89A494BD9e";
@@ -158,10 +158,10 @@ export const ENS_ROLE = {
 /**
  * The statements a guarded Hand adds to its root list. Every value is 32 bytes:
  *   inbox.n1     N, the verifier's x-only Nostr key (as in describe.ts)
- *   judge.k1     K, the verifier's EVM key, as a 32-byte word (left-padded, like reply.a1)
+ *   mod.k1     K, the verifier's EVM key, as a 32-byte word (left-padded, like reply.a1)
  *   reveal.n1    R, the asker's x-only reveal key
  *   guard        G, the guard clone that raised it, as a 32-byte word
- *   judge        textValue("mod.ahand.eth"): the verifier's name
+ *   mod        textValue("mod.ahand.eth"): the verifier's name
  *   rule.hash    ruleHash = keccak256(ruleSalt ‖ the rule's JSON text)
  *   rule.public  textValue(the public rule's JSON text): all the model reads but the hidden values
  *   author       O, the asker's account, as a 32-byte word
@@ -169,8 +169,8 @@ export const ENS_ROLE = {
  */
 export const GUARD_STATEMENT = {
   inbox: "inbox.n1",
-  judge: "judge",
-  judgeKey: "judge.k1",
+  mod: "mod",
+  modKey: "mod.k1",
   reveal: "reveal.n1",
   guard: "guard",
   ruleHash: "rule.hash",

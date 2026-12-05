@@ -13,16 +13,16 @@ import {
   type PublicClient,
 } from "viem";
 
-import type { HandBody, HeldBody, PublicRule, Signed, SlotId } from "../../judge/src/api.ts";
+import type { HandBody, HeldBody, PublicRule, Signed, SlotId } from "../../mod/src/api.ts";
 
-/** The verifier's wire types a helper's app reads (packages/judge/src/api.ts). */
-export type { Card, CardsPlain, HandBody, HeldBody, HiddenFields, PublicItem, PublicRule, PublicTemplate, Signed, SlotId, SlotTemplate } from "../../judge/src/api.ts";
+/** The verifier's wire types a helper's app reads (packages/mod/src/api.ts). */
+export type { Card, CardsPlain, HandBody, HeldBody, HiddenFields, PublicItem, PublicRule, PublicTemplate, Signed, SlotId, SlotTemplate } from "../../mod/src/api.ts";
 import { readHand } from "./chain.js";
 import { dataHashOf, isDataOf, normalizeText, textValue, type Statement } from "./data.js";
 import { describeHand } from "./describe.js";
 import { aHandGuardAbi, aHandGuardFactoryAbi } from "./abi-guard.js";
-import { type GuardEns, type HandNameRecords, type JudgeRecords } from "./ens.js";
-import { AWARD_TYPES, GUARD_LIMITS, GUARD_STATEMENT, HELD_TYPES, JUDGE_NAME, PICK_TYPES, guardDomain, handName } from "./guard-names.js";
+import { type GuardEns, type HandNameRecords, type ModRecords } from "./ens.js";
+import { AWARD_TYPES, GUARD_LIMITS, GUARD_STATEMENT, HELD_TYPES, MOD_NAME, PICK_TYPES, guardDomain, handName } from "./guard-names.js";
 import type { Attachments, OpenedLink } from "./link.js";
 import type { QuoteCheck } from "./quote.js";
 
@@ -35,8 +35,8 @@ import type { QuoteCheck } from "./quote.js";
  * = K, the verifier's instance key. Its description (describe.ts lists, extended) names:
  *
  *   guard      G, as a 32-byte word
- *   judge      textValue(JUDGE_NAME): the verifier this build trusts, by name
- *   judge.k1   K, as a 32-byte word: every signed body about this Hand is checked against it,
+ *   mod      textValue(MOD_NAME): the verifier this build trusts, by name
+ *   mod.k1   K, as a 32-byte word: every signed body about this Hand is checked against it,
  *              never against the current `ahand.instance`
  *   inbox.n1   N, the verifier's Nostr key: answers are sealed to it
  *   reveal.n1  R, the asker's reveal key
@@ -54,14 +54,14 @@ function addressOfWord(word: Hex | undefined): Address | undefined {
   return word && /^0x0{24}[0-9a-fA-F]{40}$/.test(word) ? getAddress(`0x${word.slice(26)}`) : undefined;
 }
 
-/** The judge statement's value: textValue of the verifier's name (guard-names.ts). */
-export const JUDGE_VALUE: Hex = textValue(JUDGE_NAME);
+/** The mod statement's value: textValue of the verifier's name (guard-names.ts). */
+export const MOD_VALUE: Hex = textValue(MOD_NAME);
 
 /** What a guarded Hand's description says. */
 export interface GuardDescription {
   guard: Address;
-  /** Whether `judge` names the pinned verifier (JUDGE_NAME); any other verifier is refused. */
-  judgeIsOurs: boolean;
+  /** Whether `mod` names the pinned verifier (MOD_NAME); any other verifier is refused. */
+  modIsOurs: boolean;
   k: Address;
   inbox: Hex;
   reveal: Hex;
@@ -99,8 +99,8 @@ export function describeGuarded(d: GuardedDescription): { dataHash: Hex; stateme
   const list: Statement[] = [
     ...(base.publicPart?.statements?.[0] ?? []),
     { name: GUARD_STATEMENT.guard, value: addressWord(d.guard) },
-    { name: GUARD_STATEMENT.judge, value: JUDGE_VALUE },
-    { name: GUARD_STATEMENT.judgeKey, value: addressWord(d.k) },
+    { name: GUARD_STATEMENT.mod, value: MOD_VALUE },
+    { name: GUARD_STATEMENT.modKey, value: addressWord(d.k) },
     { name: GUARD_STATEMENT.reveal, value: d.reveal.toLowerCase() as Hex },
     { name: GUARD_STATEMENT.ruleHash, value: d.ruleHash.toLowerCase() as Hex },
     { name: GUARD_STATEMENT.rulePublic, value: textValue(d.rulePublicText) },
@@ -135,15 +135,15 @@ export function readGuardDescription(opened: Pick<OpenedLink, "hand" | "ofHand">
   if (!root) return { missing: "description" };
   const value = (name: string) => root.find((statement) => statement.name === name)?.value;
   const guard = addressOfWord(value(GUARD_STATEMENT.guard));
-  const k = addressOfWord(value(GUARD_STATEMENT.judgeKey));
+  const k = addressOfWord(value(GUARD_STATEMENT.modKey));
   const inbox = value(GUARD_STATEMENT.inbox);
   const reveal = value(GUARD_STATEMENT.reveal);
   const ruleHash = value(GUARD_STATEMENT.ruleHash);
   const publicValue = value(GUARD_STATEMENT.rulePublic);
-  const judge = value(GUARD_STATEMENT.judge);
+  const mod = value(GUARD_STATEMENT.mod);
   if (!guard) return { missing: GUARD_STATEMENT.guard };
-  if (!judge) return { missing: GUARD_STATEMENT.judge };
-  if (!k) return { missing: GUARD_STATEMENT.judgeKey };
+  if (!mod) return { missing: GUARD_STATEMENT.mod };
+  if (!k) return { missing: GUARD_STATEMENT.modKey };
   if (!inbox) return { missing: GUARD_STATEMENT.inbox };
   if (!reveal) return { missing: GUARD_STATEMENT.reveal };
   if (!ruleHash) return { missing: GUARD_STATEMENT.ruleHash };
@@ -158,7 +158,7 @@ export function readGuardDescription(opened: Pick<OpenedLink, "hand" | "ofHand">
   const author = addressOfWord(value(GUARD_STATEMENT.author));
   return {
     guard,
-    judgeIsOurs: judge.toLowerCase() === JUDGE_VALUE,
+    modIsOurs: mod.toLowerCase() === MOD_VALUE,
     k,
     inbox: inbox.toLowerCase() as Hex,
     reveal: reveal.toLowerCase() as Hex,
@@ -225,7 +225,7 @@ export function slotsOf(rule: PublicRule): SlotId[] {
 
 /**
  * The body of a signed answer, parsed, if K signed it; else undefined. A body about a Hand must
- * name that Hand. K is the Hand's `judge.k1`, never the current `ahand.instance`.
+ * name that Hand. K is the Hand's `mod.k1`, never the current `ahand.instance`.
  */
 export async function openSigned<T>(signed: Signed<T>, k: Address, hand?: { chainId: number; handId: bigint }): Promise<T | undefined> {
   if (!signed || typeof signed.body !== "string" || typeof signed.sig !== "string") return undefined;
@@ -354,7 +354,7 @@ export interface SealCheckInput {
   base: PublicClient;
   ens: GuardEns;
   /** Line 3: the quote's check (quote.ts `checkQuote`), given the verifier's URL and what ENS says. */
-  quote: (endpoint: string, ens: JudgeRecords) => Promise<QuoteCheck>;
+  quote: (endpoint: string, ens: ModRecords) => Promise<QuoteCheck>;
   /**
    * The app's allowed addresses for the mod (`guard.endpoints` of its configuration, `endpointAllowed`
    * patterns): an `agent-endpoint[web]` outside them is a red line 2, said plainly, before the page's
@@ -400,12 +400,12 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
   }
 
   // Line 2's records are needed by line 1 (the factory and its IMPL): read them first, show them second.
-  let records: JudgeRecords | undefined;
+  let records: ModRecords | undefined;
   let ensError: string | undefined;
   if (input.ens.source === "fixture" && !input.stand) ensError = "fixture-off-stand";
   else {
     try {
-      records = await input.ens.judge(chainId);
+      records = await input.ens.mod(chainId);
     } catch {
       ensError = "sepolia-unreachable";
     }
@@ -451,14 +451,14 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
   if (!records) return fail(2, ensError ?? "sepolia-unreachable"), stop();
   {
     const at = { chain: "sepolia" as const, block: records.block.toString() };
-    const facts: Record<string, string> = { source: input.ens.source, judge: JUDGE_NAME };
+    const facts: Record<string, string> = { source: input.ens.source, mod: MOD_NAME };
     if (records.jId) facts.jId = records.jId;
     if (records.endpoint) facts.endpoint = records.endpoint;
     if (records.core) facts.core = records.core;
     if (records.token) facts.token = records.token;
     if (records.factory) facts.factory = records.factory;
-    if (!said.judgeIsOurs) return fail(2, "judge-not-ours", facts, at), stop();
-    if (!records.jId) return fail(2, "no-judge-address", facts, at), stop();
+    if (!said.modIsOurs) return fail(2, "mod-not-ours", facts, at), stop();
+    if (!records.jId) return fail(2, "no-mod-address", facts, at), stop();
     if (!records.endpoint || !/^https?:\/\//.test(records.endpoint)) return fail(2, "no-endpoint", facts, at), stop();
     if (input.endpoints && !endpointAllowed(records.endpoint, input.endpoints)) return fail(2, "endpoint-not-allowed", facts, at), stop();
     // Core in ahand.eth is the link's own EIP-712 domain: shown, the real check is the quote's.
@@ -516,8 +516,8 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
       if (!name) set(6, { state: "wait", why: "waiting-name", facts: { spawner: records.spawner } });
       else {
         const at = { chain: "sepolia" as const, block: name.block.toString() };
-        const facts: Record<string, string> = { name: name.name, resolver: name.resolver, spawned: name.spawned, judgeRegistry: name.judgeRegistry, expiry: String(name.expiry) };
-        if (name.judgeRegistry === zeroAddress) return fail(6, "no-judge-registry", facts, at), stop();
+        const facts: Record<string, string> = { name: name.name, resolver: name.resolver, spawned: name.spawned, modRegistry: name.modRegistry, expiry: String(name.expiry) };
+        if (name.modRegistry === zeroAddress) return fail(6, "no-mod-registry", facts, at), stop();
         // The spawner names Hands of this Core only, and under the label made from it.
         if (!isAddressEqual(name.spawnerCore, core)) return fail(6, "spawner-core", { ...facts, spawnerCore: name.spawnerCore }, at), stop();
         if (name.name !== handName(chainId, core, handId)) return fail(6, "name-label", facts, at), stop();

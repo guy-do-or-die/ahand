@@ -1,7 +1,7 @@
 /**
  * Line 6 against real ENSv2 contracts: an anvil fork of Ethereum Sepolia (started with
  * --auto-impersonate) where mod.ahand.eth and its HandSpawner are deployed (periphery
- * DeployJudgeEns + ConnectJudgeEns). The test spawns a fresh Hand name as J_id and reads it the way
+ * DeployModEns + ConnectModEns). The test spawns a fresh Hand name as J_id and reads it the way
  * a helper's app does: the PermissionedResolver answers only resolve(name, data).
  *
  *   SEPOLIA_FORK_RPC=http://127.0.0.1:<port> bunx vitest run tests/ens-fork.test.ts
@@ -12,12 +12,12 @@ import { describe, expect, test } from "vitest";
 import { createPublicClient, createWalletClient, http, parseAbi, zeroAddress, zeroHash, type Address, type Hex, type PublicClient } from "viem";
 import { sepolia } from "viem/chains";
 
-import { checkSealTarget, readHandName, readJudgeRecords, sepoliaEns, sepoliaReader, type QuoteCheck } from "../src/index.js";
+import { checkSealTarget, readHandName, readModRecords, sepoliaEns, sepoliaReader, type QuoteCheck } from "../src/index.js";
 import { describeGuarded, ruleHashOf } from "../src/guard.js";
 
 const RPC = process.env.SEPOLIA_FORK_RPC;
 const SPAWNER_ABI = parseAbi([
-  "function judge() view returns (address)",
+  "function mod() view returns (address)",
   "function spawn(uint256 handId, uint64 expiry, address k, bytes32 n, address guard, bytes32 ruleHash, bytes32 compose) returns (address)",
 ]);
 
@@ -32,10 +32,10 @@ describe.skipIf(!RPC)("line 6 on a Sepolia fork with a spawned name", () => {
   const handId = BigInt(Date.now());
 
   test("a fresh name reads whole through resolve(), and line 6 passes on it", async () => {
-    const records = await readJudgeRecords(reader, 84532);
+    const records = await readModRecords(reader, 84532);
     expect(records.spawner && records.core && records.endpoint).toBeTruthy();
     const spawner = records.spawner as Address;
-    const jId = await client.readContract({ address: spawner, abi: SPAWNER_ABI, functionName: "judge" });
+    const jId = await client.readContract({ address: spawner, abi: SPAWNER_ABI, functionName: "mod" });
     await client.request({ method: "anvil_setBalance" as never, params: [jId, "0x8AC7230489E80000"] as never });
     const now = Number((await client.getBlock()).timestamp);
     const expiry = now + 30 * 86400;

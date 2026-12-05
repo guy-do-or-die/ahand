@@ -4,7 +4,7 @@ import { bytesToHex, hexToBytes, sha256, stringToBytes, stringToHex, type Addres
 
 const sha384Hex = (text: string) => `0x${createHash("sha384").update(text).digest("hex")}`;
 
-import type { AttestBody, InfoBody } from "../../judge/src/api.ts";
+import type { AttestBody, InfoBody } from "../../mod/src/api.ts";
 import { checkAppCompose, checkQuote, eventsBound, readTdReport, replayRtmr3, reportDataOf, runtimeEventDigests, type QuotePins } from "../src/quote.js";
 import { addressIn, chainIn, coinTypeOf, fixtureEns, sepoliaReader } from "../src/ens.js";
 import { handLabel } from "../src/guard-names.js";
@@ -20,11 +20,11 @@ const MRTD: Hex = `0x${"0d".repeat(48)}`;
 const RTMR: Hex[] = [0, 1, 2].map((i) => `0x${String(i).repeat(96)}` as Hex);
 
 const APP_COMPOSE = JSON.stringify({
-  allowed_envs: ["ACI_KEY", "JUDGE_ID_KEY"],
+  allowed_envs: ["ACI_KEY", "MOD_ID_KEY"],
   kms_enabled: true,
   local_key_provider_enabled: false,
   public_logs: false,
-  docker_compose_file: `services:\n  judge:\n    image: oven/bun@sha256:abc\n    environment:\n      CORE: "${CORE}"\n      FACTORY: "${FACTORY}"\n      USDC: "${USDC}"\n`,
+  docker_compose_file: `services:\n  mod:\n    image: oven/bun@sha256:abc\n    environment:\n      CORE: "${CORE}"\n      FACTORY: "${FACTORY}"\n      USDC: "${USDC}"\n`,
 });
 const C = sha256(stringToBytes(APP_COMPOSE));
 
@@ -71,7 +71,7 @@ const upToDate = async () => ({ status: "UpToDate" });
 describe("line 3: the quote", () => {
   test("report_data is sha256 of the tag and the three keys, then the nonce", async () => {
     const rd = await reportDataOf(K, N, J_ID, NONCE);
-    const pre = new Uint8Array([...stringToBytes("ahand-judge/v1"), ...hexToBytes(K), ...hexToBytes(N), ...hexToBytes(J_ID)]);
+    const pre = new Uint8Array([...stringToBytes("ahand-mod/v1"), ...hexToBytes(K), ...hexToBytes(N), ...hexToBytes(J_ID)]);
     expect(rd).toBe(`${sha256(pre)}${NONCE.slice(2)}`);
   });
 
@@ -133,7 +133,7 @@ describe("line 3: the quote", () => {
   });
 
   test.each([
-    ["a third env", { allowed_envs: ["ACI_KEY", "JUDGE_ID_KEY", "X"] }, "compose-envs"],
+    ["a third env", { allowed_envs: ["ACI_KEY", "MOD_ID_KEY", "X"] }, "compose-envs"],
     ["a local key provider", { local_key_provider_enabled: true }, "compose-local-keys"],
     ["public logs", { public_logs: true }, "compose-public-logs"],
     ["an ssh service", { docker_compose_file: "services:\n  ssh:\n" }, "compose-ssh-or-dev"],
