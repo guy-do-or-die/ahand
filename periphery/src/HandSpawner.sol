@@ -20,8 +20,8 @@ interface IHandResolver {
     function revokeRootRoles(uint256 roleBitmap, address account) external returns (bool);
 }
 
-/// ENSv2 UserRegistry, only register(); the spawner holds ROLE_REGISTRAR on the judge registry and nothing else.
-interface IJudgeRegistry {
+/// ENSv2 UserRegistry, only register(); the spawner holds ROLE_REGISTRAR on the mod registry and nothing else.
+interface IModRegistry {
     function register(string calldata label, address owner, address registry, address resolver, uint256 roleBitmap, uint64 expiry)
         external
         returns (uint256 tokenId);
@@ -33,13 +33,13 @@ interface IJudgeRegistry {
 /// name of the old Core. Readers take the label from labelOf(), never build it themselves.
 /// For each Hand it deploys a PermissionedResolver, writes the verifier's keys and the Hand's facts once, drops every
 /// role on that resolver, and registers the name to the verifier's instance key K with no token roles and the Hand's
-/// expiry. Nobody can change those records later; the judge registry's root can still unregister the name or point it
-/// at another resolver, which a checking helper reads as a refusal. Only the judge key spawns; the admin may change the
-/// judge and the endpoint until freeze(), then nothing here changes.
+/// expiry. Nobody can change those records later; the mod registry's root can still unregister the name or point it
+/// at another resolver, which a checking helper reads as a refusal. Only the mod key spawns; the admin may change the
+/// mod and the endpoint until freeze(), then nothing here changes.
 ///
-/// Limit: the judge key may name any handId, including one its Core has not reached yet, with records of its choosing,
+/// Limit: the mod key may name any handId, including one its Core has not reached yet, with records of its choosing,
 /// for at most MAX_LIFETIME. A checking helper refuses such a name (its K, guard or expiry differ from the Hand's), so
-/// this is a refusal, never a leak. The root of the judge registry (the ahand.eth owner) clears a squatted name with
+/// this is a refusal, never a leak. The root of the mod registry (the ahand.eth owner) clears a squatted name with
 /// unregister(); the spawner then names the Hand again on the next spawn, as it does after a name expires.
 contract HandSpawner {
     /// Every base role and every admin role, as ENSv2 writes ALL.
@@ -51,19 +51,19 @@ contract HandSpawner {
 
     IVerifiableFactory public immutable FACTORY;
     address public immutable RESOLVER_IMPL;
-    IJudgeRegistry public immutable REGISTRY;
+    IModRegistry public immutable REGISTRY;
     /// Chain id of the Hand's Core; with the Core's first 4 bytes, part of each label, so a later Core or chain never
     /// meets a live name.
     uint256 public immutable BASE_CHAIN_ID;
     /// The one Core whose Hands this spawner names: in each label and in ahand.hand.
     address public immutable CORE;
     address public immutable ADMIN;
-    /// The verifier's name under ahand.eth (e.g. "judge"), whose registry this spawner registers in.
+    /// The verifier's name under ahand.eth (e.g. "mod"), whose registry this spawner registers in.
     string public parentLabel;
     /// ".<parentLabel>.ahand.eth" in DNS wire format, after each Hand's own label.
     bytes internal _parentDns;
 
-    address public judge;
+    address public mod;
     /// The verifier's base URL without a trailing slash; each Hand's agent-endpoint[web] is <endpoint>/v1/hands/<chain>/<id>.
     string public endpoint;
     bool public frozen;
@@ -71,13 +71,13 @@ contract HandSpawner {
     mapping(uint256 handId => address) public resolverOf;
     uint256 internal _nonce;
 
-    event JudgeSet(address judge);
+    event ModSet(address mod);
     event EndpointSet(string endpoint);
     event Frozen();
     event Spawned(uint256 indexed handId, string label, address resolver, address k, uint64 expiry);
 
     error NotAdmin();
-    error NotJudge();
+    error NotMod();
     error IsFrozen();
     error NoEndpoint();
     error BadExpiry(uint64 expiry);
@@ -87,26 +87,26 @@ contract HandSpawner {
     constructor(
         IVerifiableFactory factory,
         address resolverImpl,
-        IJudgeRegistry judgeRegistry,
-        address judgeId,
+        IModRegistry modRegistry,
+        address modId,
         uint256 baseChainId,
         address core,
         address admin,
         string memory parent
     ) {
-        if (address(factory) == address(0) || resolverImpl == address(0) || address(judgeRegistry) == address(0)) revert ZeroAddress();
-        if (judgeId == address(0) || core == address(0) || admin == address(0)) revert ZeroAddress();
+        if (address(factory) == address(0) || resolverImpl == address(0) || address(modRegistry) == address(0)) revert ZeroAddress();
+        if (modId == address(0) || core == address(0) || admin == address(0)) revert ZeroAddress();
         FACTORY = factory;
         RESOLVER_IMPL = resolverImpl;
-        REGISTRY = judgeRegistry;
+        REGISTRY = modRegistry;
         BASE_CHAIN_ID = baseChainId;
         CORE = core;
         ADMIN = admin;
         if (bytes(parent).length == 0 || bytes(parent).length > 63) revert BadLabel();
         parentLabel = parent;
         _parentDns = abi.encodePacked(uint8(bytes(parent).length), bytes(parent), AHAND_ETH_DNS);
-        judge = judgeId;
-        emit JudgeSet(judgeId);
+        mod = modId;
+        emit ModSet(modId);
     }
 
     modifier onlyAdminUnfrozen() {
@@ -115,10 +115,10 @@ contract HandSpawner {
         _;
     }
 
-    function setJudge(address j) external onlyAdminUnfrozen {
+    function setMod(address j) external onlyAdminUnfrozen {
         if (j == address(0)) revert ZeroAddress();
-        judge = j;
-        emit JudgeSet(j);
+        mod = j;
+        emit ModSet(j);
     }
 
     function setEndpoint(string calldata url) external onlyAdminUnfrozen {
@@ -127,7 +127,7 @@ contract HandSpawner {
         emit EndpointSet(url);
     }
 
-    /// After this the judge key and the endpoint never change.
+    /// After this the mod key and the endpoint never change.
     function freeze() external onlyAdminUnfrozen {
         if (bytes(endpoint).length == 0) revert NoEndpoint();
         frozen = true;
@@ -154,7 +154,7 @@ contract HandSpawner {
         external
         returns (address resolver)
     {
-        if (msg.sender != judge) revert NotJudge();
+        if (msg.sender != mod) revert NotMod();
         if (k == address(0) || guard == address(0)) revert ZeroAddress();
         if (expiry <= block.timestamp || expiry > block.timestamp + MAX_LIFETIME) revert BadExpiry(expiry);
         if (bytes(endpoint).length == 0) revert NoEndpoint();

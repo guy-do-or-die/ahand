@@ -3,12 +3,12 @@ pragma solidity ^0.8.28;
 
 import {Script, console} from "forge-std/Script.sol";
 import {EnsV2Sepolia} from "./RegisterAhandEth.s.sol";
-import {HandSpawner, IVerifiableFactory, IJudgeRegistry, RoleGrant} from "../src/HandSpawner.sol";
+import {HandSpawner, IVerifiableFactory, IModRegistry, RoleGrant} from "../src/HandSpawner.sol";
 
 /// The verifier's subtree under ahand.eth on Ethereum Sepolia. LABEL is the one place its name is set.
-library JudgeEns {
+library ModEns {
     /// The verifier's label under ahand.eth; every script and the spawner take the name from here. Keep it equal to
-    /// JUDGE_NAME in packages/sdk/src/guard-names.ts.
+    /// MOD_NAME in packages/sdk/src/guard-names.ts.
     string constant LABEL = "mod";
 
     address constant AHAND_OWNER = 0x830bc5551e429DDbc4E9Ac78436f8Bf13Eca8434;
@@ -92,7 +92,7 @@ interface IAhandRegistry {
     function getResolver(string calldata label) external view returns (address);
 }
 
-interface IJudgeUserRegistry {
+interface IModUserRegistry {
     function initialize(RoleGrant[] calldata grants) external;
     function setParent(address parent, string calldata label) external;
     function grantRootRoles(uint256 roleBitmap, address account) external returns (bool);
@@ -100,7 +100,7 @@ interface IJudgeUserRegistry {
     function roles(uint256 resource, address account) external view returns (uint256);
 }
 
-interface IJudgeResolver {
+interface IModResolver {
     function initialize(RoleGrant[] calldata grants, bytes[] calldata calls) external;
     function setAddress(bytes calldata name, uint256 coinType, bytes calldata value) external;
     function setText(bytes calldata name, string calldata key, string calldata value) external;
@@ -114,74 +114,74 @@ interface IJudgeResolver {
 
 /// Where the verifier's subtree stands now, read from the chain: the registry and the resolver under ahand.eth, and the
 /// spawner the resolver names. Runs B and C take every address from here.
-abstract contract JudgeEnsLive is Script {
-    function live() internal view returns (IJudgeUserRegistry registry, IJudgeResolver resolver, HandSpawner spawner) {
-        IAhandRegistry ahand = IAhandRegistry(JudgeEns.AHAND_REGISTRY);
-        registry = IJudgeUserRegistry(ahand.getSubregistry(JudgeEns.LABEL));
-        resolver = IJudgeResolver(ahand.getResolver(JudgeEns.LABEL));
+abstract contract ModEnsLive is Script {
+    function live() internal view returns (IModUserRegistry registry, IModResolver resolver, HandSpawner spawner) {
+        IAhandRegistry ahand = IAhandRegistry(ModEns.AHAND_REGISTRY);
+        registry = IModUserRegistry(ahand.getSubregistry(ModEns.LABEL));
+        resolver = IModResolver(ahand.getResolver(ModEns.LABEL));
         require(address(registry) != address(0) && address(resolver) != address(0), "the name is not registered under ahand.eth");
-        spawner = HandSpawner(vm.parseAddress(judgeText(resolver, "ahand.spawner")));
+        spawner = HandSpawner(vm.parseAddress(modText(resolver, "ahand.spawner")));
         require(address(spawner).code.length > 0, "ahand.spawner has no code");
     }
 
     /// A text record of <LABEL>.ahand.eth, read through resolve() as the deployed resolver requires.
-    function judgeText(IJudgeResolver resolver, string memory key) internal view returns (string memory) {
-        bytes memory answer = resolver.resolve(JudgeEns.dns(), abi.encodeWithSignature("text(bytes32,string)", JudgeEns.node(), key));
+    function modText(IModResolver resolver, string memory key) internal view returns (string memory) {
+        bytes memory answer = resolver.resolve(ModEns.dns(), abi.encodeWithSignature("text(bytes32,string)", ModEns.node(), key));
         return abi.decode(answer, (string));
     }
 
     /// addr(60) of <LABEL>.ahand.eth, read through resolve().
-    function judgeAddr(IJudgeResolver resolver) internal view returns (address) {
-        bytes memory answer = resolver.resolve(JudgeEns.dns(), abi.encodeWithSignature("addr(bytes32)", JudgeEns.node()));
+    function modAddr(IModResolver resolver) internal view returns (address) {
+        bytes memory answer = resolver.resolve(ModEns.dns(), abi.encodeWithSignature("addr(bytes32)", ModEns.node()));
         return abi.decode(answer, (address));
     }
 
     function onlyOwner() internal view {
-        require(msg.sender == JudgeEns.AHAND_OWNER, "sign as the ahand.eth owner: --account default --sender 0x830b...8434");
+        require(msg.sender == ModEns.AHAND_OWNER, "sign as the ahand.eth owner: --account default --sender 0x830b...8434");
     }
 }
 
 /// Run A: the verifier's whole subtree in one run of the ahand.eth owner's keystore (one password, eight transactions).
-///   JUDGE_ID=<J_id address> [JUDGE_GUARDS=<guard factory on Base Sepolia>]
-///   forge script --root periphery periphery/script/DeployJudgeEns.s.sol:DeployJudgeEns --rpc-url <sepolia>
+///   MOD_ID=<J_id address> [MOD_GUARDS=<guard factory on Base Sepolia>]
+///   forge script --root periphery periphery/script/DeployModEns.s.sol:DeployModEns --rpc-url <sepolia>
 ///     --account default --sender <owner> --broadcast --skip-simulation --slow --optimize --optimizer-runs 200
 /// 1. the verifier's UserRegistry, {owner: ALL}       2. its PermissionedResolver, {owner: ALL}, with agent-context
-/// 3. setParent(ahand.eth registry, LABEL)            4. HandSpawner: judge J_id, admin the owner, parent LABEL
+/// 3. setParent(ahand.eth registry, LABEL)            4. HandSpawner: mod J_id, admin the owner, parent LABEL
 /// 5. REGISTRAR for the spawner on the registry
 /// 6. one resolver multicall: addr(60) = J_id; J_id may write ahand.instance and ahand.demo; ahand.spawner; ahand.guards if given
-/// 7. LABEL registered in the ahand.eth registry to the owner, with that registry and resolver, until JudgeEns.EXPIRY
+/// 7. LABEL registered in the ahand.eth registry to the owner, with that registry and resolver, until ModEns.EXPIRY
 /// 8. one ahand.eth resolver multicall: addr(Base Sepolia) = Core, ahand.token = USDC on Base Sepolia
-contract DeployJudgeEns is JudgeEnsLive {
+contract DeployModEns is ModEnsLive {
     string constant AGENT_CONTEXT =
         "aHand sealed reader: a verifier in a TDX enclave that reads answers sealed to it and pays the best one on Base. Check its quote at agent-endpoint[web]/v1/attest.";
 
     function run() external {
         onlyOwner();
         address owner = msg.sender;
-        address judgeId = vm.envAddress("JUDGE_ID");
-        address guards = vm.envOr("JUDGE_GUARDS", address(0));
-        IAhandRegistry ahand = IAhandRegistry(JudgeEns.AHAND_REGISTRY);
-        require(ahand.getSubregistry(JudgeEns.LABEL) == address(0), "the label is already registered under ahand.eth");
+        address modId = vm.envAddress("MOD_ID");
+        address guards = vm.envOr("MOD_GUARDS", address(0));
+        IAhandRegistry ahand = IAhandRegistry(ModEns.AHAND_REGISTRY);
+        require(ahand.getSubregistry(ModEns.LABEL) == address(0), "the label is already registered under ahand.eth");
 
         vm.startBroadcast(owner);
         (address registry, address resolver) = deployNameContracts(owner);
         HandSpawner spawner = new HandSpawner(
             IVerifiableFactory(EnsV2Sepolia.FACTORY),
             EnsV2Sepolia.RESOLVER_IMPL,
-            IJudgeRegistry(registry),
-            judgeId,
-            JudgeEns.BASE_CHAIN_ID,
-            JudgeEns.CORE,
+            IModRegistry(registry),
+            modId,
+            ModEns.BASE_CHAIN_ID,
+            ModEns.CORE,
             owner,
-            JudgeEns.LABEL
+            ModEns.LABEL
         );
-        IJudgeUserRegistry(registry).grantRootRoles(JudgeEns.ROLE_REGISTRAR, address(spawner));
-        IJudgeResolver(resolver).multicall(judgeRecords(JudgeEns.dns(), judgeId, address(spawner), guards));
-        ahand.register(JudgeEns.LABEL, owner, registry, resolver, 0, JudgeEns.EXPIRY);
-        IJudgeResolver(JudgeEns.AHAND_RESOLVER).multicall(ahandRecords());
+        IModUserRegistry(registry).grantRootRoles(ModEns.ROLE_REGISTRAR, address(spawner));
+        IModResolver(resolver).multicall(modRecords(ModEns.dns(), modId, address(spawner), guards));
+        ahand.register(ModEns.LABEL, owner, registry, resolver, 0, ModEns.EXPIRY);
+        IModResolver(ModEns.AHAND_RESOLVER).multicall(ahandRecords());
         vm.stopBroadcast();
 
-        console.log(string.concat(JudgeEns.LABEL, ".ahand.eth"));
+        console.log(string.concat(ModEns.LABEL, ".ahand.eth"));
         console.log("registry", registry);
         console.log("resolver", resolver);
         console.log("HandSpawner", address(spawner));
@@ -191,68 +191,68 @@ contract DeployJudgeEns is JudgeEnsLive {
     /// canonical name reads both ways once LABEL is registered in the ahand.eth registry.
     function deployNameContracts(address owner) internal returns (address registry, address resolver) {
         RoleGrant[] memory grants = new RoleGrant[](1);
-        grants[0] = RoleGrant(owner, JudgeEns.ALL_ROLES);
+        grants[0] = RoleGrant(owner, ModEns.ALL_ROLES);
         bytes[] memory init = new bytes[](1);
-        init[0] = abi.encodeCall(IJudgeResolver.setText, (JudgeEns.dns(), "agent-context", AGENT_CONTEXT));
+        init[0] = abi.encodeCall(IModResolver.setText, (ModEns.dns(), "agent-context", AGENT_CONTEXT));
         IVerifiableFactory vf = IVerifiableFactory(EnsV2Sepolia.FACTORY);
         registry = vf.deployProxy(
             EnsV2Sepolia.REGISTRY_IMPL,
-            uint256(keccak256(abi.encode(keccak256("UserRegistry"), JudgeEns.node(), uint256(0)))),
-            abi.encodeCall(IJudgeUserRegistry.initialize, (grants))
+            uint256(keccak256(abi.encode(keccak256("UserRegistry"), ModEns.node(), uint256(0)))),
+            abi.encodeCall(IModUserRegistry.initialize, (grants))
         );
         resolver = vf.deployProxy(
             EnsV2Sepolia.RESOLVER_IMPL,
-            uint256(keccak256(abi.encode(keccak256("JudgeResolver"), JudgeEns.node(), uint256(0)))),
-            abi.encodeCall(IJudgeResolver.initialize, (grants, init))
+            uint256(keccak256(abi.encode(keccak256("ModResolver"), ModEns.node(), uint256(0)))),
+            abi.encodeCall(IModResolver.initialize, (grants, init))
         );
-        IJudgeUserRegistry(registry).setParent(JudgeEns.AHAND_REGISTRY, JudgeEns.LABEL);
+        IModUserRegistry(registry).setParent(ModEns.AHAND_REGISTRY, ModEns.LABEL);
     }
 
     /// addr(60) = J_id; J_id's two setter grants (per text key, on every node of this resolver, no admin bit);
     /// ahand.spawner; ahand.guards when known.
-    function judgeRecords(bytes memory name, address judgeId, address spawner, address guards) internal pure returns (bytes[] memory calls) {
+    function modRecords(bytes memory name, address modId, address spawner, address guards) internal pure returns (bytes[] memory calls) {
         calls = new bytes[](guards == address(0) ? 4 : 5);
-        calls[0] = abi.encodeCall(IJudgeResolver.setAddress, (name, 60, abi.encodePacked(judgeId)));
-        calls[1] = abi.encodeCall(IJudgeResolver.grantSetterRoles, (abi.encodeCall(IJudgeResolver.setText, (bytes(""), "ahand.instance", "")), judgeId));
-        calls[2] = abi.encodeCall(IJudgeResolver.grantSetterRoles, (abi.encodeCall(IJudgeResolver.setText, (bytes(""), "ahand.demo", "")), judgeId));
-        calls[3] = abi.encodeCall(IJudgeResolver.setText, (name, "ahand.spawner", JudgeEns.lower(spawner)));
-        if (guards != address(0)) calls[4] = abi.encodeCall(IJudgeResolver.setText, (name, "ahand.guards", JudgeEns.onBase(guards)));
+        calls[0] = abi.encodeCall(IModResolver.setAddress, (name, 60, abi.encodePacked(modId)));
+        calls[1] = abi.encodeCall(IModResolver.grantSetterRoles, (abi.encodeCall(IModResolver.setText, (bytes(""), "ahand.instance", "")), modId));
+        calls[2] = abi.encodeCall(IModResolver.grantSetterRoles, (abi.encodeCall(IModResolver.setText, (bytes(""), "ahand.demo", "")), modId));
+        calls[3] = abi.encodeCall(IModResolver.setText, (name, "ahand.spawner", ModEns.lower(spawner)));
+        if (guards != address(0)) calls[4] = abi.encodeCall(IModResolver.setText, (name, "ahand.guards", ModEns.onBase(guards)));
     }
 
     /// Core as ahand.eth's Base Sepolia address, USDC as ahand.token.
     function ahandRecords() internal pure returns (bytes[] memory calls) {
         calls = new bytes[](2);
-        calls[0] = abi.encodeCall(IJudgeResolver.setAddress, (JudgeEns.AHAND_DNS, JudgeEns.BASE_COIN_TYPE, abi.encodePacked(JudgeEns.CORE)));
-        calls[1] = abi.encodeCall(IJudgeResolver.setText, (JudgeEns.AHAND_DNS, "ahand.token", JudgeEns.onBase(JudgeEns.BASE_USDC)));
+        calls[0] = abi.encodeCall(IModResolver.setAddress, (ModEns.AHAND_DNS, ModEns.BASE_COIN_TYPE, abi.encodePacked(ModEns.CORE)));
+        calls[1] = abi.encodeCall(IModResolver.setText, (ModEns.AHAND_DNS, "ahand.token", ModEns.onBase(ModEns.BASE_USDC)));
     }
 }
 
 /// Run B, once the CVM exists: the verifier's URL in the spawner and in agent-endpoint[web], and when given the ENSIP-25
-/// link to the agent J_id registered (RegisterJudgeAgent) and ahand.guards. One password, two transactions.
-///   JUDGE_ENDPOINT=<https://… without a trailing slash> [AGENT_ID=<id>] [JUDGE_GUARDS=<factory>]
-///   forge script --root periphery periphery/script/DeployJudgeEns.s.sol:ConnectJudgeEns --rpc-url <sepolia>
+/// link to the agent J_id registered (RegisterModAgent) and ahand.guards. One password, two transactions.
+///   MOD_ENDPOINT=<https://… without a trailing slash> [AGENT_ID=<id>] [MOD_GUARDS=<factory>]
+///   forge script --root periphery periphery/script/DeployModEns.s.sol:ConnectModEns --rpc-url <sepolia>
 ///     --account default --sender <owner> --broadcast --skip-simulation --slow --optimize --optimizer-runs 200
-/// Run it again with a new JUDGE_ENDPOINT after a new CVM, until the freeze.
-contract ConnectJudgeEns is JudgeEnsLive {
+/// Run it again with a new MOD_ENDPOINT after a new CVM, until the freeze.
+contract ConnectModEns is ModEnsLive {
     function run() external {
         onlyOwner();
-        (, IJudgeResolver resolver, HandSpawner spawner) = live();
-        string memory url = vm.envString("JUDGE_ENDPOINT");
-        require(bytes(url).length > 8 && bytes(url)[bytes(url).length - 1] != "/", "JUDGE_ENDPOINT: a base URL without a trailing slash");
+        (, IModResolver resolver, HandSpawner spawner) = live();
+        string memory url = vm.envString("MOD_ENDPOINT");
+        require(bytes(url).length > 8 && bytes(url)[bytes(url).length - 1] != "/", "MOD_ENDPOINT: a base URL without a trailing slash");
         uint256 agentId = vm.envOr("AGENT_ID", type(uint256).max);
-        address guards = vm.envOr("JUDGE_GUARDS", address(0));
-        bytes memory name = JudgeEns.dns();
+        address guards = vm.envOr("MOD_GUARDS", address(0));
+        bytes memory name = ModEns.dns();
         bytes[] memory calls = new bytes[](1 + (agentId != type(uint256).max ? 1 : 0) + (guards != address(0) ? 1 : 0));
         uint256 i;
-        calls[i++] = abi.encodeCall(IJudgeResolver.setText, (name, "agent-endpoint[web]", url));
-        if (agentId != type(uint256).max) calls[i++] = abi.encodeCall(IJudgeResolver.setText, (name, JudgeEns.agentRegistrationKey(agentId), "1"));
-        if (guards != address(0)) calls[i++] = abi.encodeCall(IJudgeResolver.setText, (name, "ahand.guards", JudgeEns.onBase(guards)));
+        calls[i++] = abi.encodeCall(IModResolver.setText, (name, "agent-endpoint[web]", url));
+        if (agentId != type(uint256).max) calls[i++] = abi.encodeCall(IModResolver.setText, (name, ModEns.agentRegistrationKey(agentId), "1"));
+        if (guards != address(0)) calls[i++] = abi.encodeCall(IModResolver.setText, (name, "ahand.guards", ModEns.onBase(guards)));
 
         vm.startBroadcast(msg.sender);
         spawner.setEndpoint(url);
         resolver.multicall(calls);
         vm.stopBroadcast();
         console.log("endpoint", url);
-        if (agentId != type(uint256).max) console.log("ENSIP-25", JudgeEns.agentRegistrationKey(agentId));
+        if (agentId != type(uint256).max) console.log("ENSIP-25", ModEns.agentRegistrationKey(agentId));
     }
 }
