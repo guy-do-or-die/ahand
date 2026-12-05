@@ -96,7 +96,7 @@ export class Ens {
   /** What ENS says about the addresses the compose gave us, and whether each matches. */
   async checkAgainstCompose(want: { chainId: number; core: Address; factory: Address; usdc: Address; jid: Address }) {
     const [core, token, guards, jidAddr] = await Promise.all([
-      this.addr(this.rootName, BigInt(0x80000000 | want.chainId)),
+      this.addr(this.rootName, 0x80000000n | BigInt(want.chainId)),
       this.text(this.rootName, KEY.token),
       this.text(this.judgeName, KEY.guards),
       this.addr(this.judgeName),
