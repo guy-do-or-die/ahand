@@ -101,3 +101,12 @@ describe("the rule", () => {
     expect(checkRule({ ...rule, person: { ...person, addr: "0x12" as Address } }).ok).toBe(false);
   });
 });
+
+describe("the ranking", () => {
+  test("among passes, the answer the named person signed comes first, whatever its order", async () => {
+    const { rankCards } = await import("../src/rank.ts");
+    const base: Card = { giveHash: `0x${"ab".repeat(32)}`, verdict: "pass", reasons: ["facts_right", "speaker_self"], contact: "phone", hops: 0, copies: 1, wrongGuessesBefore: 0, order: 1, mode: "code-only" };
+    const ranked = rankCards([withConsent(base, "none"), withConsent({ ...base, order: 3, reasons: ["facts_right"] }, "match")]);
+    expect(ranked.map((c) => c.order)).toEqual([3, 1]);
+  });
+});
