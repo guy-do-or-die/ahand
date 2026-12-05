@@ -31,9 +31,9 @@ The foundry plugin builds nothing: it reads `contracts/out` and calls Foundry's 
 its values against the Core this tree builds: every address in its EIP-55 checksum, the deterministic
 deployer as factory, aHand's salt, the initcode hash of `contracts/out`'s AHandCore, and
 `core = create2(factory, salt, initcodeHash)`. A record that fails stops the generation, and so
-`check:abi`. On this branch Core differs from the recorded one (its `thanks` keep the giver for
-AHandSignals), so the records are held against the recorded Core's hash,
-`RECORDED_CORE_INITCODE_HASH` in `plugins/deployments.ts`, instead of `contracts/out`'s.
+`check:abi`. Base Sepolia and Ethereum Sepolia are pinned to the Core this tree builds,
+`CORE_INITCODE_HASH` in `plugins/deployments.ts` (`PINNED_CORE_INITCODE_HASHES`), whatever
+`contracts/out` holds; any other chain is held against `contracts/out`'s hash.
 
 `bun run check:abi` has no check mode of @wagmi/cli to rely on: `scripts/check.ts` regenerates the file
 and compares it with what git holds for it (the index; the commit, in CI), counting a file git does
