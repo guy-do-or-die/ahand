@@ -6,6 +6,7 @@ import {
   fetchHeld,
   fetchInfo,
   fixtureEns,
+  pinnedEns,
   readGuardDescription,
   SEPOLIA_RPCS,
   sepoliaEns,
@@ -13,6 +14,7 @@ import {
   type GuardDescription,
   type HeldBody,
   type GuardEns,
+  type ModRecords,
   type OpenedAddress,
   type SealCheck,
   type SealTarget,
@@ -20,7 +22,7 @@ import {
 import type { Address, Hex } from "viem";
 
 import { clientOf } from "../../chain";
-import { config } from "../../config";
+import { config, type AppConfig } from "../../config";
 
 /**
  * A guarded Hand on /give (a Hand with a mod): its answer is sealed to the mod N, whole and
@@ -43,13 +45,32 @@ export function onStand(): boolean {
 }
 
 /**
- * Where the check reads ENS from. On a public chain: the configured Sepolia RPCs. On the stand,
- * whose Core no ENS name points at: the stand's own records, from its mod (`guard.endpoints`,
- * an exact http origin there), the clone's factory and the factory's USDC.
+ * The mod's records as this build fixes them (`guard.pinned`): Core is the canonical one, the
+ * reward token the configuration's USDC, and the factory stands on the configuration's chain.
+ * Undefined where the build reads the mod's name instead.
+ */
+export function pinnedRecords(c: Pick<AppConfig, "guard" | "cores" | "tokens" | "chain">): Omit<ModRecords, "block"> | undefined {
+  const pinned = c.guard?.pinned;
+  if (!pinned) return undefined;
+  const core = c.cores.canonical ?? undefined;
+  const token = c.tokens.find((each) => each.kind === "usdc")?.address;
+  // A record the configuration lacks stays unset: line 2 then names it as missing, never guessed.
+  return { ...(core ? { core } : {}), ...(token ? { token } : {}), jId: pinned.jId, endpoint: pinned.endpoint, factory: pinned.factory, factoryChain: c.chain.id };
+}
+
+/**
+ * Where the check takes the mod's records from. On a public chain: the build's own (`guard.pinned`),
+ * else ENS through the configured Sepolia RPCs. On the stand, whose Core no ENS name points at:
+ * the stand's own records, from its mod (`guard.endpoints`, an exact http origin there), the
+ * clone's factory and the factory's USDC.
  */
 async function guardEns(opened: OpenedAddress, said: GuardDescription): Promise<GuardEns> {
   const guard = config.guard;
-  if (!onStand()) return sepoliaEns(sepoliaReader(guard?.ens?.rpcUrls.length ? guard.ens.rpcUrls : SEPOLIA_RPCS));
+  if (!onStand()) {
+    const pinned = pinnedRecords(config);
+    if (pinned) return pinnedEns(pinned);
+    return sepoliaEns(sepoliaReader(guard?.ens?.rpcUrls.length ? guard.ens.rpcUrls : SEPOLIA_RPCS));
+  }
   const endpoint = guard?.endpoints.find((pattern) => !pattern.includes("*"));
   if (!endpoint) throw new Error("the stand names no mod");
   const base = clientOf(opened.domain.chainId);
