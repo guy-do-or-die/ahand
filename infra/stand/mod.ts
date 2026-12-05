@@ -148,6 +148,7 @@ async function upDocker(slot: number, composeFile: string, stand: StandFacts, fa
       "    environment:",
       ...literals.map(([k, v]) => `      ${k}: "${v}"`),
       '      ENS: "off"',
+      '      REVEAL_AFTER: "safe"',
       "",
     ].join("\n"),
   );
