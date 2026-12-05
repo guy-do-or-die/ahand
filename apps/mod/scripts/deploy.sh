@@ -31,7 +31,7 @@
 # Flags (READER.md §7.1): node prod5, whose gateway is dstack-pha1-prod5.phala.network (the site's
 # guard endpoints must allow https://*.dstack-pha1-prod5.phala.network), tdx.small,
 # Phala KMS, public logs OFF, sysinfo and tcbinfo public, listed on trust.phala.com, no dev image or
-# SSH. phala@1.2.8: 1.2.9 breaks on a clean install. --no-dev-os keeps 1.2.8 from sealing a local
+# SSH. phala@1.2.8 (or PHALA_BIN, below): 1.2.9 breaks on a clean install. --no-dev-os keeps 1.2.8 from sealing a local
 # ~/.ssh/*.pub into the env as DSTACK_AUTHORIZED_KEYS, which would add a third name to allowed_envs.
 set -euo pipefail
 
@@ -41,7 +41,18 @@ JID_FILE="${JID_FILE:-$HOME/.config/ahand-demo/mod-id.json}"
 FREEZE_AT="${FREEZE_AT:-1796536800}"   # Sun 6 Dec 2026 06:00 UTC: the model's daily cap drops to $1
 NODE="${NODE:-prod5}"
 GATEWAY="${GATEWAY:-dstack-pha1-prod5.phala.network}"   # the node's gateway domain: not dstack-$NODE
-PHALA=(npx -y phala@1.2.8)
+# The supply chain of the CLI: `npx -y phala@1.2.8` pins the top package only. Its dependencies come
+# from the npm registry when npx installs it, not pinned by anything in this repository, and the two
+# secrets below are piped into that process. A dependency published with a change could read them.
+# That is a risk to the operator's secrets (ACI_KEY, the model's credit; MOD_ID_KEY, J_id), not to the
+# enclave: the quote measures the compose and the image, not this CLI, and K and N are born inside.
+# PHALA_BIN=/path/to/phala runs a CLI installed and checked beforehand (from a lockfile) instead.
+if [ -n "${PHALA_BIN:-}" ]; then
+  [ -x "$PHALA_BIN" ] && [ -f "$PHALA_BIN" ] || { echo "PHALA_BIN=$PHALA_BIN is not an executable file: nothing deployed" >&2; exit 1; }
+  PHALA=("$PHALA_BIN")
+else
+  PHALA=(npx -y phala@1.2.8)
+fi
 
 [ -f "$JID_FILE" ] || { echo "no $JID_FILE" >&2; exit 1; }
 FACTORY_FLAG=()
