@@ -13,11 +13,11 @@
  *   below-floor       the asker (G's owner)   G.raise with minClaimBps 7999          BelowFloor
  *   zero-reward       the asker               G.raise with reward 0                  BelowReward
  *   early-award       anyone                  G.award before terms.deadline          TooEarly
- *   jid-set-address   J_id                    setAddress(60) on judge.ahand.eth      EACUnauthorizedAccountRoles
- *   asker-hand-name   the asker               setText on h84532-<id>.judge.ahand.eth EACUnauthorizedAccountRoles
+ *   jid-set-address   J_id                    setAddress(60) on mod.ahand.eth      EACUnauthorizedAccountRoles
+ *   asker-hand-name   the asker               setText on h84532-<id>.mod.ahand.eth EACUnauthorizedAccountRoles
  *
  * The first four need --rpc, --guard and --hand (no-pick also a give link of that Hand: any
- * helper's answer); the last two need --ens-rpc (judge.ahand.eth on Ethereum Sepolia, or an anvil
+ * helper's answer); the last two need --ens-rpc (mod.ahand.eth on Ethereum Sepolia, or an anvil
  * fork of it) and asker-hand-name also --ens-hand. An attack whose inputs are missing is skipped
  * and says why. --dry runs every call as `eth_call` only and sends nothing.
  *
@@ -129,11 +129,11 @@ async function raiseArgs(overrides: { reward?: bigint; minClaimBps?: number }) {
   ] as const;
 }
 
-/** The judge registry's resolver for a label, read registry by registry (a missing name's UR lookup walks up to its parent). */
+/** The verifier registry's resolver for a label, read registry by registry (a missing name's UR lookup walks up to its parent). */
 async function handResolver(label: string): Promise<Address> {
   const ahand = await ens!.readContract({ address: ETH_REGISTRY, abi: registryAbi, functionName: "getSubregistry", args: ["ahand"] });
-  const judge = await ens!.readContract({ address: ahand, abi: registryAbi, functionName: "getSubregistry", args: ["judge"] });
-  if (judge === zeroAddress) throw new Error("judge.ahand.eth has no registry yet");
+  const judge = await ens!.readContract({ address: ahand, abi: registryAbi, functionName: "getSubregistry", args: [JUDGE_NAME.split(".")[0]!] });
+  if (judge === zeroAddress) throw new Error(`${JUDGE_NAME} has no registry yet`);
   return ens!.readContract({ address: judge, abi: registryAbi, functionName: "getResolver", args: [label] });
 }
 
@@ -201,9 +201,9 @@ async function plan(attack: Attack): Promise<Planned> {
       const resolver = await ens.getEnsResolver({ name: JUDGE_NAME, universalResolverAddress: UNIVERSAL_RESOLVER });
       const parent = await ens.getEnsResolver({ name: "ahand.eth", universalResolverAddress: UNIVERSAL_RESOLVER });
       // A name without a resolver of its own is read through its parent's: then this tries ahand.eth's.
-      if (resolver === parent) p.who += ", judge.ahand.eth not set up yet: ahand.eth's resolver";
+      if (resolver === parent) p.who += `, ${JUDGE_NAME} not set up yet: ahand.eth's resolver`;
       const key = keyFrom("JID_KEY_FILE", 2, ensLocal);
-      // J_id tries to point judge.ahand.eth at itself: it may write two text keys, never an address.
+      // J_id tries to point mod.ahand.eth at itself: it may write two text keys, never an address.
       const args = [dnsName(JUDGE_NAME), 60n, privateKeyToAddress(key)] as const;
       return { ...p, call: { chain: "ens", key, address: resolver, abi: resolverAbi as Abi, functionName: "setAddress", args } };
     }
