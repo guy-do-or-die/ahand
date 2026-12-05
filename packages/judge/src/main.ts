@@ -47,6 +47,7 @@ import { errorCode, guardProcess, log } from "./log.ts";
 import { listen, openWrap, type Arrived } from "./nostr.ts";
 import { Spawner } from "./spawn.ts";
 import { coreEngine, type Engine, type EngineHand } from "./engine.ts";
+import { isJunk } from "./sieve.ts";
 import { aciTransport, type Transport } from "./model.ts";
 import { Tee, type Mode } from "./tee.ts";
 import { watchPaid } from "./award.ts";
@@ -142,6 +143,8 @@ export interface ServedHand {
   ens?: { name: string; spawnTx?: Hex };
   /** After the reveal: answers, rule values and salts are gone. */
   erased: boolean;
+  /** The Hand's judging chain: S7–S10 per held answer, in arrival order, off the intake queue. */
+  judging: Promise<void>;
 }
 
 /** One place for every Hand this instance serves, keyed `chainId:handId`. */
@@ -299,15 +302,32 @@ export class Judge {
     const answer: Answer = { seq, baseBlock: now.block, giveHash, envelope: env, shakes, give };
     h.answers.set(giveHash.toLowerCase(), answer);
     log("I_HELD", { hand: h.handId, seq });
-    // S7–S10, verdict, card: the core
-    const out = await h.engine.judge({ text: env.text, fields: env.fields, giveHash, hops: shakes.length, seq, copies: 1 });
-    if ("drop" in out) {
+    // S8 junk does not look at the hidden facts: decided here, so the public counter moves at once.
+    if (isJunk(env.text, env.fields as Record<string, string>)) {
       h.counts.dropped.junk++;
       return;
     }
+    // S7–S10, the verdict and the card run on the Hand's own chain, off this queue: a model call
+    // (made only for right fields) must not delay the next answer's Held or counters (REVIEW-1 #4).
+    h.judging = h.judging
+      .then(() => this.judgeOne(h, answer, shakes.length))
+      .catch((error) => log("E_PIPELINE", { hand: h.handId, kind: errorCode(error) }));
+  }
+
+  /** The core's judgment of one held answer, in arrival order per Hand. */
+  private async judgeOne(h: ServedHand, answer: Answer, hops: number): Promise<void> {
+    if (h.erased) return;
+    const env = answer.envelope;
+    const out = await h.engine.judge({ text: env.text, fields: env.fields, giveHash: answer.giveHash, hops, seq: answer.seq, copies: h.copies.get(answer.seq) ?? 1 });
+    if ("drop" in out || h.erased) return;
     answer.card = out;
-    h.cards.push(out);
     this.refreshCards(h);
+  }
+
+  /** Waits until every wrap taken so far is held and every held answer of `h` is judged. */
+  async judged(h: ServedHand): Promise<void> {
+    await this.queue;
+    await h.judging;
   }
 
   /** Recomputes the top cards and remembers their hash as published. */
