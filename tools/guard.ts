@@ -14,7 +14,7 @@
  *
  * A rule may name the person it seeks by ENS name (C5a): `raise --person NAME` reads it on mainnet
  * (MAINNET_RPC, or --mainnet) and seals name, address and holder into the rule; `give --consent
- * INDEX` adds that stand account's signed consent for this answer. On a stand the mod reads the same
+ * INDEX` adds that stand account's signed consent for this answer (or `--consent-sig 0x…` one made on /consent). On a stand the mod reads the same
  * MAINNET_RPC (`MAINNET_RPC=… bun infra/stand/mod.ts up`); `person-on-fork` points a name on an
  * anvil mainnet fork at a stand account, so its key can sign.
  *
@@ -288,7 +288,8 @@ async function give(world: World, slot: number, argv: string[]): Promise<void> {
   const chat = newChatKey();
   // C5a: the named person's consent for this answer, signed by a stand account standing for them.
   const consentBy = flagValue(argv, "--consent");
-  const consent = consentBy === undefined ? undefined : { sig: await world.account(Number(consentBy)).signTypedData(consentTypedData({ name: flagValue(argv, "--consent-name") ?? stateOf(slot, argv).person ?? "", chainId: target.chainId, core: target.core, handId: target.handId, signer: account.address })) };
+  const pasted = flagValue(argv, "--consent-sig") as Hex | undefined;
+  const consent = pasted ? { sig: pasted } : consentBy === undefined ? undefined : { sig: await world.account(Number(consentBy)).signTypedData(consentTypedData({ name: flagValue(argv, "--consent-name") ?? stateOf(slot, argv).person ?? "", chainId: target.chainId, core: target.core, handId: target.handId, signer: account.address })) };
   const envelope: GuardedGive = { v: 1, kind: "give", hand: { chainId: target.chainId, core: target.core, handId: target.handId.toString() }, giveLink, text, fields, salt: answer.salt, replyTo: chat.pub, ...(consent ? { consent } : {}) };
   const { wrap } = wrapEnvelope(target.inbox, envelope, chat.secret);
   const answers = await nostrTransport([world.stand.relay!]).publish(wrap);
