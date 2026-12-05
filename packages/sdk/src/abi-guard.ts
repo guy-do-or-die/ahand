@@ -1,8 +1,9 @@
-// The ABIs of AHandGuard, AHandGuardFactory and ENSv2HandNameReader (contracts/src/guard/), copied from forge's build
+// The ABIs of AHandGuard, AHandGuardFactory, ENSv2HandNameReader and StandHandNameReader (contracts/src/guard/), copied from forge's build
 // output: contracts/out/AHandGuard.sol/AHandGuard.json and
 // contracts/out/AHandGuardFactory.sol/AHandGuardFactory.json and
-// contracts/out/ENSv2HandNameReader.sol/ENSv2HandNameReader.json, field `abi`. Do not edit by hand;
-// after a change to the guard, `forge build` in contracts/ and copy all three again.
+// contracts/out/ENSv2HandNameReader.sol/ENSv2HandNameReader.json and
+// contracts/out/StandHandNameReader.sol/StandHandNameReader.json (the local stand only), field `abi`. Do not edit by hand;
+// after a change to the guard, `forge build` in contracts/ and copy all four again.
 
 export const aHandGuardAbi = [
   {
@@ -538,4 +539,68 @@ export const ensV2HandNameReaderAbi = [
     stateMutability: "pure",
   },
   { type: "error", name: "ZeroAddress", inputs: [] },
+] as const;
+
+export const standHandNameReaderAbi = [
+  {
+    type: "constructor",
+    inputs: [{ name: "namer", type: "address", internalType: "address" }],
+    stateMutability: "nonpayable",
+  },
+  {
+    type: "function",
+    name: "NAMER",
+    inputs: [],
+    outputs: [{ name: "", type: "address", internalType: "address" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "keyOf",
+    inputs: [{ name: "handId", type: "uint256", internalType: "uint256" }],
+    outputs: [{ name: "", type: "address", internalType: "address" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "name",
+    inputs: [
+      { name: "handId", type: "uint256", internalType: "uint256" },
+      { name: "key", type: "address", internalType: "address" },
+      { name: "expiry", type: "uint64", internalType: "uint64" },
+    ],
+    outputs: [],
+    stateMutability: "nonpayable",
+  },
+  {
+    type: "function",
+    name: "names",
+    inputs: [{ name: "handId", type: "uint256", internalType: "uint256" }],
+    outputs: [
+      { name: "key", type: "address", internalType: "address" },
+      { name: "expiry", type: "uint64", internalType: "uint64" },
+    ],
+    stateMutability: "view",
+  },
+  {
+    type: "event",
+    name: "Named",
+    inputs: [
+      {
+        name: "handId",
+        type: "uint256",
+        indexed: true,
+        internalType: "uint256",
+      },
+      { name: "key", type: "address", indexed: false, internalType: "address" },
+      {
+        name: "expiry",
+        type: "uint64",
+        indexed: false,
+        internalType: "uint64",
+      },
+    ],
+    anonymous: false,
+  },
+  { type: "error", name: "NotNamer", inputs: [] },
 ] as const;
