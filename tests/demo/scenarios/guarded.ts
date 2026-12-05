@@ -67,6 +67,8 @@ export default defineScenario({
     { who: "anya", do: "say-thanks-guarded", hand: "aigerim" },
     { who: "anya", do: "reveal", hand: "aigerim", words: "It's me, Aigerim." },
     { who: "anya", do: "write-helper", hand: "aigerim", words: "Aigerim, it's Anya from the third floor! I'll call you tonight." },
+    { who: "aigerim", do: "answer-outcome", thanked: true },
+    { who: "ruslan", do: "answer-outcome", thanked: false },
   ],
   checks: [
     { hand: "aigerim", state: "thanked" },

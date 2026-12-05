@@ -1080,6 +1080,8 @@ Runs on: stand · covers: flow:raise, flow:shake, flow:give, flow:thank · tags:
 11. Anya says thanks for the answer that passed: the reward goes out
 12. Only now Anya reads the words: the very answer the thanks went to
 13. Anya writes to the helper: “Aigerim, it's Anya from the third floor! I'll call you tonight.”
+14. Aigerim sees the thanks went to their answer
+15. Ruslan sees the thanks went to another answer, not theirs
 
 Checked on the chain at the end:
 

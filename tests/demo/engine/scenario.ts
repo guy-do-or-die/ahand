@@ -231,6 +231,8 @@ export type Action =
   | { do: "reveal"; hand: string; words: string }
   /** On the asker's page: a note to the helper, sent from the asker's key. */
   | { do: "write-helper"; hand: string; words: string }
+  /** A helper on their own answer page once the Hand is thanked: the thanks is theirs (`thanked`), or another answer's. */
+  | { do: "answer-outcome"; thanked: boolean }
   /** The raiser opens /my on the device that raised, unlocks, and waits for the answer (the one with `words`, or the only one). */
   | { do: "read-answers"; hand: string; words?: string; total?: number }
   /** The raiser replies to the answer open on /my. */
