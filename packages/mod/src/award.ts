@@ -17,7 +17,7 @@ import { awardable } from "./ensname.ts";
 import { errorCode, log } from "./log.ts";
 import type { Mod, ServedHand } from "./main.ts";
 import { publish, sealTo } from "./nostr.ts";
-import { ensureName } from "./spawn.ts";
+import { ensureName, nameDue } from "./spawn.ts";
 
 const HEX32 = /^0x[0-9a-fA-F]{64}$/;
 const SIG = /^0x[0-9a-fA-F]+$/;
@@ -93,6 +93,8 @@ async function awardOnce(mod: Mod, chainId: number, handId: bigint): Promise<Awa
   if (now.timestamp < h.terms.deadline) return { ...scope, refused: "too-early" };
   if (!h.terms.autoAward || h.engine.autoAwardOff()) return { ...scope, refused: "no-auto-award" };
   if (h.award) return { ...scope, ...h.award, awardSig: h.award.awardSig };
+  // The guard pays an Award only for a Hand whose name names this K: name it first, or refuse.
+  if (mod.spawner && !(await ensureName(mod, h))) return { ...scope, refused: "no-name" };
   await mod.allChecked(h);
   // C5a: on a rule that names a person, only an answer the person signed is awarded.
   const best = mod.engine.bestPass(awardable(h.cards, h.rule.person));
@@ -209,8 +211,9 @@ export function watchPaid(mod: Mod, everyMs = 4_000): { stop(): void } {
       for (const h of mod.hands.values()) {
         if (h.erased) continue;
         try {
-          // About once a minute: a Hand's name cleared by the owner (a squatted label) is spawned again.
-          if (ticks % 15 === 0) await ensureName(mod, h);
+          // The Hand's name: tried until it stands (the guard awards only through it), then about
+          // once a minute, so a name the owner cleared (a squatted label) is spawned again.
+          if (nameDue(h, ticks)) await ensureName(mod, h);
           await settle(mod, h);
         } catch (error) {
           log("W_CHAIN", { hand: h.handId, kind: errorCode(error) });

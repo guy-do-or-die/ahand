@@ -419,7 +419,7 @@ export type PickRefusal = "unknown-cards" | "bad-sig" | "unknown-give";
 export type PickBody = HandScoped & ({ txHash: Hex } | { refused: PickRefusal });
 
 /** After terms.deadline: K signs `Award(handId, giveHash, cardsHash)` for the best pass, J_id sends `G.award`. Ties go to the smaller seq. */
-export type AwardRefusal = "too-early" | "no-auto-award" | "no-pass";
+export type AwardRefusal = "too-early" | "no-auto-award" | "no-pass" | "no-name";
 export type AwardBody = HandScoped &
   ({ txHash: Hex; giveHash: Hex; cardsHash: Hex; awardSig: Hex } | { refused: AwardRefusal });
 
