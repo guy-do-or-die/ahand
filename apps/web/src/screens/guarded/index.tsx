@@ -18,7 +18,7 @@ import type { JudgeRecords } from "./endpoint";
 import type { RoleGraph } from "./roles";
 import type { Restart } from "./restarts";
 import { CardsRefused, droppedTotal, pickCommand, pickTypedData, publicOf, revealKeyOf, sendPick, type Card, type Cards, type Status } from "./judge";
-import { cardPhrases, unknownReasons, verdictText } from "./phrases";
+import { cardPhrases, lensFacts, verdictText } from "./phrases";
 import { GTID } from "./testids";
 import { GO, isRefusal, useEndpoint, useInfo, useJudgeRecords, useRestarts, useRoleGraph, usePaid, useGuard, useReveal, useVerifier, type Read, type Verifier } from "./useGuarded";
 
@@ -144,7 +144,7 @@ function Counters({ verifier, base, closed, records, handId, demo }: { verifier?
     const live = records?.demo && records.demo.handId !== handId && !demo ? records.demo.handId : undefined;
     return (
       <div className="ah-note flex flex-col gap-2 rounded-[var(--r-control)] px-4 py-3" data-testid={GTID.trouble} data-value="unknown">
-        <p className="m-0">{records?.instance ? t("guarded.judge.restarted", { block: records.instance.boot }) : t("guarded.judge.gone")}</p>
+        <p className="m-0">{t("guarded.judge.gone")}</p>
         {live !== undefined ? (
           <a className="self-start font-semibold" href="/g" onClick={(event) => {
               event.preventDefault();
@@ -158,7 +158,7 @@ function Counters({ verifier, base, closed, records, handId, demo }: { verifier?
   }
   return (
     <div data-testid={GTID.counts} data-received={value.received} data-dropped={droppedTotal(value)}>
-      <MetaLine text={t("guarded.counts", { received: value.received, dropped: droppedTotal(value) })} />
+      <MetaLine text={t("guarded.received", { n: value.received })} />
     </div>
   );
 }
@@ -224,12 +224,11 @@ function Answers({ chainId, handId, r, base, terms, verifier, open }: { chainId:
 function CardRow({ card, children }: { card: Card; children?: ReactNode }) {
   const lens = useLens();
   const phrases = cardPhrases(card, t);
-  const unknown = unknownReasons(card);
   return (
     <li className="flex flex-col gap-2 py-4" data-testid={GTID.card} data-verdict={card.verdict} data-give-hash={card.giveHash}>
       <p className="m-0 text-[length:var(--fs-body-lg)] leading-snug">
-        <span className="font-bold">{verdictText(card, t)}</span>
-        {phrases.map((phrase, index) => (
+        <span className="font-bold">{card.order > 0 ? t("guarded.card.title", { n: card.order }) : verdictText(card, t)}</span>
+        {(card.order > 0 ? [verdictText(card, t), ...phrases] : phrases).map((phrase, index) => (
           <span key={index}>
             {" · "}
             {phrase}
@@ -238,9 +237,7 @@ function CardRow({ card, children }: { card: Card; children?: ReactNode }) {
       </p>
       {lens ? (
         <p className="ah-meta ah-meta--exact m-0 break-all">
-          giveHash {card.giveHash}
-          {unknown.length > 0 ? ` · ${unknown.join(" · ")}` : ""}
-          {card.receipt ? ` · ACI ${card.receipt}` : ""}
+          {[`giveHash ${card.giveHash}`, ...lensFacts(card, t), ...(card.receipt ? [`ACI ${card.receipt}`] : [])].join(" · ")}
         </p>
       ) : null}
       {children}
@@ -372,8 +369,10 @@ function LensFacts({ chainId, handId, terms, r, base, verifier, paid }: { chainI
         </Fact>
       ) : null}
       {paid ? (
-        <Fact label="thanks.giveHash">
-          <span className="ah-meta ah-meta--exact break-all">{paid}</span>
+        <Fact label={t("guarded.lens.fingerprint")}>
+          <span className="ah-meta ah-meta--exact break-all">
+            {paid} · {t("guarded.lens.fingerprintMatch", { hand: handId.toString() })}
+          </span>
         </Fact>
       ) : null}
       {base ? (
