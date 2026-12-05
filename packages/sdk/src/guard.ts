@@ -450,7 +450,8 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
   // 2. ENS.
   if (!records) return fail(2, ensError ?? "sepolia-unreachable"), stop();
   {
-    const at = { chain: "sepolia" as const, block: records.block.toString() };
+    // Pinned records were read from no chain: the line then names no block.
+    const at = records.block === undefined ? undefined : { chain: "sepolia" as const, block: records.block.toString() };
     const facts: Record<string, string> = { source: input.ens.source, mod: MOD_NAME };
     if (records.jId) facts.jId = records.jId;
     if (records.endpoint) facts.endpoint = records.endpoint;
@@ -465,7 +466,7 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
     if (!records.core || !isAddressEqual(records.core, core)) return fail(2, "core-mismatch", facts, at), stop();
     if (!records.token || !isAddressEqual(records.token, coreHand.token)) return fail(2, "token-mismatch", facts, at), stop();
     if (records.factoryChain !== undefined && records.factoryChain !== chainId) return fail(2, "guards-chain", facts, at), stop();
-    set(2, { state: "pass", facts, at });
+    set(2, { state: "pass", facts, ...(at ? { at } : {}) });
   }
 
   // 3. The quote: binds K, N and J_id to the measured image.

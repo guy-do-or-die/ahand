@@ -6,7 +6,7 @@ const sha384Hex = (text: string) => `0x${createHash("sha384").update(text).diges
 
 import type { AttestBody, InfoBody } from "../../mod/src/api.ts";
 import { checkAppCompose, checkQuote, eventsBound, readTdReport, replayRtmr3, reportDataOf, runtimeEventDigests, type QuotePins } from "../src/quote.js";
-import { addressIn, chainIn, fixtureEns, sepoliaReader } from "../src/ens.js";
+import { addressIn, chainIn, fixtureEns, pinnedEns, sepoliaReader } from "../src/ens.js";
 import { coinTypeOf, ENS_CHAIN_ID, HANDS_CHAIN_ID, HANDS_COIN_TYPE, handLabel } from "../src/guard-names.js";
 
 const K: Address = "0x1000000000000000000000000000000000000001";
@@ -190,5 +190,13 @@ describe("ENS helpers", () => {
     const fixture = fixtureEns({ core: CORE, jId: J_ID });
     expect(fixture.source).toBe("fixture");
     expect(await fixture.handName(FACTORY, 84532, 1n)).toBeUndefined();
+  });
+
+  test("pinned records are the caller's own values, with no block, no spawner and no Hand name", async () => {
+    const records = { core: CORE, token: USDC, jId: J_ID, endpoint: "https://mod.example", factory: FACTORY, factoryChain: 84532 };
+    const pinned = pinnedEns({ ...records, spawner: FACTORY });
+    expect(pinned.source).toBe("pinned");
+    expect(await pinned.mod(84532)).toEqual(records);
+    expect(await pinned.handName(FACTORY, 84532, 1n)).toBeUndefined();
   });
 });

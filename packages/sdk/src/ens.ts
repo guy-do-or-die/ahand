@@ -116,10 +116,10 @@ export function sepoliaReader(rpcs: readonly string[] = SEPOLIA_RPCS, clients?: 
   };
 }
 
-/** What mod.ahand.eth and ahand.eth say, at one Sepolia block. */
+/** What mod.ahand.eth and ahand.eth say, at one Sepolia block; or the same values as the build pins them (`pinnedEns`). */
 export interface ModRecords {
-  /** The Sepolia block the records were read at. */
-  block: bigint;
+  /** The Sepolia block the records were read at. Absent when they were not read from ENS (pinned). */
+  block?: bigint;
   /** ahand.eth's address for the Hand's chain: Core. */
   core?: Address;
   /** ahand.eth's `ahand.token`: the reward token (CAIP-10). */
@@ -257,13 +257,17 @@ export async function readHandName(sepolia: Sepolia, spawner: Address, chainId: 
 }
 
 /**
- * Where a guarded Hand's check reads ENS from: Sepolia, or, on a stand only, a fixture with the
- * stand's own addresses (a stand's Core lives on a local chain no ENS name points at).
+ * Where a guarded Hand's check takes the mod's records from:
+ *
+ *   sepolia  ENS, read at run time from Sepolia.
+ *   pinned   the build's own configuration (`pinnedEns`), on any chain; nothing is read from ENS.
+ *   fixture  a stand's own addresses, on a stand only (a stand's Core lives on a local chain no
+ *            ENS name points at).
  */
 export interface GuardEns {
-  source: "sepolia" | "fixture";
+  source: "sepolia" | "fixture" | "pinned";
   mod(chainId: number): Promise<ModRecords>;
-  /** The Hand's name, or undefined while it has none. */
+  /** The Hand's name, or undefined while it has none. Pinned records have no names. */
   handName(spawner: Address, chainId: number, handId: bigint): Promise<HandNameRecords | undefined>;
 }
 
@@ -280,6 +284,32 @@ export function fixtureEns(records: Omit<ModRecords, "block">): GuardEns {
   return {
     source: "fixture",
     mod: async () => ({ block: 0n, ...records }),
+    handName: async () => undefined,
+  };
+}
+
+/**
+ * The mod's records fixed by the caller from the build's own configuration: Core, the reward
+ * token, J_id, the mod's endpoint, the guard factory and the chain it stands on (`factoryChain`).
+ * No Sepolia block, no spawner, and no Hand name is ever read.
+ *
+ * What this trusts: the build. Whoever ships it chooses these values, as they already choose the
+ * image a quote must measure to (quote.ts `QUOTE_PINS`). The check still holds each value against
+ * the chain and the quote: the guard is the pinned factory's clone, the Hand's Core and token are
+ * the pinned ones, the quoted compose carries the pinned Core, factory and token, and the quote's
+ * J_id is the pinned one.
+ *
+ * What is lost against ENS. Under a name the records are public: any wallet or agent reads them
+ * without this build, and the name's owner, a third party to the build, can change or withdraw
+ * them at once. Pinned, nobody outside the build can read them from a name, and no third party
+ * can change or stop them: they change only with a new build.
+ */
+export function pinnedEns(records: Omit<ModRecords, "block">): GuardEns {
+  // A spawner belongs to the ENS tree: pinned records carry none, whatever the caller passed.
+  const { spawner: _spawner, ...pinned } = records;
+  return {
+    source: "pinned",
+    mod: async () => ({ ...pinned }),
     handName: async () => undefined,
   };
 }
