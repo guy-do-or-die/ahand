@@ -7,7 +7,7 @@ import { config } from "../../config";
 import { openGiveLink } from "../my/inbox";
 import { GET_HAND } from "../my/place";
 import { readGuard, readPaid, type GuardTerms } from "./chain";
-import { allowedEndpoint, endpointFromEns } from "./endpoint";
+import { allowedEndpoint, endpointFromEns, judgeRecords, type JudgeRecords } from "./endpoint";
 import { CardsRefused, JudgeRefused, judgeBase, readCards, readStatus, type Cards, type Fetch, type Status } from "./judge";
 import { checkReveal, type RevealCheck } from "./reveal";
 
@@ -181,4 +181,25 @@ export function useEndpoint(chainId: number, handId: bigint, override: string | 
   if (accepted) return accepted;
   if (!guard) return null;
   return found && found.key === key ? found.base : undefined;
+}
+
+/** What judge.ahand.eth says of itself (the live demo Hand, the last start), read once; `{}` where there is no guard or no answer. */
+export function useJudgeRecords(): JudgeRecords | undefined {
+  const [records, setRecords] = useState<JudgeRecords>();
+  useEffect(() => {
+    const guard = config.guard;
+    if (!guard) {
+      setRecords({});
+      return;
+    }
+    let live = true;
+    judgeRecords(guard).then(
+      (value) => live && setRecords(value),
+      () => live && setRecords({}),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  return records;
 }

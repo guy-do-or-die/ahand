@@ -27,6 +27,12 @@ const ru: Record<keyof typeof en, string> = {
 
   "guarded.judge.gone": "Проверщик больше не ведёт эту руку. Если никого не выберут до срока, награда вернётся вам",
 
+  "guarded.judge.restarted": "Проверщик перезапущен в блоке {block} и больше не ведёт эту руку. Если никого не выберут до срока, награда вернётся",
+  "guarded.demo.title": "Живая охраняемая рука",
+  "guarded.demo.body": "Рука {n} поднята для показа. Факты в ней выдуманные, поэтому её ключ опубликован и её карточки видит любой",
+  "guarded.demo.none": "Сейчас живой демо-руки нет",
+  "guarded.demo.live": "Живая рука — {n}",
+
   "guarded.verdict.pass": "прошёл",
   "guarded.verdict.fail": "не прошёл",
   "guarded.verdict.cantVerify": "не могу проверить",

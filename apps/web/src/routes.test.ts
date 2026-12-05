@@ -48,6 +48,10 @@ describe("a Hand's paths leave out what is the site's own, as its address does",
 });
 
 describe("a guarded Hand's asker's page stands under /g/", () => {
+  test("alone, it is the live demo Hand", () => {
+    expect(at("/g")).toMatchObject({ name: "guarded", params: {} });
+  });
+
   test("by its number on the site's chain, by chain and number on another", () => {
     expect(at("/g/12")).toMatchObject({ name: "guarded", params: { hand: "12", chain: String(SITE_CHAIN) } });
     expect(at(`/g/${OTHER_CHAIN}/12`)).toMatchObject({ name: "guarded", params: { chain: String(OTHER_CHAIN), hand: "12" } });
