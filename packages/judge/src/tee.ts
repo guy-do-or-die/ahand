@@ -6,8 +6,9 @@
  * app-compose document verbatim (its sha256 is the compose hash), the VM configuration, and the
  * preimage of the report data.
  *
- * Mode "tee": the dstack guest agent. First the v0 `GetQuote` (old OS images and the 0.5 simulator
- * answer it), then the v1 `Attest` when v0 is refused (OS ≥ 0.6).
+ * Mode "tee": the dstack guest agent's v0 `GetQuote` and `Info`, which every OS image serves (0.6
+ * keeps the v0 surface beside v1) and the 0.5 simulator answers. A failed quote is a 503, never a
+ * body a helper's line 3 could not check.
  * Mode "operator": the same code on the operator's machine (the stand only). There is no quote; the
  * answer says so, and a helper's line 3 is red.
  */
@@ -96,40 +97,20 @@ export class Tee {
       return { nonce, quote: "0x", report_data, event_log: "", app_compose: "", vm_config: "", preimage };
     }
     const platform = await this.info();
-    try {
-      const q = await new DstackClientV0(this.endpoint).getQuote(rd);
-      return {
-        nonce,
-        quote: `0x${hex(q.quote)}` as Hex,
-        report_data,
-        event_log: q.event_log,
-        app_compose: platform.app_compose ?? "",
-        vm_config: q.vm_config ?? platform.vm_config ?? "",
-        preimage,
-      };
-    } catch (error) {
+    // dstack ≥ 0.6 still serves the v0 surface (dstack-sdk 0.6.0: v0 GetQuote and Info from 0.3 on).
+    // A v1 Attest blob alone could not pass a helper's line 3, so a failed quote is an error, not a body.
+    const q = await new DstackClientV0(this.endpoint).getQuote(rd).catch((error) => {
       log("E_ATTEST", { step: "QUOTE_V0", kind: errorCode(error) });
-    }
-    const a = await new DstackClient(this.endpoint).attest(rd);
+      throw Object.assign(new Error("E_ATTEST"), { code: "E_ATTEST" });
+    });
     return {
       nonce,
-      quote: "0x",
+      quote: `0x${hex(q.quote)}` as Hex,
       report_data,
-      event_log: (await this.eventLog()) ?? "",
+      event_log: q.event_log,
       app_compose: platform.app_compose ?? "",
-      vm_config: platform.vm_config ?? "",
+      vm_config: q.vm_config ?? platform.vm_config ?? "",
       preimage,
-      attestation: `0x${bytesToHex(a.attestation)}` as Hex,
     };
-  }
-
-  /** The event log from the v0 info, when the guest agent still answers it. */
-  private async eventLog(): Promise<string | undefined> {
-    try {
-      const v0 = await new DstackClientV0(this.endpoint).info();
-      return JSON.stringify(v0.tcb_info?.event_log ?? []);
-    } catch {
-      return undefined;
-    }
   }
 }
