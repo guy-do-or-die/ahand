@@ -158,7 +158,7 @@ const en = {
   "give.guard.state.operator": "operator",
   "give.guard.state.fail": "no",
   "give.guard.state.not-run": "not checked",
-  "give.guard.held": "The verifier has your answer. It came {n}th.",
+  "give.guard.held": "The verifier has your answer. It was number {n} to arrive.",
   "give.guard.heldWaiting": "Waiting for the verifier to confirm it has your answer.",
   "give.guard.heldMissing": "The verifier has not confirmed yet. Your answer is being sent again.",
   "give.check.guard": "Checking the verifier",
