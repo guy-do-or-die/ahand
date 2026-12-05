@@ -23,5 +23,6 @@ export type { RelayNote } from "./relays.ts";
 export { DELIVERED_ACKS, RECOMMENDED_RELAYS, UNSUITABLE_RELAYS, acksNeeded } from "./relays.ts";
 export type { Outbox, OutboxEntry, OutboxOptions, OutboxStore, RelayMark } from "./outbox.ts";
 export { openOutbox } from "./outbox.ts";
+export { openSealed, sealTo } from "./sealed.ts";
 export type { BlobKeys, ShortRelayOptions, Stored } from "./short.ts";
 export { BLOB_LIFETIME, MAX_BLOB_TEXT, blobFilter, fetchBlob, openBlob, sealBlob, storeBlobs } from "./short.ts";
