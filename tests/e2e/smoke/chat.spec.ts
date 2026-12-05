@@ -644,7 +644,7 @@ test("hook, reply, gist: the reply carries the Hand's receipt, the giver's devic
   const [download] = await Promise.all([giver.waitForEvent("download"), giver.getByTestId("give-receipt-save").click({ timeout: 20_000 })]);
   const file = JSON.parse(readFileSync((await download.path())!, "utf8")) as {
     reply: `0x${string}`;
-    helper: `0x${string}`;
+    giver: `0x${string}`;
     hand: { dataHash: `0x${string}` };
     domain: { chainId: number; verifyingContract: `0x${string}` };
     receipts: { sig: `0x${string}`; reward: string }[];
@@ -652,7 +652,7 @@ test("hook, reply, gist: the reply carries the Hand's receipt, the giver's devic
   };
   expect(file.receipts).toHaveLength(1);
   expect(file.answer).toMatchObject({ hook: HOOK, gist: GIST });
-  const fields = { chainId: file.domain.chainId, signals: file.domain.verifyingContract, handId: BigInt(raised.handId), helper: file.helper, reward: BigInt(file.receipts[0]!.reward), dataHash: file.hand.dataHash };
+  const fields = { chainId: file.domain.chainId, signals: file.domain.verifyingContract, handId: BigInt(raised.handId), giver: file.giver, reward: BigInt(file.receipts[0]!.reward), dataHash: file.hand.dataHash };
   expect(await checkReply(file.reply, fields, file.receipts[0]!.sig)).toBe(true);
   expect(await checkReply(file.reply, { ...fields, reward: fields.reward / 2n }, file.receipts[0]!.sig)).toBe(false);
 
