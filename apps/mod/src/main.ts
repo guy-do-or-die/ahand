@@ -43,6 +43,7 @@ import {
   type SignedGive,
   type SignedShake,
 } from "@ahand/sdk";
+import { createHash } from "node:crypto";
 import { isAddress, isAddressEqual, type Address, type Hex } from "viem";
 
 import type { AwardBody, Card, CardsPlain, GuardedGive, HeldBody, HiddenFields, Outcome, PickInfo, PublicCounts, PublicRule, Rule, Signed } from "./api.ts";
@@ -64,6 +65,11 @@ import { watchPaid } from "./award.ts";
 
 /** S0 (READER.md §7.4): wrap ≤ 8 KB, text ≤ 4 KB, a field ≤ 32 characters, ≤ 8 route steps, kind 1059. */
 export const LIMITS = { wrapBytes: 8 * 1024, textBytes: 4 * 1024, fieldChars: 32, routeHops: 8, wrapKind: 1059 } as const;
+
+/** A short fixed-size key for a set that only answers "seen before?". */
+function digest(data: string | Uint8Array): string {
+  return createHash("sha256").update(data).digest("base64");
+}
 
 /* ------------------------------------------------------------------ config */
 
@@ -156,9 +162,9 @@ export interface ServedHand {
   publicRule: PublicRule;
   engine: EngineHand;
   counts: PublicCounts;
-  /** S3: give links seen, byte for byte. */
+  /** S3: a digest of each give link's bytes that checked out (S4, S5); never the link itself. */
   links: Set<string>;
-  /** S6: exact keys → seq of the first. */
+  /** S6: a digest of each exact key → seq of the first. */
   exact: Map<string, number>;
   copies: Map<number, number>;
   seq: number;
@@ -294,9 +300,10 @@ export class Mod {
     const now = await this.chain.now();
     this.chainTime = Math.max(this.chainTime, now.timestamp);
     if (now.timestamp >= h.terms.deadline) return void h.counts.dropped.late++;
-    // S3: the same give link twice, byte for byte
-    if (h.links.has(env.giveLink)) return void h.counts.dropped.dup++;
-    h.links.add(env.giveLink);
+    // S3: the same give link twice, byte for byte (whatever address it travels in). Only a digest
+    // is kept, and only once the link checked out below: a link that fails costs no memory.
+    const linkKey = digest(bytes);
+    if (h.links.has(linkKey)) return void h.counts.dropped.dup++;
     // S4: the Give checks against the route, as Core's checkGive would
     let shakes: SignedShake[];
     let give: SignedGive;
@@ -324,8 +331,9 @@ export class Mod {
     // S5: the words are the ones the Give commits to
     const words = guardedWords(env.text, env.fields);
     if (!isAnswerOf(give.give.dataHash, words, env.salt)) return void h.counts.dropped.commit++;
+    h.links.add(linkKey);
     // S6: exact duplicates after normalising fold into the first
-    const key = this.engine.exactKey(env.text, env.fields);
+    const key = digest(this.engine.exactKey(env.text, env.fields));
     const first = h.exact.get(key);
     if (first !== undefined) {
       h.copies.set(first, (h.copies.get(first) ?? 1) + 1);
