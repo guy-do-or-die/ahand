@@ -8,8 +8,8 @@ included, reads an answer before it is paid for.
 **The mod** is the agent that makes this work: the raiser's own moderator, a verifier that runs in
 an Intel TDX enclave on Phala Cloud. It holds the answers for moderation, checks each one against
 a rule the raiser fixed when raising, sorts them, filters spam, shows the raiser only cards that
-say nothing of the answer's content, and pays the best passing answer at the deadline if the
-raiser vanished. The words open to the raiser only
+say nothing of the answer's content, and, when asked after the deadline, awards the best passing
+answer if the raiser vanished (no timer calls it yet: someone has to ask, see step 8). The words open to the raiser only
 after one transaction on Base paid the helper and everyone who passed the link on. The mod's ENS
 name is `mod.ahand.eth` and the code calls it `judge` (`packages/judge`).
 
@@ -24,7 +24,7 @@ Ethereum Sepolia for the names. It is unaudited.
 2. **The words opened are the words paid for.** The raiser gets the words and their salt and checks
    `isAnswerOf(give.dataHash, words, salt)` against the Give Core paid.
 3. **Nobody redirects the money.** Core pays exactly the Give's signed route. The guard decides only
-   who may start the payment: the raiser's Pick, or the mod's Award at the deadline.
+   who may start the payment: the raiser's Pick, or the mod's Award after the deadline.
 4. **Nobody swaps the mod after the raise.** The mod's keys K and N stand in the Hand's description
    (its dataHash, which Core keeps unchanged), K also in the guard's terms, and both in the Hand's
    ENS name. A helper's app seals nothing until all of them agree with a fresh quote.
@@ -39,7 +39,7 @@ not "you will be paid".
 |---|---|---|
 | `O` | the raiser's account | owns the guard; signs the Pick |
 | `G` | the raiser's guard, an EIP-1167 clone | raises the Hand in Core; thanks on a Pick or an Award |
-| `R` | the raiser's reveal key, a Nostr key made at the raise | cards and paid words are sealed to it; the page keeps it in the address fragment |
+| `R` | the raiser's reveal key, a Nostr key made at the raise | cards and paid words are sealed to it; the raiser's page `/g/` is to keep it in the address fragment, and `tools/guard.ts` keeps it in the stand's state file meanwhile |
 | `K` | the mod's instance, an EVM key drawn in RAM at each start | signs every answer, `Held`, `Award`; is `terms.verifier` |
 | `N` | the mod's instance, a Nostr key drawn in RAM at each start | answers and the rule are sealed to it; is the Hand's `inbox.n1` |
 | `J_id` | the mod's gas key, in the CVM's encrypted environment | relays the Pick and the Award; writes two ENS records |
@@ -69,9 +69,15 @@ ends in a refund: that is the price of a new image never reading old answers.
    `G.thankPicked`, with the route and Give only it holds. One transaction pays the helper and
    everyone on the route.
 7. **Reveal.** On `Thanked`, the mod seals the words, the salt and the give link to R and erases the
-   Hand's answers and rule. The page shows the words only if they hash to the paid Give.
-8. **Deadline.** With `autoAward`, from `terms.deadline` (at least six hours before the expiry) K
-   signs `Award` for the best passing answer and anyone can send `G.award`. This protects a helper
+   Hand's answers and rule. The raiser's words are checked against the paid Give before they are
+   shown: `tools/guard.ts reveal` does this today (the hash of the give link equals Core's
+   `thanks(id).giveHash`, and `isAnswerOf` holds); the raiser's page `/g/`, still being merged,
+   will do the same.
+8. **Deadline.** With `autoAward`, from `terms.deadline` (at least six hours before the expiry)
+   anyone may ask the mod for an Award: `POST /v1/award/:chain/:id`, which `tools/guard.ts award`
+   calls. K then signs `Award` for the best passing answer and J_id sends `G.award`. Nothing calls
+   it on its own yet: the mod has no timer in this build. If nobody asks before the expiry, the Hand
+   refunds to the raiser. This protects a helper
    from a raiser who vanished, not from one who is clever. "Cannot be checked" is never awarded.
 
 ## The guard on Base
@@ -187,7 +193,8 @@ refuses a card holding any token of the answer.
 - One person holds every root today: the ENS name, the Phala account, the Vercel deployment.
 - A restart of the mod refunds every open guarded Hand.
 - The raiser can pay a puppet or refund. `autoAward` protects against a raiser who vanished, not a
-  clever one.
+  clever one, and in this build only if someone asks the mod for the Award before the expiry: there
+  is no timer yet.
 - "Passed" means "knows the fact", not "is the person". A fact of low entropy can be guessed, and a
   pass is itself information.
 - If the mod is down at the deadline, the helper loses; if it is down before, the raiser cannot pay
