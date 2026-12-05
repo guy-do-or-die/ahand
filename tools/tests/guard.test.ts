@@ -15,7 +15,7 @@ import { createTestClient, createWalletClient, getAddress, http, zeroAddress, ty
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 import { foundry } from "viem/chains";
 
-import { factoryRecordOf, keyFromFile, raiserPage, siteOf } from "../guard.ts";
+import { factoryRecordOf, keyFromFile, operatorAllowed, raiserPage, siteOf } from "../guard.ts";
 import { ANVIL_KEYS, REPO, SITE, chainOn, testPort, type Chain } from "./fixtures.ts";
 
 let chain: Chain;
@@ -117,6 +117,12 @@ describe("keys from a file", () => {
     expect(run.stderr).toContain("no key on the command line");
   });
 
+  test("--fork with an RPC not on this machine is refused before anything is read", () => {
+    const run = guard("cards", "--rpc", "https://sepolia.base.org", "--fork", "--state", stateDir, "--hand", "1");
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("--fork names a fork on this machine");
+  });
+
   test("--slot and --rpc together are refused", () => {
     const run = guard("cards", "--slot", "3", "--rpc", chain.rpc, "--hand", "1");
     expect(run.status).toBe(1);
@@ -138,6 +144,16 @@ describe("what the flags default to", () => {
     spawnSync("mkdir", ["-p", join(repo, "contracts/deployments")]);
     writeFileSync(join(repo, "contracts/deployments/84532-guard.json"), JSON.stringify({ factory: factory.toLowerCase() }));
     expect(factoryRecordOf(84532, repo)).toBe(factory);
+  });
+
+  test("a mod in operator mode passes line 3 only on chain 31337 behind a local RPC, or on a fork --fork names", () => {
+    expect(operatorAllowed("http://127.0.0.1:8545", 31337, false)).toBe(true);
+    expect(operatorAllowed("http://localhost:8545/", 31337, false)).toBe(true);
+    // A localhost RPC may forward to a public chain: its chain id alone does not make it a fork.
+    expect(operatorAllowed("http://127.0.0.1:8545", 84532, false)).toBe(false);
+    expect(operatorAllowed("http://127.0.0.1:48545", 84532, true)).toBe(true);
+    expect(operatorAllowed("https://sepolia.base.org", 84532, true)).toBe(false);
+    expect(operatorAllowed("https://rpc.example.org", 31337, false)).toBe(false);
   });
 
   test("the raiser's page carries the mod's origin in the query and R after #", () => {

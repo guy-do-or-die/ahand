@@ -25,12 +25,14 @@
  *   --site URL         where the links point; default: the site configuration of that chain
  *                      (apps/web/src/config/*.json: https://am.ahand.in for Base Sepolia)
  *   --relay URL        repeatable; default: the relays the mod's compose listens on (@ahand/deliver)
+ *   --fork             the RPC is an anvil fork on this machine of another chain (Base Sepolia):
+ *                      a mod in operator mode passes line 3 there; refused unless the RPC is local
  *
  * Off a stand nothing mines blocks (every send waits for its receipt), no Hand is named (a factory
  * with no name reader, `NAMES()` zero, wants none; one with a reader is named by the mod's spawner),
  * and the helper's check takes the mod's records as the build pins them (@ahand/sdk `pinnedEns`):
  * Core and the token from the factory, the factory, the endpoint and J_id from the flags. Line 3
- * may be "operator" only when the RPC is this machine's (a local fork).
+ * may be "operator" only when the RPC is this machine's and its chain is 31337, or with --fork.
  *
  * A rule may name the person it seeks by ENS name (C5a): `raise --person NAME` reads it on mainnet
  * (MAINNET_RPC, or --mainnet) and seals name, address and holder into the rule; `give --consent
@@ -204,7 +206,7 @@ export interface Net {
   mod: ModFile;
   /** Where the mod's records come from for the helper's check: the stand's fixture, or the flags (pinned). */
   ens(jId: Address | undefined, endpoint: string): GuardEns;
-  /** The RPC is this machine's: a mod in operator mode passes line 3 as "operator". */
+  /** A local chain (31337 on this machine, or a fork named by --fork): a mod in operator mode passes line 3 as "operator". */
   local: boolean;
   stateDir: string;
   /** A stand's World: its test accounts, its clock, its shakes. Absent off a stand. */
@@ -217,6 +219,15 @@ export interface Net {
 }
 
 const isLocalUrl = (url: string) => /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?\/?$/.test(url);
+
+/**
+ * Whether a mod in operator mode (no quote) may pass line 3 off a stand: only on this machine's own
+ * chain, 31337 behind a local RPC, or a fork of another chain that --fork names as such. A localhost
+ * RPC alone proves nothing: it may forward to a public chain.
+ */
+export function operatorAllowed(rpc: string, chainId: number, fork: boolean): boolean {
+  return isLocalUrl(rpc) && (chainId === 31337 || fork);
+}
 
 /* ------------------------------------------------------------------ stand */
 
@@ -293,6 +304,8 @@ export function siteOf(chainId: number, repo: string = REPO): { site: string; ca
 async function offNet(argv: string[]): Promise<Net> {
   const rpc = flagValue(argv, "--rpc")!;
   check(/^https?:\/\//.test(rpc), "--rpc must be an http(s) URL");
+  const fork = argv.includes("--fork");
+  check(!fork || isLocalUrl(rpc), "--fork names a fork on this machine: the RPC must be 127.0.0.1, localhost or [::1]");
   check(!argv.includes("--key"), "no key on the command line: put it alone in a file and pass --key-file FILE");
   const stateDir = flagValue(argv, "--state");
   check(stateDir, "--state DIR is required off a stand: R's secret is kept there");
@@ -313,7 +326,7 @@ async function offNet(argv: string[]): Promise<Net> {
   const jidFlag = flagValue(argv, "--jid");
   const endpoint = flagValue(argv, "--endpoint");
   const relays = flagValues(argv, "--relay");
-  const local = isLocalUrl(rpc);
+  const local = operatorAllowed(rpc, chainId, fork);
   const wallets = new Map<Address, ReturnType<typeof createWalletClient>>();
   return {
     chainId,
