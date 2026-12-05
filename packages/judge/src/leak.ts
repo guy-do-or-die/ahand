@@ -114,6 +114,8 @@ export function contentBits(codeItems: number, modelItems: number, consent = fal
               const d = decide({ ...base, observations });
               for (const cs of consent ? CONSENTS : [""]) seen.add(`${d.verdict}|${d.reasons.join(",")}|${contact}|${cs}`);
             }
+            const f = decide({ ...base, observations: null, modelFailed: true });
+            seen.add(`${f.verdict}|${f.reasons.join(",")}|${contact}|`);
           }
   return { bits: Math.log2(seen.size), outcomes: seen.size };
 }
