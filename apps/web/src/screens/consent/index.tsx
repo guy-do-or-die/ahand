@@ -1,4 +1,4 @@
-import { consentMessage, consentTypedData, MAINNET_RPCS, mainnetClient, readPerson } from "@ahand/sdk";
+import { consentMessage, consentTypedData, mainnetClient, readPerson } from "@ahand/sdk";
 import { useMemo, useState, type ReactNode } from "react";
 import { isAddressEqual, type Hex } from "viem";
 
@@ -63,13 +63,17 @@ export default function ConsentScreen() {
     const answer = await signer712.sign(consentTypedData({ name, ...link }) as unknown as Parameters<typeof signer712.sign>[0]);
     if (!answer.ok) return setSigned({ kind: "no", why: answer.reason === "rejected" ? "rejected" : "failed" });
     const sig: Hex = answer.signature;
-    // Whether it will count: the name's address on mainnet now (the mod reads it again).
-    let check: { ok: boolean; addr: string; block: number } | "unread";
-    try {
-      const read = await readPerson(mainnetClient(config.guard?.mainnet?.rpcUrls?.length ? config.guard.mainnet.rpcUrls : MAINNET_RPCS), name);
-      check = { ok: isAddressEqual(read.addr, signer), addr: read.addr, block: read.block };
-    } catch {
-      check = "unread";
+    // Whether it will count: the name's address on mainnet now (the mod reads it again), through the
+    // site's configured mainnet RPCs only; a site without them says the name could not be checked.
+    let check: { ok: boolean; addr: string; block: number } | "unread" = "unread";
+    const rpcs = config.guard?.mainnet?.rpcUrls ?? [];
+    if (rpcs.length) {
+      try {
+        const read = await readPerson(mainnetClient(rpcs), name);
+        check = { ok: isAddressEqual(read.addr, signer), addr: read.addr, block: read.block };
+      } catch {
+        check = "unread";
+      }
     }
     setSigned({ kind: "done", sig, check });
   }

@@ -3,7 +3,7 @@ import { createPublicClient, custom, encodeFunctionResult, decodeFunctionData, p
 import { mainnet } from "viem/chains";
 import { privateKeyToAccount } from "viem/accounts";
 
-import { checkConsent, consentMessage, consentTypedData, DECOY_NAMES, mainnetClient, personChange, personName, readPerson, type ConsentFor, type PersonRecord } from "../src/ensname.js";
+import { checkConsent, consentMessage, consentTypedData, DECOY_NAMES, MAINNET_RPCS, mainnetClient, personChange, personName, readPerson, type ConsentFor, type PersonRecord } from "../src/ensname.js";
 
 const PERSON = privateKeyToAccount(`0x${"11".repeat(32)}`);
 const OTHER = privateKeyToAccount(`0x${"22".repeat(32)}`);
@@ -77,6 +77,6 @@ describe("a read on mainnet", () => {
 
   test("decoys are names under .eth", () => {
     for (const name of DECOY_NAMES) expect(personName(name).name).toBe(name);
-    expect(mainnetClient()).toBeTruthy();
+    expect(mainnetClient(MAINNET_RPCS)).toBeTruthy();
   });
 });
