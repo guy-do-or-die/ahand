@@ -180,6 +180,23 @@ export interface Rule {
   /** `terms.deadline`, unix seconds. */
   deadline: number;
   autoAward: boolean;
+  /**
+   * Step C5a: the person the rule seeks, by ENS name, as the asker's client read it on Ethereum
+   * mainnet at the raise (@ahand/sdk ensname.ts). Hidden like the slots: only that some person is
+   * named shows, in PublicRule.consent.
+   */
+  person?: RulePerson;
+}
+
+/** A person named by ENS name: the name and what it said at the raise. */
+export interface RulePerson {
+  name: string;
+  /** addr(name), coin 60. */
+  addr: Address;
+  /** The name's holder: registrant, or NameWrapper owner. */
+  holder: Address;
+  /** The mainnet block of that read. */
+  block: number;
 }
 
 /**
@@ -194,6 +211,8 @@ export interface PublicRule {
   slots: { id: SlotId; template: SlotTemplate }[];
   deadline: number;
   autoAward: boolean;
+  /** Step C5a: the rule names a person, whose signed consent counts. Absent otherwise. */
+  consent?: true;
 }
 
 /** What `sealed` of RulesRequest opens to. */
@@ -443,6 +462,11 @@ export interface GuardedGive {
   /** The answer's 32-byte salt. */
   salt: Hex;
   replyTo: Hex;
+  /**
+   * Step C5a: the named person's consent, `personal_sign` by addr(name) over the SDK's
+   * `consentMessage` for this Hand and this Give's signer. Only inside the sealed answer.
+   */
+  consent?: { sig: Hex };
 }
 
 // ---------------------------------------------------------------------------------------------

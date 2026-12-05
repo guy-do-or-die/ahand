@@ -103,6 +103,7 @@ export function publicOf(rule: Rule): PublicRule {
     slots: rule.slots.map((s) => ({ id: s.id, template: s.template })),
     deadline: rule.deadline,
     autoAward: rule.autoAward,
+    ...(rule.person ? { consent: true as const } : {}),
   };
 }
 
