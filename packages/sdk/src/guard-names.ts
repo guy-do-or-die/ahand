@@ -1,0 +1,253 @@
+import type { Address, Hex } from "viem";
+
+import type { Eip712Domain } from "./types.js";
+
+/**
+ * The names a guarded Hand (the sealed reader) is found and checked by: its ENS tree on Ethereum
+ * Sepolia (ENSv2), the record keys in it, the statements in the Hand's dataHash, and the EIP-712
+ * types of the guard on Base. Constants and types only.
+ *
+ * ENS tree (Ethereum Sepolia):
+ *
+ *   ahand.eth
+ *     addr(BASE_SEPOLIA_COIN_TYPE) = Core            text ahand.token = eip155:84532:<USDC>
+ *   └─ judge.ahand.eth
+ *        addr(60) = J_id (the verifier's gas key)
+ *        text ahand.instance        K=…;N=…;boot=…;sig=…  (written by J_id at each start; a hint)
+ *        text ahand.demo            eip155:84532:<core>/<id> (written by J_id)
+ *        text agent-endpoint[web]   the verifier's base URL (ENSIP-26)
+ *        text agent-context         a short text for other agents (ENSIP-26)
+ *        text ahand.guards          eip155:84532:<guard factory>
+ *        text ahand.spawner         <HandSpawner address>
+ *        text ahand.compose         <hash>[,<hash>] (written once at the freeze)
+ *        text agent-registration[<ERC-7930 registry>][<agentId>] = "1"   (ENSIP-25 / ERC-8004)
+ *      └─ h84532-<id>.judge.ahand.eth   one per guarded Hand, spawned by the HandSpawner
+ *           addr(60) = K
+ *           text ahand.hand             eip155:84532:<core>/<id>
+ *           text ahand.guard            G
+ *           text ahand.inbox            N
+ *           text ahand.rule             ruleHash
+ *           text ahand.compose          C
+ *           text agent-endpoint[web]    <verifier URL>/v1/hands/84532/<id>
+ *           text agent-context          a short text
+ *
+ * Once a Hand's name exists, its status is read only through that name.
+ */
+
+// ---------------------------------------------------------------------------------------------
+// Chains and names
+// ---------------------------------------------------------------------------------------------
+
+/** Ethereum Sepolia, where the names live. */
+export const ENS_CHAIN_ID = 11155111;
+
+/** The root name. Pinned in code: an asker naming another judge is refused (A3). */
+export const AHAND_NAME = "ahand.eth";
+/** The verifier's name. Pinned in code, the only judge a helper seals to. */
+export const JUDGE_NAME = "judge.ahand.eth";
+
+/** ENSIP-11 coin type of Base Sepolia: 0x80000000 | 84532. `addr(coinType)` of ahand.eth is the Core. */
+export const BASE_SEPOLIA_COIN_TYPE = 2147568180;
+/** ENSIP-9 coin type of Ethereum: `addr(60)`. */
+export const ETH_COIN_TYPE = 60;
+
+/** A guarded Hand's label: `h<chainId>-<handId>`; the chain in it keeps a later Core or chain from colliding. */
+export type HandLabel = `h${number}-${string}`;
+/** A guarded Hand's full name: `h<chainId>-<handId>.judge.ahand.eth`. */
+export type HandName = `${HandLabel}.${typeof JUDGE_NAME}`;
+
+/** The label of the name of Hand `handId` on chain `chainId`. */
+export function handLabel(chainId: number, handId: bigint | string): HandLabel {
+  return `h${chainId}-${handId.toString()}`;
+}
+
+/** The full name of Hand `handId` on chain `chainId`. */
+export function handName(chainId: number, handId: bigint | string): HandName {
+  return `${handLabel(chainId, handId)}.${JUDGE_NAME}`;
+}
+
+/** The longest life a Hand's name gets: the spawner refuses an expiry past now + 180 days. */
+export const HAND_NAME_MAX_LIFE_SECONDS = 180 * 24 * 60 * 60;
+
+// ---------------------------------------------------------------------------------------------
+// Record keys
+// ---------------------------------------------------------------------------------------------
+
+/** Text record keys on ahand.eth. */
+export const AHAND_RECORD = {
+  /** `eip155:<chainId>:<token>`: the reward token (USDC) the CLI and page raise in. */
+  token: "ahand.token",
+} as const;
+
+/** ENSIP-26 agent records. */
+export const AGENT_RECORD = {
+  context: "agent-context",
+  web: "agent-endpoint[web]",
+  mcp: "agent-endpoint[mcp]",
+  a2a: "agent-endpoint[a2a]",
+} as const;
+
+/** Text record keys on judge.ahand.eth (besides AGENT_RECORD). */
+export const JUDGE_RECORD = {
+  /** `K=<address>;N=<0x x-only>;boot=<Base block>;sig=<0x 65 bytes>`: the restart log, a hint only. J_id may write it. */
+  instance: "ahand.instance",
+  /** `eip155:84532:<core>/<id>`: the live demo Hand. J_id may write it. */
+  demo: "ahand.demo",
+  /** `eip155:84532:<factory>`: the guard factory; must equal the literal in the quoted compose. */
+  guards: "ahand.guards",
+  /** The HandSpawner's address on Sepolia. */
+  spawner: "ahand.spawner",
+  /** `<hash>[,<hash>]`: the allowed compose hashes, intersected with the SDK's pin. */
+  compose: "ahand.compose",
+} as const;
+
+/** Text record keys on a Hand's name h<chain>-<id>.judge.ahand.eth (besides AGENT_RECORD). */
+export const HAND_RECORD = {
+  /** `eip155:<chainId>:<core>/<id>`. */
+  hand: "ahand.hand",
+  /** G, the guard that raised it. */
+  guard: "ahand.guard",
+  /** N, x-only, 0x hex. */
+  inbox: "ahand.inbox",
+  /** ruleHash. */
+  rule: "ahand.rule",
+  /** C, the compose hash of the verifier that serves the Hand. */
+  compose: "ahand.compose",
+} as const;
+
+/** The keys J_id has a setter role for, on any node of the judge resolver. */
+export const JUDGE_ID_WRITES = [JUDGE_RECORD.instance, JUDGE_RECORD.demo] as const;
+
+/** ERC-8004 IdentityRegistry on Ethereum Sepolia (`getVersion()` = "2.0.0"). */
+export const ERC8004_IDENTITY_REGISTRY: Address = "0x8004A818BFB912233c491871b3d84c89A494BD9e";
+
+/**
+ * That registry as an ERC-7930 interoperable address, as ENSIP-25 writes it in a key:
+ * version 0001, chain type 0000 (eip155), chain reference length 03, aa36a7 (11155111),
+ * address length 14, the address.
+ */
+export const ERC8004_IDENTITY_REGISTRY_7930: Hex = "0x0001000003aa36a7148004a818bfb912233c491871b3d84c89a494bd9e";
+
+/** The ENSIP-25 key on judge.ahand.eth that says agent `agentId` of the registry is this name; its value is "1". */
+export type AgentRegistrationKey = `agent-registration[${Hex}][${string}]`;
+export function agentRegistrationKey(agentId: bigint | string): AgentRegistrationKey {
+  return `agent-registration[${ERC8004_IDENTITY_REGISTRY_7930}][${agentId.toString()}]`;
+}
+
+/** ENSv2 EAC role bits (contracts-v2 as deployed on Sepolia); a role's admin bit is the role << 128. */
+export const ENS_ROLE = {
+  registry: {
+    registrar: 1n << 0n,
+    unregister: 1n << 12n,
+    renew: 1n << 16n,
+    setSubregistry: 1n << 20n,
+    setResolver: 1n << 24n,
+    upgrade: 1n << 124n,
+  },
+  resolver: {
+    setAddress: 1n << 0n,
+    setText: 1n << 4n,
+  },
+  adminShift: 128n,
+} as const;
+
+// ---------------------------------------------------------------------------------------------
+// Statements in a guarded Hand's dataHash (data.ts, describe.ts)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The statements a guarded Hand adds to its root list. Every value is 32 bytes:
+ *   inbox.n1     N, the verifier's x-only Nostr key (as in describe.ts)
+ *   judge.k1     K, the verifier's EVM key, as a 32-byte word (left-padded, like reply.a1)
+ *   reveal.n1    R, the asker's x-only reveal key
+ *   guard        G, the guard clone that raised it, as a 32-byte word
+ *   judge        textValue("judge.ahand.eth"): the verifier's name
+ *   rule.hash    ruleHash = keccak256(ruleSalt ‖ the rule's JSON text)
+ *   rule.public  textValue(the public rule's JSON text): all the model reads but the hidden values
+ *   author       O, the asker's account, as a 32-byte word
+ * Hidden values never stand in a description.
+ */
+export const GUARD_STATEMENT = {
+  inbox: "inbox.n1",
+  judge: "judge",
+  judgeKey: "judge.k1",
+  reveal: "reveal.n1",
+  guard: "guard",
+  ruleHash: "rule.hash",
+  rulePublic: "rule.public",
+  author: "author",
+} as const;
+
+// ---------------------------------------------------------------------------------------------
+// The guard on Base: thresholds, EIP-712, thank tags
+// ---------------------------------------------------------------------------------------------
+
+/** AHandGuardFactory's constants: what `G.raise` requires. */
+export const GUARD_LIMITS = {
+  /** minClaimBps ≥ 8000. */
+  floorBps: 8000,
+  /** payoutGasK ≥ 250. */
+  minGasK: 250,
+  /** reward ≥ 1 USDC (6 decimals). */
+  minReward: 1_000_000n,
+  /** deadline + 6 h ≤ expiry. */
+  minAwardWindowSeconds: 6 * 60 * 60,
+} as const;
+
+export const GUARD_DOMAIN_NAME = "aHand";
+export const GUARD_DOMAIN_VERSION = "guard/1";
+
+/** The EIP-712 domain of guard `guard` on chain `chainId`: ("aHand", "guard/1", chainId, G). */
+export function guardDomain(chainId: number, guard: Address): Eip712Domain {
+  return { name: GUARD_DOMAIN_NAME, version: GUARD_DOMAIN_VERSION, chainId, verifyingContract: guard };
+}
+
+/** The owner's choice of an answer; checked by `G.thankPicked` (EOA or ERC-1271). */
+export const PICK_TYPES = {
+  Pick: [
+    { name: "handId", type: "uint256" },
+    { name: "giveHash", type: "bytes32" },
+    { name: "cardsHash", type: "bytes32" },
+  ],
+} as const;
+
+/** K's award of the best pass after the deadline; checked by `G.award` (needs autoAward). */
+export const AWARD_TYPES = {
+  Award: [
+    { name: "handId", type: "uint256" },
+    { name: "giveHash", type: "bytes32" },
+    { name: "cardsHash", type: "bytes32" },
+  ],
+} as const;
+
+/** K's receipt of arrival to the helper; off chain, never checked by the guard. */
+export const HELD_TYPES = {
+  Held: [
+    { name: "handId", type: "uint256" },
+    { name: "giveHash", type: "bytes32" },
+    { name: "seq", type: "uint64" },
+    { name: "baseBlock", type: "uint64" },
+  ],
+} as const;
+
+export interface PickMessage {
+  handId: bigint;
+  giveHash: Hex;
+  cardsHash: Hex;
+}
+export type AwardMessage = PickMessage;
+export interface HeldMessage {
+  handId: bigint;
+  giveHash: Hex;
+  seq: bigint;
+  baseBlock: bigint;
+}
+
+/**
+ * The tags of the thank's dataHash: keccak256(abi.encode(string tag, bytes32 cardsHash)), so the
+ * chain says whether the owner picked or the verifier awarded, and over which cards.
+ */
+export const THANK_TAG = {
+  pick: "ahand.guard/pick",
+  award: "ahand.guard/award",
+} as const;
