@@ -16,6 +16,7 @@ import type { AwardBody, GuardedGive, PickBody, PickRequest } from "./api.ts";
 import { errorCode, log } from "./log.ts";
 import type { Judge, ServedHand } from "./main.ts";
 import { publish, sealTo } from "./nostr.ts";
+import { ensureName } from "./spawn.ts";
 
 const HEX32 = /^0x[0-9a-fA-F]{64}$/;
 const SIG = /^0x[0-9a-fA-F]+$/;
@@ -197,13 +198,17 @@ export async function settle(judge: Judge, h: ServedHand): Promise<void> {
 export function watchPaid(judge: Judge, everyMs = 4_000): { stop(): void } {
   let stopped = false;
   let running = false;
+  let ticks = 0;
   const tick = async () => {
     if (stopped || running) return;
     running = true;
+    ticks++;
     try {
       for (const h of judge.hands.values()) {
         if (h.erased) continue;
         try {
+          // About once a minute: a Hand's name cleared by the owner (a squatted label) is spawned again.
+          if (ticks % 15 === 0) await ensureName(judge, h);
           await settle(judge, h);
         } catch (error) {
           log("W_CHAIN", { hand: h.handId, kind: errorCode(error) });
