@@ -11,7 +11,7 @@ import { MAINNET_RPCS } from "@ahand/sdk";
 import type { Address, Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
-import { CHAIN, MAINNET_RPC, composeText, deployed, enclaveFiles } from "../scripts/compose.ts";
+import { CHAIN, MAINNET_RPC, REVEAL_AFTER, composeText, deployed, enclaveFiles } from "../scripts/compose.ts";
 import type { Card } from "../src/api.ts";
 import { award } from "../src/award.ts";
 import { keysWith } from "../src/keys.ts";
@@ -82,7 +82,7 @@ describe("the compose's literals", () => {
   test("names are off: ENS off, no ENS variable beside it, the mainnet RPC there, and only the two secrets from outside", () => {
     const compose = text();
     expect(Object.keys(environment(compose))).toEqual([
-      "MOD_MODE", "MODEL", "CHAIN_ID", "RPCS", "CORE", "GUARD_FACTORY", "USDC", "RELAYS", "MAINNET_RPC", "ENS", "PORT", "MOD_ID_KEY", "ACI_KEY", "MOD_PACKAGE", "MOD_LOCK", "MOD_JS_0",
+      "MOD_MODE", "MODEL", "CHAIN_ID", "RPCS", "CORE", "GUARD_FACTORY", "USDC", "RELAYS", "MAINNET_RPC", "ENS", "REVEAL_AFTER", "PORT", "MOD_ID_KEY", "ACI_KEY", "MOD_PACKAGE", "MOD_LOCK", "MOD_JS_0",
     ]);
     expect(compose).toContain('      ENS: "off"\n');
     expect(compose).not.toMatch(/ENS_CHECK|ENS_UR|SPAWNER|PUBLIC_URL|11155111/);
@@ -92,6 +92,12 @@ describe("the compose's literals", () => {
     expect(env.RPCS).toBe(CHAIN.rpcs.join(","));
     expect(env.MAINNET_RPC).toBe(MAINNET_RPC);
     expect(env.ENS).toBe("off");
+  });
+
+  test("the words go out 30 blocks under the latest head, about a minute on Base Sepolia, not at its safe head", () => {
+    expect(REVEAL_AFTER).toBe(30);
+    expect(environment(text()).REVEAL_AFTER).toBe("30");
+    expect(configFrom(environment(text())).revealAfter).toBe(30);
   });
 
   test("the same inputs give the same bytes; the freeze and the cap are literals when given", () => {

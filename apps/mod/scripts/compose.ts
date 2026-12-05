@@ -36,7 +36,7 @@
  * network: the lock is committed, and only the enclave installs.
  *
  * Every other value is a literal too (chain, RPCs, Core, guard factory, USDC, relays, the mainnet
- * RPC, names off), so the quote covers them (O7). Only `ACI_KEY` and `MOD_ID_KEY` come from the
+ * RPC, names off, the reveal's depth), so the quote covers them (O7). Only `ACI_KEY` and `MOD_ID_KEY` come from the
  * encrypted environment (`${…}` here, `allowed_envs` in the app compose, O3).
  *
  * `--check FILE` rebuilds and says whether FILE is byte for byte what this commit writes: how a
@@ -85,6 +85,16 @@ export const CHAIN = {
  * checks no record at start and writes none.
  */
 export const MAINNET_RPC = "https://ethereum-rpc.publicnode.com";
+
+/**
+ * The enclave reveals a thanked Hand's words once the thank is 30 blocks under Base Sepolia's
+ * latest head (about a minute), not at its safe head, which lagged the latest by 600 to 810 blocks
+ * (20 to 27 minutes) when measured. The limit: this trusts Base's sequencer not to reorg its unsafe
+ * head. If a batch never reaches Ethereum within the sequencing window, the unsafe head is
+ * replaced, and a raiser whose thank was dropped keeps the words unpaid. The stand reads its own
+ * environment and keeps the safe head.
+ */
+export const REVEAL_AFTER = 30;
 
 /** The flags that change the compose's bytes: passed to the inner half and named in the rebuild line. */
 const FLAGS = ["--model", "--factory", "--freeze-at", "--daily-cap"];
@@ -149,6 +159,7 @@ export function composeText(
     `      RELAYS: ${v.relays.join(",")}`,
     `      MAINNET_RPC: ${MAINNET_RPC}`,
     '      ENS: "off"',
+    `      REVEAL_AFTER: "${REVEAL_AFTER}"`,
     `      PORT: "${PORT}"`,
     ...(v.freezeAt ? [`      MOD_FREEZE_AT: "${v.freezeAt}"`] : []),
     ...(v.dailyCapUsd ? [`      MOD_DAILY_CAP_USD: "${v.dailyCapUsd}"`] : []),
