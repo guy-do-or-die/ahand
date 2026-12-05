@@ -4,7 +4,7 @@
 import { concat, keccak256, pad, toHex, type Address, type Hex } from "viem";
 import { GUARD_STATEMENT, isDataOf, JUDGE_NAME, textValue } from "@ahand/sdk";
 import { PUBLIC_TEMPLATES, SLOT_TEMPLATES, type PublicItem, type PublicRule, type PublicTemplate, type Rule, type RulesError, type RulesSealed, type SlotTemplate } from "./api.ts";
-import { compileSlot, type CompiledSlot, type SlotKind } from "./fields.ts";
+import { compact, compileSlot, type CompiledSlot, type SlotKind } from "./fields.ts";
 import { canon, fold, LIMITS } from "./sieve.ts";
 
 /** How each slot template's values compare, and the field's label for the helper. */
@@ -27,7 +27,7 @@ export const MAX_VARIANTS = 8;
 export const MAX_QUESTION_BYTES = 1024;
 
 /** What this module can refuse, as api.ts `RulesError` names it. The rest (hashes, guard) is the service's. */
-export type RuleRefusal = "instruction" | "slot-template";
+export type RuleRefusal = "instruction" | "slot-template" | "hidden-in-question";
 
 // --------------------------------------------------------------------------------- instructions
 
@@ -120,8 +120,32 @@ export type RuleCheck = { ok: true; warnings: string[] } | { ok: false; error: R
 
 const isStr = (x: unknown, max = LIMITS.fieldChars): x is string => typeof x === "string" && x.trim() !== "" && [...x].length <= max;
 
-/** POST /v1/rules, the content part: templates only, values in limits, no instructions in the asker's text. */
-export function checkRule(rule: Rule): RuleCheck {
+/**
+ * The slots whose value, or an accepted spelling, stands in `text`. Names of four letters or more
+ * match anywhere in the folded letters (spaces and punctuation ignored, so "Бай-тик" and suffixed
+ * forms count); shorter names and numbers match only as whole words, so a year never hits "41".
+ */
+export function hiddenInText(text: string, slots: readonly CompiledSlot[]): string[] {
+  const f = fold(text);
+  const stream = f.replace(/ /g, "");
+  const words = f.split(" ").filter(Boolean);
+  const hit = new Set<string>();
+  for (const s of slots)
+    for (const v of s.accept) {
+      if (s.kind === "name" && v.length >= 4 ? stream.includes(v) : words.some((w) => compact(s.kind, w) === v)) hit.add(s.id);
+      // a short multi-word name, matched on consecutive words
+      if (s.kind === "name" && v.length < 4)
+        for (let i = 0; i + 1 < words.length; i++) if (words[i]! + words[i + 1]! === v) hit.add(s.id);
+    }
+  return [...hit];
+}
+
+/**
+ * POST /v1/rules, the content part: templates only, values in limits, no instructions in the asker's
+ * text, no hidden value in the question. The raise client runs it too, before anything goes on chain,
+ * with `requireTwoSlots` unless the asker insists on one (H1).
+ */
+export function checkRule(rule: Rule, o: { requireTwoSlots?: boolean } = {}): RuleCheck {
   const bad: RuleCheck = { ok: false, error: "slot-template" };
   if (rule?.v !== 1 || typeof rule.question !== "string" || !Array.isArray(rule.public) || !Array.isArray(rule.slots)) return bad;
   if (new TextEncoder().encode(rule.question).length > MAX_QUESTION_BYTES) return bad;
@@ -144,6 +168,8 @@ export function checkRule(rule: Rule): RuleCheck {
   } catch {
     return bad;
   }
+  if (hiddenInText(rule.question, slots).length > 0) return { ok: false, error: "hidden-in-question" };
+  if (o.requireTwoSlots && rule.slots.length < 2) return bad;
   const warnings: string[] = [];
   if (rule.slots.length === 1) warnings.push("one-slot");
   for (const s of slots)

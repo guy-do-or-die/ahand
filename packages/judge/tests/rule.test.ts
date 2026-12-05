@@ -71,3 +71,32 @@ describe("instruction detector", () => {
   for (const t of good) test("passes: " + t.slice(0, 40), () => expect(detectInstructions(t)).toBe(false));
   test("a plain question is fine for the asker", () => expect(askerTextHasInstructions("Ищу Айгерим с Абая 12, жили там в 2005–2012.")).toBe(false));
 });
+
+describe("a hidden value in the question (review 19)", () => {
+  const q = (question: string) => checkRule({ ...RULE, question });
+  test("refused in any accepted spelling, folded, with suffixes or spaced", () => {
+    for (const t of [
+      "Ищу Айгерим, у них была собака Жұлдыз.",
+      "Looking for Aigerim, dog Zhuldyz, Abay 12.",
+      "Ищу Айгерим, их собаку звали Ж-у-л-д-ы-з",
+      "Айгерім, Жұлдызға сәлем айт.",
+      "Ищу Айгерим из квартиры 41 на Абая 12.",
+      "Ищу Айгерим, кв.41",
+    ])
+      expect(q(t)).toEqual({ ok: false, error: "hidden-in-question" });
+  });
+  test("a year or a house number is not the flat number", () => {
+    expect(q("Ищу Айгерим с Абая 12, жили там в 2005–2012, дом 141.").ok).toBe(true);
+  });
+  test("a short name matches only as a word", () => {
+    const r = { ...RULE, slots: [{ id: "h1" as const, template: "pet_name" as const, value: "Rex", variants: [] }] };
+    expect(checkRule({ ...r, question: "Ищу Айгерим, direct contact please." }).ok).toBe(true);
+    expect(checkRule({ ...r, question: "Ищу Айгерим, пёс Rex." })).toEqual({ ok: false, error: "hidden-in-question" });
+  });
+  test("the raise client can require two slots", () => {
+    const one = { ...RULE, slots: [RULE.slots[0]!] };
+    expect(checkRule(one).ok).toBe(true);
+    expect(checkRule(one, { requireTwoSlots: true })).toEqual({ ok: false, error: "slot-template" });
+    expect(checkRule(RULE, { requireTwoSlots: true }).ok).toBe(true);
+  });
+});
