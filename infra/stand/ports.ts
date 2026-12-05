@@ -55,6 +55,11 @@ export function portsOf(slot: number, env: Record<string, string | undefined> = 
   return { chain: at, relay: at + 1, site: at + 2, dev: at + 3 };
 }
 
+/** The port of the slot's sealed-reader verifier (the mod, infra/stand/sealed.ts): free in both layouts. */
+export function modPortOf(ports: SlotPorts): number {
+  return ports.chain + 5;
+}
+
 /** The slot named by STAND_SLOT (default 0). */
 export function slotFromEnv(env: Record<string, string | undefined> = process.env): number {
   const text = env.STAND_SLOT;
