@@ -14,7 +14,7 @@ import { useTypedSigner, useWallet } from "../../wallet";
 import { MAX_WORDS } from "../give/flow";
 import { coreOn } from "../my/place";
 import type { GuardTerms } from "./chain";
-import type { ModRecords } from "./endpoint";
+import { readsNames, type ModRecords } from "./endpoint";
 import type { RoleGraph } from "./roles";
 import type { Restart } from "./restarts";
 import { CardsRefused, droppedTotal, pickCommand, pickTypedData, publicOf, revealKeyOf, sendPick, type Card, type Cards, type Status } from "./mod";
@@ -71,7 +71,7 @@ export default function GuardedScreen({ params }: ScreenProps) {
   );
 }
 
-/** The mod's base URL a stand's link names in `?j=`; elsewhere the Hand's ENS name says it. */
+/** The mod's base URL a stand's link names in `?j=`; elsewhere the build pins it, or the Hand's ENS name says it. */
 function modIn(search: string): string | undefined {
   const match = /[?&]j=([^&]*)/.exec(search);
   if (!match) return undefined;
@@ -390,9 +390,12 @@ function LensFacts({ chainId, handId, terms, r, base, mod, paid }: { chainId: nu
           )}
         </Fact>
       ) : null}
-      <Fact label={t("guarded.lens.roles")}>
-        <Roles graph={graph} />
-      </Fact>
+      {/* A build that reads no name for the mod has no role graph and no restart log: neither row is drawn. */}
+      {readsNames(config.guard) ? (
+        <Fact label={t("guarded.lens.roles")}>
+          <Roles graph={graph} />
+        </Fact>
+      ) : null}
       {restarts ? (
         <Fact label={t("guarded.lens.restarts")}>
           <Restarts restarts={restarts} k={terms.mod} />

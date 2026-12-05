@@ -2,8 +2,11 @@ import { AGENT_RECORD, MOD_NAME, MOD_RECORD, handName } from "@ahand/sdk";
 import { createPublicClient, fallback, http, type Hex, type PublicClient } from "viem";
 import { sepolia } from "viem/chains";
 
+import type { GuardConfig } from "../../config/schema";
+
 /**
- * Where the page asks the mod: the `agent-endpoint[web]` record (ENSIP-26) of the Hand's own
+ * Where the page asks the mod: in a build that pins the mod's records, `guard.pinned.endpoint`.
+ * In one that reads its name, the `agent-endpoint[web]` record (ENSIP-26) of the Hand's own
  * name, `h<chain>-<id>.mod.ahand.eth`, which names the Hand's status path; before that name
  * exists, the same record of `mod.ahand.eth`. An address outside the configuration's
  * `guard.endpoints` is not asked.
@@ -47,6 +50,22 @@ let client: PublicClient | undefined;
 export function ensClient(rpcUrls: readonly string[]): PublicClient {
   client ??= createPublicClient({ chain: sepolia, transport: fallback(rpcUrls.map((url) => http(url, { timeout: 8_000 }))) }) as PublicClient;
   return client;
+}
+
+/** Whether this build reads the mod's name (`guard.ens`): without it nothing here asks ENS, and the lens draws no ENS row. */
+export function readsNames(guard: Pick<GuardConfig, "ens" | "pinned"> | undefined): boolean {
+  return guard?.ens !== undefined;
+}
+
+/**
+ * Where the page asks the mod before any name is read: a link's `?j=` (on a local chain, or one
+ * `guard.endpoints` allows), else the endpoint the build pins (`guard.pinned`). "ens": the Hand's
+ * name says it (`endpointFromEns`). null: nothing names one, or the build offers no guarded Hand.
+ */
+export function endpointGiven(given: string | undefined, guard: Pick<GuardConfig, "ens" | "pinned" | "endpoints"> | undefined, local: boolean): string | null | "ens" {
+  if (given && (local || (guard && allowedEndpoint(given, guard.endpoints)))) return given;
+  if (guard?.pinned) return guard.pinned.endpoint;
+  return readsNames(guard) ? "ens" : null;
 }
 
 /** The mod's base for a Hand from ENS, or undefined when no name says one within `endpoints`. */

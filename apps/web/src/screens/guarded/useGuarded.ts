@@ -7,7 +7,7 @@ import { config } from "../../config";
 import { openGiveLink } from "../my/inbox";
 import { GET_HAND } from "../my/place";
 import { readGuard, readPaid, type GuardTerms } from "./chain";
-import { allowedEndpoint, endpointFromEns, ensClient, modRecords, type ModRecords } from "./endpoint";
+import { endpointFromEns, endpointGiven, ensClient, modRecords, type ModRecords } from "./endpoint";
 import { readRoleGraph, type RoleGraph } from "./roles";
 import { readRestarts, type Restart } from "./restarts";
 import { CardsRefused, ModRefused, modBase, readCards, readInfo, type Info, readStatus, type Cards, type Fetch, type Status } from "./mod";
@@ -218,16 +218,16 @@ export function useReveal(r: Hex | undefined, hand: { chainId: number; core: Add
 
 /**
  * Where to ask the mod: a stand's `?j=` (on a local chain, or within `guard.endpoints`), else
- * the Hand's ENS name. `undefined` while ENS is read, `null` when nothing names one.
+ * the endpoint the build pins, else the Hand's ENS name (endpoint.ts `endpointGiven`).
+ * `undefined` while ENS is read, `null` when nothing names one.
  */
 export function useEndpoint(chainId: number, handId: bigint, override: string | undefined): string | null | undefined {
-  const given = modBase(override);
   const guard = config.guard;
-  const accepted = given && (config.chain.local || (guard && allowedEndpoint(given, guard.endpoints))) ? given : undefined;
+  const given = endpointGiven(modBase(override), guard, config.chain.local === true);
   const [found, setFound] = useState<{ key: string; base: string | null }>();
   const key = `${chainId}:${handId}`;
   useEffect(() => {
-    if (accepted || !guard?.ens) return;
+    if (given !== "ens" || !guard?.ens) return;
     let live = true;
     endpointFromEns(chainId, config.cores.canonical, handId, { ens: guard.ens, endpoints: guard.endpoints }).then(
       (base) => live && setFound({ key, base: base ?? null }),
@@ -236,9 +236,8 @@ export function useEndpoint(chainId: number, handId: bigint, override: string | 
     return () => {
       live = false;
     };
-  }, [accepted, guard, chainId, handId, key]);
-  if (accepted) return accepted;
-  if (!guard?.ens) return null;
+  }, [given, guard, chainId, handId, key]);
+  if (given !== "ens") return given;
   return found && found.key === key ? found.base : undefined;
 }
 

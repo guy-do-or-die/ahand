@@ -196,6 +196,31 @@ describe("where the mod is asked", () => {
     expect(baseOf("https://mod.example/")).toBe("https://mod.example");
     expect(baseOf("javascript:alert(1)")).toBeUndefined();
   });
+
+  const PINNED = { factory: "0x6f00000000000000000000000000000000000001", endpoint: "https://abc-8080.dstack-pha-prod7.phala.network", jId: "0x1d00000000000000000000000000000000000001" } as const;
+  const ENS = { chainId: 11155111, rpcUrls: ["https://ethereum-sepolia-rpc.publicnode.com"] };
+
+  test("a build that pins the mod asks its pinned endpoint and reads no name; a link's allowed ?j= still wins", async () => {
+    const { endpointGiven, readsNames } = await import("./endpoint");
+    const pinned = { pinned: PINNED, endpoints: ENDPOINTS };
+    expect(endpointGiven(undefined, pinned, false)).toBe(PINNED.endpoint);
+    expect(endpointGiven("https://other-8080.dstack-pha-prod7.phala.network", pinned, false)).toBe("https://other-8080.dstack-pha-prod7.phala.network");
+    // A ?j= outside the endpoints is not asked: the pinned one is.
+    expect(endpointGiven("https://mod.example.evil", pinned, false)).toBe(PINNED.endpoint);
+    expect(readsNames(pinned)).toBe(false);
+  });
+
+  test("a build that reads the mod's name asks ENS; a stand takes its own ?j=; no guard names nothing", async () => {
+    const { endpointGiven, readsNames } = await import("./endpoint");
+    const named = { ens: ENS, endpoints: ENDPOINTS };
+    expect(endpointGiven(undefined, named, false)).toBe("ens");
+    expect(endpointGiven("https://mod.example", named, false)).toBe("https://mod.example");
+    expect(readsNames(named)).toBe(true);
+    expect(endpointGiven("http://127.0.0.1:18595", { endpoints: [] }, true)).toBe("http://127.0.0.1:18595");
+    expect(endpointGiven(undefined, undefined, false)).toBeNull();
+    expect(endpointGiven("https://mod.example", undefined, false)).toBeNull();
+    expect(readsNames(undefined)).toBe(false);
+  });
 });
 
 describe("what mod.ahand.eth says of itself", () => {
