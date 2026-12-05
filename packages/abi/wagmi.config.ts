@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "@wagmi/cli";
 import { foundry } from "@wagmi/cli/plugins";
 
-import { deployments, RECORDED_CORE_INITCODE_HASH } from "./plugins/deployments.js";
+import { deployments, PINNED_CORE_INITCODE_HASHES } from "./plugins/deployments.js";
 
 const PACKAGE = fileURLToPath(new URL(".", import.meta.url));
 const CONTRACTS = join(PACKAGE, "../../contracts");
@@ -38,8 +38,8 @@ export default defineConfig({
     deployments({
       records: join(CONTRACTS, "deployments"),
       artifact: join(CONTRACTS, "out/AHandCore.sol/AHandCore.json"),
-      // Core on this branch differs from the recorded one (plugins/deployments.ts says how).
-      initcodeHash: RECORDED_CORE_INITCODE_HASH,
+      // Base Sepolia keeps R-108, an earlier Core; every other record names this tree's (plugins/deployments.ts).
+      pinned: PINNED_CORE_INITCODE_HASHES,
     }),
   ],
 });
