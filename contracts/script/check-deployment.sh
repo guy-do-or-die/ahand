@@ -12,16 +12,16 @@
 #    `core` = create2(factory, salt, initcodeHash), and code is there. Code at that address can only
 #    have come from that initcode: this is what lets anyone trust the address without trusting us.
 #    Off the local chain `initcodeHash`, and so `core`, must also be the Core pinned for that chain
-#    (PINNED_INITCODE below): Base Sepolia keeps the earlier Core, the Core deployed there from commit
-#    7d04a735 before the audit's fixes; Ethereum Sepolia pins the Core this tree builds; any other
-#    chain takes the Core this tree builds (step 6).
+#    (pinned_initcode below): Base Sepolia and Ethereum Sepolia pin the Core this tree builds, after
+#    the audit's fixes (the earlier Core of Base Sepolia is in deployments/84532-history.json); any
+#    other chain takes the Core this tree builds (step 6).
 # 4. Core's EIP-712 domain is "aHand" / "core"; the code's hash equals `runtimeHash`.
 # 5. `deployBlock` is at or before Core's creation: no code at deployBlock - 1 (needs an RPC that
 #    serves old state; skipped when it does not). An earlier block is safe: log scans start there.
 # 6. `initcodeHash` equals the AHandCore this tree builds (contracts/out, compiled from
 #    src/AHandCore.sol as it is now), and the recorded build settings equal foundry.toml and the
 #    OpenZeppelin package. Without that build the check stops: it never says "holds" for a record it
-#    has not compared with this tree. A chain pinned to an earlier Core (Base Sepolia, the earlier Core) is
+#    has not compared with this tree. A chain pinned to an earlier Core than this tree's would be
 #    held against its pin instead: that Core is rebuilt from the record's commit, not from this tree.
 # 7. Off the local chain, a warning when `commit` is null or `dirty` is true: the record then does
 #    not name a clean commit to rebuild Core from (the initcodeHash check above still holds).
@@ -56,12 +56,10 @@ warn() { echo "WARN $*" >&2; }
 # per chain by its initcode hash, from which the deployer derives its address. The same pins are in
 # test/Deploy.t.sol and packages/abi/plugins/deployments.ts.
 FACTORY=0x4e59b44847b379578588920ca78fbf26c0b4956c
-R108_INITCODE=0x9035af0b8f6d937b14a2ac5e4eb29ace1f3535ec773a7d3319ab8aeeaa0f97c8   # core 0x62B211dF…8251, commit 7d04a735
-SEPOLIA_INITCODE=0xd852468126075fe5695147c3e8ba9098a5fafe4208cb884b05a68ac91415cbf4 # core 0xA04fBac5…eb9A7, this tree
+CORE_INITCODE=0xd852468126075fe5695147c3e8ba9098a5fafe4208cb884b05a68ac91415cbf4 # core 0xA04fBac5…eb9A7, this tree
 pinned_initcode() {
   case $1 in
-    84532) echo "$R108_INITCODE" ;;
-    11155111) echo "$SEPOLIA_INITCODE" ;;
+    84532 | 11155111) echo "$CORE_INITCODE" ;;
     *) echo "" ;; # the Core this tree builds, step 6
   esac
 }
