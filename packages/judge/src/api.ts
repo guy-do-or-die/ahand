@@ -219,7 +219,9 @@ export type RulesError =
   | "data-hash"
   | "inbox"
   | "instruction"
-  | "slot-template";
+  | "slot-template"
+  /** The question carries a hidden slot's value (or an accepted spelling of it): it would be public and reach the model. */
+  | "hidden-in-question";
 
 export type RulesBody = HandScoped & ({ ok: true } | { ok: false; error: RulesError });
 
