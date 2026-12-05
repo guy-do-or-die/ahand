@@ -101,7 +101,7 @@ export const AGENT_RECORD = {
 
 /** Text record keys on mod.ahand.eth (besides AGENT_RECORD). */
 export const MOD_RECORD = {
-  /** `K=<address>;N=<0x x-only>;boot=<Base block>;sig=<0x 65 bytes>`: the restart log, a hint only. J_id may write it. */
+  /** `K=<address>;N=<0x x-only>;boot=<block of the mod's chain>;sig=<0x 65 bytes>`: the restart log, a hint only. J_id may write it. */
   instance: "ahand.instance",
   /** `eip155:<chain>:<core>/<id>`: the live demo Hand. J_id may write it. */
   demo: "ahand.demo",
@@ -191,7 +191,7 @@ export const GUARD_STATEMENT = {
 } as const;
 
 // ---------------------------------------------------------------------------------------------
-// The guard on Base: thresholds, EIP-712, thank tags
+// The guard: thresholds, EIP-712, thank tags
 // ---------------------------------------------------------------------------------------------
 
 /** AHandGuardFactory's constants: what `G.raise` requires. */

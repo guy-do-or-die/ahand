@@ -90,7 +90,7 @@ export interface InfoBody {
   k: Address;
   /** N: this instance's Nostr key, x-only. */
   n: Hex;
-  /** The Base block at which this instance started (the `boot` of `ahand.instance`). */
+  /** The block of the mod's one chain at which this instance started (the `boot` of `ahand.instance`). */
   boot: number;
   /** The dstack app id (hex), absent in operator mode. */
   appId?: Hex;
@@ -267,7 +267,7 @@ export type HandStatus = "unknown" | "waiting" | "open" | "deadline" | "paid" | 
  *   route   S2/S4 (wrong Hand, no accepted rule, a Give that does not check)
  *   commit  S5 (the words are not the Give's dataHash)
  *   dup     S3/S6 (byte-identical giveLink, exact duplicate after normalising)
- *   late    S2 (at or past terms.deadline by the Base block)
+ *   late    S2 (at or past terms.deadline by the chain's block)
  *   junk    S8 (share of word-like tokens)
  */
 export interface PublicCounts {
@@ -391,7 +391,7 @@ export interface Held {
   giveHash: Hex;
   /** Order of arrival in RAM. */
   seq: number;
-  /** The Base block it arrived at. */
+  /** The chain's block it arrived at. */
   baseBlock: number;
 }
 
@@ -474,7 +474,7 @@ export interface GuardedGive {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Text: `K=<address>;N=<0x x-only hex>;boot=<Base block>;sig=<0x 65 bytes>`, fields in this order.
+ * Text: `K=<address>;N=<0x x-only hex>;boot=<block of the mod's chain>;sig=<0x 65 bytes>`, fields in this order.
  * `sig` is K's EIP-191 `personal_sign` over the 32 raw bytes
  * keccak256(abi.encode(string INSTANCE_SIG_TAG, address K, bytes32 N, uint64 boot)).
  * A hint of a restart, never a proof: the quote decides.

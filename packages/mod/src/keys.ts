@@ -94,7 +94,7 @@ export function instanceDigest(k: Address, n: Hex, boot: bigint): Hex {
   );
 }
 
-/** The whole `ahand.instance` value: `K=<address>;N=<0x hex>;boot=<Base block>;sig=<0x 65 bytes>`. */
+/** The whole `ahand.instance` value: `K=<address>;N=<0x hex>;boot=<block of the mod's chain>;sig=<0x 65 bytes>`. */
 export async function instanceRecord(keys: ModKeys, boot: bigint): Promise<string> {
   const sig = await keys.k.signMessage({ message: { raw: instanceDigest(keys.k.address, keys.n, boot) } });
   return `K=${keys.k.address};N=${keys.n.toLowerCase()};boot=${boot};sig=${sig}`;
