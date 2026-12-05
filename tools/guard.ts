@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
- * A guarded Hand (a Hand with a mod) from a clone, against a stand slot whose mod runs in
- * operator mode (`bun infra/stand/mod.ts up --slot N`):
+ * A guarded Hand (a Hand with a mod) from a clone, on a stand slot whose mod runs in operator mode
+ * (`bun infra/stand/mod.ts up --slot N`), or off a stand on a chain the flags name (Base Sepolia):
  *
  *   bun tools/guard.ts raise  --slot N --question "…" --fact pet_name=Barsik,Барсик --fact apartment_number=12
  *                             [--one-slot] [--public has_contact] [--reward 5] [--deadline 3600] [--asker 1] [--no-award]
@@ -9,8 +9,28 @@
  *   bun tools/guard.ts cards  --slot N --hand ID
  *   bun tools/guard.ts pick   --slot N --hand ID [--give 0x…]
  *   bun tools/guard.ts award  --slot N --hand ID [--jump]
- *   bun tools/guard.ts reveal --slot N --hand ID
+ *   bun tools/guard.ts reveal --slot N --hand ID [--wait SECONDS]
  *   bun tools/guard.ts person-on-fork --mainnet URL --name NAME --to INDEX   (a mainnet fork only)
+ *
+ * Off a stand every command takes, instead of --slot, the chain and where to keep its state:
+ *
+ *   --rpc URL          the chain's RPC (its chain id is asked of it)
+ *   --state DIR        the Hands' state files, R's secret among them: a private folder (made 0700)
+ *   --key-file FILE    raise, pick: the raiser's key; give: the helper's (a 0x… key alone in the file).
+ *                      Never on the command line; anvil's public test keys are refused off chain 31337.
+ *   --endpoint URL     raise, give: the mod's origin (later commands take the one in the Hand's state)
+ *   --factory 0x…      the guard factory; default: contracts/deployments/<chain id>-guard.json
+ *   --jid 0x…          the mod's J_id as the site pins it; raise refuses a mod that names another,
+ *                      give requires it (its check holds the quote to it)
+ *   --site URL         where the links point; default: the site configuration of that chain
+ *                      (apps/web/src/config/*.json: https://am.ahand.in for Base Sepolia)
+ *   --relay URL        repeatable; default: the relays the mod's compose listens on (@ahand/deliver)
+ *
+ * Off a stand nothing mines blocks (every send waits for its receipt), no Hand is named (a factory
+ * with no name reader, `NAMES()` zero, wants none; one with a reader is named by the mod's spawner),
+ * and the helper's check takes the mod's records as the build pins them (@ahand/sdk `pinnedEns`):
+ * Core and the token from the factory, the factory, the endpoint and J_id from the flags. Line 3
+ * may be "operator" only when the RPC is this machine's (a local fork).
  *
  * A rule may name the person it seeks by ENS name (C5a): `raise --person NAME` reads it on mainnet
  * (MAINNET_RPC, or --mainnet) and seals name, address and holder into the rule; `give --consent
@@ -19,24 +39,46 @@
  * anvil mainnet fork at a stand account, so its key can sign.
  *
  * `raise` builds the rule, describes the Hand with the mod's keys and the public rule, raises it
- * through the asker's guard clone, seals the rule to N and prints the live link and the asker's page.
- * `give` runs the helper's check (lines 1–8, the SDK's `checkSealTarget`: line 3 is "operator" on a
- * stand only), commits the words, seals them to N and waits for K's Held. `pick` opens the cards with
- * R and signs the owner's Pick, which the mod relays. `award` asks the mod to award the best
- * pass after the deadline (`--jump` moves the stand's clock there). `reveal` waits for the paid words
- * on R and checks them against Core's thanks.
+ * through the asker's guard clone (made first if missing), seals the rule to N and prints the live
+ * link and the asker's page. `give` runs the helper's check (lines 1–8, the SDK's `checkSealTarget`),
+ * commits the words, seals them to N and waits for K's Held. `pick` opens the cards with R and signs
+ * the owner's Pick, which the mod relays. `award` asks the mod to award the best pass after the
+ * deadline (`--jump` moves a stand's clock there). `reveal` waits for the paid words on R (60 s on a stand,
+ * 900 s off one, or --wait) and checks them against Core's thanks.
  *
- * Keys are the stand's public test accounts. R's secret stays in the slot's own folder, in the Hand's
- * state file, never on a command line or in this output except inside the asker's page link.
+ * On a stand the keys are its public test accounts. R's secret stays in the state folder (the slot's
+ * own on a stand), in the Hand's state file, never on a command line or in this output except
+ * inside the asker's page link.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { mainnet } from "viem/chains";
-import { createPublicClient, createWalletClient, http, namehash, parseAbi, zeroAddress, concat, erc20Abi, encodeFunctionData, keccak256, stringToHex, type Abi, type Address, type Hex } from "viem";
-import { privateKeyToAddress } from "viem/accounts";
+import {
+  createPublicClient,
+  createWalletClient,
+  defineChain,
+  http,
+  isAddressEqual,
+  isHex,
+  namehash,
+  parseAbi,
+  zeroAddress,
+  concat,
+  erc20Abi,
+  encodeFunctionData,
+  getAddress,
+  keccak256,
+  stringToHex,
+  type Abi,
+  type Address,
+  type Hex,
+  type PublicClient,
+  type TransactionReceipt,
+} from "viem";
+import { privateKeyToAccount, privateKeyToAddress, type PrivateKeyAccount } from "viem/accounts";
 
-import { WRAP_BACKDATE, nostrTransport, newChatKey, wrapEnvelope } from "../packages/deliver/src/index.ts";
+import { RECOMMENDED_RELAYS, WRAP_BACKDATE, nostrTransport, newChatKey, wrapEnvelope } from "../packages/deliver/src/index.ts";
 import type { CardsPlain, CardsBody, GuardedGive, HandBody, InfoBody, PublicItem, PublicRule, PublicTemplate, Rule, RulesBody, RulesSealed, Signed, SlotTemplate } from "../apps/mod/src/api.ts";
 import { PUBLIC_TEMPLATES, SLOT_TEMPLATES } from "../apps/mod/src/api.ts";
 import { httpAuth, listen, newNostrKey, openPayload, openWrap, sealPayload } from "../apps/mod/src/nostr.ts";
@@ -47,10 +89,12 @@ import {
   aHandGuardFactoryAbi,
   answerData,
   answerSalt,
+  chainNow,
   checkGive,
   checkQuote,
   checkSealTarget,
   consentTypedData,
+  domain as domainOf,
   ENS_MAINNET,
   MAINNET_RPCS,
   mainnetClient,
@@ -60,6 +104,7 @@ import {
   encodeLive,
   fetchHeld,
   fixtureEns,
+  getHandFor,
   guardDomain,
   guardedWords,
   isAnswerOf,
@@ -68,22 +113,30 @@ import {
   openAddress,
   openSigned,
   packAttachments,
+  pinnedEns,
   readHand,
   readThank,
   signGive,
   signGiveWithKey,
   slotValue,
   toAddress,
+  type Call,
   type CheckLine,
+  type Eip712Domain,
   type Give,
+  type GuardEns,
+  type LinkOptions,
+  type ModRecords,
   type SealCheck,
 } from "../packages/sdk/src/index.ts";
 import { standHandNameReaderAbi } from "../packages/sdk/src/abi-guard.ts";
+import { ANVIL_KEYS } from "../packages/sdk/tests/helpers/anvil.ts";
 import { pathsOf } from "../infra/stand/ports.ts";
 import { check, flagValue, raisedIn, standFrom, World } from "../infra/stand/seed.ts";
 
-export const GUARD_USAGE = `bun tools/guard.ts raise|give|pick|award|reveal --slot N … (see the head of tools/guard.ts)`;
+export const GUARD_USAGE = `bun tools/guard.ts raise|give|cards|pick|award|reveal --slot N … | --rpc URL --state DIR … (see the head of tools/guard.ts)`;
 
+const REPO = join(import.meta.dir, "..");
 const say = (line: string) => console.log(line);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -94,22 +147,29 @@ function flagValues(argv: string[], name: string): string[] {
   return out;
 }
 
-/** What `bun infra/stand/mod.ts up` leaves in the slot's folder. */
+/** The mod as a command sees it: on a stand what `bun infra/stand/mod.ts up` leaves in the slot's folder, off one what the flags say. */
 interface ModFile {
-  url: string;
+  /** Where the mod answers; off a stand absent until --endpoint or the Hand's state names it. */
+  url?: string;
   factory: Address;
   usdc: Address;
-  jid: Address;
+  /** J_id: the stand mod's own, or off a stand the pinned one (--jid), if given. */
+  jid?: Address;
   /** The stand's Hand-name reader, the guard's `names`: award pays only while it says K for the Hand. */
   names: Address;
 }
 
-/** What `raise` keeps for the later commands: in the slot's folder, never in the repository. */
+/** What `raise` keeps for the later commands: in the state folder, never in the repository. */
 interface HandState {
   handId: string;
   chainId: number;
   guard: Address;
-  asker: number;
+  /** The raiser: the clone's owner, who signs the Pick. */
+  owner: Address;
+  /** On a stand: the test account that raised it. */
+  asker?: number;
+  /** The mod that accepted the rule. */
+  endpoint: string;
   address: string;
   rSecret: string;
   rPub: Hex;
@@ -121,19 +181,183 @@ interface HandState {
   person?: string;
 }
 
-function modOf(slot: number): ModFile {
-  const file = join(pathsOf(slot).dir, "mod.json");
-  if (!existsSync(file)) throw new Error(`no mod on slot ${slot}: run bun infra/stand/mod.ts up --slot ${slot}`);
-  return JSON.parse(readFileSync(file, "utf8")) as ModFile;
+/** Who signs: a stand's test account (by index) or the key file's account. */
+interface Signer {
+  account: PrivateKeyAccount;
+  index?: number;
 }
 
-const stateFile = (slot: number, handId: string) => join(pathsOf(slot).dir, `guard-${handId}.json`);
+/**
+ * Where a command runs. A stand: anvil, its slot's mod.json, its test accounts, a block mined after
+ * each send. Off a stand: a chain named by --rpc, a raiser's or helper's key from --key-file, the
+ * mod's records pinned by the flags, and receipts waited for.
+ */
+export interface Net {
+  chainId: number;
+  client: PublicClient;
+  core: Address;
+  domain: Eip712Domain;
+  options: LinkOptions;
+  site: string;
+  getHand: ReturnType<typeof getHandFor>;
+  relays: string[];
+  mod: ModFile;
+  /** Where the mod's records come from for the helper's check: the stand's fixture, or the flags (pinned). */
+  ens(jId: Address | undefined, endpoint: string): GuardEns;
+  /** The RPC is this machine's: a mod in operator mode passes line 3 as "operator". */
+  local: boolean;
+  stateDir: string;
+  /** A stand's World: its test accounts, its clock, its shakes. Absent off a stand. */
+  world?: World;
+  signer(argv: string[], role: "--asker" | "--helper", fallback: number): Signer;
+  send(from: Signer, call: Call): Promise<TransactionReceipt>;
+  /** The receipt of a transaction someone else sent (J_id's relay): on a stand a block is mined first. */
+  receipt(hash: Hex): Promise<TransactionReceipt>;
+  now(): Promise<{ number: bigint; timestamp: number }>;
+}
 
-function stateOf(slot: number, argv: string[]): HandState {
+const isLocalUrl = (url: string) => /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?\/?$/.test(url);
+
+/* ------------------------------------------------------------------ stand */
+
+function standNet(slot: number): Net {
+  const world = new World(standFrom(["--slot", String(slot)]));
+  check(world.stand.relay, "the slot has no relay");
+  const file = join(pathsOf(slot).dir, "mod.json");
+  const mod: ModFile | undefined = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as ModFile) : undefined;
+  return {
+    chainId: world.stand.chainId,
+    client: world.client,
+    core: world.core,
+    domain: world.domain,
+    options: world.options,
+    site: world.site,
+    getHand: world.getHand,
+    relays: [world.stand.relay],
+    get mod(): ModFile {
+      if (!mod) throw new Error(`no mod on slot ${slot}: run bun infra/stand/mod.ts up --slot ${slot}`);
+      return mod;
+    },
+    ens: (_jId, endpoint) => fixtureEns({ core: world.core, token: mod!.usdc, jId: mod!.jid, endpoint, factory: mod!.factory, factoryChain: world.stand.chainId }),
+    local: true,
+    stateDir: pathsOf(slot).dir,
+    world,
+    signer: (argv, role, fallback) => {
+      const index = Number(flagValue(argv, role) ?? String(fallback));
+      return { account: world.account(index), index };
+    },
+    send: (from, call) => world.send(from.index!, call),
+    receipt: async (hash) => {
+      await world.test.mine({ blocks: 1 }).catch(() => undefined);
+      return world.client.waitForTransactionReceipt({ hash, pollingInterval: 200 });
+    },
+    now: () => world.now(),
+  };
+}
+
+/* ------------------------------------------------------------------ off a stand */
+
+/**
+ * The key in `file`: a 0x-prefixed (or bare) 32-byte hex key and nothing else. Anvil's public test
+ * keys are refused off chain 31337: on a public chain anything they hold is taken at once.
+ */
+export function keyFromFile(file: string, chainId: number): Hex {
+  check(existsSync(file), `--key-file ${file}: no such file`);
+  const text = readFileSync(file, "utf8").trim();
+  const key = (text.startsWith("0x") ? text : `0x${text}`) as Hex;
+  check(isHex(key) && key.length === 66, `--key-file ${file}: one 32-byte hex key and nothing else`);
+  if (chainId !== 31337 && ANVIL_KEYS.some((known) => known.toLowerCase() === key.toLowerCase())) {
+    throw new Error(`--key-file ${file} holds one of anvil's public test keys: refused on chain ${chainId}, where anyone can spend from it`);
+  }
+  if ((statSync(file).mode & 0o077) !== 0) say(`warning: ${file} can be read by others: chmod 600 it`);
+  return key;
+}
+
+/** The guard factory's record for a chain: contracts/deployments/<chainId>-guard.json, if there is one. */
+export function factoryRecordOf(chainId: number, repo: string = REPO): Address | undefined {
+  const file = join(repo, "contracts/deployments", `${chainId}-guard.json`);
+  if (!existsSync(file)) return undefined;
+  return getAddress(JSON.parse(readFileSync(file, "utf8")).factory);
+}
+
+/** The site configuration of a chain (apps/web/src/config/*.json): where its links point and its canonical Core. */
+export function siteOf(chainId: number, repo: string = REPO): { site: string; canonical: Address } | undefined {
+  const dir = join(repo, "apps/web/src/config");
+  for (const name of readdirSync(dir).filter((n) => n.endsWith(".json") && !n.includes("example"))) {
+    const json = JSON.parse(readFileSync(join(dir, name), "utf8"));
+    if (json?.chain?.id === chainId && typeof json.site === "string" && json.cores?.canonical) return { site: json.site, canonical: getAddress(json.cores.canonical) };
+  }
+  return undefined;
+}
+
+async function offNet(argv: string[]): Promise<Net> {
+  const rpc = flagValue(argv, "--rpc")!;
+  check(/^https?:\/\//.test(rpc), "--rpc must be an http(s) URL");
+  check(!argv.includes("--key"), "no key on the command line: put it alone in a file and pass --key-file FILE");
+  const stateDir = flagValue(argv, "--state");
+  check(stateDir, "--state DIR is required off a stand: R's secret is kept there");
+  const probe = createPublicClient({ transport: http(rpc) });
+  const chainId = await probe.getChainId();
+  const chain = defineChain({ id: chainId, name: `chain ${chainId}`, nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [rpc] } } });
+  const client = createPublicClient({ chain, transport: http(rpc), pollingInterval: 1_000 }) as PublicClient;
+  const factoryFlag = flagValue(argv, "--factory");
+  const factory = factoryFlag ? getAddress(factoryFlag) : factoryRecordOf(chainId);
+  check(factory, `no guard factory: pass --factory 0x… (contracts/deployments/${chainId}-guard.json does not exist)`);
+  const code = await client.getCode({ address: factory });
+  check(code && code !== "0x", `no guard factory at ${factory} on chain ${chainId}`);
+  const read = <T>(functionName: string) => client.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: functionName as never }) as Promise<T>;
+  const [core, usdc, names] = await Promise.all([read<Address>("CORE"), read<Address>("USDC"), read<Address>("NAMES")]);
+  const site = siteOf(chainId);
+  const siteFlag = flagValue(argv, "--site");
+  check(siteFlag || site, `--site URL is required: no site configuration names chain ${chainId}`);
+  const jidFlag = flagValue(argv, "--jid");
+  const endpoint = flagValue(argv, "--endpoint");
+  const relays = flagValues(argv, "--relay");
+  const local = isLocalUrl(rpc);
+  const wallets = new Map<Address, ReturnType<typeof createWalletClient>>();
+  return {
+    chainId,
+    client,
+    core,
+    domain: domainOf(chainId, core),
+    // Links as the site writes them: its chain and its canonical Core left out.
+    options: { canonicalCore: site?.canonical ?? core, siteChain: chainId },
+    site: (siteFlag ?? site!.site).replace(/\/+$/, ""),
+    getHand: getHandFor({ [chainId]: client }, [{ chainId, core }]),
+    relays: relays.length > 0 ? relays : RECOMMENDED_RELAYS.map((relay) => relay.url),
+    mod: { ...(endpoint ? { url: endpoint.replace(/\/+$/, "") } : {}), factory, usdc, names, ...(jidFlag ? { jid: getAddress(jidFlag) } : {}) },
+    ens: (jId, url) => pinnedEns({ core, token: usdc, jId, endpoint: url, factory, factoryChain: chainId }),
+    local,
+    stateDir,
+    signer: (_argv, role) => {
+      const file = flagValue(argv, "--key-file");
+      check(file, `--key-file FILE is required: the ${role === "--asker" ? "raiser" : "helper"}'s key`);
+      return { account: privateKeyToAccount(keyFromFile(file, chainId)) };
+    },
+    send: async (from, call) => {
+      let wallet = wallets.get(from.account.address);
+      if (!wallet) wallets.set(from.account.address, (wallet = createWalletClient({ account: from.account, chain, transport: http(rpc) })));
+      // A refusal shows here, before anything is sent: the estimate runs the call.
+      const gas = await client.estimateGas({ account: from.account.address, to: call.to, data: call.data, value: call.value });
+      const hash = await wallet.sendTransaction({ account: from.account, chain, to: call.to, data: call.data, value: call.value, gas: (gas * 13n) / 10n });
+      const receipt = await client.waitForTransactionReceipt({ hash, timeout: 180_000 });
+      if (receipt.status !== "success") throw new Error(`transaction ${hash} was mined and reverted`);
+      return receipt;
+    },
+    receipt: (hash) => client.waitForTransactionReceipt({ hash, timeout: 180_000 }),
+    now: () => chainNow(client),
+  };
+}
+
+/* ------------------------------------------------------------------ state */
+
+const stateFile = (net: Net, handId: string) => join(net.stateDir, `guard-${net.chainId}-${handId}.json`);
+
+function stateOf(net: Net, argv: string[]): HandState {
   const handId = flagValue(argv, "--hand");
   if (!handId) throw new Error("--hand ID is required");
-  const file = stateFile(slot, handId);
-  if (!existsSync(file)) throw new Error(`no state for Hand ${handId} on slot ${slot}: it was not raised by this tool`);
+  const file = stateFile(net, handId);
+  if (!existsSync(file)) throw new Error(`no state for Hand ${handId} of chain ${net.chainId} in ${net.stateDir}: it was not raised by this tool`);
   return JSON.parse(readFileSync(file, "utf8")) as HandState;
 }
 
@@ -161,6 +385,19 @@ function printLines(lines: CheckLine[]): void {
   }
 }
 
+/** The helper's check of a live link (lines 1–8), as a helper's app runs it. */
+async function helperCheck(net: Net, address: string, jId: Address | undefined, endpoint: string): Promise<{ opened: Awaited<ReturnType<typeof openAddress>>; checked: SealCheck }> {
+  const opened = await openAddress(address, net.getHand, net.options);
+  const checked = await checkSealTarget({
+    opened,
+    base: net.client,
+    ens: net.ens(jId, endpoint),
+    quote: (url, records: ModRecords) => checkQuote({ endpoint: url, ens: records }),
+    stand: net.local,
+  });
+  return { opened, checked };
+}
+
 /* ------------------------------------------------------------------ raise */
 
 function factOf(text: string, id: "h1" | "h2"): Rule["slots"][number] {
@@ -171,11 +408,12 @@ function factOf(text: string, id: "h1" | "h2"): Rule["slots"][number] {
   return { id, template: template as SlotTemplate, value, variants };
 }
 
-async function raise(world: World, slot: number, argv: string[]): Promise<void> {
-  const mod = modOf(slot);
+async function raise(net: Net, argv: string[]): Promise<void> {
+  const mod = net.mod;
+  check(mod.url, "--endpoint URL is required: the mod the rule is sent to");
   const info = await signedCall<InfoBody>(`${mod.url}/v1/info`, "own");
-  const asker = Number(flagValue(argv, "--asker") ?? "1");
-  const owner = world.account(asker);
+  if (mod.jid && !isAddressEqual(mod.jid, info.jId)) throw new Error(`the mod at ${mod.url} names J_id ${info.jId}, not ${mod.jid}: nothing raised`);
+  const owner = net.signer(argv, "--asker", 1);
   const question = flagValue(argv, "--question");
   check(question, "--question is required");
   const facts = flagValues(argv, "--fact");
@@ -184,14 +422,28 @@ async function raise(world: World, slot: number, argv: string[]): Promise<void> 
   check(items.length <= 5 && items.every((item) => PUBLIC_TEMPLATES.includes(item as PublicTemplate)), `--public: up to five of ${PUBLIC_TEMPLATES.join(", ")}`);
   const reward = BigInt(Math.round(Number(flagValue(argv, "--reward") ?? "5") * 1e6));
   const deadlineIn = Number(flagValue(argv, "--deadline") ?? "3600");
+  // The factory's name reader: zero means Hands have no names, and nothing names this one.
+  const names = (await net.client.readContract({ address: mod.factory, abi: aHandGuardFactoryAbi, functionName: "NAMES" })) as Address;
+  if (names !== zeroAddress && !net.world) say(`warning: the factory reads Hand names at ${names}; this tool names none off a stand, and an award pays only for a named Hand`);
+
+  // Money before anything is sent: the reward in the token, and gas.
+  const [balance, gasMoney] = await Promise.all([
+    net.client.readContract({ address: mod.usdc, abi: erc20Abi, functionName: "balanceOf", args: [owner.account.address] }),
+    net.client.getBalance({ address: owner.account.address }),
+  ]);
+  check(balance >= reward, `${owner.account.address} holds ${Number(balance) / 1e6} USDC, short of the reward ${Number(reward) / 1e6}`);
+  check(gasMoney > 0n, `${owner.account.address} has no ETH for gas on chain ${net.chainId}`);
 
   // The guard clone: made once per owner.
-  const guard = (await world.client.readContract({ address: mod.factory, abi: aHandGuardFactoryAbi, functionName: "guardOf", args: [owner.address] })) as Address;
-  const code = await world.client.getCode({ address: guard });
-  if (!code || code === "0x") await world.send(asker, { to: mod.factory, data: encodeCall(aHandGuardFactoryAbi, "create", [owner.address]) });
+  const guard = (await net.client.readContract({ address: mod.factory, abi: aHandGuardFactoryAbi, functionName: "guardOf", args: [owner.account.address] })) as Address;
+  const code = await net.client.getCode({ address: guard });
+  if (!code || code === "0x") {
+    await net.send(owner, { to: mod.factory, data: encodeCall(aHandGuardFactoryAbi, "create", [owner.account.address]) });
+    say(`guard clone ${guard} made for ${owner.account.address}`);
+  }
 
   const r = newNostrKey();
-  const now = await world.now();
+  const now = await net.now();
   const deadline = now.timestamp + deadlineIn;
   const expiry = deadline + 7 * 3600;
   // C5a: the person the rule seeks, read on mainnet now (the first read), sealed with the rule.
@@ -221,67 +473,98 @@ async function raise(world: World, slot: number, argv: string[]): Promise<void> 
   const ruleText = JSON.stringify(rule);
   const ruleSalt = answerSalt();
   const ruleHash = keccak256(concat([ruleSalt, stringToHex(ruleText)]));
-  const described = describeGuarded({ title: question, guard, k: info.k, inbox: info.n, reveal: r.pub, ruleHash, rulePublicText: JSON.stringify(publicRule), author: owner.address });
+  const described = describeGuarded({ title: question, guard, k: info.k, inbox: info.n, reveal: r.pub, ruleHash, rulePublicText: JSON.stringify(publicRule), author: owner.account.address });
 
   const seed = newSeed();
   const rootKey = privateKeyToAddress(keyOfSeed(seed));
-  await world.send(asker, { to: mod.usdc, data: encodeCall(erc20Abi, "approve", [guard, reward]) });
-  const receipt = await world.send(asker, {
+  const allowance = await net.client.readContract({ address: mod.usdc, abi: erc20Abi, functionName: "allowance", args: [owner.account.address, guard] });
+  if (allowance < reward) await net.send(owner, { to: mod.usdc, data: encodeCall(erc20Abi, "approve", [guard, reward]) });
+  const receipt = await net.send(owner, {
     to: guard,
     data: encodeCall(aHandGuardAbi, "raise", [
       { token: mod.usdc, reward, expiry, rootKey, payoutGasK: 250, minClaimBps: 8000, dataHash: described.dataHash },
       { mod: info.k, deadline, autoAward: rule.autoAward, ruleHash },
     ]),
   });
-  const handId = raisedIn(receipt, world.core);
+  const handId = raisedIn(receipt, net.core);
   // The stand's stand-in for the Hand's ENS name, as infra/stand/mod.ts names its own: account 0 points this Hand
-  // at K until its expiry. Without it award reverts NameGone.
-  check(mod.names, "mod.json has no `names`: bring the stand up again with infra/stand/mod.ts");
-  await world.send(0, { to: mod.names, data: encodeCall(standHandNameReaderAbi, "name", [handId, info.k, BigInt(expiry)]) });
+  // at K until its expiry. Without it award reverts NameGone. A factory with no reader wants no name.
+  if (names !== zeroAddress && net.world) await net.world.send(0, { to: names, data: encodeCall(standHandNameReaderAbi, "name", [handId, info.k, BigInt(expiry)]) });
 
   const sealed: RulesSealed = { rule: ruleText, ruleSalt, statements: described.statements };
-  const accepted = await signedCall<RulesBody>(`${mod.url}/v1/rules`, info.k, post({ chainId: world.stand.chainId, handId: handId.toString(), from: r.pub, sealed: sealPayload(r.secret, info.n, sealed) }));
+  const accepted = await signedCall<RulesBody>(`${mod.url}/v1/rules`, info.k, post({ chainId: net.chainId, handId: handId.toString(), from: r.pub, sealed: sealPayload(r.secret, info.n, sealed) }));
   check(accepted.ok, `the mod refused the rule: ${"error" in accepted ? accepted.error : "?"}`);
 
-  const { hand } = await readHand(world.client, world.core, handId);
+  const { hand } = await readHand(net.client, net.core, handId);
   const publicPart = packAttachments(described.publicPart);
-  const link = await encodeLive({ domain: world.domain, hand, signedShakes: [], seed }, { ...world.options, publicPart });
-  const address = toAddress({ site: world.site, link, shape: "described", publicPart: described.publicPart }, world.options);
+  const link = await encodeLive({ domain: net.domain, hand, signedShakes: [], seed }, { ...net.options, publicPart });
+  const address = toAddress({ site: net.site, link, shape: "described", publicPart: described.publicPart }, net.options);
 
-  const state: HandState = { handId: handId.toString(), chainId: world.stand.chainId, guard, asker, address, rSecret: r.secret, rPub: r.pub, k: info.k, n: info.n, deadline, raisedAt: now.timestamp, ...(person ? { person: person.name } : {}) };
-  writeFileSync(stateFile(slot, state.handId), JSON.stringify(state, null, 2), { mode: 0o600 });
-  say(`Hand ${handId} raised by guard ${guard} for ${owner.address}; rule accepted by K ${info.k}`);
+  const state: HandState = {
+    handId: handId.toString(),
+    chainId: net.chainId,
+    guard,
+    owner: owner.account.address,
+    ...(owner.index === undefined ? {} : { asker: owner.index }),
+    endpoint: mod.url,
+    address,
+    rSecret: r.secret,
+    rPub: r.pub,
+    k: info.k,
+    n: info.n,
+    deadline,
+    raisedAt: now.timestamp,
+    ...(person ? { person: person.name } : {}),
+  };
+  mkdirSync(net.stateDir, { recursive: true, mode: 0o700 });
+  writeFileSync(stateFile(net, state.handId), JSON.stringify(state, null, 2), { mode: 0o600 });
+  say(`Hand ${handId} raised by guard ${guard} for ${owner.account.address}; rule accepted by K ${info.k}`);
   say(`deadline ${new Date(deadline * 1000).toISOString()}, reward ${Number(reward) / 1e6} USD, auto-award ${rule.autoAward}`);
   say(`live link:   ${address}`);
-  say(`asker page:  ${world.site.replace(/\/$/, "")}/g/${world.stand.chainId}/${handId}?j=${encodeURIComponent(mod.url)}#r=${r.secret.replace(/^0x/, "")}`);
+  say(`asker page:  ${raiserPage(net.site, net.chainId, handId, mod.url, r.secret)}`);
+  if (!net.world) {
+    // What a helper's app will see of this link, with the records the flags pin.
+    const { checked } = await helperCheck(net, address, mod.jid ?? info.jId, mod.url);
+    say(`helper's check of the live link${mod.jid ? "" : ` (J_id ${info.jId} as the mod itself says: pass --jid to pin it)`}:`);
+    printLines(checked.lines);
+    if (!checked.ok) say("warning: a helper's check stops on this link: nothing can be answered until it passes");
+  }
+}
+
+/** The raiser's page: the Hand's status, cards and reveal; R after `#`, never sent to a server. */
+export function raiserPage(site: string, chainId: number, handId: bigint | string, endpoint: string, rSecret: string): string {
+  return `${site.replace(/\/$/, "")}/g/${chainId}/${handId}?j=${encodeURIComponent(endpoint)}#r=${rSecret.replace(/^0x/, "")}`;
 }
 
 /* ------------------------------------------------------------------- give */
 
-async function give(world: World, slot: number, argv: string[]): Promise<void> {
-  const mod = modOf(slot);
-  const state = stateOf(slot, argv);
-  const helper = Number(flagValue(argv, "--helper") ?? "4");
+async function give(net: Net, argv: string[]): Promise<void> {
+  const mod = net.mod;
+  const helper = net.signer(argv, "--helper", 4);
   const text = flagValue(argv, "--text") ?? "";
   const fields = Object.fromEntries(flagValues(argv, "--field").map((field) => {
     const [slotId, value] = field.split("=", 2);
     return [slotId, slotValue(value ?? "")];
   }));
-  let address = state.address;
+  // A helper answers a link; on a stand the tool may take it from the Hand's state.
+  let address = flagValue(argv, "--link") ?? (flagValue(argv, "--hand") ? stateOf(net, argv).address : undefined);
+  check(address, "--link ADDRESS (or --hand ID of a Hand raised here) is required");
   const via = flagValue(argv, "--via");
-  if (via) address = (await world.shake(address, { payee: world.address(Number(via)), marginBps: 1000 })).address;
-  const opened = await openAddress(address, world.getHand, world.options);
-
-  // Lines 1–8, as the helper's app runs them; on a stand, ENS is the stand's own records.
-  const ens = fixtureEns({ core: world.core, token: mod.usdc, jId: mod.jid, endpoint: mod.url, factory: mod.factory, factoryChain: world.stand.chainId });
-  const checked: SealCheck = await checkSealTarget({ opened, base: world.client, ens, quote: (endpoint, records) => checkQuote({ endpoint, ens: records }), stand: true });
+  if (via) {
+    check(net.world, "--via passes the link through a stand account: on a stand only");
+    address = (await net.world.shake(address, { payee: net.world.address(Number(via)), marginBps: 1000 })).address;
+  }
+  // Lines 1–8, as the helper's app runs them: on a stand the stand's own records, off one the pinned ones.
+  check(mod.url, "--endpoint URL is required: the mod's origin, as the site pins it");
+  if (!net.world) check(mod.jid, "--jid 0x… is required: the J_id the mod's quote must name, as the site pins it");
+  const { opened, checked } = await helperCheck(net, address, mod.jid, mod.url);
   say("check before sealing:");
   printLines(checked.lines);
   if (!checked.ok || !checked.target) throw new Error("not checked, not sent");
   const target = checked.target;
   for (const slotId of target.slots) check(fields[slotId], `--field ${slotId}=value is required`);
 
-  const account = world.account(helper);
+  const account = helper.account;
   const words = guardedWords(text, fields);
   const answer = answerData(words);
   const giveData: Give = { signer: account.address, payee: account.address, claimBps: opened.end.claimBps, routeHash: opened.end.routeHash, dataHash: answer.dataHash };
@@ -289,20 +572,25 @@ async function give(world: World, slot: number, argv: string[]): Promise<void> {
   const giverSig = await signGive(account, "key", opened.domain, opened.hand, giveData);
   const signedGive = { give: giveData, keySig, giverSig };
   const giveHash = await checkGive(opened.domain, opened.hand, opened.signedShakes, signedGive);
-  const link = await encodeGive({ domain: opened.domain, hand: opened.hand, signedShakes: opened.signedShakes, signedGive }, world.options);
-  const giveLink = toAddress({ site: world.site, link, shape: "bare" }, world.options);
+  const link = await encodeGive({ domain: opened.domain, hand: opened.hand, signedShakes: opened.signedShakes, signedGive }, net.options);
+  const giveLink = toAddress({ site: net.site, link, shape: "bare" }, net.options);
 
   const chat = newChatKey();
   // C5a: the named person's consent for this answer, signed by a stand account standing for them.
   const consentBy = flagValue(argv, "--consent");
   const pasted = flagValue(argv, "--consent-sig") as Hex | undefined;
-  const consent = pasted ? { sig: pasted } : consentBy === undefined ? undefined : { sig: await world.account(Number(consentBy)).signTypedData(consentTypedData({ name: flagValue(argv, "--consent-name") ?? stateOf(slot, argv).person ?? "", chainId: target.chainId, core: target.core, handId: target.handId, signer: account.address })) };
+  if (consentBy !== undefined) check(net.world, "--consent signs with a stand account: on a stand only (--consent-sig takes one made on /consent)");
+  const consent = pasted
+    ? { sig: pasted }
+    : consentBy === undefined
+      ? undefined
+      : { sig: await net.world!.account(Number(consentBy)).signTypedData(consentTypedData({ name: flagValue(argv, "--consent-name") ?? stateOf(net, argv).person ?? "", chainId: target.chainId, core: target.core, handId: target.handId, signer: account.address })) };
   const envelope: GuardedGive = { v: 1, kind: "give", hand: { chainId: target.chainId, core: target.core, handId: target.handId.toString() }, giveLink, text, fields, salt: answer.salt, replyTo: chat.pub, ...(consent ? { consent } : {}) };
   const { wrap } = wrapEnvelope(target.inbox, envelope, chat.secret);
-  const answers = await nostrTransport([world.stand.relay!]).publish(wrap);
-  check(answers.some((a) => a.ok), "the relay refused the answer");
+  const answers = await nostrTransport(net.relays).publish(wrap);
+  check(answers.some((a) => a.ok), "every relay refused the answer");
   say(`sealed to N ${target.inbox.slice(0, 12)}…, giveHash ${giveHash}`);
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < (net.world ? 100 : 450); i++) {
     const held = await fetchHeld(target, giveHash).catch(() => undefined);
     if (held) {
       say(`  8. seal     pass     Held by K, seq ${held.held.seq}, block ${held.held.baseBlock}`);
@@ -315,73 +603,75 @@ async function give(world: World, slot: number, argv: string[]): Promise<void> {
 
 /* ------------------------------------------------------------------- pick */
 
-async function cardsOf(world: World, mod: ModFile, state: HandState): Promise<CardsPlain> {
+async function cardsOf(state: HandState): Promise<CardsPlain> {
   // Only R may ask for the cards: a NIP-98 header signed by R for this URL.
-  const url = `${mod.url}/v1/hands/${state.chainId}/${state.handId}/cards`;
+  const url = `${state.endpoint}/v1/hands/${state.chainId}/${state.handId}/cards`;
   const body = await signedCall<CardsBody>(url, state.k, { headers: { authorization: httpAuth(state.rSecret, url) } });
   check(body.chainId === state.chainId && body.handId === state.handId, "cards for another Hand");
   return openPayload<CardsPlain>(state.rSecret, state.n, body.sealed);
 }
 
 /** The asker's cards, opened with R, without picking. */
-async function cards(world: World, slot: number, argv: string[]): Promise<void> {
-  await showCards(world, modOf(slot), stateOf(slot, argv));
+async function cards(net: Net, argv: string[]): Promise<void> {
+  await showCards(stateOf(net, argv));
 }
 
-async function showCards(world: World, mod: ReturnType<typeof modOf>, state: HandState): Promise<CardsPlain> {
-  const plain = await cardsOf(world, mod, state);
+async function showCards(state: HandState): Promise<CardsPlain> {
+  const plain = await cardsOf(state);
   for (const card of plain.cards) say(`card ${card.giveHash.slice(0, 12)}… ${card.verdict} [${card.reasons.join(", ")}] contact ${card.contact}${card.consent ? ` consent ${card.consent}` : ""} hops ${card.hops} #${card.order} copies ${card.copies} wrong-before ${card.wrongGuessesBefore} ${card.mode}`);
   say(`${plain.failed} more did not pass, ${plain.cantVerify} cannot be checked, ${plain.wrongGuesses} wrong guesses; cardsHash ${plain.cardsHash}`);
   return plain;
 }
 
-async function pick(world: World, slot: number, argv: string[]): Promise<void> {
-  const mod = modOf(slot);
-  const state = stateOf(slot, argv);
-  const plain = await showCards(world, mod, state);
+async function pick(net: Net, argv: string[]): Promise<void> {
+  const state = stateOf(net, argv);
+  const plain = await showCards(state);
   const chosen = (flagValue(argv, "--give") as Hex | undefined) ?? plain.cards.find((card) => card.verdict === "pass")?.giveHash;
   check(chosen, "no card passed: name one with --give 0x…");
-  const owner = world.account(state.asker);
-  const sig = await owner.signTypedData({ domain: guardDomain(state.chainId, state.guard), types: PICK_TYPES, primaryType: "Pick", message: { handId: BigInt(state.handId), giveHash: chosen, cardsHash: plain.cardsHash } });
-  const picked = await signedCall<{ txHash?: Hex; refused?: string }>(`${mod.url}/v1/pick`, state.k, post({ chainId: state.chainId, handId: state.handId, giveHash: chosen, cardsHash: plain.cardsHash, sig }));
+  const owner = net.signer(argv, "--asker", state.asker ?? 1);
+  check(isAddressEqual(owner.account.address, state.owner), `the Pick is the raiser's: ${state.owner} raised Hand ${state.handId}, not ${owner.account.address}`);
+  const sig = await owner.account.signTypedData({ domain: guardDomain(state.chainId, state.guard), types: PICK_TYPES, primaryType: "Pick", message: { handId: BigInt(state.handId), giveHash: chosen, cardsHash: plain.cardsHash } });
+  const picked = await signedCall<{ txHash?: Hex; refused?: string }>(`${state.endpoint}/v1/pick`, state.k, post({ chainId: state.chainId, handId: state.handId, giveHash: chosen, cardsHash: plain.cardsHash, sig }));
   check(picked.txHash, `the mod refused the Pick: ${picked.refused}`);
-  await world.test.mine({ blocks: 1 }).catch(() => undefined);
-  const receipt = await world.client.waitForTransactionReceipt({ hash: picked.txHash, pollingInterval: 200 });
+  const receipt = await net.receipt(picked.txHash);
   check(receipt.status === "success", "thankPicked reverted");
-  say(`Pick by ${owner.address} relayed by J_id: tx ${picked.txHash}`);
+  say(`Pick by ${owner.account.address} relayed by J_id: tx ${picked.txHash}`);
 }
 
 /* ------------------------------------------------------------------ award */
 
-async function award(world: World, slot: number, argv: string[]): Promise<void> {
-  const mod = modOf(slot);
-  const state = stateOf(slot, argv);
-  if (argv.includes("--jump")) await world.jumpTo(state.deadline + 1);
-  const body = await signedCall<{ txHash?: Hex; refused?: string; giveHash?: Hex }>(`${mod.url}/v1/award/${state.chainId}/${state.handId}`, state.k, { method: "POST" });
+async function award(net: Net, argv: string[]): Promise<void> {
+  const state = stateOf(net, argv);
+  if (argv.includes("--jump")) {
+    check(net.world, "--jump moves a stand's clock: on a stand only");
+    await net.world.jumpTo(state.deadline + 1);
+  }
+  const body = await signedCall<{ txHash?: Hex; refused?: string; giveHash?: Hex }>(`${state.endpoint}/v1/award/${state.chainId}/${state.handId}`, state.k, { method: "POST" });
   if (!body.txHash) {
     say(`award refused: ${body.refused}`);
     process.exitCode = 1;
     return;
   }
-  await world.test.mine({ blocks: 1 }).catch(() => undefined);
-  const receipt = await world.client.waitForTransactionReceipt({ hash: body.txHash, pollingInterval: 200 });
+  const receipt = await net.receipt(body.txHash);
   check(receipt.status === "success", "award reverted");
   say(`awarded ${body.giveHash} by K, sent by J_id: tx ${body.txHash}`);
 }
 
 /* ----------------------------------------------------------------- reveal */
 
-async function reveal(world: World, slot: number, argv: string[]): Promise<void> {
-  const mod = modOf(slot);
-  const state = stateOf(slot, argv);
-  const status = await signedCall<HandBody>(`${mod.url}/v1/hands/${state.chainId}/${state.handId}`, state.k);
+async function reveal(net: Net, argv: string[]): Promise<void> {
+  const state = stateOf(net, argv);
+  const status = await signedCall<HandBody>(`${state.endpoint}/v1/hands/${state.chainId}/${state.handId}`, state.k);
   say(`status ${status.status}${status.outcome ? `, paid by ${status.outcome.by}, revealed ${status.outcome.revealed}` : ""}`);
-  const thank = await readThank(world.client, world.core, BigInt(state.handId));
+  const thank = await readThank(net.client, net.core, BigInt(state.handId));
   check(thank.giveHash !== `0x${"0".repeat(64)}`, "Core has not thanked this Hand");
+  // The mod reveals once the thanks is in the chain's safe head: on a stand at once, on Base Sepolia minutes later.
+  const wait = Number(flagValue(argv, "--wait") ?? (net.world ? "60" : "900"));
+  if (status.status !== "paid") say(`waiting up to ${wait} s for the reveal: the mod sends it once the thanks is in the chain's safe head`);
   const envelope = await new Promise<GuardedGive>((resolve, reject) => {
-    const timer = setTimeout(() => (listener.stop(), reject(new Error("no reveal on R within 60 s"))), 60_000);
+    const timer = setTimeout(() => (listener.stop(), reject(new Error(`no reveal on R within ${wait} s`))), wait * 1000);
     // Relays filter by the wrap's own time, the sender machine's clock backdated up to WRAP_BACKDATE: never the chain's.
-    const listener = listen([world.stand.relay!], state.rSecret, Math.floor(Date.now() / 1000) - WRAP_BACKDATE - 600, (arrived: { wrap: Parameters<typeof openWrap>[0] }) => {
+    const listener = listen(net.relays, state.rSecret, Math.floor(Date.now() / 1000) - WRAP_BACKDATE - 600, (arrived: { wrap: Parameters<typeof openWrap>[0] }) => {
       try {
         const opened = openWrap(arrived.wrap, state.rSecret);
         if (opened.from.toLowerCase() !== state.n.toLowerCase()) return;
@@ -395,7 +685,7 @@ async function reveal(world: World, slot: number, argv: string[]): Promise<void>
       }
     });
   });
-  const reopened = await openAddress(envelope.giveLink, world.getHand, world.options);
+  const reopened = await openAddress(envelope.giveLink, net.getHand, net.options);
   const sameGive = reopened.signedGive && (await checkGive(reopened.domain, reopened.hand, reopened.signedShakes, reopened.signedGive)).toLowerCase() === thank.giveHash.toLowerCase();
   const matches = !!reopened.signedGive && isAnswerOf(reopened.signedGive.give.dataHash, guardedWords(envelope.text, envelope.fields), envelope.salt);
   check(sameGive, "the revealed Give is not the one Core thanked");
@@ -416,12 +706,13 @@ function mainnetOf(argv: string[]): string {
  * addr(name) to a stand account, sent as the name's holder (or its registry owner), so that
  * account's key can sign the consent. Never on mainnet: anvil's impersonation is what makes it work.
  */
-async function personOnFork(_world: World, _slot: number, argv: string[]): Promise<void> {
+async function personOnFork(net: Net, argv: string[]): Promise<void> {
+  check(net.world, "person-on-fork points a name at a stand account: on a stand only");
   const url = flagValue(argv, "--mainnet");
   check(url && /^http:\/\/(127\.0\.0\.1|localhost)/.test(url), "--mainnet must be a local fork");
   const name = flagValue(argv, "--name");
   check(name, "--name is required");
-  const to = _world.address(Number(flagValue(argv, "--to") ?? "6"));
+  const to = net.world.address(Number(flagValue(argv, "--to") ?? "6"));
   const client = createPublicClient({ chain: mainnet, transport: http(url) });
   const node = namehash(name);
   const registry = ENS_MAINNET.registry;
@@ -445,16 +736,16 @@ async function personOnFork(_world: World, _slot: number, argv: string[]): Promi
 
 export async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
-  const slot = Number(flagValue(rest, "--slot") ?? process.env.STAND_SLOT ?? "0");
-  const commands: Record<string, (world: World, slot: number, argv: string[]) => Promise<void>> = { raise, give, cards, pick, award, reveal, "person-on-fork": personOnFork };
+  const commands: Record<string, (net: Net, argv: string[]) => Promise<void>> = { raise, give, cards, pick, award, reveal, "person-on-fork": personOnFork };
   const run = command ? commands[command] : undefined;
   if (!run) {
     console.error(GUARD_USAGE);
     return 2;
   }
-  const world = new World(standFrom(["--slot", String(slot)]));
-  check(world.stand.relay, "the slot has no relay");
-  await run(world, slot, rest);
+  const off = rest.includes("--rpc");
+  check(!(off && rest.includes("--slot")), "--slot names a stand and --rpc a chain off one: one of the two");
+  const net = off ? await offNet(rest) : standNet(Number(flagValue(rest, "--slot") ?? process.env.STAND_SLOT ?? "0"));
+  await run(net, rest);
   return process.exitCode === 1 ? 1 : 0;
 }
 
