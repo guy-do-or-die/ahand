@@ -188,6 +188,43 @@ export interface AppConfig {
    * answering that there is no Down on this network.
    */
   signals?: SignalsConfig;
+  /**
+   * Guarded Hands (the sealed reader): a verifier in a TEE reads the answers and the
+   * raiser sees only its cards until the thank. Absent means none: the app offers no guarded Hand
+   * and names none of these sources in its CSP.
+   */
+  guard?: GuardConfig;
+}
+
+/**
+ * What a helper's check of a guarded Hand reaches from the browser (@ahand/sdk `checkSealTarget`):
+ * the verifier's ENS name and where it resolves, the verifier itself, and the collateral that
+ * verifies its quote. Every source here goes into the CSP's connect-src (csp.ts `guardSourcesOf`),
+ * and nothing else of Phala's: the model gateway (ACI) is the verifier's to call, never the page's.
+ */
+export interface GuardConfig {
+  /** The verifier's ENS name, the one a Hand's description must name: @ahand/sdk `JUDGE_NAME`, "judge.ahand.eth", and no other. */
+  verifier: string;
+  /**
+   * Where that name resolves: the chain (@ahand/sdk `ENS_CHAIN_ID`, Ethereum Sepolia) and its RPCs,
+   * read through viem's UniversalResolver. The second is asked when the first fails: one public RPC
+   * down for a day would otherwise stop every guarded answer.
+   */
+  ens: { chainId: number; rpcUrls: string[] };
+  /**
+   * Ethereum mainnet's RPCs, for a rule that names a person by their ENS name (read with the
+   * verifier, never instead of it). Absent means no such rule.
+   */
+  mainnet?: { rpcUrls: string[] };
+  /**
+   * Where the verifier answers, as CSP sources: a Phala Cloud gateway as
+   * `https://*.<gateway>.phala.network` (a CVM's address is `<app id>-<port>.<gateway>.phala.network`),
+   * an exact https origin, or on a local chain this machine's stand-in over http. The verifier's own
+   * address comes from ENS (`agent-endpoint[web]`); one outside these is refused.
+   */
+  endpoints: string[];
+  /** The PCCS `@phala/dcap-qvl` fetches a quote's collateral from: "https://pccs.phala.network". */
+  pccs: string;
 }
 
 /** Signals' address, the signed replies' verifying contract, and the token it measures in (a Hand in another token takes no Down). */
