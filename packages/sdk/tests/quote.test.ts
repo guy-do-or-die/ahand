@@ -154,7 +154,7 @@ describe("ENS helpers", () => {
   });
 
   test("a Hand's label carries its chain", () => {
-    expect(handLabel(84532, 7n)).toBe("h84532-7");
+    expect(handLabel(84532, "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251", 7n)).toBe("h84532-62b211df-7");
   });
 
   test("an address and a chain are read from a CAIP-10 record", () => {

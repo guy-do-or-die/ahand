@@ -50,9 +50,9 @@ export function ensClient(rpcUrls: readonly string[]): PublicClient {
 }
 
 /** The verifier's base for a Hand from ENS, or undefined when no name says one within `endpoints`. */
-export async function endpointFromEns(chainId: number, handId: bigint, guard: { ens: { rpcUrls: string[] }; endpoints: string[] }): Promise<string | undefined> {
+export async function endpointFromEns(chainId: number, core: string | null, handId: bigint, guard: { ens: { rpcUrls: string[] }; endpoints: string[] }): Promise<string | undefined> {
   const ens = ensClient(guard.ens.rpcUrls);
-  for (const name of [handName(chainId, handId), JUDGE_NAME]) {
+  for (const name of core ? [handName(chainId, core, handId), JUDGE_NAME] : [JUDGE_NAME]) {
     const record = await ens.getEnsText({ name, key: AGENT_RECORD.web }).catch(() => null);
     const base = record ? baseOf(record) : undefined;
     if (base && allowedEndpoint(base, guard.endpoints)) return base;
