@@ -8,7 +8,8 @@ nothing here quotes them word for word.
 
 The agent is called **the mod**: the raiser's own moderator, which holds answers for moderation,
 checks them against the raiser's rule, sorts them, filters spam and, when asked after the deadline,
-awards the best passing answer. Its ENS name is `mod.ahand.eth`, its code `apps/mod`.
+awards the best passing answer. Its code is `apps/mod`; a Hand's description names it
+`mod.ahand.eth`.
 
 ## The problem
 
@@ -45,14 +46,6 @@ proving identity ("passed" means "knows the fact"), and spam of answers that can
    no names for users: ENSv2 already gives each name its own resolver, and user names do not help
    the problem.
 
-Taken during the build, on 5 December: **one chain.** The plan began with the money on Base
-Sepolia and the names on Ethereum Sepolia. It moved everything to Ethereum Sepolia (Core at the
-same CREATE2 address, Circle's USDC, `mod.ahand.eth` beside them), so the guard reads the Hand's
-ENS name on chain at the mod's Award through a swappable reader and reverts when the name is gone;
-the Pick and the refund never touch ENS. Base stays one configuration switch away, with another
-reader. On a main network the money would stay on Base and the names on Ethereum, so this on-chain
-check belongs to the demo ([why one chain](../guard.md#why-one-chain)).
-
 Taken by default and open to change: `minClaimBps ≥ 8000`; the mod's keys only in RAM (a restart
 refunds open guarded Hands); the salt revealed to the raiser; only public guarded Hands at first;
 cards only for the raiser; the model through Phala's confidential gateway with Venice as a reserve;
@@ -65,7 +58,7 @@ operator mode only on the stand; a daily model budget; the test personas' Pick t
 | C0 (required) | guard clone and factory with tests; the mod with code only (sieve, fields, cards, counters, `Held`, Pick relay, Award on request, reveal, `ahand.instance`); the guarded give screen; a minimal raiser's page; the CLI; two test Hands; the mod's ENS records read at run time; the J_id revert | one guarded Hand paid through the CLI on the stand |
 | C1 | the CVM with the full `/v1/attest` from its first image; OS measurements pinned from that deploy; the quote checked in the browser | line 3 of the helper's check green on the live CVM |
 | C2 | the model as a veto; one real call; the printed evaluation | a call with a receipt; the 3×3 matrix and cost per answer |
-| C3 | the AHandSpawner; a name per Hand (`h11155111-a04fbac5-7.mod.ahand.eth`); status only through the name once it exists | the name resolves live; a removed name is a refusal |
+| C3 (cut, [below](#what-was-cut-and-why)) | the AHandSpawner; a name per Hand (`h11155111-a04fbac5-7.mod.ahand.eth`); status only through the name once it exists | the name resolves live; a removed name is a refusal |
 | C4 | the Award timer; Pick over Nostr; the helper's app re-sends the words; restart checks | a scenario on a fork |
 | C5 | ERC-8004 and ENSIP-25 both ways; a scenario in the demo engine | the link resolves; the SDK checks it |
 | C5a (optional, cut first) | the rule names a person by an ENS name they hold, with a signed consent | two cards live: the named person and an impostor |
@@ -75,14 +68,32 @@ operator mode only on the stand; a daily model budget; the test personas' Pick t
 `invalid MAC` shot; the live ENS panel with a live refusal; the person search; one real model call;
 the printed evaluation (at least in code-only mode); the limits slide.
 
-**Cut lines (UTC, Saturday into Sunday):** guard not passing on a fork (of Base Sepolia, as
-planned before the move to one chain) by 16:30 → C0 without the clone. C0 not paid end to end by 20:00 → cut C4–C6 and C5a. No CVM with full attestation by 21:00 →
+**Cut lines (UTC, Saturday into Sunday):** guard not passing on a fork of Base Sepolia by 16:30 →
+C0 without the clone. C0 not paid end to end by 20:00 → cut C4–C6 and C5a. No CVM with full attestation by 21:00 →
 C1 out, operator mode labelled as such, the live link read-only. No model key by 21:00 → the one
 real call through the reserve. C3 not live by 01:00 → ENS stays at the agent's subtree, roles,
 log and discovery. C5a not live by 04:00 → cut. The freeze (≈06:00) first checks
 what it locks (the spawner's key, endpoint, registry, role, Core and label against the ENS name),
 then writes the allowed compose hashes to `ahand.compose` and freezes the spawner; after it
 nothing new.
+
+## What was cut, and why
+
+- **The ENS names.** The per-Hand names (C3), the mod's records read from `mod.ahand.eth` at run
+  time and the freeze that would write the allowed compose hashes there are in the tree and
+  off in this build. ENS's prize was out of reach for the Continuity track, and the names added no
+  security: a guard on Base cannot read a name on Ethereum, and what an off-chain reader would check
+  is already held by the quote and the SDK's pins. The site's build pins the mod's records instead
+  (`guard.pinned`: the guard factory, the mod's origin and J_id), line 6 of the helper's check is
+  not run, and the guard factory has no name reader. Names would serve discovery, never authority
+  ([names](../guard.md#names)).
+- **Ethereum Sepolia.** Running everything there served only the names: it let the guard read the
+  Hand's name at the Award. Without the names the chain went back to Base Sepolia, where aHand
+  lives: the Core this tree builds, its Tip and Signals, and a guard factory over them. The
+  configuration for Ethereum Sepolia stays in the tree for a build that reads names.
+- **The Award timer (C4).** Not built: anyone asks the mod for the Award after the deadline
+  (`tools/guard.ts award`).
+- **What stays of ENS:** a rule that names a person by an ENS name (C5a), read on Ethereum mainnet.
 
 ## Who built what
 
