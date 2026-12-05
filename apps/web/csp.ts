@@ -24,6 +24,12 @@
  * and wallet list in connect-src, and the wallet list's icons in img-src. No script from anywhere
  * but this site: Privy's code is bundled with the app, and its wallet keys live inside its own
  * frame on auth.privy.io.
+ *
+ * A configuration with `guard` (guarded Hands, the sealed reader) adds what a helper's check reaches
+ * (`guardSourcesOf`): the RPCs the verifier's ENS name resolves on, Ethereum mainnet's when it names
+ * them, where the verifier answers (a Phala Cloud gateway, `https://*.dstack-….phala.network`) and
+ * Phala's PCCS for its quote's collateral. Never Phala's model gateway (ACI): the verifier calls it,
+ * the page never does, and no source here covers its host (`ACI_HOSTS`, tests/csp.test.ts).
  */
 
 /**
@@ -58,18 +64,33 @@ export interface CspSources {
   copy?: boolean;
   /** The configuration's `gas.bundler`: user operations go there when gas is paid in USDC. */
   bundler?: string;
+  /** The configuration's `guard`, as connect-src sources (`guardSourcesOf`). */
+  guard?: readonly string[];
+}
+
+/**
+ * The hosts of Phala's model gateway (ACI) that its docs have named: today's, and two older ones.
+ * The page must reach none of them: only the verifier calls the model, with a key the page never
+ * holds. tests/csp.test.ts checks every source of the public configuration against them.
+ */
+export const ACI_HOSTS = ["inference.phala.com", "inference-api.phala.network", "api.redpill.ai", "api.red-pill.ai"] as const;
+
+/** The sources a configuration's `guard` adds to connect-src: its ENS and mainnet RPCs' origins, the verifier's endpoints as written, and the PCCS's origin. */
+export function guardSourcesOf(guard: { ens: { rpcUrls: readonly string[] }; mainnet?: { rpcUrls: readonly string[] } | null; endpoints: readonly string[]; pccs: string }): string[] {
+  return [...new Set([...guard.ens.rpcUrls.map(originOf), ...(guard.mainnet?.rpcUrls ?? []).map(originOf), ...guard.endpoints, originOf(guard.pccs)])];
 }
 
 /** What a copy may connect to beyond the build's own addresses: any RPC over https, or one on this machine. */
 export const COPY_CONNECT = ["https:", "http://127.0.0.1:*", "http://localhost:*"] as const;
 
-/** The sources a parsed configuration names: its RPC and relay addresses, Privy when it has `privy`, its own worker when it has `keep`, its bundler when it has `gas`. */
+/** The sources a parsed configuration names: its RPC and relay addresses, Privy when it has `privy`, its own worker when it has `keep`, its bundler when it has `gas`, the guarded Hands' sources when it has `guard`. */
 export function cspSourcesOf(parsed: unknown): CspSources {
-  const config = (parsed ?? {}) as { chain?: { rpcUrls?: unknown }; relays?: unknown; privy?: unknown; keep?: unknown; gas?: { bundler?: unknown } | null };
+  const config = (parsed ?? {}) as { chain?: { rpcUrls?: unknown }; relays?: unknown; privy?: unknown; keep?: unknown; gas?: { bundler?: unknown } | null; guard?: unknown };
   const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
   const privy = typeof config.privy === "object" && config.privy !== null;
   const bundler = typeof config.gas?.bundler === "string" ? config.gas.bundler : undefined;
-  return { rpcUrls: list(config.chain?.rpcUrls), relays: list(config.relays), ...(privy ? { privy: true } : {}), ...(config.keep === true ? { keep: true } : {}), ...(bundler ? { bundler } : {}) };
+  const guard = typeof config.guard === "object" && config.guard !== null ? guardSourcesOf(config.guard as Parameters<typeof guardSourcesOf>[0]) : undefined;
+  return { rpcUrls: list(config.chain?.rpcUrls), relays: list(config.relays), ...(privy ? { privy: true } : {}), ...(config.keep === true ? { keep: true } : {}), ...(bundler ? { bundler } : {}), ...(guard ? { guard } : {}) };
 }
 
 /** A CSP source for a URL: its origin (scheme, host, port). */
@@ -79,7 +100,7 @@ function originOf(url: string): string {
 
 export function appCsp(sources: CspSources, delivery: "header" | "meta" = "header"): string {
   const connect = [
-    ...new Set(["'self'", ...sources.rpcUrls.map(originOf), ...sources.relays.map(originOf), ...(sources.bundler ? [originOf(sources.bundler)] : []), ...(sources.privy ? PRIVY_CSP.connect : []), ...(sources.copy ? COPY_CONNECT : [])]),
+    ...new Set(["'self'", ...sources.rpcUrls.map(originOf), ...sources.relays.map(originOf), ...(sources.bundler ? [originOf(sources.bundler)] : []), ...(sources.guard ?? []), ...(sources.privy ? PRIVY_CSP.connect : []), ...(sources.copy ? COPY_CONNECT : [])]),
   ];
   const directives = [
     "default-src 'self'",

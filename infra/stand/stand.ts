@@ -38,6 +38,7 @@ import { PRICES } from "@ahand/sdk/app";
 import { encodeFunctionData, getContractAddress } from "viem";
 
 import { viewTokensOf } from "../../apps/view/src/config.ts";
+import { guardSourcesOf } from "../../apps/web/csp.ts";
 import type { AppConfigInput } from "../../apps/web/src/config/schema.ts";
 import { copyRecordOf } from "../../apps/web/pack.ts";
 import { buildRecord } from "../../tools/manifest.ts";
@@ -684,6 +685,8 @@ async function startView(slot: number): Promise<{ ok: true } | { ok: false; why:
       // The tokens the app lists: the view server writes an amount only in one of them.
       VIEW_TOKENS: viewTokensOf(config?.tokens ?? stand.tokens),
       ...(config?.keep === true ? { VIEW_KEEP: "1" } : {}),
+      // A slot with guarded Hands: what a helper's check reaches goes into the CSP as on the public site.
+      ...(config?.guard ? { VIEW_GUARD: guardSourcesOf(config.guard).join(",") } : {}),
     },
   });
   try {

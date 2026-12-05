@@ -2,8 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { configFromEnv } from "../../view/src/config.ts";
 import { cspFor, PRIVY_SOURCES } from "../../view/src/headers.ts";
-import { appCsp, appHeaders, cspMetaTag, cspSourcesOf, PRIVY_CSP } from "../csp.ts";
+import { ACI_HOSTS, appCsp, appHeaders, cspMetaTag, cspSourcesOf, guardSourcesOf, PRIVY_CSP } from "../csp.ts";
+import { viewEnvOf } from "../deploy.ts";
 
 const sources = { rpcUrls: ["http://127.0.0.1:18555/"], relays: ["ws://127.0.0.1:18557"] };
 
@@ -77,5 +79,58 @@ describe("the app's CSP", () => {
     for (const page of ["index.html", "gallery.html"]) {
       expect(readFileSync(resolve(import.meta.dirname, "..", page), "utf8")).toContain('<meta name="referrer" content="no-referrer" />');
     }
+  });
+});
+
+/** Whether a CSP host-source (`https://*.example.com`, `https://a.example.com:8443`) lets a page reach `url`, as CSP Level 3 matches them. */
+function sourceAllows(source: string, url: string): boolean {
+  if (source === "https:") return url.startsWith("https:");
+  const at = new URL(url);
+  const match = /^(https?|wss?):\/\/(\*\.)?([^/:]+)(?::([0-9]+))?$/.exec(source);
+  if (!match) return false;
+  const [, scheme, wild, host, port] = match;
+  if (`${scheme}:` !== at.protocol) return false;
+  if ((port ?? "") !== at.port) return false;
+  return wild ? at.hostname.endsWith(`.${host}`) : at.hostname === host;
+}
+
+describe("guarded Hands in the CSP", () => {
+  const config = JSON.parse(readFileSync(resolve(import.meta.dirname, "../src/config/base-sepolia.json"), "utf8"));
+  const connectOf = (csp: string) => csp.split("; ").find((d) => d.startsWith("connect-src "))!.split(" ").slice(1);
+
+  test("the public configuration adds its two Sepolia RPCs, the mainnet RPC, the verifier's Phala gateways and Phala's PCCS, by origin", () => {
+    expect(guardSourcesOf(config.guard)).toEqual([
+      "https://ethereum-sepolia-rpc.publicnode.com",
+      "https://sepolia.gateway.tenderly.co",
+      "https://ethereum-rpc.publicnode.com",
+      ...config.guard.endpoints,
+      "https://pccs.phala.network",
+    ]);
+    const connect = connectOf(appCsp(cspSourcesOf(config)));
+    for (const source of guardSourcesOf(config.guard)) expect(connect).toContain(source);
+    // A CVM behind a listed gateway is reached; a gateway's wildcard covers its CVMs only.
+    const gateway = (config.guard.endpoints[0] as string).replace("https://*.", "");
+    expect(connect.some((source) => sourceAllows(source, `https://0123456789abcdef0123456789abcdef01234567-8090.${gateway}/v1/info`))).toBe(true);
+    expect(connect.some((source) => sourceAllows(source, "https://trust.phala.network/"))).toBe(false);
+    // Without guard nothing of it is there.
+    expect(appCsp(cspSourcesOf({ ...config, guard: undefined }))).not.toMatch(/phala|publicnode|tenderly/);
+  });
+
+  test("never Phala's model gateway (ACI): no source of any page lets it be reached from the browser", () => {
+    const pages = [appCsp(cspSourcesOf(config), "header"), appCsp(cspSourcesOf(config), "meta")];
+    for (const csp of pages) {
+      for (const host of ACI_HOSTS) {
+        expect(connectOf(csp).filter((source) => sourceAllows(source, `https://${host}/v1/chat/completions`))).toEqual([]);
+      }
+    }
+  });
+
+  test("the view server, given VIEW_GUARD as deploy.ts writes it, sends the same policy as the app's own", () => {
+    const env: Record<string, string> = { ...viewEnvOf(config), VIEW_DIST: "/nowhere" };
+    expect(env.VIEW_GUARD).toBe(guardSourcesOf(config.guard).join(","));
+    const view = configFromEnv(env);
+    expect(cspFor(view)).toBe(appCsp(cspSourcesOf(config), "header"));
+    expect(() => configFromEnv({ ...env, VIEW_GUARD: "https://*.phala.network/x" })).toThrow(/VIEW_GUARD/);
+    expect(() => configFromEnv({ ...env, VIEW_GUARD: "http://judge.example" })).toThrow(/VIEW_GUARD/);
   });
 });
