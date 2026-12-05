@@ -28,10 +28,11 @@ a linear history, each step its own commit.
   commits by the sessions that own those files.
 - **The code of the submission:** the guard contracts and their tests, the AHandSpawner and ENS
   scripts, the mod's service and core, the SDK's guarded parts, the envelope's fields, the raiser's
-  page, the configuration and CSP, the demo scripts, and these docs. The move to one chain on
-  5 December (the guard's ENS name reader, its deploy scripts, the app's Ethereum Sepolia
-  configuration) was written the same way. The commit history between `0f4129e3` and `am` is that
-  work.
+  page, the guarded raise screen, the configuration and CSP, the demo scripts, and these docs. The
+  guard's ENS name reader and the app's Ethereum Sepolia configuration were written the same way,
+  and so was the build that turns the names off and pins the mod's records on Base Sepolia
+  ([what was cut](PLAN.md#what-was-cut-and-why)). The commit history between `0f4129e3` and `am` is
+  that work.
 - **Review.** A session that did not write the code reads the whole branch for bugs before the
   freeze.
 
