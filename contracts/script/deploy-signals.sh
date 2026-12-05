@@ -39,7 +39,11 @@ fi
 # not there is never left behind.
 existed=false
 [[ -e $DEPLOY_OUT ]] && existed=true
-if ! "$FOUNDRY_BIN/forge" script script/DeploySignals.s.sol --rpc-url "$rpc" --broadcast "$@" ||
+# Off the local chain: no simulation, as script/deploy.sh (forge's simulated gas for a CREATE2
+# deployment runs out on Sepolia).
+extra=()
+if [[ $chain_id != 31337 ]]; then extra=(--skip-simulation --slow); fi
+if ! "$FOUNDRY_BIN/forge" script script/DeploySignals.s.sol --rpc-url "$rpc" --broadcast ${extra[@]+"${extra[@]}"} "$@" ||
   ! bash script/check-signals-deployment.sh "$DEPLOY_OUT" "$rpc"; then
   [[ $existed == false ]] && rm -f "$DEPLOY_OUT" && echo "removed $DEPLOY_OUT: the deployment did not complete" >&2
   exit 1
