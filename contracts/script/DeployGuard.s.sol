@@ -31,7 +31,8 @@ abstract contract Create2Once is Script {
 ///         UniversalResolver. Prints its address, the HAND_NAMES of `DeployGuard`.
 ///
 ///         MOD_SPAWNER=<AHandSpawner> forge script script/DeployGuard.s.sol:DeployHandNames
-///           --rpc-url <sepolia> --account default --sender <owner> --broadcast
+///           --rpc-url <sepolia> --account default --sender <owner> --broadcast --skip-simulation --slow
+///         (--skip-simulation: forge's own gas estimate for a CREATE2 deployment ran out of gas on Sepolia)
 contract DeployHandNames is Create2Once {
     bytes32 public constant SALT = keccak256("aHand.guard.names/1");
     /// @notice ENSv2 UniversalResolver on Ethereum Sepolia.
@@ -61,7 +62,7 @@ contract DeployHandNames is Create2Once {
 ///         deployments/<chainId>-guard.json on --broadcast.
 ///
 ///         HAND_NAMES=<reader> forge script script/DeployGuard.s.sol:DeployGuard
-///           --rpc-url <sepolia> --account default --sender <owner> --broadcast
+///           --rpc-url <sepolia> --account default --sender <owner> --broadcast --skip-simulation --slow
 contract DeployGuard is Create2Once {
     /// @notice The salt of the factory's CREATE2 deployment.
     bytes32 public constant SALT = keccak256("aHand.guard/1");
