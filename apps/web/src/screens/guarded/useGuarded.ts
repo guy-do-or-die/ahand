@@ -229,7 +229,7 @@ export function useEndpoint(chainId: number, handId: bigint, override: string | 
   useEffect(() => {
     if (accepted || !guard) return;
     let live = true;
-    endpointFromEns(chainId, handId, guard).then(
+    endpointFromEns(chainId, config.cores.canonical, handId, guard).then(
       (base) => live && setFound({ key, base: base ?? null }),
       () => live && setFound({ key, base: null }),
     );
@@ -269,12 +269,13 @@ export function useRoleGraph(hand: { chainId: number; handId: bigint }, people: 
   const key = `${hand.chainId}:${hand.handId}:${people.asker}:${people.k}`;
   useEffect(() => {
     const guard = config.guard;
-    if (!guard) {
+    const core = config.cores.canonical;
+    if (!guard || !core) {
       setRead({ key, value: { state: "ok", value: undefined } });
       return;
     }
     let live = true;
-    readRoleGraph(ensClient(guard.ens.rpcUrls), hand, people).then(
+    readRoleGraph(ensClient(guard.ens.rpcUrls), { ...hand, core }, people).then(
       (value) => live && setRead({ key, value: { state: "ok", value } }),
       (error: unknown) => live && setRead({ key, value: { state: "failed", error } }),
     );

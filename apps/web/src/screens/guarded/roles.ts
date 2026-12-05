@@ -62,7 +62,7 @@ export interface RoleGraph {
 }
 
 /** Reads the graph; undefined when the verifier's name is not registered under ahand.eth. */
-export async function readRoleGraph(ens: PublicClient, hand: { chainId: number; handId: bigint }, people: { asker: Address; k: Address }): Promise<RoleGraph | undefined> {
+export async function readRoleGraph(ens: PublicClient, hand: { chainId: number; core: Address; handId: bigint }, people: { asker: Address; k: Address }): Promise<RoleGraph | undefined> {
   const read = <T>(address: Address, abi: typeof registryAbi | typeof resolverAbi, functionName: string, args: unknown[]) =>
     ens.readContract({ address, abi, functionName, args } as never) as Promise<T>;
   const ahandLabel = AHAND_NAME.split(".")[0]!;
@@ -82,7 +82,7 @@ export async function readRoleGraph(ens: PublicClient, hand: { chainId: number; 
   ]);
   const spawner = spawnerText && isAddress(spawnerText.trim()) ? getAddress(spawnerText.trim()) : undefined;
 
-  const label = handLabel(hand.chainId, hand.handId);
+  const label = handLabel(hand.chainId, hand.core, hand.handId);
   const handResolver = await read<Address>(registry, registryAbi, "getResolver", [label]).catch(() => zeroAddress);
   const state = await read<{ status: number; resource: bigint }>(registry, registryAbi, "getState", [BigInt(keccak256(toHex(label)))]).catch(() => undefined);
   const named = state !== undefined && state.status === 2;

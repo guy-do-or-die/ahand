@@ -174,7 +174,7 @@ async function rules(judge: Judge, req: Request): Promise<Response> {
   log("I_RULE", { hand: handId });
 
   if (judge.spawner) {
-    h.ens = { name: handName(r.chainId, handId) };
+    h.ens = { name: handName(r.chainId, judge.config.chain.core, handId) };
     const platform = await judge.tee.info().catch(() => ({}) as { compose_hash?: Hex });
     judge.spawner
       .spawn({ handId, expiry: facts.expiry, k: judge.keys.k.address, n: judge.keys.n, guard, ruleHash: terms.ruleHash, compose: platform.compose_hash ?? zeroHash })

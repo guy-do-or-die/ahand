@@ -51,19 +51,19 @@ export const BASE_SEPOLIA_COIN_TYPE = 2147568180;
 /** ENSIP-9 coin type of Ethereum: `addr(60)`. */
 export const ETH_COIN_TYPE = 60;
 
-/** A guarded Hand's label: `h<chainId>-<handId>`; the chain in it keeps a later Core or chain from colliding. */
-export type HandLabel = `h${number}-${string}`;
-/** A guarded Hand's full name: `h<chainId>-<handId>.mod.ahand.eth`. */
+/** A guarded Hand's label: `h<chainId>-<core8>-<handId>`, core8 = the first 4 bytes of its Core in lowercase hex, as the HandSpawner's `labelOf` writes it. */
+export type HandLabel = `h${number}-${string}-${string}`;
+/** A guarded Hand's full name: `h<chainId>-<core8>-<handId>.mod.ahand.eth`. */
 export type HandName = `${HandLabel}.${typeof JUDGE_NAME}`;
 
-/** The label of the name of Hand `handId` on chain `chainId`. */
-export function handLabel(chainId: number, handId: bigint | string): HandLabel {
-  return `h${chainId}-${handId.toString()}`;
+/** The label of the name of Hand `handId` of `core` on chain `chainId`; the spawner's `labelOf` stays the source. */
+export function handLabel(chainId: number, core: string, handId: bigint | string): HandLabel {
+  return `h${chainId}-${core.slice(2, 10).toLowerCase()}-${handId.toString()}`;
 }
 
-/** The full name of Hand `handId` on chain `chainId`. */
-export function handName(chainId: number, handId: bigint | string): HandName {
-  return `${handLabel(chainId, handId)}.${JUDGE_NAME}`;
+/** The full name of Hand `handId` of `core` on chain `chainId`. */
+export function handName(chainId: number, core: string, handId: bigint | string): HandName {
+  return `${handLabel(chainId, core, handId)}.${JUDGE_NAME}`;
 }
 
 /** The longest life a Hand's name gets: the spawner refuses an expiry past now + 180 days. */
