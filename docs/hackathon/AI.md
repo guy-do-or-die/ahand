@@ -10,7 +10,8 @@ project, and they are kept apart here:
 
 **Tools.** Claude Code (Anthropic), in its desktop app, running Claude models (Claude Opus 5.5 for
 the build sessions). Several sessions ran in parallel, each in its own git worktree with its own
-files; one integrating session merged their branches without squashing.
+files and its own branch; one integrating session replayed their commits one by one onto `am` as
+a linear history, each step its own commit.
 
 **What AI did:**
 
@@ -42,8 +43,8 @@ files; one integrating session merged their branches without squashing.
 - Everything that holds money or keys: the ENS set-up under `ahand.eth` and the guard factory's
   deploy, sent from the author's own keystore; the Phala account and its API key. Keys and
   passwords were typed by the human only.
-- Review of the merges, the demo, the video (recorded in the author's own voice) and the
-  submission.
+- Review of each session's work as it landed on `am`, the demo, the video (recorded in the
+  author's own voice) and the submission.
 
 **Before the window.** aHand itself (Core, the SDK, the app, the site) existed before the
 hackathon and was also built with AI help. That work is not claimed here; the README's section
