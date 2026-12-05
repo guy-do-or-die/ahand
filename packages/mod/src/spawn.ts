@@ -59,7 +59,7 @@ export class Spawner {
    * through (REVIEW-2 #2): otherwise every name it spawns is one the guard never reads.
    */
   async check(): Promise<{ ours?: Address; reader?: Address; same: boolean }> {
-    const [ours, reader] = await Promise.all([this.spawner(), this.chain.readerSpawner()]);
+    const [ours, reader] = await Promise.all([this.spawner(), this.chain.readerSpawner().catch(() => undefined)]);
     return { ours, reader, same: !!ours && !!reader && ours.toLowerCase() === reader.toLowerCase() };
   }
 
