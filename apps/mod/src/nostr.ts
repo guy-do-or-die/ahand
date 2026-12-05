@@ -25,6 +25,12 @@ const RUMOR_KIND = 14;
 const BACKDATE = 2 * 24 * 60 * 60;
 /** Larger frames are dropped before parsing: S0 allows 8 KB, this only keeps a relay from making us parse megabytes. */
 const MAX_FRAME = 64 * 1024;
+/**
+ * How many wrap ids the listener remembers to take each wrap once: the oldest is forgotten past
+ * this, so a flood of wraps to N cannot grow the set without end. A forgotten wrap a relay sends
+ * again is taken again, and the Hand drops it as a duplicate of its give link.
+ */
+export const REMEMBER_WRAPS = 100_000;
 
 /** A wrap as it arrived: its id, its size in characters, and the raw event. */
 export interface Arrived {
@@ -127,14 +133,17 @@ export interface Listener {
   stop(): void;
   /** Relays that finished their stored events (EOSE) on the current connection. */
   ready(): string[];
+  /** Wrap ids remembered now (at most `remember`). */
+  remembered(): number;
 }
 
 /**
  * Listens on every relay for kind 1059 tagged to N since `since` (seconds) minus the NIP-59
  * back-dating, reconnecting with growing pauses. NIP-42: a relay that challenges gets an AUTH
- * signed by N (it already knows we read N). Each wrap id reaches `onWrap` once.
+ * signed by N (it already knows we read N). Each wrap id reaches `onWrap` once while it is among
+ * the last `remember` ids.
  */
-export function listen(relays: readonly string[], nSecret: string, since: number, onWrap: (a: Arrived) => void): Listener {
+export function listen(relays: readonly string[], nSecret: string, since: number, onWrap: (a: Arrived) => void, remember = REMEMBER_WRAPS): Listener {
   const sk = hexToBytes(nSecret);
   const n = getPublicKey(sk);
   const seen = new Set<string>();
@@ -171,6 +180,7 @@ export function listen(relays: readonly string[], nSecret: string, since: number
         const ev = frame[2] as NostrEvent;
         if (typeof ev.id !== "string" || seen.has(ev.id)) return;
         seen.add(ev.id);
+        if (seen.size > remember) seen.delete(seen.values().next().value!);
         onWrap({ id: ev.id, size: data.length, wrap: ev });
       } else if (frame[0] === "EOSE" && frame[1] === sub) {
         ready.add(url);
@@ -211,6 +221,7 @@ export function listen(relays: readonly string[], nSecret: string, since: number
       }
     },
     ready: () => [...ready],
+    remembered: () => seen.size,
   };
 }
 
