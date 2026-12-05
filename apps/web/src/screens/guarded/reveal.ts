@@ -1,4 +1,4 @@
-import { giveHash, isAnswerOf, normalizeText, type Hand, type OpenedLink } from "@ahand/sdk";
+import { giveHash, guardedWords, isAnswerOf, normalizeText, type Hand, type OpenedLink } from "@ahand/sdk";
 import type { Envelope } from "@ahand/deliver";
 import { isHex, type Hex } from "viem";
 
@@ -10,20 +10,11 @@ import { isHex, type Hex } from "viem";
  *   giveHash(the give link's Give) == thanks(handId).giveHash      the Give Core paid
  *   isAnswerOf(give.dataHash, words, salt)                          the words that Give was signed over
  *
- * so the words on screen are the paid words, whoever relayed them.
+ * so the words on screen are the paid words, whoever relayed them. The words are the SDK's
+ * `guardedWords`, the same function the helper's app and the verifier use.
  */
 
-/**
- * The words a guarded Give's `dataHash` stands for: the text, then one line per hidden slot in the
- * slots' order (READER §4.4). Until the SDK's `guardedWords` lands, the same rule written here.
- */
-export function guardedWords(text: string, fields: Record<string, string> | undefined): string {
-  const lines = Object.keys(fields ?? {})
-    .sort()
-    .map((slot) => `[${slot}] ${fields![slot]}`);
-  const body = normalizeText(text ?? "");
-  return lines.length === 0 ? body : `${body}\n\n${lines.join("\n")}`;
-}
+export { guardedWords };
 
 /** A give envelope with a guarded answer's slot values and salt (deliver's `fields` and `salt`, READER §4.4). */
 export type RevealEnvelope = Envelope & { fields?: Record<string, string>; salt?: Hex };

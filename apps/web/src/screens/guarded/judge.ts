@@ -1,6 +1,6 @@
 import { openSealed, publicKeyOf } from "@ahand/deliver";
-import { PICK_TYPES, guardDomain } from "@ahand/sdk";
-import { isAddressEqual, recoverMessageAddress, type Address, type Hex, type TypedDataDefinition } from "viem";
+import { openSigned, pickTypedData as guardPick } from "@ahand/sdk";
+import type { Address, Hex, TypedDataDefinition } from "viem";
 
 /**
  * What the asker's page reads from the verifier, and the checks it makes before showing any of it.
@@ -50,19 +50,9 @@ export async function verifyBody(raw: unknown, k: Address, hand: { chainId: numb
   if (!raw || typeof raw !== "object") throw new JudgeRefused("malformed");
   const { body, sig } = raw as Record<string, unknown>;
   if (typeof body !== "string" || typeof sig !== "string" || !HEX.test(sig) || sig.length !== 132) throw new JudgeRefused("malformed");
-  let signer: Address;
-  try {
-    signer = await recoverMessageAddress({ message: body, signature: sig as Hex });
-  } catch {
-    throw new JudgeRefused("malformed");
-  }
-  if (!isAddressEqual(signer, k)) throw new JudgeRefused("wrong-key");
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(body);
-  } catch {
-    throw new JudgeRefused("malformed");
-  }
+  // K's signature over the exact text (the SDK's openSigned); then the Hand the body names.
+  const parsed = await openSigned<unknown>({ body, sig: sig as Hex }, k);
+  if (parsed === undefined) throw new JudgeRefused("wrong-key");
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new JudgeRefused("malformed");
   const named = parsed as Record<string, unknown>;
   if (Number(named.chainId) !== hand.chainId || String(named.handId) !== hand.handId.toString()) throw new JudgeRefused("other-hand");
@@ -242,12 +232,7 @@ export function revealKeyOf(fragment: string | undefined): Hex | undefined {
 
 /** The owner's EIP-712 Pick, in the guard's own domain (IAHandGuard: "aHand", "guard/1", chainId, guard). */
 export function pickTypedData(input: { chainId: number; guard: Address; handId: bigint; giveHash: Hex; cardsHash: Hex }): TypedDataDefinition {
-  return {
-    domain: guardDomain(input.chainId, input.guard),
-    types: PICK_TYPES,
-    primaryType: "Pick",
-    message: { handId: input.handId, giveHash: input.giveHash, cardsHash: input.cardsHash },
-  };
+  return guardPick(input.chainId, input.guard, { handId: input.handId, giveHash: input.giveHash, cardsHash: input.cardsHash }) as TypedDataDefinition;
 }
 
 /** The command a person raised through the CLI runs to pick, since this page holds no key of theirs. */
