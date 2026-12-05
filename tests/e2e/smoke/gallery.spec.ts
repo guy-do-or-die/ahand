@@ -120,7 +120,7 @@ test("the Hand card shows each state in words, and a hand with no reward never s
     await expect(card("expired").locator('[data-role="end"]')).toContainText("Time's up.");
     await expect(card("expired").locator('[data-role="you"]')).toHaveCount(0);
     await expect(card("thanked").locator('[data-role="end"]')).toContainText("Thanked on 3 Dec.");
-    await expect(card("open")).toContainText("anyone can send the whole reward back to the asker");
+    await expect(card("open")).toContainText("anyone can send the whole reward back to the raiser");
     await expect(card("expired")).toContainText("Time's up.");
     await expect(card("expired")).not.toContainText("If you help");
     await expect(card("thanked")).toContainText("Thanked on 3 Dec.");
@@ -192,7 +192,7 @@ test("the route flags a pass at the raiser's own address and crosses out a shake
   await open(page);
   const flagged = panel(page, "light").locator('[data-case="route-raiser"]');
   await expect(flagged.locator('[data-flag="raiser"]')).toHaveCount(1);
-  await expect(flagged.getByTestId("kit-route-flag")).toHaveText("the asker's own address");
+  await expect(flagged.getByTestId("kit-route-flag")).toHaveText("the raiser's own address");
   const dropped = panel(page, "light").locator('[data-case="route-dropped"]');
   const out = dropped.locator('[data-dropped="true"]');
   await expect(out).toHaveCount(1);
@@ -336,7 +336,7 @@ test("the address field refuses the zero address and the contract's, and flags t
   await field.fill(ASKER);
   await expect(state).toHaveAttribute("data-reading", "flagged");
   await expect(state).toHaveAttribute("data-problem", "raiser");
-  await expect(section).toContainText("That is the asker's own address.");
+  await expect(section).toContainText("That is the raiser's own address.");
 
   await field.fill(SOMEONE_ELSE);
   await expect(state).toHaveAttribute("data-reading", "ok");
@@ -437,7 +437,7 @@ test("who gets the thanks: a row of chips, Me names the account or is the way to
   await expect(share.getByTestId("payee-read")).toHaveText("no one is named");
   await share.getByRole("radio", { name: "Someone else" }).click();
   await share.locator("textarea").fill(ASKER);
-  await expect(share).toContainText("That is the asker's own address.");
+  await expect(share).toContainText("That is the raiser's own address.");
   await expect(share.getByTestId("payee-read")).toContainText(`payee ${ASKER} · confirmed by one-time · flagged raiser`);
 });
 
@@ -489,7 +489,7 @@ test("the raiser's words are labelled unchecked, and an amount in them that is n
   await open(page);
   for (const theme of THEMES) {
     const card = panel(page, theme).locator('[data-case="amount-flag"] .ah-hand');
-    await expect(card.getByTestId("kit-hand-words-label")).toHaveText("In the asker's words — not checked");
+    await expect(card.getByTestId("kit-hand-words-label")).toHaveText("In the raiser's words — not checked");
     const flag = card.getByTestId("kit-hand-amount-flag");
     await expect(flag).toHaveText("The words mention $5,000 and $4,500. The reward on chain is $1.");
     await expect(flag).toHaveAttribute("data-value", "5000 4500");
@@ -511,7 +511,7 @@ test("the raiser's words are labelled unchecked, and an amount in them that is n
   }
   await open(page, "?lang=ru");
   const ru = panel(page, "light").locator('[data-case="amount-flag"] .ah-hand');
-  await expect(ru.getByTestId("kit-hand-words-label")).toHaveText("Словами автора — не проверено");
+  await expect(ru.getByTestId("kit-hand-words-label")).toHaveText("Словами поднявшего руку — не проверено");
   await expect(ru.getByTestId("kit-hand-amount-flag")).toHaveText("В тексте написано $5\u00a0000 и $4\u00a0500. Награда в контракте — $1.");
 });
 

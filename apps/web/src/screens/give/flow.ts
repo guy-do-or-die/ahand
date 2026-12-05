@@ -142,7 +142,7 @@ export function keyFileOf(k: { address: Address; privateKey: Hex; chainId: numbe
   return `${JSON.stringify(
     {
       note:
-        "The key that confirmed your aHand answer. Whoever holds this file can act as that address: keep it like any other key. Future receipts would belong to it. Any app that imports a private key opens it.",
+        "The key that confirmed your aHand answer. Whoever holds this file can act as that address: keep it like any other key. Future signed replies would belong to it. Any app that imports a private key opens it.",
       address: k.address,
       privateKey: k.privateKey,
       hand: { chainId: k.chainId, core: k.core, handId: k.handId.toString() },

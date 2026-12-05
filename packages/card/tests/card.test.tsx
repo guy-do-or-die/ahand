@@ -128,7 +128,7 @@ describe("the words", () => {
   it("put the chain's terms before the raiser's words in a messenger's description, each isolated", () => {
     const meta = metaOf(hand({ title: "Title ‮", details: "Details" }), "en");
     expect(meta.title).toBe(`${FSI}Title ‮${PDI}`);
-    expect(meta.description).toBe(`Reward $40 · open until 20${NB}Dec. The asker wrote: “${FSI}Details${PDI}”`);
+    expect(meta.description).toBe(`Reward $40 · open until 20${NB}Dec. The raiser wrote: “${FSI}Details${PDI}”`);
     expect(meta.imageAlt).toBe(`Someone raised a hand: “${FSI}Title ‮${PDI}”. Reward $40 · open until 20${NB}Dec · aHand`);
   });
 

@@ -123,7 +123,7 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
     const url = URL.createObjectURL(new Blob([file], { type: "application/json" }));
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `ahand-receipt-${hand.handId}.json`;
+    anchor.download = `ahand-signed-reply-${hand.handId}.json`;
     anchor.rel = "noopener";
     document.body.append(anchor);
     anchor.click();

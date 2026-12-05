@@ -509,7 +509,7 @@ describe("the view server's Vercel Function, called with Requests as Vercel's No
     const open = await raise({ mode: "public", title: "Who can fix a 1978 Vespa?", content: "It stalls at idle.", reward: 0n });
     const page = await call(open.before);
     expect(unescape(metaOf(page.text, "og:title"))).toBe(isolate("Who can fix a 1978 Vespa?"));
-    expect(metaOf(page.text, "og:description")).toEndWith(`. The asker wrote: “${isolate("It stalls at idle.")}”`);
+    expect(metaOf(page.text, "og:description")).toEndWith(`. The raiser wrote: “${isolate("It stalls at idle.")}”`);
   });
 
   test("an unknown Hand, a mismatching d, a hidden Hand, another chain and an untrusted Core: the generic card, 200", async () => {

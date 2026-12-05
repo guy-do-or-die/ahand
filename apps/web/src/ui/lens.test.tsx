@@ -146,7 +146,7 @@ describe("the Hand card", () => {
     expect(calm).toContain("If nobody is thanked by");
     // The raiser's words stand under the line that says who asks, with no bubble around them; the
     // line that nobody checked them is for the lens, and for words that give a reason for care (below).
-    expect(calm).not.toContain("In the asker's words — not checked");
+    expect(calm).not.toContain("In the raiser's words — not checked");
     expect(draw(false, card)).toMatch(/ah-raiser__words/);
     expect(draw(false, card)).not.toMatch(/ah-raiser__bubble/);
     // No bar under the reward: nothing on a Hand progresses.
@@ -164,9 +164,9 @@ describe("the Hand card", () => {
       // An amount in the words that is not the reward Core holds.
       const amount = text(draw(lens, wary("A sublet in Yerevan, I pay $500")));
       expect(amount).toContain("The words mention $500");
-      expect(amount).toContain("In the asker's words — not checked");
+      expect(amount).toContain("In the raiser's words — not checked");
       // A character that is not seen (a zero-width space).
-      expect(text(draw(lens, wary("A sublet in Yere\u200bvan")))).toContain("In the asker's words — not checked");
+      expect(text(draw(lens, wary("A sublet in Yere\u200bvan")))).toContain("In the raiser's words — not checked");
       // Plain words: the quotation is enough.
       expect(text(draw(lens, wary("A sublet in Yerevan")))).not.toContain("not checked");
     }
@@ -243,7 +243,7 @@ describe("who, in words", () => {
   test("the route names hands in words and does not turn in the calm view", () => {
     const route = <RouteProofs hands={fx.SHORT_ROUTE} />;
     const calm = text(draw(false, route));
-    expect(calm).toContain("the asker");
+    expect(calm).toContain("the raiser");
     expect(calm).not.toContain(shortAddress(fx.ASKER));
     expect(text(draw(true, route))).toContain(shortAddress(fx.ASKER));
   });

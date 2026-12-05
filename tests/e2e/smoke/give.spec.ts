@@ -276,7 +276,7 @@ test("an account not set up yet: the set-up sentence, a wrapped answer Core acce
   const payee = (await page.getByTestId("give-payee-choice").getAttribute("data-value")) as Address;
   await page.getByTestId("give-swipe").click();
   await expect(page.getByTestId("give-setup-band")).toHaveText(
-    "Your account isn't set up on this network yet. That's fine: it gets set up when the asker thanks you.",
+    "Your account isn't set up on this network yet. That's fine: it gets set up when the raiser thanks you.",
     { timeout: 20_000 },
   );
   const address = await produced(page);
@@ -296,7 +296,7 @@ test("a Hand with no reward: said by the answer and by where the money would lan
   const hand = fixtures.noReward;
   await openGive(page, hand.address);
   await expect(page.getByText("This hand carries no reward: a thank-you only.")).toBeVisible();
-  await expect(page.getByText("There is no reward now. If the asker adds one before thanking, it lands here.")).toBeVisible();
+  await expect(page.getByText("There is no reward now. If the raiser adds one before thanking, it lands here.")).toBeVisible();
   await page.getByTestId("give-words").fill("Count me in for Thursday, I play at that level.");
 
   // An answer always names someone: "Me" or an address, and no key is made for the money.

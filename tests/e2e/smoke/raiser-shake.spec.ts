@@ -49,7 +49,7 @@ test("the Hand view's route flags the pass that kept a share for the raiser's ow
   const flagged = route.locator('[data-flag="raiser"]');
   await expect(flagged).toHaveCount(1);
   await expect(flagged).toHaveAttribute("data-role", "shaker");
-  await expect(flagged.getByTestId("kit-route-flag")).toHaveText("the asker's own address");
+  await expect(flagged.getByTestId("kit-route-flag")).toHaveText("the raiser's own address");
   // The raiser's own hand is not flagged; only the Shake is.
   await expect(route.locator('[data-role="raiser"][data-flag]')).toHaveCount(0);
   // The flag stands in the calm view; the Shake turns over only under the lens, from the word
@@ -57,7 +57,7 @@ test("the Hand view's route flags the pass that kept a share for the raiser's ow
   await lensOn(page);
   await route.getByTestId("kit-route-fold").click();
   await route.getByTestId("kit-route-shake").getByTestId("twist-flip-front").last().click();
-  await expect(route.locator(".ah-back__flag")).toContainText("This pass named the asker's own address");
+  await expect(route.locator(".ah-back__flag")).toContainText("This pass named the raiser's own address");
 });
 
 test("/give says it before the giver answers", async ({ page }) => {
@@ -66,7 +66,7 @@ test("/give says it before the giver answers", async ({ page }) => {
   const note = page.getByTestId("give-raiser-shake");
   await expect(note).toBeVisible({ timeout: 20_000 });
   await expect(note).toHaveAttribute("data-value", "1");
-  await expect(note).toContainText("Pass 1 on this route named the asker's own address");
+  await expect(note).toContainText("Pass 1 on this route named the raiser's own address");
 });
 
 test("thanked: the passport notes the route line and the share line that name the raiser", async ({ page }) => {
@@ -84,8 +84,8 @@ test("thanked: the passport notes the route line and the share line that name th
   const notes = page.getByTestId("proof-raiser-shake");
   await expect(notes).toHaveCount(2);
   expect(await notes.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-value")))).toEqual(["route.0", "margin.0"]);
-  await expect(notes.nth(0)).toHaveText("This pass named the asker's own address for its share: that share goes back to the asker.");
-  await expect(notes.nth(1)).toHaveText("This share went to the asker's own address.");
+  await expect(notes.nth(0)).toHaveText("This pass named the raiser's own address for its share: that share goes back to the raiser.");
+  await expect(notes.nth(1)).toHaveText("This share went to the raiser's own address.");
   // The lines still hold: Core allows it.
   for (const id of ["route.0", "margin.0"]) await expect(page.locator(`[data-testid="proof-check"][data-value="${id}"]`)).toHaveAttribute("data-verdict", "ok");
 });

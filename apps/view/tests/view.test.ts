@@ -143,7 +143,7 @@ describe("previews of a Hand", () => {
     expect(unescape(metaOf(page.text, "og:title"))).toBe(isolate("Who can fix a 1978 Vespa?"));
     const description = metaOf(page.text, "og:description")!;
     expect(description).toStartWith("No reward: a thank-you only · open until ");
-    expect(description).toEndWith(`. The asker wrote: “${isolate("It stalls at idle.")}”`);
+    expect(description).toEndWith(`. The raiser wrote: “${isolate("It stalls at idle.")}”`);
     expect(page.text).not.toContain("$");
   });
 

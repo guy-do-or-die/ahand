@@ -128,8 +128,8 @@ describe("proof: the timeline's arrangement", () => {
   });
 
   test("the description line says whose words they are and that nobody checked them, not that they are true", () => {
-    expect(en["proof.description"]).toBe("These are the asker's own words, unchanged since the hand was raised. Nobody checked whether they are true.");
-    expect(ru["proof.description"]).toBe("Это слова самого автора, и с момента, как рука поднята, они не менялись. Правдивы ли они, никто не проверял.");
+    expect(en["proof.description"]).toBe("These are the raiser's own words, unchanged since the hand was raised. Nobody checked whether they are true.");
+    expect(ru["proof.description"]).toBe("Это слова самого поднявшего руку, и с тех пор они не менялись. Правдивы ли они, никто не проверял.");
   });
 
   test("a pass that kept nothing is said in words, as the receipt says it, not as $0", () => {

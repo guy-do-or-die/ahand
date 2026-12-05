@@ -19,7 +19,8 @@ import { SRC } from "./files";
  * was allowed anywhere until the way in got one name, "Log in", and its allowance went with it:
  * it stays only where /without-us quotes a block explorer's own button. The footer's "No fee" / «Без комиссии»
  * was allowed too until the footer's line was removed (since 2026-11-21); with
- * it went its allowance, so "fee" is banned on the whole human layer.
+ * it went its allowance, so "fee" is banned on the whole human layer. "Signed reply" is the
+ * reply proof's name (2026-12-05): that phrase is allowed everywhere, "sign" alone stays banned.
  */
 
 interface Place {
@@ -71,7 +72,8 @@ const BANNED_RU: [string, RegExp][] = [
   ["безопасность", ru("безопасн")],
 ];
 
-const ALWAYS_ALLOWED: RegExp[] = [];
+// The reply proof's own name (glossary): "signed reply" lifts the ban on that phrase only, never on "sign" alone.
+const ALWAYS_ALLOWED: RegExp[] = [/\bsigned repl(?:y|ies)\b/gi];
 const ALLOWED_BY_KEY: [RegExp, RegExp[]][] = [
   [/^waiting\./, [/\bsafe\b/gi, /в безопасности/gi]],
   // The block explorer's own button, quoted in the steps that are done on its page.
@@ -165,6 +167,8 @@ describe("words: two languages, one key set, no banned word", () => {
     expect(bannedIn("raise.x", "Design a signal", "en")).toEqual([]);
     expect(bannedIn("raise.x", "Connect a wallet", "en")).toEqual(["wallet"]);
     expect(bannedIn("raise.x", "your wallet", "en")).toEqual(["wallet"]);
+    expect(bannedIn("give.x", "Save the signed reply", "en")).toEqual([]);
+    expect(bannedIn("give.x", "without signed replies, signed by the key", "en")).toEqual(["sign"]);
     // The footer's line is gone (2026-11-21), and its "No fee" allowance with it.
     expect(bannedIn("common.footer", "Unaudited · No fee", "en")).toEqual(["fee"]);
     expect(bannedIn("common.footer", "Без комиссии", "ru")).toEqual(["комиссия"]);

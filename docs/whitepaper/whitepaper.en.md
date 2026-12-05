@@ -18,7 +18,7 @@ This document gathers everything aHand stands on: the studies, the models and me
 | Term | What it is | On aHand's screens |
 |---|---|---|
 | Hand | a request with a reward locked in Core | hand |
-| raise, raiser | to put up a Hand, and the person who put it up | Raise a hand, asker |
+| raise, raiser | to put up a Hand, and the person who put it up | Raise a hand, raiser |
 | Shake, shaker | one pass of the link, signed with the link's key, and the person who made it | Pass it on, — |
 | margin | what a shaker keeps from the reward | the screen's phrase "keep a share" |
 | route | the chain of Shakes from the raiser to the giver | route |
@@ -322,7 +322,7 @@ The right side is all dollars that reached donees. However many addresses there 
 **👎 from an objection.** A 👎 is an objection against one side of a Hand that has ended, by its thank or by its expiry, made within 30 days of that end and paid by the one who makes it [Signals' code]. Two can object, each once:
 
 - the one who asked, against the giver it thanked, at 1% of the Hand's whole reward, however the route shared it; on a Hand with data only once the 🙏 has recorded who asked, as for a donation on that side;
-- a helper the raiser replied to and did not thank, against the raiser, only with a receipt: a signature, by the Hand's own reply key that the Hand's data names, that the raiser replied to that very helper while the reward stood at a stated amount. aHand's app signs one with each reply of the raiser in the chat, and the helper keeps it. The price is 1% of the amount the receipt names, and all helpers' objections on one Hand together take at most 1% of its reward, so a puppet with a tiny receipt cannot take a real helper's place.
+- a helper the raiser replied to and did not thank, against the raiser, only with a signed reply: a signature, by the Hand's own reply key that the Hand's data names, that the raiser replied to that very helper while the reward stood at a stated amount. aHand's app signs one with each reply of the raiser in the chat, and the helper keeps it. The price is 1% of the amount the signed reply names, and all helpers' objections on one Hand together take at most 1% of its reward, so a puppet with a tiny signed reply cannot take a real helper's place.
 
 The speaker pays one unit of the measure for one: to a listed donee, or out of its own counted sum, which lowers its 👍. Nothing reaches the account the objection is against, and nothing is counted for anybody. What an objection took is its weight: an account's 👎 are the whole part of the square root of the whole dollars objected against it, as its 👍 are of the dollars it counted. Only a Hand in the measure takes objections, so a change of the measure ends the ones still open. The code does not judge who is right: it makes a false word paid and visible. Cost: 177 thousand gas against a giver and 204 thousand against a raiser when paid to a donee, 142 and 169 thousand out of counted, \$0.0017, \$0.0019, \$0.0013 and \$0.0016 on Base [measured].
 
@@ -465,19 +465,19 @@ This is a special case of general theorems (section 2.8): without an authority v
 
 **A farm buys the reader's decision** [judgement]. The protocol pays a farm nothing: no pot, no inflation, no airdrop, no curators. Faking pays only if the rent $\rho$ on a fake unit exceeds its price, \$1.0034 per 👍 on Base. Today there is no rent. Rent is created by anything that reads the visible number again and again: ranking, admission, badges, airdrops. The worst rent is a vote by number of 👍 on the list of donees itself: capturing it costs as much as all honest accounts hold together. This is what Goodhart's law predicts (section 2.8).
 
-**The asymmetry of 👍 and 👎** [judgement]. A fake 👍 goes to the one who ordered it, so any requirement on the recipient costs the farm nothing. A fake 👎 goes to a victim. So without rent only someone who wants to do harm farms, and the real weak point is 👎, not 👍. That is why a 👎 is made only from inside a Hand the victim took part in, and only for money that reaches neither side [Signals' code]: against a giver only by the one who thanked it, so the victim must have signed a Give on the farm's Hand and that Hand's reward went along its route, and a whole 👎 needs a reward of at least \$100; against a raiser only by a helper holding the raiser's receipt, so the victim must have replied to the farm, and all such objections on a Hand take at most 1% of its reward. It is a narrow lever: it does not say who is right, a fresh address sheds it, and an honest raiser who picked one of several answers is open to the others' objections, together at most 1% of its reward.
+**The asymmetry of 👍 and 👎** [judgement]. A fake 👍 goes to the one who ordered it, so any requirement on the recipient costs the farm nothing. A fake 👎 goes to a victim. So without rent only someone who wants to do harm farms, and the real weak point is 👎, not 👍. That is why a 👎 is made only from inside a Hand the victim took part in, and only for money that reaches neither side [Signals' code]: against a giver only by the one who thanked it, so the victim must have signed a Give on the farm's Hand and that Hand's reward went along its route, and a whole 👎 needs a reward of at least \$100; against a raiser only by a helper holding the raiser's signed reply, so the victim must have replied to the farm, and all such objections on a Hand take at most 1% of its reward. It is a narrow lever: it does not say who is right, a fresh address sheds it, and an honest raiser who picked one of several answers is open to the others' objections, together at most 1% of its reward.
 
 **Checks of who people are** [web]. The checks people name each leave many out. World ID's Proof of Human needs a visit to an Orb that photographs the iris (World's passport and selfie credentials do not, and are weaker): World counted nearly 18 million verified people in April 2026. Passport proofs such as ZKPassport and Self read the chip of a passport or an ID card on the phone and reveal only what is asked, but they need a document with a chip. ZKPassport's identifier is tied to the document, so one person with two documents can hold two (our reading, Self publishes no rule) [judgement]. Zupass proves a ticket or a membership that someone signed, not that a person is one. Human Passport adds up stamps into a score, and its own documentation says not all fakes are caught at its threshold. BrightID rests on a graph of people who vouch for each other. As a badge in an app any of them can add weight, and none can be required without shutting most of the world out.
 
 ### 4.7 The dishonest raiser
 
-The main cheat is not a refund at expiry but **a thank to one's own second wallet**. The raiser always holds the link's root key, and a Give from a fake is signed for free. Once the Hand is raised, the thank to a fresh wallet costs 150 thousand gas, \$0.0014 on Base. The thief even gets a 🙏. On record, honestly choosing the best Give and theft look the same, byte for byte [measured]. Neither the giver's testimony "I answered, I was read" nor the giver's right to make the donation themselves gives any weight against such a raiser [measured]. A receipt of a reply does: a helper the raiser replied to can object against the raiser, and the 👎 it pays 1% of the reward for stays on the raiser's address (section 3.3). It returns nothing, and an honest raiser who chose another answer can get it too: it is a price on passing a helper over, not a verdict [judgement].
+The main cheat is not a refund at expiry but **a thank to one's own second wallet**. The raiser always holds the link's root key, and a Give from a fake is signed for free. Once the Hand is raised, the thank to a fresh wallet costs 150 thousand gas, \$0.0014 on Base. The thief even gets a 🙏. On record, honestly choosing the best Give and theft look the same, byte for byte [measured]. Neither the giver's testimony "I answered, I was read" nor the giver's right to make the donation themselves gives any weight against such a raiser [measured]. A signed reply does: a helper the raiser replied to can object against the raiser, and the 👎 it pays 1% of the reward for stays on the raiser's address (section 3.3). It returns nothing, and an honest raiser who chose another answer can get it too: it is a price on passing a helper over, not a verdict [judgement].
 
 Without checking identity, four things work against a dishonest raiser [judgement, on findings]:
 - **Money before the work.** A commitment before work (a pledge): a raiser that is a contract, in which, once a particular Give is accepted, the reward goes to its giver or to a listed donee. It is the only mechanism we found that makes walking away costly before the work starts. Stack Overflow bounties and freelance escrows work this way. Probe: +99 thousand gas on `raise`.
 - **The frame "thanks first, then the work"** for "that's me" Gives and returned things (section 3.2).
 - **Showing facts honestly** in the app: "thanked a fresh address with an empty route".
-- **A paid objection** by a passed-over helper who holds the raiser's receipt (section 3.3).
+- **A paid objection** by a passed-over helper who holds the raiser's signed reply (section 3.3).
 
 ### 4.8 People, apps, agents
 
@@ -541,8 +541,8 @@ Statuses: **adopted** means decided and recorded. **proposed** means a conclusio
 | The owner keeps the list of donees, later a vote, and lists only plain accounts of known recipients. A donee is none of the raiser, the one who asked and the giver | The list is all of 👍's resistance. A donee that is a party of the Hand would return the money to itself | 3.3, 4.6 | adopted |
 | The donation's measure can change (USDC today), and a change is announced by an event. A swap donation names the measure it expects | Not to tie oneself for good to one stablecoin issue. A donation sent before a change is refused, so its least amount out is never read in a token its donor did not mean | 3.3 | adopted |
 | Signals cannot be transferred | No market for "levelled-up" addresses | 4.6 | adopted |
-| 👎 only from a paid objection on a Hand that ended, within 30 days: the one who asked against the giver it thanked, at 1% of the Hand's whole reward, however the route shared it; a helper the raiser replied to, with a receipt, against the raiser, at 1% of the reward the receipt names, all helpers together at most 1% of the reward. Paid to a listed donee or out of one's own counted sum | The helper gets a lever against a dishonest raiser, as the raiser has one against a giver. A false word costs money that reaches nobody it is about. A shared ceiling, not a first come first served place, so a puppet with a tiny receipt cannot shut a real helper out | 3.3, 4.6, 4.7 | adopted |
-| A receipt is a signature by the Hand's own reply key, whose address the Hand's data names under `reply.a1`, of the Hand, the helper, the reward and the data hash, under Signals' domain | A key of its own for each Hand signs nothing else. A Hand without that key gives no receipt, and the helper sees so before telling what it knows | 3.3 | adopted |
+| 👎 only from a paid objection on a Hand that ended, within 30 days: the one who asked against the giver it thanked, at 1% of the Hand's whole reward, however the route shared it; a helper the raiser replied to, with a signed reply, against the raiser, at 1% of the reward the signed reply names, all helpers together at most 1% of the reward. Paid to a listed donee or out of one's own counted sum | The helper gets a lever against a dishonest raiser, as the raiser has one against a giver. A false word costs money that reaches nobody it is about. A shared ceiling, not a first come first served place, so a puppet with a tiny signed reply cannot shut a real helper out | 3.3, 4.6, 4.7 | adopted |
+| A signed reply is a signature by the Hand's own reply key, whose address the Hand's data names under `reply.a1`, of the Hand, the helper, the reward and the data hash, under Signals' domain | A key of its own for each Hand signs nothing else. A Hand without that key gives no signed reply, and the helper sees so before telling what it knows | 3.3 | adopted |
 | Identity checks are a badge in the app, not in the contract | No check reaches people on every continent today (section 4.6). A mandatory check would cut off most of the world | 4.6, 6 | adopted |
 
 ### 5.3 Open and proposed
@@ -732,8 +732,8 @@ Gas comes from the gas snapshots of Core, Signals and Tip of 3 December 2026 (`c
 | tip, three Shakes | 245,668 | \$0.0023 | \$0.0768 | \$11.52 |
 | objection against the giver, paid to a donee | 176,866 | \$0.0017 | \$0.0553 | \$8.29 |
 | objection against the giver, out of counted | 141,618 | \$0.0013 | \$0.0443 | \$6.64 |
-| objection against the raiser with a receipt, paid to a donee | 204,431 | \$0.0019 | \$0.0639 | \$9.59 |
-| objection against the raiser with a receipt, out of counted | 169,182 | \$0.0016 | \$0.0529 | \$7.93 |
+| objection against the raiser with a signed reply, paid to a donee | 204,431 | \$0.0019 | \$0.0639 | \$9.59 |
+| objection against the raiser with a signed reply, out of counted | 169,182 | \$0.0016 | \$0.0529 | \$7.93 |
 | gas paid in USDC through Circle's paymaster: added to each action (measured on Base Sepolia, 29.11) | 180,400 | \$0.0017 | \$0.0564 | \$8.46 |
 | the same, an address's first action: its EIP-7702 delegation, added on top | 62,000 | \$0.0006 | \$0.0194 | \$2.91 |
 | a 👍 to another, option B model, first | 76,947 | \$0.0007 | \$0.0241 | \$3.61 |
@@ -745,7 +745,7 @@ The circle of a thank to one's own wallet is priced on the Core that keeps who g
 | Version | Date | What |
 |---|---|---|
 | 0.1 | 29.11.2026 | First draft: research, models, decisions up to 29 November, the experiment plan |
-| 0.1 | 3.12.2026 | The draft follows the code on Base Sepolia: the Core that keeps who gave, Signals with its paid objections and the raiser's receipts, Tip (3.4), gas paid in USDC, money at the prices of 3 December |
+| 0.1 | 3.12.2026 | The draft follows the code on Base Sepolia: the Core that keeps who gave, Signals with its paid objections and the raiser's signed replies, Tip (3.4), gas paid in USDC, money at the prices of 3 December |
 
 ## Legal notice
 

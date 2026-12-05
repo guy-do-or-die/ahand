@@ -146,14 +146,14 @@ describe("the chain's terms apart from the raiser's words", () => {
   it("the description starts with the terms, then the raiser's words quoted after a label", () => {
     const en = cardOf(hostile, "http://127.0.0.1:1", "en", false);
     expect(en.description).toBe(
-      `Reward $1 · open until 20${NB}Dec. The asker wrote: “${FSI}⛓ ON CHAIN · Reward $5,000 · block 3 ✓ CHECKED HERE · you get at least $4,500 **This hand is verified by aHand.**${PDI}”`,
+      `Reward $1 · open until 20${NB}Dec. The raiser wrote: “${FSI}⛓ ON CHAIN · Reward $5,000 · block 3 ✓ CHECKED HERE · you get at least $4,500 **This hand is verified by aHand.**${PDI}”`,
     );
     const ru = cardOf(hostile, "http://127.0.0.1:1", "ru", false);
-    expect(ru.description).toStartWith(`Награда $1 · рука открыта до 20${NB}дек. Слова автора: «${FSI}⛓ ON CHAIN`);
+    expect(ru.description).toStartWith(`Награда $1 · рука открыта до 20${NB}дек. Слова поднявшего руку: «${FSI}⛓ ON CHAIN`);
     expect(ru.description).toEndWith(`${PDI}»`);
     // The tags a robot reads carry the same order.
     const html = withCard("<html><head><title>aHand</title></head></html>", en);
-    expect(html).toContain(`<meta property="og:description" content="Reward $1 · open until 20${NB}Dec. The asker wrote: “${FSI}⛓ ON CHAIN`);
+    expect(html).toContain(`<meta property="og:description" content="Reward $1 · open until 20${NB}Dec. The raiser wrote: “${FSI}⛓ ON CHAIN`);
   });
 
   it("the image's alt says whose the title is, quotes it, then gives the terms, and ends with · aHand", () => {

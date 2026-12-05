@@ -16,7 +16,8 @@ test("no banned word stands on the human layer", () => {
   const banned = /\b(gas|transactions?|sign(s|ed|ing)?|escrow|custody|donations?|bounty|fees?|pot|pocket|hops?|recipients?)\b/i;
   const all = sentences(WORDS.en);
   expect(all.length).toBeGreaterThan(80);
-  expect(all.filter((sentence) => banned.test(sentence))).toEqual([]);
+  // "Signed reply" is the reply proof's name, allowed as in the catalogues' guard; "sign" alone stays banned.
+  expect(all.filter((sentence) => banned.test(sentence.replace(/\bsigned repl(?:y|ies)\b/gi, " ")))).toEqual([]);
   // The kit never says "wallet": the one place that does is the way in itself (wallet/words.ts).
   expect(all.filter((sentence) => /wallet/i.test(sentence))).toEqual([]);
   expect(sentences(WORDS.ru).filter((sentence) => /кошел/i.test(sentence))).toEqual([]);
@@ -57,8 +58,8 @@ test("the Russian hand card keeps the condition, and the hand is what is open", 
 });
 
 test("the raiser's words, the amount note and the copy buttons are said in both languages", () => {
-  expect(WORDS.en.hand.wordsLabel).toBe("In the asker's words — not checked");
-  expect(WORDS.ru.hand.wordsLabel).toBe("Словами автора — не проверено");
+  expect(WORDS.en.hand.wordsLabel).toBe("In the raiser's words — not checked");
+  expect(WORDS.ru.hand.wordsLabel).toBe("Словами поднявшего руку — не проверено");
   // On the raiser's own screens the same label speaks to the raiser (viewer "raiser").
   expect(WORDS.en.hand.raiser.wordsLabel).toBe("In your own words — nobody checked them");
   expect(WORDS.ru.hand.raiser.wordsLabel).toBe("Вашими словами — их никто не проверял");

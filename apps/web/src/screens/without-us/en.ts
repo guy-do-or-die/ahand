@@ -33,7 +33,7 @@ const en = {
   "without-us.explorer.body": "Open the contract on the network's block explorer, tab Contract → Write Contract (the explorer shows it once the contract's source is verified there), press “Connect a wallet”, and fill one form. Read hands(handId) first: compare expiry with the latest block's time, not your clock.",
   "without-us.explorer.refund": "Send it back. Anyone may, from the second the hand's end date passes.",
   "without-us.explorer.withdraw": "Waiting money. Anyone may deliver it to the payee. Only the payee may send it elsewhere.",
-  "without-us.explorer.thank": "Thank. Only the asker, only before the hand's end date. The values come from exit.html or the command above.",
+  "without-us.explorer.thank": "Thank. Only the raiser, only before the hand's end date. The values come from exit.html or the command above.",
   "without-us.explorer.handId": "the hand's number",
   "without-us.explorer.token": "the token it waits in",
   "without-us.explorer.payee": "the address it waits for",

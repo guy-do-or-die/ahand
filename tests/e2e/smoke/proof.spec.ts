@@ -330,7 +330,7 @@ test("/check says what the Hand itself is: Core accepting an answer never reads 
   await expect(core).toHaveAttribute("data-value", "accepted");
   await expect(now).toHaveAttribute("data-state", "thanked-this");
   await expect(now).toContainText("This is the answer that was thanked");
-  await expect(core).not.toContainText(/can thank|asker thanks/i);
+  await expect(core).not.toContainText(/can thank|raiser thanks/i);
   await expect(page.getByTestId("check-passport")).toHaveAttribute("href", `/${fixtures.thanked.handId}/proof`);
   // The state is read at the block Core answered at, and the chain agrees: closed, with this Give kept.
   const chain = rpc(stand.rpc);
@@ -345,17 +345,17 @@ test("/check says what the Hand itself is: Core accepting an answer never reads 
   await expect(core).toHaveAttribute("data-value", "accepted");
   await expect(now).toHaveAttribute("data-state", "thanked-other");
   await expect(now).toContainText("thanked another answer");
-  await expect(core).not.toContainText(/can thank|asker thanks/i);
+  await expect(core).not.toContainText(/can thank|raiser thanks/i);
 
   // A route of the thanked Hand with no answer at its end.
   await checkLink(page, fixtures.thanked.passedAddress);
   await expect(now).toHaveAttribute("data-state", "thanked");
-  await expect(core).not.toContainText(/asker thanks whoever/i);
+  await expect(core).not.toContainText(/raiser thanks whoever/i);
 
   // A Hand whose reward went back.
   await checkLink(page, fixtures.refunded.address);
   await expect(now).toHaveAttribute("data-state", "refunded");
-  await expect(now).toContainText("the reward went back to the asker");
+  await expect(now).toContainText("the reward went back to the raiser");
   await expect(page.getByTestId("check-passport")).toHaveAttribute("href", `/${fixtures.refunded.handId}/proof`);
 
   // Past its time by the network's clock, still open in the contract.
@@ -363,7 +363,7 @@ test("/check says what the Hand itself is: Core accepting an answer never reads 
   await expect(core).toHaveAttribute("data-value", "accepted");
   await expect(now).toHaveAttribute("data-state", "expired");
   await expect(now).toContainText("Time's up on");
-  await expect(core).not.toContainText(/asker thanks whoever/i);
+  await expect(core).not.toContainText(/raiser thanks whoever/i);
   await expect(page.getByTestId("check-passport")).toHaveCount(0);
   const expired = await hands(chain, stand.core, BigInt(fixtures.expired.handId));
   expect(expired.closedAt).toBe(0);
@@ -372,11 +372,11 @@ test("/check says what the Hand itself is: Core accepting an answer never reads 
   // An open Hand's answer: only here does the page say it can be thanked.
   await checkLink(page, fixtures.give.giveAddress);
   await expect(now).toHaveAttribute("data-state", "open");
-  await expect(now).toContainText("The asker can thank this answer.");
+  await expect(now).toContainText("The raiser can thank this answer.");
   // And an open route keeps its promise of a share, with the date it holds until.
   await checkLink(page, fixtures.twoShakes.address);
   await expect(now).toHaveAttribute("data-state", "open");
-  await expect(now).toContainText(/If the asker thanks whoever answers this route, they get 95% of the reward\./);
+  await expect(now).toContainText(/If the raiser thanks whoever answers this route, they get 95% of the reward\./);
 });
 
 test("/check with the browser offline: the contract's column says it was not asked, the bytes are read, nothing hangs", async ({ page, context }) => {
@@ -494,11 +494,11 @@ test("/check says a thanked, refunded or ended Hand's state before Core's senten
   await expect(state).toHaveAttribute("data-value", "thanked");
   await expect(state).toContainText(/This hand is closed: thanked on \d{1,2} \w{3,4}\. The route is valid, but nobody can be paid through it any more\./);
   await expect(page.getByTestId("check-core-answer")).toHaveAttribute("data-value", "accepted");
-  await expect(page.getByTestId("check-core-answer")).not.toContainText("The asker can thank it");
+  await expect(page.getByTestId("check-core-answer")).not.toContainText("The raiser can thank it");
 
   await checkPasted(page, fixtures.refunded.address);
   await expect(state).toHaveAttribute("data-value", "refunded");
-  await expect(state).toContainText(/This hand is closed: the reward went back to the asker on \d{1,2} \w{3,4}\./);
+  await expect(state).toContainText(/This hand is closed: the reward went back to the raiser on \d{1,2} \w{3,4}\./);
   await expect(page.getByTestId("check-core-answer")).not.toContainText("of the reward");
 
   await checkPasted(page, fixtures.expired.address);
@@ -510,7 +510,7 @@ test("/check says a thanked, refunded or ended Hand's state before Core's senten
   // Merged with the build's /check: Core's own sentence says only that it accepts the route; the
   // promise of a share stands with the open Hand's date in "The hand itself" (check-hand-now).
   await expect(page.getByTestId("check-core-answer")).toContainText("The contract accepts this route.");
-  await expect(page.getByTestId("check-hand-now")).toContainText("If the asker thanks whoever answers this route, they get 100% of the reward.");
+  await expect(page.getByTestId("check-hand-now")).toContainText("If the raiser thanks whoever answers this route, they get 100% of the reward.");
 
   await checkPasted(page, fixtures.thanked.giveAddress);
   await toRussian(page);
@@ -535,7 +535,7 @@ test("the passport names a route position as a pass and says the words are the r
   const sentences = await page.locator(".proof-line__sentence").allInnerTexts();
   expect(sentences.filter((line) => /^Hand \d/.test(line))).toEqual([]);
   expect(sentences).toContain("Pass 1 was made with the very key that held the link.");
-  expect(sentences).toContain("These are the asker's own words, unchanged since the hand was raised. Nobody checked whether they are true.");
+  expect(sentences).toContain("These are the raiser's own words, unchanged since the hand was raised. Nobody checked whether they are true.");
   await toRussian(page);
   await expect(page.locator(".proof-line__sentence").filter({ hasText: /^Передача 1 сделана тем самым ключом/ })).toHaveCount(1);
   await expect(page.getByTestId("proof-meta")).toContainText(/^Сеть \d+, Core 0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4}, рука \d+, прочитано в блоке/);

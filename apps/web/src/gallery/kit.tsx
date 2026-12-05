@@ -74,7 +74,7 @@ const SAY = {
     thank: "Say thanks",
     compact: "Make my link",
     off: "Send my answer",
-    quiet: "Look for a newer hand by this asker",
+    quiet: "Look for a newer hand by this raiser",
     quietSmall: "Show QR",
     quietText: "Do it without us",
     chips: "The reward",
@@ -107,7 +107,7 @@ const SAY = {
     thank: "Сказать спасибо",
     compact: "Сделать мою ссылку",
     off: "Отправить ответ",
-    quiet: "Поискать новую руку этого автора",
+    quiet: "Поискать новую руку того же человека",
     quietSmall: "Показать QR",
     quietText: "Сделать без нас",
     chips: "Награда",
@@ -409,7 +409,7 @@ export function Kit() {
         <Case name="a finished route: no viewer, the giver last">
           <RouteProofs hands={[...SHORT_ROUTE, { role: "giver", address: HELPER }]} />
         </Case>
-        <Case name="a pass that named the asker's own address is flagged on the hand" id="route-raiser">
+        <Case name="a pass that named the raiser's own address is flagged on the hand" id="route-raiser">
           <RouteProofs hands={[{ role: "raiser", address: ASKER }, { role: "shaker", address: ASKER, flag: "raiser" }, { role: "giver", address: HELPER }]} />
         </Case>
         <Case name="a re-signed answer: the shaker it left out is crossed out with its share" id="route-dropped">
