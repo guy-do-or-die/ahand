@@ -6,7 +6,7 @@ import { onWake } from "../../shell/wake";
 import { onStoreKeys, openDb, outboxStore } from "../../store/db";
 import { onTabs, tellTabs } from "../../store/tabs";
 import { msOf, type HeardLine } from "./conversation";
-import { fromInbox } from "./flow";
+import { fromAsker } from "./flow";
 import { hear, useHeard, useHeardReady } from "./heard";
 
 /**
@@ -236,12 +236,12 @@ const hearing = new Map<string, { readers: number; stop: () => void }>();
  * nothing older can be addressed to it, and a floor on the sender's time would drop the replies of
  * an raiser whose clock runs behind.
  */
-function listenFor(thread: string, chatKey: Hex, inbox: Hex, hand: HandRef): () => void {
+function listenFor(thread: string, chatKey: Hex, inbox: Hex, hand: HandRef, reveal: Hex | undefined): () => void {
   let entry = hearing.get(thread);
   if (!entry) {
     const stop = transportOf().listen(chatKey, (envelope, from, meta) => {
-      // Only the Hand's own inbox key is the raiser; anything else addressed to the key is a stranger's.
-      if (!fromInbox(from, inbox) || envelope.kind !== "note" || !envelope.text || !sameHand(envelope.hand, hand)) return;
+      // Only the Hand's own inbox key is the raiser (or, on a guarded Hand, its reveal key R); anything else addressed to the key is a stranger's.
+      if (!fromAsker(from, inbox, reveal) || envelope.kind !== "note" || !envelope.text || !sameHand(envelope.hand, hand)) return;
       void hear(thread, { id: meta.id, text: envelope.text, at: meta.at, live: meta.live, ...(envelope.receipt ? { receipt: envelope.receipt } : {}) }, true);
     });
     entry = { readers: 0, stop };
@@ -262,14 +262,14 @@ function listenFor(thread: string, chatKey: Hex, inbox: Hex, hand: HandRef): () 
  * arrives (heard.ts), so the conversation is there after a reload whether or not a relay still
  * has it; while this is on screen the relays are listened to for more.
  */
-export function useReplies(chatKey: Hex | undefined, inbox: Hex | undefined, hand: HandRef | undefined): readonly HeardLine[] {
+export function useReplies(chatKey: Hex | undefined, inbox: Hex | undefined, hand: HandRef | undefined, reveal?: Hex): readonly HeardLine[] {
   const thread = chatKey ? threadOf(chatKey) : undefined;
   const replies = useHeard(thread);
   const handKey = hand ? `${hand.chainId}:${hand.core.toLowerCase()}:${hand.handId}` : undefined;
   useEffect(() => {
     if (!chatKey || !thread || !inbox || !hand || config.relays.length === 0) return;
-    return listenFor(thread, chatKey, inbox, hand);
+    return listenFor(thread, chatKey, inbox, hand, reveal);
     // `hand` by its parts: a new object each render names the same Hand.
-  }, [chatKey, thread, inbox, handKey]);
+  }, [chatKey, thread, inbox, handKey, reveal]);
   return replies;
 }

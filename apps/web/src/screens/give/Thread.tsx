@@ -9,7 +9,7 @@ import { TID } from "../../testids";
 import { Chat, ChatBox, Proof, QuietButton } from "../../ui";
 import { conversation, msOf, type HeardLine } from "./conversation";
 import { relayCount, sendToInbox, useReplies, useRepliesReady, useThreadSent } from "./deliver";
-import { awaitsDelivery, MAX_WORDS, wordsOf } from "./flow";
+import { awaitsDelivery, MAX_WORDS, replyTarget, wordsOf } from "./flow";
 import { keepHeld, receiptFileOf, useHeld, useReceiptState } from "./receipt";
 
 /**
@@ -32,12 +32,17 @@ export function AnswerThread(props: {
 }) {
   const { chatKey, inbox, hand } = props;
   const sent = useThreadSent(chatKey);
-  const replies = useReplies(chatKey, inbox, hand);
+  const thread = chatKey ? publicKeyOf(chatKey).toLowerCase() : undefined;
+  const held = useHeld(thread);
+  // A guarded Hand's asker writes from its reveal key R once the mod has revealed the answer.
+  const reveal = held?.reveal as Hex | undefined;
+  const replies = useReplies(chatKey, inbox, hand, reveal);
   // Drawn once both sides are read from the device, so the conversation appears whole.
   const ready = useRepliesReady(chatKey);
   const [draft, setDraft] = useState("");
-  const thread = chatKey ? publicKeyOf(chatKey).toLowerCase() : undefined;
-  const held = useHeld(thread);
+  // On a guarded Hand the helper writes to R, and only after the asker wrote first: before the
+  // reveal anything sent to R would reach the asker unpaid, and N (the mod) reads no notes.
+  const to = replyTarget(inbox, reveal, replies.length);
 
   if (!inbox || relayCount() === 0) {
     return <p className="ah-label ah-label--dim m-0">{t("give.thread.noInbox")}</p>;
@@ -59,12 +64,12 @@ export function AnswerThread(props: {
 
   function answer() {
     const words = wordsOf(draft);
-    if (!words || !chatKey || !inbox) return;
+    if (!words || !chatKey || !to) return;
     // The field is free at once: the message stands in the conversation from the moment it is
     // written down, and what is typed next is not cleared when this one is taken.
     setDraft("");
-    // Answers go to the Hand's inbox, the key the raiser writes from.
-    sendToInbox(inbox, { v: 1, kind: "note", hand, text: words }, chatKey).catch(() => setDraft((now) => now || words)); // not written down: the words go back
+    // Answers go to the key the raiser writes from: the Hand's inbox, or a guarded Hand's R.
+    sendToInbox(to, { v: 1, kind: "note", hand, text: words }, chatKey).catch(() => setDraft((now) => now || words)); // not written down: the words go back
   }
 
   // An answer sent without words has no message to stand under: its state is then a line of its own.
@@ -77,7 +82,7 @@ export function AnswerThread(props: {
       {ready && replies.length === 0 ? <p className="ah-label ah-label--dim m-0">{t("give.thread.empty")}</p> : null}
       {held && chatKey ? <Gist held={held} chatKey={chatKey} inbox={inbox} hand={hand} replies={replies} /> : null}
       {/* A reply is the giver's own words. Enter sends it. */}
-      {chatKey ? <ChatBox value={draft} onChange={setDraft} onSend={answer} label={t("give.thread.reply")} maxLength={MAX_WORDS} inputTestId={TID.give.replyInput} sendTestId={TID.give.replySend} /> : null}
+      {chatKey && to ? <ChatBox value={draft} onChange={setDraft} onSend={answer} label={t("give.thread.reply")} maxLength={MAX_WORDS} inputTestId={TID.give.replyInput} sendTestId={TID.give.replySend} /> : null}
     </div>
   );
 }

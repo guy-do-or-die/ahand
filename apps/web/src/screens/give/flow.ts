@@ -118,6 +118,24 @@ export function awaitsDelivery(
 }
 
 /** A message in the thread is the raiser's only when its sender is the Hand's own inbox key. */
+/**
+ * Whether a note to the helper's chat key is the asker's: from the Hand's inbox key, or, on a
+ * guarded Hand after the reveal, from its reveal key R (the inbox key there is the mod's N).
+ */
+export function fromAsker(from: Hex, inbox: Hex | undefined, reveal: Hex | undefined): boolean {
+  return fromInbox(from, inbox) || fromInbox(from, reveal);
+}
+
+/**
+ * Where the helper's own notes go: the Hand's inbox; on a guarded Hand its reveal key R, and only
+ * once the asker has written from it (`heard` replies): before the reveal a note to R would reach
+ * the asker unpaid, and the mod's N reads no notes. Undefined: the helper cannot write yet.
+ */
+export function replyTarget(inbox: Hex | undefined, reveal: Hex | undefined, heard: number): Hex | undefined {
+  if (!reveal) return inbox;
+  return heard > 0 ? reveal : undefined;
+}
+
 export function fromInbox(from: Hex, inbox: Hex | undefined): boolean {
   if (!inbox) return false;
   const bare = (key: string) => key.replace(/^0x/i, "").toLowerCase();
