@@ -3,7 +3,8 @@
 // Keys come from the caller; nothing here reads or writes a key file.
 import type { CompiledSlot } from "./fields.ts";
 import { buildMessages, observationSchema, parseObservation, redact, type ChatMessage, type Observation } from "./observe.ts";
-import { modelItems, type PublicRule } from "./rule.ts";
+import type { PublicRule } from "./api.ts";
+import { modelItems } from "./rule.ts";
 import { decide, type DecideInput, type Decision } from "./verdict.ts";
 
 export type ModelSpec = { id: string; usdPerIn: number; usdPerOut: number; seed: boolean };

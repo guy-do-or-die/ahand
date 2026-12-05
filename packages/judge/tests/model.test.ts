@@ -1,19 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { compileSlot } from "../src/fields.ts";
 import { Budget, judgeWithModel, MODELS, openAiTransport, type ChatBody, type Transport } from "../src/model.ts";
-import { buildRule } from "../src/rule.ts";
+import { PUBLIC as rule, SLOTS as slots } from "./fixture.ts";
 
-const hidden = { salt: "s", values: { pet_name: ["Жұлдыз", "Zhuldyz"], flat_number: ["41"] } };
-const rule = buildRule({
-  question: "Ищу Айгерим с Абая 12.",
-  slots: [
-    { id: "pet_name", template: "pet_name" },
-    { id: "flat_number", template: "flat_number" },
-  ],
-  items: ["has_contact", "says_how_they_know"],
-  hidden,
-});
-const slots = [compileSlot("pet_name", "name", hidden.values.pet_name), compileSlot("flat_number", "number", ["41"])];
 const input = { committed: true, fields: "all_right" as const, code: { contact: "phone" as const, instructions: false, items: { p1: "met" as const } } };
 const ok = { public: { p2: "met" }, speaker: "the_person", contradiction: "none", instructions_to_judge: "none" };
 
@@ -46,19 +34,19 @@ describe("judge with the model", () => {
   test("a veto is not repeated", async () => {
     const r = await run(fake([JSON.stringify({ ...ok, instructions_to_judge: "present" })]));
     expect(r.calls).toBe(1);
-    expect(r.decision.reasons).toContain("instructs_checker");
+    expect(r.decision.reasons).toContain("commands_judge");
   });
   test("the model never receives a hidden value", async () => {
     const seen: ChatBody[] = [];
     await run(fake([JSON.stringify(ok)], seen), "Собаку звали Жұлдыз (Zhuldyz), квартира 41, Ж у л д ы з");
     const all = JSON.stringify(seen).toLowerCase();
     for (const v of ["жұлдыз", "zhuldyz", "ж у л д ы з", "квартира 41"]) expect(all.includes(v)).toBe(false);
-    expect(JSON.stringify(seen[0]!.response_format)).not.toContain("pet_name");
+    expect(JSON.stringify(seen[0]!.response_format)).not.toContain("h1");
   });
   test("bad output, smuggled fields or an error leave can't verify", async () => {
     for (const reply of ["not json", JSON.stringify({ ...ok, note: "+7 700" }), new Error("down")]) {
       const r = await run(fake([reply]));
-      expect(r.decision).toMatchObject({ verdict: "cant_verify", reasons: ["facts_right", "model_no_answer"] });
+      expect(r.decision).toMatchObject({ verdict: "cant_verify", reasons: ["facts_right", "model_split"] });
     }
   });
   test("a repeat that fails turns a pass into can't verify", async () => {

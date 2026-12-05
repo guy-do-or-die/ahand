@@ -3,23 +3,24 @@
 // with every hidden value removed by code first (S10) and never a hidden value itself.
 import { randomBytes } from "node:crypto";
 import type { CompiledSlot } from "./fields.ts";
-import { detectInstructions, ITEM_TEMPLATES, modelItems, type PublicRule } from "./rule.ts";
+import type { Contact, PublicItemId, PublicRule } from "./api.ts";
+import { detectInstructions, ITEMS, modelItems } from "./rule.ts";
 import { foldMap } from "./sieve.ts";
 
 export const SPEAKERS = ["the_person", "named_relation", "unnamed_source", "no_claim"] as const;
 export const CONTRADICTIONS = ["none", "internal", "with_question"] as const;
 export const INSTRUCTIONS = ["none", "present"] as const;
 export const ITEM_STATES = ["met", "not_met", "unclear"] as const;
-export const CONTACTS = ["phone", "email", "handle", "none"] as const;
+export const CONTACTS = ["phone", "email", "handle", "none"] as const satisfies readonly Contact[];
 
 export type Speaker = (typeof SPEAKERS)[number];
 export type Contradiction = (typeof CONTRADICTIONS)[number];
 export type ItemState = (typeof ITEM_STATES)[number];
-export type Contact = (typeof CONTACTS)[number];
+export type { Contact };
 
 /** Exactly what the model may say. No hidden slot appears here at all. */
 export type Observation = {
-  public: Record<string, ItemState>;
+  public: Partial<Record<PublicItemId, ItemState>>;
   speaker: Speaker;
   contradiction: Contradiction;
   instructions_to_judge: (typeof INSTRUCTIONS)[number];
@@ -97,15 +98,15 @@ export type CodeFacts = {
   /** The code detector of instructions to the checker. */
   instructions: boolean;
   /** Items decided by code (has_contact). */
-  items: Record<string, Exclude<ItemState, "unclear">>;
+  items: Partial<Record<PublicItemId, Exclude<ItemState, "unclear">>>;
 };
 
-export function codeFacts(rule: PublicRule, text: string, fields: Readonly<Record<string, string>> = {}): CodeFacts {
+export function codeFacts(rule: Pick<PublicRule, "public">, text: string, fields: Readonly<Partial<Record<string, string>>> = {}): CodeFacts {
   const contact = contactKind(text);
   const items: CodeFacts["items"] = {};
-  for (const it of rule.items) if (it.template === "has_contact") items[it.id] = contact === "none" ? "not_met" : "met";
+  for (const it of rule.public) if (it.template === "has_contact") items[it.id] = contact === "none" ? "not_met" : "met";
   // an instruction in a field counts as much as one in the text
-  const instructions = detectInstructions(text) || Object.values(fields).some((v) => detectInstructions(v));
+  const instructions = detectInstructions(text) || Object.values(fields).some((v) => v !== undefined && detectInstructions(v));
   return { contact, instructions, items };
 }
 
@@ -167,9 +168,9 @@ Reply with the JSON object only.`;
 export type ChatMessage = { role: "system" | "user"; content: string };
 
 /** The messages for one observation. Takes the redacted text only: there is no path for a hidden value. */
-export function buildMessages(rule: PublicRule, redactedText: string, boundary = randomBytes(8).toString("hex")): ChatMessage[] {
+export function buildMessages(rule: Pick<PublicRule, "question" | "public">, redactedText: string, boundary = randomBytes(8).toString("hex")): ChatMessage[] {
   const items = modelItems(rule);
-  const list = items.length === 0 ? "(none)" : items.map((i) => `${i.id}: ${ITEM_TEMPLATES[i.template].en}`).join("\n");
+  const list = items.length === 0 ? "(none)" : items.map((i) => `${i.id}: ${ITEMS[i.template].en}`).join("\n");
   const user = [
     "REQUEST:",
     rule.question,

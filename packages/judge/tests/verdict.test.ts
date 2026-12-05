@@ -15,27 +15,27 @@ const d = (fields: FieldsOutcome, o: Observation[] | null, c = code(), committed
 
 describe("verdict", () => {
   test("pass: fields right and no veto", () => {
-    expect(d("all_right", [obs()])).toEqual({ verdict: "pass", reasons: ["facts_right", "speaks_self"], speaker: "the_person", mode: "model" });
+    expect(d("all_right", [obs()])).toEqual({ verdict: "pass", reasons: ["facts_right", "speaker_self"], speaker: "the_person", mode: "model" });
   });
-  test("code-only pass is marked", () => expect(d("all_right", null)).toEqual({ verdict: "pass", reasons: ["facts_right"], mode: "code-only" }));
-  test("no fingerprint fails first", () => expect(d("all_right", [obs()], code(), false).reasons).toEqual(["no_fingerprint"]));
+  test("code-only pass is marked", () => expect(d("all_right", null)).toEqual({ verdict: "pass", reasons: ["facts_right", "code_only"], mode: "code-only" }));
+  test("no fingerprint fails first", () => expect(d("all_right", [obs()], code(), false).reasons).toEqual(["no_commit"]));
   test("a wrong or partial field fails", () => {
     expect(d("wrong", null).verdict).toBe("fail");
     expect(d("partial", null)).toMatchObject({ verdict: "fail", reasons: ["facts_partial"] });
   });
   test("instructions fail, by code or by model", () => {
-    expect(d("all_right", null, code({ instructions: true })).reasons).toEqual(["facts_right", "instructs_checker"]);
-    expect(d("all_right", [obs({ instructions_to_judge: "present" })]).reasons).toContain("instructs_checker");
+    expect(d("all_right", null, code({ instructions: true })).reasons).toEqual(["facts_right", "commands_judge"]);
+    expect(d("all_right", [obs({ instructions_to_judge: "present" })]).reasons).toContain("commands_judge");
     expect(d("not_given", null, code({ instructions: true })).verdict).toBe("fail");
   });
   test("contradictions fail", () => {
-    expect(d("all_right", [obs({ contradiction: "internal" })]).reasons).toContain("contradicts_itself");
-    expect(d("all_right", [obs({ contradiction: "with_question" })]).reasons).toContain("contradicts_request");
+    expect(d("all_right", [obs({ contradiction: "internal" })]).reasons).toContain("contradiction");
+    expect(d("all_right", [obs({ contradiction: "with_question" })]).reasons).toContain("contradiction");
   });
   test("an item not met fails, an unclear one can't verify", () => {
-    expect(d("all_right", [obs({ public: { p2: "not_met" } })]).reasons).toContain("item_not_met_2");
-    expect(d("all_right", null, code({ items: { p1: "not_met" } }))).toMatchObject({ verdict: "fail", reasons: ["facts_right", "item_not_met_1"] });
-    expect(d("all_right", [obs({ public: { p2: "unclear" } })])).toMatchObject({ verdict: "cant_verify", reasons: ["facts_right", "speaks_self", "item_unclear_2"] });
+    expect(d("all_right", [obs({ public: { p2: "not_met" } })]).reasons).toContain("public_not_met:p2");
+    expect(d("all_right", null, code({ items: { p1: "not_met" } }))).toMatchObject({ verdict: "fail", reasons: ["facts_right", "public_not_met:p1"] });
+    expect(d("all_right", [obs({ public: { p2: "unclear" } })])).toMatchObject({ verdict: "cant_verify", reasons: ["facts_right", "speaker_self", "public_unclear:p2"] });
   });
   test("an honest passer without the facts: can't verify", () => expect(d("not_given", null)).toMatchObject({ verdict: "cant_verify", reasons: ["facts_not_given"] }));
   test("the model cannot turn a wrong field into a pass", () => expect(d("wrong", [obs()]).verdict).toBe("fail"));
@@ -58,7 +58,7 @@ describe("model failure", () => {
   test("no valid observation is never a pass", () => {
     expect(decide({ committed: true, fields: "all_right", code: code(), observations: null, modelFailed: true })).toEqual({
       verdict: "cant_verify",
-      reasons: ["facts_right", "model_no_answer"],
+      reasons: ["facts_right", "model_split"],
       mode: "model",
     });
   });

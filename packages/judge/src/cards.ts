@@ -1,29 +1,15 @@
-// The asker's card: a function of enums, code fields and counters (READER §7.6, L1). Nothing here takes
-// the answer's text: the renderer has no path to it.
-import { createHash } from "node:crypto";
-import type { Contact } from "./observe.ts";
-import { CONSENT_WORDS, CONTACT_WORDS, COUNTER_WORDS, MODE_WORDS, REASON_WORDS, VERDICT_WORDS, type Reason, type Verdict } from "./phrases.ts";
-import { canonicalJson } from "./rule.ts";
+// The asker's card (api.ts `Card`): a function of enums, code fields and counters (READER §7.6, L1).
+// Nothing here takes the answer's text: the renderer has no path to it.
+import { keccak256, toBytes, type Hex } from "viem";
+import type { Card, CardMode, CardsPlain, Consent, Contact } from "./api.ts";
+import { CONSENT_WORDS, CONTACT_WORDS, COUNTER_WORDS, MODE_WORDS, REASON_WORDS, VERDICT_WORDS } from "./phrases.ts";
 import { rankCards } from "./rank.ts";
-import type { Decision, Mode } from "./verdict.ts";
+import type { Decision } from "./verdict.ts";
 
-export type Consent = "match" | "mismatch" | "none";
-
-export type Card = {
-  verdict: Verdict;
-  reasons: Reason[];
-  contact: Contact;
-  consent?: Consent;
-  hops: number;
-  copies: number;
-  wrongGuessesBefore: number;
-  /** Arrival order (seq): also the reference the asker's Pick names. */
-  order: number;
-  mode: Mode;
-  receipt?: string;
-};
+export type { Card };
 
 export type CardInput = {
+  giveHash: Hex;
   decision: Decision;
   contact: Contact;
   hops: number;
@@ -34,8 +20,10 @@ export type CardInput = {
   consent?: Consent;
 };
 
+/** Keys in the order of the `Card` type: cardsHash depends on it. */
 export function makeCard(x: CardInput): Card {
   return {
+    giveHash: x.giveHash,
     verdict: x.decision.verdict,
     reasons: [...x.decision.reasons],
     contact: x.contact,
@@ -49,26 +37,19 @@ export function makeCard(x: CardInput): Card {
   };
 }
 
-/** 0x sha256 of the canonical JSON of the cards shown. The verifier accepts any hash it ever published (H7). */
-export function cardsHash(cards: readonly Card[]): `0x${string}` {
-  return `0x${createHash("sha256").update(canonicalJson(cards)).digest("hex")}`;
+/** keccak256 of the UTF-8 of `JSON.stringify(cards)`. The verifier accepts any hash it ever published (H7). */
+export function cardsHash(cards: readonly Card[]): Hex {
+  return keccak256(toBytes(JSON.stringify(cards.map(makeCardOrdered))));
 }
 
-export type CardsView = {
-  /** The top "passed" cards, ranked. The hash covers exactly these. */
-  cards: Card[];
-  failed: number;
-  cantVerify: number;
-  wrongGuesses: number;
-  cardsHash: `0x${string}`;
-  mode: Mode;
-  /** "Show all": the can't-verify cards by arrival, with their own hash, only when asked. */
-  all?: { cards: Card[]; cardsHash: `0x${string}` };
-};
+function makeCardOrdered(c: Card): Card {
+  return makeCard({ ...c, decision: { verdict: c.verdict, reasons: c.reasons, mode: c.mode } });
+}
 
-export const TOP = 5;
+export const TOP = 3;
 
-export function cardsView(all: readonly Card[], o: { wrongGuesses: number; mode: Mode; showAll?: boolean; top?: number }): CardsView {
+/** What the cards body opens to: the top passes (hashed), counts, and "show all" can't-verify cards outside the hash. */
+export function cardsPlain(all: readonly Card[], o: { wrongGuesses: number; mode: CardMode; showAll?: boolean; top?: number }): CardsPlain {
   const ranked = rankCards(all);
   const top = ranked.filter((c) => c.verdict === "pass").slice(0, o.top ?? TOP);
   const cant = ranked.filter((c) => c.verdict === "cant_verify");
@@ -79,7 +60,7 @@ export function cardsView(all: readonly Card[], o: { wrongGuesses: number; mode:
     wrongGuesses: o.wrongGuesses,
     cardsHash: cardsHash(top),
     mode: o.mode,
-    ...(o.showAll ? { all: { cards: cant, cardsHash: cardsHash(cant) } } : {}),
+    ...(o.showAll ? { cantVerifyCards: cant } : {}),
   };
 }
 
@@ -88,7 +69,7 @@ export function renderCard(c: Card, lang: "en" | "ru" = "en"): string {
   const n = (k: keyof typeof COUNTER_WORDS, v: number) => COUNTER_WORDS[k][lang].replace("{n}", String(v));
   const parts = [
     VERDICT_WORDS[c.verdict][lang],
-    ...c.reasons.map((r) => REASON_WORDS[r][lang]),
+    ...c.reasons.filter((r) => r !== "code_only").map((r) => REASON_WORDS[r][lang]),
     CONTACT_WORDS[c.contact][lang],
     ...(c.consent ? [CONSENT_WORDS[c.consent][lang]] : []),
     n("hops", c.hops),

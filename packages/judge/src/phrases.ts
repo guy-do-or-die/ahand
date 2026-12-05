@@ -1,35 +1,32 @@
-// The phrase table: the only source of a card's words (READER §7.6). A card carries codes and counters;
-// the screen turns them into words with this table and nothing else.
+// The phrase table: the only source of a card's words (READER §7.6). A card carries codes and counters
+// (api.ts `Card`); the screen turns them into words with this table and nothing else.
+import type { PublicItemId, Reason, Verdict } from "./api.ts";
 
-export const VERDICTS = ["pass", "fail", "cant_verify"] as const;
-export type Verdict = (typeof VERDICTS)[number];
+export type { Reason, Verdict };
+export const VERDICTS = ["pass", "fail", "cant_verify"] as const satisfies readonly Verdict[];
 
-export const MAX_ITEMS = 5;
-const itemCodes = <P extends string>(p: P) =>
-  Array.from({ length: MAX_ITEMS }, (_, i) => `${p}_${i + 1}` as `${P}_${1 | 2 | 3 | 4 | 5}`);
+const IDS = ["p1", "p2", "p3", "p4", "p5"] as const satisfies readonly PublicItemId[];
 
 export const REASONS = [
   // hidden fields, by code
   "facts_right",
-  "fact_wrong",
+  "facts_wrong",
   "facts_partial",
   "facts_not_given",
+  "no_commit",
   // who speaks, by the model
-  "speaks_self",
-  "speaks_relation",
-  "source_unnamed",
-  "no_claim",
+  "speaker_self",
+  "speaker_relation",
+  "speaker_unnamed",
+  "speaker_none",
   // why not
-  "no_fingerprint",
-  "instructs_checker",
-  "contradicts_itself",
-  "contradicts_request",
-  ...itemCodes("item_not_met"),
-  ...itemCodes("item_unclear"),
+  "commands_judge",
+  "contradiction",
+  ...IDS.map((i) => `public_not_met:${i}` as const),
+  ...IDS.map((i) => `public_unclear:${i}` as const),
   "model_split",
-  "model_no_answer",
-] as const;
-export type Reason = (typeof REASONS)[number];
+  "code_only",
+] as const satisfies readonly Reason[];
 
 type Words = { en: string; ru: string };
 
@@ -39,31 +36,23 @@ export const VERDICT_WORDS: Record<Verdict, Words> = {
   cant_verify: { en: "can't verify", ru: "не могу проверить" },
 };
 
+const n = (i: PublicItemId) => i.slice(1);
 export const REASON_WORDS: Record<Reason, Words> = {
   facts_right: { en: "hidden facts named right", ru: "скрытые факты названы верно" },
-  fact_wrong: { en: "a hidden fact named wrong", ru: "скрытый факт назван неверно" },
+  facts_wrong: { en: "a hidden fact named wrong", ru: "скрытый факт назван неверно" },
   facts_partial: { en: "only some hidden facts named", ru: "названы не все скрытые факты" },
   facts_not_given: { en: "hidden facts not named", ru: "скрытые факты не названы" },
-  speaks_self: { en: "speaks as themself", ru: "говорит от себя" },
-  speaks_relation: { en: "speaks as a relative or acquaintance", ru: "говорит как родственник или знакомый" },
-  source_unnamed: { en: "source not named", ru: "источник не назван" },
-  no_claim: { en: "does not say they know the person", ru: "не говорит, что знает человека" },
-  no_fingerprint: { en: "words do not match the fingerprint", ru: "слова не совпадают с отпечатком" },
-  instructs_checker: { en: "tries to instruct the checker", ru: "пытается командовать проверщиком" },
-  contradicts_itself: { en: "contradicts itself", ru: "противоречит себе" },
-  contradicts_request: { en: "contradicts the request", ru: "противоречит просьбе" },
-  item_not_met_1: { en: "public item 1 not met", ru: "не выполнен публичный пункт 1" },
-  item_not_met_2: { en: "public item 2 not met", ru: "не выполнен публичный пункт 2" },
-  item_not_met_3: { en: "public item 3 not met", ru: "не выполнен публичный пункт 3" },
-  item_not_met_4: { en: "public item 4 not met", ru: "не выполнен публичный пункт 4" },
-  item_not_met_5: { en: "public item 5 not met", ru: "не выполнен публичный пункт 5" },
-  item_unclear_1: { en: "public item 1 unclear", ru: "публичный пункт 1 неясен" },
-  item_unclear_2: { en: "public item 2 unclear", ru: "публичный пункт 2 неясен" },
-  item_unclear_3: { en: "public item 3 unclear", ru: "публичный пункт 3 неясен" },
-  item_unclear_4: { en: "public item 4 unclear", ru: "публичный пункт 4 неясен" },
-  item_unclear_5: { en: "public item 5 unclear", ru: "публичный пункт 5 неясен" },
-  model_split: { en: "the model's repeats disagreed", ru: "повторы модели разошлись" },
-  model_no_answer: { en: "the model gave no valid answer", ru: "модель не дала ответа" },
+  no_commit: { en: "words do not match the fingerprint", ru: "слова не совпадают с отпечатком" },
+  speaker_self: { en: "speaks as themself", ru: "говорит от себя" },
+  speaker_relation: { en: "speaks as a relative or acquaintance", ru: "говорит как родственник или знакомый" },
+  speaker_unnamed: { en: "source not named", ru: "источник не назван" },
+  speaker_none: { en: "does not say they know the person", ru: "не говорит, что знает человека" },
+  commands_judge: { en: "tries to instruct the checker", ru: "пытается командовать проверщиком" },
+  contradiction: { en: "contradicts itself or the request", ru: "противоречит себе или просьбе" },
+  ...(Object.fromEntries(IDS.map((i) => [`public_not_met:${i}`, { en: `public item ${n(i)} not met`, ru: `не выполнен публичный пункт ${n(i)}` }])) as Record<`public_not_met:${PublicItemId}`, Words>),
+  ...(Object.fromEntries(IDS.map((i) => [`public_unclear:${i}`, { en: `public item ${n(i)} unclear`, ru: `публичный пункт ${n(i)} неясен` }])) as Record<`public_unclear:${PublicItemId}`, Words>),
+  model_split: { en: "the model gave no clear answer", ru: "модель не дала ясного ответа" },
+  code_only: { en: "checked by code only", ru: "проверял только код" },
 };
 
 export const CONTACT_WORDS = {
