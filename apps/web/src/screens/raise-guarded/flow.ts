@@ -16,6 +16,7 @@ import {
   toAddress,
   type Call,
   type LinkOptions,
+  type QuoteCheck,
   type Statement,
 } from "@ahand/sdk";
 import { encodeFunctionData, erc20Abi, isAddressEqual, isHex, type Abi, type Address, type Hex, type PublicClient } from "viem";
@@ -28,8 +29,10 @@ import { buildRule, publicOf, type GuardedRule, type RuleForm } from "./rule";
 /**
  * Raising a guarded Hand from the page, in the order tools/guard.ts raises one off a stand:
  *
- *   1. the mod's keys from its /v1/info, signed by its own K, at the endpoint the build pins; a
- *      mod that names another J_id than the pinned one is refused, and nothing is sent;
+ *   1. the mod's keys from its /v1/info, signed by its own K, at the endpoint the build pins, and
+ *      its quote (the helper's line 3, `checkQuote` with the pinned records): a mod that names
+ *      another J_id than the pinned one, whose quote does not pass (operator mode only on a stand),
+ *      or whose quote names other keys than its /v1/info is refused, and nothing is sent;
  *   2. the rule and the Hand's description (the mod's K and inbox N, the raiser's reveal key R,
  *      the rule's hash and its public part), built here;
  *   3. one send through the app's wallet flow: the raiser's guard clone made if it has no code yet
@@ -61,6 +64,10 @@ export interface GuardedContext {
   jId: Address;
   site: string;
   options: LinkOptions;
+  /** Line 3 of the helper's check for the mod at `endpoint`: the SDK's `checkQuote` with the records the build pins. */
+  quote(endpoint: string): Promise<QuoteCheck>;
+  /** A stand (a local chain): its mod runs in operator mode and has no quote. Anywhere else "operator" is refused. */
+  stand: boolean;
   fetch?: typeof fetch;
 }
 
@@ -132,6 +139,18 @@ export async function modKeys(endpoint: string, fetcher: typeof fetch = fetch): 
   const body = await openSigned<ModKeys>({ body: signed.body, sig: signed.sig }, named.k as Address);
   if (!body) throw new Error("info: not signed by its K");
   return { jId: body.jId, k: body.k, n: body.n };
+}
+
+/**
+ * Why the mod's quote does not let the raise go, or undefined when it does: the quote passes (or,
+ * on a stand only, the mod runs in operator mode) and names the very K, N and J_id its signed
+ * /v1/info gave, which the Hand's terms and the sealed rule will use.
+ */
+export function quoteRefusal(quote: QuoteCheck, keys: ModKeys, stand: boolean): string | undefined {
+  if (quote.state === "fail") return `quote: ${quote.why ?? "fail"}`;
+  if (quote.state === "operator" && !stand) return "quote: operator";
+  if (!isAddressEqual(quote.k, keys.k) || quote.n.toLowerCase() !== keys.n.toLowerCase() || !isAddressEqual(quote.jId, keys.jId)) return "quote: other keys";
+  return undefined;
 }
 
 /** Hands the rule to the mod; true when its answer, signed by K, says it took it. */
@@ -222,6 +241,14 @@ export async function raiseGuarded(form: RuleForm & { reward: bigint }, ctx: Gua
     return { ok: false, problem: { id: "raise-guarded.error.mod", code: error instanceof Error ? error.message : String(error) } };
   }
   if (!isAddressEqual(keys.jId, ctx.jId)) return { ok: false, problem: { id: "raise-guarded.error.otherMod", code: keys.jId } };
+  let quote: QuoteCheck;
+  try {
+    quote = await ctx.quote(base(ctx.endpoint));
+  } catch (error) {
+    return { ok: false, problem: { id: "raise-guarded.error.mod", code: error instanceof Error ? error.message : String(error) } };
+  }
+  const refused = quoteRefusal(quote, keys, ctx.stand);
+  if (refused) return { ok: false, problem: { id: "raise-guarded.error.otherMod", code: refused } };
 
   const balance = await ctx.client.readContract({ address: ctx.token, abi: erc20Abi, functionName: "balanceOf", args: [ports.owner] });
   if (balance < form.reward) return { ok: false, problem: { id: "raise-guarded.error.short" } };

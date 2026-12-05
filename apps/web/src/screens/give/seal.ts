@@ -91,9 +91,12 @@ export function guardOf(opened: OpenedAddress): GuardDescription | "broken" | un
 /**
  * Line 3's signature check: the quote's chain to Intel's root and its TCB status, by @phala/dcap-qvl
  * with collateral from the configured PCCS. Loaded only when a mod in a TEE is asked: a stand's
- * operator has no quote. A verified report that is not a TDX TD report is no quote of ours.
+ * operator has no quote. A verified report that is not a TDX TD report is no quote of ours. The
+ * raise with a mod (screens/raise-guarded) checks the mod's quote with it too.
  */
-async function verifyQuote(quote: Uint8Array): Promise<{ status: string }> {
+export async function verifyQuote(quote: Uint8Array): Promise<{ status: string }> {
+  // A build with no guarded Hand never emits the verifier (it names Intel's and Phala's services).
+  if (!GUARDED) throw new Error("this build offers no guarded Hand");
   const { getCollateralAndVerify } = await import("@phala/dcap-qvl");
   const verified = await getCollateralAndVerify(quote, config.guard?.pccs);
   if (!verified.report.asTd10()) throw new Error("not a TDX TD report");

@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
+import { checkQuote } from "@ahand/sdk";
 import type { Address } from "viem";
 
 import { clientOf, useNow } from "../../chain";
@@ -10,6 +11,7 @@ import { Busy, ChipRow, CopyRow, ErrorBand, Proof, QuietButton, StepList, SwipeB
 import { Compose, ComposeText } from "../../ui/Compose";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, ownWindow, useSend, useTypedSigner, useWallet } from "../../wallet";
+import { onStand, pinnedRecords, verifyQuote } from "../give/seal";
 import { raiseGuarded, sendRule, type GuardedContext, type GuardedProblem, type GuardedStep, type GuardedUp } from "./flow";
 import { FACT_KINDS, ITEMS, MAX_FACT_CHARS, MAX_FACTS, ruleProblem, type Fact, type FactKind, type Item } from "./rule";
 import { RGTID } from "./testids";
@@ -72,6 +74,9 @@ export default function RaiseGuardedScreen() {
     jId: pinned.jId,
     site: config.site,
     options: LINK_OPTIONS,
+    // The helper's line 3 with the records the build pins: nothing is sent to a mod whose quote does not pass.
+    quote: (endpoint) => checkQuote({ endpoint, ens: pinnedRecords(config) ?? {}, verify: verifyQuote }),
+    stand: onStand(),
   };
 
   const ensureWallet = async (): Promise<Address | undefined> => {

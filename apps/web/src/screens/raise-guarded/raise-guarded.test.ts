@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 
-import { aHandGuardAbi, isGuarded, openAddress, readHand, type Call } from "@ahand/sdk";
+import { aHandGuardAbi, checkQuote, isGuarded, openAddress, readHand, type Call, type QuoteCheck } from "@ahand/sdk";
 import { createTestClient, createWalletClient, decodeFunctionData, erc20Abi, getAddress, http, parseAbi, zeroAddress, type Abi, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 import { foundry } from "viem/chains";
@@ -20,7 +20,8 @@ import { FACT_KINDS, ITEMS, buildRule, publicOf, ruleProblem, type RuleForm } fr
  * /raise/guarded's rule and its transaction sequence. The rule is held to the mod's own check
  * (apps/mod/src/rule.ts); the sequence runs against anvil with the guard factory of this tree
  * (no name reader), the stand's relay and the mod in operator mode as child processes, the
- * wallet's send stood in for by a key that sends each call and waits for its receipt.
+ * wallet's send stood in for by a key that sends each call and waits for its receipt. The mod's
+ * quote is the SDK's check (operator mode, taken as on a stand) or a stand-in for a TEE's.
  */
 
 const REPO = join(import.meta.dir, "../../../../..");
@@ -171,7 +172,20 @@ function keySender(key: Hex) {
 }
 
 function context(over: Partial<GuardedContext> = {}): GuardedContext {
-  return { client: chain.client, chainId: chain.chainId, core: chain.core, token: usd, factory, endpoint: modUrl, jId: jid, site: "http://127.0.0.1:15299", options: { canonicalCore: chain.core, siteChain: chain.chainId }, ...over };
+  return {
+    client: chain.client,
+    chainId: chain.chainId,
+    core: chain.core,
+    token: usd,
+    factory,
+    endpoint: modUrl,
+    jId: jid,
+    site: "http://127.0.0.1:15299",
+    options: { canonicalCore: chain.core, siteChain: chain.chainId },
+    quote: (endpoint) => checkQuote({ endpoint, ens: {}, fetch: askMod }),
+    stand: true,
+    ...over,
+  };
 }
 
 async function funded(): Promise<{ key: Hex; address: Address }> {
@@ -252,6 +266,35 @@ describe("raising a guarded hand against a local chain", () => {
     expect(outcome).toEqual({ ok: false, problem: { id: "raise-guarded.error.otherMod", code: jid } });
     expect(sender.seen).toHaveLength(0);
   });
+
+  test("a mod in operator mode off a stand: nothing is sent", async () => {
+    const raiser = await funded();
+    const sender = keySender(raiser.key);
+    const now = Number((await chain.client.getBlock()).timestamp);
+    const outcome = await raiseGuarded({ ...form({ deadline: now + 86_400 }), reward: 5_000_000n }, context({ stand: false }), { owner: raiser.address, send: sender.send, onStep: () => undefined });
+    expect(outcome).toEqual({ ok: false, problem: { id: "raise-guarded.error.otherMod", code: "quote: operator" } });
+    expect(sender.seen).toHaveLength(0);
+  });
+
+  test("a quote that fails, names other keys than the mod's /v1/info, or does not come: nothing is sent", async () => {
+    const raiser = await funded();
+    const sender = keySender(raiser.key);
+    const now = Number((await chain.client.getBlock()).timestamp);
+    const real = await checkQuote({ endpoint: modUrl, ens: {}, fetch: askMod });
+    const as = (quote: Partial<QuoteCheck>) => context({ stand: false, quote: async () => ({ ...real, state: "pass", facts: {}, ...quote }) });
+    const raiseWith = (ctx: GuardedContext) => raiseGuarded({ ...form({ deadline: now + 86_400 }), reward: 5_000_000n }, ctx, { owner: raiser.address, send: sender.send, onStep: () => undefined });
+    expect(await raiseWith(as({ state: "fail", why: "tcb" }))).toEqual({ ok: false, problem: { id: "raise-guarded.error.otherMod", code: "quote: tcb" } });
+    // Any server can answer /v1/info with the pinned J_id and keys of its own: the quote's keys must be the ones the Hand will name.
+    expect(await raiseWith(as({ k: privateKeyToAddress(generatePrivateKey()) }))).toEqual({ ok: false, problem: { id: "raise-guarded.error.otherMod", code: "quote: other keys" } });
+    expect(await raiseWith(as({ n: `0x${"cd".repeat(32)}` }))).toEqual({ ok: false, problem: { id: "raise-guarded.error.otherMod", code: "quote: other keys" } });
+    expect(await raiseWith(as({ jId: privateKeyToAddress(generatePrivateKey()) }))).toEqual({ ok: false, problem: { id: "raise-guarded.error.otherMod", code: "quote: other keys" } });
+    const silent = await raiseWith(context({ stand: false, quote: () => Promise.reject(new Error("attest: 502")) }));
+    expect(silent).toEqual({ ok: false, problem: { id: "raise-guarded.error.mod", code: "attest: 502" } });
+    expect(sender.seen).toHaveLength(0);
+    // The same mod's keys in a passing quote: the raise goes.
+    const passed = await raiseWith(as({}));
+    expect(passed.ok ? "ok" : passed.problem.id + " " + passed.problem.code).toBe("ok");
+  }, 120_000);
 
   test("a mod that does not answer, or an account short of the reward: nothing is sent", async () => {
     const raiser = await funded();
