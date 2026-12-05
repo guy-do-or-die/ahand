@@ -1,0 +1,77 @@
+import { describe, expect, test } from "bun:test";
+import { decrypt, getConversationKey } from "nostr-tools/nip44";
+import type { NostrEvent } from "nostr-tools/pure";
+
+import { checkEnvelope, newChatKey, unwrapEnvelope, wrapEnvelope, type Envelope } from "../src/index.ts";
+import { secretBytes } from "../src/envelope.ts";
+import { checkEnvelope as checkBefore } from "./fixtures/envelope-before-receipt.ts";
+import { HAND } from "./helpers.ts";
+
+const verifier = newChatKey();
+const giver = newChatKey();
+const salt = `0x${"5a".repeat(32)}` as const;
+
+const guarded = (extra: Record<string, unknown> = {}): Envelope =>
+  ({ v: 1, kind: "give", hand: { ...HAND }, giveLink: "http://127.0.0.1:18300/#abc", text: "He lives by the lake.", fields: { h1: "Zhuldyz", h2: "Barsik" }, salt, replyTo: giver.pub, ...extra }) as Envelope;
+
+function rawContent(wrap: NostrEvent, secret: string): unknown {
+  const sk = secretBytes(secret);
+  const seal = JSON.parse(decrypt(wrap.content, getConversationKey(sk, wrap.pubkey))) as NostrEvent;
+  const rumor = JSON.parse(decrypt(seal.content, getConversationKey(sk, seal.pubkey))) as NostrEvent;
+  return JSON.parse(rumor.content);
+}
+
+describe("a guarded answer's fields and salt", () => {
+  test("ride in a give and come out of the wrap as they went in", () => {
+    const { wrap } = wrapEnvelope(verifier.pub, guarded(), giver.secret);
+    const opened = unwrapEnvelope(wrap, verifier.secret);
+    expect(opened.envelope.fields).toEqual({ h1: "Zhuldyz", h2: "Barsik" });
+    expect(opened.envelope.salt).toBe(salt);
+  });
+
+  test("a reader built before them drops both and reads the give as before", () => {
+    const { wrap } = wrapEnvelope(verifier.pub, guarded(), giver.secret);
+    const before = checkBefore(rawContent(wrap, verifier.secret));
+    expect("fields" in before || "salt" in before).toBe(false);
+    expect(before.giveLink).toBe("http://127.0.0.1:18300/#abc");
+  });
+
+  test("a give without them reads with neither", () => {
+    const { fields: _f, salt: _s, ...plain } = guarded();
+    const clean = checkEnvelope(plain);
+    expect(clean.fields).toBeUndefined();
+    expect(clean.salt).toBeUndefined();
+  });
+
+  test("are written in one form: slots in order, the salt in lower case", () => {
+    const clean = checkEnvelope(guarded({ fields: { h2: "b", h1: "a" }, salt: salt.toUpperCase().replace("0X", "0x") }));
+    expect(Object.keys(clean.fields ?? {})).toEqual(["h1", "h2"]);
+    expect(clean.salt).toBe(salt);
+  });
+
+  test.each([
+    ["not an object", "Zhuldyz"],
+    ["a list", ["Zhuldyz"]],
+    ["empty", {}],
+    ["a slot that is not one", { name: "Zhuldyz" }],
+    ["an empty value", { h1: " " }],
+    ["a value over 32 characters", { h1: "x".repeat(33) }],
+    ["a value of two lines", { h1: "a\nb" }],
+    ["a value that is not text", { h1: 7 }],
+    ["nine slots", Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`h${i + 1}`, "x"]))],
+  ])("are refused when the fields are %s", (_what, fields) => {
+    expect(() => checkEnvelope(guarded({ fields }))).toThrow(/field/);
+  });
+
+  test("a value of 32 characters in any script passes", () => {
+    expect(checkEnvelope(guarded({ fields: { h1: "Ж".repeat(32) } })).fields).toEqual({ h1: "Ж".repeat(32) });
+  });
+
+  test.each([["short", "0x1234"], ["not hex", `0x${"zz".repeat(32)}`], ["a number", 7]])("a salt that is %s is refused", (_what, bad) => {
+    expect(() => checkEnvelope(guarded({ salt: bad }))).toThrow(/salt/);
+  });
+
+  test("only a give carries them", () => {
+    expect(() => checkEnvelope({ v: 1, kind: "note", hand: HAND, text: "hi", replyTo: giver.pub, salt })).toThrow(/only a give/);
+  });
+});

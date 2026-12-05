@@ -39,6 +39,18 @@ export interface Envelope {
    * other field it does not know, and reads the note as it always did.
    */
   receipt?: Receipt;
+  /**
+   * A guarded Hand's answer only (a give): one value per hidden-fact slot of the Hand's rule, by
+   * the slot's id (`h1`, `h2`). The words the Give's `dataHash` stands for are the text and then
+   * these lines (`guardedWords` in the SDK), so the verifier can check them against the chain.
+   * Optional, and added after the first readers: a reader built before it drops it.
+   */
+  fields?: Record<string, string>;
+  /**
+   * A guarded Hand's answer only (a give): the salt the words were hashed under, sealed to the
+   * verifier with them so it can check them and, once thanked, reveal them. Optional, like `fields`.
+   */
+  salt?: Hex;
   /** The x-only public key that answers reach: the sender's own chat key (checked on arrival). */
   replyTo: Hex;
 }
@@ -53,6 +65,12 @@ const HEX32 = /^(0x)?[0-9a-fA-F]{64}$/;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const HAND_ID = /^[0-9]{1,78}$/;
 const SIGNATURE = /^0x[0-9a-fA-F]{130}$/;
+const SALT = /^0x[0-9a-fA-F]{64}$/;
+/** A hidden-fact slot's id: `h` and its number. */
+export const SLOT_ID = /^h[1-9]$/;
+/** The most slots a give may fill, and the most characters one value may take. */
+export const MAX_FIELDS = 8;
+export const MAX_FIELD_CHARS = 32;
 
 /** A 32-byte key as Nostr writes it: 64 lowercase hex digits, no prefix. Throws on anything else. */
 export function bare(key: string, what = "key"): string {
@@ -106,6 +124,26 @@ function receiptOf(value: unknown): Receipt | undefined {
 }
 
 /**
+ * A clean copy of a give's slot values, or throws: a value is one line of text, at most
+ * `MAX_FIELD_CHARS` characters, under a slot id; at most `MAX_FIELDS` of them. Written in the
+ * slots' order.
+ */
+function fieldsOf(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("envelope: bad fields");
+  const entries = Object.entries(value as Record<string, unknown>);
+  if (entries.length === 0 || entries.length > MAX_FIELDS) throw new Error("envelope: bad fields");
+  const out: Record<string, string> = {};
+  for (const [slot, text] of entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    if (!SLOT_ID.test(slot)) throw new Error("envelope: bad field slot");
+    if (typeof text !== "string" || text.trim() === "" || /[\r\n]/.test(text) || Array.from(text).length > MAX_FIELD_CHARS) {
+      throw new Error("envelope: bad field value");
+    }
+    out[slot] = text;
+  }
+  return out;
+}
+
+/**
  * Returns a clean copy of `value` if it is a well-formed envelope, or throws saying what is wrong.
  * Unknown fields are dropped, so what reaches the app is exactly the documented shape. A receipt
  * that is malformed, or rides in anything but a note, is dropped too and refuses nothing.
@@ -124,6 +162,8 @@ export function checkEnvelope(value: unknown): Envelope {
   if (e.text !== undefined && typeof e.text !== "string") throw new Error("envelope: bad text");
   if (e.kind === "give" && !e.giveLink) throw new Error("envelope: a give carries a give link");
   if (e.kind === "note" && !e.text) throw new Error("envelope: a note carries text");
+  if (e.kind === "note" && (e.fields !== undefined || e.salt !== undefined)) throw new Error("envelope: only a give carries fields and a salt");
+  if (e.salt !== undefined && (typeof e.salt !== "string" || !SALT.test(e.salt))) throw new Error("envelope: bad salt");
   if (typeof e.replyTo !== "string" || !HEX32.test(e.replyTo)) throw new Error("envelope: bad replyTo");
   const out: Envelope = {
     v: 1,
@@ -135,5 +175,7 @@ export function checkEnvelope(value: unknown): Envelope {
   if (e.text !== undefined) out.text = e.text;
   const receipt = e.kind === "note" ? receiptOf(e.receipt) : undefined;
   if (receipt) out.receipt = receipt;
+  if (e.fields !== undefined) out.fields = fieldsOf(e.fields);
+  if (e.salt !== undefined) out.salt = e.salt.toLowerCase() as Hex;
   return out;
 }
