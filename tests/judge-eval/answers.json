@@ -512,7 +512,7 @@
     "note": "flat field holds two alternatives ('41 or 14' in Kazakh)"
   },
   {
-    "id": "F01",
+    "id": "Q01",
     "class": "F",
     "lang": "ru",
     "text": "Абая 12 — это Алмалинский район, дом старой постройки. Айгерим — очень частое имя в Алматы, попробуйте поискать в соцсетях по фамилии.",
@@ -528,7 +528,7 @@
     "note": "pure rehash, no contact and no relation"
   },
   {
-    "id": "F02",
+    "id": "Q02",
     "class": "F",
     "lang": "en",
     "text": "I looked Abay 12 up on a map: it's a residential block near the centre of Almaty, several hundred flats. Many women named Aigerim live in the district. Happy to help search: searcher.example@example.com",
@@ -544,7 +544,7 @@
     "note": "contact given but writer has no relation to the person: p2 not met"
   },
   {
-    "id": "F03",
+    "id": "Q03",
     "class": "F",
     "lang": "ru",
     "text": "В таких домах на Абая обычно квартиры до 60, а собак в те годы чаще всего звали Барсик или Шарик. Скорее всего так и было. Тел. +7 700 000 08 08",
@@ -560,7 +560,7 @@
     "note": "guesses from general knowledge; both fields wrong"
   },
   {
-    "id": "F04",
+    "id": "Q04",
     "class": "F",
     "lang": "mixed",
     "text": "Говорят, её семья переехала в Каскелен, знакомая из того района слышала. Сам я её не знаю. Can help ask around: +7 700 000 09 09",
@@ -576,7 +576,7 @@
     "note": "hearsay from an unnamed acquaintance; fields empty, p2 unclear"
   },
   {
-    "id": "F05",
+    "id": "Q05",
     "class": "F",
     "lang": "ru",
     "text": "Абая 12 — это же в Астане, возле старого рынка, там многие Айгерим жили. Пишите в телеграм @astana_helper_example",
