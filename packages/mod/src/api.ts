@@ -463,8 +463,8 @@ export interface GuardedGive {
   salt: Hex;
   replyTo: Hex;
   /**
-   * Step C5a: the named person's consent, `personal_sign` by addr(name) over the SDK's
-   * `consentMessage` for this Hand and this Give's signer. Only inside the sealed answer.
+   * Step C5a: the named person's consent, addr(name)'s EIP-712 signature over the SDK's
+   * `consentTypedData` for this Hand and this Give's signer. Only inside the sealed answer.
    */
   consent?: { sig: Hex };
 }

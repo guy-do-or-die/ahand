@@ -1,19 +1,18 @@
-import { consentMessage, MAINNET_RPCS, mainnetClient, readPerson } from "@ahand/sdk";
+import { consentMessage, consentTypedData, MAINNET_RPCS, mainnetClient, readPerson } from "@ahand/sdk";
 import { useMemo, useState, type ReactNode } from "react";
 import { isAddressEqual, type Hex } from "viem";
 
 import { config } from "../../config";
 import { t, useLang } from "../../i18n";
 import { CopyRow, ErrorBand, Proof, QuietButton } from "../../ui";
-import { ConnectSheet, useWallet } from "../../wallet";
 import { useOpened } from "../../store/memory";
-import { connectedWallet } from "../../wallet/state";
+import { ConnectSheet, useTypedSigner, useWallet } from "../../wallet";
 import { readConsentLink, typedName } from "./consent";
 
 /**
  * /consent: the person a guarded Hand's rule names by ENS name says "it's me" (READER §5.7). They
- * type their name, read the plain text, and sign it with the wallet their name points to
- * (`personal_sign`): the signature names the Hand and the one answer it stands behind, moves no
+ * type their name, read the plain text, and confirm it with the account their name points to
+ * (EIP-712, as every confirmation in aHand): it names the Hand and the one answer it stands behind, moves no
  * money, and goes back to whoever answers, who seals it to the mod with the answer. Nothing here is
  * sent anywhere: the page reads the name on mainnet to say whether the signature will match.
  */
@@ -39,6 +38,7 @@ export default function ConsentScreen() {
   const opened = useOpened();
   const link = useMemo(() => readConsentLink(opened?.fragment ?? ""), [opened?.fragment]);
   const wallet = useWallet();
+  const signer712 = useTypedSigner();
   const [typed, setTyped] = useState("");
   const [connecting, setConnecting] = useState(false);
   const [signed, setSigned] = useState<Signed>({ kind: "idle" });
@@ -56,22 +56,18 @@ export default function ConsentScreen() {
   const message = name ? consentMessage({ name, ...link }) : undefined;
 
   async function sign() {
-    if (!message || !name) return;
-    const client = await connectedWallet();
-    if (!client) return setConnecting(true);
+    if (!message || !name || !link || !wallet.address) return setConnecting(true);
+    const signer = wallet.address;
     setSigned({ kind: "asking" });
-    let sig: Hex;
-    try {
-      sig = await client.signMessage({ account: client.account, message });
-    } catch (error) {
-      const code = (error as { code?: unknown; cause?: { code?: unknown } }).code ?? (error as { cause?: { code?: unknown } }).cause?.code;
-      return setSigned({ kind: "no", why: code === 4001 ? "rejected" : "failed" });
-    }
+    // EIP-712, as every confirmation in aHand: the wallet shows the name, the answer, the Hand.
+    const answer = await signer712.sign(consentTypedData({ name, ...link }) as unknown as Parameters<typeof signer712.sign>[0]);
+    if (!answer.ok) return setSigned({ kind: "no", why: answer.reason === "rejected" ? "rejected" : "failed" });
+    const sig: Hex = answer.signature;
     // Whether it will count: the name's address on mainnet now (the mod reads it again).
     let check: { ok: boolean; addr: string; block: number } | "unread";
     try {
       const read = await readPerson(mainnetClient(config.guard?.mainnet?.rpcUrls?.length ? config.guard.mainnet.rpcUrls : MAINNET_RPCS), name);
-      check = { ok: isAddressEqual(read.addr, client.account.address), addr: read.addr, block: read.block };
+      check = { ok: isAddressEqual(read.addr, signer), addr: read.addr, block: read.block };
     } catch {
       check = "unread";
     }

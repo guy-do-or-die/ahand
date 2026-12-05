@@ -59,7 +59,7 @@ export interface Envelope {
   helper?: Hex;
   /**
    * A guarded answer only (a give): the consent of the person the hidden rule names by ENS name,
-   * their wallet's `personal_sign` over the SDK's consent text. Sealed to the mod with the words.
+   * their EIP-712 signature over the SDK's `consentTypedData`. Sealed to the mod with the words.
    */
   consent?: { sig: Hex };
   /** The x-only public key that answers reach: the sender's own chat key (checked on arrival). */

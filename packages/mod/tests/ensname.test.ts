@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { consentMessage, type PersonRecord } from "@ahand/sdk";
-import { verifyMessage, zeroAddress, type Address, type PublicClient } from "viem";
+import { consentTypedData, type PersonRecord } from "@ahand/sdk";
+import { verifyTypedData, zeroAddress, type Address, type PublicClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
 import type { Card, Rule } from "../src/api.ts";
@@ -14,12 +14,12 @@ const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const SIGNER: Address = "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65";
 const DEADLINE = 1_800_000_000;
 const person = { name: "aidos.eth", addr: PERSON.address, holder: HOLDER, block: 21_000_000 };
-const offline = { verifyMessage: (args: Parameters<typeof verifyMessage>[0]) => verifyMessage(args) } as unknown as PublicClient;
+const offline = { verifyTypedData: (args: Parameters<typeof verifyTypedData>[0]) => verifyTypedData(args) } as unknown as PublicClient;
 const at = (change: Partial<PersonRecord> = {}): PersonRecord => ({ name: "aidos.eth", addr: PERSON.address, holder: HOLDER, expiry: DEADLINE + 86_400, block: 21_000_100, ...change });
 const check = (record: PersonRecord | Error) =>
   new PersonCheck({ client: offline, read: async () => (record instanceof Error ? Promise.reject(record) : record) });
 const input = (sig?: `0x${string}`) => ({ person, deadline: DEADLINE, chainId: 84532, core: CORE, handId: 7n, signer: SIGNER, consent: sig ? { sig } : undefined });
-const signed = (by = PERSON, signer = SIGNER) => by.signMessage({ message: consentMessage({ name: "aidos.eth", chainId: 84532, core: CORE, handId: 7n, signer }) });
+const signed = (by = PERSON, signer = SIGNER) => by.signTypedData(consentTypedData({ name: "aidos.eth", chainId: 84532, core: CORE, handId: 7n, signer }));
 
 describe("the named person's consent, after a second read", () => {
   test("the person's own signature for this answer is a match", async () => {
