@@ -120,10 +120,20 @@ abstract contract JudgeEnsLive is Script {
         registry = IJudgeUserRegistry(ahand.getSubregistry(JudgeEns.LABEL));
         resolver = IJudgeResolver(ahand.getResolver(JudgeEns.LABEL));
         require(address(registry) != address(0) && address(resolver) != address(0), "the name is not registered under ahand.eth");
-        bytes memory answer =
-            resolver.resolve(JudgeEns.dns(), abi.encodeWithSignature("text(bytes32,string)", JudgeEns.node(), "ahand.spawner"));
-        spawner = HandSpawner(vm.parseAddress(abi.decode(answer, (string))));
+        spawner = HandSpawner(vm.parseAddress(judgeText(resolver, "ahand.spawner")));
         require(address(spawner).code.length > 0, "ahand.spawner has no code");
+    }
+
+    /// A text record of <LABEL>.ahand.eth, read through resolve() as the deployed resolver requires.
+    function judgeText(IJudgeResolver resolver, string memory key) internal view returns (string memory) {
+        bytes memory answer = resolver.resolve(JudgeEns.dns(), abi.encodeWithSignature("text(bytes32,string)", JudgeEns.node(), key));
+        return abi.decode(answer, (string));
+    }
+
+    /// addr(60) of <LABEL>.ahand.eth, read through resolve().
+    function judgeAddr(IJudgeResolver resolver) internal view returns (address) {
+        bytes memory answer = resolver.resolve(JudgeEns.dns(), abi.encodeWithSignature("addr(bytes32)", JudgeEns.node()));
+        return abi.decode(answer, (address));
     }
 
     function onlyOwner() internal view {
