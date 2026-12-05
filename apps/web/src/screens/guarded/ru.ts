@@ -59,7 +59,7 @@ const ru: Record<keyof typeof en, string> = {
   "guarded.picking": "Выбираем…",
   "guarded.picked": "Выбрано. Награда уходит этому ответу",
   "guarded.pickRefused": "Выбрать не получилось ({why})",
-  "guarded.pickNotOwner": "Выбирает только тот, кто поднял руку. Поднимали из командной строки? Выберите там:",
+  "guarded.pickNotOwner": "Выбирает только тот, кто поднял руку. Войдите под ним или выберите в командной строке:",
 
   "guarded.reveal.waiting": "Ждём слова выбранного ответа…",
   "guarded.reveal.match": "Совпадает с отпечатком в сети",
