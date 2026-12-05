@@ -58,7 +58,7 @@ const en = {
   "guarded.picking": "Choosing…",
   "guarded.picked": "Chosen. The reward goes to this answer",
   "guarded.pickRefused": "The choice didn't go through ({why})",
-  "guarded.pickNotOwner": "Only the one who raised the hand can choose. Raised it from the command line? Choose there:",
+  "guarded.pickNotOwner": "Only the one who raised the hand can choose. Log in as them, or choose from the command line:",
 
   "guarded.reveal.waiting": "Waiting for the words of the chosen answer…",
   "guarded.reveal.match": "Matches the fingerprint on the network",

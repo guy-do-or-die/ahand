@@ -5,11 +5,12 @@ import { useHand, useNow } from "../../chain";
 import { pathOfHand } from "../../chain/paths";
 import { config, explorerUrl } from "../../config";
 import { t, useLang } from "../../i18n";
+import { useHoldsLink } from "../../link-carry";
 import { navigate, usePlace } from "../../router";
 import type { ScreenProps } from "../../routes";
 import { useOpened } from "../../store/memory";
-import { ActButton, Addr, CopyRow, ErrorBand, MetaLine, QuietButton, minute, useLens } from "../../ui";
-import { LogInButton, useTypedSigner, useWallet } from "../../wallet";
+import { Addr, CopyRow, ErrorBand, MetaLine, QuietButton, minute, useLens } from "../../ui";
+import { useTypedSigner, useWallet } from "../../wallet";
 import { coreOn } from "../my/place";
 import type { GuardTerms } from "./chain";
 import { CardsRefused, droppedTotal, judgeBase, pickCommand, pickTypedData, publicOf, revealKeyOf, sendPick, type Card, type Cards, type Status } from "./judge";
@@ -43,6 +44,8 @@ export default function GuardedScreen({ params }: ScreenProps) {
 
   const opened = useOpened();
   const r = revealKeyOf(opened?.fragment);
+  // The key is carried across a social login's reload, as an opened link is (link-carry.ts).
+  useHoldsLink(r !== undefined);
   const base = judgeBase(judgeIn(place.search));
   const core = coreOn(chainId);
 
@@ -174,13 +177,12 @@ function Answers({ chainId, handId, r, base, terms, verifier, open }: { chainId:
       <ul className="ah-hand-rows" data-testid={GTID.cards} data-cards-hash={shown.cardsHash}>
         {shown.cards.map((card) => (
           <CardRow key={card.giveHash} card={card}>
-            {open ? <PickControl card={card} chainId={chainId} handId={handId} cardsHash={shown.cardsHash} picking={picking} owner={owner} onChoose={() => void choose(card)} /> : null}
+            {open && (picking.state !== "sent" || picking.giveHash === card.giveHash) ? <PickControl card={card} chainId={chainId} handId={handId} cardsHash={shown.cardsHash} picking={picking} owner={owner} onChoose={() => void choose(card)} /> : null}
           </CardRow>
         ))}
       </ul>
       {shown.failed > 0 ? <p className="ah-meta m-0">{t("guarded.failed", { n: shown.failed })}</p> : null}
       {shown.cantVerify > 0 ? <p className="ah-meta m-0">{t("guarded.cantVerify", { n: shown.cantVerify })}</p> : null}
-      {open && !owner && wallet.status !== "connected" ? <LogInButton /> : null}
     </div>
   );
 }
@@ -223,15 +225,9 @@ function PickControl({ card, chainId, handId, cardsHash, picking, owner, onChoos
         </p>
       ) : (
         <div>
-          {card.verdict === "pass" && owner ? (
-            <ActButton data-testid={GTID.pick} disabled={busy} onClick={onChoose}>
-              {busy && mine ? t("guarded.picking") : t("guarded.pick")}
-            </ActButton>
-          ) : (
-            <QuietButton data-testid={GTID.pick} disabled={busy} onClick={onChoose}>
-              {busy && mine ? t("guarded.picking") : t("guarded.pick")}
-            </QuietButton>
-          )}
+          <QuietButton compact data-testid={GTID.pick} disabled={busy} onClick={onChoose}>
+            {busy && mine ? t("guarded.picking") : t("guarded.pick")}
+          </QuietButton>
         </div>
       )}
       {mine && picking.state === "refused" ? <p className="ah-meta m-0" role="status">{t("guarded.pickRefused", { why: picking.why })}</p> : null}
@@ -294,7 +290,9 @@ function Lens({ chainId, handId, terms, r, base, verifier, paid }: { chainId: nu
       <Fact label={t("guarded.lens.verifier")}>
         <Addr address={terms.verifier} full />
       </Fact>
-      <Fact label={t("guarded.lens.checked")}>{t("guarded.lens.checkedBy", { hand: `${chainId}/${handId}` })}</Fact>
+      <Fact label={t("guarded.lens.checked")}>
+        <span className="ah-meta ah-meta--exact">{t("guarded.lens.checkedBy", { hand: `${chainId}/${handId}` })}</span>
+      </Fact>
       <Fact label={t("guarded.lens.guard")}>
         <Addr address={terms.guard} full />
       </Fact>
