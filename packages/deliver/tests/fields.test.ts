@@ -112,3 +112,25 @@ describe("a guarded reveal's helper key", () => {
     expect(() => checkEnvelope({ v: 1, kind: "note", hand: HAND, text: "hi", replyTo: giver.pub, helper: helper.pub })).toThrow(/helper/);
   });
 });
+
+describe("a guarded answer's consent", () => {
+  const sig = `0x${"ab".repeat(64)}1b` as const;
+  test("rides in a give, written in lower case, and an older reader drops it", () => {
+    const clean = checkEnvelope(guarded({ consent: { sig: sig.toUpperCase().replace("0X", "0x") } }));
+    expect(clean.consent).toEqual({ sig });
+    const { wrap } = wrapEnvelope(mod.pub, guarded({ consent: { sig } }), giver.secret);
+    expect("consent" in checkBefore(rawContent(wrap, mod.secret))).toBe(false);
+  });
+
+  test("a longer signature from an account with code passes", () => {
+    expect(checkEnvelope(guarded({ consent: { sig: `0x${"cd".repeat(300)}` } })).consent?.sig).toBe(`0x${"cd".repeat(300)}`);
+  });
+
+  test.each([["short", { sig: "0x1234" }], ["not an object", "0xab"], ["no sig", {}]])("one that is %s is refused", (_what, bad) => {
+    expect(() => checkEnvelope(guarded({ consent: bad }))).toThrow(/consent/);
+  });
+
+  test("only a give carries one", () => {
+    expect(() => checkEnvelope({ v: 1, kind: "note", hand: HAND, text: "hi", replyTo: giver.pub, consent: { sig } })).toThrow(/consent/);
+  });
+});

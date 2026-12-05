@@ -57,6 +57,11 @@ export interface Envelope {
    * it. Optional, like `fields`: a reader built before it drops it.
    */
   helper?: Hex;
+  /**
+   * A guarded answer only (a give): the consent of the person the hidden rule names by ENS name,
+   * their wallet's `personal_sign` over the SDK's consent text. Sealed to the mod with the words.
+   */
+  consent?: { sig: Hex };
   /** The x-only public key that answers reach: the sender's own chat key (checked on arrival). */
   replyTo: Hex;
 }
@@ -170,6 +175,11 @@ export function checkEnvelope(value: unknown): Envelope {
   if (e.kind === "note" && !e.text) throw new Error("envelope: a note carries text");
   if (e.kind === "note" && (e.fields !== undefined || e.salt !== undefined)) throw new Error("envelope: only a give carries fields and a salt");
   if (e.salt !== undefined && (typeof e.salt !== "string" || !SALT.test(e.salt))) throw new Error("envelope: bad salt");
+  if (e.consent !== undefined) {
+    const sig = (e.consent as { sig?: unknown } | null)?.sig;
+    // 65 bytes from a key; an account with code may sign longer (ERC-1271, ERC-6492), up to 2 KB.
+    if (e.kind !== "give" || typeof sig !== "string" || !/^0x(?:[0-9a-fA-F]{2}){65,2048}$/.test(sig)) throw new Error("envelope: bad consent");
+  }
   if (e.helper !== undefined && (e.kind !== "give" || typeof e.helper !== "string" || !HEX32.test(e.helper))) throw new Error("envelope: bad helper");
   if (typeof e.replyTo !== "string" || !HEX32.test(e.replyTo)) throw new Error("envelope: bad replyTo");
   const out: Envelope = {
@@ -185,5 +195,6 @@ export function checkEnvelope(value: unknown): Envelope {
   if (e.fields !== undefined) out.fields = fieldsOf(e.fields);
   if (e.salt !== undefined) out.salt = e.salt.toLowerCase() as Hex;
   if (e.helper !== undefined) out.helper = prefixed(e.helper);
+  if (e.consent !== undefined) out.consent = { sig: (e.consent as { sig: string }).sig.toLowerCase() as Hex };
   return out;
 }
