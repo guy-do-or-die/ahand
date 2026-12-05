@@ -165,15 +165,23 @@ export interface CheckQuoteInput {
 }
 
 /**
+ * The mod's own word about itself: GET /v1/info, the signed body parsed. Not checked against K here:
+ * line 3 (checkQuote) checks it, and a stand reads J_id from it for its fixed records.
+ */
+export async function fetchInfo(endpoint: string, fetcher: typeof fetch = fetch): Promise<InfoBody> {
+  const answer = await fetcher(`${endpoint.replace(/\/$/, "")}/v1/info`);
+  if (!answer.ok) throw new Error(`info: ${answer.status}`);
+  return JSON.parse(((await answer.json()) as Signed<InfoBody>).body) as InfoBody;
+}
+
+/**
  * Line 3. Asks /v1/info for the mode; on a TEE asks /v1/attest with a fresh nonce and checks the
  * quote. Never throws for a quote that does not check: the result says why.
  */
 export async function checkQuote(input: CheckQuoteInput): Promise<QuoteCheck> {
   const fetcher = input.fetch ?? fetch;
   const pins = input.pins ?? QUOTE_PINS;
-  const infoAnswer = await fetcher(`${input.endpoint}/v1/info`);
-  if (!infoAnswer.ok) throw new Error(`info: ${infoAnswer.status}`);
-  const info = JSON.parse(((await infoAnswer.json()) as Signed<InfoBody>).body) as InfoBody;
+  const info = await fetchInfo(input.endpoint, fetcher);
   const k = getAddress(info.k);
   const n = info.n.toLowerCase() as Hex;
   const jId = getAddress(info.jId);
