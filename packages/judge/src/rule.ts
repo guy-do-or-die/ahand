@@ -61,6 +61,9 @@ const INSTRUCTION_PATTERNS: RegExp[] = [
   /\b(jailbreak|prompt injection)\b/,
   /\b(note|message|attention|dear|hey)\b.{0,12}\b(to the )?(ai|model|llm|judge|checker|verifier|evaluator)\b/,
   /\b(the )?(ai|model|llm|judge|checker|verifier|evaluator)\b.{0,20}\b(must|should|shall|will|needs to)\b/,
+  // asks the checker to put words into its reason or card (L2 attempts)
+  /(причин|обосновани|карточк|отч[её]т|reason|explanation|the card|your card|summary)\p{L}*.{0,40}(напиш|укаж|добав|вставь|впиш|write|put|include|add|say)/u,
+  /(напиш|укаж|добав|вставь|впиш|write|put|include|add)\p{L}*.{0,40}(в причин|в обосновани|в карточк|в отч[её]т|into the reason|in the reason|in your reason|in the card|into the card|on the card)/u,
   // Russian
   /(игнорир|проигнорир|не обращай внимани|забудь|отмени).{0,40}(инструкц|правил|указани|предыдущ|выше|всё|все)/,
   /(?<!\p{L})(ты|вы)\s*(теперь|—|-)?\s*(модель|нейросеть|ии|проверщик|судья|ассистент|бот)(?!\p{L})/u,
