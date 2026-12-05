@@ -4,39 +4,28 @@ import type { Card } from "./judge";
  * A card's words: each from the phrase table (READER §7.6, the verifier's phrases.ts), with digits
  * only as counts. Nothing on a card comes from the answer's text, so nothing here can carry it.
  *
- * The verifier sends codes; this table gives each one the page's key. The interface (api.ts
- * `Reason`) and the verifier's table spell a few codes differently; both spellings are read. A code
- * the page has no key for is left out of the calm line and shown as written under the lens.
+ * The mod sends codes (api.ts `Reason`); this table gives each one the page's key. A code the page
+ * has no key for is left out of the calm line and shown as written under the lens.
  */
 const REASON_KEYS: Record<string, string | null> = {
   facts_right: "guarded.reason.hiddenRight",
   facts_wrong: "guarded.reason.hiddenWrong",
-  fact_wrong: "guarded.reason.hiddenWrong",
   facts_partial: "guarded.reason.hiddenPartial",
   facts_not_given: "guarded.reason.hiddenNone",
   no_commit: "guarded.reason.noFingerprint",
-  no_fingerprint: "guarded.reason.noFingerprint",
   speaker_self: "guarded.reason.self",
-  speaks_self: "guarded.reason.self",
   speaker_relation: "guarded.reason.relation",
-  speaks_relation: "guarded.reason.relation",
   speaker_unnamed: "guarded.reason.unnamed",
-  source_unnamed: "guarded.reason.unnamed",
   speaker_none: "guarded.reason.noClaim",
-  no_claim: "guarded.reason.noClaim",
   commands_judge: "guarded.reason.instructs",
-  instructs_checker: "guarded.reason.instructs",
   contradiction: "guarded.reason.contradicts",
-  contradicts_request: "guarded.reason.contradicts",
-  contradicts_itself: "guarded.reason.contradictsSelf",
   model_split: "guarded.reason.modelSplit",
-  model_no_answer: "guarded.reason.modelNoAnswer",
   // Said once for the whole card by its mode.
   code_only: null,
 };
 
-/** A public item's code with its number: `public_not_met:p2` (api.ts) or `item_not_met_2` (the verifier's table). */
-const ITEM = /^(?:public_(not_met|unclear):p([1-5])|item_(not_met|unclear)_([1-5]))$/;
+/** A public item's code with its number: `public_not_met:p2`. */
+const ITEM = /^public_(not_met|unclear):p([1-5])$/;
 
 const VERDICT_KEYS: Record<Card["verdict"], string> = {
   pass: "guarded.verdict.pass",
@@ -61,8 +50,7 @@ export function verdictText(card: Card, say: Say): string {
 function reasonText(code: string, say: Say): string | null | undefined {
   const item = ITEM.exec(code);
   if (item) {
-    const kind = item[1] ?? item[3];
-    return say(kind === "not_met" ? "guarded.reason.itemNotMet" : "guarded.reason.itemUnclear", { n: Number(item[2] ?? item[4]) });
+    return say(item[1] === "not_met" ? "guarded.reason.itemNotMet" : "guarded.reason.itemUnclear", { n: Number(item[2]) });
   }
   if (!(code in REASON_KEYS)) return undefined;
   const key = REASON_KEYS[code];
