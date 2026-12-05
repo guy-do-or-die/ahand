@@ -6,9 +6,17 @@
  *   bun tools/guard.ts raise  --slot N --question "…" --fact pet_name=Barsik,Барсик --fact apartment_number=12
  *                             [--one-slot] [--public has_contact] [--reward 5] [--deadline 3600] [--asker 1] [--no-award]
  *   bun tools/guard.ts give   --slot N --hand ID --text "…" --field h1=Barsik [--field h2=12] [--helper 4] [--via 2]
+ *   bun tools/guard.ts cards  --slot N --hand ID
  *   bun tools/guard.ts pick   --slot N --hand ID [--give 0x…]
  *   bun tools/guard.ts award  --slot N --hand ID [--jump]
  *   bun tools/guard.ts reveal --slot N --hand ID
+ *   bun tools/guard.ts person-on-fork --mainnet URL --name NAME --to INDEX   (a mainnet fork only)
+ *
+ * A rule may name the person it seeks by ENS name (C5a): `raise --person NAME` reads it on mainnet
+ * (MAINNET_RPC, or --mainnet) and seals name, address and holder into the rule; `give --consent
+ * INDEX` adds that stand account's signed consent for this answer. On a stand the mod reads the same
+ * MAINNET_RPC (`MAINNET_RPC=… bun infra/stand/mod.ts up`); `person-on-fork` points a name on an
+ * anvil mainnet fork at a stand account, so its key can sign.
  *
  * `raise` builds the rule, describes the Hand with the mod's keys and the public rule, raises it
  * through the asker's guard clone, seals the rule to N and prints the live link and the asker's page.
@@ -24,7 +32,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { concat, erc20Abi, encodeFunctionData, keccak256, stringToHex, type Abi, type Address, type Hex } from "viem";
+import { mainnet } from "viem/chains";
+import { createPublicClient, createWalletClient, http, namehash, parseAbi, zeroAddress, concat, erc20Abi, encodeFunctionData, keccak256, stringToHex, type Abi, type Address, type Hex } from "viem";
 import { privateKeyToAddress } from "viem/accounts";
 
 import { WRAP_BACKDATE, nostrTransport, newChatKey, wrapEnvelope } from "../packages/deliver/src/index.ts";
@@ -41,6 +50,11 @@ import {
   checkGive,
   checkQuote,
   checkSealTarget,
+  consentMessage,
+  ENS_MAINNET,
+  MAINNET_RPCS,
+  mainnetClient,
+  readPerson,
   describeGuarded,
   encodeGive,
   encodeLive,
@@ -100,6 +114,8 @@ interface HandState {
   n: Hex;
   deadline: number;
   raisedAt: number;
+  /** C5a: the ENS name the rule names, if any. */
+  person?: string;
 }
 
 function modOf(slot: number): ModFile {
@@ -175,6 +191,15 @@ async function raise(world: World, slot: number, argv: string[]): Promise<void> 
   const now = await world.now();
   const deadline = now.timestamp + deadlineIn;
   const expiry = deadline + 7 * 3600;
+  // C5a: the person the rule seeks, read on mainnet now (the first read), sealed with the rule.
+  const personName = flagValue(argv, "--person");
+  let person: Rule["person"];
+  if (personName) {
+    const read = await readPerson(mainnetClient([mainnetOf(argv)]), personName);
+    check(read.addr !== zeroAddress, `${personName} has no address on mainnet`);
+    person = { name: read.name, addr: read.addr, holder: read.holder, block: read.block };
+    say(`person ${read.name} → ${read.addr}, holder ${read.holder}, mainnet block ${read.block}, expires ${new Date(read.expiry * 1000).toISOString().slice(0, 10)}`);
+  }
   const rule: Rule = {
     v: 1,
     question,
@@ -183,6 +208,7 @@ async function raise(world: World, slot: number, argv: string[]): Promise<void> 
     reveal: r.pub,
     deadline,
     autoAward: !argv.includes("--no-award"),
+    ...(person ? { person } : {}),
   };
   // The mod's own rule check, before anything is raised: refusing at POST /v1/rules would come after the money is in.
   const ruled = checkRule(rule, { requireTwoSlots: !argv.includes("--one-slot") });
@@ -215,7 +241,7 @@ async function raise(world: World, slot: number, argv: string[]): Promise<void> 
   const link = await encodeLive({ domain: world.domain, hand, signedShakes: [], seed }, { ...world.options, publicPart });
   const address = toAddress({ site: world.site, link, shape: "described", publicPart: described.publicPart }, world.options);
 
-  const state: HandState = { handId: handId.toString(), chainId: world.stand.chainId, guard, asker, address, rSecret: r.secret, rPub: r.pub, k: info.k, n: info.n, deadline, raisedAt: now.timestamp };
+  const state: HandState = { handId: handId.toString(), chainId: world.stand.chainId, guard, asker, address, rSecret: r.secret, rPub: r.pub, k: info.k, n: info.n, deadline, raisedAt: now.timestamp, ...(person ? { person: person.name } : {}) };
   writeFileSync(stateFile(slot, state.handId), JSON.stringify(state, null, 2), { mode: 0o600 });
   say(`Hand ${handId} raised by guard ${guard} for ${owner.address}; rule accepted by K ${info.k}`);
   say(`deadline ${new Date(deadline * 1000).toISOString()}, reward ${Number(reward) / 1e6} USD, auto-award ${rule.autoAward}`);
@@ -260,7 +286,10 @@ async function give(world: World, slot: number, argv: string[]): Promise<void> {
   const giveLink = toAddress({ site: world.site, link, shape: "bare" }, world.options);
 
   const chat = newChatKey();
-  const envelope: GuardedGive = { v: 1, kind: "give", hand: { chainId: target.chainId, core: target.core, handId: target.handId.toString() }, giveLink, text, fields, salt: answer.salt, replyTo: chat.pub };
+  // C5a: the named person's consent for this answer, signed by a stand account standing for them.
+  const consentBy = flagValue(argv, "--consent");
+  const consent = consentBy === undefined ? undefined : { sig: await world.account(Number(consentBy)).signMessage({ message: consentMessage({ name: flagValue(argv, "--consent-name") ?? stateOf(slot, argv).person ?? "", chainId: target.chainId, core: target.core, handId: target.handId, signer: account.address }) }) };
+  const envelope: GuardedGive = { v: 1, kind: "give", hand: { chainId: target.chainId, core: target.core, handId: target.handId.toString() }, giveLink, text, fields, salt: answer.salt, replyTo: chat.pub, ...(consent ? { consent } : {}) };
   const { wrap } = wrapEnvelope(target.inbox, envelope, chat.secret);
   const answers = await nostrTransport([world.stand.relay!]).publish(wrap);
   check(answers.some((a) => a.ok), "the relay refused the answer");
@@ -286,12 +315,22 @@ async function cardsOf(world: World, mod: ModFile, state: HandState): Promise<Ca
   return openPayload<CardsPlain>(state.rSecret, state.n, body.sealed);
 }
 
+/** The asker's cards, opened with R, without picking. */
+async function cards(world: World, slot: number, argv: string[]): Promise<void> {
+  await showCards(world, modOf(slot), stateOf(slot, argv));
+}
+
+async function showCards(world: World, mod: ReturnType<typeof modOf>, state: HandState): Promise<CardsPlain> {
+  const plain = await cardsOf(world, mod, state);
+  for (const card of plain.cards) say(`card ${card.giveHash.slice(0, 12)}… ${card.verdict} [${card.reasons.join(", ")}] contact ${card.contact}${card.consent ? ` consent ${card.consent}` : ""} hops ${card.hops} #${card.order} copies ${card.copies} wrong-before ${card.wrongGuessesBefore} ${card.mode}`);
+  say(`${plain.failed} more did not pass, ${plain.cantVerify} cannot be checked, ${plain.wrongGuesses} wrong guesses; cardsHash ${plain.cardsHash}`);
+  return plain;
+}
+
 async function pick(world: World, slot: number, argv: string[]): Promise<void> {
   const mod = modOf(slot);
   const state = stateOf(slot, argv);
-  const plain = await cardsOf(world, mod, state);
-  for (const card of plain.cards) say(`card ${card.giveHash.slice(0, 12)}… ${card.verdict} [${card.reasons.join(", ")}] contact ${card.contact} hops ${card.hops} #${card.order} copies ${card.copies} wrong-before ${card.wrongGuessesBefore} ${card.mode}`);
-  say(`${plain.failed} more did not pass, ${plain.cantVerify} cannot be checked, ${plain.wrongGuesses} wrong guesses; cardsHash ${plain.cardsHash}`);
+  const plain = await showCards(world, mod, state);
   const chosen = (flagValue(argv, "--give") as Hex | undefined) ?? plain.cards.find((card) => card.verdict === "pass")?.giveHash;
   check(chosen, "no card passed: name one with --give 0x…");
   const owner = world.account(state.asker);
@@ -357,12 +396,49 @@ async function reveal(world: World, slot: number, argv: string[]): Promise<void>
   say("matches the fingerprint on chain");
 }
 
+/* --------------------------------------------------------- person on a fork */
+
+/** The mainnet RPC a person is read on: --mainnet, else MAINNET_RPC, else the public one. */
+function mainnetOf(argv: string[]): string {
+  return flagValue(argv, "--mainnet") ?? process.env.MAINNET_RPC ?? MAINNET_RPCS[0];
+}
+
+/**
+ * On an anvil fork of mainnet (started with --auto-impersonate) only: the name's own resolver sets
+ * addr(name) to a stand account, sent as the name's holder (or its registry owner), so that
+ * account's key can sign the consent. Never on mainnet: anvil's impersonation is what makes it work.
+ */
+async function personOnFork(_world: World, _slot: number, argv: string[]): Promise<void> {
+  const url = flagValue(argv, "--mainnet");
+  check(url && /^http:\/\/(127\.0\.0\.1|localhost)/.test(url), "--mainnet must be a local fork");
+  const name = flagValue(argv, "--name");
+  check(name, "--name is required");
+  const to = _world.address(Number(flagValue(argv, "--to") ?? "6"));
+  const client = createPublicClient({ chain: mainnet, transport: http(url) });
+  const node = namehash(name);
+  const registry = ENS_MAINNET.registry;
+  const regAbi = parseAbi(["function owner(bytes32) view returns (address)", "function resolver(bytes32) view returns (address)"]);
+  const [owner, resolver] = await Promise.all([
+    client.readContract({ address: registry, abi: regAbi, functionName: "owner", args: [node] }),
+    client.readContract({ address: registry, abi: regAbi, functionName: "resolver", args: [node] }),
+  ]);
+  check(resolver !== zeroAddress, `${name} has no resolver`);
+  // The resolver lets the registry owner set records; a wrapped name's owner of record is the NameWrapper's.
+  const nwAbi = parseAbi(["function ownerOf(uint256) view returns (address)"]);
+  const from = owner.toLowerCase() === ENS_MAINNET.nameWrapper.toLowerCase() ? await client.readContract({ address: ENS_MAINNET.nameWrapper, abi: nwAbi, functionName: "ownerOf", args: [BigInt(node)] }) : owner;
+  await client.request({ method: "anvil_setBalance" as never, params: [from, "0x8AC7230489E80000"] as never });
+  const wallet = createWalletClient({ chain: mainnet, transport: http(url), account: from });
+  const hash = await wallet.writeContract({ address: resolver, abi: parseAbi(["function setAddr(bytes32 node, address a)"]), functionName: "setAddr", args: [node, to] });
+  check((await client.waitForTransactionReceipt({ hash })).status === "success", "setAddr reverted");
+  say(`on the fork, ${name} → ${to} (sent as ${from})`);
+}
+
 /* ------------------------------------------------------------------- main */
 
 export async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
   const slot = Number(flagValue(rest, "--slot") ?? process.env.STAND_SLOT ?? "0");
-  const commands: Record<string, (world: World, slot: number, argv: string[]) => Promise<void>> = { raise, give, pick, award, reveal };
+  const commands: Record<string, (world: World, slot: number, argv: string[]) => Promise<void>> = { raise, give, cards, pick, award, reveal, "person-on-fork": personOnFork };
   const run = command ? commands[command] : undefined;
   if (!run) {
     console.error(GUARD_USAGE);
