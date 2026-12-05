@@ -49,8 +49,10 @@ describe("the compose's literals", () => {
     expect(readFileSync(join(REPO, "contracts/script/DeployGuard.s.sol"), "utf8")).toContain(`if (chainId == ${CHAIN.chainId}) return ${CHAIN.usdc};`);
   });
 
-  test("the mainnet RPC a person's name is read on is the site's and the SDK's", () => {
-    expect(MAINNET_RPC).toBe(site.guard.mainnet.rpcUrls[0]);
+  test("the mainnet RPC a person's name is read on is the SDK's and that of the site configuration with a guard", () => {
+    // base-sepolia.json gets its guard block once the enclave and the factory exist; until then
+    // the one site configuration with a guard is Ethereum Sepolia's.
+    expect(MAINNET_RPC).toBe(json("apps/web/src/config/ethereum-sepolia.json").guard.mainnet.rpcUrls[0]);
     expect(MAINNET_RPC).toBe(MAINNET_RPCS[0]);
   });
 
