@@ -5,30 +5,34 @@ import type { Eip712Domain } from "./types.js";
 /**
  * The names a guarded Hand (a Hand with a mod) is found and checked by: its ENS tree on Ethereum
  * Sepolia (ENSv2), the record keys in it, the statements in the Hand's dataHash, and the EIP-712
- * types of the guard on Base. Constants and types only.
+ * types of the guard on the Hands' chain. Constants and types only.
+ *
+ * The Hands live on one chain, HANDS_CHAIN_ID (Ethereum Sepolia: Core, the guards, USDC); every
+ * name and check below takes that chain as a parameter, so another (Base) is a configuration.
+ * <chain> below is the Hands' chain id.
  *
  * ENS tree (Ethereum Sepolia):
  *
  *   ahand.eth
- *     addr(BASE_SEPOLIA_COIN_TYPE) = Core            text ahand.token = eip155:84532:<USDC>
+ *     addr(coinTypeOf(<chain>)) = Core               text ahand.token = eip155:<chain>:<USDC>
  *   └─ mod.ahand.eth
  *        addr(60) = J_id (the mod's gas key)
  *        text ahand.instance        K=…;N=…;boot=…;sig=…  (written by J_id at each start; a hint)
- *        text ahand.demo            eip155:84532:<core>/<id> (written by J_id)
+ *        text ahand.demo            eip155:<chain>:<core>/<id> (written by J_id)
  *        text agent-endpoint[web]   the mod's base URL (ENSIP-26)
  *        text agent-context         a short text for other agents (ENSIP-26)
- *        text ahand.guards          eip155:84532:<guard factory>
+ *        text ahand.guards          eip155:<chain>:<guard factory>
  *        text ahand.spawner         <AHandSpawner address>
  *        text ahand.compose         <hash>[,<hash>] (written once at the freeze)
  *        text agent-registration[<ERC-7930 registry>][<agentId>] = "1"   (ENSIP-25 / ERC-8004)
- *      └─ h84532-<id>.mod.ahand.eth   one per guarded Hand, spawned by the AHandSpawner
+ *      └─ h<chain>-<core8>-<id>.mod.ahand.eth   one per guarded Hand, spawned by the AHandSpawner
  *           addr(60) = K
- *           text ahand.hand             eip155:84532:<core>/<id>
+ *           text ahand.hand             eip155:<chain>:<core>/<id>
  *           text ahand.guard            G
  *           text ahand.inbox            N
  *           text ahand.rule             ruleHash
  *           text ahand.compose          C
- *           text agent-endpoint[web]    <mod URL>/v1/hands/84532/<id>
+ *           text agent-endpoint[web]    <mod URL>/v1/hands/<chain>/<id>
  *           text agent-context          a short text
  *
  * Once a Hand's name exists, its status is read only through that name.
@@ -46,8 +50,16 @@ export const AHAND_NAME = "ahand.eth";
 /** The mod's name. Pinned in code, the only mod a helper seals to. */
 export const MOD_NAME = "mod.ahand.eth";
 
-/** ENSIP-11 coin type of Base Sepolia: 0x80000000 | 84532. `addr(coinType)` of ahand.eth is the Core. */
-export const BASE_SEPOLIA_COIN_TYPE = 2147568180;
+/** The chain the Hands live on: Core, the guards and USDC. Ethereum Sepolia; Base again by configuration. */
+export const HANDS_CHAIN_ID = 11155111;
+
+/** ENSIP-11: an EVM chain's coin type for `addr(name, coinType)`, 0x80000000 | chainId; Ethereum mainnet's is 60 (ENSIP-9). */
+export function coinTypeOf(chainId: number): bigint {
+  return chainId === 1 ? 60n : BigInt((0x80000000 | chainId) >>> 0);
+}
+
+/** `addr(HANDS_COIN_TYPE)` of ahand.eth is the Core: 0x80000000 | 11155111 = 2158638759. */
+export const HANDS_COIN_TYPE = coinTypeOf(HANDS_CHAIN_ID);
 /** ENSIP-9 coin type of Ethereum: `addr(60)`. */
 export const ETH_COIN_TYPE = 60;
 
@@ -91,9 +103,9 @@ export const AGENT_RECORD = {
 export const MOD_RECORD = {
   /** `K=<address>;N=<0x x-only>;boot=<Base block>;sig=<0x 65 bytes>`: the restart log, a hint only. J_id may write it. */
   instance: "ahand.instance",
-  /** `eip155:84532:<core>/<id>`: the live demo Hand. J_id may write it. */
+  /** `eip155:<chain>:<core>/<id>`: the live demo Hand. J_id may write it. */
   demo: "ahand.demo",
-  /** `eip155:84532:<factory>`: the guard factory; must equal the literal in the quoted compose. */
+  /** `eip155:<chain>:<factory>`: the guard factory; must equal the literal in the quoted compose. */
   guards: "ahand.guards",
   /** The AHandSpawner's address on Sepolia. */
   spawner: "ahand.spawner",
