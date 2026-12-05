@@ -198,7 +198,7 @@ describe("where the verifier is asked", () => {
   });
 });
 
-describe("what judge.ahand.eth says of itself", () => {
+describe("what mod.ahand.eth says of itself", () => {
   test("ahand.demo names a Hand, and may carry its published key", async () => {
     const { demoOf } = await import("./endpoint");
     const core = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
