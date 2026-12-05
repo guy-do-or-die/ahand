@@ -50,6 +50,21 @@ describe("the mod's records a build pins", () => {
   test("are none where the build reads the mod's name, or offers no guarded Hand", () => {
     const named = parseConfig({ ...sepolia, guard: { ...guard, ens: { chainId: 11155111, rpcUrls: ["https://ethereum-sepolia-rpc.publicnode.com"] } } });
     expect(pinnedRecords(named)).toBeUndefined();
-    expect(pinnedRecords(parseConfig(sepolia))).toBeUndefined();
+    const { guard: _offered, ...bare } = sepolia;
+    expect(pinnedRecords(parseConfig(bare))).toBeUndefined();
+  });
+
+  test("of Base Sepolia's build are the mod running on Phala over the guard factory deployed there", () => {
+    const deployed = JSON.parse(readFileSync(join(import.meta.dir, "../../../../../contracts/deployments/84532-guard.json"), "utf8"));
+    const records = pinnedRecords(parseConfig(sepolia));
+    expect(records).toEqual({
+      core: deployed.core,
+      token: deployed.usdc,
+      jId: sepolia.guard.pinned.jId,
+      endpoint: sepolia.guard.pinned.endpoint,
+      factory: deployed.factory,
+      factoryChain: 84532,
+    });
+    expect(records?.endpoint).toMatch(/^https:\/\/[0-9a-f]{40}-8080\.dstack-pha1-prod5\.phala\.network$/);
   });
 });
