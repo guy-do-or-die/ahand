@@ -6,7 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -15,7 +15,7 @@ import { createTestClient, createWalletClient, getAddress, http, zeroAddress, ty
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 import { foundry } from "viem/chains";
 
-import { factoryRecordOf, keyFromFile, operatorAllowed, raiserPage, siteOf } from "../guard.ts";
+import { factoryRecordOf, keyFromFile, operatorAllowed, raiserPage, siteOf, writePrivate } from "../guard.ts";
 import { ANVIL_KEYS, REPO, SITE, chainOn, testPort, type Chain } from "./fixtures.ts";
 
 let chain: Chain;
@@ -109,6 +109,32 @@ describe("keys from a file", () => {
     writeFileSync(file, `${generatePrivateKey()}\n${generatePrivateKey()}\n`, { mode: 0o600 });
     expect(() => keyFromFile(file, 84532)).toThrow(/one 32-byte hex key/);
     expect(() => keyFromFile(join(scratch, "none.key"), 84532)).toThrow(/no such file/);
+  });
+
+  test("a key file others can read is refused", () => {
+    const key = generatePrivateKey();
+    for (const mode of [0o640, 0o604, 0o644]) {
+      const file = keyFile(`open-${mode.toString(8)}`, key);
+      chmodSync(file, mode);
+      expect(() => keyFromFile(file, 84532)).toThrow(/can be read by others: refused/);
+    }
+    expect(keyFromFile(keyFile("closed", key), 84532)).toBe(key);
+  });
+
+  test("the state folder and its files are made private, also when they were there before", () => {
+    const dir = join(scratch, "open-state");
+    mkdirSync(dir, { mode: 0o755 });
+    chmodSync(dir, 0o755);
+    writeFileSync(join(dir, "guard-1-1.json"), "{}", { mode: 0o644 });
+    chmodSync(join(dir, "guard-1-1.json"), 0o644);
+    writePrivate(dir, "guard-1-1.json", '{"handId":"1"}');
+    const mode = (path: string) => (statSync(path).mode & 0o777).toString(8);
+    expect(mode(dir)).toBe("700");
+    expect(mode(join(dir, "guard-1-1.json"))).toBe("600");
+    expect(readFileSync(join(dir, "guard-1-1.json"), "utf8")).toBe('{"handId":"1"}');
+    writePrivate(join(scratch, "new-state"), "guard-1-2.json", "{}");
+    expect(mode(join(scratch, "new-state"))).toBe("700");
+    expect(mode(join(scratch, "new-state", "guard-1-2.json"))).toBe("600");
   });
 
   test("a key on the command line is refused before anything is read", () => {

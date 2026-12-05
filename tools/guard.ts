@@ -15,9 +15,11 @@
  * Off a stand every command takes, instead of --slot, the chain and where to keep its state:
  *
  *   --rpc URL          the chain's RPC (its chain id is asked of it)
- *   --state DIR        the Hands' state files, R's secret among them: a private folder (made 0700)
- *   --key-file FILE    raise, pick: the raiser's key; give: the helper's (a 0x… key alone in the file).
- *                      Never on the command line; anvil's public test keys are refused off chain 31337.
+ *   --state DIR        the Hands' state files, R's secret among them: a private folder (set to 0700,
+ *                      its files to 0600, also when they were there before)
+ *   --key-file FILE    raise, pick: the raiser's key; give: the helper's (a 0x… key alone in the file,
+ *                      readable by its owner only). Never on the command line; anvil's public test
+ *                      keys are refused off chain 31337.
  *   --endpoint URL     raise, give: the mod's origin (later commands take the one in the Hand's state)
  *   --factory 0x…      the guard factory; default: contracts/deployments/<chain id>-guard.json
  *   --jid 0x…          the mod's J_id as the site pins it; raise refuses a mod that names another,
@@ -52,8 +54,8 @@
  * own on a stand), in the Hand's state file, never on a command line or in this output except
  * inside the asker's page link.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 
 import { mainnet } from "viem/chains";
 import {
@@ -280,7 +282,7 @@ export function keyFromFile(file: string, chainId: number): Hex {
   if (chainId !== 31337 && ANVIL_KEYS.some((known) => known.toLowerCase() === key.toLowerCase())) {
     throw new Error(`--key-file ${file} holds one of anvil's public test keys: refused on chain ${chainId}, where anyone can spend from it`);
   }
-  if ((statSync(file).mode & 0o077) !== 0) say(`warning: ${file} can be read by others: chmod 600 it`);
+  if ((statSync(file).mode & 0o077) !== 0) throw new Error(`--key-file ${file} can be read by others: refused, chmod 600 it`);
   return key;
 }
 
@@ -365,6 +367,15 @@ async function offNet(argv: string[]): Promise<Net> {
 /* ------------------------------------------------------------------ state */
 
 const stateFile = (net: Net, handId: string) => join(net.stateDir, `guard-${net.chainId}-${handId}.json`);
+
+/** Writes `text` to `dir/name` for this user alone: the folder 0700 and the file 0600, also when either was there before. */
+export function writePrivate(dir: string, name: string, text: string): void {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  chmodSync(dir, 0o700);
+  const file = join(dir, name);
+  writeFileSync(file, text, { mode: 0o600 });
+  chmodSync(file, 0o600);
+}
 
 function stateOf(net: Net, argv: string[]): HandState {
   const handId = flagValue(argv, "--hand");
@@ -543,8 +554,7 @@ async function raise(net: Net, argv: string[]): Promise<void> {
     raisedAt: now.timestamp,
     ...(person ? { person: person.name } : {}),
   };
-  mkdirSync(net.stateDir, { recursive: true, mode: 0o700 });
-  writeFileSync(stateFile(net, state.handId), JSON.stringify(state, null, 2), { mode: 0o600 });
+  writePrivate(net.stateDir, basename(stateFile(net, state.handId)), JSON.stringify(state, null, 2));
   say(`Hand ${handId} raised by guard ${guard} for ${owner.account.address}; rule accepted by K ${info.k}`);
   say(`deadline ${new Date(deadline * 1000).toISOString()}, reward ${Number(reward) / 1e6} USD, auto-award ${rule.autoAward}`);
   say(`live link:   ${address}`);
