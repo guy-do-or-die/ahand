@@ -172,15 +172,17 @@ export function readGuardDescription(opened: Pick<OpenedLink, "hand" | "ofHand">
 
 /**
  * The words a guarded answer commits to: the text, a blank line, then one line per slot in the
- * slots' order, `[h1] value`. The verifier checks `isAnswerOf(give.dataHash, words, salt)` with
+ * slots' order, `[h1] value`, each part normalised (NFC, LF) and trimmed. The verifier checks `isAnswerOf(give.dataHash, words, salt)` with
  * the same function, so the helper's app and the verifier cannot disagree on a byte.
  */
 export function guardedWords(text: string, fields: Partial<Record<string, string>>): string {
+  // Trimmed, as the verifier trims: a stray space at either end never makes an honest answer "not the Give's".
+  const norm = (value: string) => normalizeText(value).trim();
   const lines = Object.keys(fields)
     .filter((slot) => fields[slot] !== undefined)
     .sort()
-    .map((slot) => `[${slot}] ${normalizeText(fields[slot] as string)}`);
-  return `${normalizeText(text)}\n\n${lines.join("\n")}`;
+    .map((slot) => `[${slot}] ${norm(fields[slot] as string)}`);
+  return `${norm(text)}\n\n${lines.join("\n")}`;
 }
 
 /** A slot value as a helper's field keeps it: one line, trimmed, at most 32 characters. */

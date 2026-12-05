@@ -288,3 +288,9 @@ describe("checkSealTarget", () => {
     });
   });
 });
+
+describe("a guarded answer's words, trimmed", () => {
+  test("a space at either end of the text or a value changes nothing", () => {
+    expect(guardedWords("  He lives by the lake. \n", { h1: " Barsik " })).toBe(guardedWords("He lives by the lake.", { h1: "Barsik" }));
+  });
+});
