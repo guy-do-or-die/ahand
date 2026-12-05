@@ -1,8 +1,8 @@
 import { packetToBytes } from "viem/ens";
-import { createPublicClient, toHex, getAddress, http, isAddress, keccak256, namehash, stringToBytes, zeroAddress, type Address, type Hex, type PublicClient } from "viem";
+import { createPublicClient, decodeFunctionResult, encodeFunctionData, toHex, getAddress, http, isAddress, keccak256, namehash, stringToBytes, zeroAddress, type Address, type Hex, type PublicClient } from "viem";
 import { sepolia } from "viem/chains";
 
-import { AGENT_RECORD, AHAND_NAME, AHAND_RECORD, HAND_RECORD, JUDGE_NAME, JUDGE_RECORD, handLabel, handName } from "./guard-names.js";
+import { AGENT_RECORD, AHAND_NAME, AHAND_RECORD, HAND_RECORD, JUDGE_NAME, JUDGE_RECORD } from "./guard-names.js";
 
 /**
  * The sealed reader's names on ENS (ENSv2, Ethereum Sepolia), read at run time.
@@ -10,7 +10,7 @@ import { AGENT_RECORD, AHAND_NAME, AHAND_RECORD, HAND_RECORD, JUDGE_NAME, JUDGE_
  *   ahand.eth                 addr(coin of the Hand's chain) = Core, text ahand.token
  *   mod.ahand.eth           addr(60) = J_id, agent-endpoint[web], ahand.guards, ahand.spawner,
  *                             ahand.instance (a hint), ahand.compose, ahand.demo
- *   h<chain>-<id>.mod.ahand.eth   one name per guarded Hand, made by the spawner: addr(60) = K,
+ *   h<chain>-<core8>-<id>.mod.ahand.eth   one name per guarded Hand, made by the spawner (its labelOf): addr(60) = K,
  *                             ahand.guard, ahand.inbox, ahand.rule, agent-endpoint[web]
  *
  * Names are read through viem's Universal Resolver. A name the registry does not hold still
@@ -56,6 +56,7 @@ export const REGISTRY_ABI = [
 
 export const SPAWNER_ABI = [
   { type: "function", name: "resolverOf", stateMutability: "view", inputs: [{ name: "handId", type: "uint256" }], outputs: [{ type: "address" }] },
+  { type: "function", name: "labelOf", stateMutability: "view", inputs: [{ name: "handId", type: "uint256" }], outputs: [{ type: "string" }] },
 ] as const;
 
 const UR_ABI = [
@@ -72,6 +73,7 @@ const UR_ABI = [
 export const UNIVERSAL_RESOLVER: Address = sepolia.contracts.ensUniversalResolver.address;
 
 const RESOLVER_ABI = [
+  { type: "function", name: "resolve", stateMutability: "view", inputs: [{ name: "name", type: "bytes" }, { name: "data", type: "bytes" }], outputs: [{ type: "bytes" }] },
   { type: "function", name: "addr", stateMutability: "view", inputs: [{ name: "node", type: "bytes32" }, { name: "coinType", type: "uint256" }], outputs: [{ type: "bytes" }] },
   { type: "function", name: "text", stateMutability: "view", inputs: [{ name: "node", type: "bytes32" }, { name: "key", type: "string" }], outputs: [{ type: "string" }] },
 ] as const;
@@ -138,11 +140,12 @@ export interface JudgeRecords {
   demo?: string;
 }
 
-/** Records under a name, through the Universal Resolver. A record that is not set reads as undefined. */
+/** Records under a name, through the Universal Resolver. A record that is not set reads as undefined; one that cannot be read throws. */
 async function recordsOf(client: PublicClient, name: string, coinType: bigint | undefined, keys: readonly string[]) {
   const [address, ...texts] = await Promise.all([
-    coinType === undefined ? Promise.resolve(null) : client.getEnsAddress({ name, coinType, strict: false }).catch(() => null),
-    ...keys.map((key) => client.getEnsText({ name, key, strict: false }).catch(() => null)),
+    // An unset record reads as null; a failed read throws, so the second RPC is asked and two failures are a failure.
+    coinType === undefined ? Promise.resolve(null) : client.getEnsAddress({ name, coinType, strict: false }),
+    ...keys.map((key) => client.getEnsText({ name, key, strict: false })),
   ]);
   return { address: address ?? undefined, texts: Object.fromEntries(keys.map((key, i) => [key, texts[i] ?? undefined])) as Record<string, string | undefined> };
 }
@@ -192,6 +195,8 @@ export interface HandNameRecords {
   rule?: string;
   /** `ahand.hand`: eip155:<chain>:<core>/<id>. */
   hand?: string;
+  /** `ahand.compose`: C, the compose of the mod that serves the Hand. */
+  compose?: string;
   endpoint?: string;
 }
 
@@ -201,13 +206,15 @@ export interface HandNameRecords {
  * registry holds for the label (the UR would walk up to mod.ahand.eth if the name were gone).
  */
 export async function readHandName(sepolia: Sepolia, spawner: Address, chainId: number, handId: bigint): Promise<HandNameRecords | undefined> {
-  const label = handLabel(chainId, handId);
-  const name = handName(chainId, handId);
+  void chainId;
   return sepolia.read(async (client) => {
     const block = await client.getBlockNumber();
     const at = { blockNumber: block };
     const spawned = await client.readContract({ address: spawner, abi: SPAWNER_ABI, functionName: "resolverOf", args: [handId], ...at });
     if (spawned === zeroAddress) return undefined;
+    // The label is the spawner's (h<chain>-<core's first 4 bytes>-<id>): the one place it is made.
+    const label = await client.readContract({ address: spawner, abi: SPAWNER_ABI, functionName: "labelOf", args: [handId], ...at });
+    const name = `${label}.${JUDGE_NAME}`;
     const ahandRegistry = await client.readContract({ address: ETH_REGISTRY, abi: REGISTRY_ABI, functionName: "getSubregistry", args: ["ahand"], ...at });
     const judgeRegistry = await client.readContract({ address: ahandRegistry, abi: REGISTRY_ABI, functionName: "getSubregistry", args: [JUDGE_NAME.split(".")[0]], ...at });
     if (judgeRegistry === zeroAddress) return { name, block, spawned, judgeRegistry, resolver: zeroAddress, expiry: 0 };
@@ -217,15 +224,24 @@ export async function readHandName(sepolia: Sepolia, spawner: Address, chainId: 
     ]);
     const out: HandNameRecords = { name, block, spawned, judgeRegistry, resolver, expiry: Number(expiry) };
     if (resolver === zeroAddress) return out;
+    // ENSv2's PermissionedResolver answers only resolve(name, data): no direct addr() or text().
+    // A record that is not set comes back empty; a read that reverts throws.
     const node = namehash(name);
-    const text = (key: string) => client.readContract({ address: resolver, abi: RESOLVER_ABI, functionName: "text", args: [node, key], ...at }).catch(() => "");
-    const [addr, guard, inbox, rule, endpoint, hand] = await Promise.all([
-      client.readContract({ address: resolver, abi: RESOLVER_ABI, functionName: "addr", args: [node, 60n], ...at }).catch(() => "0x" as Hex),
+    const dnsName = toHex(packetToBytes(name));
+    const ask = async <F extends "addr" | "text">(functionName: F, args: F extends "addr" ? readonly [Hex, bigint] : readonly [Hex, string]) => {
+      const data = encodeFunctionData({ abi: RESOLVER_ABI, functionName, args } as never);
+      const answer = await client.readContract({ address: resolver, abi: RESOLVER_ABI, functionName: "resolve", args: [dnsName, data], ...at });
+      return decodeFunctionResult({ abi: RESOLVER_ABI, functionName, data: answer } as never) as F extends "addr" ? Hex : string;
+    };
+    const text = (key: string) => ask("text", [node, key] as const);
+    const [addr, guard, inbox, rule, endpoint, hand, compose] = await Promise.all([
+      ask("addr", [node, 60n] as const),
       text(ENS_KEY.guard),
       text(ENS_KEY.inbox),
       text(ENS_KEY.rule),
       text(ENS_KEY.endpoint),
       text(ENS_KEY.hand),
+      text(HAND_RECORD.compose),
     ]);
     if (addr.length === 42) out.k = getAddress(addr);
     if (addressIn(guard)) out.guard = addressIn(guard) as Address;
@@ -233,6 +249,7 @@ export async function readHandName(sepolia: Sepolia, spawner: Address, chainId: 
     if (rule) out.rule = rule;
     if (endpoint) out.endpoint = endpoint;
     if (hand) out.hand = hand;
+    if (compose) out.compose = compose;
     return out;
   });
 }
