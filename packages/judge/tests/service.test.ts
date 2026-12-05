@@ -43,6 +43,7 @@ describe("the guarded give", () => {
   });
   test("words: normalised text, a blank line, the slots by id", () => {
     expect(guardedWords("  Café\r\nnext  ", { h2: " 12 ", h1: "Barsik" })).toBe("Café\nnext\n\n[h1] Barsik\n[h2] 12");
+    expect(guardedWords(" just text \r\n", {})).toBe("just text");
     const words = guardedWords("It is me", { h1: "Барсик" });
     expect(isAnswerOf(answerData(words, SALT).dataHash, guardedWords("It is me", { h1: "Барсик" }), SALT)).toBe(true);
   });
