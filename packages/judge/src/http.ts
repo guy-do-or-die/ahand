@@ -153,7 +153,7 @@ async function rules(judge: Judge, req: Request): Promise<Response> {
     hand: facts.hand,
     rule: checked.rule,
     publicRule: checked.publicRule,
-    engine: judge.engine.newHand(checked.rule),
+    engine: judge.engine.newHand({ rule: checked.rule, handId, rewardUsd: Number(facts.reward) / 1e6 }),
     counts: { received: 0, dropped: { size: 0, route: 0, commit: 0, dup: 0, late: 0, junk: 0 } },
     links: new Set(),
     exact: new Map(),
