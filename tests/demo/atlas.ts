@@ -221,7 +221,8 @@ async function rpc(url: string, method: string, params: unknown[]): Promise<unkn
 
 export function routeGaps(screens: string[]): string[] {
   const text = readFileSync(join(REPO, "apps/web/src/routes.ts"), "utf8");
-  const routes = [...new Set([...text.matchAll(/name: "([a-z-]+)"/g)].map((m) => m[1]!))];
+  // A route is named in its own object (`name: "…"`) or by `handRoutes("…", …)`, which makes the Hand's forms of one route.
+  const routes = [...new Set([...text.matchAll(/(?:name: |handRoutes\()"([a-z-]+)"/g)].map((m) => m[1]!))];
   const gaps = routes.filter((r) => !screens.includes(r) && !(r in NOT_IN_ATLAS)).map((r) => `route "${r}" has no card in the atlas (tests/demo/atlas.ts cards) and no reason in NOT_IN_ATLAS`);
   for (const r of Object.keys(NOT_IN_ATLAS)) if (!routes.includes(r)) gaps.push(`NOT_IN_ATLAS names "${r}", which is no longer a route`);
   // And the other way: a card for a screen the app no longer has would picture its not-found page.
