@@ -17,7 +17,7 @@ const ru: Record<keyof typeof en, string> = {
   "consent.mismatch": "Ваше имя указывает на другой адрес. Подтвердите тем аккаунтом.",
   "consent.unread": "Сейчас не удалось сверить имя. Подтверждение всё равно ниже.",
   "consent.code": "Отправьте это тому, кто отвечает",
-  "consent.lens": "personal_sign · {address} · addr({name}) {addr} · блок mainnet {block}",
+  "consent.lens": "EIP-712 · {address} · addr({name}) {addr} · блок mainnet {block}",
   "consent.give.rule": "Условие этой руки: ответ, который подтвердил человек, которого ищут.",
   "consent.give.link": "Страница, где они подтверждают",
   "consent.give.needAccount": "Их подтверждение привязано к вашему входу. Войдите, чтобы получить страницу.",
