@@ -55,11 +55,11 @@ function inlineScriptSources(html: string): string[] {
 }
 
 /** The policy of a copy's page: the app's, with its inline scripts by hash, fonts from the page itself and any network address a person may type. */
-export function copyCsp(sources: Pick<CspSources, "rpcUrls" | "relays" | "bundler">, html: string): string {
+export function copyCsp(sources: Pick<CspSources, "rpcUrls" | "relays" | "bundler" | "guard">, html: string): string {
   const inline = inlineScriptSources(html);
   if (inline.length === 0) throw new Error("pack: the copy's page carries no code");
-  // The bundler stays named as on every other page (the stand's server and the view server name it too).
-  return appCsp({ rpcUrls: sources.rpcUrls, relays: sources.relays, ...(sources.bundler ? { bundler: sources.bundler } : {}), copy: true }, "meta")
+  // The bundler and a guarded Hand's sources stay named as on every other page (the stand's server and the view server name them too).
+  return appCsp({ rpcUrls: sources.rpcUrls, relays: sources.relays, ...(sources.bundler ? { bundler: sources.bundler } : {}), ...(sources.guard ? { guard: sources.guard } : {}), copy: true }, "meta")
     .replace("script-src 'self'", ["script-src 'self'", ...inline].join(" "))
     .replace("font-src 'self'", "font-src 'self' data:");
 }

@@ -21,6 +21,9 @@ import type { ViewConfig } from "./config.ts";
  *
  * With `keep` (the site keeps itself in the browser) the app's pages say `worker-src 'self'`, as
  * their own meta tag does: the page may register the site's /sw.js. exit.html never does.
+ *
+ * With `guard` (guarded Hands) the app's pages also name what a helper's check reaches, as the
+ * app's csp.ts `guardSourcesOf` writes it: the verifier's ENS RPCs, its Phala gateway, Phala's PCCS.
  */
 
 /** What logging in through Privy needs beyond the app's own policy (the app's CSP holds the same sources). */
@@ -45,10 +48,10 @@ export function inlineScriptHashes(html: string): string[] {
   return hashes;
 }
 
-export function cspFor(config: Pick<ViewConfig, "rpc" | "relays" | "privy" | "keep" | "bundler">, page: { inline?: string[]; anyRpc?: boolean } = {}): string {
+export function cspFor(config: Pick<ViewConfig, "rpc" | "relays" | "privy" | "keep" | "bundler" | "guard">, page: { inline?: string[]; anyRpc?: boolean } = {}): string {
   const privy = config.privy === true && !page.anyRpc;
   const keep = config.keep === true && !page.anyRpc;
-  const connect = ["'self'", sourceOf(config.rpc), ...config.relays.map(sourceOf), ...(config.bundler ? [sourceOf(config.bundler)] : []), ...(privy ? PRIVY_SOURCES.connect : [])];
+  const connect = ["'self'", sourceOf(config.rpc), ...config.relays.map(sourceOf), ...(config.bundler ? [sourceOf(config.bundler)] : []), ...(config.guard ?? []), ...(privy ? PRIVY_SOURCES.connect : [])];
   if (page.anyRpc) connect.push("https:", "http://127.0.0.1:*", "http://localhost:*");
   const script = ["'self'", ...(page.inline ?? [])];
   return [

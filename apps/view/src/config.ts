@@ -28,6 +28,10 @@ export { DOLLAR_KINDS } from "@ahand/card";
  * And VIEW_BUNDLER, the bundler the app sends user operations to when it pays gas in USDC (the
  * configuration's `gas.bundler`): the CSP then names it beside VIEW_RPC.
  *
+ * And VIEW_GUARD, the sources a helper's check of a guarded Hand reaches, comma-separated, as the
+ * app's csp.ts `guardSourcesOf` writes them from the configuration's `guard`: the CSP names them
+ * too, so a page opened at a Hand's address may check the verifier as /give does.
+ *
  * And VIEW_TOKENS, the tokens the app's configuration lists, comma-separated, each
  * `<address>:<decimals>:<symbol>`, with `:$` after a dollar token (`viewTokensOf` writes it from the
  * app's token list). A reward is written as an amount only in a listed token, and in dollars only
@@ -81,6 +85,8 @@ export interface ViewConfig {
   keep?: boolean;
   /** The app pays gas in USDC through this bundler (VIEW_BUNDLER): the CSP names it. */
   bundler?: string;
+  /** What a guarded Hand's check reaches (VIEW_GUARD): the CSP names it. */
+  guard?: string[];
   /** The tokens the app lists (VIEW_TOKENS); an amount in any other token is not written. */
   tokens: ListedToken[];
 }
@@ -141,6 +147,12 @@ export function configFromEnv(env: Record<string, string | undefined> = process.
     }
     if (url?.protocol !== "https:") throw new Error(`VIEW_BUNDLER: ${bundler} is not an https address`);
   }
+  const guard = list(env.VIEW_GUARD);
+  for (const source of guard) {
+    if (!/^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]{1,5})?$|^http:\/\/(127\.0\.0\.1|localhost)(:[0-9]{1,5})?$/.test(source)) {
+      throw new Error(`VIEW_GUARD: ${source} is not an https origin, with at most a leading *. before its host, or this machine over http`);
+    }
+  }
   const relays = list(env.VIEW_RELAYS);
   for (const relay of relays) {
     let url: URL;
@@ -164,5 +176,6 @@ export function configFromEnv(env: Record<string, string | undefined> = process.
     ...(privy === "1" ? { privy: true } : {}),
     ...(keep === "1" ? { keep: true } : {}),
     ...(bundler ? { bundler } : {}),
+    ...(guard.length > 0 ? { guard } : {}),
   };
 }

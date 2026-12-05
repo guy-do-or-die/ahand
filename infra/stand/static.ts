@@ -29,7 +29,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 
-import { PRIVY_CSP } from "../../apps/web/csp.ts";
+import { guardSourcesOf, PRIVY_CSP } from "../../apps/web/csp.ts";
 
 /** The sha256 sources of the inline scripts of an HTML file, as CSP writes them. */
 export function inlineScriptHashes(html: string): string[] {
@@ -59,7 +59,7 @@ export interface PageSources {
  */
 export function contentSecurityPolicy(connect: readonly string[], page: PageSources = {}): string {
   for (const source of connect) {
-    if (!/^(https?|wss?):\/\/[A-Za-z0-9.\-:[\]]+\/?$/.test(source)) throw new Error(`not a source for connect-src: ${source}`);
+    if (!/^(https?|wss?):\/\/(\*\.)?[A-Za-z0-9.\-:[\]]+\/?$/.test(source)) throw new Error(`not a source for connect-src: ${source}`);
   }
   const privy = page.privy === true && !page.anyRpc;
   const connectSources = [...connect, ...(privy ? PRIVY_CSP.connect : [])];
@@ -90,9 +90,9 @@ export function securityHeaders(connect: readonly string[], page: PageSources = 
   };
 }
 
-/** The RPC and relay URLs of an app configuration (apps/web/src/config/schema.ts), and its bundler's origin when it pays gas in USDC. */
-export function connectSourcesOf(config: { chain: { rpcUrls: string[] }; relays: string[]; gas?: { bundler: string } | null }): string[] {
-  return [...config.chain.rpcUrls, ...config.relays, ...(config.gas?.bundler ? [new URL(config.gas.bundler).origin] : [])].map((url) => url.replace(/\/$/, ""));
+/** The RPC and relay URLs of an app configuration (apps/web/src/config/schema.ts), its bundler's origin when it pays gas in USDC, and what a guarded Hand's check reaches when it has `guard`. */
+export function connectSourcesOf(config: { chain: { rpcUrls: string[] }; relays: string[]; gas?: { bundler: string } | null; guard?: Parameters<typeof guardSourcesOf>[0] | null }): string[] {
+  return [...config.chain.rpcUrls, ...config.relays, ...(config.gas?.bundler ? [new URL(config.gas.bundler).origin] : []), ...(config.guard ? guardSourcesOf(config.guard) : [])].map((url) => url.replace(/\/$/, ""));
 }
 
 export type Resolution = { file: string; fallback: boolean } | { status: 400 | 404 };
