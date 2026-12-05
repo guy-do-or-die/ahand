@@ -1,0 +1,96 @@
+# The sealed reader: the weekend plan
+
+ETHGlobal Agentic Markets, Continuity track, 5–6 December 2026; submission on Sunday 6 December,
+17:00 UTC. This is a cleaned summary of the build's specification: the decisions, the ladder of
+steps with their cut lines, and who built what. The full specification and the research behind it
+(six scouting reports, a merged design, five red-team reviews) stay in the author's private notes;
+nothing here quotes them word for word.
+
+The agent's public name is not final. These pages write it as **Judge** (capital J), and only for
+the agent, so one replacement renames it everywhere; the code and the ENS name say `judge`.
+
+## The problem
+
+aHand pays whoever helps only when the raiser says thanks, after reading the answer. A raiser can
+read the answer, let the Hand run out and take the reward back. On chain that looks honest. For
+the most valuable kind of Hand, finding a person, the answer is the whole value: once read, it
+cannot be returned.
+
+## The idea
+
+In an opt-in guarded Hand, answers are sealed not to the raiser but to the raiser's verifier, an
+agent in a TEE. Judge checks each answer against a rule the raiser fixed at the raise, with hidden
+facts (a pet's name, a flat number) compared by code, and shows the raiser only content-free cards.
+The raiser picks; one transaction pays the helper and everyone on the route; only then the words
+open. If the raiser vanishes, Judge pays the best passing answer at the deadline.
+
+What it closes: reading for free. What it does not: making anyone pay (a refund stays possible),
+proving identity ("passed" means "knows the fact"), and spam of answers that can't be checked.
+
+## Decisions taken before the build
+
+1. **A guard clone per person, with payout by the agent at the deadline.** The raiser's guard
+   raises in Core; Core is unchanged. The guard thanks on the raiser's EIP-712 Pick or on Judge's
+   Award after the deadline, never on anything else.
+2. **Hidden facts are separate fields, checked by code.** The model never sees their values; it can
+   only veto a pass.
+3. **The owner off the critical path.** Sessions push the integration branch and deploy the test
+   CVM; the owner signs only the ENS transactions and enters the API key.
+4. **How much ENS.** A subtree for the agent (`judge.ahand.eth`) and one name per guarded Hand, a
+   public role graph, ENSIP-26 records and an ENSIP-25 link to ERC-8004. No custom resolver and
+   no names for users: ENSv2 already gives each name its own resolver, and user names do not help
+   the problem.
+
+Taken by default and open to change: `minClaimBps ≥ 8000`; Judge's keys only in RAM (a restart
+refunds open guarded Hands); the salt revealed to the raiser; only public guarded Hands at first;
+cards only for the raiser; the model through Phala's confidential gateway with Venice as a reserve;
+operator mode only on the stand; a daily model budget; the test personas' Pick through the CLI.
+
+## The ladder
+
+| Step | What | Done when |
+|---|---|---|
+| C0 (required) | guard clone and factory with tests; Judge with code only (sieve, fields, cards, counters, `Held`, Pick relay, Award on request, reveal, `ahand.instance`); the guarded give screen; a minimal raiser's page; the CLI; two test Hands; Judge's ENS records read at run time; the J_id revert | one guarded Hand paid through the CLI on the stand |
+| C1 | the CVM with the full `/v1/attest` from its first image; OS measurements pinned from that deploy; the quote checked in the browser | line 3 of the helper's check green on the live CVM |
+| C2 | the model as a veto; one real call; the printed evaluation | a call with a receipt; the 3×3 matrix and cost per answer |
+| C3 | the HandSpawner; a name per Hand; status only through the name once it exists | the name resolves live; a removed name is a refusal |
+| C4 | the Award timer; Pick over Nostr; the helper's app re-sends the words; restart checks | a scenario on a fork |
+| C5 | ERC-8004 and ENSIP-25 both ways; a scenario in the demo engine | the link resolves; the SDK checks it |
+| C5a (optional, cut first) | the rule names a person by an ENS name they hold, with a signed consent | two cards live: the named person and an impostor |
+| C6 | the raise form; unlisted Hands; prechecks; receipts | — |
+
+**Never cut:** the guard's reverts; words only after `Thanked` with the hash checked; the
+`invalid MAC` shot; the live ENS panel with a live refusal; the person search; one real model call;
+the printed evaluation (at least in code-only mode); the limits slide.
+
+**Cut lines (UTC, Saturday into Sunday):** guard not passing on a Base fork by 16:30 → C0 without the
+clone. C0 not paid end to end by 20:00 → cut C4–C6 and C5a. No CVM with full attestation by 21:00 →
+C1 out, operator mode labelled as such, the live link read-only. No model key by 21:00 → the one
+real call through the reserve. C3 not live by 01:00 → ENS stays at the agent's subtree, roles,
+log and discovery. C5a not live by 04:00 → cut. After the freeze (≈06:00) nothing new.
+
+## Who built what
+
+Each part was one Claude Code session in its own git worktree, with files that do not overlap.
+The integrating session merged every branch without squashing, so each commit stays visible.
+
+| Session | Files |
+|---|---|
+| S0 integrator | the rebase onto the window's start, the shared interfaces (`IAHandGuard.sol`, `packages/judge/src/api.ts`, `packages/sdk/src/guard-names.ts`), dependencies, merges |
+| S1 Base contracts | `contracts/src/guard/**`, the guard's tests (with EIP-7702), `DeployGuard.s.sol`, the guard's ABIs |
+| S2 Judge's core | the sieve, fields, rule, observation, verdict, cards, ranking, leak check, phrases, model client; the evaluation |
+| S3 Judge's service | start, HTTP, Nostr, chain, keys, TEE, ENS, spawn, award, logging; Dockerfile and compose; the stand's stub |
+| S4 SDK and delivery | the helper's check before sealing, the quote, ENS reads; the envelope's fields and salt; the give screen; `tools/guard.ts` |
+| S5 the raiser's page | `/g/`: status, counters, cards, Pick, reveal |
+| S6 ENS | the HandSpawner and its tests, the ENS scripts, the fork rehearsal |
+| S7 demo and docs | `tools/sealed/**`, `docs/guard.md`, these pages, the README's section |
+| S8 configuration and CSP | the app's configuration, CSP, Vercel headers |
+| S9 ENS names for people (C5a, optional) | the consent screen and the name checks |
+
+## Hygiene for the Continuity track
+
+- Small commits, one line `type: sentence`, no attribution lines.
+- The submission is `0f4129e3...sealed-reader`; site work inside the window before it is listed and
+  not claimed (the README's section names it).
+- AI use is in [AI.md](AI.md); the prompts in [PROMPTS.md](PROMPTS.md).
+- Public repository: no private notes copied, no personal paths, no quotes.
