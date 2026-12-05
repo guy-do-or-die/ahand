@@ -1,0 +1,348 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { isAddressEqual, type Address, type Hex } from "viem";
+
+import { useHand, useNow } from "../../chain";
+import { pathOfHand } from "../../chain/paths";
+import { config, explorerUrl } from "../../config";
+import { t, useLang } from "../../i18n";
+import { navigate, usePlace } from "../../router";
+import type { ScreenProps } from "../../routes";
+import { useOpened } from "../../store/memory";
+import { ActButton, Addr, CopyRow, ErrorBand, MetaLine, QuietButton, minute, useLens } from "../../ui";
+import { LogInButton, useTypedSigner, useWallet } from "../../wallet";
+import { coreOn } from "../my/place";
+import type { GuardTerms } from "./chain";
+import { CardsRefused, droppedTotal, judgeBase, pickCommand, pickTypedData, publicOf, revealKeyOf, sendPick, type Card, type Cards, type Status } from "./judge";
+import { cardPhrases, unknownReasons, verdictText } from "./phrases";
+import type { RevealCheck } from "./reveal";
+import { GTID } from "./testids";
+import { GO, isRefusal, usePaid, useGuard, useReveal, useVerifier, type Read, type Verifier } from "./useGuarded";
+
+/**
+ * The asker's page of a guarded Hand, `/g/<hand>` (READER §8.2).
+ *
+ * Calm layer: whether answers are still taken, the public counters, and only for the holder of the
+ * link's key R the top cards, each with "Choose"; once Core paid, the chosen answer's words with
+ * "matches the fingerprint on the chain". Under the lens: whose key every body was checked by, what
+ * the cards were sealed to, the exact hashes.
+ *
+ * Nothing here trusts the verifier for anything it could lie about: K comes from the guard's terms
+ * on the chain, every body must be K's for this Hand, the cards open only with R, and words show only
+ * when they hash to the Give Core paid.
+ */
+export default function GuardedScreen({ params }: ScreenProps) {
+  const place = usePlace();
+  const chainId = Number(params.chain ?? config.chain.id);
+  const handId = BigInt(params.hand ?? "0");
+  const own = pathOfHand({ chainId, handId }, { siteChain: config.chain.id, canonical: config.cores.canonical });
+  const canonical = `/g${own}`;
+  useEffect(() => {
+    // `/g/<site chain>/<n>` is taken too (a printed link may name the chain); the page stands at one path.
+    if (place.path !== canonical) navigate(canonical + place.search, { replace: true });
+  }, [place.path, place.search, canonical]);
+
+  const opened = useOpened();
+  const r = revealKeyOf(opened?.fragment);
+  const base = judgeBase(judgeIn(place.search));
+  const core = coreOn(chainId);
+
+  return (
+    <section className="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-6 pb-14 pt-8 md:px-10 md:pt-12" data-screen="guarded" data-testid={GTID.page}>
+      <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("guarded.title")}</h1>
+      {core ? <Body chainId={chainId} core={core} handId={handId} r={r} base={base} /> : <ErrorBand what={t("guarded.missing")} />}
+    </section>
+  );
+}
+
+/** The verifier's base URL a stand's link names in `?j=`, until the page reads it from the Hand's ENS name. */
+function judgeIn(search: string): string | undefined {
+  const match = /[?&]j=([^&]*)/.exec(search);
+  if (!match) return undefined;
+  try {
+    return decodeURIComponent(match[1]!);
+  } catch {
+    return undefined;
+  }
+}
+
+function Body({ chainId, core, handId, r, base }: { chainId: number; core: Address; handId: bigint; r?: Hex; base?: string }) {
+  const hand = useHand(core, handId, chainId);
+  const raiser = hand.data?.hand.raiser;
+  const guard = useGuard(chainId, raiser, handId);
+  const state = hand.data?.state;
+  const closed = state === "thanked" || state === "refunded";
+  const terms = guard.state === "ok" ? guard.value : undefined;
+  const verifier = useVerifier(base, terms?.verifier, r, { chainId, handId }, closed);
+  const paid = usePaid(chainId, core, handId, state === "thanked");
+
+  if (hand.loading && !hand.data) return <p className="ah-meta m-0" role="status">{t("guarded.reading")}</p>;
+  if (!hand.data) return <ErrorBand what={t(hand.error ? "guarded.unreachable" : "guarded.missing")} />;
+  if (state === "missing") return <ErrorBand what={t("guarded.missing")} />;
+  if (guard.state === "reading") return <p className="ah-meta m-0" role="status">{t("guarded.reading")}</p>;
+  if (guard.state === "failed") return <ErrorBand what={t("guarded.unreachable")} />;
+  if (!terms) return <ErrorBand what={t("guarded.notGuarded")} />;
+
+  return (
+    <>
+      <StatusLine state={state} terms={terms} />
+      <Counters verifier={verifier} base={base} />
+      {state === "thanked" ? (
+        <Revealed chainId={chainId} core={core} handId={handId} openedAt={hand.data.coreHand.openedAt} r={r} paid={paid} pickTx={verifier?.status.state === "ok" ? verifier.status.value?.pick?.txHash : undefined} />
+      ) : (
+        <Answers chainId={chainId} handId={handId} r={r} base={base} terms={terms} verifier={verifier} open={state === "open"} />
+      )}
+      <Lens chainId={chainId} handId={handId} terms={terms} r={r} base={base} verifier={verifier} paid={paid} />
+    </>
+  );
+}
+
+function StatusLine({ state, terms }: { state?: string; terms: GuardTerms }) {
+  const lang = useLang();
+  const now = useNow();
+  let text: string;
+  if (state === "thanked") text = t("guarded.paid");
+  else if (state === "refunded") text = t("guarded.refunded");
+  else if (state === "expired") text = t("guarded.expired");
+  else if (now && now.timestamp >= terms.deadline) text = t("guarded.ended", { when: minute(terms.deadline, lang) });
+  else text = t("guarded.open", { when: minute(terms.deadline, lang) });
+  return (
+    <p className="m-0 text-[length:var(--fs-body-lg)] font-semibold" data-testid={GTID.status} data-value={state}>
+      {text}
+    </p>
+  );
+}
+
+function Counters({ verifier, base }: { verifier?: Verifier; base?: string }) {
+  if (!base) return <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.judge.none")}</p>;
+  const status = verifier?.status;
+  if (!status || status.state === "reading") return <p className="ah-meta m-0" role="status">{t("guarded.reading")}</p>;
+  if (status.state === "failed") return <JudgeTrouble error={status.error} />;
+  const value = status.value;
+  if (!value) return <MetaLine text={t("guarded.counts", { received: 0, dropped: 0 })} dim />;
+  return (
+    <div data-testid={GTID.counts} data-received={value.received} data-dropped={droppedTotal(value)}>
+      <MetaLine text={t("guarded.counts", { received: value.received, dropped: droppedTotal(value) })} />
+    </div>
+  );
+}
+
+function JudgeTrouble({ error }: { error: unknown }) {
+  return (
+    <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3" role="status" data-testid={GTID.trouble} data-value={isRefusal(error) ? "refused" : "unreachable"}>
+      {t(error instanceof CardsRefused && error.why === "not-yours" ? "guarded.notYours" : isRefusal(error) ? "guarded.judge.refused" : "guarded.judge.unreachable")}
+    </p>
+  );
+}
+
+type Picking = { state: "idle" } | { state: "asking"; giveHash: Hex } | { state: "sent"; giveHash: Hex; txHash: Hex } | { state: "refused"; giveHash: Hex; why: string } | { state: "elsewhere"; giveHash: Hex };
+
+function Answers({ chainId, handId, r, base, terms, verifier, open }: { chainId: number; handId: bigint; r?: Hex; base?: string; terms: GuardTerms; verifier?: Verifier; open: boolean }) {
+  const [picking, setPicking] = useState<Picking>({ state: "idle" });
+  const wallet = useWallet();
+  const signer = useTypedSigner();
+  if (!r) return <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.noKey")}</p>;
+  const cards = verifier?.cards;
+  if (!cards || cards.state === "reading") return null;
+  if (cards.state === "failed") return <JudgeTrouble error={cards.error} />;
+  if (!cards.value || cards.value.cards.length === 0) return <p className="m-0 text-[length:var(--fs-body-md)]">{t("guarded.noCards")}</p>;
+  const shown: Cards = cards.value;
+
+  const owner = wallet.status === "connected" && wallet.address ? isAddressEqual(wallet.address, terms.owner) : false;
+
+  const choose = async (card: Card) => {
+    if (!owner || !base) {
+      setPicking({ state: "elsewhere", giveHash: card.giveHash });
+      return;
+    }
+    setPicking({ state: "asking", giveHash: card.giveHash });
+    const typed = pickTypedData({ chainId, guard: terms.guard, handId, giveHash: card.giveHash, cardsHash: shown.cardsHash });
+    const signed = await signer.sign(typed);
+    if (!signed.ok) {
+      setPicking({ state: "refused", giveHash: card.giveHash, why: signed.reason });
+      return;
+    }
+    try {
+      const answer = await sendPick(GO, base, { chainId, handId, giveHash: card.giveHash, cardsHash: shown.cardsHash, sig: signed.signature });
+      setPicking("txHash" in answer ? { state: "sent", giveHash: card.giveHash, txHash: answer.txHash } : { state: "refused", giveHash: card.giveHash, why: answer.refused });
+    } catch {
+      setPicking({ state: "refused", giveHash: card.giveHash, why: "unreachable" });
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <ul className="ah-hand-rows" data-testid={GTID.cards} data-cards-hash={shown.cardsHash}>
+        {shown.cards.map((card) => (
+          <CardRow key={card.giveHash} card={card}>
+            {open ? <PickControl card={card} chainId={chainId} handId={handId} cardsHash={shown.cardsHash} picking={picking} owner={owner} onChoose={() => void choose(card)} /> : null}
+          </CardRow>
+        ))}
+      </ul>
+      {shown.failed > 0 ? <p className="ah-meta m-0">{t("guarded.failed", { n: shown.failed })}</p> : null}
+      {shown.cantVerify > 0 ? <p className="ah-meta m-0">{t("guarded.cantVerify", { n: shown.cantVerify })}</p> : null}
+      {open && !owner && wallet.status !== "connected" ? <LogInButton /> : null}
+    </div>
+  );
+}
+
+function CardRow({ card, children }: { card: Card; children?: ReactNode }) {
+  const lens = useLens();
+  const phrases = cardPhrases(card, t);
+  const unknown = unknownReasons(card);
+  return (
+    <li className="flex flex-col gap-2 py-4" data-testid={GTID.card} data-verdict={card.verdict} data-give-hash={card.giveHash}>
+      <p className="m-0 text-[length:var(--fs-body-lg)] leading-snug">
+        <span className="font-bold">{verdictText(card, t)}</span>
+        {phrases.map((phrase, index) => (
+          <span key={index}>
+            {" · "}
+            {phrase}
+          </span>
+        ))}
+      </p>
+      {lens ? (
+        <p className="ah-meta ah-meta--exact m-0 break-all">
+          giveHash {card.giveHash}
+          {unknown.length > 0 ? ` · ${unknown.join(" · ")}` : ""}
+          {card.receipt ? ` · ACI ${card.receipt}` : ""}
+        </p>
+      ) : null}
+      {children}
+    </li>
+  );
+}
+
+function PickControl({ card, chainId, handId, cardsHash, picking, owner, onChoose }: { card: Card; chainId: number; handId: bigint; cardsHash: Hex; picking: Picking; owner: boolean; onChoose: () => void }) {
+  const mine = picking.state !== "idle" && picking.giveHash === card.giveHash;
+  const busy = picking.state === "asking";
+  return (
+    <div className="flex flex-col gap-2">
+      {picking.state === "sent" && mine ? (
+        <p className="m-0 font-semibold" role="status" data-testid={GTID.picked}>
+          {t("guarded.picked")}
+        </p>
+      ) : (
+        <div>
+          {card.verdict === "pass" && owner ? (
+            <ActButton data-testid={GTID.pick} disabled={busy} onClick={onChoose}>
+              {busy && mine ? t("guarded.picking") : t("guarded.pick")}
+            </ActButton>
+          ) : (
+            <QuietButton data-testid={GTID.pick} disabled={busy} onClick={onChoose}>
+              {busy && mine ? t("guarded.picking") : t("guarded.pick")}
+            </QuietButton>
+          )}
+        </div>
+      )}
+      {mine && picking.state === "refused" ? <p className="ah-meta m-0" role="status">{t("guarded.pickRefused", { why: picking.why })}</p> : null}
+      {mine && picking.state === "elsewhere" ? (
+        <div className="flex flex-col gap-2" data-testid={GTID.pickElsewhere}>
+          <p className="m-0">{t(owner ? "guarded.judge.none" : "guarded.pickNotOwner")}</p>
+          <CopyRow value={pickCommand({ chainId, handId, giveHash: card.giveHash, cardsHash })} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Revealed({ chainId, core, handId, openedAt, r, paid, pickTx }: { chainId: number; core: Address; handId: bigint; openedAt: number; r?: Hex; paid?: Hex; pickTx?: Hex }) {
+  const hand = useMemo(() => ({ chainId, core, handId, openedAt }), [chainId, core, handId, openedAt]);
+  const check: RevealCheck | undefined = useReveal(r, hand, paid);
+  const explorer = pickTx ? explorerUrl("tx", pickTx) : undefined;
+  if (!r) return <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.noKey")}</p>;
+  return (
+    <div className="flex flex-col gap-3" data-testid={GTID.reveal} data-value={check ? (check.ok ? "match" : check.why) : "waiting"}>
+      {!check ? <p className="ah-meta m-0" role="status">{t("guarded.reveal.waiting")}</p> : null}
+      {check && !check.ok ? <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.reveal.bad")}</p> : null}
+      {check?.ok ? (
+        <>
+          <p className="m-0 whitespace-pre-wrap text-[length:var(--fs-body-lg)] leading-snug" data-testid={GTID.words}>
+            {check.text}
+          </p>
+          {Object.keys(check.fields).length > 0 ? (
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+              {Object.entries(check.fields).map(([slot, value]) => (
+                <li key={slot} className="m-0">
+                  {value}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <p className="m-0 font-semibold" data-testid={GTID.match}>
+            {t("guarded.reveal.match")}
+          </p>
+        </>
+      ) : null}
+      {explorer ? (
+        <a className="ah-meta self-start" href={explorer} target="_blank" rel="noopener noreferrer">
+          {t("guarded.reveal.explorer")}
+        </a>
+      ) : null}
+    </div>
+  );
+}
+
+/** Under the lens: whose key every body was checked by, what the cards were sealed to, the exact hashes. */
+function Lens({ chainId, handId, terms, r, base, verifier, paid }: { chainId: number; handId: bigint; terms: GuardTerms; r?: Hex; base?: string; verifier?: Verifier; paid?: Hex }) {
+  const lens = useLens();
+  if (!lens) return null;
+  const status: Status | undefined = verifier?.status.state === "ok" ? verifier.status.value : undefined;
+  const cards: Read<Cards | undefined> | undefined = verifier?.cards;
+  const opened = cards?.state === "ok" ? cards.value : undefined;
+  return (
+    <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 border-t border-[var(--ink-a10)] pt-4" data-testid={GTID.lens}>
+      <Fact label={t("guarded.lens.verifier")}>
+        <Addr address={terms.verifier} full />
+      </Fact>
+      <Fact label={t("guarded.lens.checked")}>{t("guarded.lens.checkedBy", { hand: `${chainId}/${handId}` })}</Fact>
+      <Fact label={t("guarded.lens.guard")}>
+        <Addr address={terms.guard} full />
+      </Fact>
+      <Fact label={t("guarded.lens.owner")}>
+        <Addr address={terms.owner} full />
+      </Fact>
+      <Fact label={t("guarded.lens.rule")}>
+        <span className="ah-meta ah-meta--exact break-all">{terms.ruleHash}</span>
+      </Fact>
+      {r ? (
+        <Fact label={t("guarded.lens.sealed")}>
+          <span className="ah-meta ah-meta--exact break-all">{t("guarded.lens.sealedTo", { r: publicOf(r), n: opened?.n ?? "…" })}</span>
+        </Fact>
+      ) : null}
+      {opened ? (
+        <Fact label="cardsHash">
+          <span className="ah-meta ah-meta--exact break-all">{opened.cardsHash}</span>
+        </Fact>
+      ) : null}
+      {status ? (
+        <Fact label={t("guarded.lens.dropped")}>
+          <span className="ah-meta ah-meta--exact">{Object.entries(status.dropped).map(([reason, n]) => `${reason} ${n}`).join(" · ")}</span>
+        </Fact>
+      ) : null}
+      {status?.ens ? (
+        <Fact label="ENS">
+          <span className="ah-meta ah-meta--exact break-all">{status.ens.name}</span>
+        </Fact>
+      ) : null}
+      {paid ? (
+        <Fact label="thanks.giveHash">
+          <span className="ah-meta ah-meta--exact break-all">{paid}</span>
+        </Fact>
+      ) : null}
+      {base ? (
+        <Fact label={t("guarded.lens.endpoint")}>
+          <span className="ah-meta ah-meta--exact break-all">{base}</span>
+        </Fact>
+      ) : null}
+    </dl>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <dt className="ah-meta m-0">{label}</dt>
+      <dd className="m-0 min-w-0">{children}</dd>
+    </>
+  );
+}
