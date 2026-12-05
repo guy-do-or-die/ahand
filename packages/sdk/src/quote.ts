@@ -1,13 +1,13 @@
 import { bytesToHex, getAddress, hexToBytes, isAddressEqual, stringToBytes, type Address, type Hex } from "viem";
 
-import { REPORT_DATA_TAG, type AttestBody, type InfoBody, type Signed } from "../../judge/src/api.ts";
-import type { JudgeRecords } from "./ens.js";
+import { REPORT_DATA_TAG, type AttestBody, type InfoBody, type Signed } from "../../mod/src/api.ts";
+import type { ModRecords } from "./ens.js";
 
 /**
  * Line 3 of the helper's check: the verifier proves, with a fresh TDX quote, which code runs and
  * which keys it holds.
  *
- *   report_data = sha256("ahand-judge/v1" ‖ K ‖ N ‖ J_id) ‖ nonce            (api.ts)
+ *   report_data = sha256("ahand-mod/v1" ‖ K ‖ N ‖ J_id) ‖ nonce            (api.ts)
  *   the quote verifies to Intel's root, TCB UpToDate, TD not in debug        (an injected verifier:
  *                                                                              @phala/dcap-qvl in the app)
  *   MRTD and RTMR0–2 are pinned here (the OS image), RTMR3 replays from the event log,
@@ -37,7 +37,7 @@ export interface QuotePins {
 }
 
 /** The envs the verifier's compose may let in, exactly. */
-export const ALLOWED_ENVS = ["ACI_KEY", "JUDGE_ID_KEY"] as const;
+export const ALLOWED_ENVS = ["ACI_KEY", "MOD_ID_KEY"] as const;
 
 /** What a quote verifier answers: Intel's chain and the TCB status. */
 export interface VerifiedQuote {
@@ -198,7 +198,7 @@ export function checkAppCompose(appCompose: string, expect: { core?: Address; fa
 
 export interface CheckQuoteInput {
   endpoint: string;
-  ens: Pick<JudgeRecords, "core" | "factory" | "token" | "compose">;
+  ens: Pick<ModRecords, "core" | "factory" | "token" | "compose">;
   /** The guard factory's USDC, as the chain says; ENS's `ahand.token` must match it too. */
   verify?: QuoteVerifier;
   pins?: QuotePins;
