@@ -3,7 +3,7 @@ import { mainnet } from "viem/chains";
 import { normalize } from "viem/ens";
 
 /**
- * A rule that names the person it seeks by an ENS name (the sealed reader, step C5a).
+ * A rule that names the person it seeks by an ENS name (a Hand with a mod, step C5a).
  *
  * The asker knows the person by a name the person chose and bound to their own key outside aHand.
  * At the raise the asker's client reads the name on Ethereum mainnet (read only) and seals the name,
