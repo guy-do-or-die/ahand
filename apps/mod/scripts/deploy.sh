@@ -31,7 +31,8 @@
 # Flags (READER.md §7.1): node prod5, whose gateway is dstack-pha1-prod5.phala.network (the site's
 # guard endpoints must allow https://*.dstack-pha1-prod5.phala.network), tdx.small,
 # Phala KMS, public logs OFF, sysinfo and tcbinfo public, listed on trust.phala.com, no dev image or
-# SSH. phala@1.2.8: 1.2.9 breaks on a clean install.
+# SSH. phala@1.2.8: 1.2.9 breaks on a clean install. --no-dev-os keeps 1.2.8 from sealing a local
+# ~/.ssh/*.pub into the env as DSTACK_AUTHORIZED_KEYS, which would add a third name to allowed_envs.
 set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -62,6 +63,7 @@ MOD_ID_KEY=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync(process.a
   --node "$NODE" \
   --instance-type tdx.small \
   --kms phala \
+  --no-dev-os \
   --no-public-logs \
   --public-sysinfo \
   --public-tcbinfo \
