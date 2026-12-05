@@ -191,12 +191,12 @@ export function veniceE2eeTransport(o: {
 
 export const CALL_RESERVE_USD = 0.002;
 
-/** The verifier-wide daily cap on model spend: $3 until the freeze (W3), $1 after (READER A9, S9). */
+/** The mod-wide daily cap on model spend: $3 until the freeze (W3), $1 after (READER A9, S9). */
 export const DAILY_CAP_USD = { beforeFreeze: 3, afterFreeze: 1 } as const;
 
 /**
  * Model spend: per Hand min($1, 5% of the reward), at most a quarter of that per hour, and one daily
- * cap for the whole verifier ($3 before W3, $1 after). Past any limit the Hand runs code-only.
+ * cap for the whole mod ($3 before W3, $1 after). Past any limit the Hand runs code-only.
  * Time is Base block time in seconds, passed in by the service. With `freezeAt` the cap drops to
  * $1 by itself from that time on, so the frozen image needs no redeploy for it.
  */

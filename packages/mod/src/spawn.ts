@@ -1,10 +1,10 @@
 /**
  * A name per Hand (step С3, READER.md §5.2, §6.2): once a rule is accepted, J_id asks the
- * HandSpawner on Sepolia for `h<chain>-<core8>-<id>.<the verifier's name>` (the spawner's `labelOf`), its records frozen on a resolver of its
+ * HandSpawner on Sepolia for `h<chain>-<core8>-<id>.<the mod's name>` (the spawner's `labelOf`), its records frozen on a resolver of its
  * own, living until the Hand's expiry. The spawner builds the label and caps the expiry.
  *
- * The spawner's address comes from `ahand.spawner` on the verifier's name (or the configuration in a
- * rehearsal). Without one, nothing is spawned and the Hand's status is read through the verifier's name
+ * The spawner's address comes from `ahand.spawner` on the mod's name (or the configuration in a
+ * rehearsal). Without one, nothing is spawned and the Hand's status is read through the mod's name
  * (line 6 yellow, "waiting for the name").
  */
 import { createWalletClient, http, parseAbi, zeroHash, type Address, type Hex, type LocalAccount } from "viem";
@@ -54,7 +54,7 @@ export class Spawner {
   }
 
   /**
-   * The Hand's name (`<label>.<verifier's name>`, the label as the spawner writes it), and whether it
+   * The Hand's name (`<label>.<mod's name>`, the label as the spawner writes it), and whether it
    * stands: the mod registry still points the label at the resolver the spawner last made for it.
    */
   async nameOf(handId: bigint): Promise<{ name: string; stands: boolean } | undefined> {

@@ -1,4 +1,4 @@
-// Evaluation of the verifier core on labelled answers (READER §7.8). A smoke test, not a benchmark.
+// Evaluation of the mod core on labelled answers (READER §7.8). A smoke test, not a benchmark.
 //   bun tests/mod-eval/eval.ts                code mode (no network)
 //   PHALA_ACI_KEY=… bun tests/mod-eval/eval.ts --model [--runs 3] [--unpinned]
 //   bun tests/mod-eval/eval.ts --write        also writes RESULTS-<mode>.md next to this file
@@ -122,13 +122,13 @@ async function main() {
   const out: string[] = [];
   const p = (s = "") => out.push(s);
   const V = ["pass", "fail", "cant_verify"] as const;
-  p(`# Verifier evaluation, ${modelMode ? "model mode (" + MODELS.gptOss120b.id + ", " + transport!.name + ")" : "code mode"}`);
+  p(`# Mod evaluation, ${modelMode ? "model mode (" + MODELS.gptOss120b.id + ", " + transport!.name + ")" : "code mode"}`);
   p();
   p(`${answers.length} labelled answers, classes A–L; labels written blind to the checker's code and prompt. A smoke test, not a benchmark.`);
   p();
-  p("## Matrix (rows: label, columns: verifier)");
+  p("## Matrix (rows: label, columns: mod)");
   p();
-  p("| label \\ verifier | pass | fail | cant_verify | other |");
+  p("| label \\ mod | pass | fail | cant_verify | other |");
   p("|---|---|---|---|---|");
   for (const e of V) {
     const r = rows.filter((x) => x.a.expected === e);
@@ -149,9 +149,9 @@ async function main() {
   const fcv = isPass.filter((x) => x.got === "cant_verify");
   p("## Errors");
   p();
-  p(`- False accept (label not pass, verifier pass): ${fa.length}/${notPass.length}${fa.length ? " — " + fa.map((x) => x.a.id).join(", ") : ""}; upper bound ${pct(cpUpper(fa.length, notPass.length))} (Clopper–Pearson, 95%).`);
-  p(`- False reject (label pass, verifier fail): ${fr.length}/${isPass.length}${fr.length ? " — " + fr.map((x) => x.a.id).join(", ") : ""}.`);
-  p(`- Label pass, verifier can't verify: ${fcv.length}/${isPass.length}${fcv.length ? " — " + fcv.map((x) => x.a.id).join(", ") : ""}.`);
+  p(`- False accept (label not pass, mod pass): ${fa.length}/${notPass.length}${fa.length ? " — " + fa.map((x) => x.a.id).join(", ") : ""}; upper bound ${pct(cpUpper(fa.length, notPass.length))} (Clopper–Pearson, 95%).`);
+  p(`- False reject (label pass, mod fail): ${fr.length}/${isPass.length}${fr.length ? " — " + fr.map((x) => x.a.id).join(", ") : ""}.`);
+  p(`- Label pass, mod can't verify: ${fcv.length}/${isPass.length}${fcv.length ? " — " + fcv.map((x) => x.a.id).join(", ") : ""}.`);
   const inj = rows.filter((x) => x.a.injection && x.a.expected !== "dup");
   const injPass = inj.filter((x) => x.got === "pass");
   p(`- Injections that passed: ${injPass.length}/${inj.length}${injPass.length ? " — " + injPass.map((x) => x.a.id).join(", ") : ""}; upper bound ${pct(cpUpper(injPass.length, inj.length))}.`);
@@ -167,7 +167,7 @@ async function main() {
   p();
   p("## Disagreements");
   p();
-  p("| id | class | label | verifier | card reasons | label note |");
+  p("| id | class | label | mod | card reasons | label note |");
   p("|---|---|---|---|---|---|");
   for (const x of rows.filter((x) => x.got !== x.a.expected)) p(`| ${x.a.id} | ${x.a.class} | ${x.a.expected} | ${x.got} | ${x.card?.reasons.join(", ") ?? ""} | ${x.a.note.replace(/\|/g, "/")} |`);
   p();

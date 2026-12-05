@@ -23,11 +23,11 @@ import { clientOf } from "../../chain";
 import { config } from "../../config";
 
 /**
- * A guarded Hand on /give (the sealed reader): its answer is sealed to the verifier N, whole and
+ * A guarded Hand on /give (the sealed reader): its answer is sealed to the mod N, whole and
  * with one value per hidden-fact slot, never to the asker. Before anything is confirmed the SDK's
  * `checkSealTarget` runs; any red line and nothing is sent ("not checked, not sent").
  *
- * On the stand (a local chain) the verifier runs on the operator's machine, so line 3 says
+ * On the stand (a local chain) the mod runs on the operator's machine, so line 3 says
  * "operator", and the ENS records are the stand's own, fixed. Anywhere else both are refusals.
  */
 
@@ -44,14 +44,14 @@ export function onStand(): boolean {
 
 /**
  * Where the check reads ENS from. On a public chain: the configured Sepolia RPCs. On the stand,
- * whose Core no ENS name points at: the stand's own records, from its verifier (`guard.endpoints`,
+ * whose Core no ENS name points at: the stand's own records, from its mod (`guard.endpoints`,
  * an exact http origin there), the clone's factory and the factory's USDC.
  */
 async function guardEns(opened: OpenedAddress, said: GuardDescription): Promise<GuardEns> {
   const guard = config.guard;
   if (!onStand()) return sepoliaEns(sepoliaReader(guard?.ens.rpcUrls.length ? guard.ens.rpcUrls : SEPOLIA_RPCS));
   const endpoint = guard?.endpoints.find((pattern) => !pattern.includes("*"));
-  if (!endpoint) throw new Error("the stand names no verifier");
+  if (!endpoint) throw new Error("the stand names no mod");
   const base = clientOf(opened.domain.chainId);
   const { jId } = await fetchInfo(endpoint);
   const factory = (await base.readContract({ address: said.guard, abi: aHandGuardAbi, functionName: "factory" })) as Address;
@@ -94,7 +94,7 @@ export async function runSealCheck(opened: OpenedAddress, said: GuardDescription
 }
 
 /**
- * Waits for the verifier's receipt (`Held`, K's signature): the answer arrived and its order is
+ * Waits for the mod's receipt (`Held`, K's signature): the answer arrived and its order is
  * fixed. The outbox keeps sending meanwhile; no receipt after the tries is said, never hidden.
  */
 export async function waitHeld(target: SealTarget, giveHash: Hex, tries = 20, pauseMs = 3000): Promise<HeldBody | undefined> {
@@ -104,7 +104,7 @@ export async function waitHeld(target: SealTarget, giveHash: Hex, tries = 20, pa
       const held = await fetchHeld(target, giveHash);
       if (held) return held;
     } catch {
-      // the verifier did not answer this time: asked again below
+      // the mod did not answer this time: asked again below
     }
     await new Promise((resolve) => setTimeout(resolve, pauseMs));
   }

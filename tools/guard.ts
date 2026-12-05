@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * A guarded Hand (the sealed reader) from a clone, against a stand slot whose verifier runs in
+ * A guarded Hand (the sealed reader) from a clone, against a stand slot whose mod runs in
  * operator mode (`bun infra/stand/sealed.ts up --slot N`):
  *
  *   bun tools/guard.ts raise  --slot N --question "…" --fact pet_name=Barsik,Барсик --fact apartment_number=12
@@ -10,11 +10,11 @@
  *   bun tools/guard.ts award  --slot N --hand ID [--jump]
  *   bun tools/guard.ts reveal --slot N --hand ID
  *
- * `raise` builds the rule, describes the Hand with the verifier's keys and the public rule, raises it
+ * `raise` builds the rule, describes the Hand with the mod's keys and the public rule, raises it
  * through the asker's guard clone, seals the rule to N and prints the live link and the asker's page.
  * `give` runs the helper's check (lines 1–8, the SDK's `checkSealTarget`: line 3 is "operator" on a
  * stand only), commits the words, seals them to N and waits for K's Held. `pick` opens the cards with
- * R and signs the owner's Pick, which the verifier relays. `award` asks the verifier to award the best
+ * R and signs the owner's Pick, which the mod relays. `award` asks the mod to award the best
  * pass after the deadline (`--jump` moves the stand's clock there). `reveal` waits for the paid words
  * on R and checks them against Core's thanks.
  *
@@ -124,7 +124,7 @@ function encodeCall(abi: readonly unknown[], functionName: string, args: unknown
 
 const post = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
-/** A body the verifier signed; K is the Hand's (`terms.verifier`), or for /v1/info the body's own. */
+/** A body the mod signed; K is the Hand's (`terms.mod`), or for /v1/info the body's own. */
 async function signedCall<T>(url: string, k: Address | "own", init?: RequestInit): Promise<T> {
   const answer = await fetch(url, init);
   if (!answer.ok) throw new Error(`${url}: ${answer.status} ${await answer.text()}`);
@@ -201,14 +201,14 @@ async function raise(world: World, slot: number, argv: string[]): Promise<void> 
     to: guard,
     data: encodeCall(aHandGuardAbi, "raise", [
       { token: mod.usdc, reward, expiry, rootKey, payoutGasK: 250, minClaimBps: 8000, dataHash: described.dataHash },
-      { verifier: info.k, deadline, autoAward: rule.autoAward, ruleHash },
+      { mod: info.k, deadline, autoAward: rule.autoAward, ruleHash },
     ]),
   });
   const handId = raisedIn(receipt, world.core);
 
   const sealed: RulesSealed = { rule: ruleText, ruleSalt, statements: described.statements };
   const accepted = await signedCall<RulesBody>(`${mod.url}/v1/rules`, info.k, post({ chainId: world.stand.chainId, handId: handId.toString(), from: r.pub, sealed: sealPayload(r.secret, info.n, sealed) }));
-  check(accepted.ok, `the verifier refused the rule: ${"error" in accepted ? accepted.error : "?"}`);
+  check(accepted.ok, `the mod refused the rule: ${"error" in accepted ? accepted.error : "?"}`);
 
   const { hand } = await readHand(world.client, world.core, handId);
   const publicPart = packAttachments(described.publicPart);
@@ -273,7 +273,7 @@ async function give(world: World, slot: number, argv: string[]): Promise<void> {
     }
     await sleep(200);
   }
-  throw new Error("no Held from the verifier: the outbox would send again");
+  throw new Error("no Held from the mod: the outbox would send again");
 }
 
 /* ------------------------------------------------------------------- pick */
@@ -297,7 +297,7 @@ async function pick(world: World, slot: number, argv: string[]): Promise<void> {
   const owner = world.account(state.asker);
   const sig = await owner.signTypedData({ domain: guardDomain(state.chainId, state.guard), types: PICK_TYPES, primaryType: "Pick", message: { handId: BigInt(state.handId), giveHash: chosen, cardsHash: plain.cardsHash } });
   const picked = await signedCall<{ txHash?: Hex; refused?: string }>(`${mod.url}/v1/pick`, state.k, post({ chainId: state.chainId, handId: state.handId, giveHash: chosen, cardsHash: plain.cardsHash, sig }));
-  check(picked.txHash, `the verifier refused the Pick: ${picked.refused}`);
+  check(picked.txHash, `the mod refused the Pick: ${picked.refused}`);
   await world.test.mine({ blocks: 1 }).catch(() => undefined);
   const receipt = await world.client.waitForTransactionReceipt({ hash: picked.txHash, pollingInterval: 200 });
   check(receipt.status === "success", "thankPicked reverted");

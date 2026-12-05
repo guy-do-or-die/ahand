@@ -148,7 +148,7 @@ const ru: Record<keyof typeof en, string> = {
   "give.guard.line.hand": "Рука",
   "give.guard.line.ens": "Имена в ENS",
   "give.guard.line.quote": "Цитата TEE",
-  "give.guard.line.verifier": "Рука и модератор",
+  "give.guard.line.mod": "Рука и модератор",
   "give.guard.line.rule": "Правило принято",
   "give.guard.line.name": "Имя руки",
   "give.guard.line.learns": "Что узнает поднявший руку",

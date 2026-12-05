@@ -50,7 +50,7 @@ async function quoteOf(reportData: Hex, rtmr3: Hex, debug = false): Promise<Hex>
 
 const PINS: QuotePins = { mrtd: [MRTD], rtmr0: [RTMR[0]], rtmr1: [RTMR[1]], rtmr2: [RTMR[2]], compose: [C], ensCompose: false };
 
-function verifierAt(attest: Partial<AttestBody>, mode: "tee" | "operator" = "tee") {
+function modAt(attest: Partial<AttestBody>, mode: "tee" | "operator" = "tee") {
   return (async (url: string) => {
     const info: InfoBody = { jId: J_ID, k: K, n: N, boot: 1, mode };
     if (url.endsWith("/v1/info")) return new Response(JSON.stringify({ body: JSON.stringify(info), sig: "0x" }));
@@ -80,13 +80,13 @@ describe("line 3: the quote", () => {
     expect(td).toEqual({ debug: true, mrtd: MRTD, rtmr: [...RTMR, `0x${"33".repeat(48)}`], reportData: `0x${"77".repeat(64)}` });
   });
 
-  test("a verifier on the operator's machine is 'operator', with its own word for K, N and J_id", async () => {
-    const check = await checkQuote({ endpoint: "https://j", ens, fetch: verifierAt({}, "operator") });
+  test("a mod on the operator's machine is 'operator', with its own word for K, N and J_id", async () => {
+    const check = await checkQuote({ endpoint: "https://j", ens, fetch: modAt({}, "operator") });
     expect(check).toMatchObject({ state: "operator", k: K, n: N, jId: J_ID });
   });
 
   test("a whole quote passes", async () => {
-    const check = await checkQuote({ endpoint: "https://j", ens, fetch: verifierAt(await goodAttest()), verify: upToDate, pins: PINS, nonce: NONCE });
+    const check = await checkQuote({ endpoint: "https://j", ens, fetch: modAt(await goodAttest()), verify: upToDate, pins: PINS, nonce: NONCE });
     expect(check.why).toBeUndefined();
     expect(check.state).toBe("pass");
     expect(check.facts.compose).toBe(C);
@@ -108,12 +108,12 @@ describe("line 3: the quote", () => {
       "event-digest",
     ],
   ] as [string, Parameters<typeof goodAttest>[0], Record<string, unknown>, string][])("refuses %s", async (_what, attest, input, why) => {
-    const check = await checkQuote({ endpoint: "https://j", ens, fetch: verifierAt(await goodAttest(attest)), verify: upToDate, pins: PINS, nonce: NONCE, ...(input as object) });
+    const check = await checkQuote({ endpoint: "https://j", ens, fetch: modAt(await goodAttest(attest)), verify: upToDate, pins: PINS, nonce: NONCE, ...(input as object) });
     expect(check).toMatchObject({ state: "fail", why });
   });
 
   test("a compose ENS lists after the freeze passes", async () => {
-    const check = await checkQuote({ endpoint: "https://j", ens: { ...ens, compose: `0x${"00".repeat(32)},${C}` }, fetch: verifierAt(await goodAttest()), verify: upToDate, pins: { ...PINS, ensCompose: true }, nonce: NONCE });
+    const check = await checkQuote({ endpoint: "https://j", ens: { ...ens, compose: `0x${"00".repeat(32)},${C}` }, fetch: modAt(await goodAttest()), verify: upToDate, pins: { ...PINS, ensCompose: true }, nonce: NONCE });
     expect(check.state).toBe("pass");
   });
 
@@ -128,7 +128,7 @@ describe("line 3: the quote", () => {
   });
 
   test("refuses a quote for another nonce", async () => {
-    const check = await checkQuote({ endpoint: "https://j", ens, fetch: verifierAt(await goodAttest()), verify: upToDate, pins: PINS, nonce: `0x${"98".repeat(32)}` });
+    const check = await checkQuote({ endpoint: "https://j", ens, fetch: modAt(await goodAttest()), verify: upToDate, pins: PINS, nonce: `0x${"98".repeat(32)}` });
     expect(check).toMatchObject({ state: "fail", why: "nonce" });
   });
 

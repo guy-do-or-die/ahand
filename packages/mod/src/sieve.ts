@@ -1,4 +1,4 @@
-// The cheap, model-free stages of the verifier's answer sieve (READER §7.4): size limits,
+// The cheap, model-free stages of the mod's answer sieve (READER §7.4): size limits,
 // the Hand/deadline gate, exact duplicates, the junk filter, and the public counters.
 // Signature and fingerprint stages (S1, S4, S5) need keys and chains and live in the service.
 import { createHash } from "node:crypto";

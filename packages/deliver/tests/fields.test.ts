@@ -7,7 +7,7 @@ import { secretBytes } from "../src/envelope.ts";
 import { checkEnvelope as checkBefore } from "./fixtures/envelope-before-receipt.ts";
 import { HAND } from "./helpers.ts";
 
-const verifier = newChatKey();
+const mod = newChatKey();
 const giver = newChatKey();
 const salt = `0x${"5a".repeat(32)}` as const;
 
@@ -23,15 +23,15 @@ function rawContent(wrap: NostrEvent, secret: string): unknown {
 
 describe("a guarded answer's fields and salt", () => {
   test("ride in a give and come out of the wrap as they went in", () => {
-    const { wrap } = wrapEnvelope(verifier.pub, guarded(), giver.secret);
-    const opened = unwrapEnvelope(wrap, verifier.secret);
+    const { wrap } = wrapEnvelope(mod.pub, guarded(), giver.secret);
+    const opened = unwrapEnvelope(wrap, mod.secret);
     expect(opened.envelope.fields).toEqual({ h1: "Zhuldyz", h2: "Barsik" });
     expect(opened.envelope.salt).toBe(salt);
   });
 
   test("a reader built before them drops both and reads the give as before", () => {
-    const { wrap } = wrapEnvelope(verifier.pub, guarded(), giver.secret);
-    const before = checkBefore(rawContent(wrap, verifier.secret));
+    const { wrap } = wrapEnvelope(mod.pub, guarded(), giver.secret);
+    const before = checkBefore(rawContent(wrap, mod.secret));
     expect("fields" in before || "salt" in before).toBe(false);
     expect(before.giveLink).toBe("http://127.0.0.1:18300/#abc");
   });
@@ -82,19 +82,19 @@ describe("a guarded reveal's helper key", () => {
   const r = newChatKey();
   const helper = newChatKey();
   const reveal = (extra: Record<string, unknown> = {}) =>
-    ({ v: 1, kind: "give", hand: { ...HAND }, giveLink: "http://127.0.0.1:18300/#abc", text: "It is me", fields: { h1: "Barsik" }, salt, replyTo: verifier.pub, helper: helper.pub, ...extra }) as Envelope;
+    ({ v: 1, kind: "give", hand: { ...HAND }, giveLink: "http://127.0.0.1:18300/#abc", text: "It is me", fields: { h1: "Barsik" }, salt, replyTo: mod.pub, helper: helper.pub, ...extra }) as Envelope;
 
   test("comes out of the mod's wrap under R with the words, and the helper still reachable", () => {
-    const { wrap } = wrapEnvelope(r.pub, reveal(), verifier.secret);
+    const { wrap } = wrapEnvelope(r.pub, reveal(), mod.secret);
     const opened = unwrapEnvelope(wrap, r.secret);
-    expect(opened.envelope.replyTo).toBe(verifier.pub);
+    expect(opened.envelope.replyTo).toBe(mod.pub);
     expect(opened.envelope.helper).toBe(helper.pub);
     expect(opened.envelope.fields).toEqual({ h1: "Barsik" });
     expect(opened.envelope.salt).toBe(salt);
   });
 
   test("a reader built before it drops it and reads the reveal as a give", () => {
-    const { wrap } = wrapEnvelope(r.pub, reveal(), verifier.secret);
+    const { wrap } = wrapEnvelope(r.pub, reveal(), mod.secret);
     const before = checkBefore(rawContent(wrap, r.secret));
     expect("helper" in before).toBe(false);
     expect(before.text).toBe("It is me");

@@ -130,7 +130,7 @@ export interface ModRecords {
   token?: Address;
   /** mod.ahand.eth `addr(60)`: J_id. */
   jId?: Address;
-  /** `agent-endpoint[web]`: the verifier's URL. */
+  /** `agent-endpoint[web]`: the mod's URL. */
   endpoint?: string;
   /** `ahand.guards`: the guard factory (CAIP-10). */
   factory?: Address;

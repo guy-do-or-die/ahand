@@ -1,18 +1,18 @@
 /**
- * The sealed reader on a stand slot: the guard factory beside the slot's Core, the verifier in
+ * The sealed reader on a stand slot: the guard factory beside the slot's Core, the mod in
  * operator mode (no TEE: the stand only, READER.md §7.1), and a whole guarded round driven from here.
  *
- *   bun infra/stand/sealed.ts up    --slot N [--compose FILE]   deploy the guard factory, start the verifier
+ *   bun infra/stand/sealed.ts up    --slot N [--compose FILE]   deploy the guard factory, start the mod
  *                                                (detached; with --compose, the CVM's compose under docker)
  *   bun infra/stand/sealed.ts round --slot N     one Hand paid by the owner's Pick, one by K's Award
- *   bun infra/stand/sealed.ts down  --slot N     stop the verifier
+ *   bun infra/stand/sealed.ts down  --slot N     stop the mod
  *
  * The slot's chain and relay must be up (`bun infra/stand/stand.ts up --slot N --no-view`).
- * `round` uses the running verifier of `up` when there is one, else starts one in this process.
+ * `round` uses the running mod of `up` when there is one, else starts one in this process.
  *
  * Keys: anvil's public test accounts (the asker is account 1, the passer 2, helpers 4 and 5); the
  * factory is deployed by `forge script --unlocked` from account 0, no key on a command line. J_id
- * and R are drawn at random per run; J_id reaches the detached verifier only through its
+ * and R are drawn at random per run; J_id reaches the detached mod only through its
  * environment and is funded with anvil_setBalance.
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -104,7 +104,7 @@ export async function deployGuard(stand: StandFacts): Promise<{ factory: Address
   return { factory: json.factory, usdc };
 }
 
-/* --------------------------------------------------------------- verifier */
+/* --------------------------------------------------------------- mod */
 
 function modEnv(stand: StandFacts, factory: Address, usdc: Address, jidKey: Hex, port: number): Record<string, string> {
   return {
@@ -202,19 +202,19 @@ async function up(slot: number, composeFile?: string): Promise<ModFile> {
   }
   const record: ModFile = { url, pid, factory, usdc, jid };
   writeFileSync(modFile(slot), JSON.stringify(record, null, 2));
-  say(pid < 0 ? `verifier (operator mode, docker compose project ahand-mod-${slot}) on ${url}` : `verifier (operator mode) on ${url}, pid ${pid}, log ${log}`);
+  say(pid < 0 ? `mod (operator mode, docker compose project ahand-mod-${slot}) on ${url}` : `mod (operator mode) on ${url}, pid ${pid}, log ${log}`);
   say(`guard factory ${factory}`);
   return record;
 }
 
 function down(slot: number): void {
   const file = modFile(slot);
-  if (!existsSync(file)) return say("no verifier on this slot");
+  if (!existsSync(file)) return say("no mod on this slot");
   const { pid } = JSON.parse(readFileSync(file, "utf8")) as ModFile;
   if (pid < 0) {
     spawnSync("docker", ["compose", "-p", `ahand-mod-${slot}`, "down"], { stdio: "inherit" });
     rmSync(file, { force: true });
-    return say("stopped the docker verifier");
+    return say("stopped the docker mod");
   }
   try {
     process.kill(-pid, "SIGTERM");
@@ -226,7 +226,7 @@ function down(slot: number): void {
     }
   }
   rmSync(file, { force: true });
-  say(`stopped verifier ${pid}`);
+  say(`stopped mod ${pid}`);
 }
 
 /* ------------------------------------------------------------------ client */
@@ -311,7 +311,7 @@ async function raiseGuarded(world: World, mod: { url: string; k: Address; n: Hex
     to: guard,
     data: encodeCall(aHandGuardAbi, "raise", [
       { token: usdc, reward, expiry, rootKey, payoutGasK: 250, minClaimBps: 8000, dataHash },
-      { verifier: mod.k, deadline, autoAward: true, ruleHash },
+      { mod: mod.k, deadline, autoAward: true, ruleHash },
     ]),
   });
   const handId = raisedIn(receipt, world.core);
@@ -436,7 +436,7 @@ async function round(slot: number): Promise<void> {
   let jf: ModFile;
   if (existsSync(modFile(slot))) {
     jf = JSON.parse(readFileSync(modFile(slot), "utf8"));
-    say(`using the running verifier ${jf.url}`);
+    say(`using the running mod ${jf.url}`);
   } else {
     const { factory, usdc } = await deployGuard(stand);
     const jidKey = generatePrivateKey();
@@ -445,7 +445,7 @@ async function round(slot: number): Promise<void> {
     const started = await start(modEnv(stand, factory, usdc, jidKey, port));
     stopInProcess = started.stop;
     jf = { url: `http://127.0.0.1:${started.port}`, pid: process.pid, factory, usdc, jid: privateKeyToAddress(jidKey) };
-    say(`verifier started in this process on ${jf.url}`);
+    say(`mod started in this process on ${jf.url}`);
   }
   try {
     const info = await call<{ k: Address; n: Hex; jId: Address; mode: string; boot: number }>(`${jf.url}/v1/info`, undefined);

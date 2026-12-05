@@ -85,11 +85,11 @@ type Phase =
       /** The giver's own record of an answer no outbox entry holds (given.ts): its words and salt. */
       givenKey?: string;
       keyFile: boolean;
-      /** A guarded Hand's answer: the lines it passed, and whether the verifier confirmed it holds it. */
+      /** A guarded Hand's answer: the lines it passed, and whether the mod confirmed it holds it. */
       guarded?: { lines: CheckLine[]; held: "waiting" | "held" | "missing"; seq?: number };
     };
 
-/** What a guarded answer's check hands its delivery: the verifier, the lines, the text and the slot values. */
+/** What a guarded answer's check hands its delivery: the mod, the lines, the text and the slot values. */
 interface Sealed {
   target: NonNullable<SealCheck["target"]>;
   /** The Hand's reveal key R (`reveal.n1`). */
@@ -264,7 +264,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const oneTime = payeeChoice?.signing.kind === "one-time" && !payeeChoice.signing.keep;
   const objectionSaid = objection === "yes" && oneTime ? "oneTime" : objection;
   const busy = phase.kind === "busy";
-  // A guarded Hand (the sealed reader): the answer goes whole to its verifier, with one value per hidden-fact slot.
+  // A guarded Hand (the sealed reader): the answer goes whole to its mod, with one value per hidden-fact slot.
   const guard = useMemo(() => guardOf(opened), [opened]);
   const rule = guard && guard !== "broken" ? guard.rulePublic : undefined;
   const slots: SlotId[] = rule ? slotsOf(rule) : [];
@@ -281,7 +281,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     const held = wordsOf(gist);
     let words = answerWords(hook, held);
     // A guarded Hand: lines 1–8 first. Any red line and nothing is confirmed or sent. The answer
-    // then goes whole (no hook first), with the slot lines, under one salt sealed to the verifier.
+    // then goes whole (no hook first), with the slot lines, under one salt sealed to the mod.
     let sealed: Sealed | undefined;
     if (guard) {
       setPhase({ kind: "busy", step: "guard" });
@@ -374,8 +374,8 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   }
 
   /**
-   * A guarded answer's delivery: sealed to the verifier N with its slot values and salt, then the
-   * verifier's receipt (Held, K's signature) is waited for. The outbox keeps sending until it comes.
+   * A guarded answer's delivery: sealed to the mod N with its slot values and salt, then the
+   * mod's receipt (Held, K's signature) is waited for. The outbox keeps sending until it comes.
    */
   async function sendSealed(sealed: Sealed, outcome: Extract<AnswerOutcome, { ok: true }>, payee: Address, keyFile: boolean, signer: Address) {
     const ref = { chainId: opened.domain.chainId, core, handId: handId.toString() };
@@ -578,7 +578,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
             </div>
           ) : null}
           {/* Whether this hand leaves the giver an objection, said before a word is written (not on a
-              guarded Hand: the verifier, not the raiser, reads the answer and nothing is replied to). What the
+              guarded Hand: the mod, not the raiser, reads the answer and nothing is replied to). What the
               hand itself rules out (no chat, no receipts, a reward outside the measure) and an answer
               by a one-time key, which is wiped and so could never object, stand in the calm view;
               what is the network's or the weight's is the lens's. */}
@@ -765,7 +765,7 @@ function AgreeCard({
 const STEPS: AnswerStep[] = ["confirm", "here", "core", "write"];
 const STEP_WORDS: Record<AnswerStep, string> = { guard: "give.check.guard", confirm: "give.check.confirm", here: "give.check.here", core: "give.check.core", write: "give.check.write" };
 
-/** The answer's steps, in the kit's one list; `asking`: the account's own window is open to confirm it. A guarded Hand checks its verifier first. */
+/** The answer's steps, in the kit's one list; `asking`: the account's own window is open to confirm it. A guarded Hand checks its mod first. */
 function Progress({ step, asking, guarded = false }: { step: AnswerStep; asking: boolean; guarded?: boolean }) {
   const steps: AnswerStep[] = guarded ? ["guard", ...STEPS] : STEPS;
   return (
@@ -919,7 +919,7 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
       </div>
       {phase.keyFile ? <p className="ah-note m-0">{t("give.keyFile")}</p> : null}
 
-      {/* A guarded answer: whether the verifier confirmed it holds it (Held, K's signature), and the lines it passed. */}
+      {/* A guarded answer: whether the mod confirmed it holds it (Held, K's signature), and the lines it passed. */}
       {phase.guarded ? (
         <div className="flex flex-col gap-3" data-testid={TID.give.guardHeld} data-value={phase.guarded.held}>
           <p className="ah-note m-0" role="status">

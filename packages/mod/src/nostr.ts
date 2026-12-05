@@ -1,5 +1,5 @@
 /**
- * Nostr for the verifier (READER.md §7.3): it listens for NIP-17 gift wraps to N on the configured
+ * Nostr for the mod (READER.md §7.3): it listens for NIP-17 gift wraps to N on the configured
  * relays, and sends only one kind of message, the reveal, to the asker's R.
  *
  * The listener is its own and small, not `@ahand/deliver`'s, for two reasons: stage S0 counts a

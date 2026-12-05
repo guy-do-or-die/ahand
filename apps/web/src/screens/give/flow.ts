@@ -183,7 +183,7 @@ export function filledFields(slots: SlotId[], typed: Partial<Record<SlotId, stri
   return out;
 }
 
-/** One value per slot, at most this long (the verifier's S0 limit). */
+/** One value per slot, at most this long (the mod's S0 limit). */
 export const MAX_SLOT_CHARS = 32;
 
 /** The words a guarded answer commits to: the whole text and the slot lines. */

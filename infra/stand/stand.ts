@@ -218,7 +218,7 @@ export function configOf(
     // The sealed reader: the slot's mod (infra/stand/sealed.ts) answers on this machine over http;
     // its name still resolves on Ethereum Sepolia, read through public RPCs.
     guard: {
-      verifier: MOD_NAME,
+      mod: MOD_NAME,
       ens: { chainId: ENS_CHAIN_ID, rpcUrls: ["https://ethereum-sepolia-rpc.publicnode.com", "https://sepolia.gateway.tenderly.co"] },
       endpoints: [`http://${HOST}:${modPortOf(ports)}`],
       pccs: "https://pccs.phala.network",

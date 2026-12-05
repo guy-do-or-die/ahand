@@ -4,7 +4,7 @@ import { REPORT_DATA_TAG, type AttestBody, type InfoBody, type Signed } from "..
 import type { ModRecords } from "./ens.js";
 
 /**
- * Line 3 of the helper's check: the verifier proves, with a fresh TDX quote, which code runs and
+ * Line 3 of the helper's check: the mod proves, with a fresh TDX quote, which code runs and
  * which keys it holds.
  *
  *   report_data = sha256("ahand-mod/v1" ‖ K ‖ N ‖ J_id) ‖ nonce            (api.ts)
@@ -15,11 +15,11 @@ import type { ModRecords } from "./ens.js";
  *   app_compose: exactly the two allowed envs, no SSH, no dev image, no local key provider,
  *   and Core, the guard factory and USDC as literals equal to ENS
  *
- * A verifier on the operator's own machine (`mode: "operator"`, a stand) has no quote: the line is
- * "operator", and only a stand accepts it (guard.ts). K, N and J_id are then the verifier's word.
+ * A mod on the operator's own machine (`mode: "operator"`, a stand) has no quote: the line is
+ * "operator", and only a stand accepts it (guard.ts). K, N and J_id are then the mod's word.
  */
 
-/** The image this SDK trusts: filled from the first CVM deploy. Empty: no TEE verifier passes yet. */
+/** The image this SDK trusts: filled from the first CVM deploy. Empty: no TEE mod passes yet. */
 export const QUOTE_PINS: QuotePins = { mrtd: [], rtmr0: [], rtmr1: [], rtmr2: [], compose: [], ensCompose: false };
 
 export interface QuotePins {
@@ -36,7 +36,7 @@ export interface QuotePins {
   ensCompose: boolean;
 }
 
-/** The envs the verifier's compose may let in, exactly. */
+/** The envs the mod's compose may let in, exactly. */
 export const ALLOWED_ENVS = ["ACI_KEY", "MOD_ID_KEY"] as const;
 
 /** What a quote verifier answers: Intel's chain and the TCB status. */
@@ -83,7 +83,7 @@ async function digest(algorithm: "SHA-256" | "SHA-384", bytes: Uint8Array): Prom
   return new Uint8Array(await globalThis.crypto.subtle.digest(algorithm, bytes as unknown as ArrayBuffer));
 }
 
-/** report_data as the verifier fills it: sha256(tag ‖ K ‖ N ‖ J_id) ‖ nonce. */
+/** report_data as the mod fills it: sha256(tag ‖ K ‖ N ‖ J_id) ‖ nonce. */
 export async function reportDataOf(k: Address, n: Hex, jId: Address, nonce: Hex): Promise<Hex> {
   const pre = new Uint8Array([...stringToBytes(REPORT_DATA_TAG), ...hexToBytes(k), ...hexToBytes(n), ...hexToBytes(jId)]);
   return bytesToHex(new Uint8Array([...(await digest("SHA-256", pre)), ...hexToBytes(nonce)]));
@@ -174,7 +174,7 @@ export function keyProviderOf(events: LogEvent[]): string | undefined {
 
 /**
  * What app_compose allows, read as dstack writes it: exactly the two envs, no SSH, no dev image,
- * no local key provider, the verifier's logs not public, and Core, the factory and USDC as literals.
+ * no local key provider, the mod's logs not public, and Core, the factory and USDC as literals.
  */
 export function checkAppCompose(appCompose: string, expect: { core?: Address; factory?: Address; usdc?: Address }): string | undefined {
   let doc: Record<string, unknown>;

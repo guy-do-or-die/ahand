@@ -1,5 +1,5 @@
 /**
- * The sealed reader's verifier (READER.md §4, §7): one process, its keys in RAM, no disk.
+ * The sealed reader's mod (READER.md §4, §7): one process, its keys in RAM, no disk.
  *
  *   bun packages/mod/src/main.ts
  *
@@ -16,8 +16,8 @@
  *   RELAYS         wss://a,wss://b          where gift wraps to N are read and reveals sent
  *   ENS_RPC        https://…                Ethereum Sepolia; absent on the stand (no ENS there)
  *   ENS_CHECK      strict | warn            strict: a mismatch with ENS stops the start
- *   SPAWNER        0x…                      optional; else `ahand.spawner` on the verifier's name
- *   PUBLIC_URL     https://…                this verifier's base URL, for the Hand's name
+ *   SPAWNER        0x…                      optional; else `ahand.spawner` on the mod's name
+ *   PUBLIC_URL     https://…                this mod's base URL, for the Hand's name
  *   PORT           8080
  *   MOD_FREEZE_AT      unix seconds   from then the model's daily cap is $1 (no redeploy at the freeze)
  *   MOD_DAILY_CAP_USD  ≤ 3            the daily cap before the freeze (default $3)
@@ -380,7 +380,7 @@ export function guardedGive(value: unknown): GuardedGive | undefined {
   };
 }
 
-/** The words a guarded give commits to: the SDK's rule, one implementation for helper and verifier. */
+/** The words a guarded give commits to: the SDK's rule, one implementation for helper and mod. */
 export { guardedWords };
 
 /* -------------------------------------------------------------------- boot */
@@ -437,7 +437,7 @@ export async function start(env: Record<string, string | undefined> = process.en
   };
 }
 
-/** Starts the verifier or exits 1 with a code: what `bun main.ts` and the CVM's loader run. */
+/** Starts the mod or exits 1 with a code: what `bun main.ts` and the CVM's loader run. */
 export function main(): void {
   start().catch((error) => {
     log("E_CONFIG", { kind: errorCode(error) });

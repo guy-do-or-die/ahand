@@ -189,7 +189,7 @@ export interface AppConfig {
    */
   signals?: SignalsConfig;
   /**
-   * Guarded Hands (the sealed reader): a verifier in a TEE reads the answers and the
+   * Guarded Hands (the sealed reader): a mod in a TEE reads the answers and the
    * raiser sees only its cards until the thank. Absent means none: the app offers no guarded Hand
    * and names none of these sources in its CSP.
    */
@@ -198,13 +198,13 @@ export interface AppConfig {
 
 /**
  * What a helper's check of a guarded Hand reaches from the browser (@ahand/sdk `checkSealTarget`):
- * the verifier's ENS name and where it resolves, the verifier itself, and the collateral that
+ * the mod's ENS name and where it resolves, the mod itself, and the collateral that
  * verifies its quote. Every source here goes into the CSP's connect-src (csp.ts `guardSourcesOf`),
- * and nothing else of Phala's: the model gateway (ACI) is the verifier's to call, never the page's.
+ * and nothing else of Phala's: the model gateway (ACI) is the mod's to call, never the page's.
  */
 export interface GuardConfig {
-  /** The verifier's ENS name, the one a Hand's description must name: @ahand/sdk `MOD_NAME`, "mod.ahand.eth", and no other. */
-  verifier: string;
+  /** The mod's ENS name, the one a Hand's description must name: @ahand/sdk `MOD_NAME`, "mod.ahand.eth", and no other. */
+  mod: string;
   /**
    * Where that name resolves: the chain (@ahand/sdk `ENS_CHAIN_ID`, Ethereum Sepolia) and its RPCs,
    * read through viem's UniversalResolver. The second is asked when the first fails: one public RPC
@@ -213,13 +213,13 @@ export interface GuardConfig {
   ens: { chainId: number; rpcUrls: string[] };
   /**
    * Ethereum mainnet's RPCs, for a rule that names a person by their ENS name (read with the
-   * verifier, never instead of it). Absent means no such rule.
+   * mod, never instead of it). Absent means no such rule.
    */
   mainnet?: { rpcUrls: string[] };
   /**
-   * Where the verifier answers, as CSP sources: a Phala Cloud gateway as
+   * Where the mod answers, as CSP sources: a Phala Cloud gateway as
    * `https://*.<gateway>.phala.network` (a CVM's address is `<app id>-<port>.<gateway>.phala.network`),
-   * an exact https origin, or on a local chain this machine's stand-in over http. The verifier's own
+   * an exact https origin, or on a local chain this machine's stand-in over http. The mod's own
    * address comes from ENS (`agent-endpoint[web]`); one outside these is refused.
    */
   endpoints: string[];

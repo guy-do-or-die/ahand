@@ -102,7 +102,7 @@ const handId = optional(flags, "hand") !== undefined ? BigInt(text(flags, "hand"
 
 async function terms() {
   return base!.readContract({ address: guard!, abi: aHandGuardAbi, functionName: "terms", args: [handId!] }) as Promise<{
-    verifier: Address;
+    mod: Address;
     deadline: number;
     autoAward: boolean;
     ruleHash: Hex;
@@ -127,11 +127,11 @@ async function raiseArgs(overrides: { reward?: bigint; minClaimBps?: number }) {
       minClaimBps: overrides.minClaimBps ?? 8000,
       dataHash: keccak256(toHex("sealed-reader attack")),
     },
-    { verifier: privateKeyToAddress(generatePrivateKey()), deadline: t + 7 * 86_400, autoAward: true, ruleHash: keccak256(toHex("rule")) },
+    { mod: privateKeyToAddress(generatePrivateKey()), deadline: t + 7 * 86_400, autoAward: true, ruleHash: keccak256(toHex("rule")) },
   ] as const;
 }
 
-/** The verifier registry's resolver for a label, read registry by registry (a missing name's UR lookup walks up to its parent). */
+/** The mod registry's resolver for a label, read registry by registry (a missing name's UR lookup walks up to its parent). */
 async function handResolver(label: string): Promise<Address> {
   const ahand = await ens!.readContract({ address: ETH_REGISTRY, abi: registryAbi, functionName: "getSubregistry", args: ["ahand"] });
   const mod = await ens!.readContract({ address: ahand, abi: registryAbi, functionName: "getSubregistry", args: [MOD_NAME.split(".")[0]!] });
@@ -198,7 +198,7 @@ async function plan(attack: Attack): Promise<Planned> {
       return { ...p, call: { chain: "base", key, address: guard, abi: aHandGuardAbi as Abi, functionName: "award", args } };
     }
     case "jid-set-address": {
-      const p: Planned = { expected: "EACUnauthorizedAccountRoles", who: "J_id (the verifier's gas key)" };
+      const p: Planned = { expected: "EACUnauthorizedAccountRoles", who: "J_id (the mod's gas key)" };
       if (!ens) return { ...p, skip: "needs --ens-rpc" };
       const resolver = await ens.getEnsResolver({ name: MOD_NAME, universalResolverAddress: UNIVERSAL_RESOLVER });
       const parent = await ens.getEnsResolver({ name: "ahand.eth", universalResolverAddress: UNIVERSAL_RESOLVER });

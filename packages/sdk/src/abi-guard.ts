@@ -154,7 +154,7 @@ export const aHandGuardAbi = [
         type: "tuple",
         internalType: "struct Terms",
         components: [
-          { name: "verifier", type: "address", internalType: "address" },
+          { name: "mod", type: "address", internalType: "address" },
           { name: "deadline", type: "uint40", internalType: "uint40" },
           { name: "autoAward", type: "bool", internalType: "bool" },
           { name: "ruleHash", type: "bytes32", internalType: "bytes32" },
@@ -188,7 +188,7 @@ export const aHandGuardAbi = [
         type: "tuple",
         internalType: "struct Terms",
         components: [
-          { name: "verifier", type: "address", internalType: "address" },
+          { name: "mod", type: "address", internalType: "address" },
           { name: "deadline", type: "uint40", internalType: "uint40" },
           { name: "autoAward", type: "bool", internalType: "bool" },
           { name: "ruleHash", type: "bytes32", internalType: "bytes32" },
@@ -280,7 +280,7 @@ export const aHandGuardAbi = [
         indexed: false,
         internalType: "struct Terms",
         components: [
-          { name: "verifier", type: "address", internalType: "address" },
+          { name: "mod", type: "address", internalType: "address" },
           { name: "deadline", type: "uint40", internalType: "uint40" },
           { name: "autoAward", type: "bool", internalType: "bool" },
           { name: "ruleHash", type: "bytes32", internalType: "bytes32" },
@@ -329,7 +329,7 @@ export const aHandGuardAbi = [
   { type: "error", name: "Initialized", inputs: [] },
   { type: "error", name: "InvalidShortString", inputs: [] },
   { type: "error", name: "NoAutoAward", inputs: [] },
-  { type: "error", name: "NoVerifier", inputs: [] },
+  { type: "error", name: "NoMod", inputs: [] },
   { type: "error", name: "NotFactory", inputs: [] },
   { type: "error", name: "NotGuarded", inputs: [] },
   { type: "error", name: "NotOwner", inputs: [] },

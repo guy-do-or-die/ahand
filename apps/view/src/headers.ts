@@ -23,7 +23,7 @@ import type { ViewConfig } from "./config.ts";
  * their own meta tag does: the page may register the site's /sw.js. exit.html never does.
  *
  * With `guard` (guarded Hands) the app's pages also name what a helper's check reaches, as the
- * app's csp.ts `guardSourcesOf` writes it: the verifier's ENS RPCs, its Phala gateway, Phala's PCCS.
+ * app's csp.ts `guardSourcesOf` writes it: the mod's ENS RPCs, its Phala gateway, Phala's PCCS.
  */
 
 /** What logging in through Privy needs beyond the app's own policy (the app's CSP holds the same sources). */

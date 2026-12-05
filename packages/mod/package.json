@@ -1,7 +1,7 @@
 {
   "name": "@ahand/mod",
   "version": "0.1.0",
-  "description": "The sealed reader: a verifier in a TDX enclave that reads answers sealed to it, checks them against the asker's rule and shows the asker only cards without their content",
+  "description": "The mod of a hand with a mod: an agent in a TDX enclave that reads answers sealed to it, checks them against the asker's rule and shows the asker only cards without their content",
   "private": true,
   "license": "MIT",
   "type": "module",

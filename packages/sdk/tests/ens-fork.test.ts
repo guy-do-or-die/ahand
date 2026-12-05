@@ -56,7 +56,7 @@ describe.skipIf(!RPC)("line 6 on a Sepolia fork with a spawned name", () => {
       readContract: async ({ functionName }: { functionName: string }) =>
         functionName === "hands" ? [G, expiry, now - 1, 0, records.token, 250, 8000, 5_000_000n, zeroAddress, described.dataHash]
         : functionName === "thanks" ? [zeroHash, zeroHash]
-        : functionName === "terms" ? { verifier: K, deadline: now + 3600, autoAward: true, ruleHash: RULE_HASH }
+        : functionName === "terms" ? { mod: K, deadline: now + 3600, autoAward: true, ruleHash: RULE_HASH }
         : functionName === "IMPL" ? `0x${"11".repeat(20)}`
         : true,
     } as unknown as PublicClient;
@@ -69,7 +69,7 @@ describe.skipIf(!RPC)("line 6 on a Sepolia fork with a spawned name", () => {
       quote: async () => quote,
       fetch: (async (url: string) => (statusUrls.push(url), new Response("{}", { status: 503 }))) as unknown as typeof fetch,
     });
-    expect(result.lines.slice(0, 6).map((l) => `${l.name}:${l.state}:${l.why ?? ""}`)).toEqual(["hand:pass:", "ens:pass:", "quote:pass:", "verifier:pass:", "rule:fail:status-signature", "name:pass:"]);
+    expect(result.lines.slice(0, 6).map((l) => `${l.name}:${l.state}:${l.why ?? ""}`)).toEqual(["hand:pass:", "ens:pass:", "quote:pass:", "mod:pass:", "rule:fail:status-signature", "name:pass:"]);
     // Status goes through the name's own endpoint (and fails here only because nothing answers it).
     expect(statusUrls).toEqual([name?.endpoint]);
   }, 120_000);

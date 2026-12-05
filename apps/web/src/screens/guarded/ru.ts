@@ -68,9 +68,9 @@ const ru: Record<keyof typeof en, string> = {
   "guarded.reveal.reply": "Написать помощнику",
   "guarded.reveal.explorer": "Посмотреть выплату",
 
-  "guarded.lens.verifier": "модератор K",
+  "guarded.lens.mod": "модератор K",
   "guarded.lens.checked": "подпись",
-  "guarded.lens.checkedBy": "статус и ответы: EIP-191 от K = guard.terms({hand}).verifier",
+  "guarded.lens.checkedBy": "статус и ответы: EIP-191 от K = guard.terms({hand}).mod",
   "guarded.lens.guard": "guard G",
   "guarded.lens.owner": "G.owner()",
   "guarded.lens.rule": "ruleHash",

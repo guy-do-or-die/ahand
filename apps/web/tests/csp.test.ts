@@ -98,7 +98,7 @@ describe("guarded Hands in the CSP", () => {
   const config = JSON.parse(readFileSync(resolve(import.meta.dirname, "../src/config/base-sepolia.json"), "utf8"));
   const connectOf = (csp: string) => csp.split("; ").find((d) => d.startsWith("connect-src "))!.split(" ").slice(1);
 
-  test("the public configuration adds its two Sepolia RPCs, the mainnet RPC, the verifier's Phala gateways and Phala's PCCS, by origin", () => {
+  test("the public configuration adds its two Sepolia RPCs, the mainnet RPC, the mod's Phala gateways and Phala's PCCS, by origin", () => {
     expect(guardSourcesOf(config.guard)).toEqual([
       "https://ethereum-sepolia-rpc.publicnode.com",
       "https://sepolia.gateway.tenderly.co",

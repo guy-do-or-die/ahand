@@ -1,5 +1,5 @@
 /**
- * What the sealed reader's demo scripts share: flags, keys, the verifier's public answers, raw
+ * What the sealed reader's demo scripts share: flags, keys, the mod's public answers, raw
  * relay reads, DNS names for ENSv2 and the decoding of a revert.
  *
  * Keys: on the stand and on anvil forks the scripts use anvil's public test keys. On a public test
@@ -59,7 +59,7 @@ export function optional(flags: Flags, name: string): string | undefined {
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
 
-/** Whether a URL points at this machine: the stand's relay, an anvil fork, a local verifier. */
+/** Whether a URL points at this machine: the stand's relay, an anvil fork, a local mod. */
 export function isLocal(url: string): boolean {
   try {
     return LOCAL_HOSTS.has(new URL(url).hostname);
@@ -92,16 +92,16 @@ export function keyFrom(env: string, anvilIndex: number, local: boolean): Hex {
   return key;
 }
 
-/* ------------------------------------------------------------ the verifier */
+/* ------------------------------------------------------------ the mod */
 
-/** GET a path of the verifier; a 200 is a Signed body. */
+/** GET a path of the mod; a 200 is a Signed body. */
 export async function getSigned<T>(base: string, path: string): Promise<Signed<T>> {
   const res = await fetch(new URL(path, base));
   if (!res.ok) throw new Error(`GET ${path}: ${res.status}`);
   return (await res.json()) as Signed<T>;
 }
 
-/** POST a JSON body to the verifier; a 200 is a Signed body. */
+/** POST a JSON body to the mod; a 200 is a Signed body. */
 export async function postSigned<T>(base: string, path: string, body?: unknown): Promise<Signed<T>> {
   const res = await fetch(new URL(path, base), {
     method: "POST",
@@ -121,7 +121,7 @@ export async function opened<T>(signed: Signed<T>, k: Hex): Promise<T> {
 
 /**
  * /v1/info, checked only against itself (its body names K and K signed it). Trust in K comes from
- * the chain (`terms(id).verifier`) and the quote, not from this call.
+ * the chain (`terms(id).mod`) and the quote, not from this call.
  */
 export async function infoOf(base: string): Promise<InfoBody> {
   const signed = await getSigned<InfoBody>(base, "/v1/info");

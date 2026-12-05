@@ -1,19 +1,19 @@
 #!/usr/bin/env bun
 /**
- * The shot "invalid MAC": the asker's own key cannot open an answer sealed to the verifier.
+ * The shot "invalid MAC": the asker's own key cannot open an answer sealed to the mod.
  *
  *   bun tools/sealed/asker-cannot-open.ts --relay ws://127.0.0.1:18547 --mod http://127.0.0.1:8080 \
  *       [--reveal-key-file <file with { "secret": "0x…" }>] [--limit 20]
  *   bun tools/sealed/asker-cannot-open.ts --relay ws://127.0.0.1:18547 --to 0x<N> --self-test
  *
- * It reads from the relay every gift wrap addressed to the verifier's inbox key N (N from the
- * verifier's /v1/info, or --to), then tries to open each one with the asker's reveal key R, the
+ * It reads from the relay every gift wrap addressed to the mod's inbox key N (N from the
+ * mod's /v1/info, or --to), then tries to open each one with the asker's reveal key R, the
  * key the asker holds and the page keeps in its address fragment. Each try ends in NIP-44's
  * `invalid MAC`: the wrap's outer layer is encrypted to N, and only N's secret, which exists only
- * in the enclave's RAM, opens it. With --mod it then shows the verifier did open them: the
+ * in the enclave's RAM, opens it. With --mod it then shows the mod did open them: the
  * Hand's public `received` counter (pass --chain and --hand).
  *
- * --self-test needs no verifier: it makes a throwaway N, seals one answer to it, shows R failing
+ * --self-test needs no mod: it makes a throwaway N, seals one answer to it, shows R failing
  * and N opening. That is the control: the same code opens the wrap with the right key.
  *
  * R: from --reveal-key-file (JSON `{ "secret": "0x…" }`), else a fresh key (any key but N's gives

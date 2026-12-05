@@ -1,11 +1,11 @@
 /**
  * ENS on Ethereum Sepolia (ENSv2), READER.md §4.1 and §5.2.
  *
- * Reads go through the UniversalResolver, as any wallet's would. At start the verifier checks that
+ * Reads go through the UniversalResolver, as any wallet's would. At start the mod checks that
  * Core, the guard factory and USDC it was given (literals in its compose, so in the quote) are what
- * `ahand.eth` and the verifier's name (the SDK's MOD_NAME) say; a mismatch stops the start (`checkAgainstCompose`).
+ * `ahand.eth` and the mod's name (the SDK's MOD_NAME) say; a mismatch stops the start (`checkAgainstCompose`).
  *
- * J_id writes two text keys only, `ahand.instance` and `ahand.demo`, on the verifier name's resolver
+ * J_id writes two text keys only, `ahand.instance` and `ahand.demo`, on the mod name's resolver
  * (the role it holds is per key, READER.md §5.3). `ahand.instance` is K's signed record of this
  * boot: a hint for the restart log, never proof; the quote decides.
  *
@@ -124,7 +124,7 @@ export class Ens {
     return wallet.writeContract(request);
   }
 
-  /** Writes `ahand.instance`; a failure (no gas, no role) is logged and does not stop the verifier: the record is a hint. */
+  /** Writes `ahand.instance`; a failure (no gas, no role) is logged and does not stop the mod: the record is a hint. */
   async announce(record: string): Promise<Hex | undefined> {
     try {
       const tx = await this.setText(this.modName, KEY.instance, record);

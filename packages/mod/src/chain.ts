@@ -1,5 +1,5 @@
 /**
- * Base: what the verifier reads and the two transactions J_id relays.
+ * Base: what the mod reads and the two transactions J_id relays.
  *
  * Time is the chain's: the latest block's number and timestamp, never the host's clock (O10).
  * J_id only relays: `G.thankPicked` with the owner's Pick, and `G.award` with K's Award after the
@@ -27,7 +27,7 @@ export const GUARD_ABI = parseAbi([
   "struct Give { address signer; address payee; uint16 claimBps; bytes32 routeHash; bytes32 dataHash; }",
   "struct SignedShake { Shake shake; bytes keySig; }",
   "struct SignedGive { Give give; bytes keySig; bytes giverSig; }",
-  "struct Terms { address verifier; uint40 deadline; bool autoAward; bytes32 ruleHash; }",
+  "struct Terms { address mod; uint40 deadline; bool autoAward; bytes32 ruleHash; }",
   "function owner() view returns (address)",
   "function terms(uint256 handId) view returns (Terms)",
   "function thankPicked(uint256 handId, SignedShake[] shakes, SignedGive give, bytes32 cardsHash, bytes pickSig)",
@@ -49,7 +49,7 @@ export const FACTORY_ABI = parseAbi([
 ]);
 
 export interface Terms {
-  verifier: Address;
+  mod: Address;
   deadline: number;
   autoAward: boolean;
   ruleHash: Hex;
@@ -101,7 +101,7 @@ export class Base {
     this.wallet = createWalletClient({ chain, account: jid, transport: http(config.rpc, { retryCount: 2 }) });
   }
 
-  /** The latest block's number and time: the verifier's only clock. */
+  /** The latest block's number and time: the mod's only clock. */
   async now(): Promise<Now> {
     const b = await this.client.getBlock({ blockTag: "latest" });
     return { block: b.number, timestamp: Number(b.timestamp) };
@@ -142,7 +142,7 @@ export class Base {
 
   async terms(g: Address, handId: bigint): Promise<Terms> {
     const t = await this.client.readContract({ address: g, abi: GUARD_ABI, functionName: "terms", args: [handId] });
-    return { verifier: t.verifier, deadline: Number(t.deadline), autoAward: t.autoAward, ruleHash: t.ruleHash };
+    return { mod: t.mod, deadline: Number(t.deadline), autoAward: t.autoAward, ruleHash: t.ruleHash };
   }
 
   /** ERC-1271 / 7702 answer for a Give signer with code: `isValidSignature(hash, sig) == 0x1626ba7e`. */

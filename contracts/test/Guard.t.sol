@@ -280,7 +280,7 @@ abstract contract GuardBase is Test {
         assertEq(IERC20(usdc).allowance(address(guard), address(core)), 0);
 
         Terms memory t = guard.terms(id);
-        assertEq(t.verifier, k);
+        assertEq(t.mod, k);
         assertEq(t.deadline, deadline);
         assertTrue(t.autoAward);
         assertEq(t.ruleHash, RULE);
@@ -327,8 +327,8 @@ abstract contract GuardBase is Test {
         guard.raise(r, t);
         t = _terms(true);
 
-        t.verifier = address(0);
-        vm.expectRevert(IAHandGuard.NoVerifier.selector);
+        t.mod = address(0);
+        vm.expectRevert(IAHandGuard.NoMod.selector);
         guard.raise(r, t);
         t = _terms(true);
 
@@ -403,7 +403,7 @@ abstract contract GuardBase is Test {
         vm.expectRevert(IAHandGuard.BadPick.selector);
         guard.thankPicked(id, shakes, sg, CARDS, sig);
 
-        // signed by someone else, the verifier included
+        // signed by someone else, the mod included
         sig = _pick(STRANGER_PK, address(guard), id, giveHash, CARDS);
         vm.expectRevert(IAHandGuard.BadPick.selector);
         guard.thankPicked(id, shakes, sg, CARDS, sig);
@@ -447,7 +447,7 @@ abstract contract GuardBase is Test {
         vm.expectRevert(IAHandGuard.OwnerGive.selector);
         guard.thankPicked(id, shakes, sg, CARDS, sig);
 
-        // the verifier signs the Give
+        // the mod signs the Give
         sg = _giveFrom(id, shakes, K_PK, giver);
         sig = _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
         vm.expectRevert(IAHandGuard.OwnerGive.selector);
@@ -608,7 +608,7 @@ abstract contract GuardBase is Test {
         vm.expectRevert(IAHandGuard.BadAward.selector);
         guard.award(id, shakes, sg, CARDS, hex"00");
 
-        // the verifier's own Give is refused
+        // the mod's own Give is refused
         SignedGive memory own = _giveFrom(id, shakes, K_PK, k);
         bytes memory ownSig = _award(K_PK, id, _giveHash(id, own), CARDS);
         vm.expectRevert(IAHandGuard.OwnerGive.selector);
