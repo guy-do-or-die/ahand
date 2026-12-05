@@ -1,4 +1,4 @@
-import { marginOf, newKey, raiserShakes, readDescription, readThank, walletKind, type OpenedAddress } from "@ahand/sdk";
+import { cardFields, marginOf, newKey, raiserShakes, readDescription, readThank, slotsOf, walletKind, type CheckLine, type OpenedAddress, type SealCheck, type SlotId } from "@ahand/sdk";
 import { publicKeyOf, type Hex } from "@ahand/deliver";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { isAddressEqual, type Address, type TypedDataDefinition } from "viem";
@@ -46,12 +46,14 @@ import { ConnectSheet, LinkAgain, ownWindow, switchToAppChain, useTypedSigner, u
 import { answerLink, confirmWithKey, confirmWithWallet, type AnswerOutcome, type AnswerStep, type Confirm } from "./answer";
 import { relayCount, retryNow, sendToInbox, useEntry, useMyAnswers } from "./deliver";
 import { keepGiven, useGiven } from "./given";
-import { claimAmount, claimText, deliveryState, draftOf, fromDraft, keyFileOf, MAX_HOOK, MAX_WORDS, onAppChain, shareText, signatureKind, wordsOf } from "./flow";
+import { claimAmount, claimText, deliveryState, draftOf, filledFields, fromDraft, guardedEnvelope, keyFileOf, MAX_HOOK, MAX_WORDS, onAppChain, sealedWords, shareText, signatureKind, wordsOf } from "./flow";
 import { LINK_OPTIONS, isOffline, useOpening } from "./open";
 import { isListed, useDecimals } from "../hand/useHeld";
 import { WORDS } from "../../ui/words";
 import { answerWords, keepHeld, objectionOn, raiserHistory, type Objection } from "./receipt";
 import { AnswerThread } from "./Thread";
+import { GUARD_TID, GuardedAnswer, SealLines } from "./Guarded";
+import { guardOf, runSealCheck, waitHeld } from "./seal";
 import { chainName } from "../../i18n/common/chain";
 
 /**
@@ -71,6 +73,8 @@ type Phase =
   | { kind: "failed"; outcome: Exclude<AnswerOutcome, { ok: true }> }
   | { kind: "no-forwarder" }
   | { kind: "wrong-network" }
+  /** A guarded Hand whose check has a red line: nothing was confirmed or sent. */
+  | { kind: "unchecked"; check?: SealCheck }
   | {
       kind: "done";
       result: Extract<AnswerOutcome, { ok: true }>;
@@ -81,7 +85,17 @@ type Phase =
       /** The giver's own record of an answer no outbox entry holds (given.ts): its words and salt. */
       givenKey?: string;
       keyFile: boolean;
+      /** A guarded Hand's answer: the lines it passed, and whether the verifier confirmed it holds it. */
+      guarded?: { lines: CheckLine[]; held: "waiting" | "held" | "missing"; seq?: number };
     };
+
+/** What a guarded answer's check hands its delivery: the verifier, the lines, the text and the slot values. */
+interface Sealed {
+  target: NonNullable<SealCheck["target"]>;
+  lines: CheckLine[];
+  text: string;
+  fields: NonNullable<ReturnType<typeof filledFields>>;
+}
 
 function Frame({ children }: { children: ReactNode }) {
   return (
@@ -248,7 +262,14 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const oneTime = payeeChoice?.signing.kind === "one-time" && !payeeChoice.signing.keep;
   const objectionSaid = objection === "yes" && oneTime ? "oneTime" : objection;
   const busy = phase.kind === "busy";
-  const canSwipe = payeeChoice !== undefined && state === "open" && !busy;
+  // A guarded Hand (the sealed reader): the answer goes whole to its verifier, with one value per hidden-fact slot.
+  const guard = useMemo(() => guardOf(opened), [opened]);
+  const rule = guard && guard !== "broken" ? guard.rulePublic : undefined;
+  const slots: SlotId[] = rule ? slotsOf(rule) : [];
+  const [slotValues, setSlotValues] = useState<Partial<Record<SlotId, string>>>({});
+  const fields = rule ? filledFields(slots, slotValues) : undefined;
+  const [check, setCheck] = useState<SealCheck>();
+  const canSwipe = payeeChoice !== undefined && state === "open" && !busy && (!guard || guard === "broken" || fields !== undefined);
 
   async function send() {
     if (!payeeChoice || !canSwipe) return;
@@ -256,7 +277,21 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     // commits to both, so the salt kept here proves the gist was written first.
     const hook = Array.from(wordsOf(text)).slice(0, MAX_HOOK).join("");
     const held = wordsOf(gist);
-    const words = answerWords(hook, held);
+    let words = answerWords(hook, held);
+    // A guarded Hand: lines 1–8 first. Any red line and nothing is confirmed or sent. The answer
+    // then goes whole (no hook first), with the slot lines, under one salt sealed to the verifier.
+    let sealed: Sealed | undefined;
+    if (guard) {
+      setPhase({ kind: "busy", step: "guard" });
+      const checked = guard === "broken" ? undefined : await runSealCheck(opened).catch(() => undefined);
+      if (checked) setCheck(checked);
+      if (!checked?.ok || !checked.target || !fields || !inbox || relayCount() === 0) {
+        setPhase({ kind: "unchecked", ...(checked ? { check: checked } : {}) });
+        return;
+      }
+      sealed = { target: checked.target, lines: checked.lines, text: words, fields };
+      words = sealedWords(words, fields);
+    }
     let confirm: Confirm;
     let signer: Address;
     let keyFile = false;
@@ -305,6 +340,10 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     const payee = payeeChoice.payee;
     // The answer is written: the choice is let go.
     setPayeeChoice(undefined);
+    if (sealed) {
+      await sendSealed(sealed, outcome, payee, keyFile);
+      return;
+    }
     // With an inbox only the hook travels; passed on by hand, the whole answer does.
     const said = inbox && relayCount() > 0 ? hook : words;
     keepSent({ kind: "done", result: outcome, words: said, payee, keyFile });
@@ -330,6 +369,31 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       // Not written down by the outbox: the fallback below still holds the link, and the giver's record the salt.
       await keepByHand();
     }
+  }
+
+  /**
+   * A guarded answer's delivery: sealed to the verifier N with its slot values and salt, then the
+   * verifier's receipt (Held, K's signature) is waited for. The outbox keeps sending until it comes.
+   */
+  async function sendSealed(sealed: Sealed, outcome: Extract<AnswerOutcome, { ok: true }>, payee: Address, keyFile: boolean) {
+    const ref = { chainId: opened.domain.chainId, core, handId: handId.toString() };
+    const words = sealedWords(sealed.text, sealed.fields);
+    // The words never travel by hand from here: the copy row carries the bare address only.
+    const done = { kind: "done" as const, result: outcome, words: "", payee, keyFile };
+    const lines = (seal: CheckLine["state"]): CheckLine[] => sealed.lines.map((line) => (line.name === "seal" ? { n: line.n, name: line.name, facts: line.facts, state: seal } : line));
+    keepSent({ ...done, guarded: { lines: lines("wait"), held: "waiting" } });
+    let entry: Awaited<ReturnType<typeof sendToInbox>>;
+    try {
+      entry = await sendToInbox(sealed.target.inbox, guardedEnvelope(ref, outcome.address, sealed.text, sealed.fields, outcome.answer.salt), undefined, { answerSalt: outcome.answer.salt });
+    } catch {
+      const givenKey = await keepGiven({ hand: ref, giveLink: outcome.address, words, salt: outcome.answer.salt });
+      keepSent({ ...done, ...(givenKey ? { givenKey } : {}), guarded: { lines: lines("wait"), held: "missing" } });
+      return;
+    }
+    const sent = { ...done, entryKey: entry.key, ...(entry.chatKey ? { chatKey: entry.chatKey } : {}) };
+    keepSent({ ...sent, guarded: { lines: lines("wait"), held: "waiting" } });
+    const receipt = await waitHeld(sealed.target, outcome.giveHash);
+    keepSent({ ...sent, guarded: receipt ? { lines: lines("pass"), held: "held", seq: receipt.held.seq } : { lines: lines("wait"), held: "missing" } });
   }
 
   const handCard = view && decimals !== undefined ? (
@@ -432,7 +496,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
 
   const typedCount = Array.from(text).length;
   // Why the swipe is off, said at the swipe: the money has no place to land yet.
-  const waitingFor = payeeChoice ? undefined : payeeWords.pick;
+  const waitingFor = guard && guard !== "broken" && !fields ? t("give.guard.fill") : payeeChoice ? undefined : payeeWords.pick;
 
   // What stands beside the sections from 1100 px and follows them on a narrower screen: the Hand
   // being answered, then the swipe with what it is doing above it and why it is off under it.
@@ -445,10 +509,15 @@ function Answer({ opened }: { opened: OpenedAddress }) {
         {/* While the answer is checked and confirmed the page is covered, with the steps in the middle. */}
         {busy ? (
           <Busy label={t("give.working")} testId={TID.give.busy}>
-            <Progress step={phase.step} asking={ownWindow(wallet) && typed.asking} />
+            <Progress step={phase.step} asking={ownWindow(wallet) && typed.asking} guarded={!!guard} />
           </Busy>
         ) : null}
         {phase.kind === "failed" ? <Failure outcome={phase.outcome} /> : null}
+        {phase.kind === "unchecked" ? (
+          <div data-testid={GUARD_TID.unchecked} data-value={uncheckedWhy(phase.check)}>
+            <ErrorBand what={t("give.guard.unchecked")} kept={t("give.guard.unchecked.kept")} {...(phase.check ? { code: uncheckedWhy(phase.check) } : {})} />
+          </div>
+        ) : null}
         {phase.kind === "wrong-network" ? (
           <div data-testid={TID.give.wrongNetwork} data-value={String(config.chain.id)}>
             <ErrorBand what={t("common.error.wrongNetwork", { network: chainName(config.chain) })} kept={t("give.error.kept")} />
@@ -536,7 +605,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
           />
           <p className="ah-label m-0 flex flex-wrap justify-between gap-x-4 gap-y-1">
             {/* One line under the block: what goes now, what waits, and who decides. A hand with no reward says that first: a giver must not write expecting money. */}
-            <span id="give-words-hint">{t(noReward ? "give.words.line.noReward" : "give.words.line")}</span>
+            <span id="give-words-hint">{t(guard ? "give.guard.paidOnly" : noReward ? "give.words.line.noReward" : "give.words.line")}</span>
             {/* The calm view counts only near the limit; the lens always counts (as on /raise). */}
             <span id="give-words-count" className="ah-meta" hidden={!lens && typedCount < MAX_HOOK * 0.8}>
               {t("give.words.count", { n: typedCount, max: MAX_HOOK })}
@@ -545,6 +614,17 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               {t("give.words.count", { n: Array.from(gist).length, max: MAX_WORDS })}
             </span>
           </p>
+          {/* A guarded Hand: one field per hidden-fact slot, and every field of the card the asker sees before paying. */}
+          {rule ? (
+            <GuardedAnswer
+              rule={rule}
+              values={slotValues}
+              onValue={(slot, value) => setSlotValues((before) => ({ ...before, [slot]: value }))}
+              fields={cardFields(rule)}
+              operator={check?.lines.some((line) => line.state === "operator") ?? false}
+            />
+          ) : null}
+          {check ? <SealLines lines={check.lines} /> : null}
         </Section>
 
         {/* 2. Who gets the thanks: who the answer names, which is where the money lands. An answer
@@ -678,20 +758,27 @@ function AgreeCard({
 }
 
 const STEPS: AnswerStep[] = ["confirm", "here", "core", "write"];
-const STEP_WORDS: Record<AnswerStep, string> = { confirm: "give.check.confirm", here: "give.check.here", core: "give.check.core", write: "give.check.write" };
+const STEP_WORDS: Record<AnswerStep, string> = { guard: "give.check.guard", confirm: "give.check.confirm", here: "give.check.here", core: "give.check.core", write: "give.check.write" };
 
-/** The answer's steps, in the kit's one list; `asking`: the account's own window is open to confirm it. */
-function Progress({ step, asking }: { step: AnswerStep; asking: boolean }) {
+/** The answer's steps, in the kit's one list; `asking`: the account's own window is open to confirm it. A guarded Hand checks its verifier first. */
+function Progress({ step, asking, guarded = false }: { step: AnswerStep; asking: boolean; guarded?: boolean }) {
+  const steps: AnswerStep[] = guarded ? ["guard", ...STEPS] : STEPS;
   return (
     <StepList
-      items={STEPS.map((name) => ({ key: name, label: t(STEP_WORDS[name]), ...(name === "confirm" ? { why: t("give.why.confirm") } : {}) }))}
-      at={STEPS.indexOf(step)}
+      items={steps.map((name) => ({ key: name, label: t(STEP_WORDS[name]), ...(name === "confirm" ? { why: t("give.why.confirm") } : {}) }))}
+      at={steps.indexOf(step)}
       asking={asking}
       label={t("give.working")}
       data-testid={TID.give.checking}
       data-value={step}
     />
   );
+}
+
+/** The first red line of a guarded Hand's check, as `line-why`: what the band names and the tests read. */
+function uncheckedWhy(check: SealCheck | undefined): string {
+  const red = check?.lines.find((line) => line.state === "fail");
+  return red ? `${red.name}-${red.why ?? "fail"}` : "guard";
 }
 
 function Failure({ outcome }: { outcome: Exclude<AnswerOutcome, { ok: true }> }) {
@@ -826,6 +913,16 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
         {delivery === "fallback" ? link : <Proof>{link}</Proof>}
       </div>
       {phase.keyFile ? <p className="ah-note m-0">{t("give.keyFile")}</p> : null}
+
+      {/* A guarded answer: whether the verifier confirmed it holds it (Held, K's signature), and the lines it passed. */}
+      {phase.guarded ? (
+        <div className="flex flex-col gap-3" data-testid={GUARD_TID.held} data-value={phase.guarded.held}>
+          <p className="ah-note m-0" role="status">
+            {phase.guarded.held === "held" ? t("give.guard.held", { n: String(phase.guarded.seq ?? "") }) : phase.guarded.held === "waiting" ? t("give.guard.heldWaiting") : t("give.guard.heldMissing")}
+          </p>
+          <SealLines lines={phase.guarded.lines} />
+        </div>
+      ) : null}
 
       {/* The conversation: the answer is its first message, and says itself where it has got to. */}
       <AnswerThread chatKey={phase.chatKey} inbox={inbox} hand={hand} testId={TID.give.thread} answerNote={delivered} />
