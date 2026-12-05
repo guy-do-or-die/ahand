@@ -8,7 +8,7 @@ import { TID } from "../testids";
 import { ErrorBand, Identity, LogIn, QuietButton, Sheet, useWords } from "../ui";
 import { clsx } from "../lib/clsx";
 import { PRIVY } from "./config";
-import { privyPhase, watchPrivyPhase } from "./privy";
+import { privyPhase, unreachableOf, watchPrivyPhase, type PrivyUnreachable } from "./privy";
 import { cameBackFromSocial } from "./privy-mark";
 import { connectWallet, enterPrivy, foundOptions, logIn, optionAddress, privyWays, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
 import { LoginWays, type FoundApp, type LoginActions, type LoginStep } from "./LoginWays";
@@ -25,7 +25,8 @@ import { useWalletWords } from "./words";
  * and crypto wallets all in it (wallet/privy.ts). Nothing of the app's own comes before it: while
  * Privy's code loads (the first time on this page) a status line says "Opening log in…", and while
  * Privy's window is open the app shows nothing. If Privy cannot be reached, the app's own sheet
- * comes instead, saying so, with the wallets this browser announced.
+ * comes instead, saying why in one plain sentence (Privy's own message under the lens), with
+ * "Try again" and the wallets this browser announced.
  *
  * Without `privy` (the local stand) the app's own sheet is the way in: "Log in" lists the
  * wallets this browser announced (EIP-6963), each with the name and icon it gave itself, or, when
@@ -119,7 +120,8 @@ export function inAppBrowser(userAgent: string): boolean {
 /**
  * The app's own first screen of logging in (LoginWays.tsx), with Privy's headless hooks behind it.
  * It is drawn whole at once while Privy loads behind it; if Privy cannot be reached, the app's
- * sheet with the browser's wallets comes instead, saying so.
+ * sheet with the browser's wallets comes instead, saying why, and its "Try again" loads Privy
+ * once more and brings this screen back.
  */
 function OwnLogin({ onClose, onConnected }: ConnectSheetProps) {
   const words = useWalletWords();
@@ -127,19 +129,31 @@ function OwnLogin({ onClose, onConnected }: ConnectSheetProps) {
   const options = useWalletOptions();
   // The sheet is drawn whole at once; Privy's code loads behind it, and a press waits for it.
   const loading = useRef<Promise<PrivyWays> | undefined>(undefined);
-  loading.current ??= privyWays();
-  const [unavailable, setUnavailable] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const loaded = useRef(-1);
+  if (loaded.current !== attempt) {
+    loaded.current = attempt;
+    loading.current = privyWays();
+  }
+  const [unavailable, setUnavailable] = useState<Unreachable | undefined>();
   const [at, setAt] = useState<LoginStep["at"]>("start");
   useEffect(() => {
     let live = true;
-    loading.current?.catch(() => live && setUnavailable(true));
+    loading.current?.catch((error: unknown) => live && setUnavailable(unreachableOf(error) ?? { why: "broken", detail: String(error) }));
     return () => {
       live = false;
     };
-  }, []);
+  }, [attempt]);
   // Privy's own window over the page (the list of wallets, Farcaster): the sheet stands aside for it.
   const phase = useSyncExternalStore(watchPrivyPhase, privyPhase, privyPhase);
-  if (unavailable) return <WalletSheet onClose={onClose} {...(onConnected ? { onConnected } : {})} problem="unavailable" />;
+  if (unavailable) {
+    const retry = () => {
+      setUnavailable(undefined);
+      setAt("start");
+      setAttempt((n) => n + 1);
+    };
+    return <WalletSheet onClose={onClose} {...(onConnected ? { onConnected } : {})} problem="unavailable" unreachable={unavailable} onRetry={retry} />;
+  }
   const ways = () => loading.current!;
   const found: FoundApp[] = foundOptions(options).map((option) => ({ id: option.id, name: option.fallback ? words.browser : option.name, ...(option.icon ? { icon: option.icon } : {}) }));
   const done = (outcome: ConnectOutcome) => {
@@ -195,7 +209,7 @@ function OwnLogin({ onClose, onConnected }: ConnectSheetProps) {
  * the app's own, and no way in beside Privy's).
  */
 function PrivyLogin({ onClose, onConnected }: ConnectSheetProps) {
-  const [problem, setProblem] = useState<Exclude<ConnectOutcome, { ok: true }>["reason"] | undefined>();
+  const [problem, setProblem] = useState<Exclude<ConnectOutcome, { ok: true }> | undefined>();
   const [attempt, setAttempt] = useState(0);
   const started = useRef(-1);
   const latest = useRef({ onClose, onConnected });
@@ -209,20 +223,16 @@ function PrivyLogin({ onClose, onConnected }: ConnectSheetProps) {
         latest.current.onConnected?.(outcome.address);
         latest.current.onClose();
       } else if (outcome.reason === "refused") latest.current.onClose();
-      else setProblem(outcome.reason);
+      else setProblem(outcome);
     });
   }, [attempt]);
-  if (problem === "unavailable") return <WalletSheet onClose={onClose} {...(onConnected ? { onConnected } : {})} problem={problem} />;
+  const again = () => {
+    setProblem(undefined);
+    setAttempt((n) => n + 1);
+  };
+  if (problem?.reason === "unavailable") return <WalletSheet onClose={onClose} {...(onConnected ? { onConnected } : {})} problem="unavailable" unreachable={problem} onRetry={again} />;
   if (problem) {
-    return (
-      <PrivyFailed
-        onRetry={() => {
-          setProblem(undefined);
-          setAttempt((n) => n + 1);
-        }}
-        onClose={onClose}
-      />
-    );
+    return <PrivyFailed onRetry={again} onClose={onClose} />;
   }
   return <PrivyStatus />;
 }
@@ -268,8 +278,19 @@ export function PrivyStatus() {
 
 type Problem = "refused" | "failed" | "unknown-network" | "unavailable";
 
-/** The app's own sheet: the browser's wallets, and in a local build the dev accounts. Never Privy: it is reached directly. */
-function WalletSheet({ onClose, onConnected, problem: initial }: ConnectSheetProps & { problem?: Problem }) {
+/** Why Privy is out of reach, and its own message (shown only under the lens). */
+interface Unreachable {
+  why: PrivyUnreachable;
+  detail: string;
+}
+
+/**
+ * The app's own sheet: the browser's wallets, and in a local build the dev accounts. Never Privy:
+ * it is reached directly. With Privy out of reach (`unreachable`) it says why, offers "Try again"
+ * where trying again can help, and leaves out the empty list of wallets, which on a phone only
+ * says what the person has not got.
+ */
+function WalletSheet({ onClose, onConnected, problem: initial, unreachable, onRetry }: ConnectSheetProps & { problem?: Problem; unreachable?: Unreachable; onRetry?: () => void }) {
   const words = useWalletWords();
   const kit = useWords();
   const options = useWalletOptions();
@@ -295,21 +316,23 @@ function WalletSheet({ onClose, onConnected, problem: initial }: ConnectSheetPro
   return (
     <Sheet label={kit.logIn} onClose={onClose}>
       <div data-testid={TID.kit.connectSheet} className="flex flex-col gap-5 pt-4">
-        <section className="flex flex-col gap-3" aria-labelledby="connect-found">
-          <span id="connect-found" className="ah-label">
-            {words.found}
-          </span>
-          {found.length > 0 ? (
-            <ul className="m-0 flex list-none flex-col gap-2 p-0">
-              {found.map((option) => (
-                <Option key={option.id} option={option} busy={busy !== undefined} onPick={() => void pick(option)} />
-              ))}
-            </ul>
-          ) : (
-            <p className="m-0 text-[length:var(--fs-body-md)] leading-snug">{words.none}</p>
-          )}
-          {found.length > 0 ? <p className="ah-label ah-label--dim m-0">{words.selfNamed}</p> : null}
-        </section>
+        {problem === "unavailable" && found.length === 0 ? null : (
+          <section className="flex flex-col gap-3" aria-labelledby="connect-found">
+            <span id="connect-found" className="ah-label">
+              {words.found}
+            </span>
+            {found.length > 0 ? (
+              <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                {found.map((option) => (
+                  <Option key={option.id} option={option} busy={busy !== undefined} onPick={() => void pick(option)} />
+                ))}
+              </ul>
+            ) : (
+              <p className="m-0 text-[length:var(--fs-body-md)] leading-snug">{words.none}</p>
+            )}
+            {found.length > 0 ? <p className="ah-label ah-label--dim m-0">{words.selfNamed}</p> : null}
+          </section>
+        )}
 
         {dev.length > 0 ? (
           <section className="flex flex-col gap-3" aria-labelledby="connect-dev">
@@ -329,18 +352,22 @@ function WalletSheet({ onClose, onConnected, problem: initial }: ConnectSheetPro
             {words.waiting(busy.kind === "dev" ? (busy.devWho === "not-set-up" ? words.dev.unset : words.dev.account(busy.devWho as number)) : busy.fallback ? words.browser : busy.name)}
           </p>
         ) : null}
-        {problem ? (
+        {problem === "unavailable" ? (
           <ErrorBand
-            what={
-              problem === "refused"
-                ? words.refused
-                : problem === "unavailable"
-                  ? words.privy.unavailable
-                  : problem === "unknown-network"
-                    ? t("common.error.unknownNetwork", { network: chainName(app.chain) })
-                    : words.failed
-            }
+            what={words.privy.unavailable[unreachable?.why ?? "broken"]}
+            {...(unreachable?.detail ? { code: unreachable.detail } : {})}
+            {...(onRetry && unreachable?.why !== "site"
+              ? {
+                  action: (
+                    <QuietButton compact onClick={onRetry}>
+                      {words.privy.retry}
+                    </QuietButton>
+                  ),
+                }
+              : {})}
           />
+        ) : problem ? (
+          <ErrorBand what={problem === "refused" ? words.refused : problem === "unknown-network" ? t("common.error.unknownNetwork", { network: chainName(app.chain) }) : words.failed} />
         ) : null}
         {wallet.status === "connected" && wallet.address ? (
           <p className="ah-label m-0 flex flex-wrap items-baseline gap-2">

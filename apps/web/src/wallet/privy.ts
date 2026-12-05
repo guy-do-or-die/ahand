@@ -166,12 +166,22 @@ export interface PrivyAsk {
 /** How the host is loaded: privy-host.tsx in the app, a fake in tests. */
 export type PrivyLoader = (settings: PrivyConfig, chain: ChainConfig) => Promise<PrivyHost>;
 
-/** Privy could not be loaded or did not answer: the app says logging in is unreachable now. */
+/**
+ * Why Privy is out of reach, as the sheet says it in plain words: "slow", it did not get ready in
+ * time; "offline", the browser has no network; "site", this site address is not one Privy's
+ * dashboard allows; "broken", its code did not load or start here (a blocked request, storage this
+ * browser refuses).
+ */
+export type PrivyUnreachable = "slow" | "offline" | "site" | "broken";
+
+/** Privy could not be loaded or did not answer: the app says logging in is unreachable now, and why. */
 export class PrivyUnavailableError extends Error {
   readonly code = "privy-unavailable";
-  constructor(message = "Privy did not answer") {
+  readonly why: PrivyUnreachable;
+  constructor(message = "Privy did not answer", why: PrivyUnreachable = "broken") {
     super(message);
     this.name = "PrivyUnavailableError";
+    this.why = why;
   }
 }
 
@@ -190,14 +200,23 @@ export function privyAllowsOrigin(settings: PrivyConfig, origin: string): boolea
 
 /** Whether an error, or one it wraps, is `PrivyUnavailableError`. */
 export function privyUnavailable(error: unknown): boolean {
+  return unreachableOf(error) !== undefined;
+}
+
+/** The `PrivyUnavailableError` an error is or wraps, as why and its own message; undefined for any other error. */
+export function unreachableOf(error: unknown): { why: PrivyUnreachable; detail: string } | undefined {
   let node: unknown = error;
   const seen = new Set<unknown>();
   while (node && typeof node === "object" && !seen.has(node)) {
     seen.add(node);
-    if ((node as { code?: unknown }).code === "privy-unavailable") return true;
+    const found = node as { code?: unknown; why?: unknown; message?: unknown };
+    if (found.code === "privy-unavailable") {
+      const why = found.why === "slow" || found.why === "offline" || found.why === "site" ? found.why : "broken";
+      return { why, detail: typeof found.message === "string" ? found.message : "" };
+    }
     node = (node as { cause?: unknown }).cause;
   }
-  return false;
+  return undefined;
 }
 
 /**

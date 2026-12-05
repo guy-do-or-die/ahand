@@ -23,7 +23,13 @@ const EN = {
   /** Logging in through Privy's one window (a build whose configuration has `privy`). */
   privy: {
     opening: "Opening log in…",
-    unavailable: "Logging in can't be reached right now. You can still log in with a crypto app in this browser.",
+    /** Logging in is out of reach, by why (wallet/privy.ts `PrivyUnreachable`): what a screenshot of the sheet tells. */
+    unavailable: {
+      slow: "Logging in didn't answer in time.",
+      offline: "No internet connection.",
+      site: "Logging in doesn't work on this site address.",
+      broken: "Logging in couldn't start in this browser.",
+    },
     failed: "Logging in didn't finish. Nothing was sent.",
     retry: "Try again",
     close: "Close",
@@ -101,7 +107,12 @@ const RU: WalletWords = {
   step: (n, of) => `Шаг ${n} из ${of}`,
   privy: {
     opening: "Открываем вход…",
-    unavailable: "Вход сейчас недоступен. Можно войти через криптоприложение в этом браузере.",
+    unavailable: {
+      slow: "Вход не ответил вовремя.",
+      offline: "Нет подключения к интернету.",
+      site: "На этом адресе сайта вход не работает.",
+      broken: "Вход не запустился в этом браузере.",
+    },
     failed: "Вход не завершился. Ничего не отправлено.",
     retry: "Попробовать снова",
     close: "Закрыть",

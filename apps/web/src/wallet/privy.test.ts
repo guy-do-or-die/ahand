@@ -22,6 +22,7 @@ import {
   privyConnector,
   privyPhase,
   privyUnavailable,
+  unreachableOf,
   PrivyUnavailableError,
   watchPrivyPhase,
   type PrivyFunding,
@@ -473,6 +474,20 @@ describe("logging in through Privy, as a wagmi connector over the EIP-1193 provi
     expect(result.accounts).toEqual([KEY.address]);
     expect(loads).toBe(2);
     expect(privyUnavailable(new PrivyUnavailableError())).toBe(true);
+    // A load that throws something else is wrapped as "broken", keeping its message for the lens.
+    expect(unreachableOf(error)).toEqual({ why: "broken", detail: "Failed to fetch" });
+  });
+
+  test("why Privy is out of reach survives the wrapping: slow, offline and site stay what they were", async () => {
+    for (const why of ["slow", "offline", "site"] as const) {
+      const { config, connector } = wagmiWith(async () => {
+        throw new PrivyUnavailableError(`because ${why}`, why);
+      });
+      const error = await connect(config, { connector, chainId: SEPOLIA.id }).catch((e: unknown) => e);
+      expect(unreachableOf(error)).toEqual({ why, detail: `because ${why}` });
+    }
+    expect(unreachableOf(new Error("other"))).toBeUndefined();
+    expect(unreachableOf(new Error("wrapped", { cause: new PrivyUnavailableError("late", "slow") }))).toEqual({ why: "slow", detail: "late" });
   });
 
   test("the guard passes requests and events through until it is ended", async () => {

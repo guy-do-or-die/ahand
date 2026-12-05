@@ -104,10 +104,13 @@ interface Live {
 }
 
 /**
- * How long Privy may take to load its code's settings before logging in is called unreachable.
- * Privy was seen ready 1.3 to 2.5 s after the press; a blocked host otherwise keeps the person
- * behind "Opening log in…" for the whole wait.
+ * How long Privy may take to get ready (its settings fetched, a stored session checked) before
+ * logging in is called unreachable. Privy was seen ready 1.3 to 2.5 s after the press on a good
+ * line; it gives each of its own requests 20 s and retries them, so a slow mobile line can need
+ * more than a few seconds. The app's sheet is up meanwhile, and a press on it waits.
  */
+const MOUNT_MS = 20_000;
+/** How long Privy's passkey window may take to open. */
 const READY_MS = 8_000;
 /** How long the person's wallet may take to appear after they are in. */
 const WALLET_MS = 30_000;
@@ -363,13 +366,13 @@ export function mountPrivy(settings: PrivyConfig, chain: ChainConfig): Promise<P
   let root: Root | undefined;
   mounted ??= (async () => {
     // Offline, Privy cannot load its settings: say so now instead of after the whole wait.
-    if (typeof navigator !== "undefined" && navigator.onLine === false) throw new PrivyUnavailableError("offline");
+    if (typeof navigator !== "undefined" && navigator.onLine === false) throw new PrivyUnavailableError("offline", "offline");
     const element = document.createElement("div");
     element.id = "privy-host";
     document.body.appendChild(element);
     root = createRoot(element);
     root.render(<Host settings={settings} chain={chain} />);
-    await when((now) => (now.ready ? true : undefined), READY_MS, () => new PrivyUnavailableError("Privy did not get ready"));
+    await when((now) => (now.ready ? true : undefined), MOUNT_MS, () => new PrivyUnavailableError(`Privy did not get ready in ${MOUNT_MS / 1000} s`, "slow"));
     return host(chain);
   })().catch((error: unknown) => {
     mounted = undefined;

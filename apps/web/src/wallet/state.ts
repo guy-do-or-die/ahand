@@ -8,7 +8,7 @@ import { pollMsOf } from "../config/schema";
 import { chainOf } from "../chain/clients";
 import { walletConfig } from "./config";
 import { FALLBACK_ID } from "./fallback";
-import { PRIVY_ID, PRIVY_TYPE, isPrivyEmbedded, PRIVY_METHODS, privyAddMoneyOf, privyAddPasskeyOf, privyGasOwnerOf, privyPasskeysOf, privyUnavailable, privyWaysOf, type PrivyAsk, type PrivyWays } from "./privy";
+import { PRIVY_ID, PRIVY_TYPE, isPrivyEmbedded, PRIVY_METHODS, privyAddMoneyOf, privyAddPasskeyOf, privyGasOwnerOf, privyPasskeysOf, privyWaysOf, unreachableOf, type PrivyAsk, type PrivyUnreachable, type PrivyWays } from "./privy";
 import { usdcRoute } from "./route";
 import type { GasOwner } from "./userop";
 import { markPasskeyHere, type PasskeyOutcome } from "./passkeys";
@@ -162,8 +162,11 @@ export function useWalletOptions(): WalletOption[] {
 
 export { foundOptions } from "./fallback";
 
-/** "unavailable": Privy could not be reached (the browser's wallets still work). */
-export type ConnectOutcome = { ok: true; address: Address } | { ok: false; reason: "refused" | "failed" | "unknown-network" | "unavailable" };
+/** "unavailable": Privy could not be reached (the browser's wallets still work), with why and Privy's own message. */
+export type ConnectOutcome =
+  | { ok: true; address: Address }
+  | { ok: false; reason: "refused" | "failed" | "unknown-network" }
+  | { ok: false; reason: "unavailable"; why: PrivyUnreachable; detail: string };
 
 function said(error: unknown, code: number): boolean {
   let node: unknown = error;
@@ -187,7 +190,8 @@ export async function connectWallet(id: string, privy?: PrivyAsk): Promise<Conne
     const result = await connect(config, { connector, chainId: app.chain.id, ...(privy ? { privy } : {}) } as { connector: typeof connector; chainId: number });
     return { ok: true, address: result.accounts[0]! };
   } catch (error) {
-    if (privyUnavailable(error)) return { ok: false, reason: "unavailable" };
+    const unreachable = unreachableOf(error);
+    if (unreachable) return { ok: false, reason: "unavailable", ...unreachable };
     if (unknownNetwork(error)) return { ok: false, reason: "unknown-network" };
     return { ok: false, reason: said(error, 4001) ? "refused" : "failed" };
   }

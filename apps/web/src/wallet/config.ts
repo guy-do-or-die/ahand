@@ -67,7 +67,7 @@ export function walletConfig(): Promise<Config> {
       PRIVY && app.privy
         ? [
             privyConnector(app.privy, app.chain, async (settings, chain) => {
-              if (!privyAllowsOrigin(settings, location.origin)) throw new PrivyUnavailableError(`Privy does not allow ${location.origin}`);
+              if (!privyAllowsOrigin(settings, location.origin)) throw new PrivyUnavailableError(`Privy does not allow ${location.origin}`, "site");
               return (await import("./privy-host")).mountPrivy(settings, chain);
             }),
           ]
