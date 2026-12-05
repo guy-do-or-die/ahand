@@ -10,7 +10,7 @@ import { Chat, ChatBox, Proof, QuietButton } from "../../ui";
 import { conversation, msOf, type HeardLine } from "./conversation";
 import { relayCount, sendToInbox, useReplies, useRepliesReady, useThreadSent } from "./deliver";
 import { awaitsDelivery, MAX_WORDS, wordsOf } from "./flow";
-import { keepHeld, receiptFileOf, useHeld, useReceiptState } from "./receipt";
+import { keepHeld, signedReplyFileOf, useHeld, useSignedReplyState } from "./signed-reply";
 
 /**
  * The giver's conversation with the raiser (ui/Chat.tsx): the giver's own words and notes, read
@@ -84,10 +84,10 @@ export function AnswerThread(props: {
 
 /**
  * The gist the giver held back, under the conversation. It waits for the asker's reply and goes
- * by itself once a reply's receipt checks (receipt.ts): the giver chose to send it when writing.
- * A reply without one, or with one that does not check, leaves it waiting with one quiet button:
- * sending it then is the giver's own choice. Why, and the receipt itself (with the way to save
- * it as a file), are the lens's: the calm view shows the gist and nothing about receipts.
+ * by itself once a signed reply checks (signed-reply.ts): the giver chose to send it when writing.
+ * A reply without a signature, or with one that does not check, leaves it waiting with one quiet button:
+ * sending it then is the giver's own choice. Why, and the signed reply itself (with the way to save
+ * it as a file), are the lens's: the calm view shows the gist and nothing about signed replies.
  */
 function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<ReturnType<typeof useHeld>>; chatKey: Hex; inbox: Hex; hand: HandRef; replies: readonly HeardLine[] }) {
   const handId = BigInt(hand.handId);
@@ -95,7 +95,7 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
   const reward = read.data?.coreHand.reward;
   const dataHash = read.data?.coreHand.dataHash;
   const signals = config.signals;
-  const { state, good } = useReceiptState(replies, { signals: signals?.address, chainId: hand.chainId, handId, giver: held.giver, reply: held.reply, reward, dataHash });
+  const { state, good } = useSignedReplyState(replies, { signals: signals?.address, chainId: hand.chainId, handId, giver: held.giver, reply: held.reply, reward, dataHash });
   const sent = useThreadSent(chatKey);
   const salt = sent.find((entry) => entry.envelope.kind === "give")?.answerSalt;
   const waits = Boolean(held.gist) && held.sent === undefined;
@@ -111,15 +111,15 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
       });
   }
 
-  // A receipt that checks: the gist goes now, as the giver meant it to.
+  // A signed reply that checks: the gist goes now, as the giver meant it to.
   useEffect(() => {
     if (waits && state === "good") send();
   }, [waits, state]);
 
   function save() {
     if (!signals || !held.reply || !dataHash) return;
-    const receipts = replies.filter((line) => line.receipt).map((line) => ({ ...line.receipt!, at: line.at, text: line.text }));
-    const file = receiptFileOf({ held, reply: held.reply, dataHash, signals: signals.address, ...(salt ? { answerSalt: salt } : {}), receipts });
+    const signedReplies = replies.filter((line) => line.signedReply).map((line) => ({ ...line.signedReply!, at: line.at, text: line.text }));
+    const file = signedReplyFileOf({ held, reply: held.reply, dataHash, signals: signals.address, ...(salt ? { answerSalt: salt } : {}), signedReplies });
     const url = URL.createObjectURL(new Blob([file], { type: "application/json" }));
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -152,11 +152,11 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
         {asked && replies.length > 0 ? <p className="ah-label m-0">{t("give.gist.noWeight")}</p> : null}
         {state === "good" ? <p className="ah-label m-0">{t("give.gist.good")}</p> : null}
         {state === "good" ? (
-          <QuietButton compact variant="text" className="self-start" data-testid={TID.give.receiptSave} onClick={save}>
-            {t("give.receipt.save")}
+          <QuietButton compact variant="text" className="self-start" data-testid={TID.give.signedReplySave} onClick={save}>
+            {t("give.signedReply.save")}
           </QuietButton>
         ) : null}
-        {good?.receipt ? <p className="ah-meta ah-meta--exact m-0 break-all">{t("give.lens.receipt", { key: held.reply ?? "", reward: good.receipt.reward, state })}</p> : null}
+        {good?.signedReply ? <p className="ah-meta ah-meta--exact m-0 break-all">{t("give.lens.signedReply", { key: held.reply ?? "", reward: good.signedReply.reward, state })}</p> : null}
       </Proof>
     </div>
   );

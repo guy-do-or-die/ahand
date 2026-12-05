@@ -11,23 +11,23 @@ import { TID } from "../../testids";
 import { day, QuietButton, Row } from "../../ui";
 import { handPath } from "../../chain/paths";
 import { useReplies } from "../give/deliver";
-import { useHeld, useReceiptState } from "../give/receipt";
+import { useHeld, useSignedReplyState } from "../give/signed-reply";
 import { GET_HAND, OPTIONS } from "../my/place";
 import { downWindow } from "./window";
 
 /**
- * The ways in to an objection (AHandSignals `downRaiser`, `downGiver`), where each side finds it.
+ * The ways in to a Down (AHandSignals `downRaiser`, `downGiver`), where each side finds it.
  * A giver finds it on the answer it sent: a line in its row in Given and a line with a quiet
- * button on the answer's page, while the window is open and only with a reply's receipt that
+ * button on the answer's page, while the window is open and only with a signed reply that
  * checks. An asker finds it among what else can be done with the Hand, once it thanked someone.
- * The button is quiet and carries no gesture: it leads to the screen where the objection is
+ * The button is quiet and carries no gesture: it leads to the screen where the Down is
  * made, and 👎 stands on that screen's own action only. Nothing here is shown where this
  * network has no Signals.
  */
 
 type Window = { until: number; daysLeft: number };
 
-/** Whether this device's giver may object against the Hand's raiser now: the window, or undefined. */
+/** Whether this device's giver may down the Hand's raiser now: the window, or undefined. */
 export function useGiverDown(chatKey: Hex | undefined, inbox: Hex | undefined, hand: HandRef): Window | undefined {
   const handId = BigInt(hand.handId);
   const read = useHand(hand.core as Address, handId, hand.chainId);
@@ -37,9 +37,9 @@ export function useGiverDown(chatKey: Hex | undefined, inbox: Hex | undefined, h
   const coreHand = read.data?.coreHand;
   const state = read.data?.state;
   const signals = config.signals;
-  const { state: receipt } = useReceiptState(replies, { signals: signals?.address, chainId: hand.chainId, handId, giver: held?.giver, reply: held?.reply, reward: coreHand?.reward, dataHash: coreHand?.dataHash });
+  const { state: signedReply } = useSignedReplyState(replies, { signals: signals?.address, chainId: hand.chainId, handId, giver: held?.giver, reply: held?.reply, reward: coreHand?.reward, dataHash: coreHand?.dataHash });
   const mine = useThankedMine(state, hand, held?.giveLink);
-  if (!signals || !coreHand || !now || receipt !== "good" || mine !== false) return undefined;
+  if (!signals || !coreHand || !now || signedReply !== "good" || mine !== false) return undefined;
   return downWindow({ state, expiry: coreHand.expiry, closedAt: coreHand.closedAt }, now.timestamp);
 }
 
@@ -68,7 +68,7 @@ export function GiverDownNote({ chatKey, inbox, hand }: { chatKey: Hex | undefin
   const window = useGiverDown(chatKey, inbox, hand);
   if (!window) return null;
   return (
-    <span data-testid={TID.object.note} data-value={window.daysLeft}>
+    <span data-testid={TID.down.note} data-value={window.daysLeft}>
       {t("down.note", { n: window.daysLeft })}
     </span>
   );
@@ -80,9 +80,9 @@ export function GiverDownLine({ chatKey, inbox, hand, entryKey }: { chatKey: Hex
   const window = useGiverDown(chatKey, inbox, hand);
   if (!window) return null;
   return (
-    <div className="flex flex-col gap-2" data-testid={TID.object.line} data-value={window.daysLeft}>
+    <div className="flex flex-col gap-2" data-testid={TID.down.line} data-value={window.daysLeft}>
       <p className="ah-label m-0">{t("down.line", { date: day(window.until, lang) })}</p>
-      <QuietButton compact variant="text" className="self-start" data-testid={TID.object.go} onClick={() => navigate(`/down/given/${entryKey}`)}>
+      <QuietButton compact variant="text" className="self-start" data-testid={TID.down.go} onClick={() => navigate(`/down/given/${entryKey}`)}>
         {t("down.go")}
       </QuietButton>
     </div>
@@ -95,5 +95,5 @@ export function AskerDownRow({ hand, state, expiry, closedAt }: { hand: { chainI
   if (!config.signals || state !== "thanked" || !now) return null;
   const window = downWindow({ state, expiry, closedAt }, now.timestamp);
   if (!window) return null;
-  return <Row href={`/down/raised${handPath(hand)}`} label={t("down.asker.row")} value={t("down.note.short", { n: window.daysLeft })} testId={TID.object.askerRow} />;
+  return <Row href={`/down/raised${handPath(hand)}`} label={t("down.asker.row")} value={t("down.note.short", { n: window.daysLeft })} testId={TID.down.askerRow} />;
 }

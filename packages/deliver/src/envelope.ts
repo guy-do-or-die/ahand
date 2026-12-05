@@ -15,12 +15,12 @@ export interface HandRef {
 }
 
 /**
- * The raiser's receipt in a reply (the SDK's `signReply`): the Hand's inbox key's signature that
+ * The raiser's signed reply (the SDK's `signReply`): the Hand's reply key's signature that
  * it replied to the helper who signed the Give, while the Hand's reward stood at `reward`. Only a
  * note carries one. Its shape is checked here; whether it is that key's, for that helper and that
  * reward, is the reader's to check against the chain.
  */
-export interface Receipt {
+export interface SignedReply {
   /** 65 bytes, r ‖ s ‖ v. */
   sig: Hex;
   /** The reward it names, in the token's smallest unit, as decimal digits. */
@@ -38,7 +38,7 @@ export interface Envelope {
    * Optional, and added after the first readers: a reader built before it drops it with every
    * other field it does not know, and reads the note as it always did.
    */
-  receipt?: Receipt;
+  signedReply?: SignedReply;
   /** The x-only public key that answers reach: the sender's own chat key (checked on arrival). */
   replyTo: Hex;
 }
@@ -94,11 +94,11 @@ export function sameHand(a: HandRef, b: HandRef): boolean {
 }
 
 /**
- * A clean copy of a receipt, or undefined when it is not one: a receipt is never a reason to refuse
+ * A clean copy of a signed reply, or undefined when it is not one: a signed reply is never a reason to refuse
  * the note it rides in, whose words are read with or without it.
  */
-function receiptOf(value: unknown): Receipt | undefined {
-  const r = value as Partial<Receipt> | null;
+function signedReplyOf(value: unknown): SignedReply | undefined {
+  const r = value as Partial<SignedReply> | null;
   if (!r || typeof r !== "object") return undefined;
   if (typeof r.sig !== "string" || !SIGNATURE.test(r.sig)) return undefined;
   if (typeof r.reward !== "string" || !HAND_ID.test(r.reward)) return undefined;
@@ -107,7 +107,7 @@ function receiptOf(value: unknown): Receipt | undefined {
 
 /**
  * Returns a clean copy of `value` if it is a well-formed envelope, or throws saying what is wrong.
- * Unknown fields are dropped, so what reaches the app is exactly the documented shape. A receipt
+ * Unknown fields are dropped, so what reaches the app is exactly the documented shape. A signed reply
  * that is malformed, or rides in anything but a note, is dropped too and refuses nothing.
  */
 export function checkEnvelope(value: unknown): Envelope {
@@ -133,7 +133,7 @@ export function checkEnvelope(value: unknown): Envelope {
   };
   if (e.giveLink !== undefined) out.giveLink = e.giveLink;
   if (e.text !== undefined) out.text = e.text;
-  const receipt = e.kind === "note" ? receiptOf(e.receipt) : undefined;
-  if (receipt) out.receipt = receipt;
+  const signedReply = e.kind === "note" ? signedReplyOf(e.signedReply) : undefined;
+  if (signedReply) out.signedReply = signedReply;
   return out;
 }

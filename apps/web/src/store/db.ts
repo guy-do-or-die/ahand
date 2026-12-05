@@ -104,7 +104,7 @@ export interface HandRecord {
   userOp?: { opHash: Hex; opNonce: number; bundler: string; entryPoint: Address };
   /** For a signer that does not repeat only: the Hand's inbox secret, a chat key. */
   inboxSecret?: Hex;
-  /** For a signer that does not repeat only: the Hand's reply secret, which signs reply receipts. */
+  /** For a signer that does not repeat only: the Hand's reply secret, which signs replies. */
   replySecret?: Hex;
   /**
    * "asked" once the wallet is asked for the raise (its nonce kept, no hash yet); "sent" while the
@@ -194,10 +194,10 @@ export interface HeardRecord {
    */
   pos: number;
   /**
-   * On the giver's device, the raiser's receipt the message carried (@ahand/deliver `Receipt`):
+   * On the giver's device, the raiser's signed reply the message carried (@ahand/deliver `SignedReply`):
    * kept as it came, checked when it is shown. A giver's side is plain.
    */
-  receipt?: { sig: Hex; reward: string };
+  signedReply?: { sig: Hex; reward: string };
   /** `text` as ciphertext; then `text` is "". */
   sealed?: Sealed;
 }
@@ -223,7 +223,7 @@ export interface GivenRecord {
 
 /**
  * What a giver holds back of an answer that was sent: the gist, which leaves the device only when
- * the giver sends it, and the Give's signer, whom a receipt must name. Keyed by the Give's chat
+ * the giver sends it, and the Give's signer, whom a signed reply must name. Keyed by the Give's chat
  * key's public half, the conversation's id on the giver's device (`HeardRecord.thread`). The
  * hook went with the Give; the Give's dataHash commits to hook and gist together (screens/give
  * `answerWords`), under the salt the outbox entry keeps. A giver has no account, so it is plain.
@@ -232,9 +232,9 @@ export interface HeldRecord {
   id: string;
   hand: { chainId: number; core: string; handId: string };
   giveLink: string;
-  /** The signer of the Give: the giver a receipt names. */
+  /** The signer of the Give: the giver a signed reply names. */
   giver: Address;
-  /** The address the Hand's description names under `reply.a1`, the key a receipt must be signed by; none on a Hand raised before reply keys. */
+  /** The address the Hand's description names under `reply.a1`, the key a signed reply must be signed by; none on a Hand raised before reply keys. */
   reply?: Address;
   hook?: string;
   gist?: string;
@@ -261,8 +261,8 @@ export interface Prefs {
   theme?: "light" | "dark";
   /** The raise form while a social login through Privy leaves the page and comes back (screens/raise/kept.ts). */
   raiseForm?: KeptRaise;
-  /** The raiser has sent a reply that carried a receipt, under the line that says what it gives (screens/my/Answer.tsx). */
-  receiptSaid?: boolean;
+  /** The raiser has sent a signed reply, under the line that says what it gives (screens/my/Answer.tsx). */
+  signedReplySaid?: boolean;
 }
 
 /**

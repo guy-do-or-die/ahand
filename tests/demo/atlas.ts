@@ -201,7 +201,7 @@ function cards(s: Seeded): Card[] {
 const NOT_IN_ATLAS: Record<string, string> = {
   gallery: "the local workbench of components (gallery.html), not a screen people see",
   "dev-wallet": "the local builds' test wallet, not a screen people see",
-  object: "an objection needs a Hand that has ended, a reply's receipt kept on the helper's device and Signals on the stand, which the atlas's seed does not make",
+  down: "a Down needs a Hand that has ended, a signed reply kept on the giver's device and Signals on the stand, which the atlas's seed does not make",
   handy: "Handy's conversation in a tab of its own: it needs Handy's server, which a stand does not run, so a card would show only that Handy is not on the site",
 };
 

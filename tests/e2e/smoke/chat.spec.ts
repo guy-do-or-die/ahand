@@ -24,11 +24,11 @@
  * - logging out: the same, at once and in the same tab, and the tab stops reading the inbox;
  * - a chain slow to answer: an answer Core accepted on an earlier visit shows its conversation at
  *   once while Core is asked again, with nothing to act on until Core has answered.
- * - hook, reply, gist: the answer's hook goes with the Give, the raiser's reply carries the inbox
- *   key's receipt (told once what it gives), the giver's device checks it, keeps it across a
+ * - hook, reply, gist: the answer's hook goes with the Give, the raiser's reply is signed by the
+ *   Hand's reply key (told once what it gives), the giver's device checks it, keeps it across a
  *   reload and saves it as a file, and only then offers the gist;
  * - a Hand outside Signals' measure: the giver is told before answering that there is no
- *   objection, the reply carries no receipt, and the gist is the giver's to send anyway.
+ *   Down, the reply is not signed, and the gist is the giver's to send anyway.
  */
 import { checkReply } from "@ahand/sdk";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
@@ -584,15 +584,15 @@ test("while the chain is slow to answer, an answer Core accepted before shows it
 const HOOK = "I know a café that opens at seven.";
 const GIST = "Café Lumen, the side street behind platform 2: sockets along the back wall.";
 
-test("hook, reply, gist: the reply carries the Hand's receipt, the giver's device checks and keeps it, and the gist goes by itself", async ({ browser, baseURL }) => {
+test("hook, reply, gist: the reply is signed by the Hand's reply key, the giver's device checks and keeps it, and the gist goes by itself", async ({ browser, baseURL }) => {
   const raised = myRaise();
   const { raiser, giver, contexts } = await two(browser);
   await raiserOpens(raiser, raised);
   await giverOpens(giver, raised.address.replace(/^https?:\/\/[^/]+/, baseURL!));
   // Before a word is written the app knows this hand leaves an objection; the calm view does not say it.
   // "history" when the raiser has no thanked hand in Signals yet: the objection stands, it weighs little.
-  await expect(giver.getByTestId("give-objection")).toHaveAttribute("data-value", /^(yes|history)$/, { timeout: 20_000 });
-  await expect(giver.getByTestId("give-objection")).toBeHidden();
+  await expect(giver.getByTestId("give-down")).toHaveAttribute("data-value", /^(yes|history)$/, { timeout: 20_000 });
+  await expect(giver.getByTestId("give-down")).toBeHidden();
   // With REPLY_SHOTS_DIR set, the three moments are kept there, in Russian (the words are the owner's to read).
   const shots = process.env.REPLY_SHOTS_DIR;
   if (shots) {
@@ -611,7 +611,7 @@ test("hook, reply, gist: the reply carries the Hand's receipt, the giver's devic
   await expect(giver.getByTestId("give-gist-send")).toHaveCount(0);
 
   // The raiser is told once what a reply gives, and replies: no window opens for it.
-  await expect(raiser.getByTestId("my-reply-objection")).toBeVisible();
+  await expect(raiser.getByTestId("my-reply-down")).toBeVisible();
   if (shots) {
     await speak(raiser, "ru");
     await speak(giver, "ru");
@@ -622,70 +622,70 @@ test("hook, reply, gist: the reply carries the Hand's receipt, the giver's devic
   }
   await raiserSays(raiser, "Which café?");
 
-  // The receipt checks against the Hand's reply key, the Give's signer, the reward and the dataHash
+  // The signed reply checks against the Hand's reply key, the Give's signer, the reward and the dataHash
   // in Core, and the gist goes by itself, after the reply.
   await expect(giver.getByTestId("give-gist-state")).toHaveAttribute("data-value", "sent", { timeout: 20_000 });
   await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(2, { timeout: 20_000 });
   expect(await linesOf(raiser, "my-thread")).toEqual([`giver: ${HOOK}`, "you: Which café?", `giver: ${GIST}`]);
-  // Nothing about receipts in the calm view.
-  await expect(giver.getByTestId("give-receipt-save")).toHaveCount(0);
+  // Nothing about signed replies in the calm view.
+  await expect(giver.getByTestId("give-signed-reply-save")).toHaveCount(0);
   await expect(giver.locator("main")).not.toContainText("object");
 
-  // It is the device's: a reload finds the reply with its receipt, and the gist sent.
+  // It is the device's: a reload finds the signed reply, and the gist sent.
   await giver.reload();
   await expect(giver.getByTestId("give-gist-state")).toHaveAttribute("data-value", "sent", { timeout: 20_000 });
-  const heard = await deviceAll<{ text: string; receipt?: { sig: `0x${string}`; reward: string } }>(giver, "heard");
+  const heard = await deviceAll<{ text: string; signedReply?: { sig: `0x${string}`; reward: string } }>(giver, "heard");
   expect(heard.map((line) => line.text)).toEqual(["Which café?"]);
-  expect(heard[0]!.receipt?.sig).toMatch(/^0x[0-9a-f]{130}$/);
+  expect(heard[0]!.signedReply?.sig).toMatch(/^0x[0-9a-f]{130}$/);
   expect(await deviceAll(giver, "held")).toHaveLength(1);
 
-  // Under the lens the receipt leaves the device as a file, and checks there as Signals will check it.
+  // Under the lens the signed replies leave the device as a file, and checks there as Signals will check it.
   await lensOn(giver);
-  const [download] = await Promise.all([giver.waitForEvent("download"), giver.getByTestId("give-receipt-save").click({ timeout: 20_000 })]);
+  const [download] = await Promise.all([giver.waitForEvent("download"), giver.getByTestId("give-signed-reply-save").click({ timeout: 20_000 })]);
   const file = JSON.parse(readFileSync((await download.path())!, "utf8")) as {
     reply: `0x${string}`;
-    helper: `0x${string}`;
+    giver: `0x${string}`;
     hand: { dataHash: `0x${string}` };
     domain: { chainId: number; verifyingContract: `0x${string}` };
-    receipts: { sig: `0x${string}`; reward: string }[];
+    replies: { sig: `0x${string}`; reward: string }[];
     answer: { hook: string; gist: string };
   };
-  expect(file.receipts).toHaveLength(1);
+  expect(file.replies).toHaveLength(1);
   expect(file.answer).toMatchObject({ hook: HOOK, gist: GIST });
-  const fields = { chainId: file.domain.chainId, signals: file.domain.verifyingContract, handId: BigInt(raised.handId), helper: file.helper, reward: BigInt(file.receipts[0]!.reward), dataHash: file.hand.dataHash };
-  expect(await checkReply(file.reply, fields, file.receipts[0]!.sig)).toBe(true);
-  expect(await checkReply(file.reply, { ...fields, reward: fields.reward / 2n }, file.receipts[0]!.sig)).toBe(false);
+  const fields = { chainId: file.domain.chainId, signals: file.domain.verifyingContract, handId: BigInt(raised.handId), giver: file.giver, reward: BigInt(file.replies[0]!.reward), dataHash: file.hand.dataHash };
+  expect(await checkReply(file.reply, fields, file.replies[0]!.sig)).toBe(true);
+  expect(await checkReply(file.reply, { ...fields, reward: fields.reward / 2n }, file.replies[0]!.sig)).toBe(false);
 
   // Told once: on the next visit the line is not there.
   await raiser.reload();
   await pickDevAccount(raiser, 1);
   await expect(raiser.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked", { timeout: 20_000 });
   await expect(raiser.getByTestId("my-reply-input")).toBeVisible({ timeout: 20_000 });
-  await expect(raiser.getByTestId("my-reply-objection")).toHaveCount(0);
+  await expect(raiser.getByTestId("my-reply-down")).toHaveCount(0);
   await close(contexts);
 });
 
-test("a hand outside Signals' measure: no objection; the reply carries no receipt; the gist waits for the giver's own press", async ({ browser, baseURL }) => {
+test("a hand outside Signals' measure: no objection; the reply is not signed; the gist waits for the giver's own press", async ({ browser, baseURL }) => {
   const raised = myRaise("--token", "blacklist");
   const { raiser, giver, contexts } = await two(browser);
   await raiserOpens(raiser, raised);
   await giverOpens(giver, raised.address.replace(/^https?:\/\/[^/]+/, baseURL!));
-  await expect(giver.getByTestId("give-objection")).toHaveAttribute("data-value", "token", { timeout: 20_000 });
+  await expect(giver.getByTestId("give-down")).toHaveAttribute("data-value", "token", { timeout: 20_000 });
   await giverSends(giver, HOOK, GIST);
   await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(1, { timeout: 20_000 });
 
   // Nothing to be told: the reply gives no right here.
   await expect(raiser.getByTestId("my-reply-input")).toBeVisible();
-  await expect(raiser.getByTestId("my-reply-objection")).toHaveCount(0);
+  await expect(raiser.getByTestId("my-reply-down")).toHaveCount(0);
   await raiserSays(raiser, "Which café?");
 
-  // The gist does not go by itself; the calm view offers it with no word about receipts, the lens says why.
+  // The gist does not go by itself; the calm view offers it with no word about signed replies, the lens says why.
   await expect(giver.getByTestId("give-gist-state")).toHaveAttribute("data-value", "missing", { timeout: 20_000 });
   await expect(giver.getByTestId("give-gist-send")).toBeVisible();
   await expect(giver.getByTestId("give-gist-state")).not.toContainText("objection");
   await lensOn(giver);
   await expect(giver.getByTestId("give-gist-state")).toContainText("no objection with weight");
-  await expect(giver.getByTestId("give-receipt-save")).toHaveCount(0);
+  await expect(giver.getByTestId("give-signed-reply-save")).toHaveCount(0);
   await giver.getByTestId("give-gist-send").click();
   await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(2, { timeout: 20_000 });
   expect(await linesOf(raiser, "my-thread")).toEqual([`giver: ${HOOK}`, "you: Which café?", `giver: ${GIST}`]);
@@ -694,7 +694,7 @@ test("a hand outside Signals' measure: no objection; the reply carries no receip
 
 /**
  * Last in this file, for it moves the chain's clock: an objection, made in the app end to end. A
- * helper answers as its own account, the raiser replies (a receipt rides with the reply), the hand
+ * helper answers as its own account, the raiser replies (the reply is signed), the hand
  * runs out without a thank, and the helper objects from its answer's page: it pays 1 % of the
  * reward to the stand's listed fund, and the raiser holds one 👎. With OBJECT_SHOTS_DIR set, the
  * screen is kept there in Russian.
@@ -719,29 +719,29 @@ test("an objection, end to end: a helper the raiser replied to objects once the 
   const chain = rpc(readStand().rpc);
   await jump(chain, 2 * 86_400);
   await giver.goto("/my/given");
-  await expect(giver.getByTestId("object-note")).toBeVisible({ timeout: 30_000 });
+  await expect(giver.getByTestId("down-note")).toBeVisible({ timeout: 30_000 });
   await giver.getByTestId("my-given-item").first().locator("a").click();
-  await expect(giver.getByTestId("object-line")).toBeVisible({ timeout: 30_000 });
-  await giver.getByTestId("object-go").click();
+  await expect(giver.getByTestId("down-line")).toBeVisible({ timeout: 30_000 });
+  await giver.getByTestId("down-go").click();
   await expect(giver).toHaveURL(/\/down\/given\//);
-  await expect(giver.getByTestId("object-against")).toHaveAttribute("data-value", new RegExp(raised.raiser, "i"), { timeout: 30_000 });
-  await giver.getByTestId("object-text").fill("Replied to me, then let the hand run out.");
-  await expect(giver.getByTestId("object-price")).toHaveAttribute("data-value", "1000000", { timeout: 20_000 });
+  await expect(giver.getByTestId("down-against")).toHaveAttribute("data-value", new RegExp(raised.raiser, "i"), { timeout: 30_000 });
+  await giver.getByTestId("down-text").fill("Replied to me, then let the hand run out.");
+  await expect(giver.getByTestId("down-price")).toHaveAttribute("data-value", "1000000", { timeout: 20_000 });
   const shots = process.env.OBJECT_SHOTS_DIR;
   if (shots) {
     await speak(giver, "ru");
-    await giver.screenshot({ path: `${shots}/object-ru.png`, fullPage: true });
+    await giver.screenshot({ path: `${shots}/down-ru.png`, fullPage: true });
     await speak(giver, "en");
   }
   // The page was opened anew: the helper logs in again, as the account that signed its answer.
   if (!(await giver.getByTestId("shell-person-open").isVisible())) await pickDevAccount(giver, 4);
   await expect(giver.getByTestId("shell-person-open")).toHaveAttribute("data-value", account(4).address);
-  await expect(giver.getByTestId("object-swipe")).toBeEnabled({ timeout: 30_000 });
-  await giver.getByTestId("object-swipe").click();
-  await expect(giver.getByTestId("object-done")).toHaveAttribute("data-value", "1", { timeout: 45_000 });
+  await expect(giver.getByTestId("down-swipe")).toBeEnabled({ timeout: 30_000 });
+  await giver.getByTestId("down-swipe").click();
+  await expect(giver.getByTestId("down-done")).toHaveAttribute("data-value", "1", { timeout: 45_000 });
   if (shots) {
     await speak(giver, "ru");
-    await giver.screenshot({ path: `${shots}/object-done-ru.png`, fullPage: true });
+    await giver.screenshot({ path: `${shots}/down-done-ru.png`, fullPage: true });
   }
 
   // The raiser's own sheet reads the 👎 (the facts of its hands stand in others' view of it, not in its own).

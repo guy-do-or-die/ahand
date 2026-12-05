@@ -9,11 +9,11 @@ import type { HeardLine } from "./conversation";
 
 /**
  * The order of a conversation that leaves a giver a lever: the hook goes with the Give, the
- * raiser's reply carries a receipt (@ahand/sdk `signReply`), and the gist leaves the giver's
- * device only after a reply whose receipt checks. A giver whom the Hand is then closed past keeps
- * that receipt, and with it the right to object.
+ * raiser's reply is signed by the Hand's reply key (@ahand/sdk `signReply`), and the gist leaves the
+ * giver's device only after a signed reply that checks. A giver whom the Hand is then closed past
+ * keeps that signed reply, and with it the right to put a Down.
  *
- * Pure rules first (tested in receipt.test.ts), then the device's record of the gist (`held`),
+ * Pure rules first (tested in signed-reply.test.ts), then the device's record of the gist (`held`),
  * then the hooks the screens read.
  */
 
@@ -30,8 +30,8 @@ export function answerWords(hook: string, gist: string): string {
   return h && g ? `${h}\n\n${g}` : h || g;
 }
 
-/** Whether a Hand has an objection at all, and if not, the first reason. */
-export type Objection = "yes" | "network" | "inbox" | "key" | "token" | "history";
+/** Whether a Hand has a Down at all, and if not, the first reason. */
+export type DownChance = "yes" | "network" | "inbox" | "key" | "token" | "history";
 
 /**
  * What a giver is told before writing. `reply` is the address the Hand's description names under
@@ -39,7 +39,7 @@ export type Objection = "yes" | "network" | "inbox" | "key" | "token" | "history
  * Signals: false when it has none, undefined while it is unknown (not read yet, or not readable),
  * and then it is not a reason.
  */
-export function objectionOn(input: { signals: SignalsConfig | undefined; inbox: Hex | undefined; reply: Address | undefined; token: Address; history: boolean | undefined }): Objection {
+export function downChanceOf(input: { signals: SignalsConfig | undefined; inbox: Hex | undefined; reply: Address | undefined; token: Address; history: boolean | undefined }): DownChance {
   if (!input.signals) return "network";
   if (!input.inbox) return "inbox";
   if (!input.reply) return "key";
@@ -48,11 +48,11 @@ export function objectionOn(input: { signals: SignalsConfig | undefined; inbox: 
   return "yes";
 }
 
-/** Where the replies' receipts stand for the giver: what decides whether the gist is offered. */
-export type ReceiptState = "waiting" | "checking" | "good" | "missing" | "wrong";
+/** Where the signed replies stand for the giver: what decides whether the gist is offered. */
+export type SignedReplyState = "waiting" | "checking" | "good" | "missing" | "wrong";
 
-/** What a receipt is checked against: this chain's Signals, this Hand as Core keeps it now, this giver, the key the Hand names. */
-export interface ReceiptPlace {
+/** What a signed reply is checked against: this chain's Signals, this Hand as Core keeps it now, this giver, the key the Hand names. */
+export interface SignedReplyPlace {
   signals: Address;
   chainId: number;
   handId: bigint;
@@ -66,29 +66,29 @@ export interface ReceiptPlace {
 }
 
 /**
- * Checks a receipt as Signals will: the Hand's reply key, this giver, this Hand and its dataHash
- * on this chain's Signals, and the reward it names. A receipt that names a reward other than the
+ * Checks a signed reply as Signals will: the Hand's reply key, this giver, this Hand and its dataHash
+ * on this chain's Signals, and the reward it names. A signed reply that names a reward other than the
  * Hand's reward in Core now is wrong, whatever its signature: a raiser could name a smaller one.
  */
-export async function receiptHolds(receipt: HeardLine["receipt"], at: ReceiptPlace): Promise<boolean> {
-  if (!receipt) return false;
+export async function signedReplyHolds(signedReply: HeardLine["signedReply"], at: SignedReplyPlace): Promise<boolean> {
+  if (!signedReply) return false;
   let named: bigint;
   try {
-    named = BigInt(receipt.reward);
+    named = BigInt(signedReply.reward);
   } catch {
     return false;
   }
   if (named !== at.reward) return false;
   const fields: ReplyFields = { chainId: at.chainId, signals: at.signals, handId: at.handId, giver: at.giver, reward: named, dataHash: at.dataHash };
-  return checkReply(at.reply, fields, receipt.sig);
+  return checkReply(at.reply, fields, signedReply.sig);
 }
 
 /**
- * The receipt a reply carries, signed by the Hand's reply secret the page holds: no wallet is
+ * The signature a reply carries, made by the Hand's reply secret the page holds: no wallet is
  * asked. Undefined where there is nothing to sign for: no Signals on this network, a Hand in
  * another token or not settled yet, a giver not known yet.
  */
-export async function receiptFor(
+export async function signedReplyFor(
   replySecret: Hex,
   at: { signals: SignalsConfig | undefined; chainId: number; handId: bigint; giver: Address | undefined; token: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined; settled: boolean },
 ): Promise<{ sig: Hex; reward: string } | undefined> {
@@ -100,7 +100,7 @@ export async function receiptFor(
 
 /**
  * Whether the raise has settled: the chain's `safe` block already holds this Hand with this
- * dataHash. Before that a reorg could give the number to another Hand, so no receipt is signed.
+ * dataHash. Before that a reorg could give the number to another Hand, so no reply is signed.
  * False when it cannot be read.
  */
 export async function raiseSettled(client: PublicClient, core: Address, handId: bigint, dataHash: Hex): Promise<boolean> {
@@ -132,17 +132,17 @@ export async function raiserHistory(client: PublicClient, signals: Address, rais
 }
 
 /**
- * What a giver carries away from the device to object later: everything Signals will be shown,
+ * What a giver carries away from the device to put a Down later: everything Signals will be shown,
  * as a file of its own. No key is in it; the salt proves the giver's own words and is the
  * giver's to show.
  */
-export function receiptFileOf(input: {
+export function signedReplyFileOf(input: {
   held: HeldRecord;
   reply: Address;
   dataHash: Hex;
   signals: Address;
   answerSalt?: Hex;
-  receipts: { sig: Hex; reward: string; at: number; text: string }[];
+  signedReplies: { sig: Hex; reward: string; at: number; text: string }[];
 }): string {
   const { held } = input;
   return `${JSON.stringify(
@@ -155,7 +155,7 @@ export function receiptFileOf(input: {
       giver: held.giver,
       giveLink: held.giveLink,
       ...(input.answerSalt ? { answer: { hook: held.hook ?? "", gist: held.gist ?? "", salt: input.answerSalt } } : {}),
-      replies: input.receipts,
+      replies: input.signedReplies,
     },
     null,
     2,
@@ -219,22 +219,22 @@ export function useHeld(id: string | undefined): HeldRecord | undefined {
 }
 
 /**
- * Where the receipts of the asker's replies stand: "waiting" with no reply; "checking" until the
- * checks and the reward have answered; "good" once any reply's receipt holds (the newest such
+ * Where the raiser's signed replies stand: "waiting" with no reply; "checking" until the
+ * checks and the reward have answered; "good" once any signed reply holds (the newest such
  * one is `good`); else "missing" when no reply carried one and "wrong" when one did and none held.
  */
-export function useReceiptState(
+export function useSignedReplyState(
   replies: readonly HeardLine[],
   at: { signals: Address | undefined; chainId: number; handId: bigint; giver: Address | undefined; reply: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined },
-): { state: ReceiptState; good: HeardLine | undefined } {
-  const carried = [...replies].filter((line) => line.receipt).sort((a, b) => a.pos - b.pos || a.id.localeCompare(b.id));
+): { state: SignedReplyState; good: HeardLine | undefined } {
+  const carried = [...replies].filter((line) => line.signedReply).sort((a, b) => a.pos - b.pos || a.id.localeCompare(b.id));
   const key = `${carried.map((line) => line.id).join(",")}:${at.reward ?? ""}:${at.giver ?? ""}:${at.reply ?? ""}:${at.dataHash ?? ""}`;
   const [checked, setChecked] = useState<{ key: string; holds: string[] }>();
   useEffect(() => {
     if (carried.length === 0 || !at.signals || !at.giver || !at.reply || at.reward === undefined || !at.dataHash) return;
     let live = true;
-    const place: ReceiptPlace = { signals: at.signals, chainId: at.chainId, handId: at.handId, giver: at.giver, reply: at.reply, reward: at.reward, dataHash: at.dataHash };
-    void Promise.all(carried.map(async (line) => ((await receiptHolds(line.receipt, place)) ? line.id : undefined))).then((ids) => {
+    const place: SignedReplyPlace = { signals: at.signals, chainId: at.chainId, handId: at.handId, giver: at.giver, reply: at.reply, reward: at.reward, dataHash: at.dataHash };
+    void Promise.all(carried.map(async (line) => ((await signedReplyHolds(line.signedReply, place)) ? line.id : undefined))).then((ids) => {
       if (live) setChecked({ key, holds: ids.filter((id): id is string => id !== undefined) });
     });
     return () => {

@@ -1,4 +1,4 @@
-import { nostrTransport, publicKeyOf, type Envelope, type GiveTransport, type HandRef, type Receipt } from "@ahand/deliver";
+import { nostrTransport, publicKeyOf, type Envelope, type GiveTransport, type HandRef, type SignedReply } from "@ahand/deliver";
 import { fromText, getHandFor, giveHash, openAddress, openLink, type Hand, type LinkHead, type OpenedLink } from "@ahand/sdk";
 import { useSyncExternalStore } from "react";
 import { keccak256, stringToBytes, type Address, type Hex } from "viem";
@@ -332,9 +332,9 @@ export function readOf(hand: string): { read: number; failed: number; storing: b
  * on while the Hand is locked. Resolves once it is written down and tried once; rejects when it
  * could not be written down.
  *
- * With `receipt` (give/receipt.ts `receiptFor`) the note carries the inbox key's receipt that the
+ * With `signedReply` (give/signed-reply.ts `signedReplyFor`) the note carries the reply key's signature that the
  * raiser replied to this helper: signed in the page with the key it already holds, no wallet asked.
  */
-export async function reply(ref: HandRef, secret: Hex, to: Hex, text: string, receipt?: Receipt): Promise<void> {
-  await sendToInbox(to, { v: 1, kind: "note", hand: ref, text, ...(receipt ? { receipt } : {}) }, secret, { keepKey: false });
+export async function reply(ref: HandRef, secret: Hex, to: Hex, text: string, signedReply?: SignedReply): Promise<void> {
+  await sendToInbox(to, { v: 1, kind: "note", hand: ref, text, ...(signedReply ? { signedReply } : {}) }, secret, { keepKey: false });
 }

@@ -13,39 +13,39 @@ import { Addr, Carried, ChipRow, CostLine, ErrorBand, GestureWord, HandCard, han
 import { Compose, ComposeText } from "../../ui/Compose";
 import { ConnectSheet, ownWindow, useSend, useWallet } from "../../wallet";
 import { useMyAnswers, useReplies } from "../give/deliver";
-import { useHeld, useReceiptState } from "../give/receipt";
+import { useHeld, useSignedReplyState } from "../give/signed-reply";
 import { GET_HAND, OPTIONS } from "../my/place";
 import { isListed, useDecimals } from "../hand/useHeld";
-import { askerTakes, downRaiserCall, downGiverCall, giverTakes, readDownState, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, visible, type Side } from "./model";
+import { onGiverTakes, downRaiserCall, downGiverCall, onRaiserTakes, readDownState, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, visible, type Role } from "./model";
 import { downWindow } from "./window";
 
 /**
- * /object: one screen for an objection from either side of an ended Hand (AHandSignals). A giver
- * the raiser replied to, with a receipt that checks, objects against the raiser
- * (`/down/given/<answer>`, `downRaiser`); the one who asked objects against the giver the raiser
+ * /down: one screen for a Down on either role of an ended Hand (AHandSignals). A giver
+ * the raiser replied to, with a signed reply that checks, downs the raiser
+ * (`/down/given/<answer>`, `downRaiser`); the one who asked downs the giver the raiser
  * thanked (`/down/raised/<chain>/<hand>`, `downGiver`): the account Signals records as having
  * asked, or the raiser while nobody is. On a Hand with data Signals records nobody until the
- * Hand's root list is shown, so there the raiser's objection comes after `mintThank` with that list,
- * one more step; a list that names an author leaves the objection to that author, and a list this
+ * Hand's root list is shown, so there the raiser's Down comes after `mintThank` with that list,
+ * one more step; a list that names an author leaves the Down to that author, and a list this
  * device cannot show leaves it to nobody. The screen says against whom and what it means,
  * takes one line of why, the way to pay (fresh money to a listed fund, or out of what the account
  * has counted, with its 👍 after), the price and the days left, and one action with 👎.
  */
 export default function DownScreen({ params }: ScreenProps) {
-  return params.given ? <GiverObjection entryKey={params.given} /> : <AskerObjection chainId={Number(params.chain)} handId={BigInt(params.hand ?? "0")} />;
+  return params.given ? <GiverDown entryKey={params.given} /> : <AskerDown chainId={Number(params.chain)} handId={BigInt(params.hand ?? "0")} />;
 }
 
 const MAX_TEXT = 280;
 
 interface Prepared {
-  side: Side;
+  role: Role;
   chainId: number;
   handId: bigint;
-  /** Whom the objection is against. */
+  /** Whom the Down is on. */
   against: Address;
   /** Who must send it. */
   speaker: Address;
-  /** What the price is 1 % of: the reward the receipt names, or the Hand's whole reward. */
+  /** What the price is 1 % of: the reward the signed reply names, or the Hand's whole reward. */
   base: bigint;
   /** The calls, given the way to pay and the words. */
   callFor: (byCounted: boolean, doneeId: bigint, textHash: Hex) => Call;
@@ -55,7 +55,7 @@ interface Prepared {
   none?: string;
 }
 
-function GiverObjection({ entryKey }: { entryKey: string }) {
+function GiverDown({ entryKey }: { entryKey: string }) {
   const { entries } = useMyAnswers();
   const entry = entries.find((one) => one.key === entryKey);
   const hand = entry?.envelope.hand;
@@ -65,7 +65,7 @@ function GiverObjection({ entryKey }: { entryKey: string }) {
   const held = useHeld(entry?.chatKey ? publicKeyOf(entry.chatKey).toLowerCase() : undefined);
   const coreHand = read.data?.coreHand;
   const signals = config.signals;
-  const { good } = useReceiptState(replies, { signals: signals?.address, chainId: hand?.chainId ?? 0, handId: handId ?? 0n, giver: held?.giver, reply: held?.reply, reward: coreHand?.reward, dataHash: coreHand?.dataHash });
+  const { good } = useSignedReplyState(replies, { signals: signals?.address, chainId: hand?.chainId ?? 0, handId: handId ?? 0n, giver: held?.giver, reply: held?.reply, reward: coreHand?.reward, dataHash: coreHand?.dataHash });
   const [list, setList] = useState<{ names: Hex[]; values: Hex[] }>();
   const [described, setDescribed] = useState<ReturnType<typeof readDescription>>();
   useEffect(() => {
@@ -83,25 +83,25 @@ function GiverObjection({ entryKey }: { entryKey: string }) {
 
   const prepared = useMemo<Prepared | undefined>(() => {
     if (!hand || handId === undefined || !coreHand || !held || !signals) return undefined;
-    const receipt = good?.receipt;
-    const reward = receipt ? BigInt(receipt.reward) : 0n;
+    const signedReply = good?.signedReply;
+    const reward = signedReply ? BigInt(signedReply.reward) : 0n;
     return {
-      side: "asker",
+      role: "raiser",
       chainId: hand.chainId,
       handId,
       against: coreHand.raiser,
       speaker: held.giver,
       base: reward,
-      callFor: (byCounted, doneeId, textHash) => downRaiserCall(signals.address, handId, { reward, sig: (receipt?.sig ?? "0x") as Hex, names: list?.names ?? [], values: list?.values ?? [] }, byCounted, doneeId, textHash),
-      ...(receipt && list ? {} : { none: t("down.none.receipt") }),
+      callFor: (byCounted, doneeId, textHash) => downRaiserCall(signals.address, handId, { reward, sig: (signedReply?.sig ?? "0x") as Hex, names: list?.names ?? [], values: list?.values ?? [] }, byCounted, doneeId, textHash),
+      ...(signedReply && list ? {} : { none: t("down.none.signedReply") }),
     };
   }, [hand, handId, coreHand, held, signals, good, list]);
 
   if (!entry) return <Frame><p className="ah-label m-0">{t("common.loading")}</p></Frame>;
-  return <ObjectionFlow prepared={prepared} state={read.data?.state} coreHand={coreHand} description={described} />;
+  return <DownFlow prepared={prepared} state={read.data?.state} coreHand={coreHand} description={described} />;
 }
 
-function AskerObjection({ chainId, handId }: { chainId: number; handId: bigint }) {
+function AskerDown({ chainId, handId }: { chainId: number; handId: bigint }) {
   const core = config.cores.canonical ?? undefined;
   const read = useHand(core as Address | undefined, handId, chainId);
   const coreHand = read.data?.coreHand;
@@ -135,7 +135,7 @@ function AskerObjection({ chainId, handId }: { chainId: number; handId: bigint }
     const before = !speaker && give && list && !namesAuthor(list) ? mintThankCall(signals.address, handId, give, list) : undefined;
     const none = !give ? t("down.none.give") : speaker || before ? undefined : list ? t("down.none.author") : t("down.none.list");
     return {
-      side: "giver",
+      role: "giver",
       chainId,
       handId,
       against: give?.signer ?? coreHand.raiser,
@@ -147,7 +147,7 @@ function AskerObjection({ chainId, handId }: { chainId: number; handId: bigint }
     };
   }, [coreHand, signals, give, list, asker.data, asker.loading, chainId, handId]);
 
-  return <ObjectionFlow prepared={prepared} state={read.data?.state} coreHand={coreHand} description={undefined} />;
+  return <DownFlow prepared={prepared} state={read.data?.state} coreHand={coreHand} description={undefined} />;
 }
 
 function Frame({ children }: { children: React.ReactNode }) {
@@ -161,7 +161,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: Prepared | undefined; state: string | undefined; coreHand: ReturnType<typeof useHand>["data"] extends infer R ? (R extends { coreHand: infer C } ? C | undefined : undefined) : undefined; description: ReturnType<typeof readDescription> | undefined }) {
+function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepared | undefined; state: string | undefined; coreHand: ReturnType<typeof useHand>["data"] extends infer R ? (R extends { coreHand: infer C } ? C | undefined : undefined) : undefined; description: ReturnType<typeof readDescription> | undefined }) {
   const lang = useLang();
   const wallet = useWallet();
   const account = wallet.status === "connected" ? wallet.address : undefined;
@@ -181,9 +181,9 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
   const sum = (value: bigint) => money(value, decimals, lang, { listed: isListed(coreHand?.token) });
   const window = coreHand && now ? downWindow({ state: state as never, expiry: coreHand.expiry, closedAt: coreHand.closedAt }, now.timestamp) : undefined;
   const r = reads.data;
-  const shape = prepared && coreHand && r ? (prepared.side === "asker" ? giverTakes(prepared.base, coreHand.reward, r.againstRaiser) : { price: askerTakes(prepared.base), takes: askerTakes(prepared.base), room: askerTakes(prepared.base) }) : undefined;
+  const shape = prepared && coreHand && r ? (prepared.role === "raiser" ? onRaiserTakes(prepared.base, coreHand.reward, r.againstRaiser) : { price: onGiverTakes(prepared.base), takes: onGiverTakes(prepared.base), room: onGiverTakes(prepared.base) }) : undefined;
   const takes = shape?.takes ?? 0n;
-  const said = r ? (prepared?.side === "asker" ? r.raiserDownedBy : r.againstGiver) : false;
+  const said = r ? (prepared?.role === "raiser" ? r.raiserDownedBy : r.againstGiver) : false;
   // The counted sum is in millionths of a whole token; in a measure of six decimals, one unit for one.
   const countedAfter = r ? r.counted - takes : 0n;
   const canCount = r !== undefined && r.counted >= takes && takes > 0n;
@@ -225,23 +225,23 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
     setOutcome(downs.length > 0 ? { kind: "done", down: down as bigint } : { kind: "failed", what: t("down.failed.unconfirmed") });
   };
 
-  if (!signals) return <Frame><p className="ah-label m-0">{t("give.objection.network")}</p></Frame>;
+  if (!signals) return <Frame><p className="ah-label m-0">{t("give.down.network")}</p></Frame>;
   if (!prepared || !coreHand) return <Frame><p className="ah-label m-0">{t("common.loading")}</p></Frame>;
 
   return (
     <Frame>
-      <HandCard state={state === "missing" ? undefined : (state as never)} description={handDescriptionOf(description)} reward={coreHand.reward} decimals={decimals} expiry={coreHand.expiry} {...(coreHand.closedAt ? { closedAt: coreHand.closedAt } : {})} viewer={prepared.side === "giver" ? "raiser" : "shaker"} short raiser={coreHand.raiser} handId={prepared.handId} />
-      <p className="m-0 text-[length:var(--fs-body-lg)]" data-testid={TID.object.against} data-value={prepared.against}>
-        {t(prepared.side === "asker" ? "down.against.asker" : "down.against.giver")}
+      <HandCard state={state === "missing" ? undefined : (state as never)} description={handDescriptionOf(description)} reward={coreHand.reward} decimals={decimals} expiry={coreHand.expiry} {...(coreHand.closedAt ? { closedAt: coreHand.closedAt } : {})} viewer={prepared.role === "giver" ? "raiser" : "shaker"} short raiser={coreHand.raiser} handId={prepared.handId} />
+      <p className="m-0 text-[length:var(--fs-body-lg)]" data-testid={TID.down.against} data-value={prepared.against}>
+        {t(prepared.role === "raiser" ? "down.against.raiser" : "down.against.giver")}
         <Proof> <Addr address={prepared.against} inline /></Proof>
       </p>
 
       {prepared.none ? <ErrorBand what={prepared.none} /> : null}
-      {said && outcome?.kind !== "done" ? <p className="ah-note m-0" data-testid={TID.object.said}>{t("down.said")}</p> : null}
+      {said && outcome?.kind !== "done" ? <p className="ah-note m-0" data-testid={TID.down.said}>{t("down.said")}</p> : null}
       {!window ? <p className="ah-note m-0">{t("down.closedWindow")}</p> : null}
 
       {outcome?.kind === "done" ? (
-        <p className="m-0 text-[length:var(--fs-body-lg)] font-semibold" role="status" data-testid={TID.object.done} data-value={outcome.down.toString()}>
+        <p className="m-0 text-[length:var(--fs-body-lg)] font-semibold" role="status" data-testid={TID.down.done} data-value={outcome.down.toString()}>
           {t("down.done", { n: outcome.down.toString() })}
         </p>
       ) : prepared.none || said || !window ? null : (
@@ -249,7 +249,7 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
           <label className="flex flex-col gap-2">
             <span className="ah-field__label">{t("down.why")}</span>
             <Compose>
-              <ComposeText id="object-text" data-testid={TID.object.text} value={text} maxLength={MAX_TEXT} placeholder={t("down.why.placeholder")} onChange={(event) => setText(event.target.value)} />
+              <ComposeText id="down-text" data-testid={TID.down.text} value={text} maxLength={MAX_TEXT} placeholder={t("down.why.placeholder")} onChange={(event) => setText(event.target.value)} />
             </Compose>
           </label>
 
@@ -259,7 +259,7 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
           {canCount ? (
             <ChipRow
               label={t("down.pay")}
-              testId={TID.object.pay}
+              testId={TID.down.pay}
               selectedKey={payNow}
               onSelect={(key) => setPay(key as "money" | "counted")}
               options={[
@@ -273,7 +273,7 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
           ) : donees.length > 0 ? (
             <ChipRow
               label={t("down.fund")}
-              testId={TID.object.fund}
+              testId={TID.down.fund}
               selectedKey={doneeId.toString()}
               onSelect={(key) => setDonee(BigInt(key))}
               options={donees.map((one) => ({ key: one.id.toString(), label: t("down.fund.n", { n: one.id.toString() }) }))}
@@ -283,14 +283,14 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
           ) : null}
 
           {window && takes > 0n ? (
-            <p className="ah-label m-0" data-testid={TID.object.price} data-value={takes.toString()}>
-              {t(prepared.side === "asker" ? "down.price.asker" : "down.price.giver", { amount: sum(takes), date: day(window.until, lang), n: window.daysLeft })}
+            <p className="ah-label m-0" data-testid={TID.down.price} data-value={takes.toString()}>
+              {t(prepared.role === "raiser" ? "down.price.raiser" : "down.price.giver", { amount: sum(takes), date: day(window.until, lang), n: window.daysLeft })}
             </p>
           ) : null}
 
           {account && !isSpeaker ? <ErrorBand what={t("down.notSpeaker")} /> : null}
           {ready ? (
-            <div data-testid={TID.object.cost}>{cost.status === "ok" ? <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} /> : cost.status === "refused" ? <ErrorBand what={t("down.failed.refused", { code: cost.refusal.name })} code={cost.refusal.name} /> : null}</div>
+            <div data-testid={TID.down.cost}>{cost.status === "ok" ? <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} /> : cost.status === "refused" ? <ErrorBand what={t("down.failed.refused", { code: cost.refusal.name })} code={cost.refusal.name} /> : null}</div>
           ) : null}
 
           {send.state.phase !== "idle" ? (
@@ -304,7 +304,7 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
           <SwipeButton
             gesture="down"
             className="w-full"
-            data-testid={TID.object.swipe}
+            data-testid={TID.down.swipe}
             disabled={wallet.status === "connected" ? !ready || sending || cost.status === "refused" : false}
             onClick={() => (wallet.status === "connected" ? void object() : setAsking(true))}
           >

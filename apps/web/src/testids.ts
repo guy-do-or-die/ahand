@@ -169,7 +169,7 @@ export const TID = {
     linkCopy: "my-link-copy", // the copy row of a link shown again
     linkQr: "my-link-qr",
     replyInput: "my-reply-input",
-    replyObjection: "my-reply-objection", // the one line that says a reply gives the helper the right to object
+    replyDown: "my-reply-down", // the one line that says a reply gives the helper the right to a Down
     replyState: "my-reply-state", // data-value: idle | waiting | sent (the newest reply)
     replySend: "my-reply-send",
     pasteAnswer: "my-paste-answer",
@@ -234,21 +234,21 @@ export const TID = {
   },
 
   /** Thank `/thank`. */
-  /** The objection (screens/down): its ways in, and its screen. */
-  object: {
-    note: "object-note", // in a row of Given; data-value: the days left
-    line: "object-line", // on an answer's page; data-value: the days left
-    go: "object-go",
-    askerRow: "object-asker-row",
-    against: "object-against", // data-value: whom the objection is against
-    said: "object-said",
-    text: "object-text",
-    pay: "object-pay",
-    fund: "object-fund",
-    price: "object-price", // data-value: what it takes, in the token's smallest units
-    cost: "object-cost",
-    swipe: "object-swipe",
-    done: "object-done", // data-value: the 👎 the other side holds after it
+  /** The Down (screens/down): its ways in, and its screen. */
+  down: {
+    note: "down-note", // in a row of Given; data-value: the days left
+    line: "down-line", // on an answer's page; data-value: the days left
+    go: "down-go",
+    askerRow: "down-asker-row",
+    against: "down-against", // data-value: whom the Down is on
+    said: "down-said",
+    text: "down-text",
+    pay: "down-pay",
+    fund: "down-fund",
+    price: "down-price", // data-value: what it takes, in the token's smallest units
+    cost: "down-cost",
+    swipe: "down-swipe",
+    done: "down-done", // data-value: the 👎 the other side holds after it
   },
   thank: {
     input: "thank-input",
@@ -364,10 +364,10 @@ export const TID = {
     nav: "give-nav", // the strip of sections; each item carries data-section
     words: "give-words", // the hook: what goes at once with the Give
     gist: "give-gist", // the gist: kept on the device until the asker replies
-    objection: "give-objection", // data-value: yes | network | inbox | token | history
+    down: "give-down", // data-value: yes | network | inbox | token | history
     gistState: "give-gist-state", // data-value: waiting | checking | good | missing | wrong | sent
     gistSend: "give-gist-send",
-    receiptSave: "give-receipt-save",
+    signedReplySave: "give-signed-reply-save",
     payee: "give-payee-choice", // data-value: the address the money lands at, empty until one is chosen
     agree: "give-agree", // the card of what the answer says, shown with the lens on
     swipe: "give-swipe",

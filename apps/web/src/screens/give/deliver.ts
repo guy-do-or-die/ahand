@@ -242,7 +242,7 @@ function listenFor(thread: string, chatKey: Hex, inbox: Hex, hand: HandRef): () 
     const stop = transportOf().listen(chatKey, (envelope, from, meta) => {
       // Only the Hand's own inbox key is the raiser; anything else addressed to the key is a stranger's.
       if (!fromInbox(from, inbox) || envelope.kind !== "note" || !envelope.text || !sameHand(envelope.hand, hand)) return;
-      void hear(thread, { id: meta.id, text: envelope.text, at: meta.at, live: meta.live, ...(envelope.receipt ? { receipt: envelope.receipt } : {}) }, true);
+      void hear(thread, { id: meta.id, text: envelope.text, at: meta.at, live: meta.live, ...(envelope.signedReply ? { signedReply: envelope.signedReply } : {}) }, true);
     });
     entry = { readers: 0, stop };
     hearing.set(thread, entry);

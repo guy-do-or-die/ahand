@@ -1,4 +1,4 @@
-// The objection's words in English (AHandSignals `downRaiser`, `downGiver`). Keys are dotted ids; ru.ts has the same keys.
+// The Down screen's words in English (AHandSignals `downRaiser`, `downGiver`). Keys are dotted ids; ru.ts has the same keys.
 const en = {
   "down.note": "{n, plural, one {You can object for # more day} other {You can object for # more days}}",
   "down.note.short": "{n, plural, one {# day left} other {# days left}}",
@@ -6,9 +6,9 @@ const en = {
   "down.go": "Object",
   "down.asker.row": "Object to the helper",
   "down.title": "Object",
-  "down.against.asker": "Against the raiser of this hand. Their 👎 will show to anyone who opens their card.",
+  "down.against.raiser": "Against the raiser of this hand. Their 👎 will show to anyone who opens their card.",
   "down.against.giver": "Against the helper you thanked. Their 👎 will show to anyone who opens their card.",
-  "down.none.receipt": "The raiser's reply isn't on this device, so there is nothing to object with.",
+  "down.none.signedReply": "The raiser's reply isn't on this device, so there is nothing to object with.",
   "down.none.give": "The answer you thanked isn't kept on this device, so it can't be named.",
   "down.none.author": "This hand names its author, so only the author can object to the helper.",
   "down.none.list": "This hand's description isn't kept on this device, so it can't show who asked.",
@@ -26,7 +26,7 @@ const en = {
   "down.fund": "Where the money goes",
   "down.fund.n": "Fund {n}",
   "down.noFund": "No fund is listed here yet.",
-  "down.price.asker": "It takes {amount}: 1 % of the reward. You can object until {date}.",
+  "down.price.raiser": "It takes {amount}: 1 % of the reward. You can object until {date}.",
   "down.price.giver": "It takes {amount}: 1 % of the hand's reward. You can object until {date}.",
   "down.notSpeaker": "Log in with the account that can object here.",
   "down.working": "Making the objection",

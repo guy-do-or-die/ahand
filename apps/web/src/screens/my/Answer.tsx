@@ -15,7 +15,7 @@ import { conversation, msOf, type OwnLine } from "../give/conversation";
 import { relayCount, retryNow, useNotesTo, useOutboxListed } from "../give/deliver";
 import { awaitsDelivery } from "../give/flow";
 import { useHeard, useHeardLocked, useHeardReady } from "../give/heard";
-import { receiptFor } from "../give/receipt";
+import { signedReplyFor } from "../give/signed-reply";
 import { useThanksOnWay, type AnswerRead, type ThankOnWay } from "./hooks";
 import { reply, signerOf, threadKey } from "./inbox";
 import { predictSplit } from "./logic";
@@ -32,13 +32,13 @@ export function AnswerCard(props: {
   handKey: string;
   ref_: HandRef;
   reward: bigint;
-  /** The Hand's token, once Core has been read: a receipt is signed only for a Hand in Signals' measure. */
+  /** The Hand's token, once Core has been read: a reply is signed only for a Hand in Signals' measure. */
   token?: Address;
-  /** The Hand's dataHash in Core, which a receipt names. */
+  /** The Hand's dataHash in Core, which a signed reply names. */
   dataHash?: Hex;
-  /** The Hand's reply secret, given only when the Hand names it (`reply.a1`): it signs the receipts. */
+  /** The Hand's reply secret, given only when the Hand names it (`reply.a1`): it signs the replies. */
   replySecret?: Hex;
-  /** The raise is in the chain's safe block: only then is a receipt signed. */
+  /** The raise is in the chain's safe block: only then is a reply signed. */
   settled?: boolean;
   /** Undefined until the token's own answer is read; no amount is written before then. */
   decimals: number | undefined;
@@ -58,7 +58,7 @@ export function AnswerCard(props: {
   // Who signed the Give: Core's answer names it; until then (a kept answer asked again) the link does.
   const judgedSigner = judged?.verdict === "answer" ? judged.opened.signedGive?.give.signer : undefined;
   const giver = useSigner(read.record.giveLink, judgedSigner);
-  const receiptAt = { giver, token: props.token, reward: props.token ? reward : undefined, dataHash: props.dataHash, settled: props.settled === true, replySecret: props.replySecret };
+  const signedReplyAt = { giver, token: props.token, reward: props.token ? reward : undefined, dataHash: props.dataHash, settled: props.settled === true, replySecret: props.replySecret };
 
   if ((!judged || judged.verdict === "offline") && read.record.accepted) {
     // Core said yes to this Give on an earlier visit and is being asked again. The conversation
@@ -66,7 +66,7 @@ export function AnswerCard(props: {
     // (no "Thank", no split) until Core has answered for now.
     return (
       <article className="ah-card flex flex-col gap-4 p-4 md:p-5" data-testid={TID.my.answerKept} data-value={read.record.id} aria-busy={judged ? undefined : "true"}>
-        <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} receiptAt={receiptAt} />
+        <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} />
         <Line dim>{t("my.answers.checking")}</Line>
         {judged ? <Line dim>{t("common.time.offline")}</Line> : null}
       </article>
@@ -122,7 +122,7 @@ export function AnswerCard(props: {
     <article className="ah-card flex flex-col gap-4 p-4 md:p-5" data-testid={TID.my.answer} data-value={judged.giveHash}>
       {/* The answer is the conversation's first message: the giver's words, then the thread. */}
       {read.record.words || read.record.sealed ? null : <Line dim>{t("my.answer.noWords")}</Line>}
-      <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} receiptAt={receiptAt} />
+      <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} />
 
       {open ? (
         <div className="flex flex-col gap-3">
@@ -200,7 +200,7 @@ function Thread({
   kept,
   sealed,
   opening,
-  receiptAt,
+  signedReplyAt,
 }: {
   handKey: string;
   ref_: HandRef;
@@ -215,8 +215,8 @@ function Thread({
   sealed: boolean;
   /** The lock is opening by itself (parts.tsx `useOpensItself`). */
   opening: boolean;
-  /** What a receipt names (the Give's signer, the Hand's reward and dataHash in Core now), what it is signed with, and whether it may be yet. */
-  receiptAt: { giver: Address | undefined; token: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined; settled: boolean; replySecret: Hex | undefined };
+  /** What a signed reply names (the Give's signer, the Hand's reward and dataHash in Core now), what it is signed with, and whether it may be yet. */
+  signedReplyAt: { giver: Address | undefined; token: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined; settled: boolean; replySecret: Hex | undefined };
 }) {
   const thread = peer ? threadKey(handKey, peer) : undefined;
   const heard = useHeard(thread);
@@ -241,12 +241,12 @@ function Thread({
   ];
   const last = notes[notes.length - 1];
   const waiting = last ? awaitsDelivery(peer, relays, last) : false;
-  // A reply leaves this giver a receipt (give/receipt.ts) where Signals stands on this network and
+  // A reply to this giver is signed (give/signed-reply.ts) where Signals stands on this network and
   // the Hand is in its measure. The raiser is told so over the field before the first such reply on
   // this device, and only while nothing has been replied to this giver: once it goes, the line goes.
   const signals = config.signals;
-  const receipts = Boolean(signals && receiptAt.replySecret && receiptAt.token && isAddressEqual(receiptAt.token, signals.measure));
-  const said = useReceiptSaid();
+  const signedReplies = Boolean(signals && signedReplyAt.replySecret && signedReplyAt.token && isAddressEqual(signedReplyAt.token, signals.measure));
+  const said = useSignedReplySaid();
   const [replied, setReplied] = useState(false);
   const send = () => {
     const words = text.trim();
@@ -255,14 +255,14 @@ function Thread({
     // written down, with its mark, and is tried again by itself until it is delivered.
     setText("");
     const handId = BigInt(ref_.handId);
-    const { replySecret, ...at } = receiptAt;
-    (replySecret ? receiptFor(replySecret, { signals, chainId: ref_.chainId, handId, ...at }) : Promise.resolve(undefined))
-      .catch(() => undefined) // a receipt that could not be made leaves the reply as it was
-      .then(async (receipt) => {
-        await reply(ref_, secret, peer, words, receipt);
-        if (receipt) {
+    const { replySecret, ...at } = signedReplyAt;
+    (replySecret ? signedReplyFor(replySecret, { signals, chainId: ref_.chainId, handId, ...at }) : Promise.resolve(undefined))
+      .catch(() => undefined) // a signed reply that could not be made leaves the reply as it was
+      .then(async (signedReply) => {
+        await reply(ref_, secret, peer, words, signedReply);
+        if (signedReply) {
           setReplied(true);
-          await setPref("receiptSaid", true).catch(() => undefined);
+          await setPref("signedReplySaid", true).catch(() => undefined);
         }
       })
       .catch(() => setText((now) => now || words)); // not written down: the words go back
@@ -275,9 +275,9 @@ function Thread({
         </p>
       ) : null}
       {ready && lines.length > 0 ? <Chat lines={lines} label={t("my.reply.thread")} their={t("my.reply.them")} peer="giver" testId={TID.my.thread} /> : null}
-      {secret && peer && receipts && said === false && !replied && notes.length === 0 ? (
-        <p className="ah-label m-0" data-testid={TID.my.replyObjection}>
-          {t("my.reply.objection")}
+      {secret && peer && signedReplies && said === false && !replied && notes.length === 0 ? (
+        <p className="ah-label m-0" data-testid={TID.my.replyDown}>
+          {t("my.reply.down")}
         </p>
       ) : null}
       {/* A reply is the raiser's own words. Enter sends it. */}
@@ -317,12 +317,12 @@ function useSigner(giveLink: string, known: Address | undefined): Address | unde
  * Whether the raiser has been told what a reply gives the giver: read once when the page opens,
  * so the line stays where it stood for this visit and is not drawn again on later ones.
  */
-function useReceiptSaid(): boolean | undefined {
+function useSignedReplySaid(): boolean | undefined {
   const [said, setSaid] = useState<boolean>();
   useEffect(() => {
     let live = true;
     void loadPrefs()
-      .then((prefs) => live && setSaid(prefs.receiptSaid === true))
+      .then((prefs) => live && setSaid(prefs.signedReplySaid === true))
       .catch(() => live && setSaid(false));
     return () => {
       live = false;

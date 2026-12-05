@@ -88,8 +88,8 @@ export async function secretsOf(record: HandRecord, session: Unlocked): Promise<
  */
 /**
  * Whether the Hand names this reply key: its kept words, described with the inbox key it has (or
- * none) and the reply key's address, give the dataHash Core keeps. Only then does a reply carry a
- * receipt: one signed by a key the Hand does not name would promise the helper nothing.
+ * none) and the reply key's address, give the dataHash Core keeps. Only then is a reply signed:
+ * one signed by a key the Hand does not name would promise the helper nothing.
  */
 export function replyNamed(record: HandRecord, secrets: HandSecrets | undefined, dataHash: Hex | undefined): boolean {
   if (!secrets?.reply || !dataHash) return false;

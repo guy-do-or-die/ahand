@@ -112,7 +112,7 @@ export function measuredPrice(price: bigint, decimals: number): DownPrice | unde
   return { amount: (weight * whole) / COUNT_UNIT, weight };
 }
 
-/** The price of a giver's Down on the raiser for a signed reply that names `receiptReward`, before the room is looked at. */
+/** The price of a giver's Down on the raiser for a signed reply that names `replyReward`, before the room is looked at. */
 export function replyDownPrice(replyReward: bigint, decimals: number): DownPrice | undefined {
   return measuredPrice(replyReward / PERCENT, decimals);
 }
