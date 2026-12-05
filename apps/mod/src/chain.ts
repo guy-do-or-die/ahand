@@ -141,9 +141,18 @@ export class ModChain {
     return readThank(this.client, this.config.core, handId);
   }
 
-  /** `thanks(id)` at a block tag: "safe" before an irreversible reveal. */
-  async thankAt(handId: bigint, blockTag: "safe" | "finalized" | "latest"): Promise<{ giveHash: Hex; dataHash: Hex }> {
-    const [giveHash, dataHash] = await this.client.readContract({ address: this.config.core, abi: CORE_ABI, functionName: "thanks", args: [handId], blockTag });
+  /**
+   * `thanks(id)` at a block tag ("safe" before an irreversible reveal) or at a block number (a
+   * depth under the latest head, REVEAL_AFTER), as the chain the RPC follows now has that block.
+   */
+  async thankAt(handId: bigint, at: "safe" | "finalized" | "latest" | bigint): Promise<{ giveHash: Hex; dataHash: Hex }> {
+    const [giveHash, dataHash] = await this.client.readContract({
+      address: this.config.core,
+      abi: CORE_ABI,
+      functionName: "thanks",
+      args: [handId],
+      ...(typeof at === "bigint" ? { blockNumber: at } : { blockTag: at }),
+    });
     return { giveHash, dataHash };
   }
 

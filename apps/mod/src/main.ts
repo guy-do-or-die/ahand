@@ -22,6 +22,8 @@
  *   PORT           8080
  *   MOD_FREEZE_AT      unix seconds   from then the model's daily cap is $1 (no redeploy at the freeze)
  *   MOD_DAILY_CAP_USD  ≤ 3            the daily cap before the freeze (default $3)
+ *   REVEAL_AFTER   safe | N               the words go out once the thank is in the safe head (default),
+ *                                          or N blocks under the latest head (trusts the sequencer: award.ts)
  *
  * Start (§4.1): K and N drawn, J_id read; ENS checked; `ahand.instance` written by J_id with K's
  * signature over (K, N, boot); then the relays are read and HTTP is served.
@@ -63,6 +65,12 @@ export const LIMITS = { wrapBytes: 8 * 1024, textBytes: 4 * 1024, fieldChars: 32
 
 /* ------------------------------------------------------------------ config */
 
+/**
+ * When a thanked Hand's words go to its raiser: "safe", once the thank is in the chain's safe head;
+ * or N, once the thank is in the state N blocks under the latest head (award.ts `revealAt`).
+ */
+export type RevealAfter = "safe" | number;
+
 export interface Config {
   mode: Mode;
   model: "stub" | "aci";
@@ -74,6 +82,14 @@ export interface Config {
   port: number;
   /** Step C5a: Ethereum mainnet RPCs, read only, for a rule that names a person by ENS name. */
   mainnet?: string[];
+  revealAfter: RevealAfter;
+}
+
+/** REVEAL_AFTER: unset or "safe", or a whole number of blocks from 1 up; anything else stops the start. */
+function revealAfterEnv(v: string | undefined): RevealAfter {
+  if (v === undefined || v === "safe") return "safe";
+  if (/^[1-9][0-9]{0,5}$/.test(v)) return Number(v);
+  throw Object.assign(new Error("REVEAL_AFTER"), { code: "E_CONFIG_REVEAL_AFTER" });
 }
 
 function addressEnv(env: Record<string, string | undefined>, key: string): Address {
@@ -110,6 +126,7 @@ export function configFrom(env: Record<string, string | undefined>): Config {
     publicUrl: env.PUBLIC_URL,
     port: Number(env.PORT ?? "8080"),
     ...(env.MAINNET_RPC ? { mainnet: env.MAINNET_RPC.split(",").map((s) => s.trim()).filter(Boolean) } : {}),
+    revealAfter: revealAfterEnv(env.REVEAL_AFTER),
   };
 }
 

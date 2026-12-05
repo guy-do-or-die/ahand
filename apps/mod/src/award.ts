@@ -158,22 +158,48 @@ export function erase(h: ServedHand): void {
   h.erased = true;
 }
 
+/**
+ * Where a thank must be read before its words are revealed, or undefined while the chain is not
+ * yet N blocks long.
+ *
+ * "safe": the chain's safe head, whose blocks are in batches on Ethereum. On Base Sepolia it lags
+ * the latest by 20 to 30 minutes, which a raiser would wait after saying thanks.
+ *
+ * N blocks: the latest head's number less N. A thank in the state there is at least N blocks
+ * deep, and is still in the chain the RPC follows now; a thank that a reorg dropped is not there
+ * and nothing is revealed. The limit, plainly: this trusts Base's sequencer not to reorg its
+ * unsafe head. If a batch never reaches Ethereum within the sequencing window, the unsafe head is
+ * replaced; a thank that was in it can vanish after its words went out, and the raiser keeps the
+ * words unpaid.
+ */
+export async function revealAt(mod: Mod): Promise<"safe" | bigint | undefined> {
+  const after = mod.config.revealAfter;
+  if (after === "safe") return "safe";
+  const { block } = await mod.chain.now();
+  const depth = BigInt(after);
+  return block < depth ? undefined : block - depth;
+}
+
 /** How many ticks a reveal that no relay acknowledged is tried again before the Hand is erased anyway (about an hour). */
 export const MAX_REVEAL_TRIES = 900;
 
 /**
- * Looks at one Hand on chain. Thanked: once the thank is in the chain's safe head, the paid answer goes
- * to R, and only after a relay took it are the answers erased (a failed publish is tried again
- * next tick, up to MAX_REVEAL_TRIES). Refunded or expired unpaid: erased, nothing revealed.
+ * Looks at one Hand on chain. Thanked: once the thank is in the chain's safe head (or REVEAL_AFTER
+ * blocks under the latest, `revealAt`), the paid answer goes to R, and only after a relay took it
+ * are the answers erased (a failed publish is tried again next tick, up to MAX_REVEAL_TRIES).
+ * Refunded or expired unpaid: erased, nothing revealed.
  */
 export async function settle(mod: Mod, h: ServedHand): Promise<void> {
   if (h.erased) return;
   const facts = await mod.chain.hand(h.handId);
   if (facts.state === "thanked") {
-    // A thank seen at the latest block could still be reorged away: reveal only what is safe.
-    const safe = await mod.chain.thankAt(h.handId, "safe");
-    if (safe.giveHash === zeroHash) return;
-    const { giveHash, dataHash } = safe;
+    // A thank seen at the latest block could still be reorged away: reveal only what is safe, or
+    // what is REVEAL_AFTER blocks deep and still there.
+    const at = await revealAt(mod);
+    if (at === undefined) return;
+    const deep = await mod.chain.thankAt(h.handId, at);
+    if (deep.giveHash === zeroHash) return;
+    const { giveHash, dataHash } = deep;
     const answer = h.answers.get(giveHash.toLowerCase());
     let by: "pick" | "award" = "pick";
     if (h.award && dataHash.toLowerCase() === thankTag(THANK_TAG.award, h.award.cardsHash).toLowerCase()) by = "award";

@@ -13,7 +13,13 @@ import { newNostrKey } from "../src/nostr.ts";
 const GIVE = `0x${"cc".repeat(32)}` as Hex;
 const SALT = `0x${"11".repeat(32)}` as Hex;
 
-function fixture(state: string, safeGiveHash: Hex = GIVE) {
+/**
+ * A Hand and a mod over a fake chain. `depth`: the mod reveals REVEAL_AFTER blocks under the latest
+ * head instead of at the safe head; `chain.block` is that head and `chain.thankIn` the block the
+ * thank is in (undefined: in no block of the chain now). Every `thankAt` is remembered.
+ */
+function fixture(state: string, safeGiveHash: Hex = GIVE, depth?: number) {
+  const chain = { block: 100n, thankIn: 90n as bigint | undefined, asked: [] as ("safe" | "finalized" | "latest" | bigint)[] };
   const keys = keysWith(privateKeyToAccount(generatePrivateKey()));
   const r = newNostrKey();
   const env: GuardedGive = { v: 1, kind: "give", hand: { chainId: 84532, core: zeroHash.slice(0, 42) as Hex, handId: "7" }, giveLink: "x#y", text: "It is me", fields: { h1: "Barsik" }, salt: SALT, replyTo: newNostrKey().pub };
@@ -30,14 +36,19 @@ function fixture(state: string, safeGiveHash: Hex = GIVE) {
   } as unknown as ServedHand;
   const mod = {
     keys,
-    config: { relays: ["ws://127.0.0.1:9"] },
+    config: { relays: ["ws://127.0.0.1:9"], revealAfter: depth ?? "safe" },
     served: () => h,
     engine: { bestPass: (cards: Card[]) => cards.find((c) => c.verdict === "pass") },
     allChecked: async () => void allCheckedCalls++,
     chain: {
       hand: async () => ({ state }),
-      thankAt: async () => ({ giveHash: safeGiveHash, dataHash: zeroHash }),
-      now: async () => ({ block: 1n, timestamp: 100 }),
+      thankAt: async (_: bigint, at: "safe" | bigint) => {
+        chain.asked.push(at);
+        if (at === "safe") return { giveHash: safeGiveHash, dataHash: zeroHash };
+        const there = chain.thankIn !== undefined && typeof at === "bigint" && at >= chain.thankIn;
+        return { giveHash: there ? GIVE : zeroHash, dataHash: zeroHash };
+      },
+      now: async () => ({ block: depth === undefined ? 1n : chain.block, timestamp: 100 }),
       award: async () => {
         sends++;
         await new Promise((r) => setTimeout(r, 50));
@@ -46,7 +57,7 @@ function fixture(state: string, safeGiveHash: Hex = GIVE) {
     },
     chainTime: 0,
   } as unknown as Mod;
-  return { mod, h, counts: () => ({ allCheckedCalls, sends }) };
+  return { mod, h, chain, counts: () => ({ allCheckedCalls, sends }) };
 }
 
 describe("settle", () => {
@@ -63,6 +74,41 @@ describe("settle", () => {
     await settle(mod, h);
     expect(h.revealTries).toBe(0);
     expect(h.erased).toBe(false);
+  });
+  test("REVEAL_AFTER safe, the default, reads the thank at the safe head only", async () => {
+    const { mod, h, chain } = fixture("thanked");
+    await settle(mod, h);
+    expect(chain.asked).toEqual(["safe"]);
+    expect(h.revealTries).toBe(1);
+  }, 20_000);
+  test("REVEAL_AFTER N waits until the thank is N blocks under the latest head, then reveals", async () => {
+    const { mod, h, chain } = fixture("thanked", zeroHash, 30);
+    chain.block = 110n; // the thank, in block 90, is 20 deep
+    await settle(mod, h);
+    expect(chain.asked).toEqual([80n]);
+    expect(h.revealTries).toBe(0);
+    expect(h.erased).toBe(false);
+    chain.block = 120n; // now 30 deep
+    await settle(mod, h);
+    expect(chain.asked).toEqual([80n, 90n]);
+    expect(h.revealTries).toBe(1);
+  }, 20_000);
+  test("REVEAL_AFTER N reveals nothing when the thank has vanished from the chain at that depth", async () => {
+    const { mod, h, chain } = fixture("thanked", GIVE, 30);
+    chain.block = 200n;
+    chain.thankIn = undefined; // the latest read said thanked; the chain the RPC follows now has no thank
+    await settle(mod, h);
+    expect(chain.asked).toEqual([170n]);
+    expect(h.revealTries).toBe(0);
+    expect(h.erased).toBe(false);
+    expect(h.outcome).toBeUndefined();
+  });
+  test("REVEAL_AFTER N reads nothing while the chain is shorter than N", async () => {
+    const { mod, h, chain } = fixture("thanked", GIVE, 30);
+    chain.block = 29n;
+    await settle(mod, h);
+    expect(chain.asked).toEqual([]);
+    expect(h.revealTries).toBe(0);
   });
   test("an expired Hand nobody refunds is erased", async () => {
     const { mod, h } = fixture("expired");

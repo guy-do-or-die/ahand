@@ -36,6 +36,12 @@ describe("config", () => {
     expect(() => configFrom({ ...env, RPCS: "" })).toThrow();
     expect(() => configFrom({ ...env, CHAIN_ID: undefined as unknown as string })).toThrow();
   });
+  test("REVEAL_AFTER: the safe head when unset or safe, else a whole number of blocks from 1, else no start", () => {
+    expect(configFrom(env).revealAfter).toBe("safe");
+    expect(configFrom({ ...env, REVEAL_AFTER: "safe" }).revealAfter).toBe("safe");
+    expect(configFrom({ ...env, REVEAL_AFTER: "30" }).revealAfter).toBe(30);
+    for (const bad of ["0", "-1", "1.5", "30 ", "latest", "", "1000000"]) expect(() => configFrom({ ...env, REVEAL_AFTER: bad })).toThrow("REVEAL_AFTER");
+  });
 });
 
 describe("the guarded give", () => {
