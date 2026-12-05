@@ -24,7 +24,8 @@ export type GiveTyped = ReturnType<typeof giveTypedData>;
 export type Confirmed = { ok: true; signature: Hex } | { ok: false; reason: "rejected" | "failed"; message?: string };
 export type Confirm = (typed: GiveTyped) => Promise<Confirmed>;
 
-export type AnswerStep = "confirm" | "here" | "core" | "write";
+/** "guard": a guarded Hand's check of its verifier, before anything is confirmed. */
+export type AnswerStep = "guard" | "confirm" | "here" | "core" | "write";
 
 export interface AnswerInput {
   /** The opened live link (it has its link key). */
