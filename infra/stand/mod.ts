@@ -57,7 +57,7 @@ import {
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
-import { aHandGuardAbi, aHandGuardFactoryAbi } from "../../packages/sdk/src/abi-guard.ts";
+import { aHandGuardAbi, aHandGuardFactoryAbi, standHandNameReaderAbi } from "../../packages/sdk/src/abi-guard.ts";
 import type { CardsPlain, GuardedGive, HiddenFields, Rule, RulesSealed } from "../../packages/mod/src/api.ts";
 import { bodySigner } from "../../packages/mod/src/keys.ts";
 import { guardedWords, start } from "../../packages/mod/src/main.ts";
@@ -82,7 +82,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /* ------------------------------------------------------------------ guard */
 
 /** Deploys (or finds) the guard factory over the slot's Core and its test USD. */
-export async function deployGuard(stand: StandFacts): Promise<{ factory: Address; usdc: Address }> {
+export async function deployGuard(stand: StandFacts): Promise<{ factory: Address; usdc: Address; names: Address }> {
   const usdc = stand.tokens.find((t) => t.kind === "usd")?.address as Address | undefined;
   if (!usdc) throw new Error("the stand has no usd token");
   const world = new World(stand);
@@ -101,7 +101,10 @@ export async function deployGuard(stand: StandFacts): Promise<{ factory: Address
   check(json.core.toLowerCase() === stand.core.toLowerCase(), "the guard file names another Core");
   const code = await world.client.getCode({ address: json.factory });
   check(code && code !== "0x", "no factory code after DeployGuard");
-  return { factory: json.factory, usdc };
+  // On chain 31337 DeployGuard also deploys a StandHandNameReader, the factory's `names`, whose
+  // namer is account 0: the guard awards only for a Hand named there for this K (NameGone otherwise).
+  check(json.names, "no stand Hand-name reader in the guard file");
+  return { factory: json.factory, usdc, names: json.names };
 }
 
 /* --------------------------------------------------------------- mod */
@@ -128,6 +131,8 @@ interface ModFile {
   pid: number;
   factory: Address;
   usdc: Address;
+  /** The stand's Hand-name reader: the guard's `names`. */
+  names: Address;
   jid: Address;
 }
 
@@ -170,7 +175,7 @@ async function upDocker(slot: number, composeFile: string, stand: StandFacts, fa
 async function up(slot: number, composeFile?: string): Promise<ModFile> {
   const stand = standFrom(["--slot", String(slot)]);
   if (!stand.relay) throw new Error("the slot has no relay");
-  const { factory, usdc } = await deployGuard(stand);
+  const { factory, usdc, names } = await deployGuard(stand);
   const world = new World(stand);
   const jidKey = generatePrivateKey();
   const jid = privateKeyToAddress(jidKey);
@@ -202,7 +207,7 @@ async function up(slot: number, composeFile?: string): Promise<ModFile> {
     }
     await sleep(100);
   }
-  const record: ModFile = { url, pid, factory, usdc, jid };
+  const record: ModFile = { url, pid, factory, usdc, names, jid };
   writeFileSync(modFile(slot), JSON.stringify(record, null, 2));
   say(pid < 0 ? `mod (operator mode, docker compose project ahand-mod-${slot}) on ${url}` : `mod (operator mode) on ${url}, pid ${pid}, log ${log}`);
   say(`guard factory ${factory}`);
@@ -269,7 +274,7 @@ const RULE_SLOTS = [
   { id: "h2" as const, template: "apartment_number" as const, value: "47", variants: ["forty-seven"] },
 ];
 
-async function raiseGuarded(world: World, mod: { url: string; k: Address; n: Hex }, factory: Address, usdc: Address, deadlineIn: number): Promise<GuardedHand> {
+async function raiseGuarded(world: World, mod: { url: string; k: Address; n: Hex }, factory: Address, usdc: Address, names: Address, deadlineIn: number): Promise<GuardedHand> {
   const o = world.account(ASKER);
   let guard = (await world.client.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: "guardOf", args: [o.address] })) as Address;
   const code = await world.client.getCode({ address: guard });
@@ -317,6 +322,8 @@ async function raiseGuarded(world: World, mod: { url: string; k: Address; n: Hex
     ]),
   });
   const handId = raisedIn(receipt, world.core);
+  // The stand's stand-in for the Hand's ENS name: account 0 points this Hand at K until its expiry.
+  await world.send(0, { to: names, data: encodeCall(standHandNameReaderAbi, "name", [handId, mod.k, BigInt(expiry)]) });
   const sealed: RulesSealed = { rule: ruleText, ruleSalt, statements };
   const res = await call<{ ok: boolean; error?: string }>(`${mod.url}/v1/rules`, mod.k, post({
     chainId: world.stand.chainId,
@@ -440,13 +447,13 @@ async function round(slot: number): Promise<void> {
     jf = JSON.parse(readFileSync(modFile(slot), "utf8"));
     say(`using the running mod ${jf.url}`);
   } else {
-    const { factory, usdc } = await deployGuard(stand);
+    const { factory, usdc, names } = await deployGuard(stand);
     const jidKey = generatePrivateKey();
     await world.test.setBalance({ address: privateKeyToAddress(jidKey), value: 10n ** 20n });
     const port = modPort(slot);
     const started = await start(modEnv(stand, factory, usdc, jidKey, port));
     stopInProcess = started.stop;
-    jf = { url: `http://127.0.0.1:${started.port}`, pid: process.pid, factory, usdc, jid: privateKeyToAddress(jidKey) };
+    jf = { url: `http://127.0.0.1:${started.port}`, pid: process.pid, factory, usdc, names, jid: privateKeyToAddress(jidKey) };
     say(`mod started in this process on ${jf.url}`);
   }
   try {
@@ -460,7 +467,7 @@ async function round(slot: number): Promise<void> {
 
     /* ---------- round 1: paid by the owner's Pick */
     const since = Math.floor(Date.now() / 1000) - 60;
-    const h1 = await raiseGuarded(world, mod, jf.factory, jf.usdc, 3600);
+    const h1 = await raiseGuarded(world, mod, jf.factory, jf.usdc, jf.names, 3600);
     const passed = await world.shake(h1.address, { payee: world.address(PASSER), marginBps: 1000 });
     const right = await answer(world, mod, h1, passed.address, HELPER, "It is me, Aigerim. Call +7 701 555 12 34.", { h1: "Барсик", h2: "47" });
     const wrong = await answer(world, mod, h1, h1.address, WRONG_HELPER, "I am her, write to aigerim98@example.com", { h1: "Tuzik", h2: "47" });
@@ -529,7 +536,7 @@ async function round(slot: number): Promise<void> {
     say(`status: ${after.value!.status}, outcome by ${after.value!.outcome!.by}`);
 
     /* ---------- round 2: the asker is gone; K awards the best pass after the deadline */
-    const h2 = await raiseGuarded(world, mod, jf.factory, jf.usdc, 120);
+    const h2 = await raiseGuarded(world, mod, jf.factory, jf.usdc, jf.names, 120);
     const r2 = await answer(world, mod, h2, h2.address, HELPER, "This is Aigerim, +7 701 555 12 34", { h1: "barsik", h2: "forty-seven" });
     await heldOf(mod, h2, stand.chainId, r2.giveHash);
     const plain2 = await cardsOf(mod, h2, stand.chainId);
