@@ -64,7 +64,7 @@ describe("a read on mainnet", () => {
           const { args } = decodeFunctionData({ abi: MULTICALL, data });
           batches.push(args[0].length);
           // Every inner call fails: the name reads as unset, which is all this test needs.
-          return encodeFunctionResult({ abi: MULTICALL, functionName: "aggregate3", result: args[0].map(() => ({ success: false, returnData: "0x" })) });
+          return encodeFunctionResult({ abi: MULTICALL, functionName: "aggregate3", result: args[0].map(() => ({ success: false, returnData: "0x" as const })) });
         },
       }),
     }) as unknown as PublicClient;
