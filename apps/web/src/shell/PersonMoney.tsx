@@ -2,7 +2,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { zeroAddress, type Address } from "viem";
 
 import { CANONICAL_CORE, clientOf, useBlockRead, useCost } from "../chain";
-import { config, TESTNET, type TokenConfig } from "../config";
+import { config, PAYEE_CONTRACTS, TESTNET, type TokenConfig } from "../config";
 import { t, useLang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
 import { TID } from "../testids";
@@ -182,7 +182,7 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
       <div data-testid={TID.shell.personOutTo}>
         <AddressInput
           label={t("common.person.money.out.to")}
-          ctx={{ core: CANONICAL_CORE ?? zeroAddress, raiser: zeroAddress, token: token.address }}
+          ctx={{ core: CANONICAL_CORE ?? zeroAddress, raiser: zeroAddress, token: token.address, ...PAYEE_CONTRACTS }}
           hint={t("common.person.money.out.toHint", { network })}
           onReading={setReading}
         />

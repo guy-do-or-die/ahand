@@ -27,7 +27,7 @@ export interface PayeePickerProps {
   account?: Address;
   /** Opens the screen's own way of logging in. The kit knows nothing about wallets. */
   onConnect: () => void;
-  /** This Hand's Core, raiser and token, for the SDK's `payeeProblem`. */
+  /** This Hand's Core, raiser and token, and the build's Tip and Signals, for the SDK's `payeeProblem`. */
   ctx: PayeeContext;
   /**
    * The id of a heading that already asks the picker's question (a section's own heading): the

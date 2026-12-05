@@ -40,6 +40,8 @@ const en = {
 
   // Payees
   "thank.payee.core": "That address is the contract itself. Money sent there waits forever.",
+  "thank.payee.tip": "That address is one of aHand's contracts. Money sent there stays there for good.",
+  "thank.payee.signals": "That address is one of aHand's contracts. Money sent there stays there for good.",
   "thank.payee.raiser": "One share on this route lands at your own address.",
   "thank.key.raiser": "Pass {n} on this route handed the link to a key at your own address.",
   "thank.payee.token": "One share on this route lands at the token's own address, which usually keeps what it gets.",

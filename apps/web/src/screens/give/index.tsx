@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { isAddressEqual, type Address, type TypedDataDefinition } from "viem";
 
 import { clientOf, useChainStatus, useHand, useNow } from "../../chain";
-import { config } from "../../config";
+import { config, PAYEE_CONTRACTS } from "../../config";
 import { t, useLang } from "../../i18n";
 import { takeCarriedDraft, useHoldsDraft, useHoldsLink } from "../../link-carry";
 import { arrivedAt, navigate } from "../../router";
@@ -259,7 +259,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const byHand = useGiven().records;
   const isThis = (ref: { chainId: number; core: string; handId: string }) => ref.chainId === opened.domain.chainId && ref.core.toLowerCase() === core.toLowerCase() && ref.handId === handId.toString();
   const answeredBefore = mine.some((entry) => isThis(entry.envelope.hand)) || byHand.some((record) => isThis(record.hand));
-  const ctx = { core, raiser: opened.hand.raiser, token: opened.hand.token };
+  const ctx = { core, raiser: opened.hand.raiser, token: opened.hand.token, ...PAYEE_CONTRACTS };
   const reply = said.reply;
   const downChance = useDownChance(opened, inbox, reply);
   // An answer by a one-time key on a hand that leaves a Down: the key is wiped, so the right is

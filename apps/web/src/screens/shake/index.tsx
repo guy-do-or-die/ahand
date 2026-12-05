@@ -2,7 +2,7 @@ import { marginOf, shakesLeft, readDescription, type OpenedAddress } from "@ahan
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
 import { useChainStatus, useHand, useNow } from "../../chain";
-import { config } from "../../config";
+import { config, PAYEE_CONTRACTS } from "../../config";
 import { t, useLang } from "../../i18n";
 import { useHoldsLink } from "../../link-carry";
 import { navigate } from "../../router";
@@ -150,7 +150,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
   const named = typeof picked === "object" ? picked.payee : undefined;
   const claim = opened.end.claimBps;
   const max = marginMax(claim, opened.hand.minClaimBps);
-  const ctx = { core: opened.head.core, raiser: view.raiser, token: view.token };
+  const ctx = { core: opened.head.core, raiser: view.raiser, token: view.token, ...PAYEE_CONTRACTS };
   const closed = state === "thanked" || state === "refunded";
 
   let stop: string | undefined;
