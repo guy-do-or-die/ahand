@@ -13,6 +13,7 @@ import { encodeAbiParameters, hashTypedData, isAddressEqual, keccak256, recoverT
 import { AWARD_TYPES, PICK_TYPES, THANK_TAG, guardDomain } from "@ahand/sdk";
 
 import type { AwardBody, GuardedGive, PickBody, PickRequest } from "./api.ts";
+import { awardable } from "./ensname.ts";
 import { errorCode, log } from "./log.ts";
 import type { Mod, ServedHand } from "./main.ts";
 import { publish, sealTo } from "./nostr.ts";
@@ -93,7 +94,8 @@ async function awardOnce(mod: Mod, chainId: number, handId: bigint): Promise<Awa
   if (!h.terms.autoAward || h.engine.autoAwardOff()) return { ...scope, refused: "no-auto-award" };
   if (h.award) return { ...scope, ...h.award, awardSig: h.award.awardSig };
   await mod.allChecked(h);
-  const best = mod.engine.bestPass(h.cards);
+  // C5a: on a rule that names a person, only an answer the person signed is awarded.
+  const best = mod.engine.bestPass(awardable(h.cards, h.rule.person));
   const answer = best && h.answers.get(best.giveHash.toLowerCase());
   if (!best || !answer || !h.plain) return { ...scope, refused: "no-pass" };
   const cardsHash = h.plain.cardsHash;
