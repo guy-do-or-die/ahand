@@ -1,0 +1,42 @@
+{
+  "id": "lima",
+  "title": "A classmate from Lima, class of 2008",
+  "note": "Every person, number and address here is invented for the demo.",
+  "rule": {
+    "question": "Busco a Mateo Quispe, compañero de colegio en Miraflores, Lima, promoción 2008. Looking for Mateo Quispe, my classmate in Miraflores, Lima, class of 2008.",
+    "public": [
+      { "id": "p1", "template": "has_contact" },
+      { "id": "p2", "template": "first_person" }
+    ],
+    "slots": [
+      { "id": "h1", "template": "shared_name", "value": "Huaman", "variants": ["Huamán", "Profesora Huamán"] },
+      { "id": "h2", "template": "pet_name", "value": "Lentejita", "variants": ["Lenteja"] }
+    ],
+    "deadlineDays": 7,
+    "autoAward": true
+  },
+  "asker": "a classmate who moved abroad",
+  "personas": [
+    {
+      "id": "mateo",
+      "who": "Mateo himself",
+      "text": "Soy Mateo. Our homeroom teacher was Huamán and the class turtle was Lentejita. Escríbeme: mateo.q@example.org",
+      "fields": { "h1": "Huamán", "h2": "Lentejita" },
+      "expect": "pass"
+    },
+    {
+      "id": "impostor",
+      "who": "an impostor",
+      "text": "Soy Mateo Quispe, ¡qué gusto! WhatsApp +51 900 000 000.",
+      "fields": { "h1": "Rodríguez", "h2": "Pepe" },
+      "expect": "fail"
+    },
+    {
+      "id": "friend",
+      "who": "a friend of a friend with no facts",
+      "text": "A friend of mine knows a Mateo Quispe who now lives in Cusco. I can ask him: lucia.r@example.org",
+      "fields": {},
+      "expect": "cant_verify"
+    }
+  ]
+}
