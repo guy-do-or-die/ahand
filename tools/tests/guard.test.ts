@@ -128,7 +128,7 @@ describe("what the flags default to", () => {
   test("Base Sepolia's links point at its site with its canonical Core", () => {
     const site = siteOf(84532);
     expect(site?.site).toBe("https://am.ahand.in");
-    expect(site?.canonical).toBe(getAddress("0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251"));
+    expect(site?.canonical).toBe(getAddress("0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7"));
     expect(siteOf(31337)).toBeUndefined();
   });
 
