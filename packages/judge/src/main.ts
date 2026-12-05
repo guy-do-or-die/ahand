@@ -355,16 +355,17 @@ export function guardedGive(value: unknown): GuardedGive | undefined {
 }
 
 /**
- * The words a guarded give commits to, as the helper's SDK writes them (S4's note; to be imported
- * as `guardedWords` from the SDK when it lands): the text normalised and trimmed, a blank line,
- * then each slot sorted by id as `[h1] value`, the value normalised and trimmed, joined by "\n".
+ * The words a guarded give commits to, by the SDK's rule (S4: `guardedWords` in
+ * packages/sdk/src/guard.ts, imported here once it is on sealed-reader): norm = NFC, CRLF/CR → LF,
+ * trimmed; the slots whose value is a string, sorted by id, as `[h1] value`; with none, the text alone.
  */
 export function guardedWords(text: string, fields: HiddenFields): string {
   const norm = (t: string) => normalizeText(t).trim();
   const lines = Object.keys(fields)
+    .filter((id) => fields[id as keyof HiddenFields] !== undefined)
     .sort()
-    .map((id) => `[${id}] ${norm(fields[id as keyof HiddenFields] ?? "")}`);
-  return `${norm(text)}\n\n${lines.join("\n")}`;
+    .map((id) => `[${id}] ${norm(fields[id as keyof HiddenFields]!)}`);
+  return lines.length ? `${norm(text)}\n\n${lines.join("\n")}` : norm(text);
 }
 
 /* -------------------------------------------------------------------- boot */
