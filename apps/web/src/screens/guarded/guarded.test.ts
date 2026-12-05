@@ -1,0 +1,145 @@
+import { describe, expect, test } from "bun:test";
+import { answerData, type Hand } from "@ahand/sdk";
+import { newChatKey, sealTo } from "@ahand/deliver";
+import { hashTypedData, recoverTypedDataAddress, zeroHash, type Hex } from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+
+import { CardsRefused, JudgeRefused, droppedTotal, openCards, pickCommand, pickTypedData, revealKeyOf, statusOf, verifyBody } from "./judge";
+import { checkReveal, guardedWords } from "./reveal";
+
+const K = privateKeyToAccount(generatePrivateKey());
+const OTHER = privateKeyToAccount(generatePrivateKey());
+const HAND = { chainId: 84532, handId: 12n };
+
+async function signed(body: unknown, by = K) {
+  const text = JSON.stringify(body);
+  return { body: text, sig: await by.signMessage({ message: text }) };
+}
+
+describe("a verifier body stands only when K signed it for this Hand", () => {
+  test("K's body for this Hand opens", async () => {
+    const body = await verifyBody(await signed({ chainId: 84532, handId: "12", status: "open" }), K.address, HAND);
+    expect(body.status).toBe("open");
+  });
+
+  test("another key's body is refused", async () => {
+    const raw = await signed({ chainId: 84532, handId: "12" }, OTHER);
+    expect(verifyBody(raw, K.address, HAND)).rejects.toEqual(new JudgeRefused("wrong-key"));
+  });
+
+  test("K's body for another Hand is refused", async () => {
+    const raw = await signed({ chainId: 84532, handId: "13" });
+    expect(verifyBody(raw, K.address, HAND)).rejects.toEqual(new JudgeRefused("other-hand"));
+  });
+
+  test("a body changed after signing is refused", async () => {
+    const raw = await signed({ chainId: 84532, handId: "12", counts: { received: 1 } });
+    raw.body = raw.body.replace('"received":1', '"received":9');
+    expect(verifyBody(raw, K.address, HAND)).rejects.toEqual(new JudgeRefused("wrong-key"));
+  });
+
+  test("a bare JSON without a signature is refused", async () => {
+    expect(verifyBody({ chainId: 84532, handId: "12" }, K.address, HAND)).rejects.toEqual(new JudgeRefused("malformed"));
+  });
+});
+
+describe("status", () => {
+  test("counts add up and whatever is missing counts as zero", () => {
+    const status = statusOf({ status: "open", ruleAccepted: true, counts: { received: 205, dropped: { size: 3, dup: 190, junk: 7, late: "x" } } });
+    expect(status.received).toBe(205);
+    expect(droppedTotal(status)).toBe(200);
+    expect(status.dropped.late).toBe(0);
+  });
+});
+
+describe("cards open only with the asker's key R", () => {
+  const n = newChatKey();
+  const r = newChatKey();
+  const rHex = r.secret;
+  const plain = {
+    cards: [{ giveHash: `0x${"ab".repeat(32)}`, verdict: "pass", reasons: ["hidden.right", "speaker.self"], contact: "phone", hops: 2, copies: 1, wrongGuessesBefore: 3, order: 5, mode: "model" }],
+    failed: 3,
+    cantVerify: 1,
+    wrongGuesses: 12,
+    cardsHash: `0x${"cd".repeat(32)}`,
+    mode: "model",
+  };
+  const sealed = sealTo(JSON.stringify(plain), n.secret, r.pub);
+  const body = { chainId: 84532, handId: "12", n: n.pub, sealed };
+
+  test("R opens them", () => {
+    const cards = openCards(body, rHex);
+    expect(cards.cards[0]!.verdict).toBe("pass");
+    expect(cards.cards[0]!.order).toBe(5);
+    expect(cards.failed).toBe(3);
+  });
+
+  test("another key gets nothing", () => {
+    const stranger = newChatKey().secret;
+    expect(() => openCards(body, stranger)).toThrow(new CardsRefused("not-yours"));
+  });
+
+  test("a card with an unknown verdict is refused whole", () => {
+    const bad = sealTo(JSON.stringify({ ...plain, cards: [{ ...plain.cards[0], verdict: "maybe" }] }), n.secret, r.pub);
+    expect(() => openCards({ ...body, sealed: bad }, rHex)).toThrow(new CardsRefused("malformed"));
+  });
+});
+
+describe("the link's key", () => {
+  test("r= in the fragment, and nothing else", () => {
+    const hex = "a".repeat(64);
+    expect(revealKeyOf(`r=${hex}`)).toBe(`0x${hex}`);
+    expect(revealKeyOf(`x=1&r=0x${hex.toUpperCase()}`)).toBe(`0x${hex}`);
+    expect(revealKeyOf(`r=${hex}0`)).toBeUndefined();
+    expect(revealKeyOf(undefined)).toBeUndefined();
+  });
+});
+
+describe("pick", () => {
+  test("the owner's Pick is the guard's EIP-712 Pick", async () => {
+    const owner = privateKeyToAccount(generatePrivateKey());
+    const guard = privateKeyToAccount(generatePrivateKey()).address;
+    const typed = pickTypedData({ chainId: 84532, guard, handId: 12n, giveHash: `0x${"11".repeat(32)}`, cardsHash: `0x${"22".repeat(32)}` });
+    const sig = await owner.signTypedData(typed as Parameters<typeof owner.signTypedData>[0]);
+    expect(await recoverTypedDataAddress({ ...(typed as Parameters<typeof hashTypedData>[0]), signature: sig })).toBe(owner.address);
+    expect(typed.domain).toEqual({ name: "aHand", version: "guard/1", chainId: 84532, verifyingContract: guard });
+  });
+
+  test("the CLI line names the Hand, the answer and the cards", () => {
+    expect(pickCommand({ chainId: 84532, handId: 12n, giveHash: zeroHash, cardsHash: zeroHash })).toContain("--hand 12");
+  });
+});
+
+describe("the reveal shows only the paid words", () => {
+  const fields = { h1: "Жұлдыз", h2: "41" };
+  const text = "Это я. Позвоните мне.";
+  const words = guardedWords(text, fields);
+  const data = answerData(words);
+  const hand: Hand = { handId: 12n, raiser: K.address, token: K.address, rootKey: K.address, payoutGasK: 250, minClaimBps: 8000, dataHash: zeroHash };
+  const give = { signer: K.address, payee: K.address, claimBps: 10_000, routeHash: zeroHash, dataHash: data.dataHash };
+  const open = async () => ({ hand, signedGive: { give } as never });
+  const envelope = { v: 1 as const, kind: "give" as const, hand: { chainId: 84532, core: K.address, handId: "12" }, giveLink: "x", text, fields, salt: data.salt, replyTo: `0x${"00".repeat(32)}` as Hex };
+
+  test("the words are the text and then one line per slot", () => {
+    expect(words).toBe("Это я. Позвоните мне.\n\n[h1] Жұлдыз\n[h2] 41");
+  });
+
+  test("words that match the paid Give's fingerprint stand", async () => {
+    const { giveHash } = await import("@ahand/sdk");
+    const paid = giveHash(hand, give);
+    const check = await checkReveal(envelope, { handId: 12n, giveHash: paid }, open);
+    expect(check.ok).toBe(true);
+  });
+
+  test("other words under the same Give are refused", async () => {
+    const { giveHash } = await import("@ahand/sdk");
+    const paid = giveHash(hand, give);
+    const check = await checkReveal({ ...envelope, fields: { h1: "Rex", h2: "41" } }, { handId: 12n, giveHash: paid }, open);
+    expect(check).toEqual({ ok: false, why: "not-the-words" });
+  });
+
+  test("a Give Core did not pay is refused", async () => {
+    const check = await checkReveal(envelope, { handId: 12n, giveHash: `0x${"99".repeat(32)}` }, open);
+    expect(check).toEqual({ ok: false, why: "not-paid" });
+  });
+});
