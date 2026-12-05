@@ -14,7 +14,7 @@
  *   zero-reward       the asker               G.raise with reward 0                  BelowReward
  *   early-award       anyone                  G.award before terms.deadline          TooEarly
  *   jid-set-address   J_id                    setAddress(60) on mod.ahand.eth      EACUnauthorizedAccountRoles
- *   asker-hand-name   the asker               setText on h84532-<id>.mod.ahand.eth EACUnauthorizedAccountRoles
+ *   asker-hand-name   the asker               setText on a Hand's name           EACUnauthorizedAccountRoles
  *
  * The first four need --rpc, --guard and --hand (no-pick also a give link of that Hand: any
  * helper's answer); the last two need --ens-rpc (mod.ahand.eth on Ethereum Sepolia, or an anvil
@@ -25,7 +25,7 @@
  * public test keys 3, 1 and 2 stand in. Each sending key needs gas on its chain.
  */
 import { aHandCoreAbi } from "@ahand/abi";
-import { aHandGuardAbi, fromText, guardDomain, openLink, handLabel, handName, JUDGE_NAME, PICK_TYPES, readHand, type SignedGive, type SignedShake } from "@ahand/sdk";
+import { aHandGuardAbi, fromText, guardDomain, openLink, JUDGE_NAME, JUDGE_RECORD, PICK_TYPES, readHand, type SignedGive, type SignedShake } from "@ahand/sdk";
 import { openAddress } from "../../packages/sdk/src/address.ts";
 import {
   createPublicClient,
@@ -58,6 +58,8 @@ const GAS = BigInt(text(flags, "gas", "600000"));
 const ETH_REGISTRY: Address = "0xD4eBcbBdF463C9c45784603Db0dDD499BC44A8B4";
 const UNIVERSAL_RESOLVER: Address = "0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe";
 const registryAbi = parseAbi(["function getSubregistry(string) view returns (address)", "function getResolver(string) view returns (address)"]);
+/** A Hand's label (h<chain>-<core8>-<id>) comes from the spawner, never built here. */
+const spawnerAbi = parseAbi(["function labelOf(uint256) view returns (string)"]);
 const resolverAbi = parseAbi([
   "function setText(bytes,string,string)",
   "function setAddress(bytes,uint256,bytes)",
@@ -212,12 +214,15 @@ async function plan(attack: Attack): Promise<Planned> {
       if (!ens) return { ...p, skip: "needs --ens-rpc" };
       const id = optional(flags, "ens-hand");
       if (!id) return { ...p, skip: "needs --ens-hand (a guarded Hand with a name)" };
-      const chainId = baseChainId || 84532;
-      const resolver = await handResolver(handLabel(chainId, id));
-      if (resolver === zeroAddress) return { ...p, skip: `${handName(chainId, id)} has no resolver` };
+      const spawner = await ens.getEnsText({ name: JUDGE_NAME, key: JUDGE_RECORD.spawner, universalResolverAddress: UNIVERSAL_RESOLVER });
+      if (!spawner) return { ...p, skip: `${JUDGE_NAME} names no spawner yet` };
+      const label = await ens.readContract({ address: spawner as Address, abi: spawnerAbi, functionName: "labelOf", args: [BigInt(id)] });
+      const name = `${label}.${JUDGE_NAME}`;
+      const resolver = await handResolver(label);
+      if (resolver === zeroAddress) return { ...p, skip: `${name} has no resolver` };
       const key = keyFrom("ASKER_KEY_FILE", 1, ensLocal);
       // The asker tries to swap the rule the helpers' apps check against.
-      const args = [dnsName(handName(chainId, id)), "ahand.rule", keccak256(toHex("an easier rule"))] as const;
+      const args = [dnsName(name), "ahand.rule", keccak256(toHex("an easier rule"))] as const;
       return { ...p, call: { chain: "ens", key, address: resolver, abi: resolverAbi as Abi, functionName: "setText", args } };
     }
   }
