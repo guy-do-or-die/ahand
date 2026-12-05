@@ -7,7 +7,8 @@
 #
 # Name the signer with a cast keystore account or a hardware wallet: a key passed with --private-key
 # shows in `ps` and stays in the shell history.
-# Environment: SIGNALS_OWNER (default: the sender), SIGNALS_CORE (default: `core` of
+# Environment: SIGNALS_OWNER (the owner of Signals; on the local chain the sender when not given,
+# elsewhere it must be given, so a sending key never becomes the owner by default), SIGNALS_CORE (default: `core` of
 # deployments/<chainId>.json), SIGNALS_MEASURE, SIGNALS_SWAP_ROUTER and SIGNALS_POOL_MANAGER (only
 # on a chain whose USDC and Uniswap the script does not know, such as the local one), DEPLOY_OUT (default deployments/<chainId>-signals.json),
 # DEPLOY_OVERWRITE=true to write over an existing file off the local chain, FOUNDRY_BIN (default
@@ -28,6 +29,10 @@ shift
 
 chain_id=$("$FOUNDRY_BIN/cast" chain-id --rpc-url "$rpc")
 export DEPLOY_OUT=${DEPLOY_OUT:-deployments/$chain_id-signals.json}
+if [[ $chain_id != 31337 && -z ${SIGNALS_OWNER:-} ]]; then
+  echo "deploy-signals: set SIGNALS_OWNER, the owner of Signals, off the local chain: nothing was sent" >&2
+  exit 1
+fi
 
 if commit=$(git rev-parse HEAD 2>/dev/null); then
   export DEPLOY_COMMIT=$commit
