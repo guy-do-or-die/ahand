@@ -237,7 +237,8 @@ export function pickTypedData(input: { chainId: number; guard: Address; handId: 
 
 /** The command a person raised through the CLI runs to pick, since this page holds no key of theirs. */
 export function pickCommand(input: { chainId: number; handId: bigint; giveHash: Hex; cardsHash: Hex }): string {
-  return `bun tools/guard.ts pick --chain ${input.chainId} --hand ${input.handId} --give ${input.giveHash} --cards ${input.cardsHash}`;
+  // tools/guard.ts takes the stand slot from STAND_SLOT (else 0) and opens the latest cards itself.
+  return `bun tools/guard.ts pick --hand ${input.handId} --give ${input.giveHash}`;
 }
 
 // ── Requests ─────────────────────────────────────────────────────────────
