@@ -102,8 +102,8 @@ interface HandState {
 }
 
 function judgeOf(slot: number): JudgeFile {
-  const file = join(pathsOf(slot).dir, "judge.json");
-  if (!existsSync(file)) throw new Error(`no verifier on slot ${slot}: run bun infra/stand/sealed.ts up --slot ${slot}`);
+  const file = join(pathsOf(slot).dir, "mod.json");
+  if (!existsSync(file)) throw new Error(`no mod on slot ${slot}: run bun infra/stand/sealed.ts up --slot ${slot}`);
   return JSON.parse(readFileSync(file, "utf8")) as JudgeFile;
 }
 
@@ -327,7 +327,7 @@ async function reveal(world: World, slot: number, argv: string[]): Promise<void>
   const envelope = await new Promise<GuardedGive>((resolve, reject) => {
     const timer = setTimeout(() => (listener.stop(), reject(new Error("no reveal on R within 60 s"))), 60_000);
     // Relays filter by the wrap's own time, the sender machine's clock backdated up to WRAP_BACKDATE: never the chain's.
-    const listener = listen([world.stand.relay!], state.rSecret, Math.floor(Date.now() / 1000) - WRAP_BACKDATE - 600, (arrived) => {
+    const listener = listen([world.stand.relay!], state.rSecret, Math.floor(Date.now() / 1000) - WRAP_BACKDATE - 600, (arrived: { wrap: Parameters<typeof openWrap>[0] }) => {
       try {
         const opened = openWrap(arrived.wrap, state.rSecret);
         if (opened.from.toLowerCase() !== state.n.toLowerCase()) return;
