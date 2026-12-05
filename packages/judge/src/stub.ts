@@ -95,9 +95,13 @@ export function checkRuleByCode(sealed: RulesSealed, ctx: RuleContext): RuleResu
   } catch {
     return { ok: false, error: "rule-hash" };
   }
-  if (!Array.isArray(sealed.statements) || dataHashOf(sealed.statements).toLowerCase() !== ctx.handDataHash.toLowerCase()) {
+  let dataHash: Hex;
+  try {
+    dataHash = dataHashOf(sealed.statements);
+  } catch {
     return { ok: false, error: "data-hash" };
   }
+  if (dataHash.toLowerCase() !== ctx.handDataHash.toLowerCase()) return { ok: false, error: "data-hash" };
   const st = sealed.statements;
   if (valueOf(st, STATEMENT.inbox) !== ctx.n.toLowerCase()) return { ok: false, error: "inbox" };
   if (valueOf(st, GUARD_STATEMENT.judgeKey) !== word(ctx.k)) return { ok: false, error: "inbox" };
