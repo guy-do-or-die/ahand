@@ -4,7 +4,7 @@ ETHGlobal asks every team to say how it used AI. Two different things are called
 project, and they are kept apart here:
 
 1. **AI help in building it:** coding agents that wrote most of the code, tests, scripts and docs.
-2. **The model inside the product:** the language model Judge calls at run time to veto a pass.
+2. **The model inside the product:** the language model the mod calls at run time to veto a pass.
 
 ## 1. AI help in building
 
@@ -26,7 +26,7 @@ files; one integrating session merged their branches without squashing.
   these files is in the repository. Their results were rewritten into the repository in small
   commits by the sessions that own those files.
 - **The code of the submission:** the guard contracts and their tests, the HandSpawner and ENS
-  scripts, Judge's service and core, the SDK's guarded parts, the envelope's fields, the raiser's
+  scripts, the mod's service and core, the SDK's guarded parts, the envelope's fields, the raiser's
   page, the configuration and CSP, the demo scripts, and these docs. The commit history between
   `0f4129e3` and `sealed-reader` is that work.
 - **Review.** A session that did not write the code reads the whole branch for bugs before the
@@ -50,7 +50,7 @@ says where the line is.
 
 ## 2. The model inside the product
 
-Judge, the verifier, calls a language model for one narrow job: given an answer's text with every
+The mod, the verifier, calls a language model for one narrow job: given an answer's text with every
 hidden value removed, and the public rule, return enums about the answer's form (is each public
 item met; who speaks; any contradiction; any instruction to the verifier). Code decides the hidden
 facts; the model can only turn a pass into a fail or "cannot be checked".
@@ -61,7 +61,7 @@ facts; the model can only turn a pass into a fail or "cannot be checked".
 - **Settings:** temperature 0, a seed, a strict JSON schema with no free text; a pass is asked
   twice and a split becomes "cannot be checked". The model's reasoning is dropped inside the
   enclave and never written.
-- **Budget:** per Hand and per day; past it, Judge decides by code alone and says so on the card.
+- **Budget:** per Hand and per day; past it, the mod decides by code alone and says so on the card.
 - **What it sees:** the gateway and the model's TEE see the answer's text. That is a limit of the
   design, listed in [the guarded Hand's limits](../guard.md#honest-limits).
 

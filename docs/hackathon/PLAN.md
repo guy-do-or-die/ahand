@@ -6,8 +6,9 @@ steps with their cut lines, and who built what. The full specification and the r
 (six scouting reports, a merged design, five red-team reviews) stay in the author's private notes;
 nothing here quotes them word for word.
 
-The agent's public name is not final. These pages write it as **Judge** (capital J), and only for
-the agent, so one replacement renames it everywhere; the code and the ENS name say `judge`.
+The agent is called **the mod**: the raiser's own moderator, which holds answers for moderation,
+checks them against the asker's rule, sorts them, filters spam and pays the best passing answer at
+the deadline. Its ENS name is `mod.ahand.eth`; the code still says `judge` (`packages/judge`).
 
 ## The problem
 
@@ -19,10 +20,10 @@ cannot be returned.
 ## The idea
 
 In an opt-in guarded Hand, answers are sealed not to the raiser but to the raiser's verifier, an
-agent in a TEE. Judge checks each answer against a rule the raiser fixed at the raise, with hidden
+agent in a TEE. The mod checks each answer against a rule the raiser fixed at the raise, with hidden
 facts (a pet's name, a flat number) compared by code, and shows the raiser only content-free cards.
 The raiser picks; one transaction pays the helper and everyone on the route; only then the words
-open. If the raiser vanishes, Judge pays the best passing answer at the deadline.
+open. If the raiser vanishes, the mod pays the best passing answer at the deadline.
 
 What it closes: reading for free. What it does not: making anyone pay (a refund stays possible),
 proving identity ("passed" means "knows the fact"), and spam of answers that can't be checked.
@@ -30,18 +31,18 @@ proving identity ("passed" means "knows the fact"), and spam of answers that can
 ## Decisions taken before the build
 
 1. **A guard clone per person, with payout by the agent at the deadline.** The raiser's guard
-   raises in Core; Core is unchanged. The guard thanks on the raiser's EIP-712 Pick or on Judge's
+   raises in Core; Core is unchanged. The guard thanks on the raiser's EIP-712 Pick or on the mod's
    Award after the deadline, never on anything else.
 2. **Hidden facts are separate fields, checked by code.** The model never sees their values; it can
    only veto a pass.
 3. **The owner off the critical path.** Sessions push the integration branch and deploy the test
    CVM; the owner signs only the ENS transactions and enters the API key.
-4. **How much ENS.** A subtree for the agent (`judge.ahand.eth`) and one name per guarded Hand, a
+4. **How much ENS.** A subtree for the agent (`mod.ahand.eth`) and one name per guarded Hand, a
    public role graph, ENSIP-26 records and an ENSIP-25 link to ERC-8004. No custom resolver and
    no names for users: ENSv2 already gives each name its own resolver, and user names do not help
    the problem.
 
-Taken by default and open to change: `minClaimBps ≥ 8000`; Judge's keys only in RAM (a restart
+Taken by default and open to change: `minClaimBps ≥ 8000`; the mod's keys only in RAM (a restart
 refunds open guarded Hands); the salt revealed to the raiser; only public guarded Hands at first;
 cards only for the raiser; the model through Phala's confidential gateway with Venice as a reserve;
 operator mode only on the stand; a daily model budget; the test personas' Pick through the CLI.
@@ -50,7 +51,7 @@ operator mode only on the stand; a daily model budget; the test personas' Pick t
 
 | Step | What | Done when |
 |---|---|---|
-| C0 (required) | guard clone and factory with tests; Judge with code only (sieve, fields, cards, counters, `Held`, Pick relay, Award on request, reveal, `ahand.instance`); the guarded give screen; a minimal raiser's page; the CLI; two test Hands; Judge's ENS records read at run time; the J_id revert | one guarded Hand paid through the CLI on the stand |
+| C0 (required) | guard clone and factory with tests; the mod with code only (sieve, fields, cards, counters, `Held`, Pick relay, Award on request, reveal, `ahand.instance`); the guarded give screen; a minimal raiser's page; the CLI; two test Hands; the mod's ENS records read at run time; the J_id revert | one guarded Hand paid through the CLI on the stand |
 | C1 | the CVM with the full `/v1/attest` from its first image; OS measurements pinned from that deploy; the quote checked in the browser | line 3 of the helper's check green on the live CVM |
 | C2 | the model as a veto; one real call; the printed evaluation | a call with a receipt; the 3×3 matrix and cost per answer |
 | C3 | the HandSpawner; a name per Hand; status only through the name once it exists | the name resolves live; a removed name is a refusal |
@@ -78,8 +79,8 @@ The integrating session merged every branch without squashing, so each commit st
 |---|---|
 | S0 integrator | the rebase onto the window's start, the shared interfaces (`IAHandGuard.sol`, `packages/judge/src/api.ts`, `packages/sdk/src/guard-names.ts`), dependencies, merges |
 | S1 Base contracts | `contracts/src/guard/**`, the guard's tests (with EIP-7702), `DeployGuard.s.sol`, the guard's ABIs |
-| S2 Judge's core | the sieve, fields, rule, observation, verdict, cards, ranking, leak check, phrases, model client; the evaluation |
-| S3 Judge's service | start, HTTP, Nostr, chain, keys, TEE, ENS, spawn, award, logging; Dockerfile and compose; the stand's stub |
+| S2 the mod's core | the sieve, fields, rule, observation, verdict, cards, ranking, leak check, phrases, model client; the evaluation |
+| S3 the mod's service | start, HTTP, Nostr, chain, keys, TEE, ENS, spawn, award, logging; Dockerfile and compose; the stand's stub |
 | S4 SDK and delivery | the helper's check before sealing, the quote, ENS reads; the envelope's fields and salt; the give screen; `tools/guard.ts` |
 | S5 the raiser's page | `/g/`: status, counters, cards, Pick, reveal |
 | S6 ENS | the HandSpawner and its tests, the ENS scripts, the fork rehearsal |

@@ -21,13 +21,14 @@ them is needed to get money out.
 
 A raiser reads an answer before saying thanks, so a raiser can read it and take the reward back
 at the expiry. The sealed reader closes that for an opt-in **guarded Hand**: answers are sealed not
-to the raiser but to **Judge**, the raiser's verifier, an agent in an Intel TDX enclave on Phala.
-Judge checks each answer against a rule fixed at the raise (hidden facts, such as a pet's name,
+to the raiser but to **the mod**, the raiser's own moderator: an agent in an Intel TDX enclave on
+Phala that holds the answers for moderation.
+The mod checks each answer against a rule fixed at the raise (hidden facts, such as a pet's name,
 compared by code; a model in a TEE may only veto), shows the raiser cards that carry no content,
-and the raiser's guard clone pays on the raiser's Pick, or on Judge's Award at the deadline if the
+and the raiser's guard clone pays on the raiser's Pick, or on the mod's Award at the deadline if the
 raiser vanished. The words open only after one transaction on Base paid the helper and everyone
-who passed the link on. ENS (ENSv2 on Ethereum Sepolia) is where anyone finds Judge and checks it:
-`judge.ahand.eth`, one name per guarded Hand, a public map of who may write which record.
+who passed the link on. ENS (ENSv2 on Ethereum Sepolia) is where anyone finds the mod and checks it:
+`mod.ahand.eth`, one name per guarded Hand, a public map of who may write which record.
 How it works and what it can't promise: [docs/guard.md](docs/guard.md).
 
 Track: Continuity. Partner prize: ENS, Best Integration of AI Agents with ENSv2. Live: the branch's
@@ -40,7 +41,7 @@ site, sealed-reader.ahand.in, on test networks with test USDC.
 | aHand as it stood before the hackathon: Core, the SDK, the app, the site | up to `bdd6de08` (3 Dec 16:29 UTC), tag `pre-agentic-markets` | no |
 | Registering `ahand.eth` on ENSv2 Sepolia, inside the window | `c57f12b7` (author date 3 Dec 21:39 UTC; its hash changed when the branch was rebased) and `7f5021a3` | yes |
 | Work on the site inside the window, before the sealed reader: bare addresses under `/h/`, paths without the site's chain, the site's own card | [`bdd6de08...0f4129e3`](https://github.com/guy-do-or-die/ahand/compare/bdd6de08...0f4129e3): `07f956ed`, `a3bd2b60`, `287ffb52`, `1d1ac187`, `0cb1e0fc`, `d95ee1f0`, `0f4129e3`, all 4 Dec | no |
-| This submission: the guard, Judge, the names, the guarded give, the raiser's page, the demo | [`0f4129e3...sealed-reader`](https://github.com/guy-do-or-die/ahand/compare/0f4129e3...sealed-reader) | yes |
+| This submission: the guard, the mod, the names, the guarded give, the raiser's page, the demo | [`0f4129e3...sealed-reader`](https://github.com/guy-do-or-die/ahand/compare/0f4129e3...sealed-reader) | yes |
 
 Every branch was merged without squashing, so each step is its own commit. How AI was used, in
 building it and inside the product: [docs/hackathon/AI.md](docs/hackathon/AI.md); the plan and
@@ -48,17 +49,17 @@ the prompts: [PLAN.md](docs/hackathon/PLAN.md), [PROMPTS.md](docs/hackathon/PROM
 
 ### Where each value lives
 
-| In code (the SDK and Judge's image) | In the compose the quote attests (ENS must agree) | From ENS at run time |
+| In code (the SDK and the mod's image) | In the compose the quote attests (ENS must agree) | From ENS at run time |
 |---|---|---|
-| the root `ahand.eth` and Judge's name `judge.ahand.eth`; the UniversalResolver; the pin of compose hashes and OS measurements, the security anchor, since the name's owner can rewrite records; the card's phrase table | Core, the guard factory, USDC, the guard's implementation | Judge's gas key (`addr(60)`), its endpoint (ENSIP-26), the restart log `ahand.instance` (a hint), the spawner, the allowed compose hashes, the demo Hand, the token, each guarded Hand's name, the ERC-8004 link (ENSIP-25) |
+| the root `ahand.eth` and the mod's name `mod.ahand.eth`; the UniversalResolver; the pin of compose hashes and OS measurements, the security anchor, since the name's owner can rewrite records; the card's phrase table | Core, the guard factory, USDC, the guard's implementation | the mod's gas key (`addr(60)`), its endpoint (ENSIP-26), the restart log `ahand.instance` (a hint), the spawner, the allowed compose hashes, the demo Hand, the token, each guarded Hand's name, the ERC-8004 link (ENSIP-25) |
 
-The quote is what makes Judge trustworthy; ENS is how any wallet or agent finds it and checks that
+The quote is what makes the mod trustworthy; ENS is how any wallet or agent finds it and checks that
 nobody swapped it, without code of ours in between.
 
 ### Where it is in the tree
 
 - The guard, one clone per raiser on Base: `contracts/src/guard/`.
-- Judge, the verifier service and its core: `packages/judge`; its HTTP interface:
+- The mod, the verifier service and its core: `packages/judge`; its HTTP interface:
   `packages/judge/src/api.ts`.
 - ENS names and record keys: `packages/sdk/src/guard-names.ts`; the per-Hand name spawner:
   `periphery/`.
@@ -66,11 +67,11 @@ nobody swapped it, without code of ours in between.
 
 ### Honest limits
 
-- Judge is an oracle: trust rests on Intel TDX, the image's measurements, the SDK's pin and the
+- The mod is an oracle: trust rests on Intel TDX, the image's measurements, the SDK's pin and the
   model's TEE. The model gateway sees an answer's text, with the hidden values removed first.
 - It is not zero knowledge. "Passed" means "knows the fact", not "is the person".
 - The raiser can still refund or pay a puppet; the deadline Award protects against a raiser who
-  vanished, not a clever one. A restart of Judge refunds every open guarded Hand.
+  vanished, not a clever one. A restart of the mod refunds every open guarded Hand.
 - One person holds every root today: the ENS name, the Phala account, the site's deployment.
 - ENSv2 on Sepolia is a pre-release; ENSIP-25 and 26 are drafts.
 
