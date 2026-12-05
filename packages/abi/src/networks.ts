@@ -78,6 +78,18 @@ export interface Network {
  *   Blockscout), token() the Base Sepolia USDC above, the same EntryPoint, decimals, spread and
  *   charge; its oracle answers a fixed 3000 USD for an ether there.
  *
+ * Ethereum Sepolia was checked the same way on 2026-12-05, through
+ * https://ethereum-sepolia-rpc.publicnode.com (eth_chainId 11155111, block 12276248):
+ *
+ *   USDC, 0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238: 1798 bytes of code (a proxy), symbol() "USDC",
+ *   name() "USDC", version() "2", decimals() 6.
+ *
+ *   The same EntryPoint 0.8 (21738 bytes, supportsInterface(0x01ffc9a7) true) and Simple7702Account
+ *   (3639 bytes, entryPoint() that EntryPoint), and the Circle Paymaster v0.8 at Base Sepolia's
+ *   address, 0x3BA9A96eE3eFf3A69E2B18886AcF52027EFF8966: 141 bytes of code (implementation
+ *   0x959dfd6364e54ffb430459d9bf44d8ee8ba847d0), token() the Sepolia USDC above, the same
+ *   EntryPoint, tokenDecimals() 6, oracleDecimals() 8, feeSpread() 0, additionalGasCharge() 35000.
+ *
  * NETWORKS and everything in it is frozen: no code that imports it can change where money goes.
  */
 const ENTRY_POINT_08 = "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108";
@@ -98,6 +110,14 @@ export const NETWORKS = {
     usdc: { address: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", symbol: "USDC", name: "USDC", version: "2", decimals: 6 },
     gas: { entryPoint: ENTRY_POINT_08, account: SIMPLE_7702_ACCOUNT, paymaster: "0x3BA9A96eE3eFf3A69E2B18886AcF52027EFF8966" },
     deployment: DEPLOYMENTS[84532],
+  },
+  11155111: {
+    chainId: 11155111,
+    name: "Ethereum Sepolia",
+    usdc: { address: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238", symbol: "USDC", name: "USDC", version: "2", decimals: 6 },
+    gas: { entryPoint: ENTRY_POINT_08, account: SIMPLE_7702_ACCOUNT, paymaster: "0x3BA9A96eE3eFf3A69E2B18886AcF52027EFF8966" },
+    // Core's record, once contracts/deployments/11155111.json exists and DEPLOYMENTS is generated again.
+    deployment: (DEPLOYMENTS as Partial<Record<number, Deployment>>)[11155111],
   },
 } as const satisfies Record<number, Network>;
 for (const network of Object.values(NETWORKS)) {

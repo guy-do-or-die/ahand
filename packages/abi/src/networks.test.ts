@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import type { Deployment } from "./deployment.js";
 import { aHandCoreAbi, DEPLOYMENTS, NETWORKS, coreOf, networkOf, parseDeployment, usdcGasOf, usdcOf } from "./index.js";
 
 const RECORDS = join(import.meta.dirname, "../../../contracts/deployments");
@@ -22,6 +23,13 @@ describe("networks", () => {
     expect(coreOf(84532)).toBe("0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251");
   });
 
+  // What the contracts answered on chain on 2026-12-05 (see networks.ts).
+  test("Ethereum Sepolia: Circle's test USDC, gas in it, and Core only once its record exists", () => {
+    expect(usdcOf(11155111)).toEqual({ address: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238", symbol: "USDC", name: "USDC", version: "2", decimals: 6 });
+    expect(usdcGasOf(11155111)).toEqual({ entryPoint: "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108", account: "0xe6Cae83BdE06E4c305530e199D7217f42808555B", paymaster: "0x3BA9A96eE3eFf3A69E2B18886AcF52027EFF8966" });
+    expect(networkOf(11155111)?.deployment).toBe((DEPLOYMENTS as Partial<Record<number, Deployment>>)[11155111]);
+  });
+
   // What the contracts answered on chain on 2026-11-29 (see networks.ts).
   test("gas in USDC: one EntryPoint 0.8 and one Simple7702Account, and each network's Circle paymaster", () => {
     const shared = { entryPoint: "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108", account: "0xe6Cae83BdE06E4c305530e199D7217f42808555B" } as const;
@@ -40,7 +48,7 @@ describe("networks", () => {
 
   test("the records and the networks are frozen: no importer can redirect coreOf", () => {
     const record = DEPLOYMENTS[84532];
-    for (const value of [DEPLOYMENTS, record, record.tokens, NETWORKS, NETWORKS[8453], NETWORKS[84532], NETWORKS[8453].usdc, NETWORKS[84532].usdc, NETWORKS[8453].gas, NETWORKS[84532].gas]) {
+    for (const value of [DEPLOYMENTS, record, record.tokens, NETWORKS, NETWORKS[8453], NETWORKS[84532], NETWORKS[8453].usdc, NETWORKS[84532].usdc, NETWORKS[8453].gas, NETWORKS[84532].gas, NETWORKS[11155111], NETWORKS[11155111].usdc, NETWORKS[11155111].gas]) {
       expect(Object.isFrozen(value)).toBe(true);
     }
     expect(NETWORKS[84532].deployment).toBe(record);
