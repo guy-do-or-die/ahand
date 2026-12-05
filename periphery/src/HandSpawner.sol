@@ -199,7 +199,7 @@ contract HandSpawner {
         calls[1] = _text(name, "ahand.hand", string.concat("eip155:", chain, ":", _hex(abi.encodePacked(CORE)), "/", id));
         calls[2] = _text(name, "ahand.guard", _hex(abi.encodePacked(guard)));
         calls[6] = _text(name, "agent-endpoint[web]", string.concat(endpoint, "/v1/hands/", chain, "/", id));
-        calls[7] = _text(name, "agent-context", string.concat("aHand sealed reader for Hand ", id, ". Answers are sealed to its key."));
+        calls[7] = _text(name, "agent-context", string.concat("aHand's mod for Hand ", id, ". Answers are sealed to its key."));
     }
 
     function _text(bytes memory name, string memory key, string memory value) private pure returns (bytes memory) {
