@@ -6,7 +6,7 @@
  * deadline. It moves no money of its own beyond gas, and Core pays exactly the Give's route.
  */
 import { readHand, readThank, type Hand, type SignedGive, type SignedShake } from "@ahand/sdk";
-import { forCore } from "@ahand/sdk";
+import { CORE_ABI, forCore } from "@ahand/sdk";
 import {
   createPublicClient,
   createWalletClient,
@@ -124,6 +124,12 @@ export class Base {
 
   thank(handId: bigint): Promise<{ giveHash: Hex; dataHash: Hex }> {
     return readThank(this.client, this.config.core, handId);
+  }
+
+  /** `thanks(id)` at a block tag: "safe" before an irreversible reveal. */
+  async thankAt(handId: bigint, blockTag: "safe" | "finalized" | "latest"): Promise<{ giveHash: Hex; dataHash: Hex }> {
+    const [giveHash, dataHash] = await this.client.readContract({ address: this.config.core, abi: CORE_ABI, functionName: "thanks", args: [handId], blockTag });
+    return { giveHash, dataHash };
   }
 
   isGuard(g: Address): Promise<boolean> {
