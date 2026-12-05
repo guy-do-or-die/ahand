@@ -2,11 +2,11 @@
 # Deploys (or updates) the sealed reader's verifier CVM on Phala Cloud from the compose this commit
 # writes. Run from the repository root, in a terminal where `phala login` was done:
 #
-#   packages/judge/scripts/deploy.sh                 first deploy: a new CVM named ahand-judge
+#   packages/judge/scripts/deploy.sh                 first deploy: a new CVM named ahand-mod
 #   packages/judge/scripts/deploy.sh --cvm-id <id>   update that CVM (new compose hash: open Hands refund)
 #
 # The two secrets never touch a file or a command line: ACI_KEY is typed at a hidden prompt (empty
-# for the code-only model), JUDGE_ID_KEY is read from ~/.config/ahand-demo/judge-id.json; both
+# for the code-only model), JUDGE_ID_KEY is read from ~/.config/ahand-demo/mod-id.json; both
 # reach the CLI through a pipe (`-e <(...)`, printf is a shell builtin), and become the CVM's
 # encrypted env and its allowed_envs, exactly [ACI_KEY, JUDGE_ID_KEY].
 #
@@ -17,7 +17,7 @@ set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/../../.." && pwd)
 COMPOSE="$REPO/packages/judge/compose.yml"
-JID_FILE="${JID_FILE:-$HOME/.config/ahand-demo/judge-id.json}"
+JID_FILE="${JID_FILE:-$HOME/.config/ahand-demo/mod-id.json}"
 PHALA=(npx -y phala@1.2.8)
 
 [ -f "$COMPOSE" ] || { echo "no $COMPOSE: write it with bun packages/judge/scripts/compose.ts --out $COMPOSE" >&2; exit 1; }
@@ -27,7 +27,7 @@ read -rsp "ACI_KEY (hidden; Enter alone for the code-only model): " ACI_KEY; ech
 JUDGE_ID_KEY=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).privateKey)' "$JID_FILE")
 
 "${PHALA[@]}" deploy \
-  --name ahand-judge \
+  --name ahand-mod \
   --compose "$COMPOSE" \
   --instance-type tdx.small \
   --kms phala \
