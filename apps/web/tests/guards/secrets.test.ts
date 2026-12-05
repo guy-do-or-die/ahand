@@ -22,7 +22,10 @@ import { code, filesUnder, hits } from "./files";
  *   draft carried across a social login's reload in this tab and erased on the next load;
  * - no request but RPC and relays (made by viem and packages/deliver, not here): `fetch` only of a
  *   same-site path written as a literal, and no XMLHttpRequest, sendBeacon, WebSocket or
- *   EventSource in the app's own code;
+ *   EventSource in the app's own code. One exception: a guarded Hand's page asks its verifier,
+ *   which is not this site, through one `fetch` in screens/guarded/useGuarded.ts; the URLs it is
+ *   given name a chain, a Hand and the verifier's paths, and the key R from the fragment never
+ *   leaves the page (it only opens what comes back);
  * - no query string written: no `searchParams.set/append` and no `new URLSearchParams` built from
  *   anything but `location.search` (the SDK's toAddress writes `?d=`, the public part, and
  *   nothing else). One exception, in router.ts alone: the copy people keep is one file whose
@@ -105,7 +108,8 @@ describe("secrets: the fragment and the link's text have nowhere to go", () => {
   test("no request but a same-site file: fetch takes a literal path starting with /", () => {
     // A method named fetch (a test server's `async fetch(request) {` handler) defines, not requests.
     const fetches = scan(/\bfetch\s*\(/).filter((line) => !/(?:^|[\s,{])(?:async\s+)?fetch\s*\([\w\s,:<>]*\)\s*(?::[^{]+)?\{/.test(line.split(": ").slice(1).join(": ")));
-    const offSite = fetches.filter((line) => !/\bfetch\s*\(\s*(["'`])\/(?!\/)[^"'`$]*\1/.test(line));
+    const verifier = (line: string) => line.startsWith("screens/guarded/useGuarded.ts:") && /\bfetch\(url, init\)/.test(line);
+    const offSite = fetches.filter((line) => !/\bfetch\s*\(\s*(["'`])\/(?!\/)[^"'`$]*\1/.test(line) && !verifier(line));
     expect(offSite).toEqual([]);
   });
 
