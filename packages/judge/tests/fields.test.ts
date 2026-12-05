@@ -41,20 +41,21 @@ describe("all fields", () => {
 });
 
 describe("guess ledger", () => {
-  test("counts wrong answers before each one and turns autoAward off past the limit", () => {
+  test("counts distinct wrong values before each answer and turns autoAward off past the limit", () => {
     const slots = [pet, flat];
     const l = new GuessLedger(slots, 3);
     const add = (p: string, f: string) => l.record(checkFields(slots, { pet_name: p, flat_number: f }), { pet_name: p, flat_number: f });
     expect(add("Rex", "41")).toBe(0);
     expect(add("Max", "")).toBe(1);
     expect(add("Zhuldyz", "41")).toBe(2);
-    expect(add("rex", "41")).toBe(2); // the same wrong value again
+    expect(add("rex", "41")).toBe(2); // the same wrong value again adds nothing
+    expect(add("Zhuldyz", "42")).toBe(2);
+    expect(l.wrongGuesses).toBe(3);
     expect(l.distinctWrong("pet_name")).toBe(2);
     expect(l.autoAwardOk).toBe(true);
     add("Bobik", "41");
     add("Sharik", "41");
     expect(l.distinctWrong("pet_name")).toBe(4);
     expect(l.autoAwardOk).toBe(false);
-    expect(l.wrongGuesses).toBe(5);
   });
 });

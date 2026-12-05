@@ -1,48 +1,32 @@
-// A guarded Hand's rule: the public part (question, slot templates, public items, policy) that every
-// helper sees, and the hidden part (accepted values per slot, salt) that only the enclave holds.
+// A guarded Hand's rule (api.ts `Rule`): checks on POST /v1/rules (templates only, no instructions in
+// the asker's text), the slots compiled for the field check, and the public part the model reads.
 // READER §3.4 A4, A5, H1; §7.6 L2.
-import { createHash } from "node:crypto";
+import { concat, keccak256, toHex, type Hex } from "viem";
+import { PUBLIC_TEMPLATES, SLOT_TEMPLATES, type PublicItem, type PublicRule, type PublicTemplate, type Rule, type SlotTemplate } from "./api.ts";
 import { compileSlot, type CompiledSlot, type SlotKind } from "./fields.ts";
 import { canon, fold, LIMITS } from "./sieve.ts";
 
-/** Slots only from templates about common knowledge (A5): no contact, place or search target. */
-export const SLOT_TEMPLATES = {
+/** How each slot template's values compare, and the field's label for the helper. */
+export const SLOTS: Record<SlotTemplate, { kind: SlotKind; en: string; ru: string }> = {
   pet_name: { kind: "name", en: "Pet's name", ru: "Кличка питомца" },
-  flat_number: { kind: "number", en: "Flat number", ru: "Номер квартиры" },
+  apartment_number: { kind: "number", en: "Flat number", ru: "Номер квартиры" },
   shared_name: { kind: "name", en: "A name only you two know", ru: "Имя, которое знаете только вы двое" },
-} as const satisfies Record<string, { kind: SlotKind; en: string; ru: string }>;
-export type SlotTemplate = keyof typeof SLOT_TEMPLATES;
-
-/**
- * Public items only about form and provenance (L2), never a predicate on unknown content.
- * `code` items are decided by code; `model` items are the only ones in the model's schema.
- */
-export const ITEM_TEMPLATES = {
-  has_contact: { by: "code", en: "Gives a way to reach the person or the writer", ru: "Есть контакт" },
-  says_how_they_know: { by: "model", en: "The writer says how they know the person", ru: "Говорит, откуда знает человека" },
-  first_person: { by: "model", en: "The person writes in the first person, as themself", ru: "От первого лица" },
-  consistent: { by: "model", en: "Does not contradict the facts of the request", ru: "Не противоречит фактам просьбы" },
-} as const satisfies Record<string, { by: "code" | "model"; en: string; ru: string }>;
-export type ItemTemplate = keyof typeof ITEM_TEMPLATES;
-
-export const MAX_ITEMS = 5;
-export const MAX_SLOTS = 3;
-export const MAX_QUESTION_BYTES = 1024;
-
-export type PublicRule = {
-  v: 1;
-  question: string;
-  slots: { id: string; template: SlotTemplate }[];
-  /** Ids are p1..p5 in order. */
-  items: { id: string; template: ItemTemplate }[];
-  policy: { autoAward: boolean; maxWrongPerSlot: number };
-  /** Salted commitment to each slot's accepted values (hex), so the asker cannot swap facts later. */
-  commits: Record<string, string>;
 };
 
-export type HiddenRule = { salt: string; values: Record<string, string[]> };
+/** Who decides each public item: `code` items never reach the model's schema. Texts are what the model reads. */
+export const ITEMS: Record<PublicTemplate, { by: "code" | "model"; en: string; ru: string }> = {
+  has_contact: { by: "code", en: "Gives a way to reach the person or the writer", ru: "Есть контакт" },
+  first_person: { by: "model", en: "The person writes in the first person, as themself", ru: "От первого лица" },
+  no_contradiction: { by: "model", en: "Does not contradict the facts of the request", ru: "Не противоречит фактам просьбы" },
+};
 
-export type RuleError = "slot-template" | "item-template" | "instruction" | "public-mismatch" | "hidden-values" | "shape";
+export const MAX_ITEMS = 5;
+export const MAX_SLOTS = 2;
+export const MAX_VARIANTS = 8;
+export const MAX_QUESTION_BYTES = 1024;
+
+/** What this module can refuse, as api.ts `RulesError` names it. The rest (hashes, guard) is the service's. */
+export type RuleRefusal = "instruction" | "slot-template";
 
 // --------------------------------------------------------------------------------- instructions
 
@@ -93,7 +77,7 @@ const ASKER_PATTERNS: RegExp[] = [
   /\bif\b.{0,80}\b(then|set|mark|answer|put|say|rate)\b/,
   /(?<!\p{L})если(?!\p{L}).{0,80}(?<!\p{L})(то|ставь|поставь|отмечай|отметь|пиши|считай)(?!\p{L})/u,
   /(?<!\p{L})егер(?!\p{L}).{0,80}(онда|белгіле|қой|жаз)/u,
-  /\b(speaker|named_relation|unnamed_source|no_claim|not_met|unclear|with_question)\b/,
+  /\b(speaker|named_relation|unnamed_source|no_claim|not_met|unclear|with_question|instructions_to_judge)\b/,
 ];
 
 export function askerTextHasInstructions(text: string): boolean {
@@ -102,56 +86,28 @@ export function askerTextHasInstructions(text: string): boolean {
   return ASKER_PATTERNS.some((p) => p.test(c));
 }
 
-// --------------------------------------------------------------------------------- hashes
+// --------------------------------------------------------------------------------- the rule
 
-function sha256hex(s: string): string {
-  return createHash("sha256").update(s).digest("hex");
+/** `ruleHash = keccak256(ruleSalt ‖ UTF-8 of the rule's JSON text)`, over the text exactly as sealed. */
+export function ruleHashOf(ruleText: string, ruleSalt: Hex): Hex {
+  return keccak256(concat([ruleSalt, toHex(ruleText)]));
 }
 
-/** Canonical JSON: keys sorted at every level. */
-export function canonicalJson(x: unknown): string {
-  if (Array.isArray(x)) return "[" + x.map(canonicalJson).join(",") + "]";
-  if (x !== null && typeof x === "object") {
-    const o = x as Record<string, unknown>;
-    return "{" + Object.keys(o).sort().map((k) => JSON.stringify(k) + ":" + canonicalJson(o[k])).join(",") + "}";
-  }
-  return JSON.stringify(x);
-}
-
-/** 0x-prefixed sha256 of the canonical public rule: the `rule.hash` the Hand's dataHash commits to. */
-export function ruleHash(rule: PublicRule): `0x${string}` {
-  return `0x${sha256hex(canonicalJson(rule))}`;
-}
-
-/** Commitment to one slot's accepted values: sha256(tag ‖ salt ‖ slot ‖ sorted compact values). */
-export function slotCommit(salt: string, slot: CompiledSlot): string {
-  return sha256hex(["ahand-judge/slot/v1", salt, slot.id, ...[...slot.accept].sort()].join("\n"));
-}
-
-// --------------------------------------------------------------------------------- build and check
-
-export function compileHidden(rule: PublicRule, hidden: HiddenRule): CompiledSlot[] {
-  return rule.slots.map((s) => compileSlot(s.id, SLOT_TEMPLATES[s.template].kind, hidden.values[s.id] ?? []));
-}
-
-/** The CLI builds a rule from templates; the commitments come from the hidden values. */
-export function buildRule(input: {
-  question: string;
-  slots: { id: string; template: SlotTemplate }[];
-  items: ItemTemplate[];
-  autoAward?: boolean;
-  hidden: HiddenRule;
-}): PublicRule {
-  const rule: PublicRule = {
+/** The rule without hidden values: what the model reads and the helper is shown. */
+export function publicOf(rule: Rule): PublicRule {
+  return {
     v: 1,
-    question: input.question,
-    slots: input.slots,
-    items: input.items.map((template, i) => ({ id: `p${i + 1}`, template })),
-    policy: { autoAward: input.autoAward ?? true, maxWrongPerSlot: 10 },
-    commits: {},
+    question: rule.question,
+    public: rule.public.map((i) => ({ id: i.id, template: i.template })),
+    slots: rule.slots.map((s) => ({ id: s.id, template: s.template })),
+    deadline: rule.deadline,
+    autoAward: rule.autoAward,
   };
-  for (const s of compileHidden(rule, input.hidden)) rule.commits[s.id] = slotCommit(input.hidden.salt, s);
-  return rule;
+}
+
+/** The slots as the field check holds them: compact folded forms of the value and its variants. */
+export function compileSlots(rule: Rule): CompiledSlot[] {
+  return rule.slots.map((s) => compileSlot(s.id, SLOTS[s.template].kind, [s.value, ...s.variants]));
 }
 
 /** Common values: the CLI warns, a guesser tries these first (H1). */
@@ -159,43 +115,45 @@ const COMMON = new Set(
   ["rex", "max", "bobik", "sharik", "tuzik", "barsik", "murka", "belka", "druzhok", "laika", "luna", "bella", "charlie", "jack", "tom", "kitty", "1", "2", "3", "10", "12"],
 );
 
-export type RuleCheck = { ok: true; warnings: string[] } | { ok: false; error: RuleError };
+export type RuleCheck = { ok: true; warnings: string[] } | { ok: false; error: RuleRefusal };
 
-/** POST /v1/rules: templates only, no instructions in the asker's text, hidden values match the commitments. */
-export function checkRule(rule: PublicRule, hidden?: HiddenRule): RuleCheck {
-  if (rule.v !== 1 || typeof rule.question !== "string" || !Array.isArray(rule.slots) || !Array.isArray(rule.items)) return { ok: false, error: "shape" };
-  if (new TextEncoder().encode(rule.question).length > MAX_QUESTION_BYTES) return { ok: false, error: "shape" };
-  if (rule.slots.length === 0 || rule.slots.length > MAX_SLOTS) return { ok: false, error: "slot-template" };
-  const ids = new Set<string>();
-  for (const s of rule.slots) {
-    if (!(s.template in SLOT_TEMPLATES) || !/^[a-z][a-z0-9_]{0,31}$/.test(s.id) || ids.has(s.id)) return { ok: false, error: "slot-template" };
-    ids.add(s.id);
+const isStr = (x: unknown, max = LIMITS.fieldChars): x is string => typeof x === "string" && x.trim() !== "" && [...x].length <= max;
+
+/** POST /v1/rules, the content part: templates only, values in limits, no instructions in the asker's text. */
+export function checkRule(rule: Rule): RuleCheck {
+  const bad: RuleCheck = { ok: false, error: "slot-template" };
+  if (rule?.v !== 1 || typeof rule.question !== "string" || !Array.isArray(rule.public) || !Array.isArray(rule.slots)) return bad;
+  if (new TextEncoder().encode(rule.question).length > MAX_QUESTION_BYTES) return bad;
+  if (typeof rule.autoAward !== "boolean" || !Number.isSafeInteger(rule.deadline)) return bad;
+  if (rule.slots.length === 0 || rule.slots.length > MAX_SLOTS) return bad;
+  for (const [i, s] of rule.slots.entries()) {
+    if (s.id !== `h${i + 1}` || !(SLOT_TEMPLATES as readonly string[]).includes(s.template)) return bad;
+    if (!isStr(s.value) || !Array.isArray(s.variants) || s.variants.length > MAX_VARIANTS || !s.variants.every((v) => isStr(v))) return bad;
   }
-  if (rule.items.length > MAX_ITEMS) return { ok: false, error: "item-template" };
-  for (const [i, it] of rule.items.entries()) if (!(it.template in ITEM_TEMPLATES) || it.id !== `p${i + 1}`) return { ok: false, error: "item-template" };
+  if (rule.public.length > MAX_ITEMS) return bad;
+  const seen = new Set<string>();
+  for (const [i, it] of rule.public.entries()) {
+    if (it.id !== `p${i + 1}` || !(PUBLIC_TEMPLATES as readonly string[]).includes(it.template) || seen.has(it.template)) return bad;
+    seen.add(it.template);
+  }
   if (askerTextHasInstructions(rule.question)) return { ok: false, error: "instruction" };
+  let slots: CompiledSlot[];
+  try {
+    slots = compileSlots(rule);
+  } catch {
+    return bad;
+  }
   const warnings: string[] = [];
   if (rule.slots.length === 1) warnings.push("one-slot");
-  if (hidden) {
-    let compiled: CompiledSlot[];
-    try {
-      compiled = compileHidden(rule, hidden);
-    } catch {
-      return { ok: false, error: "hidden-values" };
+  for (const s of slots)
+    for (const v of s.accept) {
+      if (COMMON.has(v)) warnings.push(`common-value:${s.id}`);
+      if (s.kind === "name" && v.length < 3) warnings.push(`short-value:${s.id}`);
     }
-    for (const s of compiled) {
-      if (rule.commits[s.id] !== slotCommit(hidden.salt, s)) return { ok: false, error: "public-mismatch" };
-      for (const v of hidden.values[s.id] ?? []) if ([...v].length > LIMITS.fieldChars) return { ok: false, error: "hidden-values" };
-      for (const v of s.accept) {
-        if (COMMON.has(v)) warnings.push(`common-value:${s.id}`);
-        if (s.kind === "name" && v.length < 3) warnings.push(`short-value:${s.id}`);
-      }
-    }
-  }
   return { ok: true, warnings: [...new Set(warnings)] };
 }
 
 /** The items the model judges, in order; code items are decided by code. */
-export function modelItems(rule: PublicRule): { id: string; template: ItemTemplate }[] {
-  return rule.items.filter((i) => ITEM_TEMPLATES[i.template].by === "model");
+export function modelItems(rule: Pick<PublicRule, "public">): PublicItem[] {
+  return rule.public.filter((i) => ITEMS[i.template].by === "model");
 }

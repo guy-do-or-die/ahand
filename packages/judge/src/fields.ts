@@ -35,7 +35,7 @@ export function checkField(slot: CompiledSlot, given: string | undefined): Field
 
 export type FieldsCheck = { perSlot: Record<string, FieldState>; outcome: FieldsOutcome };
 
-export function checkFields(slots: readonly CompiledSlot[], fields: Readonly<Record<string, string>>): FieldsCheck {
+export function checkFields(slots: readonly CompiledSlot[], fields: Readonly<Partial<Record<string, string>>>): FieldsCheck {
   const perSlot: Record<string, FieldState> = {};
   for (const s of slots) perSlot[s.id] = checkField(s, fields[s.id]);
   const v = Object.values(perSlot);
@@ -50,21 +50,20 @@ export function checkFields(slots: readonly CompiledSlot[], fields: Readonly<Rec
 }
 
 /**
- * Wrong guesses per Hand, in arrival order. Feeds the asker's card ("12 wrong guesses before this one")
- * and the autoAward switch (more than `limit` distinct wrong values on one slot). Private to the asker.
+ * Distinct wrong values per Hand, in arrival order. Feeds the asker's card ("12 wrong guesses before
+ * this one", api.ts `Card.wrongGuessesBefore`) and the autoAward switch (more than `limit` distinct
+ * wrong values on one slot). Private to the asker.
  */
 export class GuessLedger {
   private wrong = new Map<string, Set<string>>();
-  private wrongAnswers = 0;
   constructor(
     private readonly slots: readonly CompiledSlot[],
     readonly limit = 10,
   ) {}
 
-  /** Record one checked answer; returns how many answers with a wrong field came before it. */
-  record(check: FieldsCheck, fields: Readonly<Record<string, string>>): number {
-    const before = this.wrongAnswers;
-    if (check.outcome === "wrong") this.wrongAnswers++;
+  /** Record one checked answer; returns the distinct wrong values, all slots, seen before it. */
+  record(check: FieldsCheck, fields: Readonly<Partial<Record<string, string>>>): number {
+    const before = this.wrongGuesses;
     for (const s of this.slots) {
       if (check.perSlot[s.id] !== "wrong") continue;
       const set = this.wrong.get(s.id) ?? new Set<string>();
@@ -74,8 +73,11 @@ export class GuessLedger {
     return before;
   }
 
+  /** Distinct wrong values so far, all slots. */
   get wrongGuesses(): number {
-    return this.wrongAnswers;
+    let n = 0;
+    for (const s of this.wrong.values()) n += s.size;
+    return n;
   }
 
   distinctWrong(slotId: string): number {
