@@ -260,6 +260,16 @@ refuses a card holding any token of the answer.
 - The restart log in ENS is a hint; the quote decides.
 - Spam that can't be checked crowds out honest passers-on without a fact.
 - ENSv2 on Sepolia is a pre-release; ENSIP-25 and 26 are drafts.
+- The guard's name reader is fixed at deploy and pins ENSv2's UniversalResolver (the address
+  `UNIVERSAL_RESOLVER` in `contracts/script/DeployHandNames.s.sol`), an upgradeable EIP-1967 proxy
+  on ENS's side. An upgrade there that changes its answers, or the pre-release ENSv2 on Sepolia
+  being deployed anew, would make every live guarded Hand's name read as gone, and the mod's Award
+  would revert with `NameGone`. The raiser's Pick and refunds keep working. A new reader means a new
+  guard factory, and so new guard clones.
+- The guard's `withdrawPending` calls Core's `withdraw` with an amount, which only the Core after the
+  audit fixes has (the one on Ethereum Sepolia). The Core live on Base Sepolia predates it, so a
+  guard deployed against that Core cannot take out waiting money through `withdrawPending`; its
+  raises, thanks and refunds are unaffected.
 - A rule that names a person reads Ethereum mainnet, which has no ENSv2 yet, so a .eth name's life
   comes from the old registrar (for a subname, from its second-level parent's). The mod reads the
   name only at the raise and at the answer: a holder change and back between them is not seen. The
