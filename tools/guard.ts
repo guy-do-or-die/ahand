@@ -78,6 +78,7 @@ import {
   type Give,
   type SealCheck,
 } from "../packages/sdk/src/index.ts";
+import { standHandNameReaderAbi } from "../packages/sdk/src/abi-guard.ts";
 import { pathsOf } from "../infra/stand/ports.ts";
 import { check, flagValue, raisedIn, standFrom, World } from "../infra/stand/seed.ts";
 
@@ -99,6 +100,8 @@ interface ModFile {
   factory: Address;
   usdc: Address;
   jid: Address;
+  /** The stand's Hand-name reader, the guard's `names`: award pays only while it says K for the Hand. */
+  names: Address;
 }
 
 /** What `raise` keeps for the later commands: in the slot's folder, never in the repository. */
@@ -231,6 +234,10 @@ async function raise(world: World, slot: number, argv: string[]): Promise<void> 
     ]),
   });
   const handId = raisedIn(receipt, world.core);
+  // The stand's stand-in for the Hand's ENS name, as infra/stand/mod.ts names its own: account 0 points this Hand
+  // at K until its expiry. Without it award reverts NameGone.
+  check(mod.names, "mod.json has no `names`: bring the stand up again with infra/stand/mod.ts");
+  await world.send(0, { to: mod.names, data: encodeCall(standHandNameReaderAbi, "name", [handId, info.k, BigInt(expiry)]) });
 
   const sealed: RulesSealed = { rule: ruleText, ruleSalt, statements: described.statements };
   const accepted = await signedCall<RulesBody>(`${mod.url}/v1/rules`, info.k, post({ chainId: world.stand.chainId, handId: handId.toString(), from: r.pub, sealed: sealPayload(r.secret, info.n, sealed) }));
@@ -298,7 +305,7 @@ async function give(world: World, slot: number, argv: string[]): Promise<void> {
   for (let i = 0; i < 100; i++) {
     const held = await fetchHeld(target, giveHash).catch(() => undefined);
     if (held) {
-      say(`  8. seal     pass     Held by K, seq ${held.held.seq}, Base block ${held.held.baseBlock}`);
+      say(`  8. seal     pass     Held by K, seq ${held.held.seq}, block ${held.held.baseBlock}`);
       return;
     }
     await sleep(200);
