@@ -104,18 +104,27 @@ ahand.eth                       addr(Base Sepolia) = Core, ahand.token = USDC
    │                            ahand.instance (written by J_id at each start, a hint),
    │                            ahand.demo, ahand.guards, ahand.spawner, ahand.compose,
    │                            agent-registration[ERC-8004 registry][id] (ENSIP-25)
-   └─ h84532-<id>.mod.ahand.eth   one per guarded Hand, made by the HandSpawner:
+   └─ h84532-62b211df-<id>.mod.ahand.eth   one per guarded Hand, made by the HandSpawner:
                                     addr(60) = K, ahand.hand, ahand.guard, ahand.inbox,
                                     ahand.rule, ahand.compose, agent-endpoint[web];
                                     records frozen, the name lives until the Hand's expiry
 ```
+
+A Hand's label is `h<chain>-<core8>-<id>`: the Base chain, the first 4 bytes of Core's address in
+lowercase hex, and the Hand's id, for example `h84532-62b211df-7.mod.ahand.eth`. A Core deployed
+later restarts its Hand ids; its own spawner then names them under other labels, so they never meet
+a live name of the old Core. Readers take the label from the spawner's `labelOf(id)` and never
+build it themselves.
 
 What ENS gives here is discovery and a public, checkable map of who may write what. `roles()`
 shows the owner of `ahand.eth` as the root of `mod.ahand.eth`'s registry and resolver; J_id is the
 only writer below the root, and only of `ahand.instance` and `ahand.demo`; the raiser can write
 nothing anywhere. The owner's own key sends the ENS set-up and the guard factory's deploy; there is
 no separate admin key. The freeze writes the allowed compose hashes to `ahand.compose` and freezes
-the spawner; the root is not renounced.
+the spawner; the root is not renounced. Freezing is irreversible for the spawner, so the freeze
+script first checks what it locks and stops on any mismatch: the spawner's verifier key is
+`addr(60)` of `mod.ahand.eth`, its endpoint is `agent-endpoint[web]`, it registers in the mod's
+registry holding exactly the registrar role, and it serves this Core under this label.
 
 So the owner of `ahand.eth` can still change `mod.ahand.eth`'s records, or swap or remove a Hand's
 name. The helper's check turns any such change into a refusal, never into an answer sealed to
@@ -147,7 +156,8 @@ Each line is shown; any red line means "not checked, not sent".
    `report_data = sha256("ahand-judge/v1" ‖ K ‖ N ‖ J_id) ‖ nonce`.
 4. **Hand ↔ the mod:** `terms.verifier = K = judge.k1`, `inbox.n1 = N`, the rule's hash.
 5. **Rule accepted,** signed by K.
-6. **The Hand's name:** status through `h84532-<id>`, records equal, resolver the spawner's.
+6. **The Hand's name:** status through `h<chain>-<core8>-<id>.mod.ahand.eth`, records equal,
+   resolver the spawner's.
 7. **What the raiser learns:** the public rule, shown before the button.
 8. **Seal** to N, keep in the outbox, collect `Held`.
 
@@ -204,6 +214,11 @@ refuses a card holding any token of the answer.
 - The restart log in ENS is a hint; the quote decides.
 - Spam that can't be checked crowds out honest passers-on without a fact.
 - ENSv2 on Sepolia is a pre-release; ENSIP-25 and 26 are drafts.
+- J_id spawns the names, so whoever holds it can name a Hand the Core has not reached yet, with
+  records of its choosing, for at most 180 days. A checking helper refuses such a name (its K, guard
+  or expiry differ from the Hand's): the worst case is a refusal, never a leak. The owner of
+  `ahand.eth` clears a squatted name with `unregister()`, and the spawner names the Hand again on
+  its next spawn.
 - The owner of `ahand.eth` stays the root of `mod.ahand.eth` and can still change its records and
   any Hand's name. The helper's check turns such a change into a refusal (line 6), so the owner can
   stop answers from being sent but cannot redirect them.

@@ -57,7 +57,7 @@ operator mode only on the stand; a daily model budget; the test personas' Pick t
 | C0 (required) | guard clone and factory with tests; the mod with code only (sieve, fields, cards, counters, `Held`, Pick relay, Award on request, reveal, `ahand.instance`); the guarded give screen; a minimal raiser's page; the CLI; two test Hands; the mod's ENS records read at run time; the J_id revert | one guarded Hand paid through the CLI on the stand |
 | C1 | the CVM with the full `/v1/attest` from its first image; OS measurements pinned from that deploy; the quote checked in the browser | line 3 of the helper's check green on the live CVM |
 | C2 | the model as a veto; one real call; the printed evaluation | a call with a receipt; the 3×3 matrix and cost per answer |
-| C3 | the HandSpawner; a name per Hand; status only through the name once it exists | the name resolves live; a removed name is a refusal |
+| C3 | the HandSpawner; a name per Hand (`h84532-62b211df-7.mod.ahand.eth`); status only through the name once it exists | the name resolves live; a removed name is a refusal |
 | C4 | the Award timer; Pick over Nostr; the helper's app re-sends the words; restart checks | a scenario on a fork |
 | C5 | ERC-8004 and ENSIP-25 both ways; a scenario in the demo engine | the link resolves; the SDK checks it |
 | C5a (optional, cut first) | the rule names a person by an ENS name they hold, with a signed consent | two cards live: the named person and an impostor |
@@ -71,8 +71,10 @@ the printed evaluation (at least in code-only mode); the limits slide.
 clone. C0 not paid end to end by 20:00 → cut C4–C6 and C5a. No CVM with full attestation by 21:00 →
 C1 out, operator mode labelled as such, the live link read-only. No model key by 21:00 → the one
 real call through the reserve. C3 not live by 01:00 → ENS stays at the agent's subtree, roles,
-log and discovery. C5a not live by 04:00 → cut. The freeze (≈06:00) writes
-the allowed compose hashes to `ahand.compose` and freezes the spawner; after it nothing new.
+log and discovery. C5a not live by 04:00 → cut. The freeze (≈06:00) first checks
+what it locks (the spawner's key, endpoint, registry, role, Core and label against the ENS name),
+then writes the allowed compose hashes to `ahand.compose` and freezes the spawner; after it
+nothing new.
 
 ## Who built what
 
