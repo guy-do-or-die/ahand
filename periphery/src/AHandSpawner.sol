@@ -27,7 +27,7 @@ interface IModRegistry {
         returns (uint256 tokenId);
 }
 
-/// Names every guarded Hand under the mod's name, mod.ahand.eth below: h<baseChainId>-<core8>-<handId>.mod.ahand.eth,
+/// Names every guarded Hand under the mod's name, mod.ahand.eth below: h<handsChainId>-<core8>-<handId>.mod.ahand.eth,
 /// where core8 is the first 4 bytes of the Core's address in lowercase hex. A spawner serves one Core: a new Core on the
 /// same chain restarts its Hand ids, and its own spawner then names them under other labels, so they never meet a live
 /// name of the old Core. Readers take the label from labelOf(), never build it themselves.
@@ -52,9 +52,9 @@ contract AHandSpawner {
     IVerifiableFactory public immutable FACTORY;
     address public immutable RESOLVER_IMPL;
     IModRegistry public immutable REGISTRY;
-    /// Chain id of the Hand's Core; with the Core's first 4 bytes, part of each label, so a later Core or chain never
-    /// meets a live name.
-    uint256 public immutable BASE_CHAIN_ID;
+    /// Chain id of the Hands' Core (Ethereum Sepolia, or Base by deployment); with the Core's first 4 bytes, part of
+    /// each label, so a later Core or chain never meets a live name.
+    uint256 public immutable HANDS_CHAIN_ID;
     /// The one Core whose Hands this spawner names: in each label and in ahand.hand.
     address public immutable CORE;
     address public immutable ADMIN;
@@ -89,7 +89,7 @@ contract AHandSpawner {
         address resolverImpl,
         IModRegistry modRegistry,
         address modId,
-        uint256 baseChainId,
+        uint256 handsChainId,
         address core,
         address admin,
         string memory parent
@@ -99,7 +99,7 @@ contract AHandSpawner {
         FACTORY = factory;
         RESOLVER_IMPL = resolverImpl;
         REGISTRY = modRegistry;
-        BASE_CHAIN_ID = baseChainId;
+        HANDS_CHAIN_ID = handsChainId;
         CORE = core;
         ADMIN = admin;
         if (bytes(parent).length == 0 || bytes(parent).length > 63) revert BadLabel();
@@ -134,12 +134,12 @@ contract AHandSpawner {
         emit Frozen();
     }
 
-    /// The Hand's label, h<baseChainId>-<core8>-<handId>, e.g. h84532-62b211df-7.
+    /// The Hand's label, h<handsChainId>-<core8>-<handId>, e.g. h11155111-a04fbac5-7.
     function labelOf(uint256 handId) public view returns (string memory) {
         bytes memory core8 = bytes(_hex(abi.encodePacked(bytes4(bytes20(CORE)))));
         bytes memory bare = new bytes(8);
         for (uint256 i; i < 8; i++) bare[i] = core8[i + 2];
-        return string.concat("h", _dec(BASE_CHAIN_ID), "-", string(bare), "-", _dec(handId));
+        return string.concat("h", _dec(HANDS_CHAIN_ID), "-", string(bare), "-", _dec(handId));
     }
 
     /// The Hand's full name in DNS wire format, as resolvers key their records.
@@ -194,7 +194,7 @@ contract AHandSpawner {
 
     /// ahand.hand, ahand.guard, agent-endpoint[web] and agent-context: the records built from the Hand's id.
     function _handRecords(bytes[] memory calls, bytes memory name, uint256 handId, address guard) private view {
-        string memory chain = _dec(BASE_CHAIN_ID);
+        string memory chain = _dec(HANDS_CHAIN_ID);
         string memory id = _dec(handId);
         calls[1] = _text(name, "ahand.hand", string.concat("eip155:", chain, ":", _hex(abi.encodePacked(CORE)), "/", id));
         calls[2] = _text(name, "ahand.guard", _hex(abi.encodePacked(guard)));
