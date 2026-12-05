@@ -3,56 +3,98 @@
  *
  *   bun packages/mod/scripts/preflight.ts [packages/mod/compose.yml]
  *
- * Checks the compose's literals against its one chain: the RPCs answer as CHAIN_ID, Core and the
- * guard factory have code, the factory is over that Core and USDC, J_id (from
- * ~/.config/ahand-demo/mod-id.json, address only) has gas, and ENS says what the mod checks at start
- * (ENS_CHECK=strict stops the start on any mismatch, and the CVM would restart in a loop) and names
- * the spawner (no Hand name, no award), which must be the one the factory's name reader reads.
- * A canary then reads the latest live spawned Hand through the guard's gate: keyOf must be its K.
+ * Checks the compose's literals against its one chain, Base Sepolia: every RPC answers as CHAIN_ID
+ * and knows the safe head (the mod reveals a paid answer only once the thank is in it), Core and
+ * the guard factory have code, the factory is over that Core and USDC, J_id (the address in
+ * ~/.config/ahand-demo/mod-id.json, or in JID_FILE) has gas there, and MAINNET_RPC answers as
+ * Ethereum mainnet (a rule that names a person by ENS name reads it).
+ *
+ * The compose says `ENS: "off"`: the mod names no Hand, so nothing here reads ENS, and the factory's
+ * name reader must be the zero address, the guard's sign that an award checks no name. Over a
+ * factory with a reader every award would revert NameGone.
+ *
+ * A compose with `ENS: on` (Hand names on the Hands' own chain) is checked as the mod checks it at
+ * start: ENS must say the compose's Core, USDC, factory and J_id (ENS_CHECK=strict stops the start
+ * on any mismatch, and the CVM would restart in a loop) and name the spawner, which must be the one
+ * the factory's name reader reads. A canary then reads the latest live spawned Hand through the
+ * guard's gate: keyOf must be its K.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { formatEther, parseAbi, type Address } from "viem";
+import { createPublicClient, formatEther, http, parseAbi, zeroAddress, type Address } from "viem";
 import { privateKeyToAccount, generatePrivateKey } from "viem/accounts";
 
 import { ModChain } from "../src/chain.ts";
 import { Ens } from "../src/ens.ts";
 import { SPAWNER_ABI, Spawner } from "../src/spawn.ts";
 
-const file = process.argv[2] ?? join(import.meta.dirname, "../compose.yml");
-const compose = readFileSync(file, "utf8");
-const literal = (key: string) => new RegExp(`^\\s+${key}: "?([^"\\n]+)"?$`, "m").exec(compose)?.[1];
-const chainId = Number(literal("CHAIN_ID"));
-const rpcs = literal("RPCS")!.split(",");
-const core = literal("CORE") as Address;
-const factory = literal("GUARD_FACTORY") as Address;
-const usdc = literal("USDC") as Address;
-const ensOn = literal("ENS") === "on";
-const jid = JSON.parse(readFileSync(join(process.env.HOME!, ".config/ahand-demo/mod-id.json"), "utf8")).address as Address;
+/** One line of the preflight: what was checked, whether it holds, and a note. */
+export type Check = [name: string, ok: boolean, note?: string];
 
-// Reads only: the account below never signs anything.
-const chain = new ModChain({ chainId, rpcs, core, factory, usdc }, privateKeyToAccount(generatePrivateKey()));
-const c = chain.client;
-const checks: [string, boolean, string?][] = [];
+/** J_id's least balance: an award or a relayed Pick on Base Sepolia costs a small part of it. */
+export const MIN_GAS_WEI = 2_000_000_000_000_000n;
 
-checks.push([`the RPCs answer as chain ${chainId}`, (await c.getChainId()) === chainId]);
-const [coreCode, factoryCode] = await Promise.all([c.getCode({ address: core }), c.getCode({ address: factory })]);
-checks.push(["Core has code", !!coreCode && coreCode !== "0x", core]);
-checks.push(["guard factory has code", !!factoryCode && factoryCode !== "0x", factory]);
-if (factoryCode && factoryCode !== "0x") {
-  const abi = parseAbi(["function CORE() view returns (address)", "function USDC() view returns (address)"]);
-  const [fc, fu] = await Promise.all([
-    c.readContract({ address: factory, abi, functionName: "CORE" }),
-    c.readContract({ address: factory, abi, functionName: "USDC" }),
-  ]);
-  checks.push(["factory is over the compose's Core and USDC", fc.toLowerCase() === core.toLowerCase() && fu.toLowerCase() === usdc.toLowerCase()]);
+/** A literal of the compose's `environment`, without its quotes. */
+export function literal(compose: string, key: string): string | undefined {
+  return new RegExp(`^\\s+${key}: "?([^"\\n]+)"?$`, "m").exec(compose)?.[1];
 }
-// Award, Pick relays, the Hand names and ahand.instance all go from J_id on this one chain.
-const gas = await c.getBalance({ address: jid });
-checks.push(["J_id has gas (≥ 0.02 ETH)", gas >= 20_000_000_000_000_000n, `${formatEther(gas)} ETH`]);
 
-if (ensOn) {
+const list = (value: string | undefined) => (value ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+
+export async function preflight(compose: string, jid: Address): Promise<Check[]> {
+  const chainId = Number(literal(compose, "CHAIN_ID"));
+  const rpcs = list(literal(compose, "RPCS"));
+  const core = literal(compose, "CORE") as Address;
+  const factory = literal(compose, "GUARD_FACTORY") as Address;
+  const usdc = literal(compose, "USDC") as Address;
+  const mainnet = list(literal(compose, "MAINNET_RPC"));
+  const ensOn = literal(compose, "ENS") === "on";
+  const checks: Check[] = [];
+
+  // Each RPC by itself: behind the mod's fallback a dead second one would show only when the first fails.
+  for (const url of rpcs) {
+    const one = createPublicClient({ transport: http(url, { retryCount: 1 }) });
+    const [id, safe] = await Promise.all([one.getChainId().catch(() => undefined), one.getBlock({ blockTag: "safe" }).catch(() => undefined)]);
+    checks.push([`${url} answers as chain ${chainId}`, id === chainId, id === undefined ? "no answer" : undefined]);
+    checks.push([`${url} knows the safe head`, !!safe, safe ? `block ${safe.number}` : "no safe block"]);
+  }
+  checks.push(["two RPCs or more", rpcs.length >= 2, `${rpcs.length}`]);
+
+  // Reads only: the account below never signs anything.
+  const chain = new ModChain({ chainId, rpcs, core, factory, usdc }, privateKeyToAccount(generatePrivateKey()));
+  const c = chain.client;
+  const [coreCode, factoryCode] = await Promise.all([c.getCode({ address: core }), c.getCode({ address: factory })]);
+  const hasFactory = !!factoryCode && factoryCode !== "0x";
+  checks.push(["Core has code", !!coreCode && coreCode !== "0x", core]);
+  checks.push(["guard factory has code", hasFactory, factory]);
+  if (hasFactory) {
+    const abi = parseAbi(["function CORE() view returns (address)", "function USDC() view returns (address)"]);
+    const [fc, fu] = await Promise.all([
+      c.readContract({ address: factory, abi, functionName: "CORE" }),
+      c.readContract({ address: factory, abi, functionName: "USDC" }),
+    ]);
+    checks.push(["factory is over the compose's Core and USDC", fc.toLowerCase() === core.toLowerCase() && fu.toLowerCase() === usdc.toLowerCase()]);
+  }
+  // Awards and relayed Picks go from J_id on this one chain.
+  const gas = await c.getBalance({ address: jid });
+  checks.push([`J_id has gas (≥ ${formatEther(MIN_GAS_WEI)} ETH)`, gas >= MIN_GAS_WEI, `${jid}: ${formatEther(gas)} ETH`]);
+
+  checks.push(["MAINNET_RPC is in the compose (a rule that names a person reads it)", mainnet.length > 0]);
+  for (const url of mainnet) {
+    const id = await createPublicClient({ transport: http(url, { retryCount: 1 }) }).getChainId().catch(() => undefined);
+    checks.push([`${url} answers as Ethereum mainnet`, id === 1, id === undefined ? "no answer" : `chain ${id}`]);
+  }
+
+  if (!ensOn) {
+    // Names off: the mod names no Hand, so the guard must check none.
+    if (hasFactory) {
+      const reader = await chain.names().catch(() => undefined);
+      checks.push(["names off: the factory's name reader is the zero address", reader === zeroAddress, reader ?? "NAMES() unreadable"]);
+    }
+    return checks;
+  }
+
   const ens = new Ens(chain);
   const e = await ens.checkAgainstCompose({ chainId, core, factory, usdc, jid });
   checks.push([`ENS: ahand.eth addr(coin type of ${chainId}) = Core`, e.core]);
@@ -64,7 +106,8 @@ if (ensOn) {
   checks.push([`ENS: ${ens.modName} ahand.spawner set (the guard awards only through a Hand's name)`, !!s?.ours, s?.ours ?? "none"]);
   // The mod refuses to start on a mismatch: names spawned elsewhere are never read by the guard.
   checks.push(["factory.NAMES().SPAWNER() = ahand.spawner", !!s?.same, s?.reader ?? "no SPAWNER on the reader"]);
-  if (s?.same) checks.push(await canary(s.ours!));
+  if (s?.same) checks.push(await canary(chain, s.ours!));
+  return checks;
 }
 
 /**
@@ -72,7 +115,8 @@ if (ensOn) {
  * it was spawned for. Anything else (the UniversalResolver upgraded or reset, the parent expired)
  * means every award on chain would revert NameGone now.
  */
-async function canary(spawner: Address): Promise<[string, boolean, string?]> {
+async function canary(chain: ModChain, spawner: Address): Promise<Check> {
+  const c = chain.client;
   const name = "canary: the latest live spawned Hand's keyOf = its K";
   const head = await c.getBlockNumber();
   const now = Number((await c.getBlock({ blockTag: "latest" })).timestamp);
@@ -90,5 +134,11 @@ async function canary(spawner: Address): Promise<[string, boolean, string?]> {
   return [name, true, "no live spawned Hand yet, skipped"];
 }
 
-for (const [name, ok, note] of checks) console.log(`${ok ? "ok  " : "FAIL"} ${name}${note ? `  (${note})` : ""}`);
-process.exit(checks.every(([, ok]) => ok) ? 0 : 1);
+if (import.meta.main) {
+  const file = process.argv[2] ?? join(import.meta.dirname, "../compose.yml");
+  const jidFile = process.env.JID_FILE ?? join(process.env.HOME!, ".config/ahand-demo/mod-id.json");
+  const jid = JSON.parse(readFileSync(jidFile, "utf8")).address as Address;
+  const checks = await preflight(readFileSync(file, "utf8"), jid);
+  for (const [name, ok, note] of checks) console.log(`${ok ? "ok  " : "FAIL"} ${name}${note ? `  (${note})` : ""}`);
+  process.exit(checks.every(([, ok]) => ok) ? 0 : 1);
+}
