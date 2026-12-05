@@ -16,7 +16,7 @@
  *   RELAYS         wss://a,wss://b          where gift wraps to N are read and reveals sent
  *   ENS_RPC        https://…                Ethereum Sepolia; absent on the stand (no ENS there)
  *   ENS_CHECK      strict | warn            strict: a mismatch with ENS stops the start
- *   SPAWNER        0x…                      optional; else `ahand.spawner` on judge.ahand.eth
+ *   SPAWNER        0x…                      optional; else `ahand.spawner` on the verifier's name
  *   PUBLIC_URL     https://…                this verifier's base URL, for the Hand's name
  *   PORT           8080
  *

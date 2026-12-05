@@ -3,9 +3,9 @@
  *
  * Reads go through the UniversalResolver, as any wallet's would. At start the verifier checks that
  * Core, the guard factory and USDC it was given (literals in its compose, so in the quote) are what
- * `ahand.eth` and `judge.ahand.eth` say; a mismatch stops the start (`checkAgainstCompose`).
+ * `ahand.eth` and the verifier's name (the SDK's JUDGE_NAME) say; a mismatch stops the start (`checkAgainstCompose`).
  *
- * J_id writes two text keys only, `ahand.instance` and `ahand.demo`, on judge.ahand.eth's resolver
+ * J_id writes two text keys only, `ahand.instance` and `ahand.demo`, on the verifier name's resolver
  * (the role it holds is per key, READER.md §5.3). `ahand.instance` is K's signed record of this
  * boot: a hint for the restart log, never proof; the quote decides.
  *
@@ -25,31 +25,30 @@ import {
 } from "viem";
 import { packetToBytes } from "viem/ens";
 import { sepolia } from "viem/chains";
+import { AGENT_RECORD, AHAND_NAME, AHAND_RECORD, JUDGE_NAME, JUDGE_RECORD } from "@ahand/sdk";
 
 import { errorCode, log } from "./log.ts";
 
 /** ENSv2 UniversalResolver on Sepolia (checked on chain, READER.md §5). */
 export const SEPOLIA_UR: Address = "0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe";
-export const ROOT_NAME = "ahand.eth";
-export const JUDGE_NAME = "judge.ahand.eth";
-/** ENSIP-11 coin type of Base Sepolia: 0x80000000 | 84532. */
-export const BASE_SEPOLIA_COIN = 2147568180n;
+export const ROOT_NAME = AHAND_NAME;
+export { JUDGE_NAME };
 
 export const KEY = {
-  instance: "ahand.instance",
-  demo: "ahand.demo",
-  token: "ahand.token",
-  guards: "ahand.guards",
-  spawner: "ahand.spawner",
-  compose: "ahand.compose",
-  endpoint: "agent-endpoint[web]",
+  instance: JUDGE_RECORD.instance,
+  demo: JUDGE_RECORD.demo,
+  token: AHAND_RECORD.token,
+  guards: JUDGE_RECORD.guards,
+  spawner: JUDGE_RECORD.spawner,
+  compose: JUDGE_RECORD.compose,
+  endpoint: AGENT_RECORD.web,
 } as const;
 
 const RESOLVER_ABI = parseAbi(["function setText(bytes name, string key, string value)"]);
 
 export interface EnsConfig {
   rpc: string;
-  /** Default `judge.ahand.eth`; never configurable on a public image (A3), only for the fork rehearsal. */
+  /** Default the SDK's JUDGE_NAME; never configurable on a public image (A3), only for the fork rehearsal. */
   judgeName?: string;
   rootName?: string;
   ur?: Address;
