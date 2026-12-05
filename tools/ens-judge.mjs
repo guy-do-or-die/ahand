@@ -3,7 +3,7 @@
  * Reads the sealed reader's ENS tree on Ethereum Sepolia (ENSv2) and checks it. Read-only: it sends no transaction.
  *
  *   bun tools/ens-judge.mjs [tree]             ahand.eth, the verifier's name, its records, the role graph, the spawner
- *   bun tools/ens-judge.mjs hand <id>          a Hand's name h84532-<id>: records, expiry, resolver == spawner.resolverOf(id)
+ *   bun tools/ens-judge.mjs hand <id>          a Hand's name h84532-<core8>-<id> (label from spawner.labelOf): records, expiry, resolver == spawner.resolverOf(id)
  *
  * Names and record keys come from packages/sdk/src/guard-names.ts, so it runs under bun.
  * Options: --rpc <url> (default: public Sepolia RPC), --label <label> (default: JUDGE_NAME's label), --json.
@@ -31,7 +31,6 @@ import {
   JUDGE_ID_WRITES,
   JUDGE_NAME,
   JUDGE_RECORD,
-  handLabel,
 } from "../packages/sdk/src/guard-names.ts";
 
 /** The verifier's label under ahand.eth, as JudgeEns.LABEL in periphery/script/DeployJudgeEns.s.sol. */
@@ -62,6 +61,7 @@ const spawnerAbi = parseAbi([
   "function CORE() view returns (address)",
   "function parentLabel() view returns (string)",
   "function resolverOf(uint256) view returns (address)",
+  "function labelOf(uint256) view returns (string)",
 ]);
 
 const JUDGE_TEXTS = [AGENT_RECORD.web, AGENT_RECORD.context, ...Object.values(JUDGE_RECORD)];
@@ -152,37 +152,40 @@ async function tree() {
     check("spawner's admin is the ahand.eth owner", isAddressEqual(s.admin, A.ahandOwner));
     check("spawner's judge is addr(60)", judgeId !== undefined && isAddressEqual(s.judge, judgeId));
     check("spawner's parent label is this name", s.parentLabel === opts.label);
+    check("spawner's endpoint is agent-endpoint[web]", s.endpoint === j[AGENT_RECORD.web]);
     check("spawner holds REGISTRAR only on the registry", roles.spawner["registry root"] === hex(ENS_ROLE.registry.registrar) && roles.spawner["resolver root"] === "0x0");
   }
 }
 
 async function hand(id) {
   if (!/^\d+$/.test(id ?? "")) throw new Error("usage: hand <id>");
-  const label = handLabel(BASE_CHAIN_ID, id);
-  const full = `${label}.${name}`;
   const registry = await read(A.ahandRegistry, registryAbi, "getSubregistry", [opts.label]);
   const judgeResolver = await read(A.ahandRegistry, registryAbi, "getResolver", [opts.label]);
   const spawnerText = await textOf(name, JUDGE_RECORD.spawner);
-  const h = (out[full] = {});
   if (!check(`${name} has a registry`, registry !== zeroAddress)) return;
+  if (!check(`${name} names its spawner`, /^0x[0-9a-fA-F]{40}$/.test(spawnerText ?? ""))) return;
+  const spawner = getAddress(spawnerText);
+  // the label comes from the spawner: h<chain>-<first 4 bytes of its Core>-<id>
+  const label = await read(spawner, spawnerAbi, "labelOf", [BigInt(id)]);
+  const core = await read(spawner, spawnerAbi, "CORE");
+  const full = `${label}.${name}`;
+  const h = (out[full] = {});
   const resolver = await read(registry, registryAbi, "getResolver", [label]);
   const state = await read(registry, registryAbi, "getState", [BigInt(keccak256(toHex(label)))]);
   h.status = ["available", "reserved", "registered"][state.status] ?? state.status;
   h.expiry = new Date(Number(state.expiry) * 1000).toISOString();
   h.owner = state.latestOwner;
   h.resolver = resolver;
-  if (/^0x[0-9a-fA-F]{40}$/.test(spawnerText ?? "")) {
-    h["spawner.resolverOf(id)"] = await read(getAddress(spawnerText), spawnerAbi, "resolverOf", [BigInt(id)]);
-    check("the name's resolver is the spawner's resolver for this Hand",
-      resolver !== zeroAddress && isAddressEqual(resolver, h["spawner.resolverOf(id)"]));
-  } else check(`${name} names its spawner`, false);
+  h["spawner.resolverOf(id)"] = await read(spawner, spawnerAbi, "resolverOf", [BigInt(id)]);
+  check("the name's resolver is the spawner's resolver for this Hand",
+    resolver !== zeroAddress && isAddressEqual(resolver, h["spawner.resolverOf(id)"]));
   if (!check("the name is registered", h.status === "registered")) return;
   h["addr(60) = K"] = await addrOf(full);
   for (const k of HAND_TEXTS) h[k] = await textOf(full, k);
   check("addr(60) is the name's owner K", typeof h["addr(60) = K"] === "string" && isAddressEqual(h["addr(60) = K"], h.owner));
+  check("ahand.hand is this Hand of the spawner's Core", h[HAND_RECORD.hand] === `eip155:${BASE_CHAIN_ID}:${core.toLowerCase()}/${id}`);
   check("the Hand resolver is not the verifier's shared resolver", !isAddressEqual(resolver, judgeResolver));
-  const accounts = { owner: A.ahandOwner, K: h.owner };
-  if (/^0x[0-9a-fA-F]{40}$/.test(spawnerText ?? "")) accounts.spawner = getAddress(spawnerText);
+  const accounts = { owner: A.ahandOwner, K: h.owner, spawner };
   h["root roles on the Hand resolver"] = {};
   for (const [k, a] of Object.entries(accounts)) {
     const r = await read(resolver, resolverAbi, "roles", [0n, a]);
