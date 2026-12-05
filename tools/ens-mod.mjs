@@ -3,10 +3,11 @@
  * Reads the ENS tree of Hands with a mod on Ethereum Sepolia (ENSv2) and checks it. Read-only: it sends no transaction.
  *
  *   bun tools/ens-mod.mjs [tree]             ahand.eth, the mod's name, its records, the role graph, the spawner
- *   bun tools/ens-mod.mjs hand <id>          a Hand's name h84532-<core8>-<id> (label from spawner.labelOf): records, expiry, resolver == spawner.resolverOf(id)
+ *   bun tools/ens-mod.mjs hand <id>          a Hand's name h<chain>-<core8>-<id> (label from spawner.labelOf): records, expiry, resolver == spawner.resolverOf(id)
  *
  * Names and record keys come from packages/sdk/src/guard-names.ts, so it runs under bun.
- * Options: --rpc <url> (default: public Sepolia RPC), --label <label> (default: MOD_NAME's label), --json.
+ * Options: --rpc <url> (default: public Sepolia RPC), --label <label> (default: MOD_NAME's label),
+ * --chain <id> (the Hands' chain, default HANDS_CHAIN_ID: Ethereum Sepolia), --json.
  * Exit status 1 when a check fails.
  */
 import {
@@ -25,7 +26,8 @@ import {
   AGENT_RECORD,
   AHAND_NAME,
   AHAND_RECORD,
-  BASE_SEPOLIA_COIN_TYPE,
+  HANDS_CHAIN_ID,
+  coinTypeOf,
   ENS_ROLE,
   HAND_RECORD,
   MOD_ID_WRITES,
@@ -35,8 +37,6 @@ import {
 
 /** The mod's label under ahand.eth, as ModEns.LABEL in periphery/script/DeployModEns.s.sol. */
 const LABEL = MOD_NAME.slice(0, -(AHAND_NAME.length + 1));
-const BASE_CHAIN_ID = 84532;
-const BASE_COIN_TYPE = BigInt(BASE_SEPOLIA_COIN_TYPE);
 
 const A = {
   universalResolver: "0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe",
@@ -68,12 +68,13 @@ const MOD_TEXTS = [AGENT_RECORD.web, AGENT_RECORD.context, ...Object.values(MOD_
 const HAND_TEXTS = [...Object.values(HAND_RECORD), AGENT_RECORD.web, AGENT_RECORD.context];
 
 function parseArgs(argv) {
-  const opts = { rpc: "https://ethereum-sepolia-rpc.publicnode.com", label: LABEL, json: false };
+  const opts = { rpc: "https://ethereum-sepolia-rpc.publicnode.com", label: LABEL, chain: HANDS_CHAIN_ID, json: false };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--rpc") opts.rpc = argv[++i];
     else if (a === "--label") opts.label = argv[++i];
+    else if (a === "--chain") opts.chain = Number(argv[++i]);
     else if (a === "--json") opts.json = true;
     else if (a === "-h" || a === "--help") rest.unshift("help");
     else rest.push(a);
@@ -82,6 +83,9 @@ function parseArgs(argv) {
 }
 
 const { opts, cmd, args } = parseArgs(process.argv.slice(2));
+/** The Hands' chain and ahand.eth's coin type for it (ENSIP-11). */
+const HANDS_CHAIN = opts.chain;
+const HANDS_COIN = coinTypeOf(HANDS_CHAIN);
 const client = createPublicClient({ chain: sepolia, transport: http(opts.rpc) });
 const ens = { universalResolverAddress: A.universalResolver };
 const name = `${opts.label}.ahand.eth`;
@@ -109,7 +113,7 @@ async function tree() {
   out.block = Number(block);
   out[AHAND_NAME] = {
     "addr(60)": await addrOf(AHAND_NAME),
-    [`addr(${BASE_COIN_TYPE})`]: await addrOf(AHAND_NAME, BASE_COIN_TYPE),
+    [`addr(${HANDS_COIN})`]: await addrOf(AHAND_NAME, HANDS_COIN),
     [AHAND_RECORD.token]: await textOf(AHAND_NAME, AHAND_RECORD.token),
   };
   const registry = await read(A.ahandRegistry, registryAbi, "getSubregistry", [opts.label]);
@@ -183,7 +187,7 @@ async function hand(id) {
   h["addr(60) = K"] = await addrOf(full);
   for (const k of HAND_TEXTS) h[k] = await textOf(full, k);
   check("addr(60) is the name's owner K", typeof h["addr(60) = K"] === "string" && isAddressEqual(h["addr(60) = K"], h.owner));
-  check("ahand.hand is this Hand of the spawner's Core", h[HAND_RECORD.hand] === `eip155:${BASE_CHAIN_ID}:${core.toLowerCase()}/${id}`);
+  check("ahand.hand is this Hand of the spawner's Core", h[HAND_RECORD.hand] === `eip155:${HANDS_CHAIN}:${core.toLowerCase()}/${id}`);
   check("the Hand resolver is not the mod's shared resolver", !isAddressEqual(resolver, modResolver));
   const accounts = { owner: A.ahandOwner, K: h.owner, spawner };
   h["root roles on the Hand resolver"] = {};
