@@ -34,6 +34,9 @@ of who may write which record.
 How it works and what it can't promise: [docs/guard.md](docs/guard.md). The raiser's page `/g/`
 shows the status, the counters and the cards, signs the Pick and opens the checked reveal; the
 command line does the same with `tools/guard.ts` (`pick`, `reveal`) and asks for the Award (`award`).
+A raiser may also name the person sought by ENS name: that person confirms the answer with their
+name's account on `/consent`, and the mod checks the name on Ethereum mainnet, read only, among
+decoys; only an answer the person confirmed is awarded.
 
 Track: Continuity. Partner prize: ENS, Best Integration of AI Agents with ENSv2. Live: the branch's
 site, am.ahand.in, on test networks with test USDC.
@@ -80,6 +83,9 @@ nobody swapped it, without code of ours in between.
   nothing triggers it on its own yet. A restart of the mod refunds every open guarded Hand.
 - One person holds every root today: the ENS name, the Phala account, the site's deployment.
 - ENSv2 on Sepolia is a pre-release; ENSIP-25 and 26 are drafts.
+- A rule that names a person reads Ethereum mainnet, which has no ENSv2 yet: a .eth name's life
+  comes from the old registrar. A holder change and back between the raise and the answer is not
+  seen. The RPC sees a batch of 16 names, not which one is sought.
 - The owner of `ahand.eth` stays the root of `mod.ahand.eth`: the public role graph shows the owner
   as root and the mod's gas key as the only writer below it. The owner can still change records or
   a Hand's name; the helper's check turns any such change into a refusal, not a redirect.
