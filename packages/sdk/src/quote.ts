@@ -1,0 +1,231 @@
+import { bytesToHex, getAddress, hexToBytes, isAddressEqual, stringToBytes, type Address, type Hex } from "viem";
+
+import { REPORT_DATA_TAG, type AttestBody, type InfoBody, type Signed } from "../../judge/src/api.ts";
+import type { JudgeRecords } from "./ens.js";
+
+/**
+ * Line 3 of the helper's check: the verifier proves, with a fresh TDX quote, which code runs and
+ * which keys it holds.
+ *
+ *   report_data = sha256("ahand-judge/v1" ‖ K ‖ N ‖ J_id) ‖ nonce            (api.ts)
+ *   the quote verifies to Intel's root, TCB UpToDate, TD not in debug        (an injected verifier:
+ *                                                                              @phala/dcap-qvl in the app)
+ *   MRTD and RTMR0–2 are pinned here (the OS image), RTMR3 replays from the event log,
+ *   the compose-hash event is sha256(app_compose) = C, and C is pinned here (∩ ahand.compose once written)
+ *   app_compose: exactly the two allowed envs, no SSH, no dev image, no local key provider,
+ *   and Core, the guard factory and USDC as literals equal to ENS
+ *
+ * A verifier on the operator's own machine (`mode: "operator"`, a stand) has no quote: the line is
+ * "operator", and only a stand accepts it (guard.ts). K, N and J_id are then the verifier's word.
+ */
+
+/** The image this SDK trusts: filled from the first CVM deploy. Empty: no TEE verifier passes yet. */
+export const QUOTE_PINS: QuotePins = { mrtd: [], rtmr0: [], rtmr1: [], rtmr2: [], compose: [] };
+
+export interface QuotePins {
+  mrtd: Hex[];
+  rtmr0: Hex[];
+  rtmr1: Hex[];
+  rtmr2: Hex[];
+  /** sha256 of app_compose. */
+  compose: Hex[];
+}
+
+/** The envs the verifier's compose may let in, exactly. */
+export const ALLOWED_ENVS = ["ACI_KEY", "JUDGE_ID_KEY"] as const;
+
+/** What a quote verifier answers: Intel's chain and the TCB status. */
+export interface VerifiedQuote {
+  status: string;
+}
+export type QuoteVerifier = (quote: Uint8Array) => Promise<VerifiedQuote>;
+
+export interface QuoteCheck {
+  state: "pass" | "operator" | "fail";
+  why?: string;
+  k: Address;
+  n: Hex;
+  jId: Address;
+  facts: Record<string, string>;
+}
+
+// The TD report inside a TDX quote: after the 48-byte header (v4), or after 6 more bytes (v5).
+const TD = { tdAttributes: 120, mrtd: 136, rtmr0: 328, rtmr1: 376, rtmr2: 424, rtmr3: 472, reportData: 520 } as const;
+
+/** The fields line 3 reads from a TDX quote's TD report. */
+export interface TdReport {
+  debug: boolean;
+  mrtd: Hex;
+  rtmr: [Hex, Hex, Hex, Hex];
+  reportData: Hex;
+}
+
+export function readTdReport(quote: Uint8Array): TdReport {
+  if (quote.length < 48 + 584) throw new Error("quote: too short");
+  const version = quote[0] | (quote[1] << 8);
+  const body = version === 5 ? 54 : 48;
+  if (version !== 4 && version !== 5) throw new Error(`quote: version ${version}`);
+  const at = (offset: number, length: number) => bytesToHex(quote.slice(body + offset, body + offset + length));
+  return {
+    debug: (quote[body + TD.tdAttributes] & 1) === 1,
+    mrtd: at(TD.mrtd, 48),
+    rtmr: [at(TD.rtmr0, 48), at(TD.rtmr1, 48), at(TD.rtmr2, 48), at(TD.rtmr3, 48)],
+    reportData: at(TD.reportData, 64),
+  };
+}
+
+async function digest(algorithm: "SHA-256" | "SHA-384", bytes: Uint8Array): Promise<Uint8Array> {
+  return new Uint8Array(await globalThis.crypto.subtle.digest(algorithm, bytes as unknown as ArrayBuffer));
+}
+
+/** report_data as the verifier fills it: sha256(tag ‖ K ‖ N ‖ J_id) ‖ nonce. */
+export async function reportDataOf(k: Address, n: Hex, jId: Address, nonce: Hex): Promise<Hex> {
+  const pre = new Uint8Array([...stringToBytes(REPORT_DATA_TAG), ...hexToBytes(k), ...hexToBytes(n), ...hexToBytes(jId)]);
+  return bytesToHex(new Uint8Array([...(await digest("SHA-256", pre)), ...hexToBytes(nonce)]));
+}
+
+interface LogEvent {
+  imr: number;
+  digest: string;
+  event?: string;
+  event_payload?: string;
+}
+
+/** RTMR3 replayed from dstack's event log: SHA-384 over the register and each digest, zero-padded to 48 bytes. */
+export async function replayRtmr3(events: LogEvent[]): Promise<Hex> {
+  let mr: Uint8Array = new Uint8Array(48);
+  for (const event of events) {
+    if (event.imr !== 3) continue;
+    const d = hexToBytes(`0x${event.digest.replace(/^0x/, "")}`);
+    const buf = new Uint8Array(48 + Math.max(d.length, 48));
+    buf.set(mr);
+    buf.set(d, 48);
+    mr = await digest("SHA-384", buf);
+  }
+  return bytesToHex(mr);
+}
+
+/** The one compose-hash event before system-ready; two is the shape of tampering. */
+export function measuredCompose(events: LogEvent[]): Hex | undefined {
+  const found: string[] = [];
+  for (const event of events) {
+    if (event.imr !== 3) continue;
+    if (event.event === "system-ready") break;
+    if (event.event === "compose-hash" && event.event_payload) found.push(event.event_payload);
+  }
+  return found.length === 1 ? (`0x${found[0].replace(/^0x/, "").toLowerCase()}` as Hex) : undefined;
+}
+
+/** The key provider the event log names: dstack's KMS, never a local one. */
+export function keyProviderOf(events: LogEvent[]): string | undefined {
+  const event = events.find((e) => e.imr === 3 && e.event === "key-provider");
+  if (!event?.event_payload) return undefined;
+  try {
+    const text = new TextDecoder().decode(hexToBytes(`0x${event.event_payload.replace(/^0x/, "")}`));
+    const parsed = JSON.parse(text) as { name?: string };
+    return parsed.name;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * What app_compose allows, read as dstack writes it: exactly the two envs, no SSH, no dev image,
+ * no local key provider, the verifier's logs not public, and Core, the factory and USDC as literals.
+ */
+export function checkAppCompose(appCompose: string, expect: { core?: Address; factory?: Address; usdc?: Address }): string | undefined {
+  let doc: Record<string, unknown>;
+  try {
+    doc = JSON.parse(appCompose) as Record<string, unknown>;
+  } catch {
+    return "compose-not-json";
+  }
+  const envs = doc.allowed_envs;
+  if (!Array.isArray(envs) || envs.length !== ALLOWED_ENVS.length || !ALLOWED_ENVS.every((name) => envs.includes(name))) return "compose-envs";
+  if (doc.local_key_provider_enabled === true) return "compose-local-keys";
+  if (doc.public_logs === true) return "compose-public-logs";
+  if (doc.kms_enabled === false) return "compose-no-kms";
+  const body = String(doc.docker_compose_file ?? "");
+  if (/\bssh\b|dstack-dev|-dev@|:dev\b/i.test(body) || doc.ssh === true) return "compose-ssh-or-dev";
+  for (const [name, address] of Object.entries(expect)) {
+    if (address && !body.toLowerCase().includes(address.toLowerCase())) return `compose-${name}`;
+  }
+  return undefined;
+}
+
+export interface CheckQuoteInput {
+  endpoint: string;
+  ens: Pick<JudgeRecords, "core" | "factory" | "token" | "compose">;
+  /** The guard factory's USDC, as the chain says; ENS's `ahand.token` must match it too. */
+  verify?: QuoteVerifier;
+  pins?: QuotePins;
+  fetch?: typeof fetch;
+  /** A fresh nonce; random unless a test fixes it. */
+  nonce?: Hex;
+}
+
+/**
+ * Line 3. Asks /v1/info for the mode; on a TEE asks /v1/attest with a fresh nonce and checks the
+ * quote. Never throws for a quote that does not check: the result says why.
+ */
+export async function checkQuote(input: CheckQuoteInput): Promise<QuoteCheck> {
+  const fetcher = input.fetch ?? fetch;
+  const pins = input.pins ?? QUOTE_PINS;
+  const infoAnswer = await fetcher(`${input.endpoint}/v1/info`);
+  if (!infoAnswer.ok) throw new Error(`info: ${infoAnswer.status}`);
+  const info = JSON.parse(((await infoAnswer.json()) as Signed<InfoBody>).body) as InfoBody;
+  const k = getAddress(info.k);
+  const n = info.n.toLowerCase() as Hex;
+  const jId = getAddress(info.jId);
+  const base = { k, n, jId };
+  const facts: Record<string, string> = { mode: info.mode, k, n, jId };
+  if (info.mode === "operator") return { state: "operator", why: "operator", ...base, facts };
+
+  const nonce = input.nonce ?? bytesToHex(globalThis.crypto.getRandomValues(new Uint8Array(32)));
+  const answer = await fetcher(`${input.endpoint}/v1/attest?nonce=${nonce}`);
+  if (!answer.ok) throw new Error(`attest: ${answer.status}`);
+  const attest = JSON.parse(((await answer.json()) as Signed<AttestBody>).body) as AttestBody;
+  const fail = (why: string, more: Record<string, string> = {}): QuoteCheck => ({ state: "fail", why, ...base, facts: { ...facts, ...more } });
+
+  if (attest.nonce.toLowerCase() !== nonce.toLowerCase()) return fail("nonce");
+  const pre = attest.preimage;
+  if (!isAddressEqual(pre.k, k) || pre.n.toLowerCase() !== n || !isAddressEqual(pre.jId, jId)) return fail("preimage");
+  const expected = await reportDataOf(k, n, jId, nonce);
+  let td: TdReport;
+  try {
+    td = readTdReport(hexToBytes(attest.quote));
+  } catch {
+    return fail("quote-shape");
+  }
+  facts.mrtd = td.mrtd;
+  if (td.reportData.toLowerCase() !== expected.toLowerCase()) return fail("report-data");
+  if (td.debug) return fail("debug");
+  if (!input.verify) return fail("no-quote-verifier");
+  let verified: VerifiedQuote;
+  try {
+    verified = await input.verify(hexToBytes(attest.quote));
+  } catch {
+    return fail("quote-signature");
+  }
+  facts.tcb = verified.status;
+  if (verified.status !== "UpToDate") return fail("tcb");
+  const pinned = (list: Hex[], value: Hex) => list.some((pin) => pin.toLowerCase() === value.toLowerCase());
+  if (!pinned(pins.mrtd, td.mrtd) || !pinned(pins.rtmr0, td.rtmr[0]) || !pinned(pins.rtmr1, td.rtmr[1]) || !pinned(pins.rtmr2, td.rtmr[2])) return fail("os-not-pinned");
+  let events: LogEvent[];
+  try {
+    events = JSON.parse(attest.event_log) as LogEvent[];
+  } catch {
+    return fail("event-log");
+  }
+  if ((await replayRtmr3(events)).toLowerCase() !== td.rtmr[3].toLowerCase()) return fail("rtmr3");
+  const compose = bytesToHex(await digest("SHA-256", stringToBytes(attest.app_compose)));
+  facts.compose = compose;
+  if (measuredCompose(events) !== compose.toLowerCase()) return fail("compose-hash");
+  if (keyProviderOf(events) !== "kms") return fail("key-provider");
+  const bad = checkAppCompose(attest.app_compose, { core: input.ens.core, factory: input.ens.factory, usdc: input.ens.token });
+  if (bad) return fail(bad);
+  if (!pinned(pins.compose, compose)) return fail("compose-not-pinned");
+  // After the freeze, ENS lists the composes too: C must stand in both.
+  if (input.ens.compose && !input.ens.compose.toLowerCase().includes(compose.slice(2).toLowerCase())) return fail("compose-not-in-ens");
+  return { state: "pass", ...base, facts };
+}
