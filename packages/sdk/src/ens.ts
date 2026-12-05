@@ -8,9 +8,9 @@ import { AGENT_RECORD, AHAND_NAME, AHAND_RECORD, HAND_RECORD, JUDGE_NAME, JUDGE_
  * The sealed reader's names on ENS (ENSv2, Ethereum Sepolia), read at run time.
  *
  *   ahand.eth                 addr(coin of the Hand's chain) = Core, text ahand.token
- *   judge.ahand.eth           addr(60) = J_id, agent-endpoint[web], ahand.guards, ahand.spawner,
+ *   mod.ahand.eth           addr(60) = J_id, agent-endpoint[web], ahand.guards, ahand.spawner,
  *                             ahand.instance (a hint), ahand.compose, ahand.demo
- *   h<chain>-<id>.judge.ahand.eth   one name per guarded Hand, made by the spawner: addr(60) = K,
+ *   h<chain>-<id>.mod.ahand.eth   one name per guarded Hand, made by the spawner: addr(60) = K,
  *                             ahand.guard, ahand.inbox, ahand.rule, agent-endpoint[web]
  *
  * Names are read through viem's Universal Resolver. A name the registry does not hold still
@@ -117,7 +117,7 @@ export function sepoliaReader(rpcs: readonly string[] = SEPOLIA_RPCS, clients?: 
   };
 }
 
-/** What judge.ahand.eth and ahand.eth say, at one Sepolia block. */
+/** What mod.ahand.eth and ahand.eth say, at one Sepolia block. */
 export interface JudgeRecords {
   /** The Sepolia block the records were read at. */
   block: bigint;
@@ -125,7 +125,7 @@ export interface JudgeRecords {
   core?: Address;
   /** ahand.eth's `ahand.token`: the reward token (CAIP-10). */
   token?: Address;
-  /** judge.ahand.eth `addr(60)`: J_id. */
+  /** mod.ahand.eth `addr(60)`: J_id. */
   jId?: Address;
   /** `agent-endpoint[web]`: the verifier's URL. */
   endpoint?: string;
@@ -147,14 +147,14 @@ async function recordsOf(client: PublicClient, name: string, coinType: bigint | 
   return { address: address ?? undefined, texts: Object.fromEntries(keys.map((key, i) => [key, texts[i] ?? undefined])) as Record<string, string | undefined> };
 }
 
-/** Reads ahand.eth and judge.ahand.eth for a Hand on `chainId`, at the latest block of one RPC. */
+/** Reads ahand.eth and mod.ahand.eth for a Hand on `chainId`, at the latest block of one RPC. */
 export async function readJudgeRecords(sepolia: Sepolia, chainId: number): Promise<JudgeRecords> {
   return sepolia.read(async (client) => {
     const block = await client.getBlockNumber();
     const root = await recordsOf(client, AHAND_NAME, coinTypeOf(chainId), [ENS_KEY.token]);
     const judgeKeys = [ENS_KEY.endpoint, ENS_KEY.guards, ENS_KEY.spawner, ENS_KEY.instance, ENS_KEY.compose, ENS_KEY.demo] as const;
     const out: JudgeRecords = { block };
-    // A name that is not there resolves to its parent's records: judge.ahand.eth must have its own resolver.
+    // A name that is not there resolves to its parent's records: mod.ahand.eth must have its own resolver.
     const [, , offset] = await client.readContract({ address: UNIVERSAL_RESOLVER, abi: UR_ABI, functionName: "findResolver", args: [toHex(packetToBytes(JUDGE_NAME))] });
     const judge = offset === 0n ? await recordsOf(client, JUDGE_NAME, 60n, judgeKeys) : { address: undefined, texts: {} as Record<string, string | undefined> };
     const set = <K extends keyof JudgeRecords>(key: K, value: JudgeRecords[K] | undefined) => {
@@ -196,9 +196,9 @@ export interface HandNameRecords {
 }
 
 /**
- * Reads h<chain>-<id>.judge.ahand.eth. `undefined` when the spawner made no resolver for the Hand
+ * Reads h<chain>-<id>.mod.ahand.eth. `undefined` when the spawner made no resolver for the Hand
  * yet (no name); otherwise every record of the name, read directly from the resolver the judge
- * registry holds for the label (the UR would walk up to judge.ahand.eth if the name were gone).
+ * registry holds for the label (the UR would walk up to mod.ahand.eth if the name were gone).
  */
 export async function readHandName(sepolia: Sepolia, spawner: Address, chainId: number, handId: bigint): Promise<HandNameRecords | undefined> {
   const label = handLabel(chainId, handId);
@@ -209,7 +209,7 @@ export async function readHandName(sepolia: Sepolia, spawner: Address, chainId: 
     const spawned = await client.readContract({ address: spawner, abi: SPAWNER_ABI, functionName: "resolverOf", args: [handId], ...at });
     if (spawned === zeroAddress) return undefined;
     const ahandRegistry = await client.readContract({ address: ETH_REGISTRY, abi: REGISTRY_ABI, functionName: "getSubregistry", args: ["ahand"], ...at });
-    const judgeRegistry = await client.readContract({ address: ahandRegistry, abi: REGISTRY_ABI, functionName: "getSubregistry", args: ["judge"], ...at });
+    const judgeRegistry = await client.readContract({ address: ahandRegistry, abi: REGISTRY_ABI, functionName: "getSubregistry", args: [JUDGE_NAME.split(".")[0]], ...at });
     if (judgeRegistry === zeroAddress) return { name, block, spawned, judgeRegistry, resolver: zeroAddress, expiry: 0 };
     const [resolver, expiry] = await Promise.all([
       client.readContract({ address: judgeRegistry, abi: REGISTRY_ABI, functionName: "getResolver", args: [label], ...at }),
