@@ -15,9 +15,8 @@ are left out; where a prompt pointed at a private file, the file is named by wha
    actually help aHand. Its answer was the first weakness: a raiser can read an answer and refund.
    The sealed reader is the build it proposed for that.
 3. **Scouting.** Six sessions, one part of the design each, every claim marked as run (an anvil
-   fork, `cast`, a read-only call, a benchmark), read in code or docs, or unchecked: the TEE and the
-   model gateway on Phala, ENSv2 on Sepolia, the guard on Base, the spam filter, the raiser's page,
-   the costs.
+   fork, `cast`, a read-only call, a benchmark), read in code or docs, or unchecked; among them the TEE
+   and the model gateway on Phala, ENSv2 on Sepolia and the raiser's page.
 4. **Merge.** One session merged the six reports into one design.
 5. **Red teams.** Five sessions attacked the merged design, each from one side, among them a raiser
    who wants to read for free, the operator, and someone with power over the ENS names.
