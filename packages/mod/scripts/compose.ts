@@ -38,12 +38,16 @@ export const PORT = 8080;
 
 const REPO = resolve(import.meta.dirname, "../../..");
 
-const BASE_SEPOLIA = {
-  chainId: 84532,
-  rpc: "https://sepolia.base.org",
-  usdc: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+/**
+ * The one chain: Hands, guard, Hand names and ENS all on Ethereum Sepolia. Core is the build after the
+ * audit fixes, at its CREATE2 address; Circle's USDC is Sepolia's. Moving later (to Base) is these lines.
+ */
+export const CHAIN = {
+  chainId: 11155111,
+  rpcs: ["https://ethereum-sepolia-rpc.publicnode.com", "https://sepolia.gateway.tenderly.co"],
+  core: "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7",
+  usdc: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
 };
-const ENS_RPC = "https://ethereum-sepolia-rpc.publicnode.com";
 
 /** The loader: joins MOD_JS_0…n, gunzips, writes /tmp/mod.js, imports it and calls its `main`. */
 const LOADER = [
@@ -80,13 +84,13 @@ export function composeText(bundle: Buffer, v: { model: string; ensCheck: string
     "    environment:",
     "      MOD_MODE: tee",
     `      MODEL: ${v.model}`,
-    `      CHAIN_ID: "${BASE_SEPOLIA.chainId}"`,
-    `      BASE_RPC: ${BASE_SEPOLIA.rpc}`,
+    `      CHAIN_ID: "${CHAIN.chainId}"`,
+    `      RPCS: ${CHAIN.rpcs.join(",")}`,
     `      CORE: "${v.core}"`,
     `      GUARD_FACTORY: "${v.factory}"`,
     `      USDC: "${v.usdc}"`,
     `      RELAYS: ${v.relays.join(",")}`,
-    `      ENS_RPC: ${ENS_RPC}`,
+    "      ENS: on",
     `      ENS_CHECK: ${v.ensCheck}`,
     `      PORT: "${PORT}"`,
     ...(v.freezeAt ? [`      MOD_FREEZE_AT: "${v.freezeAt}"`] : []),
@@ -99,11 +103,13 @@ export function composeText(bundle: Buffer, v: { model: string; ensCheck: string
   return lines.join("\n");
 }
 
+/** Core and the guard factory from contracts/deployments/<chain>.json and <chain>-guard.json, when there. */
 function deployed(): { core: string; factory?: string } {
-  const core = JSON.parse(readFileSync(join(REPO, "contracts/deployments/84532.json"), "utf8")).core as string;
-  const guardFile = join(REPO, "contracts/deployments/84532-guard.json");
-  const factory = existsSync(guardFile) ? (JSON.parse(readFileSync(guardFile, "utf8")).factory as string) : undefined;
-  return { core, factory };
+  const read = (name: string) => {
+    const file = join(REPO, "contracts/deployments", name);
+    return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { core?: string; factory?: string }) : undefined;
+  };
+  return { core: read(`${CHAIN.chainId}.json`)?.core ?? CHAIN.core, factory: read(`${CHAIN.chainId}-guard.json`)?.factory };
 }
 
 /** Inside the pinned image: bundle and write the compose. */
@@ -118,13 +124,13 @@ function inner(argv: string[]): void {
   const bundle = readFileSync(bundleFile);
   const d = deployed();
   const factory = flag(argv, "--factory") ?? d.factory;
-  if (!factory) throw new Error("no contracts/deployments/84532-guard.json: pass --factory 0x…");
+  if (!factory) throw new Error(`no contracts/deployments/${CHAIN.chainId}-guard.json: pass --factory 0x…`);
   const text = composeText(bundle, {
     model: flag(argv, "--model") ?? "stub",
     ensCheck: flag(argv, "--ens-check") ?? "strict",
     core: d.core,
     factory,
-    usdc: BASE_SEPOLIA.usdc,
+    usdc: CHAIN.usdc,
     relays: RECOMMENDED_RELAYS.map((r) => r.url),
     ...(flag(argv, "--freeze-at") ? { freezeAt: String(Number(flag(argv, "--freeze-at"))) } : {}),
     ...(flag(argv, "--daily-cap") ? { dailyCapUsd: String(Number(flag(argv, "--daily-cap"))) } : {}),

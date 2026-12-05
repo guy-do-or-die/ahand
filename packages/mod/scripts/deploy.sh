@@ -28,7 +28,7 @@ PHALA=(npx -y phala@1.2.8)
 
 [ -f "$JID_FILE" ] || { echo "no $JID_FILE" >&2; exit 1; }
 FACTORY_FLAG=()
-[ -f "$REPO/contracts/deployments/84532-guard.json" ] || FACTORY_FLAG=(--factory "${FACTORY:?no contracts/deployments/84532-guard.json: set FACTORY=0x…}")
+[ -f "$REPO/contracts/deployments/11155111-guard.json" ] || FACTORY_FLAG=(--factory "${FACTORY:?no contracts/deployments/11155111-guard.json: set FACTORY=0x…}")
 
 read -rsp "ACI_KEY (hidden; Enter alone for the code-only model): " ACI_KEY; echo
 MODEL=stub; [ -n "$ACI_KEY" ] && MODEL=aci

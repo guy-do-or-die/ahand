@@ -1,5 +1,7 @@
 /**
- * Base: what the mod reads and the two transactions J_id relays.
+ * The one chain the mod works on (Ethereum Sepolia now; any EVM chain by configuration): what it
+ * reads, and the transactions J_id sends there — the guard's thankPicked and award, the Hand's name
+ * through the spawner, and the `ahand.instance` record. One client for all of it.
  *
  * Time is the chain's: the latest block's number and timestamp, never the host's clock (O10).
  * J_id only relays: `G.thankPicked` with the owner's Pick, and `G.award` with K's Award after the
@@ -10,6 +12,7 @@ import { CORE_ABI, forCore } from "@ahand/sdk";
 import {
   createPublicClient,
   createWalletClient,
+  fallback,
   http,
   parseAbi,
   type Address,
@@ -19,7 +22,7 @@ import {
   type PublicClient,
   type WalletClient,
 } from "viem";
-import { anvil, baseSepolia } from "viem/chains";
+import { anvil, baseSepolia, sepolia } from "viem/chains";
 
 /** The guard's ABI as READER.md §6.1 writes it; replaced by S1's abi-guard.ts when it lands. */
 export const GUARD_ABI = parseAbi([
@@ -57,7 +60,8 @@ export interface Terms {
 
 export interface ChainConfig {
   chainId: number;
-  rpc: string;
+  /** One or more RPCs; the next is asked when one fails. */
+  rpcs: string[];
   core: Address;
   factory: Address;
   usdc: Address;
@@ -77,18 +81,20 @@ export interface Now {
   timestamp: number;
 }
 
-function chainOf(chainId: number, rpc: string): Chain {
-  if (chainId === baseSepolia.id) return baseSepolia;
-  if (chainId === anvil.id) return { ...anvil, rpcUrls: { default: { http: [rpc] } } };
-  return {
-    id: chainId,
-    name: `chain-${chainId}`,
-    nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
-    rpcUrls: { default: { http: [rpc] } },
-  };
+export function chainOf(chainId: number, rpcs: string[]): Chain {
+  const rpcUrls = { default: { http: rpcs } };
+  if (chainId === sepolia.id) return { ...sepolia, rpcUrls };
+  if (chainId === baseSepolia.id) return { ...baseSepolia, rpcUrls };
+  if (chainId === anvil.id) return { ...anvil, rpcUrls };
+  return { id: chainId, name: `chain-${chainId}`, nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls };
 }
 
-export class Base {
+/** The RPCs as one viem transport: each in turn when the one before fails. */
+export function transportOf(rpcs: string[]) {
+  return rpcs.length === 1 ? http(rpcs[0], { retryCount: 2 }) : fallback(rpcs.map((url) => http(url, { retryCount: 1 })));
+}
+
+export class ModChain {
   readonly client: PublicClient;
   readonly wallet: WalletClient;
 
@@ -96,9 +102,9 @@ export class Base {
     readonly config: ChainConfig,
     readonly jid: LocalAccount,
   ) {
-    const chain = chainOf(config.chainId, config.rpc);
-    this.client = createPublicClient({ chain, transport: http(config.rpc, { retryCount: 2 }) }) as PublicClient;
-    this.wallet = createWalletClient({ chain, account: jid, transport: http(config.rpc, { retryCount: 2 }) });
+    const chain = chainOf(config.chainId, config.rpcs);
+    this.client = createPublicClient({ chain, transport: transportOf(config.rpcs) }) as PublicClient;
+    this.wallet = createWalletClient({ chain, account: jid, transport: transportOf(config.rpcs) });
   }
 
   /** The latest block's number and time: the mod's only clock. */

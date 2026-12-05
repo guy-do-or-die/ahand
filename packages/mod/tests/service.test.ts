@@ -19,18 +19,22 @@ const ADDR = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const SALT = `0x${"11".repeat(32)}` as Hex;
 
 describe("config", () => {
-  const env = { MOD_MODE: "tee", CHAIN_ID: "84532", BASE_RPC: "https://sepolia.base.org", CORE: ADDR, GUARD_FACTORY: ADDR, USDC: ADDR, RELAYS: "wss://a.example,wss://b.example" };
+  const env = { MOD_MODE: "tee", CHAIN_ID: "11155111", RPCS: "https://ethereum-sepolia-rpc.publicnode.com,https://sepolia.gateway.tenderly.co", CORE: ADDR, GUARD_FACTORY: ADDR, USDC: ADDR, RELAYS: "wss://a.example,wss://b.example" };
   test("reads the compose's literals", () => {
     const c = configFrom(env);
     expect(c.mode).toBe("tee");
     expect(c.relays.length).toBe(2);
     expect(c.ens).toBeUndefined();
-    expect(configFrom({ ...env, ENS_RPC: "https://x", ENS_CHECK: "warn" }).ens?.check).toBe("warn");
+    expect(c.chain.rpcs.length).toBe(2);
+    expect(configFrom({ ...env, ENS: "on", ENS_CHECK: "warn" }).ens?.check).toBe("warn");
+    expect(configFrom({ ...env, ENS: "on" }).ens?.check).toBe("strict");
   });
   test("refuses a missing mode, address or relay", () => {
     expect(() => configFrom({ ...env, MOD_MODE: "dev" })).toThrow();
     expect(() => configFrom({ ...env, CORE: "0x12" })).toThrow();
     expect(() => configFrom({ ...env, RELAYS: "https://not-a-relay" })).toThrow();
+    expect(() => configFrom({ ...env, RPCS: "" })).toThrow();
+    expect(() => configFrom({ ...env, CHAIN_ID: undefined as unknown as string })).toThrow();
   });
 });
 
@@ -190,7 +194,7 @@ describe("pick refuses outsiders the same way (REVIEW-1 #16)", () => {
     const unknown = `0x${"bb".repeat(32)}` as Hex;
     const give = `0x${"cc".repeat(32)}` as Hex;
     const h = { chainId: 84532, handId: 7n, guard, owner: owner.address, published: new Set([published]), answers: new Map() };
-    const mod = { served: () => h, base: { signerCodeSays: async () => false } } as unknown as Mod;
+    const mod = { served: () => h, chain: { signerCodeSays: async () => false } } as unknown as Mod;
     const sign = (who: typeof owner, cardsHash: Hex) =>
       who.signTypedData({ domain: guardDomain(84532, guard), types: PICK_TYPES, primaryType: "Pick", message: { handId: 7n, giveHash: give, cardsHash } });
     const ask = async (who: typeof owner, cardsHash: Hex) =>
