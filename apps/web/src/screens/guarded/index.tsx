@@ -16,11 +16,11 @@ import type { GuardTerms } from "./chain";
 import type { JudgeRecords } from "./endpoint";
 import type { RoleGraph } from "./roles";
 import type { Restart } from "./restarts";
-import { CardsRefused, droppedTotal, pickCommand, pickTypedData, publicOf, revealKeyOf, sendPick, type Card, type Cards, type Status } from "./judge";
+import { CardsRefused, droppedTotal, pickCommand, trustPage, pickTypedData, publicOf, revealKeyOf, sendPick, type Card, type Cards, type Status } from "./judge";
 import { cardPhrases, unknownReasons, verdictText } from "./phrases";
 import type { RevealCheck } from "./reveal";
 import { GTID } from "./testids";
-import { GO, isRefusal, useEndpoint, useJudgeRecords, useRestarts, useRoleGraph, usePaid, useGuard, useReveal, useVerifier, type Read, type Verifier } from "./useGuarded";
+import { GO, isRefusal, useEndpoint, useInfo, useJudgeRecords, useRestarts, useRoleGraph, usePaid, useGuard, useReveal, useVerifier, type Read, type Verifier } from "./useGuarded";
 
 /**
  * The asker's page of a guarded Hand, `/g/<hand>` (READER §8.2).
@@ -320,6 +320,7 @@ function Lens(props: { chainId: number; handId: bigint; terms: GuardTerms; r?: H
 function LensFacts({ chainId, handId, terms, r, base, verifier, paid }: { chainId: number; handId: bigint; terms: GuardTerms; r?: Hex; base?: string; verifier?: Verifier; paid?: Hex }) {
   const graph = useRoleGraph({ chainId, handId }, { asker: terms.owner, k: terms.verifier });
   const restarts = useRestarts(graph.state === "ok" ? graph.value?.resolver : undefined);
+  const info = useInfo(base, terms.verifier);
   const status: Status | undefined = verifier?.status.state === "ok" ? verifier.status.value : undefined;
   const cards: Read<Cards | undefined> | undefined = verifier?.cards;
   const opened = cards?.state === "ok" ? cards.value : undefined;
@@ -368,6 +369,17 @@ function LensFacts({ chainId, handId, terms, r, base, verifier, paid }: { chainI
       {base ? (
         <Fact label={t("guarded.lens.endpoint")}>
           <span className="ah-meta ah-meta--exact break-all">{base}</span>
+        </Fact>
+      ) : null}
+      {info ? (
+        <Fact label={t("guarded.lens.host")}>
+          {info.appId ? (
+            <a className="ah-meta ah-meta--exact break-all" href={trustPage(info.appId)} target="_blank" rel="noopener noreferrer">
+              {t("guarded.lens.hostTee", { app: info.appId })}
+            </a>
+          ) : (
+            <span className="ah-meta ah-meta--exact">{t(info.mode === "tee" ? "guarded.lens.hostTeeNoApp" : "guarded.lens.hostOperator")}</span>
+          )}
         </Fact>
       ) : null}
       <Fact label={t("guarded.lens.roles")}>

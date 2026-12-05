@@ -90,6 +90,10 @@ const ru: Record<keyof typeof en, string> = {
   "guarded.lens.restartsNone": "ahand.instance на Ethereum Sepolia не прочитан",
   "guarded.lens.restart": "блок Sepolia {block} · старт на Base {boot} · K {k}",
   "guarded.lens.restartThis": "ведёт эту руку",
+  "guarded.lens.host": "где работает",
+  "guarded.lens.hostTee": "Phala TDX, приложение {app} на trust.phala.com",
+  "guarded.lens.hostTeeNoApp": "Phala TDX",
+  "guarded.lens.hostOperator": "режим оператора: без TEE, только стенд",
   "guarded.lens.endpoint": "agent-endpoint",
 };
 
