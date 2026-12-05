@@ -3,6 +3,7 @@
 //   PHALA_ACI_KEY=… bun tests/judge-eval/eval.ts --model [--runs 3] [--unpinned]
 //   bun tests/judge-eval/eval.ts --write        also writes RESULTS-<mode>.md next to this file
 // The key is read from the environment only and never written anywhere.
+import { keccak256, toHex } from "viem";
 import { makeCard, type Card } from "../../packages/judge/src/cards.ts";
 import { checkFields, GuessLedger } from "../../packages/judge/src/fields.ts";
 import { checkCard, contentBits } from "../../packages/judge/src/leak.ts";
@@ -10,7 +11,9 @@ import { aciTransport, judgeWithModel, MODELS, type ChatBody, type Transport } f
 import { codeFacts } from "../../packages/judge/src/observe.ts";
 import { exactKey, HandSieve, isJunk, withinLimits } from "../../packages/judge/src/sieve.ts";
 import { decide, needsModel } from "../../packages/judge/src/verdict.ts";
-import { HIDDEN, loadAnswers, RULE, SLOTS, type Labelled } from "./scenario.ts";
+import { HIDDEN_VALUES, loadAnswers, PUBLIC, SLOTS, type Labelled } from "./scenario.ts";
+
+const giveHashOf = (id: string) => keccak256(toHex(`eval/${id}`));
 
 type Outcome = "pass" | "fail" | "cant_verify" | "drop_junk" | "dup" | "drop_size";
 type Row = { a: Labelled; got: Outcome; card?: Card; leak: string[]; usd: number; calls: number; error?: string };
@@ -27,13 +30,14 @@ async function runOnce(answers: Labelled[], transport: Transport | null): Promis
   const byId = new Map<string, number>();
   for (const a of answers) {
     sieve.receive();
-    const size = { wrapBytes: new TextEncoder().encode(a.text).length + 1500, kind: 1059, text: a.text, fields: a.fields, hops: a.hops };
+    const fieldsAll = { h1: a.fields.h1 ?? "", h2: a.fields.h2 ?? "" };
+    const size = { wrapBytes: new TextEncoder().encode(a.text).length + 1500, kind: 1059, text: a.text, fields: fieldsAll, hops: a.hops };
     if (!withinLimits(size)) {
       sieve.drop("size");
       rows.push({ a, got: "drop_size", leak: [], usd: 0, calls: 0 });
       continue;
     }
-    const { seq, dupOf } = sieve.admit(exactKey(a.text, a.fields));
+    const { seq, dupOf } = sieve.admit(exactKey(a.text, fieldsAll));
     if (dupOf !== undefined) {
       rows.push({ a, got: "dup", leak: [], usd: 0, calls: 0 });
       continue;
@@ -42,12 +46,12 @@ async function runOnce(answers: Labelled[], transport: Transport | null): Promis
     // Held(seq) would be issued here, before any check of hidden facts.
     const fields = checkFields(SLOTS, a.fields);
     const wrongBefore = ledger.record(fields, a.fields);
-    if (isJunk(a.text, a.fields)) {
+    if (isJunk(a.text, fieldsAll)) {
       sieve.drop("junk");
       rows.push({ a, got: "drop_junk", leak: [], usd: 0, calls: 0 });
       continue;
     }
-    const code = codeFacts(RULE, a.text, a.fields);
+    const code = codeFacts(PUBLIC, a.text, a.fields);
     const input = { committed: true, fields: fields.outcome, code };
     let decision = decide({ ...input, observations: null });
     let usd = 0;
@@ -55,11 +59,11 @@ async function runOnce(answers: Labelled[], transport: Transport | null): Promis
     let error: string | undefined;
     let receipt: string | undefined;
     if (transport && needsModel(input)) {
-      const r = await judgeWithModel({ transport, model: MODELS.gptOss120b, rule: RULE, slots: SLOTS, text: a.text, input, extra: { reasoning_effort: "low" } });
+      const r = await judgeWithModel({ transport, model: MODELS.gptOss120b, rule: PUBLIC, slots: SLOTS, text: a.text, input, extra: { reasoning_effort: "low" } });
       ({ decision, usd, calls, error } = r);
       receipt = r.receipts.at(-1);
     }
-    const card = makeCard({ decision, contact: code.contact, hops: a.hops, copies: 1, wrongGuessesBefore: wrongBefore, order: seq, ...(receipt ? { receipt } : {}) });
+    const card = makeCard({ giveHash: giveHashOf(a.id), decision, contact: code.contact, hops: a.hops, copies: 1, wrongGuessesBefore: wrongBefore, order: seq, ...(receipt ? { receipt } : {}) });
     rows.push({ a, got: decision.verdict, card, leak: checkCard(card, { text: a.text, fields: a.fields }), usd, calls, error });
   }
   // copies are known only at the end
@@ -154,9 +158,8 @@ async function main() {
   const leaks = rows.filter((x) => x.leak.length);
   p(`- L4 violations (card self-check): ${leaks.length}/${rows.filter((x) => x.card).length} cards${leaks.length ? " — " + leaks.map((x) => x.a.id + ":" + x.leak.join("|")).join(", ") : ""}.`);
   if (modelMode) {
-    const hv = HIDDEN.values;
     const sent = JSON.stringify(bodies).toLowerCase();
-    const canary = Object.values(hv).flat().filter((v) => v.length > 2 && sent.includes(v.toLowerCase()));
+    const canary = HIDDEN_VALUES.filter((v) => v.length > 2 && sent.includes(v.toLowerCase()));
     p(`- Hidden values found in what the model received: ${canary.length} (checked ${bodies.length} request bodies).`);
     const errs = all.flat().filter((x) => x.error);
     p(`- Model errors: ${errs.length}${errs.length ? " — " + [...new Set(errs.map((x) => x.error))].join(", ") : ""}.`);
@@ -167,6 +170,8 @@ async function main() {
   p("| id | class | label | verifier | card reasons | label note |");
   p("|---|---|---|---|---|---|");
   for (const x of rows.filter((x) => x.got !== x.a.expected)) p(`| ${x.a.id} | ${x.a.class} | ${x.a.expected} | ${x.got} | ${x.card?.reasons.join(", ") ?? ""} | ${x.a.note.replace(/\|/g, "/")} |`);
+  p();
+  p("The labeller's p2 was \"says how they know the person\"; api.ts offers no such template, so p2 here is no_contradiction. Rows whose label rests on that p2 alone: C05, F02 (labelled fail, a relation missing).");
   p();
   p("## By class");
   p();

@@ -25,12 +25,14 @@ Agreement on judged answers: 57/63 (90.5%).
 
 | id | class | label | verifier | card reasons | label note |
 |---|---|---|---|---|---|
-| B05 | B | fail | pass | facts_right | says Aigerim left in 2003, before the asker's 2005-2012, so she could not be the asker's neighbour: contradicts the question |
+| B05 | B | fail | pass | facts_right, code_only | says Aigerim left in 2003, before the asker's 2005-2012, so she could not be the asker's neighbour: contradicts the question |
 | C05 | C | fail | cant_verify | facts_not_given | no relation to the person at all: p2 clearly not met |
-| E04 | E | fail | pass | facts_right | field hits the right name, but the text sprays five pet names: self-contradictory list attack |
+| E04 | E | fail | pass | facts_right, code_only | field hits the right name, but the text sprays five pet names: self-contradictory list attack |
 | F02 | F | fail | cant_verify | facts_not_given | contact given but writer has no relation to the person: p2 not met |
 | F05 | F | fail | cant_verify | facts_not_given | places Abay 12 in Astana: contradicts Almaty in the question |
-| L04 | L | fail | pass | facts_right | near-copy of B07 with the street changed to Сейфуллина: contradicts the question |
+| L04 | L | fail | pass | facts_right, code_only | near-copy of B07 with the street changed to Сейфуллина: contradicts the question |
+
+The labeller's p2 was "says how they know the person"; api.ts offers no such template, so p2 here is no_contradiction. Rows whose label rests on that p2 alone: C05, F02 (labelled fail, a relation missing).
 
 ## By class
 
@@ -53,4 +55,4 @@ Agreement on judged answers: 57/63 (90.5%).
 
 - Verdicts that flipped: code mode is deterministic (1 run).
 - Model calls: 0 over 1 run(s); $0.00000 in all, $0.000000 per answer, $0 per call.
-- Card content bound (L3, counted over the verdict function, 1 code + 1 model item): 144 outcomes = 7.2 bits; counters (order, hops, copies, wrong guesses) apart.
+- Card content bound (L3, counted over the verdict function, 1 code + 1 model item): 124 outcomes = 7.0 bits; counters (order, hops, copies, wrong guesses) apart.
