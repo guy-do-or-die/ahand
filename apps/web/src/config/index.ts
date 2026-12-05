@@ -18,6 +18,12 @@ export const BUILT = parseConfig(raw);
  */
 export const config = withOwnRpc(BUILT, readOwnRpc());
 
+/**
+ * aHand's contracts besides Core that this build names, Tip and Signals: Core can pay them, and
+ * neither sends on what it is paid, so the SDK's `payeeProblem` refuses them as payees.
+ */
+export const PAYEE_CONTRACTS = { tip: config.tip ?? undefined, signals: config.signals?.address };
+
 /** This build's chain is a test network (local, or a public one such as Base Sepolia): its money is test money. */
 export const TESTNET = isTestnet(config.chain);
 

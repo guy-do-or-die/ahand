@@ -106,6 +106,8 @@ const en = {
   "thank.step1.done": "The account is set up. Core was asked again, directly, and accepts the Give.",
   "thank.step2": "Step 2 of 2 · thank",
   "thank.step2.wait": "First set up the account (step 1).",
+  "thank.locked": "{share}: this share goes to {payee}, which is {contract}. Core would pay it there and it would stay there for good.",
+  "thank.lockedWhy": "This route pays one of aHand's contracts, so the button here is off.",
   "thank.send": "Thank",
   "thank.done": "Thanked. The hand is closed and the reward was paid along the route.",
 
@@ -231,6 +233,8 @@ const ru: Record<WordKey, string> = {
   "thank.step1.done": "Учётная запись создана. Core спросили ещё раз, напрямую, и он принимает Give.",
   "thank.step2": "Шаг 2 из 2 · поблагодарить",
   "thank.step2.wait": "Сначала создайте учётную запись (шаг 1).",
+  "thank.locked": "{share}: эта доля уходит на {payee}, это {contract}. Core заплатит туда, и деньги останутся там навсегда.",
+  "thank.lockedWhy": "Этот путь платит одному из контрактов aHand, поэтому кнопка здесь выключена.",
   "thank.send": "Поблагодарить",
   "thank.done": "Спасибо отправлено. Рука закрыта, награда выплачена по цепочке.",
 

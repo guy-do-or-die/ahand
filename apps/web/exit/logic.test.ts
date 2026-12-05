@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { Give, SignedShake } from "@ahand/sdk";
 
-import { bpsText, castCall, castSend, explorerValue, fileServe, shareOf, span, stateBadge, unitsText } from "./logic";
+import { bpsText, castCall, castSend, explorerValue, fileServe, lockedShares, shareOf, span, stateBadge, unitsText } from "./logic";
 
 const A = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC" as const;
 const B = "0x90F79bf6EB2c4f870365E785982E1f101E93b906" as const;
@@ -41,6 +41,27 @@ describe("shareOf: who gets what, by Core's arithmetic", () => {
 
   test("a reward of zero pays zero to everyone", () => {
     expect(shareOf(0n, [], give(10_000))).toEqual([{ role: "give", payee: G, bps: 10_000, amount: 0n }]);
+  });
+});
+
+describe("lockedShares: a route that pays Core, Tip or Signals is not thanked here", () => {
+  const CORE = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251" as const;
+  const TIP = "0x1111111111111111111111111111111111111111" as const;
+  const SIGNALS = "0x2222222222222222222222222222222222222222" as const;
+  const ctx = { core: CORE, raiser: A, token: B, tip: TIP, signals: SIGNALS };
+
+  test("names each share paid to one of aHand's own contracts, skipping a Shake that keeps nothing", () => {
+    const rows = shareOf(100n, [shake(CORE, 10_000, 9_000), shake(TIP, 9_000, 9_000), shake(SIGNALS, 9_000, 8_000)], give(8_000));
+    expect(lockedShares(rows, ctx).map((row) => [row.position, row.problem])).toEqual([
+      [0, "core"],
+      [2, "signals"],
+    ]);
+  });
+
+  test("the giver's own share too, and nothing on a plain route", () => {
+    const toTip: Give = { signer: G, payee: TIP, claimBps: 10_000, routeHash: H0, dataHash: H0 };
+    expect(lockedShares(shareOf(5n, [], toTip), ctx).map((row) => [row.role, row.problem])).toEqual([["give", "tip"]]);
+    expect(lockedShares(shareOf(100n, [shake(A, 10_000, 9_000)], give(9_000)), ctx)).toEqual([]);
   });
 });
 
