@@ -21,7 +21,7 @@ export const FACTORY = "0x4e59b44847b379578588920cA78FbF26c0B4956C";
 export const SALT = keccak256(toBytes("aHand.core/1"));
 
 /**
- * R-108's initcode hash: the Core that Base Sepolia keeps, built from its recorded commit before the
+ * the earlier Core's initcode hash: the Core that Base Sepolia keeps, built from its recorded commit before the
  * audit's fixes. This tree builds a later Core, whose `thanks` also keep the Give's signer, its claim
  * and the Shake count, and whose `withdraw` takes an amount; aHandCoreAbi is that Core's.
  */
@@ -29,7 +29,7 @@ export const RECORDED_CORE_INITCODE_HASH: Hex = "0x9035af0b8f6d937b14a2ac5e4eb29
 
 /**
  * The Core a chain's record must name when it is not the one this tree builds, by chain id: Base
- * Sepolia keeps R-108. Every other chain (Ethereum Sepolia among them) names this tree's build. The
+ * Sepolia keeps the earlier Core. Every other chain (Ethereum Sepolia among them) names this tree's build. The
  * same pins are in contracts/script/check-deployment.sh and contracts/test/Deploy.t.sol.
  */
 export const PINNED_CORE_INITCODE_HASHES: Readonly<Record<number, Hex>> = Object.freeze({ 84532: RECORDED_CORE_INITCODE_HASH });

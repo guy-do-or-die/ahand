@@ -96,7 +96,7 @@ describe("a placeholder among the records", () => {
   });
 });
 
-// Base Sepolia keeps R-108, an earlier Core; every other chain's record names the Core this tree builds.
+// Base Sepolia keeps the earlier Core; every other chain's record names the Core this tree builds.
 describe("the Core pinned per chain", () => {
   const read = (files: Record<string, unknown>) => {
     const dir = mkdtempSync(join(PACKAGE, "node_modules/.cache/records-"));
@@ -113,13 +113,13 @@ describe("the Core pinned per chain", () => {
     getContractAddress({ opcode: "CREATE2", from: base.factory, salt: base.salt, bytecodeHash: initcodeHash });
   const sepolia = { ...base, chainId: 11155111, initcodeHash: built, core: of(built), tip: null };
 
-  test("Base Sepolia names R-108; Ethereum Sepolia the Core this tree builds", () => {
+  test("Base Sepolia names the earlier Core; Ethereum Sepolia the Core this tree builds", () => {
     expect(base.initcodeHash).toBe(RECORDED_CORE_INITCODE_HASH);
     expect(built).not.toBe(RECORDED_CORE_INITCODE_HASH);
     expect([...read({ "84532.json": base, "11155111.json": sepolia }).keys()]).toEqual([84532, 11155111]);
   });
 
-  test("refuses R-108 off Base Sepolia, and this tree's Core on Base Sepolia", () => {
+  test("refuses the earlier Core off Base Sepolia, and this tree's Core on Base Sepolia", () => {
     expect(() => read({ "11155111.json": { ...base, chainId: 11155111 } })).toThrow(/11155111.json: initcodeHash/);
     expect(() => read({ "84532.json": { ...sepolia, chainId: 84532 } })).toThrow(/84532.json: initcodeHash/);
   });

@@ -8,12 +8,12 @@ Files of the local chain, `31337*.json`, are ignored by git and not committed.
 
 ## `84532.json`: Base Sepolia
 
-Base Sepolia keeps R-108, aHand's Core at `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251`, built from
+Base Sepolia keeps the earlier Core, aHand's Core at `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251`, built from
 the recorded `commit` (on the history of the `exp/line-contracts` branch), before the audit's fixes.
-This tree builds a later Core, so the record is held against R-108's pinned `initcodeHash`
+This tree builds a later Core, so the record is held against the earlier Core's pinned `initcodeHash`
 (`0x9035…97c8`), not against this tree's build: `DeploymentRecordTest` and
 `script/check-deployment.sh` check it, with `core = create2(factory, salt, initcodeHash)`. Its Tip is
-R-108's too.
+the earlier Core's too.
 
 The recorded `deployBlock` (66960607) is earlier than the block that created Core (66962455): the
 field promises a block at or before the creation, and a log scan that starts earlier only reads more
