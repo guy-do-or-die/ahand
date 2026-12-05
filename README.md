@@ -16,44 +16,95 @@ them is needed to get money out.
 - Core is unaudited. What it can't promise, by design: [limits](docs/limits.md).
 - The app is served against Base Sepolia as a test site ([public test deployment](docs/public-test-deployment.md)).
   Its rewards are in test USDC, which is worth nothing.
-- The hackathon branch `am` runs on Ethereum Sepolia instead, by one switch in
-  `apps/web/deploy.ts`: the same Core, the build after the audit fixes (`withdraw` takes an amount),
-  at the same CREATE2 address, `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7` (its deployment record
-  joins `contracts/deployments/` once it is deployed there), and Circle's test USDC.
+- The hackathon branch `am` is served at am.ahand.in on the same chain and Core, with guarded Hands
+  on ([aHand mod](#ahand-mod-ethglobal-agentic-markets)).
 
 ## aHand mod (ETHGlobal Agentic Markets)
 
-A raiser reads an answer before saying thanks, so a raiser can read it and take the reward back
-at the expiry. aHand mod closes that with an opt-in **Hand with a mod** (a guarded Hand): answers
-are sealed not to the raiser but to **the mod**, the raiser's own moderator: an agent in an Intel
-TDX enclave on Phala that holds the answers for moderation.
+A raiser reads an answer before saying thanks, so a raiser can read it and take the reward back at
+the expiry. aHand mod closes that with an opt-in **Hand with a mod** (a guarded Hand): answers are
+sealed not to the raiser but to **the mod**, the raiser's own moderator, an agent in an Intel TDX
+enclave on Phala Cloud that holds the answers for moderation.
+
 The mod checks each answer against a rule fixed at the raise (hidden facts, such as a pet's name,
-compared by code; a model in a TEE may only veto), shows the raiser cards that carry no content,
-and the raiser's guard clone pays on the raiser's Pick, or, if the raiser vanished, on the mod's
-Award, which anyone may ask the mod for after the deadline (`tools/guard.ts award`; no timer
-calls it yet). The words open only after one transaction paid the helper and everyone who passed
-the link on. ENS (ENSv2) is where anyone finds the mod and checks it: `mod.ahand.eth`, one name per
-guarded Hand (such as `h11155111-a04fbac5-7.mod.ahand.eth`), a public map of who may write which
-record. Everything lives on one chain, Ethereum Sepolia: Core, the guards, USDC and the names.
-How it works and what it can't promise: [docs/guard.md](docs/guard.md). The raiser's page `/g/`
-shows the status, the counters and the cards, signs the Pick and opens the checked reveal; the
-command line does the same with `tools/guard.ts` (`pick`, `reveal`) and asks for the Award (`award`).
-A raiser may also name the person sought by ENS name: that person confirms the answer with their
-name's account on `/consent`, and the mod checks the name on Ethereum mainnet, read only, among
-decoys; only an answer the person confirmed is awarded.
+compared by code; a model in a TEE may only veto) and shows the raiser cards that carry no content.
+The raiser's guard clone pays on the raiser's Pick, which the mod relays, or, if the raiser
+vanished, on the mod's Award, which anyone may ask the mod for after the deadline
+(`tools/guard.ts award`; no timer calls it yet). The words open only after one transaction paid the
+helper and everyone who passed the link on. How it works and what it can't promise:
+[docs/guard.md](docs/guard.md).
 
-**Why one chain.** With the money and the names side by side, the guard reads the Hand's ENS name
-on chain when the mod's Award pays, through a swappable reader (`ENSv2HandNameReader`, by the
-UniversalResolver): remove the name, or point it at another key, and the Award reverts with
-`NameGone`. The raiser's Pick and the refund never touch ENS. Base stays one configuration switch
-away, with another reader (Durin's names on Base, for example). On a main network this does not
-carry over as it is: a thank over three Shakes costs about $0.003 on Base and from $0.09 to $13 on
-Ethereum ([the whitepaper's table](docs/whitepaper/whitepaper.en.md)), so production would keep the
-money on Base and the names on Ethereum, and the guard could no longer read the name itself until
-names live next to Core. The on-chain name check is a property of this one-chain demo.
+Track: Continuity, with no partner prize.
 
-Track: Continuity, with no partner prize. Live: the branch's site, am.ahand.in, on test networks
-with test USDC.
+### Where it runs
+
+Everything is on Base Sepolia (chain 84532), the test network aHand already lives on:
+
+| What | Address |
+|---|---|
+| Core, the Core this tree builds | `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7` |
+| Tip, over that Core | `0xe12Cc0ced85226da8b88d1045d6b21474ab688d6` |
+| Signals, over that Core (owner `0x830bc5551e429DDbc4E9Ac78436f8Bf13Eca8434`) | `0x5C61C80cC9CCA752f80dfE5781d4972963A82d1A` |
+| The guard factory, with no name reader | `0x1b763c128efC06DF3Efa9F24F019d4C58A2d9501` |
+| The guard's implementation, which every clone copies | `0x149f51AdF0b5ceae24D4c848338f799514032Ad7` |
+| USDC, Circle's test USDC | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
+| J_id, the mod's gas key | `0xe582c074684e29Eae0cC5c6Be7EBD7502D92a204` |
+
+The records: [`84532.json`](contracts/deployments/84532.json),
+[`84532-signals.json`](contracts/deployments/84532-signals.json),
+[`84532-guard.json`](contracts/deployments/84532-guard.json).
+
+- **The mod** runs in a Phala Cloud TDX CVM, app id `acda32cd1c82ea4a66227314985e4b11512480b3`, at
+  <https://acda32cd1c82ea4a66227314985e4b11512480b3-8080.dstack-pha1-prod5.phala.network>. Its code
+  is `apps/mod`; the docker compose it runs is [`apps/mod/compose.yml`](apps/mod/compose.yml), and
+  the measurements a helper's app accepts are pinned in
+  [`packages/sdk/src/quote.ts`](packages/sdk/src/quote.ts).
+- **The model** behind the veto is `openai/gpt-oss-120b` through Phala's confidential inference, in
+  a GPU TEE, with a signed receipt for every call.
+- **The site**, <https://am.ahand.in>, pins the mod's records in its build (`guard.pinned` in
+  [`apps/web/src/config/base-sepolia.json`](apps/web/src/config/base-sepolia.json): the guard
+  factory, the mod's origin and J_id). `/raise/guarded` raises a guarded Hand, the helper's `/give`
+  runs the check before sealing, and the raiser's page `/g/` shows the cards, signs the Pick and
+  opens the checked reveal. `tools/guard.ts` does the same from the command line, off a stand with
+  `--rpc`.
+
+### Check it yourself
+
+1. **The running image.** `bun apps/mod/scripts/measure.ts <the mod's origin> --compose
+   apps/mod/compose.yml` asks the mod for a quote over a fresh nonce and checks it: Intel's root
+   through Phala's PCCS, TCB up to date, not a debug TD, RTMR0–3 replayed from the event log, the
+   compose hash equal to `sha256(app_compose)`, exactly two encrypted variables, and the docker
+   compose byte for byte `apps/mod/compose.yml`. The MRTD, RTMR0–2 and compose hash it prints are
+   the ones `quote.ts` pins.
+2. **The compose is this source.** `bun apps/mod/scripts/compose.ts --check apps/mod/compose.yml
+   --model aci --freeze-at 1796536800` rebuilds the compose inside the pinned `oven/bun` image
+   (Docker needed) and compares it byte for byte. The running compose was written at `4a513742`:
+   run the check there. Later commits write the next image's compose, which reveals at the safe
+   head (below), so at the branch's tip the check says DIFFERENT by that one line.
+3. **The contracts are this source.** Sourcify holds an exact match, creation and runtime, of each:
+   [Core](https://repo.sourcify.dev/84532/0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7),
+   [Tip](https://repo.sourcify.dev/84532/0xe12Cc0ced85226da8b88d1045d6b21474ab688d6),
+   [Signals](https://repo.sourcify.dev/84532/0x5C61C80cC9CCA752f80dfE5781d4972963A82d1A),
+   [the guard factory](https://repo.sourcify.dev/84532/0x1b763c128efC06DF3Efa9F24F019d4C58A2d9501),
+   [the guard's implementation](https://repo.sourcify.dev/84532/0x149f51AdF0b5ceae24D4c848338f799514032Ad7).
+4. **A live round.** Hand 1 on that Core, a guarded Hand, took two answers; one passed, with the
+   model's observation on its card. The raiser's Pick, relayed by the mod from J_id, is
+   [`0xba16ff37…0e1612`](https://sepolia.basescan.org/tx/0xba16ff37b0b46de60e31fde3c78a20a4f86f8dc02cd6b8947e6a062aea1e0612):
+   the guard's `Picked`, then Core's `Thanked` and `Paid`, 5 USDC to the helper. The words were
+   revealed after it and matched the fingerprint Core holds for that Give.
+
+### Names
+
+The ENSv2 code is in the tree and off: the per-Hand name spawner (`periphery/`), the guard's name
+reader (`ENSv2HandNameReader`), the SDK's readers and the mod's writer. The money lives on Base and
+ENSv2 on Ethereum, and a guard on one chain cannot read a name on the other, so a name would add no
+security: the quote and the build's pins are what make the mod trustworthy. Names would serve
+discovery, letting any wallet or agent find the mod and its records, never authority. The guard
+factory on Base Sepolia has no name reader, and the site reads nothing from ENS.
+
+One use of ENS stays: a raiser may name the person sought by an ENS name. That person confirms the
+answer with their name's account on `/consent`, and the mod checks the name on Ethereum mainnet,
+read only, among decoys; only an answer the person confirmed is awarded.
 
 ### Before and during the weekend
 
@@ -62,12 +113,12 @@ with test USDC.
 | aHand as it stood before the hackathon: Core, the SDK, the app, the site | up to `bdd6de08` (3 Dec 16:29 UTC), tag `pre-agentic-markets` | no |
 | Registering `ahand.eth` on ENSv2 Sepolia, inside the window | `c57f12b7` (author date 3 Dec 21:39 UTC; its hash changed when the branch was rebased) and `7f5021a3` | yes |
 | Work on the site inside the window, before aHand mod: bare addresses under `/h/`, paths without the site's chain, the site's own card | [`bdd6de08...0f4129e3`](https://github.com/guy-do-or-die/ahand/compare/bdd6de08...0f4129e3): `07f956ed`, `a3bd2b60`, `287ffb52`, `1d1ac187`, `0cb1e0fc`, `d95ee1f0`, `0f4129e3`, all 4 Dec | no |
-| This submission: the guard, the mod, the names, the guarded give, the demo | [`0f4129e3...am`](https://github.com/guy-do-or-die/ahand/compare/0f4129e3...am) | yes |
+| This submission: the guard, the mod, the names (built, off), the guarded raise and give, the demo | [`0f4129e3...am`](https://github.com/guy-do-or-die/ahand/compare/0f4129e3...am) | yes |
 
 Parallel sessions worked on their own branches; their commits were replayed one by one onto `am`
 as a linear history, so each step is its own commit. How AI was used, in building it and inside
-the product: [docs/hackathon/AI.md](docs/hackathon/AI.md); the plan and
-the prompts: [PLAN.md](docs/hackathon/PLAN.md), [PROMPTS.md](docs/hackathon/PROMPTS.md).
+the product: [docs/hackathon/AI.md](docs/hackathon/AI.md); the plan, what was cut and the prompts:
+[PLAN.md](docs/hackathon/PLAN.md), [PROMPTS.md](docs/hackathon/PROMPTS.md).
 
 ### How the weekend went
 
@@ -76,48 +127,54 @@ the prompts: [PLAN.md](docs/hackathon/PLAN.md), [PROMPTS.md](docs/hackathon/PROM
   on the hackathon's rules and prizes.
 - **4–5 December.** A review of aHand's weaknesses, and the choice of what to build: the Hand with a
   mod.
-- **5 December.** Built by parallel AI sessions, each on its own files; an adversarial review of the
-  branch; the move to one chain, Ethereum Sepolia, so the guard checks the Hand's name itself.
+- **5–6 December.** Built by parallel AI sessions, each on its own files; an adversarial review of
+  the branch; the mod deployed on Phala; the guarded Hands on Base Sepolia with the names built and
+  off; a live round paid on chain.
 
 ### Where each value lives
 
-| In code (the SDK and the mod's image) | In the compose the quote attests (ENS must agree) | From ENS at run time |
+| In code (the SDK and the mod's image) | In the compose the quote attests | In the site's build |
 |---|---|---|
-| the root `ahand.eth` and the mod's name `mod.ahand.eth`; the UniversalResolver; the pin of compose hashes and OS measurements, the security anchor, since the name's owner can rewrite records; the card's phrase table | Core, the guard factory, USDC, the guard's implementation (and the name reader built into it) | the mod's gas key (`addr(60)`), its endpoint (ENSIP-26), the restart log `ahand.instance` (a hint), the spawner, the allowed compose hashes, the demo Hand, the token, each guarded Hand's name, the ERC-8004 link (ENSIP-25) |
+| the pins of the OS measurements and the compose hash (`quote.ts`), the security anchor; the mod's name in a Hand's description, `mod.ahand.eth`, which nothing resolves while names are off; the card's phrase table | the chain and its two RPCs, Core, the guard factory, USDC, the relays, the mainnet RPC, names off, the reveal's depth, the model's gateway, the npm lock; only the model's key and J_id's key come from the encrypted environment | the guard factory, the mod's origin and J_id (`guard.pinned`), with Core and USDC; the helper's check holds the quote to them |
 
-The quote is what makes the mod trustworthy; ENS is how any wallet or agent finds it and checks that
-nobody swapped it, without code of ours in between.
+The quote is what makes the mod trustworthy; the site's build says which mod a helper's app talks to.
 
 ### Where it is in the tree
 
-- The guard, one clone per raiser, and its ENS name reader: `contracts/src/guard/`.
-- The mod, its service and its core: `apps/mod`; its HTTP interface:
-  `apps/mod/src/api.ts`.
-- ENS names and record keys: `packages/sdk/src/guard-names.ts`; the per-Hand name spawner:
+- The guard, one clone per raiser, and its ENS name reader (unused here): `contracts/src/guard/`.
+- The mod, its service and its core: `apps/mod`; its HTTP interface: `apps/mod/src/api.ts`; the
+  compose writer and the measuring script: `apps/mod/scripts/`.
+- The helper's check before sealing: `packages/sdk/src/guard.ts`, the quote's part in
+  `packages/sdk/src/quote.ts`.
+- ENS names and record keys, off: `packages/sdk/src/guard-names.ts`; the per-Hand name spawner:
   `periphery/`.
 - The demo scripts: `tools/mod/` ([what each shows](tools/mod/README.md)).
 
 ### Honest limits
 
-- The mod is an oracle: trust rests on Intel TDX, the image's measurements, the SDK's pin and the
-  model's TEE. The model gateway sees an answer's text, with the hidden values removed first.
+- The mod is an oracle: trust rests on Intel TDX, the image's measurements, the SDK's pins and the
+  model's TEE. Whoever runs the machine, with physical access to it, can break TDX (TEE.fail,
+  DDRop).
+- The model's provider reads the answer's text, with the hidden values removed first.
+- Every restart of the mod draws new keys, so every open guarded Hand ends in a refund.
+- The enclave installs its npm packages at start from the committed lock
+  (`apps/mod/enclave/bun.lock`): the npm registry serves them, and the lock's hashes, which the
+  quoted compose carries, check each one.
+- The mod's rules change only with a new image: a new measurement, new pins in the SDK, a new build
+  of the site.
+- The mod does not yet pay for itself: J_id pays the gas of each Pick it relays and each Award, the
+  operator pays for the model, and nothing in a Hand pays the mod.
+- The running image reveals the words once the thank is 30 blocks under Base Sepolia's latest head,
+  about six seconds, so it trusts Base's sequencer not to reorg its unsafe head. The tree's compose
+  writer already makes the next image reveal at the safe head, two to three minutes behind.
 - It is not zero knowledge. "Passed" means "knows the fact", not "is the person".
 - The raiser can still refund or pay a puppet; the Award after the deadline protects against a
-  raiser who vanished, not a clever one, and only if someone asks the mod for it before the expiry:
-  nothing triggers it on its own yet. A restart of the mod refunds every open guarded Hand.
-- One person holds every root today: the ENS name, the Phala account, the site's deployment.
-- ENSv2 on Sepolia is a pre-release; ENSIP-25 and 26 are drafts. The guard's name reader pins
-  ENSv2's UniversalResolver, an upgradeable proxy on ENS's side: an upgrade there, or the Sepolia
-  pre-release being deployed anew, would stop the mod's Awards on live Hands (Picks and refunds keep
-  working), and a new reader means a new guard factory.
-- On Base Sepolia the live Core predates the audit fixes' `withdraw` with an amount, so a guard
-  deployed against it cannot use `withdrawPending` there; only a Core after the audit fixes can.
+  raiser who vanished, not a clever one, and only if someone asks the mod for it before the expiry.
+- The site's build names the mod a helper's app seals to, and one person holds every root today:
+  the Phala account and the site's deployment.
 - A rule that names a person reads Ethereum mainnet, which has no ENSv2 yet: a .eth name's life
   comes from the old registrar. A holder change and back between the raise and the answer is not
   seen. The RPC sees a batch of 16 names, not which one is sought.
-- The owner of `ahand.eth` stays the root of `mod.ahand.eth`: the public role graph shows the owner
-  as root and the mod's gas key as the only writer below it. The owner can still change records or
-  a Hand's name; the helper's check turns any such change into a refusal, not a redirect.
 
 The full list: [docs/guard.md](docs/guard.md#honest-limits).
 
@@ -132,8 +189,7 @@ The full list: [docs/guard.md](docs/guard.md#honest-limits).
 
 What differs here: the answer is sealed even from the one who pays; the evaluator can choose
 nothing but which signed Give is thanked and cannot redirect the money; the payout is split along
-the chain of people who passed the request on. Short-lived names with a right to one record are not
-new on ENS; what is new is what the names point to.
+the chain of people who passed the request on.
 
 ## What you need
 
