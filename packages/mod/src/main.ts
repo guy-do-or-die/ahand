@@ -152,8 +152,10 @@ export interface ServedHand {
   award?: { giveHash: Hex; cardsHash: Hex; txHash: Hex; awardSig: Hex };
   outcome?: Outcome;
   ens?: { name: string; spawnTx?: Hex };
-  /** The Hand's name stands (the registry points it at the spawner's resolver for this Hand). */
+  /** The Hand's name stands: the guard factory's reader says `keyOf(handId) == K`, the award's own gate. */
   nameStands: boolean;
+  /** A spawn sent and not yet mined, with its nonce: no second one goes out beside it. */
+  spawning?: { tx: Hex; nonce: number };
   /** Failed tries to name it since it last stood. */
   nameTries: number;
   /** The naming try in flight, shared by concurrent callers. */
