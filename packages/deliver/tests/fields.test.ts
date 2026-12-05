@@ -75,3 +75,40 @@ describe("a guarded answer's fields and salt", () => {
     expect(() => checkEnvelope({ v: 1, kind: "note", hand: HAND, text: "hi", replyTo: giver.pub, salt })).toThrow(/only a give/);
   });
 });
+
+describe("a guarded reveal's helper key", () => {
+  // As the mod sends it after payment (packages/judge award.ts revealEnvelope): the helper's give
+  // resealed by N to the asker's R, replyTo = N, and the helper's own chat key in `helper`.
+  const r = newChatKey();
+  const helper = newChatKey();
+  const reveal = (extra: Record<string, unknown> = {}) =>
+    ({ v: 1, kind: "give", hand: { ...HAND }, giveLink: "http://127.0.0.1:18300/#abc", text: "It is me", fields: { h1: "Barsik" }, salt, replyTo: verifier.pub, helper: helper.pub, ...extra }) as Envelope;
+
+  test("comes out of the mod's wrap under R with the words, and the helper still reachable", () => {
+    const { wrap } = wrapEnvelope(r.pub, reveal(), verifier.secret);
+    const opened = unwrapEnvelope(wrap, r.secret);
+    expect(opened.envelope.replyTo).toBe(verifier.pub);
+    expect(opened.envelope.helper).toBe(helper.pub);
+    expect(opened.envelope.fields).toEqual({ h1: "Barsik" });
+    expect(opened.envelope.salt).toBe(salt);
+  });
+
+  test("a reader built before it drops it and reads the reveal as a give", () => {
+    const { wrap } = wrapEnvelope(r.pub, reveal(), verifier.secret);
+    const before = checkBefore(rawContent(wrap, r.secret));
+    expect("helper" in before).toBe(false);
+    expect(before.text).toBe("It is me");
+  });
+
+  test("is written in one form: 0x and lower case", () => {
+    expect(checkEnvelope(reveal({ helper: helper.pub.slice(2).toUpperCase() })).helper).toBe(helper.pub);
+  });
+
+  test.each([["short", "0x1234"], ["not hex", `0x${"zz".repeat(32)}`], ["a number", 7]])("one that is %s is refused", (_what, bad) => {
+    expect(() => checkEnvelope(reveal({ helper: bad }))).toThrow(/helper/);
+  });
+
+  test("only a give carries one", () => {
+    expect(() => checkEnvelope({ v: 1, kind: "note", hand: HAND, text: "hi", replyTo: giver.pub, helper: helper.pub })).toThrow(/helper/);
+  });
+});
