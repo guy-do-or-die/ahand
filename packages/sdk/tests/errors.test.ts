@@ -21,6 +21,7 @@ import { privateKeyToAddress } from "viem/accounts";
 
 import { BuiltCoreAbi } from "./helpers/built.js";
 import {
+  CANONICAL_CORE,
   CORE_ERRORS_ABI,
   CORE_OWN_ERRORS,
   CoreRefused,
@@ -112,7 +113,8 @@ describe("Core's errors", () => {
 
 describe("message ids", () => {
   const seed = newSeed();
-  const core = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251" as Address;
+  // The canonical Core: a short link leaves its address out.
+  const core: Address = CANONICAL_CORE;
   const hand: Hand = {
     handId: 5n,
     raiser: "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
