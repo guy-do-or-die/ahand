@@ -2,7 +2,7 @@
  * Prints a running mod's image measurements and checks what binds them, from its own
  * `GET /v1/attest` with a fresh nonce (READER.md §8.3 line 3, §10.1 C1: the pins come from here).
  *
- *   bun packages/mod/scripts/measure.ts <mod base URL> [--compose FILE] [--json]
+ *   bun apps/mod/scripts/measure.ts <mod base URL> [--compose FILE] [--json]
  *
  * Prints: TCB status of the quote (Intel collateral through Phala's PCCS), MRTD, RTMR0–3,
  * mr_config_id, whether report_data = sha256("ahand-mod/v1"‖K‖N‖J_id) ‖ nonce, the RTMRs
@@ -52,7 +52,7 @@ const payloadText = (e: Event | undefined) => (e ? Buffer.from(e.event_payload, 
 async function main(argv: string[]): Promise<number> {
   const base = argv.find((a) => /^https?:\/\//.test(a))?.replace(/\/+$/, "");
   if (!base) {
-    console.error("usage: bun packages/mod/scripts/measure.ts <mod base URL> [--compose FILE] [--json]");
+    console.error("usage: bun apps/mod/scripts/measure.ts <mod base URL> [--compose FILE] [--json]");
     return 2;
   }
   const composeAt = argv.indexOf("--compose");

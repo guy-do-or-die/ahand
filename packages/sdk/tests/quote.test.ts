@@ -4,7 +4,7 @@ import { bytesToHex, hexToBytes, sha256, stringToBytes, stringToHex, type Addres
 
 const sha384Hex = (text: string) => `0x${createHash("sha384").update(text).digest("hex")}`;
 
-import type { AttestBody, InfoBody } from "../../mod/src/api.ts";
+import type { AttestBody, InfoBody } from "../../../apps/mod/src/api.ts";
 import { checkAppCompose, checkQuote, eventsBound, readTdReport, replayRtmr3, reportDataOf, runtimeEventDigests, type QuotePins } from "../src/quote.js";
 import { addressIn, chainIn, fixtureEns, pinnedEns, sepoliaReader } from "../src/ens.js";
 import { coinTypeOf, ENS_CHAIN_ID, HANDS_CHAIN_ID, HANDS_COIN_TYPE, handLabel } from "../src/guard-names.js";

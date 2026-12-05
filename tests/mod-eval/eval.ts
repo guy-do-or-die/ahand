@@ -4,13 +4,13 @@
 //   bun tests/mod-eval/eval.ts --write        also writes RESULTS-<mode>.md next to this file
 // The key is read from the environment only and never written anywhere.
 import { keccak256, toHex } from "viem";
-import { makeCard, type Card } from "../../packages/mod/src/cards.ts";
-import { checkFields, GuessLedger } from "../../packages/mod/src/fields.ts";
-import { checkCard, contentBits } from "../../packages/mod/src/leak.ts";
-import { aciTransport, checkWithModel, MODELS, type ChatBody, type Transport } from "../../packages/mod/src/model.ts";
-import { codeFacts } from "../../packages/mod/src/observe.ts";
-import { exactKey, HandSieve, isJunk, withinLimits } from "../../packages/mod/src/sieve.ts";
-import { decide, needsModel } from "../../packages/mod/src/verdict.ts";
+import { makeCard, type Card } from "../../apps/mod/src/cards.ts";
+import { checkFields, GuessLedger } from "../../apps/mod/src/fields.ts";
+import { checkCard, contentBits } from "../../apps/mod/src/leak.ts";
+import { aciTransport, checkWithModel, MODELS, type ChatBody, type Transport } from "../../apps/mod/src/model.ts";
+import { codeFacts } from "../../apps/mod/src/observe.ts";
+import { exactKey, HandSieve, isJunk, withinLimits } from "../../apps/mod/src/sieve.ts";
+import { decide, needsModel } from "../../apps/mod/src/verdict.ts";
 import { HIDDEN_VALUES, loadAnswers, PUBLIC, SLOTS, type Labelled } from "./scenario.ts";
 
 const giveHashOf = (id: string) => keccak256(toHex(`eval/${id}`));

@@ -43,7 +43,7 @@ import { openAddress } from "../../packages/sdk/src/address.ts";
 import { createPublicClient, hashTypedData, http, recoverAddress, type Address, type PublicClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
-import type { HandBody, HeldBody, InfoBody, Signed } from "../../packages/mod/src/api.ts";
+import type { HandBody, HeldBody, InfoBody, Signed } from "../../apps/mod/src/api.ts";
 import { flagsOf, getSigned, infoOf, line, opened, optional, text } from "./lib.ts";
 
 interface Persona {

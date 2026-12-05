@@ -42,7 +42,7 @@ export const PROJECTS = [
   "packages/abi",
   "packages/deliver",
   "packages/card",
-  "packages/mod",
+  "apps/mod",
   "infra/relay",
   "infra/gate",
 ] as const;

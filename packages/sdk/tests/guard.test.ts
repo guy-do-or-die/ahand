@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { encodeFunctionResult, getAddress, hashTypedData, isAddressEqual, keccak256, stringToBytes, zeroAddress, zeroHash, type Address, type Hex, type PublicClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
-import type { HandBody, HeldBody, PublicRule } from "../../mod/src/api.ts";
+import type { HandBody, HeldBody, PublicRule } from "../../../apps/mod/src/api.ts";
 import { CORE_ABI } from "../src/tx.js";
 import {
   answerData,

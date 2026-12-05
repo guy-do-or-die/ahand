@@ -1,7 +1,7 @@
 /**
  * The mod (READER.md §4, §7): one process, its keys in RAM, no disk.
  *
- *   bun packages/mod/src/main.ts
+ *   bun apps/mod/src/main.ts
  *
  * Configuration is the environment. In the CVM every value but two is a literal of the compose
  * (so the quote covers it); `ACI_KEY` and `MOD_ID_KEY` alone come encrypted (allowed_envs).

@@ -1,7 +1,7 @@
 /**
  * Writes the CVM's docker compose for the mod, reproducibly from this commit.
  *
- *   bun packages/mod/scripts/compose.ts [--out FILE] [--model stub|aci] [--factory 0x…]
+ *   bun apps/mod/scripts/compose.ts [--out FILE] [--model stub|aci] [--factory 0x…]
  *                                         [--freeze-at UNIX] [--daily-cap USD] [--check FILE]
  *
  * --freeze-at: from that time the model's daily cap drops to $1 (READER §10.2 V3) without a redeploy.
@@ -79,8 +79,8 @@ export function composeText(bundle: Buffer, v: { model: string; core: string; fa
   for (let i = 0; i < b64.length; i += CHUNK) chunks.push(b64.slice(i, i + CHUNK));
   const sha = createHash("sha256").update(bundle).digest("hex");
   const lines = [
-    "# The mod (packages/mod). Written by packages/mod/scripts/compose.ts;",
-    `# rebuild and compare with: bun packages/mod/scripts/compose.ts --check <this file> ${v.flags ?? ""}`.trimEnd(),
+    "# The mod (apps/mod). Written by apps/mod/scripts/compose.ts;",
+    `# rebuild and compare with: bun apps/mod/scripts/compose.ts --check <this file> ${v.flags ?? ""}`.trimEnd(),
     `# mod.js sha256 ${sha}, ${bundle.length} bytes`,
     "services:",
     "  mod:",
@@ -138,7 +138,7 @@ function inner(argv: string[]): void {
   const out = flag(argv, "--out")!;
   const bundleFile = "/tmp/mod-bundle/mod.js";
   const build = spawnSync("bun", ["build", "src/main.ts", "--target=bun", "--minify", `--outfile=${bundleFile}`], {
-    cwd: join(REPO, "packages/mod"),
+    cwd: join(REPO, "apps/mod"),
     stdio: ["ignore", "ignore", "inherit"],
   });
   if (build.status !== 0) throw new Error("bun build failed");
@@ -163,7 +163,7 @@ function inner(argv: string[]): void {
 /** On the host: run the inner half in the pinned image, the repository mounted read-only. */
 function outer(argv: string[]): number {
   const check = flag(argv, "--check");
-  const out = resolve(check ? join(REPO, "packages/mod/dist/compose.check.yml") : (flag(argv, "--out") ?? join(REPO, "packages/mod/dist/compose.yml")));
+  const out = resolve(check ? join(REPO, "apps/mod/dist/compose.check.yml") : (flag(argv, "--out") ?? join(REPO, "apps/mod/dist/compose.yml")));
   mkdirSync(dirname(out), { recursive: true });
   const passOn = FLAGS.flatMap((f) => (flag(argv, f) ? [f, flag(argv, f)!] : []));
   const run = spawnSync(
@@ -176,7 +176,7 @@ function outer(argv: string[]): number {
       "-w", REPO,
       "-e", "HOME=/tmp",
       BUN_IMAGE,
-      "bun", "packages/mod/scripts/compose.ts", "--inner", "--out", `/out/${out.split("/").pop()}`, ...passOn,
+      "bun", "apps/mod/scripts/compose.ts", "--inner", "--out", `/out/${out.split("/").pop()}`, ...passOn,
     ],
     { stdio: "inherit" },
   );

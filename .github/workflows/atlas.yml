@@ -20,6 +20,7 @@ on:
       - "tests/demo/**"
       - "tests/e2e/**"
       - "apps/view/**"
+      - "apps/mod/**"
       - "tools/**"
       - "contracts/script/**"
       - "contracts/test/mocks/**"

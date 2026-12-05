@@ -10,9 +10,9 @@
     "packages/sdk",
     "packages/deliver",
     "packages/card",
-    "packages/mod",
     "infra/relay",
     "infra/stand",
+    "apps/mod",
     "apps/view",
     "apps/web",
     "tools"

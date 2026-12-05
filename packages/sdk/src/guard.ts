@@ -13,10 +13,10 @@ import {
   type PublicClient,
 } from "viem";
 
-import type { HandBody, HeldBody, PublicRule, Signed, SlotId } from "../../mod/src/api.ts";
+import type { HandBody, HeldBody, PublicRule, Signed, SlotId } from "../../../apps/mod/src/api.ts";
 
-/** The mod's wire types a helper's app reads (packages/mod/src/api.ts). */
-export type { Card, CardsPlain, HandBody, HeldBody, HiddenFields, PublicItem, PublicRule, PublicTemplate, Signed, SlotId, SlotTemplate } from "../../mod/src/api.ts";
+/** The mod's wire types a helper's app reads (apps/mod/src/api.ts). */
+export type { Card, CardsPlain, HandBody, HeldBody, HiddenFields, PublicItem, PublicRule, PublicTemplate, Signed, SlotId, SlotTemplate } from "../../../apps/mod/src/api.ts";
 import { readHand } from "./chain.js";
 import { dataHashOf, isDataOf, normalizeText, textValue, type Statement } from "./data.js";
 import { describeHand } from "./describe.js";

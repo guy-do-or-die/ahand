@@ -11,7 +11,7 @@ a rule the raiser fixed when raising, sorts them, filters spam, shows the raiser
 say nothing of the answer's content, and, when asked after the deadline, awards the best passing
 answer if the raiser vanished (no timer calls it yet: someone has to ask, see step 8). The words open to the raiser only
 after one transaction paid the helper and everyone who passed the link on. The mod's ENS
-name is `mod.ahand.eth` and its code is `packages/mod`.
+name is `mod.ahand.eth` and its code is `apps/mod`.
 
 This page describes the build of 5–6 December 2026 on one test network, Ethereum Sepolia: Core,
 the guards, USDC and the names live side by side ([why one chain](#why-one-chain)). It is unaudited.
@@ -93,7 +93,7 @@ holder are still those of the raise and the name lives past the deadline. A cons
 hold turns a pass into a fail; among passes the answer the person confirmed ranks first, and the
 Award goes only to an answer the person confirmed. Each read asks for the name among 15 decoys in
 one Multicall3 batch, in random order. Code: `packages/sdk/src/ensname.ts`,
-`packages/mod/src/ensname.ts`.
+`apps/mod/src/ensname.ts`.
 
 ## The guard
 
@@ -285,7 +285,7 @@ refuses a card holding any token of the answer.
 
 ## Where to read on
 
-- The HTTP interface: [`packages/mod/src/api.ts`](../packages/mod/src/api.ts).
+- The HTTP interface: [`apps/mod/src/api.ts`](../apps/mod/src/api.ts).
 - The names and record keys: [`packages/sdk/src/guard-names.ts`](../packages/sdk/src/guard-names.ts).
 - The guard: [`contracts/src/guard/`](../contracts/src/guard/).
 - The demo scripts: [`tools/mod/`](../tools/mod/README.md).

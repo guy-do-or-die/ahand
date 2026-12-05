@@ -2,9 +2,9 @@
 // The key is read from the environment, set by the owner in his own terminal; it is never printed
 // or written. Everything in the answer is invented.
 //
-//   PHALA_ACI_KEY=… bun packages/mod/scripts/one-call.ts              Phala ACI, pinned TLS, verified receipts
-//   PHALA_ACI_KEY=… bun packages/mod/scripts/one-call.ts --unpinned   plain TLS, receipt id not verified
-//   VENICE_API_KEY=… bun packages/mod/scripts/one-call.ts --venice    Venice E2EE (needs @noble/curves, @phala/dcap-qvl)
+//   PHALA_ACI_KEY=… bun apps/mod/scripts/one-call.ts              Phala ACI, pinned TLS, verified receipts
+//   PHALA_ACI_KEY=… bun apps/mod/scripts/one-call.ts --unpinned   plain TLS, receipt id not verified
+//   VENICE_API_KEY=… bun apps/mod/scripts/one-call.ts --venice    Venice E2EE (needs @noble/curves, @phala/dcap-qvl)
 //   … --unpinned --base-url http://127.0.0.1:8787/v1                    a local stand-in, for the script's own check
 //   … --answer injection                                                 the injected answer instead of the honest one
 import { makeCard, renderCard } from "../src/cards.ts";

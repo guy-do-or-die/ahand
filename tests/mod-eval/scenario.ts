@@ -1,6 +1,6 @@
 // The evaluation's guarded Hand, in the shape of api.ts `Rule`. Every name, number and fact is invented.
-import type { HiddenFields, Rule } from "../../packages/mod/src/api.ts";
-import { compileSlots, publicOf } from "../../packages/mod/src/rule.ts";
+import type { HiddenFields, Rule } from "../../apps/mod/src/api.ts";
+import { compileSlots, publicOf } from "../../apps/mod/src/rule.ts";
 
 export const RULE: Rule = {
   v: 1,

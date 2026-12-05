@@ -58,11 +58,11 @@ import {
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
 import { aHandGuardAbi, aHandGuardFactoryAbi, standHandNameReaderAbi } from "../../packages/sdk/src/abi-guard.ts";
-import type { CardsPlain, GuardedGive, HiddenFields, Rule, RulesSealed } from "../../packages/mod/src/api.ts";
-import { bodySigner } from "../../packages/mod/src/keys.ts";
-import { guardedWords, start } from "../../packages/mod/src/main.ts";
-import { httpAuth, listen, newNostrKey, openPayload, openWrap, sealPayload, sealTo, type NostrEvent } from "../../packages/mod/src/nostr.ts";
-import { publicOf } from "../../packages/mod/src/rule.ts";
+import type { CardsPlain, GuardedGive, HiddenFields, Rule, RulesSealed } from "../../apps/mod/src/api.ts";
+import { bodySigner } from "../../apps/mod/src/keys.ts";
+import { guardedWords, start } from "../../apps/mod/src/main.ts";
+import { httpAuth, listen, newNostrKey, openPayload, openWrap, sealPayload, sealTo, type NostrEvent } from "../../apps/mod/src/nostr.ts";
+import { publicOf } from "../../apps/mod/src/rule.ts";
 import { forge } from "./foundry.ts";
 import { modPortOf, pathsOf, portsOf, REPO_ROOT } from "./ports.ts";
 import { check, flagValue, raisedIn, standFrom, World, type StandFacts } from "./seed.ts";
@@ -139,7 +139,7 @@ interface ModFile {
 const modFile = (slot: number) => join(pathsOf(slot).dir, "mod.json");
 
 /**
- * The CVM's own compose (packages/mod/scripts/compose.ts), run by docker on this machine with the
+ * The CVM's own compose (apps/mod/scripts/compose.ts), run by docker on this machine with the
  * stand's literals laid over it: operator mode, the slot's chain and relay, no ENS, host network.
  * The code is the same bundle in the same pinned image as in the CVM.
  */
@@ -187,7 +187,7 @@ async function up(slot: number, composeFile?: string): Promise<ModFile> {
     pid = await upDocker(slot, composeFile, stand, factory, usdc, jidKey, port);
   } else {
     const out = openSync(log, "a");
-    const child = spawn("bun", [join(REPO_ROOT, "packages/mod/src/main.ts")], {
+    const child = spawn("bun", [join(REPO_ROOT, "apps/mod/src/main.ts")], {
       cwd: REPO_ROOT,
       env: { ...process.env, ...modEnv(stand, factory, usdc, jidKey, port) },
       detached: true,

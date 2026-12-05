@@ -1,6 +1,6 @@
 import { bytesToHex, getAddress, hexToBytes, isAddressEqual, stringToBytes, type Address, type Hex } from "viem";
 
-import { REPORT_DATA_TAG, type AttestBody, type InfoBody, type Signed } from "../../mod/src/api.ts";
+import { REPORT_DATA_TAG, type AttestBody, type InfoBody, type Signed } from "../../../apps/mod/src/api.ts";
 import type { ModRecords } from "./ens.js";
 
 /**

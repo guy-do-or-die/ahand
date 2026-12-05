@@ -77,7 +77,7 @@ describe("a guarded answer's fields and salt", () => {
 });
 
 describe("a guarded reveal's helper key", () => {
-  // As the mod sends it after payment (packages/mod award.ts revealEnvelope): the helper's give
+  // As the mod sends it after payment (apps/mod award.ts revealEnvelope): the helper's give
   // resealed by N to the asker's R, replyTo = N, and the helper's own chat key in `helper`.
   const r = newChatKey();
   const helper = newChatKey();

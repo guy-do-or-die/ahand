@@ -13,7 +13,7 @@
 # forge writes the record while it runs the script, before it broadcasts. If the broadcast or the
 # check fails (no funds, a rejected prompt, an RPC error), a record that did not exist before is
 # removed and what stood there before is put back, so the record never names a factory with no code
-# (packages/mod/scripts/deploy.sh takes the factory from it).
+# (apps/mod/scripts/deploy.sh takes the factory from it).
 set -euo pipefail
 
 command -v jq >/dev/null || {

@@ -14,7 +14,7 @@ import type { Address, Hex, TypedDataDefinition } from "viem";
  * with NIP-44 between the mod's inbox key N and the asker's key R, which only the asker's link
  * holds (after `#`, never sent anywhere).
  *
- * The wire shapes are the service's own (packages/mod/src/api.ts); each is read again here as
+ * The wire shapes are the service's own (apps/mod/src/api.ts); each is read again here as
  * untrusted JSON, since only the signature, not the shape, is K's promise.
  */
 

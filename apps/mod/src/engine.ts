@@ -1,5 +1,5 @@
 /**
- * The mod's core as the service calls it (packages/mod/src/{rule,sieve,model,cards}.ts).
+ * The mod's core as the service calls it (apps/mod/src/{rule,sieve,model,cards}.ts).
  *
  * The service does the stages that need keys, relays and chains (S0 size, S1 unwrap, S2 gate,
  * S3 giveLink duplicate, S4 checkGive, S5 isAnswerOf, the Held receipt) and hands every admitted

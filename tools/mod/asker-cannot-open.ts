@@ -24,7 +24,7 @@ import { readFileSync } from "node:fs";
 import { newChatKey, nostrTransport, publicKeyOf, unwrapEnvelope, type HandRef, type Hex } from "@ahand/deliver";
 
 import { HANDS_CHAIN_ID } from "@ahand/sdk";
-import type { HandBody } from "../../packages/mod/src/api.ts";
+import type { HandBody } from "../../apps/mod/src/api.ts";
 import { bare, flagsOf, getSigned, infoOf, line, opened, optional, readRelay, text, type RawEvent } from "./lib.ts";
 
 const flags = flagsOf(process.argv.slice(2), ["relay", "mod", "to", "reveal-key-file", "limit", "self-test", "chain", "hand"]);

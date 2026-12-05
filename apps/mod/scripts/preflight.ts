@@ -1,7 +1,7 @@
 /**
  * Before a `phala deploy`: whether the mod would start and serve with this compose. Reads only.
  *
- *   bun packages/mod/scripts/preflight.ts [packages/mod/compose.yml]
+ *   bun apps/mod/scripts/preflight.ts [apps/mod/compose.yml]
  *
  * Checks the compose's literals against its one chain, Base Sepolia: every RPC answers as CHAIN_ID
  * and knows the safe head (the mod reveals a paid answer only once the thank is in it), Core and

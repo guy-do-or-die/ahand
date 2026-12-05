@@ -2,11 +2,11 @@
 # Deploys (or updates) the mod's CVM on Phala Cloud from this commit. Run from the
 # repository root, in a terminal where `phala login` was done:
 #
-#   packages/mod/scripts/deploy.sh                 first deploy: a new CVM named ahand-mod
-#   packages/mod/scripts/deploy.sh --cvm-id <id>   update that CVM (new compose hash: open Hands refund)
+#   apps/mod/scripts/deploy.sh                 first deploy: a new CVM named ahand-mod
+#   apps/mod/scripts/deploy.sh --cvm-id <id>   update that CVM (new compose hash: open Hands refund)
 #
 # Steps: ask ACI_KEY at a hidden prompt (Enter alone = the code-only model); write
-# packages/mod/compose.yml reproducibly (scripts/compose.ts, MODEL=aci when a key was given);
+# apps/mod/compose.yml reproducibly (scripts/compose.ts, MODEL=aci when a key was given);
 # preflight the compose against Base Sepolia (scripts/preflight.ts; stops on a failure); deploy;
 # print the measure command.
 #
@@ -29,7 +29,7 @@
 set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/../../.." && pwd)
-COMPOSE="$REPO/packages/mod/compose.yml"
+COMPOSE="$REPO/apps/mod/compose.yml"
 JID_FILE="${JID_FILE:-$HOME/.config/ahand-demo/mod-id.json}"
 FREEZE_AT="${FREEZE_AT:-1796536800}"   # Sun 6 Dec 2026 06:00 UTC: the model's daily cap drops to $1
 NODE="${NODE:-prod5}"
@@ -42,9 +42,9 @@ FACTORY_FLAG=()
 read -rsp "ACI_KEY (hidden; Enter alone for the code-only model): " ACI_KEY; echo
 MODEL=stub; [ -n "$ACI_KEY" ] && MODEL=aci
 
-bun "$REPO/packages/mod/scripts/compose.ts" --out "$COMPOSE" --model "$MODEL" --freeze-at "$FREEZE_AT" "${FACTORY_FLAG[@]}"
+bun "$REPO/apps/mod/scripts/compose.ts" --out "$COMPOSE" --model "$MODEL" --freeze-at "$FREEZE_AT" "${FACTORY_FLAG[@]}"
 if [ "${PREFLIGHT:-}" != skip ]; then
-  JID_FILE="$JID_FILE" bun "$REPO/packages/mod/scripts/preflight.ts" "$COMPOSE" || { echo "preflight failed: nothing deployed (PREFLIGHT=skip to deploy anyway)" >&2; unset ACI_KEY; exit 1; }
+  JID_FILE="$JID_FILE" bun "$REPO/apps/mod/scripts/preflight.ts" "$COMPOSE" || { echo "preflight failed: nothing deployed (PREFLIGHT=skip to deploy anyway)" >&2; unset ACI_KEY; exit 1; }
 fi
 
 MOD_ID_KEY=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).privateKey)' "$JID_FILE")
@@ -64,5 +64,5 @@ MOD_ID_KEY=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync(process.a
   -e <(printf 'ACI_KEY=%s\nMOD_ID_KEY=%s\n' "$ACI_KEY" "$MOD_ID_KEY")
 
 unset ACI_KEY MOD_ID_KEY
-echo "next: bun packages/mod/scripts/measure.ts https://<app_id>-8080.dstack-$NODE.phala.network --compose $COMPOSE"
-echo "      then commit packages/mod/compose.yml: anyone can rebuild it with compose.ts --check"
+echo "next: bun apps/mod/scripts/measure.ts https://<app_id>-8080.dstack-$NODE.phala.network --compose $COMPOSE"
+echo "      then commit apps/mod/compose.yml: anyone can rebuild it with compose.ts --check"

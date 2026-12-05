@@ -25,7 +25,7 @@
  */
 import { newChatKey, nostrTransport, type Envelope, type HandRef, type Hex } from "@ahand/deliver";
 
-import type { HandBody } from "../../packages/mod/src/api.ts";
+import type { HandBody } from "../../apps/mod/src/api.ts";
 import { bare, flagsOf, getSigned, infoOf, line, opened, optional, readRelay, requireLocal, text } from "./lib.ts";
 
 const KINDS = ["wrong-hand", "no-link", "copy", "oversize", "noise"] as const;

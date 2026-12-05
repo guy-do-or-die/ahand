@@ -91,8 +91,8 @@ nobody swapped it, without code of ours in between.
 ### Where it is in the tree
 
 - The guard, one clone per raiser, and its ENS name reader: `contracts/src/guard/`.
-- The mod, its service and its core: `packages/mod`; its HTTP interface:
-  `packages/mod/src/api.ts`.
+- The mod, its service and its core: `apps/mod`; its HTTP interface:
+  `apps/mod/src/api.ts`.
 - ENS names and record keys: `packages/sdk/src/guard-names.ts`; the per-Hand name spawner:
   `periphery/`.
 - The demo scripts: `tools/mod/` ([what each shows](tools/mod/README.md)).

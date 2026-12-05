@@ -130,7 +130,7 @@ describe("a start in TEE mode from the compose's environment", () => {
     };
     expect(Object.keys(env).filter((key) => /ENS|SPAWNER/.test(key))).toEqual(["ENS"]);
     // The container's environment is the compose's and nothing else: the child gets no variable of this shell.
-    const child = Bun.spawn([process.execPath, join(REPO, "packages/mod/src/main.ts")], { env, stdout: "pipe", stderr: "pipe" });
+    const child = Bun.spawn([process.execPath, join(REPO, "apps/mod/src/main.ts")], { env, stdout: "pipe", stderr: "pipe" });
     try {
       let out = "";
       const reader = child.stdout.getReader();

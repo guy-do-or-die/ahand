@@ -37,10 +37,10 @@ import { createPublicClient, createWalletClient, http, namehash, parseAbi, zeroA
 import { privateKeyToAddress } from "viem/accounts";
 
 import { WRAP_BACKDATE, nostrTransport, newChatKey, wrapEnvelope } from "../packages/deliver/src/index.ts";
-import type { CardsPlain, CardsBody, GuardedGive, HandBody, InfoBody, PublicItem, PublicRule, PublicTemplate, Rule, RulesBody, RulesSealed, Signed, SlotTemplate } from "../packages/mod/src/api.ts";
-import { PUBLIC_TEMPLATES, SLOT_TEMPLATES } from "../packages/mod/src/api.ts";
-import { httpAuth, listen, newNostrKey, openPayload, openWrap, sealPayload } from "../packages/mod/src/nostr.ts";
-import { checkRule, publicOf } from "../packages/mod/src/rule.ts";
+import type { CardsPlain, CardsBody, GuardedGive, HandBody, InfoBody, PublicItem, PublicRule, PublicTemplate, Rule, RulesBody, RulesSealed, Signed, SlotTemplate } from "../apps/mod/src/api.ts";
+import { PUBLIC_TEMPLATES, SLOT_TEMPLATES } from "../apps/mod/src/api.ts";
+import { httpAuth, listen, newNostrKey, openPayload, openWrap, sealPayload } from "../apps/mod/src/nostr.ts";
+import { checkRule, publicOf } from "../apps/mod/src/rule.ts";
 import {
   PICK_TYPES,
   aHandGuardAbi,
