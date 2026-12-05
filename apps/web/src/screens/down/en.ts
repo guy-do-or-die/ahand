@@ -3,9 +3,9 @@ const en = {
   "down.note": "{n, plural, one {You can object for # more day} other {You can object for # more days}}",
   "down.note.short": "{n, plural, one {# day left} other {# days left}}",
   "down.line": "The hand was closed without thanking you. You can object until {date}.",
-  "down.go": "Object",
+  "down.go": "I object",
   "down.asker.row": "Object to the helper",
-  "down.title": "Object",
+  "down.title": "I object",
   "down.against.raiser": "Against the raiser of this hand. Their 👎 will show to anyone who opens their card.",
   "down.against.giver": "Against the helper you thanked. Their 👎 will show to anyone who opens their card.",
   "down.none.signedReply": "The raiser's reply isn't on this device, so there is nothing to object with.",
@@ -38,8 +38,8 @@ const en = {
   "down.why.down": "This confirmation makes the objection as shown above.",
   "down.failed.refused": "The contract refused it ({code}). Nothing was taken.",
   "down.failed.unconfirmed": "It went through, but its record doesn't show the objection.",
-  "down.swipe": "Object for {amount}",
-  "down.swipeEmpty": "Object",
+  "down.swipe": "Pay {amount} to object",
+  "down.swipeEmpty": "I object",
 };
 
 export default en;

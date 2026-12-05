@@ -17,6 +17,7 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Answer | answer | ответ | `give.done.title` | `SignedGive` |
 | Signed reply | the raiser's reply | расписка | `down.none.signedReply` | Signals' `Reply`, signed by the key under `reply.a1`; "signed reply" only under the lens |
 | Thank | Say thanks | Сказать спасибо | `thank.swipe` | `thank`, `Thanked` |
+| Down | I object | Возразить | `down.title` | `downRaiser`, `downGiver`, `Down`; the Signal 👎 |
 | Refund | Send the reward back | Вернуть награду | `hand.refund.title` | `refund`, `Refunded` |
 | Expired | Time's up | Срок вышел | `common.state.expired` | `expiry` |
 | Extend | Keep it open longer | Продлить | `care.extend.title` | `extend`, `Extended` |
