@@ -86,6 +86,10 @@ const ru: Record<keyof typeof en, string> = {
   "guarded.lens.roles": "роли ENS",
   "guarded.lens.rolesNone": "имя проверщика ещё не зарегистрировано",
   "guarded.lens.rolesFailed": "Ethereum Sepolia не ответил",
+  "guarded.lens.restarts": "перезапуски",
+  "guarded.lens.restartsNone": "ahand.instance на Ethereum Sepolia не прочитан",
+  "guarded.lens.restart": "блок Sepolia {block} · старт на Base {boot} · K {k}",
+  "guarded.lens.restartThis": "ведёт эту руку",
   "guarded.lens.endpoint": "agent-endpoint",
 };
 
