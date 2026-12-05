@@ -249,24 +249,19 @@ contract TipOdaTest is Test {
         assertEq(address(overUsd.core()), address(usd));
     }
 
-    /// L1: the Tip that the Base Sepolia record names is the earlier Core's: the CREATE2 address of the AHandTip
-    /// built with the earlier Core's source (its recorded commit, 7d04a735) over the Core the same record names,
-    /// through the deployer and salt that script/Deploy.s.sol uses on the local chain. This tree's
-    /// AHandTip is another build since the audit's fixes, so over the same Core it would sit
-    /// elsewhere: the recorded Tip is rebuilt from that commit, as the earlier Core is (test/Deploy.t.sol). Off
-    /// the local chain script/Deploy.s.sol deploys no Tip, so no other record names one.
-    function test_oda1281_L1_recordedTipIsR108sOverTheRecordedCore() public view {
+    /// L1: the Tip that the Base Sepolia record names is the CREATE2 address of this build of
+    /// AHandTip over the Core the same record names, through the deployer and salt that
+    /// script/Deploy.s.sol uses (with DEPLOY_TIP=true off the local chain): anyone can recompute
+    /// that the address reads that Core and runs this code. script/check-deployment.sh recomputes
+    /// it against the chain.
+    function test_oda1281_L1_recordedTipIsThisBuildOverTheRecordedCore() public view {
         string memory json = vm.readFile("deployments/84532.json");
         address recordedCore = vm.parseJsonAddress(json, ".core");
         address recordedTip = vm.parseJsonAddress(json, ".tip");
         address factory = vm.parseJsonAddress(json, ".factory");
-        assertEq(recordedCore, 0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251, "the earlier Core");
-        assertEq(recordedTip, 0x572fe84Bcddf0aC2c06d90899eA48f0298b050B5, "the earlier Core's Tip");
+        assertEq(recordedCore, 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7, "the Core this tree builds");
         bytes32 initcodeHash = keccak256(abi.encodePacked(type(AHandTip).creationCode, abi.encode(recordedCore)));
-        assertTrue(
-            vm.computeCreate2Address(keccak256("aHand/AHandTip"), initcodeHash, factory) != recordedTip,
-            "this tree's Tip is another build"
-        );
+        assertEq(vm.computeCreate2Address(keccak256("aHand/AHandTip"), initcodeHash, factory), recordedTip);
     }
 
     /// L2: one shaker payee that a USDC-like token blocks refuses every tip of a route through
