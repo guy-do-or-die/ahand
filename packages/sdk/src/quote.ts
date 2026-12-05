@@ -20,7 +20,7 @@ import type { JudgeRecords } from "./ens.js";
  */
 
 /** The image this SDK trusts: filled from the first CVM deploy. Empty: no TEE verifier passes yet. */
-export const QUOTE_PINS: QuotePins = { mrtd: [], rtmr0: [], rtmr1: [], rtmr2: [], compose: [] };
+export const QUOTE_PINS: QuotePins = { mrtd: [], rtmr0: [], rtmr1: [], rtmr2: [], compose: [], ensCompose: false };
 
 export interface QuotePins {
   mrtd: Hex[];
@@ -29,6 +29,11 @@ export interface QuotePins {
   rtmr2: Hex[];
   /** sha256 of app_compose. */
   compose: Hex[];
+  /**
+   * Set at the freeze (В3), when mod-admin writes `ahand.compose`: from then on C must also stand in
+   * that record, and a record that is absent fails closed (the owner withdraws a compose by clearing it).
+   */
+  ensCompose: boolean;
 }
 
 /** The envs the verifier's compose may let in, exactly. */
@@ -86,9 +91,47 @@ export async function reportDataOf(k: Address, n: Hex, jId: Address, nonce: Hex)
 
 interface LogEvent {
   imr: number;
+  event_type?: number;
   digest: string;
   event?: string;
   event_payload?: string;
+}
+
+/** dstack's runtime events (cc-eventlog `DSTACK_RUNTIME_EVENT_TYPE`), the ones RTMR3 is extended with. */
+export const DSTACK_RUNTIME_EVENT_TYPE = 0x08000001;
+
+/**
+ * A runtime event's digest as dstack computes it (cc-eventlog runtime_events.rs `preimage`):
+ *   V1  sha384(u32_le(0x08000001) ‖ ":" ‖ name ‖ ":" ‖ payload)
+ *   V2  sha384(JCS {"name":…,"payload":<hex>,"type":134217729})
+ */
+export async function runtimeEventDigests(name: string, payloadHex: string): Promise<{ v1: Hex; v2: Hex }> {
+  const payload = hexToBytes(`0x${payloadHex.replace(/^0x/, "")}`);
+  const type = new Uint8Array(4);
+  new DataView(type.buffer).setUint32(0, DSTACK_RUNTIME_EVENT_TYPE, true);
+  const colon = stringToBytes(":");
+  const v1 = new Uint8Array([...type, ...colon, ...stringToBytes(name), ...colon, ...payload]);
+  // JCS: keys sorted, no spaces; the name is a JSON string, the payload lower-case hex.
+  const v2 = stringToBytes(`{"name":${JSON.stringify(name)},"payload":"${bytesToHex(payload).slice(2)}","type":${DSTACK_RUNTIME_EVENT_TYPE}}`);
+  return { v1: bytesToHex(await digest("SHA-384", v1)), v2: bytesToHex(await digest("SHA-384", v2)) };
+}
+
+/**
+ * Whether every RTMR3 event's digest is the hash of its own name and payload, so the payloads line 3
+ * reads (compose-hash, key-provider) are what the quote measured. Without it a server could keep the
+ * real digests and swap the payloads: RTMR3 would still replay.
+ */
+export async function eventsBound(events: LogEvent[]): Promise<boolean> {
+  for (const event of events) {
+    if (event.imr !== 3) continue;
+    if (event.event_type !== undefined && event.event_type !== DSTACK_RUNTIME_EVENT_TYPE) return false;
+    if (typeof event.event !== "string" || typeof event.event_payload !== "string") return false;
+    const want = `0x${event.digest.replace(/^0x/, "").toLowerCase()}`;
+    const { v1, v2 } = await runtimeEventDigests(event.event, event.event_payload);
+    // V1's preimage splits back into one (name, payload) only when the name has no ':'.
+    if (!((want === v1 && !event.event.includes(":")) || want === v2)) return false;
+  }
+  return true;
 }
 
 /** RTMR3 replayed from dstack's event log: SHA-384 over the register and each digest, zero-padded to 48 bytes. */
@@ -226,6 +269,8 @@ export async function checkQuote(input: CheckQuoteInput): Promise<QuoteCheck> {
     return fail("event-log");
   }
   if ((await replayRtmr3(events)).toLowerCase() !== td.rtmr[3].toLowerCase()) return fail("rtmr3");
+  // Only payloads whose digests are their own hashes are read below.
+  if (!(await eventsBound(events))) return fail("event-digest");
   const compose = bytesToHex(await digest("SHA-256", stringToBytes(attest.app_compose)));
   facts.compose = compose;
   if (measuredCompose(events) !== compose.toLowerCase()) return fail("compose-hash");
@@ -234,6 +279,7 @@ export async function checkQuote(input: CheckQuoteInput): Promise<QuoteCheck> {
   if (bad) return fail(bad);
   if (!pinned(pins.compose, compose)) return fail("compose-not-pinned");
   // After the freeze, ENS lists the composes too: C must stand in both.
-  if (input.ens.compose && !input.ens.compose.toLowerCase().includes(compose.slice(2).toLowerCase())) return fail("compose-not-in-ens");
+  // After the freeze ENS lists the composes too: C must stand in both, and an absent record fails closed.
+  if (input.ens.compose ? !input.ens.compose.toLowerCase().includes(compose.slice(2).toLowerCase()) : pins.ensCompose) return fail("compose-not-in-ens");
   return { state: "pass", ...base, facts };
 }
