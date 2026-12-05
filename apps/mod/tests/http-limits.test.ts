@@ -58,3 +58,24 @@ describe("POST /v1/precheck", () => {
     expect((await handle(new Request("http://x/v1/precheck", { method: "POST", body: JSON.stringify(payload) }))).status).toBe(400);
   });
 });
+
+describe("POST /v1/pick", () => {
+  test("a signature over 2 KB is refused before it is recovered or sent to the owner's code", async () => {
+    let asked = 0;
+    const pickMod = {
+      keys,
+      served: () => ({ chainId: 84532, handId: 7n, guard: keys.k.address, owner: keys.k.address, published: new Set(), answers: new Map() }),
+      chain: { signerCodeSays: async () => (asked++, false) },
+      config: { chain: { chainId: 84532 } },
+    } as unknown as Mod;
+    const pick = async (sig: string) => {
+      const body = { chainId: 84532, handId: "7", giveHash: `0x${"cc".repeat(32)}`, cardsHash: `0x${"dd".repeat(32)}`, sig };
+      const r = await route(pickMod)(new Request("http://x/v1/pick", { method: "POST", body: JSON.stringify(body) }));
+      return JSON.parse(((await r.json()) as { body: string }).body) as { refused?: string };
+    };
+    expect((await pick(`0x${"ab".repeat(20_000)}`)).refused).toBe("bad-sig");
+    expect(asked).toBe(0);
+    expect((await pick(`0x${"ab".repeat(2048)}`)).refused).toBe("bad-sig");
+    expect(asked).toBe(1);
+  });
+});

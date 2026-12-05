@@ -20,7 +20,8 @@ import { publish, sealTo } from "./nostr.ts";
 import { ensureName, nameDue } from "./spawn.ts";
 
 const HEX32 = /^0x[0-9a-fA-F]{64}$/;
-const SIG = /^0x[0-9a-fA-F]+$/;
+/** An owner's signature: 65 bytes from a key, longer from an account with code (ERC-1271), up to 2 KB as a consent's. */
+const SIG = /^0x[0-9a-fA-F]{2,4096}$/;
 
 export function thankTag(tag: string, cardsHash: Hex): Hex {
   return keccak256(encodeAbiParameters([{ type: "string" }, { type: "bytes32" }], [tag, cardsHash]));
