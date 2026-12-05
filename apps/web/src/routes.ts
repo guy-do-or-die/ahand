@@ -98,6 +98,8 @@ export const ROUTES: readonly Route[] = [
   // A tip from one's own money (AHandTip): the thank screen with the tipper choosing the amount.
   { name: "tip", pattern: "/tip", screen: screen(() => import("./screens/thank/tip.tsx")) },
   { name: "waiting", pattern: "/waiting", screen: screen(() => import("./screens/waiting/index.tsx")) },
+  // The person a guarded Hand's rule names by ENS name signs that an answer speaks for them (C5a).
+  { name: "consent", pattern: "/consent", screen: screen(() => import("./screens/consent/index.tsx")) },
   ...handRoutes("care", "/care", "", screen(() => import("./screens/care/index.tsx"))).filter((route) => !route.pattern.includes(":core")),
   { name: "print", pattern: "/print", screen: screen(() => import("./screens/print/index.tsx")) },
   { name: "check", pattern: "/check", screen: screen(() => import("./screens/check/index.tsx")) },
