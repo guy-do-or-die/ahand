@@ -78,9 +78,7 @@ The records: [`84532.json`](contracts/deployments/84532.json),
    the ones `quote.ts` pins.
 2. **The compose is this source.** `bun apps/mod/scripts/compose.ts --check apps/mod/compose.yml
    --model aci --freeze-at 1796536800` rebuilds the compose inside the pinned `oven/bun` image
-   (Docker needed) and compares it byte for byte. The running compose was written at `4a513742`:
-   run the check there. Later commits write the next image's compose, which reveals at the safe
-   head (below), so at the branch's tip the check says DIFFERENT by that one line.
+   (Docker needed) and compares it byte for byte with the compose the mod runs.
 3. **The contracts are this source.** Sourcify holds an exact match, creation and runtime, of each:
    [Core](https://repo.sourcify.dev/84532/0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7),
    [Tip](https://repo.sourcify.dev/84532/0xe12Cc0ced85226da8b88d1045d6b21474ab688d6),
@@ -164,9 +162,8 @@ The quote is what makes the mod trustworthy; the site's build says which mod a h
   of the site.
 - The mod does not yet pay for itself: J_id pays the gas of each Pick it relays and each Award, the
   operator pays for the model, and nothing in a Hand pays the mod.
-- The running image reveals the words once the thank is 30 blocks under Base Sepolia's latest head,
-  about six seconds, so it trusts Base's sequencer not to reorg its unsafe head. The tree's compose
-  writer already makes the next image reveal at the safe head, two to three minutes behind.
+- The words wait for the thank to reach Base Sepolia's safe head, two to three minutes behind the
+  latest block: a raiser waits that long after "Say thanks".
 - It is not zero knowledge. "Passed" means "knows the fact", not "is the person".
 - The raiser can still refund or pay a puppet; the Award after the deadline protects against a
   raiser who vanished, not a clever one, and only if someone asks the mod for it before the expiry.

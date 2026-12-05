@@ -75,10 +75,9 @@ ends in a refund: that is the price of a new image never reading old answers.
    Hand's answers and rule. The raiser's words are checked against the paid Give before they are
    shown, by the raiser's page `/g/` and by `tools/guard.ts reveal` alike: the hash of the give link
    equals Core's `thanks(id).giveHash`, and `isAnswerOf` holds. How deep is a literal of the
-   compose (`REVEAL_AFTER`): the running image reveals once the thank is 30 blocks under Base
-   Sepolia's latest head, about six seconds at 200 ms a block, trusting Base's sequencer not to
-   reorg its unsafe head; the compose this tree writes for the next image waits for the safe head,
-   the blocks whose batch Ethereum already holds, two to three minutes behind.
+   compose (`REVEAL_AFTER`): the mod waits for Base Sepolia's safe head, the blocks whose batch
+   Ethereum already holds, two to three minutes behind the latest at 200 ms a block. A number N
+   instead would reveal N blocks under the latest head and trust Base's sequencer not to reorg it.
 8. **Deadline.** With `autoAward`, from `terms.deadline` (at least six hours before the expiry)
    anyone may ask the mod for an Award: `POST /v1/award/:chain/:id`, which `tools/guard.ts award`
    calls. K then signs `Award` for the earliest passing answer and J_id sends `G.award`. Who speaks orders
@@ -224,9 +223,8 @@ so it is never on a card: it goes to the raiser with the reveal.
   build of the site, and with it a restart.
 - The mod does not yet pay for itself: J_id pays the gas of each Pick it relays and each Award, the
   operator pays for the model, and nothing in a Hand pays the mod.
-- The running image reveals 30 blocks under the latest head, so it trusts Base's sequencer: if a
-  batch never reached Ethereum and the unsafe head were replaced, a raiser whose thank was dropped
-  would keep the words unpaid. The next image waits for the safe head.
+- The words wait for the safe head, two to three minutes after the thank: the price of not
+  trusting Base's sequencer with a reveal that cannot be taken back.
 - This is not zero knowledge: a predicate leaves the enclave, not a proof.
 - The web build is a root of trust for a helper on the site: it pins the mod a helper's app seals
   to. Against the operator: the CLI from a tagged commit, or a one-file app.
