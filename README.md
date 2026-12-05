@@ -63,8 +63,8 @@ nobody swapped it, without code of ours in between.
 ### Where it is in the tree
 
 - The guard, one clone per raiser on Base: `contracts/src/guard/`.
-- The mod, the verifier service and its core: `packages/judge`; its HTTP interface:
-  `packages/judge/src/api.ts`.
+- The mod, the verifier service and its core: `packages/mod`; its HTTP interface:
+  `packages/mod/src/api.ts`.
 - ENS names and record keys: `packages/sdk/src/guard-names.ts`; the per-Hand name spawner:
   `periphery/`.
 - The demo scripts: `tools/sealed/` ([what each shows](tools/sealed/README.md)).

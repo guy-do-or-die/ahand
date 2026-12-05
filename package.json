@@ -10,7 +10,7 @@
     "packages/sdk",
     "packages/deliver",
     "packages/card",
-    "packages/judge",
+    "packages/mod",
     "infra/relay",
     "infra/stand",
     "apps/view",

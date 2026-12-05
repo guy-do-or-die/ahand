@@ -1,0 +1,445 @@
+// The model behind the veto (READER §7.5, §7.7): Phala ACI (OpenAI-compatible, gpt-oss-120b in a GPU TEE,
+// a signed receipt per answer), Venice E2EE as a fallback. The only network code of the mod core.
+// Keys come from the caller; nothing here reads or writes a key file.
+import type { Hex } from "viem";
+import type { Card, CardMode, HiddenFields, Rule } from "./api.ts";
+import { makeCard } from "./cards.ts";
+import { checkFields, GuessLedger, type CompiledSlot } from "./fields.ts";
+import { assertCardSafe } from "./leak.ts";
+import { isJunk } from "./sieve.ts";
+import { buildMessages, codeFacts, observationSchema, parseObservation, redact, type ChatMessage, type Observation } from "./observe.ts";
+import type { PublicRule } from "./api.ts";
+import { compileSlots, modelItems, publicOf } from "./rule.ts";
+import { decide, needsModel, type DecideInput, type Decision } from "./verdict.ts";
+
+export type ModelSpec = { id: string; usdPerIn: number; usdPerOut: number; seed: boolean };
+
+/** Prices per token from the Phala and Venice catalogues (read 5 Dec 2026). */
+export const MODELS = {
+  gptOss120b: { id: "openai/gpt-oss-120b", usdPerIn: 0.15e-6, usdPerOut: 0.6e-6, seed: true },
+  glm53Flash: { id: "z-ai/glm-5.3-flash", usdPerIn: 0.15e-6, usdPerOut: 0.5e-6, seed: true },
+  veniceGlmE2ee: { id: "e2ee-glm-5-3-flash", usdPerIn: 0.16e-6, usdPerOut: 0.54e-6, seed: false },
+} as const satisfies Record<string, ModelSpec>;
+
+export const PHALA_ACI_URL = "https://inference.phala.com/v1";
+export const VENICE_URL = "https://api.venice.ai/api/v1";
+
+export type ChatBody = {
+  model: string;
+  messages: ChatMessage[];
+  temperature: 0;
+  seed?: number;
+  max_tokens: number;
+  response_format: { type: "json_schema"; json_schema: { name: string; strict: true; schema: unknown } };
+  [extra: string]: unknown;
+};
+export type ChatResult = { content: string; inTokens: number; outTokens: number; receipt?: string };
+
+/** One chat completion. Errors are codes only (the logger prints codes, never text). */
+export interface Transport {
+  readonly name: string;
+  chat(body: ChatBody): Promise<ChatResult>;
+}
+
+export class ModelError extends Error {
+  constructor(readonly code: "E_MODEL_HTTP" | "E_ACI_RECEIPT" | "E_MODEL_OUTPUT" | "E_MODEL_BUDGET" | "E_VENICE_ATTEST" | "E_VENICE_DEPS") {
+    super(code);
+  }
+}
+
+/**
+ * An OpenAI-compatible transport. For Phala ACI pass the pinned `fetch` of `connectAci` (from
+ * `@phala/aci-verifier`) and its `verifyReceipt`: with `requireReceipt` an answer without a verified
+ * receipt raises E_ACI_RECEIPT, and no verdict is made from it.
+ */
+export function openAiTransport(o: {
+  name: string;
+  baseURL: string;
+  apiKey: string;
+  fetch?: (input: string, init: RequestInit) => Promise<Response>;
+  requireReceipt?: boolean;
+  verifyReceipt?: (id: string) => Promise<boolean>;
+  receiptHeader?: string;
+}): Transport {
+  const f = o.fetch ?? ((i: string, init: RequestInit) => fetch(i, init));
+  return {
+    name: o.name,
+    async chat(body) {
+      const r = await f(`${o.baseURL}/chat/completions`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${o.apiKey}` },
+        body: JSON.stringify(body),
+      });
+      if (!r.ok) throw Object.assign(new ModelError("E_MODEL_HTTP"), { status: r.status });
+      const receipt = r.headers.get(o.receiptHeader ?? "x-receipt-id") ?? undefined;
+      const j = (await r.json()) as { choices?: { message?: { content?: string } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+      if (o.requireReceipt) {
+        if (!receipt) throw new ModelError("E_ACI_RECEIPT");
+        if (o.verifyReceipt && !(await o.verifyReceipt(receipt).catch(() => false))) throw new ModelError("E_ACI_RECEIPT");
+      }
+      return {
+        content: j.choices?.[0]?.message?.content ?? "",
+        inTokens: j.usage?.prompt_tokens ?? 0,
+        outTokens: j.usage?.completion_tokens ?? 0,
+        ...(receipt ? { receipt } : {}),
+      };
+    },
+  };
+}
+
+// --------------------------------------------------------------------------------- Venice E2EE
+
+const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");
+const unhex = (h: string) => new Uint8Array(Buffer.from(h, "hex"));
+
+type Secp = {
+  getSharedSecret(priv: Uint8Array, pub: Uint8Array, compressed: boolean): Uint8Array;
+  getPublicKey(priv: Uint8Array, compressed: boolean): Uint8Array;
+  utils: { randomPrivateKey?(): Uint8Array; randomSecretKey?(): Uint8Array };
+};
+
+async function secp(): Promise<Secp> {
+  try {
+    const m = (await import("@noble/curves/secp256k1" as string)) as { secp256k1: Secp };
+    return m.secp256k1;
+  } catch {
+    throw new ModelError("E_VENICE_DEPS");
+  }
+}
+
+async function aesKey(shared: Uint8Array): Promise<CryptoKey> {
+  const ikm = await crypto.subtle.importKey("raw", shared.slice(1, 33), "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: new TextEncoder().encode("ecdsa_encryption") },
+    ikm,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+}
+
+/**
+ * Venice end-to-end encryption: every message is encrypted to the model's attested key, the streamed
+ * reply is encrypted to a fresh client key. `verifyAttestation` must check the TDX quote binds the
+ * signing key and our nonce (with @phala/dcap-qvl); without it the transport refuses.
+ */
+export function veniceE2eeTransport(o: {
+  apiKey: string;
+  model: string;
+  verifyAttestation: (att: { intel_quote: string; signing_address: string; signing_key: string }, nonce: string) => Promise<boolean>;
+  fetch?: (input: string, init?: RequestInit) => Promise<Response>;
+}): Transport {
+  const f = o.fetch ?? ((i: string, init?: RequestInit) => fetch(i, init));
+  return {
+    name: "venice-e2ee",
+    async chat(body) {
+      const s = await secp();
+      const rand = () => (s.utils.randomSecretKey ?? s.utils.randomPrivateKey)!.call(s.utils);
+      const nonce = hex(crypto.getRandomValues(new Uint8Array(32)));
+      const att = (await (await f(`${VENICE_URL}/tee/attestation?model=${encodeURIComponent(o.model)}&nonce=${nonce}`)).json()) as {
+        intel_quote: string;
+        signing_address: string;
+        signing_key?: string;
+        signing_public_key?: string;
+      };
+      let pub = att.signing_key ?? att.signing_public_key ?? "";
+      if (pub.length === 128) pub = "04" + pub;
+      if (!(await o.verifyAttestation({ ...att, signing_key: pub }, nonce).catch(() => false))) throw new ModelError("E_VENICE_ATTEST");
+      const enc = async (plain: string) => {
+        const eph = rand();
+        const k = await aesKey(s.getSharedSecret(eph, unhex(pub), false));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, new TextEncoder().encode(plain)));
+        return hex(new Uint8Array([...s.getPublicKey(eph, false), ...iv, ...ct]));
+      };
+      const me = rand();
+      const dec = async (h: string) => {
+        const b = unhex(h);
+        const k = await aesKey(s.getSharedSecret(me, b.slice(0, 65), false));
+        return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(65, 77) }, k, b.slice(77)));
+      };
+      const { response_format: _rf, seed: _seed, ...rest } = body;
+      const messages = await Promise.all(body.messages.map(async (m) => ({ role: m.role, content: await enc(m.content) })));
+      const r = await f(`${VENICE_URL}/chat/completions`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${o.apiKey}`,
+          "X-Venice-TEE-Client-Pub-Key": hex(s.getPublicKey(me, false)),
+          "X-Venice-TEE-Model-Pub-Key": pub,
+          "X-Venice-TEE-Signing-Algo": "ecdsa",
+        },
+        body: JSON.stringify({ ...rest, model: o.model, stream: true, stream_options: { include_usage: true }, messages }),
+      });
+      if (!r.ok) throw Object.assign(new ModelError("E_MODEL_HTTP"), { status: r.status });
+      let content = "";
+      let inTokens = 0;
+      let outTokens = 0;
+      for (const line of (await r.text()).split("\n")) {
+        if (!line.startsWith("data: ") || line.includes("[DONE]")) continue;
+        const j = JSON.parse(line.slice(6)) as { choices?: { delta?: { content?: string } }[]; usage?: { prompt_tokens: number; completion_tokens: number } };
+        if (j.usage) [inTokens, outTokens] = [j.usage.prompt_tokens, j.usage.completion_tokens];
+        const c = j.choices?.[0]?.delta?.content;
+        if (c) content += await dec(c);
+      }
+      return { content, inTokens, outTokens, receipt: r.headers.get("x-venice-request-id") ?? undefined };
+    },
+  };
+}
+
+// --------------------------------------------------------------------------------- budget (S9)
+
+export const CALL_RESERVE_USD = 0.002;
+
+/** The verifier-wide daily cap on model spend: $3 until the freeze (W3), $1 after (READER A9, S9). */
+export const DAILY_CAP_USD = { beforeFreeze: 3, afterFreeze: 1 } as const;
+
+/**
+ * Model spend: per Hand min($1, 5% of the reward), at most a quarter of that per hour, and one daily
+ * cap for the whole verifier ($3 before W3, $1 after). Past any limit the Hand runs code-only.
+ * Time is Base block time in seconds, passed in by the service. With `freezeAt` the cap drops to
+ * $1 by itself from that time on, so the frozen image needs no redeploy for it.
+ */
+export class Budget {
+  private hand = new Map<string, { total: number; hour: number; hourStart: number }>();
+  private day = { total: 0, start: 0 };
+  private dailyCapUsd: number;
+  private freezeAt: number | undefined;
+  constructor(o: number | { dailyCapUsd?: number; freezeAt?: number } = {}) {
+    const x = typeof o === "number" ? { dailyCapUsd: o } : o;
+    this.dailyCapUsd = x.dailyCapUsd ?? DAILY_CAP_USD.beforeFreeze;
+    this.freezeAt = x.freezeAt;
+  }
+
+  /**
+   * From the service's config (env or compose literals): MOD_DAILY_CAP_USD overrides the cap,
+   * MOD_FREEZE_AT (unix seconds) is when it drops to $1. Bad values are ignored, never raise it.
+   */
+  static fromConfig(env: Readonly<Record<string, string | undefined>>): Budget {
+    const cap = Number(env.MOD_DAILY_CAP_USD);
+    const at = Number(env.MOD_FREEZE_AT);
+    return new Budget({
+      dailyCapUsd: Number.isFinite(cap) && cap >= 0 && cap <= DAILY_CAP_USD.beforeFreeze ? cap : DAILY_CAP_USD.beforeFreeze,
+      ...(Number.isSafeInteger(at) && at > 0 ? { freezeAt: at } : {}),
+    });
+  }
+
+  setDailyCap(usd: number): void {
+    this.dailyCapUsd = usd;
+  }
+
+  /** The daily cap in force at `now`. */
+  capAt(now: number): number {
+    return this.freezeAt !== undefined && now >= this.freezeAt ? Math.min(this.dailyCapUsd, DAILY_CAP_USD.afterFreeze) : this.dailyCapUsd;
+  }
+
+  static handLimit(rewardUsd: number): number {
+    return Math.min(1, 0.05 * rewardUsd);
+  }
+
+  canSpend(handId: string, rewardUsd: number, now: number, usd = CALL_RESERVE_USD): boolean {
+    if (now - this.day.start >= 86_400) this.day = { total: 0, start: now };
+    const h = this.hand.get(handId);
+    const lim = Budget.handLimit(rewardUsd);
+    const hour = h && now - h.hourStart < 3600 ? h.hour : 0;
+    return this.day.total + usd <= this.capAt(now) && (h?.total ?? 0) + usd <= lim && hour + usd <= lim / 4;
+  }
+
+  spend(handId: string, usd: number, now: number): void {
+    const h = this.hand.get(handId) ?? { total: 0, hour: 0, hourStart: now };
+    if (now - h.hourStart >= 3600) [h.hour, h.hourStart] = [0, now];
+    h.total += usd;
+    h.hour += usd;
+    this.hand.set(handId, h);
+    this.day.total += usd;
+  }
+}
+
+// --------------------------------------------------------------------------------- one answer
+
+export const REPEATS_FOR_PASS = 2;
+
+export type ModelRun = {
+  decision: Decision;
+  observations: Observation[];
+  receipts: string[];
+  usd: number;
+  calls: number;
+  error?: ModelError["code"];
+};
+
+/**
+ * Ask the model about one answer whose fields code found right, and decide. The text is redacted
+ * here, so no caller can hand the model a hidden value. A first "pass" is repeated twice with other
+ * seeds and the majority decides; any failure leaves "can't verify", never "pass".
+ */
+export async function checkWithModel(o: {
+  transport: Transport;
+  model: ModelSpec;
+  rule: PublicRule;
+  slots: readonly CompiledSlot[];
+  text: string;
+  input: Omit<DecideInput, "observations" | "modelFailed">;
+  seed?: number;
+  repeats?: number;
+  maxTokens?: number;
+  extra?: Record<string, unknown>;
+  /** Called before each call; false stops (budget). */
+  allow?: () => boolean;
+}): Promise<ModelRun> {
+  const ids = modelItems(o.rule).map((i) => i.id);
+  const messages = buildMessages(o.rule, redact(o.text, o.slots));
+  const schema = observationSchema(ids);
+  const observations: Observation[] = [];
+  const receipts: string[] = [];
+  let usd = 0;
+  let calls = 0;
+  const fail = (error: ModelError["code"]): ModelRun => ({ decision: decide({ ...o.input, observations: null, modelFailed: true }), observations, receipts, usd, calls, error });
+  const once = async (seed: number): Promise<Observation | ModelError["code"]> => {
+    if (o.allow && !o.allow()) return "E_MODEL_BUDGET";
+    calls++;
+    let r: ChatResult;
+    try {
+      r = await o.transport.chat({
+        model: o.model.id,
+        messages,
+        temperature: 0,
+        ...(o.model.seed ? { seed } : {}),
+        max_tokens: o.maxTokens ?? 4000,
+        response_format: { type: "json_schema", json_schema: { name: "observation", strict: true, schema } },
+        ...o.extra,
+      });
+    } catch (e) {
+      return e instanceof ModelError ? e.code : "E_MODEL_HTTP";
+    }
+    usd += r.inTokens * o.model.usdPerIn + r.outTokens * o.model.usdPerOut;
+    if (r.receipt) receipts.push(r.receipt);
+    return parseObservation(r.content, ids) ?? "E_MODEL_OUTPUT";
+  };
+  const seed = o.seed ?? 7;
+  const first = await once(seed);
+  if (typeof first === "string") return fail(first);
+  observations.push(first);
+  if (decide({ ...o.input, observations }).verdict === "pass")
+    for (let i = 1; i <= (o.repeats ?? REPEATS_FOR_PASS); i++) {
+      const r = await once(seed + i);
+      if (typeof r === "string") return fail(r);
+      observations.push(r);
+    }
+  return { decision: decide({ ...o.input, observations }), observations, receipts, usd, calls };
+}
+
+// --------------------------------------------------------------------------------- Phala ACI
+
+/**
+ * The Phala ACI transport with TLS pinned to the attested key and every receipt verified
+ * (`@phala/aci-verifier`). `unpinned` is for a local smoke run only: plain
+ * TLS, the receipt id is kept but not verified.
+ */
+export async function aciTransport(apiKey: string, o: { unpinned?: boolean; baseURL?: string } = {}): Promise<Transport & { close(): Promise<void> }> {
+  const baseURL = o.baseURL ?? PHALA_ACI_URL;
+  if (o.unpinned) return { ...openAiTransport({ name: "phala-aci-unpinned", baseURL, apiKey }), close: async () => {} };
+  // a literal import, so `bun build` puts the verifier into the image's single file
+  const { connectAci } = await import("@phala/aci-verifier/bun");
+  const conn = await connectAci({ baseURL: new URL(baseURL).origin, timeoutMs: 20_000 });
+  const t = openAiTransport({
+    name: "phala-aci",
+    baseURL,
+    apiKey,
+    fetch: (i, init) => conn.fetch(i, init),
+    requireReceipt: true,
+    verifyReceipt: async (id) => {
+      const a = await conn.verifyReceipt(id);
+      return a.transcript.verdict.verified === true;
+    },
+  });
+  return { ...t, close: () => conn.close() };
+}
+
+// --------------------------------------------------------------------------------- one Hand
+
+/**
+ * One guarded Hand's judging state in RAM: the compiled slots, the wrong-guess ledger, and the model.
+ * The service calls `checkAnswer` after Held, in arrival order. `transport` null = code only (MODE=stub).
+ */
+export class HandMod {
+  readonly slots: CompiledSlot[];
+  readonly publicRule: PublicRule;
+  readonly ledger: GuessLedger;
+  constructor(
+    readonly o: {
+      rule: Rule;
+      handId: string;
+      /** The reward in USD (USDC units / 1e6): sets the model budget. */
+      rewardUsd: number;
+      budget: Budget;
+      transport: Transport | null;
+      model?: ModelSpec;
+      /** Base block time, seconds. */
+      now: () => number;
+      seed?: number;
+    },
+  ) {
+    this.slots = compileSlots(o.rule);
+    this.publicRule = publicOf(o.rule);
+    this.ledger = new GuessLedger(this.slots);
+  }
+
+  get mode(): CardMode {
+    return this.o.transport ? "model" : "code-only";
+  }
+
+  /** Distinct wrong values so far, all slots (CardsPlain.wrongGuesses). */
+  get wrongGuesses(): number {
+    return this.ledger.wrongGuesses;
+  }
+
+  /** autoAward stays on while no slot has more than 10 distinct wrong values (H1). */
+  get autoAwardOk(): boolean {
+    return this.ledger.autoAwardOk;
+  }
+
+  /**
+   * S7 fields, S8 junk, S9 budget, S10 redaction and the model, the verdict, the card and its L4
+   * check. `committed` is the S5 result (default true: the service drops a failed S5 before Held).
+   * Throws E_CARD_LEAK if the card fails the self-check: issue nothing.
+   */
+  async checkAnswer(a: { text: string; fields: HiddenFields; giveHash: Hex; hops: number; seq: number; copies: number; committed?: boolean }): Promise<Card | { drop: "junk" }> {
+    const fields = checkFields(this.slots, a.fields);
+    const wrongGuessesBefore = this.ledger.record(fields, a.fields);
+    if (isJunk(a.text, a.fields as Record<string, string>)) return { drop: "junk" };
+    const code = codeFacts(this.publicRule, a.text, a.fields);
+    const input = { committed: a.committed ?? true, fields: fields.outcome, code };
+    let decision = decide({ ...input, observations: null });
+    let receipt: string | undefined;
+    const { budget, handId, rewardUsd, now, transport } = this.o;
+    if (transport && needsModel(input) && budget.canSpend(handId, rewardUsd, now())) {
+      const r = await checkWithModel({
+        transport,
+        model: this.o.model ?? MODELS.gptOss120b,
+        rule: this.publicRule,
+        slots: this.slots,
+        text: a.text,
+        input,
+        ...(this.o.seed !== undefined ? { seed: this.o.seed } : {}),
+        extra: (this.o.model ?? MODELS.gptOss120b).seed ? { reasoning_effort: "low" } : {},
+        allow: () => budget.canSpend(handId, rewardUsd, now()),
+      });
+      budget.spend(handId, r.usd, now());
+      decision = r.decision;
+      receipt = r.receipts.at(-1);
+    }
+    const card = makeCard({
+      giveHash: a.giveHash,
+      decision,
+      contact: code.contact,
+      hops: a.hops,
+      copies: a.copies,
+      wrongGuessesBefore,
+      order: a.seq,
+      ...(receipt && /^[A-Za-z0-9_-]{1,80}$/.test(receipt) ? { receipt } : {}),
+    });
+    assertCardSafe(card, { text: a.text, fields: a.fields });
+    return card;
+  }
+}

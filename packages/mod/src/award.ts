@@ -1,0 +1,228 @@
+/**
+ * Payment and reveal (READER.md §4.7–§4.10).
+ *
+ * - `pick`: the owner's EIP-712 Pick over a cardsHash this verifier published; J_id relays
+ *   `G.thankPicked` with the route and Give only the verifier holds.
+ * - `award`: after `terms.deadline`, if the Hand's autoAward stands, K signs `Award` for the best
+ *   pass and J_id sends `G.award`. Anyone may call it; only K's signature makes it pay.
+ * - `watchPaid`: when Core shows the Hand thanked, the paid answer's envelope (words, fields, salt,
+ *   give link) goes to R by NIP-17, and every answer and the rule's values are erased. A Hand closed
+ *   without a thank is a refund. Unpaid answers are erased then too.
+ */
+import { encodeAbiParameters, hashTypedData, isAddressEqual, keccak256, recoverTypedDataAddress, zeroHash, type Hex } from "viem";
+import { AWARD_TYPES, PICK_TYPES, THANK_TAG, guardDomain } from "@ahand/sdk";
+
+import type { AwardBody, GuardedGive, PickBody, PickRequest } from "./api.ts";
+import { errorCode, log } from "./log.ts";
+import type { Mod, ServedHand } from "./main.ts";
+import { publish, sealTo } from "./nostr.ts";
+import { ensureName } from "./spawn.ts";
+
+const HEX32 = /^0x[0-9a-fA-F]{64}$/;
+const SIG = /^0x[0-9a-fA-F]+$/;
+
+export function thankTag(tag: string, cardsHash: Hex): Hex {
+  return keccak256(encodeAbiParameters([{ type: "string" }, { type: "bytes32" }], [tag, cardsHash]));
+}
+
+/**
+ * POST /v1/pick. The owner's signature is checked first, over the request's own giveHash and
+ * cardsHash, and every refusal to anyone else is the same "bad-sig": nobody but the owner learns
+ * whether a cardsHash was published or a Give is held (REVIEW-1 #16).
+ */
+export async function pick(mod: Mod, req: PickRequest): Promise<PickBody> {
+  const scope = { chainId: req.chainId, handId: String(req.handId) };
+  const h = mod.served(req.chainId, req.handId);
+  if (!h) return { ...scope, refused: "unknown-give" };
+  if (!HEX32.test(req.giveHash ?? "") || !HEX32.test(req.cardsHash ?? "") || typeof req.sig !== "string" || !SIG.test(req.sig)) {
+    return { ...scope, refused: "bad-sig" };
+  }
+  const message = { handId: h.handId, giveHash: req.giveHash, cardsHash: req.cardsHash };
+  const d = guardDomain(h.chainId, h.guard);
+  let byOwner = false;
+  try {
+    const signer = await recoverTypedDataAddress({ domain: d, types: PICK_TYPES, primaryType: "Pick", message, signature: req.sig });
+    byOwner = isAddressEqual(signer, h.owner);
+  } catch {
+    byOwner = false;
+  }
+  if (!byOwner) {
+    // ERC-1271 / 7702: the guard checks with SignatureChecker; we ask the owner's code the same way.
+    byOwner = await mod.base.signerCodeSays(h.owner, hashTypedData({ domain: d, types: PICK_TYPES, primaryType: "Pick", message }), req.sig);
+  }
+  if (!byOwner) return { ...scope, refused: "bad-sig" };
+  // From here on the caller is the owner, who may know what is published.
+  if (!h.published.has(req.cardsHash.toLowerCase())) return { ...scope, refused: "unknown-cards" };
+  const answer = h.answers.get(req.giveHash.toLowerCase());
+  if (!answer) return { ...scope, refused: "unknown-give" };
+  try {
+    const txHash = await mod.base.thankPicked(h.guard, h.handId, answer.shakes, answer.give, req.cardsHash, req.sig);
+    h.pick = { giveHash: req.giveHash, cardsHash: req.cardsHash, txHash };
+    log("I_PICK", { hand: h.handId, tx: txHash });
+    return { ...scope, txHash };
+  } catch (error) {
+    log("E_PICK", { hand: h.handId, kind: errorCode(error) });
+    throw error;
+  }
+}
+
+/**
+ * POST /v1/award/:chain/:id. Concurrent calls share one signature and one transaction; the answers
+ * held before the call are checked first, so the best pass is chosen among all of them.
+ */
+export function award(mod: Mod, chainId: number, handId: bigint): Promise<AwardBody> {
+  const h = mod.served(chainId, handId);
+  if (!h) return awardOnce(mod, chainId, handId);
+  if (h.awarding) return h.awarding;
+  const run = awardOnce(mod, chainId, handId);
+  h.awarding = run;
+  // A refusal or a failed send may be tried again by a later call; a sent Award is kept.
+  run.then((body) => {
+    if (!("txHash" in body)) h.awarding = undefined;
+  }, () => (h.awarding = undefined));
+  return run;
+}
+
+async function awardOnce(mod: Mod, chainId: number, handId: bigint): Promise<AwardBody> {
+  const scope = { chainId, handId: handId.toString() };
+  const h = mod.served(chainId, handId);
+  if (!h) return { ...scope, refused: "no-pass" };
+  const now = await mod.base.now();
+  mod.chainTime = Math.max(mod.chainTime, now.timestamp);
+  if (now.timestamp < h.terms.deadline) return { ...scope, refused: "too-early" };
+  if (!h.terms.autoAward || h.engine.autoAwardOff()) return { ...scope, refused: "no-auto-award" };
+  if (h.award) return { ...scope, ...h.award, awardSig: h.award.awardSig };
+  await mod.allChecked(h);
+  const best = mod.engine.bestPass(h.cards);
+  const answer = best && h.answers.get(best.giveHash.toLowerCase());
+  if (!best || !answer || !h.plain) return { ...scope, refused: "no-pass" };
+  const cardsHash = h.plain.cardsHash;
+  const awardSig = await mod.keys.k.signTypedData({
+    domain: guardDomain(h.chainId, h.guard),
+    types: AWARD_TYPES,
+    primaryType: "Award",
+    message: { handId: h.handId, giveHash: best.giveHash, cardsHash },
+  });
+  try {
+    const txHash = await mod.base.award(h.guard, h.handId, answer.shakes, answer.give, cardsHash, awardSig);
+    h.award = { giveHash: best.giveHash, cardsHash, txHash, awardSig };
+    log("I_AWARD", { hand: h.handId, tx: txHash });
+    return { ...scope, txHash, giveHash: best.giveHash, cardsHash, awardSig };
+  } catch (error) {
+    log("E_AWARD", { hand: h.handId, kind: errorCode(error) });
+    throw error;
+  }
+}
+
+/**
+ * The reveal R receives: the paid helper's give as the helper sent it (words, fields, salt, give
+ * link unchanged), resealed by N. So that `@ahand/deliver`'s `unwrapEnvelope` takes it, its
+ * `replyTo` is N, the seal's author; the helper's own chat key, where the asker's replies go after
+ * payment, travels in `helper`. An empty `fields` is left out (`checkEnvelope` refuses one).
+ */
+export function revealEnvelope(given: GuardedGive, n: Hex): Omit<GuardedGive, "fields"> & { fields?: GuardedGive["fields"]; helper: Hex } {
+  const hasFields = Object.values(given.fields).some((v) => v !== undefined);
+  return {
+    v: 1,
+    kind: "give",
+    hand: given.hand,
+    giveLink: given.giveLink,
+    text: given.text,
+    ...(hasFields ? { fields: given.fields } : {}),
+    salt: given.salt,
+    replyTo: n,
+    helper: given.replyTo,
+  };
+}
+
+/**
+ * Erases what the Hand held: answers' words, fields and salts, the rule's hidden values, and the
+ * core's state (compiled spellings, every wrong guess). Counters, cards (codes only) and outcome stay.
+ */
+export function erase(h: ServedHand): void {
+  h.answers.clear();
+  h.links.clear();
+  h.exact.clear();
+  h.copies.clear();
+  for (const slot of h.rule.slots) {
+    slot.value = "";
+    slot.variants = [];
+  }
+  const wrong = h.engine.wrongGuesses();
+  const mode = h.engine.mode();
+  h.engine = { wrongGuesses: () => wrong, autoAwardOff: () => true, mode: () => mode, mod: async () => ({ drop: "junk" }) };
+  h.erased = true;
+}
+
+/** How many ticks a reveal that no relay acknowledged is tried again before the Hand is erased anyway (about an hour). */
+export const MAX_REVEAL_TRIES = 900;
+
+/**
+ * Looks at one Hand on chain. Thanked: once the thank is in Base's safe head, the paid answer goes
+ * to R, and only after a relay took it are the answers erased (a failed publish is tried again
+ * next tick, up to MAX_REVEAL_TRIES). Refunded or expired unpaid: erased, nothing revealed.
+ */
+export async function settle(mod: Mod, h: ServedHand): Promise<void> {
+  if (h.erased) return;
+  const facts = await mod.base.hand(h.handId);
+  if (facts.state === "thanked") {
+    // A thank seen at the latest block could still be reorged away: reveal only what is safe.
+    const safe = await mod.base.thankAt(h.handId, "safe");
+    if (safe.giveHash === zeroHash) return;
+    const { giveHash, dataHash } = safe;
+    const answer = h.answers.get(giveHash.toLowerCase());
+    let by: "pick" | "award" = "pick";
+    if (h.award && dataHash.toLowerCase() === thankTag(THANK_TAG.award, h.award.cardsHash).toLowerCase()) by = "award";
+    const txHash = (by === "award" ? h.award?.txHash : h.pick?.txHash) ?? zeroHash;
+    let revealed = false;
+    if (answer) {
+      const { wrap } = sealTo(h.rule.reveal, revealEnvelope(answer.envelope, mod.keys.n), mod.keys.nSecret);
+      const answers = await publish(mod.config.relays, wrap);
+      revealed = answers.some((a) => a.ok);
+      log(revealed ? "I_REVEAL" : "W_REVEAL", { hand: h.handId, acks: answers.filter((a) => a.ok).length, tries: h.revealTries });
+      if (!revealed && ++h.revealTries < MAX_REVEAL_TRIES) return;
+    }
+    h.outcome = { by, txHash, revealed };
+    log("I_THANKED", { hand: h.handId, by: by === "award" ? "AWARD" : "PICK" });
+    erase(h);
+  } else if (facts.state === "refunded") {
+    h.outcome = { by: "refund", txHash: zeroHash, revealed: false };
+    erase(h);
+  } else if (facts.state === "expired") {
+    // Past expiry nothing can be thanked: unpaid answers are erased whether or not anyone refunds.
+    erase(h);
+  }
+}
+
+/** Every few seconds, each served Hand with answers is looked at on chain. */
+export function watchPaid(mod: Mod, everyMs = 4_000): { stop(): void } {
+  let stopped = false;
+  let running = false;
+  let ticks = 0;
+  const tick = async () => {
+    if (stopped || running) return;
+    running = true;
+    ticks++;
+    try {
+      for (const h of mod.hands.values()) {
+        if (h.erased) continue;
+        try {
+          // About once a minute: a Hand's name cleared by the owner (a squatted label) is spawned again.
+          if (ticks % 15 === 0) await ensureName(mod, h);
+          await settle(mod, h);
+        } catch (error) {
+          log("W_CHAIN", { hand: h.handId, kind: errorCode(error) });
+        }
+      }
+    } finally {
+      running = false;
+    }
+  };
+  const timer = setInterval(tick, everyMs);
+  return {
+    stop() {
+      stopped = true;
+      clearInterval(timer);
+    },
+  };
+}
