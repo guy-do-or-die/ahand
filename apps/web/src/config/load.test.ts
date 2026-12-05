@@ -232,7 +232,7 @@ describe("guarded Hands (guard)", () => {
   });
 
   test("the verifier and its chain are the ones the SDK pins, and nothing else", () => {
-    expect(() => parseConfig(withGuard({ verifier: "judge.other.eth" }))).toThrow(/guard.verifier must be judge.ahand.eth/);
+    expect(() => parseConfig(withGuard({ verifier: "judge.other.eth" }))).toThrow(/guard.verifier must be mod.ahand.eth/);
     expect(() => parseConfig(withGuard({ ens: { chainId: 1, rpcUrls: ["https://ethereum-rpc.publicnode.com"] } }))).toThrow(/guard.ens.chainId must be 11155111/);
     expect(() => parseConfig(withGuard({ ens: { chainId: ENS_CHAIN_ID, rpcUrls: [] } }))).toThrow(/guard.ens.rpcUrls must name at least one RPC/);
     expect(() => parseConfig(withGuard({ ens: { chainId: ENS_CHAIN_ID, rpcUrls: ["http://sepolia.example"] } }))).toThrow(/guard.ens.rpcUrls\[0\] must start with https:/);

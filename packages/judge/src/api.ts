@@ -6,7 +6,7 @@
  *   K   an EVM key: signs every response body, `Held`, `Award` and the `ahand.instance` record;
  *       it is `terms.verifier` of the guard and the `judge.k1` statement of the Hand.
  *   N   a Nostr key: answers and rules are sealed to it; it is the `inbox.n1` statement.
- * J_id is the verifier's gas key (from the encrypted env): `addr(60)` of judge.ahand.eth.
+ * J_id is the verifier's gas key (from the encrypted env): `addr(60)` of mod.ahand.eth.
  * R is the asker's reveal key (`reveal.n1`): cards and the paid words are sealed to it.
  *
  * Wire conventions:
@@ -82,7 +82,7 @@ export interface HandScoped {
 export type HostMode = "tee" | "operator";
 
 export interface InfoBody {
-  /** J_id: the gas key, `addr(60)` of judge.ahand.eth. */
+  /** J_id: the gas key, `addr(60)` of mod.ahand.eth. */
   jId: Address;
   /** K: this instance's EVM key. */
   k: Address;
@@ -442,7 +442,7 @@ export interface GuardedGive {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The ahand.instance record (judge.ahand.eth), written by J_id at each start
+// The ahand.instance record (mod.ahand.eth), written by J_id at each start
 // ---------------------------------------------------------------------------------------------
 
 /**

@@ -9,7 +9,7 @@ import {HandSpawner, IVerifiableFactory, IJudgeRegistry, RoleGrant} from "../src
 library JudgeEns {
     /// The verifier's label under ahand.eth; every script and the spawner take the name from here. Keep it equal to
     /// JUDGE_NAME in packages/sdk/src/guard-names.ts.
-    string constant LABEL = "judge";
+    string constant LABEL = "mod";
 
     address constant AHAND_OWNER = 0x830bc5551e429DDbc4E9Ac78436f8Bf13Eca8434;
     address constant AHAND_REGISTRY = 0x16DA26A64fE6390CA47D0A3b12f75BE89487D297;
