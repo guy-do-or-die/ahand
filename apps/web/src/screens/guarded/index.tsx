@@ -89,9 +89,9 @@ function Body({ chainId, core, handId, r, base: endpoint }: { chainId: number; c
   return (
     <>
       <StatusLine state={state} terms={terms} />
-      <Counters verifier={verifier} base={endpoint} />
+      <Counters verifier={verifier} base={endpoint} closed={closed} />
       {state === "thanked" ? (
-        <Revealed chainId={chainId} core={core} handId={handId} openedAt={hand.data.coreHand.openedAt} r={r} paid={paid} pickTx={verifier?.status.state === "ok" ? verifier.status.value?.pick?.txHash : undefined} />
+        <Revealed chainId={chainId} core={core} handId={handId} r={r} paid={paid} pickTx={verifier?.status.state === "ok" ? (verifier.status.value?.outcome?.txHash ?? verifier.status.value?.pick?.txHash) : undefined} />
       ) : (
         <Answers chainId={chainId} handId={handId} r={r} base={base} terms={terms} verifier={verifier} open={state === "open"} />
       )}
@@ -116,14 +116,15 @@ function StatusLine({ state, terms }: { state?: string; terms: GuardTerms }) {
   );
 }
 
-function Counters({ verifier, base }: { verifier?: Verifier; base: string | null | undefined }) {
+function Counters({ verifier, base, closed }: { verifier?: Verifier; base: string | null | undefined; closed: boolean }) {
   if (base === undefined) return <p className="ah-meta m-0" role="status">{t("guarded.reading")}</p>;
   if (base === null) return <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.judge.none")}</p>;
   const status = verifier?.status;
   if (!status || status.state === "reading") return <p className="ah-meta m-0" role="status">{t("guarded.reading")}</p>;
   if (status.state === "failed") return <JudgeTrouble error={status.error} />;
   const value = status.value;
-  if (!value) return <MetaLine text={t("guarded.counts", { received: 0, dropped: 0 })} dim />;
+  // A verifier that does not know the Hand (it restarted, or never took the rule) has nothing to count.
+  if (!value || value.status === "unknown") return closed ? null : <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3" data-testid={GTID.trouble} data-value="unknown">{t("guarded.judge.gone")}</p>;
   return (
     <div data-testid={GTID.counts} data-received={value.received} data-dropped={droppedTotal(value)}>
       <MetaLine text={t("guarded.counts", { received: value.received, dropped: droppedTotal(value) })} />
@@ -243,8 +244,8 @@ function PickControl({ card, chainId, handId, cardsHash, picking, owner, onChoos
   );
 }
 
-function Revealed({ chainId, core, handId, openedAt, r, paid, pickTx }: { chainId: number; core: Address; handId: bigint; openedAt: number; r?: Hex; paid?: Hex; pickTx?: Hex }) {
-  const hand = useMemo(() => ({ chainId, core, handId, openedAt }), [chainId, core, handId, openedAt]);
+function Revealed({ chainId, core, handId, r, paid, pickTx }: { chainId: number; core: Address; handId: bigint; r?: Hex; paid?: Hex; pickTx?: Hex }) {
+  const hand = useMemo(() => ({ chainId, core, handId }), [chainId, core, handId]);
   const check: RevealCheck | undefined = useReveal(r, hand, paid);
   const explorer = pickTx ? explorerUrl("tx", pickTx) : undefined;
   if (!r) return <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.noKey")}</p>;
@@ -260,7 +261,7 @@ function Revealed({ chainId, core, handId, openedAt, r, paid, pickTx }: { chainI
           {Object.keys(check.fields).length > 0 ? (
             <ul className="m-0 flex list-none flex-col gap-1 p-0">
               {Object.entries(check.fields).map(([slot, value]) => (
-                <li key={slot} className="m-0">
+                <li key={slot} className="ah-meta m-0">
                   {value}
                 </li>
               ))}

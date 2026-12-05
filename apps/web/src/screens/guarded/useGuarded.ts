@@ -127,7 +127,7 @@ function transportOf(): GiveTransport {
  * Core paid. The first that passes is the reveal; one that fails is remembered as refused, so the
  * page can say that words came that are not the paid ones.
  */
-export function useReveal(r: Hex | undefined, hand: { chainId: number; core: Address; handId: bigint; openedAt: number } | undefined, paid: Hex | undefined): RevealCheck | undefined {
+export function useReveal(r: Hex | undefined, hand: { chainId: number; core: Address; handId: bigint } | undefined, paid: Hex | undefined): RevealCheck | undefined {
   const [found, setFound] = useState<{ key: string; check: RevealCheck }>();
   const key = r && hand && paid ? `${r}|${hand.chainId}|${hand.core}|${hand.handId}|${paid}` : undefined;
   useEffect(() => {
@@ -144,15 +144,16 @@ export function useReveal(r: Hex | undefined, hand: { chainId: number; core: Add
         setFound((before) => (before?.key === key && before.check.ok ? before : { key, check }));
       });
     };
-    // Nothing about this Hand was sent before it was raised: the relays are read from then on.
-    const stop = transportOf().listen(r, onEnvelope, hand.openedAt, {
+    // R is this Hand's own key, so everything sent to it is about this Hand: no time bound, which
+    // would set the chain's clock against the senders' (a stand's chain runs weeks ahead).
+    const stop = transportOf().listen(r, onEnvelope, undefined, {
       hand: { chainId: hand.chainId, core: hand.core, handId: hand.handId.toString() },
     });
     return () => {
       live = false;
       stop();
     };
-  }, [key, r, hand?.chainId, hand?.core, hand?.handId, hand?.openedAt, paid]);
+  }, [key, r, hand?.chainId, hand?.core, hand?.handId, paid]);
   return found && found.key === key ? found.check : undefined;
 }
 

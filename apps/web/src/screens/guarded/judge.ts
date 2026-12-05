@@ -83,6 +83,8 @@ export interface Status {
   received: number;
   dropped: Record<DroppedReason, number>;
   pick?: { giveHash: Hex; cardsHash: Hex; txHash?: Hex };
+  /** How the Hand ended, once it did: by the owner's Pick, K's Award at the deadline, or a refund. */
+  outcome?: { by: "pick" | "award" | "refund"; txHash: Hex; revealed: boolean };
   ens?: { name: string; spawnTx?: Hex };
 }
 
@@ -106,6 +108,10 @@ export function statusOf(body: Record<string, unknown>): Status {
   if (pick && typeof pick.giveHash === "string" && BYTES32.test(pick.giveHash) && typeof pick.cardsHash === "string" && BYTES32.test(pick.cardsHash)) {
     out.pick = { giveHash: pick.giveHash as Hex, cardsHash: pick.cardsHash as Hex };
     if (typeof pick.txHash === "string" && BYTES32.test(pick.txHash)) out.pick.txHash = pick.txHash as Hex;
+  }
+  const outcome = body.outcome as Record<string, unknown> | undefined;
+  if (outcome && (outcome.by === "pick" || outcome.by === "award" || outcome.by === "refund") && typeof outcome.txHash === "string" && BYTES32.test(outcome.txHash)) {
+    out.outcome = { by: outcome.by, txHash: outcome.txHash as Hex, revealed: outcome.revealed === true };
   }
   const ens = body.ens as Record<string, unknown> | undefined;
   if (ens && typeof ens.name === "string" && /^[a-z0-9.-]{1,255}$/.test(ens.name)) {
