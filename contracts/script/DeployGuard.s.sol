@@ -7,7 +7,7 @@ import {VmSafe} from "forge-std/Vm.sol";
 import {AHandCore} from "../src/AHandCore.sol";
 import {AHandGuardFactory} from "../src/guard/AHandGuardFactory.sol";
 import {IHandNameReader} from "../src/guard/IAHandGuard.sol";
-import {ENSv2HandNameReader, IHandSpawnerNames} from "../src/guard/ENSv2HandNameReader.sol";
+import {StandHandNameReader} from "../src/guard/StandHandNameReader.sol";
 
 /// @dev Both deployments go by CREATE2 through the deterministic deployer, so an address follows
 ///      from its constructor arguments and this commit's code, not from who sends it, and running
@@ -27,39 +27,13 @@ abstract contract Create2Once is Script {
     }
 }
 
-/// @notice Deploys the Hand name reader on Ethereum Sepolia over the mod's AHandSpawner and ENSv2's
-///         UniversalResolver. Prints its address, the HAND_NAMES of `DeployGuard`.
-///
-///         MOD_SPAWNER=<AHandSpawner> forge script script/DeployGuard.s.sol:DeployHandNames
-///           --rpc-url <sepolia> --account default --sender <owner> --broadcast --skip-simulation --slow
-///         (--skip-simulation: forge's own gas estimate for a CREATE2 deployment ran out of gas on Sepolia)
-contract DeployHandNames is Create2Once {
-    bytes32 public constant SALT = keccak256("aHand.guard.names/1");
-    /// @notice ENSv2 UniversalResolver on Ethereum Sepolia.
-    address public constant UNIVERSAL_RESOLVER = 0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe;
-
-    function run() external returns (ENSv2HandNameReader reader) {
-        require(block.chainid == 11155111, "DeployHandNames: ENSv2 is read on Ethereum Sepolia");
-        IHandSpawnerNames spawner = IHandSpawnerNames(vm.envAddress("MOD_SPAWNER"));
-        require(address(spawner).code.length != 0, "DeployHandNames: no spawner at MOD_SPAWNER");
-        vm.startBroadcast();
-        reader = deploy(spawner, UNIVERSAL_RESOLVER);
-        vm.stopBroadcast();
-        console.log("HAND_NAMES", address(reader));
-    }
-
-    function deploy(IHandSpawnerNames spawner, address ur) public returns (ENSv2HandNameReader) {
-        return ENSv2HandNameReader(
-            _once(SALT, abi.encodePacked(type(ENSv2HandNameReader).creationCode, abi.encode(spawner, ur)))
-        );
-    }
-}
-
 /// @notice Deploys AHandGuardFactory (and with it the guard implementation) over the chain's Core,
 ///         Circle's USDC and the Hand name reader HAND_NAMES (no default: the award must check the
 ///         Hand's name). Core is read from deployments/<chainId>.json if there is one, else its
 ///         CREATE2 address, the same on every chain; GUARD_CORE / GUARD_USDC override. Writes
 ///         deployments/<chainId>-guard.json on --broadcast.
+///         On the local stand (31337) without HAND_NAMES it deploys a StandHandNameReader whose namer
+///         is STAND_NAMER (default: the sender) and uses that; on any other chain HAND_NAMES is required.
 ///
 ///         HAND_NAMES=<reader> forge script script/DeployGuard.s.sol:DeployGuard
 ///           --rpc-url <sepolia> --account default --sender <owner> --broadcast --skip-simulation --slow
@@ -69,6 +43,9 @@ contract DeployGuard is Create2Once {
     /// @notice Core's CREATE2 address as this tree builds it (script/Deploy.s.sol), where no deployment
     ///         record names one: Ethereum Sepolia.
     address public constant CORE = 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7;
+    /// @notice The salt of the stand reader's CREATE2 deployment.
+    bytes32 public constant STAND_NAMES_SALT = keccak256("aHand.guard.names.stand/1");
+    uint256 constant LOCAL_CHAIN_ID = 31337;
 
     function run() external returns (AHandGuardFactory factory) {
         string memory chain = vm.toString(block.chainid);
@@ -76,13 +53,15 @@ contract DeployGuard is Create2Once {
         address coreDefault = vm.isFile(record) ? vm.parseJsonAddress(vm.readFile(record), ".core") : CORE;
         AHandCore core = AHandCore(vm.envOr("GUARD_CORE", coreDefault));
         address usdc = vm.envOr("GUARD_USDC", circleUsdc(block.chainid));
-        IHandNameReader names = IHandNameReader(vm.envAddress("HAND_NAMES"));
+        IHandNameReader names = IHandNameReader(vm.envOr("HAND_NAMES", address(0)));
+        bool stand = address(names) == address(0) && block.chainid == LOCAL_CHAIN_ID;
         require(address(core).code.length != 0, "DeployGuard: no Core at that address on this chain");
         require(usdc.code.length != 0, "DeployGuard: no USDC at that address on this chain");
-        require(address(names).code.length != 0, "DeployGuard: no reader at HAND_NAMES on this chain");
+        require(stand || address(names).code.length != 0, "DeployGuard: no reader at HAND_NAMES on this chain");
 
         uint256 startBlock = block.number;
         vm.startBroadcast();
+        if (stand) names = deployStandNames(vm.envOr("STAND_NAMER", msg.sender));
         factory = deploy(core, usdc, names);
         vm.stopBroadcast();
 
@@ -126,6 +105,14 @@ contract DeployGuard is Create2Once {
             '","deployBlock":',
             vm.toString(startBlock),
             "}"
+        );
+    }
+
+    /// @notice The local stand's reader for `namer`, deployed if it is not there yet. Chain 31337 only.
+    function deployStandNames(address namer) public returns (StandHandNameReader) {
+        require(block.chainid == LOCAL_CHAIN_ID, "DeployGuard: the stand reader is for chain 31337 only");
+        return StandHandNameReader(
+            _once(STAND_NAMES_SALT, abi.encodePacked(type(StandHandNameReader).creationCode, abi.encode(namer)))
         );
     }
 
