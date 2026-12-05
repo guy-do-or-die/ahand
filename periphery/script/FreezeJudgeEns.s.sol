@@ -1,37 +1,31 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 
-import {Script, console} from "forge-std/Script.sol";
-import {JudgeEns, IJudgeUserRegistry, IJudgeResolver} from "./DeployJudgeEns.s.sol";
+import {console} from "forge-std/Script.sol";
+import {JudgeEns, JudgeEnsLive, IJudgeUserRegistry, IJudgeResolver} from "./DeployJudgeEns.s.sol";
 import {HandSpawner} from "../src/HandSpawner.sol";
 
-/// The freeze at gate B3 (spec §10.2), irreversible, mod-admin only, after the owner's "now":
-///   JUDGE_COMPOSE=0x<hash>[,0x<hash>] forge script script/FreezeJudgeEns.s.sol --rpc-url sepolia --private-key ... --broadcast --skip-simulation
-/// Writes ahand.compose, freezes the spawner's judge and endpoint, and drops mod-admin's root roles on the verifier's
-/// registry and resolver, so the role graph shows only the ahand.eth owner at the root.
-contract FreezeJudgeEns is Script {
+/// Run C, the freeze at gate B3 (spec §10.2), after the owner's "now". One password, two transactions:
+///   JUDGE_COMPOSE=0x<hash>[,0x<hash>]
+///   forge script --root periphery periphery/script/FreezeJudgeEns.s.sol --rpc-url <sepolia>
+///     --account default --sender <owner> --broadcast --skip-simulation --slow --optimize --optimizer-runs 200
+/// Writes ahand.compose and freezes the spawner: its judge and endpoint never change again. Irreversible for the
+/// spawner. The ahand.eth owner stays the only root of the verifier's registry and resolver.
+contract FreezeJudgeEns is JudgeEnsLive {
     function run() external {
-        address admin = msg.sender;
-        IJudgeUserRegistry registry = IJudgeUserRegistry(vm.envAddress("JUDGE_REGISTRY"));
-        IJudgeResolver resolver = IJudgeResolver(vm.envAddress("JUDGE_RESOLVER"));
-        HandSpawner spawner = HandSpawner(vm.envAddress("JUDGE_SPAWNER"));
+        onlyOwner();
+        (IJudgeUserRegistry registry, IJudgeResolver resolver, HandSpawner spawner) = live();
         string memory compose = vm.envString("JUDGE_COMPOSE");
-
-        // the tree must not be left without a root, and the spawner must be ready for good
-        require(registry.roles(0, JudgeEns.AHAND_OWNER) == JudgeEns.ALL_ROLES, "owner lacks ALL on the registry");
-        require(resolver.roles(0, JudgeEns.AHAND_OWNER) == JudgeEns.ALL_ROLES, "owner lacks ALL on the resolver");
-        require(spawner.ADMIN() == admin && !spawner.frozen(), "not the spawner's admin, or frozen already");
-        require(bytes(spawner.endpoint()).length > 0, "spawner has no endpoint");
         require(bytes(compose).length >= 66, "JUDGE_COMPOSE is not a hash");
+        require(spawner.ADMIN() == msg.sender && !spawner.frozen(), "not the spawner's admin, or frozen already");
+        require(bytes(spawner.endpoint()).length > 0, "the spawner has no endpoint: run ConnectJudgeEns first");
+        require(registry.roles(0, msg.sender) == JudgeEns.ALL_ROLES && resolver.roles(0, msg.sender) == JudgeEns.ALL_ROLES, "owner lacks ALL");
 
-        vm.startBroadcast(admin);
+        vm.startBroadcast(msg.sender);
         resolver.setText(JudgeEns.dns(), "ahand.compose", compose);
         spawner.freeze();
-        resolver.revokeRootRoles(JudgeEns.ALL_ROLES, admin);
-        registry.revokeRootRoles(JudgeEns.ALL_ROLES, admin);
         vm.stopBroadcast();
-
-        require(registry.roles(0, admin) == 0 && resolver.roles(0, admin) == 0, "mod-admin still holds a root role");
-        console.log("frozen; mod-admin holds no root role on", JudgeEns.LABEL);
+        console.log("frozen: judge", spawner.judge());
+        console.log("endpoint", spawner.endpoint());
     }
 }
