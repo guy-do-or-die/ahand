@@ -21,6 +21,8 @@
  *   POST /v1/rules                   RulesRequest      → Signed<RulesBody>
  *   GET  /v1/hands/:chain/:id        Signed<HandBody>
  *   GET  /v1/hands/:chain/:id/cards  Signed<CardsBody>  (opens to CardsPlain with R)
+ *        needs `Authorization: Nostr <NIP-98 event signed by R>` (u = the full URL, method GET,
+ *        created_at within 120 s), else 401; the plaintext is padded to 16384 bytes
  *   GET  /v1/held/:giveHash          Signed<HeldBody> or 404
  *   POST /v1/pick                    PickRequest       → Signed<PickBody>
  *   POST /v1/award/:chain/:id        (no body)         → Signed<AwardBody>
