@@ -11,7 +11,7 @@ import { MAINNET_RPCS } from "@ahand/sdk";
 import type { Address, Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
-import { CHAIN, MAINNET_RPC, composeText, deployed } from "../scripts/compose.ts";
+import { CHAIN, MAINNET_RPC, composeText, deployed, enclaveFiles } from "../scripts/compose.ts";
 import type { Card } from "../src/api.ts";
 import { award } from "../src/award.ts";
 import { keysWith } from "../src/keys.ts";
@@ -25,7 +25,7 @@ const json = (path: string) => JSON.parse(readFileSync(join(REPO, path), "utf8")
 const FACTORY = privateKeyToAddress(generatePrivateKey());
 const RELAYS = ["wss://a.example", "wss://b.example"];
 const text = (over: Partial<Parameters<typeof composeText>[1]> = {}) =>
-  composeText(Buffer.from("export function main(){}"), { model: "stub", core: deployed().core, factory: FACTORY, usdc: CHAIN.usdc, relays: RELAYS, ...over });
+  composeText(Buffer.from("export function main(){}"), { model: "stub", core: deployed().core, factory: FACTORY, usdc: CHAIN.usdc, relays: RELAYS, deps: enclaveFiles(), ...over });
 
 /** The compose's `environment` as the container gets it: key → value, quotes off. */
 function environment(compose: string): Record<string, string> {
@@ -82,7 +82,7 @@ describe("the compose's literals", () => {
   test("names are off: ENS off, no ENS variable beside it, the mainnet RPC there, and only the two secrets from outside", () => {
     const compose = text();
     expect(Object.keys(environment(compose))).toEqual([
-      "MOD_MODE", "MODEL", "CHAIN_ID", "RPCS", "CORE", "GUARD_FACTORY", "USDC", "RELAYS", "MAINNET_RPC", "ENS", "PORT", "MOD_ID_KEY", "ACI_KEY", "MOD_JS_0",
+      "MOD_MODE", "MODEL", "CHAIN_ID", "RPCS", "CORE", "GUARD_FACTORY", "USDC", "RELAYS", "MAINNET_RPC", "ENS", "PORT", "MOD_ID_KEY", "ACI_KEY", "MOD_PACKAGE", "MOD_LOCK", "MOD_JS_0",
     ]);
     expect(compose).toContain('      ENS: "off"\n');
     expect(compose).not.toMatch(/ENS_CHECK|ENS_UR|SPAWNER|PUBLIC_URL|11155111/);

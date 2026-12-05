@@ -4,13 +4,13 @@ import { afterAll, describe, expect, test } from "bun:test";
 import type { Address } from "viem";
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 
-import { CHAIN, MAINNET_RPC, composeText, deployed } from "../scripts/compose.ts";
+import { CHAIN, MAINNET_RPC, composeText, deployed, enclaveFiles } from "../scripts/compose.ts";
 import { MIN_GAS_WEI, literal, preflight } from "../scripts/preflight.ts";
 import { SEPOLIA_UR } from "../src/ens.ts";
 import { node } from "./node.ts";
 
 const FACTORY = privateKeyToAddress(generatePrivateKey());
-const text = () => composeText(Buffer.from("export function main(){}"), { model: "stub", core: deployed().core, factory: FACTORY, usdc: CHAIN.usdc, relays: ["wss://a.example"] });
+const text = () => composeText(Buffer.from("export function main(){}"), { model: "stub", core: deployed().core, factory: FACTORY, usdc: CHAIN.usdc, relays: ["wss://a.example"], deps: enclaveFiles() });
 
 const nodes: { stop(): void }[] = [];
 afterAll(() => nodes.forEach((n) => n.stop()));

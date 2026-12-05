@@ -9,11 +9,31 @@
  * The mod runs from the pinned `oven/bun` image; its code is not in an image of ours but in
  * the compose itself, so the compose hash in the quote covers the code byte for byte:
  *
- *   1. `bun build src/main.ts --target=bun --minify` inside the pinned image (same bun, same output);
+ *   1. `bun build src/main.ts --target=bun --minify` inside the pinned image (same bun, same output),
+ *      the workspace packages (@ahand/sdk, @ahand/deliver, @ahand/abi) bundled in and the npm
+ *      packages left out: exactly the dependencies of apps/mod/enclave/package.json, at the
+ *      versions apps/mod pins (`enclaveFiles`);
  *   2. gzip (level 9, no name, no time) and base64, inside the same image;
  *   3. cut into pieces under 128 KB (Linux's limit on one environment string) as literal
- *      `MOD_JS_<i>` environment values, which any docker compose version reads;
- *   4. a few lines of loader in `command` join, gunzip and import them.
+ *      `MOD_JS_<i>` environment values, which any docker compose version reads; the committed
+ *      apps/mod/enclave/package.json and bun.lock go beside them as `MOD_PACKAGE` and `MOD_LOCK`;
+ *   4. a few lines of loader in `command` write mod.js, package.json and bun.lock to a folder of
+ *      their own, run `bun install --frozen-lockfile --production --ignore-scripts` there with
+ *      PATH and HOME alone in its environment (no secret, no registry setting of the compose), and
+ *      import mod.js.
+ *
+ * Why the npm packages are installed at start and not carried: Phala refuses a compose that,
+ * with its pre-launch script, is over 200 KB, and the compose that carried them was more than
+ * twice that. compose.ts refuses a compose over MAX_COMPOSE_BYTES (180 KB), which leaves room for
+ * that script.
+ *
+ * What the start trusts that it did not when the compose carried every byte: the npm registry
+ * serves the packages' bytes, and bun.lock's sha512 integrity hashes check each tarball before it
+ * is used (a tarball that differs stops the install). The frozen lock refuses any package or
+ * version that is not in it, and the lock is a literal of the compose, so the quote's compose hash
+ * covers those hashes. If the registry is down or serves other bytes, the start fails and the
+ * container restarts (`restart: always`) until it can install. The build itself still needs no
+ * network: the lock is committed, and only the enclave installs.
  *
  * Every other value is a literal too (chain, RPCs, Core, guard factory, USDC, relays, the mainnet
  * RPC, names off), so the quote covers them (O7). Only `ACI_KEY` and `MOD_ID_KEY` come from the
@@ -35,8 +55,18 @@ import { RECOMMENDED_RELAYS } from "@ahand/deliver";
 export const BUN_IMAGE = "oven/bun@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4";
 export const CHUNK = 120_000;
 export const PORT = 8080;
+/** Phala's limit is 200 KB for the compose and its pre-launch script together: 20 KB are left to the script. */
+export const MAX_COMPOSE_BYTES = 180_000;
 
 const REPO = resolve(import.meta.dirname, "../../..");
+
+/** What the enclave installs at start: the committed package.json and bun.lock, and the package names the bundle leaves out. */
+export function enclaveFiles(dir = join(REPO, "apps/mod/enclave")): { pkg: Buffer; lock: Buffer; externals: string[] } {
+  const pkg = readFileSync(join(dir, "package.json"));
+  const lock = readFileSync(join(dir, "bun.lock"));
+  const externals = Object.keys((JSON.parse(pkg.toString("utf8")) as { dependencies: Record<string, string> }).dependencies).sort();
+  return { pkg, lock, externals };
+}
 
 /**
  * The one chain of guarded Hands: Base Sepolia, over two public RPCs, the second asked when the
@@ -59,11 +89,21 @@ export const MAINNET_RPC = "https://ethereum-rpc.publicnode.com";
 /** The flags that change the compose's bytes: passed to the inner half and named in the rebuild line. */
 const FLAGS = ["--model", "--factory", "--freeze-at", "--daily-cap"];
 
-/** The loader: joins MOD_JS_0…n, gunzips, writes /tmp/mod.js, imports it and calls its `main`. */
-const LOADER = [
-  'const p=[];for(let i=0;process.env["MOD_JS_"+i];i++){p.push(process.env["MOD_JS_"+i]);delete process.env["MOD_JS_"+i]}',
-  'require("fs").writeFileSync("/tmp/mod.js",Bun.gunzipSync(Buffer.from(p.join(""),"base64")));',
-  '(await import("/tmp/mod.js")).main()',
+/**
+ * The loader: joins MOD_JS_0…n and gunzips them to mod.js, writes MOD_PACKAGE and MOD_LOCK beside
+ * it in a folder emptied first (a restart starts clean), installs from the lock with the very bun
+ * that runs it and an environment of PATH and HOME alone, and only when that succeeded imports
+ * mod.js and calls its `main`. A failed install exits non-zero: docker restarts the container.
+ */
+export const LOADER = [
+  'const e=process.env,f=require("fs"),d=require("os").tmpdir()+"/mod",b=s=>Buffer.from(s,"base64"),p=[];',
+  'for(let i=0;e["MOD_JS_"+i];i++){p.push(e["MOD_JS_"+i]);delete e["MOD_JS_"+i]}',
+  'f.rmSync(d,{recursive:true,force:true});f.mkdirSync(d,{recursive:true});',
+  'f.writeFileSync(d+"/mod.js",Bun.gunzipSync(b(p.join(""))));',
+  'f.writeFileSync(d+"/package.json",b(e.MOD_PACKAGE));f.writeFileSync(d+"/bun.lock",b(e.MOD_LOCK));delete e.MOD_PACKAGE;delete e.MOD_LOCK;',
+  'const r=Bun.spawnSync([process.execPath,"install","--frozen-lockfile","--production","--ignore-scripts"],{cwd:d,env:{PATH:e.PATH,HOME:e.HOME},stdout:"inherit",stderr:"inherit"});',
+  'if(r.exitCode!==0){console.error(new Date().toISOString()+" E_INSTALL code="+r.exitCode);process.exit(1)}',
+  '(await import(d+"/mod.js")).main()',
 ].join("");
 
 function flag(argv: string[], name: string): string | undefined {
@@ -71,17 +111,24 @@ function flag(argv: string[], name: string): string | undefined {
   return i < 0 ? undefined : argv[i + 1];
 }
 
-/** The compose text, from the bundle's bytes and the literals. Pure: same inputs, same bytes. */
-export function composeText(bundle: Buffer, v: { model: string; core: string; factory: string; usdc: string; relays: string[]; freezeAt?: string; dailyCapUsd?: string; flags?: string }): string {
+/**
+ * The compose text, from the bundle's bytes, the enclave's package.json and bun.lock, and the
+ * literals. Pure: same inputs, same bytes. Refused over MAX_COMPOSE_BYTES.
+ */
+export function composeText(
+  bundle: Buffer,
+  v: { model: string; core: string; factory: string; usdc: string; relays: string[]; deps: { pkg: Buffer; lock: Buffer }; freezeAt?: string; dailyCapUsd?: string; flags?: string },
+): string {
   const gz = Bun.gzipSync(new Uint8Array(bundle), { level: 9 });
   const b64 = Buffer.from(gz).toString("base64");
   const chunks: string[] = [];
   for (let i = 0; i < b64.length; i += CHUNK) chunks.push(b64.slice(i, i + CHUNK));
-  const sha = createHash("sha256").update(bundle).digest("hex");
+  const sha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
   const lines = [
     "# The mod (apps/mod). Written by apps/mod/scripts/compose.ts;",
     `# rebuild and compare with: bun apps/mod/scripts/compose.ts --check <this file> ${v.flags ?? ""}`.trimEnd(),
-    `# mod.js sha256 ${sha}, ${bundle.length} bytes`,
+    `# mod.js sha256 ${sha(bundle)}, ${bundle.length} bytes`,
+    `# apps/mod/enclave/package.json sha256 ${sha(v.deps.pkg)}, bun.lock sha256 ${sha(v.deps.lock)}`,
     "services:",
     "  mod:",
     `    image: ${BUN_IMAGE}`,
@@ -107,10 +154,15 @@ export function composeText(bundle: Buffer, v: { model: string; core: string; fa
     ...(v.dailyCapUsd ? [`      MOD_DAILY_CAP_USD: "${v.dailyCapUsd}"`] : []),
     "      MOD_ID_KEY: ${MOD_ID_KEY}",
     "      ACI_KEY: ${ACI_KEY}",
+    `      MOD_PACKAGE: "${v.deps.pkg.toString("base64")}"`,
+    `      MOD_LOCK: "${v.deps.lock.toString("base64")}"`,
     ...chunks.map((c, i) => `      MOD_JS_${i}: "${c}"`),
     "",
   ];
-  return lines.join("\n");
+  const text = lines.join("\n");
+  const bytes = Buffer.byteLength(text);
+  if (bytes > MAX_COMPOSE_BYTES) throw new Error(`the compose is ${bytes} bytes, over ${MAX_COMPOSE_BYTES}: Phala refuses one over 200 KB with its pre-launch script`);
+  return text;
 }
 
 /**
@@ -137,7 +189,8 @@ export function deployed(dir = join(REPO, "contracts/deployments")): { core: str
 function inner(argv: string[]): void {
   const out = flag(argv, "--out")!;
   const bundleFile = "/tmp/mod-bundle/mod.js";
-  const build = spawnSync("bun", ["build", "src/main.ts", "--target=bun", "--minify", `--outfile=${bundleFile}`], {
+  const deps = enclaveFiles();
+  const build = spawnSync("bun", ["build", "src/main.ts", "--target=bun", "--minify", ...deps.externals.flatMap((name) => ["--external", name]), `--outfile=${bundleFile}`], {
     cwd: join(REPO, "apps/mod"),
     stdio: ["ignore", "ignore", "inherit"],
   });
@@ -152,6 +205,7 @@ function inner(argv: string[]): void {
     factory,
     usdc: CHAIN.usdc,
     relays: RECOMMENDED_RELAYS.map((r) => r.url),
+    deps,
     ...(flag(argv, "--freeze-at") ? { freezeAt: String(Number(flag(argv, "--freeze-at"))) } : {}),
     ...(flag(argv, "--daily-cap") ? { dailyCapUsd: String(Number(flag(argv, "--daily-cap"))) } : {}),
     flags: FLAGS.flatMap((f) => (flag(argv, f) ? [f, flag(argv, f)!] : [])).join(" "),
