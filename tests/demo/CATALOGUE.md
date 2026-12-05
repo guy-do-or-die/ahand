@@ -36,13 +36,13 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | uc:branching Leaked capability key, truncated route: branching | ✅ | [branching](#branching), [resigned-route](#resigned-route) |  |
 | uc:cross-language Cross-language SDK signing | ⚙️ Core/SDK |  |  |
 | uc:walletless-shake Walletless paid shake | ✅ | [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [hiring](#hiring) |  |
-| flow:raise Raise: compose, steps, share | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [zero-reward](#zero-reward), [entropy-signer](#entropy-signer) |  |
+| flow:raise Raise: compose, steps, share | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [zero-reward](#zero-reward), [entropy-signer](#entropy-signer), [guarded-hand](#guarded-hand) |  |
 | flow:my-hands My hands: unlock, answers, rebuild on another device | ✅ | [first-loop](#first-loop), [life](#life), [branching](#branching), [rebuild-other-device](#rebuild-other-device) | answers-on-a-new-device |
 | flow:care Care: add to the reward, extend | ✅ | [care-fund-extend](#care-fund-extend) |  |
-| flow:thank Thank: verdict, re-signed route, predicted receipt | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [relay-down](#relay-down), [zero-reward](#zero-reward), [resigned-route](#resigned-route), [not-set-up-giver](#not-set-up-giver) |  |
+| flow:thank Thank: verdict, re-signed route, predicted receipt | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [relay-down](#relay-down), [zero-reward](#zero-reward), [resigned-route](#resigned-route), [not-set-up-giver](#not-set-up-giver), [guarded-hand](#guarded-hand) |  |
 | flow:hand-view Hand view: expired, refund | ✅ | [life](#life), [expired-refund](#expired-refund), [reload-forgets](#reload-forgets), [offline-rpc](#offline-rpc) |  |
-| flow:shake Shake: margin, payee | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [privy-email](#privy-email) | give-words-survive-social-login |
-| flow:give Give: payee choices, delivery, thread | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [relay-down](#relay-down) |  |
+| flow:shake Shake: margin, payee | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [privy-email](#privy-email), [guarded-hand](#guarded-hand) | give-words-survive-social-login |
+| flow:give Give: payee choices, delivery, thread | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [relay-down](#relay-down), [guarded-hand](#guarded-hand) |  |
 | flow:waiting Waiting: withdraw, or withdraw to the payee for someone else | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw) |  |
 | flow:proof Proof passport and check any link | ✅ | [proof-and-check](#proof-and-check), [public-pages](#public-pages) |  |
 | flow:about-pages Print, defaults, without us | ✅ | [lost-and-found-tag](#lost-and-found-tag), [public-pages](#public-pages) |  |
@@ -1051,6 +1051,41 @@ Checked on the chain at the end:
 
 - Hand "cat" is thanked
 - Gina received 20 test dollars
+
+### guarded-hand
+
+**A hand with a mod: the right person passes, an impostor does not, words only after thanks**
+
+Anya looks for Aigerim, a neighbour she lost touch with. She raises a hand with a mod and a security question only Aigerim can answer (her dog's name, her flat). Alex passes the link on. Aigerim answers through Alex; Ruslan, an impostor, answers too. Anya sees two answers came and that only one passed, but cannot read either: they are sealed to the mod, and her own key opens nothing before she says thanks. She says thanks for the one that passed, and only then reads Aigerim's words, checked against the answer that was paid, and writes back to her.
+
+Runs on: stand · covers: flow:raise, flow:shake, flow:give, flow:thank · tags: guarded, sealed-reader
+
+| Persona | Role | Wallet |
+|---|---|---|
+| Anya | raiser | dev account 1 |
+| Alex | shaker | none |
+| Aigerim | giver | dev account 4 |
+| Ruslan | giver | dev account 5 |
+
+1. Anya looks for her old neighbour. A mod will read the answers so that nobody, Anya included, reads one for free.
+2. Anya raises a hand with a mod: “Looking for Aigerim, my neighbour at Abai Avenue 12 in Almaty, born 1998. We lost touch in 2015. If you are her, or know how to reach her, answer here.”, with a security question only the right person can answer
+3. Alex opens the link Anya sent him
+4. Alex shakes it on with no margin
+5. Aigerim gets the link from Alex
+6. Aigerim answers, and answers the security question right
+7. Ruslan finds the link too
+8. Ruslan pretends to be Aigerim and guesses the security question
+9. Anya sees how many answers came, and which passed the mod's check, without reading any
+10. Under the lens: the answers are sealed to the mod; Anya's own key opens none of them before saying thanks
+11. Anya says thanks for the answer that passed: the reward goes out
+12. Only now Anya reads the words: the very answer the thanks went to
+13. Anya writes to the helper: “Aigerim, it's Anya from the third floor! I'll call you tonight.”
+
+Checked on the chain at the end:
+
+- Hand "aigerim" is thanked
+- Aigerim received 5 test dollars
+- Ruslan received 0 test dollars
 
 ## Planned
 
