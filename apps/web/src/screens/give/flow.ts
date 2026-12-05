@@ -1,5 +1,5 @@
 import { acksNeeded } from "@ahand/deliver/relays";
-import { BPS, normalizeText, unwrapErc6492 } from "@ahand/sdk";
+import { BPS, guardedWords, normalizeText, slotValue, unwrapErc6492, type HiddenFields, type SlotId } from "@ahand/sdk";
 import { size, type Address, type Hex } from "viem";
 
 /**
@@ -150,4 +150,30 @@ export function keyFileOf(k: { address: Address; privateKey: Hex; chainId: numbe
     null,
     2,
   )}\n`;
+}
+
+// A guarded Hand's answer (the sealed reader, seal.ts).
+
+/** The values typed per slot, cleaned; undefined while one is still empty. */
+export function filledFields(slots: SlotId[], typed: Partial<Record<SlotId, string>>): HiddenFields | undefined {
+  const out: HiddenFields = {};
+  for (const slot of slots) {
+    const value = slotValue(typed[slot] ?? "");
+    if (!value || Array.from(value).length > MAX_SLOT_CHARS) return undefined;
+    out[slot] = value;
+  }
+  return out;
+}
+
+/** One value per slot, at most this long (the verifier's S0 limit). */
+export const MAX_SLOT_CHARS = 32;
+
+/** The words a guarded answer commits to: the whole text and the slot lines. */
+export function sealedWords(text: string, fields: HiddenFields): string {
+  return guardedWords(text, fields);
+}
+
+/** The guarded give, as it goes to N. */
+export function guardedEnvelope(hand: { chainId: number; core: Address; handId: string }, giveLink: string, text: string, fields: HiddenFields, salt: Hex) {
+  return { v: 1 as const, kind: "give" as const, hand, giveLink, text, fields: fields as Record<string, string>, salt };
 }
