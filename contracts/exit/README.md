@@ -18,7 +18,7 @@ pays a route a giver signed). `ahand.sh` also reads a Hand (`status`), and lets 
 
 ```sh
 export RPC=https://...            # any RPC of the chain
-export CORE=0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251   # aHand's Core, the same on every chain
+export CORE=0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7   # aHand's Core (Ethereum Sepolia), the same on every chain
 bash ahand.sh status 12
 bash ahand.sh refund 12 -- --ledger
 bash ahand.sh pending <token> <payee>
@@ -73,9 +73,12 @@ sum was read says so, while a part that left in between is not named as the caus
 Open the Core's address on the chain's explorer (Basescan, Etherscan, Blockscout), tab **Contract**.
 "Read Contract" needs nothing. "Write Contract" needs a connected wallet ("Connect to Web3") and a
 verified contract; if the explorer shows no form, use `ahand.sh` or `exit.html`. Check the address
-first: aHand's Core is `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251` on every chain.
+first: aHand's Core is `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7` on every chain where it is deployed
+(Ethereum Sepolia). Base Sepolia keeps R-108, the earlier Core at
+`0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251`, built before the audit's fixes; its calls differ, and
+its `ahand.sh` is the one of its commit: `git show 7d04a735:contracts/exit/ahand.sh`.
 
-On Base Sepolia Core's source is published, so all three explorers show its code and both tabs:
+On Base Sepolia R-108's source is published, so all three explorers show its code and both tabs:
 
 - Sourcify, an exact match of the creation code and of the code on chain:
   <https://repo.sourcify.dev/84532/0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251>
