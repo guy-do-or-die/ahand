@@ -136,18 +136,18 @@ contract WordGasTest is Test {
         AHandSignals.Receipt memory receipt = _receipt(id);
 
         vm.prank(helper);
-        signals.downAsker(id, receipt, byCounted, 1, TEXT);
+        signals.downRaiser(id, receipt, byCounted, 1, TEXT);
         vm.snapshotValue(name, vm.lastFrameGas().gasTotalUsed);
         assertEq(signals.balanceOf(raiser, signals.SIGNAL_DOWN()), 1);
     }
 
     /// On a Hand described as a public one is: one list of four statements.
-    function test_gas_downAsker_fresh() public {
-        _helperObjects(false, "downAsker_fresh");
+    function test_gas_downRaiser_fresh() public {
+        _helperObjects(false, "downRaiser_fresh");
     }
 
     /// On a Hand described as a dark one is: one list of five statements, the salt among them.
-    function test_gas_downAsker_fresh_dark() public {
+    function test_gas_downRaiser_fresh_dark() public {
         names = [bytes32("content"), "inbox.n1", "reply.a1", "salt", "title"];
         values = [
             keccak256("the details"),
@@ -156,21 +156,21 @@ contract WordGasTest is Test {
             keccak256("a salt"),
             keccak256("a title")
         ];
-        _helperObjects(false, "downAsker_fresh_dark");
+        _helperObjects(false, "downRaiser_fresh_dark");
     }
 
     /// Out of counted: the helper counted 50 whole tokens, and its 7 `SIGNAL_UP` stay 7.
-    function test_gas_downAsker_outOfCounted() public {
+    function test_gas_downRaiser_outOfCounted() public {
         _counts(helper, 100e6);
-        _helperObjects(true, "downAsker_outOfCounted");
+        _helperObjects(true, "downRaiser_outOfCounted");
         assertEq(signals.balanceOf(helper, signals.SIGNAL_UP()), 7);
     }
 
     /// Out of counted, when the helper's `SIGNAL_UP` drop: it counted 4 whole tokens, 2 of them,
     /// and one is burned.
-    function test_gas_downAsker_outOfCounted_upDrops() public {
+    function test_gas_downRaiser_outOfCounted_upDrops() public {
         _counts(helper, 8e6);
-        _helperObjects(true, "downAsker_outOfCounted_upDrops");
+        _helperObjects(true, "downRaiser_outOfCounted_upDrops");
         assertEq(signals.balanceOf(helper, signals.SIGNAL_UP()), 1);
     }
 

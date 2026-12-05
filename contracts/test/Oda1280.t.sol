@@ -198,7 +198,7 @@ contract Oda1280Test is Test {
     // ---------------------------------------------------------------------------------------
     // L2: the price of an objection against a raiser is the reward its receipt names
 
-    /// A receipt naming 99 units checks as valid, and can never carry weight: `downAsker`
+    /// A receipt naming 99 units checks as valid, and can never carry weight: `downRaiser`
     /// refuses it with `ZeroObjection`. `checkReceipt` is not asked about the price, as its
     /// NatSpec says; the helper sees the reward it accepts.
     function test_oda1280_L2_checkReceiptPassesAWeightlessReceipt_pinned() public {
@@ -211,7 +211,7 @@ contract Oda1280Test is Test {
         _thank(alice, id, carol, carolKey, carol);
         vm.prank(bob);
         vm.expectRevert(AHandSignals.ZeroObjection.selector);
-        signals.downAsker(id, receipt, false, 1, TEXT);
+        signals.downRaiser(id, receipt, false, 1, TEXT);
     }
 
     // ---------------------------------------------------------------------------------------
@@ -303,7 +303,7 @@ contract Oda1280Test is Test {
         uint256 twin = _raise(erin, address(usd), REWARD, dataHash);
         _thank(erin, twin, carol, carolKey, carol);
         vm.prank(bob);
-        signals.downAsker(twin, receipt, false, 1, TEXT);
+        signals.downRaiser(twin, receipt, false, 1, TEXT);
 
         assertEq(signals.balanceOf(erin, 6), 1);
         assertEq(signals.objected(alice), 0);
@@ -356,10 +356,10 @@ contract Oda1280Test is Test {
         AHandSignals.Receipt memory bobs = _receipt(id, bob, REWARD, names, values);
 
         vm.prank(puppet);
-        signals.downAsker(id, puppets, false, 1, TEXT);
+        signals.downRaiser(id, puppets, false, 1, TEXT);
         vm.prank(bob);
         vm.expectRevert(AHandSignals.NoRoom.selector);
-        signals.downAsker(id, bobs, false, 1, TEXT);
+        signals.downRaiser(id, bobs, false, 1, TEXT);
 
         assertEq(signals.objected(alice), 1e6);
     }
@@ -542,12 +542,12 @@ contract Oda1280Test is Test {
         AHandSignals.Receipt memory bobs = _receipt(id, bob, reward, names, values);
 
         vm.prank(puppet);
-        signals.downAsker(id, puppets, false, 1, TEXT);
+        signals.downRaiser(id, puppets, false, 1, TEXT);
         (uint128 againstRaiser,) = signals.said(id);
         assertEq(reward / 100 - againstRaiser, 5);
 
         vm.prank(bob);
         vm.expectRevert(AHandSignals.ZeroObjection.selector);
-        signals.downAsker(id, bobs, false, 1, TEXT);
+        signals.downRaiser(id, bobs, false, 1, TEXT);
     }
 }

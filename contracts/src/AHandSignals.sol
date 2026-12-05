@@ -384,7 +384,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     // mintThankByAuthor
     /// @notice The names and values are not the Hand's whole data, sorted by name. Also said by
-    ///         `mintThank` of a Hand with data, and by `downAsker` of the list a receipt shows.
+    ///         `mintThank` of a Hand with data, and by `downRaiser` of the list a receipt shows.
     error NotTheData();
     /// @notice The Hand's data names no author.
     error NoAuthor();
@@ -400,7 +400,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     // donate
     /// @notice This side of the Hand has its donation already.
     error AlreadyDonated();
-    /// @notice The Hand's token is not the measure. Also said by `downAsker` and `downGiver`.
+    /// @notice The Hand's token is not the measure. Also said by `downRaiser` and `downGiver`.
     error TokenNotMeasure();
     /// @notice Only the one recorded as having asked through the Hand, the raiser of a Hand without
     ///         data while nobody is recorded, or the signer of its thanked Give donates for it.
@@ -445,7 +445,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         was sent, and its `minOut` would be read in a measure the caller did not mean.
     error MeasureChanged();
 
-    // downAsker and downGiver
+    // downRaiser and downGiver
     /// @notice More than `WORD_WINDOW` has passed since the Hand's end: its thank, or the expiry
     ///         of a Hand nobody thanked.
     error WordTooLate();
@@ -460,7 +460,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         to less than a millionth of one whole token of the measure.
     error ZeroObjection();
 
-    // downAsker
+    // downRaiser
     /// @notice The Hand has not ended: it is open before its expiry, or was never raised.
     error NotClosed();
     /// @notice The helper is the zero address, the Hand's raiser, or the signer of the Give the
@@ -759,7 +759,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         What it takes, never zero, is its weight in millionths of a whole token, added to
     ///         the raiser's `objected`, who gets the `SIGNAL_DOWN` its new sum gives. `Down` says
     ///         it.
-    function downAsker(
+    function downRaiser(
         uint256 handId,
         Receipt calldata receipt,
         bool byCounted,
@@ -788,12 +788,12 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         is, the raiser of a Hand without data, objects once against the signer of `give`,
     ///         the Give the raiser thanked. On a Hand with data it waits for someone to be recorded
     ///         (`AskerNotRecorded`), so never where nobody can be (`mintThank`). From the thank to
-    ///         `WORD_WINDOW` after it; the token must be the measure now, as in `downAsker`. The
+    ///         `WORD_WINDOW` after it; the token must be the measure now, as in `downRaiser`. The
     ///         caller sends the objection itself and pays.
     ///         Price: 1 % of the Hand's whole reward in Core, whatever share the route left the
     ///         giver: how the route shared the reward out does not lower it. Rounded down, in a
     ///         measure of more than six decimals to whole millionths of a whole token; a zero
-    ///         price is refused. Paid as in `downAsker`, to a donee neither the signer nor the
+    ///         price is refused. Paid as in `downRaiser`, to a donee neither the signer nor the
     ///         caller; nothing reaches the signer and nothing is counted. The price is the weight,
     ///         added to the signer's `objected`, with the `SIGNAL_DOWN` its new sum gives. `Down`
     ///         says it.
@@ -830,13 +830,13 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     }
 
     /// @notice Whether a receipt of a reply to `helper` on Hand `handId` would pass the checks
-    ///         `downAsker` makes of the receipt and of the helper: `names` and `values` are the
+    ///         `downRaiser` makes of the receipt and of the helper: `names` and `values` are the
     ///         Hand's whole list and name its receipt key under `reply.a1`; `sig` is that key's
     ///         signature of `Reply(handId, helper, reward, dataHash)` under Signals' domain;
     ///         `reward` is not zero and not above the Hand's reward in Core now; `helper` is not
     ///         the zero address, not the raiser and not the signer of the Give the raiser thanked,
     ///         and has not objected against this Hand's raiser yet. Returns zero if all of it
-    ///         holds, else the selector of the error `downAsker` would give for the first that
+    ///         holds, else the selector of the error `downRaiser` would give for the first that
     ///         fails. Whether the Hand has ended, its window, its token and what room is left
     ///         against its raiser are not looked at: a helper's application can ask while the Hand
     ///         is open, before it tells what it knows. Anyone may ask; nothing changes.

@@ -37,7 +37,7 @@ import {
   signalsListOf,
   checkReceiptOnChain,
   decodeSignalsError,
-  downAskerCall,
+  downRaiserCall,
   downGiverCall,
   handEndOf,
   measuredPrice,
@@ -171,13 +171,13 @@ describe("the receipt and the calls", () => {
     expect(authorTypedData({ chainId: 8453, signals: SIGNALS }, hand).domain).toEqual({ name: "aHand", version: "signals", chainId: 8453, verifyingContract: SIGNALS });
   });
 
-  it("are Signals' downAsker and downGiver, with the approval first only when paid in fresh units", () => {
+  it("are Signals' downRaiser and downGiver, with the approval first only when paid in fresh units", () => {
     const receipt = signalsReceiptOf({ reward: 25_000_000n, sig: "0xabcd", statements });
     const textHash = textValue("No answer came.");
-    const asker = downAskerCall(SIGNALS, 7n, receipt, { payment: { byCounted: false, doneeId: 2n }, textHash });
+    const asker = downRaiserCall(SIGNALS, 7n, receipt, { payment: { byCounted: false, doneeId: 2n }, textHash });
     expect(asker.to).toBe(SIGNALS);
     expect(decodeFunctionData({ abi: SIGNALS_ABI, data: asker.data })).toEqual({
-      functionName: "downAsker",
+      functionName: "downRaiser",
       args: [7n, receipt, false, 2n, textHash],
     });
 
@@ -279,7 +279,7 @@ describe.skipIf(!existsSync(signalsBuilt))("objections on a running Signals besi
     expect(await readObjectionWindow(chain.client, chain.core, 999n)).toBeUndefined();
   });
 
-  it("checks a receipt as downAsker will, and names what fails", async () => {
+  it("checks a receipt as downRaiser will, and names what fails", async () => {
     const good = await receiptFor(helper.address, 25_000_000n);
     const at = { signals, handId, helper: helper.address };
     expect(await checkReceiptOnChain(chain.client, at, good)).toEqual({ ok: true });
@@ -297,7 +297,7 @@ describe.skipIf(!existsSync(signalsBuilt))("objections on a running Signals besi
 
     const price = raiserObjectionTakes(receipt.reward, 1_000_000n, 6)!;
     const payment = { byCounted: false, doneeId: 1n } as const;
-    const objection = downAskerCall(signals, handId, receipt, { payment, textHash: textValue("Replied, then thanked someone else.") });
+    const objection = downRaiserCall(signals, handId, receipt, { payment, textHash: textValue("Replied, then thanked someone else.") });
     let block = 0n;
     for (const call of objectionCalls({ measure: usd, signals, amount: price.amount, payment, objection })) block = await send(helper, call);
 

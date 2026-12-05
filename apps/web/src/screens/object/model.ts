@@ -3,7 +3,7 @@ import { dataHashOf, nameOf, type MatchedData, type Statement } from "@ahand/sdk
 import { encodeFunctionData, keccak256, stringToBytes, type Address, type Hex, type PublicClient } from "viem";
 
 /**
- * The objection's arithmetic and calls (AHandSignals `downAsker`, `downGiver`), without React.
+ * The objection's arithmetic and calls (AHandSignals `downRaiser`, `downGiver`), without React.
  * The price is 1 % of a base, rounded down: the reward a helper's receipt names, or the Hand's
  * whole reward for an asker. A helper's objection takes no more than the room left on the Hand,
  * 1 % of its reward less what the objections against its raiser took. What is taken is also the
@@ -63,8 +63,8 @@ export function textHashOf(text: string): Hex {
   return trimmed ? keccak256(stringToBytes(trimmed)) : `0x${"00".repeat(32)}`;
 }
 
-export function downAskerCall(signals: Address, handId: bigint, receipt: { reward: bigint; sig: Hex; names: Hex[]; values: Hex[] }, byCounted: boolean, doneeId: bigint, textHash: Hex) {
-  return { to: signals, data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "downAsker", args: [handId, receipt, byCounted, doneeId, textHash] }) };
+export function downRaiserCall(signals: Address, handId: bigint, receipt: { reward: bigint; sig: Hex; names: Hex[]; values: Hex[] }, byCounted: boolean, doneeId: bigint, textHash: Hex) {
+  return { to: signals, data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "downRaiser", args: [handId, receipt, byCounted, doneeId, textHash] }) };
 }
 
 export function downGiverCall(signals: Address, handId: bigint, give: { signer: Address; payee: Address; claimBps: number; routeHash: Hex; dataHash: Hex }, byCounted: boolean, doneeId: bigint, textHash: Hex) {

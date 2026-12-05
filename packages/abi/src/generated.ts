@@ -1018,29 +1018,6 @@ export const aHandSignalsAbi = [
     inputs: [
       { name: 'handId', internalType: 'uint256', type: 'uint256' },
       {
-        name: 'receipt',
-        internalType: 'struct AHandSignals.Receipt',
-        type: 'tuple',
-        components: [
-          { name: 'reward', internalType: 'uint256', type: 'uint256' },
-          { name: 'sig', internalType: 'bytes', type: 'bytes' },
-          { name: 'names', internalType: 'bytes32[]', type: 'bytes32[]' },
-          { name: 'values', internalType: 'bytes32[]', type: 'bytes32[]' },
-        ],
-      },
-      { name: 'byCounted', internalType: 'bool', type: 'bool' },
-      { name: 'doneeId', internalType: 'uint256', type: 'uint256' },
-      { name: 'textHash', internalType: 'bytes32', type: 'bytes32' },
-    ],
-    name: 'downAsker',
-    outputs: [],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    inputs: [
-      { name: 'handId', internalType: 'uint256', type: 'uint256' },
-      {
         name: 'give',
         internalType: 'struct Give',
         type: 'tuple',
@@ -1057,6 +1034,29 @@ export const aHandSignalsAbi = [
       { name: 'textHash', internalType: 'bytes32', type: 'bytes32' },
     ],
     name: 'downGiver',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [
+      { name: 'handId', internalType: 'uint256', type: 'uint256' },
+      {
+        name: 'receipt',
+        internalType: 'struct AHandSignals.Receipt',
+        type: 'tuple',
+        components: [
+          { name: 'reward', internalType: 'uint256', type: 'uint256' },
+          { name: 'sig', internalType: 'bytes', type: 'bytes' },
+          { name: 'names', internalType: 'bytes32[]', type: 'bytes32[]' },
+          { name: 'values', internalType: 'bytes32[]', type: 'bytes32[]' },
+        ],
+      },
+      { name: 'byCounted', internalType: 'bool', type: 'bool' },
+      { name: 'doneeId', internalType: 'uint256', type: 'uint256' },
+      { name: 'textHash', internalType: 'bytes32', type: 'bytes32' },
+    ],
+    name: 'downRaiser',
     outputs: [],
     stateMutability: 'nonpayable',
   },

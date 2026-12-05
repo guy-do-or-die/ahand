@@ -1,5 +1,5 @@
 /**
- * When an objection can be made on a Hand (AHandSignals `downAsker`, `downGiver`): from the Hand's
+ * When an objection can be made on a Hand (AHandSignals `downRaiser`, `downGiver`): from the Hand's
  * end for `WORD_WINDOW`, the last second included. The end is its thank, made before its expiry,
  * else its expiry, refunded or not: a refund does not move it. An open Hand has no end and no
  * objection. These are the app's reading of Signals' rule; Signals itself decides.

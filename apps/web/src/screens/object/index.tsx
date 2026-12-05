@@ -16,13 +16,13 @@ import { useMyAnswers, useReplies } from "../give/deliver";
 import { useHeld, useReceiptState } from "../give/receipt";
 import { GET_HAND, OPTIONS } from "../my/place";
 import { isListed, useDecimals } from "../hand/useHeld";
-import { askerTakes, downAskerCall, downGiverCall, helperTakes, readObjection, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, visible, type Side } from "./model";
+import { askerTakes, downRaiserCall, downGiverCall, helperTakes, readObjection, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, visible, type Side } from "./model";
 import { objectionWindow } from "./window";
 
 /**
  * /object: one screen for an objection from either side of an ended Hand (AHandSignals). A helper
  * the raiser replied to, with a receipt that checks, objects against the raiser
- * (`/object/given/<answer>`, `downAsker`); the one who asked objects against the helper the raiser
+ * (`/object/given/<answer>`, `downRaiser`); the one who asked objects against the helper the raiser
  * thanked (`/object/raised/<chain>/<hand>`, `downGiver`): the account Signals records as having
  * asked, or the raiser while nobody is. On a Hand with data Signals records nobody until the
  * Hand's root list is shown, so there the raiser's objection comes after `mintThank` with that list,
@@ -92,7 +92,7 @@ function HelperObjection({ entryKey }: { entryKey: string }) {
       against: coreHand.raiser,
       speaker: held.helper,
       base: reward,
-      callFor: (byCounted, doneeId, textHash) => downAskerCall(signals.address, handId, { reward, sig: (receipt?.sig ?? "0x") as Hex, names: list?.names ?? [], values: list?.values ?? [] }, byCounted, doneeId, textHash),
+      callFor: (byCounted, doneeId, textHash) => downRaiserCall(signals.address, handId, { reward, sig: (receipt?.sig ?? "0x") as Hex, names: list?.names ?? [], values: list?.values ?? [] }, byCounted, doneeId, textHash),
       ...(receipt && list ? {} : { none: t("object.none.receipt") }),
     };
   }, [hand, handId, coreHand, held, signals, good, list]);

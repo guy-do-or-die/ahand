@@ -16,7 +16,7 @@ import { GET_HAND, OPTIONS } from "../my/place";
 import { objectionWindow } from "./window";
 
 /**
- * The ways in to an objection (AHandSignals `downAsker`, `downGiver`), where each side finds it.
+ * The ways in to an objection (AHandSignals `downRaiser`, `downGiver`), where each side finds it.
  * A helper finds it on the answer it sent: a line in its row in Given and a line with a quiet
  * button on the answer's page, while the window is open and only with a reply's receipt that
  * checks. An asker finds it among what else can be done with the Hand, once it thanked someone.

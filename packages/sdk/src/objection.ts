@@ -23,11 +23,11 @@ import { GIVE_TYPES, type Give, type Hand } from "./types.js";
  *
  * Two objections exist, each paid by the one who makes it and never to the account it is against:
  *
- *   downAsker  a helper the raiser replied to and did not thank, against the raiser, with the
- *              reply's receipt (reply.ts). Priced at 1 % of the reward the receipt names; all of
- *              them on a Hand together take at most 1 % of the Hand's reward in Core (its room).
- *   downGiver  the one who asked through a thanked Hand, against the signer of the Give it
- *              thanked. Priced at 1 % of the Hand's whole reward. Once per Hand.
+ *   downRaiser  a helper the raiser replied to and did not thank, against the raiser, with the
+ *               reply's receipt (reply.ts). Priced at 1 % of the reward the receipt names; all of
+ *               them on a Hand together take at most 1 % of the Hand's reward in Core (its room).
+ *   downGiver   the one who asked through a thanked Hand, against the signer of the Give it
+ *               thanked. Priced at 1 % of the Hand's whole reward. Once per Hand.
  *
  * The one who asked is the account Signals records so (`minted(handId).asker`): the raiser of a
  * Hand without data while nobody is recorded; on a Hand with data nobody, until `mintThank` is
@@ -330,7 +330,7 @@ export function signalsReceiptOf(input: { reward: bigint; sig: Hex; statements: 
   return { reward: input.reward, sig: input.sig, ...signalsListOf(input.statements) };
 }
 
-/** What `checkReceipt` says: the receipt holds, or the name of the error `downAsker` would give. */
+/** What `checkReceipt` says: the receipt holds, or the name of the error `downRaiser` would give. */
 export type ReceiptCheck = { ok: true } | { ok: false; error: SignalsErrorName | "unknown"; selector: Hex };
 
 /**
@@ -423,11 +423,11 @@ function paymentArgs(payment: ObjectionPayment): [boolean, bigint] {
 }
 
 /** A helper's objection against the raiser of Hand `handId`, with the reply's receipt. Sent by the helper itself. */
-export function downAskerCall(signals: Address, handId: bigint, receipt: SignalsReceipt, terms: ObjectionTerms): Call {
+export function downRaiserCall(signals: Address, handId: bigint, receipt: SignalsReceipt, terms: ObjectionTerms): Call {
   const [byCounted, doneeId] = paymentArgs(terms.payment);
   return {
     to: signals,
-    data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "downAsker", args: [handId, receipt, byCounted, doneeId, terms.textHash] }),
+    data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "downRaiser", args: [handId, receipt, byCounted, doneeId, terms.textHash] }),
   };
 }
 

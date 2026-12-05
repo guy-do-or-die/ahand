@@ -4,7 +4,7 @@ import { clsx } from "../lib/clsx";
 /**
  * The gestures: the four a Hand is made of, raise ✋, pass on 🤝, help 🙌, thank 🙏, and the tip 🫰,
  * which anyone gives a Hand's route from their own money beside Core (AHandTip), and the objection 👎,
- * which a side of an ended Hand puts on the other for a price (AHandSignals `downAsker`, `downGiver`).
+ * which a side of an ended Hand puts on the other for a price (AHandSignals `downRaiser`, `downGiver`).
  */
 export type GestureKind = "raise" | "shake" | "give" | "thank" | "tip" | "down";
 
