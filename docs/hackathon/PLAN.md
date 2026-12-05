@@ -45,6 +45,14 @@ proving identity ("passed" means "knows the fact"), and spam of answers that can
    no names for users: ENSv2 already gives each name its own resolver, and user names do not help
    the problem.
 
+Taken during the build, on 5 December: **one chain.** The plan began with the money on Base
+Sepolia and the names on Ethereum Sepolia. It moved everything to Ethereum Sepolia (Core at the
+same CREATE2 address, Circle's USDC, `mod.ahand.eth` beside them), so the guard reads the Hand's
+ENS name on chain at the mod's Award through a swappable reader and reverts when the name is gone;
+the Pick and the refund never touch ENS. Base stays one configuration switch away, with another
+reader. On a main network the money would stay on Base and the names on Ethereum, so this on-chain
+check belongs to the demo ([why one chain](../guard.md#why-one-chain)).
+
 Taken by default and open to change: `minClaimBps ≥ 8000`; the mod's keys only in RAM (a restart
 refunds open guarded Hands); the salt revealed to the raiser; only public guarded Hands at first;
 cards only for the raiser; the model through Phala's confidential gateway with Venice as a reserve;
@@ -57,7 +65,7 @@ operator mode only on the stand; a daily model budget; the test personas' Pick t
 | C0 (required) | guard clone and factory with tests; the mod with code only (sieve, fields, cards, counters, `Held`, Pick relay, Award on request, reveal, `ahand.instance`); the guarded give screen; a minimal raiser's page; the CLI; two test Hands; the mod's ENS records read at run time; the J_id revert | one guarded Hand paid through the CLI on the stand |
 | C1 | the CVM with the full `/v1/attest` from its first image; OS measurements pinned from that deploy; the quote checked in the browser | line 3 of the helper's check green on the live CVM |
 | C2 | the model as a veto; one real call; the printed evaluation | a call with a receipt; the 3×3 matrix and cost per answer |
-| C3 | the AHandSpawner; a name per Hand (`h84532-62b211df-7.mod.ahand.eth`); status only through the name once it exists | the name resolves live; a removed name is a refusal |
+| C3 | the AHandSpawner; a name per Hand (`h11155111-a04fbac5-7.mod.ahand.eth`); status only through the name once it exists | the name resolves live; a removed name is a refusal |
 | C4 | the Award timer; Pick over Nostr; the helper's app re-sends the words; restart checks | a scenario on a fork |
 | C5 | ERC-8004 and ENSIP-25 both ways; a scenario in the demo engine | the link resolves; the SDK checks it |
 | C5a (optional, cut first) | the rule names a person by an ENS name they hold, with a signed consent | two cards live: the named person and an impostor |
@@ -67,8 +75,8 @@ operator mode only on the stand; a daily model budget; the test personas' Pick t
 `invalid MAC` shot; the live ENS panel with a live refusal; the person search; one real model call;
 the printed evaluation (at least in code-only mode); the limits slide.
 
-**Cut lines (UTC, Saturday into Sunday):** guard not passing on a Base fork by 16:30 → C0 without the
-clone. C0 not paid end to end by 20:00 → cut C4–C6 and C5a. No CVM with full attestation by 21:00 →
+**Cut lines (UTC, Saturday into Sunday):** guard not passing on a fork (of Base Sepolia, as
+planned before the move to one chain) by 16:30 → C0 without the clone. C0 not paid end to end by 20:00 → cut C4–C6 and C5a. No CVM with full attestation by 21:00 →
 C1 out, operator mode labelled as such, the live link read-only. No model key by 21:00 → the one
 real call through the reserve. C3 not live by 01:00 → ENS stays at the agent's subtree, roles,
 log and discovery. C5a not live by 04:00 → cut. The freeze (≈06:00) first checks
@@ -85,7 +93,7 @@ onto `am` as a linear history, so each step is its own commit.
 | Session | Files |
 |---|---|
 | S0 integrator | the rebase onto the window's start, the shared interfaces (`IAHandGuard.sol`, `packages/mod/src/api.ts`, `packages/sdk/src/guard-names.ts`), dependencies, replaying each branch onto `am` |
-| S1 Base contracts | `contracts/src/guard/**`, the guard's tests (with EIP-7702), `DeployGuard.s.sol`, the guard's ABIs |
+| S1 guard contracts | `contracts/src/guard/**`, the guard's tests (with EIP-7702), `DeployGuard.s.sol`, the guard's ABIs |
 | S2 the mod's core | the sieve, fields, rule, observation, verdict, cards, ranking, leak check, phrases, model client; the evaluation |
 | S3 the mod's service | start, HTTP, Nostr, chain, keys, TEE, ENS, spawn, award, logging; Dockerfile and compose; the stand's stub |
 | S4 SDK and delivery | the helper's check before sealing, the quote, ENS reads; the envelope's fields and salt; the give screen; `tools/guard.ts` |
