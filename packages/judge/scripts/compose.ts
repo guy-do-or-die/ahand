@@ -58,7 +58,7 @@ function flag(argv: string[], name: string): string | undefined {
 }
 
 /** The compose text, from the bundle's bytes and the literals. Pure: same inputs, same bytes. */
-export function composeText(bundle: Buffer, v: { model: string; ensCheck: string; core: string; factory: string; usdc: string; relays: string[]; freezeAt?: string; dailyCapUsd?: string }): string {
+export function composeText(bundle: Buffer, v: { model: string; ensCheck: string; core: string; factory: string; usdc: string; relays: string[]; freezeAt?: string; dailyCapUsd?: string; flags?: string }): string {
   const gz = Bun.gzipSync(new Uint8Array(bundle), { level: 9 });
   const b64 = Buffer.from(gz).toString("base64");
   const chunks: string[] = [];
@@ -66,7 +66,7 @@ export function composeText(bundle: Buffer, v: { model: string; ensCheck: string
   const sha = createHash("sha256").update(bundle).digest("hex");
   const lines = [
     "# The sealed reader's verifier, the mod (packages/judge). Written by packages/judge/scripts/compose.ts;",
-    `# rebuild and compare with: bun packages/judge/scripts/compose.ts --check <this file>`,
+    `# rebuild and compare with: bun packages/judge/scripts/compose.ts --check <this file> ${v.flags ?? ""}`.trimEnd(),
     `# mod.js sha256 ${sha}, ${bundle.length} bytes`,
     "services:",
     "  mod:",
@@ -128,6 +128,7 @@ function inner(argv: string[]): void {
     relays: RECOMMENDED_RELAYS.map((r) => r.url),
     ...(flag(argv, "--freeze-at") ? { freezeAt: String(Number(flag(argv, "--freeze-at"))) } : {}),
     ...(flag(argv, "--daily-cap") ? { dailyCapUsd: String(Number(flag(argv, "--daily-cap"))) } : {}),
+    flags: ["--model", "--ens-check", "--factory", "--freeze-at", "--daily-cap"].flatMap((f) => (flag(argv, f) ? [f, flag(argv, f)!] : [])).join(" "),
   });
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, text);
