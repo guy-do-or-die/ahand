@@ -81,6 +81,12 @@ export interface HandCardProps {
    */
   giverNote?: ReactNode;
   /**
+   * For the viewer "giver" on a thanked Hand: whether the thanks went to their answer (Core's
+   * `thanks(id).giveHash` is their Give's). Undefined while that is not read: the card then claims
+   * neither, since a closed Hand says only that someone was thanked.
+   */
+  thankedYou?: boolean;
+  /**
    * `hands(id).raiser`. Absent only on /raise's preview before an account is connected: the row
    * then says the address comes once one is, never a zero address.
    */
@@ -187,7 +193,7 @@ export function HandPicture({ title, content, reward, decimals, shares, classNam
   );
 }
 
-function Card({ state, description, reward, decimals, listed = true, expiry, closedAt, claimBps, viewer = "shaker", short = false, giverNote, raiser, raiserName, onRaiser, handId, block, timeZone, offlineSaid, route, heading = "h2", children, className, picture = false }: HandCardProps & { picture?: boolean }) {
+function Card({ state, description, reward, decimals, listed = true, expiry, closedAt, claimBps, viewer = "shaker", short = false, giverNote, thankedYou, raiser, raiserName, onRaiser, handId, block, timeZone, offlineSaid, route, heading = "h2", children, className, picture = false }: HandCardProps & { picture?: boolean }) {
   const lang = useLang();
   const lens = useLens() && !picture;
   const kit = useWords();
@@ -418,8 +424,9 @@ function Card({ state, description, reward, decimals, listed = true, expiry, clo
                 {lens && giver.address && signed ? <Flip className="ah-route__turn" front={twist.record} backLabel={twist.backOfGive} back={() => <RouteBack route={signed} hand={giver} place={shakers.length + 1} />} /> : null}
               </div>
               {/* The giver's own view: what reaches them, on amber, and on what condition. */}
-              {answered && claimBps !== undefined ? plate(funded ? (state === "thanked" ? kit.route.thankedYou : kit.route.ifThanked) : words.noReward) : null}
-              {answered && claimBps !== undefined ? underPlate : null}
+              {answered && claimBps !== undefined && (state !== "thanked" || thankedYou === true) ? plate(funded ? (state === "thanked" ? kit.route.thankedYou : kit.route.ifThanked) : words.noReward) : null}
+              {answered && claimBps !== undefined && (state !== "thanked" || thankedYou === true) ? underPlate : null}
+              {answered && state === "thanked" && thankedYou === false ? <p className="ah-route__quiet" data-testid={TID.kit.thankedOther}>{kit.route.thankedOther}</p> : null}
               {answered && giverNote ? <p className="ah-route__quiet">{giverNote}</p> : null}
             </div>
           </li>

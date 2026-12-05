@@ -163,6 +163,30 @@ describe("the receiver's card as the route", () => {
     expect(expired).not.toContain("It reached you");
   });
 
+  test("a giver's own beat on a thanked Hand says they were thanked only when the thanks is their answer's", () => {
+    const hands: RouteHand[] = [...route(1), { role: "giver" }];
+    const base = { description: { status: "attached" as const, title: fx.HAND_WORDS.en.title }, reward: fx.dollars(40), decimals: fx.DECIMALS, expiry: fx.EXPIRY, claimBps: 9_000, raiser: fx.ASKER, handId: 12n, timeZone: "UTC", route: { hands }, viewer: "giver" as const, state: "thanked" as const, closedAt: fx.THANKED_AT };
+    const mine = text(draw(false, <HandCard {...base} thankedYou />));
+    expect(mine).toContain("You answered");
+    expect(mine).toContain("they thanked you");
+    expect(mine).not.toContain("another answer");
+
+    const other = draw(false, <HandCard {...base} thankedYou={false} />);
+    expect(text(other)).toContain("You answered");
+    expect(text(other)).toContain("they thanked another answer");
+    expect(text(other)).not.toContain("they thanked you");
+    expect(other).not.toContain("ah-hand__sum");
+
+    const unread = draw(false, <HandCard {...base} />);
+    expect(text(unread)).not.toContain("they thanked you");
+    expect(text(unread)).not.toContain("another answer");
+    expect(unread).not.toContain("ah-hand__sum");
+
+    const open = text(draw(false, <HandCard {...base} state="open" />));
+    expect(open).toContain("if they thank you");
+    expect(wordsOf("ru").route.thankedOther).toBe("поблагодарили другой ответ");
+  });
+
   test("the raiser's own card is the same route in the raiser's words, with the floor they set and no amount on amber", () => {
     const markup = draw(false, <HandCard state="open" viewer="raiser" description={{ status: "attached", title: fx.HAND_WORDS.en.title }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} claimBps={7_000} raiser={fx.ASKER} handId={12n} timeZone="UTC" />);
     const calm = text(markup);

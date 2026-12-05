@@ -79,6 +79,8 @@ const EN = {
     yourAnswer: "You answered",
     ifThanked: "if they thank you",
     thankedYou: "they thanked you",
+    /** The giver's own beat on a Hand thanked for someone else's answer. */
+    thankedOther: "they thanked another answer",
     /** Above the nearest passes of a very long route: how many came before them. */
     earlier: (n: number) => (n === 1 ? "and 1 more before them" : `and ${n} more before them`),
   },
@@ -311,6 +313,7 @@ const RU: Words = {
     yourAnswer: "Ваш ответ",
     ifThanked: "если вас поблагодарят",
     thankedYou: "вас поблагодарили",
+    thankedOther: "поблагодарили другой ответ",
     earlier: (n: number) => `и ещё ${n} до них`,
   },
   hand: {

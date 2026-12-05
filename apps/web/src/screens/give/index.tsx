@@ -436,7 +436,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   if (phase.kind === "done") {
     // The Hand the answer went to stands over the conversation, with the giver's own beat on its
     // route: it is the screen's heading, so nothing of the form (its title, its question) stays.
-    const answered = (note: ReactNode) =>
+    const answered = (note: ReactNode, thankedYou: boolean | undefined) =>
       view && decimals !== undefined ? (
         <HandCard
           state={state === "missing" ? undefined : state}
@@ -449,6 +449,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
           claimBps={claimBps}
           viewer="giver"
           giverNote={note}
+          {...(thankedYou !== undefined ? { thankedYou } : {})}
           route={{ hands: [...routeHandsOf(opened), { role: "giver" }], shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
           raiser={opened.hand.raiser}
           handId={handId}
@@ -820,7 +821,7 @@ function Failure({ outcome }: { outcome: Exclude<AnswerOutcome, { ok: true }> })
   );
 }
 
-function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "done" }>; opened: OpenedAddress; inbox: Hex | undefined; card: (note: ReactNode) => ReactNode }) {
+function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "done" }>; opened: OpenedAddress; inbox: Hex | undefined; card: (note: ReactNode, thankedYou: boolean | undefined) => ReactNode }) {
   const { result } = phase;
   const entry = useEntry(phase.entryKey);
   const delivery = deliveryState(inbox, relayCount(), entry);
@@ -899,7 +900,7 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
 
   return (
     <div className="flex flex-col gap-7" data-signer={give.signer} data-payee={give.payee}>
-      {card(note)}
+      {card(note, thanked)}
 
       {thanked ? (
         <p className="ah-note m-0 flex items-center gap-3 text-[length:var(--fs-body-lg)] font-bold" data-testid={TID.give.thanked} role="status">
@@ -979,15 +980,16 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
 /**
  * Whether the raiser thanked this very answer: the Hand is closed and the Give Core keeps for its
  * thanks is this one. Read again on every block while the tab is open, so a giver hears the news
- * in plain words without the lens.
+ * in plain words without the lens. Undefined while a closed Hand's thanks is not read yet: a
+ * closed Hand alone does not say whose answer it thanked, or whether it was thanked at all.
  */
-function useThankedMe(opened: OpenedAddress, giveHash: Hex): boolean {
+function useThankedMe(opened: OpenedAddress, giveHash: Hex): boolean | undefined {
   const core = opened.domain.verifyingContract;
   const chainId = opened.domain.chainId;
   const handId = opened.hand.handId;
   const read = useHand(core, handId, chainId);
   const closed = (read.data?.coreHand.closedAt ?? 0) !== 0;
-  const [mine, setMine] = useState(false);
+  const [mine, setMine] = useState<boolean | undefined>(undefined);
   useEffect(() => {
     if (!closed) return;
     let live = true;
@@ -999,5 +1001,5 @@ function useThankedMe(opened: OpenedAddress, giveHash: Hex): boolean {
       live = false;
     };
   }, [closed, chainId, core, handId, giveHash]);
-  return mine;
+  return closed ? mine : false;
 }
