@@ -489,7 +489,6 @@ export const aHandGuardFactoryAbi = [
     ],
   },
   { type: "error", name: "ZeroOwner", inputs: [] },
-  { type: "error", name: "ZeroReader", inputs: [] },
 ] as const;
 
 export const ensV2HandNameReaderAbi = [
