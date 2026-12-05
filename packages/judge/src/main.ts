@@ -32,6 +32,7 @@ import {
   openLink,
   peekLink,
   type Hand,
+  type LinkOptions,
   type SignedGive,
   type SignedShake,
 } from "@ahand/sdk";
@@ -161,6 +162,11 @@ export class Judge {
     readonly spawner?: Spawner,
   ) {}
 
+  /** The configured Core is canonical and the configured chain the site's: links may leave both out. */
+  linkOptions(): LinkOptions {
+    return { canonicalCore: this.config.chain.core, siteChain: this.config.chain.chainId };
+  }
+
   key(chainId: number, handId: bigint | string): string {
     return `${chainId}:${BigInt(handId)}`;
   }
@@ -220,9 +226,12 @@ export class Judge {
     }
     // S2: the link names this Hand; the rule is accepted; Base is before the deadline
     let bytes: Uint8Array;
+    const linkOptions = this.linkOptions();
     try {
-      bytes = fromText(env.giveLink);
-      const head = peekLink(bytes);
+      // A give link travels as a site address (`…/h/#<link>`) or as the link text alone.
+      const at = env.giveLink.indexOf("#");
+      bytes = fromText(at < 0 ? env.giveLink.trim() : env.giveLink.slice(at + 1).trim(), linkOptions);
+      const head = peekLink(bytes, linkOptions);
       if (head.handId !== BigInt(env.hand.handId) || head.chainId !== h.chainId || !isAddressEqual(head.core, this.config.chain.core)) {
         return void h.counts.dropped.route++;
       }
@@ -239,7 +248,7 @@ export class Judge {
     let give: SignedGive;
     let giveHash: Hex;
     try {
-      const link = await openLink(bytes, async () => h.hand);
+      const link = await openLink(bytes, async () => h.hand, linkOptions);
       if (!link.signedGive) return void h.counts.dropped.route++;
       if (link.signedShakes.length > LIMITS.routeHops) return void h.counts.dropped.size++;
       shakes = link.signedShakes;
@@ -386,7 +395,8 @@ export async function start(env: Record<string, string | undefined> = process.en
     await ens.announce(await instanceRecord(keys, judge.boot));
   }
 
-  const listener = listen(config.relays, keys.nSecret, now.timestamp - 60, (a) => judge.take(a));
+  // Nostr times are the senders' machines', not the chain's: read from a minute before this start.
+  const listener = listen(config.relays, keys.nSecret, Math.floor(Date.now() / 1000) - 60, (a) => judge.take(a));
   const server = serve(judge, config.port);
   const watcher = watchPaid(judge);
   log("I_LISTEN", { port: server.port, relays: config.relays.length });
