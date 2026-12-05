@@ -107,6 +107,7 @@ interface IAhandRegistry {
 interface IModUserRegistry {
     function initialize(RoleGrant[] calldata grants) external;
     function setParent(address parent, string calldata label) external;
+    function getParent() external view returns (address parent, string memory label);
     function grantRootRoles(uint256 roleBitmap, address account) external returns (bool);
     function revokeRootRoles(uint256 roleBitmap, address account) external returns (bool);
     function roles(uint256 resource, address account) external view returns (uint256);
@@ -124,8 +125,13 @@ interface IModResolver {
     function resolve(bytes calldata name, bytes calldata data) external view returns (bytes memory);
 }
 
+/// The VerifiableFactory's view of where deployProxy(…, salt) from `sender` lands.
+interface IProxyPredictor {
+    function predictProxyAddress(address sender, uint256 salt) external view returns (address);
+}
+
 /// Where the mod's subtree stands now, read from the chain: the registry and the resolver under ahand.eth, and the
-/// spawner the resolver names. Runs B and C take every address from here.
+/// spawner the resolver names. Runs B1, B2 and C take every address from here.
 abstract contract ModEnsLive is Script {
     function live() internal view returns (IModUserRegistry registry, IModResolver resolver, AHandSpawner spawner) {
         IAhandRegistry ahand = IAhandRegistry(ModEns.AHAND_REGISTRY);
@@ -153,82 +159,160 @@ abstract contract ModEnsLive is Script {
     }
 }
 
-/// Run A: the mod's whole subtree in one run of the ahand.eth owner's keystore (one password, eight transactions).
-///   MOD_ID=<J_id address> [MOD_GUARDS=<guard factory on the Hands' chain>]
+/// Run A: the mod's whole subtree in one run of the ahand.eth owner's keystore (one password, at most eight transactions).
+///   MOD_ID=<J_id address>
 ///   forge script --root periphery periphery/script/DeployModEns.s.sol:DeployModEns --rpc-url <sepolia>
 ///     --account default --sender <owner> --broadcast --skip-simulation --slow --optimize --optimizer-runs 200
 /// 1. the mod's UserRegistry, {owner: ALL}       2. its PermissionedResolver, {owner: ALL}, with agent-context
 /// 3. setParent(ahand.eth registry, LABEL)            4. AHandSpawner: mod J_id, admin the owner, parent LABEL
 /// 5. REGISTRAR for the spawner on the registry
-/// 6. one resolver multicall: addr(60) = J_id; J_id may write ahand.instance and ahand.demo; ahand.spawner; ahand.guards if given
+/// 6. one resolver multicall: addr(60) = J_id; J_id may write ahand.instance and ahand.demo; ahand.spawner
 /// 7. LABEL registered in the ahand.eth registry to the owner, with that registry and resolver, until ModEns.EXPIRY
 /// 8. one ahand.eth resolver multicall: addr(the Hands' chain) = Core, ahand.token = USDC on the Hands' chain
+/// ahand.guards comes later, in run B1, once the guard factory exists (it is built over the spawner made here).
+///
+/// Every address is fixed before the first transaction (the proxies by the VerifiableFactory's salts, the spawner by
+/// CREATE2 through the deterministic deployer), and each step is first read from the chain. So after a run that
+/// stopped half way (no gas, a dropped RPC, a revert) the same command sends only the steps still missing, and it
+/// prints which; a run with nothing left sends nothing.
 contract DeployModEns is ModEnsLive {
     string constant AGENT_CONTEXT =
         "aHand's mod: an agent in a TDX enclave that holds answers sealed to it, checks each against the asker's rule, and shows the asker only whether it passed. Check its quote at agent-endpoint[web]/v1/attest.";
+    bytes32 constant SPAWNER_SALT = keccak256("aHand mod spawner/1");
+
+    struct Plan {
+        address registry;
+        address resolver;
+        address spawner;
+        bool[8] done;
+    }
 
     function run() external {
         onlyOwner();
+        require(block.chainid == ModEns.HANDS_CHAIN_ID, "run A runs on the Hands' chain");
         address owner = msg.sender;
         address modId = vm.envAddress("MOD_ID");
-        address guards = vm.envOr("MOD_GUARDS", address(0));
-        IAhandRegistry ahand = IAhandRegistry(ModEns.AHAND_REGISTRY);
-        require(ahand.getSubregistry(ModEns.LABEL) == address(0), "the label is already registered under ahand.eth");
+        Plan memory p = plan(owner, modId);
+        uint256 left;
+        string[8] memory steps =
+            ["1 registry", "2 resolver", "3 setParent", "4 spawner", "5 REGISTRAR", "6 mod records", "7 register LABEL", "8 ahand.eth records"];
+        for (uint256 i; i < 8; i++) {
+            console.log(p.done[i] ? "done " : "left ", steps[i]);
+            if (!p.done[i]) left++;
+        }
+        if (left == 0) {
+            console.log("run A: nothing left to send");
+            return;
+        }
 
+        IVerifiableFactory vf = IVerifiableFactory(EnsV2Sepolia.FACTORY);
         vm.startBroadcast(owner);
-        (address registry, address resolver) = deployNameContracts(owner);
-        AHandSpawner spawner = new AHandSpawner(
-            IVerifiableFactory(EnsV2Sepolia.FACTORY),
-            EnsV2Sepolia.RESOLVER_IMPL,
-            IModRegistry(registry),
-            modId,
-            ModEns.HANDS_CHAIN_ID,
-            ModEns.CORE,
-            owner,
-            ModEns.LABEL
-        );
-        IModUserRegistry(registry).grantRootRoles(ModEns.ROLE_REGISTRAR, address(spawner));
-        IModResolver(resolver).multicall(modRecords(ModEns.dns(), modId, address(spawner), guards));
-        ahand.register(ModEns.LABEL, owner, registry, resolver, 0, ModEns.EXPIRY);
-        IModResolver(ModEns.AHAND_RESOLVER).multicall(ahandRecords());
+        if (!p.done[0]) require(vf.deployProxy(EnsV2Sepolia.REGISTRY_IMPL, registrySalt(), registryInit(owner)) == p.registry, "registry address");
+        if (!p.done[1]) require(vf.deployProxy(EnsV2Sepolia.RESOLVER_IMPL, resolverSalt(), resolverInit(owner)) == p.resolver, "resolver address");
+        if (!p.done[2]) IModUserRegistry(p.registry).setParent(ModEns.AHAND_REGISTRY, ModEns.LABEL);
+        if (!p.done[3]) {
+            AHandSpawner spawner = new AHandSpawner{salt: SPAWNER_SALT}(
+                vf, EnsV2Sepolia.RESOLVER_IMPL, IModRegistry(p.registry), modId, ModEns.HANDS_CHAIN_ID, ModEns.CORE, owner, ModEns.LABEL
+            );
+            require(address(spawner) == p.spawner, "spawner address");
+        }
+        if (!p.done[4]) IModUserRegistry(p.registry).grantRootRoles(ModEns.ROLE_REGISTRAR, p.spawner);
+        if (!p.done[5]) IModResolver(p.resolver).multicall(modRecords(ModEns.dns(), modId, p.spawner));
+        if (!p.done[6]) IAhandRegistry(ModEns.AHAND_REGISTRY).register(ModEns.LABEL, owner, p.registry, p.resolver, 0, ModEns.EXPIRY);
+        if (!p.done[7]) IModResolver(ModEns.AHAND_RESOLVER).multicall(ahandRecords());
         vm.stopBroadcast();
 
         console.log(string.concat(ModEns.LABEL, ".ahand.eth"));
-        console.log("registry", registry);
-        console.log("resolver", resolver);
-        console.log("AHandSpawner", address(spawner));
+        console.log("registry", p.registry);
+        console.log("resolver", p.resolver);
+        console.log("AHandSpawner", p.spawner);
     }
 
-    /// The registry and the resolver, each {owner: ALL} only, the resolver with agent-context; then setParent, so the
-    /// canonical name reads both ways once LABEL is registered in the ahand.eth registry.
-    function deployNameContracts(address owner) internal returns (address registry, address resolver) {
-        RoleGrant[] memory grants = new RoleGrant[](1);
+    /// The three addresses run A makes, and which of its eight steps the chain already shows.
+    function plan(address owner, address modId) internal view returns (Plan memory p) {
+        IProxyPredictor vf = IProxyPredictor(EnsV2Sepolia.FACTORY);
+        p.registry = vf.predictProxyAddress(owner, registrySalt());
+        p.resolver = vf.predictProxyAddress(owner, resolverSalt());
+        p.spawner = vm.computeCreate2Address(SPAWNER_SALT, keccak256(abi.encodePacked(type(AHandSpawner).creationCode, spawnerArgs(p.registry, modId, owner))));
+        IAhandRegistry ahand = IAhandRegistry(ModEns.AHAND_REGISTRY);
+        address registered = ahand.getSubregistry(ModEns.LABEL);
+        require(
+            registered == address(0) || registered == p.registry, "LABEL is registered under ahand.eth to a registry this run did not make"
+        );
+
+        p.done[0] = p.registry.code.length > 0;
+        p.done[1] = p.resolver.code.length > 0;
+        if (p.done[0]) {
+            (address parent, string memory label) = IModUserRegistry(p.registry).getParent();
+            p.done[2] = parent == ModEns.AHAND_REGISTRY && keccak256(bytes(label)) == keccak256(bytes(ModEns.LABEL));
+            p.done[4] = IModUserRegistry(p.registry).roles(0, p.spawner) & ModEns.ROLE_REGISTRAR != 0;
+        }
+        p.done[3] = p.spawner.code.length > 0;
+        if (p.done[1]) {
+            IModResolver resolver = IModResolver(p.resolver);
+            string memory spawnerText = modText(resolver, "ahand.spawner");
+            require(
+                bytes(spawnerText).length == 0 || keccak256(bytes(spawnerText)) == keccak256(bytes(ModEns.lower(p.spawner))),
+                "ahand.spawner names another spawner: MOD_ID or the build differs from the run that wrote it"
+            );
+            p.done[5] = bytes(spawnerText).length > 0 && modAddr(resolver) == modId;
+        }
+        p.done[6] = registered == p.registry;
+        p.done[7] = ahandDone();
+    }
+
+    /// Whether ahand.eth already names this Core for the Hands' chain and this USDC as ahand.token.
+    function ahandDone() internal view returns (bool) {
+        IModResolver r = IModResolver(ModEns.AHAND_RESOLVER);
+        bytes32 node = keccak256(abi.encodePacked(keccak256(abi.encodePacked(bytes32(0), keccak256("eth"))), keccak256("ahand")));
+        bytes memory core = abi.decode(
+            r.resolve(ModEns.AHAND_DNS, abi.encodeWithSignature("addr(bytes32,uint256)", node, ModEns.HANDS_COIN_TYPE)), (bytes)
+        );
+        string memory token = abi.decode(r.resolve(ModEns.AHAND_DNS, abi.encodeWithSignature("text(bytes32,string)", node, "ahand.token")), (string));
+        return keccak256(core) == keccak256(abi.encodePacked(ModEns.CORE))
+            && keccak256(bytes(token)) == keccak256(bytes(ModEns.onHandsChain(ModEns.HANDS_USDC)));
+    }
+
+    function registrySalt() internal pure returns (uint256) {
+        return uint256(keccak256(abi.encode(keccak256("UserRegistry"), ModEns.node(), uint256(0))));
+    }
+
+    function resolverSalt() internal pure returns (uint256) {
+        return uint256(keccak256(abi.encode(keccak256("ModResolver"), ModEns.node(), uint256(0))));
+    }
+
+    function owners(address owner) internal pure returns (RoleGrant[] memory grants) {
+        grants = new RoleGrant[](1);
         grants[0] = RoleGrant(owner, ModEns.ALL_ROLES);
+    }
+
+    /// The registry, {owner: ALL} only.
+    function registryInit(address owner) internal pure returns (bytes memory) {
+        return abi.encodeCall(IModUserRegistry.initialize, (owners(owner)));
+    }
+
+    /// The resolver, {owner: ALL} only, with agent-context.
+    function resolverInit(address owner) internal pure returns (bytes memory) {
         bytes[] memory init = new bytes[](1);
         init[0] = abi.encodeCall(IModResolver.setText, (ModEns.dns(), "agent-context", AGENT_CONTEXT));
-        IVerifiableFactory vf = IVerifiableFactory(EnsV2Sepolia.FACTORY);
-        registry = vf.deployProxy(
-            EnsV2Sepolia.REGISTRY_IMPL,
-            uint256(keccak256(abi.encode(keccak256("UserRegistry"), ModEns.node(), uint256(0)))),
-            abi.encodeCall(IModUserRegistry.initialize, (grants))
+        return abi.encodeCall(IModResolver.initialize, (owners(owner), init));
+    }
+
+    /// The spawner's constructor: the mod's registry, J_id, the Hands' chain and Core, the owner as admin, LABEL.
+    function spawnerArgs(address registry, address modId, address owner) internal pure returns (bytes memory) {
+        return abi.encode(
+            EnsV2Sepolia.FACTORY, EnsV2Sepolia.RESOLVER_IMPL, registry, modId, ModEns.HANDS_CHAIN_ID, ModEns.CORE, owner, ModEns.LABEL
         );
-        resolver = vf.deployProxy(
-            EnsV2Sepolia.RESOLVER_IMPL,
-            uint256(keccak256(abi.encode(keccak256("ModResolver"), ModEns.node(), uint256(0)))),
-            abi.encodeCall(IModResolver.initialize, (grants, init))
-        );
-        IModUserRegistry(registry).setParent(ModEns.AHAND_REGISTRY, ModEns.LABEL);
     }
 
     /// addr(60) = J_id; J_id's two setter grants (per text key, on every node of this resolver, no admin bit);
-    /// ahand.spawner; ahand.guards when known.
-    function modRecords(bytes memory name, address modId, address spawner, address guards) internal pure returns (bytes[] memory calls) {
-        calls = new bytes[](guards == address(0) ? 4 : 5);
+    /// ahand.spawner.
+    function modRecords(bytes memory name, address modId, address spawner) internal pure returns (bytes[] memory calls) {
+        calls = new bytes[](4);
         calls[0] = abi.encodeCall(IModResolver.setAddress, (name, 60, abi.encodePacked(modId)));
         calls[1] = abi.encodeCall(IModResolver.grantSetterRoles, (abi.encodeCall(IModResolver.setText, (bytes(""), "ahand.instance", "")), modId));
         calls[2] = abi.encodeCall(IModResolver.grantSetterRoles, (abi.encodeCall(IModResolver.setText, (bytes(""), "ahand.demo", "")), modId));
         calls[3] = abi.encodeCall(IModResolver.setText, (name, "ahand.spawner", ModEns.lower(spawner)));
-        if (guards != address(0)) calls[4] = abi.encodeCall(IModResolver.setText, (name, "ahand.guards", ModEns.onHandsChain(guards)));
     }
 
     /// Core as ahand.eth's address for the Hands' chain, USDC as ahand.token.
@@ -239,9 +323,51 @@ contract DeployModEns is ModEnsLive {
     }
 }
 
-/// Run B, once the CVM exists: the mod's URL in the spawner and in agent-endpoint[web], and when given the ENSIP-25
-/// link to the agent J_id registered (RegisterModAgent) and ahand.guards. One password, two transactions.
-///   MOD_ENDPOINT=<https://… without a trailing slash> [AGENT_ID=<id>] [MOD_GUARDS=<factory>]
+/// The calls run B1 makes on the guard factory and its name reader, to check the pair before naming the factory.
+interface IGuardFactoryView {
+    function CORE() external view returns (address);
+    function USDC() external view returns (address);
+    function NAMES() external view returns (address);
+}
+
+interface IHandNamesView {
+    function SPAWNER() external view returns (address);
+}
+
+/// Run B1, right after DeployGuard and before the CVM: ahand.guards, which the mod's preflight and its strict start
+/// check read. One password, one transaction.
+///   MOD_GUARDS=<guard factory>
+///   forge script --root periphery periphery/script/DeployModEns.s.sol:GuardsModEns --rpc-url <sepolia>
+///     --account default --sender <owner> --broadcast --skip-simulation --slow --optimize --optimizer-runs 200
+/// It first checks the factory: on the Hands' chain, over this Core and USDC, its name reader reading Hand names
+/// through the spawner ahand.spawner names. Sends nothing when ahand.guards already names it.
+contract GuardsModEns is ModEnsLive {
+    function run() external {
+        onlyOwner();
+        require(block.chainid == ModEns.HANDS_CHAIN_ID, "run B1 runs on the Hands' chain");
+        (, IModResolver resolver, AHandSpawner spawner) = live();
+        address guards = vm.envAddress("MOD_GUARDS");
+        require(guards.code.length > 0, "MOD_GUARDS has no code on the Hands' chain");
+        IGuardFactoryView factory = IGuardFactoryView(guards);
+        require(factory.CORE() == ModEns.CORE, "the factory serves another Core");
+        require(factory.USDC() == ModEns.HANDS_USDC, "the factory takes another token");
+        require(IHandNamesView(factory.NAMES()).SPAWNER() == address(spawner), "the factory's name reader reads through another spawner");
+        string memory value = ModEns.onHandsChain(guards);
+        if (keccak256(bytes(modText(resolver, "ahand.guards"))) == keccak256(bytes(value))) {
+            console.log("ahand.guards already", value);
+            return;
+        }
+        vm.startBroadcast(msg.sender);
+        resolver.setText(ModEns.dns(), "ahand.guards", value);
+        vm.stopBroadcast();
+        console.log("ahand.guards", value);
+    }
+}
+
+/// Run B2, once the CVM exists: the mod's URL in the spawner and in agent-endpoint[web], and when given the ENSIP-25
+/// link to the agent J_id registered (RegisterModAgent). One password, two transactions (one when the spawner already
+/// has this URL). Needs ahand.guards from run B1.
+///   MOD_ENDPOINT=<https://… without a trailing slash> [AGENT_ID=<id>]
 ///   forge script --root periphery periphery/script/DeployModEns.s.sol:ConnectModEns --rpc-url <sepolia>
 ///     --account default --sender <owner> --broadcast --skip-simulation --slow --optimize --optimizer-runs 200
 /// Run it again with a new MOD_ENDPOINT after a new CVM, until the freeze.
@@ -249,19 +375,17 @@ contract ConnectModEns is ModEnsLive {
     function run() external {
         onlyOwner();
         (, IModResolver resolver, AHandSpawner spawner) = live();
+        require(bytes(modText(resolver, "ahand.guards")).length > 0, "ahand.guards is unset: run B1 (GuardsModEns) first");
         string memory url = vm.envString("MOD_ENDPOINT");
         require(bytes(url).length > 8 && bytes(url)[bytes(url).length - 1] != "/", "MOD_ENDPOINT: a base URL without a trailing slash");
         uint256 agentId = vm.envOr("AGENT_ID", type(uint256).max);
-        address guards = vm.envOr("MOD_GUARDS", address(0));
         bytes memory name = ModEns.dns();
-        bytes[] memory calls = new bytes[](1 + (agentId != type(uint256).max ? 1 : 0) + (guards != address(0) ? 1 : 0));
-        uint256 i;
-        calls[i++] = abi.encodeCall(IModResolver.setText, (name, "agent-endpoint[web]", url));
-        if (agentId != type(uint256).max) calls[i++] = abi.encodeCall(IModResolver.setText, (name, ModEns.agentRegistrationKey(agentId), "1"));
-        if (guards != address(0)) calls[i++] = abi.encodeCall(IModResolver.setText, (name, "ahand.guards", ModEns.onHandsChain(guards)));
+        bytes[] memory calls = new bytes[](agentId != type(uint256).max ? 2 : 1);
+        calls[0] = abi.encodeCall(IModResolver.setText, (name, "agent-endpoint[web]", url));
+        if (agentId != type(uint256).max) calls[1] = abi.encodeCall(IModResolver.setText, (name, ModEns.agentRegistrationKey(agentId), "1"));
 
         vm.startBroadcast(msg.sender);
-        spawner.setEndpoint(url);
+        if (keccak256(bytes(spawner.endpoint())) != keccak256(bytes(url))) spawner.setEndpoint(url);
         resolver.multicall(calls);
         vm.stopBroadcast();
         console.log("endpoint", url);

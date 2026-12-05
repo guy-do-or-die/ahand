@@ -1,7 +1,7 @@
 /**
  * Line 6 against real ENSv2 contracts: an anvil fork of Ethereum Sepolia (started with
  * --auto-impersonate) where mod.ahand.eth and its AHandSpawner are deployed (periphery
- * DeployModEns + ConnectModEns). The test spawns a fresh Hand name as J_id and reads it the way
+ * DeployModEns, GuardsModEns, ConnectModEns: runs A, B1, B2). The test spawns a fresh Hand name as J_id and reads it the way
  * a helper's app does: the PermissionedResolver answers only resolve(name, data).
  *
  *   SEPOLIA_FORK_RPC=http://127.0.0.1:<port> bunx vitest run tests/ens-fork.test.ts
