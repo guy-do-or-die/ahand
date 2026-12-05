@@ -1,0 +1,158 @@
+/**
+ * Payment and reveal (READER.md §4.7–§4.10).
+ *
+ * - `pick`: the owner's EIP-712 Pick over a cardsHash this verifier published; J_id relays
+ *   `G.thankPicked` with the route and Give only the verifier holds.
+ * - `award`: after `terms.deadline`, if the Hand's autoAward stands, K signs `Award` for the best
+ *   pass and J_id sends `G.award`. Anyone may call it; only K's signature makes it pay.
+ * - `watchPaid`: when Core shows the Hand thanked, the paid answer's envelope (words, fields, salt,
+ *   give link) goes to R by NIP-17, and every answer and the rule's values are erased. A Hand closed
+ *   without a thank is a refund. Unpaid answers are erased then too.
+ */
+import { keccak256, encodeAbiParameters, isAddressEqual, recoverTypedDataAddress, zeroHash, type Hex } from "viem";
+import { AWARD_TYPES, PICK_TYPES, THANK_TAG, guardDomain } from "@ahand/sdk";
+
+import type { AwardBody, PickBody, PickRequest } from "./api.ts";
+import { errorCode, log } from "./log.ts";
+import type { Judge, ServedHand } from "./main.ts";
+import { publish, sealTo } from "./nostr.ts";
+
+const HEX32 = /^0x[0-9a-fA-F]{64}$/;
+const SIG = /^0x[0-9a-fA-F]+$/;
+
+export function thankTag(tag: string, cardsHash: Hex): Hex {
+  return keccak256(encodeAbiParameters([{ type: "string" }, { type: "bytes32" }], [tag, cardsHash]));
+}
+
+/** POST /v1/pick */
+export async function pick(judge: Judge, req: PickRequest): Promise<PickBody> {
+  const scope = { chainId: req.chainId, handId: String(req.handId) };
+  const h = judge.served(req.chainId, req.handId);
+  if (!h || !HEX32.test(req.giveHash ?? "") || !HEX32.test(req.cardsHash ?? "")) return { ...scope, refused: "unknown-give" };
+  if (!h.published.has(req.cardsHash.toLowerCase())) return { ...scope, refused: "unknown-cards" };
+  const answer = h.answers.get(req.giveHash.toLowerCase());
+  if (!answer) return { ...scope, refused: "unknown-give" };
+  if (typeof req.sig !== "string" || !SIG.test(req.sig)) return { ...scope, refused: "bad-sig" };
+  const message = { handId: h.handId, giveHash: req.giveHash, cardsHash: req.cardsHash };
+  const d = guardDomain(h.chainId, h.guard);
+  let byOwner = false;
+  try {
+    const signer = await recoverTypedDataAddress({ domain: d, types: PICK_TYPES, primaryType: "Pick", message, signature: req.sig });
+    byOwner = isAddressEqual(signer, h.owner);
+  } catch {
+    byOwner = false;
+  }
+  if (!byOwner) {
+    // ERC-1271 / 7702: the guard checks with SignatureChecker; we ask the owner's code the same way.
+    const { hashTypedData } = await import("viem");
+    const digest = hashTypedData({ domain: d, types: PICK_TYPES, primaryType: "Pick", message });
+    byOwner = await judge.base.signerCodeSays(h.owner, digest, req.sig);
+  }
+  if (!byOwner) return { ...scope, refused: "bad-sig" };
+  try {
+    const txHash = await judge.base.thankPicked(h.guard, h.handId, answer.shakes, answer.give, req.cardsHash, req.sig);
+    h.pick = { giveHash: req.giveHash, cardsHash: req.cardsHash, txHash };
+    log("I_PICK", { hand: h.handId, tx: txHash });
+    return { ...scope, txHash };
+  } catch (error) {
+    log("E_PICK", { hand: h.handId, kind: errorCode(error) });
+    throw error;
+  }
+}
+
+/** POST /v1/award/:chain/:id */
+export async function award(judge: Judge, chainId: number, handId: bigint): Promise<AwardBody> {
+  const scope = { chainId, handId: handId.toString() };
+  const h = judge.served(chainId, handId);
+  if (!h) return { ...scope, refused: "no-pass" };
+  const now = await judge.base.now();
+  if (now.timestamp < h.terms.deadline) return { ...scope, refused: "too-early" };
+  if (!h.terms.autoAward || h.engine.autoAwardOff()) return { ...scope, refused: "no-auto-award" };
+  if (h.award) return { ...scope, ...h.award, awardSig: h.award.awardSig };
+  const best = judge.engine.bestPass(h.cards);
+  const answer = best && h.answers.get(best.giveHash.toLowerCase());
+  if (!best || !answer || !h.plain) return { ...scope, refused: "no-pass" };
+  const cardsHash = h.plain.cardsHash;
+  const awardSig = await judge.keys.k.signTypedData({
+    domain: guardDomain(h.chainId, h.guard),
+    types: AWARD_TYPES,
+    primaryType: "Award",
+    message: { handId: h.handId, giveHash: best.giveHash, cardsHash },
+  });
+  try {
+    const txHash = await judge.base.award(h.guard, h.handId, answer.shakes, answer.give, cardsHash, awardSig);
+    h.award = { giveHash: best.giveHash, cardsHash, txHash, awardSig };
+    log("I_AWARD", { hand: h.handId, tx: txHash });
+    return { ...scope, txHash, giveHash: best.giveHash, cardsHash, awardSig };
+  } catch (error) {
+    log("E_AWARD", { hand: h.handId, kind: errorCode(error) });
+    throw error;
+  }
+}
+
+/** Erases what the Hand held: answers' words, fields and salts, the rule's hidden values. Counters and outcome stay. */
+export function erase(h: ServedHand): void {
+  h.answers.clear();
+  h.links.clear();
+  h.exact.clear();
+  for (const slot of h.rule.slots) {
+    slot.value = "";
+    slot.variants = [];
+  }
+  h.erased = true;
+}
+
+/** Looks at one Hand on chain; reveals and erases once Core closed it. */
+export async function settle(judge: Judge, h: ServedHand): Promise<void> {
+  if (h.erased) return;
+  const facts = await judge.base.hand(h.handId);
+  if (facts.state === "thanked") {
+    const { giveHash, dataHash } = await judge.base.thank(h.handId);
+    const answer = h.answers.get(giveHash.toLowerCase());
+    let by: "pick" | "award" = "pick";
+    if (h.award && dataHash.toLowerCase() === thankTag(THANK_TAG.award, h.award.cardsHash).toLowerCase()) by = "award";
+    const txHash = (by === "award" ? h.award?.txHash : h.pick?.txHash) ?? zeroHash;
+    let revealed = false;
+    if (answer) {
+      const { wrap } = sealTo(h.rule.reveal, answer.envelope, judge.keys.nSecret);
+      const answers = await publish(judge.config.relays, wrap);
+      revealed = answers.some((a) => a.ok);
+      log(revealed ? "I_REVEAL" : "W_REVEAL", { hand: h.handId, acks: answers.filter((a) => a.ok).length });
+    }
+    h.outcome = { by, txHash, revealed };
+    log("I_THANKED", { hand: h.handId, by: by === "award" ? "AWARD" : "PICK" });
+    erase(h);
+  } else if (facts.state === "refunded") {
+    h.outcome = { by: "refund", txHash: zeroHash, revealed: false };
+    erase(h);
+  }
+}
+
+/** Every few seconds, each served Hand with answers is looked at on chain. */
+export function watchPaid(judge: Judge, everyMs = 4_000): { stop(): void } {
+  let stopped = false;
+  let running = false;
+  const tick = async () => {
+    if (stopped || running) return;
+    running = true;
+    try {
+      for (const h of judge.hands.values()) {
+        if (h.erased) continue;
+        try {
+          await settle(judge, h);
+        } catch (error) {
+          log("W_CHAIN", { hand: h.handId, kind: errorCode(error) });
+        }
+      }
+    } finally {
+      running = false;
+    }
+  };
+  const timer = setInterval(tick, everyMs);
+  return {
+    stop() {
+      stopped = true;
+      clearInterval(timer);
+    },
+  };
+}
