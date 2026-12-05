@@ -264,7 +264,7 @@ interface GuardedHand {
 
 const RULE_SLOTS = [
   { id: "h1" as const, template: "pet_name" as const, value: "Barsik", variants: ["Барсик"] },
-  { id: "h2" as const, template: "apartment_number" as const, value: "12", variants: ["twelve"] },
+  { id: "h2" as const, template: "apartment_number" as const, value: "47", variants: ["forty-seven"] },
 ];
 
 async function raiseGuarded(world: World, judge: { url: string; k: Address; n: Hex }, factory: Address, usdc: Address, deadlineIn: number): Promise<GuardedHand> {
@@ -460,8 +460,8 @@ async function round(slot: number): Promise<void> {
     const since = Math.floor(Date.now() / 1000) - 60;
     const h1 = await raiseGuarded(world, judge, jf.factory, jf.usdc, 3600);
     const passed = await world.shake(h1.address, { payee: world.address(PASSER), marginBps: 1000 });
-    const right = await answer(world, judge, h1, passed.address, HELPER, "It is me, Aigerim. Call +7 701 555 12 34.", { h1: "Барсик", h2: "12" });
-    const wrong = await answer(world, judge, h1, h1.address, WRONG_HELPER, "I am her, write to aigerim98@example.com", { h1: "Tuzik", h2: "12" });
+    const right = await answer(world, judge, h1, passed.address, HELPER, "It is me, Aigerim. Call +7 701 555 12 34.", { h1: "Барсик", h2: "47" });
+    const wrong = await answer(world, judge, h1, h1.address, WRONG_HELPER, "I am her, write to aigerim98@example.com", { h1: "Tuzik", h2: "47" });
     const silent = await answer(world, judge, h1, h1.address, SILENT_HELPER, "My cousin knows her, ask on @aigerim_alm", {});
     const seqs = [await heldOf(judge, h1, stand.chainId, right.giveHash), await heldOf(judge, h1, stand.chainId, wrong.giveHash), await heldOf(judge, h1, stand.chainId, silent.giveHash)];
     say(`Held receipts, K-signed, seq ${seqs.join(", ")}`);
@@ -528,7 +528,7 @@ async function round(slot: number): Promise<void> {
 
     /* ---------- round 2: the asker is gone; K awards the best pass after the deadline */
     const h2 = await raiseGuarded(world, judge, jf.factory, jf.usdc, 120);
-    const r2 = await answer(world, judge, h2, h2.address, HELPER, "This is Aigerim, +7 701 555 12 34", { h1: "barsik", h2: "twelve" });
+    const r2 = await answer(world, judge, h2, h2.address, HELPER, "This is Aigerim, +7 701 555 12 34", { h1: "barsik", h2: "forty-seven" });
     await heldOf(judge, h2, stand.chainId, r2.giveHash);
     const plain2 = await cardsOf(judge, h2, stand.chainId);
     check(plain2.cards[0]?.verdict === "pass", "round 2: no pass");
