@@ -57,8 +57,12 @@ export interface PersonRecord {
   block: number;
 }
 
-/** A mainnet client that batches every read of one tick into Multicall3, over the first RPC that answers. */
-export function mainnetClient(rpcs: readonly string[] = MAINNET_RPCS): PublicClient {
+/**
+ * A mainnet client that batches every read of one tick into Multicall3, over the first RPC that
+ * answers. The RPCs are always the caller's (a site's configuration, a CLI flag, MAINNET_RPCS), so
+ * a build names only the addresses it was configured with.
+ */
+export function mainnetClient(rpcs: readonly string[]): PublicClient {
   return createPublicClient({
     chain: mainnet,
     transport: fallback(rpcs.map((url) => http(url, { timeout: 15_000, retryCount: 1 }))),
