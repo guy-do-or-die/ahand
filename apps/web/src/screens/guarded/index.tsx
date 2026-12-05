@@ -25,10 +25,11 @@ import { GO, isRefusal, useEndpoint, useInfo, useJudgeRecords, useRestarts, useR
 /**
  * The asker's page of a guarded Hand, `/g/<hand>` (READER §8.2).
  *
- * Calm layer: whether answers are still taken, the public counters, and only for the holder of the
- * link's key R the top cards, each with "Choose"; once Core paid, the chosen answer's words with
- * "matches the fingerprint on the chain". Under the lens: whose key every body was checked by, what
- * the cards were sealed to, the exact hashes.
+ * Calm layer: whether answers are still taken, how many came, and only for the holder of the link's
+ * key R the top answers ("Answer 5 · passed the check · …"), each with "Say thanks" (the owner's
+ * Pick is how that thanks is signed); once Core paid, the answer's words, "the very answer you said
+ * thanks for", and the conversation with the helper. Under the lens: whose key every body was checked
+ * by, what the answers were sealed to, the fingerprint, copies, wrong guesses, how each was checked.
  *
  * Nothing here trusts the verifier for anything it could lie about: K comes from the guard's terms
  * on the chain, every body must be K's for this Hand, the cards open only with R, and words show only
