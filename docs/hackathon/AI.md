@@ -39,8 +39,9 @@ files; one integrating session merged their branches without squashing.
   clone per person with payout by the agent at the deadline; hidden facts as fields checked by
   code; no custom ENS resolver and no names for users this weekend; ready-made products over
   custom protocols and relays.
-- Everything that holds money or keys: the ENS transactions on `ahand.eth`, the Phala account and
-  its API key, test ETH for the deploy key. Keys and passwords were typed by the human only.
+- Everything that holds money or keys: the ENS set-up under `ahand.eth` and the guard factory's
+  deploy, sent from the author's own keystore; the Phala account and its API key. Keys and
+  passwords were typed by the human only.
 - Review of the merges, the demo, the video (recorded in the author's own voice) and the
   submission.
 

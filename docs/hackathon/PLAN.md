@@ -36,7 +36,9 @@ proving identity ("passed" means "knows the fact"), and spam of answers that can
 2. **Hidden facts are separate fields, checked by code.** The model never sees their values; it can
    only veto a pass.
 3. **The owner off the critical path.** Sessions push the integration branch and deploy the test
-   CVM; the owner signs only the ENS transactions and enters the API key.
+   CVM. The owner's own keystore sends the ENS set-up and the guard factory's deploy (there is no
+   separate admin key), and the owner enters the API key. The owner of `ahand.eth` stays the root
+   of `mod.ahand.eth`; nothing is renounced.
 4. **How much ENS.** A subtree for the agent (`mod.ahand.eth`) and one name per guarded Hand, a
    public role graph, ENSIP-26 records and an ENSIP-25 link to ERC-8004. No custom resolver and
    no names for users: ENSv2 already gives each name its own resolver, and user names do not help
@@ -68,7 +70,8 @@ the printed evaluation (at least in code-only mode); the limits slide.
 clone. C0 not paid end to end by 20:00 → cut C4–C6 and C5a. No CVM with full attestation by 21:00 →
 C1 out, operator mode labelled as such, the live link read-only. No model key by 21:00 → the one
 real call through the reserve. C3 not live by 01:00 → ENS stays at the agent's subtree, roles,
-log and discovery. C5a not live by 04:00 → cut. After the freeze (≈06:00) nothing new.
+log and discovery. C5a not live by 04:00 → cut. The freeze (≈06:00) writes
+the allowed compose hashes to `ahand.compose` and freezes the spawner; after it nothing new.
 
 ## Who built what
 
