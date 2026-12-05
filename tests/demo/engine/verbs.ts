@@ -273,6 +273,10 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await press(ctx, page.getByTestId(TID.hand.give));
       await expect(page).toHaveURL(/\/give$/);
       await type(ctx, page.getByTestId(TID.give.words), action.words);
+      // A Hand with a mod: one field per security question, answered with one value each.
+      for (const [slot, value] of Object.entries(action.fields ?? {})) {
+        await type(ctx, page.locator(`[data-testid="${TID.give.guardSlot}"][data-value="${slot}"] input`), value);
+      }
       const choice = action.payee ?? "wallet";
       const payee = payeeAddress(ctx, actor, choice);
       if (choice === "wallet") {
@@ -291,7 +295,10 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await walletOf(actor.persona.wallet).approve?.(page, actor.persona.wallet as never);
       // Delivered: under the lens the count in words, in the calm view (DEMO_LENS=off) "Sent to the
       // raiser"; both carry the count of relays that took it (data-value "1/1").
-      if ((action.delivery ?? "relay") === "relay") {
+      if (action.fields) {
+        // Sealed to the mod, who says it has the answer before checking any fact (its receipt, Held).
+        await expect(page.getByTestId(TID.give.guardHeld)).toHaveAttribute("data-value", "held", { timeout: 60_000 });
+      } else if ((action.delivery ?? "relay") === "relay") {
         if (LENS === "on") await expect(page.getByTestId(TID.give.delivered)).toContainText(phrase("give.delivered.one"), { timeout: 30_000 });
         else await expect(page.getByTestId(TID.give.delivered)).toHaveAttribute("data-value", /^[1-9]\d*\//, { timeout: 30_000 });
       }
@@ -582,6 +589,96 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       return ctx.director.beat(1_500);
     }
 
+    case "raise-guarded": {
+      const actor = who!;
+      const { page } = actor;
+      const wallet = actor.persona.wallet;
+      if (wallet.kind !== "dev" || typeof wallet.account !== "number") throw new Error("raise-guarded: the asker is a dev test account");
+      const lines = world.guard(
+        "raise",
+        "--question",
+        LANG === "ru" ? (action.questionRu ?? action.question) : action.question,
+        ...action.facts.flatMap((fact) => ["--fact", fact]),
+        ...(action.public ?? []).flatMap((item) => ["--public", item]),
+        "--reward",
+        action.reward ?? "5",
+        "--asker",
+        String(wallet.account),
+      );
+      const found = (pattern: RegExp) => {
+        const match = lines.map((line) => pattern.exec(line)).find(Boolean);
+        if (!match) throw new Error(`raise-guarded: tools/guard.ts printed no ${pattern}\n${lines.join("\n")}`);
+        return match[1]!;
+      };
+      world.handIds.set(action.as, BigInt(found(/^Hand (\d+) raised/)));
+      world.links.set(action.as, found(/^live link:\s+(\S+)/));
+      world.links.set(`${action.as}-asker`, found(/^asker page:\s+(\S+)/));
+      world.raisers.set(action.as, actor.key);
+      await page.goto(world.link(`${action.as}-asker`));
+      await expect(page.getByTestId(TID.guarded.page)).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId(TID.guarded.status)).toHaveAttribute("data-value", "open", { timeout: 30_000 });
+      return ctx.director.beat(1_500);
+    }
+
+    case "asker-answers": {
+      const { page } = who!;
+      await expect(page.getByTestId(TID.guarded.counts)).toHaveAttribute("data-received", String(action.count), { timeout: 60_000 });
+      const passed = page.locator(`[data-testid="${TID.guarded.card}"][data-verdict="pass"]`);
+      await expect(passed.first()).toBeVisible({ timeout: 30_000 });
+      await ctx.director.point(passed.first());
+      return ctx.director.beat(2_500);
+    }
+
+    case "asker-sealed": {
+      const actor = who!;
+      const { page } = actor;
+      const lensWasOn = (await page.locator("html").getAttribute("data-lens")) === "on";
+      if (!lensWasOn) await press(ctx, page.getByTestId(TID.shell.lens));
+      const sealed = page.getByTestId(TID.guarded.lens).getByText(/invalid MAC/);
+      await expect(sealed).toBeVisible({ timeout: 15_000 });
+      await sealed.scrollIntoViewIfNeeded();
+      await ctx.director.point(sealed);
+      await ctx.director.beat(3_500);
+      if (!lensWasOn) {
+        await press(ctx, page.getByTestId(TID.shell.lens));
+        await page.getByTestId(TID.guarded.cards).scrollIntoViewIfNeeded();
+      }
+      return ctx.director.beat(800);
+    }
+
+    case "say-thanks-guarded": {
+      const actor = who!;
+      const { page } = actor;
+      await connected(actor);
+      const passed = page.locator(`[data-testid="${TID.guarded.card}"][data-verdict="pass"]`).first();
+      await ctx.form();
+      await press(ctx, passed.getByTestId(TID.guarded.pick));
+      await walletOf(actor.persona.wallet).approve?.(page, actor.persona.wallet as never);
+      await expect(page.getByTestId(TID.guarded.picked)).toBeVisible({ timeout: 45_000 });
+      return ctx.director.beat(1_500);
+    }
+
+    case "reveal": {
+      const { page } = who!;
+      await expect(page.getByTestId(TID.guarded.status)).toHaveAttribute("data-value", "thanked", { timeout: 60_000 });
+      await expect(page.getByTestId(TID.guarded.match)).toBeVisible({ timeout: 60_000 });
+      const words = page.getByTestId(TID.guarded.words);
+      await expect(words).toContainText(action.words);
+      await ctx.director.point(words);
+      return ctx.director.beat(3_000);
+    }
+
+    case "write-helper": {
+      const { page } = who!;
+      const input = page.getByTestId(TID.guarded.replyInput);
+      await type(ctx, input, action.words);
+      await ctx.form();
+      await press(ctx, page.getByTestId(TID.guarded.replySend));
+      const mine = page.getByTestId(TID.guarded.words).locator('[data-from="you"]').filter({ hasText: action.words });
+      await expect(mine).toHaveAttribute("data-state", "sent", { timeout: 30_000 });
+      return ctx.director.beat(2_000);
+    }
+
     case "withdraw-to-payee": {
       const actor = who!;
       const { page } = actor;
@@ -666,6 +763,18 @@ export function captionOf(action: Action, name: string | undefined): string {
       return action.blocked ? `The token blocks ${action.address.replace(/^@/, "")}` : `The token unblocks ${action.address.replace(/^@/, "")}`;
     case "service":
       return action.on ? `The ${action.service} is back` : `The ${action.service} goes down`;
+    case "raise-guarded":
+      return `${name} raises a hand with a mod: “${action.question}”, with a security question only the right person can answer`;
+    case "asker-answers":
+      return `${name} sees how many answers came, and which passed the mod's check, without reading any`;
+    case "asker-sealed":
+      return `Under the lens: the answers are sealed to the mod; ${name}'s own key opens none of them before saying thanks`;
+    case "say-thanks-guarded":
+      return `${name} says thanks for the answer that passed: the reward goes out`;
+    case "reveal":
+      return `Only now ${name} reads the words: the very answer the thanks went to`;
+    case "write-helper":
+      return `${name} writes to the helper: “${action.words}”`;
     case "say":
       return "";
   }
