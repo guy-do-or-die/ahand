@@ -9,6 +9,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.ribbon.testnet": "{network} · Тестовые доллары",
   "common.chain.31337": "Локальная тестовая сеть",
   "common.chain.84532": "Base Sepolia (тестовая сеть)",
+  "common.chain.11155111": "Ethereum Sepolia (тестовая сеть)",
   "common.chain.8453": "Base",
   "common.footer.withoutUs": "Сделать без нас",
   "common.footer.nav": "Об этом сайте",
