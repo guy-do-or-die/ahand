@@ -11,7 +11,7 @@ case $1 in
   code) echo 0x6080 ;;
   sig) printf '%s' "$2" | cksum | awk '{printf "0x%08x\n", $1}' ;; # four bytes of its own for each signature
   block) echo 1800000000 ;;
-  compute-address) echo 0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251 ;; # the pinned Core; selftest.sh checks the real one on its chain
+  compute-address) echo 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7 ;; # the pinned Core; selftest.sh checks the real one on its chain
   parse-units) # whole tokens to units, exactly: "10" at 18 decimals is 10 followed by 18 zeros
     whole=${2%%.*} fraction=""
     [[ $2 == *.* ]] && fraction=${2#*.}
@@ -36,7 +36,7 @@ case $1 in
       exit 0
     fi
     case $3 in
-      eip712Domain*) printf '0x0f\n"aHand"\n"core"\n31337\n0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251\n0x00\n[]\n' ;;
+      eip712Domain*) printf '0x0f\n"aHand"\n"core"\n31337\n0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7\n0x00\n[]\n' ;;
       pending*)
         if [[ -n ${PENDING_AFTER:-} ]] && (($(grep -c ' pending(' "$CAST_LOG") > 1)); then
           echo "$PENDING_AFTER [x]"
