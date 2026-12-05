@@ -90,7 +90,7 @@ The integrating session merged every branch without squashing, so each commit st
 | S4 SDK and delivery | the helper's check before sealing, the quote, ENS reads; the envelope's fields and salt; the give screen; `tools/guard.ts` |
 | S5 the raiser's page | `/g/`: status, counters, cards, Pick, reveal |
 | S6 ENS | the AHandSpawner and its tests, the ENS scripts, the fork rehearsal |
-| S7 demo and docs | `tools/sealed/**`, `docs/guard.md`, these pages, the README's section |
+| S7 demo and docs | `tools/mod/**`, `docs/guard.md`, these pages, the README's section |
 | S8 configuration and CSP | the app's configuration, CSP, Vercel headers |
 | S9 ENS names for people (C5a, optional) | the consent screen and the name checks |
 

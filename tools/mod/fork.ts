@@ -6,7 +6,7 @@
  *   anvil --fork-url https://sepolia.base.org --port 48545
  *   (cd contracts && forge script script/DeployGuard.s.sol --rpc-url http://127.0.0.1:48545 \
  *       --private-key <anvil key 0> --broadcast)      # then drop the deployments file it wrote
- *   bun tools/sealed/fork.ts --rpc http://127.0.0.1:48545 --factory 0x… [--mod 0x…] [--no-auto-award]
+ *   bun tools/mod/fork.ts --rpc http://127.0.0.1:48545 --factory 0x… [--mod 0x…] [--no-auto-award]
  *
  * As anvil's test account 1 (the asker): fills its USDC balance by writing the token's storage
  * (fork only), makes its guard G, raises a guarded Hand of 1 USDC with a deadline in 7 days, and
@@ -99,5 +99,5 @@ const giveLink = await encodeGive({ domain: coreDomain, hand, signedShakes: [], 
 
 line("live link (secret: keep)", toText(live));
 line("helper's give link", toText(giveLink));
-console.log(`\nbun tools/sealed/attack.ts --rpc ${rpc} --guard ${guard} --hand ${handId} --give '${toText(giveLink)}'`);
+console.log(`\nbun tools/mod/attack.ts --rpc ${rpc} --guard ${guard} --hand ${handId} --give '${toText(giveLink)}'`);
 process.exit(0);

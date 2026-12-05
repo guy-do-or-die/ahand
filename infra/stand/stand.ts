@@ -215,7 +215,7 @@ export function configOf(
     // Receipts measured in the stand's test dollars, as Signals measures in USDC.
     ...(usd ? { signals: { address: options.signals ?? STAND_SIGNALS, measure: usd.address } } : {}),
     ...(options.keep ? { keep: true } : {}),
-    // The sealed reader: the slot's mod (infra/stand/sealed.ts) answers on this machine over http;
+    // The sealed reader: the slot's mod (infra/stand/mod.ts) answers on this machine over http;
     // its name still resolves on Ethereum Sepolia, read through public RPCs.
     guard: {
       mod: MOD_NAME,

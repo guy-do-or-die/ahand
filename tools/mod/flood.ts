@@ -3,9 +3,9 @@
  * A flood of junk answers to a guarded Hand's mod, on the stand's relay or a fork's, never on
  * a public relay (the script refuses any relay that is not on this machine).
  *
- *   bun tools/sealed/flood.ts --relay ws://127.0.0.1:18547 --mod http://127.0.0.1:8080 \
+ *   bun tools/mod/flood.ts --relay ws://127.0.0.1:18547 --mod http://127.0.0.1:8080 \
  *       --chain 31337 --core 0x… --hand 1 [--count 200]
- *   bun tools/sealed/flood.ts --relay ws://127.0.0.1:18547 --to 0x<N, x-only> [--count 200]
+ *   bun tools/mod/flood.ts --relay ws://127.0.0.1:18547 --to 0x<N, x-only> [--count 200]
  *
  * Each answer is a NIP-17 gift wrap to the mod's inbox key N from a fresh, throwaway chat
  * key, so nothing ties two of them together. The mix is what a spammer can send without a live

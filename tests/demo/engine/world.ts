@@ -206,12 +206,12 @@ export class World {
 
   /**
    * tools/guard.ts on this stand's slot (a Hand with a mod), after starting the slot's mod
-   * (infra/stand/sealed.ts up) if none answers yet; its printed lines.
+   * (infra/stand/mod.ts up) if none answers yet; its printed lines.
    */
   guard(...args: string[]): string[] {
-    if (this.slot === null) throw new Error("a Hand with a mod needs the stand's own mod (infra/stand/sealed.ts)");
+    if (this.slot === null) throw new Error("a Hand with a mod needs the stand's own mod (infra/stand/mod.ts)");
     if (!existsSync(join(REPO_ROOT, "infra/stand/.run", String(this.slot), "mod.json"))) {
-      runProgram("infra/stand/sealed.ts", ["up", "--slot", String(this.slot)], { timeoutMs: 180_000 });
+      runProgram("infra/stand/mod.ts", ["up", "--slot", String(this.slot)], { timeoutMs: 180_000 });
       this.modStarted = true;
     }
     return runProgram("tools/guard.ts", [args[0]!, "--slot", String(this.slot), ...args.slice(1)], { timeoutMs: 180_000 }).stdout.split("\n");
@@ -268,7 +268,7 @@ export class World {
     for (const address of [...this.blocked]) await this.block(address, false).catch((error: Error) => errors.push(new Error(`unblocking ${address}: ${error.message}`)));
     if (this.modStarted && this.slot !== null) {
       try {
-        runProgram("infra/stand/sealed.ts", ["down", "--slot", String(this.slot)]);
+        runProgram("infra/stand/mod.ts", ["down", "--slot", String(this.slot)]);
         this.modStarted = false;
       } catch (error) {
         errors.push(new Error(`stopping the mod: ${(error as Error).message}`));

@@ -4,7 +4,7 @@
  * each one is mined with status 0 and an explorer shows it; the custom error is decoded from the
  * same call run first as `eth_call`.
  *
- *   bun tools/sealed/attack.ts --rpc <Base RPC> --guard 0x<G> --hand <id> [--give '<give address>'] \
+ *   bun tools/mod/attack.ts --rpc <Base RPC> --guard 0x<G> --hand <id> [--give '<give address>'] \
  *       [--ens-rpc <Sepolia RPC> --ens-hand <id>] [--only no-pick,early-award] [--dry]
  *
  *   attack            who                     what                                   expected

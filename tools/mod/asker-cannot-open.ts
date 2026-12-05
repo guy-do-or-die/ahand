@@ -2,9 +2,9 @@
 /**
  * The shot "invalid MAC": the asker's own key cannot open an answer sealed to the mod.
  *
- *   bun tools/sealed/asker-cannot-open.ts --relay ws://127.0.0.1:18547 --mod http://127.0.0.1:8080 \
+ *   bun tools/mod/asker-cannot-open.ts --relay ws://127.0.0.1:18547 --mod http://127.0.0.1:8080 \
  *       [--reveal-key-file <file with { "secret": "0x…" }>] [--limit 20]
- *   bun tools/sealed/asker-cannot-open.ts --relay ws://127.0.0.1:18547 --to 0x<N> --self-test
+ *   bun tools/mod/asker-cannot-open.ts --relay ws://127.0.0.1:18547 --to 0x<N> --self-test
  *
  * It reads from the relay every gift wrap addressed to the mod's inbox key N (N from the
  * mod's /v1/info, or --to), then tries to open each one with the asker's reveal key R, the

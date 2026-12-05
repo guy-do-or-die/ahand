@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * A guarded Hand (the sealed reader) from a clone, against a stand slot whose mod runs in
- * operator mode (`bun infra/stand/sealed.ts up --slot N`):
+ * operator mode (`bun infra/stand/mod.ts up --slot N`):
  *
  *   bun tools/guard.ts raise  --slot N --question "…" --fact pet_name=Barsik,Барсик --fact apartment_number=12
  *                             [--one-slot] [--public has_contact] [--reward 5] [--deadline 3600] [--asker 1] [--no-award]
@@ -79,7 +79,7 @@ function flagValues(argv: string[], name: string): string[] {
   return out;
 }
 
-/** What `bun infra/stand/sealed.ts up` leaves in the slot's folder. */
+/** What `bun infra/stand/mod.ts up` leaves in the slot's folder. */
 interface ModFile {
   url: string;
   factory: Address;
@@ -104,7 +104,7 @@ interface HandState {
 
 function modOf(slot: number): ModFile {
   const file = join(pathsOf(slot).dir, "mod.json");
-  if (!existsSync(file)) throw new Error(`no mod on slot ${slot}: run bun infra/stand/sealed.ts up --slot ${slot}`);
+  if (!existsSync(file)) throw new Error(`no mod on slot ${slot}: run bun infra/stand/mod.ts up --slot ${slot}`);
   return JSON.parse(readFileSync(file, "utf8")) as ModFile;
 }
 
