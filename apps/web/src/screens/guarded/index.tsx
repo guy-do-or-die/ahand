@@ -435,7 +435,7 @@ function Restarts({ restarts, k }: { restarts: Read<Restart[]>; k: Address }) {
     <ul className="m-0 flex list-none flex-col gap-1 p-0" data-testid={GTID.restarts}>
       {restarts.value.map((restart) => (
         <li key={restart.tx} className="ah-meta ah-meta--exact m-0 break-all" data-serves={isAddressEqual(restart.k as Address, k) || undefined}>
-          {t("guarded.lens.restart", { block: restart.block.toString(), boot: restart.boot, k: restart.k })}
+          {t("guarded.lens.restart", { block: restart.block.toString(), boot: restart.boot, chain: config.chain.name, k: restart.k })}
           {isAddressEqual(restart.k as Address, k) ? ` · ${t("guarded.lens.restartThis")}` : ""}
         </li>
       ))}

@@ -88,7 +88,7 @@ const en = {
   "guarded.lens.rolesFailed": "Ethereum Sepolia did not answer",
   "guarded.lens.restarts": "restarts",
   "guarded.lens.restartsNone": "no ahand.instance read on Ethereum Sepolia",
-  "guarded.lens.restart": "Sepolia block {block} · Base boot {boot} · K {k}",
+  "guarded.lens.restart": "Sepolia block {block} · started at {chain} block {boot} · K {k}",
   "guarded.lens.restartThis": "serves this Hand",
   "guarded.lens.host": "host",
   "guarded.lens.hostTee": "Phala TDX, dstack app {app}",

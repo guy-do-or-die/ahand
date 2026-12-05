@@ -9,7 +9,7 @@ import { sepolia } from "viem/chains";
  * `guard.endpoints` is not asked.
  *
  * This is about where to ask, not whom to believe: every body must be K's, and K comes from the
- * guard on Base. A wrong endpoint can only fail to answer.
+ * guard on the Hand's chain. A wrong endpoint can only fail to answer.
  */
 
 /** Whether `url`'s origin is one a CSP source of `endpoints` names: an exact origin, `https://*.host`, or `http://host:*`. */
