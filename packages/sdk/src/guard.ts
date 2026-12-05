@@ -182,7 +182,8 @@ export function guardedWords(text: string, fields: Partial<Record<string, string
     .filter((slot) => fields[slot] !== undefined)
     .sort()
     .map((slot) => `[${slot}] ${norm(fields[slot] as string)}`);
-  return `${norm(text)}\n\n${lines.join("\n")}`;
+  // No slot at all (a passer who knows no fact): the text alone, with no blank lines after it.
+  return lines.length ? `${norm(text)}\n\n${lines.join("\n")}` : norm(text);
 }
 
 /** A slot value as a helper's field keeps it: one line, trimmed, at most 32 characters. */
