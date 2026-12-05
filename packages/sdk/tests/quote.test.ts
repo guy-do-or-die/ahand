@@ -141,6 +141,16 @@ describe("line 3: the quote", () => {
     expect(checkAppCompose(JSON.stringify({ ...JSON.parse(APP_COMPOSE), ...change }), ens)).toBe(why);
   });
 
+  test("records pinned by the build hold the quoted compose to their Core, factory and token", async () => {
+    const pinned = await pinnedEns({ core: CORE, token: USDC, jId: J_ID, endpoint: "https://j", factory: FACTORY, factoryChain: 84532 }).mod(84532);
+    const ask = async (records: typeof pinned) => checkQuote({ endpoint: "https://j", ens: records, fetch: modAt(await goodAttest()), verify: upToDate, pins: PINS, nonce: NONCE });
+    expect((await ask(pinned)).state).toBe("pass");
+    const other: Address = "0x9999999999999999999999999999999999999999";
+    expect(await ask({ ...pinned, core: other })).toMatchObject({ state: "fail", why: "compose-core" });
+    expect(await ask({ ...pinned, factory: other })).toMatchObject({ state: "fail", why: "compose-factory" });
+    expect(await ask({ ...pinned, token: other })).toMatchObject({ state: "fail", why: "compose-usdc" });
+  });
+
   test("app_compose must carry ENS's Core, factory and USDC as literals", () => {
     expect(checkAppCompose(APP_COMPOSE, ens)).toBeUndefined();
     expect(checkAppCompose(APP_COMPOSE, { ...ens, core: FACTORY.replace("FAC", "FAD") as Address })).toBe("compose-core");

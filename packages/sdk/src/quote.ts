@@ -13,7 +13,8 @@ import type { ModRecords } from "./ens.js";
  *   MRTD and RTMR0–2 are pinned here (the OS image), RTMR3 replays from the event log,
  *   the compose-hash event is sha256(app_compose) = C, and C is pinned here (∩ ahand.compose once written)
  *   app_compose: exactly the two allowed envs, no SSH, no dev image, no local key provider,
- *   and Core, the guard factory and USDC as literals equal to ENS
+ *   and Core, the guard factory and USDC as literals equal to the mod's records (ENS's, or the
+ *   build's pinned ones: ens.ts)
  *
  * A mod on the operator's own machine (`mode: "operator"`, a stand) has no quote: the line is
  * "operator", and only a stand accepts it (guard.ts). K, N and J_id are then the mod's word.
@@ -198,6 +199,7 @@ export function checkAppCompose(appCompose: string, expect: { core?: Address; fa
 
 export interface CheckQuoteInput {
   endpoint: string;
+  /** The mod's records, from ENS or pinned by the build: what the compose's literals must equal. */
   ens: Pick<ModRecords, "core" | "factory" | "token" | "compose">;
   /** The guard factory's USDC, as the chain says; ENS's `ahand.token` must match it too. */
   verify?: QuoteVerifier;
