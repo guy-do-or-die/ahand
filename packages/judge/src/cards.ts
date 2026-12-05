@@ -3,6 +3,7 @@
 import { keccak256, toBytes, type Hex } from "viem";
 import type { Card, CardMode, CardsPlain, Consent, Contact } from "./api.ts";
 import { CONSENT_WORDS, CONTACT_WORDS, COUNTER_WORDS, MODE_WORDS, REASON_WORDS, VERDICT_WORDS } from "./phrases.ts";
+import { assertCardSafe } from "./leak.ts";
 import { rankCards } from "./rank.ts";
 import type { Decision } from "./verdict.ts";
 
@@ -48,9 +49,13 @@ function makeCardOrdered(c: Card): Card {
 
 export const TOP = 3;
 
-/** What the cards body opens to: the top passes (hashed), counts, and "show all" can't-verify cards outside the hash. */
+/**
+ * What the cards body opens to: the top passes (hashed), counts, and "show all" can't-verify cards
+ * outside the hash. Every card shown passes the L4 check again; a violation throws E_CARD_LEAK.
+ */
 export function cardsPlain(all: readonly Card[], o: { wrongGuesses: number; mode: CardMode; showAll?: boolean; top?: number }): CardsPlain {
   const ranked = rankCards(all);
+  for (const c of ranked) if (c.verdict !== "fail") assertCardSafe(c);
   const top = ranked.filter((c) => c.verdict === "pass").slice(0, o.top ?? TOP);
   const cant = ranked.filter((c) => c.verdict === "cant_verify");
   return {
@@ -79,4 +84,9 @@ export function renderCard(c: Card, lang: "en" | "ru" = "en"): string {
     MODE_WORDS[c.mode][lang],
   ];
   return parts.filter(Boolean).join(" · ");
+}
+
+/** The card K awards at the deadline: the first pass in ranking order (ties go to the smaller order), if any. */
+export function bestPass(cards: readonly Card[]): Card | undefined {
+  return rankCards(cards.filter((c) => c.verdict === "pass"))[0];
 }
