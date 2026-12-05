@@ -302,11 +302,17 @@ describe("deploy", () => {
     const own = records.filter((file) => /^\d+\.json$/.test(file) && !file.startsWith("31337")).map((file) => JSON.parse(read(`contracts/deployments/${file}`)));
     const histories = records.filter((file) => /^\d+-history\.json$/.test(file)).map((file) => JSON.parse(read(`contracts/deployments/${file}`)));
     const replaced = new Set<string>(histories.flatMap((h) => h.replaced.map((entry: { address: string }) => entry.address.toLowerCase())));
+    const companions = records.filter((file) => /^\d+-(signals|guard)\.json$/.test(file)).map((file) => JSON.parse(read(`contracts/deployments/${file}`)));
+    const site = JSON.parse(read("apps/web/src/config/base-sepolia.json"));
     const known = new Set<string>([
-      ...own.flatMap((record) => [record.core, record.factory]),
+      ...own.flatMap((record) => [record.core, record.factory, record.tip ?? zeroAddress]),
+      // Signals with its owner, and the guard factory with its implementation, as their records name them.
+      ...companions.flatMap((record) => [record.signals, record.owner, record.factory, record.impl].filter(Boolean)),
+      // The mod's J_id, as the public build pins it.
+      site.guard?.pinned?.jId ?? zeroAddress,
       ...histories.flatMap((h) => h.replaced.flatMap((entry: { address: string; deployer: string | null }) => [entry.address, entry.deployer ?? zeroAddress])),
       ...Object.values(NETWORKS).map((network) => network.usdc.address),
-      ...JSON.parse(read("apps/web/src/config/base-sepolia.json")).tokens.map((token: { address: string }) => token.address),
+      ...site.tokens.map((token: { address: string }) => token.address),
       // Ethereum Sepolia's Core until its record exists: the address its configuration's CREATE2 facts give (config/load.test.ts).
       JSON.parse(read("apps/web/src/config/ethereum-sepolia.json")).cores.canonical,
       baseSepolia.contracts.multicall3.address,
