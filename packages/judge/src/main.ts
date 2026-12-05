@@ -27,8 +27,8 @@ import {
   checkGive,
   domain,
   fromText,
+  guardedWords,
   isAnswerOf,
-  normalizeText,
   openLink,
   peekLink,
   type Hand,
@@ -354,19 +354,8 @@ export function guardedGive(value: unknown): GuardedGive | undefined {
   };
 }
 
-/**
- * The words a guarded give commits to, by the SDK's rule (S4: `guardedWords` in
- * packages/sdk/src/guard.ts, imported here once it is on sealed-reader): norm = NFC, CRLF/CR → LF,
- * trimmed; the slots whose value is a string, sorted by id, as `[h1] value`; with none, the text alone.
- */
-export function guardedWords(text: string, fields: HiddenFields): string {
-  const norm = (t: string) => normalizeText(t).trim();
-  const lines = Object.keys(fields)
-    .filter((id) => fields[id as keyof HiddenFields] !== undefined)
-    .sort()
-    .map((id) => `[${id}] ${norm(fields[id as keyof HiddenFields]!)}`);
-  return lines.length ? `${norm(text)}\n\n${lines.join("\n")}` : norm(text);
-}
+/** The words a guarded give commits to: the SDK's rule, one implementation for helper and verifier. */
+export { guardedWords };
 
 /* -------------------------------------------------------------------- boot */
 
