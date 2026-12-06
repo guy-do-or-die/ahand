@@ -857,6 +857,23 @@
 .ah-chat__mark {
   display: inline-flex;
 }
+/* A check on a guarded answer's card: its mark, then its words, on one quiet line. Met is the one
+   green stroke in the app; not met and unclear stay in the quiet ink of the words beside them. */
+.ah-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.ah-check__mark {
+  display: inline-flex;
+  flex: none;
+  /* The 14px mark centred on the first line of 13.5px words at 1.4. */
+  margin-top: 2px;
+  color: var(--ink-quiet);
+}
+.ah-check__mark--met {
+  color: var(--met);
+}
 /* The day, once, over its first message: a line of its own in the middle of the conversation. */
 .ah-chat__day {
   align-self: center;

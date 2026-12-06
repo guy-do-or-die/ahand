@@ -30,6 +30,9 @@
   --ah-raw-paper-press: #b9b9b4;
   --ah-raw-amber-hover: #ffc95c;
   --ah-raw-amber-press: #e2a52b;
+  /* A check an answer met (the guarded page): the one green, an icon's stroke only, never a fill
+     or a word. Reads on paper (3.2:1) and on the dark surface (5:1), so one value serves both. */
+  --ah-raw-met: #2f9e5b;
 }
 
 /* ── Theme slots ────────────────────────────────────────────────────── */
@@ -94,6 +97,7 @@ html {
   /* Text on amber fills is always dark ink, both themes (README: amber
      "always as fill/chip/bar with ink text on it"; amber never inverts). */
   --on-amber: var(--ah-raw-ink);
+  --met: var(--ah-raw-met);
   /* Modal scrim is always dark, both themes (mock 14: rgba(16,16,20,.45)). */
   --scrim: rgb(var(--ah-raw-ink-rgb) / 0.45);
 
