@@ -202,9 +202,9 @@ describe("a card's words come from the phrase table only", () => {
   });
 
   test("an unknown code stays off the calm line", () => {
-    const shown = cardPhrases({ ...card, reasons: ["she_lives_in_astana"] }, say);
-    expect(shown.join(" ")).not.toContain("astana");
-    expect(unknownReasons({ ...card, reasons: ["she_lives_in_astana", "code_only"] })).toEqual(["she_lives_in_astana"]);
+    const shown = cardPhrases({ ...card, reasons: ["she_lives_in_toronto"] }, say);
+    expect(shown.join(" ")).not.toContain("toronto");
+    expect(unknownReasons({ ...card, reasons: ["she_lives_in_toronto", "code_only"] })).toEqual(["she_lives_in_toronto"]);
   });
 
   test("the page ranks as the mod does, and calls awarded only what the mod would award", () => {
