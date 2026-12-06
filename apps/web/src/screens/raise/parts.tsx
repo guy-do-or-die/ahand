@@ -194,10 +194,11 @@ export const MODE_WORD: Record<Mode, string> = { public: "common.word.public", u
  * (aHand is let to show it and help look for an answer), not what the site does today. What
  * every mode shares is said once under them.
  */
-export function Visibility({ mode, onMode }: { mode: Mode; onMode: (mode: Mode) => void }) {
+export function Visibility({ mode, onMode, fixed = false }: { mode: Mode; onMode: (mode: Mode) => void; fixed?: boolean }) {
   const name = useId();
+  // `fixed`: the hand's mode is set by something else (a hand with a mod is public); it is shown, not chosen.
   return (
-    <fieldset className="ah-choices">
+    <fieldset className="ah-choices" disabled={fixed}>
       <legend className="sr-only">{t("raise.who.label")}</legend>
       {MODES.map((each) => (
         <div key={each} className={clsx("ah-choice", mode === each && "ah-choice--on")}>

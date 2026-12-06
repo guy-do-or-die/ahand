@@ -1,4 +1,4 @@
-import { approveCall, raiseCall, readLimits, type Call } from "@ahand/sdk";
+import { approveCall, checkQuote, raiseCall, readLimits, type Call } from "@ahand/sdk";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { erc20Abi, keccak256, stringToBytes, type Address } from "viem";
@@ -11,7 +11,7 @@ import { t, useLang, type Lang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
-import { Busy, ChipRow, CostLine, costMoney, ethText, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe } from "../../ui";
+import { Busy, ChipRow, CopyRow, CostLine, costMoney, ethText, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, count, day, minute, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, connectedWallet, ownWindow, useSend, useTypedSigner, useWallet } from "../../wallet";
 import { exactMoney } from "./exact";
@@ -39,6 +39,24 @@ import { MODE_WORD, Opens, Poster, Unfurl, Visibility } from "./parts";
 import { Share } from "./share";
 import { Faucets, OnExplorer } from "../../shell/OnExplorer";
 import { handPath, LINK_OPTIONS } from "../../chain/paths";
+import { onStand, pinnedRecords, verifyQuote } from "../give/seal";
+import {
+  AWARD_WINDOW_SECONDS,
+  guardedTerms,
+  MIN_CLAIM_BPS,
+  minReward,
+  PAYOUT_GAS_K,
+  questionOf,
+  raiseGuarded,
+  sendRule,
+  suggestChecks,
+  type GuardedContext,
+  type GuardedStep,
+  type GuardedUp,
+} from "./guarded";
+import { ModPiece, type ModSaid, type Suggesting } from "./mod-piece";
+import { MAX_CHECKS, ruleProblem, type ModForm } from "./rule";
+import { sendingOf } from "./send";
 
 /** This build logs in through Privy: the way in is "Log in", not "Connect a wallet". */
 const LOG_IN = config.privy !== undefined;
@@ -82,7 +100,15 @@ type Phase =
   | { kind: "working"; step: Step | "connect"; of: number }
   | { kind: "pending"; record: RaiseRecord; unknown?: boolean }
   /** `back`: shown again on its history entry (Back from print or a reminder): the transaction is long done, so nothing is followed. */
-  | { kind: "up"; up: Up; back?: boolean };
+  | { kind: "up"; up: Up; back?: boolean }
+  /** A raise with a mod (guarded.ts): its own steps, then its two links, kept in this tab only. */
+  | { kind: "guarding"; step: GuardedStep | "connect" }
+  | { kind: "guarded"; up: GuardedUp };
+
+/** The mod this build pins, where it pins one: the Mod piece is offered only then. */
+const PINNED = config.guard?.pinned;
+/** The Mod piece as it starts: off, no checks yet, no control question, nobody thanked by the mod. */
+const MOD_START: ModForm = { checks: [], contact: false, facts: [], autoAward: false };
 
 interface Facts {
   cap: number;
@@ -147,6 +173,12 @@ export default function RaiseScreen() {
   const [mode, setMode] = useState<Mode>("unlisted");
   const [minClaimBps, setMinClaimBps] = useState<number>(config.defaults.minClaimBps);
   const [payoutGasK, setPayoutGasK] = useState<number>(config.defaults.payoutGasK || 250);
+  // The Mod piece: off by default, and there only where the build pins a mod.
+  const [modOn, setModOn] = useState(false);
+  const [modForm, setModForm] = useState<ModForm>(MOD_START);
+  const [suggesting, setSuggesting] = useState<Suggesting>({ state: "idle" });
+  const [modSaid, setModSaid] = useState<ModSaid | undefined>();
+  const [resending, setResending] = useState(false);
 
   const [phase, setPhase] = useState<Phase>({ kind: "looking" });
   const [problem, setProblem] = useState<Problem | undefined>();
@@ -161,6 +193,10 @@ export default function RaiseScreen() {
     setMode("unlisted");
     setMinClaimBps(config.defaults.minClaimBps);
     setPayoutGasK(config.defaults.payoutGasK || 250);
+    setModOn(false);
+    setModForm(MOD_START);
+    setSuggesting({ state: "idle" });
+    setModSaid(undefined);
     setLook("chat");
     setProblem(undefined);
   };
@@ -210,14 +246,20 @@ export default function RaiseScreen() {
 
   const { title, content } = splitPoster(poster, details);
   const weighed = useMemo(
-    () => weigh({ title, content, mode }, { site: ctx.site, chainId: ctx.chainId, core: ctx.core, options: ctx.options }),
-    [title, content, mode, ctx],
+    // A hand with a mod is public: its words are weighed as a public hand's.
+    () => weigh({ title, content, mode: PINNED && modOn ? "public" : mode }, { site: ctx.site, chainId: ctx.chainId, core: ctx.core, options: ctx.options }),
+    [title, content, mode, modOn, ctx],
   );
   const tooLong = problemOfWeight(weighed);
   const decimals = facts?.decimals ?? TOKEN.decimals;
   const reward: bigint | undefined =
     rewardKey === "custom" ? (custom.status === "ok" ? custom.amount : undefined) : BigInt(rewardKey) * 10n ** BigInt(decimals);
   const expiry = now && facts ? expiryFor(now.timestamp, days, facts.cap) : undefined;
+  // With the Mod piece on: the rule, and the terms at the guard's floors (the date chosen is when answers stop).
+  const mod = PINNED && modOn ? modForm : undefined;
+  const terms = mod && now && facts && reward !== undefined ? guardedTerms({ reward, days, minClaimBps, payoutGasK }, now.timestamp, facts.cap) : undefined;
+  const ruleSays = mod ? ruleProblem({ question: questionOf(title, content), ...mod }) : undefined;
+  const rewardLow = mod !== undefined && reward !== undefined && reward < minReward(decimals);
 
   /* ── after a reload: a raise still on its way, or up and not yet saved ── */
   const live = useRef(true);
@@ -352,6 +394,7 @@ export default function RaiseScreen() {
   };
 
   const swipe = async () => {
+    if (mod) return swipeGuarded(mod);
     if (busy.current || reward === undefined || !facts || !title || tooLong) return;
     busy.current = true;
     setProblem(undefined);
@@ -401,6 +444,69 @@ export default function RaiseScreen() {
     }
   };
 
+  /* ── a raise with a mod (guarded.ts) ── */
+  const guardedCtx = (): GuardedContext | undefined =>
+    PINNED
+      ? {
+          client: clientOf(config.chain.id),
+          chainId: config.chain.id,
+          core: CORE,
+          token: TOKEN.address,
+          factory: PINNED.factory,
+          endpoint: PINNED.endpoint,
+          jId: PINNED.jId,
+          site: config.site,
+          options: LINK_OPTIONS,
+          // The helper's line 3 with the records the build pins: nothing goes to a mod whose quote does not pass.
+          quote: (endpoint) => checkQuote({ endpoint, ens: pinnedRecords(config) ?? {}, verify: verifyQuote }),
+          stand: onStand(),
+        }
+      : undefined;
+
+  /** "Suggest checks": the mod's checks for the request as written, in the lines, replacing the empty ones. */
+  const suggest = async () => {
+    const gctx = guardedCtx();
+    if (!gctx || suggesting.state === "asking") return;
+    setSuggesting({ state: "asking" });
+    const got = await suggestChecks(questionOf(title, content), gctx);
+    if (!got.ok) return setSuggesting({ state: "failed", said: got.problem });
+    setSuggesting({ state: "idle" });
+    setModForm((form) => {
+      const kept = form.checks.filter((line) => line.trim() !== "");
+      return { ...form, checks: [...kept, ...got.checks.filter((line) => !kept.includes(line))].slice(0, MAX_CHECKS) };
+    });
+  };
+
+  const swipeGuarded = async (form: ModForm) => {
+    const gctx = guardedCtx();
+    if (busy.current || !gctx || !facts || !now || reward === undefined) return;
+    busy.current = true;
+    setProblem(undefined);
+    setModSaid(undefined);
+    try {
+      let owner: Address | undefined = wallet.status === "connected" ? wallet.address : undefined;
+      if (!owner) {
+        setPhase({ kind: "guarding", step: "connect" });
+        owner = await new Promise<Address | undefined>((answer) => setConnectAsk({ answer }));
+      }
+      if (!owner) return setPhase({ kind: "compose" });
+      const sending = sendingOf({ title, content, reward, days, mode, minClaimBps, payoutGasK }, form, { now: now.timestamp, cap: facts.cap });
+      if (sending.path !== "guarded") return setPhase({ kind: "compose" });
+      const outcome = await raiseGuarded(sending.form, gctx, {
+        owner,
+        send: (calls, steps) => tx.send(calls, { steps }),
+        onStep: (step) => setPhase({ kind: "guarding", step }),
+      });
+      if (outcome.ok) setPhase({ kind: "guarded", up: outcome.up });
+      else {
+        setModSaid(outcome.problem);
+        setPhase({ kind: "compose" });
+      }
+    } finally {
+      busy.current = false;
+    }
+  };
+
   const showLink = async (up: Up) => {
     setShowing(true);
     setProblem(undefined);
@@ -418,7 +524,8 @@ export default function RaiseScreen() {
   };
 
   /* ── what the swipe would send, tried and priced before anything is sent ── */
-  const priced = usePriced(reward, expiry, minClaimBps, payoutGasK, wallet.address);
+  // A raise with a mod is priced by nobody here: its calls go through the person's guard (guarded.ts).
+  const priced = usePriced(mod ? undefined : reward, expiry, minClaimBps, payoutGasK, wallet.address);
 
   const reached: TxReached = (tx.state.reached ?? "sent") as TxReached;
   const sentence = (p: Problem) =>
@@ -464,6 +571,54 @@ export default function RaiseScreen() {
         />
         {problem ? <Band problem={problem} sentence={sentence(problem)} /> : null}
         {connectAsk ? <Connect ask={connectAsk} onDone={() => setConnectAsk(undefined)} /> : null}
+      </Frame>
+    );
+  }
+
+  /* ── a raise with a mod: the helpers' link and the raiser's page ── */
+  if (phase.kind === "guarded") {
+    const { up } = phase;
+    const resend = async () => {
+      setResending(true);
+      const taken = await sendRule(up.letter);
+      setResending(false);
+      setPhase({ kind: "guarded", up: { ...up, ruleTaken: taken } });
+    };
+    return (
+      <Frame>
+        <section className="flex flex-col gap-6" data-testid={TID.raise.modUp} data-hand={up.handId.toString()} data-rule={up.ruleTaken ? "taken" : "not-taken"}>
+          <h1 className="m-0 text-[length:var(--fs-title-m-sm)] font-extrabold leading-[1.06] tracking-[-0.03em]">{t("raise.up")}</h1>
+          {up.ruleTaken ? null : (
+            <ErrorBand
+              what={t("raise.mod.error.rule")}
+              action={
+                <QuietButton compact disabled={resending} data-testid={TID.raise.modRuleAgain} onClick={() => void resend()}>
+                  {t("raise.mod.rule.again")}
+                </QuietButton>
+              }
+            />
+          )}
+          <LinkPiece label={t("raise.mod.up.live")} line={t("raise.share.line")} testId={TID.raise.modLive}>
+            <CopyRow value={up.live} />
+          </LinkPiece>
+          <LinkPiece label={t("raise.mod.up.page")} line={t("raise.mod.up.pageLine")} testId={TID.raise.modPage}>
+            <CopyRow value={up.raiserPage} link={false} />
+          </LinkPiece>
+          <Proof>
+            <span className="ah-meta ah-meta--exact break-all">{t("raise.mod.up.lens.hand", { id: up.handId.toString(), guard: up.guard, k: up.letter.k })}</span>
+          </Proof>
+          <QuietButton
+            compact
+            className="self-start"
+            onClick={() => {
+              tx.reset();
+              startAnew();
+              setPhase({ kind: "compose" });
+            }}
+          >
+            {t("raise.share.again")}
+          </QuietButton>
+        </section>
       </Frame>
     );
   }
@@ -537,16 +692,32 @@ export default function RaiseScreen() {
     );
   }
 
-  const working = phase.kind === "working";
+  const working = phase.kind === "working" || phase.kind === "guarding";
   const noTitle = title === "";
   // What the action still waits for, said over it: one reason at a time.
-  const waitingFor = noTitle ? t("raise.swipe.needTitle") : tooLong ? sentence(tooLong) : !now ? t("raise.swipe.noClock") : undefined;
+  const waitingFor = noTitle
+    ? t("raise.swipe.needTitle")
+    : tooLong
+      ? sentence(tooLong)
+      : !now
+        ? t("raise.swipe.noClock")
+        : ruleSays
+          ? t(ruleSays.id)
+          : rewardLow
+            ? t("raise.mod.floor.reward", { amount: money(minReward(decimals), decimals, lang) })
+            : undefined;
   // One meter for one limit: a public Hand's address before `#`, as weigh() counts it against MAX_BEFORE_HASH.
   const addressOver = weighed.over === "address";
-  const canSwipe = phase.kind === "compose" && !noTitle && !tooLong && reward !== undefined && expiry !== undefined && !failed;
+  const canSwipe = phase.kind === "compose" && !noTitle && !tooLong && reward !== undefined && expiry !== undefined && !failed && (!mod || (!ruleSays && !rewardLow && terms !== undefined));
   const titleOver = weighed.over === "title";
   const detailsOver = weighed.over === "details";
-  const untilDate = expiry !== undefined ? day(expiry, lang) : undefined;
+  // With a mod the date chosen is when answers stop: the hand's end follows it by the award window.
+  const untilDate = terms ? day(terms.deadline, lang) : expiry !== undefined ? day(expiry, lang) : undefined;
+  const shownExpiry = terms ? terms.expiry : expiry;
+  const shownMode: Mode = mod ? "public" : mode;
+  // With a mod the guard's floors are what the fine-tune shows and sends (guarded.ts `guardedTerms`); off, what was chosen.
+  const claimShown = mod ? Math.max(minClaimBps, MIN_CLAIM_BPS) : minClaimBps;
+  const roomShown = mod ? Math.max(payoutGasK, PAYOUT_GAS_K) : payoutGasK;
   // The link's preview writes the expiry's day in UTC; where the reader's day is another, the
   // date's own section says which day the preview will show. A hidden Hand's preview has no date.
   const previewDay = PREVIEWS && mode !== "hidden" && expiry !== undefined ? previewDayApart(expiry, lang) : undefined;
@@ -572,17 +743,17 @@ export default function RaiseScreen() {
         />
         <div className="flex flex-col gap-3" data-testid={TID.raise.looks} {...lookSwipe}>
         {look === "chat" ? (
-          <Unfurl mode={mode} host={config.site.replace(/^https?:\/\//, "")} title={title} content={content} reward={reward} decimals={decimals} token={TOKEN} expiry={expiry} />
+          <Unfurl mode={shownMode} host={config.site.replace(/^https?:\/\//, "")} title={title} content={content} reward={reward} decimals={decimals} token={TOKEN} expiry={shownExpiry} />
         ) : (
           <div className="ah-example" data-testid={TID.raise.preview} data-raiser={wallet.address ? "connected" : "none"}>
             {/* Before an account is connected the card's "Asked by" row says the address comes then. */}
-            {expiry !== undefined && reward !== undefined ? (
+            {shownExpiry !== undefined && reward !== undefined ? (
               <HandCard
                 state={now ? "open" : undefined}
                 description={{ status: "attached", title: title || t("raise.who.untitled"), ...(content ? { content } : {}) }}
                 reward={reward}
                 decimals={decimals}
-                expiry={expiry}
+                expiry={shownExpiry}
                 claimBps={10_000}
                 heading="h2"
                 {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
@@ -600,7 +771,10 @@ export default function RaiseScreen() {
       {/* While the raise is carried out the page is covered and its progress stands in the middle:
           nothing under it can be changed, and the steps are where the eye is. */}
       {working ? (
-        <Busy label={t("raise.working")} testId={TID.raise.busy}>
+        <Busy label={t(phase.kind === "guarding" ? "raise.mod.working" : "raise.working")} testId={TID.raise.busy}>
+          {phase.kind === "guarding" ? (
+            <GuardedSteps step={phase.step} needsConnect={wallet.status !== "connected"} asking={ownWindow(wallet) && (signer.asking || tx.state.phase === "asking")} />
+          ) : phase.kind === "working" ? (
           <Steps
             phase={phase}
             needsConnect={wallet.status !== "connected"}
@@ -608,6 +782,7 @@ export default function RaiseScreen() {
             asking={ownWindow(wallet) && (signer.asking || tx.state.phase === "asking")}
             keysAgain={keysAgain}
           />
+          ) : null}
           {raiseSent ? (
             <div data-testid={TID.raise.txRail} data-value={reached} data-offline={unreachable ? "true" : "false"}>
               <TxRail reached={reached} local={config.chain.local} offline={unreachable} unseen={tx.state.unseen === true && tx.state.phase === "watching"} />
@@ -621,6 +796,11 @@ export default function RaiseScreen() {
       ) : null}
       <section className="ah-sided__state flex flex-col gap-4 empty:hidden">
         {problem ? <Band problem={problem} sentence={sentence(problem)} /> : null}
+        {modSaid && modSaid.item === undefined ? (
+          <div data-testid={TID.raise.error} data-value={modSaid.id}>
+            <ErrorBand what={t(modSaid.id, { network: chainName(config.chain) })} {...(modSaid.code ? { code: modSaid.code } : {})} />
+          </div>
+        ) : null}
         {problem?.id === "raise.error.short" || problem?.id === "raise.error.shortUsdc" || problem?.id === "common.error.shortEth" ? <Faucets /> : null}
         {failed ? <ErrorBand what={t("raise.error.facts")} /> : null}
         {priced.status === "refused" && !working ? <ErrorBand what={t(`core.${priced.refusal.name}`)} code={priced.refusal.name} /> : null}
@@ -637,7 +817,7 @@ export default function RaiseScreen() {
         </SwipeButton>
       </Go>
       <section className="flex flex-col gap-4">
-        {waitingFor ? null : <p className="ah-label m-0">{t("raise.steps.tried")}</p>}
+        {waitingFor || mod ? null : <p className="ah-label m-0">{t("raise.steps.tried")}</p>}
         {priced.status === "ok" ? (
           <div data-testid={TID.raise.cost}>
             <CostLine cost={priced.cost} prices={config.prices} gas={priced.gas} {...(priced.usdc ? { usdc: priced.usdc } : {})} />
@@ -657,9 +837,10 @@ export default function RaiseScreen() {
         testId={TID.raise.nav}
         sections={[
           { id: "raise-ask", label: t("raise.nav.ask") },
+          ...(PINNED ? [{ id: "raise-mod", label: t("raise.mod.label"), value: t(modOn ? "raise.mod.nav.on" : "raise.mod.nav.off") }] : []),
           { id: "raise-reward", label: t("raise.reward.label"), value: reward === undefined ? undefined : reward > 0n ? money(reward, decimals, lang) : t("raise.nav.none") },
           { id: "raise-expiry", label: t("raise.expiry.label"), value: untilDate },
-          { id: "raise-who", label: t("raise.who.label"), value: t(MODE_WORD[mode]) },
+          { id: "raise-who", label: t("raise.who.label"), value: t(MODE_WORD[shownMode]) },
           { id: "raise-preview", label: t("raise.nav.preview"), beside: true },
         ]}
         side={side}
@@ -685,13 +866,30 @@ export default function RaiseScreen() {
             </span>
           </p>
           {detailsOver && tooLong ? <TooLong sentence={sentence(tooLong)} what="details" /> : null}
-          {/* The way to a hand with a mod, where the configuration pins one (routes.ts). */}
-          {config.guard?.pinned ? (
-            <a href="/raise/guarded" className="ah-quiet ah-quiet--compact self-start" data-testid="raise-guarded-entry">
-              {t("raise-guarded.entry")}
-            </a>
-          ) : null}
         </Section>
+
+        {/* 1a. The mod: one more piece, off by default, there only where the build pins a mod. On, the
+            rest of the form is the same, said plainly where a mod's terms differ (FloorLine). */}
+        {PINNED ? (
+          <Section id="raise-mod" label={t("raise.mod.label")}>
+            <ModPiece
+              on={modOn}
+              onOn={(on) => {
+                setModOn(on);
+                setModSaid(undefined);
+              }}
+              form={modForm}
+              onForm={(form) => {
+                setModForm(form);
+                setModSaid(undefined);
+              }}
+              suggesting={suggesting}
+              onSuggest={() => void suggest()}
+              canSuggest={!noTitle}
+              said={modSaid ?? (ruleSays && ruleSays.id !== "raise.swipe.needTitle" && ruleSays.item ? ruleSays : undefined)}
+            />
+          </Section>
+        ) : null}
 
         {/* 2. Reward */}
         <Section id="raise-reward" label={t("raise.reward.label")}>
@@ -712,6 +910,13 @@ export default function RaiseScreen() {
             <div ref={customBox} data-testid={TID.raise.rewardCustom}>
               <MoneyInput label={t("raise.reward.customLabel")} decimals={decimals} {...(custom.status === "ok" ? { initial: custom.amount } : {})} onReading={setCustom} />
             </div>
+          ) : null}
+          {mod ? (
+            <>
+              {rewardLow ? <FloorLine what="reward" text={t("raise.mod.floor.reward", { amount: money(minReward(decimals), decimals, lang) })} /> : null}
+              <FloorLine what="money" text={t("raise.mod.floor.money")} />
+              {minClaimBps < MIN_CLAIM_BPS ? <FloorLine what="claim" text={t("raise.mod.floor.claim", { pct: percent(MIN_CLAIM_BPS, lang) })} /> : null}
+            </>
           ) : null}
           {reward === 0n ? (
             <p className="ah-note m-0" data-testid={TID.raise.noReward}>
@@ -739,33 +944,35 @@ export default function RaiseScreen() {
             <span className="ah-meta ah-meta--exact break-all">{t("raise.reward.lens.token", { address: TOKEN.address, decimals: String(decimals) })}</span>
           </Disclose>
             {/* How the reward may be split: a setting of the reward, so it stands with it, folded. */}
-          <Opens label={t("raise.fine.label")} summary={`${t("raise.fine.calm", { pct: percent(minClaimBps, lang) })}${lens ? ` · ${payoutGasK}` : ""}`} testId={TID.raise.fineTune}>
-            <div className="flex flex-col gap-2" data-testid={TID.raise.minClaim} data-value={minClaimBps}>
-              <span className="ah-field__label">{t("raise.fine.minClaim", { pct: percent(minClaimBps, lang) })}</span>
+          <Opens label={t("raise.fine.label")} summary={`${t("raise.fine.calm", { pct: percent(claimShown, lang) })}${lens ? ` · ${roomShown}` : ""}`} testId={TID.raise.fineTune}>
+            <div className="flex flex-col gap-2" data-testid={TID.raise.minClaim} data-value={claimShown}>
+              <span className="ah-field__label">{t("raise.fine.minClaim", { pct: percent(claimShown, lang) })}</span>
               <ChipRow
-                label={t("raise.fine.minClaim", { pct: percent(minClaimBps, lang) })}
+                label={t("raise.fine.minClaim", { pct: percent(claimShown, lang) })}
                 testId={`${TID.raise.minClaim}-chip`}
-                selectedKey={String(minClaimBps)}
+                selectedKey={String(claimShown)}
                 onSelect={(key) => setMinClaimBps(Number(key))}
-                options={MIN_CLAIMS.map((bps) => ({ key: String(bps), label: percent(bps, lang) }))}
+                // With a mod the guard's floor stands: a share under it cannot be chosen, and the floor itself can.
+                options={(mod ? [...new Set([...MIN_CLAIMS, MIN_CLAIM_BPS])].sort((a, b) => a - b) : MIN_CLAIMS).map((bps) => ({ key: String(bps), label: percent(bps, lang), ...(mod && bps < MIN_CLAIM_BPS ? { disabled: true } : {}) }))}
               />
-              <MinClaimSays reward={reward} minClaimBps={minClaimBps} decimals={decimals} lang={lang} />
+              <MinClaimSays reward={reward} minClaimBps={claimShown} decimals={decimals} lang={lang} />
             </div>
             {/* The room for each payout is counted in units of work: the lens's, like Core's names below. */}
             <Proof>
-            <div className="flex flex-col gap-2" data-testid={TID.raise.payoutRoom} data-value={payoutGasK}>
-              <span className="ah-field__label">{t("raise.fine.room", { k: String(payoutGasK) })}</span>
+            <div className="flex flex-col gap-2" data-testid={TID.raise.payoutRoom} data-value={roomShown}>
+              <span className="ah-field__label">{t("raise.fine.room", { k: String(roomShown) })}</span>
               <ChipRow
-                label={t("raise.fine.room", { k: String(payoutGasK) })}
+                label={t("raise.fine.room", { k: String(roomShown) })}
                 testId={`${TID.raise.payoutRoom}-chip`}
-                selectedKey={String(payoutGasK)}
+                selectedKey={String(roomShown)}
                 onSelect={(key) => setPayoutGasK(Number(key))}
-                options={ROOMS.map((k) => ({ key: String(k), label: String(k) }))}
+                options={ROOMS.map((k) => ({ key: String(k), label: String(k), ...(mod && k < PAYOUT_GAS_K ? { disabled: true } : {}) }))}
               />
               <span className="ah-label">{t("raise.fine.roomWhy", { passes: String(shakesAt(250)), more: String(shakesAt(200)) })}</span>
-              {payoutGasK !== 250 ? <span className="ah-label">{t("raise.fine.roomNow", { k: String(payoutGasK), passes: String(shakesAt(payoutGasK)) })}</span> : null}
+              {roomShown !== 250 ? <span className="ah-label">{t("raise.fine.roomNow", { k: String(roomShown), passes: String(shakesAt(roomShown)) })}</span> : null}
+              {mod && payoutGasK < PAYOUT_GAS_K ? <FloorLine what="room" text={t("raise.mod.floor.room", { k: String(PAYOUT_GAS_K) })} /> : null}
             </div>
-            <span className="ah-meta ah-meta--exact">{t("raise.fine.lens.terms", { bps: String(minClaimBps), k: String(payoutGasK) })}</span>
+            <span className="ah-meta ah-meta--exact">{t("raise.fine.lens.terms", { bps: String(claimShown), k: String(roomShown) })}</span>
             </Proof>
           </Opens>
         </Section>
@@ -797,14 +1004,16 @@ export default function RaiseScreen() {
             calendarId="raise-expiry-days"
             testIds={{ chip: TID.raise.expiryChip, date: TID.raise.expiryDate, calendar: TID.raise.expiryCalendar }}
           />
-          {expiry !== undefined && untilDate ? (
+          {terms ? (
+            <FloorLine what="expiry" text={t("raise.mod.floor.expiry", { hours: String(AWARD_WINDOW_SECONDS / 3600), when: minute(terms.expiry, lang) })} expiry={terms.expiry} />
+          ) : expiry !== undefined && untilDate ? (
             <p className="ah-label m-0" data-expiry={expiry} data-testid={TID.raise.expiryLine}>
               {t(reward !== undefined && reward > 0n ? "raise.expiry.until" : "raise.expiry.untilNone")}
             </p>
           ) : (
             <p className="ah-note m-0">{t("common.time.offline")}</p>
           )}
-          {previewDay ? (
+          {previewDay && !mod ? (
             <p className="ah-label m-0" data-testid={TID.raise.expiryUtc}>
               {t("raise.expiry.utc", { date: previewDay })}
             </p>
@@ -825,12 +1034,13 @@ export default function RaiseScreen() {
 
         {/* 4. Who can see it */}
         <Section id="raise-who" label={t("raise.who.label")}>
-          <Visibility mode={mode} onMode={setMode} />
+          <Visibility mode={shownMode} onMode={setMode} {...(mod ? { fixed: true } : {})} />
+          {mod ? <FloorLine what="who" text={t("raise.mod.floor.who")} /> : null}
           <p className="ah-label m-0">{t("raise.who.shared")}</p>
           <Disclose label={t("raise.who.halves")}>
             <span className="ah-label">{t("raise.who.halvesBody")}</span>
           </Disclose>
-          {mode === "public" && title && (addressOver || lens) ? (
+          {mode === "public" && !mod && title && (addressOver || lens) ? (
             <p className={addressOver ? "ah-alert m-0" : "ah-label m-0"} data-testid={TID.raise.size} data-value={weighed.beforeHash} data-over={addressOver ? "true" : "false"}>
               {t("raise.size", { bytes: count(weighed.beforeHash), max: count(MAX_BEFORE_HASH) })}
             </p>
@@ -962,6 +1172,38 @@ function Steps({
   ];
   const index = items.findIndex((item) => item.key === phase.step);
   return <StepList items={items} at={index} asking={asking} label={t("raise.steps.label")} data-testid={TID.raise.steps} data-step={phase.step} />;
+}
+
+/** A line that says where a raise with a mod differs from the plain one: plain words, one line. */
+function FloorLine({ what, text, expiry }: { what: "reward" | "claim" | "room" | "expiry" | "who" | "money"; text: string; expiry?: number }) {
+  return (
+    <p className="ah-label m-0" data-testid={TID.raise.modFloor} data-value={what} {...(expiry !== undefined ? { "data-expiry": expiry } : {})}>
+      {text}
+    </p>
+  );
+}
+
+/** One of the two links after a raise with a mod: its name, the row that copies it, one line under it. */
+function LinkPiece({ label, line, testId, children }: { label: string; line: string; testId: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2" data-testid={testId}>
+      <h2 className="ah-field__label m-0">{label}</h2>
+      {children}
+      <p className="ah-label m-0">{line}</p>
+    </div>
+  );
+}
+
+/** A raise with a mod, step by step: the way in, the mod checked, one send through the guard, the checks handed to the mod. */
+function GuardedSteps({ step, needsConnect, asking }: { step: GuardedStep | "connect"; needsConnect: boolean; asking: boolean }) {
+  const items: { key: GuardedStep | "connect"; label: ReactNode }[] = [
+    ...(needsConnect || step === "connect" ? [{ key: "connect" as const, label: t("raise.steps.logIn") }] : []),
+    { key: "mod", label: t("give.check.guard") },
+    // One send: the guard made where the person has none, the reward set aside, the hand raised.
+    { key: "send", label: <StepName say={t("raise.steps.up")} call="create · approve · raise" /> },
+    { key: "rule", label: t("raise.mod.steps.rule") },
+  ];
+  return <StepList items={items} at={items.findIndex((item) => item.key === step)} asking={asking} label={t("raise.steps.label")} data-testid={TID.raise.steps} data-step={step} />;
 }
 
 function Connect({ ask, onDone }: { ask: { answer: (address: Address | undefined) => void }; onDone: () => void }) {
