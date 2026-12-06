@@ -93,7 +93,7 @@ The records: [`84532.json`](contracts/deployments/84532.json),
 4. **A live round.** Hand 1 on that Core, a guarded Hand, took two answers; one passed, with the
    model's observation on its card. The raiser's Pick, relayed by the mod from J_id, is
    [`0xba16ff37…0e1612`](https://sepolia.basescan.org/tx/0xba16ff37b0b46de60e31fde3c78a20a4f86f8dc02cd6b8947e6a062aea1e0612):
-   the guard's `Picked`, then Core's `Thanked` and `Paid`, 5 USDC to the helper. The words were
+   the guard's `Picked` (in this tree the event is `Thanked`), then Core's `Thanked` and `Paid`, 5 USDC to the helper. The words were
    revealed after it and matched the fingerprint Core holds for that Give.
 
 ### Names
