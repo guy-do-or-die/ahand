@@ -88,7 +88,7 @@ const PROBE_WORDS =
  * has one of a few keywords; "quality" and "shared_past" otherwise. MODEL=stub on the stand, and the
  * gate when no model is configured at all. Never the gate where a model is configured.
  */
-export function keywordGate(rule: Pick<PublicRule, "checks" | "slots">): GateAnswer {
+export function keywordGate(rule: { checks: readonly { id: CheckId; text: string }[]; slots: readonly { id: SlotId; label: string }[] }): GateAnswer {
   return {
     checks: Object.fromEntries(rule.checks.map((c) => [c.id, CONTENT_WORDS.test(c.text) ? "content" : "quality"])),
     slots: Object.fromEntries(rule.slots.map((s) => [s.id, PROBE_WORDS.test(s.label) ? "probe" : "shared_past"])),

@@ -9,7 +9,7 @@
  *   MOD_MODE     tee | operator           operator: no quote, the stand and forks only
  *   MOD_ID_KEY   0x… 32 bytes             J_id, the gas key (encrypted env)
  *   ACI_KEY        …                        the model gateway's key (encrypted env; unused with MODEL=stub)
- *   MODEL          stub | aci               stub: code only (C0)
+ *   MODEL          stub | aci               stub: the stand-in model (stub.ts), fixed rules, no network
  *   CHAIN_ID       84532                    the one chain of Hands and the guard (31337 on the stand)
  *   RPCS           https://a,https://b      that chain's RPCs, the next asked when one fails
  *   CORE, GUARD_FACTORY, USDC   0x…         literals (O7); with ENS on, checked against ENS at start
@@ -57,7 +57,8 @@ import { Spawner } from "./spawn.ts";
 import { coreEngine, type Engine, type EngineHand } from "./engine.ts";
 import { PersonCheck, withConsent } from "./ensname.ts";
 import { isJunk } from "./sieve.ts";
-import { aciTransport, Budget, type Transport } from "./model.ts";
+import { aciTransport, Budget, MODELS, type Transport } from "./model.ts";
+import { stubTransport } from "./stub.ts";
 import { Tee, type Mode } from "./tee.ts";
 import { watchPaid } from "./award.ts";
 
@@ -485,13 +486,14 @@ export async function start(env: Record<string, string | undefined> = process.en
   const tee = new Tee(config.mode);
   const ens = config.ens ? new Ens(chain, { ...(config.ens.ur ? { ur: config.ens.ur } : {}) }) : undefined;
   const spawner = ens ? new Spawner(ens, chain, config.spawner) : undefined;
-  let transport: Transport | null = null;
+  let transport: Transport = stubTransport();
   if (config.model === "aci") {
     if (!aciKey) throw Object.assign(new Error("ACI_KEY"), { code: "E_CONFIG_ACI_KEY" });
     transport = await aciTransport(aciKey);
   }
   let mod: Mod;
-  const core = engine ?? coreEngine({ transport, budget: Budget.fromConfig(env), now: () => mod.chainTime });
+  const model = config.model === "aci" ? MODELS.gptOss120b : MODELS.stub;
+  const core = engine ?? coreEngine({ transport, model, budget: Budget.fromConfig(env), now: () => mod.chainTime });
   mod = new Mod(config, keys, chain, tee, core, ens, spawner);
 
   const now = await chain.now();

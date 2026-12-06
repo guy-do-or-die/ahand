@@ -71,8 +71,8 @@ export interface Engine {
 /** The core, with the model behind `transport` (null: code only) and one budget for the whole mod. */
 export function coreEngine(o: { transport: Transport | null; budget?: Budget; model?: ModelSpec; now: () => number; suggestLimits?: SuggestLimits }): Engine {
   const budget = o.budget ?? new Budget();
-  const model = o.model ?? MODELS.gptOss120b;
-  const extra = model.seed ? { reasoning_effort: "low" } : {};
+  const model: ModelSpec = o.model ?? MODELS.gptOss120b;
+  const extra = model.seed && !model.free ? { reasoning_effort: "low" } : {};
   const limits = o.suggestLimits ?? new SuggestLimits(budget);
   return {
     name: o.transport ? "core+model" : "core",

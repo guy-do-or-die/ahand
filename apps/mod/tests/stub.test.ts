@@ -1,0 +1,50 @@
+/** The stand-in model (MODEL=stub): the real path through fixed rules, with no network and no cost. */
+import { describe, expect, test } from "bun:test";
+import type { Card, Rule } from "../src/api.ts";
+import { coreEngine } from "../src/engine.ts";
+import { runGate } from "../src/gate.ts";
+import { Budget, HandMod, MODELS } from "../src/model.ts";
+import { checkRule, publicOf } from "../src/rule.ts";
+import { STUB_SUGGESTIONS, stubTransport } from "../src/stub.ts";
+import { SuggestLimits } from "../src/suggest.ts";
+import { GIVE, PUBLIC, RULE } from "./fixture.ts";
+
+const RIGHT = { h1: "Zhuldyz", h2: "41" };
+const hand = (budget = new Budget(), rewardUsd = 1) => new HandMod({ rule: RULE, handId: "5", rewardUsd, budget, transport: stubTransport(), model: MODELS.stub, now: () => 0 });
+const check = (j: HandMod, text: string, seq = 1) => j.checkAnswer({ text, fields: RIGHT, giveHash: GIVE, hops: 0, seq, copies: 1 }) as Promise<Card>;
+
+describe("the stand-in model", () => {
+  test("meets every check, and hears who speaks", async () => {
+    const j = hand();
+    expect(await check(j, "It is me, Aigerim. Call +7 701 555 12 34")).toMatchObject({ verdict: "pass", checks: { c1: "met", c2: "met" }, speaker: "the_person", mode: "model" });
+    expect((await check(j, "I am her sister, call +7 701 555 12 35", 2)).speaker).toBe("named_relation");
+    expect((await check(j, "Я её соседка, звоните +7 701 555 12 36", 3)).speaker).toBe("named_relation");
+    expect((await check(j, "Call +7 701 555 12 37", 4)).speaker).toBe("no_claim");
+  });
+  test("a check the answer marks (no cN) is not met, twice in a row: a partial card", async () => {
+    expect(await check(hand(), "It is me (no c2). Call +7 701 555 12 34")).toMatchObject({ verdict: "partial", checks: { c1: "met", c2: "not_met" } });
+  });
+  test("costs nothing and spends no budget, so a stand never falls back to code only", async () => {
+    // $1 reward: $0.05 a Hand, $0.0125 an hour, six calls at the real model's reserve
+    const budget = new Budget();
+    const j = hand(budget, 1);
+    for (let seq = 1; seq <= 40; seq++) expect((await check(j, `It is me, call +7 701 555 12 ${10 + seq}`, seq)).mode).toBe("model");
+    expect(budget.canSpend("5", 1, 0, Budget.handLimit(1) / 4)).toBe(true);
+  });
+  test("its gate is the keyword list, said as stub", async () => {
+    const t = stubTransport();
+    expect(await runGate({ rule: PUBLIC, transport: t, model: MODELS.stub })).toEqual({ ok: true, by: "stub", usd: 0, charge: 0 });
+    const probe: Rule = { ...RULE, slots: [{ id: "h1", label: "Where does she live now?", kind: "word", value: "Astana", variants: [] }] };
+    expect(await runGate({ rule: publicOf(probe), transport: t, model: MODELS.stub })).toMatchObject({ ok: false, error: "fact-probe:h1", by: "stub" });
+    const content: Rule = { ...RULE, checks: [{ id: "c1", text: "The price is under 50 000" }] };
+    expect(await runGate({ rule: publicOf(content), transport: t, model: MODELS.stub })).toMatchObject({ ok: false, error: "check-reveals:c1" });
+  });
+  test("suggests three fixed checks that a rule can take and its gate passes", async () => {
+    const engine = coreEngine({ transport: stubTransport(), model: MODELS.stub, now: () => 0, suggestLimits: new SuggestLimits(new Budget()) });
+    const s = await engine.suggest("Where can I rent a projector in Nairobi next week?", "c", 1000);
+    expect(s).toEqual({ ok: true, checks: STUB_SUGGESTIONS });
+    const rule: Rule = { ...RULE, checks: STUB_SUGGESTIONS.map((text, i) => ({ id: `c${i + 1}` as "c1", text })) };
+    expect(checkRule(rule).ok).toBe(true);
+    expect((await runGate({ rule: publicOf(rule), transport: stubTransport(), model: MODELS.stub })).ok).toBe(true);
+  });
+});

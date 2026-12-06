@@ -12,13 +12,15 @@ import type { PublicRule } from "./api.ts";
 import { checkIds, compileSlots, publicOf } from "./rule.ts";
 import { decide, needsModel, shapeOf, type CardShape, type DecideInput, type Decision } from "./verdict.ts";
 
-export type ModelSpec = { id: string; usdPerIn: number; usdPerOut: number; seed: boolean };
+/** `free`: the stand-in model (stub.ts), whose calls cost nothing and spend no budget. */
+export type ModelSpec = { id: string; usdPerIn: number; usdPerOut: number; seed: boolean; free?: true };
 
 /** Prices per token from the Phala and Venice catalogues (read 5 Dec 2026). */
 export const MODELS = {
   gptOss120b: { id: "openai/gpt-oss-120b", usdPerIn: 0.15e-6, usdPerOut: 0.6e-6, seed: true },
   glm53Flash: { id: "z-ai/glm-5.3-flash", usdPerIn: 0.15e-6, usdPerOut: 0.5e-6, seed: true },
   veniceGlmE2ee: { id: "e2ee-glm-5-3-flash", usdPerIn: 0.16e-6, usdPerOut: 0.54e-6, seed: false },
+  stub: { id: "stub", usdPerIn: 0, usdPerOut: 0, seed: true, free: true },
 } as const satisfies Record<string, ModelSpec>;
 
 export const PHALA_ACI_URL = "https://inference.phala.com/v1";
@@ -302,10 +304,11 @@ export async function callModel<T>(o: {
       ...o.extra,
     });
   } catch (e) {
-    return { value: e instanceof ModelError ? e.code : "E_MODEL_HTTP", usd: 0, charge: CALL_RESERVE_USD };
+    return { value: e instanceof ModelError ? e.code : "E_MODEL_HTTP", usd: 0, charge: o.model.free ? 0 : CALL_RESERVE_USD };
   }
   const usd = r.inTokens * o.model.usdPerIn + r.outTokens * o.model.usdPerOut;
-  return { value: o.parse(r.content) ?? "E_MODEL_OUTPUT", usd, charge: Math.max(usd, CALL_RESERVE_USD), ...(r.receipt ? { receipt: r.receipt } : {}) };
+  const charge = o.model.free ? 0 : Math.max(usd, CALL_RESERVE_USD);
+  return { value: o.parse(r.content) ?? "E_MODEL_OUTPUT", usd, charge, ...(r.receipt ? { receipt: r.receipt } : {}) };
 }
 
 /**
@@ -493,17 +496,20 @@ export class HandMod {
     const input = { committed: a.committed ?? true, fields: fields.outcome, code, shape: this.shape };
     let decision = decide({ ...input, observations: null });
     const { budget, handId, rewardUsd, now, transport } = this.o;
-    if (transport && needsModel(input) && budget.canSpend(handId, rewardUsd, now())) {
+    const model: ModelSpec = this.o.model ?? MODELS.gptOss120b;
+    // the stand-in model costs nothing: no budget stands in its way
+    const allow = () => model.free === true || budget.canSpend(handId, rewardUsd, now());
+    if (transport && needsModel(input) && allow()) {
       const r = await checkWithModel({
         transport,
-        model: this.o.model ?? MODELS.gptOss120b,
+        model,
         rule: this.publicRule,
         slots: this.slots,
         text: a.text,
         input,
         ...(this.o.seed !== undefined ? { seed: this.o.seed } : {}),
-        extra: (this.o.model ?? MODELS.gptOss120b).seed ? { reasoning_effort: "low" } : {},
-        allow: () => budget.canSpend(handId, rewardUsd, now()),
+        extra: model.seed && !model.free ? { reasoning_effort: "low" } : {},
+        allow,
       });
       budget.spend(handId, r.charge, now());
       decision = r.decision;
