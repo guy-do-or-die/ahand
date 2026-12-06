@@ -3,11 +3,12 @@
  * A guarded Hand (a Hand with a mod) from a clone, on a stand slot whose mod runs in operator mode
  * (`bun infra/stand/mod.ts up --slot N`), or off a stand on a chain the flags name (Base Sepolia):
  *
- *   bun tools/guard.ts raise  --slot N --question "…" --fact pet_name=Barsik,Барсик --fact apartment_number=12
- *                             [--one-slot] [--public has_contact] [--reward 5] [--deadline 3600] [--asker 1] [--no-award]
+ *   bun tools/guard.ts raise  --slot N --question "…" --check "…" [--check "…"] [--suggest] [--contact]
+ *                             [--fact "What was the dog called?|name|Barsik,Барсик"] [--fact "label|number|12"]
+ *                             [--reward 5] [--deadline 3600] [--asker 1] [--no-award]
  *   bun tools/guard.ts give   --slot N --hand ID --text "…" --field h1=Barsik [--field h2=12] [--helper 4] [--via 2]
  *   bun tools/guard.ts cards  --slot N --hand ID
- *   bun tools/guard.ts pick   --slot N --hand ID [--give 0x…]
+ *   bun tools/guard.ts pick   --slot N --hand ID [--give 0x…, the hash or its start as cards prints it]
  *   bun tools/guard.ts award  --slot N --hand ID [--jump]
  *   bun tools/guard.ts reveal --slot N --hand ID [--wait SECONDS]
  *   bun tools/guard.ts person-on-fork --mainnet URL --name NAME --to INDEX   (a mainnet fork only)
@@ -44,11 +45,20 @@
  *
  * `raise` checks the mod's quote first (line 3, with the records the helper's check takes: it must
  * pass, or be "operator" on a local chain, and name the K, N and J_id of the mod's /v1/info), then
- * builds the rule, describes the Hand with the mod's keys and the public rule, raises it
- * through the asker's guard clone (made first if missing), seals the rule to N and prints the live
- * link and the asker's page. `give` runs the helper's check (lines 1–8, the SDK's `checkSealTarget`),
- * commits the words, seals them to N and waits for K's Held. `pick` opens the cards with R and signs
- * the owner's Pick, which the mod relays. `award` asks the mod to award the best pass after the
+ * builds the version 2 rule: the question; one to five checks, each one sentence of up to 160
+ * characters (`--check`, repeatable, and with `--suggest` the ones the mod's POST /v1/suggest gives,
+ * up to five in all); `--contact`, a code check that the answer gives a way to reach someone; and
+ * none, one or two hidden facts, `--fact "label|kind|value[,variant…]"`: the raiser's own question
+ * (up to 80 characters, public), how code compares (name, number or word) and the hidden value with
+ * other spellings. The award at the deadline rests on a hidden fact: with none it is off. The rule
+ * passes the mod's own code check and its probe gate (POST /v1/gate, the public rule as it will
+ * stand) before anything is sent, so a refusal never strands the reward. Then it describes the Hand
+ * with the mod's keys and the public rule, raises it through the asker's guard clone (made first if
+ * missing), seals the rule to N and prints the live link and the asker's page. `give` runs the helper's check (lines 1–8, the SDK's `checkSealTarget`),
+ * commits the words, seals them to N and waits for K's Held. `cards` opens the cards with R and prints each
+ * check's result. `pick` signs the owner's Pick, which the mod relays: by default for the best card
+ * with every check met, the hidden facts right and a contact if the rule asks one, or the card
+ * --give names. `award` asks the mod to award the earliest such card after the
  * deadline (`--jump` moves a stand's clock there). `reveal` waits for the paid words on R (60 s on a stand,
  * 900 s off one, or --wait) and checks them against Core's thanks.
  *
@@ -85,10 +95,11 @@ import {
 import { privateKeyToAccount, privateKeyToAddress, type PrivateKeyAccount } from "viem/accounts";
 
 import { RECOMMENDED_RELAYS, WRAP_BACKDATE, nostrTransport, newChatKey, wrapEnvelope } from "../packages/deliver/src/index.ts";
-import type { CardsPlain, CardsBody, GuardedGive, HandBody, InfoBody, PublicItem, PublicRule, PublicTemplate, Rule, RulesBody, RulesSealed, Signed, SlotTemplate } from "../apps/mod/src/api.ts";
-import { PUBLIC_TEMPLATES, SLOT_TEMPLATES } from "../apps/mod/src/api.ts";
+import type { Card, CardsPlain, CardsBody, Check, GateBody, GuardedGive, HandBody, HiddenSlot, InfoBody, PublicRule, Rule, RulesBody, RulesSealed, Signed, SlotKind, SuggestBody } from "../apps/mod/src/api.ts";
+import { SLOT_KINDS } from "../apps/mod/src/api.ts";
+import { awardsAs } from "../apps/mod/src/cards.ts";
 import { httpAuth, listen, newNostrKey, openPayload, openWrap, sealPayload } from "../apps/mod/src/nostr.ts";
-import { checkRule, publicOf } from "../apps/mod/src/rule.ts";
+import { checkRule, MAX_CHECK_CHARS, MAX_CHECKS, MAX_LABEL_CHARS, MAX_SLOTS, publicOf } from "../apps/mod/src/rule.ts";
 import {
   PICK_TYPES,
   aHandGuardAbi,
@@ -453,12 +464,64 @@ async function helperCheck(net: Net, address: string, jId: Address | undefined, 
 
 /* ------------------------------------------------------------------ raise */
 
-function factOf(text: string, id: "h1" | "h2"): Rule["slots"][number] {
-  const [template, values] = text.split("=", 2);
-  check(SLOT_TEMPLATES.includes(template as SlotTemplate), `--fact ${template}: one of ${SLOT_TEMPLATES.join(", ")}`);
-  const [value, ...variants] = (values ?? "").split(",").map((v) => slotValue(v)).filter(Boolean);
-  check(value && Array.from(value).length <= 32, `--fact ${template}: one value of up to 32 characters`);
-  return { id, template: template as SlotTemplate, value, variants };
+/**
+ * `--fact "label|kind|value[,variant…]"`: the raiser's own question (public, up to 80 characters),
+ * how code compares the helper's reply (name, number or word), the hidden value and other spellings.
+ */
+export function factOf(text: string, id: "h1" | "h2"): HiddenSlot {
+  const parts = text.split("|").map((part) => part.trim());
+  check(parts.length === 3, `--fact "${text}": label|kind|value[,variant…], the label the raiser's own question`);
+  const [label, kind, values] = parts as [string, string, string];
+  check(label !== "" && Array.from(label).length <= MAX_LABEL_CHARS, `--fact "${text}": a label of up to ${MAX_LABEL_CHARS} characters`);
+  check((SLOT_KINDS as readonly string[]).includes(kind), `--fact "${label}": the kind is one of ${SLOT_KINDS.join(", ")}`);
+  const [value, ...variants] = values.split(",").map((v) => slotValue(v)).filter(Boolean);
+  check(value && [value, ...variants].every((v) => Array.from(v).length <= 32), `--fact "${label}": one value of up to 32 characters, and other spellings after commas`);
+  return { id, label, kind: kind as SlotKind, value, variants };
+}
+
+/** What each refusal of a rule says, by its code. */
+const REFUSED: Record<string, string> = {
+  instruction: "addresses the mod or its model",
+  "hidden-in": "carries a hidden value or one of its spellings, and would be public",
+  "check-reveals": "would tell what an answer says, not whether it helps",
+  "fact-probe": "asks what the raiser cannot already know, so it is no control question",
+};
+
+/** A rule's refusal (rule.ts, POST /v1/gate, POST /v1/rules) in words, naming the item and its text. */
+export function refusalOf(rule: Pick<Rule, "question" | "checks" | "slots">, error: string, reason?: string): string {
+  if (error === "rule-shape") return `rule-shape: 1 to ${MAX_CHECKS} checks of one line and up to ${MAX_CHECK_CHARS} characters each, none twice; up to ${MAX_SLOTS} hidden facts`;
+  if (error === "award-needs-fact") return "award-needs-fact: the award at the deadline rests on a hidden fact: add a --fact, or --no-award";
+  if (error === "gate-unavailable") return "gate-unavailable: the mod's gate did not answer: nothing was raised, try again";
+  const [code, item] = error.split(":") as [string, string | undefined];
+  const text = item === "question" ? rule.question : rule.checks.find((c) => c.id === item)?.text ?? rule.slots.find((s) => s.id === item)?.label;
+  // The gate's reason is the model's line: printed as one line, nothing else from it.
+  const why = reason ? ` (${reason.replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 200)})` : "";
+  return `${error}: ${item ?? "?"}${text === undefined ? "" : ` ${JSON.stringify(text)}`} ${REFUSED[code] ?? "is refused"}${why}`;
+}
+
+/** The checks POST /v1/suggest gives for a question: signed by the mod's K, or why there are none. */
+async function suggestedChecks(url: string, k: Address, question: string): Promise<string[]> {
+  const answer = await fetch(`${url}/v1/suggest`, post({ question }));
+  if (!answer.ok) {
+    const error = ((await answer.json().catch(() => ({}))) as { error?: string }).error ?? String(answer.status);
+    throw new Error(`--suggest: the mod gave no checks (${error}${error === "no-model" ? ": it runs without a model, write them with --check" : ""}): nothing raised`);
+  }
+  const body = await openSigned<SuggestBody>((await answer.json()) as Signed<SuggestBody>, k);
+  if (!body || !Array.isArray(body.checks)) throw new Error("--suggest: the body is not K's: nothing raised");
+  return body.checks.filter((c): c is string => typeof c === "string");
+}
+
+/** The rule's checks: the --check ones, then with --suggest the mod's, up to five, none twice. */
+export function checksOf(own: string[], suggested: string[]): Check[] {
+  const seen = new Set<string>();
+  const texts: string[] = [];
+  for (const text of [...own.map((t) => t.trim()), ...suggested.map((t) => t.trim())]) {
+    const key = text.toLowerCase().replace(/\s+/g, " ");
+    if (text === "" || seen.has(key)) continue;
+    seen.add(key);
+    texts.push(text);
+  }
+  return texts.slice(0, Math.max(own.length, MAX_CHECKS)).map((text, i) => ({ id: `c${i + 1}` as Check["id"], text }));
 }
 
 async function raise(net: Net, argv: string[]): Promise<void> {
@@ -481,9 +544,18 @@ async function raise(net: Net, argv: string[]): Promise<void> {
   const question = flagValue(argv, "--question");
   check(question, "--question is required");
   const facts = flagValues(argv, "--fact");
-  check(facts.length >= 1 && facts.length <= 2, "one or two --fact template=value[,variant…]");
-  const items = flagValues(argv, "--public");
-  check(items.length <= 5 && items.every((item) => PUBLIC_TEMPLATES.includes(item as PublicTemplate)), `--public: up to five of ${PUBLIC_TEMPLATES.join(", ")}`);
+  check(facts.length <= MAX_SLOTS, `up to ${MAX_SLOTS} --fact "label|kind|value[,variant…]"`);
+  const slots = facts.map((fact, i) => factOf(fact, i === 0 ? "h1" : "h2"));
+  const own = flagValues(argv, "--check");
+  for (const text of own) check(Array.from(text.trim()).length <= MAX_CHECK_CHARS && !/[\r\n\t]/.test(text), `--check ${JSON.stringify(text)}: one line of up to ${MAX_CHECK_CHARS} characters`);
+  const suggest = argv.includes("--suggest");
+  check(own.length > 0 || suggest, `one to ${MAX_CHECKS} --check "…" (or --suggest, the mod's)`);
+  const suggested = suggest ? await suggestedChecks(mod.url, info.k, question) : [];
+  for (const text of suggested) say(`suggested: ${text}`);
+  const checks = checksOf(own, suggested);
+  // The award at the deadline rests on code, a hidden fact found right: with none, the raiser picks.
+  const autoAward = !argv.includes("--no-award") && slots.length > 0;
+  if (slots.length === 0 && !argv.includes("--no-award")) say("no hidden fact: no award at the deadline, the raiser picks");
   const reward = BigInt(Math.round(Number(flagValue(argv, "--reward") ?? "5") * 1e6));
   const deadlineIn = Number(flagValue(argv, "--deadline") ?? "3600");
   // The factory's name reader: zero means Hands have no names, and nothing names this one.
@@ -498,13 +570,8 @@ async function raise(net: Net, argv: string[]): Promise<void> {
   check(balance >= reward, `${owner.account.address} holds ${Number(balance) / 1e6} USDC, short of the reward ${Number(reward) / 1e6}`);
   check(gasMoney > 0n, `${owner.account.address} has no ETH for gas on chain ${net.chainId}`);
 
-  // The guard clone: made once per owner.
+  // The guard clone's address, one per owner; it is made below, after the gate.
   const guard = (await net.client.readContract({ address: mod.factory, abi: aHandGuardFactoryAbi, functionName: "guardOf", args: [owner.account.address] })) as Address;
-  const code = await net.client.getCode({ address: guard });
-  if (!code || code === "0x") {
-    await net.send(owner, { to: mod.factory, data: encodeCall(aHandGuardFactoryAbi, "create", [owner.account.address]) });
-    say(`guard clone ${guard} made for ${owner.account.address}`);
-  }
 
   const r = newNostrKey();
   const now = await net.now();
@@ -520,20 +587,34 @@ async function raise(net: Net, argv: string[]): Promise<void> {
     say(`person ${read.name} → ${read.addr}, holder ${read.holder}, mainnet block ${read.block}, expires ${new Date(read.expiry * 1000).toISOString().slice(0, 10)}`);
   }
   const rule: Rule = {
-    v: 1,
+    v: 2,
     question,
-    public: items.map((template, i): PublicItem => ({ id: `p${i + 1}` as PublicItem["id"], template: template as PublicTemplate })),
-    slots: facts.map((fact, i) => factOf(fact, i === 0 ? "h1" : "h2")),
+    checks,
+    ...(argv.includes("--contact") ? { contact: true } : {}),
+    slots,
     reveal: r.pub,
     deadline,
-    autoAward: !argv.includes("--no-award"),
+    autoAward,
     ...(person ? { person } : {}),
   };
-  // The mod's own rule check, before anything is raised: refusing at POST /v1/rules would come after the money is in.
-  const ruled = checkRule(rule, { requireTwoSlots: !argv.includes("--one-slot") });
-  if (!ruled.ok) throw new Error(`the rule is refused: ${ruled.error}${ruled.error === "slot-template" && rule.slots.length < 2 ? " (two --fact are required; --one-slot allows one)" : ""}`);
+  // The mod's own code check, then its probe gate on the public rule exactly as it will stand, before
+  // anything is raised: a refusal at POST /v1/rules would come after the money is in.
+  const ruled = checkRule(rule);
+  if (!ruled.ok) throw new Error(`the rule is refused: ${refusalOf(rule, ruled.error)}: nothing raised`);
   for (const warning of ruled.warnings) say(`warning: ${warning}`);
   const publicRule: PublicRule = publicOf(rule);
+  const gated = await signedCall<GateBody>(`${mod.url}/v1/gate`, info.k, post({ rule: JSON.stringify(publicRule) }));
+  if (!gated.ok) throw new Error(`the mod's gate refused the rule: ${refusalOf(rule, gated.error, gated.reason)}: nothing raised`);
+  say(`rule: ${checks.length} check${checks.length === 1 ? "" : "s"}, contact ${rule.contact ? "asked" : "not asked"}, ${slots.length} hidden fact${slots.length === 1 ? "" : "s"}; gate passed (${gated.gate})`);
+  for (const c of checks) say(`  ${c.id}  ${c.text}`);
+  for (const slot of slots) say(`  ${slot.id}  ${slot.label} (${slot.kind}, hidden)`);
+
+  // The guard clone: made once per owner.
+  const code = await net.client.getCode({ address: guard });
+  if (!code || code === "0x") {
+    await net.send(owner, { to: mod.factory, data: encodeCall(aHandGuardFactoryAbi, "create", [owner.account.address]) });
+    say(`guard clone ${guard} made for ${owner.account.address}`);
+  }
   const ruleText = JSON.stringify(rule);
   const ruleSalt = answerSalt();
   const ruleHash = keccak256(concat([ruleSalt, stringToHex(ruleText)]));
@@ -557,7 +638,7 @@ async function raise(net: Net, argv: string[]): Promise<void> {
 
   const sealed: RulesSealed = { rule: ruleText, ruleSalt, statements: described.statements };
   const accepted = await signedCall<RulesBody>(`${mod.url}/v1/rules`, info.k, post({ chainId: net.chainId, handId: handId.toString(), from: r.pub, sealed: sealPayload(r.secret, info.n, sealed) }));
-  check(accepted.ok, `the mod refused the rule: ${"error" in accepted ? accepted.error : "?"}`);
+  if (!accepted.ok) throw new Error(`the mod refused the rule after the raise: ${refusalOf(rule, accepted.error, accepted.reason)}`);
 
   const { hand } = await readHand(net.client, net.core, handId);
   const publicPart = packAttachments(described.publicPart);
@@ -584,7 +665,7 @@ async function raise(net: Net, argv: string[]): Promise<void> {
   };
   writePrivate(net.stateDir, basename(stateFile(net, state.handId)), JSON.stringify(state, null, 2));
   say(`Hand ${handId} raised by guard ${guard} for ${owner.account.address}; rule accepted by K ${info.k}`);
-  say(`deadline ${new Date(deadline * 1000).toISOString()}, reward ${Number(reward) / 1e6} USD, auto-award ${rule.autoAward}`);
+  say(`deadline ${new Date(deadline * 1000).toISOString()}, reward ${Number(reward) / 1e6} USD, auto-award ${rule.autoAward}; gate ${accepted.gate}`);
   say(`live link:   ${address}`);
   say(`             passed on once to the mod's J_id ${info.jId}, which keeps ${MOD_SHARE_BPS / 100}% of the reward if the Hand is thanked`);
   say(`asker page:  ${raiserPage(net.site, net.chainId, handId, mod.url, r.secret)}`);
@@ -628,7 +709,12 @@ async function give(net: Net, argv: string[]): Promise<void> {
   printLines(checked.lines);
   if (!checked.ok || !checked.target) throw new Error("not checked, not sent");
   const target = checked.target;
-  for (const slotId of target.slots) check(fields[slotId], `--field ${slotId}=value is required`);
+  // What the helper reads before answering: the raiser's checks and control questions, public.
+  say("the rule, as the helper reads it:");
+  for (const c of target.rule.checks) say(`  ${c.id}  ${c.text}`);
+  if (target.rule.contact) say("  contact: a way to reach someone, found by code");
+  for (const slot of target.rule.slots) say(`  ${slot.id}  ${slot.label} (${slot.kind})`);
+  for (const slot of target.rule.slots) check(fields[slot.id], `--field ${slot.id}=value is required: ${JSON.stringify(slot.label)}`);
 
   const account = helper.account;
   const words = guardedWords(text, fields);
@@ -682,9 +768,31 @@ async function cards(net: Net, argv: string[]): Promise<void> {
   await showCards(stateOf(net, argv));
 }
 
+/**
+ * One card as a line: its verdict, on a checked card how many checks were met and each check's
+ * result by id, the contact and the hidden facts when the rule has them, who speaks, then the
+ * counters; "every check met" marks the card the award and the default Pick take.
+ */
+export function cardLine(card: Card): string {
+  const parts = [`card ${card.giveHash.slice(0, 12)}…`, card.verdict];
+  if (card.checks) {
+    const entries = Object.entries(card.checks);
+    parts.push(`${card.met ?? 0}/${entries.length} met`, entries.map(([id, state]) => `${id} ${state}`).join(", "));
+  }
+  if (card.reasons.length > 0) parts.push(`[${card.reasons.join(", ")}]`);
+  if (card.contact !== undefined) parts.push(`contact ${card.contact ? "found" : "none"}`);
+  if (card.facts !== undefined) parts.push(`facts ${card.facts ? "right" : "not right"}`);
+  if (card.speaker) parts.push(`speaker ${card.speaker}`);
+  if (card.consent) parts.push(`consent ${card.consent}`);
+  parts.push(`hops ${card.hops}`, `#${card.order}`, `copies ${card.copies}`, `wrong-before ${card.wrongGuessesBefore}`, card.mode);
+  if (awardsAs(card)) parts.push("(every check met)");
+  return parts.join(" ");
+}
+
 async function showCards(state: HandState): Promise<CardsPlain> {
   const plain = await cardsOf(state);
-  for (const card of plain.cards) say(`card ${card.giveHash.slice(0, 12)}… ${card.verdict} [${card.reasons.join(", ")}] contact ${card.contact}${card.consent ? ` consent ${card.consent}` : ""} hops ${card.hops} #${card.order} copies ${card.copies} wrong-before ${card.wrongGuessesBefore} ${card.mode}`);
+  for (const card of plain.cards) say(cardLine(card));
+  for (const card of plain.cantVerifyCards ?? []) say(cardLine(card));
   say(`${plain.failed} more did not pass, ${plain.cantVerify} cannot be checked, ${plain.wrongGuesses} wrong guesses; cardsHash ${plain.cardsHash}`);
   return plain;
 }
@@ -692,8 +800,13 @@ async function showCards(state: HandState): Promise<CardsPlain> {
 async function pick(net: Net, argv: string[]): Promise<void> {
   const state = stateOf(net, argv);
   const plain = await showCards(state);
-  const chosen = (flagValue(argv, "--give") as Hex | undefined) ?? plain.cards.find((card) => card.verdict === "pass")?.giveHash;
-  check(chosen, "no card passed: name one with --give 0x…");
+  // By default the best card with every check met; any other one by --give, the raiser's own weighing.
+  const named = flagValue(argv, "--give")?.toLowerCase();
+  // --give takes the hash or its start as a card line prints it: one of the shown cards.
+  const shown = [...plain.cards, ...(plain.cantVerifyCards ?? [])].filter((card) => named !== undefined && card.giveHash.toLowerCase().startsWith(named.replace(/…$/, "")));
+  check(named === undefined || shown.length === 1, `--give ${named}: ${shown.length === 0 ? "no card" : "more than one card"} starts so`);
+  const chosen = named !== undefined ? shown[0]!.giveHash : plain.cards.find(awardsAs)?.giveHash;
+  check(chosen, "no card has every check met: name one with --give 0x…");
   const owner = net.signer(argv, "--asker", state.asker ?? 1);
   check(isAddressEqual(owner.account.address, state.owner), `the Pick is the raiser's: ${state.owner} raised Hand ${state.handId}, not ${owner.account.address}`);
   const sig = await owner.account.signTypedData({ domain: guardDomain(state.chainId, state.guard), types: PICK_TYPES, primaryType: "Pick", message: { handId: BigInt(state.handId), giveHash: chosen, cardsHash: plain.cardsHash } });
