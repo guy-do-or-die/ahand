@@ -189,6 +189,7 @@ export interface GuardedProblem {
     | "raise.mod.error.reveals"
     | "raise.mod.error.probe"
     | "raise.mod.error.instruction"
+    | "raise.mod.error.fewChecks"
     | "raise.mod.error.given"
     | "raise.mod.award.needsFact"
     | "raise.mod.error.short"
@@ -220,6 +221,7 @@ export function gateProblem(error: RulesError, reason?: string): GuardedProblem 
   if (error.startsWith("instruction:")) return { id: "raise.mod.error.instruction", item, code: error };
   if (error.startsWith("hidden-in:")) return { id: "raise.mod.error.given", item, code: error };
   if (error === "award-needs-fact") return { id: "raise.mod.award.needsFact", code: error };
+  if (error === "few-checks") return { id: "raise.mod.error.fewChecks", code: error };
   if (error === "gate-unavailable") return { id: "raise.mod.error.busy", code: error };
   return { id: "raise.mod.error.refused", code: error };
 }

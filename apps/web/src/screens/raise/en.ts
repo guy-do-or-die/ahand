@@ -201,6 +201,7 @@ const en = {
   "raise.mod.error.reveals": "Its result would tell you what the answer says. Ask whether an answer is useful, not what it holds. Nothing was sent.",
   "raise.mod.error.probe": "You can't already know the answer to this. Ask about something from your shared past. Nothing was sent.",
   "raise.mod.error.instruction": "These words give the mod orders. Nothing was sent.",
+  "raise.mod.error.fewChecks": "The mod needs at least two checks it can run. Rewrite the ones it refused. Nothing was sent.",
   "raise.mod.error.given": "This gives away the answer to your control question. Nothing was sent.",
   "raise.mod.error.short": "Your account holds less than the reward. Nothing was sent.",
   "raise.mod.error.send": "The hand didn't go up.",

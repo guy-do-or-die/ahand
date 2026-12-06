@@ -156,6 +156,8 @@ describe("the rule", () => {
     expect(gateProblem("hidden-in:c1")).toEqual({ id: "raise.mod.error.given", item: "c1", code: "hidden-in:c1" });
     expect(gateProblem("award-needs-fact")).toEqual({ id: "raise.mod.award.needsFact", code: "award-needs-fact" });
     expect(gateProblem("gate-unavailable")).toEqual({ id: "raise.mod.error.busy", code: "gate-unavailable" });
+    // the code's own English line stays off the screen: the page says it in its own words
+    expect(gateProblem("few-checks", "Fewer than two checks are left without c2")).toEqual({ id: "raise.mod.error.fewChecks", code: "few-checks" });
     expect(gateProblem("rule-shape")).toEqual({ id: "raise.mod.error.refused", code: "rule-shape" });
   });
 });
