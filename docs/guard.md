@@ -58,7 +58,8 @@ ends in a refund: that is the price of a new image never reading old answers.
    salted, goes on chain; the hidden values never stand in the description. One batch: approve
    USDC, create the guard if needed, `G.raise`. Then the rule is sealed to N and the mod accepts it
    only if the guard, K, N and the description agree.
-2. **Pass on.** Unchanged: Shakes, links, claims. The guard requires `minClaimBps ≥ 8000`.
+2. **Pass on.** Unchanged: Shakes, links, claims. The guard requires `minClaimBps ≥ 8000`. The
+   link helpers get was already passed on once, for [the mod's share](#the-mods-share).
 3. **Answer.** The helper's app checks the mod before sealing (below), then the helper fills one field
    per hidden slot and writes the text. The Give commits to `text + "\n\n" + "[h1] value…"` with a
    salt; the envelope with the text, fields and salt is sealed to N over NIP-17. The mod answers with
@@ -86,6 +87,18 @@ ends in a refund: that is the price of a new image never reading old answers.
    it on its own yet: the mod has no timer in this build. If nobody asks before the expiry, the Hand
    refunds to the raiser. This protects a helper
    from a raiser who vanished, not from one who is clever. "Cannot be checked" is never awarded.
+
+## The mod's share
+
+The mod takes 1% of the reward through the first pass of the link. The raise passes the root link
+on once before it publishes it: a Shake from the root key to a fresh key whose payee is the mod's
+J_id and which keeps `MOD_SHARE_BPS` = 100 (`packages/sdk/src/guard-names.ts`, built by
+`encodeGuardedLive`), on the page `/raise/guarded` and in `tools/guard.ts raise` alike. Helpers
+answer at that next key, so a Give claims at most 99%, above the guard's floor of 80%. Core pays the
+share at the thank like any pass-on margin, so the mod earns only when the Hand ends in a thank, a
+Pick or an Award; a refund pays it nothing. No contract changed. The screens say it as the mod's
+share under the reward, never as someone who passed the link on. What it does not pay for yet: the
+enclave's rent on Phala and the model's calls, which the operator pays whatever the Hands earn.
 
 ## A rule that names a person
 

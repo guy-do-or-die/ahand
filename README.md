@@ -34,6 +34,11 @@ vanished, on the mod's Award, which anyone may ask the mod for after the deadlin
 helper and everyone who passed the link on. How it works and what it can't promise:
 [docs/guard.md](docs/guard.md).
 
+The mod takes 1% of the reward through the first pass of the link: the raise passes the link on
+once, to the mod's J_id, before it is published, and Core pays that share at the thank like any
+pass-on margin, so the mod earns only when the Hand is thanked. It does not pay for the enclave's
+rent on Phala or the model's calls yet ([the mod's share](docs/guard.md#the-mods-share)).
+
 Track: Continuity, with no partner prize.
 
 ### Where it runs
