@@ -5,11 +5,12 @@ So a raiser can read an answer, let the Hand run out and take the whole reward b
 looks honest ([limits](limits.md), 1). A guarded Hand, a Hand with a mod, is an opt-in Hand where
 nobody, the raiser included, reads an answer before it is paid for.
 
-**The mod** is the agent that makes this work: the raiser's own moderator, running in
-an Intel TDX enclave on Phala Cloud. It holds the answers for moderation, checks each one against
-a rule the raiser fixed when raising, sorts them, filters spam, shows the raiser only cards that
-say nothing of the answer's content, and, when asked after the deadline, awards the earliest passing
-answer if the raiser vanished (no timer calls it yet: someone has to ask, see step 8). The words open to the raiser only
+**The mod** is the agent that makes this work: the raiser's own moderator, an arbiter running in
+an Intel TDX enclave on Phala Cloud. It holds the answers for moderation, inspects each one for the
+raiser against a rule the raiser fixed when raising, sorts them, filters spam, shows the raiser only
+cards that carry a fixed vector of check results and nothing of the answer's content, and, when
+asked after the deadline, awards the earliest answer that met every check if the raiser vanished
+(no timer calls it yet: someone has to ask, see step 8). The words open to the raiser only
 after one transaction paid the helper and everyone who passed the link on. Its code is
 `apps/mod`; a Hand's description names it `mod.ahand.eth`.
 
@@ -52,12 +53,14 @@ ends in a refund: that is the price of a new image never reading old answers.
 
 ## The flow
 
-1. **Raise.** The raiser writes a question, up to five public items about the answer's form
-   (`has_contact`, `first_person`, `no_contradiction`) and one or two hidden slots (a pet's name, a
-   flat number, a shared name), each with one value and the spellings accepted. The rule's hash,
-   salted, goes on chain; the hidden values never stand in the description. One batch: approve
-   USDC, create the guard if needed, `G.raise`. Then the rule is sealed to N and the mod accepts it
-   only if the guard, K, N and the description agree.
+1. **Raise.** The raiser writes the request, one to five checks an answer must meet to be useful
+   (their own, or taken from the mod's suggestion), whether code should look for a contact, and up
+   to two hidden facts, the control question, each with its label, one value and the spellings
+   accepted ([the rule](#the-rule)). The rule's hash, salted, goes on chain; the hidden values never
+   stand in the description. One batch: approve USDC, create the guard if needed, `G.raise`. Then
+   the rule is sealed to N and the mod accepts it only if the guard, K, N and the description
+   agree, the code finds no instruction and no hidden value in its public texts, and the probe gate
+   passes it.
 2. **Pass on.** Unchanged: Shakes, links, claims. The guard requires `minClaimBps ≥ 8000`. The
    link helpers get was already passed on once, for [the mod's share](#the-mods-share).
 3. **Answer.** The helper's app checks the mod before sealing (below), then the helper fills one field
@@ -66,9 +69,9 @@ ends in a refund: that is the price of a new image never reading old answers.
    `Held(handId, giveHash, seq, baseBlock)` signed by K: proof of the order of arrival, given before
    any hidden fact is compared, so it leaks nothing.
 4. **Check.** The cheap stages first, the model last (the sieve, below). Code decides the hidden
-   fields; the model can only veto.
-5. **Cards.** The raiser reads the top three cards, "N more did not pass" and "M cannot be checked",
-   sealed to R and signed by K.
+   fields and the contact; the model reports each check as met, not met or unclear.
+5. **Cards.** The raiser reads the top three cards that passed or met only some checks, "N more did
+   not pass" and "M cannot be checked", sealed to R and signed by K.
 6. **Pick.** The raiser signs the EIP-712 `Pick(handId, giveHash, cardsHash)`. The mod relays
    `G.thankPicked`, with the route and Give only it holds. One transaction pays the helper and
    everyone on the route.
@@ -81,12 +84,50 @@ ends in a refund: that is the price of a new image never reading old answers.
    instead would reveal N blocks under the latest head and trust Base's sequencer not to reorg it.
 8. **Deadline.** With `autoAward`, from `terms.deadline` (at least six hours before the expiry)
    anyone may ask the mod for an Award: `POST /v1/award/:chain/:id`, which `tools/guard.ts award`
-   calls. K then signs `Award` for the earliest passing answer and J_id sends `G.award`. Who speaks orders
-   the cards the raiser sees, never the Award. Five or more answers with a wrong hidden fact before the earliest pass, and K
+   calls. K then signs `Award` for the earliest answer that passed, every check met, and J_id sends
+   `G.award`; a card that met only some checks is never awarded. How many checks were met and who
+   speaks order the cards the raiser sees, never the Award. Five or more answers with a wrong hidden fact before the earliest pass, and K
    awards nothing: that pass may be a guess. Wrong answers after it change nothing. Nothing calls
    it on its own yet: the mod has no timer in this build. If nobody asks before the expiry, the Hand
    refunds to the raiser. This protects a helper
    from a raiser who vanished, not from one who is clever. "Cannot be checked" is never awarded.
+
+## The rule
+
+Version 2 of the rule (`apps/mod/src/api.ts` `Rule`) holds:
+
+- **the question**: the request text the raiser publishes;
+- **checks**, one to five, `c1` to `c5`: each one sentence of up to 160 characters the raiser writes
+  about whether an answer is useful for the request (specific, actionable, matching its
+  constraints; one check may accept alternatives, "a place to buy the exact panel OR a monitor to
+  rent in December"). They are public: in the public rule under `ruleHash`, read by the helper
+  before answering and by the model for every answer;
+- **contact**, optional: code checks that the answer gives a way to reach someone (a phone, an
+  email, a handle), since code beats a model there;
+- **hidden facts**, none to two, `h1` and `h2`, the control question: a label in the raiser's own
+  words, up to 80 characters ("What was the dog called?"), a kind (`name`, `number` or `word`) that
+  only chooses how code folds and compares, one value and the spellings accepted. Labels are
+  public; values and spellings never leave the enclave;
+- the deadline and `autoAward`, as the guard's terms.
+
+`POST /v1/rules` takes it in three steps, in the enclave. Code first (`apps/mod/src/rule.ts`): the
+shape, the instruction detector over the question, every check and every label
+(`instruction:<item>`), and no hidden value or accepted spelling in any of them
+(`hidden-in:<item>`). Then **the probe gate** (`apps/mod/src/gate.ts`), one model call that classes
+each check as quality (its result says whether the answer is useful, not what it says) or content
+(it would reveal a fact the answer contains: "the shop is on Abay Avenue", "the price is under
+50 000", "she lives in Almaty now"), and each label as shared past (the raiser and the person both
+knew it, so the raiser already knows the answer) or probe (the person's present place, contact or
+situation, anything the raiser cannot know). Any content check or probe refuses the rule, naming
+the item (`check-reveals:c2`, `fact-probe:h1`); a model that does not answer is `gate-unavailable`,
+and the rule may be sent again. With the stand-in model (`MODEL=stub`, `apps/mod/src/stub.ts`) or no
+model at all, a fixed keyword list answers instead, and the accepted rule says which gate ran
+(`gate: "model"` or `"stub"`).
+
+Before the raise, `POST /v1/suggest` (`apps/mod/src/suggest.ts`) answers three to five checks for a
+question, one model call. It needs no signature, so it is limited to six calls a client in ten
+minutes and to a day's budget of a tenth of the mod's cap; without a model it answers 503. The
+raiser may keep, change or drop each one: the rule still goes through the gate.
 
 ## The mod's share
 
@@ -184,7 +225,7 @@ Each line is shown (under the lens on the site); any red line means "not checked
 | 4. Hand ↔ the mod | `terms.mod = K = mod.k1`, `inbox.n1 = N`, the rule's hash, the guard's thresholds |
 | 5. Rule accepted | signed by K |
 | 6. The Hand's name | not run while names are off (`names-off`): the Hand's status is read from the mod's pinned endpoint. With names on: the status through `h<chain>-<core8>-<id>.mod.ahand.eth`, records equal, resolver the spawner's |
-| 7. What the raiser learns | the public rule, shown before the button |
+| 7. What the raiser learns | the public rule, shown before the button: the checks' texts, whether a contact counts, the hidden facts' labels; its facts name the number of checks and the bound in bits on what one card can tell (`disclosureBits`) |
 | 8. Seal | to N, keep in the outbox, collect `Held` |
 
 ## The sieve
@@ -204,23 +245,32 @@ Cheap first, the model last. Public counters never depend on hidden values.
 | S7 | hidden fields by code: script folding (Cyrillic and Kazakh to Latin) plus the raiser's spellings → right, wrong or not given; answers with a wrong field counted |
 | S8 | junk filter: share of word-like tokens |
 | S9 | budget per Hand and a daily ceiling; past it, code only |
-| S10 | every hidden value and spelling removed from the text, then the model, only for answers whose fields are all right |
+| S10 | every hidden value and spelling removed from the text, then the model, only for answers whose fields are all right and in which code found no instruction |
 
-The verdict is a pure function, first rule wins. **Fails:** no commitment, any field wrong, fields
-half filled, a public item code finds not met; without every field right, also instructions to the
-mod, a contradiction, a public item the model finds not met. **Cannot be checked:** every field not
-given, a public item unclear, the model's repeats disagreeing, and an answer with every field right
-that the instruction detector or the model refused (instructions, a contradiction, an item not
-met): the raiser sees it with its reason, and it is never awarded at the deadline. **Passes:** every
-field right by code and no veto from the model. The model's "no" is asked once more: only two in a
-row count, and a lone one is set aside. The model returns enums only, under a strict
-schema; its reasoning is dropped in the enclave.
+The verdict is a pure function, first rule wins. **Fails** (counted, never shown): no commitment, any
+field wrong, fields half filled, and the code's instruction detector on an answer without every
+field right. **Cannot be checked** (shown with its reason, never awarded): every field not given,
+the model asked and giving no valid answer, no model answering (the day's budget spent: code only),
+and instructions to the mod, by the detector or the model, in an answer with every field right.
+**Otherwise a card with the vector:** each check met, not met or unclear. It **passes** when every
+check is met, the contact is found if the rule asks one, and every hidden fact is right; else it
+met only some checks, is shown, and is never awarded. The model's "no" on the last unmet check, or
+on instructions, is asked once more: only two in a row count, and a lone one is set aside. A pass is
+asked twice more with other seeds and each check is taken by its majority, else unclear. The model
+returns enums only, under a strict schema; its reasoning is dropped in the enclave.
 
-A card is a function of those enums, the code's field results and counters: verdict and reasons,
-contact kind (phone, email, handle, none), hops, copies, wrong guesses before it, order of arrival,
-code or model. Every word comes from a phrase table; a self-check refuses a card holding any token
-of the answer. The model's receipt id is a string from the model's gateway, which reads the text,
-so it is never on a card: it goes to the raiser with the reveal.
+A card is that fixed vector and counters, and nothing else: the verdict, each check's result by id,
+the contact found or not (if the rule asks), the hidden facts right or not (if it has them), who
+speaks (the person, a relation, an unnamed source, no claim), a reason on a card that cannot be
+checked, hops (people who passed the link on, the mod's own first pass not counted), copies, wrong
+guesses before it, order of arrival, code or model. Each check has three states, the contact and the
+facts two each, who speaks four; the SDK's `disclosureBits` bounds what one card can tell, 14 bits
+at most for the largest rule, and the mod counts the exact number by enumerating its verdict
+function (`apps/mod/src/leak.ts`). The ranking: more checks met first, then the contact, then who
+speaks, then arrival. Every word comes from a phrase table; a self-check refuses a card holding any
+token of the answer or any field outside the rule's vector. The model's receipt id is a string from
+the model's gateway, which reads the text, so it is never on a card: it goes to the raiser with the
+reveal.
 
 ## Honest limits
 
@@ -243,14 +293,21 @@ so it is never on a card: it goes to the raiser with the reveal.
 - The words wait for the safe head, two to three minutes after the thank: the price of not
   trusting Base's sequencer with a reveal that cannot be taken back.
 - This is not zero knowledge: a predicate leaves the enclave, not a proof.
+- The probe gate is one model's judgment of the raiser's wording: it can pass a check that reveals
+  more than it looks, or refuse an honest one. What a card can tell stays bounded in bits whatever
+  the gate says; what each bit means is the raiser's wording.
+- Past the day's model budget, answers are "cannot be checked" until the next day: nothing passes
+  and nothing is awarded on code alone.
+- `POST /v1/suggest` limits each client by the address its nearest proxy names; a client that
+  names itself gets past that, never past the day's budget for suggestions.
 - The web build is a root of trust for a helper on the site: it pins the mod a helper's app seals
   to. Against the operator: the CLI from a tagged commit, or a one-file app.
 - One person holds every root today: the Phala account and the Vercel deployment.
 - The raiser can pay a puppet or refund. `autoAward` protects against a raiser who vanished, not a
   clever one, and in this build only if someone asks the mod for the Award before the expiry: there
   is no timer yet.
-- "Passed" means "knows the fact", not "is the person". A fact of low entropy can be guessed, and a
-  pass is itself information. The Award at the deadline does not pay a guess made in bulk, but a
+- "Passed" means "knows the fact and met the checks", not "is the person". A fact of low entropy can
+  be guessed, and a pass is itself information. The Award at the deadline does not pay a guess made in bulk, but a
   right guess among the first five answers still passes.
 - If the mod is down at the deadline, the helper loses; if it is down before, the raiser cannot pay
   at all (only the mod holds the give links).
