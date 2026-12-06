@@ -30,8 +30,8 @@ export default defineScenario({
       titleRu: "Пропала собака в Белене, Лиссабон: Бруно, рыжий, синий ошейник",
       details: "Bruno ran off on Saturday evening in the park by the river in Belém. A ginger mixed-breed, medium size, with a blue collar. $50 to whoever finds him.",
       detailsRu: "Бруно убежал в субботу вечером в парке у реки в Белене. Рыжая дворняга среднего размера, в синем ошейнике. 50 долларов тому, кто его найдёт.",
-      checks: ["Says where Bruno is now", "Gives a way to reach them"],
-      checksRu: ["Говорит, где сейчас Бруно", "Даёт способ связаться"],
+      checks: ["Gives a way to reach them"],
+      checksRu: ["Даёт способ связаться"],
       facts: [],
       reward: "50",
       as: "bruno",
@@ -42,14 +42,14 @@ export default defineScenario({
       do: "give",
       words: "I saw Bruno about an hour ago, running along the river near the Belém Tower.",
       wordsRu: "Я видела Бруно около часа назад: он бежал вдоль реки у Белемской башни.",
-      // The stand-in's suggestions are c1 to c3, Maya's own checks c4 and c5: no way to reach Priya.
-      stubNotMet: ["c5"],
+      // The stand-in's suggestions are c1 to c3, Maya's own check c4: no way to reach Priya.
+      stubNotMet: ["c4"],
       fields: {},
       payee: "wallet",
       caption: "Priya saw Bruno an hour ago, but leaves no way to reach her",
       captionRu: "Прия видела Бруно час назад, но не оставляет способа связаться",
     },
-    { who: "priya", do: "own-card", notMet: ["c5"], improve: true, revised: false },
+    { who: "priya", do: "own-card", notMet: ["c4"], improve: true, revised: false },
     {
       who: "priya",
       do: "improve",
